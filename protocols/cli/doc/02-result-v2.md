@@ -1054,7 +1054,7 @@ carries the v1 schema in its last released state, and
 `../prior_release_test.go` fails if `schemas/result.json` drifts from it. This
 contract's row of the repository-wide compatibility budget — emit 2, read 1, no
 downgrade lever — is
-[Compatibility and Migration](../../../tooling/cli/doc/21-compatibility-and-migration.md).
+[Compatibility and Migration](../../../tooling/cli/doc/02-compatibility-and-migration.md).
 
 **Detecting the version is the whole compatibility story.** `protocolVersion` is
 present on every v2 document and absent from every v1 one, so a consumer that

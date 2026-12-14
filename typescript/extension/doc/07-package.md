@@ -82,7 +82,7 @@ To use a first-class image project as the base, set
 `options.package.dockerBaseProject` to its project ID. Putnami adds that as a
 graph edge, packages the base first, and composes from its typed local OCI layout
 and candidate digest. No registry is needed between the two package tasks. See
-[Image projects and project-derived bases](../../../tooling/cli/doc/05-configuration.md#image-projects-and-project-derived-bases).
+[Image projects](../../../go/extension/doc/package.md#image-projects).
 
 ## Pipeline
 
@@ -163,7 +163,7 @@ A direct extension invocation that the CLI did not stamp derives the suffix
 itself, with the CLI's rules: `PUTNAMI_SOURCE_REVISION` binds `<sha>` to the
 first 12 characters of that commit, and `PUTNAMI_SOURCE_COMMIT_TIME` supplies
 its time when the repository lacks it. See the CLI's
-[pre-release version shape](../../../tooling/cli/doc/14-version-management.md#pre-release-version-shape).
+[version lines](../../../tooling/doc/01-workspace.md#version-lines).
 
 ### Release-set packaging
 
@@ -251,7 +251,7 @@ How it asks depends on the publication:
 
 The task succeeds whatever the answer; the CLI fails the run on `conflict` and
 `unverified`
-(see [Publish and `--dry-run`](../../../tooling/cli/doc/03-commands.md#registry-checks)).
+(see [Check the registries with a dry run](../../../sites/putnami.dev/doc/03-how-to/15-publish-impacted-libraries.md#check-the-registries-with-a-dry-run)).
 
 Under a native publication run on Putnami's CI runner there is no signed-in
 session. The runner holds the publication capability itself and exports a

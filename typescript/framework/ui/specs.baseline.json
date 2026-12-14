@@ -9,6 +9,7 @@
     "typescript/ui-system#mode-reactive-colors",
     "typescript/ui-system#responsive-layout",
     "typescript/ui-system#rich-content-sanitization",
+    "typescript/ui-system#script-free-rendering",
     "typescript/ui-system#ssr-color-mode"
   ]
 }

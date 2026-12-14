@@ -51,7 +51,7 @@ reproduce is answered with what we tried, not closed in silence.
 
 A security patch carries the fix and its test and nothing else, and it never
 moves an artifact format's supported version window — those are
-[release rules that apply to every patch](RELEASING.md#what-a-release-may-contain).
+[release rules that apply to every patch](RELEASE.md#what-a-release-may-contain).
 
 No security fix ships silently. Once disclosure is agreed, the release notes name
 the issue, the affected versions, and the fixed version.

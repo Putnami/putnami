@@ -897,9 +897,9 @@ function Invoke-Smoke {
         $installFailure = "install leg: $InstallerUrl failed against channel '$Channel'"
     }
     # The one-liner runs as PowerShell script text, the way a user types it and
-    # the way the install guide gives it, in a script started with -File.
-    # Microsoft Defender blocks the one-liner when a command line passes it with
-    # -Command (tooling/cli/doc/22-installing-the-cli.md).
+    # the way the usage header of install.ps1 gives it, in a script started with
+    # -File. Microsoft Defender blocks the one-liner when a command line passes
+    # it with -Command (tooling/install-scripts/install_docs_test.go).
     Write-Smoke "smoke: $oneLiner"
     $installScript = Join-Path $Workdir 'install-leg.ps1'
     [IO.File]::WriteAllText($installScript, $oneLiner + "`r`n" + $discovery + "`r`n", [Text.Encoding]::ASCII)

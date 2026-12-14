@@ -166,7 +166,9 @@ import { Table, Thead, Tbody, Tr, Th, Td } from '@putnami/ui';
 
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|
-| `isSelected` | `boolean` | — | Highlighted row style |
+| `isSelected` | `boolean` | — | Highlighted row style, set as `data-selected` and tinted with `--color-primary-soft` |
+
+`TableHead`, `TableBody`, `TableFoot` and `TableRow` forward every DOM prop (`id`, `aria-*`, `data-*`, event handlers) to their element.
 
 **Aliases**: `Table`, `TableHead`/`Thead`, `TableBody`/`Tbody`, `TableFoot`/`Tfoot`, `TableRow`/`Tr`, `TableCell`/`Td`, `TableHeaderCell`/`Th`.
 
@@ -252,3 +254,18 @@ import { CodeBlock } from '@putnami/ui';
 | `code` | `string` | — | Code content |
 | `language` | `string` | `'text'` | Language label and CSS class |
 | `showCopy` | `boolean` | `true` | Show copy-to-clipboard button |
+
+## VisuallyHidden
+
+Text that assistive technology reads and the screen does not show, such as the words an icon or a color stands for.
+
+```typescript nocheck
+import { Badge, VisuallyHidden } from '@putnami/ui';
+
+<Badge colorScheme="error">
+  <span aria-hidden="true">●</span>
+  <VisuallyHidden>Failed</VisuallyHidden>
+</Badge>
+```
+
+It renders a `<span>`, forwards `ref` and DOM props, and stays in the accessibility tree, unlike `display: none` or `aria-hidden`.

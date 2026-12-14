@@ -78,6 +78,31 @@ creates an **immutable** channel named after the tag in the portable encoding
 every later move, so a tag names one snapshot forever. A dirty tree is refused,
 and `--scope <line>` names the line when HEAD carries several tags.
 
+## Check the registries with a dry run
+
+```bash
+putnami publish --all --dry-run
+```
+
+A registry refuses to overwrite a published version. This form writes nothing
+and asks each registry, with read requests, whether it already holds each
+member at the version the publish would write. The CLI prints one report per
+member:
+
+| State | Meaning | Dry run |
+|-------|---------|---------|
+| `absent` | The registry lacks the version; the publish uploads it. | Passes |
+| `reused` | The registry holds the version with the same digest; the publish reuses it. | Passes |
+| `tag-move` | `oci.putnami.dev` holds the image's tag at another digest; the publish moves it. Any other registry reports `conflict`. | Passes, with a warning |
+| `conflict` | The registry holds the version and the publish cannot reuse it. The reason says why. | Fails |
+| `unverified` | The registry gave no usable answer: no network, a timeout, a 401 or 403, a server error. | Fails |
+
+The failure names each `conflict` or `unverified` member, its registry and its
+version. An `absent` answer read without a credential carries a warning, since a
+registry answers a private member as it does a missing one: sign in and run
+again. When the conflict tells you to run `putnami package`, do so for that
+project first.
+
 ## Keep the publish credential out of your jobs
 
 When your credential provider supports `publication-v1`, turn on its `publish`

@@ -8,9 +8,9 @@ The checks that read this repository's files as text, on every change:
   Journal post may cite this repository's issues and pull requests
   ([`GOVERNANCE.md`](../../GOVERNANCE.md#the-exception-path));
 - the release rehearsal and its recorded verdict
-  ([`tooling/cli/doc/20-release-rehearsal.md`](../cli/doc/20-release-rehearsal.md));
+  ([`RELEASE.md`](../../RELEASE.md#release-rehearsal));
 - the governance record answers the questions it claims to (`GOVERNANCE.md`,
-  `RELEASING.md`, `SECURITY.md`, `CONTRIBUTING.md`, `README.md`,
+  `RELEASE.md`, `SECURITY.md`, `CONTRIBUTING.md`, `README.md`,
   `protocols/support/README.md`);
 - the pull request template is a body `change finalize` publishes: no
   Markdown heading, within the policy's `publication.bodyMaxBytes`, and it

@@ -155,4 +155,4 @@ The publisher pushes by digest and tags the version only. An image project yield
 
 ## Versions
 
-Build output uses the version of the project's version line, derived from git: the line's last tag advanced by the conventional commits that touch it, plus `-<yyyymmddHHMMSS>-<sha>` on any untagged commit. Release a line with `putnami version tag --scope <line>`; see [Version Management](../../../../tooling/cli/doc/14-version-management.md).
+Build output uses the version of the project's version line, derived from git: the line's last tag advanced by the conventional commits that touch it, plus `-<yyyymmddHHMMSS>-<sha>` on any untagged commit. Release a line with `putnami version tag --scope <line>`; see [Version lines](../../../../tooling/doc/01-workspace.md#version-lines).

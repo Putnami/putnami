@@ -13,7 +13,7 @@
  * placeholder line, `RUN_COMMAND_DEFAULT=""` in install.sh and
  * `$RunCommandDefault = ''` in install.ps1, set to the command. Each script
  * holds the value to the same rule and lets `--run` and `PUTNAMI_RUN` override
- * it (tooling/cli/doc/22-installing-the-cli.md).
+ * it (tooling/cli/doc/adr/install-trust-and-release-smoke.md).
  *
  * - With no `run` in the query, the request falls through to the staticFiles
  *   route, so the installer is served byte-identical, with the same headers.

@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode, TdHTMLAttributes, ThHTMLAttributes } from 'react';
+import type { ComponentProps, ComponentPropsWithoutRef, ReactNode, TdHTMLAttributes, ThHTMLAttributes } from 'react';
 import { css, styled } from '../emotion';
 import { Box, type BoxProps } from '../layout';
 
@@ -13,27 +13,23 @@ export interface TableProps extends BoxProps {
 }
 
 /** Props for the TableHead section. */
-export interface TableHeadProps {
+export interface TableHeadProps extends ComponentPropsWithoutRef<'thead'> {
   children?: ReactNode;
-  className?: string;
 }
 
 /** Props for the TableBody section. */
-export interface TableBodyProps {
+export interface TableBodyProps extends ComponentPropsWithoutRef<'tbody'> {
   children?: ReactNode;
-  className?: string;
 }
 
 /** Props for the TableFoot section. */
-export interface TableFootProps {
+export interface TableFootProps extends ComponentPropsWithoutRef<'tfoot'> {
   children?: ReactNode;
-  className?: string;
 }
 
 /** Props for a table row with optional selected state. */
-export interface TableRowProps {
+export interface TableRowProps extends ComponentPropsWithoutRef<'tr'> {
   children?: ReactNode;
-  className?: string;
   isSelected?: boolean;
 }
 
@@ -107,18 +103,16 @@ const StyledTableFoot = styled.tfoot`
   font-weight: 500;
 `;
 
-const StyledTableRow = styled.tr<{ $isSelected?: boolean }>`
+const StyledTableRow = styled.tr`
   transition: background var(--transition-fast);
 
   &:hover {
     background: var(--color-surface-hover);
   }
 
-  ${({ $isSelected }) =>
-    $isSelected &&
-    css`
-      background: var(--color-primary-light, var(--color-surface-hover)) !important;
-    `}
+  &[data-selected] {
+    background: var(--color-primary-soft) !important;
+  }
 `;
 
 const StyledTableCell = styled.td<{ $isNumeric?: boolean }>`
@@ -214,24 +208,24 @@ export function Table({
 }
 
 /** Renders the thead section of a Table. */
-export function TableHead({ children, className }: TableHeadProps) {
-  return <StyledTableHead className={className}>{children}</StyledTableHead>;
+export function TableHead({ children, ...props }: TableHeadProps) {
+  return <StyledTableHead {...props}>{children}</StyledTableHead>;
 }
 
 /** Renders the tbody section of a Table. */
-export function TableBody({ children, className }: TableBodyProps) {
-  return <StyledTableBody className={className}>{children}</StyledTableBody>;
+export function TableBody({ children, ...props }: TableBodyProps) {
+  return <StyledTableBody {...props}>{children}</StyledTableBody>;
 }
 
 /** Renders the tfoot section of a Table. */
-export function TableFoot({ children, className }: TableFootProps) {
-  return <StyledTableFoot className={className}>{children}</StyledTableFoot>;
+export function TableFoot({ children, ...props }: TableFootProps) {
+  return <StyledTableFoot {...props}>{children}</StyledTableFoot>;
 }
 
 /** Renders a table row with hover highlighting and optional selected state. */
-export function TableRow({ children, className, isSelected }: TableRowProps) {
+export function TableRow({ children, isSelected, ...props }: TableRowProps) {
   return (
-    <StyledTableRow className={className} $isSelected={isSelected}>
+    <StyledTableRow {...props} data-selected={isSelected || undefined}>
       {children}
     </StyledTableRow>
   );

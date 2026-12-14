@@ -4,32 +4,24 @@ Polyglot build orchestrator for monorepo workspaces. A single static Go binary t
 
 ## Features
 
-- **Manifest-driven orchestration** — reads `putnami.extension.json` declaratively, never imports extension code
-- **Multi-command execution** — `putnami lint,test,build --impacted` in a single invocation
-- **Impact analysis** — `--impacted` runs only on projects affected by git changes, with transitive propagation
-- **Parallel DAG scheduling** — goroutine worker pool with dependency-aware ordering
-- **Content-addressed caching** — SHA-256 cache keys with upstream hash propagation
-- **Watch mode** — polling-based file watcher with 150ms debounce, serve mode with process lifecycle management
-- **Multiple output formats** — live TUI (spinners/progress), text, JSONL, Google Cloud Logging
-- **Session recording** — full audit trail with execution plan snapshots and JSONL event streams
-- **Shell completion** — bash, zsh, and fish
-- **Zero dependencies** — stdlib-only Go, single static binary
+- **Manifest-driven orchestration**: reads `putnami.extension.json` declaratively and runs extension code as subprocesses, never in-process
+- **Multi-command execution**: `putnami lint,test,build --impacted` in a single invocation
+- **Impact analysis**: `--impacted` runs only on projects affected by git changes, with transitive propagation
+- **Parallel DAG scheduling**: dependency-aware ordering over a bounded worker pool
+- **Content-addressed caching**: local store, optional remote cache through a provider extension
+- **Watch mode**: `--watch` replans on file changes; `serve` restarts the workload
+- **Output formats**: live terminal, text, JSONL, Google Cloud Logging
+- **Session recording**: an audit trail with the plan and the event stream of each run
+- **Shell completion**: bash, zsh and fish
 
 ## Layout
 
 The CLI is two modules:
 
-- **`tooling/cli`** (`go.putnami.dev/tooling/cli`) — the orchestrator. Its
-  `internal/commands/` holds one package per command surface (twelve verticals:
-  `agentctx`, `cachecmd`, `ci`, `completion`, `configcmd`, `doctor`,
-  `extensions`, `lifecycle`, `migrate`, `sdd`, `sessions`, `versioncmd`), plus
-  `shared` for production helpers two or more of them need and `sharedtest` for
-  test-only ones. A vertical never imports a sibling without a written exception.
-- **`tooling/cli-model`** (`go.putnami.dev/cli/model`) — the data model:
-  `workspace`, `extension`, `jobs`. Type declarations and pure methods, nothing
-  with an effect. **It requires only `go.putnami.dev/protocol/*` and may never
-  import the CLI** — the dependency runs one way, and the module boundary is what
-  enforces it.
+- **`tooling/cli`** (`go.putnami.dev/tooling/cli`): the orchestrator, one package per command surface under `internal/commands/`, and the engine under `internal/`.
+- **`tooling/cli-model`** (`go.putnami.dev/cli/model`): the data model (`workspace`, `extension`, `jobs`). It requires only `go.putnami.dev/protocol/*` and cannot import the CLI.
+
+[Internals](doc/01-internals.md) maps the packages and the rules that keep them apart.
 
 ## Installation
 
@@ -39,8 +31,9 @@ curl -fsSL https://putnami.dev/install.sh | bash
 
 macOS and Linux, on `amd64` or `arm64`. The installer verifies the download
 against the digest the registry advertises for it, refuses what it cannot verify,
-and never uses `sudo` — see
-[Installing the CLI](doc/22-installing-the-cli.md) for the full contract.
+and never uses `sudo`. The [CLI page](../doc/02-cli.md) describes the installer and its
+options, and the [installer decision](doc/adr/install-trust-and-release-smoke.md)
+records what it trusts and refuses.
 
 Upgrade an existing install with `putnami upgrade --global` — the script is
 only needed for the first install.
@@ -87,29 +80,31 @@ verification and does not rerun the gate.
 
 ## Documentation
 
-- **[Overview](doc/01-overview.md)** — Architecture, boot sequence, exit codes
-- **[Getting Started](doc/02-getting-started.md)** — Installation, first commands, shell completion
-- **[Commands](doc/03-commands.md)** — Full command reference (structured + job commands, flags, aliases)
-- **[Job Execution](doc/04-job-execution.md)** — Planning, scheduling, subprocess protocol, caching
-- **[Configuration](doc/05-configuration.md)** — Config schema, multi-scope merging, environment variables
-- **[Workspace and Projects](doc/06-workspace-and-projects.md)** — Discovery, dependency graph, filtering, impact analysis
-- **[Extensions](doc/07-extensions.md)** — Manifest schema, pipelines, contracts, hooks
-- **[Output and Rendering](doc/08-output-and-rendering.md)** — Live TUI, text, JSONL, cloud logging renderers
-- **[Watch Mode](doc/09-watch-mode.md)** — File watching, change classification, serve mode
-- **[Caching](doc/10-caching.md)** — Cache key computation, including the input selectors extensions expand, stores, cache control
-- **[Session Recording](doc/11-session-recording.md)** — Audit trail, event streams, session management
-- **[Profiling and Telemetry](doc/12-profiling-and-telemetry.md)** — Chrome trace profiling, anonymous telemetry
-- **[Internals](doc/13-internals.md)** — Go patterns, concurrency, error handling, design decisions
-- **[Version Management](doc/14-version-management.md)** — Binary layout, upgrading, install script
-- **[Impact Plans](doc/17-impact-plans.md)** — The impacted plan of a commit range that an extension reads for the commands it names
-- **[Agent Workflows](doc/18-agent-workflows.md)** — Extension agent content materialized into `.agents`/`.claude`/`.codex`, the `init`/`install`/`upgrade` lifecycle, ownership and collision rules, and the migration from separately declared artifacts
-- **[Core Workspace Experience](doc/19-core-workspace-experience.md)** — End-to-end discovery, selection, planning, execution, agent access through the CLI, diagnostics, and support/maturity guidance
-- **[Release Rehearsal](doc/20-release-rehearsal.md)** — The read-only rehearsal that records an explicit GO/NO-GO for the intended public release, its plan, and its rollback points
-- **[Compatibility and Migration](doc/21-compatibility-and-migration.md)** — Supported version window per artifact format, what migrates, what is rejected, and the remedy
-- **[Installing the CLI](doc/22-installing-the-cli.md)** — What the public installer trusts and refuses, the platform matrix, every flag, `PATH` behavior, and the release smoke
-- **[Testing at Production Boundaries](doc/23-testing-at-production-boundaries.md)** — Recorded exchanges at the registry and credential boundaries, and how an incident closes with a test that fails on its pre-fix tree
-- **[Workload Qualification](../dev/doc/01-workload-qualification.md)** — `putnami serve` and `qualify`, served by `@putnami/dev`: starting the system, a workload with what it calls (stable proxy URLs, kept databases, waves, typed readiness, orphan reaping), the smoke contract derived from the route inventory, the sha binding, and the fail-closed verdict
-- **[Collaboration Providers](doc/25-collaboration-providers.md)** — Binding task, change-proposal and memory providers in `options.collaboration`, `putnami <contract> <operation>` and the extension host RPC, capability discovery, and the outcomes that keep missing capabilities and uncertain writes explicit
+The user documentation is published with the framework docs, from `tooling/doc`:
+
+- **[Workspace](../doc/01-workspace.md)**: discovery, projects, dependency graph, configuration, version lines
+- **[CLI](../doc/02-cli.md)**: installation, commands, selection, output, sessions, environment variables
+- **[Jobs and caching](../doc/03-jobs-&-caching.md)**: planning, execution, cache keys and stores, remote cache, watch
+- **[Extensions](../doc/04-extensions.md)**: manifests, pipelines, the JSONL event protocol, providers
+- **[Templates](../doc/05-templates.md)**: project and workspace templates
+- **[Error handling](../doc/06-error-handling.md)**: exit codes, diagnostics, failure output
+- **[Releases](../../RELEASE.md)**: cadence, checklist, version lines, provenance and rehearsal
+- **[Workload qualification](../dev/doc/01-workload-qualification.md)**: `putnami serve` and `qualify`, served by `@putnami/dev`
+
+The contracts the CLI implements are specified beside the code that owns them:
+[CLI results and sessions](../../protocols/cli/doc/), [extensions](../../protocols/extension/doc/),
+[cache and provider RPC](../../protocols/cache/README.md),
+[portable runner](../../protocols/runner/README.md) and
+[collaboration](../../protocols/collaboration/README.md). Behavior is held by the
+executable specs in `specs/` and `features/`.
+
+For contributors, `tooling/cli/doc` holds:
+
+- **[Internals](doc/01-internals.md)**: modules, boot sequence, package layout, engine mechanics
+- **[Compatibility and migration](doc/02-compatibility-and-migration.md)**: the supported version window per artifact format and the remedy for each refusal
+- **[Telemetry](doc/cli-telemetry-lia.md)**: the legitimate-interest assessment behind the anonymous usage counts
+- **[Release rehearsal report](doc/reports/release-rehearsal.md)**: the recorded GO/NO-GO verdict for the intended public release
+- **[Design records](doc/adr/)**: one record per one-way door
 
 ## Command Reference
 
@@ -125,6 +120,4 @@ putnami help --man           # the full reference as a man page
 
 `putnami help --markdown` is the complete reference: job commands, every
 structured command with its subcommands and flags, the global flags
-`putnami help` lists, and the aliases of the loaded verb vocabulary. See [Commands](doc/03-commands.md) for the concepts
-around it (how job commands come from extensions, multi-command execution,
-first-use auto-install, user-defined aliases).
+`putnami help` lists, and the aliases of the loaded verb vocabulary. The [CLI page](../doc/02-cli.md) explains the concepts around it.

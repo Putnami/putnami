@@ -197,6 +197,9 @@ Font families: Inter (sans), JetBrains Mono (mono).
 `GlobalStyles` injects CSS variables that components use for colors and spacing. This enables dark mode switching without re-renders:
 
 - `--color-bg`, `--color-surface`, `--color-border`, `--color-text`, etc.
+- Semantic colors `--color-primary|secondary|info|success|warning|error`, and the text on each as `--color-on-<tone>`
+- Tone tints, derived with `color-mix` from the tone and the page's own properties: `--color-<tone>-soft` (a tinted background, from `--color-bg`), `--color-<tone>-line` (a border, from `--color-bg`) and `--color-<tone>-text` (text on the soft background, from `--color-text`). In both default palettes the text tint keeps a 4.5:1 contrast on its soft background
+- `--color-overlay`, the scrim under a modal or a drawer
 - Raw color ramps `--teal-50` … `--teal-900` (and `--neutral-*`, `--red-*`, `--emerald-*`, `--amber-*`, `--sky-*`) — for charts and data viz; prefer the semantic `--color-*` tokens in components
 - `--space-xs` through `--space-3xl`
 - `--radius-sm` through `--radius-xl`
@@ -210,7 +213,19 @@ Font families: Inter (sans), JetBrains Mono (mono).
 - Chart palette `--chart-1` … `--chart-8`, `--chart-pos|neg|grid|axis`
 - Syntax tokens `--tok-keyword|string|number|comment|function|…` for `<pre class="code-block">`
 
-Dark mode overrides (semantic colors and the chart palette) are applied via `html[data-color-mode='dark']`. The raw ramps, terminal palette, type ramp, spacing, motion, and layout tokens are mode-independent.
+Dark mode overrides (semantic colors and the chart palette) are applied via `html[data-color-mode='dark']`. The tone tints are declared on the root element and recompute from whatever the semantic properties resolve to there; `.surface-terminal` derives them again from its own colors. A surface of your own that rebinds `--color-bg` or `--color-text` on a subtree must derive them again in the same rule, for each tone it uses:
+
+```css
+.my-surface {
+  --color-bg: #0f172a;
+  --color-text: #e2e8f0;
+  --color-error-soft: color-mix(in srgb, var(--color-error) 14%, var(--color-bg));
+  --color-error-line: color-mix(in srgb, var(--color-error) 40%, var(--color-bg));
+  --color-error-text: color-mix(in srgb, var(--color-error) 40%, var(--color-text));
+}
+```
+
+**Palettes.** Every component takes its colors from these properties, so an application can restyle all of them by redefining the properties on the root element, where the tints are derived, for example under `html[data-palette='slate']` and `html[data-palette='slate'][data-color-mode='dark']`. A palette may also set a tint such as `--color-error-soft` directly. The raw ramps, terminal palette, type ramp, spacing, motion, and layout tokens are mode-independent.
 
 **Style mode-dependent colors from these properties, never from `theme.colors.*`.** Emotion serialises a styled component's declarations into its class name once, during SSR, where the palette always resolves to light — a baked literal stays light through hydration and every later toggle. A `var(--color-*)` reference is re-resolved by the browser when `data-color-mode` flips. Reading mode-independent values (`theme.space`, `theme.radii`, `theme.typography`, `theme.breakpoints`, and the raw ramps) from the theme is safe.
 
@@ -254,6 +269,10 @@ theme.terminal.prompt; // '#3fb950'
 ### `deepMerge(target, source)`
 
 Deep-merges two objects. Used internally to merge partial themes.
+
+### `getColorStyle(theme, value)`
+
+Resolves a color for a style: a semantic token (`surfaceHover`, `text.secondary`, `primary`, `error.contrastText`, …) becomes its custom property, such as `var(--color-surface-hover)`; any other value resolves as `getColor` does. `Box`'s `bg` and `color` props go through it.
 
 ### `getColor(theme, value)`
 

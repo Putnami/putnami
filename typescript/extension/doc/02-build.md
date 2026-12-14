@@ -171,13 +171,13 @@ run after the edit executes that project's generate once per mode it uses
 tree hits its own entry, and the restore of `.gen/` brings back the evidence
 of that binding. Transpile, types, test and the other dependents keep their
 keys and their hits. A project without feature evidence follows the same
-rule. See [Source-Bound Tasks](../../../tooling/cli/doc/10-caching.md#source-bound-tasks).
+rule. See [Source-bound tasks](../../../tooling/doc/03-jobs-&-caching.md#source-bound-tasks).
 
 `build-generate` also rewrites committed files the binding covers:
 `schema/openapi.json`, `schema/http-routes.json` and `infra/requirements.json`.
 An execution that changes one of them moves its own project's
 binding after the hook wrote the evidence, and the CLI settles that entry
-([caching](../../../tooling/cli/doc/10-caching.md)).
+([caching](../../../tooling/doc/03-jobs-&-caching.md#caching)).
 
 #### Pre-build hook order
 

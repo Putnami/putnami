@@ -2,7 +2,7 @@
 
 ## Decision
 
-Every public format states the versions this build reads, what migrates and what is refused on purpose, once, in [the compatibility guide](../21-compatibility-and-migration.md); `TestCompatibilityBudgetDocumentMatchesTheCode` holds the guide to the code.
+Every public format states the versions this build reads, what migrates and what is refused on purpose, once, in [the compatibility guide](../02-compatibility-and-migration.md); `TestCompatibilityBudgetDocumentMatchesTheCode` holds the guide to the code.
 
 A version increment ships either a MIGRATION, a command that moves a workspace or an artifact onto the new version, or a documented REJECTION that names the remedy; never an adaptation that silently reinterprets an older artifact.
 

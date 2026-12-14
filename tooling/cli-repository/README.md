@@ -133,8 +133,11 @@ tests.
 - `internal/bootstrap.TestPutnamiwStaleness_RebuildsOverStalePin`
 - `internal/bootstrap.TestPutnamiwStaleness_RunsFreshPinAsIs`
 - `internal/bootstrap.TestSeedSourceTreeIsTheSameOnAForeignMachine`
+- `internal/cli.TestCanonicalWorkspaceGuideCoversCatalogAndPolicies`
+- `internal/cli.TestCommandIndexOfTheCommandsPageIsGenerated`
 - `internal/cli.TestCommandTraits_EveryFieldHasANonTestReadSite`
 - `internal/cli.TestDevVersionCommandsMatchTheRecordedCore`
+- `internal/cli.TestFlagTableOfTheCommandsPageIsGenerated`
 - `internal/cli.TestSDDExtensionSpeaksOnlyTheWire`
 - `internal/cli.TestSDDHumanOutputMatchesTheRecordedBuiltIn`
 - `internal/cli.TestSDDSubcommandsMatchTheRecordedBuiltIn`

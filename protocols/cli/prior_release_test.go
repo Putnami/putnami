@@ -2,7 +2,7 @@ package cli
 
 // The machine-result compatibility budget, executable.
 //
-// The budget in tooling/cli/doc/21-compatibility-and-migration.md makes three
+// The budget in tooling/cli/doc/02-compatibility-and-migration.md makes three
 // promises about this contract, and each is a different kind of claim:
 //
 //  1. version 2 is what this build EMITS — every document carries
@@ -148,7 +148,7 @@ func TestRetainedV1SchemaHasNotDriftedSinceItsLastRelease(t *testing.T) {
 			t.Errorf("schemas/result.json no longer matches the schema published at %s.\n"+
 				"The v1 shape is READ-ONLY: documents recorded by pre-removal builds are still on "+
 				"disk, so changing it changes what those documents mean. If the change is "+
-				"deliberate, say so in tooling/cli/doc/21-compatibility-and-migration.md and move "+
+				"deliberate, say so in tooling/cli/doc/02-compatibility-and-migration.md and move "+
 				"the fixture's expectation — not its bytes.", fixture.SourceCommit)
 		}
 	}

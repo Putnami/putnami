@@ -23,7 +23,7 @@
     },
     {
       "id": "onboarding-path",
-      "text": "The canonical guide names every catalog command, and generated context presents project discovery, selection, plan preview and the validation gate as one path."
+      "text": "The published Commands page, tooling/doc/02-cli.md, names every catalog command, and generated context presents project discovery, selection, plan preview and the validation gate as one path."
     },
     {
       "id": "generated-agent-guidance",

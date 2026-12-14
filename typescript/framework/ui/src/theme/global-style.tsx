@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import { createTheme } from './default';
 import { useTheme } from './hook';
 import type { ColorPalette, Theme } from './theme';
+import { toneColorVars } from './tones';
 
 const SCALE_STEPS = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900] as const;
 
@@ -33,10 +34,15 @@ export function semanticColorVars(colors: Theme['colors']): string {
     --color-primary-dark: ${colors.primary.dark};
     --color-on-primary: ${colors.primary.contrastText};
     --color-secondary: ${colors.secondary.main};
+    --color-on-secondary: ${colors.secondary.contrastText};
     --color-error: ${colors.error.main};
+    --color-on-error: ${colors.error.contrastText};
     --color-success: ${colors.success.main};
+    --color-on-success: ${colors.success.contrastText};
     --color-warning: ${colors.warning.main};
+    --color-on-warning: ${colors.warning.contrastText};
     --color-info: ${colors.info.main};
+    --color-on-info: ${colors.info.contrastText};
     --color-info-dark: ${colors.info.dark};`;
 }
 
@@ -72,6 +78,9 @@ export function GlobalStyles({
           color-scheme: light;
 
           ${semanticColorVars(lightColors)}
+          ${toneColorVars()}
+          /* The scrim under a modal surface, such as a modal or a drawer. */
+          --color-overlay: rgba(0, 0, 0, 0.5);
 
           /* Raw color ramps (50–900) — mode-independent, for charts / data viz */
           ${scaleVars('teal', lightColors.primary)}
@@ -284,6 +293,8 @@ export function GlobalStyles({
           --color-text: var(--term-fg);
           --color-text-muted: var(--term-fg-muted);
           --color-text-dim: var(--term-fg-muted);
+          /* The tints read the properties above, so they are derived again here. */
+          ${toneColorVars()}
 
           background: linear-gradient(135deg, var(--term-bg), var(--term-bg-2));
           color: var(--color-text);

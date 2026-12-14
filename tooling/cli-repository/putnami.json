@@ -33,6 +33,7 @@
       "filePatterns": [
         "README.md",
         "git:../cli/**",
+        "../doc/02-cli.md",
         "../../protocols/runtime/fixtures/**",
         "../../**/putnami.json",
         "../*/putnami.json",

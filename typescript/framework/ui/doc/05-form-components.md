@@ -41,7 +41,22 @@ Also inherits `BoxProps`. Supports `ref` forwarding.
 - **solid**: Filled background, contrast text, darkens on hover
 - **outline**: Transparent background, colored border, light fill on hover
 - **ghost**: No border, transparent background, light fill on hover
-- **link**: No padding/height, underline on hover
+- **link**: No padding/height, underlined at rest (its tint alone would not set it apart from the surrounding text), a thicker underline on hover
+
+Colors come from the theme's custom properties: `solid` fills with the scheme's color and its `--color-on-<scheme>` text, `outline` and `ghost` use `--color-<scheme>-text` and fill with `--color-<scheme>-soft` on hover. Size, variant and scheme are `data-size`, `data-variant` and `data-tone` attributes on one static class.
+
+## ButtonLink
+
+A link with the look of a button, for an action that navigates. It renders an anchor through the framework router (`Link` of `@putnami/web`), so it works from server markup without a script.
+
+```typescript nocheck
+import { ButtonLink } from '@putnami/ui';
+
+<ButtonLink to="/deployments/new">New deployment</ButtonLink>
+<ButtonLink to="/docs" variant="outline" rightIcon={<ArrowIcon />}>Read the docs</ButtonLink>
+```
+
+It takes the router link's props (`to`, `prefetch`, …) and `variant`, `size`, `colorScheme`, `fullWidth`, `leftIcon` and `rightIcon` as `Button` does, and forwards its `ref` to the anchor. A navigation has no loading or disabled state: render a `Button` for an action that can be one.
 
 ## Input
 

@@ -50,8 +50,8 @@ type BuildAssetCopy = {
 /**
  * Copy the assets declared in putnami.json `options.generate.assets`. The older
  * keys (`options["@putnami/application:generate"].assets`, package.json
- * `putnami.application.assets` / `putnami.build.assets`) are read after it, as
- * recorded in the compatibility table of tooling/cli/doc/21-compatibility-and-migration.md.
+ * `putnami.application.assets` / `putnami.build.assets`) are read after it, for
+ * workspaces that still declare them; no owned project writes them.
  */
 function copyPackageAssets(projectPath: string): Record<string, string> {
   const projectConfig = readProjectConfigFile(projectPath);

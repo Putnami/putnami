@@ -326,8 +326,8 @@ stream.
 
 Each provider message has strict parse + validate + normalize and a conformance
 fixture corpus, exactly like the HTTP messages. The CLI session harness that
-drives this RPC is `internal/cacheprovider`; the full design is in the CLI docs
-(`tooling/cli/doc/16-cache-provider-rpc.md`).
+drives this RPC is `internal/cacheprovider`; what a user sees of the remote
+cache is in [Jobs & caching](../../tooling/doc/03-jobs-&-caching.md#remote-cache).
 
 ## Materialization modes
 
@@ -339,7 +339,7 @@ drives this RPC is `internal/cacheprovider`; the full design is in the CLI docs
 
 The table states each mode's intent. The CLI still downloads a hit's files in
 `minimal` and `toplevel` when a job of the run reads them; its exact rule is in
-`tooling/cli/doc/10-caching.md`.
+[Jobs & caching](../../tooling/doc/03-jobs-&-caching.md#remote-cache).
 
 ## Remote eligibility policy
 

@@ -4,7 +4,7 @@ Each `.http` file is one response from the production Put registry, written by
 `curl -si --http1.1` and served back by `go.putnami.dev/sdk/extension/recorded`.
 Tests at the registry boundary answer with these bytes. They do not author a
 status and a body of their own. See
-[`doc/23-testing-at-production-boundaries.md`](../../../doc/23-testing-at-production-boundaries.md).
+[`tooling/extension-sdk/recorded`](../../../../extension-sdk/recorded).
 
 | File | Request | Recorded |
 | --- | --- | --- |

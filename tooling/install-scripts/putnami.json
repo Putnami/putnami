@@ -21,8 +21,9 @@
       "coverage-threshold": 0,
       "filePatterns": [
         "../cli/scripts/**",
-        "../cli/doc/14-version-management.md",
-        "../cli/doc/22-installing-the-cli.md",
+        "../doc/02-cli.md",
+        "../../sites/putnami.dev/doc/01-getting-started/index.md",
+        "../../sites/putnami.dev/doc/03-how-to/10-upgrade-putnami.md",
         "../cli/internal/commands/versioncmd/version_switch.go",
         "../extension-sdk/filelock/filelock_windows.go",
         "../../sites/putnami.dev/putnami.json"

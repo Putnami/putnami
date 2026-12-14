@@ -140,9 +140,34 @@ comment; a count that rises is first a regression to look at. The engine
 cost test is the exception: its allocations per task fail beyond their
 margin either way, so a change that lowers them lowers their baseline. A count is
 lowered by having the engine read once per run
-what jobs or plans read again, and hand it to them. The [profiling guide](tooling/cli/doc/12-profiling-and-telemetry.md#orchestration-counts)
+what jobs or plans read again, and hand it to them. The package comment of [`tooling/cli/internal/cli/e2e/orchestration`](tooling/cli/internal/cli/e2e/orchestration/main_test.go)
 says what each count is and how it is lowered. Wall times are not tested here;
 they are read from the tooling bench.
+
+#### Testing at production boundaries
+
+A production boundary is a place where the CLI meets something it does not
+build: the Put registry over HTTP, a credential command, the environment a
+hosted run exports to every job, the session a hosted run starts. A test at
+one answers with a recorded exchange, not one its author wrote, because an
+authored fixture answers the way its author believes the other side answers.
+Record and replay with `tooling/extension-sdk/recorded`, whose package
+documentation says how.
+
+An incident that reached `main` or production closes with a test that replays
+it and fails on the tree before the fix:
+
+1. Put the test in the package that owns the broken behavior, and name it and
+   its file after the behavior, not after an issue or a pull request.
+2. Replay what production did: the recorded response, the recorded command
+   output, the environment the host exported, or the session shape the host
+   ran. When the host's environment caused the incident, re-run the test
+   binary (`os.Args[0]`) with that environment and one existing test
+   selected.
+3. State in the test's comment the contract it holds, not its history.
+4. Run it once on the parent of the fix, where it must fail, then on the fixed
+   tree, where it must pass. Do this by hand in a detached worktree, not in
+   CI.
 
 ### 4. Commit and Open a PR
 
@@ -290,7 +315,7 @@ packaged, published, or released by that run. Preview the exact DAG with
 Beside it, [`.github/workflows/contributor-ci.yml`](.github/workflows/contributor-ci.yml)
 runs the documented contributor path every night on `main`, on demand
 (`workflow_dispatch`), and before every release
-([RELEASING.md](RELEASING.md#release-checklist)), on a GitHub-hosted runner
+([RELEASE.md](RELEASE.md#release-checklist)), on a GitHub-hosted runner
 that reads no secret and empties every Putnami credential variable before
 starting. It complements Putnami CI — the merge decision rests on Putnami CI;
 a red Contributor CI (without credentials) run means the credential-free path
@@ -505,7 +530,7 @@ This project follows a [Code of Conduct](CODE_OF_CONDUCT.md). By participating, 
 ## Governance
 
 [GOVERNANCE.md](GOVERNANCE.md) records who approves what, and how a rule gets
-waived when a change cannot satisfy it. [RELEASING.md](RELEASING.md) records the
+waived when a change cannot satisfy it. [RELEASE.md](RELEASE.md) records the
 release cadence, the release checklist, and who can roll a release back. Read
 them before proposing a change to a public promise: a support status, a version
 window, or the license.

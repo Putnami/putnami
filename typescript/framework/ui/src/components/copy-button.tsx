@@ -3,8 +3,6 @@
 import { useState } from 'react';
 import { styled } from '../emotion';
 import { Box } from '../layout';
-import { useTheme } from '../theme';
-import type { Theme } from '../theme/theme';
 
 /** Props for the CopyButton component, a button that copies text to the clipboard with visual feedback. */
 export interface CopyButtonProps {
@@ -27,7 +25,6 @@ type CopyState = 'idle' | 'copied' | 'error';
 /** Renders a button that copies the given text to the clipboard and shows a success or error icon. */
 export function CopyButton({ text, className = '' }: CopyButtonProps) {
   const [state, setState] = useState<CopyState>('idle');
-  const theme = useTheme<Theme>();
 
   const handleCopy = async () => {
     try {
@@ -69,7 +66,7 @@ export function CopyButton({ text, className = '' }: CopyButtonProps) {
           height='18px'
           viewBox='0 0 24 24'
           fill='none'
-          style={{ stroke: 'currentColor', strokeWidth: '2', color: theme.colors.success.main }}
+          style={{ stroke: 'currentColor', strokeWidth: '2', color: 'var(--color-success)' }}
         >
           <title>Copied</title>
           <polyline points='20 6 9 17 4 12' />
@@ -81,7 +78,7 @@ export function CopyButton({ text, className = '' }: CopyButtonProps) {
           height='18px'
           viewBox='0 0 24 24'
           fill='none'
-          style={{ stroke: 'currentColor', strokeWidth: '2', color: theme.colors.error.main }}
+          style={{ stroke: 'currentColor', strokeWidth: '2', color: 'var(--color-error)' }}
         >
           <title>Failed to copy</title>
           <circle cx='12' cy='12' r='10' />

@@ -553,7 +553,7 @@ literal `path` that the task owns, except an `optionalEmpty` one under the
 `project` or `workspace` root that does not set `emptied`. A restore of an
 entry that recorded an emptied `optionalEmpty` output empty also empties it.
 A task keeps no state there that must outlive a run. See
-[task-owned entries](../../../tooling/cli/doc/10-caching.md#task-owned-entries-declared-outputs).
+[declared outputs](../../../tooling/doc/03-jobs-&-caching.md#declared-outputs).
 
 An `optionalEmpty` output under the `project` or `workspace` root can hold a
 file no task writes, such as a committed configuration, so the engine leaves it

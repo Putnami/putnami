@@ -9,7 +9,7 @@ in the [First Public-Release Contract](../../README.md#first-public-release-cont
 Where this catalog sits in the per-format compatibility budget — exact-match
 only, no read window, no migration, because the file is authored rather than
 generated — is stated in
-[Compatibility and Migration](../../tooling/cli/doc/21-compatibility-and-migration.md).
+[Compatibility and Migration](../../tooling/cli/doc/02-compatibility-and-migration.md).
 
 ## Vocabulary
 
@@ -139,7 +139,7 @@ pre-1.0 minor may still carry a documented migration.
 |---|---|---|
 | `experimental` | Exist, and be off by default — `default: false`, which `ValidateCatalog` enforces rather than trusting the author to remember | Nothing. No compatibility promise, no parity promise, no support |
 | `preview` | Be documented, run under the repository gate, and carry a written statement of what may still change | Keeping it usable, and saying what changed when it changes |
-| `stable` | Do all of the above on every platform in the release contract's matrix, and — when it has a wire format a user can hold on disk — carry an entry in the [compatibility budget](../../tooling/cli/doc/21-compatibility-and-migration.md) | The normal public support commitment |
+| `stable` | Do all of the above on every platform in the release contract's matrix, and — when it has a wire format a user can hold on disk — carry an entry in the [compatibility budget](../../tooling/cli/doc/02-compatibility-and-migration.md) | The normal public support commitment |
 
 ### Promotion
 

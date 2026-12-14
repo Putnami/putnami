@@ -81,7 +81,11 @@
             "kind": "acceptance",
             "checks": [
               "a-semantic-color-token-resolves-through-the-theme",
+              "a-surface-that-rebinds-the-page-colors-rebinds-the-tints",
               "both-palettes-emit-custom-color-variables",
+              "every-component-renders-the-same-markup-in-both-modes",
+              "no-component-emits-a-color-literal",
+              "status-tints-derive-from-the-status-and-background-variables",
               "the-dark-palette-resolves-its-own-colors",
               "the-resolved-mode-is-applied-to-html-as-attribute-and-color-scheme"
             ]
@@ -122,6 +126,23 @@
               "structural-and-semantic-markup-is-preserved",
               "style-elements-are-removed-with-their-contents",
               "whitespace-obfuscated-schemes-are-defeated"
+            ]
+          }
+        },
+        {
+          "id": "script-free-rendering",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-link-button-renders-an-anchor",
+              "a-skeleton-is-hidden-from-assistive-technology",
+              "alert-actions-render-inside-the-alert",
+              "an-empty-state-renders-its-content-and-actions-without-a-script",
+              "skeleton-motion-stops-under-reduced-motion",
+              "table-parts-forward-dom-attributes",
+              "visually-hidden-text-stays-in-the-accessibility-tree"
             ]
           }
         },

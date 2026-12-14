@@ -23,7 +23,7 @@
 // invocation id, pid, provider, action digest, creation time — and none of them
 // can carry a credential. That is deliberate. A lease is copied onto external
 // resources as a label so a provider can find its own orphans, and a label is a
-// surface a secret may never reach (doc/07-lifecycles.md).
+// surface a secret may never reach (protocols/extension/doc/07-lifecycles.md).
 package store
 
 import (
