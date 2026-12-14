@@ -32,7 +32,7 @@ SDD is an optional part of the Putnami DX, and it was compiled into the CLI. As
 an extension it costs nothing in a workspace that does not use it, its
 validation joins the job DAG the standard way — manifest-declared tasks, no
 planner special case — and its semantics stay where they belong, in
-`protocols/architecture` and `protocols/spec`.
+`protocols/architecture` and `protocols/features`.
 
 ## Layout
 
@@ -402,8 +402,8 @@ held or re-decided. The wire and the check semantics live in
 
 ### The recipe gate
 
-`recipes-validate` reads every committed `typescript/samples/recipes.json`,
-`go/samples/recipes.json` and `python/samples/recipes.json`. Each recipe maps
+`recipes-validate` reads the `recipes.json` committed under `typescript/samples`,
+`go/samples` or `python/samples`, when there is one. Each recipe maps
 one intention to the sample that demonstrates it, the framework primitives it
 uses, the hand-rolled shapes it replaces, and the version it was recorded at.
 A recipe whose `sample` is not a directory in this worktree fails with
