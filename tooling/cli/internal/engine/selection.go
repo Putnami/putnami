@@ -46,6 +46,9 @@ type autoProjectSelectionNote struct {
 // req.Global, so a caller outside Engine.Run would be resolving selection for a
 // run that never happens — the state the run markers and planning read.
 func selectProjects(req *Request, ws *workspace.Workspace, extensions ...*extension.ExtensionDescription) ([]*workspace.Project, int) {
+	if req.stageOut == nil {
+		req.stageOut = os.Stderr
+	}
 	// The executing side of a frozen portable request plans the frozen
 	// selection: no smart default, no impact analysis, no marker lookup can
 	// widen or narrow it. A version 2 request reaches the ordinary stage below
@@ -134,7 +137,7 @@ func selectProjects(req *Request, ws *workspace.Workspace, extensions ...*extens
 			// Fallback to all — FilterProjects below uses ws.Projects. A
 			// worker that holds the run prints the explanation again when it
 			// answers a later identical run without selecting (Request.hold).
-			iox.Fprintf(req.hold.notices(os.Stderr, true), impactedFallbackExplanation, err)
+			iox.Fprintf(req.hold.notices(req.stageOut, true), impactedFallbackExplanation, err)
 			req.selectionEvidence.diagnostics = append(req.selectionEvidence.diagnostics, strings.TrimSpace(fmt.Sprintf(impactedFallbackExplanation, err)))
 			req.Global.Projects = "*"
 			// The wire block reports what RAN, not what was asked for. This
@@ -284,12 +287,12 @@ func selectProjects(req *Request, ws *workspace.Workspace, extensions ...*extens
 		// empty stderr and no envelope, and could not tell an empty selection
 		// from a crash. A failure names its cause on stderr in every
 		// output format — the channel every other engine failure already uses.
-		iox.Fprintf(os.Stderr, "putnami: no project matched %s; the workspace resolved %d project(s)\n",
+		iox.Fprintf(req.stageOut, "putnami: no project matched %s; the workspace resolved %d project(s)\n",
 			DescribeProjectSelection(req.Global), len(ws.Projects))
 		// A workspace that holds no project yet is where a bare `putnami init`
 		// leaves a new user: name the command that adds the first one.
 		if len(ws.Projects) == 0 {
-			iox.Fprintln(os.Stderr, "putnami: this workspace holds no project yet; add one with putnami projects create <name> --template <template>; putnami init --help names the templates of each language")
+			iox.Fprintln(req.stageOut, "putnami: this workspace holds no project yet; add one with putnami projects create <name> --template <template>; putnami init --help names the templates of each language")
 		}
 		return nil, ExitUsage
 	}
@@ -342,17 +345,20 @@ func resolveReleaseSetSelections(
 	ws *workspace.Workspace,
 	extensions ...*extension.ExtensionDescription,
 ) (publication.ReleaseSetOptions, *publication.ReleaseSetVerification, selectionEvidence, int) {
+	if req != nil && req.stageOut == nil {
+		req.stageOut = os.Stderr
+	}
 	// The release-set mode is what decides whether there are two selections at
 	// all, so it is resolved here rather than beside the caller: a channel a
 	// repository protects, or a tag this run cannot attribute to one line, is
 	// refused before any selection resolves.
 	options, err := buildReleaseSetOptions(req, ws, extensions...)
 	if err != nil {
-		iox.Fprintf(os.Stderr, "putnami: %v\n", err)
+		iox.Fprintf(req.stageOut, "putnami: %v\n", err)
 		return options, nil, selectionEvidence{}, protocolcli.ExitCodeForError(err)
 	}
 	if notice := publication.ReleaseSetReuseNotice(options); notice != "" {
-		iox.Fprintf(os.Stderr, "putnami: %s\n", notice)
+		iox.Fprintf(req.stageOut, "putnami: %s\n", notice)
 	}
 	if req == nil || !publication.ReleaseSetPlansEveryProject(options) {
 		return options, nil, selectionEvidence{}, ExitSuccess
@@ -464,7 +470,7 @@ func resolveNoCacheProjects(req *Request, ws *workspace.Workspace) int {
 		ScopeIndex:   ws.ScopeIndex,
 	})
 	if len(scoped) == 0 {
-		iox.Fprintf(os.Stderr,
+		iox.Fprintf(req.stageOut,
 			"putnami: no project matched --no-cache-projects %q; the workspace resolved %d project(s)\n",
 			selector, len(ws.Projects))
 		return ExitUsage
@@ -484,11 +490,11 @@ func resolveNoCacheProjects(req *Request, ws *workspace.Workspace) int {
 // repository it does under --impacted-strict only.
 func impactedFailureEndsRun(req *Request, wsRoot string, err error) bool {
 	if unmanaged := gitread.Unmanaged(wsRoot); unmanaged != nil {
-		iox.Fprintf(os.Stderr, "putnami: --impacted needs git history: %v\n", unmanaged)
+		iox.Fprintf(req.stageOut, "putnami: --impacted needs git history: %v\n", unmanaged)
 		return true
 	}
 	if req.Global.ImpactedStrict {
-		iox.Fprintf(os.Stderr, "putnami: --impacted failed: %v\n", err)
+		iox.Fprintf(req.stageOut, "putnami: --impacted failed: %v\n", err)
 		return true
 	}
 	return false
@@ -505,6 +511,9 @@ func impactedFailureEndsRun(req *Request, wsRoot string, err error) bool {
 // baseline alone is an impacted publish, and its deploy must not fall back to
 // every project on a ref git cannot resolve.
 func applyStandaloneBaseline(req *Request, ws *workspace.Workspace) int {
+	if req.stageOut == nil {
+		req.stageOut = os.Stderr
+	}
 	if req.Portable.frozen() || req.Global.Impacted || req.Global.All ||
 		strings.TrimSpace(req.Global.Projects) != "" ||
 		strings.TrimSpace(req.Global.Baseline) == "" {
@@ -513,7 +522,7 @@ func applyStandaloneBaseline(req *Request, ws *workspace.Workspace) int {
 	// Refused here rather than by --impacted's own check, so the one-line
 	// refusal names the flag the caller typed.
 	if unmanaged := gitread.Unmanaged(ws.Root); unmanaged != nil {
-		iox.Fprintf(os.Stderr, "putnami: --baseline needs git history: %v\n", unmanaged)
+		iox.Fprintf(req.stageOut, "putnami: --baseline needs git history: %v\n", unmanaged)
 		return ExitError
 	}
 	req.Global.Impacted = true
@@ -533,7 +542,7 @@ func applyBareProjectSelection(req *Request, ws *workspace.Workspace, extensions
 		sha, err := sessStore.LastBuildSHA(branch, commands, commandParams)
 		if err != nil {
 			if req.Global.Debug {
-				iox.Fprintf(os.Stderr, "[debug] last build state ignored: %v\n", err)
+				iox.Fprintf(req.stageOut, "[debug] last build state ignored: %v\n", err)
 			}
 			return "", nil
 		}
@@ -573,14 +582,14 @@ func applyBareProjectSelection(req *Request, ws *workspace.Workspace, extensions
 		}
 		if !git.CommitReachableFromHead(ws.Root, remoteSHA) {
 			if req.Global.Debug {
-				iox.Fprintf(os.Stderr, "[debug] remote run marker ignored: sha %q is not reachable from HEAD in this checkout\n", remoteSHA)
+				iox.Fprintf(req.stageOut, "[debug] remote run marker ignored: sha %q is not reachable from HEAD in this checkout\n", remoteSHA)
 			}
 			return "", nil
 		}
 		return remoteSHA, nil
 	})
 	if err != nil {
-		iox.Fprintf(os.Stderr, "putnami: resolve default project selection: %v\n", err)
+		iox.Fprintf(req.stageOut, "putnami: resolve default project selection: %v\n", err)
 		return autoProjectSelectionNote{}, ExitError
 	}
 
@@ -603,7 +612,7 @@ func applyBareProjectSelection(req *Request, ws *workspace.Workspace, extensions
 		req.Global.Baseline = selection.Baseline
 		req.Global.AutoSelected = true
 	default:
-		iox.Fprintf(os.Stderr, "putnami: unknown default project selection mode %q\n", selection.Mode)
+		iox.Fprintf(req.stageOut, "putnami: unknown default project selection mode %q\n", selection.Mode)
 		return autoProjectSelectionNote{}, ExitError
 	}
 	return note, ExitSuccess

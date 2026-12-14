@@ -68,6 +68,28 @@ var releaseSetInternalExtension = &extension.ExtensionDescription{
 	Name: "@putnami/cli", Version: "internal",
 }
 
+// ReleaseSetCoordinatorJob returns a new node of the release-set coordinator,
+// publish~release-set of the internal project putnami, with no selection and
+// no dependency. Its project ID names no workspace project, whose IDs start
+// with "/". A run that stops while it prepares the release set reports its
+// failure under this identity.
+func ReleaseSetCoordinatorJob() *jobmodel.ScheduledJob {
+	return &jobmodel.ScheduledJob{
+		Project:   releaseSetInternalProject,
+		Extension: releaseSetInternalExtension,
+		JobDef: &extension.JobDefinition{
+			ExtensionName: releaseSetInternalExtension.Name,
+			Name:          "publish~release-set",
+			CommandName:   "publish",
+			Kind:          "release-set",
+			Cache:         false,
+			Traits: extension.CommandTraits{
+				SideEffects: extension.SideEffectsCloud,
+			},
+		},
+	}
+}
+
 var sourceRevisionPattern = regexp.MustCompile(`^[0-9a-f]{40}$`)
 
 // releaseSetProvider is the provider seam: one resolve that answers every
@@ -1168,22 +1190,8 @@ func (run *ReleaseSetRun) attachDeployBarrier(planned []*jobmodel.ScheduledJob) 
 	for _, id := range selectedIDs {
 		selected = append(selected, selectedByID[id])
 	}
-	barrier := &jobmodel.ScheduledJob{
-		Project:          releaseSetInternalProject,
-		Extension:        releaseSetInternalExtension,
-		SelectedProjects: selected,
-		DependsOn:        publishKeys,
-		JobDef: &extension.JobDefinition{
-			ExtensionName: releaseSetInternalExtension.Name,
-			Name:          "publish~release-set",
-			CommandName:   "publish",
-			Kind:          "release-set",
-			Cache:         false,
-			Traits: extension.CommandTraits{
-				SideEffects: extension.SideEffectsCloud,
-			},
-		},
-	}
+	barrier := ReleaseSetCoordinatorJob()
+	barrier.SelectedProjects, barrier.DependsOn = selected, publishKeys
 	if barrier.Key() != releaseSetResultKey {
 		return nil, nil, fmt.Errorf("release-set coordinator identity = %q, want %q", barrier.Key(), releaseSetResultKey)
 	}

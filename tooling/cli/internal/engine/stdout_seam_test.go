@@ -230,6 +230,7 @@ func noticeFixtureWorkspace(t *testing.T) string {
 // selectAndPlan drives the two pre-execution stages that print on the human
 // stream, without constructing a scheduler.
 func selectAndPlan(req *Request) int {
+	req.stageOut = os.Stderr
 	ws, err := workspace.Load(req.WorkspaceRoot)
 	if err != nil {
 		return ExitError

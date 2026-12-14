@@ -1,0 +1,17 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-spec.json",
+  "protocolVersion": 1,
+  "feature": "cli/early-exit-session",
+  "outcomes": [
+    "A run that stops after it loaded the workspace and before its tasks execute still records and reports a session that names why it stopped, when a session reporter or machine output reads it"
+  ],
+  "nonGoals": [
+    "A run that stops before the workspace loads: no session store or reporter is known yet"
+  ],
+  "requirements": [
+    {
+      "id": "a-run-that-stops-before-its-session-reports-it",
+      "text": "A stop of release-set preparation reports a failed publish~release-set; any other stop before execution reports a failed <command>~plan of kind plan, carrying the stderr message, with no cache entry and the exit code unchanged; without a reporter or machine output nothing changes."
+    }
+  ]
+}

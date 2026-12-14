@@ -55,6 +55,9 @@ func buildPlan(
 	extensions []*extension.ExtensionDescription,
 	discovered *internalextension.DiscoveryResult,
 ) ([]*scheduler.ScheduledJob, int) {
+	if req.stageOut == nil {
+		req.stageOut = os.Stderr
+	}
 	loaded, skipped := extensions, []extension.SkippedExtension(nil)
 	if discovered != nil {
 		loaded, skipped = discovered.Extensions, discovered.Skipped
@@ -75,7 +78,7 @@ func buildPlan(
 	contractErrors := extension.ValidateContracts(extensions)
 	if len(contractErrors) > 0 {
 		for _, ce := range contractErrors {
-			iox.Fprintf(os.Stderr, "putnami: contract error: %s\n", ce.Error())
+			iox.Fprintf(req.stageOut, "putnami: contract error: %s\n", ce.Error())
 		}
 		// Reported but never fatal for a lifecycle run: `putnami install` /
 		// `putnami upgrade` are how an incompatible extension gets replaced, so
@@ -86,16 +89,16 @@ func buildPlan(
 	}
 
 	if req.Global.Debug {
-		iox.Fprintf(os.Stderr, "[debug] selected projects: %d, commands: %v\n", len(selectedProjects), req.Commands)
+		iox.Fprintf(req.stageOut, "[debug] selected projects: %d, commands: %v\n", len(selectedProjects), req.Commands)
 		for _, p := range selectedProjects {
-			iox.Fprintf(os.Stderr, "[debug]   project: %s (path: %s, tags: %v)\n", p.Name, p.Path, p.Tags)
+			iox.Fprintf(req.stageOut, "[debug]   project: %s (path: %s, tags: %v)\n", p.Name, p.Path, p.Tags)
 		}
 		jobMap := extension.BuildJobMap(extensions)
 		for _, cmd := range req.Commands {
 			defs := jobMap[cmd]
-			iox.Fprintf(os.Stderr, "[debug] jobMap[%s]: %d definitions\n", cmd, len(defs))
+			iox.Fprintf(req.stageOut, "[debug] jobMap[%s]: %d definitions\n", cmd, len(defs))
 			for _, d := range defs {
-				iox.Fprintf(os.Stderr, "[debug]   from ext: %s, activation: %v, channel: %s\n", d.ExtensionName, d.ActivationFiles, d.Channel)
+				iox.Fprintf(req.stageOut, "[debug]   from ext: %s, activation: %v, channel: %s\n", d.ExtensionName, d.ActivationFiles, d.Channel)
 			}
 		}
 	}
@@ -105,7 +108,7 @@ func buildPlan(
 	// executing side of a frozen request alike (selectFrozenProjects).
 	planned, err := planRun(req, ws, selectedProjects, extensions, disabledJobs, disabledExts)
 	if err != nil {
-		iox.Fprintf(os.Stderr, "putnami: plan: %v\n", err)
+		iox.Fprintf(req.stageOut, "putnami: plan: %v\n", err)
 		return nil, ExitError
 	}
 	// The plan's step activation answers are kept with their witnesses for
@@ -128,7 +131,7 @@ func buildPlan(
 		planner.InactiveChannels(ws, req.Commands, selectedProjects, extensions, req.CommandParams, disabledJobs, disabledExts),
 		req.selectionEvidence.namedProjects)
 	for _, refusal := range refusals {
-		iox.Fprintf(os.Stderr, "putnami: %s\n", refusal)
+		iox.Fprintf(req.stageOut, "putnami: %s\n", refusal)
 	}
 	if len(refusals) > 0 {
 		return nil, ExitUsage
@@ -164,7 +167,7 @@ func buildPlan(
 		// even under --impacted, which returns success — so CI reads green on a
 		// workspace that never actually ran lint/test/build.
 		if missing := missingExtensions(); len(missing) > 0 {
-			reportMissingExtensions(missing, skipped, "")
+			reportMissingExtensions(req.stageOut, missing, skipped, "")
 			return nil, ExitError
 		}
 		// A release set that builds no member is released by the finalizer
@@ -190,7 +193,7 @@ func buildPlan(
 		// The counts are what separate the two ways to plan nothing —
 		// no extension served the command, or none of the selected projects
 		// activated a job — which a caller cannot tell from exit 2 alone.
-		iox.Fprintf(os.Stderr,
+		iox.Fprintf(req.stageOut,
 			"putnami: no job matched command(s) %s over %d selected project(s) (%s) from %d loaded extension(s)\n",
 			strings.Join(req.Commands, ","), len(selectedProjects),
 			summarizeProjectIDs(selectedProjects), len(extensions))
@@ -201,7 +204,7 @@ func buildPlan(
 			if len(unused.Projects) > 1 {
 				subject, verb, owner = "projects", "do", "their"
 			}
-			iox.Fprintf(os.Stderr, "putnami: %s serves %s and the %s %s %s not use it: add %q to \"extensions\" in %s putnami.json\n",
+			iox.Fprintf(req.stageOut, "putnami: %s serves %s and the %s %s %s not use it: add %q to \"extensions\" in %s putnami.json\n",
 				unused.Name, strings.Join(unused.Commands, ","), subject, summarizeProjectIDs(unused.Projects), verb, unused.Name, owner)
 		}
 		return nil, ExitUsage
@@ -217,7 +220,7 @@ func buildPlan(
 	// legitimate no-op and does not trip this.
 	if missing := missingExtensions(); len(missing) > 0 {
 		if starved := selectedCommandsWithoutJobs(req.Commands, planned, extensions); len(starved) > 0 {
-			reportMissingExtensions(missing, skipped,
+			reportMissingExtensions(req.stageOut, missing, skipped,
 				"selected command(s) produced no jobs because their extension failed to load: "+strings.Join(starved, ", "))
 			return nil, ExitError
 		}
@@ -228,7 +231,7 @@ func buildPlan(
 	// exists would sit in the pending queue forever, so it is refused HERE, with
 	// the resource and both amounts named, rather than at admission time.
 	if err := scheduler.ValidateResourceBudgets(planned, req.Global.ResourceBudgets); err != nil {
-		iox.Fprintf(os.Stderr, "putnami: %v\n", err)
+		iox.Fprintf(req.stageOut, "putnami: %v\n", err)
 		return nil, ExitUsage
 	}
 
@@ -236,7 +239,7 @@ func buildPlan(
 	// unresolved. A planned job that requires one fails the run here, before
 	// any job runs or is keyed, and a run that planned none goes on.
 	if err := scheduler.RequirePlannedRuntimeToolchains(ws, planned); err != nil {
-		iox.Fprintf(os.Stderr, "putnami: synchronize extension runtimes: %v\n", err)
+		iox.Fprintf(req.stageOut, "putnami: synchronize extension runtimes: %v\n", err)
 		return nil, ExitError
 	}
 
@@ -275,7 +278,7 @@ func dedupePlanByExtension(planned []*scheduler.ScheduledJob) []*scheduler.Sched
 	return deduped
 }
 
-// reportMissingExtensions writes the missing-extension guard's message, naming
+// reportMissingExtensions writes to out the missing-extension guard's message, naming
 // each missing extension's ROOT CAUSE when discovery recorded one.
 //
 // The distinction matters since the require-v3 flip:
@@ -289,7 +292,7 @@ func dedupePlanByExtension(planned []*scheduler.ScheduledJob) []*scheduler.Sched
 // still genuinely absent, so the install hint is printed for exactly those.
 //
 // detail, when non-empty, is the guard-specific line printed before the causes.
-func reportMissingExtensions(missing []string, skipped []extension.SkippedExtension, detail string) {
+func reportMissingExtensions(out io.Writer, missing []string, skipped []extension.SkippedExtension, detail string) {
 	reasons := make([]error, len(missing))
 	explained := 0
 	for i, name := range missing {
@@ -307,17 +310,17 @@ func reportMissingExtensions(missing []string, skipped []extension.SkippedExtens
 	if explained == len(missing) {
 		headline = "required extensions did not load"
 	}
-	iox.Fprintf(os.Stderr, "putnami: %s: %s\n", headline, strings.Join(missing, ", "))
+	iox.Fprintf(out, "putnami: %s: %s\n", headline, strings.Join(missing, ", "))
 	if detail != "" {
-		iox.Fprintf(os.Stderr, "  %s\n", detail)
+		iox.Fprintf(out, "  %s\n", detail)
 	}
 	for i, name := range missing {
 		if reasons[i] != nil {
-			iox.Fprintf(os.Stderr, "  %s was found but not loaded: %v\n", name, reasons[i])
+			iox.Fprintf(out, "  %s was found but not loaded: %v\n", name, reasons[i])
 		}
 	}
 	if explained < len(missing) {
-		iox.Fprintln(os.Stderr, "  run `putnami install` and resolve any integrity/lock errors above before retrying")
+		iox.Fprintln(out, "  run `putnami install` and resolve any integrity/lock errors above before retrying")
 	}
 }
 

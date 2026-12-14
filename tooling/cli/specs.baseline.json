@@ -117,6 +117,7 @@
     "cli/diagnostics-results#session-summary-view",
     "cli/diagnostics-results#task-input-digest",
     "cli/diagnostics-results#terminal-outcome",
+    "cli/early-exit-session#a-run-that-stops-before-its-session-reports-it",
     "cli/engine-provenance#build-only-engine",
     "cli/engine-provenance#build-toolchain-stays-in-the-build",
     "cli/engine-provenance#content-keyed-source-build",
