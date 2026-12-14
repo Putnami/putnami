@@ -34,6 +34,36 @@ func holdRunOf(t *testing.T, w *Watcher, root string, req request, plans []any, 
 	return held
 }
 
+// TestAHeldRunWithoutAPlanOffersNoChangedTree pins the decision on a held
+// run that kept no plan record, as when an entry a task was served from was
+// younger than the file index's margin: a write in the worktree makes the
+// next request unanswerable for the worktree's change, and its plans and its
+// App.Run are offered nothing of the held run.
+func TestAHeldRunWithoutAPlanOffersNoChangedTree(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	w, root := watchedTree(t, 0)
+	write(t, filepath.Join(root, "putnami.workspace.json"), "{}")
+	req := request{Dir: root, Args: []string{"build"}}
+	holdRunOf(t, w, root, req, nil, nil)
+	m := RunMemory{}
+
+	changed := filepath.Join(root, "a", "b", "f.txt")
+	write(t, changed, "edited")
+	_, d := beforeRun(req, false)
+	if d.Answerable || d.ChangedTree || d.Reason != "the worktree changed: "+changed {
+		t.Fatalf("decided %+v, want unanswerable for the worktree's change, with no changed tree", d)
+	}
+	if record := m.Take(root); record != nil {
+		t.Errorf("a plan was offered %v to answer whole", record)
+	}
+	if record, paths, _ := m.TakeChanged(root); record != nil || paths != nil {
+		t.Errorf("a plan was offered %v and %v on a changed tree", record, paths)
+	}
+	if record, paths := TakeChangedDispatch(root); record != nil || paths != nil {
+		t.Errorf("App.Run was offered %v and %v on a changed tree", record, paths)
+	}
+}
+
 // TestAChangedTreeIsOfferedTheHeldRecordsAndTheChangedPaths pins the worker's
 // half of a run on a changed tree: when only the worktree changed since the
 // held run, the decision says so, and each plan of the run is offered the

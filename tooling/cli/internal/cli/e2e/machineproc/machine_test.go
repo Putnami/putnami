@@ -222,8 +222,9 @@ func normalize(tasks []string) []string {
 
 // TestAnUnchangedRequestIsDecidedAnswerableFromMemory serves the same request
 // through a worker after a settled run: once the worker holds a run of the
-// unchanged worktree, the next one is answerable from memory; a write in the
-// worktree, or a commit, which the worktree's journal does not see, makes it
+// unchanged worktree and its plan, the next one is answerable and answered
+// from memory; a write in the worktree, which its plan is then weighed
+// against, or a commit, which the worktree's journal does not see, makes it
 // unanswerable.
 func TestAnUnchangedRequestIsDecidedAnswerableFromMemory(t *testing.T) {
 	if runtime.GOOS != "linux" {
@@ -243,6 +244,13 @@ func TestAnUnchangedRequestIsDecidedAnswerableFromMemory(t *testing.T) {
 			t.Fatalf("settling run exit %d\n%s", code, out)
 		}
 	}
+	// The worker holds a plan only under the witness of each entry its tasks
+	// were served from, taken once the entry's files are the file index's
+	// margin old; the settling runs wrote them, and the second one's session
+	// pin moved the status-change time of the result it linked. Without this, whether the worker
+	// holds the plan, and so how it decides a run after a write, follows how
+	// long the requests below take to start.
+	clitest.SettleChanges(t, store.ResolveStoreRoot(root))
 	startSupervisor(t)
 	t.Setenv(machineproc.Env, "on")
 	decideArgs := func(step string, args ...string) *machineproc.MemoryDecision {
@@ -270,12 +278,17 @@ func TestAnUnchangedRequestIsDecidedAnswerableFromMemory(t *testing.T) {
 	if d := decide("the first request"); d.Answerable || d.Kept != "kept" {
 		t.Fatalf("the first request: %+v, want unanswerable and kept", d)
 	}
-	if d := decide("the unchanged request"); !d.Answerable || d.Kept != "kept" {
-		t.Fatalf("the unchanged request: %+v, want answerable and kept", d)
+	if d := decide("the unchanged request"); !d.Answerable || !d.Answered || d.Kept != "kept" {
+		t.Fatalf("the unchanged request: %+v, want answerable, answered from the held plan and kept", d)
 	}
+	// The worker holds the plan, so the run after the write weighs the
+	// changed path against it. The edit moves the key of every task, p000's
+	// included, as a run in its own process keys them: the held plan answers
+	// none, and the run is computed whole.
 	clitest.WriteFile(t, filepath.Join(root, "apps", "p001", "src.txt"), "p001 edited\n")
-	if d := decide("after a write"); d.Answerable || !strings.Contains(d.Reason, "the worktree changed") {
-		t.Fatalf("after a write: %+v, want unanswerable for the worktree's change", d)
+	if d := decide("after a write"); d.Answerable || !d.ChangedTree || d.TasksAnswered != 0 || d.TasksKeyed != 6 ||
+		!strings.Contains(d.Reason, "the changed tree was computed whole: the change reaches every task") {
+		t.Fatalf("after a write: %+v, want unanswerable for the worktree's change, weighed against the held plan and computed whole", d)
 	}
 	decide("the run that settles the write")
 	if d := decide("the unchanged request again"); !d.Answerable {
@@ -412,15 +425,25 @@ func TestAnUnchangedRunIsAnsweredFromMemory(t *testing.T) {
 		t.Errorf("after an eviction: tasks differ, or are not the 6 asked\nthrough the worker:\n%s\nin its own process:\n%s", got, want)
 	}
 	// The run executed a task, so the worker holds none: the next request
-	// computes, and is held.
+	// computes, and is held. The eviction's run published the entry again,
+	// and the worker holds that request's plan only once the entry is the
+	// file index's margin old.
+	clitest.SettleChanges(t, store.ResolveStoreRoot(root))
 	if _, _, d := served("the request that settles the eviction"); d.Answered || d.Kept != "kept" {
 		t.Fatalf("the request that settles the eviction: %+v, want computed and kept", d)
 	}
 
+	// The worker holds that plan, so the run after the write weighs the
+	// changed path against it. The edit reaches nothing App.Run read before
+	// it dispatched, so App.Run takes what the held run loaded; but it moves
+	// the key of every task, as a run in its own process keys them: the held
+	// plan answers none, and the run is computed whole.
 	clitest.WriteFile(t, filepath.Join(root, "apps", "p001", "src.txt"), "p001 edited\n")
 	code, computed, d = served("after a write")
-	if d.Answerable || d.Answered || d.PlanSkipped || d.VersionsHeld || d.FinalizersHeld || d.DispatchHeld || !strings.Contains(d.Reason, "the worktree changed") {
-		t.Fatalf("after a write: %+v, want unanswerable for the worktree's change, planned and computed", d)
+	if d.Answerable || d.Answered || d.PlanSkipped || d.VersionsHeld || d.FinalizersHeld || !d.DispatchHeld ||
+		!d.ChangedTree || d.TasksAnswered != 0 || d.TasksKeyed != 6 ||
+		!strings.Contains(d.Reason, "the changed tree was computed whole: the change reaches every task") {
+		t.Fatalf("after a write: %+v, want unanswerable for the worktree's change, dispatched from the held run, planned, weighed against the held plan and computed whole", d)
 	}
 	localCode, own = local("a run in its own process after the write")
 	if localCode != code {

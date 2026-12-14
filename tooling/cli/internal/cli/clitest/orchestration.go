@@ -291,6 +291,21 @@ func SettleWorkTree(t *testing.T, wsRoot string) {
 	t.Fatalf("each status of %s rewrites its index", wsRoot)
 }
 
+// SettleChanges returns once every path under root changed more than the
+// file index's margin (fileindex.Margin) ago, the age a file's stat needs to
+// answer for its content: a machine worker holds a task served from the local
+// cache only under the witness of an entry whose files are that old
+// (store.EntryWitness). The wait follows the newest time it reads under root,
+// not a fixed delay, and lasts no more than settleMaxWait. A root that does
+// not exist fails the test: it holds nothing to settle.
+func SettleChanges(t *testing.T, root string) {
+	t.Helper()
+	if _, err := os.Stat(root); err != nil {
+		t.Fatalf("settle %s: %v", root, err)
+	}
+	settleChanges(t, root)
+}
+
 // settleMaxWait bounds one wait of settleChanges: a time ahead of the clock
 // is waited for no longer.
 const settleMaxWait = 5 * time.Second
