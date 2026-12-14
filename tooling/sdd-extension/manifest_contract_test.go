@@ -677,6 +677,8 @@ func authoredManifest(t *testing.T) *proto.Manifest {
 	if err != nil {
 		t.Fatalf("the authored manifest was rejected at authoring time: %v", err)
 	}
+	// The environment catalog is set after Build, which does not author it.
+	built.Environment = environmentCatalog()
 	// The stamp the packager earns for this vocabulary: the `git:` inputs of
 	// the workspace checks need the contract that keys the executable bit, and
 	// the criteria kind of the validation commands needs the command kind

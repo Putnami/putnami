@@ -57,6 +57,9 @@ type siteContentFixture struct {
 	// ignoreGen makes the work tree ignore .gen, as this repository does.
 	// Without it the files a generator writes are untracked Git candidates.
 	ignoreGen bool
+	// envInputs are the variables the project lists in its Cloud build
+	// option layer.
+	envInputs []string
 	// goProject makes the site project a Go project that also publishes go.
 	goProject bool
 }
@@ -112,13 +115,20 @@ func siteContentWorkspace(t *testing.T, fixture siteContentFixture) siteContentP
 		writeProjectFile(t, root, siteContentProjectPath, "go.mod", "module example.test/docs\n\ngo 1.26\n")
 		writeProjectFile(t, root, siteContentProjectPath, "main.go", "package main\n\nfunc main() {}\n")
 	}
+	envInputs, err := json.Marshal(fixture.envInputs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fixture.envInputs == nil {
+		envInputs = []byte(`[]`)
+	}
 	data := fmt.Sprintf(`{
   "name": %q,
   "publish": %s,
   "extensions": %s,
-  "options": {"@putnami/cloud:build": {"filePatterns": ["../../tools/gen/**"]}}
+  "options": {"@putnami/cloud:build": {"filePatterns": ["../../tools/gen/**"], "envInputs": %s}}
 }
-`, siteContentProjectPath, publish, uses)
+`, siteContentProjectPath, publish, uses, envInputs)
 	writeProjectFile(t, root, siteContentProjectPath, "putnami.json", data)
 	var document wsproto.ProjectConfig
 	if err := json.Unmarshal([]byte(data), &document); err != nil {
@@ -437,5 +447,27 @@ func assertSiteContentFingerprintFollowsTheGeneratorInputs(t *testing.T, shape s
 		`{"generated": {"api": {"command": ["go", "run", "../../tools/gen", "--all", "{output}"]}}}`)
 	if got := fingerprint(); got == input {
 		t.Error("a change to the generator command left the fingerprint unmoved")
+	}
+}
+
+// The real @putnami/cloud manifest declares an environment catalog, so its
+// cached generate step is closed: the generator receives a variable the
+// project lists in envInputs and none the project leaves out.
+func TestTheSiteContentGeneratorReceivesOnlyTheEnvInputsItsProjectDeclares(t *testing.T) {
+	repotest.Require(t)
+	fixture := siteContentWorkspace(t, siteContentFixture{name: "env inputs", declared: true, envInputs: []string{"SITE_DECLARED"}})
+	job := planSiteContent(t, fixture, "build")[siteContentGenerateStep]
+	if job == nil {
+		t.Fatalf("build planned no %s", siteContentGenerateStep)
+	}
+	env := cachekey.InheritedJobEnv(fixture.ws, job, []string{"PATH=/usr/bin", "SITE_DECLARED=declared", "SITE_UNDECLARED=undeclared"})
+	if !slices.Contains(env, "SITE_DECLARED=declared") || !slices.Contains(env, "PATH=/usr/bin") {
+		t.Fatalf("the generator's environment %v lacks the declared env input or the machine base", env)
+	}
+	if slices.Contains(env, "SITE_UNDECLARED=undeclared") {
+		t.Fatalf("the generator's environment %v holds a variable its project does not declare", env)
+	}
+	if !slices.Contains(env, "TZ=UTC") || !slices.Contains(env, "LANG=C.UTF-8") {
+		t.Fatalf("the generator's environment %v lacks TZ=UTC and LANG=C.UTF-8", env)
 	}
 }

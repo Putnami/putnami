@@ -1,9 +1,21 @@
 {
   "$schema": "https://putnami.dev/schemas/putnami-extension.json",
   "name": "@putnami/sdd",
-  "cliContract": 36,
+  "cliContract": 40,
   "optionNamespaces": ["sdd", "publish", "evidence"],
   "extensionDependencies": {},
+  "environment": {
+    "variables": {
+      "DEVELOPER_DIR": { "class": "machine" }
+    },
+    "machineFiles": [
+      { "path": "{home}/.gitconfig", "exclude": [{ "kind": "ini", "match": ["credential", "credential.*", "http.extraheader", "http.*.extraheader", "url.*"] }] },
+      { "path": "{xdgConfig}/git/config", "exclude": [{ "kind": "ini", "match": ["credential", "credential.*", "http.extraheader", "http.*.extraheader", "url.*"] }] },
+      { "path": "/etc/gitconfig", "exclude": [{ "kind": "ini", "match": ["credential", "credential.*", "http.extraheader", "http.*.extraheader", "url.*"] }] },
+      { "path": "{xdgConfig}/git/ignore" }
+    ],
+    "pathTools": ["git"]
+  },
   "runtime": {
     "executable": "compiled/putnami-sdd",
     "toolchains": {

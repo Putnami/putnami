@@ -89,6 +89,10 @@
     {
       "id": "templates-ship-a-readme",
       "text": "Every committed template ships a README.md.template that renders to a README with its purpose, commands and docs, whose links resolve under the documentation link rule."
+    },
+    {
+      "id": "the-packager-runs-the-prepared-runtime",
+      "text": "package-content runs the extension runtime the CLI prepares, with no Go setting of the caller, and the manifest classes every environment name it reads."
     }
   ]
 }
