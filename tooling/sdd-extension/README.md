@@ -42,26 +42,24 @@ planner special case — and its semantics stay where they belong, in
 | `cmd/putnami-sdd/` | The single executable every task and subcommand runs. `main.go` answers the runtime handshake, then routes: one leading argument is a job, two are a command path. |
 | `bin/prepare` | Builds the executable into the prepared-runtime directory the CLI hands it. |
 | `manifest_contract_test.go` | The manifest's conformance harness: the protocol's own validation, plus the one-author rule. |
-| `internal/sdd/` | The four SDD engines: what a features, specs, architecture or contracts run DECIDES. Copied from `tooling/cli/internal/commands/sdd`, minus its command and rendering layer. |
-| `internal/features/` | The feature and spec engine: discovery, aggregation, evidence freshness, snapshot deltas. Copied from `tooling/cli/internal/features`; only its imports differ. |
-| `internal/gitread/` | Immutable Git history reads over the `git` binary, for the revision reader, for source bindings, and for the commit messages the breaking-marker step reads. Copied from `tooling/cli/internal/git`, narrowed to what the engine calls. |
+| `internal/sdd/` | The four SDD engines: what a features, specs, architecture or contracts run DECIDES, without a command or rendering layer. |
+| `internal/features/` | The feature and spec engine: discovery, aggregation, evidence freshness, snapshot deltas. |
+| `internal/gitread/` | Immutable Git history reads over the `git` binary, for the revision reader, for source bindings, and for the commit messages the breaking-marker step reads, over the extension SDK's `gitread`. |
 | `internal/wsview/` | The extension's read-only view of workspace membership, and the adapter that builds it from the job context. |
 | `cmd/putnami-sdd/validate.go` | The job bodies `validate` and `validate-workspace` run. Each builds the view its wire context entitles it to, calls ONE engine builder, and publishes the diagnostics. |
 | `cmd/putnami-sdd/interactive.go` | The sixteen interactive subcommands: argument arity, selection refusals, output-mode resolution, and the result envelope. |
 | `cmd/putnami-sdd/render_*.go`, `labels.go` | The human rendering, ported verbatim from the CLI's command layer. |
 | `manifest_groups_test.go` | The four command groups, authored — and the assertions that hold the manifest to the inventory table. |
 | `doc/` | The user-facing pages listed above. |
-
-"Copied from" above is provenance, not a live twin: the CLI paths it names were
-deleted with the vertical, and this package is now the only implementation. The
-one exception is `internal/gitread`, which core still has a narrower version of
-for its own callers — `ResolveCommit`, `HeadSHA`, `ResolveBaselineDetailed` and
-`ProjectSourceBindingMeasured`. Those four must stay byte-compatible with the
-copies here, because a source binding computed on one side is compared with one
-recorded on the other. The record one worktree path contributes to a source
-binding is shared instead of copied: both sides read it through the extension
-SDK's `sourcebinding` package.
 | `putnami.features.json`, `specs/` | This extension's own authored feature and its spec — it validates itself, through the same jobs it contributes. |
+
+This package is the only implementation of the SDD engines. One computation
+has a second home: the CLI's `internal/git` computes a source binding too
+(`ProjectSourceBindingMeasured`, beside `ProjectSourceBinding` here). The two
+must stay byte-compatible, because a source binding computed on one side is
+compared with one recorded on the other. The record one worktree path
+contributes to a source binding is shared: both sides read it through the
+extension SDK's `sourcebinding` package.
 
 ## Engine, not command
 
