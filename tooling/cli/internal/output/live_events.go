@@ -1,11 +1,13 @@
 package output
 
 import (
+	"bytes"
 	"fmt"
 	"time"
 
 	"go.putnami.dev/cli/model/jobs"
 	runtimeproto "go.putnami.dev/protocol/runtime"
+	"go.putnami.dev/tooling/cli/internal/iox"
 )
 
 // JobStart is called when a job begins execution. It marks the owning command
@@ -85,6 +87,17 @@ func (r *LiveRenderer) JobComplete(job *jobs.ScheduledJob, result *jobs.JobResul
 	defer r.mu.Unlock()
 
 	r.progressJobDone(job.Key())
+	if r.serveMode {
+		// A serve session ends when the server stops: a drift warning left to
+		// the final summary would reach nobody while it serves, so it goes to
+		// the scrollback above the table as its task ends.
+		var warnings bytes.Buffer
+		renderSuccessDiagnostics(&warnings, map[string]*jobs.JobResult{job.Key(): result}, true)
+		if warnings.Len() > 0 {
+			r.clearLiveZone()
+			iox.Fprint(r.errOut, warnings.String())
+		}
+	}
 
 	row := r.rowByID[job.Project.ID]
 	if row == nil {

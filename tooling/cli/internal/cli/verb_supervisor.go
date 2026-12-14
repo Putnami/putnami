@@ -162,9 +162,7 @@ func (a *App) runVerbSupervisor(
 	}
 	// The globals an interactive command reads from its params, as the
 	// interactive launch of a group's subcommand hands them over.
-	if parsed.Global.NoCache {
-		commandParams["no-cache"] = true
-	}
+	addSupervisorRunParams(commandParams, &parsed.Global)
 	for _, name := range negatedGlobalFlagNames(parsed.OriginalArgs, flags) {
 		commandParams[name] = false
 	}
@@ -236,6 +234,18 @@ func projectNamer(ws *workspace.Workspace) func(string) bool {
 			}
 		}
 		return false
+	}
+}
+
+// addSupervisorRunParams hands the supervisor the globals every member run
+// takes: --no-cache, and --fail-on-drift, without which a member run on this
+// machine warns on drift and serves (scheduler.DriftWarnsInServe).
+func addSupervisorRunParams(commandParams extension.ParamMap, global *GlobalFlags) {
+	if global.NoCache {
+		commandParams["no-cache"] = true
+	}
+	if global.FailOnDrift {
+		commandParams["fail-on-drift"] = true
 	}
 }
 

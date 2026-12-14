@@ -39,7 +39,10 @@ func (r *LiveRenderer) Finish(results map[string]*jobs.JobResult, outcome jobs.S
 	for _, row := range r.sortedRows() {
 		iox.Fprint(r.errOut, r.renderRow(row)+"\n")
 	}
-	renderSuccessDiagnostics(r.errOut, results, true)
+	if !r.serveMode {
+		// A serve run printed its drift warnings as each task ended.
+		renderSuccessDiagnostics(r.errOut, results, true)
+	}
 
 	iox.Fprint(r.errOut, ShowCursor)
 

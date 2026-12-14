@@ -90,10 +90,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 					Excluded:       launch.supervisor.Excluded,
 					WholeWorkspace: launch.wholeWorkspace,
 				},
-				Profile:    launch.profile,
-				NoCache:    launch.noCache,
-				Flags:      launch.serveFlags,
-				Executable: launch.executable, Verbose: launch.verbose, Quiet: launch.quiet, NoColor: launch.noColor,
+				Profile:     launch.profile,
+				NoCache:     launch.noCache,
+				FailOnDrift: launch.failOnDrift,
+				Flags:       launch.serveFlags,
+				Executable:  launch.executable, Verbose: launch.verbose, Quiet: launch.quiet, NoColor: launch.noColor,
 				Warnings: launch.warnings, Stdout: stdout, Stderr: stderr,
 			})
 		})
@@ -144,6 +145,7 @@ type workloadLaunch struct {
 	wholeWorkspace bool
 	profile        string
 	noCache        bool
+	failOnDrift    bool
 	// serveFlags are serve-up's own flags as putnami resolved them into the
 	// job context's params.
 	serveFlags *compose.ServeFlags
@@ -178,6 +180,7 @@ func runWorkload(command string, args []string, contextFile string, stdout, stde
 		wholeWorkspace: launchContext.Selection != nil && launchContext.Selection.Mode == job.SelectionModeAll,
 		profile:        launchContext.Params.String("profile"),
 		noCache:        launchContext.Params.Bool("no-cache", false),
+		failOnDrift:    launchContext.Params.Bool("fail-on-drift", false),
 	}
 	if launch.supervisor != nil {
 		launch.serveFlags = serveFlagsOf(launchContext.Params)

@@ -57,7 +57,7 @@
     },
     {
       "id": "generated-output-drift",
-      "text": "Drift policies report changed output bytes; a local run failing only on drift refreshes and reruns once."
+      "text": "Drift policies report changed bytes; locally, a run failing only on drift reruns once and serve warns."
     },
     {
       "id": "spec-gate",

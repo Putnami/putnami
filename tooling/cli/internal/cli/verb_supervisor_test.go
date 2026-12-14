@@ -233,3 +233,20 @@ func TestSupervisorParamsStopAtTheSeparator(t *testing.T) {
 		t.Errorf("the arguments lost their words after --: %q", parsed.RawJobArgs)
 	}
 }
+
+// The supervisor hands --no-cache and --fail-on-drift to every member run it
+// starts: a member run that is not told --fail-on-drift warns on drift and
+// serves, so the flag must reach it to keep the failure.
+func TestAddSupervisorRunParams_HandsOverTheMemberRunGlobals(t *testing.T) {
+	spectest.Proves(t, "cli/job-planning-execution", "generated-output-drift", "a-local-serve-warns-on-drift-and-serves")
+	t.Parallel()
+	params := extension.ParamMap{}
+	addSupervisorRunParams(params, &GlobalFlags{})
+	if len(params) != 0 {
+		t.Fatalf("no global set, params = %v", params)
+	}
+	addSupervisorRunParams(params, &GlobalFlags{NoCache: true, FailOnDrift: true})
+	if params["no-cache"] != true || params["fail-on-drift"] != true {
+		t.Fatalf("params = %v, want no-cache and fail-on-drift", params)
+	}
+}

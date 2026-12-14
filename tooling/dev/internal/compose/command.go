@@ -41,6 +41,9 @@ type Request struct {
 	Profile string
 	// NoCache is the invocation's --no-cache, which every member run takes.
 	NoCache bool
+	// FailOnDrift is the invocation's --fail-on-drift, which every member run
+	// takes: without it, a member run on this machine warns on drift.
+	FailOnDrift bool
 	// Flags are serve-up's own flags from the job context's params; nil reads
 	// them from Args, as a direct run of serve-up gives them.
 	Flags *ServeFlags
@@ -145,6 +148,7 @@ func Run(req Request) int {
 		MemberArgs:     parsed.memberArgs,
 		Profile:        req.Profile,
 		NoCache:        req.NoCache,
+		FailOnDrift:    req.FailOnDrift,
 		ReadyTimeout:   readyTimeout,
 		Executable:     req.Executable,
 		Logs:           stderr,

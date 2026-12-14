@@ -738,7 +738,8 @@ that change different routes therefore do not conflict on the file. The task fai
 the committed `schema/http-routes.json`, the build fails with
 `generated-output-drift`. The worktree then holds the regenerated inventory:
 commit it. Outside CI, and without `--fail-on-drift`, a build, test or lint
-that stops only on that drift runs once more on the refreshed inventory. A stale inventory never lands silently. When two pull requests that
+that stops only on that drift runs once more on the refreshed inventory, and
+a serve run warns and serves it. A stale inventory never lands silently. When two pull requests that
 change the same route conflict on the file, rebuild the project rather than
 merging the file by hand.
 

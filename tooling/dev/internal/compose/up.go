@@ -81,6 +81,8 @@ type Options struct {
 	Profile string
 	// NoCache has every member's serve run take --no-cache.
 	NoCache bool
+	// FailOnDrift has every member's serve run take --fail-on-drift.
+	FailOnDrift bool
 	// Concurrency bounds the members a wave prepares at once; zero is the
 	// machine's CPU count.
 	Concurrency int

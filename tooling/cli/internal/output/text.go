@@ -116,6 +116,11 @@ func (r *TextRenderer) JobComplete(job *jobs.ScheduledJob, result *jobs.JobResul
 
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if r.cfg.ServeMode && !r.cfg.Lifecycle {
+		// A serve session ends when the server stops: its drift warning shows
+		// below the task's line, not in a summary nobody reads while serving.
+		defer renderSuccessDiagnostics(r.errOut, map[string]*jobs.JobResult{job.Key(): result}, true)
+	}
 	if r.cfg.Lifecycle {
 		if result.Status == string(jobs.TaskStatusFailed) {
 			iox.Fprintf(r.errOut, "  %s %s  %s%s\n", jobLabel(job), statusIcon(result.Status),

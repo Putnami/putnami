@@ -76,7 +76,8 @@ const eventTypeProcess = "process"
 // serveRunArgs is the argument vector of a member's serve run after the
 // executable. Only a watched member watches; every member binds an ephemeral
 // port and announces it. The run renders its text as opts.Verbose, opts.Quiet
-// and opts.NoColor ask, takes the deployment profile, and a selected member's
+// and opts.NoColor ask, takes --no-cache and --fail-on-drift when the
+// invocation does, takes the deployment profile, and a selected member's
 // run takes the invocation's per-project flags (opts.MemberArgs).
 func serveRunArgs(member *Member, opts Options) []string {
 	args := []string{serveCommand, "--projects", member.Project.ID, "--port", ephemeralPort}
@@ -92,6 +93,7 @@ func serveRunArgs(member *Member, opts Options) []string {
 		{opts.Quiet, "--quiet"},
 		{opts.NoColor, "--no-color"},
 		{opts.NoCache, "--no-cache"},
+		{opts.FailOnDrift, "--fail-on-drift"},
 	} {
 		if flag.set {
 			args = append(args, flag.name)

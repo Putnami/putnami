@@ -411,7 +411,8 @@
             "a-run-that-stops-only-on-drift-runs-again-once",
             "ci-a-hosted-run-and-fail-on-drift-keep-the-failure",
             "another-failure-or-machine-output-keeps-the-failure",
-            "the-run-names-the-refreshed-outputs-and-their-clients"
+            "the-run-names-the-refreshed-outputs-and-their-clients",
+            "a-local-serve-warns-on-drift-and-serves"
           ]
         }
       },

@@ -319,7 +319,7 @@ putnami build --impacted --plan
 
 `--dry-run` prints the same table with a cache column (`HIT`, `MISS`, `NO-CACHE`, or `UNKNOWN: depends on <task>`), writes nothing to the store and does not ask the remote cache.
 
-A task that rewrites a committed generated file fails with `generated-output-drift` when its output differs from the committed bytes. On a terminal, a side-effect-free command refreshes the files and runs once more, and you commit them; in CI, in machine-readable output or with `--fail-on-drift` the run fails.
+A task that rewrites a committed generated file fails with `generated-output-drift` when its output differs from the committed bytes. On a terminal, a side-effect-free command refreshes the files and runs once more, and you commit them. A `serve` run on your machine cannot run again, since its supervisor reads a failed step as a failed preparation: it warns as the step ends, names the output to commit, and serves the refreshed files. A command runs again only in text output; in CI, in a hosted run or with `--fail-on-drift` the run fails, serve included; `putnami serve --fail-on-drift` hands the flag to every member run.
 
 ## Caching
 

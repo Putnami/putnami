@@ -211,7 +211,7 @@ With no target, a feature branch targets the projects impacted against the trunk
 | `--cpu-policy <policy>` | CPU ceiling policy: critical-path \| measured |
 | `--retry <n>` | Retry transient failures |
 | `--retry-failed` | Re-run tasks whose identical failure is cached |
-| `--fail-on-drift` | Fail on a committed generated output the run refreshed, as CI does, instead of running again on it |
+| `--fail-on-drift` | Fail on a committed generated output the run refreshed, as CI does, instead of running again on it or, under serve, warning |
 | `--profile <profile>` | Deployment profile: dev \| test \| production |
 | `--serve-env <->` | Read the serve steps' process environment from stdin: one JSON object of string variables |
 | `--dry-run` | Show changes without applying |

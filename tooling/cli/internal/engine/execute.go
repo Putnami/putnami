@@ -370,6 +370,7 @@ func (e *Engine) executeSession(
 	schedCfg := scheduler.SchedulerConfig{
 		FirstGenerationFails:       firstGenerationFails,
 		FirstGenerationTrackedOnly: firstGenerationTrackedOnly,
+		DriftWarns:                 scheduler.DriftWarnsInServe(isServeMode, cachekey.InCI(), runcredential.Hosted(), req.Global.FailOnDrift),
 
 		MaxParallel:       req.Global.MaxParallel,
 		MaxParallelMode:   req.Global.MaxParallelMode,

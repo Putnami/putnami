@@ -292,14 +292,14 @@ func TestMarkWatch_TheSelectedMembersWatch(t *testing.T) {
 func TestServeRunArgs_TheSelectedMembersTakeTheVerbFlagsAndEveryMemberTheProfile(t *testing.T) {
 	spectest.Proves(t, localSystem, "per-project-flags-reach-the-selected-members",
 		"the-selected-members-receive-the-verb-flags-and-the-profile")
-	opts := Options{MemberArgs: []string{"--race", "--args", "-v"}, Profile: "staging", NoColor: true, NoCache: true}
+	opts := Options{MemberArgs: []string{"--race", "--args", "-v"}, Profile: "staging", NoColor: true, NoCache: true, FailOnDrift: true}
 	selected := serveRunArgs(&Member{Project: &Project{ID: "/app"}, Selected: true, Watch: true}, opts)
-	want := []string{"serve", "--projects", "/app", "--port", "0", "--serve-env", "-", "--output=jsonl", "--no-color", "--no-cache", "--profile", "staging", "--race", "--args", "-v"}
+	want := []string{"serve", "--projects", "/app", "--port", "0", "--serve-env", "-", "--output=jsonl", "--no-color", "--no-cache", "--fail-on-drift", "--profile", "staging", "--race", "--args", "-v"}
 	if !slices.Equal(selected, want) {
 		t.Errorf("selected member args = %q, want %q", selected, want)
 	}
 	upstream := serveRunArgs(&Member{Project: &Project{ID: "/provider"}}, opts)
-	want = []string{"serve", "--projects", "/provider", "--port", "0", "--no-watch", "--serve-env", "-", "--output=jsonl", "--no-color", "--no-cache", "--profile", "staging"}
+	want = []string{"serve", "--projects", "/provider", "--port", "0", "--no-watch", "--serve-env", "-", "--output=jsonl", "--no-color", "--no-cache", "--fail-on-drift", "--profile", "staging"}
 	if !slices.Equal(upstream, want) {
 		t.Errorf("upstream member args = %q, want %q", upstream, want)
 	}

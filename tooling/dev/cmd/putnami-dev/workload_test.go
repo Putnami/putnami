@@ -223,7 +223,7 @@ func TestRunWorkloadReadsTheSupervisorLaunch(t *testing.T) {
 		`{"id":"/client","name":"client","path":"client","type":"library","boundProvider":"/app"}],`+
 		`"selection":{"mode":"all","scoped":false,"projects":["/app"]},`+
 		`"supervisor":{"verb":"serve","serveable":["/app"],"selected":["/app"],"excluded":["/other"]},`+
-		`"params":{"profile":"staging","reset-databases":"0","watch":false,"port":4100}}`)
+		`"params":{"profile":"staging","reset-databases":"0","watch":false,"port":4100,"no-cache":true,"fail-on-drift":true}}`)
 	var launched workloadLaunch
 	var stdout, stderr bytes.Buffer
 	if code := runWorkload("serve", nil, contextFile, &stdout, &stderr, func(launch workloadLaunch) int {
@@ -233,7 +233,7 @@ func TestRunWorkloadReadsTheSupervisorLaunch(t *testing.T) {
 		t.Fatalf("exit %d; stderr %q", code, stderr.String())
 	}
 	if launched.supervisor == nil || !slices.Equal(launched.supervisor.Selected, []string{"/app"}) ||
-		!slices.Equal(launched.supervisor.Excluded, []string{"/other"}) || !launched.wholeWorkspace || launched.profile != "staging" {
+		!slices.Equal(launched.supervisor.Excluded, []string{"/other"}) || !launched.wholeWorkspace || launched.profile != "staging" || !launched.noCache || !launched.failOnDrift {
 		t.Errorf("launch = %+v (supervisor %+v)", launched, launched.supervisor)
 	}
 	// serve-up's own flags are read from the params putnami resolved, with
