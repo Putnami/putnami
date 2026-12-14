@@ -46,7 +46,6 @@ func (s *providerSession) markerScope(cfg *remotecache.Config) *cache.MarkerScop
 	}
 	files := []string{
 		CachePath(s.workspaceRoot),
-		clicore.LinkPath(s.workspaceRoot),
 		filepath.Join(s.workspaceRoot, "putnami.workspace.json"),
 		filepath.Join(s.workspaceRoot, "putnami.json"),
 	}

@@ -36,7 +36,7 @@ func TestUseRunBearer_ReplacesTheConfiguredSourceAndIsNeverRefreshed(t *testing.
 	if len(failures) != 1 || failures[0].Source != TokenClassRun || failures[0].Refreshed {
 		t.Fatalf("refusals = %+v, want one unrefreshed refusal of class run", failures)
 	}
-	if TokenClassRun.Renewable() {
+	if TokenClassRun.renewable() {
 		t.Fatal("TokenClassRun is renewable; the provider cannot mint another run token")
 	}
 }

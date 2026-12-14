@@ -35,7 +35,7 @@ func TestRemoteSecretsSource(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	source := NewRemoteSecretsSource(RemoteSecretsSourceConfig{
+	source := newRemoteSecretsSource(remoteSecretsSourceConfig{
 		ServerURL:   ts.URL,
 		AppName:     "test-app",
 		Environment: "production",
@@ -86,7 +86,7 @@ func TestRemoteSecretsSource_SendsBearerToken(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	source := NewRemoteSecretsSource(RemoteSecretsSourceConfig{
+	source := newRemoteSecretsSource(remoteSecretsSourceConfig{
 		ServerURL:   ts.URL,
 		AppName:     "test-app",
 		Environment: "production",
@@ -119,7 +119,7 @@ func TestRemoteSecretsSource_NotResolved(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	source := NewRemoteSecretsSource(RemoteSecretsSourceConfig{
+	source := newRemoteSecretsSource(remoteSecretsSourceConfig{
 		ServerURL:   ts.URL,
 		AppName:     "unknown",
 		Environment: "local",
@@ -151,7 +151,7 @@ func TestRemoteSecretsSourceRetriesRequiredUntilReady(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	source := NewRemoteSecretsSource(RemoteSecretsSourceConfig{
+	source := newRemoteSecretsSource(remoteSecretsSourceConfig{
 		ServerURL:   ts.URL,
 		AppName:     "test-app",
 		Environment: "prod",
@@ -206,7 +206,7 @@ func TestDiscoverRemoteSource_ReadsToken(t *testing.T) {
 	t.Setenv("CONFIG_SERVER_TOKEN", "test-token")
 	t.Setenv("APP_NAME", "task-api")
 
-	src := DiscoverRemoteSource()
+	src := discoverRemoteSource()
 	if src == nil {
 		t.Fatal("expected RemoteConfigSource, got nil")
 	}
@@ -230,7 +230,7 @@ func TestDiscoverRemoteSource_ReadsTimeoutAndRetryBudget(t *testing.T) {
 	t.Setenv("CONFIG_SERVER_TIMEOUT", "2s")
 	t.Setenv("CONFIG_SERVER_RETRY_BUDGET", "45s")
 
-	src := DiscoverRemoteSource()
+	src := discoverRemoteSource()
 	if src == nil {
 		t.Fatal("expected RemoteConfigSource, got nil")
 	}
@@ -249,7 +249,7 @@ func TestDiscoverRemoteSource_DisablesRetriesWhenRetryBudgetIsZero(t *testing.T)
 	t.Setenv("CONFIG_SERVER_TOKEN", "test-token")
 	t.Setenv("CONFIG_SERVER_RETRY_BUDGET", "0")
 
-	src := DiscoverRemoteSource()
+	src := discoverRemoteSource()
 	if src == nil {
 		t.Fatal("expected RemoteConfigSource, got nil")
 	}
@@ -266,7 +266,7 @@ func TestDiscoverRemoteSecretsSource_ReadsTimeoutAndRetryBudget(t *testing.T) {
 	t.Setenv("CONFIG_SERVER_TIMEOUT", "1500ms")
 	t.Setenv("CONFIG_SERVER_RETRY_BUDGET", "20s")
 
-	src := DiscoverRemoteSecretsSource()
+	src := discoverRemoteSecretsSource()
 	if src == nil {
 		t.Fatal("expected RemoteSecretsSource, got nil")
 	}
@@ -285,7 +285,7 @@ func TestDiscoverRemoteSecretsSource_ReadsToken(t *testing.T) {
 	t.Setenv("CONFIG_SERVER_TOKEN", "test-token")
 	t.Setenv("APP_NAME", "task-api")
 
-	src := DiscoverRemoteSecretsSource()
+	src := discoverRemoteSecretsSource()
 	if src == nil {
 		t.Fatal("expected RemoteSecretsSource, got nil")
 	}
@@ -310,7 +310,7 @@ func TestDiscoverRemoteSource_PrefersEnvVarOverGCP(t *testing.T) {
 	t.Setenv("CONFIG_SERVER_TOKEN", "operator-override")
 	t.Setenv("K_SERVICE", "task-api") // pretend Cloud Run
 
-	src := DiscoverRemoteSource()
+	src := discoverRemoteSource()
 	if src == nil {
 		t.Fatal("expected RemoteConfigSource, got nil")
 	}
@@ -328,7 +328,7 @@ func TestDiscoverRemoteSource_PicksMetadataOnGCP(t *testing.T) {
 	t.Setenv("CONFIG_SERVER_URL", "https://config.putnami.test")
 	t.Setenv("K_SERVICE", "task-api")
 
-	src := DiscoverRemoteSource()
+	src := discoverRemoteSource()
 	if src == nil {
 		t.Fatal("expected RemoteConfigSource, got nil")
 	}
@@ -348,7 +348,7 @@ func TestDiscoverRemoteSource_UsesConfiguredAudienceOnGCP(t *testing.T) {
 	t.Setenv("CONFIG_SERVER_AUDIENCE", "https://config.example.test")
 	t.Setenv("K_SERVICE", "auth-server")
 
-	src := DiscoverRemoteSource()
+	src := discoverRemoteSource()
 	if src == nil {
 		t.Fatal("expected RemoteConfigSource, got nil")
 	}
@@ -372,7 +372,7 @@ func TestDiscoverRemoteSecretsSource_SkipsExactResolveURL(t *testing.T) {
 	t.Setenv("CONFIG_SERVER_URL", "https://config.example.test/api/configs/resolve?appName=shop%2Fserver&environment=prod&secretsMode=reveal")
 	t.Setenv("CONFIG_SERVER_TOKEN", "token")
 
-	if src := DiscoverRemoteSecretsSource(); src != nil {
+	if src := discoverRemoteSecretsSource(); src != nil {
 		t.Fatalf("expected no separate secrets source for exact config resolve URL, got %#v", src)
 	}
 }
@@ -384,7 +384,7 @@ func TestDiscoverRemoteSource_PicksMetadataViaProbeFallback(t *testing.T) {
 	isolateDiscoveryEnv(t, true) // env hints empty, probe forced positive
 	t.Setenv("CONFIG_SERVER_URL", "https://config.putnami.test")
 
-	src := DiscoverRemoteSource()
+	src := discoverRemoteSource()
 	if src == nil {
 		t.Fatal("expected RemoteConfigSource, got nil")
 	}
@@ -400,7 +400,7 @@ func TestDiscoverRemoteSource_FallsBackToEnvOffGCP(t *testing.T) {
 	isolateDiscoveryEnv(t, false)
 	t.Setenv("CONFIG_SERVER_URL", "https://config.putnami.test")
 
-	src := DiscoverRemoteSource()
+	src := discoverRemoteSource()
 	if src == nil {
 		t.Fatal("expected RemoteConfigSource, got nil")
 	}
@@ -449,7 +449,7 @@ func TestDiscoverRemoteSource_EnvVarPrecedence(t *testing.T) {
 				t.Setenv(k, v)
 			}
 
-			src := DiscoverRemoteSource()
+			src := discoverRemoteSource()
 			if src == nil {
 				t.Fatal("expected RemoteConfigSource, got nil")
 			}
@@ -496,7 +496,7 @@ func TestRemoteConfigSource_TokenSource_Override(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	source := NewRemoteConfigSource(RemoteSourceConfig{
+	source := newRemoteConfigSource(remoteSourceConfig{
 		ServerURL:   ts.URL,
 		AppName:     "test-app",
 		Environment: "production",
@@ -526,7 +526,7 @@ func TestRemoteConfigSource_TokenSource_Default(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	source := NewRemoteConfigSource(RemoteSourceConfig{
+	source := newRemoteConfigSource(remoteSourceConfig{
 		ServerURL:   ts.URL,
 		AppName:     "test-app",
 		Environment: "production",
@@ -556,7 +556,7 @@ func TestRemoteConfigSource_TokenSource_ErrorSkipsAuthHeader(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	source := NewRemoteConfigSource(RemoteSourceConfig{
+	source := newRemoteConfigSource(remoteSourceConfig{
 		ServerURL:   ts.URL,
 		AppName:     "test-app",
 		Environment: "production",
@@ -586,7 +586,7 @@ func TestRemoteSecretsSource_TokenSource_ErrorSkipsAuthHeader(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	source := NewRemoteSecretsSource(RemoteSecretsSourceConfig{
+	source := newRemoteSecretsSource(remoteSecretsSourceConfig{
 		ServerURL:   ts.URL,
 		AppName:     "test-app",
 		Environment: "production",
@@ -617,7 +617,7 @@ func TestRemoteSecretsSource_TokenSource_Override(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	source := NewRemoteSecretsSource(RemoteSecretsSourceConfig{
+	source := newRemoteSecretsSource(remoteSecretsSourceConfig{
 		ServerURL:   ts.URL,
 		AppName:     "test-app",
 		Environment: "production",
@@ -645,7 +645,7 @@ func TestRemoteConfigSource_SendsBearerToken(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	source := NewRemoteConfigSource(RemoteSourceConfig{
+	source := newRemoteConfigSource(remoteSourceConfig{
 		ServerURL:   ts.URL,
 		AppName:     "test-app",
 		Environment: "production",

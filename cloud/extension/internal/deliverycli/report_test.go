@@ -472,15 +472,6 @@ func TestReportSubmitRequestWireKeys(t *testing.T) {
 	}
 }
 
-// testReportJSONL is a miniature real-shaped `putnami test --output=jsonl`
-// stream (lines mirror the golden capture in internal/reportstream/testdata).
-const testReportJSONL = `{"event":"job:start","package":"acme/libs/app","job":"test~test","time":"2026-07-03T13:21:14.537476421Z"}
-{"event":"job:event","package":"acme/libs/app","job":"test~test","type":"metric","data":{"name":"tests-total","time":"2026-07-03T13:21:51.569Z","type":"metric","unit":"count","value":5}}
-{"event":"job:event","package":"acme/libs/app","job":"test~test","type":"result","data":{"data":{"coverageSummary":{"covered":40,"coveredStatements":40,"fileCount":1,"files":[{"coveredStatements":40,"file":"go.example.com/acme/libs/app/app.go","percentage":80,"totalStatements":50}],"granularity":"statements","percentage":80,"total":50,"totalStatements":50,"uncoveredFiles":0},"testSummary":{"failed":0,"passed":5,"skipped":0,"total":5}},"level":"info","message":"Job OK","status":"OK","time":"2026-07-03T13:21:52.269Z","type":"result"},"time":"2026-07-03T13:21:52.269Z"}
-{"event":"job:end","package":"acme/libs/app","job":"test~test","status":"success","duration":1200,"time":"2026-07-03T13:21:52.533111973Z","cache":false}
-{"event":"session:end","success":true,"succeeded":1,"failed":0,"canceled":0,"skipped":0,"cached":0,"total":1,"duration":1300,"failures":[]}
-`
-
 // The wrapper form tees a JSONL stream and POSTs the parsed report batch after
 // the run submission, on the same auth and the same submission id.
 func TestReportWrappedJSONLSubmitsReportBatch(t *testing.T) {
@@ -510,65 +501,10 @@ func TestReportWrappedJSONLSubmitsReportBatch(t *testing.T) {
 		t.Fatalf("workspace assertion = %q, want ws-acme", ws)
 	}
 	stream, _ := batch.Body["stream"].(map[string]any)
-	// The provenance is the PARSER's contract revision, not the stream's: "2" is
-	// the revision that folds putnami's v2 session records as well as the v1
-	// events this fixture is written in.
+	// The provenance is the PARSER's contract revision, not the stream's.
 	if clicore.StringValue(stream["version"]) != reportstream.ContractVersion {
 		t.Fatalf("stream provenance = %v, want version %s", batch.Body["stream"], reportstream.ContractVersion)
 	}
-	tests, _ := batch.Body["tests"].(map[string]any)
-	projects, _ := tests["projects"].([]any)
-	if len(projects) != 1 {
-		t.Fatalf("tests payload = %v, want one project", batch.Body["tests"])
-	}
-	project, _ := projects[0].(map[string]any)
-	if project["project"] != "acme/libs/app" || project["total"] != float64(5) || project["passed"] != float64(5) {
-		t.Fatalf("tests project = %v", project)
-	}
-	coverage, _ := batch.Body["coverage"].(map[string]any)
-	if covProjects, _ := coverage["projects"].([]any); len(covProjects) != 1 {
-		t.Fatalf("coverage payload = %v", batch.Body["coverage"])
-	}
-	builds, _ := batch.Body["builds"].(map[string]any)
-	tasks, _ := builds["tasks"].([]any)
-	if len(tasks) != 1 {
-		t.Fatalf("builds payload = %v, want one task", batch.Body["builds"])
-	}
-	task, _ := tasks[0].(map[string]any)
-	if task["task"] != "test~test" || task["status"] != "success" || task["durationMs"] != float64(1200) || task["cacheHit"] != false {
-		t.Fatalf("builds task = %v", task)
-	}
-}
-
-// testReportJSONLV2 is the same miniature stream written in putnami's v2
-// session-record contract (protocols/cli SessionStreamRecord), the CLI default.
-// Lines mirror the real v2 capture in
-// internal/reportstream/testdata/v2-lint-test-build.jsonl.
-const testReportJSONLV2 = `{"protocolVersion":2,"record":"task:start","time":"2026-07-28T18:05:32.973653+02:00","identity":{"key":"/libs/app:test~test","scope":"project","project":{"id":"/libs/app","name":"acme/libs/app"},"task":{"name":"test~test","command":"test","step":"test","kind":"test-exec"},"provider":{"extension":"@putnami/go"}}}
-{"protocolVersion":2,"record":"task:event","time":"2026-07-28T18:05:33.569Z","identity":{"key":"/libs/app:test~test","scope":"project","project":{"id":"/libs/app","name":"acme/libs/app"},"task":{"name":"test~test","command":"test","step":"test","kind":"test-exec"},"provider":{"extension":"@putnami/go"}},"event":{"name":"tests-total","time":"2026-07-28T18:05:33.569Z","type":"metric","unit":"count","value":5}}
-{"protocolVersion":2,"record":"task:event","time":"2026-07-28T18:05:34.269Z","identity":{"key":"/libs/app:test~test","scope":"project","project":{"id":"/libs/app","name":"acme/libs/app"},"task":{"name":"test~test","command":"test","step":"test","kind":"test-exec"},"provider":{"extension":"@putnami/go"}},"event":{"data":{"coverageSummary":{"covered":40,"coveredStatements":40,"fileCount":1,"files":[{"coveredStatements":40,"file":"go.example.com/acme/libs/app/app.go","percentage":80,"totalStatements":50}],"granularity":"statements","percentage":80,"total":50,"totalStatements":50,"uncoveredFiles":0},"testSummary":{"failed":0,"passed":5,"skipped":0,"total":5}},"level":"info","message":"Job OK","status":"OK","time":"2026-07-28T18:05:34.269Z","type":"result"}}
-{"protocolVersion":2,"record":"task:end","time":"2026-07-28T18:05:34.533111973+02:00","identity":{"key":"/libs/app:test~test","scope":"project","project":{"id":"/libs/app","name":"acme/libs/app"},"task":{"name":"test~test","command":"test","step":"test","kind":"test-exec"},"provider":{"extension":"@putnami/go"}},"task":{"identity":{"key":"/libs/app:test~test","scope":"project","project":{"id":"/libs/app","name":"acme/libs/app"},"task":{"name":"test~test","command":"test","step":"test","kind":"test-exec"},"provider":{"extension":"@putnami/go"}},"status":"success","reuse":"none","exitCode":0,"durationMs":1200,"taskWallMs":1250}}
-{"protocolVersion":2,"record":"session:end","time":"2026-07-28T18:05:34.6+02:00","run":{"outcome":"success","exitCode":0,"counts":{"total":1,"succeeded":1,"failed":0,"canceled":0,"skipped":0},"reuse":{"localCache":0,"remoteCache":0,"coalesced":0},"durationMs":1300}}
-`
-
-// The v2-default CLI once regressed here: every record was unknown
-// to the parser, so the batch was empty and the aggregate check had nothing to
-// stand on. The wrapper form must POST the SAME batch it POSTs for the v1 twin
-// above — project key, counts, coverage and build task included.
-func TestReportWrappedV2JSONLSubmitsSameBatchAsV1(t *testing.T) {
-	fake := &reportFakeServer{}
-	ioctx, root := newReportTestIO(t, fake)
-	stubReportGit(t, &fakeGit{t: t, outs: cleanGitOutputs()})
-	stubReportWrappedJSONL(t, 0, nil, testReportJSONLV2)
-
-	if err := runReport(t, ioctx, root, []string{"--", "putnami", "test", "--output=jsonl"}); err != nil {
-		t.Fatalf("report: %v", err)
-	}
-	if len(fake.reportRequests) != 1 {
-		t.Fatalf("report POSTs = %d, want 1 (an empty batch is never POSTed — the v2-default regression)", len(fake.reportRequests))
-	}
-	batch := fake.reportRequests[0]
-	stream, _ := batch.Body["stream"].(map[string]any)
 	if stream["lines"] != float64(5) || stream["unknownEvents"] != nil || stream["malformedLines"] != nil {
 		t.Fatalf("stream provenance = %v, want 5 clean lines and no unknown records", batch.Body["stream"])
 	}
@@ -578,8 +514,6 @@ func TestReportWrappedV2JSONLSubmitsSameBatchAsV1(t *testing.T) {
 		t.Fatalf("tests payload = %v, want one project", batch.Body["tests"])
 	}
 	project, _ := projects[0].(map[string]any)
-	// The project key is the identity's project NAME, which is the exact string
-	// v1's "package" carried — not the id "/libs/app" and not the plan key.
 	if project["project"] != "acme/libs/app" || project["total"] != float64(5) || project["passed"] != float64(5) {
 		t.Fatalf("tests project = %v", project)
 	}
@@ -593,11 +527,23 @@ func TestReportWrappedV2JSONLSubmitsSameBatchAsV1(t *testing.T) {
 		t.Fatalf("builds payload = %v, want one task", batch.Body["builds"])
 	}
 	task, _ := tasks[0].(map[string]any)
-	if task["project"] != "acme/libs/app" || task["task"] != "test~test" || task["status"] != "success" ||
-		task["durationMs"] != float64(1200) || task["cacheHit"] != false {
+	// The project key is the identity's project NAME — not the id "/libs/app" and
+	// not the plan key.
+	if task["project"] != "acme/libs/app" || task["task"] != "test~test" || task["status"] != "success" || task["durationMs"] != float64(1200) || task["cacheHit"] != false {
 		t.Fatalf("builds task = %v", task)
 	}
 }
+
+// testReportJSONL is a miniature `putnami test --output=jsonl` stream in
+// putnami's session-record contract (protocols/cli SessionStreamRecord). Lines
+// mirror the real capture in
+// internal/reportstream/testdata/v2-lint-test-build.jsonl.
+const testReportJSONL = `{"protocolVersion":2,"record":"task:start","time":"2026-07-28T18:05:32.973653+02:00","identity":{"key":"/libs/app:test~test","scope":"project","project":{"id":"/libs/app","name":"acme/libs/app"},"task":{"name":"test~test","command":"test","step":"test","kind":"test-exec"},"provider":{"extension":"@putnami/go"}}}
+{"protocolVersion":2,"record":"task:event","time":"2026-07-28T18:05:33.569Z","identity":{"key":"/libs/app:test~test","scope":"project","project":{"id":"/libs/app","name":"acme/libs/app"},"task":{"name":"test~test","command":"test","step":"test","kind":"test-exec"},"provider":{"extension":"@putnami/go"}},"event":{"name":"tests-total","time":"2026-07-28T18:05:33.569Z","type":"metric","unit":"count","value":5}}
+{"protocolVersion":2,"record":"task:event","time":"2026-07-28T18:05:34.269Z","identity":{"key":"/libs/app:test~test","scope":"project","project":{"id":"/libs/app","name":"acme/libs/app"},"task":{"name":"test~test","command":"test","step":"test","kind":"test-exec"},"provider":{"extension":"@putnami/go"}},"event":{"data":{"coverageSummary":{"covered":40,"coveredStatements":40,"fileCount":1,"files":[{"coveredStatements":40,"file":"go.example.com/acme/libs/app/app.go","percentage":80,"totalStatements":50}],"granularity":"statements","percentage":80,"total":50,"totalStatements":50,"uncoveredFiles":0},"testSummary":{"failed":0,"passed":5,"skipped":0,"total":5}},"level":"info","message":"Job OK","status":"OK","time":"2026-07-28T18:05:34.269Z","type":"result"}}
+{"protocolVersion":2,"record":"task:end","time":"2026-07-28T18:05:34.533111973+02:00","identity":{"key":"/libs/app:test~test","scope":"project","project":{"id":"/libs/app","name":"acme/libs/app"},"task":{"name":"test~test","command":"test","step":"test","kind":"test-exec"},"provider":{"extension":"@putnami/go"}},"task":{"identity":{"key":"/libs/app:test~test","scope":"project","project":{"id":"/libs/app","name":"acme/libs/app"},"task":{"name":"test~test","command":"test","step":"test","kind":"test-exec"},"provider":{"extension":"@putnami/go"}},"status":"success","reuse":"none","exitCode":0,"durationMs":1200,"taskWallMs":1250}}
+{"protocolVersion":2,"record":"session:end","time":"2026-07-28T18:05:34.6+02:00","run":{"outcome":"success","exitCode":0,"counts":{"total":1,"succeeded":1,"failed":0,"canceled":0,"skipped":0},"reuse":{"localCache":0,"remoteCache":0,"coalesced":0},"durationMs":1300}}
+`
 
 // Fail-soft: a report batch the server refuses does not fail the command — the
 // run's conclusion was already recorded and must stand.

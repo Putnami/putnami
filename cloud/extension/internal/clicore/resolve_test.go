@@ -8,97 +8,31 @@ import (
 	"testing"
 )
 
-// seedCachedLink writes a cloud-link.json cache under a fresh workspace root
-// that has NO manifest link, so ReadCloudLink exercises the cached-fallback
-// path (ReadManifestLink short-circuits otherwise). Returns the workspace root.
-func seedCachedLink(t *testing.T, data []byte) string {
-	t.Helper()
+// TestReadCloudLinkIgnoresALeftoverLinkCache pins that the manifest is the only
+// source of the link: a workspace holding just the .putnami/cloud-link.json an
+// older CLI cached, with a complete workspace_id and control_plane_url, is not
+// configured.
+func TestReadCloudLinkIgnoresALeftoverLinkCache(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
-	file := LinkPath(root)
+	file := filepath.Join(root, ".putnami", "cloud-link.json")
 	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
 		t.Fatalf("mkdir: %v", err)
 	}
-	if err := os.WriteFile(file, data, 0o644); err != nil {
-		t.Fatalf("write cloud-link.json: %v", err)
+	if err := os.WriteFile(file, []byte(`{"workspace_id":"ws-1","control_plane_url":"https://api.putnami.cloud"}`), 0o644); err != nil {
+		t.Fatalf("write leftover cache: %v", err)
 	}
-	return root
-}
-
-// assertNotConfigured asserts err is the actionable "not configured" ExitUsage
-// error rather than a cryptic parse error.
-func assertNotConfigured(t *testing.T, err error) {
-	t.Helper()
-	if err == nil {
-		t.Fatalf("ReadCloudLink = nil error, want not-configured ExitUsage")
-	}
-	var ee *ExitError
-	if !errors.As(err, &ee) {
-		t.Fatalf("ReadCloudLink error = %T (%v), want *ExitError", err, err)
-	}
-	if ee.Code != ExitUsage {
-		t.Fatalf("ReadCloudLink exit code = %d, want %d (ExitUsage)", ee.Code, ExitUsage)
-	}
-	if got, notWant := ee.Message, "parse "; len(got) >= len(notWant) && got[:len(notWant)] == notWant {
-		t.Fatalf("ReadCloudLink surfaced a parse error %q; want the not-configured message", got)
-	}
-}
-
-// TestReadCloudLinkTruncatedCacheIsNotConfigured pins acceptance criterion 3: a
-// half-written/truncated cached cloud-link.json (as a killed writer could leave
-// on a pre-atomic CLI) must fail fast to the not-configured path, NOT surface a
-// cryptic parse error.
-func TestReadCloudLinkTruncatedCacheIsNotConfigured(t *testing.T) {
-	t.Parallel()
-	// A prefix of a valid JSON object — invalid on its own.
-	root := seedCachedLink(t, []byte(`{"workspace_id": "w", "control_pl`))
 
 	_, err := ReadCloudLink(root)
-	assertNotConfigured(t, err)
-}
-
-// TestReadCloudLinkGarbageCacheIsNotConfigured covers non-JSON garbage the same
-// way.
-func TestReadCloudLinkGarbageCacheIsNotConfigured(t *testing.T) {
-	t.Parallel()
-	root := seedCachedLink(t, []byte("not json at all\x00\x01"))
-
-	_, err := ReadCloudLink(root)
-	assertNotConfigured(t, err)
-}
-
-// TestReadCloudLinkEmptyCacheIsNotConfigured covers an empty/whitespace-only
-// cache — the zero-length window a truncating write briefly exposes.
-func TestReadCloudLinkEmptyCacheIsNotConfigured(t *testing.T) {
-	t.Parallel()
-	for name, body := range map[string]string{
-		"empty":      "",
-		"whitespace": "  \n\t ",
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			root := seedCachedLink(t, []byte(body))
-			_, err := ReadCloudLink(root)
-			assertNotConfigured(t, err)
-		})
+	if !errors.Is(err, ErrWorkspaceNotConfigured) {
+		t.Fatalf("ReadCloudLink = %v, want ErrWorkspaceNotConfigured", err)
 	}
-}
-
-// TestReadCloudLinkValidCacheResolves is the positive control: a complete cache
-// with the required fields resolves normally, so the fail-fast change does not
-// swallow good links.
-func TestReadCloudLinkValidCacheResolves(t *testing.T) {
-	t.Parallel()
-	root := seedCachedLink(t, []byte(`{"workspace_id":"ws-1","control_plane_url":"https://api.putnami.cloud"}`))
-
-	link, err := ReadCloudLink(root)
-	if err != nil {
-		t.Fatalf("ReadCloudLink: %v", err)
+	var exit *ExitError
+	if !errors.As(err, &exit) || exit.Code != ExitUsage {
+		t.Fatalf("ReadCloudLink error = %#v, want an ExitUsage error", err)
 	}
-	if got := StringValue(link["workspace_id"]); got != "ws-1" {
-		t.Fatalf("workspace_id = %q, want ws-1", got)
-	}
-	if got := StringValue(link["control_plane_url"]); got != "https://api.putnami.cloud" {
-		t.Fatalf("control_plane_url = %q, want https://api.putnami.cloud", got)
+	if _, err := ReadCloudWorkspaceConfig(root); !errors.Is(err, ErrWorkspaceNotConfigured) {
+		t.Fatalf("ReadCloudWorkspaceConfig = %v, want ErrWorkspaceNotConfigured", err)
 	}
 }
 

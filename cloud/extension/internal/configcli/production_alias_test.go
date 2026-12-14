@@ -32,7 +32,7 @@ func TestConfigEnvironmentsReadProductionAsProd(t *testing.T) {
 		if err != nil || coordinate != "acme/sites-web-config" {
 			t.Fatalf("%q coordinate = %q, %v; want the prod member", name, coordinate, err)
 		}
-		if path := authoredConfigEnvironmentMemberPath(root, "sites/web", name); path != AuthoredConfigMemberPath(root, "sites/web") {
+		if path := authoredConfigEnvironmentMemberPath(root, "sites/web", name); path != authoredConfigMemberPath(root, "sites/web") {
 			t.Fatalf("%q member path = %q; want prod's", name, path)
 		}
 	}

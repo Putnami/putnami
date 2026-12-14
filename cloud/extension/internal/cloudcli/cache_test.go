@@ -10,10 +10,13 @@ import (
 
 	clicore "go.putnami.dev/cloud/extension/internal/clicore"
 	"go.putnami.dev/cloud/extension/internal/clicore/hometest"
-	deliverycli "go.putnami.dev/cloud/extension/internal/deliverycli"
 	distributioncli "go.putnami.dev/cloud/extension/internal/distributioncli"
 	"go.putnami.dev/protocol/features/spectest"
 )
+
+// cacheFileRelative is the workspace-relative path of the build cache
+// configuration `putnami cloud setup` writes, pinned literally.
+const cacheFileRelative = ".putnami/cache.json"
 
 func setupCacheEnv(t *testing.T) (home, workspaceRoot string) {
 	t.Helper()
@@ -62,12 +65,12 @@ func TestSetupProvisionsBuildCacheConfig(t *testing.T) {
 	output := runSetup(t, home, workspaceRoot, "--json")
 
 	var cache map[string]any
-	readJSONFile(t, filepath.Join(workspaceRoot, deliverycli.CacheFileRelative), &cache)
+	readJSONFile(t, filepath.Join(workspaceRoot, cacheFileRelative), &cache)
 	if cache["enabled"] != true {
 		t.Fatalf("enabled = %v, want true", cache["enabled"])
 	}
-	if cache["url"] != deliverycli.DefaultCacheURL {
-		t.Fatalf("url = %v, want %s", cache["url"], deliverycli.DefaultCacheURL)
+	if cache["url"] != "https://cache.putnami.cloud" {
+		t.Fatalf("url = %v, want %s", cache["url"], "https://cache.putnami.cloud")
 	}
 	if mode, recorded := cache["mode"]; recorded {
 		t.Fatalf("mode = %v, want none: without a requested mode each run picks its own", mode)
@@ -82,7 +85,7 @@ func TestSetupProvisionsBuildCacheConfig(t *testing.T) {
 	}
 
 	// No secret on disk: the file carries a source, not a bearer.
-	raw := readFileString(t, filepath.Join(workspaceRoot, deliverycli.CacheFileRelative))
+	raw := readFileString(t, filepath.Join(workspaceRoot, cacheFileRelative))
 	assertNotContains(t, raw, "access_token")
 	assertNotContains(t, raw, "Bearer")
 
@@ -90,7 +93,7 @@ func TestSetupProvisionsBuildCacheConfig(t *testing.T) {
 	var got map[string]any
 	decodeJSON(t, strings.Join(output, "\n"), &got)
 	gotCache, ok := got["cache"].(map[string]any)
-	if _, recorded := gotCache["mode"]; !ok || gotCache["url"] != deliverycli.DefaultCacheURL || recorded {
+	if _, recorded := gotCache["mode"]; !ok || gotCache["url"] != "https://cache.putnami.cloud" || recorded {
 		t.Fatalf("result cache = %v", got["cache"])
 	}
 }
@@ -132,15 +135,18 @@ func TestInstallInitializesLocalCloudStateFromManifest(t *testing.T) {
 		t.Fatalf("install should not call remote APIs when manifest link exists, got %d requests", len(fake.requests))
 	}
 
-	var link map[string]any
-	readJSONFile(t, filepath.Join(workspaceRoot, clicore.LinkFileRelative), &link)
+	link, err := clicore.ReadCloudLink(workspaceRoot)
+	if err != nil {
+		t.Fatalf("ReadCloudLink: %v", err)
+	}
 	if link["workspace_id"] != "ws-acme" || link["control_plane_url"] != testBaseURL {
 		t.Fatalf("link = %v", link)
 	}
+	assertNoLinkCache(t, workspaceRoot)
 
 	var cache map[string]any
-	readJSONFile(t, filepath.Join(workspaceRoot, deliverycli.CacheFileRelative), &cache)
-	if _, recorded := cache["mode"]; cache["enabled"] != true || cache["url"] != deliverycli.DefaultCacheURL || recorded {
+	readJSONFile(t, filepath.Join(workspaceRoot, cacheFileRelative), &cache)
+	if _, recorded := cache["mode"]; cache["enabled"] != true || cache["url"] != "https://cache.putnami.cloud" || recorded {
 		t.Fatalf("cache = %v, want enabled at the default URL with no mode", cache)
 	}
 
@@ -262,10 +268,11 @@ func TestInstallSkipsWithoutManifestLinkOrAuth(t *testing.T) {
 	if len(fake.requests) != 0 {
 		t.Fatalf("install should not call remote APIs when unauthenticated, got %d requests", len(fake.requests))
 	}
-	if _, err := os.Stat(filepath.Join(workspaceRoot, clicore.LinkFileRelative)); !os.IsNotExist(err) {
-		t.Fatalf("link should not be written, stat err = %v", err)
+	if link := manifestWorkspaceLink(t, workspaceRoot); link != nil {
+		t.Fatalf("link should not be written, got %v", link)
 	}
-	if _, err := os.Stat(filepath.Join(workspaceRoot, deliverycli.CacheFileRelative)); !os.IsNotExist(err) {
+	assertNoLinkCache(t, workspaceRoot)
+	if _, err := os.Stat(filepath.Join(workspaceRoot, cacheFileRelative)); !os.IsNotExist(err) {
 		t.Fatalf("cache should not be written, stat err = %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(home, ".putnami/registries.json")); !os.IsNotExist(err) {
@@ -296,7 +303,7 @@ func TestInstallPreservesExistingCacheConfigUnlessForced(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(workspaceRoot, ".putnami"), 0o755); err != nil {
 		t.Fatalf("mkdir .putnami: %v", err)
 	}
-	writeJSONFile(t, filepath.Join(workspaceRoot, deliverycli.CacheFileRelative), map[string]any{
+	writeJSONFile(t, filepath.Join(workspaceRoot, cacheFileRelative), map[string]any{
 		"enabled": false,
 		"url":     "https://cache.custom",
 		"mode":    "minimal",
@@ -320,13 +327,13 @@ func TestInstallPreservesExistingCacheConfigUnlessForced(t *testing.T) {
 
 	runInstall()
 	var cache map[string]any
-	readJSONFile(t, filepath.Join(workspaceRoot, deliverycli.CacheFileRelative), &cache)
+	readJSONFile(t, filepath.Join(workspaceRoot, cacheFileRelative), &cache)
 	if cache["enabled"] != false || cache["url"] != "https://cache.custom" || cache["mode"] != "minimal" {
 		t.Fatalf("cache should be preserved, got %v", cache)
 	}
 
 	runInstall("--force", "--cache-url", "https://cache.new/", "--cache-mode", "toplevel")
-	readJSONFile(t, filepath.Join(workspaceRoot, deliverycli.CacheFileRelative), &cache)
+	readJSONFile(t, filepath.Join(workspaceRoot, cacheFileRelative), &cache)
 	if cache["enabled"] != true || cache["url"] != "https://cache.new" || cache["mode"] != "toplevel" {
 		t.Fatalf("forced cache = %v", cache)
 	}
@@ -338,7 +345,7 @@ func TestSetupSkipsCacheWithNoCacheFlag(t *testing.T) {
 	home, workspaceRoot := setupCacheEnv(t)
 	runSetup(t, home, workspaceRoot, "--no-cache")
 
-	if _, err := os.Stat(filepath.Join(workspaceRoot, deliverycli.CacheFileRelative)); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(workspaceRoot, cacheFileRelative)); !os.IsNotExist(err) {
 		t.Fatalf("expected no cache.json with --no-cache, stat err = %v", err)
 	}
 }
@@ -350,7 +357,7 @@ func TestSetupHonorsCacheModeAndURL(t *testing.T) {
 	runSetup(t, home, workspaceRoot, "--cache-mode", "toplevel", "--cache-url", "https://cache.test/")
 
 	var cache map[string]any
-	readJSONFile(t, filepath.Join(workspaceRoot, deliverycli.CacheFileRelative), &cache)
+	readJSONFile(t, filepath.Join(workspaceRoot, cacheFileRelative), &cache)
 	if cache["mode"] != "toplevel" {
 		t.Fatalf("mode = %v, want toplevel", cache["mode"])
 	}
@@ -377,10 +384,11 @@ func TestSetupHonorsCacheModeAndURL(t *testing.T) {
 	if len(fake.requests) != 0 {
 		t.Fatalf("invalid cache mode made %d API requests, want 0", len(fake.requests))
 	}
-	for _, file := range []string{clicore.LinkFileRelative, deliverycli.CacheFileRelative} {
-		if _, statErr := os.Stat(filepath.Join(badRoot, file)); !os.IsNotExist(statErr) {
-			t.Fatalf("invalid cache mode should not write %s, stat err = %v", file, statErr)
-		}
+	if link := manifestWorkspaceLink(t, badRoot); link != nil {
+		t.Fatalf("invalid cache mode should not write the link, got %v", link)
+	}
+	if _, statErr := os.Stat(filepath.Join(badRoot, cacheFileRelative)); !os.IsNotExist(statErr) {
+		t.Fatalf("invalid cache mode should not write %s, stat err = %v", cacheFileRelative, statErr)
 	}
 }
 
@@ -651,7 +659,7 @@ func TestCacheDisable(t *testing.T) {
 		t.Fatalf("cache disable: %v", err)
 	}
 	var cache map[string]any
-	readJSONFile(t, filepath.Join(workspaceRoot, deliverycli.CacheFileRelative), &cache)
+	readJSONFile(t, filepath.Join(workspaceRoot, cacheFileRelative), &cache)
 	if cache["enabled"] != false {
 		t.Fatalf("enabled = %v, want false after disable", cache["enabled"])
 	}
@@ -660,7 +668,7 @@ func TestCacheDisable(t *testing.T) {
 	if err := RunCommand("cache", cacheIO(&removeOut), []string{"disable", "--remove"}); err != nil {
 		t.Fatalf("cache disable --remove: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(workspaceRoot, deliverycli.CacheFileRelative)); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(workspaceRoot, cacheFileRelative)); !os.IsNotExist(err) {
 		t.Fatalf("expected cache.json removed, stat err = %v", err)
 	}
 }
@@ -699,6 +707,11 @@ func TestExtensionManifestRegistersCacheSurface(t *testing.T) {
 	}
 	if _, ok := tokenFlags["for-cache"]; ok {
 		t.Fatalf("cloud-token should not advertise removed --for-cache flag")
+	}
+
+	loginFlags := commands["cloud-login"].(map[string]any)["flags"].(map[string]any)
+	if _, ok := loginFlags["workspace"]; ok {
+		t.Fatalf("cloud-login should not advertise removed --workspace flag; the link is `putnami cloud setup --workspace <id>`")
 	}
 
 	setupFlags := commands["cloud-setup"].(map[string]any)["flags"].(map[string]any)

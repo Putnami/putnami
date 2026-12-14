@@ -560,8 +560,10 @@ func TestSetupPersistsResolvedWorkspaceConfig(t *testing.T) {
 		t.Fatalf("setup: %v", err)
 	}
 
-	var link map[string]any
-	readJSONFile(t, filepath.Join(workspaceRoot, clicore.LinkFileRelative), &link)
+	assertNoLinkCache(t, workspaceRoot)
+	var got map[string]any
+	decodeJSON(t, strings.Join(output, "\n"), &got)
+	link := got["workspace"].(map[string]any)
 	if link["version"].(float64) != 1 {
 		t.Fatalf("version = %v", link["version"])
 	}
@@ -594,7 +596,7 @@ func TestSetupPersistsResolvedWorkspaceConfig(t *testing.T) {
 	// The committed manifest carries only the connection identity: the
 	// workspace id and, because this run used a non-default control plane, its
 	// URL. The resolved metadata above (name/environment/repository/timestamp)
-	// lives only in the local cache, never in the source-controlled manifest.
+	// is reported in the command result only, never written to the source-controlled manifest.
 	if workspace["control_plane_url"] != testBaseURL {
 		t.Fatalf("manifest control_plane_url = %v, want %q", workspace["control_plane_url"], testBaseURL)
 	}
@@ -604,10 +606,11 @@ func TestSetupPersistsResolvedWorkspaceConfig(t *testing.T) {
 		}
 	}
 
-	var got map[string]any
-	decodeJSON(t, strings.Join(output, "\n"), &got)
 	if got["configured"] != true {
 		t.Fatalf("configured = %v, want true", got["configured"])
+	}
+	if got["path"] != filepath.Join(workspaceRoot, "putnami.workspace.json") {
+		t.Fatalf("result path = %v, want the manifest path", got["path"])
 	}
 	gotWorkspace := got["workspace"].(map[string]any)
 	if gotWorkspace["workspace_id"] != "ws-acme" {
@@ -710,13 +713,15 @@ func TestSetupOmitsDefaultControlPlaneURLFromManifest(t *testing.T) {
 		t.Fatalf("manifest workspace block must contain only workspace_id, got %v", workspace)
 	}
 
-	// The local cache still records the resolved URL so the legacy read path
-	// and workspace-root discovery keep working without a manifest re-resolve.
-	var link map[string]any
-	readJSONFile(t, filepath.Join(workspaceRoot, clicore.LinkFileRelative), &link)
-	if link["control_plane_url"] != clicore.DefaultControlPlaneURL {
-		t.Fatalf("cache control_plane_url = %v, want %q", link["control_plane_url"], clicore.DefaultControlPlaneURL)
+	// Readers resolve the omitted URL to the default.
+	link, err := clicore.ReadCloudLink(workspaceRoot)
+	if err != nil {
+		t.Fatalf("ReadCloudLink: %v", err)
 	}
+	if link["control_plane_url"] != clicore.DefaultControlPlaneURL {
+		t.Fatalf("resolved control_plane_url = %v, want %q", link["control_plane_url"], clicore.DefaultControlPlaneURL)
+	}
+	assertNoLinkCache(t, workspaceRoot)
 }
 
 // TestInstallNeverWritesAgentWiring keeps host files out of Cloud install: the
@@ -1233,8 +1238,10 @@ func TestSetupAutoCreatesWorkspaceFromPutnamiJSON(t *testing.T) {
 		t.Fatalf("organization_id should be omitted, got %v", req.Body["organization_id"])
 	}
 
-	var link map[string]any
-	readJSONFile(t, filepath.Join(workspaceRoot, clicore.LinkFileRelative), &link)
+	assertNoLinkCache(t, workspaceRoot)
+	var got map[string]any
+	decodeJSON(t, strings.Join(output, "\n"), &got)
+	link := got["workspace"].(map[string]any)
 	if link["workspace_id"] != "ws-generated-1" {
 		t.Fatalf("workspace_id = %v, want ws-generated-1", link["workspace_id"])
 	}
@@ -1301,14 +1308,17 @@ func TestSetupAutoConfiguresLinkedWorkspace(t *testing.T) {
 		t.Fatalf("setup --auto must not create a workspace, got %+v", req)
 	}
 
-	var link map[string]any
-	readJSONFile(t, filepath.Join(workspaceRoot, clicore.LinkFileRelative), &link)
+	link, err := clicore.ReadCloudLink(workspaceRoot)
+	if err != nil {
+		t.Fatalf("ReadCloudLink: %v", err)
+	}
 	if link["workspace_id"] != "ws-acme" {
 		t.Fatalf("link workspace_id = %v, want ws-acme", link["workspace_id"])
 	}
+	assertNoLinkCache(t, workspaceRoot)
 
 	var cache map[string]any
-	readJSONFile(t, filepath.Join(workspaceRoot, deliverycli.CacheFileRelative), &cache)
+	readJSONFile(t, filepath.Join(workspaceRoot, cacheFileRelative), &cache)
 	if cache["enabled"] != true {
 		t.Fatalf("cache enabled = %v, want true", cache["enabled"])
 	}
@@ -1348,8 +1358,8 @@ func TestSetupAutoSkipsWithoutLinkedWorkspace(t *testing.T) {
 	if req := fake.find("/v1/workspaces"); req != nil {
 		t.Fatalf("setup --auto must not create a workspace, got %+v", req)
 	}
-	if _, statErr := os.Stat(filepath.Join(workspaceRoot, clicore.LinkFileRelative)); !os.IsNotExist(statErr) {
-		t.Fatalf("setup --auto must not write a link file when skipping (stat err = %v)", statErr)
+	if link := manifestWorkspaceLink(t, workspaceRoot); link != nil {
+		t.Fatalf("setup --auto must not write a link when skipping, got %v", link)
 	}
 
 	var got map[string]any
@@ -2574,6 +2584,67 @@ func jsonResponse(status int, body any) *http.Response {
 	}
 }
 
+// staleLinkCacheRelative is the path of the link cache an older CLI wrote; no
+// command reads or writes it any more.
+const staleLinkCacheRelative = ".putnami/cloud-link.json"
+
+func assertNoLinkCache(t *testing.T, workspaceRoot string) {
+	t.Helper()
+	if _, err := os.Stat(filepath.Join(workspaceRoot, staleLinkCacheRelative)); !os.IsNotExist(err) {
+		t.Fatalf("the link cache must not be written (stat err = %v)", err)
+	}
+}
+
+// manifestWorkspaceLink returns the @putnami/cloud workspace link committed to
+// the root manifest, or nil when the manifest carries none.
+func manifestWorkspaceLink(t *testing.T, workspaceRoot string) map[string]any {
+	t.Helper()
+	for _, name := range []string{"putnami.workspace.json", "putnami.json"} {
+		data, err := os.ReadFile(filepath.Join(workspaceRoot, name))
+		if os.IsNotExist(err) {
+			continue
+		}
+		if err != nil {
+			t.Fatalf("read %s: %v", name, err)
+		}
+		var manifest map[string]any
+		if err := json.Unmarshal(data, &manifest); err != nil {
+			t.Fatalf("decode %s: %v", name, err)
+		}
+		options, _ := manifest["options"].(map[string]any)
+		cloud, _ := options["@putnami/cloud"].(map[string]any)
+		link, _ := cloud["workspace"].(map[string]any)
+		return link
+	}
+	return nil
+}
+
+// writeManifestLink merges the Cloud workspace link into the root
+// putnami.workspace.json, keeping every other option the test set.
+func writeManifestLink(t *testing.T, workspaceRoot string, link map[string]any) {
+	t.Helper()
+	file := filepath.Join(workspaceRoot, "putnami.workspace.json")
+	manifest := map[string]any{"name": "test-workspace"}
+	if data, err := os.ReadFile(file); err == nil {
+		manifest = map[string]any{}
+		if err := json.Unmarshal(data, &manifest); err != nil {
+			t.Fatalf("decode %s: %v", file, err)
+		}
+	}
+	options, _ := manifest["options"].(map[string]any)
+	if options == nil {
+		options = map[string]any{}
+	}
+	cloud, _ := options["@putnami/cloud"].(map[string]any)
+	if cloud == nil {
+		cloud = map[string]any{}
+	}
+	cloud["workspace"] = link
+	options["@putnami/cloud"] = cloud
+	manifest["options"] = options
+	writeJSONFile(t, file, manifest)
+}
+
 func readJSONFile(t *testing.T, file string, dest any) {
 	t.Helper()
 	data, err := os.ReadFile(file)
@@ -2876,9 +2947,7 @@ func TestAdoptPositionalApp(t *testing.T) {
 func TestFindCloudLinkRoot(t *testing.T) {
 	t.Run("finds link from a subdir", func(t *testing.T) {
 		root := t.TempDir()
-		linkDir := filepath.Join(root, ".putnami")
-		mustMkdir(t, linkDir)
-		writeJSONFile(t, filepath.Join(linkDir, "cloud-link.json"), map[string]any{"workspace_id": "w"})
+		writeManifestLink(t, root, map[string]any{"workspace_id": "w"})
 		nested := filepath.Join(root, "auth", "workloads", "server")
 		mustMkdir(t, nested)
 		got, ok := findCloudLinkRoot(nested)
@@ -2892,11 +2961,21 @@ func TestFindCloudLinkRoot(t *testing.T) {
 
 	t.Run("finds link at the start dir itself", func(t *testing.T) {
 		root := t.TempDir()
-		mustMkdir(t, filepath.Join(root, ".putnami"))
-		writeJSONFile(t, filepath.Join(root, ".putnami", "cloud-link.json"), map[string]any{"workspace_id": "w"})
+		writeManifestLink(t, root, map[string]any{"workspace_id": "w"})
 		got, ok := findCloudLinkRoot(root)
 		if !ok || got != root {
 			t.Errorf("findCloudLinkRoot(%s) = (%q, %v), want (%q, true)", root, got, ok, root)
+		}
+	})
+
+	t.Run("ignores a leftover link cache without a manifest link", func(t *testing.T) {
+		root := t.TempDir()
+		mustMkdir(t, filepath.Join(root, ".putnami"))
+		writeJSONFile(t, filepath.Join(root, staleLinkCacheRelative), map[string]any{"workspace_id": "w"})
+		nested := filepath.Join(root, "auth", "server")
+		mustMkdir(t, nested)
+		if got, ok := findCloudLinkRoot(nested); ok || got != "" {
+			t.Errorf("findCloudLinkRoot(%s) = (%q, %v), want (\"\", false)", nested, got, ok)
 		}
 	})
 

@@ -3141,7 +3141,7 @@
         "manifest": {"from": "project", "files": ["putnami.jso[n]"]},
         "schema": {"from": "project", "files": ["schema/config.json", "schema/config-authored-fields.json", ".gen/config-schema.json"]},
         "values": {"from": "project", "files": ["conf/env.yaml", "conf/.env.yaml", "conf/env.prod.yaml", "conf/.env.prod.yaml", ".gen/conf/env.prod.yaml", ".gen/conf/.env.prod.yaml"]},
-        "cloud-link": {"from": "workspace", "files": ["putnami.workspace.json", "putnami.json", ".putnami/cloud-link.json"]},
+        "cloud-link": {"from": "workspace", "files": ["putnami.workspace.json", "putnami.json"]},
         "app": {"from": "params"},
         "appName": {"from": "params"},
         "schema-from": {"from": "params"},

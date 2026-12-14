@@ -51,7 +51,7 @@ func TestInstallLeavesTheSessionModeToTheRun(t *testing.T) {
 				if err := os.MkdirAll(filepath.Join(workspaceRoot, ".putnami"), 0o755); err != nil {
 					t.Fatal(err)
 				}
-				writeJSONFile(t, filepath.Join(workspaceRoot, deliverycli.CacheFileRelative), map[string]any{
+				writeJSONFile(t, filepath.Join(workspaceRoot, cacheFileRelative), map[string]any{
 					"enabled": true, "url": "https://cache.invalid", "mode": tc.recorded,
 				})
 			}
@@ -67,7 +67,7 @@ func TestInstallLeavesTheSessionModeToTheRun(t *testing.T) {
 			}
 
 			var written map[string]any
-			readJSONFile(t, filepath.Join(workspaceRoot, deliverycli.CacheFileRelative), &written)
+			readJSONFile(t, filepath.Join(workspaceRoot, cacheFileRelative), &written)
 			if got, _ := written["mode"].(string); got != tc.recorded {
 				t.Fatalf("cache.json mode = %q, want %q: install writes a mode only when one is requested and keeps a recorded one", got, tc.recorded)
 			}

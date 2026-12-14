@@ -328,11 +328,11 @@ func TestCacheStatusNodeFromReadsTheConfigAndIdentity(t *testing.T) {
 	if noSource.State != clicore.StatusDegraded || noSource.Children[1].Fix != "putnami cloud setup" {
 		t.Fatalf("no token source = %+v, want degraded with the setup command", noSource)
 	}
-	if want := "dev@example.com, no token source in " + CacheFileRelative; noSource.Children[1].Detail != want {
+	if want := "dev@example.com, no token source in " + cacheFileRelative; noSource.Children[1].Detail != want {
 		t.Fatalf("no token source detail = %q, want %q", noSource.Children[1].Detail, want)
 	}
 	envOnly := cacheStatusNodeFrom(&CacheConfig{Enabled: true, URL: "https://cache.test", urlOrigin: cacheURLFromEnv, noFile: true}, nil, identity, nil, nil)
-	if want := "dev@example.com, no token source: " + CacheFileRelative + " does not exist"; envOnly.Children[1].Detail != want {
+	if want := "dev@example.com, no token source: " + cacheFileRelative + " does not exist"; envOnly.Children[1].Detail != want {
 		t.Fatalf("env-only identity detail = %q, want %q", envOnly.Children[1].Detail, want)
 	}
 	broken := cacheStatusNodeFrom(nil, errors.New("parse .putnami/cache.json: unexpected end of JSON input"), identity, nil, nil)
@@ -347,7 +347,7 @@ func TestCacheStatusNodeReadsTheLocalConfig(t *testing.T) {
 	if node := CacheStatusNode(map[string]any{}, root, env, clicore.IO{}); node.State != clicore.StatusDegraded || node.Detail != "not configured" {
 		t.Fatalf("unconfigured = %+v, want degraded", node)
 	}
-	file := filepath.Join(root, CacheFileRelative)
+	file := filepath.Join(root, cacheFileRelative)
 	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
 		t.Fatal(err)
 	}

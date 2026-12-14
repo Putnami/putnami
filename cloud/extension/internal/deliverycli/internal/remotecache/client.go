@@ -441,7 +441,7 @@ func (c *Client) doAuthed(ctx context.Context, op string, attempt func(context.C
 		// report the refusal (redacted) either way, so a run that gives up still
 		// leaves the evidence behind.
 		refreshed := false
-		if try == 0 && status == http.StatusUnauthorized && cred.Class.Renewable() {
+		if try == 0 && status == http.StatusUnauthorized && cred.Class.renewable() {
 			// A 403 is a SCOPE denial — re-minting yields the same identity with
 			// the same grants, so only a 401 is worth replaying. Skipping an
 			// unchanged credential matters in practice: the GCP metadata server

@@ -117,13 +117,10 @@ func registryTokenFixture(t *testing.T) (string, map[string]string) {
 	if err := os.MkdirAll(filepath.Join(root, ".putnami"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	link, _ := json.Marshal(map[string]any{
+	writeManifestLink(t, root, map[string]any{
 		"workspace_id":      "ws-consumer",
 		"control_plane_url": testBaseURL,
 	})
-	if err := os.WriteFile(filepath.Join(root, clicore.LinkFileRelative), link, 0o600); err != nil {
-		t.Fatal(err)
-	}
 	access := jwt(map[string]any{
 		"sub":       "user:user-1",
 		"exp":       fixedNow().Add(time.Hour).Unix(),

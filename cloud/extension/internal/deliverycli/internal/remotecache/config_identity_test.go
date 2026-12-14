@@ -83,7 +83,7 @@ func TestMetadataIdentityPreservesExplicitTokenAndDisabledCache(t *testing.T) {
 		t.Fatal("identity selection must not re-enable a disabled cache")
 	}
 	bearer, err := cfg.ResolveBearer(context.Background())
-	if err != nil || bearer.Token != "explicit-credential" || bearer.Class != TokenClassEnv || bearer.Class.Renewable() {
+	if err != nil || bearer.Token != "explicit-credential" || bearer.Class != TokenClassEnv || bearer.Class.renewable() {
 		t.Fatalf("explicit resolution: class=%q err=%v", bearer.Class, err)
 	}
 }

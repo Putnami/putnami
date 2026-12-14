@@ -16,8 +16,8 @@ import (
 	"time"
 )
 
-// RemoteSourceConfig configures a RemoteConfigSource.
-type RemoteSourceConfig struct {
+// remoteSourceConfig configures a RemoteConfigSource.
+type remoteSourceConfig struct {
 	// ServerURL is the legacy base URL. RemoteConfigSource appends
 	// /api/configs/resolve and POSTs the resolve request body.
 	ServerURL string
@@ -67,12 +67,12 @@ type RemoteSourceConfig struct {
 // On optional-source failure, returns nil so local sources provide config.
 // On required-source failure, returns an error so startup fails loudly.
 type RemoteConfigSource struct {
-	config RemoteSourceConfig
+	config remoteSourceConfig
 	loaded remoteLoad
 }
 
-// NewRemoteConfigSource creates a remote config source.
-func NewRemoteConfigSource(cfg RemoteSourceConfig) *RemoteConfigSource {
+// newRemoteConfigSource creates a remote config source.
+func newRemoteConfigSource(cfg remoteSourceConfig) *RemoteConfigSource {
 	if cfg.Timeout == 0 {
 		cfg.Timeout = defaultRemoteSourceTimeout
 	}
@@ -520,7 +520,7 @@ func warnIfInsecureServerURL(serverURL, sourceName string) {
 	)
 }
 
-// DiscoverRemoteSource creates a RemoteConfigSource from environment variables.
+// discoverRemoteSource creates a RemoteConfigSource from environment variables.
 // Returns nil if CONFIG_SERVER_URL is not set.
 //
 // Bearer-token resolution follows this precedence:
@@ -533,7 +533,7 @@ func warnIfInsecureServerURL(serverURL, sourceName string) {
 //     otherwise CONFIG_SERVER_URL.
 //   - Otherwise the call is unauthenticated; the server will reject it
 //     and the framework logs a startup warning.
-func DiscoverRemoteSource() *RemoteConfigSource {
+func discoverRemoteSource() *RemoteConfigSource {
 	if strings.TrimSpace(os.Getenv(PreparedBootBindingEnv)) != "" {
 		return nil
 	}
@@ -544,7 +544,7 @@ func DiscoverRemoteSource() *RemoteConfigSource {
 	warnIfInsecureServerURL(serverURL, "config-server")
 	exactURL := configServerURLIsResolveEndpoint(serverURL)
 	configVersion := configVersionFromEnv()
-	cfg := RemoteSourceConfig{
+	cfg := remoteSourceConfig{
 		AppName: os.Getenv("APP_NAME"),
 		Version: configVersion,
 		// A CONFIG_VERSION pin means EXCLUSIVE, fail-loud resolution: send
@@ -567,7 +567,7 @@ func DiscoverRemoteSource() *RemoteConfigSource {
 	} else {
 		cfg.ServerURL = serverURL
 	}
-	return NewRemoteConfigSource(cfg)
+	return newRemoteConfigSource(cfg)
 }
 
 // configVersionFromEnv resolves the config version pin for the config source
@@ -633,7 +633,7 @@ var configServerTokenEnvNames = []string{
 
 // discoverTokenSource picks the bearer-token resolver for both
 // config-server and secrets-server discovery. Used by
-// DiscoverRemoteSource and DiscoverRemoteSecretsSource — one identity
+// discoverRemoteSource and discoverRemoteSecretsSource — one identity
 // covers both endpoints (same SA, same audience).
 //
 // Precedence: operator override (env var) > workload identity >
@@ -643,14 +643,14 @@ var configServerTokenEnvNames = []string{
 func discoverTokenSource(serverURL string) TokenSource {
 	for _, name := range configServerTokenEnvNames {
 		if strings.TrimSpace(os.Getenv(name)) != "" {
-			return NewEnvVarTokenSource(name)
+			return newEnvVarTokenSource(name)
 		}
 	}
 	if onGCP() {
-		return NewGcpMetadataTokenSource(configServerAudience(serverURL))
+		return newGcpMetadataTokenSource(configServerAudience(serverURL))
 	}
 	runtimeLog().Warn("CONFIG_SERVER_URL is set but no credentials are configured (PUTNAMI_CLOUD_TOKEN / CONFIG_SERVER_TOKEN / PUTNAMI_TOKEN unset and no GCP workload identity detected); resolve calls will be unauthenticated and may be rejected")
-	return NewEnvVarTokenSource("CONFIG_SERVER_TOKEN")
+	return newEnvVarTokenSource("CONFIG_SERVER_TOKEN")
 }
 
 // onGCP reports whether this process is running on a GCP runtime.

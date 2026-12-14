@@ -57,8 +57,8 @@ type MigrationSelection struct {
 	SelectionFingerprint string
 }
 
-// MigrationMember is Data's exact native member for release-set emission.
-type MigrationMember struct {
+// migrationMember is Data's exact native member for release-set emission.
+type migrationMember struct {
 	Ecosystem            string `json:"ecosystem"`
 	Coordinate           string `json:"coordinate"`
 	Version              string `json:"version"`
@@ -73,7 +73,7 @@ type PublishedMigration struct {
 	BundleDigest   string          `json:"bundle_digest"`
 	BlobDigest     string          `json:"blob_digest"`
 	ArtifactDigest string          `json:"artifact_digest"`
-	Member         MigrationMember `json:"member"`
+	Member         migrationMember `json:"member"`
 }
 
 // MigrationTarget is the workspace project a migration publication addresses.
@@ -130,7 +130,7 @@ func ResolveMigrationTarget(params map[string]any, args []string, workspaceRoot 
 	application := MigrationApplication(relPath, appName)
 	bundleDir := clicore.StringParam(params, "bundle-from", "bundleFrom")
 	if bundleDir == "" {
-		bundleDir = resolveBundleDir(workspaceRoot, appDir, rel)
+		bundleDir = resolveBundleDir(workspaceRoot, rel)
 	}
 	return &MigrationTarget{Name: appName, Application: application, AppDir: appDir, ProjectPath: projectPath, BundleDir: bundleDir}, nil
 }
@@ -160,36 +160,23 @@ func migrationPackageName(application string) string {
 	return strings.ReplaceAll(application, "/", "-")
 }
 
-// migrationBundleDirName is the directory both bundle locations use.
+// migrationBundleDirName is the directory of the migration bundle.
 const migrationBundleDirName = "migration-bundle"
 
-// resolveBundleDir picks the directory the build left the migration bundle in.
-//
-// The build task that produces it (the framework's build~describe) stages it
-// under its own declared command output, so a cache hit restores it. The copy
-// the describe binary writes into <project>/.gen survives only when
-// build~generate's snapshot happened to contain it — generate owns .gen and
-// runs first — which is why a fully cached build can leave .gen without a
-// bundle.
-//
-// The staged copy therefore wins when it carries a manifest, and .gen remains
-// the fallback for a build produced before the framework staged it.
-func resolveBundleDir(workspaceRoot, appDir, projectRel string) string {
-	staged := filepath.Join(wsproto.CommandOutputDir(workspaceRoot, projectRel, "build"), migrationBundleDirName)
-	if _, err := os.Stat(filepath.Join(staged, migrationBundleManifest)); err == nil {
-		return staged
-	}
-	return filepath.Join(appDir, ".gen", migrationBundleDirName)
+// resolveBundleDir is the directory the build left the migration bundle in:
+// the framework's build~describe stages it under its own declared command
+// output, so a cache hit restores it.
+func resolveBundleDir(workspaceRoot, projectRel string) string {
+	return filepath.Join(wsproto.CommandOutputDir(workspaceRoot, projectRel, "build"), migrationBundleDirName)
 }
 
 // MigrationBundleBuilt reports whether the last build of the project at
 // projectPath (slash-separated, relative to workspaceRoot) produced a
-// migration bundle, read from the same locations `db migrations publish` reads.
+// migration bundle, read from the location `db migrations publish` reads.
 // `putnami cloud env doctor` uses it to find a workload that ships
 // migrations but declares no namespace to publish them under.
 func MigrationBundleBuilt(workspaceRoot, projectPath string) bool {
-	rel := filepath.FromSlash(projectPath)
-	dir := resolveBundleDir(workspaceRoot, filepath.Join(workspaceRoot, rel), rel)
+	dir := resolveBundleDir(workspaceRoot, filepath.FromSlash(projectPath))
 	info, err := os.Stat(filepath.Join(dir, migrationBundleManifest))
 	return err == nil && info.Mode().IsRegular()
 }
@@ -364,7 +351,7 @@ func PublishPreparedMigration(params map[string]any, workspaceRoot string, env m
 }
 
 // publishedMigrationFrom projects the generated client's pointer-shaped
-// AcceptedMigration onto the stable PublishedMigration/MigrationMember value
+// AcceptedMigration onto the stable PublishedMigration/migrationMember value
 // shape --output and validateAcceptedMigration already share.
 func publishedMigrationFrom(remote *dataapiclient.AcceptedMigration) PublishedMigration {
 	member := clicore.Deref(remote.Member)
@@ -373,7 +360,7 @@ func publishedMigrationFrom(remote *dataapiclient.AcceptedMigration) PublishedMi
 		BundleDigest:   clicore.Deref(remote.BundleDigest),
 		BlobDigest:     clicore.Deref(remote.BlobDigest),
 		ArtifactDigest: clicore.Deref(remote.ArtifactDigest),
-		Member: MigrationMember{
+		Member: migrationMember{
 			Ecosystem:            clicore.Deref(member.Ecosystem),
 			Coordinate:           clicore.Deref(member.Coordinate),
 			Version:              clicore.Deref(member.Version),
@@ -447,12 +434,9 @@ func readMigrationFiles(dir string) (map[string][]byte, error) {
 // writes `"version": null` and only a selected release fills it in.
 //
 // It is anchored on the project, not on the directory the bundle was read
-// from. Those were the same place while the only bundle lived in
-// <project>/.gen; they stopped being the same when the publisher started
-// preferring the build's declared output (see resolveBundleDir), whose sibling
-// VERSION file carries the WORKSPACE version — "0.0.0" on a plain build, not
-// the build's canonical one. Reading .gen/version.json keeps one answer
-// whichever copy of the bundle won.
+// from: the build's declared output (see resolveBundleDir) has a sibling
+// VERSION file that carries the WORKSPACE version — "0.0.0" on a plain build,
+// not the build's canonical one.
 func generatedVersion(appDir string) string {
 	data, err := os.ReadFile(filepath.Join(appDir, ".gen", "version.json"))
 	if err != nil {

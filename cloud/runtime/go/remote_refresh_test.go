@@ -95,7 +95,7 @@ func loadKey(t *testing.T, load func() (map[string]any, error)) any {
 func TestRemoteRefresh_OffKeepsTheFirstLoad(t *testing.T) {
 	spectest.Proves(t, "cloud/go-runtime-destination", "refresh", "refresh-off-keeps-the-first-load")
 	server := newVersionedServer(t, "config")
-	source := NewRemoteConfigSource(RemoteSourceConfig{ServerURL: server.URL, AppName: "app", Environment: "prod"})
+	source := newRemoteConfigSource(remoteSourceConfig{ServerURL: server.URL, AppName: "app", Environment: "prod"})
 	clock := newRefreshClock()
 	source.loaded.now = clock.Now
 
@@ -116,7 +116,7 @@ func TestRemoteRefresh_OffKeepsTheFirstLoad(t *testing.T) {
 func TestRemoteRefresh_StaleLoadReturnsTheHeldTreeAndRefreshes(t *testing.T) {
 	spectest.Proves(t, "cloud/go-runtime-destination", "refresh", "stale-load-returns-the-held-tree-and-refreshes")
 	server := newVersionedServer(t, "config")
-	source := NewRemoteConfigSource(RemoteSourceConfig{
+	source := newRemoteConfigSource(remoteSourceConfig{
 		ServerURL: server.URL, AppName: "app", Environment: "prod", RefreshPeriod: time.Minute,
 	})
 	clock := newRefreshClock()
@@ -160,7 +160,7 @@ func TestRemoteRefresh_ConcurrentStaleLoadsShareOneFetch(t *testing.T) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"config": map[string]any{"key": "v"}, "resolved": true, "schemaMatch": true})
 	}))
 	defer server.Close()
-	source := NewRemoteConfigSource(RemoteSourceConfig{
+	source := newRemoteConfigSource(remoteSourceConfig{
 		ServerURL: server.URL, AppName: "app", Environment: "prod", RefreshPeriod: time.Minute,
 	})
 	clock := newRefreshClock()
@@ -192,7 +192,7 @@ func TestRemoteRefresh_FailedRefreshKeepsTheHeldTree(t *testing.T) {
 	captureRuntimeLogs(t, &logs)
 
 	server := newVersionedServer(t, "config")
-	source := NewRemoteConfigSource(RemoteSourceConfig{
+	source := newRemoteConfigSource(remoteSourceConfig{
 		ServerURL: server.URL, AppName: "app", Environment: "prod", Required: true,
 		RefreshPeriod: time.Minute, SnapshotURI: "gs://snapshots/never-read",
 	})
@@ -232,7 +232,7 @@ func TestRemoteRefresh_FailedRefreshKeepsTheHeldTree(t *testing.T) {
 func TestRemoteRefresh_PinnedConfigIsNeverRefreshed(t *testing.T) {
 	spectest.Proves(t, "cloud/go-runtime-destination", "refresh", "pinned-config-is-never-refreshed")
 	server := newVersionedServer(t, "config")
-	source := NewRemoteConfigSource(RemoteSourceConfig{
+	source := newRemoteConfigSource(remoteSourceConfig{
 		ServerURL: server.URL, AppName: "app", Environment: "prod",
 		Version: "rev-7", Pinned: true, RefreshPeriod: time.Minute,
 	})
@@ -254,11 +254,11 @@ func TestRemoteRefresh_PinnedConfigIsNeverRefreshed(t *testing.T) {
 func TestRemoteRefresh_SecretsAndPreparedSourcesRefresh(t *testing.T) {
 	spectest.Proves(t, "cloud/go-runtime-destination", "refresh", "secrets-and-prepared-sources-refresh")
 	secretsServer := newVersionedServer(t, "secrets")
-	secrets := NewRemoteSecretsSource(RemoteSecretsSourceConfig{
+	secrets := newRemoteSecretsSource(remoteSecretsSourceConfig{
 		ServerURL: secretsServer.URL, AppName: "app", Environment: "prod", RefreshPeriod: time.Minute,
 	})
 	bootServer := newVersionedServerWithFlags(t, "config", false)
-	boot := NewPreparedBootSource(PreparedBootSourceConfig{
+	boot := newPreparedBootSource(PreparedBootSourceConfig{
 		ServerURL: bootServer.URL, Audience: "https://config.example.test", Reference: testPreparedBootReference,
 		Token: "signed-workload-token", Timeout: time.Second, RetryBudget: -1, RefreshPeriod: time.Minute,
 	})
@@ -297,28 +297,28 @@ func TestRemoteRefresh_DiscoveryReadsTheRefreshPeriod(t *testing.T) {
 	t.Setenv("CONFIG_VERSION", "")
 
 	t.Setenv("CONFIG_SERVER_REFRESH", "")
-	if got := DiscoverRemoteSource().loaded.period; got != 0 {
+	if got := discoverRemoteSource().loaded.period; got != 0 {
 		t.Fatalf("unset refresh period = %v, want 0", got)
 	}
 	t.Setenv("CONFIG_SERVER_REFRESH", "not-a-duration")
-	if got := DiscoverRemoteSource().loaded.period; got != 0 {
+	if got := discoverRemoteSource().loaded.period; got != 0 {
 		t.Fatalf("invalid refresh period = %v, want 0", got)
 	}
 	t.Setenv("CONFIG_SERVER_REFRESH", "90s")
-	if got := DiscoverRemoteSource().loaded.period; got != 90*time.Second {
+	if got := discoverRemoteSource().loaded.period; got != 90*time.Second {
 		t.Fatalf("config refresh period = %v, want 90s", got)
 	}
-	if got := DiscoverRemoteSecretsSource().loaded.period; got != 90*time.Second {
+	if got := discoverRemoteSecretsSource().loaded.period; got != 90*time.Second {
 		t.Fatalf("secrets refresh period = %v, want 90s", got)
 	}
 	t.Setenv("CONFIG_VERSION", "rev-7")
-	if got := DiscoverRemoteSource().loaded.period; got != 0 {
+	if got := discoverRemoteSource().loaded.period; got != 0 {
 		t.Fatalf("pinned config refresh period = %v, want 0", got)
 	}
 
 	t.Setenv(PreparedBootBindingEnv, testPreparedBootReference)
 	t.Setenv("CONFIG_SERVER_AUDIENCE", "https://config.putnami.test")
-	if got := DiscoverPreparedBootSource().loaded.period; got != 90*time.Second {
+	if got := discoverPreparedBootSource().loaded.period; got != 90*time.Second {
 		t.Fatalf("prepared boot refresh period = %v, want 90s", got)
 	}
 }
@@ -334,7 +334,7 @@ func TestRemoteRefresh_AnswerWithoutATreeKeepsTheHeldTree(t *testing.T) {
 		_, _ = w.Write([]byte(`{"config":{"key":"v1"},"resolved":true,"schemaMatch":true}`))
 	}))
 	defer server.Close()
-	source := NewRemoteConfigSource(RemoteSourceConfig{
+	source := newRemoteConfigSource(remoteSourceConfig{
 		ServerURL: server.URL, AppName: "app", Environment: "prod", RefreshPeriod: time.Minute,
 	})
 	clock := newRefreshClock()
@@ -359,7 +359,7 @@ func TestRemoteRefresh_URLPinnedConfigIsNeverRefreshed(t *testing.T) {
 		{"https://config.putnami.test/api/configs/resolve?appName=app&version=rev-7", time.Minute},
 		{"https://config.putnami.test/api/configs/resolve?appName=app", time.Minute},
 	} {
-		source := NewRemoteConfigSource(RemoteSourceConfig{URL: tc.url, RefreshPeriod: time.Minute})
+		source := newRemoteConfigSource(remoteSourceConfig{URL: tc.url, RefreshPeriod: time.Minute})
 		if got := source.loaded.period; got != tc.period {
 			t.Fatalf("refresh period of %s = %v, want %v", tc.url, got, tc.period)
 		}

@@ -41,21 +41,21 @@ func Register(register func(SourceDiscoverer)) {
 	// one fetch, one retry budget, and one snapshot fallback instead of serially
 	// multiplying the startup delay.
 	register(memoizeDiscovery(func() config.Source {
-		s := DiscoverRemoteSource()
+		s := discoverRemoteSource()
 		if s == nil {
 			return nil
 		}
 		return s
 	}))
 	register(memoizeDiscovery(func() config.Source {
-		s := DiscoverRemoteSecretsSource()
+		s := discoverRemoteSecretsSource()
 		if s == nil {
 			return nil
 		}
 		return s
 	}))
 	register(memoizeDiscovery(func() config.Source {
-		s := DiscoverPreparedBootSource()
+		s := discoverPreparedBootSource()
 		if s == nil {
 			return nil
 		}

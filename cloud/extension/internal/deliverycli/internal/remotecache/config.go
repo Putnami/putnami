@@ -168,35 +168,7 @@ func LoadConfig(path string) (*Config, error) {
 	if err := json.Unmarshal(data, &c); err != nil {
 		return nil, fmt.Errorf("parse cache config %s: %w", path, err)
 	}
-	c.Token.Command = migrateLegacyTokenCommand(c.Token.Command)
 	return &c, nil
-}
-
-// migrateLegacyTokenCommand rewrites the superseded cache token recipe — the
-// combined `--for-cache` flag — to the canonical `--for cache` form, so an
-// existing .putnami/cache.json keeps working without a re-login. The legacy flag
-// is never generated; only consumed for migration. Any other command (a custom
-// helper, a third-party recipe) passes through untouched.
-//
-//	["putnami","cloud","token","--for-cache"] → ["putnami","cloud","token","--for","cache"]
-func migrateLegacyTokenCommand(cmd []string) []string {
-	if len(cmd) == 0 {
-		return cmd
-	}
-	changed := false
-	out := make([]string, 0, len(cmd)+1)
-	for _, arg := range cmd {
-		if arg == "--for-cache" {
-			out = append(out, "--for", "cache")
-			changed = true
-			continue
-		}
-		out = append(out, arg)
-	}
-	if !changed {
-		return cmd
-	}
-	return out
 }
 
 // ApplyEnv overlays the PUTNAMI_CACHE_* environment overrides onto the config,

@@ -13,8 +13,8 @@ import (
 	"time"
 )
 
-// RemoteSecretsSourceConfig configures a RemoteSecretsSource.
-type RemoteSecretsSourceConfig struct {
+// remoteSecretsSourceConfig configures a RemoteSecretsSource.
+type remoteSecretsSourceConfig struct {
 	ServerURL   string
 	AppName     string
 	Version     string
@@ -44,12 +44,12 @@ type RemoteSecretsSourceConfig struct {
 // On optional-source failure, returns nil so local sources provide secrets.
 // On required-source failure, returns an error so startup fails loudly.
 type RemoteSecretsSource struct {
-	config RemoteSecretsSourceConfig
+	config remoteSecretsSourceConfig
 	loaded remoteLoad
 }
 
-// NewRemoteSecretsSource creates a remote secrets source.
-func NewRemoteSecretsSource(cfg RemoteSecretsSourceConfig) *RemoteSecretsSource {
+// newRemoteSecretsSource creates a remote secrets source.
+func newRemoteSecretsSource(cfg remoteSecretsSourceConfig) *RemoteSecretsSource {
 	if cfg.Timeout == 0 {
 		cfg.Timeout = defaultRemoteSourceTimeout
 	}
@@ -287,16 +287,16 @@ func (s *RemoteSecretsSource) fail(message string, err error) error {
 	return nil
 }
 
-// DiscoverRemoteSecretsSource creates a RemoteSecretsSource from environment
+// discoverRemoteSecretsSource creates a RemoteSecretsSource from environment
 // variables. Returns nil if CONFIG_SERVER_URL is not set or already points to
 // an exact /api/configs/resolve URL that carries merged config/secrets.
 //
 // Reuses CONFIG_SERVER_URL, APP_NAME, APP_VERSION, and SCHEMA_HASH so the
 // same identity and schema-hash are presented to both resolve endpoints.
-// Bearer-token resolution matches DiscoverRemoteSource: operator token env
+// Bearer-token resolution matches discoverRemoteSource: operator token env
 // vars first, then GCP metadata identity when available, otherwise
 // unauthenticated.
-func DiscoverRemoteSecretsSource() *RemoteSecretsSource {
+func discoverRemoteSecretsSource() *RemoteSecretsSource {
 	if strings.TrimSpace(os.Getenv(PreparedBootBindingEnv)) != "" {
 		return nil
 	}
@@ -308,7 +308,7 @@ func DiscoverRemoteSecretsSource() *RemoteSecretsSource {
 		return nil
 	}
 	warnIfInsecureServerURL(serverURL, "secrets-server")
-	return NewRemoteSecretsSource(RemoteSecretsSourceConfig{
+	return newRemoteSecretsSource(remoteSecretsSourceConfig{
 		ServerURL:     serverURL,
 		AppName:       os.Getenv("APP_NAME"),
 		Version:       os.Getenv("APP_VERSION"),
