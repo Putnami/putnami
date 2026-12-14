@@ -11,7 +11,6 @@ import (
 	"go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
 	"go.putnami.dev/tooling/cli/internal/iox"
-	"go.putnami.dev/tooling/cli/internal/runnersource"
 )
 
 // IterationResult is the verdict of ONE replanned run.
@@ -127,7 +126,7 @@ func gitIgnored(root string) func(paths []string) map[string]bool {
 				queries = append(queries, filepath.ToSlash(path))
 			}
 		}
-		answer, err := runnersource.IgnoredPaths(context.Background(), root, queries)
+		answer, err := ignoredPaths(context.Background(), root, queries)
 		if err != nil || len(answer) == 0 {
 			return nil
 		}
@@ -149,7 +148,7 @@ func gitIgnored(root string) func(paths []string) map[string]bool {
 func gitIgnoredDir(root string) func(path string) (bool, bool) {
 	return func(path string) (bool, bool) {
 		rel := filepath.ToSlash(path)
-		answer, err := runnersource.IgnoredPaths(context.Background(), root, []string{rel})
+		answer, err := ignoredPaths(context.Background(), root, []string{rel})
 		if err != nil {
 			return false, false
 		}

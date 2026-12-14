@@ -251,7 +251,7 @@ func TestHostedDiscoveryRemovesTheProviderCapabilitiesOfAPathExtension(t *testin
 	ws := t.TempDir()
 	storeRoot := t.TempDir()
 	t.Setenv("PUTNAMI_ARTIFACT_DIR", storeRoot)
-	providers := []string{"credential-provider", "cache-provider", "runner-provider", "session-reporter", "log-reporter", "cloud-release-set"}
+	providers := []string{"credential-provider", "cache-provider", "session-reporter", "log-reporter", "cloud-release-set"}
 	manifest := func(name string) string {
 		commands := []string{`"build": {"run": [{"id": "b", "task": "t"}]}`, `"publish": {"run": [{"id": "p", "task": "t"}]}`}
 		for _, command := range providers {
@@ -349,7 +349,7 @@ func TestHostedDiscoveryRemovesTheProviderCapabilitiesOfAPathExtension(t *testin
 func TestHostedDiscoveryKeepsTheProvidersOfASourceBuiltPathExtension(t *testing.T) {
 	spectest.Proves(t, "cli/credential-custody", "source-built-providers", "a-source-workspace-path-extension-keeps-its-providers-on-a-hosted-run")
 	t.Setenv("PUTNAMI_ARTIFACT_DIR", t.TempDir())
-	providers := []string{"credential-provider", "cache-provider", "runner-provider", "session-reporter", "log-reporter", "cloud-release-set"}
+	providers := []string{"credential-provider", "cache-provider", "session-reporter", "log-reporter", "cloud-release-set"}
 	manifest := func(name, runtime string) string {
 		commands := []string{`"build": {"run": [{"id": "b", "task": "t"}]}`}
 		for _, command := range providers {
@@ -439,7 +439,7 @@ func TestProviderCause(t *testing.T) {
 		RemovedCapabilities: []RemovedCapability{
 			{Extension: "@acme/b", Path: "/ws/b", Command: "cache-provider"},
 			{Extension: "@acme/a", Path: "/ws/a", Command: "cache-provider"},
-			{Extension: "@acme/c", Path: "/ws/c", Command: "runner-provider"},
+			{Extension: "@acme/c", Path: "/ws/c", Command: "log-reporter"},
 		},
 	}
 	cause := result.ProviderCause("cache-provider")
@@ -448,9 +448,9 @@ func TestProviderCause(t *testing.T) {
 		t.Errorf("the cache-provider cause is %q, want @acme/a then @acme/b and no load failure", cause)
 	}
 	result.Skipped = []SkippedExtension{{Name: "@acme/broken", Path: "/ws/broken", Reason: errors.New("bad manifest")}}
-	if cause := result.ProviderCause("runner-provider"); !strings.HasPrefix(cause, result.RemovedCapabilities[2].Reason().Error()+"; ") ||
+	if cause := result.ProviderCause("log-reporter"); !strings.HasPrefix(cause, result.RemovedCapabilities[2].Reason().Error()+"; ") ||
 		!strings.Contains(cause, "@acme/broken") {
-		t.Errorf("the runner-provider cause is %q, want the removal then the load failure", cause)
+		t.Errorf("the log-reporter cause is %q, want the removal then the load failure", cause)
 	}
 	if cause := result.ProviderCause("session-reporter"); cause != SkippedProviderCause(result.Skipped) {
 		t.Errorf("the session-reporter cause is %q, want only the load failure", cause)
@@ -465,12 +465,12 @@ func TestOnlyFromPathExtensions(t *testing.T) {
 		t.Errorf("a nil result returns %v, want nil", removed)
 	}
 	result := &DiscoveryResult{
-		Extensions: []*ExtensionDescription{{Name: "@acme/store", Commands: map[string]string{"runner-provider": "Run jobs."}}},
+		Extensions: []*ExtensionDescription{{Name: "@acme/store", Commands: map[string]string{"log-reporter": "Report logs."}}},
 		RemovedCapabilities: []RemovedCapability{
 			{Extension: "@acme/b", Path: "/ws/b", Command: "cache-provider"},
 			{Extension: "@acme/a", Path: "/ws/a", Command: "cache-provider"},
 			{Extension: "@acme/dep", Path: "/ws/dep", Command: "cloud-release-set", RequiredBy: "@acme/a"},
-			{Extension: "@acme/c", Path: "/ws/c", Command: "runner-provider"},
+			{Extension: "@acme/c", Path: "/ws/c", Command: "log-reporter"},
 		},
 	}
 	removed := result.OnlyFromPathExtensions("cache-provider")
@@ -480,8 +480,8 @@ func TestOnlyFromPathExtensions(t *testing.T) {
 	if removed := result.OnlyFromPathExtensions("cloud-release-set"); removed != nil {
 		t.Errorf("cloud-release-set, removed only from a dependency, returns %v, want nil", removed)
 	}
-	if removed := result.OnlyFromPathExtensions("runner-provider"); removed != nil {
-		t.Errorf("runner-provider, which @acme/store serves, returns %v, want nil", removed)
+	if removed := result.OnlyFromPathExtensions("log-reporter"); removed != nil {
+		t.Errorf("log-reporter, which @acme/store serves, returns %v, want nil", removed)
 	}
 	if removed := result.OnlyFromPathExtensions("session-reporter"); removed != nil {
 		t.Errorf("session-reporter, removed from no extension, returns %v, want nil", removed)

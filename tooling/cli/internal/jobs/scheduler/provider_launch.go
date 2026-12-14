@@ -17,7 +17,7 @@ import (
 )
 
 // ProviderLaunch is how the CLI starts a provider subprocess it owns: the
-// remote build-cache provider, the runner provider, or the session reporter.
+// remote build-cache provider or the session reporter.
 // Each of those packages converts it to its own launch type.
 type ProviderLaunch struct {
 	Command string

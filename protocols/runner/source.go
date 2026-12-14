@@ -14,7 +14,6 @@ import (
 
 // Source manifest version and admission bounds apply before materialization.
 const (
-	ProviderCommandName   = "runner-provider"
 	SourceManifestVersion = 1
 	MaxManifestBytes      = 32 << 20
 	MaxSourceEntries      = 100_000

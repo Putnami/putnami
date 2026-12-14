@@ -202,20 +202,6 @@ func TestRefuseInvalidServeEnv_RefusesAManifestEnvConflict(t *testing.T) {
 	}
 }
 
-func TestRefuseInvalidServeEnv_RefusesAPortableRun(t *testing.T) {
-	planned, selected := serveEnvPlan()
-	steps := serveWorkloadSteps(planned, selected)
-	executing := serveEnvRequest("PORT=0")
-	executing.Portable = &PortableExecution{}
-	submitting := serveEnvRequest("PORT=0")
-	submitting.runnerProvider = &extension.ResolvedProvider{}
-	for name, req := range map[string]*Request{"executing": executing, "submitting": submitting} {
-		if refusal := serveEnvRefusal(t, req, planned, steps); !strings.Contains(refusal, "portable run") {
-			t.Errorf("%s side of a portable run: refusal = %q, want the portable refusal", name, refusal)
-		}
-	}
-}
-
 // A hosted runner has no supervisor on its stdin. SetForTest changes the
 // whole process, so this test does not run in parallel.
 func TestRefuseInvalidServeEnv_RefusesAHostedRun(t *testing.T) {

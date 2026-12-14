@@ -56,7 +56,7 @@ type probeResult struct {
 // temporary directory, so it finds no workspace and no workspace code runs.
 // Its environment holds only probeInheritedEnv, NoRelaunchEnv and
 // noAutoInstallEnv, so it neither relaunches nor installs, and it sees no
-// capability, provider choice or bound request of this run. It receives only
+// capability or provider choice of this run. It receives only
 // the three standard streams: stdin is empty, stderr is discarded, and no
 // descriptor carries the run credential, which stays in memory until the
 // exec. getenv reads the inherited variables.

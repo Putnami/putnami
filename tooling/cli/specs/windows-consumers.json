@@ -46,7 +46,7 @@
     },
     {
       "id": "providers-run-the-prepared-runtime",
-      "text": "A build-cache or runner provider whose command is {extensionRuntime} starts the runtime the CLI prepared. When it cannot be prepared, a build uses the local cache with one notice naming the failure, and a remote run stops before it submits anything."
+      "text": "A build-cache provider whose command is {extensionRuntime} starts the runtime the CLI prepared. When it cannot be prepared, a build uses the local cache with one notice naming the failure."
     },
     {
       "id": "powershell-installer-run-form",

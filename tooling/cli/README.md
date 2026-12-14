@@ -93,8 +93,7 @@ The user documentation is published with the framework docs, from `tooling/doc`:
 
 The contracts the CLI implements are specified beside the code that owns them:
 [CLI results and sessions](../../protocols/cli/doc/), [extensions](../../protocols/extension/doc/),
-[cache and provider RPC](../../protocols/cache/README.md),
-[portable runner](../../protocols/runner/README.md) and
+[cache and provider RPC](../../protocols/cache/README.md) and
 [collaboration](../../protocols/collaboration/README.md). Behavior is held by the
 executable specs in `specs/` and `features/`.
 

@@ -121,12 +121,11 @@ func TestRunCredentialIsCapturedBeforeAnythingStarts(t *testing.T) {
 }
 
 // Inspection of the engine is denied before the credential provider is
-// installed, on both paths that install it.
+// installed.
 func TestCredentialsAreGuardedBeforeTheProviderIsInstalled(t *testing.T) {
 	t.Parallel()
 	for file, function := range map[string]string{
-		"providers.go":      "resolveExecutionPolicy",
-		"runner_execute.go": "runBoundRequest",
+		"providers.go": "resolveExecutionPolicy",
 	} {
 		calls := callOffsets(t, file, function)
 		guard, ok := calls["guardCredentials"]

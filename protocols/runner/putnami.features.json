@@ -7,7 +7,7 @@
       "id": "runner/runner-contract",
       "type": "feature",
       "name": "Runner execution contract",
-      "outcome": "The CLI and a runner provider exchange a source snapshot, an execution request, provider RPC and a session bundle through one versioned, strictly parsed wire and one fixture corpus, so a provider runs a submission without source access or verdict authority.",
+      "outcome": "A runner provider and its clients exchange a source snapshot, an execution request, provider RPC and a session bundle through one versioned, strictly parsed wire and one fixture corpus, so a provider runs a submission without source access or verdict authority.",
       "owner": "tooling",
       "target": "coded",
       "requirements": [
@@ -34,8 +34,7 @@
           "verification": {
             "kind": "acceptance",
             "checks": [
-              "every-content-property-changes-the-identity",
-              "the-cli-source-digest-ignores-head-and-index"
+              "every-content-property-changes-the-identity"
             ]
           }
         },
@@ -168,21 +167,6 @@
           }
         },
         {
-          "id": "a-client-submits-only-to-a-compatible-provider",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "the-cli-drives-every-op",
-              "the-cli-refuses-an-incompatible-provider",
-              "the-cli-offers-invocation-providers-only-with-providers"
-            ]
-          }
-        },
-        {
           "id": "follow-replays-without-duplicates",
           "stage": "coded",
           "evidenceKinds": [
@@ -191,9 +175,7 @@
           "verification": {
             "kind": "acceptance",
             "checks": [
-              "terminal-states-are-pinned",
-              "the-cli-drops-replayed-records-and-refuses-disorder",
-              "the-cli-refuses-an-unknown-attempt-state"
+              "terminal-states-are-pinned"
             ]
           }
         },
@@ -208,20 +190,6 @@
             "checks": [
               "every-session-bundle-fixture-gets-its-verdict",
               "session-ids-exchange-paths-and-file-names-are-pinned"
-            ]
-          }
-        },
-        {
-          "id": "importers-verify-and-are-idempotent",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "the-cli-importer-verifies-before-it-writes",
-              "the-cli-importer-repeats-safely-and-refuses-a-different-record"
             ]
           }
         }

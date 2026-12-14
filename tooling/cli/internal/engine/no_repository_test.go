@@ -450,13 +450,6 @@ func TestRequireRepository(t *testing.T) {
 	if _, err := requireRepository(captured); err != nil {
 		t.Errorf("requireRepository with a captured tree state = %v, want nil", err)
 	}
-	// A portable request carries the versions its submitter resolved, and the
-	// snapshot it runs in holds no repository.
-	portable := request("publish")
-	portable.Portable = &PortableExecution{}
-	if _, err := requireRepository(portable); err != nil {
-		t.Errorf("requireRepository for a portable request = %v, want nil", err)
-	}
 
 	t.Setenv("PATH", t.TempDir())
 	_, err := requireRepository(request("deploy"))
@@ -698,7 +691,6 @@ func TestNewRunCacheManager_ACapturedTreeStateAnswersTheSourceState(t *testing.T
 		t.Fatalf("source state after a captured tree state = %q, want empty without asking git", got)
 	}
 	for name, req := range map[string]*Request{
-		"portable":         {WorkspaceRoot: root, VersionSnapshot: snapshot, Portable: &PortableExecution{}},
 		"no tree captured": {WorkspaceRoot: root},
 	} {
 		if got := newRunCacheManager(req, ws).SourceState(root); got != store.SourceStateUnmanaged {

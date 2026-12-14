@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"go.putnami.dev/protocol/features/spectest"
-	runner "go.putnami.dev/protocol/runner"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/git"
@@ -75,14 +74,9 @@ func assertAncestry(t *testing.T, snapshot *ancestrySnapshot, revision string, i
 	}
 }
 
-// runQuietly runs req through Engine.Run with the terminal streams captured.
-// The fixture roots are no workspaces, so the run stops after its first stage.
-func runQuietly(t *testing.T, req Request) SessionResult {
-	t.Helper()
-	return runQuietlyIn(t, context.Background(), req)
-}
-
-// runQuietlyIn is runQuietly in ctx.
+// runQuietlyIn runs req through Engine.Run in ctx with the terminal streams
+// captured. The fixture roots are no workspaces, so the run stops after its
+// first stage.
 func runQuietlyIn(t *testing.T, ctx context.Context, req Request) SessionResult {
 	t.Helper()
 	var result SessionResult
@@ -103,7 +97,7 @@ func TestAncestryIsCapturedBeforeTheInstallRunsRepositoryCode(t *testing.T) {
 	spectest.Proves(t, "cli/provider-publication", "ancestry-is-read-before-repository-code", "the-snapshot-precedes-the-install")
 	t.Setenv(git.SourceRevisionEnv, "")
 	root, first, head, orphan := ancestryRepo(t)
-	ctx := CaptureAncestry(context.Background(), root, []string{"build", "ship"}, nil, ancestryCommands...)
+	ctx := CaptureAncestry(context.Background(), root, []string{"build", "ship"}, ancestryCommands...)
 
 	runCLISelectionGit(t, root, "replace", "--graft", "HEAD", orphan)
 	runCLISelectionGit(t, root, "commit", "-q", "--allow-empty", "-m", "installed")
@@ -130,12 +124,8 @@ func TestAncestryIsCapturedBeforeTheInstallRunsRepositoryCode(t *testing.T) {
 		t.Fatal("a context without a capture carries a snapshot")
 	}
 	gate := []string{"lint", "test", "build"}
-	if capturedAncestry(CaptureAncestry(context.Background(), root, gate, nil, ancestryCommands...), root) != nil {
+	if capturedAncestry(CaptureAncestry(context.Background(), root, gate, ancestryCommands...), root) != nil {
 		t.Fatal("a gate-only invocation read the ancestry")
-	}
-	bound := &runner.InvocationBlock{Commands: gate, Publication: &runner.PublicationBlock{Barrier: []string{"test"}}}
-	if capturedAncestry(CaptureAncestry(context.Background(), root, gate, bound), root) == nil {
-		t.Fatal("a bound request carrying invocation.publication read no ancestry")
 	}
 }
 
@@ -149,14 +139,12 @@ func TestAncestrySnapshotIsTakenBeforeTheFirstHook(t *testing.T) {
 	root, first, head, orphan := ancestryRepo(t)
 	hook := "git replace --graft HEAD " + orphan + " && git commit -q --allow-empty -m moved"
 
-	// A bound request that carries invocation.publication reads it itself; a
-	// terminal run reuses its adapter's capture (CaptureAncestry).
-	commands := []string{"build"}
-	result := runQuietly(t, Request{
+	// A terminal run reuses its adapter's capture (CaptureAncestry), taken
+	// before the first hook.
+	commands := []string{"build", "ship"}
+	ctx := CaptureAncestry(context.Background(), root, commands, ancestryCommands...)
+	result := runQuietlyIn(t, ctx, Request{
 		WorkspaceRoot: root, Config: &wsproto.Config{}, Commands: commands,
-		Portable: &PortableExecution{Request: runner.ExecutionRequest{Invocation: runner.InvocationBlock{
-			Commands: commands, Publication: &runner.PublicationBlock{Barrier: commands},
-		}}},
 		Hooks: &wsproto.HooksConfig{CLI: &wsproto.HookPhaseConfig{Before: []string{hook}}},
 	})
 
@@ -248,44 +236,26 @@ func TestAncestrySnapshotHoldsNothingAboveTheLimit(t *testing.T) {
 
 // Only a run that may publish reads the ancestry: its adapter captures it for a
 // command whose traits declare the registry side effect or consume the release
-// set, whatever the command's name, and the engine reads it for a bound
-// request carrying invocation.publication.
+// set, whatever the command's name.
 func TestAncestrySnapshotIsNotTakenForAGateOnlyRun(t *testing.T) {
 	spectest.Proves(t, "cli/provider-publication", "ancestry-is-read-before-repository-code", "a-gate-only-run-reads-no-ancestry")
 	t.Setenv(git.SourceRevisionEnv, "")
 	root, _, head, _ := ancestryRepo(t)
 	gate := []string{"lint", "test", "build", "validate"}
-	bound := func(publication *runner.PublicationBlock) *PortableExecution {
-		return &PortableExecution{Request: runner.ExecutionRequest{
-			Invocation: runner.InvocationBlock{Commands: gate, Publication: publication},
-		}}
-	}
-	commit := func(publication *runner.PublicationBlock) *PortableExecution {
-		return &PortableExecution{Commit: &runner.CommitRequest{
-			Source:     runner.CommitSource{Commit: head},
-			Invocation: runner.InvocationBlock{Commands: gate, Publication: publication},
-			Selection:  runner.RequestedSelection{Mode: runner.SelectionModeAll},
-		}}
-	}
 	for _, tc := range []struct {
 		name     string
 		commands []string
-		portable *PortableExecution
 		reads    bool
 	}{
-		{"gate", gate, nil, false},
-		{"bound gate without the block", gate, bound(nil), false},
-		{"a registry publisher", []string{"build", "ship"}, nil, true},
-		{"a release-set consumer", []string{"roll"}, nil, true},
-		{"publish without a side effect", []string{"build", "publish"}, nil, false},
-		{"deploy no extension declares", []string{"deploy"}, nil, false},
-		{"bound request with the block", gate, bound(&runner.PublicationBlock{Barrier: []string{"test"}}), true},
-		{"commit request without the block", gate, commit(nil), false},
-		{"commit request with the block", gate, commit(&runner.PublicationBlock{Barrier: []string{"test"}}), true},
+		{"gate", gate, false},
+		{"a registry publisher", []string{"build", "ship"}, true},
+		{"a release-set consumer", []string{"roll"}, true},
+		{"publish without a side effect", []string{"build", "publish"}, false},
+		{"deploy no extension declares", []string{"deploy"}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			ctx := CaptureAncestry(context.Background(), root, tc.commands, nil, ancestryCommands...)
-			result := runQuietlyIn(t, ctx, Request{WorkspaceRoot: root, Config: &wsproto.Config{}, Commands: tc.commands, Portable: tc.portable})
+			ctx := CaptureAncestry(context.Background(), root, tc.commands, ancestryCommands...)
+			result := runQuietlyIn(t, ctx, Request{WorkspaceRoot: root, Config: &wsproto.Config{}, Commands: tc.commands})
 			if got := result.ancestry != nil; got != tc.reads {
 				t.Fatalf("read the ancestry = %v, want %v", got, tc.reads)
 			}
@@ -295,8 +265,8 @@ func TestAncestrySnapshotIsNotTakenForAGateOnlyRun(t *testing.T) {
 		})
 	}
 	// A watch iteration follows repository code its session already ran.
-	watch := &Request{WorkspaceRoot: root, Commands: []string{"build"}, Portable: bound(&runner.PublicationBlock{Barrier: []string{"test"}}), watchIteration: true}
-	if runAncestry(CaptureAncestry(context.Background(), root, []string{"ship"}, nil, ancestryCommands...), watch) != nil {
+	watch := &Request{WorkspaceRoot: root, Commands: []string{"ship"}, watchIteration: true}
+	if runAncestry(CaptureAncestry(context.Background(), root, []string{"ship"}, ancestryCommands...), watch) != nil {
 		t.Fatal("a watch iteration reads the ancestry")
 	}
 }

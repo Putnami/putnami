@@ -837,20 +837,11 @@ func (s *Scheduler) jobProcessEnv() []string {
 	if s.cfg.SessionID != "" {
 		env = append(env, protocolcli.ParentSessionEnv+"="+s.cfg.SessionID)
 	}
-	if s.cfg.RecordSessionsWhole {
-		env = append(env, RecordSessionsWholeEnv+"=1")
-	}
 	if s.remote != nil && !s.cfg.NoCache {
 		env = append(env, s.remote.ObjectCacheJobEnv()...)
 	}
 	return env
 }
-
-// RecordSessionsWholeEnv names, in a task subprocess's environment, a run
-// whose sessions travel to another machine (SchedulerConfig.RecordSessionsWhole):
-// a CLI the task spawns records every record of its session, and exports it
-// to the tasks it runs in turn.
-const RecordSessionsWholeEnv = "PUTNAMI_RECORD_SESSIONS_WHOLE"
 
 // jobProcessEnvFor is jobProcessEnv for one job, plus ServeProcessEnv when the
 // job is one of the run's serve-workload steps (SchedulerConfig.ServeSteps).

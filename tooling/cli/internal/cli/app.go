@@ -24,7 +24,6 @@ import (
 	"go.putnami.dev/tooling/cli/internal/machineproc"
 	"go.putnami.dev/tooling/cli/internal/output"
 	"go.putnami.dev/tooling/cli/internal/runcredential"
-	"go.putnami.dev/tooling/cli/internal/runnerprovider"
 	"go.putnami.dev/tooling/cli/internal/sessionreporter"
 	"go.putnami.dev/tooling/cli/internal/store"
 	"go.putnami.dev/tooling/cli/internal/telemetry"
@@ -228,13 +227,6 @@ func (a *App) Run(ctx context.Context, args []string) int {
 		cfg = wsproto.Load(wsRoot)
 	}
 
-	// A runner provider launched this process to execute a bound portable
-	// request. The typed request is the only invocation authority: it
-	// is consumed here, after the pinned-CLI relaunch and before any argv parse.
-	if requestPath := os.Getenv(runnerprovider.BoundRequestEnv); requestPath != "" {
-		return a.runBoundRequest(ctx, wsRoot, cfg, args, requestPath, providersEnv, boot)
-	}
-
 	// The bootstrap provider serves the lock-pinned extension downloads that
 	// discovery below, or a structured command's install, would start, and ends
 	// before the workspace's provider is installed.
@@ -367,7 +359,7 @@ func (a *App) Run(ctx context.Context, args []string) int {
 	// provider starts and before the bootstrap or an install runs repository
 	// code that could rewrite refs; its engine run reuses that snapshot
 	// (engine.CaptureAncestry).
-	ctx = engine.CaptureAncestry(ctx, wsRoot, ancestryCommands(parsed, extensions, extensionGroups), nil, extensions...)
+	ctx = engine.CaptureAncestry(ctx, wsRoot, ancestryCommands(parsed, extensions, extensionGroups), extensions...)
 	// Resolve --cpu-policy and --providers, and start the credential provider
 	// for the purposes the invocation enabled. From here on, bootstrap,
 	// installs, extension commands and jobs download through it. Downloads

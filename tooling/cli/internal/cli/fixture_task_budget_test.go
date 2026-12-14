@@ -14,9 +14,9 @@ import (
 // A fixture task that declares a budget, in this package, in the e2e packages
 // or in their clitest helpers, declares "timeoutMs": -1, the manifest's
 // unbounded sentinel, the rule internal/jobs/scheduler pins with
-// TestFixtureJobsCarryNoIncidentalWallClockBudget. A task that portable
-// execution or `ci change-plan` plans needs a hard deadline and declares
-// clitest.PortableTaskDeadlineMs.
+// TestFixtureJobsCarryNoIncidentalWallClockBudget. A task that `ci change-plan`
+// plans needs a hard deadline and declares
+// clitest.ChangePlanTaskDeadlineMs.
 //
 // A task budget is wall clock from the moment the job is prepared. On a loaded
 // host a /bin/sh that exits at once can spend 10 s waiting for a CPU, and the
@@ -25,9 +25,9 @@ import (
 // the verdict flips. The Go test binary's -timeout stays the backstop.
 var fixtureTaskBudget = regexp.MustCompile(`"timeoutMs"\s*:\s*([^\s,}]+)`)
 
-// portableTaskDeadline names clitest.PortableTaskDeadlineMs, the one budget a
+// changePlanTaskDeadline names clitest.ChangePlanTaskDeadlineMs, the one budget a
 // fixture may declare outside a "-1".
-const portableTaskDeadline = "PortableTaskDeadlineMs"
+const changePlanTaskDeadline = "ChangePlanTaskDeadlineMs"
 
 // budgetIsTheSubject names the top-level declarations whose literal budget is
 // what the test proves, keyed by the function or the const or var that holds it.
@@ -135,7 +135,7 @@ func declName(decl ast.Decl) string {
 }
 
 // checkFixtureBudget accepts a TimeoutMs value that is a negative literal or
-// names PortableTaskDeadlineMs, and refuses any other: a positive literal, or
+// names ChangePlanTaskDeadlineMs, and refuses any other: a positive literal, or
 // a constant or expression the guard cannot read.
 func checkFixtureBudget(report func(pos token.Pos, format string, args ...any), value ast.Expr) {
 	switch value := value.(type) {
@@ -144,14 +144,14 @@ func checkFixtureBudget(report func(pos token.Pos, format string, args ...any), 
 			return
 		}
 	case *ast.Ident:
-		if value.Name == portableTaskDeadline {
+		if value.Name == changePlanTaskDeadline {
 			return
 		}
 	case *ast.SelectorExpr:
-		if value.Sel.Name == portableTaskDeadline {
+		if value.Sel.Name == changePlanTaskDeadline {
 			return
 		}
 	}
 	report(value.Pos(), "a fixture declares TimeoutMs %s; declare -1 on a task, omit it on a tool, or use clitest.%s where the ChangePlan needs a hard deadline",
-		types.ExprString(value), portableTaskDeadline)
+		types.ExprString(value), changePlanTaskDeadline)
 }

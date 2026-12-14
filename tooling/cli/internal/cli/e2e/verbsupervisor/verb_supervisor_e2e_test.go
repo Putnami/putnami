@@ -307,7 +307,6 @@ func TestVerbSupervisorRefusals(t *testing.T) {
 		// Only a job of the verb declares dry-run: the supervisor does not,
 		// so it would run for real.
 		{"serve", "--dry-run"},
-		{"serve", "--where", "remote"},
 		// An explicit selector that matches nothing is the engine's usage
 		// error, not an empty system.
 		{"serve", "--projects", "nothing-here"},

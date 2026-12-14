@@ -279,11 +279,6 @@ func parseGlobalFlags(args []string, opts flagParseOptions) (GlobalFlags, []stri
 // applyGlobalFlag binds one recognized global flag onto g, one branch per flag.
 func applyGlobalFlag(g *GlobalFlags, arg, value string) error {
 	switch arg {
-	case "--where":
-		if value != "local" && value != "remote" {
-			return usageErrorf("invalid --where value %q: expected local or remote", value)
-		}
-		g.Where = value
 	case "--verbose", "-v":
 		g.Verbose = true
 	case "--debug", "-d":

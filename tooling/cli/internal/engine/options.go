@@ -12,9 +12,6 @@ import (
 // one declaration) and hands them over on Request.Global; adapters without a
 // command line fill the fields they need directly.
 type GlobalFlags struct {
-	// Where selects execution placement. Empty means local. It is execution
-	// policy only: it never reaches task params, cache keys, or run markers.
-	Where   string
 	Verbose bool
 	Debug   bool
 	Quiet   bool

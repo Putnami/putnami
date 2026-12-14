@@ -3,12 +3,12 @@
   "protocolVersion": 1,
   "feature": "runner/runner-contract",
   "outcomes": [
-    "A provider written against the contract runs a submission of the CLI, and the CLI imports what it returns.",
+    "A provider written against the contract reads every request, manifest and bundle the corpus pins, and refuses every one it marks invalid.",
     "Identical source content has one identity whatever its Git history.",
     "An execution request names exactly the inputs that decide whether a previous execution applies."
   ],
   "nonGoals": [
-    "Source capture, planning, placement and session recording in the CLI, which cli/portable-runner owns.",
+    "Remote execution in the CLI, retired in 0.7.0: the CLI neither submits nor executes a request.",
     "How a provider allocates machines and stores attempts.",
     "Cloud execution and trusted cache reuse."
   ],
@@ -58,20 +58,12 @@
       "text": "A provider envelope is strict: it has protocolVersion 1, a positive id and a known op, and unknown members or trailing data are refused."
     },
     {
-      "id": "a-client-submits-only-to-a-compatible-provider",
-      "text": "A client submits only to a provider that reports the same protocol version and the required capabilities, and runs no op after close."
-    },
-    {
       "id": "follow-replays-without-duplicates",
       "text": "Following an attempt again drops the records at or below the persisted cursor, so a replay creates no duplicate."
     },
     {
       "id": "the-session-bundle-is-closed",
       "text": "A session bundle is strict JSON that names its attempt and sessions, admits only allowlisted files with valid digests and refuses traversal."
-    },
-    {
-      "id": "importers-verify-and-are-idempotent",
-      "text": "An importer verifies every file's digest and size, writes nothing when a check fails, and repeating an identical import reuses every session."
     }
   ],
   "decisions": [

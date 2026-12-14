@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 
-	runner "go.putnami.dev/protocol/runner"
 	"go.putnami.dev/sdk/extension/releaseset"
 	"go.putnami.dev/tooling/cli/internal/jobs/planner"
 )
@@ -79,29 +78,6 @@ func isReleaseSetMemberPublication(job *ScheduledJob) bool {
 		}
 	}
 	return false
-}
-
-// ValidatePortablePublication is the executing side's publication check of a
-// portable request against its re-planned graph. It classifies a task as a
-// publication by HasExternalEffects, not by its command name, so a task that
-// writes to a registry or a cloud runs only under the request's publication
-// block, after every task of its barrier commands. It also refuses a block
-// over a plan with no such task, the direction the protocol's command-name
-// classifier cannot check: the block is present exactly when the plan
-// publishes.
-func ValidatePortablePublication(request runner.ExecutionRequest, planned []*ScheduledJob) error {
-	publishes := make(map[string]bool, len(planned))
-	for _, job := range planned {
-		if HasExternalEffects(job) {
-			publishes[job.TypedIdentity().Key] = true
-		}
-	}
-	if request.Invocation.Publication != nil && len(publishes) == 0 {
-		return fmt.Errorf("runner: invocation.publication is present, but no planned task declares registry or cloud effects")
-	}
-	return runner.ValidatePublication(request.Invocation, request.Plan, func(task runner.PlannedTask) bool {
-		return publishes[task.Identity.Key]
-	})
 }
 
 // PrepareProcessCapabilityAuthorization keeps graph preparation and independent

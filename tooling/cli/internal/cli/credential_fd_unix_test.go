@@ -18,7 +18,6 @@ import (
 
 	"go.putnami.dev/protocol/features/spectest"
 	"go.putnami.dev/tooling/cli/internal/runcredential"
-	"go.putnami.dev/tooling/cli/internal/runnerprovider"
 )
 
 const (
@@ -132,23 +131,5 @@ func TestAppRunRefusesAnUnusableCredential(t *testing.T) {
 		if stderr != tc.want {
 			t.Errorf("%s: stderr = %q, want %q", name, stderr, tc.want)
 		}
-	}
-}
-
-// A runner provider launches the executing engine of a bound request with the
-// run credential's descriptor as its one argument. The adapter accepts it and
-// refuses any other.
-func TestBoundRequestAcceptsOnlyTheCredentialDescriptor(t *testing.T) {
-	t.Parallel()
-	spectest.Proves(t, "cli/credential-custody", "credential-on-a-descriptor", "bound-request-accepts-only-the-descriptor")
-	request := runnerprovider.BoundRequestEnv + "=" + t.TempDir() + "/request.json"
-	stdout, stderr := runAppWithCredential(t, []string{"--credential-fd", "3"}, appCredentialBearer+"\n", request)
-	if !strings.Contains(stdout, "held=true") || strings.Contains(stderr, "not accepted") ||
-		!strings.Contains(stderr, "bound execution request needs a workspace") {
-		t.Errorf("descriptor alone: stdout = %q, stderr = %q, want the workspace refusal past the argument check", stdout, stderr)
-	}
-	stdout, stderr = runAppWithCredential(t, []string{"build", "--credential-fd", "3"}, appCredentialBearer+"\n", request)
-	if !strings.Contains(stdout, "app-credential: exit=2") || !strings.Contains(stderr, "arguments are not accepted beside it, except --credential-fd") {
-		t.Errorf("an argument beside the descriptor: stdout = %q, stderr = %q, want a usage refusal", stdout, stderr)
 	}
 }

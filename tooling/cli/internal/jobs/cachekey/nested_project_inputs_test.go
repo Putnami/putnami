@@ -241,8 +241,8 @@ func TestASelectorAnswerBelowANamedNestedRootKeepsTheTask(t *testing.T) {
 	}
 }
 
-// The readers that must agree with the key, the write-reach scan and the
-// portable inputs, stop each closure member at its own nested roots too.
+// The reader that must agree with the key, the write-reach scan, stops each
+// closure member at its own nested roots too.
 func TestClosureReadersStopWhereTheKeyStops(t *testing.T) {
 	spectest.Proves(t, "cli/workspace-discovery-selection", "nested-project-inputs", "a-closure-member-stops-at-its-own-nested-roots")
 	f := newNestedFixture(t)
@@ -256,17 +256,6 @@ func TestClosureReadersStopWhereTheKeyStops(t *testing.T) {
 	}
 	if !inputs.ReadsAny(job, []string{filepath.Join(f.ws.Root, "svc", "main.go")}) {
 		t.Error("the write-reach scan misses a closure member's own file")
-	}
-	portable, err := PortableInputs(f.ws, []*jobmodel.ScheduledJob{job}, nil, listingResolver(nil))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, task := range portable.Tasks {
-		for _, file := range task.Files {
-			if strings.HasPrefix(file, "svc/client/") {
-				t.Errorf("portable inputs hold %s, below a nested root the key stops at", file)
-			}
-		}
 	}
 }
 

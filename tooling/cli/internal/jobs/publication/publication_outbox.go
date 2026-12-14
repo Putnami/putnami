@@ -72,9 +72,7 @@ func (run *ReleaseSetRun) PublicationContext(ctx context.Context) (context.Conte
 }
 
 // attachPublication adds the publication-v1 nodes to the plan. One open node
-// waits for the barrier: the tasks of the bound request's barrier commands,
-// or, for a local run, every task that neither publishes nor depends on a
-// publication. One upload node per selected publication job waits for that
+// waits for every task that neither publishes nor depends on a publication. One upload node per selected publication job waits for that
 // job and for open; it uploads what the job packed. A deploy then waits for
 // the release, as without publication-v1.
 func (run *ReleaseSetRun) attachPublication(planned []*jobmodel.ScheduledJob) ([]*jobmodel.ScheduledJob, map[string]scheduler.InternalJobRunner, error) {
@@ -179,20 +177,11 @@ func admitPublicationMember(member releaseset.PlannedMember, kind distribution.M
 		extproto.OutboxEcosystemPut, extproto.OutboxEcosystemArchive)
 }
 
-// openDependencies is what open waits for. With a bound barrier, it is every
-// task of a barrier command. Without one, it is every task that neither
-// publishes nor depends on a task that does, so every check the run makes
-// finishes before the provider issues a publish credential.
+// openDependencies is what open waits for: every task that neither publishes
+// nor depends on a task that does, so every check the run makes finishes
+// before the provider issues a publish credential.
 func (run *ReleaseSetRun) openDependencies(planned []*jobmodel.ScheduledJob) []string {
 	var keys []string
-	if len(run.barrierCommands) > 0 {
-		for _, job := range planned {
-			if job != nil && job.JobDef != nil && slices.Contains(run.barrierCommands, job.CommandName()) {
-				keys = append(keys, job.Key())
-			}
-		}
-		return jobmodel.DedupeSorted(keys)
-	}
 	byKey := planner.JobsByPlanKey(planned)
 	publishes := make(map[string]bool, len(planned))
 	var reaches func(key string, visiting map[string]bool) bool

@@ -14,10 +14,9 @@ import (
 )
 
 // SessionsInspect shows detailed information about a specific session.
-// SessionsInspectRun is its counterpart for a remote attempt reference.
 func SessionsInspect(wsRoot string, args []string, outputFormat string) error {
 	if len(args) == 0 {
-		return cmderr.Usagef("session ID required: sessions inspect <id>\n  Use 'sessions inspect latest' for the most recent session, or --run <ref> for a remote attempt")
+		return cmderr.Usagef("session ID required: sessions inspect <id>\n  Use 'sessions inspect latest' for the most recent session,")
 	}
 
 	store := workspace_state.NewSessionStore(wsRoot)

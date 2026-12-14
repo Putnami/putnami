@@ -15,7 +15,6 @@ import (
 
 	"go.putnami.dev/protocol/features/spectest"
 	registry "go.putnami.dev/protocol/registry"
-	runner "go.putnami.dev/protocol/runner"
 	"go.putnami.dev/tooling/cli/internal/commandmeta"
 	"go.putnami.dev/tooling/cli/internal/credentialprovider"
 	"go.putnami.dev/tooling/cli/internal/env"
@@ -74,36 +73,14 @@ func TestProvidersFlagWinsOverTheEnvironment(t *testing.T) {
 		"environment only":     {nil, " publish,install ", []string{"install", "publish"}, "PUTNAMI_PROVIDERS"},
 		"neither":              {nil, " ", nil, ""},
 	} {
-		providers, source, err := invocationProviders(nil, c.flag, c.fromEnv)
+		providers, source, err := invocationProviders(c.flag, c.fromEnv)
 		if err != nil || !reflect.DeepEqual(providers, c.want) || source != c.wantFrom {
 			t.Errorf("%s: %v from %q, %v; want %v from %q", name, providers, source, err, c.want, c.wantFrom)
 		}
 	}
-	_, _, err := invocationProviders(nil, nil, "install,deploy")
+	_, _, err := invocationProviders(nil, "install,deploy")
 	if err == nil || !strings.Contains(err.Error(), "PUTNAMI_PROVIDERS") || strings.Contains(err.Error(), "--providers") {
 		t.Fatalf("an unknown provider in the environment = %v, want a usage error naming PUTNAMI_PROVIDERS only", err)
-	}
-}
-
-// A bound execution request enables exactly its invocation.providers: the
-// executing engine's PUTNAMI_PROVIDERS never adds or removes a purpose.
-func TestABoundRequestEnablesExactlyItsProviders(t *testing.T) {
-	t.Parallel()
-	spectest.Proves(t, "cli/credential-provider", "providers-are-opt-in", "bound-request-decides-alone")
-	var request runner.ExecutionRequest
-	request.Invocation.Providers = []string{"install"}
-	providers, source, err := invocationProviders(&request.Invocation, nil, "publish")
-	if err != nil || !reflect.DeepEqual(providers, []string{"install"}) || source != providersFromRequest {
-		t.Fatalf("bound request naming install, environment naming publish = %v from %q, %v", providers, source, err)
-	}
-	broker := credentialBroker(providers, source, "", nil, []*extension.ExtensionDescription{credentialDeclarer("@a/x")}, io.Discard)
-	if broker == nil || !broker.Enabled(registry.PurposeRead) || broker.Enabled(registry.PurposePublish) {
-		t.Fatalf("the bound broker serves read=%v publish=%v; want read only", broker.Enabled(registry.PurposeRead), broker.Enabled(registry.PurposePublish))
-	}
-	_ = broker.Close()
-	providers, _, err = invocationProviders(&runner.InvocationBlock{}, nil, "install")
-	if err != nil || len(providers) != 0 {
-		t.Fatalf("bound request with no providers, environment naming install = %v, %v; want none", providers, err)
 	}
 }
 
@@ -260,7 +237,7 @@ func TestResolveExecutionPolicyExitCodes(t *testing.T) {
 
 // The credential provider is installed before the first download a parsed
 // command line can reach: in App.Run before the read preparation and the
-// workspace bootstrap, and in the bound-request adapter before its bootstrap.
+// workspace bootstrap.
 // Downloads before the parse keep the host-keyed credential by design. An
 // end-to-end proof would need an installed provider extension and a
 // bootstrap served over HTTP; the order of the calls is the invariant.
@@ -271,8 +248,7 @@ func TestCredentialProviderIsInstalledBeforeBootstrapDownloads(t *testing.T) {
 		install  string
 		after    []string
 	}{
-		"app.go":            {"Run", "resolveExecutionPolicy", []string{"withInvocationReadPreparation", "EnsureWorkspaceBootstrap"}},
-		"runner_execute.go": {"runBoundRequest", "installCredentialProviders", []string{"EnsureWorkspaceBootstrap"}},
+		"app.go": {"Run", "resolveExecutionPolicy", []string{"withInvocationReadPreparation", "EnsureWorkspaceBootstrap"}},
 	} {
 		calls := callOffsets(t, file, c.function)
 		install, ok := calls[c.install]

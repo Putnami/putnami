@@ -10,7 +10,7 @@
     "Starting or ordering several workloads",
     "Reading the environment from a file or a flag",
     "Recording the environment in the session",
-    "Running a supervised serve run on a hosted or portable runner"
+    "Running a supervised serve run on a hosted runner"
   ],
   "requirements": [
     {
@@ -43,7 +43,7 @@
     },
     {
       "id": "the-bare-verb-runs-its-supervisor",
-      "text": "A verb whose vocabulary names a supervisor, typed alone, runs it once with the typed flags and a selection that follows them. --impacted, --plan, --where remote, an undeclared --dry-run or flag, a selector matching nothing and a relaunch inside its own supervisor are usage errors raised before it starts. Other invocations plan through the engine as before."
+      "text": "A verb whose vocabulary names a supervisor, typed alone, runs it once with the typed flags and a selection that follows them. --impacted, --plan, an undeclared --dry-run or flag, a selector matching nothing and a relaunch inside its own supervisor are usage errors raised before it starts. Other invocations plan through the engine as before."
     },
     {
       "id": "supervisor-params-stop-at-the-separator",

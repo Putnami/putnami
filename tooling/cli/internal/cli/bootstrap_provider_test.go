@@ -10,7 +10,7 @@ import (
 
 // The run credential always starts a bootstrap provider. Without it, only the
 // install provider does, from the flag or the environment as
-// invocationProviders reads them, and a bound execution request starts none.
+// invocationProviders reads them.
 func TestBootstrapSourceFollowsTheRunCredentialAndInstall(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -18,7 +18,6 @@ func TestBootstrapSourceFollowsTheRunCredentialAndInstall(t *testing.T) {
 		hosted  bool
 		args    []string
 		env     string
-		bound   bool
 		enabled bool
 		source  string
 	}{
@@ -28,13 +27,11 @@ func TestBootstrapSourceFollowsTheRunCredentialAndInstall(t *testing.T) {
 		{name: "the flag wins over the environment", args: []string{"build", "--providers", "publish"}, env: "install"},
 		{name: "publish only", args: []string{"build"}, env: "publish"},
 		{name: "unknown in the environment", args: []string{"build"}, env: "deploy"},
-		{name: "bound request", env: "install", bound: true},
 		{name: "hosted", hosted: true, args: []string{"build"}, enabled: true, source: runcredential.Flag},
 		{name: "hosted with install", hosted: true, args: []string{"build", "--providers", "install"}, enabled: true, source: providersFromFlag},
 		{name: "hosted with an unknown provider", hosted: true, args: []string{"build"}, env: "deploy", enabled: true, source: runcredential.Flag},
-		{name: "hosted bound request", hosted: true, bound: true, enabled: true, source: runcredential.Flag},
 	} {
-		source, enabled := bootstrapSource(c.args, c.env, c.hosted, c.bound)
+		source, enabled := bootstrapSource(c.args, c.env, c.hosted)
 		if enabled != c.enabled || (enabled && source != c.source) {
 			t.Errorf("%s: bootstrapSource = %q, %v; want %q, %v", c.name, source, enabled, c.source, c.enabled)
 		}
@@ -43,8 +40,7 @@ func TestBootstrapSourceFollowsTheRunCredentialAndInstall(t *testing.T) {
 
 // The bootstrap provider opens before the relaunch that downloads the pinned
 // CLI, serves the lock-pinned extension downloads, and ends before discovery
-// and before the workspace's provider is installed. The bound-request adapter
-// ends it before it installs the request's provider.
+// and before the workspace's provider is installed.
 func TestBootstrapProviderEndsBeforeTheWorkspaceProvider(t *testing.T) {
 	t.Parallel()
 	spectest.Proves(t, "cli/credential-custody", "credential-on-a-descriptor", "bootstrap-provider-serves-only-the-locked-downloads")
@@ -55,9 +51,6 @@ func TestBootstrapProviderEndsBeforeTheWorkspaceProvider(t *testing.T) {
 		"app.go": {"Run", []string{
 			"openBootstrapProvider", "Relaunch", "CaptureProcessCapabilities",
 			"ensureArtifactsAndClose", "discoverDispatchExtensions", "resolveExecutionPolicy",
-		}},
-		"runner_execute.go": {"runBoundRequest", []string{
-			"ensureArtifactsAndClose", "ensureArtifactsForProcessMode", "installCredentialProviders",
 		}},
 	} {
 		calls := callOffsets(t, file, c.function)

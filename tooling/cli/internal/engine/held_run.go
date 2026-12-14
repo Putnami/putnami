@@ -450,10 +450,10 @@ func (h *heldFinalizers) replay(req *Request, evidenceVerdict func(map[string]*s
 // output that an answer would not print again.
 func (req *Request) mayHold() bool {
 	g := req.Global
-	return !req.WorkspaceLifecycle && req.CacheVerification == nil && req.Portable == nil &&
+	return !req.WorkspaceLifecycle && req.CacheVerification == nil &&
 		req.PlanExtension == nil && req.PlanExtensions == nil && !req.watchIteration &&
 		len(req.ServeProcessEnv) == 0 && !req.ExecutesUnderDryRun && !runcredential.Hosted() &&
-		(g.Where == "" || g.Where == "local") && !g.Plan && !g.DryRun && !g.Watch && !g.Debug && !g.NoCache && g.ServeEnv == ""
+		!g.Plan && !g.DryRun && !g.Watch && !g.Debug && !g.NoCache && g.ServeEnv == ""
 }
 
 // asks says whether asked, the request of a later run, asks what h was asked:
@@ -469,8 +469,7 @@ func (h *heldRun) asks(asked *heldRun) bool {
 
 // holdPlanned completes the run's hold with what phases 1 to 3 computed, or
 // drops it. It drops a run whose phases read what the worker's decision does
-// not witness: a runner provider's placement, a release set's channels, the
-// successful-run markers a bare selection reads, a production preflight. It
+// not witness: a release set's channels, the successful-run markers a bare selection reads, a production preflight. It
 // drops one whose phase 4 an answer would not replay as it ran: a
 // framework-owned job, a capability authorization, the publication guard's
 // failure, a workload that streams or watches. And it drops one that prints
@@ -482,7 +481,7 @@ func (req *Request) holdPlanned(run *plannedRun) {
 	}
 	serve, once := workloadModes(run.discovered.Extensions, req.Commands)
 	options := run.options
-	if req.runnerProvider != nil || run.releaseSet != nil || options.Publishes || options.PlannedPublish ||
+	if run.releaseSet != nil || options.Publishes || options.PlannedPublish ||
 		options.ConsumesReleaseSet || len(run.unpublished) > 0 || len(run.unannounced) > 0 ||
 		len(req.internalJobs) > 0 || req.processCapabilityAuthorization != nil || req.confirmsReleaseSetHead ||
 		req.Global.AutoSelected || req.Global.Debug || req.Global.NoCache || serve || once ||

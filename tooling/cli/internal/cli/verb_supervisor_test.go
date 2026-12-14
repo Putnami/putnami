@@ -46,14 +46,12 @@ func TestSupervisorOf_RoutesOnlyTheVerbTypedAlone(t *testing.T) {
 		want     bool
 	}{
 		{name: "the verb alone", commands: []string{"serve"}, want: true},
-		{name: "the verb alone, placed locally", commands: []string{"serve"}, global: GlobalFlags{Where: "local"}, want: true},
 		{name: "combined with another command", commands: []string{"build", "serve"}},
 		{name: "a supervised member run", commands: []string{"serve"}, global: GlobalFlags{ServeEnv: "-"}},
-		// Previews and placements reach the supervised path, which refuses
+		// Previews reach the supervised path, which refuses
 		// what it cannot honor (refuseSupervisedInvocation).
 		{name: "a plan preview", commands: []string{"serve"}, global: GlobalFlags{Plan: true}, want: true},
 		{name: "a dry run", commands: []string{"serve"}, global: GlobalFlags{DryRun: true}, want: true},
-		{name: "a placed run", commands: []string{"serve"}, global: GlobalFlags{Where: "remote"}, want: true},
 		{name: "a verb without a supervisor", commands: []string{"build"}},
 		{name: "a disabled declarer", commands: []string{"serve"},
 			cfg: &wsproto.Config{Disable: &wsproto.DisableConfig{Extensions: []string{"@acme/dev"}}}},
@@ -111,8 +109,6 @@ func TestRefuseSupervisedInvocation(t *testing.T) {
 		{name: "--dry-run undeclared", global: GlobalFlags{DryRun: true}, flags: plain, refused: true},
 		{name: "--dry-run declared", global: GlobalFlags{DryRun: true}, flags: withDryRun},
 		{name: "--impacted with a declared --dry-run", global: GlobalFlags{Impacted: true, DryRun: true}, flags: withDryRun, refused: true},
-		{name: "--where remote", global: GlobalFlags{Where: "remote"}, flags: plain, refused: true},
-		{name: "--where local", global: GlobalFlags{Where: "local"}, flags: plain},
 		{name: "inside its supervisor", flags: plain, inherited: "serve", refused: true},
 		{name: "inside another verb's supervisor", flags: plain, inherited: "run"},
 	} {

@@ -7,8 +7,7 @@ import (
 	"strings"
 )
 
-// Provider RPC. A runner provider is an out-of-process extension command
-// (ProviderCommandName) that speaks one JSONL request per line on stdin and
+// Provider RPC. A runner provider is an out-of-process program that speaks one JSONL request per line on stdin and
 // one JSONL response per line on stdout, exactly like the cache provider
 // pattern. Bytes never cross the pipe: source blobs and session bundle files
 // move through the content-addressed exchange directory named at initialize.

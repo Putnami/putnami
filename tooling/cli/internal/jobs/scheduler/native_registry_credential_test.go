@@ -14,7 +14,6 @@ import (
 	extensionproto "go.putnami.dev/protocol/extension"
 	hostrpcproto "go.putnami.dev/protocol/extension/hostrpc"
 	registryproto "go.putnami.dev/protocol/registry"
-	runner "go.putnami.dev/protocol/runner"
 	"go.putnami.dev/sdk/extension/registrycred"
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/runcredential"
@@ -244,7 +243,7 @@ func TestNativeCredentialEnv_NamesNoHostForAnUnsupportedOrFailedCall(t *testing.
 
 func TestNativeCredentialChildEnv_DropsTheFactsOfThisRunsSpawns(t *testing.T) {
 	for _, key := range []string{
-		runner.BoundRequestEnv, ProvidersEnv, CallerDirEnv, InvocationDirEnv,
+		ProvidersEnv, CallerDirEnv, InvocationDirEnv,
 		cache.ObjectCacheSocketEnv, cache.CacheTrustEnv,
 		hostrpcproto.SocketEnv, hostrpcproto.TokenEnv,
 		extensionproto.JobCredentialFDEnv, extensionproto.NativeRegistryCredentialsEnv,

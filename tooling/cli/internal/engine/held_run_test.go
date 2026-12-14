@@ -172,7 +172,6 @@ func TestAWorkerAnswersARunFromWhatTheHeldRunLoadedAndPlanned(t *testing.T) {
 		"a run with --plan":   func(r *Request) { r.Global.Plan = true },
 		"a run without cache": func(r *Request) { r.Global.NoCache = true },
 		"a debug run":         func(r *Request) { r.Global.Debug = true },
-		"a remote run":        func(r *Request) { r.Global.Where = "remote" },
 	} {
 		asked := req
 		shape(&asked)

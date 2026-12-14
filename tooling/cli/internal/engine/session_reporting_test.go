@@ -19,7 +19,6 @@ import (
 	protocolcli "go.putnami.dev/protocol/cli"
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
-	runnerproto "go.putnami.dev/protocol/runner"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/abort"
 	"go.putnami.dev/tooling/cli/internal/fixtureproc"
@@ -223,12 +222,11 @@ func TestNativeSessionReportingWithholdsCredentialsFromHooks(t *testing.T) {
 }
 
 func TestNativeSessionReportingPlacement(t *testing.T) {
-	t.Run("absent runner reports one local fallback with placement provenance", func(t *testing.T) {
+	t.Run("a run reports its local placement", func(t *testing.T) {
 		root, req := reporterFixture(t, fixtureproc.Program{Record: "executions"})
-		req.Global.Where = "remote"
 		result, err := New().Run(context.Background(), req, discardEvents{})
 		if err != nil || result.ExitCode != ExitSuccess {
-			t.Fatalf("remote fallback: exit=%d err=%v", result.ExitCode, err)
+			t.Fatalf("local run: exit=%d err=%v", result.ExitCode, err)
 		}
 		verifyReporterArtifacts(t, root, workspace_state.NewSessionStore(root).LatestID())
 		data, err := os.ReadFile(filepath.Join(root, "received-session.json"))
@@ -239,45 +237,10 @@ func TestNativeSessionReportingPlacement(t *testing.T) {
 		if err := json.Unmarshal(data, &session); err != nil {
 			t.Fatal(err)
 		}
-		if session.Placement == nil || session.Placement.Requested != "remote" || session.Placement.Actual != "local" {
+		if session.Placement == nil || session.Placement.Requested != "local" || session.Placement.Actual != "local" {
 			t.Fatalf("reported placement: %+v", session.Placement)
 		}
 		taskRanWithoutReporter(t, root)
-	})
-	t.Run("installed runner never executes or reports locally", func(t *testing.T) {
-		root, req := reporterFixture(t, fixtureproc.Program{Record: "executions"})
-		req.Global.Where = "remote"
-		path := filepath.Join(root, "extension", "putnami.extension.json")
-		data, err := os.ReadFile(path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		var manifest extensionproto.Manifest
-		if err := json.Unmarshal(data, &manifest); err != nil {
-			t.Fatal(err)
-		}
-		manifest.Commands[runnerproto.ProviderCommandName] = extensionproto.CommandDefinition{Visibility: "internal", Run: []extensionproto.PipelineStep{{ID: "runner", Task: "test-exec"}}}
-		data, err = json.Marshal(manifest)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(path, data, 0o600); err != nil {
-			t.Fatal(err)
-		}
-		workspace.InvalidateLoadCache(root)
-		// The fixture is not a repository, so the portable seam cannot capture
-		// its source. That failure is reported precisely: it never becomes a
-		// local execution, a local session, or a reported session.
-		var result SessionResult
-		stderr := captureStderr(t, func() { result, err = New().Run(context.Background(), req, discardEvents{}) })
-		if err != nil || result.ExitCode != ExitError || !strings.Contains(stderr, "remote execution: capture source") {
-			t.Fatalf("installed runner: exit=%d err=%v diagnostics=%s", result.ExitCode, err, stderr)
-		}
-		for _, marker := range []string{"executions", "trace.jsonl", "received-session.json"} {
-			if _, err := os.Stat(filepath.Join(root, marker)); !os.IsNotExist(err) {
-				t.Fatalf("failed remote placement reached %s: %v", marker, err)
-			}
-		}
 	})
 }
 

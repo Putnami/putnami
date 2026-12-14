@@ -64,9 +64,7 @@ func serveWorkloadSteps(planned []*scheduler.ScheduledJob, selected []*workspace
 // plan is final and before anything reads it. It writes the refusal to stderr
 // and reports true when the run is refused:
 //
-//   - it is hosted, or portable on either side of the seam: a hosted runner
-//     has no supervisor on its stdin, and a portable request carries no
-//     process environment to the machine that runs it;
+//   - it is hosted: a hosted runner has no supervisor on its stdin;
 //   - no planned step is a serve-workload step (serveWorkloadSteps): the
 //     environment would reach nothing;
 //   - a serve-workload step's task declares one of the variables in its own
@@ -84,9 +82,6 @@ func refuseInvalidServeEnv(req *Request, planned []*scheduler.ScheduledJob, step
 	}
 	if runcredential.Hosted() {
 		return refuse("--serve-env is refused in a hosted run: a hosted runner has no supervisor to read the environment from")
-	}
-	if req.Portable != nil || req.runnerProvider != nil {
-		return refuse("--serve-env is refused in a portable run: the environment does not travel to the machine that runs the request")
 	}
 	if len(steps) == 0 {
 		return refuse("--serve-env needs a serve-workload step, and the plan holds none: run a command whose traits declare the serve workload, such as serve")

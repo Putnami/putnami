@@ -24,8 +24,7 @@ type KeyInputs struct {
 // project and workspace patterns, its closure patterns in every member of the
 // closure, its generate assets, and the same inputs of the producing action the
 // key of an invocation-scoped resource's consumer folds. It reads the
-// declarations ComputeJobCacheHashWith keys, through the same helpers, the way
-// portableKeyFiles does.
+// declarations ComputeJobCacheHashWith keys, through the same helpers.
 func (k KeyInputs) reads(job *jobmodel.ScheduledJob, scanner *selectionScanner) []fileSelection {
 	if k.Workspace == nil || job == nil || job.JobDef == nil || job.Project == nil {
 		return nil

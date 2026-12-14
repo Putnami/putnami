@@ -185,9 +185,8 @@ func flagValues(args []string) ([]string, error) {
 	return values, nil
 }
 
-// WithoutFlag returns args without any occurrence of Flag and its value. Capture
-// has already read the descriptor, so a caller that accepts no other argument
-// (the executing side of a bound portable request) checks what remains.
+// WithoutFlag returns args without any occurrence of Flag and its value: Capture
+// has already read the descriptor.
 func WithoutFlag(args []string) []string {
 	var rest []string
 	for i := 0; i < len(args); i++ {

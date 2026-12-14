@@ -1,11 +1,15 @@
 # Runner contract
 
-This package owns the credential-free wire contracts of optional runner
-execution: the source manifest, the execution request (snapshot-addressed in
-version 1, commit-addressed in version 2), the provider RPC and the session
-bundle. `runner-provider` is the reserved extension command name.
+This package owns the credential-free wire contracts of runner execution: the
+source manifest, the execution request (snapshot-addressed in version 1,
+commit-addressed in version 2), the provider RPC and the session bundle.
 Nothing here grants execution authority or source access; the executing
 Putnami engine remains the only planner, scheduler and verdict producer.
+
+The Putnami CLI no longer submits or executes a request: remote execution was
+retired in 0.7.0, `--where` is gone, and no extension command name is reserved
+for a runner provider. The contracts stay published for the services that
+still read them.
 
 ## Source manifest (v1)
 
@@ -91,8 +95,7 @@ exactly the purposes the caller enabled: `install` enables the `read`
 credential and `publish` the `publish` credential. A provider the request does
 not name is never consulted. A client sends the member only to a runner
 provider that echoed `invocation-providers-v1` at `initialize`, and offers that
-capability only for such a request; the CLI refuses `--where remote` with
-`--providers` before it submits when the provider did not echo it.
+capability only for such a request.
 
 `invocation.publication` authorizes publication tasks. With it, `barrier`
 names at least one listed command, none of them a publication command, and
@@ -197,8 +200,8 @@ records the decision.
 
 ## Provider RPC (v1)
 
-A provider is the extension command named `runner-provider`, spoken to over its
-stdin/stdout as one JSON request per line and one JSON response per line:
+A provider is a process spoken to over its stdin/stdout as one JSON request
+per line and one JSON response per line:
 
 ```json
 {"protocolVersion":1,"id":1,"op":"initialize","payload":{…}}

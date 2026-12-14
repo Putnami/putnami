@@ -12,7 +12,6 @@ import (
 	"time"
 
 	protocolcli "go.putnami.dev/protocol/cli"
-	runner "go.putnami.dev/protocol/runner"
 	runtimeproto "go.putnami.dev/protocol/runtime"
 	"go.putnami.dev/tooling/cli/internal/artifactstore"
 	"go.putnami.dev/tooling/cli/internal/extension"
@@ -119,21 +118,11 @@ func executionSessionRenderer(
 // recordsReusedTasksByReference reports whether the run's session records a
 // task a task-owned entry served by reference to that entry: only
 // when every reader of the session resolves the reference in the workspace's
-// own store. Every reporter resolves it, the log reporter included. A bound
-// portable execution's sessions, nested ones included, travel to a machine
-// whose store does not hold the entries, and a cache-verification run reads
-// another store; each keeps every record. So does a run that reuses nothing.
+// own store. Every reporter resolves it, the log reporter included. A
+// cache-verification run reads another store, so it keeps every record. So
+// does a run that reuses nothing.
 func recordsReusedTasksByReference(req *Request, cache *store.CacheManager) bool {
-	return cache != nil && req.CacheVerification == nil && !recordsSessionsWhole(req)
-}
-
-// recordsSessionsWhole reports whether this run, and every run its tasks
-// spawn, records every record: a bound portable execution's sessions, nested
-// ones included, travel to a machine whose store does not hold the entries.
-// A nested run learns it from the execution-only environment its parent
-// exported into the task (scheduler.RecordSessionsWholeEnv).
-func recordsSessionsWhole(req *Request) bool {
-	return req.Portable != nil || os.Getenv(scheduler.RecordSessionsWholeEnv) != ""
+	return cache != nil && req.CacheVerification == nil
 }
 
 // recordByReference makes renderer record reused tasks by reference when the
@@ -179,42 +168,7 @@ func recordedSessionDocument(
 	document := run.SessionFile(req.Commands, scheduler, cache)
 	document.ParentSessionID = protocolcli.ParentSessionFromEnv(sessionID)
 	document.Selection = machine.SessionSelection(req.selection)
-	requested := req.Global.Where
-	if requested == "" {
-		requested = "local"
-	}
-	document.Placement = &protocolcli.SessionPlacement{Requested: requested, Actual: "local"}
-	if req.Portable != nil {
-		// The executing side of a portable request IS the remote placement.
-		document.Placement = &protocolcli.SessionPlacement{Requested: "remote", Actual: "remote"}
-	}
-	if req.Portable.frozen() {
-		// The snapshot a frozen request runs in carries no Git history: the tree
-		// and branch it records are the ones the submitter bound into the
-		// request, which the provider materialized byte for byte. A version 2
-		// request runs on a checkout, whose tree and branch the session records
-		// as a local run's; it records no provenance, which names a source
-		// snapshot the request does not have.
-		source := req.Portable.Request.Source
-		if source.Tree != nil {
-			document.Tree = &protocolcli.SessionTree{Fingerprint: source.Tree.Fingerprint, Dirty: source.Tree.Dirty, HeadSHA: source.Tree.HeadSHA}
-		}
-		document.Git = &protocolcli.SessionGit{Branch: source.Git.Branch, Baseline: req.Portable.Request.Selection.Baseline}
-		// Provenance is this engine's own statement of the request it executed,
-		// from the request itself: the submitting side compares it with what it
-		// submitted before adopting the imported session. It is observational
-		// and reaches no task key; the digest excludes the negotiated capabilities
-		// the provider echoed, so both sides compute the same identity.
-		if inputDigest, err := runner.ExecutionInputDigest(req.Portable.Request); err == nil {
-			document.Placement.Provenance = &protocolcli.SessionProvenance{
-				SourceDigest: source.Digest, InputDigest: inputDigest, Submission: req.Portable.Request.Control.IdempotencyKey,
-			}
-		} else {
-			// Never silent: an importer reads an absent block as an older
-			// producer, so the reason the block is missing must be on record.
-			iox.Fprintf(os.Stderr, "putnami: provenance not recorded: %v\n", err)
-		}
-	}
+	document.Placement = &protocolcli.SessionPlacement{Requested: "local", Actual: "local"}
 	return document
 }
 
@@ -397,8 +351,6 @@ func (e *Engine) executeSession(
 		Preparation:   req.preparation,
 		Orchestration: req.orchestration,
 	}
-	// A run whose sessions travel elsewhere tells the runs it spawns.
-	schedCfg.RecordSessionsWhole = recordsSessionsWhole(req)
 	attachResultFinalizers(&schedCfg, resultFinalizers)
 	schedCfg.FinalizeAnswered = req.answeredFinalizers
 
@@ -415,16 +367,13 @@ func (e *Engine) executeSession(
 		if sessionCreateErr != nil && req.Global.Debug {
 			iox.Fprintf(os.Stderr, "[debug] session create failed: %v\n", sessionCreateErr)
 		}
-		if session != nil && !req.Portable.frozen() {
+		if session != nil {
 			// Here, and nowhere later: the recorded fingerprint must describe the
 			// tree this run's tasks CONSUME, and the first of them has not started
 			// yet. A capture taken at finalize would describe what the run
 			// produced — the tree after `lint --fix` rewrote a file — which is a
 			// different claim, and not the one a consumer asking "was this gate run
-			// on the code I am looking at?" needs. A frozen portable execution records
-			// the submitter's bound tree instead (recordedSessionDocument): its
-			// snapshot has no history, and a parent directory's repository is not
-			// its tree.
+			// on the code I am looking at?" needs.
 			session.CaptureTree(wsRoot)
 		}
 	}

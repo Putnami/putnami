@@ -92,7 +92,7 @@ func TestRemovedRootsAreRefusedBeforeTheWorkspaceBootstrap(t *testing.T) {
 		{"help", "proposals", "finalize"},
 	} {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {
-			requireRefusedBeforeBootstrap(t, clitest.WhereFixture(t, false, false), args)
+			requireRefusedBeforeBootstrap(t, clitest.GateFixture(t, false), args)
 		})
 	}
 	for _, args := range [][]string{
@@ -102,8 +102,8 @@ func TestRemovedRootsAreRefusedBeforeTheWorkspaceBootstrap(t *testing.T) {
 		{"help", "proposals", "finalize"},
 	} {
 		t.Run(strings.Join(args, " ")+" with a collaboration binding", func(t *testing.T) {
-			root := clitest.WhereFixture(t, false, false)
-			clitest.WriteFile(t, filepath.Join(root, "putnami.workspace.json"), `{"name":"placement-fixture","includes":["extension","app"],`+
+			root := clitest.GateFixture(t, false)
+			clitest.WriteFile(t, filepath.Join(root, "putnami.workspace.json"), `{"name":"gate-fixture","includes":["extension","app"],`+
 				`"options":{"collaboration":{"proposals":{"provider":"@fixture/absent","version":1}}}}`)
 			requireRefusedBeforeBootstrap(t, root, args)
 		})
@@ -112,7 +112,7 @@ func TestRemovedRootsAreRefusedBeforeTheWorkspaceBootstrap(t *testing.T) {
 	t.Run("a job command bootstraps the same fixture", func(t *testing.T) {
 		t.Setenv(bootstrappedEnv, "")
 		t.Setenv(noAutoInstallEnv, "")
-		root := clitest.WhereFixture(t, false, false)
+		root := clitest.GateFixture(t, false)
 		if code, output := clitest.RunGateArgs(t, root, "lint", "--projects", "app", "--no-cache"); code != 0 {
 			t.Fatalf("lint exit = %d:\n%s", code, output)
 		}
@@ -284,7 +284,7 @@ func requireRefusal(t *testing.T, path, output string) {
 func TestAnExtensionThatDeclaresARemovedRootServesIt(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", "command-catalog", "a-root-that-left-the-core-is-refused-unless-an-extension-declares-it")
 	clitest.RequireShell(t)
-	root := clitest.WhereFixture(t, false, false)
+	root := clitest.GateFixture(t, false)
 	manifestPath := filepath.Join(root, "extension", "putnami.extension.json")
 	data, err := os.ReadFile(manifestPath)
 	if err != nil {

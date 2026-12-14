@@ -95,8 +95,8 @@ func hostRPCVariables(env []string) string {
 }
 
 // hostRPCProviderEnv is the environment of a provider the core prepares in
-// root (scheduler.PrepareProviderLaunch), as it prepares the cache provider, the
-// runner provider and the session reporter. The provider's own root is root
+// root (scheduler.PrepareProviderLaunch), as it prepares the cache provider and
+// the session reporter. The provider's own root is root
 // too: the nested process exits without running its test cleanup.
 func hostRPCProviderEnv(t *testing.T, root string) []string {
 	t.Helper()
@@ -299,7 +299,7 @@ func TestHostRPC_AHostedRunOpensNoChannel(t *testing.T) {
 // does while a channel is open: from the process that opened it, and from a
 // nested putnami that the launched command runs, which inherits the pair.
 // Neither a provider the core prepares (scheduler.PrepareProviderLaunch: the cache
-// provider, the runner provider, the session reporter) nor the collaboration
+// provider, the session reporter) nor the collaboration
 // provider that collaboration.call reaches receives the channel, and the
 // nested process drops the pair it inherited. The nested putnami is a child
 // process, so the test never sets this process's environment.

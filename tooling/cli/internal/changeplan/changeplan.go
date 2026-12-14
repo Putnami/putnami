@@ -1,6 +1,6 @@
 // Package changeplan projects the planner's typed output onto the CI
 // ImpactPlan wire, go.putnami.dev/protocol/ci, and a planned DAG onto the
-// task metadata the ImpactPlan and the portable runner request share. The
+// task metadata of the ImpactPlan. The
 // protocol owns the documents, their canonical forms and their validation,
 // and a consumer that needs a ChangePlan projects one with the protocol's
 // ChangePlanFromImpactPlan; this package owns only the safe projection and
@@ -110,9 +110,7 @@ func canonicalProjects(projects []*workspace.Project) ([]ciproto.ChangePlanProje
 // ProjectTasks is the one safe projection of a planned DAG onto admission
 // metadata: identities, hard deadlines, declared resources, edges and
 // contract digests, sorted by identity key. BuildImpact projects its tasks the
-// same way, and the portable runner request reuses it, so an ImpactPlan and the
-// execution request can never describe the same plan two ways. It adds nothing
-// to the ChangePlan digest domain.
+// same way. It adds nothing to the ChangePlan digest domain.
 func ProjectTasks(planned []*scheduler.ScheduledJob) ([]ciproto.ChangePlanTask, error) {
 	return canonicalTasks(planned, changePlanNoun)
 }

@@ -41,7 +41,6 @@ import (
 	"go.putnami.dev/tooling/cli/internal/layout"
 	"go.putnami.dev/tooling/cli/internal/lockfile"
 	"go.putnami.dev/tooling/cli/internal/runcredential"
-	"go.putnami.dev/tooling/cli/internal/runnerprovider"
 )
 
 const (
@@ -183,7 +182,6 @@ func bootstrapTestEnv(t *testing.T) (userRoot string) {
 	t.Setenv("PUTNAMI_ARTIFACTS_ENSURED", "")
 	t.Cleanup(extension.SetHTTPRetryBackoff(0))
 	t.Setenv(credentialprovider.ProvidersEnv, "")
-	t.Setenv(runnerprovider.BoundRequestEnv, "")
 	userRoot, err := extension.ResolveUserScopeRoot()
 	if err != nil {
 		t.Fatal(err)

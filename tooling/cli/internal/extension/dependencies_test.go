@@ -382,7 +382,7 @@ func TestAGlobalKeyForADependencyIsIgnoredByDiscovery(t *testing.T) {
 // gives its providers back.
 func TestADependencyLosesReservedProviderCommands(t *testing.T) {
 	spectest.Proves(t, dependenciesFeature, "a-dependency-serves-no-reserved-provider", "a-dependency-loses-reserved-provider-commands")
-	providers := []string{"credential-provider", "cache-provider", "runner-provider", "session-reporter", "log-reporter", "cloud-release-set"}
+	providers := []string{"credential-provider", "cache-provider", "session-reporter", "log-reporter", "cloud-release-set"}
 	f := newGraphFixture(t)
 	f.install(t, "@acme/app", graphManifest("@acme/app", 8, `{"@acme/cloud": ""}`))
 	f.install(t, "@acme/cloud", graphManifest("@acme/cloud", 8, "", providers...))

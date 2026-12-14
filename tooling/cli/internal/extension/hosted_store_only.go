@@ -14,7 +14,6 @@ import (
 	protocolcli "go.putnami.dev/protocol/cli"
 	distribution "go.putnami.dev/protocol/distribution"
 	registryproto "go.putnami.dev/protocol/registry"
-	runner "go.putnami.dev/protocol/runner"
 	"go.putnami.dev/tooling/cli/internal/lockfile"
 	"go.putnami.dev/tooling/cli/internal/runcredential"
 	"go.putnami.dev/tooling/cli/internal/store"
@@ -53,7 +52,6 @@ var errPathExtensionProvider = errors.New("a hosted run takes every provider fro
 var hostedProviderCommands = []string{
 	registryproto.CredentialProviderCommand,
 	cache.ProviderCommandName,
-	runner.ProviderCommandName,
 	protocolcli.SessionReporterCommand,
 	protocolcli.LogReporterCommand,
 	distribution.ProviderCommandName,

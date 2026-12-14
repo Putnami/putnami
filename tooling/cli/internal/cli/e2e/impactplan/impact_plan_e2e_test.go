@@ -24,13 +24,13 @@ func TestMain(m *testing.M) {
 	os.Exit(clitest.Main(m))
 }
 
-// impactPlanFixture is the placement fixture as a two-commit repository whose
+// impactPlanFixture is the gate fixture as a two-commit repository whose
 // head changes one file of /app, the project every gate command plans a task
 // in. Its validate command also runs validate-workspace, as an extension may
 // declare. It returns the root and the base commit.
 func impactPlanFixture(t *testing.T) (root, baseSHA string) {
 	t.Helper()
-	root = clitest.WhereFixture(t, false, false)
+	root = clitest.GateFixture(t, false)
 	manifestPath := filepath.Join(root, "extension", "putnami.extension.json")
 	data, err := os.ReadFile(manifestPath)
 	if err != nil {

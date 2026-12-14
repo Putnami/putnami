@@ -105,8 +105,7 @@ func buildPlan(
 	}
 
 	// The measured diff, nil without one: a step that gates on or binds the
-	// changed files plans and keys from it, on the submitter and on the
-	// executing side of a frozen request alike (selectFrozenProjects).
+	// changed files plans and keys from it.
 	planned, err := planRun(req, ws, selectedProjects, extensions, disabledJobs, disabledExts)
 	if err != nil {
 		iox.Fprintf(req.stageOut, "putnami: plan: %v\n", err)
@@ -175,7 +174,6 @@ func buildPlan(
 		// alone. A publish-only session, or a gate that selected nothing,
 		// then leaves no job to plan: the empty plan is the whole session, not
 		// a selection that matched nothing, so it goes on to execute.
-		// Like every empty plan, it stays local under --where remote.
 		if req.confirmsReleaseSetHead {
 			return nil, ExitSuccess
 		}
@@ -1096,7 +1094,7 @@ func newPreviewCacheManager(req *Request, ws *workspace.Workspace) *store.CacheM
 		storeRoot = req.CacheVerification.StoreRoot
 	}
 	cache := store.NewCacheManager(store.NewReadOnlyLocalStore(storeRoot))
-	if req.VersionSnapshot != nil && !req.Portable.frozen() {
+	if req.VersionSnapshot != nil {
 		cache.RecordManagedRoot(ws.Root)
 	}
 	if req.inputResolver != nil {

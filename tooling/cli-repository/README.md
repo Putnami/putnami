@@ -184,7 +184,6 @@ tests.
 - `internal/cli/e2e/pantsdelegation.TestANestedPantsPackageRunsWithItsEdgesAcrossScopes`
 - `internal/cli/e2e/pantsdelegation.TestARootRequirementOrAStrayLockfileRunsThePackagesThatUseIt`
 - `internal/cli/e2e/pantsdelegation.TestASymlinkedPantsDirectoryPassesValidateRightAfterTheSync`
-- `internal/cli/e2e/portable.TestPortableExecutingEngineRefusesTheShippedDevWorkloads`
 - `internal/cli/e2e/rushdelegation.TestAChangeToOneRushProjectRunsRushBuildOnItAndItsDependents`
 - `internal/cli/e2e/rushdelegation.TestTheWorkspaceAdoptsOnlyTheProjectsRushLists`
 - `internal/cli/e2e/rushimport.TestAnEdgeTheRushSyncWritesIsNoPhantom`

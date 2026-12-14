@@ -317,8 +317,8 @@ verb, which runs the verb's invocation. `@putnami/dev`'s
   verb; any other is a usage error. The preview flags follow the interactive
   rules: `--plan` is refused, and `--dry-run` reaches the supervisor only when
   its own command declares a `dry-run` flag, whatever the verb's jobs
-  declare. `--impacted`, whatever the preview flags, a placement off this
-  machine (`--where`) and a selection that matches no project are refused.
+  declare. `--impacted`, whatever the preview flags, and a selection that
+  matches no project are refused.
   The resolved deployment profile (`dev` unless `--profile` names another)
   reaches the supervisor as the `profile` param, for the member runs it
   starts.

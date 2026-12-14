@@ -276,7 +276,7 @@ func (h *publicationHarness) addGate(path, marker string) *jobmodel.ScheduledJob
 
 // plan builds the run over the members added, the plan nodes, and their
 // in-process runners, as the engine does: plan, bind, attach.
-func (h *publicationHarness) plan(heads map[string]*distribution.ChannelHead, ancestry AncestryReader, barrier []string) ([]*jobmodel.ScheduledJob, map[string]scheduler.InternalJobRunner) {
+func (h *publicationHarness) plan(heads map[string]*distribution.ChannelHead, ancestry AncestryReader) ([]*jobmodel.ScheduledJob, map[string]scheduler.InternalJobRunner) {
 	h.t.Helper()
 	if heads == nil {
 		heads = map[string]*distribution.ChannelHead{"canary": nil}
@@ -309,7 +309,7 @@ func (h *publicationHarness) plan(heads map[string]*distribution.ChannelHead, an
 	if err != nil {
 		h.t.Fatalf("attach plan: %v", err)
 	}
-	if err := h.run.BindPublication(ancestry, barrier); err != nil {
+	if err := h.run.BindPublication(ancestry); err != nil {
 		h.t.Fatalf("bind publication: %v", err)
 	}
 	planned, internal, err := h.run.AttachBarrier(planned)
@@ -469,7 +469,7 @@ func resultMessage(result *jobmodel.JobResult) string {
 // and before any upload.
 func TestSessionOpenIsSentOnceAfterEveryBarrierLeaf(t *testing.T) {
 	spectest.Proves(t, "cli/provider-publication", "open-credential-release-through-one-provider", "open-follows-every-barrier-leaf-once")
-	for name, barrier := range map[string][]string{"local run": nil, "bound request": {"test"}} {
+	for name := range map[string]bool{"local run": true} {
 		t.Run(name, func(t *testing.T) {
 			npm := newNPMRegistry(t)
 			h := newPublicationHarness(t, providertest.Config{Bearer: publicationBearer, Hosts: []string{serverHost(t, npm.server)}})
@@ -493,7 +493,7 @@ func TestSessionOpenIsSentOnceAfterEveryBarrierLeaf(t *testing.T) {
 				}
 			}
 
-			planned, internal := h.plan(nil, fixedAncestry{testRevision}, barrier)
+			planned, internal := h.plan(nil, fixedAncestry{testRevision})
 			open := planner.JobsByPlanKey(planned)[publicationOpenKey]
 			if open == nil || !slices.Contains(open.DependsOn, first.Key()) || !slices.Contains(open.DependsOn, second.Key()) {
 				t.Fatalf("open waits for %v, want both gate tasks", open.DependsOn)
@@ -619,7 +619,7 @@ func TestPublishJobReceivesNoCredentialUnderPublicationV1(t *testing.T) {
 		{"copy-tree", outbox, "$PUTNAMI_PUBLICATION_OUTBOX"},
 	})
 	h.addGate("web", filepath.Join(h.root, "gate"))
-	planned, internal := h.plan(nil, fixedAncestry{testRevision}, nil)
+	planned, internal := h.plan(nil, fixedAncestry{testRevision})
 	if err := scheduler.PlanProcessCapabilityGates(ctx, planned); err != nil {
 		t.Fatal(err)
 	}
@@ -707,7 +707,7 @@ func TestEngineUploadsManagedMembersAndEmitsPublishedMembers(t *testing.T) {
 	goJob := h.addMember("go", "example.test/mod", "v1.2.3", "mod", map[string]string{"go": registriesEntry("origin", gomod.server.URL)}, copyOutbox(goOutbox))
 	ociJob, imageDigest := addOCIMember(t, h, testOCIHost, testOCIHost)
 
-	planned, internal := h.plan(nil, fixedAncestry{testRevision}, nil)
+	planned, internal := h.plan(nil, fixedAncestry{testRevision})
 	results := h.execute(context.Background(), planned, internal, nil)
 	outcome := results[releaseSetResultKey]
 	if outcome == nil || outcome.Status != "success" {
@@ -888,7 +888,7 @@ func TestNPMUploadGoesToTheRegistryTheMemberNames(t *testing.T) {
 				registries = map[string]string{"npm": registriesEntry("publish", declared)}
 			}
 			job := h.addMember("npm", "@putnami/web", "1.2.3", "web", registries, fixtureScript{{"copy-tree", outbox, "$PUTNAMI_PUBLICATION_OUTBOX"}})
-			planned, internal := h.plan(nil, fixedAncestry{testRevision}, nil)
+			planned, internal := h.plan(nil, fixedAncestry{testRevision})
 			results := h.execute(context.Background(), planned, internal, nil)
 
 			upload := results[h.uploadKey(job)]
@@ -980,7 +980,7 @@ func TestOCIUploadReadsTheDeclaredHostInEitherForm(t *testing.T) {
 			host := testOCIHost
 			h := newPublicationHarness(t, providertest.Config{Bearer: publicationBearer, Hosts: []string{host}})
 			job, imageDigest := addOCIMember(t, h, host, tc.declared(host))
-			planned, internal := h.plan(nil, fixedAncestry{testRevision}, nil)
+			planned, internal := h.plan(nil, fixedAncestry{testRevision})
 			results := h.execute(context.Background(), planned, internal, nil)
 
 			upload := results[h.uploadKey(job)]
@@ -1059,7 +1059,7 @@ func TestTamperedOutboxArtifactIsRefusedByDigest(t *testing.T) {
 		{"copy-tree", outbox, "$PUTNAMI_PUBLICATION_OUTBOX"},
 		{"copy-tree", tampered, "$PUTNAMI_PUBLICATION_OUTBOX"},
 	})
-	planned, internal := h.plan(nil, fixedAncestry{testRevision}, nil)
+	planned, internal := h.plan(nil, fixedAncestry{testRevision})
 	results := h.execute(context.Background(), planned, internal, nil)
 
 	upload := results[h.uploadKey(job)]
@@ -1140,7 +1140,7 @@ func TestAnAnsweredDigestOtherThanThePackedOneFailsTheUpload(t *testing.T) {
 				job = h.addMember("npm", "@putnami/web", "1.2.3", "web", map[string]string{"npm": registriesEntry("publish", npm.server.URL)},
 					fixtureScript{{"copy-tree", outbox, "$PUTNAMI_PUBLICATION_OUTBOX"}})
 			}
-			planned, internal := h.plan(nil, fixedAncestry{testRevision}, nil)
+			planned, internal := h.plan(nil, fixedAncestry{testRevision})
 			results := h.execute(context.Background(), planned, internal, nil)
 
 			upload := results[h.uploadKey(job)]
@@ -1182,7 +1182,7 @@ func TestPackedMembersAreCheckedAgainstThePlan(t *testing.T) {
 		})
 		job := h.addMember("npm", "@putnami/web", "1.2.3", "web", map[string]string{"npm": registriesEntry("publish", npm.server.URL)},
 			fixtureScript{{"copy-tree", outbox, "$PUTNAMI_PUBLICATION_OUTBOX"}})
-		planned, internal := h.plan(nil, fixedAncestry{testRevision}, nil)
+		planned, internal := h.plan(nil, fixedAncestry{testRevision})
 		results := h.execute(context.Background(), planned, internal, nil)
 		upload := results[h.uploadKey(job)]
 		if upload == nil || upload.Status != "failed" || upload.Error == nil || !strings.Contains(upload.Error.Message, "which the plan does not select") {
@@ -1195,7 +1195,7 @@ func TestPackedMembersAreCheckedAgainstThePlan(t *testing.T) {
 	t.Run("a job that packed nothing", func(t *testing.T) {
 		h := newPublicationHarness(t, providertest.Config{})
 		h.addMember("npm", "@putnami/web", "1.2.3", "web", nil, fixtureScript{})
-		planned, internal := h.plan(nil, fixedAncestry{testRevision}, nil)
+		planned, internal := h.plan(nil, fixedAncestry{testRevision})
 		publish := h.publish["npm"]
 		publish.JobDef.Env = nil
 		member := h.run.plan.SelectedMembers()[0]
@@ -1235,7 +1235,7 @@ func TestNotForwardHeadIsRefusedAtOpen(t *testing.T) {
 		t.Fatal(err)
 	}
 	head := &distribution.ChannelHead{Ref: ref, Generation: 1, ReleaseSet: distribution.NormalizeReleaseSet(&set)}
-	planned, internal := h.plan(map[string]*distribution.ChannelHead{"canary": head}, fixedAncestry{testRevision}, nil)
+	planned, internal := h.plan(map[string]*distribution.ChannelHead{"canary": head}, fixedAncestry{testRevision})
 	if entry := h.run.open.Ancestry.Channels[0]; entry.HeadSourceRevision != elsewhere || entry.Ancestor {
 		t.Fatalf("ancestry statement %+v, want %s stated as no ancestor", entry, elsewhere)
 	}
@@ -1285,7 +1285,7 @@ func TestReferenceProviderReleasesAPlanThatReusesAMember(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.reuseMember("pr-7", &distribution.ChannelHead{Ref: ref, Generation: 1, ReleaseSet: distribution.NormalizeReleaseSet(&pullRequest)}, lib, "/lib", testTree)
-	planned, internal := h.plan(nil, fixedAncestry{testRevision}, nil)
+	planned, internal := h.plan(nil, fixedAncestry{testRevision})
 	if opened := h.run.open.Plan; len(opened.Members) != 1 || opened.Members[0].Coordinate != "@putnami/web" || !slices.Equal(opened.Channels, []string{"canary"}) {
 		t.Fatalf("open plan = %+v, want web alone on canary", opened)
 	}
@@ -1337,7 +1337,7 @@ func TestReleaseNamingAMemberWithNoArtifactIsRefusedWithABoundedError(t *testing
 	})
 	h.addMember("npm", "@putnami/web", "1.2.3", "web", map[string]string{"npm": registriesEntry("publish", npm.server.URL)},
 		fixtureScript{{"copy-tree", outbox, "$PUTNAMI_PUBLICATION_OUTBOX"}})
-	planned, internal := h.plan(nil, fixedAncestry{testRevision}, nil)
+	planned, internal := h.plan(nil, fixedAncestry{testRevision})
 	results := h.execute(context.Background(), planned, internal, nil)
 
 	outcome := results[releaseSetResultKey]
@@ -1431,7 +1431,7 @@ func TestLegacyPathIsUnchangedWhenTheCapabilityIsNotEchoed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := run.BindPublication(nil, nil); err != nil || run.open != nil {
+	if err := run.BindPublication(nil); err != nil || run.open != nil {
 		t.Fatalf("bind without publication-v1: %v, open %v", err, run.open)
 	}
 	planned, internal, err := run.AttachBarrier(planned)

@@ -8,7 +8,6 @@ import (
 	"slices"
 	"strings"
 
-	runner "go.putnami.dev/protocol/runner"
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/git"
 )
@@ -140,16 +139,15 @@ type ancestryContextKey struct{}
 
 // CaptureAncestry reads the ancestry snapshot of the workspace at root when
 // the invocation may publish, and returns ctx carrying it. commands are the
-// invocation's commands, portable its bound request's invocation block, nil
-// without one, and extensions the extensions installed at process start, whose
-// traits say which commands may publish (mayPublish).
+// invocation's commands, and extensions the extensions installed at process
+// start, whose traits say which commands may publish (mayPublish).
 //
 // An adapter calls it at process start, before the first-use bootstrap or an
 // install runs repository code. Engine.Run then reuses the snapshot for the
 // same workspace instead of reading one after them. An invocation that cannot
 // publish reads nothing and returns ctx unchanged.
-func CaptureAncestry(ctx context.Context, root string, commands []string, portable *runner.InvocationBlock, extensions ...*extension.ExtensionDescription) context.Context {
-	if root == "" || !mayPublish(commands, portable, extensions) {
+func CaptureAncestry(ctx context.Context, root string, commands []string, extensions ...*extension.ExtensionDescription) context.Context {
+	if root == "" || !mayPublish(commands, extensions) {
 		return ctx
 	}
 	return context.WithValue(ctx, ancestryContextKey{}, captureAncestrySnapshot(root, maxAncestryCommits))
@@ -169,34 +167,24 @@ func capturedAncestry(ctx context.Context, root string) *ancestrySnapshot {
 }
 
 // runAncestry is the ancestry snapshot of a run, read before its first hook:
-// the one its adapter captured at process start for the same workspace, else
-// one it reads itself when it executes a bound request that carries
-// invocation.publication. The engine knows no extension before its hooks, so
-// a command that publishes by its traits relies on the adapter's capture
-// (CaptureAncestry). A watch iteration reads none: repository code has
-// already run in its session, so a snapshot read there would not precede it.
+// the one its adapter captured at process start for the same workspace, or
+// nil. The engine knows no extension before its hooks, so a command that
+// publishes by its traits relies on the adapter's capture (CaptureAncestry).
+// A watch iteration reads none: repository code has already run in its
+// session, so a snapshot read there would not precede it.
 func runAncestry(ctx context.Context, req *Request) *ancestrySnapshot {
 	if req.watchIteration {
 		return nil
 	}
-	if captured := capturedAncestry(ctx, req.WorkspaceRoot); captured != nil {
-		return captured
-	}
-	if !mayPublish(nil, req.Portable.invocation(), nil) {
-		return nil
-	}
-	return captureAncestrySnapshot(req.WorkspaceRoot, maxAncestryCommits)
+	return capturedAncestry(ctx, req.WorkspaceRoot)
 }
 
-// mayPublish reports whether an invocation may publish: a bound request that
-// carries invocation.publication, or a command whose traits in extensions
-// declare the registry side effect (extension.CommandPublishes) or consume the
-// release set (extension.CommandConsumesReleaseSet), which a dependent
-// publication can join.
-func mayPublish(commands []string, portable *runner.InvocationBlock, extensions []*extension.ExtensionDescription) bool {
-	if portable != nil && portable.Publication != nil {
-		return true
-	}
+// mayPublish reports whether an invocation may publish: a command whose
+// traits in extensions declare the registry side effect
+// (extension.CommandPublishes) or consume the release set
+// (extension.CommandConsumesReleaseSet), which a dependent publication can
+// join.
+func mayPublish(commands []string, extensions []*extension.ExtensionDescription) bool {
 	return slices.ContainsFunc(commands, func(command string) bool {
 		return extension.CommandPublishes(extensions, command) || extension.CommandConsumesReleaseSet(extensions, command)
 	})

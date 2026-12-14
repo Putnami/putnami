@@ -17,7 +17,6 @@ import (
 	protocolcli "go.putnami.dev/protocol/cli"
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
-	runner "go.putnami.dev/protocol/runner"
 	"go.putnami.dev/tooling/cli/internal/lockfile"
 	"go.putnami.dev/tooling/cli/internal/runcredential"
 )
@@ -26,8 +25,8 @@ import (
 const probeLeakValue = "probe-must-not-see-this"
 
 // probeLeakNames are variables a hosted run can hold that the probe must not
-// hand the pinned CLI: a provider choice, a bound request, a capability.
-var probeLeakNames = []string{"PUTNAMI_PROVIDERS", runner.BoundRequestEnv, extensionproto.CloudTokenEnv}
+// hand the pinned CLI: a provider choice, a capability.
+var probeLeakNames = []string{"PUTNAMI_PROVIDERS", extensionproto.CloudTokenEnv}
 
 // fakePinnedCLI writes a pinned CLI that prints help and exits with code. It
 // records its arguments, working directory, environment and open descriptors

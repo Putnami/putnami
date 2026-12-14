@@ -11,13 +11,13 @@ import (
 	"go.putnami.dev/tooling/cli/internal/cli/clitest"
 )
 
-// gateRepository is the placement fixture as a repository whose gate is
+// gateRepository is the gate fixture as a repository whose gate is
 // build, with a second commit that changes /app. Its gate task writes nothing. When declaresJobs is true,
 // app's putnami.json declares a `jobs` key, which the load warns about. It
 // returns the root and the first commit.
 func gateRepository(t *testing.T, declaresJobs bool) (root, baseSHA string) {
 	t.Helper()
-	root = clitest.WhereFixture(t, false, false)
+	root = clitest.GateFixture(t, false)
 	// A gate task that writes nothing passes cache verify's write-closure check.
 	clitest.WriteFile(t, filepath.Join(root, "extension", "gate.sh"), "exit 0\n")
 	if declaresJobs {

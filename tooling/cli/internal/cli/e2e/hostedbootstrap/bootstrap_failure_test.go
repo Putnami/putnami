@@ -3,19 +3,16 @@ package hostedbootstrap
 import (
 	"context"
 	"errors"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	runner "go.putnami.dev/protocol/runner"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/cli"
 	"go.putnami.dev/tooling/cli/internal/cli/clitest"
 	"go.putnami.dev/tooling/cli/internal/commands/lifecycle"
 	"go.putnami.dev/tooling/cli/internal/lockfile"
 	"go.putnami.dev/tooling/cli/internal/runcredential"
-	"go.putnami.dev/tooling/cli/internal/runnerprovider"
 )
 
 const hostedBearer = "hosted-run-credential"
@@ -95,43 +92,5 @@ func TestAnInterruptedHostedBootstrapExitsWithTheInterruptCode(t *testing.T) {
 
 	if code != cli.ExitSignalReceived {
 		t.Errorf("exit = %d, want %d\n%s", code, cli.ExitSignalReceived, output)
-	}
-}
-
-// The executing engine of a bound request takes the same stop: a hosted
-// request whose install fails records no session, and a local one runs.
-func TestAFailedBootstrapInstallStopsAHostedBoundRequest(t *testing.T) {
-	clitest.RequireShell(t)
-	for name, tc := range map[string]struct {
-		bearer string
-		code   int
-		hosted bool
-	}{
-		"hosted": {bearer: hostedBearer, code: cli.ExitError, hosted: true},
-		"local":  {bearer: "", code: cli.ExitSuccess},
-	} {
-		t.Run(name, func(t *testing.T) {
-			root, _ := clitest.PortableFixture(t, false, false)
-			commit := strings.TrimSpace(clitest.GitOutput(t, root, "rev-parse", "HEAD"))
-			request := filepath.Join(t.TempDir(), "request.json")
-			clitest.WriteFile(t, request, string(clitest.CommitFixtureRequest(t, commit, "", runner.RequestedSelection{
-				Mode: runner.SelectionModeProjects, Projects: []string{"app"},
-			})))
-			t.Setenv(runnerprovider.BoundRequestEnv, request)
-			failBootstrapInstall(t, tc.bearer, func(context.Context) error { return errors.New("registry unreachable") })
-
-			code, output := clitest.RunGateArgs(t, root)
-
-			if code != tc.code {
-				t.Errorf("exit = %d, want %d\n%s", code, tc.code, output)
-			}
-			if !strings.Contains(output, "Workspace install did not complete: registry unreachable\n") {
-				t.Errorf("output lacks the install failure line:\n%s", output)
-			}
-			_, err := os.Lstat(filepath.Join(root, ".putnami", "sessions", "latest"))
-			if ran := err == nil; ran == tc.hosted {
-				t.Errorf("engine ran = %v, want %v:\n%s", ran, !tc.hosted, output)
-			}
-		})
 	}
 }

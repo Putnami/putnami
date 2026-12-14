@@ -199,7 +199,6 @@ With no target, a feature branch targets the projects impacted against the trunk
 | `--exclude <names>` | Exclude by name |
 | `--baseline <branch>` | Custom git baseline for --impacted; a job command with no target or --all implies --impacted |
 | `--impacted-strict` | Fail when baseline can't be resolved |
-| `--where <placement>` | Execution placement: local \| remote (local when no runner provider is installed) |
 | `--providers <list>` | Credentials to ask the credential provider for: install, publish (comma list) |
 | `--credential-fd <n>` | Read the run credential from descriptor \<n>; keeps it out of every environment and file; custody level 2 |
 | `--no-cache` | Force re-execution (skip cache) |

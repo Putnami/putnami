@@ -104,14 +104,13 @@ func (run *ReleaseSetRun) Publication() bool {
 
 // BindPublication builds what the open node sends: the plan tuple and the
 // engine's ancestry statement for every channel the plan advances. ancestry
-// is the snapshot read before any repository code ran; barrier lists the
-// invocation commands a bound request requires every publication to wait for,
-// nil for a local run. A run without a publication provider binds nothing.
+// is the snapshot read before any repository code ran. A run without a
+// publication provider binds nothing.
 //
 // The statement is refused, and the run fails before any job, when the
 // snapshot is missing, failed, shallow, or bound to another commit than the
 // plan's source revision.
-func (run *ReleaseSetRun) BindPublication(ancestry AncestryReader, barrier []string) error {
+func (run *ReleaseSetRun) BindPublication(ancestry AncestryReader) error {
 	if !run.Publication() {
 		return nil
 	}
@@ -124,7 +123,6 @@ func (run *ReleaseSetRun) BindPublication(ancestry AncestryReader, barrier []str
 		return err
 	}
 	run.open = &registryproto.OpenParams{Plan: plan, Ancestry: statement}
-	run.barrierCommands = slices.Clone(barrier)
 	return nil
 }
 

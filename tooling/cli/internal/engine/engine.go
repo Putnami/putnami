@@ -41,7 +41,6 @@ import (
 	"bytes"
 	"cmp"
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"maps"
@@ -226,17 +225,6 @@ type Request struct {
 	// ordinary planner, key builder, scheduler, capture, and restore paths. Nil
 	// preserves the normal lifecycle exactly.
 	CacheVerification *CacheVerificationRequest
-	// Portable binds this run to a bound execution request a runner provider
-	// delivered (internal/runnerprovider.BoundRequestEnv). It is the typed
-	// request decomposition for the EXECUTING side of portable execution:
-	// placement resolution is skipped (this engine IS the remote) and the
-	// recorded session states the remote placement. For a frozen version 1
-	// request the selection stage plans exactly the frozen project ids and the
-	// seam before execution refuses a re-planned graph that differs from the
-	// expected plan; a version 2 request plans its checkout through the
-	// ordinary stages (PortableExecution). Nil preserves the normal lifecycle
-	// exactly. Only the bound-request adapter in internal/cli sets it.
-	Portable *PortableExecution
 	// EphemeralSession records the run's session file as usual but keeps it OUT of
 	// the `latest` rotation. Set it when the run is not the user's build.
 	//
@@ -273,8 +261,8 @@ type Request struct {
 	// reaches the processes of the serve-workload steps (serveWorkloadSteps)
 	// and nothing else, never a finite step, the job context, a param, a cache
 	// key, a run marker, a session record or an output. The engine refuses a
-	// run that sets Global.ServeEnv without a serve-workload step, hosted or
-	// portable, or whose serve task declares one of the variables itself
+	// run that sets Global.ServeEnv without a serve-workload step, a hosted
+	// one, or one whose serve task declares one of the variables itself
 	// (refuseInvalidServeEnv).
 	ServeProcessEnv []string
 	// WarningReport is the report the run's workspace load reports its
@@ -319,8 +307,8 @@ type Request struct {
 	// plumbing between two of this package's own phases.
 	synchronizedExtensions []*extension.ExtensionDescription
 	// inputResolver expands the input selectors of the run's tasks through the
-	// extensions that list them, for change impact, every cache key, the
-	// portable admission and key movement alike. Nil before phase 1d.
+	// extensions that list them, for change impact, every cache key and key
+	// movement alike. Nil before phase 1d.
 	//
 	// UNEXPORTED for the same reason preparation is: it is engine-internal
 	// plumbing between two of this package's own phases.
@@ -354,17 +342,8 @@ type Request struct {
 	// UNEXPORTED for the same reason preparation is: it is engine-internal
 	// plumbing between two of this package's own phases.
 	confirmsReleaseSetHead bool
-	// runnerProvider is the reserved runner provider placement resolution found
-	// at the run's only extension discovery, or nil when placement is local or
-	// no extension declares the command. The seam between the final plan and
-	// execution reads it; nothing else does, and it never reaches a key.
-	//
-	// UNEXPORTED for the same reason preparation is: it is engine-internal
-	// plumbing between two of this package's own phases.
-	runnerProvider *extension.ResolvedProvider
 	// selectionEvidence is what the selection stage learned beyond the resolved
-	// selection: requested mode, measured changed paths, printed notices. The
-	// portable projection freezes it; nothing else reads it.
+	// selection: measured changed paths, the impact trace, printed notices.
 	//
 	// UNEXPORTED for the same reason selection is.
 	selectionEvidence selectionEvidence
@@ -704,10 +683,6 @@ func (e *Engine) Run(ctx context.Context, request Request, sink EventSink) (Sess
 	if req.stageOut == nil {
 		req.stageOut = os.Stderr
 	}
-	// A version 2 bound request names the selection this engine resolves; it
-	// binds onto the selection flags before any stage reads them.
-	req.Portable.bindSelection(&req.Global)
-
 	// The version stamp reflects the tree as the user left it, so it is captured
 	// BEFORE the before-hooks and any codegen job runs. Computing it afterwards
 	// would fold putnami-driven, in-run tree changes into a false "-<dirtyhash>"
@@ -1075,9 +1050,6 @@ func (e *Engine) lifecycle(ctx context.Context, req *Request, sink EventSink) (S
 	// would key a different task graph than it measured.
 	cause.Reset()
 	planned, code := buildPlan(req, ws, selectedProjects, planningExtensions, discovered)
-	if code == ExitSuccess && refusesUnauthorizedPublication(req, releaseSetOptions, planned) {
-		code = ExitError
-	}
 	if code != ExitSuccess {
 		return e.stopBeforeExecution(ctx, req, ws, discovered, selectedProjects, cacheManager, sink,
 			nil, code, cmp.Or(strings.TrimSpace(cause.String()), fmt.Sprintf(stageStopFormat, "planning", code))), nil
@@ -1213,18 +1185,6 @@ func (e *Engine) lifecycle(ctx context.Context, req *Request, sink EventSink) (S
 	// any job runs.
 	if code, blocked := runProductionPreflight(req, selectedProjects); blocked {
 		return SessionResult{ExitCode: code, Plan: planned, Projects: selectedProjects}, nil
-	}
-
-	// The portable seam: a run whose placement resolved to a runner
-	// provider leaves the engine HERE, with its final plan and the selection it
-	// was computed from, and comes back as an imported canonical session; the
-	// executing side of that same seam proves its re-planned graph equals the
-	// expected one before anything is scheduled. It sits after the preflight so
-	// a blocked run transfers nothing, and before the release-set handoff so no
-	// publication capability is ever armed for a request that leaves.
-	if result, handled := e.portableSeam(ctx, req, ws, discovered, planned, releaseSetRun); handled {
-		result.Projects = selectedProjects
-		return result, nil
 	}
 
 	// Arm publication only after final plan authorization and production checks.
@@ -1404,11 +1364,7 @@ func attachReleaseSet(req *Request, run *publication.ReleaseSetRun, planned []*s
 	if req.ancestry != nil {
 		ancestry = req.ancestry
 	}
-	var barrier []string
-	if invocation := req.Portable.invocation(); invocation != nil && invocation.Publication != nil {
-		barrier = invocation.Publication.Barrier
-	}
-	if err := run.BindPublication(ancestry, barrier); err != nil {
+	if err := run.BindPublication(ancestry); err != nil {
 		return planned, nil, err
 	}
 	return run.AttachBarrier(planned)
@@ -1470,36 +1426,6 @@ func buildReleaseSetOptions(
 		Impacted: req.Global.Impacted, All: req.Global.All,
 		Versions: req.runVersions(ws),
 	})
-}
-
-// refusesUnauthorizedPublication refuses a bound request that carries no
-// invocation.publication when its keying plan may publish: a planned task with
-// declared registry or cloud effects (scheduler.HasExternalEffects), or a
-// release-set publication the request enables. It runs before the release-set
-// preparation and every later stage that can start a provider, so a gate-only
-// request starts none. It prints the refusal and reports whether it refused.
-func refusesUnauthorizedPublication(req *Request, options publication.ReleaseSetOptions, planned []*scheduler.ScheduledJob) bool {
-	if req.stageOut == nil {
-		req.stageOut = os.Stderr
-	}
-	if invocation := req.Portable.invocation(); invocation == nil || invocation.Publication != nil {
-		return false
-	}
-	var err error
-	for _, job := range planned {
-		if scheduler.HasExternalEffects(job) {
-			err = fmt.Errorf("runner: plan task %s publishes, but the request carries no invocation.publication", job.TypedIdentity().Key)
-			break
-		}
-	}
-	if err == nil && publication.RequestedReleaseSetMode(options) != publication.ReleaseSetDisabled {
-		err = errors.New("runner: the request starts a release-set publication, but carries no invocation.publication")
-	}
-	if err == nil {
-		return false
-	}
-	iox.Fprintf(req.stageOut, "putnami: portable execution refused: %v\n", err)
-	return true
 }
 
 // deployNarrowsToChannelMembers reports whether an --impacted run of a

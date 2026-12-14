@@ -3,7 +3,6 @@ package commandmeta
 import (
 	cache "go.putnami.dev/protocol/cache"
 	registry "go.putnami.dev/protocol/registry"
-	runner "go.putnami.dev/protocol/runner"
 	"go.putnami.dev/tooling/cli/internal/runcredential"
 )
 
@@ -1026,16 +1025,12 @@ var catalog = []Command{
 		Kind:        KindStructured,
 		Category:    "Diagnostics",
 		Summary:     "Inspect a specific session",
-		Description: "Show full details and event stream for a specific session. --run names a remote attempt instead of a session: the attempt reference or submission key a remote run printed when it was submitted, resolved through the durable attempt records under .putnami/runner/attempts. An attempt whose session is already imported is shown from the local store; one that is not (the CLI died mid-run, the import failed) is resumed through the workspace's runner provider from the persisted cursor and imported through the same path, and nothing is ever resubmitted. Ctrl-C during a resumed follow cancels the attempt within bounded time",
-		Usage:       "putnami sessions inspect [<id>] [--run <ref>] [--output <format>]",
+		Description: "Show full details and event stream for a specific session",
+		Usage:       "putnami sessions inspect [<id>] [--output <format>]",
 		Positionals: []Positional{{Name: "id"}},
-		Flags: []Flag{
-			{Long: "--run", Type: FlagValue, ValueName: "<ref>", Description: "Inspect the session of a remote attempt by its attempt reference or submission key, resuming the attempt first when it was never imported"},
-		},
 		Examples: []string{
 			"putnami sessions inspect abc123",
 			"putnami sessions inspect latest",
-			"putnami sessions inspect --run fixture-attempt-42",
 		},
 		Related:          []string{"sessions list"},
 		StructuredOutput: true,
@@ -1407,7 +1402,6 @@ var globalFlags = []GlobalFlag{
 	{Long: "--baseline", Type: FlagValue, ValueName: "<branch>", Description: "Custom git baseline for --impacted; a job command with no target or --all implies --impacted", Category: "Project Selection", Delivery: DeliveredToInteractive},
 	{Long: "--impacted-strict", Description: "Fail when baseline can't be resolved", Category: "Project Selection", JobOnly: true},
 
-	{Long: "--where", Type: FlagValue, ValueName: "<placement>", Description: "Execution placement: local | remote (local when no runner provider is installed)", Category: "Execution", Values: []string{"local", "remote"}, Providers: []string{runner.ProviderCommandName}, JobOnly: true},
 	{Long: "--providers", Type: FlagValue, ValueName: "<list>", Description: "Credentials to ask the credential provider for: install, publish (comma list)", Category: "Execution", Values: []string{"install", "publish"}, Providers: []string{registry.CredentialProviderCommand}},
 	{Long: runcredential.Flag, Type: FlagValue, ValueName: "<n>", Description: runcredential.FlagDescription, Category: "Execution"},
 	{Long: "--no-cache", Description: "Force re-execution (skip cache)", Category: "Execution", Delivery: DeliveredToEvery},

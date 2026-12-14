@@ -2,10 +2,8 @@
   "$schema": "https://putnami.dev/schemas/putnami-specs-baseline.json",
   "protocolVersion": 2,
   "executableRequirements": [
-    "runner/runner-contract#a-client-submits-only-to-a-compatible-provider",
     "runner/runner-contract#decoders-are-strict",
     "runner/runner-contract#follow-replays-without-duplicates",
-    "runner/runner-contract#importers-verify-and-are-idempotent",
     "runner/runner-contract#input-digests-name-the-applicable-inputs",
     "runner/runner-contract#providers-and-publication-are-additive",
     "runner/runner-contract#source-identity-is-the-content",

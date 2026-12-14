@@ -16,7 +16,6 @@ import (
 	"go.putnami.dev/tooling/cli/internal/iox"
 	"go.putnami.dev/tooling/cli/internal/launch"
 	"go.putnami.dev/tooling/cli/internal/runcredential"
-	"go.putnami.dev/tooling/cli/internal/runnerprovider"
 )
 
 // bootstrapProvider is the credential provider a user-scope extension
@@ -53,8 +52,7 @@ func openBootstrapProvider(ctx context.Context, args []string, wsRoot string, pr
 		return nil
 	}
 	bearer, hosted := runcredential.Current()
-	source, enabled := bootstrapSource(args, os.Getenv(credentialprovider.ProvidersEnv), hosted,
-		os.Getenv(runnerprovider.BoundRequestEnv) != "")
+	source, enabled := bootstrapSource(args, os.Getenv(credentialprovider.ProvidersEnv), hosted)
 	if !enabled {
 		return nil
 	}
@@ -85,19 +83,14 @@ func openBootstrapProvider(ctx context.Context, args []string, wsRoot string, pr
 // reports that the process holds the run credential, which always starts one.
 // Otherwise the install provider does, read from the --providers flags of args
 // and fromEnv, the PUTNAMI_PROVIDERS value, as invocationProviders reads them.
-// bound reports a bound execution request, which decides its providers alone
-// and is read after the relaunch, so without the run credential it starts
-// none.
-func bootstrapSource(args []string, fromEnv string, hosted, bound bool) (source string, enabled bool) {
-	providers, source, err := invocationProviders(nil, ParseArgs(args, nil, nil).Global.Providers, fromEnv)
+func bootstrapSource(args []string, fromEnv string, hosted bool) (source string, enabled bool) {
+	providers, source, err := invocationProviders(ParseArgs(args, nil, nil).Global.Providers, fromEnv)
 	install := err == nil && slices.Contains(credentialprovider.Purposes(providers), registry.PurposeRead)
 	switch {
 	case hosted && install:
 		return source, true
 	case hosted:
 		return runcredential.Flag, true
-	case bound:
-		return "", false
 	default:
 		return source, install
 	}

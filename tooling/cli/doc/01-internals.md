@@ -27,7 +27,7 @@ Extensions never load into the CLI. It reads each `putnami.extension.json` and s
 |---------|------|
 | `cli` | Argument parsing, routing, help, and the structural ratchet tests |
 | `commands/*` | One vertical per command surface: `agentctx`, `cachecmd`, `ci`, `completion`, `configcmd`, `doctor`, `extensions`, `lifecycle`, `migrate`, `sessions`, `treecmd`, `versioncmd` |
-| `engine` | `Engine.Run`; watch and portable runs go through it too (`watch.go`, `portable.go`) |
+| `engine` | `Engine.Run`; watch runs go through it too (`watch.go`) |
 | `jobs/*` | `planner`, `scheduler`, `cachekey`, `remotecache`, `toolchain`, `publication` and the other job packages |
 | `store` | Local content-addressed store, leases, GC |
 | `machineproc` | The machine process, below |
@@ -45,7 +45,6 @@ The count of packages under `internal/` is a ceiling, `internalPackageCountCeili
 - **Machine process.** `machineproc` keeps one supervisor per machine and user and one worker per CLI executable and worktree. A worker runs the same engine code as a run in its own process, and any doubt, refusal or failure makes the command run in its own process. A worker can answer a repeated request from memory, using the file index and a change journal. It then recomputes only the tasks a change reaches, at most `maxChangedPaths` (256) paths (`scheduler/held_partial.go`), and settles a run in the background (`settle_unix.go`). It reuses the held plan when no changed path can move it ([ADR](adr/a-warm-change-reuses-the-held-plan-when-no-changed-path-reaches-it.md)); a directory a run itself removes and writes again, such as a TypeScript `dist`, is a change of that run alone. Without the machine process, a run keeps its keys and their context in `.putnami/kept-keys/` and the next run of the same plan keys only what the moved paths reach ([ADR](adr/a-run-without-the-machine-process-keys-only-what-changed.md)). The package comments hold the invariants, and [the ADR](adr/an-unreachable-machine-supervisor-stops.md) covers the supervisor lifetime.
 - **Watch.** A watch iteration is a replan through `Engine.Run`, bound in `engine/watch.go`. Watch adds change detection and the serve lifecycle, and arms on the first `ready` event of an iteration.
 - **Process teardown.** A non-interactive job runs as the root of its own process group (a Job Object on Windows), and `extension-sdk/proctree` stops the tree. An interactive job gets `abort.InteractiveStopBudget` to exit on its own before the CLI's shutdown timeout in `main.go` applies.
-- **Portable runs.** `engine/portable.go` submits a run to a runner provider. `runnerprovider` records each submission under `.putnami/runner/attempts/<submission>.json` so that a restarted CLI resolves the same work instead of repeating it.
 - **Collaboration.** `internal/collaboration` has one routing function, which both the command line and the host RPC `collaboration.call` (`internal/hostrpc`) reach.
 - **Agent artifacts.** `internal/agentartifacts` stages every file next to its target, renames them into place, and records ownership last. A collision aborts before anything is written.
 - **Workspace probe.** The merged probe answer is stored in `.putnami/workspace-index.json`. The dependency graph sorts projects with Kahn's algorithm over sorted queues, so the order is deterministic.

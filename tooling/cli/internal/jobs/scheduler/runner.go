@@ -19,7 +19,6 @@ import (
 	extensionproto "go.putnami.dev/protocol/extension"
 	hostrpcproto "go.putnami.dev/protocol/extension/hostrpc"
 	registryproto "go.putnami.dev/protocol/registry"
-	runner "go.putnami.dev/protocol/runner"
 	runtimeproto "go.putnami.dev/protocol/runtime"
 	"go.putnami.dev/sdk/extension/envkeys"
 	"go.putnami.dev/sdk/extension/filelock"
@@ -265,14 +264,10 @@ func buildJobInvocation(
 		cwd = extension.ExpandTemplateVars(job.JobDef.Cwd, tmplVars)
 	}
 
-	// The bound-request channel is orchestrator control data for the pinned
-	// entrypoint of a portable execution, never job input: a task that called
-	// the CLI again while it was set would be hijacked into a second bound
-	// execution. Strip it before the job's own Env can restate it.
 	// A closed task (toolchain.ClosesTaskEnvironment) receives only the environment its key reads
 	// (cachekey.InheritedJobEnv), the job context and spawn facts below
 	// included.
-	env := removeEnvKey(cachekey.InheritedJobEnv(ws, job, os.Environ()), runner.BoundRequestEnv)
+	env := cachekey.InheritedJobEnv(ws, job, os.Environ())
 	// The object-cache socket and trust policy are THIS run's statement about
 	// the cache its jobs may consult, and a run that consults none states that
 	// by absence (jobProcessEnv withholds both under --no-cache or without a
@@ -349,10 +344,6 @@ func buildJobInvocation(
 	// reachable from a manifest.
 	if envHasKey(extraEnv, protocolcli.ParentSessionEnv) {
 		env = setEnv(env, protocolcli.ParentSessionEnv, envLastValue(extraEnv, protocolcli.ParentSessionEnv))
-	}
-	// A manifest cannot clear that a run's sessions travel elsewhere either.
-	if envHasKey(extraEnv, RecordSessionsWholeEnv) {
-		env = setEnv(env, RecordSessionsWholeEnv, envLastValue(extraEnv, RecordSessionsWholeEnv))
 	}
 	// The host RPC channel is a fact about the spawn too: only the launch that
 	// opened one names it, in extraEnv. A planned job never receives one, so

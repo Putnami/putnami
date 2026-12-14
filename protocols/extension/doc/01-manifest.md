@@ -258,7 +258,7 @@ install` installs each registry dependency, pins it in `putnami.lock.json`,
 and discovery loads it. Any other name is left to the package manager.
 
 A dependency the workspace does not declare loses every reserved provider
-command: credential, cache and runner providers, session and log reporters,
+command: credential and cache providers, session and log reporters,
 and the Cloud release set. Declare an extension in `putnami.workspace.json`
 when the workspace must use one of its providers.
 

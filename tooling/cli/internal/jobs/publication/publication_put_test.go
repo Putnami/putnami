@@ -161,7 +161,7 @@ func TestEngineUploadsPutRegistryMembers(t *testing.T) {
 		environs[f.key()] = filepath.Join(h.root, f.path+"-environ")
 		jobs[f.key()] = packedPutMember(t, h, f, reg.server.URL+"/", []string{"write-environ", environs[f.key()]})
 	}
-	planned, internal := h.plan(nil, fixedAncestry{testRevision}, nil)
+	planned, internal := h.plan(nil, fixedAncestry{testRevision})
 	results := h.execute(context.Background(), planned, internal, nil)
 
 	if outcome := results[releaseSetResultKey]; outcome == nil || outcome.Status != "success" {
@@ -264,7 +264,7 @@ func TestOneConfigJobPublishesTheMemberOfEachEnvironment(t *testing.T) {
 	h.members = append(h.members, member)
 	h.routes[staging.key()] = h.routes[prod.key()]
 
-	planned, internal := h.plan(nil, fixedAncestry{testRevision}, nil)
+	planned, internal := h.plan(nil, fixedAncestry{testRevision})
 	if want := []string{prod.key(), staging.key()}; !slices.Equal(h.run.publishJobKeys[job.Key()], want) {
 		t.Fatalf("the Config job publishes %v, want %v", h.run.publishJobKeys[job.Key()], want)
 	}
@@ -318,7 +318,7 @@ func TestAConfigJobPacksOnlyItsPlannedMembers(t *testing.T) {
 				return []extensionproto.OutboxMember{first, second}
 			})
 			job := addPutMember(h, prod, reg.server.URL+"/", fixtureScript{{"copy-tree", outbox, "$PUTNAMI_PUBLICATION_OUTBOX"}})
-			planned, internal := h.plan(nil, fixedAncestry{testRevision}, nil)
+			planned, internal := h.plan(nil, fixedAncestry{testRevision})
 			results := h.execute(context.Background(), planned, internal, nil)
 			upload := results[h.uploadKey(job)]
 			if upload == nil || upload.Status != "failed" || !strings.Contains(resultMessage(upload), tc.refusal) {
@@ -385,7 +385,7 @@ func TestPublicationAdmitsPutRegistryMembersByKind(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := h.run.BindPublication(fixedAncestry{testRevision}, nil); err != nil {
+	if err := h.run.BindPublication(fixedAncestry{testRevision}); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := h.run.AttachBarrier(planned); err == nil || !strings.Contains(err.Error(), `uploads no put member of kind "archive"`) {
@@ -417,7 +417,7 @@ func TestAPutMemberTheEngineDidNotUploadFailsTheRelease(t *testing.T) {
 			h := newPublicationHarness(t, providertest.Config{Bearer: publicationBearer, Hosts: []string{serverHost(t, reg.server)}})
 			f := putMemberFixtures()[0]
 			job := packedPutMember(t, h, f, reg.server.URL)
-			planned, internal := h.plan(nil, fixedAncestry{testRevision}, nil)
+			planned, internal := h.plan(nil, fixedAncestry{testRevision})
 			script := fixtureScript{}
 			if tc.packs {
 				outbox := stageOutbox(t, func(w *publicationoutbox.Writer) []extensionproto.OutboxMember {
@@ -483,7 +483,7 @@ func TestARefusedPutUploadFailsTheMember(t *testing.T) {
 			f := putMemberFixtures()[0]
 			tc.change(&f)
 			job := packedPutMember(t, h, f, reg.server.URL)
-			planned, internal := h.plan(nil, fixedAncestry{testRevision}, nil)
+			planned, internal := h.plan(nil, fixedAncestry{testRevision})
 			results := h.execute(context.Background(), planned, internal, nil)
 
 			if upload := results[h.uploadKey(job)]; upload == nil || upload.Status != "failed" || upload.Error == nil ||
@@ -523,7 +523,7 @@ func TestATamperedPutBlobReachesNoRegistry(t *testing.T) {
 		{"copy-tree", outbox, "$PUTNAMI_PUBLICATION_OUTBOX"},
 		{"copy-tree", tampered, "$PUTNAMI_PUBLICATION_OUTBOX"},
 	})
-	planned, internal := h.plan(nil, fixedAncestry{testRevision}, nil)
+	planned, internal := h.plan(nil, fixedAncestry{testRevision})
 	results := h.execute(context.Background(), planned, internal, nil)
 
 	if upload := results[h.uploadKey(job)]; upload == nil || upload.Status != "failed" || upload.Error == nil ||
@@ -587,7 +587,7 @@ func TestAnArchiveAnsweredWithOtherPlatformsFailsTheUpload(t *testing.T) {
 		},
 	})
 	job := packedPutMember(t, h, putMemberFixtures()[0], reg.server.URL)
-	planned, internal := h.plan(nil, fixedAncestry{testRevision}, nil)
+	planned, internal := h.plan(nil, fixedAncestry{testRevision})
 	results := h.execute(context.Background(), planned, internal, nil)
 
 	upload := results[h.uploadKey(job)]
@@ -634,7 +634,7 @@ func TestAnAdoptedArchiveOfThePlansCommitIsReleased(t *testing.T) {
 			fixture := putMemberFixtures()[tc.fixture]
 			fixture.version = tc.version
 			job := packedPutMember(t, h, fixture, reg.server.URL)
-			planned, internal := h.plan(nil, fixedAncestry{testRevision}, nil)
+			planned, internal := h.plan(nil, fixedAncestry{testRevision})
 			results := h.execute(context.Background(), planned, internal, nil)
 
 			upload := results[h.uploadKey(job)]

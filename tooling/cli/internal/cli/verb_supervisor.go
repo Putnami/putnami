@@ -263,8 +263,6 @@ func refuseSupervisedInvocation(stderr io.Writer, global GlobalFlags, verb strin
 		iox.Fprintf(stderr, "putnami: `putnami %s` is refused inside its own supervisor: a member run passes --serve-env\n", verb)
 	case global.Impacted:
 		iox.Fprintf(stderr, "putnami: --impacted is refused on `putnami %s`: a running system is not a diff; name projects or a tag instead\n", verb)
-	case global.Where != "" && global.Where != "local":
-		iox.Fprintf(stderr, "putnami: --where %s is refused on `putnami %s`: its supervisor runs the system on this machine\n", global.Where, verb)
 	case global.Plan:
 		iox.Fprintf(stderr, "putnami: --plan is refused on `putnami %s`: its supervisor has no plan to preview\n", verb)
 	case global.DryRun && !declaresDryRun:

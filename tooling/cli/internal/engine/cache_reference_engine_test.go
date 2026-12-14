@@ -14,7 +14,6 @@ import (
 	protocolcli "go.putnami.dev/protocol/cli"
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
 	"go.putnami.dev/tooling/cli/internal/output"
 	"go.putnami.dev/tooling/cli/internal/sessionrefs"
 	"go.putnami.dev/tooling/cli/internal/store"
@@ -109,14 +108,12 @@ func taskRecords(t *testing.T, data []byte) ([]string, string) {
 	return events, key
 }
 
-// TestARealHitIsRecordedByReferenceAndReadBack runs one cached task three
-// times through the engine. The second run, a local hit, declares that its
-// session records by reference, writes the task:end naming the entry in place
-// of the replayed diagnostic, and pins the entry's result. The third, a hit
-// whose environment says its sessions travel, as a run nested in a portable
-// execution's would, records every record. A reader of the second session
-// reads the third's records, before and after a collection that evicts every
-// entry of the store.
+// TestARealHitIsRecordedByReferenceAndReadBack runs one cached task twice
+// through the engine. The second run, a local hit, declares that its session
+// records by reference, writes the task:end naming the entry in place of the
+// replayed diagnostic, and pins the entry's result. A reader of the second
+// session reads the replayed diagnostic, and reads the same records before and
+// after a collection that evicts every entry of the store.
 func TestARealHitIsRecordedByReferenceAndReadBack(t *testing.T) {
 	spectest.Proves(t, "cli/native-session-reporting", "cached-task-by-reference", "readers-rebuild-the-replayed-records")
 	if runtime.GOOS == "windows" {
@@ -127,7 +124,6 @@ func TestARealHitIsRecordedByReferenceAndReadBack(t *testing.T) {
 	}
 	storeRoot := filepath.Join(t.TempDir(), "store")
 	t.Setenv("PUTNAMI_STORE_DIR", storeRoot)
-	t.Setenv(scheduler.RecordSessionsWholeEnv, "")
 	t.Setenv(protocolcli.SessionReporterEnv, "")
 	t.Setenv(protocolcli.LogReporterEnv, "")
 	root := referenceFixture(t)
@@ -166,20 +162,6 @@ func TestARealHitIsRecordedByReferenceAndReadBack(t *testing.T) {
 		t.Fatalf("the store holds pins %v and kept results %v, want one of each", pins, objects)
 	}
 
-	t.Setenv(scheduler.RecordSessionsWholeEnv, "1")
-	code, stderr, third := buildOnce(t, root)
-	if code != ExitSuccess || third.Run.Reuse.LocalCache != 1 {
-		t.Fatalf("third build = exit %d, %d hits (stderr %q), want a success served from the cache", code, third.Run.Reuse.LocalCache, stderr)
-	}
-	whole, err := os.ReadFile(filepath.Join(sessionDir(third), protocolcli.MachineOutputArtifactPath))
-	if err != nil {
-		t.Fatal(err)
-	}
-	wantEvents, referenced := taskRecords(t, whole)
-	if sessionrefs.Declared(sessionDir(third)) || referenced != "" || !slices.Contains(wantEvents, "diagnostic:from the run") {
-		t.Fatalf("a hit whose sessions travel recorded %v (entry %q), want every record", wantEvents, referenced)
-	}
-
 	read := func() []string {
 		t.Helper()
 		entries := sessionrefs.Of(dir)
@@ -197,8 +179,9 @@ func TestARealHitIsRecordedByReferenceAndReadBack(t *testing.T) {
 		}
 		return events
 	}
-	if got := read(); !slices.Equal(got, wantEvents) {
-		t.Fatalf("a reader reads the hit's events as %v, want those of the hit recorded whole %v", got, wantEvents)
+	wantEvents := read()
+	if !slices.Contains(wantEvents, "diagnostic:from the run") {
+		t.Fatalf("a reader reads the hit's events as %v, want the replayed diagnostic", wantEvents)
 	}
 	if _, err := store.RunGC([]string{storeRoot}, store.GCOptions{MaxBytes: 1, Now: time.Now().Add(time.Hour)}); err != nil {
 		t.Fatal(err)

@@ -13,7 +13,6 @@ import (
 	extensionproto "go.putnami.dev/protocol/extension"
 	hostrpcproto "go.putnami.dev/protocol/extension/hostrpc"
 	registryproto "go.putnami.dev/protocol/registry"
-	runner "go.putnami.dev/protocol/runner"
 	"go.putnami.dev/sdk/extension/registrycred"
 	"go.putnami.dev/tooling/cli/internal/runcredential"
 )
@@ -139,14 +138,13 @@ func namedToJobs(answer extensionproto.NativeRegistryCredential) bool {
 
 // nativeCredentialChildEnv is the engine's environment without the variables
 // that state facts of this run's spawns, which buildJobInvocation strips from
-// a job for the same reasons: a bound request would hijack the child into a
-// portable execution, and the provider choice, the caller and invocation
+// a job for the same reasons: the provider choice, the caller and invocation
 // directories, the cache socket, the host RPC channel, the job credential
 // descriptor and the native credential answers name this process's launch,
 // not the child's.
 func nativeCredentialChildEnv(env []string) []string {
 	for _, key := range []string{
-		runner.BoundRequestEnv, ProvidersEnv, CallerDirEnv, InvocationDirEnv,
+		ProvidersEnv, CallerDirEnv, InvocationDirEnv,
 		cache.ObjectCacheSocketEnv, cache.CacheTrustEnv,
 		hostrpcproto.SocketEnv, hostrpcproto.TokenEnv,
 		extensionproto.JobCredentialFDEnv, extensionproto.NativeRegistryCredentialsEnv,

@@ -33,7 +33,7 @@ func TestCachedPublicationJobThatPackedNothingFailsTheRelease(t *testing.T) {
 		{"print", releaseSetSuccessLine},
 	})
 
-	planned, internal := h.plan(nil, fixedAncestry{testRevision}, nil)
+	planned, internal := h.plan(nil, fixedAncestry{testRevision})
 	cold := h.execute(context.Background(), planned, internal, nil)
 	if result := cold[publish.Key()]; result == nil || result.ReuseKind().Reused() {
 		t.Fatalf("cold publication job: %s", resultMessage(result))
@@ -43,7 +43,7 @@ func TestCachedPublicationJobThatPackedNothingFailsTheRelease(t *testing.T) {
 	}
 
 	h.provider, h.session = newSessionPublication(t, providertest.Config{})
-	planned, internal = h.plan(nil, fixedAncestry{testRevision}, nil)
+	planned, internal = h.plan(nil, fixedAncestry{testRevision})
 	warm := h.execute(context.Background(), planned, internal, nil)
 	if result := warm[publish.Key()]; result == nil || result.ReuseKind() != jobmodel.ReuseLocalCache {
 		t.Fatalf("warm publication job was not served from cache: %s", resultMessage(result))

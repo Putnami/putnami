@@ -2,7 +2,6 @@ package engine
 
 import (
 	"context"
-	"fmt"
 	"io"
 	"os"
 	"slices"
@@ -49,13 +48,6 @@ func selectProjects(req *Request, ws *workspace.Workspace, extensions ...*extens
 	if req.stageOut == nil {
 		req.stageOut = os.Stderr
 	}
-	// The executing side of a frozen portable request plans the frozen
-	// selection: no smart default, no impact analysis, no marker lookup can
-	// widen or narrow it. A version 2 request reaches the ordinary stage below
-	// with the selection flags it bound (PortableExecution.bindSelection).
-	if req.Portable.frozen() {
-		return selectFrozenProjects(req, ws)
-	}
 	autoNote, code := applyBareProjectSelection(req, ws, extensions)
 	if code != ExitSuccess {
 		return nil, code
@@ -80,7 +72,7 @@ func selectProjects(req *Request, ws *workspace.Workspace, extensions ...*extens
 		selectionMode = protocoljob.SelectionModeProjects
 	}
 	var selectionBaseline, selectionBaselineSource string
-	req.selectionEvidence = selectionEvidence{requestedMode: selectionMode}
+	req.selectionEvidence = selectionEvidence{}
 
 	if req.Global.Impacted {
 		// The task index is built from the extensions this run loaded, so the
@@ -95,12 +87,6 @@ func selectProjects(req *Request, ws *workspace.Workspace, extensions ...*extens
 			Tasks:    workspace.NewTaskIndex(ws, extensions, req.inputResolver.Matcher()),
 			RunStart: req.runStart,
 			CompareRuntimes: func(candidates []string, diffBase string) []workspace.RuntimeComparison {
-				// A request a runner provider executes is frozen with this
-				// selection and runs on the runner's platform, where a runtime
-				// this machine proves unchanged may differ: no proof travels.
-				if req.runnerProvider != nil {
-					return nil
-				}
 				ctx := req.selectionCtx
 				if ctx == nil {
 					ctx = context.Background()
@@ -108,9 +94,7 @@ func selectProjects(req *Request, ws *workspace.Workspace, extensions ...*extens
 				return scheduler.CompareExtensionRuntimes(ctx, ws, extensions, candidates, diffBase)
 			},
 			// A moved extension pin re-keys the tasks whose implementation
-			// digest moved with it. A request a runner provider
-			// executes runs on the runner's platform, whose archives this
-			// machine does not compare: each moved pin selects every task.
+			// digest moved with it.
 			ComparePins: func(diffBase string) []workspace.PinComparison {
 				ctx := req.selectionCtx
 				if ctx == nil {
@@ -119,14 +103,13 @@ func selectProjects(req *Request, ws *workspace.Workspace, extensions ...*extens
 				movement := func(ext *extension.ExtensionDescription, baseDir string) (bool, []string, error) {
 					return cachekey.PinMovement(ws.Root, ext, baseDir, nil)
 				}
-				return workspace.CompareExtensionPins(ctx, ws, extensions, diffBase, req.runnerProvider != nil,
+				return workspace.CompareExtensionPins(ctx, ws, extensions, diffBase, false,
 					workspace.AdmitPinnedArchive(ws), movement)
 			},
 			// A moved toolchain pin re-keys the tasks that declare the
-			// toolchain. A request a runner provider executes keys on the
-			// runner's platform: there an alias moves when its entry differs.
+			// toolchain.
 			CompareToolchains: func(diffBase string) []workspace.ToolchainComparison {
-				return workspace.CompareToolchainPins(ws, extensions, diffBase, req.runnerProvider != nil,
+				return workspace.CompareToolchainPins(ws, extensions, diffBase, false,
 					toolchain.MovedRuntimeToolchains)
 			},
 		})
@@ -138,7 +121,6 @@ func selectProjects(req *Request, ws *workspace.Workspace, extensions ...*extens
 			// worker that holds the run prints the explanation again when it
 			// answers a later identical run without selecting (Request.hold).
 			iox.Fprintf(req.hold.notices(req.stageOut, true), impactedFallbackExplanation, err)
-			req.selectionEvidence.diagnostics = append(req.selectionEvidence.diagnostics, strings.TrimSpace(fmt.Sprintf(impactedFallbackExplanation, err)))
 			req.Global.Projects = "*"
 			// The wire block reports what RAN, not what was asked for. This
 			// branch runs every project, so calling it "impacted" would tell an
@@ -166,17 +148,6 @@ func selectProjects(req *Request, ws *workspace.Workspace, extensions ...*extens
 			// which keeps a task-scoped project's jobs of the changed
 			// extensions and drops the rest.
 			req.selectionEvidence.taskScopes = selection.TaskScopes()
-			// The base line itself is a statement, not a diagnostic: only a
-			// fallback tier's warning joins the diagnostics.
-			notes := []string{selection.UnownedRootFilesExplanation(), selection.RunWrittenFilesExplanation(), selection.RuntimeComparisonsExplanation(), selection.PinComparisonsExplanation(), selection.ToolchainComparisonsExplanation()}
-			if selection.BaselineIsFallback() {
-				notes = append([]string{selection.BaselineExplanation()}, notes...)
-			}
-			for _, note := range notes {
-				if note != "" {
-					req.selectionEvidence.diagnostics = append(req.selectionEvidence.diagnostics, note)
-				}
-			}
 			// The selection explains itself BEFORE the outcome is announced: a
 			// changed path that reached no project is why the count below can be
 			// zero over a non-empty diff, or smaller than the commit looks — and a
@@ -379,9 +350,9 @@ func resolveReleaseSetSelections(
 // mixed session the coordinator did NOT decide.
 //
 // The evidence follows the selection it explains. A mixed session's
-// verification half was chosen by the caller's own flags, so the baseline
-// diagnostics and changed paths a portable request freezes are that
-// resolution's, never the coordinator's whole-workspace view — and the recorded
+// verification half was chosen by the caller's own flags, so the changed
+// paths and the impact trace are that resolution's, never the coordinator's
+// whole-workspace view — and the recorded
 // session's git block names the ref that resolution measured against, which is
 // the ref the reported selection tier describes.
 func adoptVerificationEvidence(req *Request, preparation *publication.ReleaseSetPreparation, evidence selectionEvidence) {
@@ -406,7 +377,7 @@ func verificationSelection(
 	consumesReleaseSet bool,
 	extensions ...*extension.ExtensionDescription,
 ) (*publication.ReleaseSetVerification, selectionEvidence, int) {
-	if req.Portable.frozen() || consumesReleaseSet {
+	if consumesReleaseSet {
 		return nil, selectionEvidence{}, ExitSuccess
 	}
 	if !slices.ContainsFunc(req.Commands, func(command string) bool { return !internalextension.CommandPublishes(extensions, command) }) {
@@ -514,7 +485,7 @@ func applyStandaloneBaseline(req *Request, ws *workspace.Workspace) int {
 	if req.stageOut == nil {
 		req.stageOut = os.Stderr
 	}
-	if req.Portable.frozen() || req.Global.Impacted || req.Global.All ||
+	if req.Global.Impacted || req.Global.All ||
 		strings.TrimSpace(req.Global.Projects) != "" ||
 		strings.TrimSpace(req.Global.Baseline) == "" {
 		return ExitSuccess
@@ -709,4 +680,31 @@ func shouldPrintAutoProjectSelectionNote(g GlobalFlags) bool {
 		return false
 	}
 	return os.Getenv("K_SERVICE") == ""
+}
+
+// selectionEvidence is what the selection stage learned beyond the resolved
+// selection itself: the changed paths an impacted run measured, its trace and
+// the notices it prints after the run.
+type selectionEvidence struct {
+	changedPaths []string
+	// openingEvents are the session records execute hands the scheduler to
+	// record after its opening event: the --impacted selection's complete
+	// trace (workspace.ImpactedSelection.TraceRecord), nil for any other
+	// selection.
+	openingEvents []scheduler.SessionRecord
+	// closingNotes are printed after the run: the --impacted change's size by
+	// category and its mixed-intent warning
+	// (workspace.ImpactedSelection.ChangeShapeEvidence), "" for any other
+	// selection.
+	closingNotes string
+	// namedProjects holds the IDs of the projects the caller named one by
+	// one with --projects or a positional target (planner.NamedProjects), nil for a
+	// selection that named none, such as --all, --impacted or a bare run.
+	namedProjects map[string]bool
+	// taskScopes maps a selected project ID to the sorted IDs of the impacted
+	// in-workspace extension projects whose tasks it runs
+	// (workspace.ImpactedSelection.TaskScopes). buildPlan keeps those tasks
+	// and their predecessors on such a project and drops the rest; a project
+	// absent from the map runs every task. Nil for any other selection.
+	taskScopes map[string][]string
 }

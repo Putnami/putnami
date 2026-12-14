@@ -1,9 +1,7 @@
 // Package clitest holds the test-only helpers the end-to-end packages under
 // internal/cli/e2e share: driving one real CLI invocation (cli.NewApp →
 // App.Run) inside a fixture workspace while both process streams are
-// captured, the placement fixture those invocations run against, and the
-// runner conformance harness (runnerfixture.go, portable.go) that the three
-// portable-execution packages re-exec their test binaries through.
+// captured, and the gate fixture those invocations run against.
 //
 // Those tests swap os.Stdout/os.Stderr, change the working directory and set
 // the environment, all process-wide, so Go runs them one after another within
@@ -45,14 +43,14 @@ import (
 	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
-// PortableTaskDeadlineMs is the budget of a fixture task that portable
-// execution or `ci change-plan` plans. Every other fixture task declares
+// ChangePlanTaskDeadlineMs is the budget of a fixture task that `ci
+// change-plan` plans. Every other fixture task declares
 // "timeoutMs": -1, the manifest's unbounded sentinel, because a wall-clock
 // budget fires on a loaded host and reads as the regression a test guards.
 // The ChangePlan projection refuses a task with no hard deadline, so these
 // tasks take the engine's default instead: five minutes, far above any host
 // load, for a shell that exits at once.
-const PortableTaskDeadlineMs = scheduler.DefaultTimeoutMs
+const ChangePlanTaskDeadlineMs = scheduler.DefaultTimeoutMs
 
 // telemetryOffEnv is the variable Main sets so that no CLI a test runs, in
 // process or as a child, records or sends usage telemetry.
@@ -255,21 +253,19 @@ func GitOutput(t *testing.T, dir string, args ...string) string {
 	return string(out)
 }
 
-// WhereFixture writes the placement fixture: a workspace whose one project
-// runs a shell gate task under every gate command, recording each execution
-// in app/calls. With fail the task exits 7; with provider the extension also
-// declares the reserved runner provider command, as an installed provider
-// that cannot execute anything.
-func WhereFixture(t *testing.T, fail, provider bool) string {
+// GateFixture writes the gate fixture: a workspace whose one project runs a
+// shell gate task under every gate command, recording each execution in
+// app/calls. With fail the task exits 7.
+func GateFixture(t *testing.T, fail bool) string {
 	t.Helper()
 	root := t.TempDir()
-	WriteFile(t, filepath.Join(root, "putnami.workspace.json"), `{"name":"placement-fixture","includes":["extension","app"]}`)
+	WriteFile(t, filepath.Join(root, "putnami.workspace.json"), `{"name":"gate-fixture","includes":["extension","app"]}`)
 	WriteFile(t, filepath.Join(root, "app", "putnami.json"), `{"name":"app","extensions":["@fixture/gate"]}`)
 	WriteFile(t, filepath.Join(root, "app", "gate.project"), "")
 	WriteFile(t, filepath.Join(root, "extension", "putnami.json"), `{"name":"@fixture/gate"}`)
 	WriteFile(t, filepath.Join(root, "extension", "gate.sh"), `echo ran >> "$PUTNAMI_PROJECT_ROOT/calls"
 if [ -f "$PUTNAMI_PROJECT_ROOT/fail" ]; then
-  echo "intentional placement fixture failure" >&2
+  echo "intentional gate fixture failure" >&2
   exit 7
 fi
 `)
@@ -277,20 +273,16 @@ fi
 	for _, command := range []string{"lint", "test", "build", "validate", "validate-workspace", "format"} {
 		commands[command] = extensionproto.CommandDefinition{ActivationFiles: []string{"gate.project"}, Run: []extensionproto.PipelineStep{{ID: "check", Task: "check"}}}
 	}
-	// format rewrites sources, so a remote run refuses it before submission.
+	// format rewrites sources.
 	format := commands["format"]
 	format.Traits = &extensionproto.CommandTraits{RewritesSources: true}
 	commands["format"] = format
-	if provider {
-		commands["runner-provider"] = extensionproto.CommandDefinition{Description: "Unimplemented execution capability", Run: []extensionproto.PipelineStep{{ID: "provider", Task: "check"}}}
-	}
 	disabled := false
 	manifest := extensionproto.Manifest{
 		Name: "@fixture/gate", Version: "1.0.0", CLIContract: protocolcli.CommandKindContract, Commands: commands,
-		// The task declares resources so a portable request carries reads and
-		// writes and a submit envelope reaches its deepest admitted level.
+		// The task declares resources, which a change plan carries.
 		Tasks: map[string]extensionproto.TaskDefinition{"check": {
-			Kind: "command", Command: "/bin/sh", Args: []string{"{extensionRoot}/gate.sh"}, Cache: &extensionproto.TaskCachePolicy{Enabled: &disabled}, TimeoutMs: PortableTaskDeadlineMs,
+			Kind: "command", Command: "/bin/sh", Args: []string{"{extensionRoot}/gate.sh"}, Cache: &extensionproto.TaskCachePolicy{Enabled: &disabled}, TimeoutMs: ChangePlanTaskDeadlineMs,
 			Reads:  []extensionproto.ResourceRef{{ID: extensionproto.ResourceIDSources}},
 			Writes: []extensionproto.ResourceRef{{ID: "calls", Scope: extensionproto.ResourceScopeWorkspace}},
 		}},

@@ -31,9 +31,8 @@ func applyProviders(g *GlobalFlags, value string) error {
 
 // Where a process's providers came from, as its errors name it.
 const (
-	providersFromFlag    = "--providers"
-	providersFromEnv     = credentialprovider.ProvidersEnv
-	providersFromRequest = "the execution request's invocation.providers"
+	providersFromFlag = "--providers"
+	providersFromEnv  = credentialprovider.ProvidersEnv
 )
 
 // takeProvidersEnv returns PUTNAMI_PROVIDERS and removes it from the process
@@ -46,15 +45,10 @@ func takeProvidersEnv() string {
 }
 
 // invocationProviders resolves the providers this process enables and names
-// their source. A bound execution request decides alone: bound, its
-// invocation block, names the providers, whatever fromEnv says. Otherwise the precedence is
-// flag (--providers) > fromEnv (the PUTNAMI_PROVIDERS value) > none. The flag
-// cannot name an empty list, so an empty flag means it was absent. An empty
-// result is the feature off.
-func invocationProviders(bound *runner.InvocationBlock, flag []string, fromEnv string) (providers []string, source string, err error) {
-	if bound != nil {
-		return append([]string(nil), bound.Providers...), providersFromRequest, nil
-	}
+// their source. The precedence is flag (--providers) > fromEnv (the
+// PUTNAMI_PROVIDERS value) > none. The flag cannot name an empty list, so an
+// empty flag means it was absent. An empty result is the feature off.
+func invocationProviders(flag []string, fromEnv string) (providers []string, source string, err error) {
 	if len(flag) > 0 {
 		return flag, providersFromFlag, nil
 	}
@@ -94,7 +88,7 @@ func resolveExecutionPolicy(g *GlobalFlags, cfg *wsproto.Config, commands []stri
 		iox.Fprintf(os.Stderr, "putnami: %v\n", err)
 		return func() {}, ExitUsage
 	}
-	providers, source, err := invocationProviders(nil, g.Providers, fromEnv)
+	providers, source, err := invocationProviders(g.Providers, fromEnv)
 	if err != nil {
 		iox.Fprintf(os.Stderr, "putnami: %v\n", err)
 		return func() {}, ExitUsage

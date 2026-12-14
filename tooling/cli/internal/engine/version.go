@@ -65,15 +65,12 @@ func captureVersionSnapshot(wsRoot string) (*git.VersionInfo, error) {
 // It reads the extensions only when the tree-state capture found no commit,
 // and asks git only when the run also includes such a command, so a run inside
 // a repository does neither and every other run starts no extra process. A run
-// that only previews its plan ships nothing and is not refused. The executing
-// side of a frozen portable request is exempt: the submitter resolved its
-// versions, and the snapshot it runs in carries no repository. A version 2
-// request runs on a checkout, which is asked like any other root.
+// that only previews its plan ships nothing and is not refused.
 //
 // It also returns the extensions it discovered, nil when it read none, so a
 // refusal is reported without discovering them again (reportRepositoryRefusal).
 func requireRepository(req *Request) (*internalextension.DiscoveryResult, error) {
-	if req.VersionSnapshot != nil || req.Portable.frozen() || req.Global.Plan || req.previewsOnly() {
+	if req.VersionSnapshot != nil || req.Global.Plan || req.previewsOnly() {
 		return nil, nil
 	}
 	discovered := discoverDeclaredExtensions(req)
@@ -147,16 +144,14 @@ func discoverDeclaredExtensions(req *Request) *internalextension.DiscoveryResult
 //
 // A tree state this run captured is git answering inside the workspace root,
 // so the manager starts out knowing Git manages the root: no execution key and
-// no version stamp of the run asks Git again. A frozen portable request
-// carries the tree state its submitter captured, which proves nothing about
-// the root it runs in, so that root is asked like any other.
+// no version stamp of the run asks Git again.
 func newRunCacheManager(req *Request, ws *workspace.Workspace) *store.CacheManager {
 	var storeRootOverride string
 	if req.CacheVerification != nil {
 		storeRootOverride = req.CacheVerification.StoreRoot
 	}
 	cache := scheduler.NewRunCacheManager(req.storeRoot.Resolve(req.WorkspaceRoot), storeRootOverride)
-	if req.VersionSnapshot != nil && !req.Portable.frozen() {
+	if req.VersionSnapshot != nil {
 		cache.RecordManagedRoot(ws.Root)
 	}
 	if req.inputResolver != nil {
@@ -173,16 +168,10 @@ func newRunCacheManager(req *Request, ws *workspace.Workspace) *store.CacheManag
 // fields, as for callers outside the engine lifecycle.
 func (req *Request) runVersions(ws *workspace.Workspace) cachekey.RunVersions {
 	if req.versions == nil {
-		if req.Portable.frozen() {
-			// The executing side stamps exactly the lines the submitter resolved:
-			// the snapshot carries no tags or history to derive them from.
-			req.versions = portableRunVersions(req.Portable.Request.Source.Versions)
-		} else {
-			req.versions, req.versionsErr = scheduler.BuildRunVersions(ws, req.VersionSnapshot)
-			if req.Global.Debug {
-				for _, reason := range scheduler.DegradedVersionLines(req.versionsErr) {
-					iox.Fprintf(os.Stderr, "[debug] version line degraded: %s\n", reason)
-				}
+		req.versions, req.versionsErr = scheduler.BuildRunVersions(ws, req.VersionSnapshot)
+		if req.Global.Debug {
+			for _, reason := range scheduler.DegradedVersionLines(req.versionsErr) {
+				iox.Fprintf(os.Stderr, "[debug] version line degraded: %s\n", reason)
 			}
 		}
 	}

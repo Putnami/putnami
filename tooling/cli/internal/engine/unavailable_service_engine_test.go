@@ -11,7 +11,6 @@ import (
 	protocolcli "go.putnami.dev/protocol/cli"
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
 	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
@@ -87,7 +86,6 @@ func TestARunAfterAnUnavailableServiceExecutesTheTaskAgain(t *testing.T) {
 		t.Skip("the fixture task runs through /bin/sh")
 	}
 	t.Setenv("PUTNAMI_STORE_DIR", filepath.Join(t.TempDir(), "store"))
-	t.Setenv(scheduler.RecordSessionsWholeEnv, "")
 	t.Setenv(protocolcli.SessionReporterEnv, "")
 	t.Setenv(protocolcli.LogReporterEnv, "")
 	root, runs, marker := unavailableServiceFixture(t)

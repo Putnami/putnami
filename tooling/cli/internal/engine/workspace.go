@@ -39,12 +39,6 @@ func loadWorkspaceAndExtensions(req *Request) (*workspace.Workspace, *extension.
 		// discovery read none of them, and the worker witnessed what it read.
 		ApplyEnvOverrides(&req.Global, req.Config)
 		reportWorkspaceWarnings(req, reload.ws)
-		provider, err := resolvePlacement(req.Global.Where, reload.held.run.discovered.Extensions)
-		if err != nil {
-			iox.Fprintf(os.Stderr, "putnami: %v\n", err)
-			return nil, nil, ExitUsage
-		}
-		req.runnerProvider = provider
 		return reload.ws, reload.held.run.discovered, ExitSuccess
 	}
 	ws, err := workspace.Load(req.WorkspaceRoot)
@@ -75,18 +69,6 @@ func loadWorkspaceAndExtensions(req *Request) (*workspace.Workspace, *extension.
 		return nil, nil, ExitError
 	}
 	req.witnessDiscovery(discovered, probes)
-	// Resolve placement before runtime preparation, selection, or snapshot
-	// capture. Absence follows this same local lifecycle exactly once. The
-	// EXECUTING side of a portable request never resolves placement: it is the
-	// remote, and re-resolving would recurse into another provider.
-	if req.Portable == nil {
-		provider, err := resolvePlacement(req.Global.Where, discovered.Extensions)
-		if err != nil {
-			iox.Fprintf(os.Stderr, "putnami: %v\n", err)
-			return nil, nil, ExitUsage
-		}
-		req.runnerProvider = provider
-	}
 	if req.Global.Debug {
 		iox.Fprintf(os.Stderr, "[debug] workspace: %s (%s)\n", ws.Name, req.WorkspaceRoot)
 		iox.Fprintf(os.Stderr, "[debug] projects: %d\n", len(ws.Projects))
@@ -132,11 +114,8 @@ func reportWorkspaceWarnings(req *Request, ws *workspace.Workspace) {
 // reads the remote cache was already refused before its hooks
 // (startHostedRemoteCache); this refuses one that does not. It then refuses
 // the commands no loaded extension declares (refuseUndeclaredCommands), once
-// for every entry point, before any flag, policy or selection is read. The
-// executing engine of a portable request of either version then refuses a
-// workload or source-rewriting command, read from the manifests the request
-// pins (refuseUnportableCommands), as a usage error. It prints the refusal and
-// returns its exit code and error.
+// for every entry point, before any flag, policy or selection is read. It
+// prints the refusal and returns its exit code and error.
 func loadRunWorkspace(req *Request) (*workspace.Workspace, *extension.DiscoveryResult, int, error) {
 	ws, discovered, code := loadWorkspaceAndExtensions(req)
 	if code != ExitSuccess {
@@ -159,12 +138,6 @@ func loadRunWorkspace(req *Request) (*workspace.Workspace, *extension.DiscoveryR
 			iox.Fprintf(req.ErrorOut, "  Try: %s\n", next)
 		}
 		return nil, nil, protocolcli.ExitCodeForError(err), err
-	}
-	if req.Portable != nil {
-		if err := refuseUnportableCommands(discovered.Extensions, req.Commands); err != nil {
-			iox.Fprintf(os.Stderr, "putnami: portable execution refused: %v\n", err)
-			return nil, nil, ExitUsage, nil
-		}
 	}
 	raiseReleaseCacheTrust(req, discovered.Extensions)
 	return ws, discovered, ExitSuccess, nil

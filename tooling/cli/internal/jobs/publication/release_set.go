@@ -265,11 +265,9 @@ type ReleaseSetRun struct {
 	verification *releaseVerificationScope
 	// publication is the run's publication-v1 provider, nil when the run
 	// publishes through a provider process. With one, provider resolves
-	// through it, open is what the open node sends (BindPublication), and
-	// barrierCommands are the bound request's barrier commands.
-	publication     PublicationProvider
-	open            *registryproto.OpenParams
-	barrierCommands []string
+	// through it, and open is what the open node sends (BindPublication).
+	publication PublicationProvider
+	open        *registryproto.OpenParams
 	// uploads maps each upload node's key to the publication job it uploads
 	// for, and outboxes each publication job's key to its private outbox
 	// directory (PublicationContext).

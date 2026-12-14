@@ -4,7 +4,6 @@
   "feature": "cli/provider-publication",
   "outcomes": [
     "A run that may publish knows its commit's ancestry and holds its publish credential before any repository code runs",
-    "A bound request without invocation.publication only gates: it plans no publication and starts no publication provider",
     "Under publication-v1 and uploader-v1, the credential provider resolves, opens, uploads and releases, and neither the engine nor a repository process holds a publish credential"
   ],
   "nonGoals": [
@@ -17,10 +16,6 @@
       "text": "A publishing run reads the ancestry of its commit, PUTNAMI_SOURCE_REVISION else HEAD, before the install and the first hook, unaffected by replace refs and grafts; it names a shallow clone, and a history above the limit holds an error and contains no commit. A gate-only run reads none. The publish provider starts before the first hook."
     },
     {
-      "id": "gate-only-launches-no-publication",
-      "text": "A bound request without invocation.publication enables no publish purpose, even when its providers name publish, says so on stderr, starts no publish provider and plans no publish job. One whose plan publishes is refused, naming invocation.publication, before the release-set provider starts."
-    },
-    {
       "id": "open-credential-release-through-one-provider",
       "text": "Without the publication-v1 echo the earlier path runs, and publication jobs get no outbox. With it, resolve runs through the session, and a provider failure fails the publish instead of starting a provider process. Open is sent once, after the barrier tasks and before any upload; release moves channels forward only, a head that is not an ancestor is refused at open, a refused release names its code and moves no channel, and a local and a hosted run open the same plan."
     },
@@ -31,10 +26,6 @@
     {
       "id": "an-adopted-upload-names-the-plans-commit",
       "text": "An answer may adopt a stored digest only for a put or archive member whose version names the plan's commit; the engine then releases the stored digest and platforms it names. An adopted answer for another version fails."
-    },
-    {
-      "id": "bound-requests-publish-through-the-provider",
-      "text": "A bound request with invocation.publication opens, uploads and releases the plan digest a local run of its commit opens. Its expected plan is the earlier plan, without open or upload nodes, so one submitted plan validates either path."
     }
   ],
   "decisions": [

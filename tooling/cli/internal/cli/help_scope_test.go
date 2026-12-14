@@ -10,7 +10,6 @@ import (
 	cache "go.putnami.dev/protocol/cache"
 	"go.putnami.dev/protocol/features/spectest"
 	registry "go.putnami.dev/protocol/registry"
-	runner "go.putnami.dev/protocol/runner"
 	"go.putnami.dev/tooling/cli/internal/commandmeta"
 	"go.putnami.dev/tooling/cli/internal/extension"
 )
@@ -74,7 +73,7 @@ func flagNames(scope *helpScope) []string {
 	return names
 }
 
-var providerFlags = []string{"--where", "--providers", "--cache-trust"}
+var providerFlags = []string{"--providers", "--cache-trust"}
 
 // TestHelpOutsideAWorkspaceListsNoExtension pins the nil scope: outside a
 // workspace no extension is loaded, so help lists no job command, no alias
@@ -169,13 +168,8 @@ func TestHelpListsAProviderFlagWhenAnExtensionServesIt(t *testing.T) {
 	if !slices.Contains(flags, "--cache-trust") {
 		t.Error("a cache provider gives --cache-trust meaning, help misses it")
 	}
-	for _, hidden := range []string{"--where", "--providers"} {
-		if slices.Contains(flags, hidden) {
-			t.Errorf("help lists %s without its provider", hidden)
-		}
-	}
-	if !slices.Contains(flagNames(declaredScope("build", runner.ProviderCommandName)), "--where") {
-		t.Error("a runner provider gives --where meaning, help misses it")
+	if slices.Contains(flags, "--providers") {
+		t.Error("help lists --providers without its provider")
 	}
 }
 

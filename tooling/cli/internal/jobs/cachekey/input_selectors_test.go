@@ -2,7 +2,6 @@ package cachekey
 
 import (
 	"errors"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -166,34 +165,6 @@ func TestAnOldEntryCannotRestoreAfterAListedFileEdit(t *testing.T) {
 	}
 	if old, err := cache.LookupTaskEntry(keyB); err != nil || old != nil {
 		t.Fatalf("the old entry answered the new key: %v, %v", old, err)
-	}
-}
-
-// Portable inputs bind a listed file and mark it listed, after one priming
-// call; a listed file that is gone fails the projection instead of dropping
-// out of it.
-func TestPortableInputsBindAListedFileAndFailOnItsDeletion(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys", "portable-inputs-bind-a-listed-file-and-fail-on-its-deletion")
-	fixture := newSelectorFixture(t)
-	resolver := listingResolver(map[string][]string{"lib": {"assets/migration.sql"}})
-	projection, err := PortableInputs(fixture.ws, []*jobmodel.ScheduledJob{fixture.lib}, nil, resolver)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !slices.Contains(projection.Tasks[0].Files, "lib/assets/migration.sql") || !slices.Contains(projection.Tasks[0].SelectedFiles, "lib/assets/migration.sql") {
-		t.Fatalf("listed file absent from the portable binding: %+v", projection.Tasks[0])
-	}
-	if slices.Contains(projection.Tasks[0].SelectedFiles, "lib/src/lib.txt") {
-		t.Fatalf("a pattern match was marked listed: %v", projection.Tasks[0].SelectedFiles)
-	}
-	if len(resolver.primed) != 1 || len(resolver.primed[0]) != 1 {
-		t.Fatalf("priming calls = %+v, want one with the library's query", resolver.primed)
-	}
-	if err := os.Remove(filepath.Join(fixture.libDir, "assets", "migration.sql")); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := PortableInputs(fixture.ws, []*jobmodel.ScheduledJob{fixture.lib}, nil, resolver); !errors.Is(err, store.ErrInputSelector) {
-		t.Fatalf("a deleted listed file left the projection: %v", err)
 	}
 }
 

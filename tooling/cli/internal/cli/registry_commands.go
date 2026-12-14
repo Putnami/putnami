@@ -739,12 +739,6 @@ func cmdSessions(env *commandEnv) error {
 		if err != nil {
 			return err
 		}
-		if ref := parsed.value("--run"); ref != "" {
-			if len(parsed.positionals) != 0 {
-				return usageErrorf("sessions inspect takes either a session id or --run <ref>, not both")
-			}
-			return sessions.SessionsInspectRun(env.Ctx, env.WsRoot, env.Cfg, ref, env.OutputFormat)
-		}
 		return sessions.SessionsInspect(env.WsRoot, parsed.positionals, env.OutputFormat)
 	case "export":
 		return cmdSessionsExport(env)

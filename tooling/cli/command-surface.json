@@ -145,10 +145,6 @@
       "long": "--watch",
       "short": "-w",
       "type": "bool"
-    },
-    {
-      "long": "--where",
-      "type": "value"
     }
   ],
   "commands": [
@@ -828,12 +824,7 @@
     },
     {
       "path": "sessions inspect",
-      "flags": [
-        {
-          "long": "--run",
-          "type": "value"
-        }
-      ],
+      "flags": [],
       "positionals": [
         {
           "name": "id",

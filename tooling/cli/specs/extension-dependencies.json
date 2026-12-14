@@ -49,7 +49,7 @@
     },
     {
       "id": "a-dependency-serves-no-reserved-provider",
-      "text": "An undeclared dependency loses every reserved provider command, such as a credential, cache or runner provider, or a reporter; discovery records each removal and extensions list names it."
+      "text": "An undeclared dependency loses every reserved provider command, such as a credential or cache provider, or a reporter; discovery records each removal and extensions list names it."
     },
     {
       "id": "update-moves-the-graph",

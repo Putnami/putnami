@@ -14,7 +14,6 @@ import (
 	protocolcli "go.putnami.dev/protocol/cli"
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
-	runner "go.putnami.dev/protocol/runner"
 	runtimeproto "go.putnami.dev/protocol/runtime"
 	"go.putnami.dev/tooling/cli/internal/extension"
 	putnamigit "go.putnami.dev/tooling/cli/internal/git"
@@ -1098,37 +1097,6 @@ func TestPrepareJobInvocation_NeverForwardsTheProvidersChoice(t *testing.T) {
 	for _, entry := range inv.env {
 		if strings.HasPrefix(entry, ProvidersEnv+"=") {
 			t.Fatalf("job environment forwards the providers choice: %s", entry)
-		}
-	}
-}
-
-// The bound-request channel of a portable execution names the request the
-// pinned entrypoint consumes; it is control data for THAT process only. A task
-// that called the CLI again while it was set would be hijacked into a second
-// bound execution of the same snapshot, so the job environment must
-// never carry it — not from the inherited process environment, and not from a
-// manifest that restates it.
-func TestPrepareJobInvocation_NeverForwardsTheBoundRequestChannel(t *testing.T) {
-	t.Setenv(runner.BoundRequestEnv, filepath.Join(t.TempDir(), "request.json"))
-	wsRoot := t.TempDir()
-	ws := &workspace.Workspace{Root: wsRoot, Name: "test-ws"}
-	job := &ScheduledJob{
-		Project:   &workspace.Project{ID: "/pkg", Name: "pkg", Path: "."},
-		Extension: &extension.ExtensionDescription{Name: "@fixture/gate", Path: filepath.Join(wsRoot, "ext")},
-		JobDef: &extension.JobDefinition{
-			ExtensionName: "@fixture/gate", Name: "build", Kind: "command", Command: "/bin/true",
-			TimeoutMs: unboundedJobTimeoutMs,
-		},
-	}
-	_, cancel, inv, err := prepareJobInvocation(context.Background(), ws, job, nil, nil, nil, nil)
-	if err != nil {
-		t.Fatalf("prepareJobInvocation: %v", err)
-	}
-	defer cancel()
-	defer func() { _ = os.Remove(inv.contextFile) }()
-	for _, entry := range inv.env {
-		if strings.HasPrefix(entry, runner.BoundRequestEnv+"=") {
-			t.Fatalf("job environment forwards the bound-request channel: %s", entry)
 		}
 	}
 }

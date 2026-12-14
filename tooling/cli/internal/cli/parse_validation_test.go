@@ -939,7 +939,6 @@ func TestStructuredCommandRefusesAJobFlagItDoesNotRead(t *testing.T) {
 		{[]string{"projects", "list", "--watch"}, "--watch"},
 		{[]string{"projects", "list", "-w"}, "--watch"},
 		{[]string{"projects", "list", "--continue-on-error"}, "--continue-on-error"},
-		{[]string{"cache", "verify", "--where", "local"}, "--where"},
 		{[]string{"cache", "verify", "--retry-failed"}, "--retry-failed"},
 		{[]string{"cache", "verify", "--resource", "db=1"}, "--resource"},
 		{[]string{"cache", "clean", "--dry-run"}, "--dry-run"},

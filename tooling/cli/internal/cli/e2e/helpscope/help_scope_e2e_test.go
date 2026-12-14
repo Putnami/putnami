@@ -22,7 +22,7 @@ func TestHelpListsWhatTheWorkspaceExtensionsProvide(t *testing.T) {
 	t.Setenv("PUTNAMI_NO_AUTO_INSTALL", "1")
 	for _, args := range [][]string{{"--help"}, {"help"}, {"help", "build"}} {
 		t.Run(strings.Join(args, " ")+" without a provider", func(t *testing.T) {
-			code, output := clitest.RunGateArgs(t, clitest.WhereFixture(t, false, false), args...)
+			code, output := clitest.RunGateArgs(t, clitest.GateFixture(t, false), args...)
 			if code != 0 {
 				t.Fatalf("exit %d:\n%s", code, output)
 			}
@@ -31,20 +31,16 @@ func TestHelpListsWhatTheWorkspaceExtensionsProvide(t *testing.T) {
 			if args[0] == "--help" && !strings.Contains(output, "--credential-fd") {
 				t.Errorf("help must always list --credential-fd:\n%s", output)
 			}
-			for _, hidden := range []string{"d=deploy", ", deploy", "putnami serve", "--where", "--cache-trust", "--providers"} {
+			for _, hidden := range []string{"d=deploy", ", deploy", "putnami serve", "--cache-trust", "--providers"} {
 				if strings.Contains(output, hidden) {
 					t.Errorf("help lists %q, which the fixture's extension does not provide:\n%s", hidden, output)
 				}
 			}
 		})
 	}
-	code, output := clitest.RunGateArgs(t, clitest.WhereFixture(t, false, false), "--help")
+	code, output := clitest.RunGateArgs(t, clitest.GateFixture(t, false), "--help")
 	// The fixture declares no vocabulary, so help lists its commands by name.
 	if code != 0 || !strings.Contains(output, "build, format, lint, test, validate") {
 		t.Errorf("help must list the fixture's job commands (exit %d):\n%s", code, output)
-	}
-	code, output = clitest.RunGateArgs(t, clitest.WhereFixture(t, false, true), "--help")
-	if code != 0 || !strings.Contains(output, "--where") {
-		t.Errorf("a runner provider gives --where meaning (exit %d):\n%s", code, output)
 	}
 }

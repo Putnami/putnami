@@ -88,7 +88,7 @@ func TestAWorkspaceWithoutADevelopmentExtensionShowsNoVerb(t *testing.T) {
 	if !strings.Contains(help, "Build (from extensions):\n  inspect\n") {
 		t.Errorf("help does not list inspect alone as the workspace's job command:\n%s", help)
 	}
-	for _, hidden := range []string{"Aliases:", "--where", "--cache-trust", "--providers", "putnami build"} {
+	for _, hidden := range []string{"Aliases:", "--cache-trust", "--providers", "putnami build"} {
 		if strings.Contains(help, hidden) {
 			t.Errorf("help lists %q, which no extension of the workspace declares:\n%s", hidden, help)
 		}
