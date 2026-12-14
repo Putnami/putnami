@@ -6,6 +6,7 @@
   "dependencies": {
     "@putnami/application": "workspace:*",
     "@putnami/database": "workspace:*",
+    "@putnami/events": "workspace:*",
     "@putnami/migration": "workspace:*",
     "@putnami/runtime": "workspace:*",
     "@putnami/ui": "workspace:*",

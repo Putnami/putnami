@@ -84,6 +84,21 @@
           }
         },
         {
+          "id": "a-library-scan-root-type-checks",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "an-api-scan-root-in-a-library-type-checks",
+              "a-pages-folder-in-a-library-type-checks",
+              "a-handler-folder-in-a-library-type-checks"
+            ]
+          }
+        },
+        {
           "id": "its-agent-guidance-starts-here",
           "stage": "coded",
           "evidenceKinds": [

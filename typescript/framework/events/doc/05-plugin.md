@@ -324,6 +324,12 @@ application().use(events({ scanPath: eventHandlers }));
 Its loader is still generated under the project's `.gen/`, in `.gen/@external/`, so it resolves
 `@putnami/events` from the project and the application subscribes its handlers when it starts.
 
+When the folder belongs to a workspace package the project depends on, the loader imports its
+files through that package's name, as the project's own imports of the library do, so `putnami build`
+type-checks it with the project's `rootDir` unchanged. A package with an `exports` map must expose
+those files, for example with `"./events/*": "./src/events/*.ts"`; otherwise the loader imports them by a
+relative path, which a `rootDir` refuses.
+
 ## Push Delivery (serverless)
 
 `delivery: 'push'` lets handlers run on a scale-to-zero workload: instead of a long-lived pull/stream loop, the provider POSTs each event to a receiver route registered on the app's HTTP server.

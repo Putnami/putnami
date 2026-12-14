@@ -300,6 +300,12 @@ application().use(api({ scanPath: apiRoutes, prefix: '/api' }));
 Its loader is still generated under the project's `.gen/`, in `.gen/@external/`, so `putnami test`
 and the built workload serve its routes.
 
+When the folder belongs to a workspace package the project depends on, the loader imports its
+files through that package's name, as the project's own imports of the library do, so `putnami build`
+type-checks it with the project's `rootDir` unchanged. A package with an `exports` map must expose
+those files, for example with `"./api/*": "./src/api/*.ts"`; otherwise the loader imports them by a
+relative path, which a `rootDir` refuses.
+
 ## WebSocket Routes
 
 Create WebSocket handlers with `ws.ts` using the `endpoint()` builder with `Stream()`:

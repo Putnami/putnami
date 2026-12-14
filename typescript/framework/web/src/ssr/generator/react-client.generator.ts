@@ -5,7 +5,6 @@ import {
   getDirectoryName,
   getProjectRoot,
   joinPath,
-  joinPosixPath,
   relativePath,
   toPosixPath,
 } from '@putnami/utils';
@@ -337,7 +336,8 @@ export class ReactClientGenerator {
   /** In the development entry, registers a module the entry imports eagerly and accepts its updates. */
   private registerHot(generator: GeneratorHelper, file: string, relativeGenDir: string, moduleName: string) {
     if (!this.dev) return;
-    const specifier = joinPosixPath(relativeGenDir, generator.normalizeImport(file));
+    // The specifier the import names: a page of another workspace package goes through its name.
+    const specifier = generator.importSource(file, relativeGenDir);
     if (this.hotModules.includes(specifier)) return;
     this.hotModules.push(specifier);
     generator.appendHead(`__putnamiHot.register('${specifier}', ${moduleName});`);
@@ -370,10 +370,9 @@ export class ReactClientGenerator {
     }
     if (typeof route.element === 'string') {
       const extRoute = route as ExtendedClientRouteNode;
-      const moduleSource = generator.normalizeImport(route.element);
       const importBase = extRoute._relativeGenDir ?? this.relativeGenDir;
-      // A native Windows separator in the specifier is an escape sequence.
-      const importPath = joinPosixPath(importBase, moduleSource);
+      // Forward slashes, and a page of another workspace package imported through its name.
+      const importPath = generator.importSource(route.element, importBase);
       // A page route builds the element the server renders: createPageElement.
       const rendered = route.isPage ? 'element: createPageElement(d?.component ?? d)' : 'Component: d?.component ?? d';
       // With stylesheets, a route renders once its module and its stylesheets have loaded.

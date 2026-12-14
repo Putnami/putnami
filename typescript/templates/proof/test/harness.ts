@@ -34,6 +34,9 @@ export const BIOME_CONFIG = 'typescript/extension/config/biome.json';
 /** The package `putnami lint` runs Biome from, one of the extension's workspaceDevDependencies. */
 const BIOME_PACKAGE = '@biomejs/biome';
 
+/** The bundled serve entry writer of @putnami/application, relative to the workspace root. */
+const BUNDLED_SERVE_SOURCE = 'typescript/framework/application/src/build/bundled-serve.ts';
+
 /** The source of the files `putnami init` writes, relative to the workspace root. */
 export const INIT_SOURCE = 'tooling/cli/internal/commands/lifecycle/workspace_init.go';
 
@@ -465,6 +468,46 @@ function invokeHook(
     env: { ...childEnv(rendered), PUTNAMI_PREBUILD_CONTEXT: 'true' },
     timeoutMs: hook.timeoutMs && hook.timeoutMs > 0 ? hook.timeoutMs : 120_000,
   });
+}
+
+/**
+ * The exports every preBuild hook reported in its summary, merged in the order
+ * the hooks ran, as build-generate merges them
+ * (typescript/extension/cmd/putnami-ts/build_generate.go).
+ */
+export function hookExports(hooks: StepResult): Record<string, string> {
+  const exports: Record<string, string> = {};
+  for (const line of hooks.output.split('\n')) {
+    let event: { type?: string; data?: { exports?: Record<string, string> } } | null;
+    try {
+      event = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    if (event?.type === 'summary') Object.assign(exports, event.data?.exports ?? {});
+  }
+  return exports;
+}
+
+/**
+ * Replays the bundled serve entry build-generate writes before build~types
+ * (GenerateBundledServe of typescript/extension/internal/build/build.go):
+ * `.gen/src/serve.bundled.ts`, which imports the app and every generated
+ * server loader, so the type-check compiles those loaders. It writes it with
+ * writeBundledServe of @putnami/application, the entry `putnami-build`
+ * writes, from the loaders the hooks exported.
+ */
+export async function writeBundledServeEntry(rendered: RenderedProject, hooks: StepResult): Promise<string> {
+  const module = (await import(join(findWorkspaceRoot(import.meta.dir), BUNDLED_SERVE_SOURCE))) as {
+    activationFromGenerate(projectRoot: string, exports: Record<string, string>): unknown;
+    writeBundledServe(projectRoot: string, activation: unknown): string | undefined;
+  };
+  const entry = module.writeBundledServe(
+    rendered.project,
+    module.activationFromGenerate(rendered.project, hookExports(hooks)),
+  );
+  if (!entry) throw new Error(`${rendered.project} has no app entrypoint for the bundled serve entry`);
+  return entry;
 }
 
 /**

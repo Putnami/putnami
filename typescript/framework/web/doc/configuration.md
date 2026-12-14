@@ -72,6 +72,12 @@ Its route module is still generated under the project's `.gen/`, in
 `.gen/@external/`, so it resolves `@putnami/web` from the project and the
 server loads it and serves the pages.
 
+When the folder belongs to a workspace package the project depends on, the route module imports its
+files through that package's name, as the project's own imports of the library do, so `putnami build`
+type-checks it with the project's `rootDir` unchanged. A package with an `exports` map must expose
+each page, layout, loader and action file under a subpath without its extension; otherwise the route
+module imports them by a relative path, which a `rootDir` refuses.
+
 #### `scanRoots`
 
 **Type:** `Array<{ path: string; routePrefix?: string }> | undefined`

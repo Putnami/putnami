@@ -30,6 +30,11 @@ mock.module('@putnami/utils', () => ({
       return moduleSource;
     }
 
+    // The relative specifier, as the real helper writes for a file of the project's own package.
+    importSource(file: string, relativeTo = '') {
+      return realUtils.joinPosixPath(relativeTo, this.normalizeImport(file));
+    }
+
     appendHead(line: string) {
       mockAppendHead(line);
       return this;

@@ -1,0 +1,135 @@
+import { afterEach, describe, expect, it } from 'bun:test';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, relative } from 'node:path';
+import { GeneratorHelper } from '../src';
+import { PackageLookup, packageImportSpecifier } from '../src/server/package-specifier';
+
+const roots: string[] = [];
+
+afterEach(() => {
+  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+});
+
+function write(path: string, content: string): void {
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, content);
+}
+
+/**
+ * A workspace with an application and a library beside it: the application's
+ * node_modules links the library under its name, as a workspace install does.
+ */
+function workspace(libraryManifest: Record<string, unknown> = { name: '@acme/shared' }) {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'putnami-package-specifier-')));
+  roots.push(root);
+  const app = join(root, 'apps', 'app');
+  const library = join(root, 'libs', 'shared');
+  write(join(app, 'package.json'), JSON.stringify({ name: 'app' }));
+  write(join(app, 'src', 'api', 'own', 'get.ts'), 'export default 1;\n');
+  write(join(library, 'package.json'), JSON.stringify(libraryManifest));
+  write(join(library, 'src', 'api', 'items', 'get.ts'), 'export default 1;\n');
+  write(join(library, 'src', 'app', 'page.tsx'), 'export default 1;\n');
+  mkdirSync(join(app, 'node_modules', '@acme'), { recursive: true });
+  symlinkSync(library, join(app, 'node_modules', '@acme', 'shared'), 'dir');
+  const loader = join(app, '.gen', '@external', '2', 'libs', 'shared', 'src', 'api', '.api-application.gen.ts');
+  return { root, app, library, loader };
+}
+
+describe('packageImportSpecifier', () => {
+  it('imports a file of a linked library without an exports map by its package path', () => {
+    const { library, loader } = workspace();
+    expect(packageImportSpecifier(loader, join(library, 'src', 'api', 'items', 'get.ts'))).toBe(
+      '@acme/shared/src/api/items/get',
+    );
+    // A path without its extension finds the file on disk.
+    expect(packageImportSpecifier(loader, join(library, 'src', 'app', 'page'))).toBe('@acme/shared/src/app/page');
+  });
+
+  it('imports through the subpath of an exports map that exposes the file', () => {
+    const { library, loader } = workspace({
+      name: '@acme/shared',
+      exports: {
+        '.': './src/index.ts',
+        './routes/*': { types: './src/api/*.ts', default: './src/api/*.ts' },
+        './page': './src/app/page.tsx',
+      },
+    });
+    expect(packageImportSpecifier(loader, join(library, 'src', 'api', 'items', 'get.ts'))).toBe(
+      '@acme/shared/routes/items/get',
+    );
+    expect(packageImportSpecifier(loader, join(library, 'src', 'app', 'page.tsx'))).toBe('@acme/shared/page');
+  });
+
+  it('reads a root-only exports value as the package root', () => {
+    const { library, loader } = workspace({ name: '@acme/shared', exports: './src/api/items/get.ts' });
+    expect(packageImportSpecifier(loader, join(library, 'src', 'api', 'items', 'get.ts'))).toBe('@acme/shared');
+    expect(packageImportSpecifier(loader, join(library, 'src', 'app', 'page.tsx'))).toBeUndefined();
+  });
+
+  it('keeps a relative import when the exports map hides the file or would name its extension', () => {
+    const { library, loader } = workspace({
+      name: '@acme/shared',
+      exports: { '.': './src/index.ts', './raw/*': './src/*', './dist/*': './dist/*.js', './x': null },
+    });
+    expect(packageImportSpecifier(loader, join(library, 'src', 'api', 'items', 'get.ts'))).toBeUndefined();
+  });
+
+  it('keeps a relative import for a file of the importing package, of no package, or that does not exist', () => {
+    const { root, app, library, loader } = workspace();
+    expect(packageImportSpecifier(loader, join(app, 'src', 'api', 'own', 'get.ts'))).toBeUndefined();
+    write(join(root, 'loose', 'get.ts'), 'export default 1;\n');
+    expect(packageImportSpecifier(loader, join(root, 'loose', 'get.ts'))).toBeUndefined();
+    expect(packageImportSpecifier(loader, join(library, 'src', 'missing'))).toBeUndefined();
+    expect(packageImportSpecifier(loader, join(library, 'src', 'missing.ts'))).toBeUndefined();
+  });
+
+  it('keeps a relative import when the package does not resolve to that folder from the importer', () => {
+    const { root, app, library, loader } = workspace();
+    // Another copy of the package wins the lookup.
+    rmSync(join(app, 'node_modules', '@acme', 'shared'));
+    const copy = join(root, 'copy');
+    write(join(copy, 'package.json'), JSON.stringify({ name: '@acme/shared' }));
+    symlinkSync(copy, join(app, 'node_modules', '@acme', 'shared'), 'dir');
+    expect(packageImportSpecifier(loader, join(library, 'src', 'api', 'items', 'get.ts'))).toBeUndefined();
+  });
+
+  it('keeps a relative import when no node_modules holds the package', () => {
+    const { app, library, loader } = workspace();
+    rmSync(join(app, 'node_modules'), { recursive: true, force: true });
+    expect(packageImportSpecifier(loader, join(library, 'src', 'api', 'items', 'get.ts'))).toBeUndefined();
+  });
+
+  it('skips a manifest without a name or that does not parse', () => {
+    const { library, loader } = workspace();
+    write(join(library, 'src', 'package.json'), JSON.stringify({ type: 'module' }));
+    write(join(library, 'src', 'app', 'package.json'), '{ not json');
+    const lookup = new PackageLookup();
+    expect(packageImportSpecifier(loader, join(library, 'src', 'app', 'page.tsx'), lookup)).toBe(
+      '@acme/shared/src/app/page',
+    );
+    // The lookup reads each manifest once.
+    expect(packageImportSpecifier(loader, join(library, 'src', 'app', 'page.tsx'), lookup)).toBe(
+      '@acme/shared/src/app/page',
+    );
+  });
+});
+
+describe('GeneratorHelper.importSource', () => {
+  it("imports a linked library's file by package name and keeps relative paths otherwise", async () => {
+    const { app, library, loader } = workspace();
+    const generator = new GeneratorHelper(loader);
+    const toLibrary = relative(dirname(loader), join(library, 'src', 'api'));
+    expect(generator.importSource(join(toLibrary, 'items', 'get.ts'))).toBe('@acme/shared/src/api/items/get');
+    expect(generator.importSource('items/get.ts', toLibrary)).toBe('@acme/shared/src/api/items/get');
+    const own = relative(dirname(loader), join(app, 'src', 'api', 'own', 'get.ts'));
+    expect(generator.importSource(own)).toBe(`${own.replace(/\.ts$/, '')}`);
+
+    generator.addImportModule(join(toLibrary, 'items', 'get.ts'));
+    generator.addImportDefault(join(toLibrary, 'items', 'get.ts'), '_default');
+    const lazy = generator.getLazyImport(join(toLibrary, 'items', 'get.ts'));
+    expect(lazy).toBe("() => import('@acme/shared/src/api/items/get')");
+    const text = await Bun.file(generator.write()).text();
+    expect(text.match(/from '@acme\/shared\/src\/api\/items\/get';/g)?.length).toBe(2);
+  });
+});

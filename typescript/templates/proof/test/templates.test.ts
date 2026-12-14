@@ -106,6 +106,10 @@ const GUIDANCE_CHECKS: Record<string, string[]> = {
   'typescript-web-database': [
     'its-agent-guidance-starts-here#every-path-its-agents-md-names-exists',
     'it-ships-no-examples-and-no-ui-kit#the-rendered-project-holds-no-examples-and-no-ui-kit',
+    // library-scan-roots.test.ts
+    'a-library-scan-root-type-checks#an-api-scan-root-in-a-library-type-checks',
+    'a-library-scan-root-type-checks#a-pages-folder-in-a-library-type-checks',
+    'a-library-scan-root-type-checks#a-handler-folder-in-a-library-type-checks',
   ],
 };
 

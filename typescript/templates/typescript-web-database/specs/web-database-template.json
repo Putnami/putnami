@@ -35,6 +35,10 @@
       "text": "A project rendered from typescript-web-database holds no (examples) route group, and neither its package.json nor any file under src/ or test/ names @putnami/ui."
     },
     {
+      "id": "a-library-scan-root-type-checks",
+      "text": "A project rendered from typescript-web-database, its tsconfig unchanged, type-checks the way build~types does when its api() routes, its pages and its events() handlers live in a typescript-library project of the same workspace that it depends on."
+    },
+    {
       "id": "its-agent-guidance-starts-here",
       "text": "The AGENTS.md of a project rendered from typescript-web-database gives one rule for the commands, putnami inside a Putnami workspace and the package.json scripts outside one, points to the learning page of a server-rendered app with a table and names the files to rename; every path it names exists once its packages are installed. It stays under 3 KB."
     }
