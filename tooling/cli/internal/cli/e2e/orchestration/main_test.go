@@ -38,10 +38,11 @@ import (
 // the working directory.
 var repoRoot string
 
-// sharedCache is the directory the runner of the marked tests shares
-// (repotest.SharedCacheEnv), read before a test unsets the PUTNAMI_*
-// variables of the host (clitest.UnsetHostRunEnvironment).
-var sharedCache string
+// sharedGoCache and sharedArtifacts are the Go cache root and the artifact
+// store the runner of the marked tests shares (repotest.SharedGoCacheEnv),
+// read before a test unsets the PUTNAMI_* variables of the host
+// (clitest.UnsetHostRunEnvironment).
+var sharedGoCache, sharedArtifacts string
 
 func TestMain(m *testing.M) {
 	// Started as go, the binary is the fake go command of the cold-run test
@@ -58,7 +59,8 @@ func TestMain(m *testing.M) {
 		panic(err)
 	}
 	repoRoot = abs
-	sharedCache = os.Getenv(repotest.SharedCacheEnv)
+	sharedGoCache = os.Getenv(repotest.SharedGoCacheEnv)
+	sharedArtifacts = os.Getenv(repotest.SharedArtifactDirEnv)
 	// The first run of a process reports the process since it started; this
 	// clock takes that place, so every run a test counts reports its own share.
 	scheduler.NewOrchestrationClock()

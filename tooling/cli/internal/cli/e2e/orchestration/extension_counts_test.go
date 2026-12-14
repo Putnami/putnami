@@ -956,14 +956,16 @@ func putnamiHome(t *testing.T, home string) {
 	}
 	t.Setenv("PUTNAMI_HOME", home)
 	t.Setenv("PUTNAMI_ARTIFACT_DIR", filepath.Join(home, "artifacts"))
-	// The Go caches and the artifact store live under the home unless a run
-	// of the suite shares them (repotest.SharedCacheEnv): the tests that run at
-	// once then compile each package and build each extension runtime once
-	// rather than once per home. A test that needs the Go caches cold sets its
-	// own.
-	if sharedCache != "" {
-		t.Setenv("PUTNAMI_GO_CACHE_DIR", filepath.Join(sharedCache, "go"))
-		t.Setenv("PUTNAMI_ARTIFACT_DIR", filepath.Join(sharedCache, "artifacts"))
+	// The Go caches and the artifact store live under the home unless the run
+	// of the suite shares the machine's (repotest.SharedGoCacheEnv): the tests
+	// then compile a package and build an extension runtime once, or reuse
+	// what the run that started the suite built. A test that needs the Go
+	// caches cold sets its own.
+	if sharedGoCache != "" {
+		t.Setenv("PUTNAMI_GO_CACHE_DIR", sharedGoCache)
+	}
+	if sharedArtifacts != "" {
+		t.Setenv("PUTNAMI_ARTIFACT_DIR", sharedArtifacts)
 	}
 }
 

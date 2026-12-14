@@ -137,3 +137,27 @@ func TestMergeResultsFailsOnAnyFailureAndSkipsOnlyOnEverySkip(t *testing.T) {
 		}
 	}
 }
+
+// The shared caches are the machine's as the run that started the suite
+// placed them, and fresh ones of the run where none resolves.
+func TestSharedCachesAreTheMachines(t *testing.T) {
+	env := func(values map[string]string) func(string) string {
+		return func(name string) string { return values[name] }
+	}
+	goCache, artifacts := sharedCaches(t, env(map[string]string{
+		"GOCACHE": "/m/cache/go/build", "GOMODCACHE": "/m/cache/go/mod", "PUTNAMI_HOME": "/m",
+	}))
+	if goCache != "/m/cache/go" || artifacts != "/m/artifacts" {
+		t.Errorf("from GOCACHE and PUTNAMI_HOME: %q, %q", goCache, artifacts)
+	}
+	goCache, artifacts = sharedCaches(t, env(map[string]string{
+		"PUTNAMI_GO_CACHE_DIR": "/g", "PUTNAMI_ARTIFACT_DIR": "/a", "GOCACHE": "/elsewhere/build",
+	}))
+	if goCache != "/g" || artifacts != "/a" {
+		t.Errorf("from the explicit roots: %q, %q", goCache, artifacts)
+	}
+	goCache, _ = sharedCaches(t, env(map[string]string{"GOCACHE": "/x/gocache", "GOMODCACHE": "/x/mod"}))
+	if !strings.HasSuffix(goCache, string(filepath.Separator)+"go") || strings.HasPrefix(goCache, "/x") {
+		t.Errorf("a GOCACHE of another layout: %q, want a fresh root", goCache)
+	}
+}

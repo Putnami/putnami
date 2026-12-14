@@ -350,10 +350,12 @@ type testRun struct {
 // that package's test binary, compiled once. All of them run concurrently.
 func runMarkedTests(t *testing.T, cliDir string, suite Suite, race bool, marked []markedTest, fragmentDir string) (map[markedTest]testResult, map[string]string, string) {
 	t.Helper()
-	// The marked tests that run at once share one cache directory
-	// (repotest.SharedCacheEnv), fresh for this run.
+	// The marked tests share the machine's Go caches and artifact store
+	// (repotest.SharedGoCacheEnv), or fresh ones for this run where none
+	// resolves.
+	goCache, artifacts := sharedCaches(t, os.Getenv)
 	env := append(os.Environ(), repotest.Env+"="+suite.Env, spectest.FragmentDirEnv+"="+fragmentDir,
-		repotest.SharedCacheEnv+"="+writableTempDir(t))
+		repotest.SharedGoCacheEnv+"="+goCache, repotest.SharedArtifactDirEnv+"="+artifacts)
 	goBin := goBinary(t)
 	packages := map[string]bool{}
 	names := map[string]bool{}
@@ -510,6 +512,38 @@ func runMarkedTests(t *testing.T, cliDir string, suite Suite, race bool, marked 
 		packageOutput[pkg] += failure
 	}
 	return results, packageOutput, stopped
+}
+
+// sharedCaches resolves the Go cache root and the artifact store of the
+// machine the suite runs on, as the run that started it placed them: the Go
+// cache root its go test was given (PUTNAMI_GO_CACHE_DIR, or the directory of
+// a GOCACHE named build whose GOMODCACHE is its sibling mod), and the artifact
+// store (PUTNAMI_ARTIFACT_DIR, else the artifacts of PUTNAMI_HOME or of the
+// user's Putnami home). What does not resolve is a fresh directory of this run.
+func sharedCaches(t *testing.T, getenv func(string) string) (goCache, artifacts string) {
+	t.Helper()
+	goCache = getenv("PUTNAMI_GO_CACHE_DIR")
+	if build := getenv("GOCACHE"); goCache == "" && filepath.Base(build) == "build" &&
+		getenv("GOMODCACHE") == filepath.Join(filepath.Dir(build), "mod") {
+		goCache = filepath.Dir(build)
+	}
+	artifacts = getenv("PUTNAMI_ARTIFACT_DIR")
+	if home := getenv("PUTNAMI_HOME"); artifacts == "" && home != "" {
+		artifacts = filepath.Join(home, "artifacts")
+	}
+	if home, err := os.UserHomeDir(); artifacts == "" && err == nil {
+		artifacts = filepath.Join(home, ".putnami", "artifacts")
+	}
+	if goCache == "" || artifacts == "" {
+		fresh := writableTempDir(t)
+		if goCache == "" {
+			goCache = filepath.Join(fresh, "go")
+		}
+		if artifacts == "" {
+			artifacts = filepath.Join(fresh, "artifacts")
+		}
+	}
+	return goCache, artifacts
 }
 
 // writableTempDir is a temporary directory removed after the test even when

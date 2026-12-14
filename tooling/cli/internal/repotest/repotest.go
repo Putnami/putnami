@@ -30,16 +30,21 @@ const Repository = "1"
 // Framework is the value of Env under @putnami/cli-repository-framework.
 const Framework = "framework"
 
-// SharedCacheEnv names a directory the runner of the marked tests shares
-// between the tests it runs at once. The end-to-end tests give each run a
-// Putnami home of its own, and a home places the Go build and module caches
-// and the artifact store that holds the extension runtimes a run prepares;
-// with this set, their runs read and fill <dir>/go and <dir>/artifacts
-// instead. Both are content-addressed and safe under concurrent use: the go
-// command locks its caches, and the artifact store publishes an entry by an
-// atomic rename under its own lock and never rewrites one, so each runtime is
-// built once per run and only read after. Unset, each home keeps its own.
-const SharedCacheEnv = "PUTNAMI_CLI_REPOSITORY_SHARED_CACHE"
+// SharedGoCacheEnv and SharedArtifactDirEnv name the Go cache root (its build
+// and mod directories) and the artifact store the runner of the marked tests
+// shares with the tests it runs: the machine's own, which the run that starts
+// the suite fills too. The end-to-end tests give each run a Putnami home of
+// its own, and a home places the Go caches and the artifact store that holds
+// the extension runtimes a run prepares; with these set, their runs read and
+// fill the machine's instead, so a package the gate compiled and a runtime it
+// prepared are reused rather than built again under each home. Both are
+// content-addressed and safe under concurrent use: the go command locks its
+// caches, and the artifact store publishes an entry by an atomic rename under
+// its own lock and never rewrites one. Unset, each home keeps its own.
+const (
+	SharedGoCacheEnv     = "PUTNAMI_CLI_REPOSITORY_GO_CACHE"
+	SharedArtifactDirEnv = "PUTNAMI_CLI_REPOSITORY_ARTIFACTS"
+)
 
 // Call is the statement that marks a test; @putnami/cli-repository finds the
 // marked tests by it, so it is the first statement of the test function.

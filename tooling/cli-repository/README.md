@@ -30,29 +30,33 @@ comment included, runs those tests and not these.
 
 The tests stay in the CLI's packages, beside the unexported code they check.
 Each one calls `repotest.Require(t)` as its first statement, which skips it
-unless `PUTNAMI_CLI_REPOSITORY_TESTS=1`. `TestTheCLITestsThatReadTheRepository`, through the runner both projects
-share (`markedrun`), finds the marked tests by parsing the CLI's `_test.go` files, runs them with
-`go test` over their packages with that variable set, and reports each one as
-a subtest. The marked tests of a package whose tests hold process-wide state,
-such as the end-to-end orchestration counts, which run the CLI in process,
-cannot run in parallel inside one test binary: the runner compiles that
-package's test binary once and runs each of its marked tests in a process of
-its own, concurrently with the others (`processPerTest` names each such package
-and its state). The longest of them, whose cases run one after another, start
-first (`longestFirst`). No process runs at a lower CPU priority: in a gate that
-runs every project at once, a lower priority is lower than every other task's.
-Twenty seconds before go test's deadline the runner stops what still runs and
-fails the suite with a report of each process, the last thing it prints. The tests a run starts share one directory
-(`repotest.SharedCacheEnv`) for the Go caches and the artifact store their
-Putnami homes would each fill: both are content-addressed and safe under
-concurrent use, so a package compiles and an extension runtime builds once per
-run. Each test keeps a home of its own, and a test that needs the Go caches
-cold sets its own. The runner logs when each process ran and its CPU time. `TestTheMarkerIsTheFirstStatementOfATestFunction` refuses either marker
+unless `PUTNAMI_CLI_REPOSITORY_TESTS=1`.
+`TestTheCLITestsThatReadTheRepository`, through the runner both projects share
+(`markedrun`), finds the marked tests by parsing the CLI's `_test.go` files,
+runs them with `go test` over their packages with that variable set, and
+reports each one as a subtest. The marked tests of a package whose tests hold
+process-wide state, such as the end-to-end orchestration counts, which run the
+CLI in process, cannot run in parallel inside one test binary: the runner
+compiles that package's test binary once and runs each of its marked tests in
+a process of its own, concurrently with the others (`processPerTest` names
+each such package and its state). The longest of them, whose cases run one
+after another, start first (`longestFirst`). No process runs at a lower CPU
+priority: in a gate that runs every project at once, a lower priority is lower
+than every other task's. Twenty seconds before go test's deadline the runner
+stops what still runs and fails the suite with a report of each process, the
+last thing it prints. The tests a run starts share the machine's Go caches and
+artifact store (`repotest.SharedGoCacheEnv`) instead of the ones their Putnami
+homes would each fill: both are content-addressed and safe under concurrent
+use, so a package compiles and an extension runtime builds once, or not at all
+when the run that started the suite already built it. Each test keeps a home
+of its own, and a test that needs the Go caches cold sets its own. The runner
+logs when each process ran and its CPU time.
+`TestTheMarkerIsTheFirstStatementOfATestFunction` refuses either marker
 anywhere else. The helper functions of the CLI's tests that find the
 repository root call `repotest.Reads(t)`, which fails a test that reaches one
 unmarked. The `repoRoot` globals a `TestMain` sets in the end-to-end packages
-and relative paths to sibling projects are not guarded: review keeps the
-tests that use them marked.
+and relative paths to sibling projects are not guarded: review keeps the tests
+that use them marked.
 
 A spec proof is reported by the project whose tree declares it. The marked
 tests write their `spectest.Proves` fragments to a directory of their own;
