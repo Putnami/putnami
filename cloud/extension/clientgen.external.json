@@ -101,7 +101,7 @@
           "path": "cloud/extension/internal/deliverycli/imagelayers.go",
           "transport": "http",
           "symbol": "http.NewRequestWithContext",
-          "fingerprint": "ab66d64740c5626591d4dba529b837910c79c64c27c6e47e2f763e8b08238610"
+          "fingerprint": "5657554e7d8e512e81609f1037710a506a10065c59e222fc6026d8265812ebd8"
         }
       ],
       "owner": "@putnami/cloud-extension",

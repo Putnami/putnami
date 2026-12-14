@@ -834,9 +834,6 @@ func newContentRegistry(t *testing.T) *contentRegistry {
 	t.Setenv("PUTNAMI_ARTIFACT_DIR", t.TempDir())
 	t.Setenv(artifactsEnsuredEnv, "")
 	hometest.Temp(t)
-	original := extension.ResolveRegistryToken
-	extension.ResolveRegistryToken = func(string) (string, string) { return "", "" }
-	t.Cleanup(func() { extension.ResolveRegistryToken = original })
 	return registry
 }
 

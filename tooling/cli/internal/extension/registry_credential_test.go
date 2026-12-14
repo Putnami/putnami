@@ -25,18 +25,17 @@ import (
 // broker wins over every authored route, and it answers 401 to a test archive.
 // Tests that exercise the broker set it themselves with t.Setenv.
 func TestMain(m *testing.M) {
-	ResolveRegistryToken = func(string) (string, string) { return "", "" }
 	os.Unsetenv(PrivatePutRegistryURLEnv)
 	os.Exit(m.Run())
 }
 
-// stubRegistryToken replaces the credential seam for one test. The production
-// seam shells out to @putnami/cloud, which a unit test has no business needing.
-func stubRegistryToken(t *testing.T, token, hint string) {
+// serveReadCredential installs a read credential source for one test that
+// serves token for every host, or nothing when token is empty.
+func serveReadCredential(t *testing.T, token string) {
 	t.Helper()
-	original := ResolveRegistryToken
-	ResolveRegistryToken = func(string) (string, string) { return token, hint }
-	t.Cleanup(func() { ResolveRegistryToken = original })
+	t.Cleanup(InstallRegistryReadCredential(func(context.Context, *url.URL) (string, bool, error) {
+		return token, token != "", nil
+	}))
 }
 
 func TestResolvePutRegistryURL_PrefersTheWorkspaceEntry(t *testing.T) {
@@ -99,12 +98,12 @@ func TestArchiveDownloadSendsTheCredential(t *testing.T) {
 	inst := &Installer{WorkspaceRoot: t.TempDir(), ResolverURL: srv.URL, HTTPClient: srv.Client()}
 	spec := ArtifactSpec{OS: "linux", Arch: "amd64"}
 
-	stubRegistryToken(t, "cloud-issued-token", "")
+	serveReadCredential(t, "cloud-issued-token")
 	if _, err := inst.ResolveArtifact(context.Background(), "@putnami/go", "canary", spec); err != nil {
 		t.Fatalf("ResolveArtifact with a credential: %v", err)
 	}
 
-	stubRegistryToken(t, "", "")
+	serveReadCredential(t, "")
 	if _, err := inst.ResolveArtifact(context.Background(), "@putnami/go", "canary", spec); err != nil {
 		t.Fatalf("ResolveArtifact without a credential: %v", err)
 	}
@@ -173,7 +172,7 @@ func TestArchiveDownloadNamesTheLoginCommandOnRefusal(t *testing.T) {
 		refusal := putRegistryRecording(t, recording)
 		srv := recorded.NewServer(t, nil, refusal)
 		inst := &Installer{WorkspaceRoot: t.TempDir(), ResolverURL: srv.URL, HTTPClient: srv.Client()}
-		stubRegistryToken(t, "", "")
+		serveReadCredential(t, "")
 
 		_, err := inst.ResolveArtifact(context.Background(), "@putnami/go", "canary", ArtifactSpec{OS: "linux", Arch: "amd64"})
 		if err == nil {
@@ -194,7 +193,7 @@ func TestArchiveDownloadNamesTheLoginCommandOnRefusal(t *testing.T) {
 // causes and suggests no command. The endpoint never shows its userinfo.
 func TestRegistryRefusalErrorNamesTheCredentialCommand(t *testing.T) {
 	const endpoint = "https://put.example.test/putnami/cli/download"
-	const missing = "`putnami cloud registry-token --host put.example.test` provided no credential: not signed in"
+	const missing = "the credential provider served no credential for put.example.test"
 	for _, status := range []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound} {
 		err := RegistryRefusalError("https://alice:s3cr3t@put.example.test/putnami/cli/download?sig=x", status, missing)
 		if err == nil {
@@ -240,21 +239,27 @@ func TestAuthorizeRegistryRequestReportsTheMissingCredential(t *testing.T) {
 		return req
 	}
 
-	stubRegistryToken(t, "pkt_minted", "")
 	req := newRequest()
-	if missing, err := AuthorizeRegistryRequest(req); err != nil || missing != "" || req.Header.Get("Authorization") != "Bearer pkt_minted" {
-		t.Fatalf("minted credential: missing=%q header=%q", missing, req.Header.Get("Authorization"))
+	if missing, err := AuthorizeRegistryRequest(req); err != nil || req.Header.Get("Authorization") != "" ||
+		!strings.Contains(missing, "--providers install") {
+		t.Errorf("without a provider: missing = %q, err = %v; want the flag that enables it", missing, err)
 	}
 
-	stubRegistryToken(t, "", "")
-	if missing, _ := AuthorizeRegistryRequest(newRequest()); missing != "`putnami cloud registry-token --host put.example.test` provided no credential" {
-		t.Errorf("silent credential command: missing = %q", missing)
+	serveReadCredential(t, "pat_provider")
+	req = newRequest()
+	if missing, err := AuthorizeRegistryRequest(req); err != nil || missing != "" || req.Header.Get("Authorization") != "Bearer pat_provider" {
+		t.Fatalf("provider credential: missing=%q header=%q err=%v", missing, req.Header.Get("Authorization"), err)
 	}
 
-	stubRegistryToken(t, "", "first line\n"+strings.Repeat("x", 400)+"\n")
-	missing, _ := AuthorizeRegistryRequest(newRequest())
-	if strings.Contains(missing, "first line") || !strings.HasSuffix(missing, strings.Repeat("x", 300)+"…") {
-		t.Errorf("long reason: missing = %q, want the last line cut at 300 bytes", missing)
+	serveReadCredential(t, "")
+	if missing, _ := AuthorizeRegistryRequest(newRequest()); missing != "the credential provider served no credential for put.example.test" {
+		t.Errorf("unserved host: missing = %q", missing)
+	}
+
+	refusal := errors.New("the account is suspended")
+	t.Cleanup(InstallRegistryReadCredential(func(context.Context, *url.URL) (string, bool, error) { return "", false, refusal }))
+	if _, err := AuthorizeRegistryRequest(newRequest()); !errors.Is(err, refusal) {
+		t.Errorf("refusal: err = %v, want %v", err, refusal)
 	}
 
 	preset := newRequest()
@@ -262,30 +267,15 @@ func TestAuthorizeRegistryRequestReportsTheMissingCredential(t *testing.T) {
 	if missing, err := AuthorizeRegistryRequest(preset); err != nil || missing != "" {
 		t.Errorf("caller credential: missing = %q, want none asked for", missing)
 	}
-
-	previous := ResolveRegistryTokenWithCLI
-	ResolveRegistryTokenWithCLI = func(context.Context, string, string) (string, string) { return "", "not signed in" }
-	t.Cleanup(func() { ResolveRegistryTokenWithCLI = previous })
-	if missing, err := AuthorizeRegistryRequestWithCLI(newRequest(), "/selected-cli"); err != nil || !strings.HasSuffix(missing, "provided no credential: not signed in") {
-		t.Errorf("pin credential command: missing = %q", missing)
-	}
 }
 
-// A hosted run never asks the host-keyed seam: that child, `putnami cloud
-// registry-token`, is a CLI without the run credential that loads the
-// workspace's path extensions. A download that no credential-provider serves
-// goes out anonymous, and a refusal fails with ErrHostedRegistryCredential,
-// which says to install a user-scope credential-provider.
-func TestHostedDownloadNeverAsksTheRegistryTokenSeam(t *testing.T) {
+// A download of a hosted run that no credential-provider serves goes out
+// anonymous, and a refusal fails with ErrHostedRegistryCredential, which says
+// to install a user-scope credential-provider.
+func TestHostedDownloadWithoutAProviderCredentialIsAnonymous(t *testing.T) {
 	spectest.Proves(t, "cli/credential-custody", "hostile-process-finds-nothing", "hosted-run-runs-only-store-and-path-extensions")
 	restore := runcredential.SetForTest("run-bearer")
 	t.Cleanup(restore)
-	seam := 0
-	previous, previousWithCLI := ResolveRegistryToken, ResolveRegistryTokenWithCLI
-	ResolveRegistryToken = func(string) (string, string) { seam++; return "seam-token", "" }
-	ResolveRegistryTokenWithCLI = func(context.Context, string, string) (string, string) { seam++; return "seam-token", "" }
-	t.Cleanup(func() { ResolveRegistryToken, ResolveRegistryTokenWithCLI = previous, previousWithCLI })
-
 	for _, status := range []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound} {
 		var authorization []string
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -309,22 +299,19 @@ func TestHostedDownloadNeverAsksTheRegistryTokenSeam(t *testing.T) {
 	}
 
 	// A credential-provider that holds no credential for the host leaves the
-	// request anonymous too, and the pin download's seam is not asked either.
+	// request anonymous too.
 	restoreRead := InstallRegistryReadCredential(func(context.Context, *url.URL) (string, bool, error) { return "", false, nil })
 	t.Cleanup(restoreRead)
 	req, err := http.NewRequest(http.MethodGet, "https://put.example.test/putnami/cli/download", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	missing, err := AuthorizeRegistryRequestWithCLI(req, "/selected-cli")
+	missing, err := AuthorizeRegistryRequest(req)
 	if err != nil || req.Header.Get("Authorization") != "" || !strings.Contains(missing, "put.example.test") {
 		t.Errorf("hosted pin download: missing = %q, err = %v, Authorization = %q; want anonymous with the host named", missing, err, req.Header.Get("Authorization"))
 	}
 	if refusal := RegistryRefusalError("https://put.example.test", http.StatusUnauthorized, missing); !errors.Is(refusal, ErrHostedRegistryCredential) {
 		t.Errorf("hosted pin refusal = %v, want ErrHostedRegistryCredential", refusal)
-	}
-	if seam != 0 {
-		t.Errorf("a hosted run asked the host-keyed seam %d times, want 0", seam)
 	}
 }
 
@@ -338,9 +325,10 @@ func TestArchiveInstallerUsesInvocationBrokerWithoutCredentialBootstrap(t *testi
 	}))
 	defer server.Close()
 	t.Setenv(PrivatePutRegistryURLEnv, server.URL+"/put")
-	previous := ResolveRegistryToken
-	ResolveRegistryToken = func(string) (string, string) { t.Error("archive broker queried credential provider"); return "", "" }
-	t.Cleanup(func() { ResolveRegistryToken = previous })
+	t.Cleanup(InstallRegistryReadCredential(func(context.Context, *url.URL) (string, bool, error) {
+		t.Error("archive broker queried the credential provider")
+		return "", false, nil
+	}))
 	installer := NewInstaller(t.TempDir())
 	response, _, err := installer.openArtifact(t.Context(), "@putnami/go", "1.2.3", ArtifactSpec{OS: "linux", Arch: "x64"}, false)
 	if err != nil {

@@ -174,8 +174,7 @@ func installCredentialDeclarer(t *testing.T, root, name, bearer string, hosts ..
 }
 
 // bootstrapTestEnv isolates one test: HOME, and so the user scope, is a fresh
-// directory, downloads land in a fresh artifact store, and the host-keyed
-// credential seams answer without spawning a CLI.
+// directory, and downloads land in a fresh artifact store.
 func bootstrapTestEnv(t *testing.T) (userRoot string) {
 	t.Helper()
 	home := t.TempDir()
@@ -185,12 +184,6 @@ func bootstrapTestEnv(t *testing.T) (userRoot string) {
 	t.Cleanup(extension.SetHTTPRetryBackoff(0))
 	t.Setenv(credentialprovider.ProvidersEnv, "")
 	t.Setenv(runnerprovider.BoundRequestEnv, "")
-	resolve, resolveWithCLI := extension.ResolveRegistryToken, extension.ResolveRegistryTokenWithCLI
-	extension.ResolveRegistryToken = func(string) (string, string) { return "pkt_host_keyed", "" }
-	extension.ResolveRegistryTokenWithCLI = func(context.Context, string, string) (string, string) { return "pkt_host_keyed", "" }
-	t.Cleanup(func() {
-		extension.ResolveRegistryToken, extension.ResolveRegistryTokenWithCLI = resolve, resolveWithCLI
-	})
 	userRoot, err := extension.ResolveUserScopeRoot()
 	if err != nil {
 		t.Fatal(err)
@@ -199,10 +192,8 @@ func bootstrapTestEnv(t *testing.T) (userRoot string) {
 }
 
 // A run without the run credential whose store lacks the pinned CLI fetches it
-// through the host-keyed credential seam, which starts a CLI that loads the
-// workspace's path extensions. The reporter selections and tokens are out of
-// the environment before that fetch, and App.Run captured them for the pinned
-// CLI alone.
+// anonymously. The reporter selections and tokens are out of the environment
+// before that fetch, and App.Run captured them for the pinned CLI alone.
 func TestRelaunchFetchesThePinnedCLIWithoutTheReporterTokens(t *testing.T) {
 	bootstrapTestEnv(t)
 	// The suite runs under ./putnamiw, which exports PUTNAMI_NO_RELAUNCH for its
@@ -218,19 +209,9 @@ func TestRelaunchFetchesThePinnedCLIWithoutTheReporterTokens(t *testing.T) {
 	for name, value := range reporterEnv {
 		t.Setenv(name, value)
 	}
-	seam := 0
-	extension.ResolveRegistryTokenWithCLI = func(context.Context, string, string) (string, string) {
-		seam++
-		for name := range reporterEnv {
-			if value, ok := os.LookupEnv(name); ok {
-				t.Errorf("the pinned CLI's download started with %s=%q in its environment", name, value)
-			}
-		}
-		return "", ""
-	}
-
 	binary := []byte("the pinned cli")
 	server, seen := recordingRegistry(t, "no-extension", nil, binary)
+	server.Config.Handler = reporterEnvAbsent(t, reporterEnv, server.Config.Handler)
 	t.Setenv(extension.PutRegistryURLEnv, server.URL)
 	ws := t.TempDir()
 	if err := os.WriteFile(filepath.Join(ws, wsproto.WorkspaceConfigFilename), []byte(`{"name":"ws"}`), 0o644); err != nil {
@@ -256,14 +237,27 @@ func TestRelaunchFetchesThePinnedCLIWithoutTheReporterTokens(t *testing.T) {
 	if !strings.Contains(output, "refusing to replace a Go test binary") {
 		t.Fatalf("the run did not stop at the relaunch:\n%s", output)
 	}
-	if seam == 0 || len(seen["cli"]) == 0 {
-		t.Fatalf("the pinned CLI was not fetched through the host-keyed seam: seam asked %d times, downloads %v", seam, seen["cli"])
+	if len(seen["cli"]) == 0 || seen["cli"][0] != "" {
+		t.Fatalf("the pinned CLI was not fetched anonymously: downloads %v", seen["cli"])
 	}
 	for name := range reporterEnv {
 		if value, ok := os.LookupEnv(name); ok {
 			t.Errorf("%s=%q remained ambient after App.Run", name, value)
 		}
 	}
+}
+
+// reporterEnvAbsent fails t when a request reaches next while a variable of
+// reporterEnv is in this process's environment.
+func reporterEnvAbsent(t *testing.T, reporterEnv map[string]string, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		for name := range reporterEnv {
+			if value, ok := os.LookupEnv(name); ok {
+				t.Errorf("the pinned CLI's download started with %s=%q in the environment", name, value)
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // recordingRegistry serves archive for a path that holds extensionName, and
@@ -323,7 +317,7 @@ func resolvePinnedCLI(t *testing.T, server *httptest.Server, binary []byte) erro
 	sum := sha256.Sum256(binary)
 	entry := &lockfile.LockEntry{Version: "1.2.3"}
 	entry.SetPlatformIntegrity(lockfile.PlatformKey("linux", "amd64"), hex.EncodeToString(sum[:]))
-	_, err := clibin.NewWorkspace(artifactstore.New(t.TempDir()), "", "/selected-cli").Resolve(context.Background(), entry, "linux", "amd64")
+	_, err := clibin.NewWorkspace(artifactstore.New(t.TempDir()), "").Resolve(context.Background(), entry, "linux", "amd64")
 	return err
 }
 
@@ -422,7 +416,7 @@ func testBootstrapProviderServesTheLockedDownloads(t *testing.T) {
 	if got, want := servedSeen["cli"], []string{"Bearer pat_user_scope-read"}; !slices.Equal(got, want) {
 		t.Errorf("the pinned CLI download on the provider's host carried %q, want %q", got, want)
 	}
-	// A hosted run never asks the host-keyed seam: another host gets no
+	// Another host gets no
 	// credential.
 	if got, want := otherSeen["cli"], []string{""}; !slices.Equal(got, want) {
 		t.Errorf("the pinned CLI download on another host carried %q, want no credential %q", got, want)

@@ -45,7 +45,7 @@ func TestImageLayersCloudCLIRestoresThePinnedExtensionBinary(t *testing.T) {
 			binary := cloudCLIBinary(module)
 			ws, fake := imageLayersCloudCLIWorkspace(t, binary)
 			project := imageLayersProject(t, `{"layers":[`+imageLayersCloudCLILayer+`,`+imageLayersWarmLayer+`]}`)
-			if err := ImageLayers(map[string]any{"project": project}, nil, ws, nil, imageLayersIO(new([]string))); err != nil {
+			if err := imageLayersNoCredential(map[string]any{"project": project}, nil, ws, nil, imageLayersIO(new([]string))); err != nil {
 				t.Fatalf("cloud image-layers: %v", err)
 			}
 			if len(fake.stores) != 1 {
@@ -111,7 +111,7 @@ func TestImageLayersCloudCLIRefusesAWrongArtifact(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			ws, _ := imageLayersCloudCLIWorkspace(t, tc.binary)
 			project := imageLayersProject(t, `{"layers":[`+imageLayersCloudCLILayer+`]}`)
-			err := ImageLayers(map[string]any{"project": project}, nil, ws, nil, imageLayersIO(new([]string)))
+			err := imageLayersNoCredential(map[string]any{"project": project}, nil, ws, nil, imageLayersIO(new([]string)))
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("error = %v, want %q", err, tc.want)
 			}
@@ -129,7 +129,7 @@ func TestImageLayersCloudCLIRequiresTheLockPin(t *testing.T) {
 	fake := &fakeWarmInstall{tree: warmFixtureStore()}
 	installWarmRun(t, fake)
 	project := imageLayersProject(t, `{"layers":[`+imageLayersCloudCLILayer+`]}`)
-	err := ImageLayers(map[string]any{"project": project}, nil, ws, nil, imageLayersIO(new([]string)))
+	err := imageLayersNoCredential(map[string]any{"project": project}, nil, ws, nil, imageLayersIO(new([]string)))
 	if err == nil || !strings.Contains(err.Error(), "no warmed extension is @putnami/cloud") {
 		t.Fatalf("error = %v, want a refusal naming the missing pin", err)
 	}

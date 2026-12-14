@@ -429,7 +429,6 @@ func TestMain(m *testing.M) {
 	os.Setenv("DO_NOT_TRACK", "1")
 	os.Setenv("PUTNAMI_TELEMETRY_ENDPOINT", "http://127.0.0.1:1")
 	// No test starts the host's CLI to resolve a registry credential.
-	extension.ResolveRegistryToken = func(string) (string, string) { return "", "" }
 	fixtureproc.QuietRaceExit()
 	code := m.Run()
 	_ = parityRuntimeDir.Remove()

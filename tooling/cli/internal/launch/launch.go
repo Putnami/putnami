@@ -317,7 +317,7 @@ func Relaunch(ctx context.Context, wsRoot string, args []string, bootstrap Boots
 	// extra exec, which LaunchedEnv stops from recurring.
 	self, _ := os.Executable()
 	st := artifactstore.New(store.ResolveArtifactStoreRoot(wsRoot))
-	resolver := clibin.NewWorkspace(st, wsRoot, self)
+	resolver := clibin.NewWorkspace(st, wsRoot)
 	_, err := relaunch(ctx, wsRoot, config{
 		self:       self,
 		goos:       runtime.GOOS,

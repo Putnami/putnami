@@ -24,6 +24,13 @@ const credentialProviderRequestTimeout = 10 * time.Second
 // redacted line. The server's ctx reaches the source, so a read the server
 // stopped waiting for stops too, and stores nothing.
 func credentialProvider(params map[string]any, workspaceRoot string, env map[string]string, ioctx IO) error {
+	return deliverycli.CredentialProvider(env, providerReadSource(params, workspaceRoot, env, ioctx))
+}
+
+// providerReadSource is the developer machine's read credential: the source
+// the credential provider answers the read purpose from, and the one this
+// extension's own commands download private artifacts with.
+func providerReadSource(params map[string]any, workspaceRoot string, env map[string]string, ioctx IO) deliverycli.ReadCredentialSource {
 	client := *clientOrDefault(ioctx.Client)
 	client.Timeout = credentialProviderRequestTimeout
 	quiet := IO{
@@ -33,8 +40,7 @@ func credentialProvider(params map[string]any, workspaceRoot string, env map[str
 		Client: &client,
 		Now:    nowOrDefault(ioctx.Now),
 	}
-	local := func(ctx stdcontext.Context) (*registry.Credential, error) {
+	return func(ctx stdcontext.Context) (*registry.Credential, error) {
 		return distributioncli.ProviderReadCredential(ctx, params, workspaceRoot, env, quiet)
 	}
-	return deliverycli.CredentialProvider(env, local)
 }

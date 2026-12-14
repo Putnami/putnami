@@ -16,19 +16,15 @@ import (
 	"go.putnami.dev/protocol/features/spectest"
 	"go.putnami.dev/sdk/extension/pkgmeta"
 	"go.putnami.dev/sdk/extension/recorded"
-	"go.putnami.dev/tooling/cli/internal/launch"
+	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/lockfile"
 )
 
-// In a workspace pinned to a private CLI build, `putnami pin <newer
-// build>` downloaded the archive without a credential and failed with a bare
-// HTTP status. `pin` runs the credential command through its own executable;
-// that executable ran its first-use install inside the command and printed the
-// install's progress ahead of the bearer, so the bearer was dropped. The error
-// did not say that no credential was sent, or why.
-//
-// These tests run the real credential command, played by this test binary (see
-// TestMain), against a registry that serves the archive only to that bearer.
+// In a workspace pinned to a private CLI build, `putnami pin <newer build>`
+// downloads the archive with the credential provider's read credential, and a
+// refusal says that no credential was sent, and why. These tests serve the
+// read credential in process, against a registry that serves the archive only
+// to its bearer.
 
 func putRegistryRecording(t *testing.T, name string) recorded.Response {
 	t.Helper()
@@ -36,14 +32,10 @@ func putRegistryRecording(t *testing.T, name string) recorded.Response {
 }
 
 // pinWorkspace writes a workspace whose put registry is registryURL and
-// isolates the machine-global store. It clears the two variables the
-// credential command must receive from pin, so a value this test inherits
-// (./putnamiw sets PUTNAMI_NO_RELAUNCH) cannot stand in for them.
+// isolates the machine-global store.
 func pinWorkspace(t *testing.T, registryURL string) string {
 	t.Helper()
 	t.Setenv("PUTNAMI_ARTIFACT_DIR", t.TempDir())
-	t.Setenv(launch.NoRelaunchEnv, "")
-	t.Setenv("PUTNAMI_NO_AUTO_INSTALL", "")
 	ws := t.TempDir()
 	config := `{"registries":{"put":{"registry":"` + registryURL + `"}}}`
 	if err := os.WriteFile(filepath.Join(ws, "putnami.workspace.json"), []byte(config), 0o600); err != nil {
@@ -56,8 +48,10 @@ func TestCLIPinDownloadsAPrivateArchiveWithTheCredentialItMints(t *testing.T) {
 	spectest.Proves(t, "cli/channels", "archives-follow-the-put-projection",
 		"pin-mints-its-credential-and-names-the-credential-command-on-refusal")
 
-	const token = "pkt_minted_by_the_running_cli"
-	t.Setenv(fakeCLIRegistryTokenEnv, token)
+	const token = "pat_provider_read"
+	t.Cleanup(extension.InstallRegistryReadCredential(func(context.Context, *url.URL) (string, bool, error) {
+		return token, true, nil
+	}))
 	refusal := putRegistryRecording(t, "download-anonymous.401.http")
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer "+token {
@@ -103,23 +97,18 @@ func TestCLIPinRefusalNamesTheCredentialCommandThatReturnedNone(t *testing.T) {
 	// exist.
 	for _, name := range []string{"download-anonymous.401.http", "cli-download-private-anonymous.404.http"} {
 		t.Run(name, func(t *testing.T) {
-			t.Setenv(fakeCLIRegistryTokenEnv, "")
 			refusal := putRegistryRecording(t, name)
 			srv := recorded.NewServer(t, nil, refusal)
-			host, err := url.Parse(srv.URL)
-			if err != nil {
-				t.Fatal(err)
-			}
 			ws := pinWorkspace(t, srv.URL)
 
-			err = CLIPinForVersion(context.Background(), ws, []string{"1.2.3"}, "")
+			err := CLIPinForVersion(context.Background(), ws, []string{"1.2.3"}, "")
 			if err == nil {
 				t.Fatal("pin succeeded without a credential")
 			}
 			for _, want := range []string{
 				"registry " + srv.URL + "/putnami/cli/download",
 				"HTTP " + strconv.Itoa(refusal.Status()),
-				"`putnami cloud registry-token --host " + host.Host + "` provided no credential: " + fakeCLINotSignedIn,
+				"no credential provider serves this invocation; enable it with `--providers install`",
 			} {
 				if !strings.Contains(err.Error(), want) {
 					t.Errorf("error = %q\nwant it to contain %q", err, want)

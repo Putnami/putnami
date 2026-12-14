@@ -13,7 +13,6 @@ import (
 
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/commands/sharedtest"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/hometest"
 	"go.putnami.dev/tooling/cli/internal/lockfile"
 )
@@ -30,9 +29,6 @@ const (
 // child, and the test waits on it.
 func servePinnedExtensions(t *testing.T) {
 	t.Helper()
-	resolveToken := extension.ResolveRegistryToken
-	extension.ResolveRegistryToken = func(string) (string, string) { return "", "" }
-	t.Cleanup(func() { extension.ResolveRegistryToken = resolveToken })
 	t.Setenv("PUTNAMI_ARTIFACT_DIR", t.TempDir())
 	t.Setenv(artifactsEnsuredEnv, "")
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

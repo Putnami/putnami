@@ -9,13 +9,26 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	clicore "go.putnami.dev/cloud/extension/internal/clicore"
+	registry "go.putnami.dev/protocol/registry"
 )
 
-func useImageLayersRegistryToken(t *testing.T, token string) {
+// imageLayersNoCredential runs ImageLayers without a read credential source.
+func imageLayersNoCredential(params map[string]any, args []string, workspaceRoot string, env map[string]string, ioctx clicore.IO) error {
+	return ImageLayers(params, args, workspaceRoot, env, ioctx, nil)
+}
+
+// readCredentialFor is a read source whose credential serves rawURL's host.
+func readCredentialFor(t *testing.T, bearer, rawURL string) ReadCredentialSource {
 	t.Helper()
-	previous := imageLayersRegistryToken
-	imageLayersRegistryToken = func(string) (string, string) { return token, "" }
-	t.Cleanup(func() { imageLayersRegistryToken = previous })
+	origin, err := url.Parse(rawURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return func(context.Context) (*registry.Credential, error) {
+		return &registry.Credential{Bearer: bearer, ExpiresAt: "2099-01-01T00:00:00Z", Hosts: []string{origin.Host}}, nil
+	}
 }
 
 func TestImageLayersPrivateCLIRequiresThePinnedBytes(t *testing.T) {
@@ -32,31 +45,30 @@ func TestImageLayersPrivateCLIRequiresThePinnedBytes(t *testing.T) {
 		_, _ = w.Write(payload)
 	}))
 	defer server.Close()
-	previousSource, previousToken := imageLayersCLIDistFor, imageLayersRegistryToken
-	t.Cleanup(func() { imageLayersCLIDistFor, imageLayersRegistryToken = previousSource, previousToken })
+	previousSource := imageLayersCLIDistFor
+	t.Cleanup(func() { imageLayersCLIDistFor = previousSource })
 	imageLayersCLIDistFor = func(*http.Client) imageLayersCLIDist {
 		return putServerDist{client: server.Client(), base: server.URL}
 	}
-	imageLayersRegistryToken = func(host string) (string, string) {
-		origin, _ := url.Parse(server.URL)
-		if host != origin.Host {
-			t.Error("credential resolution changed the native registry host")
-		}
-		return token, ""
-	}
+	read := readCredentialFor(t, token, server.URL)
 	workspace := imageLayersToolWorkspace(t)
 	imageLayersLock(t, workspace, "1.2.3", map[string]string{"linux/amd64": sha256Hex(payload)})
 	project := imageLayersProject(t, `{"layers":[`+imageLayersCLILayer+`]}`)
-	if err := ImageLayers(map[string]any{"project": project}, nil, workspace, nil, imageLayersIO(new([]string))); err != nil {
+	if err := ImageLayers(map[string]any{"project": project}, nil, workspace, nil, imageLayersIO(new([]string)), read); err != nil {
 		t.Fatal(err)
 	}
 	installed, err := os.ReadFile(filepath.Join(project, ".gen", "layers", "bin", "putnami"))
 	if err != nil || string(installed) != string(payload) {
 		t.Fatalf("private CLI bytes were not installed exactly: %v", err)
 	}
+	otherHost := readCredentialFor(t, token, "https://other.example")
+	anonymous := imageLayersProject(t, `{"layers":[`+imageLayersCLILayer+`]}`)
+	if err := ImageLayers(map[string]any{"project": anonymous}, nil, workspace, nil, imageLayersIO(new([]string)), otherHost); err == nil {
+		t.Fatal("a credential scoped to another host reached the download")
+	}
 	badProject := imageLayersProject(t, `{"layers":[`+imageLayersCLILayer+`]}`)
 	imageLayersLock(t, workspace, "1.2.3", map[string]string{"linux/amd64": strings.Repeat("0", 64)})
-	if err := ImageLayers(map[string]any{"project": badProject}, nil, workspace, nil, imageLayersIO(new([]string))); err == nil || !strings.Contains(err.Error(), "integrity mismatch") {
+	if err := ImageLayers(map[string]any{"project": badProject}, nil, workspace, nil, imageLayersIO(new([]string)), read); err == nil || !strings.Contains(err.Error(), "integrity mismatch") {
 		t.Fatalf("private credential bypassed the lock integrity: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(badProject, ".gen", "layers", "bin", "putnami")); !os.IsNotExist(err) {
@@ -65,7 +77,6 @@ func TestImageLayersPrivateCLIRequiresThePinnedBytes(t *testing.T) {
 }
 
 func TestPrivateCLIImageDownloadRefusesRedirectWithoutChangingCallerClient(t *testing.T) {
-	useImageLayersRegistryToken(t, "pkt_origin_only")
 	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		t.Error("image download followed a redirect")
 		_, _ = w.Write([]byte("unexpected"))
@@ -80,7 +91,8 @@ func TestPrivateCLIImageDownloadRefusesRedirectWithoutChangingCallerClient(t *te
 	defer origin.Close()
 	client := origin.Client()
 	dist := putServerDist{client: client, base: origin.URL}
-	if body, err := dist.Open(context.Background(), "1.2.3"); err == nil {
+	ctx := context.WithValue(context.Background(), imageLayersReadKey{}, readCredentialFor(t, "pkt_origin_only", origin.URL))
+	if body, err := dist.Open(ctx, "1.2.3"); err == nil {
 		_ = body.Close()
 		t.Fatal("redirect was accepted as a pinned CLI")
 	}
@@ -114,7 +126,7 @@ func TestImageLayersReusesVerifiedCLIStoreWithoutCredentials(t *testing.T) {
 	workspace := imageLayersToolWorkspace(t)
 	imageLayersLock(t, workspace, "1.2.3", map[string]string{"linux/amd64": integrity})
 	project := imageLayersProject(t, `{"layers":[`+imageLayersCLILayer+`]}`)
-	if err := ImageLayers(map[string]any{"project": project}, nil, workspace, nil, imageLayersIO(new([]string))); err != nil {
+	if err := imageLayersNoCredential(map[string]any{"project": project}, nil, workspace, nil, imageLayersIO(new([]string))); err != nil {
 		t.Fatal(err)
 	}
 	installed, err := os.ReadFile(filepath.Join(project, ".gen", "layers", "bin", "putnami"))
@@ -125,7 +137,7 @@ func TestImageLayersReusesVerifiedCLIStoreWithoutCredentials(t *testing.T) {
 		t.Fatal(err)
 	}
 	badProject := imageLayersProject(t, `{"layers":[`+imageLayersCLILayer+`]}`)
-	if err := ImageLayers(map[string]any{"project": badProject}, nil, workspace, nil, imageLayersIO(new([]string))); err == nil || !strings.Contains(err.Error(), "integrity mismatch") {
+	if err := imageLayersNoCredential(map[string]any{"project": badProject}, nil, workspace, nil, imageLayersIO(new([]string))); err == nil || !strings.Contains(err.Error(), "integrity mismatch") {
 		t.Fatalf("tampered cached CLI was accepted: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(badProject, ".gen", "layers", "bin", "putnami")); !os.IsNotExist(err) {

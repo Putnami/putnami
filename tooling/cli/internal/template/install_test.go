@@ -22,7 +22,6 @@ import (
 // and a hosted run's invocation broker must not replace the fixture's registry
 // (the broker wins over every authored route and answers 401 to a test archive).
 func TestMain(m *testing.M) {
-	extension.ResolveRegistryToken = func(string) (string, string) { return "", "" }
 	os.Unsetenv(extension.PrivatePutRegistryURLEnv)
 	os.Exit(m.Run())
 }

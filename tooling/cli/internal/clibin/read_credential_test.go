@@ -18,9 +18,9 @@ import (
 
 // A cold launch downloads the pinned CLI with the installed read credential
 // first, as every other registry download does. The credential goes only to
-// the hosts it names; any other host keeps the host-keyed seam; a refusal
-// fails the download before any request goes out. Removing the credential
-// source returns the download to the host-keyed seam.
+// the hosts it names; any other host downloads anonymously; a refusal
+// fails the download before any request goes out. Without the credential
+// source the download is anonymous.
 func TestColdLaunchAsksTheInstalledReadCredentialFirst(t *testing.T) {
 	spectest.Proves(t, "cli/credential-custody", "credential-on-a-descriptor", "bootstrap-provider-serves-only-the-locked-downloads")
 	const binary = "the-pinned-cli-behind-a-provider"
@@ -35,16 +35,13 @@ func TestColdLaunchAsksTheInstalledReadCredentialFirst(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv(extension.PutRegistryURLEnv, server.URL)
-	previous := extension.ResolveRegistryTokenWithCLI
-	extension.ResolveRegistryTokenWithCLI = func(context.Context, string, string) (string, string) { return "pkt_host_keyed", "" }
-	t.Cleanup(func() { extension.ResolveRegistryTokenWithCLI = previous })
 	sum := sha256.Sum256([]byte(binary))
 	entry := entryFor("1.2.3", "linux", "amd64", hex.EncodeToString(sum[:]))
 
 	resolve := func(read extension.RegistryCredential) error {
 		restore := extension.InstallRegistryReadCredential(read)
 		defer restore()
-		_, err := NewWorkspace(artifactstore.New(t.TempDir()), "", "/selected-cli").Resolve(context.Background(), entry, "linux", "amd64")
+		_, err := NewWorkspace(artifactstore.New(t.TempDir()), "").Resolve(context.Background(), entry, "linux", "amd64")
 		return err
 	}
 	serving := func(hosts ...string) extension.RegistryCredential {
@@ -61,9 +58,9 @@ func TestColdLaunchAsksTheInstalledReadCredentialFirst(t *testing.T) {
 		err  error
 	}{
 		{name: "its host", read: serving(origin.Host), want: []string{"Bearer pat_bootstrap"}},
-		{name: "another host", read: serving("put.example.test"), want: []string{"Bearer pkt_host_keyed"}},
+		{name: "another host", read: serving("put.example.test"), want: []string{""}},
 		{name: "refusal", read: func(context.Context, *url.URL) (string, bool, error) { return "", false, refusal }, err: refusal},
-		{name: "removed", want: []string{"Bearer pkt_host_keyed"}},
+		{name: "removed", want: []string{""}},
 	} {
 		authorizations = nil
 		err := resolve(c.read)

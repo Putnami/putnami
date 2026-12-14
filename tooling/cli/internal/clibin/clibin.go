@@ -104,12 +104,12 @@ func newLegacyResolver(store *artifactstore.Store, opts ...Option) *Resolver {
 }
 
 // NewWorkspace resolves CLI pins from the workspace's native Put registry,
-// using the same package and credential boundary as CLI upgrades. The caller
-// supplies its current executable so a cold private pin can obtain a credential
-// without recursively trying to launch that pin. An existing
+// using the same package and credential boundary as CLI upgrades: a cold
+// private pin downloads with the credential provider's read credential
+// (extension.AuthorizeRegistryRequest). An existing
 // PUTNAMI_REGISTRY_URL ending in /dl retains the wrapper's legacy archive
 // contract; an authored registries.put.registry is always native.
-func NewWorkspace(store *artifactstore.Store, workspaceRoot, executable string) *Resolver {
+func NewWorkspace(store *artifactstore.Store, workspaceRoot string) *Resolver {
 	broker, brokerErr := privatebroker.FromEnv(extension.PrivatePutRegistryURLEnv, "/put")
 	if _, declared := extension.WorkspaceDeclaredPutRegistryURL(workspaceRoot); !declared && broker == nil && brokerErr == nil && legacyDownloadMirrorConfigured() {
 		return newLegacyResolver(store)
@@ -119,9 +119,7 @@ func NewWorkspace(store *artifactstore.Store, workspaceRoot, executable string) 
 		baseURL: extension.WorkspacePutRegistryURL(workspaceRoot),
 		native:  true,
 		fetch: func(ctx context.Context, rawURL string) (io.ReadCloser, error) {
-			return fetchHTTP(ctx, rawURL, func(req *http.Request) (string, error) {
-				return extension.AuthorizeRegistryRequestWithCLI(req, executable)
-			})
+			return fetchHTTP(ctx, rawURL, extension.AuthorizeRegistryRequest)
 		},
 	}
 }

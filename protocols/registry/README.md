@@ -12,7 +12,10 @@ The registry credential seams between the framework and the credential issuer:
   negotiates it also uploads each member of the opened plan, so no publish
   credential crosses the session.
 - `registry-token/v1`: publishers and installs run
-  `putnami cloud registry-token --host <host>` and read a bare bearer. See
+  `putnami cloud registry-token --host <host>` and read a bare bearer, or
+  `--materialize` the host's native credential file. It is retiring: the CLI's
+  archive downloads and the Cloud extension's own downloads take the
+  credential provider's `read` credential instead. See
   [ADR host-keyed-credential-seam](doc/adr/host-keyed-credential-seam.md).
 
 ## Why
@@ -256,15 +259,19 @@ an opaque 401, so the seam treats it as "no token" instead.
 
 **`credential-provider/v1` producer** — `@putnami/cloud`
 (`cloud/extension/internal/deliverycli`), which declares the command. Without
-a declaring extension, the flag enables nothing and every path below stays on
-`registry-token/v1`.
+a declaring extension, the flag enables nothing: the CLI's archive downloads go
+out anonymous, and the publishers and installers below stay on
+`registry-token/v1`. The same extension's own commands read the same
+developer-machine source in process: `putnami cloud image-layers` downloads a
+private pinned CLI with it.
 
 **`credential-provider/v1` consumer** — the CLI engine
 (`tooling/cli/internal/credentialprovider`). Its first consumer is the CLI's own
 archive download, `AuthorizeRegistryRequest` in
-`tooling/cli/internal/extension`, which uses the `read` purpose. A host outside
-the credential's `hosts`, an absent provider, or `--providers` off keeps the
-request on the host-keyed seam, unchanged. The `publish` purpose enables the
+`tooling/cli/internal/extension`, which uses the `read` purpose and is the
+download's only credential source. A host outside the credential's `hosts`, an
+absent provider, or `--providers` off sends the request anonymous, and the
+registry's own access control decides. The `publish` purpose enables the
 publication session; the engine asks for no `publish` credential.
 
 **`publication-v1` and `uploader-v1` producer** — `@putnami/cloud`, on a
@@ -351,12 +358,15 @@ both sides decode strictly. The one exception is `initialize`'s optional
 not negotiate them reads and writes exactly the v1 lines above, under the v1
 bounds.
 
-`registry-token/v1` retires only after the cloud producer serves
-`credential-provider`: the SDK's `--materialize` form and its per-host,
-per-process credential memo retire with it. One follow-up change moves the
-remaining consumers: it hands credentials to extension processes without the
-environment. A hosted publication already reads no credential from it: under
-`uploader-v1`, the credential provider uploads every member.
+The cloud producer serves `credential-provider`, and the CLI's archive
+downloads, the pinned CLI's included, read no credential from
+`registry-token/v1` any more. The seam retires once the remaining consumers in
+the table above move. They need two things the provider does not do yet: hand
+a credential to an extension process without the environment, and serve the
+`publish` purpose on a developer machine, where it answers absence today. The
+SDK's `--materialize` form and its per-host, per-process credential memo
+retire with them. A hosted publication already reads no credential from the
+seam: under `uploader-v1`, the credential provider uploads every member.
 
 Compatibility of `registry-token/v1` is cross-repository and therefore conservative:
 

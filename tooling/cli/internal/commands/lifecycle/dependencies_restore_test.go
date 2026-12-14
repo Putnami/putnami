@@ -73,9 +73,6 @@ func dependencyGraphWorkspace(t *testing.T) (string, *wsproto.Config, *dependenc
 	t.Cleanup(extension.SetHTTPRetryBackoff(0))
 	t.Setenv("PUTNAMI_ARTIFACT_DIR", t.TempDir())
 	t.Setenv("HOME", t.TempDir())
-	resolveToken := extension.ResolveRegistryToken
-	extension.ResolveRegistryToken = func(string) (string, string) { return "", "" }
-	t.Cleanup(func() { extension.ResolveRegistryToken = resolveToken })
 
 	ws := t.TempDir()
 	if err := os.WriteFile(filepath.Join(ws, wsproto.WorkspaceConfigFilename), []byte(`{"extensions":{"@acme/app":""}}`), 0o644); err != nil {

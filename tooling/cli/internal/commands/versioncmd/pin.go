@@ -94,11 +94,7 @@ func setCLIPin(ctx context.Context, wsRoot, version, runningVersion string) erro
 	goos, goarch := runtime.GOOS, runtime.GOARCH
 	localPlatform := lockfile.PlatformKey(goos, goarch)
 
-	executable, err := os.Executable()
-	if err != nil {
-		return fmt.Errorf("pin: locate running putnami executable: %w", err)
-	}
-	resolver := clibin.NewWorkspace(artifactstore.New(store.ResolveArtifactStoreRoot(wsRoot)), wsRoot, executable)
+	resolver := clibin.NewWorkspace(artifactstore.New(store.ResolveArtifactStoreRoot(wsRoot)), wsRoot)
 	sha, err := resolver.Pin(ctx, version, goos, goarch)
 	if err != nil {
 		return fmt.Errorf("pin: %w", err)

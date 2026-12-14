@@ -15,10 +15,9 @@ import (
 	"time"
 
 	protocolcli "go.putnami.dev/protocol/cli"
-	registryproto "go.putnami.dev/protocol/registry"
+	runner "go.putnami.dev/protocol/runner"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/sdk/extension/privatebroker"
-	"go.putnami.dev/sdk/extension/registrycred"
 	"go.putnami.dev/sdk/extension/registryorigin"
 	"go.putnami.dev/tooling/cli/internal/runcredential"
 	"go.putnami.dev/tooling/cli/internal/useragent"
@@ -128,14 +127,6 @@ func WorkspaceDeclaredPutRegistryURL(workspaceRoot string) (string, bool) {
 	return declaredPutRegistryURL(cfg.Registries)
 }
 
-// ResolveRegistryToken is the credential seam an archive download authenticates
-// through. It is a package var so a test can answer without a cloud on PATH.
-var ResolveRegistryToken = registrycred.ResolveToken
-
-// ResolveRegistryTokenWithCLI is the same host-only seam with the bootstrap
-// executable explicit. Tests can supply a credential without executing a CLI.
-var ResolveRegistryTokenWithCLI = registrycred.ResolveTokenWithCLI
-
 // RegistryCredential answers a purpose-keyed credential for one request
 // target. served is true only when the credential provider holds a credential
 // whose hosts include target; bearer is then the value to send. An error is a
@@ -144,14 +135,12 @@ var ResolveRegistryTokenWithCLI = registrycred.ResolveTokenWithCLI
 type RegistryCredential func(ctx context.Context, target *url.URL) (bearer string, served bool, err error)
 
 // registryReadCredential is the read-purpose credential source the invocation
-// enabled with `--providers install`; nil leaves every request on the
-// host-keyed seam, or anonymous on a hosted run.
+// enabled with `--providers install`; nil leaves every request anonymous.
 var registryReadCredential atomic.Pointer[RegistryCredential]
 
-// InstallRegistryReadCredential makes read the first credential source of
-// AuthorizeRegistryRequest and AuthorizeRegistryRequestWithCLI, and returns
-// the function that restores the previous source. A nil read removes the
-// source.
+// InstallRegistryReadCredential makes read the credential source of
+// AuthorizeRegistryRequest, and returns the function that restores the
+// previous source. A nil read removes the source.
 func InstallRegistryReadCredential(read RegistryCredential) (restore func()) {
 	var next *RegistryCredential
 	if read != nil {
@@ -161,70 +150,38 @@ func InstallRegistryReadCredential(read RegistryCredential) (restore func()) {
 	return func() { registryReadCredential.Store(previous) }
 }
 
-// AuthorizeRegistryRequest attaches the user's registry credential to an archive
-// request.
+// AuthorizeRegistryRequest attaches the read credential of the credential
+// provider to an archive request.
 //
-// When the invocation enabled the credential provider for installs, its read
-// credential is asked first. A credential whose hosts include the request's
+// The credential provider is the only source: the invocation enables it with
+// `--providers install` (or PUTNAMI_PROVIDERS=install), and a hosted run
+// through its run credential. A credential whose hosts include the request's
 // host and port is attached, and nothing else is consulted. An error from the
 // provider, a refusal above all, is returned: the caller fails the download
-// with it rather than retrying on another credential. A provider that holds no
-// credential, or one scoped to other hosts, leaves the request to the
-// host-keyed seam below, exactly as without the provider.
-//
-// The host-keyed seam attaches the credential @putnami/cloud resolves for the
-// request's host. Absence is ordinary — a core-only install, a user who is not
-// signed in, a host the cloud does not manage — and the request then goes out
-// anonymous, with the registry's own access control deciding. A caller that
+// with it rather than retrying on another credential. Without a provider, or
+// with one that holds no credential for the request's host, the request goes
+// out anonymous and the registry's own access control decides. A caller that
 // already set an Authorization header keeps it.
 //
-// A hosted run (runcredential.Hosted) never asks the seam. The seam starts
-// `putnami cloud registry-token`, a CLI without the run credential that loads
-// the workspace's path extensions: repository code that this process would not
-// record. A request that no credential-provider served goes out anonymous, and
-// RegistryRefusalError turns a refusal into ErrHostedRegistryCredential.
-//
-// It returns why the request goes out without a credential it asked for, for
-// RegistryRefusalError to name, and "" when it attached one or asked for none.
+// It returns why the request goes out without a credential, for
+// RegistryRefusalError to name, and "" when it attached one.
 func AuthorizeRegistryRequest(req *http.Request) (missing string, err error) {
-	return authorizeRegistryRequest(req, func(host string) (string, string) {
-		return ResolveRegistryToken(host)
-	})
-}
-
-// AuthorizeRegistryRequestWithCLI authenticates a CLI pin download without
-// recursively launching through that pin. Only the selected CLI child bypasses
-// relaunch; the original launch still verifies and executes the pinned bytes.
-// It asks the installed read credential first, as AuthorizeRegistryRequest
-// does, and its results are AuthorizeRegistryRequest's.
-func AuthorizeRegistryRequestWithCLI(req *http.Request, executable string) (missing string, err error) {
-	return authorizeRegistryRequest(req, func(host string) (string, string) {
-		return ResolveRegistryTokenWithCLI(req.Context(), host, executable)
-	})
-}
-
-// authorizeRegistryRequest asks the installed read credential for req's
-// credential, then resolve, the host-keyed seam. A hosted run never calls
-// resolve.
-func authorizeRegistryRequest(req *http.Request, resolve func(host string) (token, hint string)) (missing string, err error) {
 	if req == nil || req.URL == nil || req.Header.Get("Authorization") != "" || privateArchiveRequest(req) {
 		return "", nil
 	}
-	if read := registryReadCredential.Load(); read != nil {
-		bearer, served, err := (*read)(req.Context(), req.URL)
-		if err != nil {
-			return "", fmt.Errorf("registry credential for %s: %w", req.URL.Host, err)
-		}
-		if served {
-			req.Header.Set("Authorization", "Bearer "+bearer)
-			return "", nil
-		}
+	read := registryReadCredential.Load()
+	if read == nil {
+		return fmt.Sprintf("no credential provider serves this invocation; enable it with `--providers %s`", runner.InvocationProviderInstall), nil
 	}
-	if runcredential.Hosted() {
-		return fmt.Sprintf("no credential-provider served a credential for %s", req.URL.Host), nil
+	bearer, served, err := (*read)(req.Context(), req.URL)
+	if err != nil {
+		return "", fmt.Errorf("registry credential for %s: %w", req.URL.Host, err)
 	}
-	token, hint := resolve(req.URL.Host)
-	return attachRegistryToken(req, token, hint), nil
+	if !served {
+		return fmt.Sprintf("the credential provider served no credential for %s", req.URL.Host), nil
+	}
+	req.Header.Set("Authorization", "Bearer "+bearer)
+	return "", nil
 }
 
 // ErrHostedRegistryCredential reports a registry that refused a download of a
@@ -233,33 +190,6 @@ func authorizeRegistryRequest(req *http.Request, resolve func(host string) (toke
 // one of the user scope for the pinned CLI and the lock-pinned extensions.
 var ErrHostedRegistryCredential = errors.New("a hosted run takes a registry credential from a credential-provider only; " +
 	"install a user-scope credential-provider with `putnami extensions install --user <extension>`")
-
-// attachRegistryToken sets the bearer, or describes the credential command
-// that provided none, whether it failed or could not start. The command's own
-// reason is its stderr: the last line carries the error, the lines above it
-// are the warnings it printed first.
-func attachRegistryToken(req *http.Request, token, hint string) (missing string) {
-	if token != "" {
-		req.Header.Set("Authorization", "Bearer "+token)
-		return ""
-	}
-	missing = fmt.Sprintf("`putnami %s %s --%s %s` provided no credential",
-		registryproto.SeamParentCommand, registryproto.SeamSubcommand, registryproto.SeamHostFlag, req.URL.Host)
-	if reason := lastLine(hint); reason != "" {
-		missing += ": " + reason
-	}
-	return missing
-}
-
-func lastLine(text string) string {
-	lines := strings.Split(strings.TrimSpace(text), "\n")
-	line := strings.TrimSpace(lines[len(lines)-1])
-	const limit = 300
-	if len(line) > limit {
-		line = strings.ToValidUTF8(line[:limit], "") + "…"
-	}
-	return line
-}
 
 // The bootstrap broker authenticates upstream itself. Calling a repository's
 // cloud provider for its loopback host is unnecessary and can recurse into the

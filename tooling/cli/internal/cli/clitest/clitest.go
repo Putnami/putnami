@@ -81,8 +81,6 @@ func Main(m *testing.M) int {
 	_ = os.Setenv(TelemetryOffEnv, "1")
 	_ = os.Setenv(TelemetryEndpointEnv, RefusingEndpoint)
 	_ = os.Unsetenv(extension.PrivatePutRegistryURLEnv)
-	// No test starts the host's CLI to resolve a registry credential.
-	extension.ResolveRegistryToken = func(string) (string, string) { return "", "" }
 	return m.Run()
 }
 

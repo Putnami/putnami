@@ -41,26 +41,23 @@ func TestNativePinAndColdLaunchShareAuthenticatedBytesAndIntegrity(t *testing.T)
 	if err := os.WriteFile(filepath.Join(workspace, "putnami.workspace.json"), []byte(`{"registries":{"put":{"registry":"`+server.URL+`"}}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	executable := filepath.Join(t.TempDir(), "selected-cli")
 	authorizations := 0
-	previous := extension.ResolveRegistryTokenWithCLI
-	extension.ResolveRegistryTokenWithCLI = func(_ context.Context, host, selected string) (string, string) {
+	t.Cleanup(extension.InstallRegistryReadCredential(func(_ context.Context, target *url.URL) (string, bool, error) {
 		authorizations++
 		origin, _ := url.Parse(server.URL)
-		if host != origin.Host || selected != executable {
-			t.Errorf("credential changed origin or executable: %q, %q", host, selected)
+		if target.Host != origin.Host {
+			t.Errorf("credential changed origin: %q", target.Host)
 		}
-		return "pkt_private_cli", ""
-	}
-	t.Cleanup(func() { extension.ResolveRegistryTokenWithCLI = previous })
+		return "pkt_private_cli", true, nil
+	}))
 	ctx := context.Background()
-	pinner := NewWorkspace(artifactstore.New(t.TempDir()), workspace, executable)
+	pinner := NewWorkspace(artifactstore.New(t.TempDir()), workspace)
 	sha, err := pinner.Pin(ctx, "1.2.3", "linux", "amd64")
 	if err != nil {
 		t.Fatal(err)
 	}
 	entry := entryFor("1.2.3", "linux", "amd64", sha)
-	cold := NewWorkspace(artifactstore.New(t.TempDir()), workspace, executable)
+	cold := NewWorkspace(artifactstore.New(t.TempDir()), workspace)
 	path, err := cold.Resolve(ctx, entry, "linux", "amd64")
 	if err != nil {
 		t.Fatal(err)
@@ -76,7 +73,7 @@ func TestNativePinAndColdLaunchShareAuthenticatedBytesAndIntegrity(t *testing.T)
 		t.Fatalf("warm launch refetched or changed the pinned binary: path=%q err=%v", warmed, err)
 	}
 	badStore := artifactstore.New(t.TempDir())
-	bad := NewWorkspace(badStore, workspace, executable)
+	bad := NewWorkspace(badStore, workspace)
 	wrongSHA := strings.Repeat("0", 64)
 	if _, err := bad.Resolve(ctx, entryFor("1.2.3", "linux", "amd64", wrongSHA), "linux", "amd64"); !errors.Is(err, ErrIntegrity) {
 		t.Fatalf("private download bypassed committed integrity: %v", err)
@@ -103,10 +100,8 @@ func TestNativePinNeverForwardsCredentialToAnotherOrigin(t *testing.T) {
 	}))
 	defer origin.Close()
 	t.Setenv(extension.PutRegistryURLEnv, origin.URL)
-	previous := extension.ResolveRegistryTokenWithCLI
-	extension.ResolveRegistryTokenWithCLI = func(context.Context, string, string) (string, string) { return token, "" }
-	t.Cleanup(func() { extension.ResolveRegistryTokenWithCLI = previous })
-	r := NewWorkspace(artifactstore.New(t.TempDir()), "", "/selected-cli")
+	t.Cleanup(extension.InstallRegistryReadCredential(func(context.Context, *url.URL) (string, bool, error) { return token, true, nil }))
+	r := NewWorkspace(artifactstore.New(t.TempDir()), "")
 	if _, err := r.Pin(context.Background(), "1.2.3", "linux", "amd64"); err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +123,7 @@ func TestWorkspacePinKeepsThePutnamiwDLMirrorContract(t *testing.T) {
 	defer server.Close()
 	t.Setenv(extension.PutRegistryURLEnv, server.URL+"/dl")
 
-	r := NewWorkspace(artifactstore.New(t.TempDir()), "", "/selected-cli")
+	r := NewWorkspace(artifactstore.New(t.TempDir()), "")
 	if _, err := r.Pin(context.Background(), "1.2.3", "linux", "amd64"); err != nil {
 		t.Fatalf("pin through a putnamiw-compatible /dl mirror: %v", err)
 	}
@@ -138,19 +133,17 @@ func TestNativePinPrivateRefusalAndInsecureOriginFailBeforeAdmission(t *testing.
 	server := recorded.NewServer(t, nil, putRegistryRecording(t, "download-token-for-another-registry.403.http"))
 	t.Setenv(extension.PutRegistryURLEnv, server.URL)
 	calls := 0
-	previous := extension.ResolveRegistryTokenWithCLI
-	extension.ResolveRegistryTokenWithCLI = func(context.Context, string, string) (string, string) {
+	t.Cleanup(extension.InstallRegistryReadCredential(func(context.Context, *url.URL) (string, bool, error) {
 		calls++
-		return "", ""
-	}
-	t.Cleanup(func() { extension.ResolveRegistryTokenWithCLI = previous })
-	r := NewWorkspace(artifactstore.New(t.TempDir()), "", "/selected-cli")
+		return "", false, nil
+	}))
+	r := NewWorkspace(artifactstore.New(t.TempDir()), "")
 	if _, err := r.Pin(context.Background(), "1.2.3", "linux", "amd64"); !errors.Is(err, ErrDownload) || !strings.Contains(err.Error(), "needs a credential") {
 		t.Fatalf("private refusal was not actionable: %v", err)
 	}
 	t.Setenv(extension.PutRegistryURLEnv, "http://insecure.example.test")
 	t.Setenv("PUTNAMI_ALLOW_INSECURE_REGISTRY", "")
-	r = NewWorkspace(artifactstore.New(t.TempDir()), "", "/selected-cli")
+	r = NewWorkspace(artifactstore.New(t.TempDir()), "")
 	if _, err := r.Pin(context.Background(), "1.2.3", "linux", "amd64"); err == nil || calls != 1 {
 		t.Fatalf("insecure origin reached credentials or download: auth=%d err=%v", calls, err)
 	}
@@ -168,17 +161,12 @@ func TestNativePublicPinAndColdLaunchRemainAnonymousWithoutLocalCredentials(t *t
 	}))
 	defer server.Close()
 	t.Setenv(extension.PutRegistryURLEnv, server.URL)
-	previous := extension.ResolveRegistryTokenWithCLI
-	extension.ResolveRegistryTokenWithCLI = func(context.Context, string, string) (string, string) {
-		return "", "not signed in"
-	}
-	t.Cleanup(func() { extension.ResolveRegistryTokenWithCLI = previous })
-	pinner := NewWorkspace(artifactstore.New(t.TempDir()), "", "/selected-cli")
+	pinner := NewWorkspace(artifactstore.New(t.TempDir()), "")
 	sha, err := pinner.Pin(context.Background(), "1.2.3", "linux", "amd64")
 	if err != nil {
 		t.Fatal(err)
 	}
-	cold := NewWorkspace(artifactstore.New(t.TempDir()), "", "/selected-cli")
+	cold := NewWorkspace(artifactstore.New(t.TempDir()), "")
 	path, err := cold.Resolve(context.Background(), entryFor("1.2.3", "linux", "amd64", sha), "linux", "amd64")
 	if err != nil {
 		t.Fatal(err)
@@ -206,18 +194,16 @@ func TestColdPrivateCLIUsesInvocationBrokerBeforeWorkspaceRegistry(t *testing.T)
 	if err := os.WriteFile(filepath.Join(workspace, "putnami.workspace.json"), []byte(`{"registries":{"put":{"registry":"https://unreachable.invalid"}}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	previous := extension.ResolveRegistryTokenWithCLI
-	extension.ResolveRegistryTokenWithCLI = func(context.Context, string, string) (string, string) {
-		t.Error("broker download tried to bootstrap a credential provider")
-		return "", ""
-	}
-	t.Cleanup(func() { extension.ResolveRegistryTokenWithCLI = previous })
-	pinner := NewWorkspace(artifactstore.New(t.TempDir()), workspace, "/missing-cli")
+	t.Cleanup(extension.InstallRegistryReadCredential(func(context.Context, *url.URL) (string, bool, error) {
+		t.Error("broker download asked the credential provider")
+		return "", false, nil
+	}))
+	pinner := NewWorkspace(artifactstore.New(t.TempDir()), workspace)
 	sha, err := pinner.Pin(t.Context(), "1.2.3", "linux", "amd64")
 	if err != nil {
 		t.Fatal(err)
 	}
-	cold := NewWorkspace(artifactstore.New(t.TempDir()), workspace, "/missing-cli")
+	cold := NewWorkspace(artifactstore.New(t.TempDir()), workspace)
 	path, err := cold.Resolve(t.Context(), entryFor("1.2.3", "linux", "amd64", sha), "linux", "amd64")
 	if err != nil {
 		t.Fatal(err)
@@ -232,7 +218,7 @@ func TestColdPrivateCLIUsesInvocationBrokerBeforeWorkspaceRegistry(t *testing.T)
 	for _, invalid := range []string{"http://localhost:1234/put", "http://127.0.0.1:1234/wrong", "http://127.0.0.1/put", "https://127.0.0.1:1234/put"} {
 		t.Setenv(extension.PrivatePutRegistryURLEnv, invalid)
 		before := requests
-		_, err := NewWorkspace(artifactstore.New(t.TempDir()), workspace, "/missing-cli").Pin(t.Context(), "1.2.3", "linux", "amd64")
+		_, err := NewWorkspace(artifactstore.New(t.TempDir()), workspace).Pin(t.Context(), "1.2.3", "linux", "amd64")
 		if err == nil || requests != before {
 			t.Fatalf("malformed private route reached network: %s err=%v", invalid, err)
 		}
@@ -244,11 +230,8 @@ func TestColdPrivateCLIUsesInvocationBrokerBeforeWorkspaceRegistry(t *testing.T)
 func TestPinNeverPrintsOrRecordsRegistryURLCredentials(t *testing.T) {
 	server := recorded.NewServer(t, nil, putRegistryRecording(t, "cli-download-private-anonymous.404.http"))
 	t.Setenv(extension.PutRegistryURLEnv, strings.Replace(server.URL, "http://", "http://alice:s3cr3t@", 1))
-	previous := extension.ResolveRegistryTokenWithCLI
-	extension.ResolveRegistryTokenWithCLI = func(context.Context, string, string) (string, string) { return "", "not signed in" }
-	t.Cleanup(func() { extension.ResolveRegistryTokenWithCLI = previous })
 
-	r := NewWorkspace(artifactstore.New(t.TempDir()), "", "/selected-cli")
+	r := NewWorkspace(artifactstore.New(t.TempDir()), "")
 	_, err := r.Pin(context.Background(), "1.2.3", "linux", "amd64")
 	if !errors.Is(err, ErrDownload) || !strings.Contains(err.Error(), server.URL+"/putnami/cli/download?arch=amd64&channel=1.2.3&os=linux") {
 		t.Fatalf("pin error = %v, want the download URL", err)

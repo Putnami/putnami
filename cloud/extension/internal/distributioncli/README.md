@@ -52,7 +52,6 @@ The package has no sub-packages. Files group by concern:
 - **Status:** `registries_status.go`, `channels_status.go` and `packages_status.go` build the status node of `registries status`, `channels status` and `packages status`. Each has a pure `...StatusNodeFrom` fold that its tests drive.
 - **Publishing:** `publish_archives.go`, `publish_migration.go` (Config member publication), `publish_deployment_member.go` (deployment member publication), `publish_site_content.go`, `publish_site_content_member.go`, `put_publish_client.go` (blob upload, atomic publish, channel move and manifest readback through put-server's generated client), `publication_outbox.go` (publication-v1 outbox packing), `validate_site_content.go`, `site_content_source.go` (the tree a site's sections are read from), and `site_content_generated.go` (the generated-section declaration and `generate-site-content`).
 - **OCI:** `oci.go` probes the registry's `/v2/_putnami/capabilities`. `copy` and `retag` fall back to the standard distribution API when the registry does not advertise a fast path. `revert` has no fallback, because it needs the registry's recorded tag-move history.
-- **Compatibility:** `publishprovider.go` keeps the old `publish-provider` command, which the extension manifest no longer declares.
 
 ## Dependencies
 

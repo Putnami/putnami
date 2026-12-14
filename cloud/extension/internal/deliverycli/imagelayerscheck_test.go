@@ -115,7 +115,7 @@ func imageLayersCheckFixture(t *testing.T) (workspaceRoot, project string) {
 func imageLayersCheck(t *testing.T, workspaceRoot, project string) ([]string, error) {
 	t.Helper()
 	var out []string
-	err := ImageLayers(map[string]any{"project": project, "check": true, "json": true},
+	err := imageLayersNoCredential(map[string]any{"project": project, "check": true, "json": true},
 		nil, workspaceRoot, nil, imageLayersIO(&out))
 	return out, err
 }
@@ -404,7 +404,7 @@ func TestImageLayersCheckRefusesARelocatedLayer(t *testing.T) {
 func TestImageLayersCheckReadsAProducedDirectoryLayer(t *testing.T) {
 	workspaceRoot := t.TempDir() // this producer reads no workspace source at all
 	project := imageLayersProject(t, `{"layers":[{"name":"workspace","producer":"dirs","path":"/workspace"}]}`)
-	if err := ImageLayers(map[string]any{"project": project}, nil, workspaceRoot, nil, imageLayersIO(new([]string))); err != nil {
+	if err := imageLayersNoCredential(map[string]any{"project": project}, nil, workspaceRoot, nil, imageLayersIO(new([]string))); err != nil {
 		t.Fatalf("cloud image-layers: %v", err)
 	}
 	out, err := imageLayersCheck(t, workspaceRoot, project)

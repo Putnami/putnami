@@ -60,9 +60,6 @@ func TestEnsureArtifactsServingServesOnlyTheExtensionDownloads(t *testing.T) {
 	t.Cleanup(extension.SetHTTPRetryBackoff(0))
 	t.Setenv("PUTNAMI_ARTIFACT_DIR", t.TempDir())
 	t.Setenv(artifactsEnsuredEnv, "")
-	previous := extension.ResolveRegistryToken
-	extension.ResolveRegistryToken = func(string) (string, string) { return "", "" }
-	t.Cleanup(func() { extension.ResolveRegistryToken = previous })
 
 	ws := t.TempDir()
 	lf := lockfile.NewLockFile()

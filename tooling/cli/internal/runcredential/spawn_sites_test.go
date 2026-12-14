@@ -119,18 +119,11 @@ var spawnSites = map[string]spawnSite{
 		why: "the pinned or upgraded CLI replaces this process"},
 
 	// Spawns a hosted run never reaches.
-	"extension/http_client.go:AuthorizeRegistryRequest": {spawns: 1, verdict: hostedNever, by: "extension/http_client.go:authorizeRegistryRequest",
-		via: "resolve", why: "putnami cloud registry-token, the host-keyed registry credential"},
-	"extension/http_client.go:AuthorizeRegistryRequestWithCLI": {spawns: 1, verdict: hostedNever, by: "extension/http_client.go:authorizeRegistryRequest",
-		via: "resolve", why: "putnami cloud registry-token, the host-keyed registry credential"},
-
 	"sessionreporter/detached_replay.go:replayCommand": {spawns: 1, verdict: hostedNever, by: "sessionreporter/detached_replay.go:replayCommand",
 		why: "putnami sessions replay, the CLI itself: a hosted run drains its reporting and starts no detached replay"},
 
 	// Variables that hold a spawn helper; their uses are classified above.
-	"extension/http_client.go:ResolveRegistryToken":                            {spawns: 1, verdict: alias},
 	"jobs/scheduler/native_registry_credential.go:materializeNativeCredential": {spawns: 1, verdict: alias},
-	"extension/http_client.go:ResolveRegistryTokenWithCLI":                     {spawns: 1, verdict: alias},
 
 	// Programs the repository does not control. A fresh checkout's git
 	// configuration and hooks directory are the runner's, so a git verb that
@@ -337,7 +330,6 @@ var spawnSites = map[string]spawnSite{
 		why: "git ls-tree, through gitread.Run"},
 	// Test support.
 	"cli/clitest/clitest.go:GitOutput":                                {spawns: 1, verdict: testSupport},
-	"cli/clitest/clitest.go:Main":                                     {spawns: 1, verdict: testSupport},
 	"cli/clitest/clitest.go:RunGit":                                   {spawns: 1, verdict: testSupport},
 	"cli/clitest/orchestration.go:SettleWorkTree":                     {spawns: 2, verdict: testSupport},
 	"cli/clitest/pnpmworkspace.go:PnpmInstall":                        {spawns: 1, verdict: testSupport},

@@ -60,7 +60,6 @@ func TestMain(m *testing.M) {
 		}
 		os.Exit(serveFake(os.Stdin, os.Stdout, config))
 	}
-	internalextension.ResolveRegistryToken = func(string) (string, string) { return "", "" }
 	// A copy of this race-enabled binary that a test starts, such as a native
 	// runtime, exits without the race runtime's 1 s exit sleep.
 	fixtureproc.QuietRaceExit()
@@ -465,8 +464,8 @@ func TestProviderFailureIsAnError(t *testing.T) {
 
 // The first consumer: registry downloads ask the provider's read credential
 // through AuthorizeRegistryRequest. The bearer goes only to the hosts it
-// names; any other host stays on the host-keyed seam, and a refusal fails the
-// download instead of falling back.
+// names; any other host goes out anonymous, and a refusal fails the download
+// instead of falling back.
 func TestAuthorizeRegistryRequestUsesTheReadCredentialOnlyForItsHosts(t *testing.T) {
 	spectest.Proves(t, "cli/credential-provider", "bearer-only-for-its-hosts", "bearer-reaches-only-its-hosts")
 	var opens, calls atomic.Int32
@@ -474,13 +473,6 @@ func TestAuthorizeRegistryRequestUsesTheReadCredentialOnlyForItsHosts(t *testing
 	t.Cleanup(func() { _ = broker.Close() })
 	restore := broker.InstallRead()
 	t.Cleanup(restore)
-	original := internalextension.ResolveRegistryToken
-	var hostKeyed []string
-	internalextension.ResolveRegistryToken = func(host string) (string, string) {
-		hostKeyed = append(hostKeyed, host)
-		return "host-keyed", ""
-	}
-	t.Cleanup(func() { internalextension.ResolveRegistryToken = original })
 
 	request := func(raw string) *http.Request {
 		req, err := http.NewRequest(http.MethodGet, raw, nil)
@@ -496,11 +488,11 @@ func TestAuthorizeRegistryRequestUsesTheReadCredentialOnlyForItsHosts(t *testing
 		}
 	}
 	outOfScope := request("https://mirror.example.com/putnami/cli/download")
-	if missing, err := internalextension.AuthorizeRegistryRequest(outOfScope); err != nil || missing != "" || outOfScope.Header.Get("Authorization") != "Bearer host-keyed" {
+	if missing, err := internalextension.AuthorizeRegistryRequest(outOfScope); err != nil || missing == "" || outOfScope.Header.Get("Authorization") != "" {
 		t.Fatalf("out of scope: missing=%q err=%v header=%q", missing, err, outOfScope.Header.Get("Authorization"))
 	}
-	if strings.Join(hostKeyed, ",") != "mirror.example.com" || calls.Load() != 1 {
-		t.Fatalf("host-keyed seam asked for %v; provider calls %d", hostKeyed, calls.Load())
+	if calls.Load() != 1 {
+		t.Fatalf("provider calls %d, want 1", calls.Load())
 	}
 
 	refusing := NewBroker([]string{registry.PurposeRead}, inProcess(t, fakeConfig{refuse: "account_suspended"}, &opens))
@@ -513,13 +505,10 @@ func TestAuthorizeRegistryRequestUsesTheReadCredentialOnlyForItsHosts(t *testing
 	if !errors.As(err, &refusal) || refusal.Code != "account_suspended" || missing != "" || refused.Header.Get("Authorization") != "" {
 		t.Fatalf("refusal: missing=%q err=%v header=%q", missing, err, refused.Header.Get("Authorization"))
 	}
-	if strings.Join(hostKeyed, ",") != "mirror.example.com" {
-		t.Fatalf("a refusal fell back to the host-keyed seam: %v", hostKeyed)
-	}
 
 	restore()
 	native := request("https://put.putnami.dev/putnami/cli/download")
-	if _, err := internalextension.AuthorizeRegistryRequest(native); err != nil || native.Header.Get("Authorization") != "Bearer host-keyed" {
+	if _, err := internalextension.AuthorizeRegistryRequest(native); err != nil || native.Header.Get("Authorization") != "" {
 		t.Fatalf("with the provider removed: err=%v header=%q", err, native.Header.Get("Authorization"))
 	}
 }

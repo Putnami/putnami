@@ -181,21 +181,17 @@ func TestConformance_SeamRejectsMalformedBearer(t *testing.T) {
 	}
 }
 
-// TestConformance_PublishProviderCompatibilityCommandRuns keeps the direct
-// compatibility command available without letting it become a manifest marker
-// or planner input. A direct invocation exits 0 and names the credential seam.
-func TestConformance_PublishProviderCompatibilityCommandRuns(t *testing.T) {
-	var out []string
-	if err := RunCommand(regproto.PublishProviderCommandName, IO{
+// TestConformance_PublishProviderCommandIsGone keeps the reserved
+// publish-provider name from coming back as a command: a direct invocation is
+// an unknown command.
+func TestConformance_PublishProviderCommandIsGone(t *testing.T) {
+	err := RunCommand(regproto.PublishProviderCommandName, IO{
 		Env:    hometest.Env(t.TempDir(), nil),
-		Stdout: func(line string) { out = append(out, line) },
+		Stdout: func(line string) { t.Errorf("%s printed %q", regproto.PublishProviderCommandName, line) },
 		Stderr: func(string) {},
 		Now:    fixedNow,
-	}, nil); err != nil {
-		t.Fatalf("%s: %v", regproto.PublishProviderCommandName, err)
+	}, nil)
+	if err == nil || !strings.Contains(err.Error(), "unknown @putnami/cloud command") {
+		t.Fatalf("%s: err = %v, want an unknown command", regproto.PublishProviderCommandName, err)
 	}
-	if len(out) != 1 || strings.TrimSpace(out[0]) == "" {
-		t.Fatalf("%s printed %q, want one non-empty line", regproto.PublishProviderCommandName, out)
-	}
-	assertContains(t, out[0], regproto.SeamSubcommand)
 }

@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -51,12 +52,10 @@ func TestPrepareReadOnlyColdWarmAndNewWorktreePreserveOwnedFiles(t *testing.T) {
 	t.Cleanup(extension.SetHTTPRetryBackoff(0))
 	t.Setenv("PUTNAMI_ARTIFACT_DIR", t.TempDir())
 	credentialCalls := 0
-	originalCredentialResolver := extension.ResolveRegistryToken
-	extension.ResolveRegistryToken = func(string) (string, string) {
+	t.Cleanup(extension.InstallRegistryReadCredential(func(context.Context, *url.URL) (string, bool, error) {
 		credentialCalls++
-		return "must-not-be-used", ""
-	}
-	t.Cleanup(func() { extension.ResolveRegistryToken = originalCredentialResolver })
+		return "must-not-be-used", true, nil
+	}))
 
 	newWorkspace := func() (string, *wsproto.Config, map[string]string) {
 		root := t.TempDir()

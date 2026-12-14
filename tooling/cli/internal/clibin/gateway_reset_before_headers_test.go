@@ -22,9 +22,6 @@ import (
 func TestCLIPinDownloadSurvivesAGatewayResetBeforeHeaders(t *testing.T) {
 	t.Cleanup(extension.SetHTTPRetryBackoff(0))
 	const binary = "the-pinned-cli"
-	previous := extension.ResolveRegistryTokenWithCLI
-	extension.ResolveRegistryTokenWithCLI = func(context.Context, string, string) (string, string) { return "", "" }
-	t.Cleanup(func() { extension.ResolveRegistryTokenWithCLI = previous })
 
 	resetThenServe := func() *recorded.Server {
 		return recorded.NewServer(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -34,14 +31,14 @@ func TestCLIPinDownloadSurvivesAGatewayResetBeforeHeaders(t *testing.T) {
 
 	pinRegistry := resetThenServe()
 	t.Setenv(extension.PutRegistryURLEnv, pinRegistry.URL)
-	sha, err := NewWorkspace(artifactstore.New(t.TempDir()), "", "/selected-cli").Pin(context.Background(), "1.2.3", "linux", "amd64")
+	sha, err := NewWorkspace(artifactstore.New(t.TempDir()), "").Pin(context.Background(), "1.2.3", "linux", "amd64")
 	if err != nil {
 		t.Fatalf("pin after one gateway reset: %v", err)
 	}
 
 	launchRegistry := resetThenServe()
 	t.Setenv(extension.PutRegistryURLEnv, launchRegistry.URL)
-	path, err := NewWorkspace(artifactstore.New(t.TempDir()), "", "/selected-cli").Resolve(context.Background(), entryFor("1.2.3", "linux", "amd64", sha), "linux", "amd64")
+	path, err := NewWorkspace(artifactstore.New(t.TempDir()), "").Resolve(context.Background(), entryFor("1.2.3", "linux", "amd64", sha), "linux", "amd64")
 	if err != nil {
 		t.Fatalf("cold launch after one gateway reset: %v", err)
 	}

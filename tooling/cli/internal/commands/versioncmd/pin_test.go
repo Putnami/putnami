@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -25,14 +26,12 @@ import (
 
 func usePinCredential(t *testing.T) {
 	t.Helper()
-	previous := extension.ResolveRegistryTokenWithCLI
-	extension.ResolveRegistryTokenWithCLI = func(_ context.Context, host, executable string) (string, string) {
-		if host == "" || !filepath.IsAbs(executable) {
-			t.Error("pin must provide the registry host and its selected absolute CLI executable")
+	t.Cleanup(extension.InstallRegistryReadCredential(func(_ context.Context, target *url.URL) (string, bool, error) {
+		if target.Host == "" {
+			t.Error("pin must name the registry host")
 		}
-		return "pkt_pin", ""
-	}
-	t.Cleanup(func() { extension.ResolveRegistryTokenWithCLI = previous })
+		return "pkt_pin", true, nil
+	}))
 }
 
 // buildTarGzArchive builds a gzip+tar archive with compiled/putnami=content and

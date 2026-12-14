@@ -146,9 +146,6 @@ func userScopeTestEnv(t *testing.T) (userRoot, callerDir string) {
 	t.Setenv(extension.PrivatePutRegistryURLEnv, "")
 	t.Cleanup(extension.SetHTTPRetryBackoff(0))
 	t.Setenv("PUTNAMI_ARTIFACT_DIR", filepath.Join(home, "artifacts"))
-	original := extension.ResolveRegistryToken
-	extension.ResolveRegistryToken = func(string) (string, string) { return "", "" }
-	t.Cleanup(func() { extension.ResolveRegistryToken = original })
 
 	callerDir = t.TempDir()
 	writeTestFile(t, filepath.Join(callerDir, "notes.txt"), "caller content\n", 0o644)

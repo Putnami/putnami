@@ -91,7 +91,7 @@ Who implements or consumes each protocol today, and how conformance is verified.
 | `database` | — | ✅ `dbtestenv` test bindings | ✅ `go.putnami.dev/database` binding + test provider | ✅ `@putnami/database` binding + test provider | — |
 | `gomod` | ✅ registry publish provider + gate | — | — | — | — *(proprietary write side)* |
 | `put` | ✅ publication-v1 upload node (`internal/jobs/publication`) | ✅ `putpublish` client | — | — | — *(the Put registry server is a separate repository)* |
-| `registry` | ✅ `credential-provider` client (`internal/credentialprovider`, archive downloads) | ✅ `registrycred` client (Go module, npm, OCI, Docker publishers) | — | — | — *(the `putnami cloud registry-token` producer is a separate repository; no `credential-provider` producer ships yet)* |
+| `registry` | ✅ `credential-provider` client (`internal/credentialprovider`), the only credential of archive downloads | ✅ `registrycred` client (Go module, npm, OCI, Docker publishers and installers, on `registry-token/v1` until they move) | — | — | — *(`@putnami/cloud` in `cloud/extension` produces both `credential-provider` and `putnami cloud registry-token`)* |
 | `oci` | ✅ registry publish gate | ✅ tag-digest + push client | — | — | — |
 | `sitecontent` | — | — | — | — | — *(consumed by the `sites/putnami.dev` content pipeline)* |
 | `diagnostic` | ✅ | ✅ | ✅ | — | ✅ |

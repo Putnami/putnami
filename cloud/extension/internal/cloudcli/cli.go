@@ -379,8 +379,6 @@ func RunCommand(command string, ioctx IO, args []string) (err error) {
 		return distributioncli.ReleaseSet(params, args, workspaceRoot, env, ioctx)
 	case "registry-token":
 		return distributioncli.RegistryToken(params, workspaceRoot, env, ioctx)
-	case "publish-provider":
-		return distributioncli.PublishProvider(params, env, ioctx)
 	case "cache-provider":
 		return deliverycli.CacheProvider(params, args, workspaceRoot, env, ioctx)
 	case "credential-provider":
@@ -399,7 +397,7 @@ func RunCommand(command string, ioctx IO, args []string) (err error) {
 			return err
 		})
 	case "image-layers":
-		return deliverycli.ImageLayers(params, args, workspaceRoot, env, ioctx)
+		return deliverycli.ImageLayers(params, args, workspaceRoot, env, ioctx, providerReadSource(params, workspaceRoot, env, ioctx))
 	case "shell-test":
 		return deliverycli.ShellTest(params, args, workspaceRoot, env, ioctx)
 	case "validate-config-project":

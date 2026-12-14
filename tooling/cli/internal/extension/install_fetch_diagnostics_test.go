@@ -60,12 +60,12 @@ func TestArtifactFetchError_NamesPinPlatformAndAnonymity(t *testing.T) {
 // is a different bug, and a message that always said "anonymous" would send the
 // next reader down the wrong path.
 //
-// The token is stubbed because the clause reads the Authorization header the
+// The credential is served because the clause reads the Authorization header the
 // request actually carried, not the intent to look for one — a machine that
 // holds no credential is anonymous however the caller was configured.
 func TestArtifactFetchError_SaysWhenTheRequestWasCredentialed(t *testing.T) {
 	srv := notFoundRegistry(t)
-	stubRegistryToken(t, "a-token", "")
+	serveReadCredential(t, "a-token")
 	inst := &Installer{WorkspaceRoot: t.TempDir(), ResolverURL: srv.URL, HTTPClient: srv.Client()}
 
 	_, err := inst.ResolveIntegrityForPlatform(
@@ -84,7 +84,7 @@ func TestArtifactFetchError_SaysWhenTheRequestWasCredentialed(t *testing.T) {
 // would point the reader at their account instead of at the pin.
 func TestArtifactFetchError_ReadsAnonymousWhenDiscoveryFindsNoToken(t *testing.T) {
 	srv := notFoundRegistry(t)
-	stubRegistryToken(t, "", "warning: an extension was skipped\nnot signed in")
+	serveReadCredential(t, "")
 	inst := &Installer{WorkspaceRoot: t.TempDir(), ResolverURL: srv.URL, HTTPClient: srv.Client()}
 
 	_, err := inst.ResolveIntegrityForPlatform(
@@ -97,8 +97,8 @@ func TestArtifactFetchError_ReadsAnonymousWhenDiscoveryFindsNoToken(t *testing.T
 		t.Errorf("error = %q, want it to say the request was anonymous", msg)
 	}
 	host := strings.TrimPrefix(srv.URL, "http://")
-	if want := "`putnami cloud registry-token --host " + host + "` provided no credential: not signed in"; !strings.Contains(msg, want) {
-		t.Errorf("error = %q, want it to name the credential command and its reason %q", msg, want)
+	if want := "the credential provider served no credential for " + host; !strings.Contains(msg, want) {
+		t.Errorf("error = %q, want it to say why the request carried no credential %q", msg, want)
 	}
 }
 

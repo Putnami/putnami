@@ -33,7 +33,6 @@ import (
 	"github.com/google/go-containerregistry/pkg/v1/remote"
 	"go.putnami.dev/client"
 	registryproto "go.putnami.dev/protocol/registry"
-	"go.putnami.dev/sdk/extension/registrycred"
 
 	putserverclient "go.putnami.dev/cloud/clients/put-server/go"
 	clicore "go.putnami.dev/cloud/extension/internal/clicore"
@@ -317,7 +316,11 @@ var imageLayerProducers = map[string]imageLayerProducerDef{
 //
 // There is no soft-skip path: every producer runs host-side with no daemon, so
 // a failure here is a real failure everywhere.
-func ImageLayers(params map[string]any, _ []string, workspaceRoot string, _ map[string]string, ioctx clicore.IO) error {
+//
+// read is the credential provider's read source on this machine: a private
+// CLI download carries its bearer when the bearer serves the download's host.
+// A nil read, or one that holds no credential, downloads anonymously.
+func ImageLayers(params map[string]any, _ []string, workspaceRoot string, _ map[string]string, ioctx clicore.IO, read ReadCredentialSource) error {
 	if clicore.Truthy(clicore.Param(params, imageLayersCheckParam)) {
 		return imageLayersVerify(params, workspaceRoot, ioctx)
 	}
@@ -336,6 +339,7 @@ func ImageLayers(params map[string]any, _ []string, workspaceRoot string, _ map[
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	ctx = context.WithValue(ctx, imageLayersReadKey{}, read)
 	defer stop()
 
 	// The lock-pinned linux/amd64 extension set is materialized AT MOST ONCE per
@@ -1660,10 +1664,35 @@ var imageLayersCLIDistFor = func(client *http.Client) imageLayersCLIDist {
 	return putServerDist{client: client}
 }
 
-// imageLayersRegistryToken resolves the native registry's host-only credential
-// through the shared framework seam. Image packaging can consume an immutable
-// private CLI without changing its visibility or inventing a package grant.
-var imageLayersRegistryToken = registrycred.ResolveToken
+// imageLayersReadKey carries the ReadCredentialSource of one ImageLayers call
+// in the context its producers receive.
+type imageLayersReadKey struct{}
+
+// imageLayersRead is the read source ctx carries, or nil.
+func imageLayersRead(ctx context.Context) ReadCredentialSource {
+	read, _ := ctx.Value(imageLayersReadKey{}).(ReadCredentialSource)
+	return read
+}
+
+// imageLayersBearer is the bearer of the credential provider's read
+// credential when it serves target, and "" otherwise. A source that fails
+// leaves the download anonymous, as a public install is: the registry then
+// decides, and a private CLI answers 401.
+func imageLayersBearer(ctx context.Context, target string) string {
+	read := imageLayersRead(ctx)
+	if read == nil {
+		return ""
+	}
+	parsed, err := url.Parse(target)
+	if err != nil {
+		return ""
+	}
+	credential, err := read(ctx)
+	if err != nil || credential == nil || !credential.Serves(parsed) {
+		return ""
+	}
+	return credential.Bearer
+}
 
 // putServerDist downloads the published CLI through put-server's generated
 // client.
@@ -1712,10 +1741,8 @@ func (d putServerDist) Open(ctx context.Context, version string) (io.ReadCloser,
 	if err != nil {
 		return nil, fmt.Errorf("download %s: %w", target, err)
 	}
-	if parsed, err := url.Parse(origin); err == nil {
-		if token, _ := imageLayersRegistryToken(parsed.Host); token != "" {
-			ctx = client.WithForwardedUserToken(ctx, token)
-		}
+	if bearer := imageLayersBearer(ctx, target); bearer != "" {
+		ctx = client.WithForwardedUserToken(ctx, bearer)
 	}
 	channel, goos, arch := version, imageLayersToolGOOS, "x64"
 	answer, err := put.GetDownload(ctx, putserverclient.GetDownloadInput{

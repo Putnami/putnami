@@ -132,10 +132,7 @@ func (a *App) Run(ctx context.Context, args []string) int {
 	wsRoot, _ := workspace.FindRoot(cwd)
 
 	// The reporter selections and tokens leave the environment before any
-	// process can inherit it: the bootstrap provider below, and the host-keyed
-	// credential seam a pinned CLI's download asks on a run without the run
-	// credential, which starts a CLI that loads the workspace's path extensions
-	// (extension.AuthorizeRegistryRequestWithCLI). The relaunch hands the
+	// process can inherit it: the bootstrap provider below above all. The relaunch hands the
 	// captured entries to the pinned CLI alone, which captures them again.
 	ctx = sessionreporter.Capture(ctx)
 

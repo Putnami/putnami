@@ -516,7 +516,7 @@ func TestImageLayersProducesGoToolchainDeterministically(t *testing.T) {
 	run := func() []byte {
 		t.Helper()
 		var out []string
-		if err := ImageLayers(map[string]any{"project": project}, nil, ws, nil, imageLayersIO(&out)); err != nil {
+		if err := imageLayersNoCredential(map[string]any{"project": project}, nil, ws, nil, imageLayersIO(&out)); err != nil {
 			t.Fatalf("cloud image-layers: %v", err)
 		}
 		data, err := os.ReadFile(filepath.Join(project, ".gen", "layers", "go-toolchain.tar"))
@@ -585,7 +585,7 @@ func TestImageLayersGoToolchainVersionFollowsGoWorkToolchain(t *testing.T) {
 	ws := imageLayersWorkspace(t, "go 1.26.1\n\ntoolchain go1.26.4\n")
 	project := imageLayersProject(t, imageLayersGoToolchainManifest)
 	var out []string
-	if err := ImageLayers(map[string]any{"project": project}, nil, ws, nil, imageLayersIO(&out)); err != nil {
+	if err := imageLayersNoCredential(map[string]any{"project": project}, nil, ws, nil, imageLayersIO(&out)); err != nil {
 		t.Fatalf("cloud image-layers: %v", err)
 	}
 	if want := "go1.26.4.linux-amd64.tar.gz"; !slices.Contains(dist.askedFor, want) {
@@ -600,7 +600,7 @@ func TestImageLayersGoToolchainRefusesWithoutAGoWorkVersion(t *testing.T) {
 	installGoDist(t, dist)
 	project := imageLayersProject(t, imageLayersGoToolchainManifest)
 	var out []string
-	err := ImageLayers(map[string]any{"project": project}, nil, imageLayersWorkspace(t, ""), nil, imageLayersIO(&out))
+	err := imageLayersNoCredential(map[string]any{"project": project}, nil, imageLayersWorkspace(t, ""), nil, imageLayersIO(&out))
 	if err == nil || !strings.Contains(err.Error(), "declares no Go version") {
 		t.Fatalf("error = %v, want a refusal naming the missing go.work version", err)
 	}
@@ -622,7 +622,7 @@ func TestImageLayersHardFailsOnChecksumMismatch(t *testing.T) {
 	project := imageLayersProject(t, imageLayersGoToolchainManifest)
 
 	var out []string
-	err := ImageLayers(map[string]any{"project": project}, nil, ws, nil, imageLayersIO(&out))
+	err := imageLayersNoCredential(map[string]any{"project": project}, nil, ws, nil, imageLayersIO(&out))
 	if err == nil {
 		t.Fatal("a checksum mismatch produced a layer")
 	}
@@ -644,7 +644,7 @@ func TestImageLayersHardFailsOnChecksumMismatch(t *testing.T) {
 func TestImageLayersHardFailsOnUnreadablePublishedChecksum(t *testing.T) {
 	dist := &fakeGoDist{payload: goFixtureCalm(t), publish: "sha256:NOTHEX"}
 	installGoDist(t, dist)
-	err := ImageLayers(
+	err := imageLayersNoCredential(
 		map[string]any{"project": imageLayersProject(t, imageLayersGoToolchainManifest)},
 		nil, imageLayersWorkspace(t, "go 1.26.1\n"), nil, imageLayersIO(new([]string)))
 	if err == nil || !strings.Contains(err.Error(), "unreadable checksum") {
@@ -658,7 +658,7 @@ func TestImageLayersHardFailsOnUnreadablePublishedChecksum(t *testing.T) {
 func TestImageLayersSurfacesChecksumLookupFailures(t *testing.T) {
 	dist := &fakeGoDist{payload: goFixtureCalm(t), checksumErr: fmt.Errorf("read the go.dev download index: 503 Service Unavailable")}
 	installGoDist(t, dist)
-	err := ImageLayers(
+	err := imageLayersNoCredential(
 		map[string]any{"project": imageLayersProject(t, imageLayersGoToolchainManifest)},
 		nil, imageLayersWorkspace(t, "go 1.26.1\n"), nil, imageLayersIO(new([]string)))
 	if err == nil || !strings.Contains(err.Error(), "503 Service Unavailable") {
@@ -674,7 +674,7 @@ func TestImageLayersSurfacesChecksumLookupFailures(t *testing.T) {
 func TestImageLayersSurfacesDownloadFailures(t *testing.T) {
 	dist := &fakeGoDist{payload: goFixtureCalm(t), openErr: fmt.Errorf("dial go.dev: connection refused")}
 	installGoDist(t, dist)
-	err := ImageLayers(
+	err := imageLayersNoCredential(
 		map[string]any{"project": imageLayersProject(t, imageLayersGoToolchainManifest)},
 		nil, imageLayersWorkspace(t, "go 1.26.1\n"), nil, imageLayersIO(new([]string)))
 	if err == nil || !strings.Contains(err.Error(), "connection refused") {
@@ -687,7 +687,7 @@ func TestImageLayersSurfacesDownloadFailures(t *testing.T) {
 // TestImageLayersRefusesWithoutAManifest: image-layers.json IS the activation
 // marker, so a bare invocation elsewhere is a caller mistake, not a skip.
 func TestImageLayersRefusesWithoutAManifest(t *testing.T) {
-	err := ImageLayers(map[string]any{"project": t.TempDir()}, nil, t.TempDir(), nil, imageLayersIO(new([]string)))
+	err := imageLayersNoCredential(map[string]any{"project": t.TempDir()}, nil, t.TempDir(), nil, imageLayersIO(new([]string)))
 	if err == nil {
 		t.Fatal("a project without image-layers.json was accepted")
 	}
@@ -718,7 +718,7 @@ func TestImageLayersManifestValidation(t *testing.T) {
 			dist := &fakeGoDist{payload: goFixtureCalm(t)}
 			installGoDist(t, dist)
 			project := imageLayersProject(t, tc.manifest)
-			err := ImageLayers(map[string]any{"project": project}, nil, imageLayersWorkspace(t, "go 1.26.1\n"), nil, imageLayersIO(new([]string)))
+			err := imageLayersNoCredential(map[string]any{"project": project}, nil, imageLayersWorkspace(t, "go 1.26.1\n"), nil, imageLayersIO(new([]string)))
 			if err == nil || !strings.Contains(err.Error(), tc.wants) {
 				t.Fatalf("error = %v, want one naming %q", err, tc.wants)
 			}
@@ -741,7 +741,7 @@ func TestImageLayersWritesOnlyInsideTheProject(t *testing.T) {
 	ws := imageLayersWorkspace(t, "go 1.26.1\n")
 	project := imageLayersProject(t, imageLayersGoToolchainManifest)
 	var out []string
-	if err := ImageLayers(map[string]any{"project": project}, nil, ws, nil, imageLayersIO(&out)); err != nil {
+	if err := imageLayersNoCredential(map[string]any{"project": project}, nil, ws, nil, imageLayersIO(&out)); err != nil {
 		t.Fatalf("cloud image-layers: %v", err)
 	}
 	entries, err := os.ReadDir(ws)
@@ -1126,7 +1126,7 @@ func TestImageLayersProducesToolBinaries(t *testing.T) {
 	project := imageLayersProject(t, imageLayersToolManifest)
 
 	var out []string
-	if err := ImageLayers(map[string]any{"project": project}, nil, ws, nil, imageLayersIO(&out)); err != nil {
+	if err := imageLayersNoCredential(map[string]any{"project": project}, nil, ws, nil, imageLayersIO(&out)); err != nil {
 		t.Fatalf("cloud image-layers: %v", err)
 	}
 
@@ -1256,7 +1256,7 @@ func TestImageLayersGoToolBuildIsHermetic(t *testing.T) {
 	ws := imageLayersToolWorkspace(t)
 	imageLayersLock(t, ws, "1.2.3", map[string]string{"linux/amd64": sha256Hex([]byte("x"))})
 	project := imageLayersProject(t, `{"layers":[`+imageLayersCraneLayer+`]}`)
-	if err := ImageLayers(map[string]any{"project": project}, nil, ws, nil, imageLayersIO(new([]string))); err != nil {
+	if err := imageLayersNoCredential(map[string]any{"project": project}, nil, ws, nil, imageLayersIO(new([]string))); err != nil {
 		t.Fatalf("cloud image-layers: %v", err)
 	}
 	if len(build.argv) != 1 {
@@ -1388,7 +1388,7 @@ func TestImageLayersGoToolRefusesAWrongToolchainBuild(t *testing.T) {
 	installGoBuild(t, build)
 	ws := imageLayersToolWorkspace(t)
 	project := imageLayersProject(t, `{"layers":[`+imageLayersCraneLayer+`]}`)
-	err := ImageLayers(map[string]any{"project": project}, nil, ws, nil, imageLayersIO(new([]string)))
+	err := imageLayersNoCredential(map[string]any{"project": project}, nil, ws, nil, imageLayersIO(new([]string)))
 	if err == nil || !strings.Contains(err.Error(), "go1.25.7") || !strings.Contains(err.Error(), "panics") {
 		t.Fatalf("error = %v, want a refusal naming the wrong toolchain", err)
 	}
@@ -1404,7 +1404,7 @@ func TestImageLayersGoToolRefusesAWrongToolchainBuild(t *testing.T) {
 // reading as "nothing to do".
 func TestImageLayersGoToolSurfacesBuildFailures(t *testing.T) {
 	installGoBuild(t, &fakeGoBuild{buildErr: fmt.Errorf("exit status 1")})
-	err := ImageLayers(map[string]any{"project": imageLayersProject(t, `{"layers":[`+imageLayersCraneLayer+`]}`)},
+	err := imageLayersNoCredential(map[string]any{"project": imageLayersProject(t, `{"layers":[`+imageLayersCraneLayer+`]}`)},
 		nil, imageLayersToolWorkspace(t), nil, imageLayersIO(new([]string)))
 	if err == nil || !strings.Contains(err.Error(), "exit status 1") {
 		t.Fatalf("error = %v, want the build failure surfaced", err)
@@ -1415,7 +1415,7 @@ func TestImageLayersGoToolSurfacesBuildFailures(t *testing.T) {
 // not evidence, so it cannot be treated as a pass.
 func TestImageLayersGoToolRefusesANonGoArtifact(t *testing.T) {
 	installGoBuild(t, &fakeGoBuild{infoErr: fmt.Errorf("not a Go executable")})
-	err := ImageLayers(map[string]any{"project": imageLayersProject(t, `{"layers":[`+imageLayersCraneLayer+`]}`)},
+	err := imageLayersNoCredential(map[string]any{"project": imageLayersProject(t, `{"layers":[`+imageLayersCraneLayer+`]}`)},
 		nil, imageLayersToolWorkspace(t), nil, imageLayersIO(new([]string)))
 	if err == nil || !strings.Contains(err.Error(), "not a Go executable") {
 		t.Fatalf("error = %v, want the unreadable build info surfaced", err)
@@ -1429,7 +1429,7 @@ func TestImageLayersGoToolRefusesWithoutADerivedPin(t *testing.T) {
 	build := &fakeGoBuild{}
 	installGoBuild(t, build)
 	ws := imageLayersWorkspace(t, "go 1.26.1\n") // no .putnami extension tree
-	err := ImageLayers(map[string]any{"project": imageLayersProject(t, `{"layers":[`+imageLayersStaticcheckLayer+`]}`)},
+	err := imageLayersNoCredential(map[string]any{"project": imageLayersProject(t, `{"layers":[`+imageLayersStaticcheckLayer+`]}`)},
 		nil, ws, nil, imageLayersIO(new([]string)))
 	if err == nil || !strings.Contains(err.Error(), "declares no \"staticcheck\" version") {
 		t.Fatalf("error = %v, want a refusal naming the missing derived pin", err)
@@ -1446,7 +1446,7 @@ func TestImageLayersGoToolRefusesWithoutAGoWorkVersion(t *testing.T) {
 	installGoBuild(t, build)
 	ws := imageLayersWorkspace(t, "")
 	imageLayersToolVersions(t, ws, map[string]string{"staticcheck": "v0.7.0"})
-	err := ImageLayers(map[string]any{"project": imageLayersProject(t, `{"layers":[`+imageLayersStaticcheckLayer+`]}`)},
+	err := imageLayersNoCredential(map[string]any{"project": imageLayersProject(t, `{"layers":[`+imageLayersStaticcheckLayer+`]}`)},
 		nil, ws, nil, imageLayersIO(new([]string)))
 	if err == nil || !strings.Contains(err.Error(), "declares no Go version") {
 		t.Fatalf("error = %v, want a refusal naming the missing go.work version", err)
@@ -1479,7 +1479,7 @@ func TestImageLayersRestoresDerivedToolsFromOneMaterialization(t *testing.T) {
 	project := imageLayersProject(t,
 		`{"layers":[`+imageLayersGolangciLayer+`,`+imageLayersStaticcheckLayer+`,`+imageLayersWarmLayer+`]}`)
 
-	if err := ImageLayers(map[string]any{"project": project}, nil, ws, nil, imageLayersIO(new([]string))); err != nil {
+	if err := imageLayersNoCredential(map[string]any{"project": project}, nil, ws, nil, imageLayersIO(new([]string))); err != nil {
 		t.Fatalf("cloud image-layers: %v", err)
 	}
 	if len(build.argv) != 0 {
@@ -1569,7 +1569,7 @@ func TestImageLayersRestoredGoToolRejects(t *testing.T) {
 			tree[warmGoDigest]["compiled/tools/staticcheck"] = tc.body
 			installWarmRun(t, &fakeWarmInstall{tree: tree})
 			project := imageLayersProject(t, `{"layers":[`+imageLayersStaticcheckLayer+`]}`)
-			err := ImageLayers(map[string]any{"project": project}, nil, ws, nil, imageLayersIO(new([]string)))
+			err := imageLayersNoCredential(map[string]any{"project": project}, nil, ws, nil, imageLayersIO(new([]string)))
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("error = %v, want a refusal containing %q", err, tc.want)
 			}
@@ -1600,7 +1600,7 @@ func TestImageLayersRestoredGoToolAcceptsAnotherPatchToolchain(t *testing.T) {
 		fakeToolBinary("go1.26.4", "honnef.co/go/tools", "v0.7.0", "honnef.co/go/tools/cmd/staticcheck")
 	installWarmRun(t, &fakeWarmInstall{tree: tree})
 	project := imageLayersProject(t, `{"layers":[`+imageLayersStaticcheckLayer+`]}`)
-	if err := ImageLayers(map[string]any{"project": project}, nil, ws, nil, imageLayersIO(new([]string))); err != nil {
+	if err := imageLayersNoCredential(map[string]any{"project": project}, nil, ws, nil, imageLayersIO(new([]string))); err != nil {
 		t.Fatalf("cloud image-layers: %v", err)
 	}
 	if record := imageLayersReadRecord(t, project, "staticcheck"); record.Source.Toolchain != "go1.26.4" {
@@ -1619,7 +1619,7 @@ func TestImageLayersRestoredGoToolRefusesAnArtifactWithoutTheTool(t *testing.T) 
 	tree := warmFixtureStore()
 	delete(tree[warmGoDigest], "compiled/tools/staticcheck")
 	installWarmRun(t, &fakeWarmInstall{tree: tree})
-	err := ImageLayers(map[string]any{"project": imageLayersProject(t, `{"layers":[`+imageLayersStaticcheckLayer+`]}`)},
+	err := imageLayersNoCredential(map[string]any{"project": imageLayersProject(t, `{"layers":[`+imageLayersStaticcheckLayer+`]}`)},
 		nil, ws, nil, imageLayersIO(new([]string)))
 	if err == nil || !strings.Contains(err.Error(), "compiled/tools/staticcheck") {
 		t.Fatalf("error = %v, want a refusal naming the missing artifact entry", err)
@@ -1636,7 +1636,7 @@ func TestImageLayersRestoredGoToolSurfacesMaterializationFailures(t *testing.T) 
 	installGoBuild(t, &fakeGoBuild{})
 	ws := imageLayersToolWorkspaceBase(t)
 	installWarmRun(t, &fakeWarmInstall{installErr: fmt.Errorf("exit status 1: resolve @putnami/go: connection refused")})
-	err := ImageLayers(map[string]any{"project": imageLayersProject(t, `{"layers":[`+imageLayersStaticcheckLayer+`]}`)},
+	err := imageLayersNoCredential(map[string]any{"project": imageLayersProject(t, `{"layers":[`+imageLayersStaticcheckLayer+`]}`)},
 		nil, ws, nil, imageLayersIO(new([]string)))
 	if err == nil || !strings.Contains(err.Error(), "connection refused") {
 		t.Fatalf("error = %v, want the materialization failure surfaced", err)
@@ -1697,7 +1697,7 @@ func TestImageLayersCLIRefusesWithoutALockIntegrity(t *testing.T) {
 			installCLIDist(t, dist)
 			ws := imageLayersToolWorkspace(t)
 			tc.lock(t, ws)
-			err := ImageLayers(map[string]any{"project": imageLayersProject(t, `{"layers":[`+imageLayersCLILayer+`]}`)},
+			err := imageLayersNoCredential(map[string]any{"project": imageLayersProject(t, `{"layers":[`+imageLayersCLILayer+`]}`)},
 				nil, ws, nil, imageLayersIO(new([]string)))
 			if err == nil || !strings.Contains(err.Error(), tc.wants) {
 				t.Fatalf("error = %v, want a refusal naming %q", err, tc.wants)
@@ -1718,7 +1718,7 @@ func TestImageLayersCLIHardFailsOnIntegrityMismatch(t *testing.T) {
 	installCLIDist(t, dist)
 	ws := imageLayersToolWorkspace(t)
 	project := imageLayersProject(t, `{"layers":[`+imageLayersCLILayer+`]}`)
-	err := ImageLayers(map[string]any{"project": project}, nil, ws, nil, imageLayersIO(new([]string)))
+	err := imageLayersNoCredential(map[string]any{"project": project}, nil, ws, nil, imageLayersIO(new([]string)))
 	if err == nil {
 		t.Fatal("an integrity mismatch produced a layer")
 	}
@@ -1735,7 +1735,7 @@ func TestImageLayersCLIHardFailsOnIntegrityMismatch(t *testing.T) {
 // TestImageLayersCLISurfacesDownloadFailures keeps a transport failure loud.
 func TestImageLayersCLISurfacesDownloadFailures(t *testing.T) {
 	installCLIDist(t, &fakeCLIDist{openErr: fmt.Errorf("dial put.putnami.dev: connection refused")})
-	err := ImageLayers(map[string]any{"project": imageLayersProject(t, `{"layers":[`+imageLayersCLILayer+`]}`)},
+	err := imageLayersNoCredential(map[string]any{"project": imageLayersProject(t, `{"layers":[`+imageLayersCLILayer+`]}`)},
 		nil, imageLayersToolWorkspace(t), nil, imageLayersIO(new([]string)))
 	if err == nil || !strings.Contains(err.Error(), "connection refused") {
 		t.Fatalf("error = %v, want the transport failure surfaced", err)
@@ -1746,7 +1746,6 @@ func TestImageLayersCLISurfacesDownloadFailures(t *testing.T) {
 // against a local server: the exact query the endpoint needs (channel + the
 // endpoint's own `x64` arch vocabulary), and the streaming path.
 func TestPutServerDistDownloadsThePinnedCLI(t *testing.T) {
-	useImageLayersRegistryToken(t, "")
 	var requested string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		requested = r.Method + " " + r.URL.RequestURI()
@@ -1787,7 +1786,6 @@ func TestPutServerDistDownloadsThePinnedCLI(t *testing.T) {
 // Dockerfile catches this with `--version`; the producer catches it here,
 // before the integrity comparison it would also fail.
 func TestPutServerDistOpenSurfacesStatus(t *testing.T) {
-	useImageLayersRegistryToken(t, "")
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNotFound)
 	}))
@@ -1806,7 +1804,6 @@ func TestPutServerDistOpenSurfacesStatus(t *testing.T) {
 // TestPutServerDistOpenRefusesAnAnswerWithoutMediaType: a 200 the client
 // cannot type is not a CLI either, and the failure names the download.
 func TestPutServerDistOpenRefusesAnAnswerWithoutMediaType(t *testing.T) {
-	useImageLayersRegistryToken(t, "")
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header()["Content-Type"] = nil
 		_, _ = w.Write([]byte("cli-bytes"))
@@ -1892,7 +1889,7 @@ func TestImageLayersToolManifestValidation(t *testing.T) {
 			build := &fakeGoBuild{}
 			installGoBuild(t, build)
 			project := imageLayersProject(t, `{"layers":[`+tc.layer+`]}`)
-			err := ImageLayers(map[string]any{"project": project}, nil, imageLayersToolWorkspace(t), nil, imageLayersIO(new([]string)))
+			err := imageLayersNoCredential(map[string]any{"project": project}, nil, imageLayersToolWorkspace(t), nil, imageLayersIO(new([]string)))
 			if err == nil || !strings.Contains(err.Error(), tc.wants) {
 				t.Fatalf("error = %v, want one naming %q", err, tc.wants)
 			}
@@ -1924,7 +1921,7 @@ func TestImageLayersGoToolDoubleBuildIsByteEqual(t *testing.T) {
 		t.Helper()
 		project := imageLayersProject(t, `{"layers":[`+imageLayersCraneLayer+`]}`)
 		var out []string
-		if err := ImageLayers(map[string]any{"project": project}, nil, workspaceRoot, nil, imageLayersIO(&out)); err != nil {
+		if err := imageLayersNoCredential(map[string]any{"project": project}, nil, workspaceRoot, nil, imageLayersIO(&out)); err != nil {
 			t.Fatalf("cloud image-layers: %v", err)
 		}
 		data, err := os.ReadFile(filepath.Join(project, ".gen", "layers", "bin", "crane"))
@@ -2114,7 +2111,7 @@ func TestImageLayersExtractsOfficialImageBinaries(t *testing.T) {
 	project := imageLayersProject(t, imageLayersOCIManifest)
 
 	var out []string
-	if err := ImageLayers(map[string]any{"project": project}, nil, imageLayersOCIWorkspace(t), nil, imageLayersIO(&out)); err != nil {
+	if err := imageLayersNoCredential(map[string]any{"project": project}, nil, imageLayersOCIWorkspace(t), nil, imageLayersIO(&out)); err != nil {
 		t.Fatalf("cloud image-layers: %v", err)
 	}
 
@@ -2240,7 +2237,7 @@ func TestImageLayersOCIHardFailsOnDigestMismatch(t *testing.T) {
 	installOCISource(t, source)
 	project := imageLayersProject(t, `{"layers":[`+imageLayersUVLayer+`]}`)
 
-	err := ImageLayers(map[string]any{"project": project}, nil, imageLayersOCIWorkspace(t), nil, imageLayersIO(new([]string)))
+	err := imageLayersNoCredential(map[string]any{"project": project}, nil, imageLayersOCIWorkspace(t), nil, imageLayersIO(new([]string)))
 	if err == nil || !strings.Contains(err.Error(), "digest mismatch") {
 		t.Fatalf("error = %v, want a digest mismatch", err)
 	}
@@ -2262,7 +2259,7 @@ func TestImageLayersOCIHardFailsOnAMissingPath(t *testing.T) {
 	installOCISource(t, source)
 	project := imageLayersProject(t, `{"layers":[`+imageLayersBunLayer+`]}`)
 
-	err := ImageLayers(map[string]any{"project": project}, nil, imageLayersOCIWorkspace(t), nil, imageLayersIO(new([]string)))
+	err := imageLayersNoCredential(map[string]any{"project": project}, nil, imageLayersOCIWorkspace(t), nil, imageLayersIO(new([]string)))
 	if err == nil || !strings.Contains(err.Error(), "no layer carries /usr/local/bin/bun") {
 		t.Fatalf("error = %v, want one naming the missing path", err)
 	}
@@ -2291,7 +2288,7 @@ func TestImageLayersOCIHardFailsOnAWhiteout(t *testing.T) {
 			installOCISource(t, source)
 			project := imageLayersProject(t, `{"layers":[`+imageLayersBunLayer+`]}`)
 
-			err := ImageLayers(map[string]any{"project": project}, nil, imageLayersOCIWorkspace(t), nil, imageLayersIO(new([]string)))
+			err := imageLayersNoCredential(map[string]any{"project": project}, nil, imageLayersOCIWorkspace(t), nil, imageLayersIO(new([]string)))
 			if err == nil || !strings.Contains(err.Error(), "deletes /usr/local/bin/bun") {
 				t.Fatalf("error = %v, want one naming the deletion", err)
 			}
@@ -2309,7 +2306,7 @@ func TestImageLayersOCIRefusesANonRegularEntry(t *testing.T) {
 	installOCISource(t, &fakeOCISource{images: map[string]imageLayersOCIImage{imageLayersBunRef: image}})
 	project := imageLayersProject(t, `{"layers":[`+imageLayersBunLayer+`]}`)
 
-	err := ImageLayers(map[string]any{"project": project}, nil, imageLayersOCIWorkspace(t), nil, imageLayersIO(new([]string)))
+	err := imageLayersNoCredential(map[string]any{"project": project}, nil, imageLayersOCIWorkspace(t), nil, imageLayersIO(new([]string)))
 	if err == nil || !strings.Contains(err.Error(), "not a regular file") {
 		t.Fatalf("error = %v, want one refusing the non-regular entry", err)
 	}
@@ -2328,7 +2325,7 @@ func TestImageLayersOCIDoubleRunIsByteEqual(t *testing.T) {
 	run := func() (map[string][]byte, map[string]imageLayerRecord) {
 		t.Helper()
 		project := imageLayersProject(t, imageLayersOCIManifest)
-		if err := ImageLayers(map[string]any{"project": project}, nil, ws, nil, imageLayersIO(new([]string))); err != nil {
+		if err := imageLayersNoCredential(map[string]any{"project": project}, nil, ws, nil, imageLayersIO(new([]string))); err != nil {
 			t.Fatalf("cloud image-layers: %v", err)
 		}
 		files := map[string][]byte{}
@@ -2365,7 +2362,7 @@ func TestImageLayersOCIRefusesWithoutADerivedPin(t *testing.T) {
 	project := imageLayersProject(t, `{"layers":[`+imageLayersBunLayer+`]}`)
 
 	// A workspace with no package.json at all: absence, not drift.
-	err := ImageLayers(map[string]any{"project": project}, nil, imageLayersWorkspace(t, "go 1.26.1\n"), nil, imageLayersIO(new([]string)))
+	err := imageLayersNoCredential(map[string]any{"project": project}, nil, imageLayersWorkspace(t, "go 1.26.1\n"), nil, imageLayersIO(new([]string)))
 	if err == nil || !strings.Contains(err.Error(), "declares no BUN_VERSION") {
 		t.Fatalf("error = %v, want one naming the missing derivation", err)
 	}
@@ -2387,7 +2384,7 @@ func TestImageLayersOCIRefusesAnUnreadableDerivedPin(t *testing.T) {
 		`"image":"node","tag":"{version}-slim","pin":"NODE_VERSION","source":"/usr/local/bin/node"}`
 	project := imageLayersProject(t, `{"layers":[`+node+`]}`)
 
-	err := ImageLayers(map[string]any{"project": project}, nil, ws, nil, imageLayersIO(new([]string)))
+	err := imageLayersNoCredential(map[string]any{"project": project}, nil, ws, nil, imageLayersIO(new([]string)))
 	if err == nil || !strings.Contains(err.Error(), "declares no NODE_VERSION") {
 		t.Fatalf("error = %v, want one naming the missing derivation", err)
 	}
@@ -2401,7 +2398,7 @@ func TestImageLayersOCIRefusesAnUnreadableDerivedPin(t *testing.T) {
 func TestImageLayersOCISurfacesResolveFailures(t *testing.T) {
 	installOCISource(t, &fakeOCISource{err: errors.New("registry unreachable")})
 	project := imageLayersProject(t, `{"layers":[`+imageLayersBunLayer+`]}`)
-	err := ImageLayers(map[string]any{"project": project}, nil, imageLayersOCIWorkspace(t), nil, imageLayersIO(new([]string)))
+	err := imageLayersNoCredential(map[string]any{"project": project}, nil, imageLayersOCIWorkspace(t), nil, imageLayersIO(new([]string)))
 	if err == nil || !strings.Contains(err.Error(), "registry unreachable") {
 		t.Fatalf("error = %v, want the transport failure", err)
 	}
@@ -2471,7 +2468,7 @@ func TestImageLayersOCIManifestValidation(t *testing.T) {
 			source := imageLayersOCIFixtures(t)
 			installOCISource(t, source)
 			project := imageLayersProject(t, tc.manifest)
-			err := ImageLayers(map[string]any{"project": project}, nil, imageLayersOCIWorkspace(t), nil, imageLayersIO(new([]string)))
+			err := imageLayersNoCredential(map[string]any{"project": project}, nil, imageLayersOCIWorkspace(t), nil, imageLayersIO(new([]string)))
 			if err == nil || !strings.Contains(err.Error(), tc.wants) {
 				t.Fatalf("error = %v, want one naming %q", err, tc.wants)
 			}
@@ -2729,7 +2726,7 @@ const imageLayersWarmManifestJSON = `{"layers":[` + imageLayersWarmLayer + `]}`
 func imageLayersWarmProduce(t *testing.T, ws, project string) error {
 	t.Helper()
 	var out []string
-	return ImageLayers(map[string]any{"project": project}, nil, ws, nil, imageLayersIO(&out))
+	return imageLayersNoCredential(map[string]any{"project": project}, nil, ws, nil, imageLayersIO(&out))
 }
 
 // TestImageLayersWarmSetIsTheLockSet: the warm layer carries
@@ -3327,7 +3324,7 @@ func TestImageLayersWarmAgainstTheRealCLI(t *testing.T) {
 		t.Helper()
 		project := imageLayersProject(t, imageLayersWarmManifestJSON)
 		var out []string
-		if err := ImageLayers(map[string]any{"project": project}, nil, workspaceRoot, nil, imageLayersIO(&out)); err != nil {
+		if err := imageLayersNoCredential(map[string]any{"project": project}, nil, workspaceRoot, nil, imageLayersIO(&out)); err != nil {
 			t.Fatalf("cloud image-layers: %v", err)
 		}
 		return imageLayersReadRecord(t, project, "putnami-warm")
@@ -3364,7 +3361,7 @@ func TestImageLayersProducesADirectoryLayer(t *testing.T) {
 		var out []string
 		// No workspace source is read and no network is touched: an empty
 		// workspace root is enough to produce this layer.
-		if err := ImageLayers(map[string]any{"project": project}, nil, t.TempDir(), nil, imageLayersIO(&out)); err != nil {
+		if err := imageLayersNoCredential(map[string]any{"project": project}, nil, t.TempDir(), nil, imageLayersIO(&out)); err != nil {
 			t.Fatalf("cloud image-layers: %v", err)
 		}
 		data, err := os.ReadFile(filepath.Join(project, ".gen", "layers", "workspace.tar"))
@@ -3426,7 +3423,7 @@ func TestImageLayersProducesADirectoryLayer(t *testing.T) {
 // something this image should inherit.
 func TestImageLayersDirsCreatesEveryAncestor(t *testing.T) {
 	project := imageLayersProject(t, `{"layers":[{"name":"cache","producer":"dirs","path":"/var/cache/putnami"}]}`)
-	if err := ImageLayers(map[string]any{"project": project}, nil, t.TempDir(), nil, imageLayersIO(new([]string))); err != nil {
+	if err := imageLayersNoCredential(map[string]any{"project": project}, nil, t.TempDir(), nil, imageLayersIO(new([]string))); err != nil {
 		t.Fatalf("cloud image-layers: %v", err)
 	}
 	data, err := os.ReadFile(filepath.Join(project, ".gen", "layers", "cache.tar"))
@@ -3468,7 +3465,7 @@ func TestImageLayersDirsManifestValidation(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			project := imageLayersProject(t,
 				`{"layers":[{"name":"workspace","producer":"dirs","path":"`+tc.path+`"`+tc.extra+`}]}`)
-			err := ImageLayers(map[string]any{"project": project}, nil, t.TempDir(), nil, imageLayersIO(new([]string)))
+			err := imageLayersNoCredential(map[string]any{"project": project}, nil, t.TempDir(), nil, imageLayersIO(new([]string)))
 			if err == nil || !strings.Contains(err.Error(), tc.wants) {
 				t.Fatalf("error = %v, want one naming %q", err, tc.wants)
 			}

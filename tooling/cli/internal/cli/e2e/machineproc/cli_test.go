@@ -4,7 +4,6 @@ import (
 	"context"
 
 	"go.putnami.dev/tooling/cli/internal/cli"
-	"go.putnami.dev/tooling/cli/internal/extension"
 )
 
 // cliArg makes the test binary the CLI, in a process of its own: it runs the
@@ -20,7 +19,6 @@ var testRoles = map[string]func(args []string) int{cliArg: runCLI}
 // code.
 func runCLI(args []string) int {
 	// No run starts the host's CLI to resolve a registry credential.
-	extension.ResolveRegistryToken = func(string) (string, string) { return "", "" }
 	app, err := cli.NewApp()
 	if err != nil {
 		return cli.ExitError
