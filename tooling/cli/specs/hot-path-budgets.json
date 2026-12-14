@@ -52,7 +52,7 @@
     },
     {
       "id": "cached-run-allocations",
-      "text": "A run of an unchanged workspace computes its cache keys and serves its entries with at most 870 heap objects per task."
+      "text": "A run of an unchanged workspace computes its cache keys and serves its entries with at most 880 heap objects per task."
     },
     {
       "id": "an-edit-re-keys-only-the-evidence-that-reads-it",

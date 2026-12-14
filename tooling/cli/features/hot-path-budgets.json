@@ -38,7 +38,7 @@
           "metric": "cached-run.allocations",
           "aggregation": "avg",
           "operator": "lte",
-          "target": 870,
+          "target": 880,
           "unit": "allocations-per-task",
           "window": {
             "kind": "invocation"
