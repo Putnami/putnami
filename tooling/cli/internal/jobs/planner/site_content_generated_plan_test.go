@@ -9,14 +9,15 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extensionproto "go.putnami.dev/protocol/extension"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/repotest"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // A site project may declare a site-content section that the real
@@ -76,10 +77,10 @@ var siteContentGeneratedFixtures = []siteContentFixture{
 // siteContentPlan is a planned fixture: the workspace, the site project, the
 // real Cloud extension and every extension the run loads.
 type siteContentPlan struct {
-	ws         *workspace.Workspace
-	site       *workspace.Project
-	cloud      *extension.ExtensionDescription
-	extensions []*extension.ExtensionDescription
+	ws         *workspacemodel.Workspace
+	site       *workspacemodel.Project
+	cloud      *extensionmodel.ExtensionDescription
+	extensions []*extensionmodel.ExtensionDescription
 }
 
 // siteContentWorkspace writes a Git work tree with the site project of
@@ -91,7 +92,7 @@ type siteContentPlan struct {
 func siteContentWorkspace(t *testing.T, fixture siteContentFixture) siteContentPlan {
 	t.Helper()
 	cloud := loadShippedExtension(t, "cloud/extension", "@putnami/cloud")
-	extensions := []*extension.ExtensionDescription{cloud}
+	extensions := []*extensionmodel.ExtensionDescription{cloud}
 
 	isolateTreeKeyedGit(t)
 	root, err := filepath.EvalSymlinks(t.TempDir())
@@ -145,20 +146,20 @@ func siteContentWorkspace(t *testing.T, fixture siteContentFixture) siteContentP
 	}
 	writeProjectFile(t, root, "tools/gen", "main.go", "package main\n")
 
-	site := &workspace.Project{
+	site := &workspacemodel.Project{
 		ID: "/" + siteContentProjectPath, Name: siteContentProjectPath, Path: siteContentProjectPath,
 		Publish: document.Publish, Extensions: document.Extensions, Config: &document,
 		// The Cloud workspace probe announces the members under its own name.
 		Metadata: map[string]json.RawMessage{cloud.Name: json.RawMessage(`{"releaseSet":{"ecosystems":[` + strings.Join(members, ",") + `]}}`)},
 	}
-	ws := workspace.NewWorkspace(root, &wsproto.Config{Name: "putnami"}, []*workspace.Project{site})
-	ws.Graph = workspace.BuildGraph(ws.Projects)
+	ws := workspacemodel.NewWorkspace(root, &wsproto.Config{Name: "putnami"}, []*workspacemodel.Project{site})
+	ws.Graph = workspacemodel.BuildGraph(ws.Projects)
 	return siteContentPlan{ws: ws, site: site, cloud: cloud, extensions: extensions}
 }
 
 func planSiteContent(t *testing.T, fixture siteContentPlan, command string) map[string]*jobmodel.ScheduledJob {
 	t.Helper()
-	planned, err := Plan(fixture.ws, []string{command}, []*workspace.Project{fixture.site}, fixture.extensions, nil, nil, nil, nil)
+	planned, err := Plan(fixture.ws, []string{command}, []*workspacemodel.Project{fixture.site}, fixture.extensions, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("plan %s: %v", command, err)
 	}
@@ -171,7 +172,7 @@ func planSiteContent(t *testing.T, fixture siteContentPlan, command string) map[
 
 // siteContentKeys computes the key of every cacheable job of planned with a
 // fresh cache manager, so no memoized file hash hides a content change.
-func siteContentKeys(t *testing.T, ws *workspace.Workspace, planned []*jobmodel.ScheduledJob) map[string]string {
+func siteContentKeys(t *testing.T, ws *workspacemodel.Workspace, planned []*jobmodel.ScheduledJob) map[string]string {
 	t.Helper()
 	cache := store.NewCacheManager(store.NewLocalStore(t.TempDir()))
 	cache.SetInputResolver(noListedFiles{})
@@ -271,7 +272,7 @@ func TestTheStepsThatReadAGeneratedSiteContentSectionWaitForItsGenerateStep(t *t
 	// The release-set member's package command is package, not build, though
 	// build now carries injectPublishChannels: no build step is the package
 	// step cloud-site-content.
-	if command := extension.MemberPackageCommand([]*extension.ExtensionDescription{cloud}, cloud.Name, cloud.Name, "publish", "cloud-site-content"); command != "package" {
+	if command := extension.MemberPackageCommand([]*extensionmodel.ExtensionDescription{cloud}, cloud.Name, cloud.Name, "publish", "cloud-site-content"); command != "package" {
 		t.Fatalf("the site-content member's package command = %q, want package", command)
 	}
 }
@@ -327,17 +328,17 @@ func TestBuildPlansNoCloudJobForAProjectThatUsesNoCloudFeature(t *testing.T) {
 	writeProjectFile(t, root, "services/api", "go.mod", "module example.test/api\n\ngo 1.26\n")
 	writeProjectFile(t, root, "services/api", "main.go", "package main\n\nfunc main() {}\n")
 	writeProjectFile(t, root, "notes", "putnami.json", "{\"name\": \"notes\"}\n")
-	goProject := &workspace.Project{
+	goProject := &workspacemodel.Project{
 		ID: "/services/api", Name: "services/api", Path: "services/api", Publish: []string{"go"}, Extensions: []string{goExtension.Name},
 		Config: &wsproto.ProjectConfig{Name: "services/api", Publish: []string{"go"}, Extensions: []string{goExtension.Name}},
 	}
-	plain := &workspace.Project{ID: "/notes", Name: "notes", Path: "notes", Config: &wsproto.ProjectConfig{Name: "notes"}}
-	ws := workspace.NewWorkspace(root, &wsproto.Config{Name: "putnami"}, []*workspace.Project{goProject, plain})
-	ws.Graph = workspace.BuildGraph(ws.Projects)
+	plain := &workspacemodel.Project{ID: "/notes", Name: "notes", Path: "notes", Config: &wsproto.ProjectConfig{Name: "notes"}}
+	ws := workspacemodel.NewWorkspace(root, &wsproto.Config{Name: "putnami"}, []*workspacemodel.Project{goProject, plain})
+	ws.Graph = workspacemodel.BuildGraph(ws.Projects)
 
-	for _, project := range []*workspace.Project{goProject, plain} {
+	for _, project := range []*workspacemodel.Project{goProject, plain} {
 		t.Run(project.Name, func(t *testing.T) {
-			planned, err := Plan(ws, []string{"build"}, []*workspace.Project{project}, []*extension.ExtensionDescription{cloud, goExtension}, nil, nil, nil, nil)
+			planned, err := Plan(ws, []string{"build"}, []*workspacemodel.Project{project}, []*extensionmodel.ExtensionDescription{cloud, goExtension}, nil, nil, nil, nil)
 			if err != nil {
 				t.Fatalf("plan build: %v", err)
 			}
@@ -405,7 +406,7 @@ func assertSiteContentFingerprintFollowsTheGeneratorInputs(t *testing.T, shape s
 	ws := fixture.ws
 	planned := slices.Collect(maps.Values(planSiteContent(t, fixture, "package")))
 	memberKey := siteContentMemberKey
-	members := map[string]*workspace.Project{memberKey: fixture.site}
+	members := map[string]*workspacemodel.Project{memberKey: fixture.site}
 	registry := putEcosystemProfiles(t)
 	fingerprint := func() string {
 		t.Helper()

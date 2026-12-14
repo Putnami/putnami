@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
 	"go.putnami.dev/cli/model/workspace"
 	distribution "go.putnami.dev/protocol/distribution"
@@ -89,13 +90,13 @@ func (run *ReleaseSetRun) attachPublication(planned []*jobmodel.ScheduledJob) ([
 		Project:   releaseSetInternalProject,
 		Extension: releaseSetInternalExtension,
 		DependsOn: run.openDependencies(planner.SchedulableJobs(planned)),
-		JobDef: &extension.JobDefinition{
+		JobDef: &extensionmodel.JobDefinition{
 			ExtensionName: releaseSetInternalExtension.Name,
 			Name:          "publish~open",
 			CommandName:   "publish",
 			StepID:        "open",
 			Kind:          "release-set",
-			Traits:        extension.CommandTraits{SideEffects: extension.SideEffectsCloud},
+			Traits:        extensionmodel.CommandTraits{SideEffects: extensionmodel.SideEffectsCloud},
 		},
 	}
 	if open.Key() != publicationOpenKey {
@@ -116,13 +117,13 @@ func (run *ReleaseSetRun) attachPublication(planned []*jobmodel.ScheduledJob) ([
 			Project:   publish.Project,
 			Extension: releaseSetInternalExtension,
 			DependsOn: jobmodel.DedupeSorted([]string{open.Key(), publishKey}),
-			JobDef: &extension.JobDefinition{
+			JobDef: &extensionmodel.JobDefinition{
 				ExtensionName: releaseSetInternalExtension.Name,
 				Name:          publish.PlanName() + "~" + publicationUploadStep,
 				CommandName:   "publish",
 				StepID:        publicationUploadStep,
 				Kind:          "release-set",
-				Traits:        extension.CommandTraits{SideEffects: extension.SideEffectsRegistry},
+				Traits:        extensionmodel.CommandTraits{SideEffects: extensionmodel.SideEffectsRegistry},
 			},
 		}
 		if _, collides := byKey[upload.Key()]; collides {
@@ -194,7 +195,7 @@ func (run *ReleaseSetRun) openDependencies(planned []*jobmodel.ScheduledJob) []s
 			return false
 		}
 		visiting[key] = true
-		result := scheduler.HasExternalEffects(job)
+		result := jobmodel.HasExternalEffects(job)
 		for _, dependency := range job.DependsOn {
 			if result {
 				break

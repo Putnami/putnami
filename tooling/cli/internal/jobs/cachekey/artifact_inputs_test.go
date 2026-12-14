@@ -7,11 +7,11 @@ import (
 	"path/filepath"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 const emitKey = "/proj:test~emit"
@@ -193,24 +193,24 @@ func TestArtifactDigest_ADirectoryIsItsSortedTree(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys", "the-same-artifact-bytes-keep-the-consumer-key")
 	a := ArtifactFile{Path: "a.js", Mode: 0o644, Digest: "sha256:aa"}
 	b := ArtifactFile{Path: "lib/b.js", Mode: 0o644, Digest: "sha256:bb"}
-	tree := ArtifactDigest(extension.OutputKindDirectory, []ArtifactFile{a, b})
-	if got := ArtifactDigest(extension.OutputKindDirectory, []ArtifactFile{b, a}); got != tree {
+	tree := ArtifactDigest(extensionmodel.OutputKindDirectory, []ArtifactFile{a, b})
+	if got := ArtifactDigest(extensionmodel.OutputKindDirectory, []ArtifactFile{b, a}); got != tree {
 		t.Errorf("the listing order moved the digest: %s -> %s", tree, got)
 	}
 	executable := b
 	executable.Mode = 0o755
-	if ArtifactDigest(extension.OutputKindDirectory, []ArtifactFile{a, executable}) == tree {
+	if ArtifactDigest(extensionmodel.OutputKindDirectory, []ArtifactFile{a, executable}) == tree {
 		t.Error("a mode change kept the digest")
 	}
 	edited := b
 	edited.Digest = "sha256:cc"
-	if ArtifactDigest(extension.OutputKindDirectory, []ArtifactFile{a, edited}) == tree {
+	if ArtifactDigest(extensionmodel.OutputKindDirectory, []ArtifactFile{a, edited}) == tree {
 		t.Error("a content change kept the digest")
 	}
-	if got := ArtifactDigest(extension.OutputKindDirectory, nil); got != ArtifactEmptyDigest {
+	if got := ArtifactDigest(extensionmodel.OutputKindDirectory, nil); got != ArtifactEmptyDigest {
 		t.Errorf("an empty directory = %s, want %s", got, ArtifactEmptyDigest)
 	}
-	if ArtifactDigest(extension.OutputKindFile, []ArtifactFile{a}) == ArtifactDigest(extension.OutputKindFile, []ArtifactFile{edited}) {
+	if ArtifactDigest(extensionmodel.OutputKindFile, []ArtifactFile{a}) == ArtifactDigest(extensionmodel.OutputKindFile, []ArtifactFile{edited}) {
 		t.Error("two files of different bytes share a digest")
 	}
 }
@@ -219,18 +219,18 @@ func TestArtifactDigest_ADirectoryIsItsSortedTree(t *testing.T) {
 // binds as an artifact.
 func emitProducer() *jobmodel.ScheduledJob {
 	return &jobmodel.ScheduledJob{
-		Project: &workspace.Project{ID: "/proj", Name: "proj", Path: "proj"},
-		Extension: &extension.ExtensionDescription{Name: "@test/ext", Tasks: map[string]extension.TaskDefinition{
+		Project: &workspacemodel.Project{ID: "/proj", Name: "proj", Path: "proj"},
+		Extension: &extensionmodel.ExtensionDescription{Name: "@test/ext", Tasks: map[string]extensionmodel.TaskDefinition{
 			"emit": {
 				Kind: "command", Command: "emit",
-				Outputs: map[string]extension.TaskOutputPort{"manifest": {}},
-				Declares: &extension.TaskDeclaration{Outputs: map[string]extension.DeclaredOutput{
-					"manifest": {Kind: extension.OutputKindFile, Root: extension.OutputRootProject, Path: "out/manifest.json"},
+				Outputs: map[string]extensionmodel.TaskOutputPort{"manifest": {}},
+				Declares: &extensionmodel.TaskDeclaration{Outputs: map[string]extensionmodel.DeclaredOutput{
+					"manifest": {Kind: extensionmodel.OutputKindFile, Root: extensionmodel.OutputRootProject, Path: "out/manifest.json"},
 				}},
 			},
 		}},
-		JobDef:          &extension.JobDefinition{Name: "test~emit", ExtensionName: "@test/ext", Cache: true},
-		Step:            &extension.PipelineStep{ID: "emit", Task: "emit"},
+		JobDef:          &extensionmodel.JobDefinition{Name: "test~emit", ExtensionName: "@test/ext", Cache: true},
+		Step:            &extensionmodel.PipelineStep{ID: "emit", Task: "emit"},
 		ArtifactOutputs: []string{"manifest"},
 	}
 }
@@ -287,7 +287,7 @@ func TestArtifactInput_APrecomputedKeyFoldsTheDigestALocalEntryRecorded(t *testi
 	if len(cold) != 2 {
 		t.Fatalf("keys = %v, want the two job keys alone", cold)
 	}
-	spec := store.DeclaredEntryOutput{ID: "manifest", Kind: extension.OutputKindFile, Root: extension.OutputRootProject, Path: "out/manifest.json"}
+	spec := store.DeclaredEntryOutput{ID: "manifest", Kind: extensionmodel.OutputKindFile, Root: extensionmodel.OutputRootProject, Path: "out/manifest.json"}
 	producerEntry := ingestArtifactEntry(t, cache, cold[emitKey], []store.DeclaredEntryOutput{spec},
 		map[string]string{"project/out/manifest.json": `{"files":1}`})
 	digest, ok := ArtifactDigestFromEntry(producerEntry, "manifest")
@@ -328,7 +328,7 @@ func TestArtifactDigest_TheBuildStampIsNoPartOfIt(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys", "the-same-artifact-bytes-keep-the-consumer-key")
 	ws := makeExecutorTestWorkspace(t)
 	cache := store.NewCacheManager(store.NewLocalStore(filepath.Join(ws.Root, ".putnami", "store")))
-	gen := store.DeclaredEntryOutput{ID: "gen", Kind: extension.OutputKindDirectory, Root: extension.OutputRootProject, Path: ".gen"}
+	gen := store.DeclaredEntryOutput{ID: "gen", Kind: extensionmodel.OutputKindDirectory, Root: extensionmodel.OutputRootProject, Path: ".gen"}
 	digestOf := func(key, stamp string) string {
 		t.Helper()
 		entry := ingestArtifactEntry(t, cache, key, []store.DeclaredEntryOutput{gen}, map[string]string{
@@ -345,13 +345,13 @@ func TestArtifactDigest_TheBuildStampIsNoPartOfIt(t *testing.T) {
 	if first != second {
 		t.Fatalf("two stamps moved the digest: %s -> %s", first, second)
 	}
-	want := ArtifactDigest(extension.OutputKindDirectory, []ArtifactFile{{Path: "client.ts", Mode: 0o644, Digest: "sha256:" + sha256Hex("export const a = 1\n")}})
+	want := ArtifactDigest(extensionmodel.OutputKindDirectory, []ArtifactFile{{Path: "client.ts", Mode: 0o644, Digest: "sha256:" + sha256Hex("export const a = 1\n")}})
 	if first != want {
 		t.Fatalf("digest %s, want the digest of client.ts alone %s", first, want)
 	}
-	if !IsArtifactVersionStamp(extension.OutputRootProject, extension.OutputKindFile, ".gen/version.json", "") ||
-		IsArtifactVersionStamp(extension.OutputRootWorkspace, extension.OutputKindFile, ".gen/version.json", "") ||
-		IsArtifactVersionStamp(extension.OutputRootProject, extension.OutputKindDirectory, "out", "version.json") {
+	if !IsArtifactVersionStamp(extensionmodel.OutputRootProject, extensionmodel.OutputKindFile, ".gen/version.json", "") ||
+		IsArtifactVersionStamp(extensionmodel.OutputRootWorkspace, extensionmodel.OutputKindFile, ".gen/version.json", "") ||
+		IsArtifactVersionStamp(extensionmodel.OutputRootProject, extensionmodel.OutputKindDirectory, "out", "version.json") {
 		t.Fatal("IsArtifactVersionStamp names a file other than the project's build stamp")
 	}
 }

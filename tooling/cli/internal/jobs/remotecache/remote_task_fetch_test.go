@@ -15,11 +15,11 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
 	cache "go.putnami.dev/protocol/cache"
 	"go.putnami.dev/protocol/features/spectest"
 	"go.putnami.dev/tooling/cli/internal/cacheprovider"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/store"
 )
 
@@ -33,16 +33,16 @@ const fetchTestReport = `{"protocolVersion":1,"observations":[]}`
 // the executor hands it to the store's ingest.
 var fetchTestOutput = store.DeclaredEntryOutput{
 	ID:   "report",
-	Kind: extension.OutputKindFile,
-	Root: extension.OutputRootCommandOutput,
+	Kind: extensionmodel.OutputKindFile,
+	Root: extensionmodel.OutputRootCommandOutput,
 	Path: "report.json",
 }
 
 // fetchTestJob is a task that declares fetchTestOutput.
 func fetchTestJob() *jobmodel.ScheduledJob {
-	return declaredJob("test~test", "test", &extension.TaskDeclaration{
-		Outputs: map[string]extension.DeclaredOutput{
-			fetchTestOutput.ID: fileDeclaration(extension.OutputRootCommandOutput, fetchTestOutput.Path, false),
+	return declaredJob("test~test", "test", &extensionmodel.TaskDeclaration{
+		Outputs: map[string]extensionmodel.DeclaredOutput{
+			fetchTestOutput.ID: fileDeclaration(extensionmodel.OutputRootCommandOutput, fetchTestOutput.Path, false),
 		},
 	})
 }

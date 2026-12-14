@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"go.putnami.dev/tooling/cli/internal/extension"
+	extensionmodel "go.putnami.dev/cli/model/extension"
 )
 
 // The extensions one synchronization digests replace the same module: one
@@ -23,7 +23,7 @@ func TestOneReadingOfAReplacedModuleDigestsEveryExtensionThatReplacesIt(t *testi
 	second.Name = "other"
 
 	reading := WithRuntimeTreeReading(context.Background())
-	for _, ext := range []*extension.ExtensionDescription{first, second} {
+	for _, ext := range []*extensionmodel.ExtensionDescription{first, second} {
 		fresh, err := ExtensionRuntimeDigest(ext)
 		if err != nil {
 			t.Fatal(err)

@@ -10,9 +10,9 @@ import (
 	"slices"
 	"sync"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/artifactstore"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
 	"go.putnami.dev/tooling/cli/internal/store"
 )
@@ -64,7 +64,7 @@ type records struct {
 // newRecords returns the records of the workspace at root, kept under
 // storeRoot, the artifact store root, under the probe digest probeDigest
 // returns.
-func newRecords(storeRoot, root string, byName map[string]*extension.ExtensionDescription, probeDigest func() string) *records {
+func newRecords(storeRoot, root string, byName map[string]*extensionmodel.ExtensionDescription, probeDigest func() string) *records {
 	if storeRoot == "" {
 		return nil
 	}
@@ -96,7 +96,7 @@ func newRecords(storeRoot, root string, byName map[string]*extension.ExtensionDe
 // workspace snapshot keys a probe answer on
 // (scheduler.ExtensionImplementationIdentity). It is "" for an extension with
 // none of them, such as a local extension that prepares no runtime.
-func implementationIdentity(root string, artifacts *artifactstore.Store, ext *extension.ExtensionDescription) string {
+func implementationIdentity(root string, artifacts *artifactstore.Store, ext *extensionmodel.ExtensionDescription) string {
 	if ext == nil {
 		return ""
 	}

@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
@@ -153,16 +155,16 @@ func TestSchedulerRecordsOpeningSessionEventsAfterTheOpeningEvent(t *testing.T) 
 		Output: "jsonl", Command: "build", Out: &live, Err: &live,
 	}), session, false)
 	recorder, ok := renderer.(interface {
-		RecordSessionEvent(scheduler.SessionRecord)
+		RecordSessionEvent(jobmodel.SessionRecord)
 	})
 	if !ok {
 		t.Fatalf("renderer %T does not record session events", renderer)
 	}
-	opening := []scheduler.SessionRecord{
+	opening := []jobmodel.SessionRecord{
 		{Type: workspace.ImpactTraceRecordType, Data: workspace.ImpactTraceRecord{Baseline: "origin/main"}.EventData()},
 		{Type: "second:record"},
 	}
-	ws := &workspace.Workspace{Name: "opening-records", Root: root, Graph: workspace.BuildGraph(nil)}
+	ws := &workspacemodel.Workspace{Name: "opening-records", Root: root, Graph: workspacemodel.BuildGraph(nil)}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	scheduler.RunPlan(ctx, scheduler.RunRequest{

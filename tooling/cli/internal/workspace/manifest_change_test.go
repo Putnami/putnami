@@ -8,8 +8,9 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/extension"
 )
 
 const fixtureManifestPath = "go/extension/putnami.extension.json"
@@ -94,19 +95,19 @@ func selectManifestWorkspace(t *testing.T, root string) ImpactedSelection {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var manifest extension.Manifest
+	var manifest extensionmodel.Manifest
 	if err := json.Unmarshal(data, &manifest); err != nil {
 		t.Fatal(err)
 	}
-	description := extension.Resolve(&manifest, filepath.Join(root, "go", "extension"))
+	description := extensionmodel.Resolve(&manifest, filepath.Join(root, "go", "extension"))
 	description.RelPath = "go/extension"
-	ws := NewWorkspace(root, nil, []*Project{
+	ws := workspacemodel.NewWorkspace(root, nil, []*workspacemodel.Project{
 		{ID: "/go/extension", Name: "@fixture/go", Path: "go/extension", Dependencies: []string{"sdk"}, Extensions: []string{"/go/extension"}},
 		{ID: "/tooling/sdk", Name: "sdk", Path: "tooling/sdk"},
 		{ID: "/apps/svc", Name: "svc", Path: "apps/svc", Extensions: []string{"/go/extension"}},
 		{ID: "/apps/web", Name: "web", Path: "apps/web", Extensions: []string{"/go/extension"}},
 	})
-	index := NewTaskIndex(ws, []*extension.ExtensionDescription{description}, nil)
+	index := NewTaskIndex(ws, []*extensionmodel.ExtensionDescription{description}, nil)
 	selection, err := ImpactedSelectionWithOptions(ws, "main", ImpactedSelectionOptions{Tasks: index})
 	if err != nil {
 		t.Fatalf("ImpactedSelectionWithOptions: %v", err)
@@ -249,7 +250,7 @@ func TestImpactedSelection_AManifestRewrittenWithTheSameValuesMovesNothing(t *te
 	selection := selectManifestWorkspace(t, root)
 
 	for _, consumer := range []string{"/apps/svc", "/apps/web"} {
-		if slices.ContainsFunc(selection.Projects, func(p *Project) bool { return p.ID == consumer }) {
+		if slices.ContainsFunc(selection.Projects, func(p *workspacemodel.Project) bool { return p.ID == consumer }) {
 			t.Errorf("selected %s for a manifest whose values did not change", consumer)
 		}
 	}

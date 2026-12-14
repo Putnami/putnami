@@ -3,11 +3,13 @@ package scheduler
 import (
 	"strings"
 	"testing"
+
+	jobmodel "go.putnami.dev/cli/model/jobs"
 )
 
 // claimingJob is a planned task that declares it consumes `units` of `resource`
 // per execution — the manifest's `resources: {name: units}` after resolution.
-func claimingJob(id, jobName, resource string, units int) *ScheduledJob {
+func claimingJob(id, jobName, resource string, units int) *jobmodel.ScheduledJob {
 	job := statJob(id, jobName)
 	job.JobDef.Resources = map[string]int{resource: units}
 	return job
@@ -109,7 +111,7 @@ func TestResourceClaimReleasesExactlyOnce(t *testing.T) {
 	if !ok {
 		t.Fatal("reservation was not acquired")
 	}
-	completed := jobGroupDone{jobs: []jobDone{{result: &JobResult{Status: "failed"}}}, reservation: reservation}
+	completed := jobGroupDone{jobs: []jobDone{{result: &jobmodel.JobResult{Status: "failed"}}}, reservation: reservation}
 	scheduler.releaseGroupResources(completed)
 	scheduler.releaseGroupResources(completed)
 
@@ -151,11 +153,11 @@ func TestGroupResourceClaimsSumsMembers(t *testing.T) {
 	b := claimingJob("/b", "test", "db-connections", 30)
 	c := statJob("/c", "lint")
 
-	claims := groupResourceClaims([]*ScheduledJob{a, b, c})
+	claims := groupResourceClaims([]*jobmodel.ScheduledJob{a, b, c})
 	if claims["db-connections"] != 260 {
 		t.Fatalf("group claim = %d, want summed 260", claims["db-connections"])
 	}
-	if claims := groupResourceClaims([]*ScheduledJob{c}); len(claims) != 0 {
+	if claims := groupResourceClaims([]*jobmodel.ScheduledJob{c}); len(claims) != 0 {
 		t.Fatalf("a group of non-claimants produced claims: %v", claims)
 	}
 }
@@ -169,7 +171,7 @@ func TestGroupResourceRequestCarriesClaims(t *testing.T) {
 		resources:         newResourcePool(8, 0, map[string]int{"db-connections": 400}),
 		resourcePlanByJob: map[string]scheduledResourcePlan{job.Key(): {ceiling: 2, chargeMilli: 2 * milliCPU}},
 	}
-	if got := scheduler.groupResourceRequest([]*ScheduledJob{job}).claims["db-connections"]; got != 230 {
+	if got := scheduler.groupResourceRequest([]*jobmodel.ScheduledJob{job}).claims["db-connections"]; got != 230 {
 		t.Fatalf("group request claim = %d, want 230", got)
 	}
 }
@@ -189,7 +191,7 @@ func TestCoordinatorAdmissionWaitsForResourceBudget(t *testing.T) {
 		t.Fatal("failed to arrange a held budget")
 	}
 
-	pending := []*ScheduledJob{job}
+	pending := []*jobmodel.ScheduledJob{job}
 	group, rest, admitted := scheduler.takeAdmissiblePendingGroup(pending, false)
 	if admitted {
 		t.Fatalf("claiming task was dispatched over an exhausted budget: %+v", group.jobs)
@@ -220,7 +222,7 @@ func TestBatchFormationStopsAtTheResourceBudget(t *testing.T) {
 	// One scheduler, three budget states: only the pool's budgets change between
 	// them, and takePendingGroup reads nothing else about the run.
 	scheduler := newScheduler(ws, planned, nil, SchedulerConfig{}, &mockRenderer{}, nil)
-	groupUnder := func(budget map[string]int) ([]*ScheduledJob, []*ScheduledJob) {
+	groupUnder := func(budget map[string]int) ([]*jobmodel.ScheduledJob, []*jobmodel.ScheduledJob) {
 		scheduler.resources = newResourcePool(8, 0, budget)
 		group, rest := scheduler.takePendingGroup(planned)
 		return group.jobs, rest
@@ -251,7 +253,7 @@ func TestBatchFormationStopsAtTheResourceBudget(t *testing.T) {
 func TestValidateResourceBudgetsRefusesImpossibleClaim(t *testing.T) {
 	t.Parallel()
 	job := claimingJob("/app", "test", "db-connections", 230)
-	err := ValidateResourceBudgets([]*ScheduledJob{job}, map[string]int{"db-connections": 200})
+	err := ValidateResourceBudgets([]*jobmodel.ScheduledJob{job}, map[string]int{"db-connections": 200})
 	if err == nil {
 		t.Fatal("a claim larger than the whole budget was accepted at plan time")
 	}
@@ -270,7 +272,7 @@ func TestValidateResourceBudgetsAcceptsServableAndUndeclaredClaims(t *testing.T)
 	fits := claimingJob("/app", "test", "db-connections", 230)
 	other := claimingJob("/tool", "test", "gpu", 8)
 	plain := statJob("/lint", "lint")
-	planned := []*ScheduledJob{fits, other, plain}
+	planned := []*jobmodel.ScheduledJob{fits, other, plain}
 
 	if err := ValidateResourceBudgets(planned, map[string]int{"db-connections": 400}); err != nil {
 		t.Fatalf("servable plan refused: %v", err)
@@ -287,7 +289,7 @@ func TestValidateResourceBudgetsReportsEveryOffender(t *testing.T) {
 	t.Parallel()
 	first := claimingJob("/app", "test", "db-connections", 230)
 	second := claimingJob("/api", "test", "db-connections", 300)
-	err := ValidateResourceBudgets([]*ScheduledJob{first, second}, map[string]int{"db-connections": 100})
+	err := ValidateResourceBudgets([]*jobmodel.ScheduledJob{first, second}, map[string]int{"db-connections": 100})
 	if err == nil {
 		t.Fatal("impossible claims were accepted")
 	}

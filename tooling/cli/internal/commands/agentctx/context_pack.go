@@ -42,6 +42,7 @@ import (
 	"sort"
 	"strings"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	agentcontext "go.putnami.dev/protocol/agentcontext"
 	capabilities "go.putnami.dev/protocol/capabilities"
 	protocolcli "go.putnami.dev/protocol/cli"
@@ -114,7 +115,7 @@ type contextSafetyViolation struct {
 // manifest), independently of the flags placed on the document, so a future bug
 // that references a sensitive path without flagging it makes the gate fail closed
 // rather than silently leaking a reference.
-func buildDocument(ws *workspace.Workspace, p *workspace.Project, languages workspace.ProjectLanguages, revision, cliVersion string) (*agentcontext.Document, agentcontext.PublishSafetyOptions, error) {
+func buildDocument(ws *workspacemodel.Workspace, p *workspacemodel.Project, languages workspace.ProjectLanguages, revision, cliVersion string) (*agentcontext.Document, agentcontext.PublishSafetyOptions, error) {
 	projDir := filepath.Join(ws.Root, p.Path)
 	sensitive := map[string]bool{}
 
@@ -175,7 +176,7 @@ func buildDocument(ws *workspace.Workspace, p *workspace.Project, languages work
 // mapping the project's declared dependency NAMES to ids; dependent ids come
 // straight from the dependency graph, which is keyed by and returns project ids.
 // Both id lists are deduped and sorted for determinism.
-func buildIdentity(ws *workspace.Workspace, p *workspace.Project, languages workspace.ProjectLanguages) agentcontext.Identity {
+func buildIdentity(ws *workspacemodel.Workspace, p *workspacemodel.Project, languages workspace.ProjectLanguages) agentcontext.Identity {
 	return agentcontext.Identity{
 		ID:           p.ID,
 		Name:         p.Name,
@@ -192,7 +193,7 @@ func buildIdentity(ws *workspace.Workspace, p *workspace.Project, languages work
 // project ids, skipping references that do not resolve to a workspace project,
 // deduping, and sorting. It handles both the name-valued Project.Dependencies
 // and the id-valued dependency-graph output through one path.
-func resolveIDs(ws *workspace.Workspace, refs []string) []string {
+func resolveIDs(ws *workspacemodel.Workspace, refs []string) []string {
 	seen := make(map[string]bool, len(refs))
 	var ids []string
 	for _, ref := range refs {
@@ -209,7 +210,7 @@ func resolveIDs(ws *workspace.Workspace, refs []string) []string {
 
 // resolveRefID resolves a single project reference (a name, or an already-"/"-
 // prefixed id) to its canonical id.
-func resolveRefID(ws *workspace.Workspace, ref string) (string, bool) {
+func resolveRefID(ws *workspacemodel.Workspace, ref string) (string, bool) {
 	if p := ws.ProjectByName(ref); p != nil {
 		return p.ID, true
 	}
@@ -226,7 +227,7 @@ func resolveRefID(ws *workspace.Workspace, ref string) (string, bool) {
 // applicationMainRoot); the first conventional describe entrypoint that exists
 // on disk contributes a describeEntrypoint root. Roots whose file is absent are
 // omitted.
-func buildCompositionRoots(ws *workspace.Workspace, p *workspace.Project, projDir string) []agentcontext.CompositionRoot {
+func buildCompositionRoots(ws *workspacemodel.Workspace, p *workspacemodel.Project, projDir string) []agentcontext.CompositionRoot {
 	var roots []agentcontext.CompositionRoot
 	if p.Type == "" || p.Type == "application" {
 		if rel, prov := applicationMainRoot(ws, p, projDir); rel != "" {
@@ -262,7 +263,7 @@ func buildCompositionRoots(ws *workspace.Workspace, p *workspace.Project, projDi
 // application's composition root is not silently absent. The `package main`
 // check keeps a Go library that happens to have a main.go from being misreported
 // as an app.
-func applicationMainRoot(ws *workspace.Workspace, p *workspace.Project, projDir string) (rel, provenance string) {
+func applicationMainRoot(ws *workspacemodel.Workspace, p *workspacemodel.Project, projDir string) (rel, provenance string) {
 	declared := ""
 	if p.Config != nil {
 		declared = p.Config.Main
@@ -396,7 +397,7 @@ const representativeSourceCap = 25
 // sorted by path, every range carrying a bytes/4 token estimate. The final order
 // is (reason-rank, path) via sortSourceRanges, so a later author override
 // (why=override) has a defined slot too.
-func buildRepresentativeSources(ws *workspace.Workspace, projDir string, p *workspace.Project) ([]agentcontext.SourceRange, error) {
+func buildRepresentativeSources(ws *workspacemodel.Workspace, projDir string, p *workspacemodel.Project) ([]agentcontext.SourceRange, error) {
 	wsRoot := ws.Root
 	var sources []agentcontext.SourceRange
 	added := map[string]bool{}
@@ -438,7 +439,7 @@ func buildRepresentativeSources(ws *workspace.Workspace, projDir string, p *work
 // (the manifest is still referenced by digest in doc.Capabilities); evidence
 // selection is a convenience, not a security boundary, so it never fails the
 // build over a manifest that only affects which ranges we surface.
-func capabilityEvidenceSources(wsRoot, projDir string, p *workspace.Project, added map[string]bool) ([]agentcontext.SourceRange, error) {
+func capabilityEvidenceSources(wsRoot, projDir string, p *workspacemodel.Project, added map[string]bool) ([]agentcontext.SourceRange, error) {
 	data, err := os.ReadFile(filepath.Join(projDir, filepath.FromSlash(capabilities.CommittedPath)))
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -491,7 +492,7 @@ func capabilityEvidenceSources(wsRoot, projDir string, p *workspace.Project, add
 // resolvable; a package root is resolvable only when it names this project
 // package. Dependency package locations are deliberately skipped rather than
 // guessed from machine-global caches.
-func manifestSourcePaths(document *capabilities.ManifestDocument, project *workspace.Project) []string {
+func manifestSourcePaths(document *capabilities.ManifestDocument, project *workspacemodel.Project) []string {
 	if document.V1 != nil {
 		var out []string
 		for _, provenance := range manifestProvenances(document.V1) {
@@ -805,7 +806,7 @@ func sortDocRefs(docs []agentcontext.DocRef) {
 // Overrides are strictly narrow: they add/remove representative sources and docs
 // and force-flag paths sensitive. Sensitive marking runs last, so a path an
 // author both adds and flags is redacted on the entry it just added.
-func applyContextOverrides(doc *agentcontext.Document, projDir string, p *workspace.Project, sensitive map[string]bool) error {
+func applyContextOverrides(doc *agentcontext.Document, projDir string, p *workspacemodel.Project, sensitive map[string]bool) error {
 	abs := filepath.Join(projDir, filepath.FromSlash(agentcontext.OverridesPath))
 	data, err := os.ReadFile(abs)
 	if err != nil {
@@ -961,7 +962,7 @@ func contextDocumentError(label, what string, diags []diag.Diagnostic) error {
 // buildPackedDocument builds one project's document and runs it through the
 // gates its canonical serialization applies. A gate failure returns an exit-2
 // classified error — no unsafe or invalid document is ever returned.
-func buildPackedDocument(ws *workspace.Workspace, p *workspace.Project, languages workspace.ProjectLanguages, revision, cliVersion string) (*agentcontext.Document, error) {
+func buildPackedDocument(ws *workspacemodel.Workspace, p *workspacemodel.Project, languages workspace.ProjectLanguages, revision, cliVersion string) (*agentcontext.Document, error) {
 	doc, opts, err := buildDocument(ws, p, languages, revision, cliVersion)
 	if err != nil {
 		return nil, err
@@ -976,7 +977,7 @@ func buildPackedDocument(ws *workspace.Workspace, p *workspace.Project, language
 // project, in memory. It writes nothing. Every build runs the fail-closed
 // publish-safety gate; an unsafe document aborts the run (exit 2) and no
 // document is returned.
-func contextPack(ws *workspace.Workspace, projects []*workspace.Project, languages workspace.ProjectLanguages, revision, cliVersion string) (contextPackReport, error) {
+func contextPack(ws *workspacemodel.Workspace, projects []*workspacemodel.Project, languages workspace.ProjectLanguages, revision, cliVersion string) (contextPackReport, error) {
 	report := contextPackReport{
 		Documents:  make([]*agentcontext.Document, 0, len(projects)),
 		References: []projectReferences{},
@@ -1072,7 +1073,7 @@ func ContextPackCommandWith(wsRoot string, args []string, outputFormat, cliVersi
 // synchronization; a project that was never claimed, whatever files it holds,
 // has no language. An index that cannot be read already produced a load
 // warning and counts as holding no claim.
-func declaredProjectLanguages(ws *workspace.Workspace) (workspace.ProjectLanguages, error) {
+func declaredProjectLanguages(ws *workspacemodel.Workspace) (workspace.ProjectLanguages, error) {
 	extensions, err := extension.DiscoverExtensions(ws.Root, ws.Config, ws.ProjectPaths())
 	if err != nil {
 		return nil, fmt.Errorf("resolve the workspace extensions: %w", err)
@@ -1096,13 +1097,13 @@ func declaredProjectLanguages(ws *workspace.Workspace) (workspace.ProjectLanguag
 // order); with --project, only the resolved project is. A --project flag with a
 // missing value is a usage error (not the flag-absent "all projects" default),
 // so `context pack --project` never silently packs everything.
-func selectContextProjects(ws *workspace.Workspace, args []string) ([]*workspace.Project, error) {
+func selectContextProjects(ws *workspacemodel.Workspace, args []string) ([]*workspacemodel.Project, error) {
 	selector, err := shared.ParseProjectFlag(args)
 	if err != nil {
 		return nil, err
 	}
 	if selector == "" {
-		projects := append([]*workspace.Project(nil), ws.Projects...)
+		projects := append([]*workspacemodel.Project(nil), ws.Projects...)
 		sort.Slice(projects, func(i, j int) bool { return projects[i].ID < projects[j].ID })
 		return projects, nil
 	}
@@ -1110,7 +1111,7 @@ func selectContextProjects(ws *workspace.Workspace, args []string) ([]*workspace
 	if proj == nil {
 		return nil, cmderr.NotFoundf("project not found: %s", selector)
 	}
-	return []*workspace.Project{proj}, nil
+	return []*workspacemodel.Project{proj}, nil
 }
 
 // resolveWorkspaceRevision returns the workspace revision recorded in provenance:

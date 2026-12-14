@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	protocolcli "go.putnami.dev/protocol/cli"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
@@ -175,7 +176,7 @@ func TestBareCacheListsItsSubcommandsAndTouchesNoStore(t *testing.T) {
 
 			cacheStore := store.NewLocalStore(storeRoot)
 			staging := t.TempDir()
-			kept := store.DeclaredEntryOutput{ID: "kept", Kind: extension.OutputKindFile, Root: extension.OutputRootProject, Path: "kept.bin"}
+			kept := store.DeclaredEntryOutput{ID: "kept", Kind: extensionmodel.OutputKindFile, Root: extensionmodel.OutputRootProject, Path: "kept.bin"}
 			keptPath := store.TaskStagingPath(staging, kept)
 			if err := os.MkdirAll(filepath.Dir(keptPath), 0o755); err != nil {
 				t.Fatal(err)

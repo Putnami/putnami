@@ -3,6 +3,7 @@ package scheduler
 import (
 	"testing"
 
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	"go.putnami.dev/protocol/features/spectest"
 	"go.putnami.dev/tooling/cli/internal/store"
 )
@@ -26,10 +27,10 @@ func TestALocalHitNamesTheEntryItsEventsCameFrom(t *testing.T) {
 	}
 
 	hit := f.runDeclaredLookup(t, job, hash)
-	if hit == nil || hit.Reuse != ReuseLocalCache {
+	if hit == nil || hit.Reuse != jobmodel.ReuseLocalCache {
 		t.Fatalf("result = %+v, want a local hit", hit)
 	}
-	want := EntryRecords{Key: hash, Result: entry.ResultDigest, Events: len(decodedEntryResult(t, entry).Events)}
+	want := jobmodel.EntryRecords{Key: hash, Result: entry.ResultDigest, Events: len(decodedEntryResult(t, entry).Events)}
 	if hit.EntryRecords == nil || *hit.EntryRecords != want || want.Events == 0 {
 		t.Fatalf("EntryRecords = %+v, want %+v", hit.EntryRecords, want)
 	}
@@ -57,16 +58,16 @@ func TestAReplayMarksOnlyTheEventsTheEntrySupplied(t *testing.T) {
 	job := coverageTestJob()
 	renderer := &mockRenderer{}
 	s := &Scheduler{renderer: renderer}
-	events := []RawJobEvent{{Version: 2, Type: EventTypeResult}, {Version: 2, Type: EventTypeArtifact}}
+	events := []jobmodel.RawJobEvent{{Version: 2, Type: jobmodel.EventTypeResult}, {Version: 2, Type: jobmodel.EventTypeArtifact}}
 
-	s.replayResultEvents(job, &JobResult{Events: events, EntryRecords: &EntryRecords{Key: "k", Events: 1}})
+	s.replayResultEvents(job, &jobmodel.JobResult{Events: events, EntryRecords: &jobmodel.EntryRecords{Key: "k", Events: 1}})
 	got := renderer.jobEvents[job.Key()]
 	if len(got) != 2 || !got[0].FromCacheEntry || got[1].FromCacheEntry {
 		t.Fatalf("replayed %+v, want the entry's result event marked and the added artifact not", got)
 	}
 
 	renderer.jobEvents = nil
-	s.replayResultEvents(job, &JobResult{Events: events})
+	s.replayResultEvents(job, &jobmodel.JobResult{Events: events})
 	for _, event := range renderer.jobEvents[job.Key()] {
 		if event.FromCacheEntry {
 			t.Fatalf("a result that names no entry replayed %+v marked", event)

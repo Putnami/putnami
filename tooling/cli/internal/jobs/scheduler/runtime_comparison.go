@@ -15,6 +15,8 @@ import (
 	"strings"
 	"sync"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/sdk/extension/dirlink"
 	"go.putnami.dev/tooling/cli/internal/artifactstore"
 	"go.putnami.dev/tooling/cli/internal/extension"
@@ -56,8 +58,8 @@ const (
 // keeps the edge too: selection may only shrink on a proof.
 func CompareExtensionRuntimes(
 	ctx context.Context,
-	ws *workspace.Workspace,
-	extensions []*extension.ExtensionDescription,
+	ws *workspacemodel.Workspace,
+	extensions []*extensionmodel.ExtensionDescription,
 	candidates []string,
 	diffBase string,
 ) []workspace.RuntimeComparison {
@@ -65,7 +67,7 @@ func CompareExtensionRuntimes(
 		return nil
 	}
 	byProject := sourcePreparedExtensionsByProject(ws, extensions)
-	var compared []*extension.ExtensionDescription
+	var compared []*extensionmodel.ExtensionDescription
 	var projects []string
 	for _, id := range candidates {
 		if ext := byProject[id]; ext != nil {
@@ -128,7 +130,7 @@ func CompareExtensionRuntimes(
 	}
 	defer cleanup()
 
-	baseWS := &workspace.Workspace{Root: baseRoot}
+	baseWS := &workspacemodel.Workspace{Root: baseRoot}
 	for i, ext := range compared {
 		if answers[i].Reason != "" {
 			continue
@@ -146,10 +148,10 @@ func CompareExtensionRuntimes(
 // prepare` admitted before the run (prepareComparisonRuntimes).
 func compareOneRuntime(
 	ctx context.Context,
-	ws, baseWS *workspace.Workspace,
+	ws, baseWS *workspacemodel.Workspace,
 	root string,
 	artifacts *artifactstore.Store,
-	ext *extension.ExtensionDescription,
+	ext *extensionmodel.ExtensionDescription,
 	hosted bool,
 	hostedHeadDigest string,
 ) (bool, string) {
@@ -166,7 +168,7 @@ func compareOneRuntime(
 	base := *ext
 	base.Path = filepath.Join(baseWS.Root, rel)
 	base.RuntimeExecutable, base.RuntimeDigest, base.RuntimeToolchains = "", "", nil
-	if _, err := os.Stat(filepath.Join(base.Path, extension.ManifestFilename)); err != nil {
+	if _, err := os.Stat(filepath.Join(base.Path, extensionmodel.ManifestFilename)); err != nil {
 		return false, runtimeReasonNoBaseExtension
 	}
 
@@ -204,11 +206,11 @@ func compareOneRuntime(
 			return false, runtimeReasonBaseNotPrepared
 		}
 	} else {
-		if err := SynchronizeExtensionRuntimes(ctx, ws, []*extension.ExtensionDescription{ext}, nil); err != nil {
+		if err := SynchronizeExtensionRuntimes(ctx, ws, []*extensionmodel.ExtensionDescription{ext}, nil); err != nil {
 			return false, "prepare this tree's runtime: " + err.Error()
 		}
 		headDigest = ext.RuntimeDigest
-		if err := SynchronizeExtensionRuntimes(ctx, baseWS, []*extension.ExtensionDescription{&base}, nil); err != nil {
+		if err := SynchronizeExtensionRuntimes(ctx, baseWS, []*extensionmodel.ExtensionDescription{&base}, nil); err != nil {
 			return false, "prepare the base runtime: " + err.Error()
 		}
 		baseDigest = base.RuntimeDigest
@@ -242,10 +244,10 @@ func answersPending(answers []workspace.RuntimeComparison) bool {
 // sourcePreparedExtensionsByProject maps each project of ws to the extension
 // rooted at its directory whose runtime it prepares from local source.
 func sourcePreparedExtensionsByProject(
-	ws *workspace.Workspace,
-	extensions []*extension.ExtensionDescription,
-) map[string]*extension.ExtensionDescription {
-	byDir := make(map[string]*extension.ExtensionDescription, len(extensions))
+	ws *workspacemodel.Workspace,
+	extensions []*extensionmodel.ExtensionDescription,
+) map[string]*extensionmodel.ExtensionDescription {
+	byDir := make(map[string]*extensionmodel.ExtensionDescription, len(extensions))
 	for _, ext := range extensions {
 		if ext == nil || ext.Runtime == nil || ext.Runtime.Prepare == nil || !extension.WorkspacePathExtension(ws.Root, ext) {
 			continue
@@ -256,7 +258,7 @@ func sourcePreparedExtensionsByProject(
 		}
 		byDir[filepath.Clean(dir)] = ext
 	}
-	byProject := make(map[string]*extension.ExtensionDescription)
+	byProject := make(map[string]*extensionmodel.ExtensionDescription)
 	for _, project := range ws.Projects {
 		dir, err := dirlink.Resolve(filepath.Join(ws.Root, filepath.FromSlash(project.Path)))
 		if err != nil {
@@ -374,8 +376,8 @@ func runtimeContentsDigest(dir string) (string, error) {
 // find, so a runtime left out never makes an extension read unchanged.
 func PrepareReachedComparisonRuntimes(
 	ctx context.Context,
-	ws *workspace.Workspace,
-	extensions []*extension.ExtensionDescription,
+	ws *workspacemodel.Workspace,
+	extensions []*extensionmodel.ExtensionDescription,
 	diffBase string,
 	changed []string,
 ) ([]string, error) {
@@ -403,8 +405,8 @@ func PrepareReachedComparisonRuntimes(
 // the diff cannot reach (PrepareReachedComparisonRuntimes).
 func prepareComparisonRuntimes(
 	ctx context.Context,
-	ws *workspace.Workspace,
-	extensions []*extension.ExtensionDescription,
+	ws *workspacemodel.Workspace,
+	extensions []*extensionmodel.ExtensionDescription,
 	diffBase string,
 	changed []string,
 ) ([]string, error) {
@@ -418,7 +420,7 @@ func prepareComparisonRuntimes(
 	if err != nil {
 		root = ws.Root
 	}
-	var candidates []*extension.ExtensionDescription
+	var candidates []*extensionmodel.ExtensionDescription
 	for _, ext := range sourcePreparedExtensionsByProject(ws, extensions) {
 		candidates = append(candidates, ext)
 	}
@@ -437,7 +439,7 @@ func prepareComparisonRuntimes(
 	artifacts := artifactstore.New(store.ResolveArtifactStoreRoot(ws.Root))
 
 	var notes []string
-	var heads, bases []*extension.ExtensionDescription
+	var heads, bases []*extensionmodel.ExtensionDescription
 	for _, ext := range candidates {
 		resolved, err := dirlink.Resolve(ext.Path)
 		if err != nil {
@@ -451,7 +453,7 @@ func prepareComparisonRuntimes(
 		head.RuntimeExecutable, head.RuntimeDigest, head.RuntimeToolchains = "", "", nil
 		base := head
 		base.Path = filepath.Join(baseRoot, rel)
-		if _, err := os.Stat(filepath.Join(base.Path, extension.ManifestFilename)); err != nil {
+		if _, err := os.Stat(filepath.Join(base.Path, extensionmodel.ManifestFilename)); err != nil {
 			continue
 		}
 		headDigest, headErr := sourceBuiltRuntimeDigest(root, &head)
@@ -472,10 +474,10 @@ func prepareComparisonRuntimes(
 	}
 	var jobs []lockedPreparation
 	for _, ext := range heads {
-		jobs = append(jobs, lockedPreparation{ws: &workspace.Workspace{Root: root}, ext: ext})
+		jobs = append(jobs, lockedPreparation{ws: &workspacemodel.Workspace{Root: root}, ext: ext})
 	}
 	for _, ext := range bases {
-		jobs = append(jobs, lockedPreparation{ws: &workspace.Workspace{Root: baseRoot}, ext: ext})
+		jobs = append(jobs, lockedPreparation{ws: &workspacemodel.Workspace{Root: baseRoot}, ext: ext})
 	}
 	notes = append(notes, prepareLocked(ctx, jobs)...)
 	return notes, nil
@@ -484,8 +486,8 @@ func prepareComparisonRuntimes(
 // lockedPreparation is one runtime prepareLocked prepares: an extension of the
 // tree or of the base, in the workspace whose lock names its digest.
 type lockedPreparation struct {
-	ws  *workspace.Workspace
-	ext *extension.ExtensionDescription
+	ws  *workspacemodel.Workspace
+	ext *extensionmodel.ExtensionDescription
 }
 
 // prepareLocked prepares each runtime of jobs on its own, so one failure
@@ -498,7 +500,7 @@ func prepareLocked(ctx context.Context, jobs []lockedPreparation) []string {
 	results := make([]string, len(jobs))
 	prepare := func(i int) {
 		job := jobs[i]
-		if err := SynchronizeExtensionRuntimes(ctx, job.ws, []*extension.ExtensionDescription{job.ext}, nil); err != nil {
+		if err := SynchronizeExtensionRuntimes(ctx, job.ws, []*extensionmodel.ExtensionDescription{job.ext}, nil); err != nil {
 			results[i] = fmt.Sprintf("%s: prepare the runtime of %s: %v", job.ext.Name, job.ws.Root, err)
 			return
 		}
@@ -540,7 +542,7 @@ const workspaceLockFilename = "putnami.lock.json"
 // cannot be read; otherwise each extension with a changed path at or under
 // its directory or a directory of the local module replacements it reaches.
 // An extension whose replacements cannot be read is kept.
-func reachedByDiff(root string, candidates []*extension.ExtensionDescription, changed []string) []*extension.ExtensionDescription {
+func reachedByDiff(root string, candidates []*extensionmodel.ExtensionDescription, changed []string) []*extensionmodel.ExtensionDescription {
 	top, err := putnamigit.WorkTreeRoot(root)
 	if err != nil {
 		return candidates
@@ -558,7 +560,7 @@ func reachedByDiff(root string, candidates []*extension.ExtensionDescription, ch
 			return candidates
 		}
 	}
-	var reached []*extension.ExtensionDescription
+	var reached []*extensionmodel.ExtensionDescription
 	for _, ext := range candidates {
 		dir, err := dirlink.Resolve(ext.Path)
 		if err != nil {

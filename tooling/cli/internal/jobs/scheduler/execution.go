@@ -7,6 +7,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	"go.putnami.dev/tooling/cli/internal/jobs/machineprobe"
 )
 
@@ -86,14 +87,14 @@ func nextExecutionID() string {
 type executionLedger struct {
 	mu    sync.Mutex
 	seen  map[string]bool
-	order []Execution
+	order []jobmodel.Execution
 }
 
 // record files the physical execution behind one result, if it had one. It is
 // safe to call for every result of every attempt: nil executions and repeats
 // are no-ops, which is what lets the caller record unconditionally instead of
 // reasoning about which attempt was the last.
-func (l *executionLedger) record(result *JobResult) {
+func (l *executionLedger) record(result *jobmodel.JobResult) {
 	if l == nil || result == nil || result.Execution == nil || result.Execution.ID == "" {
 		return
 	}
@@ -110,7 +111,7 @@ func (l *executionLedger) record(result *JobResult) {
 }
 
 // snapshot copies the ledger in completion order.
-func (l *executionLedger) snapshot() []Execution {
+func (l *executionLedger) snapshot() []jobmodel.Execution {
 	if l == nil {
 		return nil
 	}
@@ -119,7 +120,7 @@ func (l *executionLedger) snapshot() []Execution {
 	if len(l.order) == 0 {
 		return nil
 	}
-	return append([]Execution(nil), l.order...)
+	return append([]jobmodel.Execution(nil), l.order...)
 }
 
 // captureExecution reads everything one finished subprocess can still tell us,
@@ -128,12 +129,12 @@ func (l *executionLedger) snapshot() []Execution {
 // It never fails. A platform that exposes no rusage yields an execution with
 // the times it does have and zeroes elsewhere, because a run must not break
 // over a counter it cannot read.
-func captureExecution(ps *os.ProcessState, wall time.Duration, concurrency int) *Execution {
+func captureExecution(ps *os.ProcessState, wall time.Duration, concurrency int) *jobmodel.Execution {
 	if ps == nil {
 		return nil
 	}
 	maxRSSBytes, inBlocks, outBlocks := machineprobe.ProcessRusage(ps)
-	return &Execution{
+	return &jobmodel.Execution{
 		ID:          nextExecutionID(),
 		Wall:        max(wall, 0),
 		UserCPU:     max(ps.UserTime(), 0),
@@ -180,7 +181,7 @@ func executionShare(total time.Duration, n, index int) time.Duration {
 // up to the measurement. SpawnToFirstEvent is deliberately left whole: it is a
 // LATENCY of the shared process, and a fifth of a startup latency is not a
 // quantity anything can be said about.
-func attributeSharedExecution(work []taskWork, results map[string]*JobResult, aggregate *JobResult) {
+func attributeSharedExecution(work []taskWork, results map[string]*jobmodel.JobResult, aggregate *jobmodel.JobResult) {
 	if aggregate == nil || len(work) < 2 {
 		return
 	}

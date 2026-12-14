@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync/atomic"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	wsproto "go.putnami.dev/protocol/workspace"
 )
 
@@ -27,7 +28,7 @@ import (
 // directory above another project (a scope its projects inherit), one that
 // now declares includes (an autonomous scope), and one that makes a project a
 // client of a contract when held read none.
-func ReloadProjects(held *Workspace, changed []string) (*Workspace, error) {
+func ReloadProjects(held *workspacemodel.Workspace, changed []string) (*workspacemodel.Workspace, error) {
 	if held == nil {
 		return nil, fmt.Errorf("no workspace is held")
 	}
@@ -36,7 +37,7 @@ func ReloadProjects(held *Workspace, changed []string) (*Workspace, error) {
 	for i, project := range held.Projects {
 		byPath[filepath.Clean(filepath.Join(root, filepath.FromSlash(project.Path)))] = i
 	}
-	reloaded := make(map[int]*Project, len(changed))
+	reloaded := make(map[int]*workspacemodel.Project, len(changed))
 	for _, path := range changed {
 		path = filepath.Clean(path)
 		if filepath.Base(path) != wsproto.ConfigFilename {
@@ -53,7 +54,7 @@ func ReloadProjects(held *Workspace, changed []string) (*Workspace, error) {
 		}
 		reloaded[i] = project
 	}
-	projects := make([]*Project, len(held.Projects))
+	projects := make([]*workspacemodel.Project, len(held.Projects))
 	for i, project := range held.Projects {
 		if fresh, ok := reloaded[i]; ok {
 			projects[i] = fresh
@@ -89,7 +90,7 @@ func ProjectsReloaded() int64 { return projectsReloaded.Load() }
 
 // reloadProject reads again the configuration of held's project at dir, or
 // says why its change is not the project's alone.
-func reloadProject(held *Workspace, project *Project, dir string) (*Project, error) {
+func reloadProject(held *workspacemodel.Workspace, project *workspacemodel.Project, dir string) (*workspacemodel.Project, error) {
 	if project.ActivatedScope || len(project.ScopeIncludes) > 0 {
 		return nil, fmt.Errorf("%s configures a scope", dir)
 	}
@@ -109,7 +110,7 @@ func reloadProject(held *Workspace, project *Project, dir string) (*Project, err
 	if json.Unmarshal(data, &scope) == nil && len(scope.Includes) > 0 {
 		return nil, fmt.Errorf("%s now declares includes", dir)
 	}
-	fresh := &Project{
+	fresh := &workspacemodel.Project{
 		ID:   project.ID,
 		Path: project.Path,
 		// The scope chain above the project and its line are read from the
@@ -123,7 +124,7 @@ func reloadProject(held *Workspace, project *Project, dir string) (*Project, err
 		ContractSHA256:    project.ContractSHA256,
 	}
 	fresh.Config, fresh.ConfigDiagnostics = wsproto.LoadProjectConfigWithDiagnostics(dir)
-	resolveProjectIdentity(fresh, nil)
+	workspacemodel.ResolveProjectIdentity(fresh, nil)
 	return fresh, nil
 }
 
@@ -132,7 +133,7 @@ func reloadProject(held *Workspace, project *Project, dir string) (*Project, err
 // contract lies at its project's path, and a changed contract document plans
 // the whole run. A load of a workspace with no client reads no contract, so
 // a client held did not have is refused.
-func rebindContracts(held *Workspace, projects []*Project) error {
+func rebindContracts(held *workspacemodel.Workspace, projects []*workspacemodel.Project) error {
 	clients, heldClients := false, false
 	for _, project := range held.Projects {
 		heldClients = heldClients || generatedFromOf(project) != nil
@@ -150,7 +151,7 @@ func rebindContracts(held *Workspace, projects []*Project) error {
 		}
 		return nil
 	}
-	providers := map[string][]*Project{}
+	providers := map[string][]*workspacemodel.Project{}
 	for _, project := range projects {
 		if project.ContractServiceID != "" {
 			providers[project.ContractServiceID] = append(providers[project.ContractServiceID], project)

@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	protocolcli "go.putnami.dev/protocol/cli"
 	collab "go.putnami.dev/protocol/collaboration"
 	proto "go.putnami.dev/protocol/extension"
@@ -427,7 +428,7 @@ func expectOutcome(t *testing.T, envelope collab.Envelope, outcome collab.Outcom
 
 func boolPointer(value bool) *bool { return &value }
 
-func discovered(t *testing.T, root string) []*extension.ExtensionDescription {
+func discovered(t *testing.T, root string) []*extensionmodel.ExtensionDescription {
 	t.Helper()
 	ws, err := workspace.Load(root)
 	if err != nil {

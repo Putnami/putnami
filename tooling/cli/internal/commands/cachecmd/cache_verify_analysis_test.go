@@ -6,11 +6,11 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/cli/model/jobs"
-	"go.putnami.dev/tooling/cli/internal/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 func TestAnalyzeRejectsVolatileCapturedBytes(t *testing.T) {
@@ -47,7 +47,7 @@ func TestAnalyzeRejectsUndeclaredWriters(t *testing.T) {
 
 func TestAnalyzeReportsAmbientKeyDriftWithoutBlocking(t *testing.T) {
 	fixture := newVerificationFixture(t, "ambient-a", "ambient-b", "same", "same")
-	fixture.job.JobDef.TaskCachePolicy.Key = &extension.TaskCacheKey{Env: []string{"CLOCK"}}
+	fixture.job.JobDef.TaskCachePolicy.Key = &extensionmodel.TaskCacheKey{Env: []string{"CLOCK"}}
 	report := analyze([]string{"build"}, fixture.first, fixture.second, fixture.hit)
 
 	assertFinding(t, report, "double-run-key", "info")
@@ -92,10 +92,10 @@ func TestAnalyzeReadsASourceBoundEntryAtItsStampedBinding(t *testing.T) {
 }
 
 func TestWriteAllowedResolvesProjectAndWorkspaceOutputRoots(t *testing.T) {
-	job := &jobs.ScheduledJob{Project: &workspace.Project{ID: "/app", Path: "apps/app"}}
+	job := &jobs.ScheduledJob{Project: &workspacemodel.Project{ID: "/app", Path: "apps/app"}}
 	contract := cachekey.VerificationContract{Outputs: []cachekey.VerificationOutput{
-		{Root: extension.OutputRootProject, Path: ".gen/client/**"},
-		{Root: extension.OutputRootWorkspace, Path: "shared/report.json"},
+		{Root: extensionmodel.OutputRootProject, Path: ".gen/client/**"},
+		{Root: extensionmodel.OutputRootWorkspace, Path: "shared/report.json"},
 	}}
 	tests := []struct {
 		path string
@@ -115,7 +115,7 @@ func TestWriteAllowedResolvesProjectAndWorkspaceOutputRoots(t *testing.T) {
 // A task that names the files it rewrites in place may write those, and only
 // those: the license is its own declaration, not a sibling's.
 func TestWriteAllowedHonorsTheDeclaredRewrites(t *testing.T) {
-	job := &jobs.ScheduledJob{Project: &workspace.Project{ID: "/app", Path: "apps/app"}}
+	job := &jobs.ScheduledJob{Project: &workspacemodel.Project{ID: "/app", Path: "apps/app"}}
 	tidy := cachekey.VerificationContract{Rewrites: []string{"go.mod", "go.sum"}}
 	sibling := cachekey.VerificationContract{}
 	if !writeAllowed(job, tidy, []cachekey.VerificationContract{tidy}, "apps/app/go.mod", overrides{}) {
@@ -136,11 +136,11 @@ func TestWriteAllowedHonorsTheDeclaredRewrites(t *testing.T) {
 // declare nothing). Scoring a task against only its own outputs made this check
 // fail by construction on every Go project.
 func TestWriteAllowedHonorsProjectLevelOwnership(t *testing.T) {
-	job := &jobs.ScheduledJob{Project: &workspace.Project{ID: "/app", Path: "apps/app"}}
+	job := &jobs.ScheduledJob{Project: &workspacemodel.Project{ID: "/app", Path: "apps/app"}}
 	// The writer declares nothing, exactly like build~describe's staging write.
 	writer := cachekey.VerificationContract{}
 	owner := cachekey.VerificationContract{Outputs: []cachekey.VerificationOutput{
-		{Root: extension.OutputRootProject, Path: ".gen"},
+		{Root: extensionmodel.OutputRootProject, Path: ".gen"},
 	}}
 	projectContracts := []cachekey.VerificationContract{writer, owner}
 
@@ -159,7 +159,7 @@ func TestWriteAllowedHonorsProjectLevelOwnership(t *testing.T) {
 
 type verificationFixture struct {
 	job     *jobs.ScheduledJob
-	project *workspace.Project
+	project *workspacemodel.Project
 	first   Run
 	second  Run
 	hit     Run
@@ -167,21 +167,21 @@ type verificationFixture struct {
 
 func newVerificationFixture(t *testing.T, firstKey, secondKey, firstBytes, secondBytes string) verificationFixture {
 	t.Helper()
-	project := &workspace.Project{ID: "/app", Name: "app", Path: "."}
+	project := &workspacemodel.Project{ID: "/app", Name: "app", Path: "."}
 	job := &jobs.ScheduledJob{
 		Project: project,
-		Extension: &extension.ExtensionDescription{Name: "@test/cache-verify", Tasks: map[string]extension.TaskDefinition{
-			"emit": {Declares: &extension.TaskDeclaration{Outputs: map[string]extension.DeclaredOutput{
-				"generated": {Kind: extension.OutputKindFile, Root: extension.OutputRootProject, Path: ".gen/out.txt"},
+		Extension: &extensionmodel.ExtensionDescription{Name: "@test/cache-verify", Tasks: map[string]extensionmodel.TaskDefinition{
+			"emit": {Declares: &extensionmodel.TaskDeclaration{Outputs: map[string]extensionmodel.DeclaredOutput{
+				"generated": {Kind: extensionmodel.OutputKindFile, Root: extensionmodel.OutputRootProject, Path: ".gen/out.txt"},
 			}}},
 		}},
-		JobDef: &extension.JobDefinition{
+		JobDef: &extensionmodel.JobDefinition{
 			Name: "build~emit", Cache: true,
-			TaskCachePolicy: &extension.TaskCachePolicy{Deterministic: true},
+			TaskCachePolicy: &extensionmodel.TaskCachePolicy{Deterministic: true},
 		},
-		Step: &extension.PipelineStep{Task: "emit"},
+		Step: &extensionmodel.PipelineStep{Task: "emit"},
 	}
-	ws := workspace.NewWorkspace(t.TempDir(), nil, []*workspace.Project{project})
+	ws := workspacemodel.NewWorkspace(t.TempDir(), nil, []*workspacemodel.Project{project})
 	firstStore, secondStore := t.TempDir(), t.TempDir()
 	ingestVerificationEntry(t, firstStore, firstKey, firstBytes)
 	ingestVerificationEntry(t, secondStore, secondKey, secondBytes)
@@ -203,21 +203,21 @@ func newVerificationFixture(t *testing.T, firstKey, secondKey, firstBytes, secon
 
 func newGeneratedDirectoryVerificationFixture(t *testing.T) verificationFixture {
 	t.Helper()
-	project := &workspace.Project{ID: "/app", Name: "app", Path: "."}
+	project := &workspacemodel.Project{ID: "/app", Name: "app", Path: "."}
 	job := &jobs.ScheduledJob{
 		Project: project,
-		Extension: &extension.ExtensionDescription{Name: "@test/cache-verify", Tasks: map[string]extension.TaskDefinition{
-			"emit": {Declares: &extension.TaskDeclaration{Outputs: map[string]extension.DeclaredOutput{
-				"generated": {Kind: extension.OutputKindDirectory, Root: extension.OutputRootProject, Path: ".gen"},
+		Extension: &extensionmodel.ExtensionDescription{Name: "@test/cache-verify", Tasks: map[string]extensionmodel.TaskDefinition{
+			"emit": {Declares: &extensionmodel.TaskDeclaration{Outputs: map[string]extensionmodel.DeclaredOutput{
+				"generated": {Kind: extensionmodel.OutputKindDirectory, Root: extensionmodel.OutputRootProject, Path: ".gen"},
 			}}},
 		}},
-		JobDef: &extension.JobDefinition{
+		JobDef: &extensionmodel.JobDefinition{
 			Name: "build~emit", Cache: true,
-			TaskCachePolicy: &extension.TaskCachePolicy{Deterministic: true},
+			TaskCachePolicy: &extensionmodel.TaskCachePolicy{Deterministic: true},
 		},
-		Step: &extension.PipelineStep{Task: "emit"},
+		Step: &extensionmodel.PipelineStep{Task: "emit"},
 	}
-	ws := workspace.NewWorkspace(t.TempDir(), nil, []*workspace.Project{project})
+	ws := workspacemodel.NewWorkspace(t.TempDir(), nil, []*workspacemodel.Project{project})
 	firstStore, secondStore := t.TempDir(), t.TempDir()
 	ingestVerificationDirectoryEntry(t, firstStore, "stable-key", map[string]string{
 		"out.txt": "stable", "version.json": "first build time",
@@ -245,7 +245,7 @@ func ingestVerificationEntry(t *testing.T, storeRoot, key, contents string) {
 	t.Helper()
 	staging := t.TempDir()
 	output := store.DeclaredEntryOutput{
-		ID: "generated", Kind: extension.OutputKindFile, Root: extension.OutputRootProject, Path: ".gen/out.txt",
+		ID: "generated", Kind: extensionmodel.OutputKindFile, Root: extensionmodel.OutputRootProject, Path: ".gen/out.txt",
 	}
 	filename := store.TaskStagingPath(staging, output)
 	if err := os.MkdirAll(filepath.Dir(filename), 0o755); err != nil {
@@ -266,7 +266,7 @@ func ingestVerificationDirectoryEntry(t *testing.T, storeRoot, key string, files
 	t.Helper()
 	staging := t.TempDir()
 	output := store.DeclaredEntryOutput{
-		ID: "generated", Kind: extension.OutputKindDirectory, Root: extension.OutputRootProject, Path: ".gen",
+		ID: "generated", Kind: extensionmodel.OutputKindDirectory, Root: extensionmodel.OutputRootProject, Path: ".gen",
 	}
 	for name, contents := range files {
 		filename := filepath.Join(store.TaskStagingPath(staging, output), filepath.FromSlash(name))

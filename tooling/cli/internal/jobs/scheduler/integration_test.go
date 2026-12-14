@@ -9,19 +9,20 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/fixtureproc"
 	"go.putnami.dev/tooling/cli/internal/jobs/planner"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // makeIntegrationWorkspace lays out a real workspace on disk with two
 // interdependent projects (utils ← app) so the scheduler can actually
 // execute jobs in their project directories during a Plan→Schedule→Run
 // integration test.
-func makeIntegrationWorkspace(t *testing.T) (*workspace.Workspace, *extension.ExtensionDescription) {
+func makeIntegrationWorkspace(t *testing.T) (*workspacemodel.Workspace, *extensionmodel.ExtensionDescription) {
 	t.Helper()
 	wsRoot := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(wsRoot, "packages", "utils"), 0o755); err != nil {
@@ -31,11 +32,11 @@ func makeIntegrationWorkspace(t *testing.T) (*workspace.Workspace, *extension.Ex
 		t.Fatal(err)
 	}
 
-	projects := []*workspace.Project{
+	projects := []*workspacemodel.Project{
 		{ID: "/packages/utils", Name: "utils", Path: "packages/utils", Extensions: []string{"@test/ts"}},
 		{ID: "/packages/app", Name: "app", Path: "packages/app", Dependencies: []string{"utils"}, Extensions: []string{"@test/ts"}},
 	}
-	ws := workspace.NewWorkspace(wsRoot, nil, projects)
+	ws := workspacemodel.NewWorkspace(wsRoot, nil, projects)
 	ws.Name = "integration-ws"
 
 	// The program exits 0 and ignores all args, so each pipeline step runs
@@ -43,23 +44,23 @@ func makeIntegrationWorkspace(t *testing.T) (*workspace.Workspace, *extension.Ex
 	// cross-project utils→app) becomes the only thing under test.
 	proc := fixtureproc.Write(t, filepath.Join(t.TempDir(), "true"), fixtureproc.Program{})
 
-	ext := &extension.ExtensionDescription{
+	ext := &extensionmodel.ExtensionDescription{
 		Name: "@test/ts",
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"build": {
 				ExtensionName: "@test/ts",
 				Name:          "build",
 				Kind:          "command",
 				Command:       proc,
-				PipelineSteps: []extension.PipelineStep{
+				PipelineSteps: []extensionmodel.PipelineStep{
 					{ID: "generate", Task: "build-generate", DependsOn: []string{"^generate"}},
 					{ID: "transpile", Task: "build-transpile", DependsOn: []string{"generate"}},
 				},
 			},
 		},
-		Tasks: map[string]extension.TaskDefinition{
-			"build-generate":  {Kind: "command", Command: proc, Declares: &extension.TaskDeclaration{}},
-			"build-transpile": {Kind: "command", Command: proc, Declares: &extension.TaskDeclaration{}},
+		Tasks: map[string]extensionmodel.TaskDefinition{
+			"build-generate":  {Kind: "command", Command: proc, Declares: &extensionmodel.TaskDeclaration{}},
+			"build-transpile": {Kind: "command", Command: proc, Declares: &extensionmodel.TaskDeclaration{}},
 		},
 	}
 	return ws, ext
@@ -86,7 +87,7 @@ func requireOrder(t *testing.T, pos map[string]int, earlier, later string) {
 func TestPlanSchedule_EndToEnd(t *testing.T) {
 	ws, ext := makeIntegrationWorkspace(t)
 
-	planned, err := planner.Plan(ws, []string{"build"}, ws.Projects, []*extension.ExtensionDescription{ext}, nil, nil, nil, nil)
+	planned, err := planner.Plan(ws, []string{"build"}, ws.Projects, []*extensionmodel.ExtensionDescription{ext}, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("Plan: %v", err)
 	}
@@ -137,13 +138,13 @@ func TestPlanSchedule_FailurePropagatesAcrossProjects(t *testing.T) {
 	ws, ext := makeIntegrationWorkspace(t)
 	// Force utils:build~generate to fail by pointing build-generate at a
 	// non-existent binary; transpile and app jobs would normally succeed.
-	ext.Tasks["build-generate"] = extension.TaskDefinition{
+	ext.Tasks["build-generate"] = extensionmodel.TaskDefinition{
 		Kind:     "command",
 		Command:  "/nonexistent-binary-xyzzy",
-		Declares: &extension.TaskDeclaration{},
+		Declares: &extensionmodel.TaskDeclaration{},
 	}
 
-	planned, err := planner.Plan(ws, []string{"build"}, ws.Projects, []*extension.ExtensionDescription{ext}, nil, nil, nil, nil)
+	planned, err := planner.Plan(ws, []string{"build"}, ws.Projects, []*extensionmodel.ExtensionDescription{ext}, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("Plan: %v", err)
 	}
@@ -176,7 +177,7 @@ func TestPlanSchedule_FailurePropagatesAcrossProjects(t *testing.T) {
 // pipeline step emits a meta event, a coverage metric, and a structured result
 // event carrying a testSummary. This exercises the cache-hit replay path
 // against representative Go AND TypeScript test/coverage jobs.
-func makeResultEmittingWorkspace(t *testing.T) (*workspace.Workspace, []*extension.ExtensionDescription) {
+func makeResultEmittingWorkspace(t *testing.T) (*workspacemodel.Workspace, []*extensionmodel.ExtensionDescription) {
 	t.Helper()
 	if _, err := os.Stat("/bin/sh"); err != nil {
 		t.Skip("/bin/sh unavailable on this platform")
@@ -198,34 +199,34 @@ func makeResultEmittingWorkspace(t *testing.T) (*workspace.Workspace, []*extensi
 		{"go-lib", "@test/go", "packages/go-lib"},
 		{"ts-lib", "@test/ts", "packages/ts-lib"},
 	}
-	var projects []*workspace.Project
-	var exts []*extension.ExtensionDescription
+	var projects []*workspacemodel.Project
+	var exts []*extensionmodel.ExtensionDescription
 	for _, l := range langs {
 		if err := os.MkdirAll(filepath.Join(wsRoot, l.path), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		projects = append(projects, &workspace.Project{
+		projects = append(projects, &workspacemodel.Project{
 			ID: "/" + l.path, Name: l.name, Path: l.path, Extensions: []string{l.ext},
 		})
-		exts = append(exts, &extension.ExtensionDescription{
+		exts = append(exts, &extensionmodel.ExtensionDescription{
 			Name: l.ext,
-			Jobs: map[string]*extension.JobDefinition{
+			Jobs: map[string]*extensionmodel.JobDefinition{
 				"test": {
 					ExtensionName: l.ext,
 					Name:          "test",
 					Kind:          "command",
 					Command:       scriptPath,
-					PipelineSteps: []extension.PipelineStep{
+					PipelineSteps: []extensionmodel.PipelineStep{
 						{ID: "run", Task: "test-run"},
 					},
 				},
 			},
-			Tasks: map[string]extension.TaskDefinition{
-				"test-run": {Kind: "command", Command: scriptPath, Declares: &extension.TaskDeclaration{}},
+			Tasks: map[string]extensionmodel.TaskDefinition{
+				"test-run": {Kind: "command", Command: scriptPath, Declares: &extensionmodel.TaskDeclaration{}},
 			},
 		})
 	}
-	ws := workspace.NewWorkspace(wsRoot, nil, projects)
+	ws := workspacemodel.NewWorkspace(wsRoot, nil, projects)
 	ws.Name = "replay-ws"
 	return ws, exts
 }
@@ -278,13 +279,13 @@ func TestPlanSchedule_CacheHitReplaysResultEvents(t *testing.T) {
 			t.Fatalf("%s: expected cache hit result, got %+v", key, result)
 		}
 
-		warmResults := warm.eventsOfType(key, EventTypeResult)
+		warmResults := warm.eventsOfType(key, jobmodel.EventTypeResult)
 		if len(warmResults) != 1 {
 			t.Fatalf("%s: warm run replayed %d result events, want 1", key, len(warmResults))
 		}
 		warmSummary := testSummaryFromResultEvent(t, warmResults[0])
 
-		coldResults := cold.eventsOfType(key, EventTypeResult)
+		coldResults := cold.eventsOfType(key, jobmodel.EventTypeResult)
 		if len(coldResults) != 1 {
 			t.Fatalf("%s: cold run emitted %d result events, want 1", key, len(coldResults))
 		}
@@ -298,8 +299,8 @@ func TestPlanSchedule_CacheHitReplaysResultEvents(t *testing.T) {
 
 		// The entry keeps the result data, so the warm task decodes the same
 		// test cases, and the same dropped count, its test:case records carry.
-		coldTask := TaskResultOf(job, res1.Results[key])
-		warmTask := TaskResultOf(job, res2.Results[key])
+		coldTask := jobmodel.TaskResultOf(job, res1.Results[key])
+		warmTask := jobmodel.TaskResultOf(job, res2.Results[key])
 		if len(coldTask.TestCases) != 2 || coldTask.TestCasesDropped != 2 {
 			t.Fatalf("%s: cold cases=%+v dropped=%d, want 2 cases and 2 dropped", key, coldTask.TestCases, coldTask.TestCasesDropped)
 		}
@@ -310,7 +311,7 @@ func TestPlanSchedule_CacheHitReplaysResultEvents(t *testing.T) {
 	}
 }
 
-func testSummaryFromResultEvent(t *testing.T, event RawJobEvent) map[string]any {
+func testSummaryFromResultEvent(t *testing.T, event jobmodel.RawJobEvent) map[string]any {
 	t.Helper()
 	data, ok := event.Data["data"].(map[string]any)
 	if !ok {
@@ -331,7 +332,7 @@ func TestPlanSchedule_DynamicCPUBudgets(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 
-	planned, err := planner.Plan(ws, []string{"build"}, ws.Projects, []*extension.ExtensionDescription{ext}, nil, nil, nil, nil)
+	planned, err := planner.Plan(ws, []string{"build"}, ws.Projects, []*extensionmodel.ExtensionDescription{ext}, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("Plan: %v", err)
 	}
@@ -352,7 +353,7 @@ func TestPlanSchedule_DynamicCPUBudgets(t *testing.T) {
 		t.Fatalf("expected run history to be persisted: %v", err)
 	}
 
-	planned2, err := planner.Plan(ws, []string{"build"}, ws.Projects, []*extension.ExtensionDescription{ext}, nil, nil, nil, nil)
+	planned2, err := planner.Plan(ws, []string{"build"}, ws.Projects, []*extensionmodel.ExtensionDescription{ext}, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("Plan 2: %v", err)
 	}

@@ -8,12 +8,13 @@ import (
 	"sync"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extensionproto "go.putnami.dev/protocol/extension"
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/jobs/planner"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // makeMixedBatchPlan is a plan whose dispatch exercises every branch of
@@ -21,18 +22,18 @@ import (
 // read either the shared or a project-local config, a bounded test class),
 // nested project roots, a project without matching inputs, and ordinary work
 // with and without a longer critical path.
-func makeMixedBatchPlan(t *testing.T) (*workspace.Workspace, []*ScheduledJob) {
+func makeMixedBatchPlan(t *testing.T) (*workspacemodel.Workspace, []*jobmodel.ScheduledJob) {
 	t.Helper()
 	root := t.TempDir()
 	writeTestFile(t, filepath.Join(root, "biome.json"), `{"formatter":{"enabled":true}}`)
 
-	var projects []*workspace.Project
+	var projects []*workspacemodel.Project
 	for i := range 12 {
 		path := fmt.Sprintf("p%02d", i)
 		if i == 5 {
 			path = "p04/nested" // overlaps its parent, so the two never share a group
 		}
-		projects = append(projects, &workspace.Project{ID: "/" + path, Name: path, Path: path})
+		projects = append(projects, &workspacemodel.Project{ID: "/" + path, Name: path, Path: path})
 		if err := os.MkdirAll(filepath.Join(root, path), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -43,25 +44,25 @@ func makeMixedBatchPlan(t *testing.T) (*workspace.Workspace, []*ScheduledJob) {
 			writeTestFile(t, filepath.Join(root, path, "biome.json"), `{"formatter":{"enabled":true}}`)
 		}
 	}
-	ws := workspace.NewWorkspace(root, nil, projects)
+	ws := workspacemodel.NewWorkspace(root, nil, projects)
 	ws.Name = "mixed-batch"
-	ext := &extension.ExtensionDescription{
+	ext := &extensionmodel.ExtensionDescription{
 		Name:    "@putnami/typescript",
 		Version: "1.0.0",
 		Path:    filepath.Join(root, "extension"),
-		Tasks: map[string]extension.TaskDefinition{
-			"lint-all": {Declares: &extension.TaskDeclaration{}},
-			"test-run": {Declares: &extension.TaskDeclaration{}},
-			"compile":  {Declares: &extension.TaskDeclaration{}},
+		Tasks: map[string]extensionmodel.TaskDefinition{
+			"lint-all": {Declares: &extensionmodel.TaskDeclaration{}},
+			"test-run": {Declares: &extensionmodel.TaskDeclaration{}},
+			"compile":  {Declares: &extensionmodel.TaskDeclaration{}},
 		},
 	}
-	lint := &extension.TaskBatchPolicy{
+	lint := &extensionmodel.TaskBatchPolicy{
 		Tool:        "biome",
 		ConfigFiles: []string{"{projectRoot}/biome.json", "{workspaceRoot}/biome.json"},
 		Kind:        extensionproto.CommandKindDiagnostics,
 		Phase:       "lint",
 	}
-	test := &extension.TaskBatchPolicy{
+	test := &extensionmodel.TaskBatchPolicy{
 		Tool:        "bun",
 		MaxProjects: 3,
 		// No candidate exists, so the key folds no path of the temporary
@@ -69,36 +70,36 @@ func makeMixedBatchPlan(t *testing.T) (*workspace.Workspace, []*ScheduledJob) {
 		ConfigFiles: []string{"{workspaceRoot}/bunfig.toml"},
 	}
 
-	var planned []*ScheduledJob
+	var planned []*jobmodel.ScheduledJob
 	for i, project := range projects {
 		planned = append(planned,
-			&ScheduledJob{
+			&jobmodel.ScheduledJob{
 				Project:        project,
 				Extension:      ext,
-				Step:           &extension.PipelineStep{ID: "check", Task: "lint-all"},
+				Step:           &extensionmodel.PipelineStep{ID: "check", Task: "lint-all"},
 				CriticalPathMs: int64(1000 * (i % 3)),
-				JobDef: &extension.JobDefinition{
+				JobDef: &extensionmodel.JobDefinition{
 					ExtensionName: ext.Name, Name: "lint~check", CommandName: "lint", StepID: "check",
 					Command: "/bin/true", Cwd: "{projectRoot}", Cache: true,
 					FilePatterns: []string{"src.txt"}, Batchable: lint,
 				},
 			},
-			&ScheduledJob{
+			&jobmodel.ScheduledJob{
 				Project:        project,
 				Extension:      ext,
-				Step:           &extension.PipelineStep{ID: "test", Task: "test-run"},
+				Step:           &extensionmodel.PipelineStep{ID: "test", Task: "test-run"},
 				CriticalPathMs: int64(500 * (i % 4)),
-				JobDef: &extension.JobDefinition{
+				JobDef: &extensionmodel.JobDefinition{
 					ExtensionName: ext.Name, Name: "test~test", CommandName: "test", StepID: "test",
 					Command: "/bin/true", Cwd: "{projectRoot}", Cache: true, Batchable: test,
 				},
 			},
-			&ScheduledJob{
+			&jobmodel.ScheduledJob{
 				Project:        project,
 				Extension:      ext,
-				Step:           &extension.PipelineStep{ID: "compile", Task: "compile"},
+				Step:           &extensionmodel.PipelineStep{ID: "compile", Task: "compile"},
 				CriticalPathMs: int64(700 * (i % 5)),
-				JobDef: &extension.JobDefinition{
+				JobDef: &extensionmodel.JobDefinition{
 					ExtensionName: ext.Name, Name: "build~compile", CommandName: "build", StepID: "compile",
 					Command: "/bin/true", Cwd: "{projectRoot}", Cache: true,
 				},
@@ -143,7 +144,7 @@ const mainTestClassKey = "e5104c5f906474c8dd446ffd401e98b905835b6921229e7eaf3455
 
 // newBatchMemoScheduler is this file's one scheduler construction: the memo
 // and the dispatch scan it feeds are scheduler methods.
-func newBatchMemoScheduler(ws *workspace.Workspace, planned []*ScheduledJob) *Scheduler {
+func newBatchMemoScheduler(ws *workspacemodel.Workspace, planned []*jobmodel.ScheduledJob) *Scheduler {
 	return newScheduler(ws, planned, nil, SchedulerConfig{}, &mockRenderer{}, nil)
 }
 
@@ -157,7 +158,7 @@ func TestPendingBatchMemoKeepsTheDispatchGroups(t *testing.T) {
 	var mu sync.Mutex
 	completed := 0
 	state := planner.NewDAGState(planner.SchedulableJobs(planned))
-	pending := scheduler.queueReady(nil, planned, state, map[string]*JobResult{}, &mu, &completed)
+	pending := scheduler.queueReady(nil, planned, state, map[string]*jobmodel.JobResult{}, &mu, &completed)
 	if len(scheduler.pendingBatches) != len(planned) {
 		t.Fatalf("queueReady computed %d batch keys, want one per ready job (%d)", len(scheduler.pendingBatches), len(planned))
 	}

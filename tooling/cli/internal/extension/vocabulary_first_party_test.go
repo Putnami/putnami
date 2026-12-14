@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	proto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
@@ -40,16 +41,16 @@ var firstPartyKindProjects = append(slices.Clone(firstPartyVocabularyProjects),
 // discovery gives each job, keyed by extension and job name. The workspace
 // declares vocabulary by path, which satisfies the dependency the language
 // extensions name on @putnami/dev.
-func discoverFirstPartyJobTraits(t *testing.T, repoRoot, vocabulary string) map[string]CommandTraits {
+func discoverFirstPartyJobTraits(t *testing.T, repoRoot, vocabulary string) map[string]extensionmodel.CommandTraits {
 	t.Helper()
 	return discoverJobTraits(t, repoRoot, firstPartyVocabularyProjects, vocabulary)
 }
 
 // discoverJobTraits is discoverFirstPartyJobTraits over the extensions at
 // projects.
-func discoverJobTraits(t *testing.T, repoRoot string, projects []string, vocabulary string) map[string]CommandTraits {
+func discoverJobTraits(t *testing.T, repoRoot string, projects []string, vocabulary string) map[string]extensionmodel.CommandTraits {
 	t.Helper()
-	traits := make(map[string]CommandTraits)
+	traits := make(map[string]extensionmodel.CommandTraits)
 	for key, job := range discoverJobs(t, repoRoot, projects, vocabulary) {
 		traits[key] = job.Traits
 	}
@@ -58,12 +59,12 @@ func discoverJobTraits(t *testing.T, repoRoot string, projects []string, vocabul
 
 // discoverJobs is discoverJobTraits with the whole job definitions, so a test
 // can tell a job whose manifest declares traits from one that declares none.
-func discoverJobs(t *testing.T, repoRoot string, projects []string, vocabulary string) map[string]*JobDefinition {
+func discoverJobs(t *testing.T, repoRoot string, projects []string, vocabulary string) map[string]*extensionmodel.JobDefinition {
 	t.Helper()
 	dir := t.TempDir()
 	paths := slices.Clone(projects)
 	for _, rel := range projects {
-		for _, name := range []string{ManifestFilename, "putnami.json"} {
+		for _, name := range []string{extensionmodel.ManifestFilename, "putnami.json"} {
 			data, err := os.ReadFile(filepath.Join(repoRoot, rel, name))
 			if err != nil {
 				t.Fatal(err)
@@ -89,7 +90,7 @@ func discoverJobs(t *testing.T, repoRoot string, projects []string, vocabulary s
 	if len(result.Extensions) != len(paths) {
 		t.Fatalf("loaded %d extensions, want %d (skipped %v)", len(result.Extensions), len(paths), result.Skipped)
 	}
-	jobs := make(map[string]*JobDefinition)
+	jobs := make(map[string]*extensionmodel.JobDefinition)
 	for _, ext := range result.Extensions {
 		for name, job := range ext.Jobs {
 			jobs[ext.Name+" "+name] = job
@@ -101,7 +102,7 @@ func discoverJobs(t *testing.T, repoRoot string, projects []string, vocabulary s
 // devVocabulary is a vocabulary that declares every verb the first-party jobs
 // use, in the shape a development-tooling extension ships: each verb without
 // traits, or with traits when traits is not nil.
-func devVocabulary(t *testing.T, jobs map[string]CommandTraits, traits *CommandTraits) string {
+func devVocabulary(t *testing.T, jobs map[string]extensionmodel.CommandTraits, traits *extensionmodel.CommandTraits) string {
 	t.Helper()
 	verbFormat := regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
 	names := make([]string, 0, len(jobs))
@@ -132,8 +133,8 @@ func devVocabulary(t *testing.T, jobs map[string]CommandTraits, traits *CommandT
 // coreTraits keeps the traits the core reads today: heavy, requiresRunnable,
 // injectPublishChannels and sideEffects. A kind, a workload or an effect that
 // contract 11 adds is left out.
-func coreTraits(traits CommandTraits) CommandTraits {
-	return CommandTraits{
+func coreTraits(traits extensionmodel.CommandTraits) extensionmodel.CommandTraits {
+	return extensionmodel.CommandTraits{
 		Heavy:                 traits.Heavy,
 		RequiresRunnable:      traits.RequiresRunnable,
 		InjectPublishChannels: traits.InjectPublishChannels,
@@ -143,8 +144,8 @@ func coreTraits(traits CommandTraits) CommandTraits {
 
 // kindTraits keeps the traits contract 11 adds: the kind, the workload,
 // rewritesSources and consumesReleaseSet.
-func kindTraits(traits CommandTraits) CommandTraits {
-	return CommandTraits{
+func kindTraits(traits extensionmodel.CommandTraits) extensionmodel.CommandTraits {
+	return extensionmodel.CommandTraits{
 		Kind:               traits.Kind,
 		Workload:           traits.Workload,
 		RewritesSources:    traits.RewritesSources,
@@ -164,14 +165,14 @@ func TestFirstPartyJobsKeepTheirTraitsUnderADevelopmentVocabulary(t *testing.T) 
 	spectest.Proves(t, "cli/job-planning-execution", "extension-manifests", "first-party-jobs-keep-their-traits")
 	repoRoot := findRepoRoot(t)
 	jobs := discoverJobs(t, repoRoot, firstPartyVocabularyProjects, "")
-	baseline := make(map[string]CommandTraits, len(jobs))
+	baseline := make(map[string]extensionmodel.CommandTraits, len(jobs))
 	declared, withEffects := 0, 0
 	for key, job := range jobs {
 		baseline[key] = job.Traits
 		if job.TraitsDeclared {
 			declared++
 		}
-		if job.Traits != (CommandTraits{}) {
+		if job.Traits != (extensionmodel.CommandTraits{}) {
 			withEffects++
 		}
 	}
@@ -181,34 +182,34 @@ func TestFirstPartyJobsKeepTheirTraitsUnderADevelopmentVocabulary(t *testing.T) 
 		t.Fatalf("baseline has %d jobs, %d declaring traits, %d with traits; the first-party manifests did not load", len(baseline), declared, withEffects)
 	}
 
-	shipped, err := os.ReadFile(filepath.Join(repoRoot, "tooling", "dev", ManifestFilename))
+	shipped, err := os.ReadFile(filepath.Join(repoRoot, "tooling", "dev", extensionmodel.ManifestFilename))
 	if err != nil {
 		t.Fatal(err)
 	}
-	heavy := CommandTraits{Heavy: true}
+	heavy := extensionmodel.CommandTraits{Heavy: true}
 	for name, test := range map[string]struct {
 		vocabulary string
-		want       func(job *JobDefinition) CommandTraits
-		compare    func(CommandTraits) CommandTraits
+		want       func(job *extensionmodel.JobDefinition) extensionmodel.CommandTraits
+		compare    func(extensionmodel.CommandTraits) extensionmodel.CommandTraits
 	}{
 		"without traits": {
 			devVocabulary(t, baseline, nil),
-			func(job *JobDefinition) CommandTraits { return job.Traits },
-			func(traits CommandTraits) CommandTraits { return traits },
+			func(job *extensionmodel.JobDefinition) extensionmodel.CommandTraits { return job.Traits },
+			func(traits extensionmodel.CommandTraits) extensionmodel.CommandTraits { return traits },
 		},
 		"with heavy verbs": {
 			devVocabulary(t, baseline, &heavy),
-			func(job *JobDefinition) CommandTraits {
+			func(job *extensionmodel.JobDefinition) extensionmodel.CommandTraits {
 				if job.TraitsDeclared {
 					return job.Traits
 				}
 				return heavy
 			},
-			func(traits CommandTraits) CommandTraits { return traits },
+			func(traits extensionmodel.CommandTraits) extensionmodel.CommandTraits { return traits },
 		},
 		"the shipped vocabulary": {
 			string(shipped),
-			func(job *JobDefinition) CommandTraits { return job.Traits },
+			func(job *extensionmodel.JobDefinition) extensionmodel.CommandTraits { return job.Traits },
 			coreTraits,
 		},
 	} {
@@ -239,7 +240,7 @@ func TestFirstPartyJobsKeepTheirTraitsUnderADevelopmentVocabulary(t *testing.T) 
 // declare the kind of the commands they own the meaning of. Cloud's build
 // declares its traits to inject the publish channels, so it restates its
 // verb's kind.
-var selfDeclaredKinds = map[string]CommandTraits{
+var selfDeclaredKinds = map[string]extensionmodel.CommandTraits{
 	"@putnami/cloud build":            {Kind: proto.CommandKindFiles},
 	"@putnami/cloud test":             {Kind: proto.CommandKindVerification},
 	"@putnami/cloud validate":         {Kind: proto.CommandKindCriteria},
@@ -256,14 +257,14 @@ var selfDeclaredKinds = map[string]CommandTraits{
 // devDeclaredKinds are the workloads the commands of @putnami/dev itself
 // declare. The core reads the workload, never the name, to decide watch mode
 // and the portable refusal.
-var devDeclaredKinds = map[string]CommandTraits{
+var devDeclaredKinds = map[string]extensionmodel.CommandTraits{
 	"@putnami/dev serve-up":    {Workload: proto.WorkloadServe},
 	"@putnami/dev qualify-run": {Workload: proto.WorkloadOnce},
 }
 
 // verbKinds are the kinds, workloads and effects the shipped development
 // vocabulary gives each verb.
-var verbKinds = map[string]CommandTraits{
+var verbKinds = map[string]extensionmodel.CommandTraits{
 	"build":    {Kind: proto.CommandKindFiles},
 	"test":     {Kind: proto.CommandKindVerification},
 	"lint":     {Kind: proto.CommandKindDiagnostics},
@@ -284,7 +285,7 @@ func TestTheDevVocabularyDeclaresEveryFirstPartyKind(t *testing.T) {
 	t.Parallel()
 	spectest.Proves(t, "cli/job-planning-execution", "extension-manifests", "the-dev-vocabulary-declares-every-first-party-kind")
 	repoRoot := findRepoRoot(t)
-	shipped, err := os.ReadFile(filepath.Join(repoRoot, "tooling", "dev", ManifestFilename))
+	shipped, err := os.ReadFile(filepath.Join(repoRoot, "tooling", "dev", extensionmodel.ManifestFilename))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -293,9 +294,9 @@ func TestTheDevVocabularyDeclaresEveryFirstPartyKind(t *testing.T) {
 	if dev == nil || len(diags) != 0 {
 		t.Fatalf("the shipped vocabulary does not parse: %v", diags)
 	}
-	declared := make(map[string]CommandTraits)
+	declared := make(map[string]extensionmodel.CommandTraits)
 	for _, verb := range dev.Verbs {
-		if verb.Traits != nil && kindTraits(*verb.Traits) != (CommandTraits{}) {
+		if verb.Traits != nil && kindTraits(*verb.Traits) != (extensionmodel.CommandTraits{}) {
 			declared[verb.Name] = kindTraits(*verb.Traits)
 		}
 	}
@@ -317,7 +318,7 @@ func TestTheDevVocabularyDeclaresEveryFirstPartyKind(t *testing.T) {
 		if got := kindTraits(traits); got != want {
 			t.Errorf("with @putnami/dev, %s declares %+v, want %+v", job, got, want)
 		}
-		if want != (CommandTraits{}) {
+		if want != (extensionmodel.CommandTraits{}) {
 			seen[proto.BaseCommandName(name)] = true
 		}
 	}

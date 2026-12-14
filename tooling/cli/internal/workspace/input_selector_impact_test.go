@@ -7,17 +7,18 @@ import (
 	"slices"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/extension"
 )
 
 // selectorIndexExtension declares one build task whose project input names
 // sel:build beside a plain source pattern. Its build command runs in a project
 // that lists the extension, as discovery fills a job's extension in.
-func selectorIndexExtension() *extension.ExtensionDescription {
-	return &extension.ExtensionDescription{
+func selectorIndexExtension() *extensionmodel.ExtensionDescription {
+	return &extensionmodel.ExtensionDescription{
 		Name:    "@test/selectors",
 		RelPath: "go/extension",
 		Tasks: map[string]extproto.TaskDefinition{
@@ -25,19 +26,19 @@ func selectorIndexExtension() *extension.ExtensionDescription {
 				"sources": {From: extproto.TaskInputFromProject, Files: []string{"src/**", "sel:build", "!src/gen/**"}},
 			}},
 		},
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"build": {
 				CommandName: "build", Name: "build", ExtensionName: "@test/selectors", ExtensionPath: "go/extension",
 				PipelineSteps: []extproto.PipelineStep{{ID: "compile", Task: "compile"}},
 			},
 		},
-		Runtime: &extension.RuntimeDefinition{InputSelectors: []string{"sel:build"}},
+		Runtime: &extensionmodel.RuntimeDefinition{InputSelectors: []string{"sel:build"}},
 	}
 }
 
 // selectorIndexWorkspace is taskIndexWorkspace with libs/http listing the
 // selector extension by its path ID.
-func selectorIndexWorkspace(t *testing.T) *Workspace {
+func selectorIndexWorkspace(t *testing.T) *workspacemodel.Workspace {
 	t.Helper()
 	ws := taskIndexWorkspace(t, nil)
 	ws.ProjectByID("/libs/http").Extensions = []string{"/go/extension"}
@@ -72,7 +73,7 @@ func (m *fakeMatcher) PrimeInputs(queries []InputSelectorQuery) {
 func TestInputSelectorSelectsChangedAndDeletedTargets(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys", "go-embed-selector-selects-changed-and-deleted-targets")
 	inputs := &fakeMatcher{files: []string{"assets/removed.sql"}, content: []string{"lib/source.txt"}}
-	idx := NewTaskIndex(selectorIndexWorkspace(t), []*extension.ExtensionDescription{selectorIndexExtension()}, inputs)
+	idx := NewTaskIndex(selectorIndexWorkspace(t), []*extensionmodel.ExtensionDescription{selectorIndexExtension()}, inputs)
 	for path, want := range map[string][]string{
 		"libs/http/assets/removed.sql":   {"build~compile"},
 		"libs/http/lib/source.txt":       {"build~compile"},
@@ -88,11 +89,11 @@ func TestInputSelectorSelectsChangedAndDeletedTargets(t *testing.T) {
 		t.Errorf("the index asked %+v, want %+v", inputs.asked, want)
 	}
 	failed := &fakeMatcher{failed: true}
-	idx = NewTaskIndex(selectorIndexWorkspace(t), []*extension.ExtensionDescription{selectorIndexExtension()}, failed)
+	idx = NewTaskIndex(selectorIndexWorkspace(t), []*extensionmodel.ExtensionDescription{selectorIndexExtension()}, failed)
 	if got := idx.TasksReadingPath("/libs/http", "libs/http/assets/unrelated.txt"); !slices.Equal(got, []string{"build~compile"}) {
 		t.Errorf("a failed expansion selects %v, want the task", got)
 	}
-	idx = NewTaskIndex(selectorIndexWorkspace(t), []*extension.ExtensionDescription{selectorIndexExtension()}, nil)
+	idx = NewTaskIndex(selectorIndexWorkspace(t), []*extensionmodel.ExtensionDescription{selectorIndexExtension()}, nil)
 	if got := idx.TasksReadingPath("/libs/http", "libs/http/assets/unrelated.txt"); !slices.Equal(got, []string{"build~compile"}) {
 		t.Errorf("an index without a matcher selects %v, want the task", got)
 	}
@@ -102,7 +103,7 @@ func TestInputSelectorSelectsChangedAndDeletedTargets(t *testing.T) {
 // changed path falls in, and for no other project.
 func TestInputSelectorImpactPrimesTheChangedProjects(t *testing.T) {
 	inputs := &fakeMatcher{}
-	idx := NewTaskIndex(selectorIndexWorkspace(t), []*extension.ExtensionDescription{selectorIndexExtension()}, inputs)
+	idx := NewTaskIndex(selectorIndexWorkspace(t), []*extensionmodel.ExtensionDescription{selectorIndexExtension()}, inputs)
 	primer, ok := idx.(interface{ PrimeChangedPaths(paths []string) })
 	if !ok {
 		t.Fatal("the task index does not prime changed paths")
@@ -137,7 +138,7 @@ func TestInputSelectorReadsNothingInAProjectItsExtensionCannotPlan(t *testing.T)
 			t.Fatal(err)
 		}
 	}
-	ws := NewWorkspace(root, nil, []*Project{
+	ws := workspacemodel.NewWorkspace(root, nil, []*workspacemodel.Project{
 		{ID: "/go/extension", Name: "@fixture/go", Path: "go/extension"},
 		{ID: "/libs/http", Name: "http", Path: "libs/http", Extensions: []string{"/go/extension"}},
 		{ID: "/libs/bare", Name: "bare", Path: "libs/bare", Extensions: []string{"@test/selectors"}},
@@ -146,7 +147,7 @@ func TestInputSelectorReadsNothingInAProjectItsExtensionCannotPlan(t *testing.T)
 	ext := selectorIndexExtension()
 	ext.Jobs["build"].ActivationFiles = []string{"go.mod"}
 	for name, inputs := range map[string]InputSelectorMatcher{"a failed answer": &fakeMatcher{failed: true}, "no matcher": nil} {
-		idx := NewTaskIndex(ws, []*extension.ExtensionDescription{ext}, inputs)
+		idx := NewTaskIndex(ws, []*extensionmodel.ExtensionDescription{ext}, inputs)
 		for project, want := range map[string][]string{
 			"/libs/http": {"build~compile"},
 			"/libs/bare": nil,
@@ -162,7 +163,7 @@ func TestInputSelectorReadsNothingInAProjectItsExtensionCannotPlan(t *testing.T)
 		}
 	}
 	inputs := &fakeMatcher{}
-	idx := NewTaskIndex(ws, []*extension.ExtensionDescription{ext}, inputs)
+	idx := NewTaskIndex(ws, []*extensionmodel.ExtensionDescription{ext}, inputs)
 	idx.(interface{ PrimeChangedPaths(paths []string) }).PrimeChangedPaths(
 		[]string{"libs/http/notes.txt", "libs/bare/notes.txt", "libs/pub/notes.txt"})
 	if len(inputs.primed) != 1 || len(inputs.primed[0]) != 1 || inputs.primed[0][0].Dir != filepath.Join(root, "libs/http") {
@@ -189,7 +190,7 @@ func queryEqual(a, b InputSelectorQuery) bool {
 // selects reaches it not at all. The impact pass primes the enclosing
 // project's selectors with the nested project's.
 func TestInputSelectorOfAnEnclosingProjectSelectsANestedPath(t *testing.T) {
-	ext := &extension.ExtensionDescription{
+	ext := &extensionmodel.ExtensionDescription{
 		Name:    "@test/decisions",
 		RelPath: "go/extension",
 		Tasks: map[string]extproto.TaskDefinition{
@@ -200,7 +201,7 @@ func TestInputSelectorOfAnEnclosingProjectSelectsANestedPath(t *testing.T) {
 				"decisions": {From: extproto.TaskInputFromProject, Files: []string{"decisions:project"}},
 			}},
 		},
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"build": {
 				CommandName: "build", Name: "build", ExtensionName: "@test/decisions", ExtensionPath: "go/extension",
 				PipelineSteps: []extproto.PipelineStep{{ID: "compile", Task: "compile"}},
@@ -210,31 +211,31 @@ func TestInputSelectorOfAnEnclosingProjectSelectsANestedPath(t *testing.T) {
 				PipelineSteps: []extproto.PipelineStep{{ID: "decisions", Task: "project-decisions-validate"}},
 			},
 		},
-		Runtime: &extension.RuntimeDefinition{InputSelectors: []string{"decisions:project"}},
+		Runtime: &extensionmodel.RuntimeDefinition{InputSelectors: []string{"decisions:project"}},
 	}
-	ws := NewWorkspace("/workspace", nil, []*Project{
+	ws := workspacemodel.NewWorkspace("/workspace", nil, []*workspacemodel.Project{
 		{ID: "/go/extension", Name: "@fixture/go", Path: "go/extension"},
 		{ID: "/svc", Name: "svc", Path: "svc", Extensions: []string{"/go/extension"}},
 		{ID: "/svc/client", Name: "client", Path: "svc/client"},
 	})
 	inputs := &fakeMatcher{content: []string{"client/api/new.go"}}
-	idx := NewTaskIndex(ws, []*extension.ExtensionDescription{ext}, inputs)
-	opts := ChangeImpactOptions{Tasks: idx}
+	idx := NewTaskIndex(ws, []*extensionmodel.ExtensionDescription{ext}, inputs)
+	opts := workspacemodel.ChangeImpactOptions{Tasks: idx}
 
-	got := traceChangeImpact(ws, []string{"svc/client/api/new.go"}, opts)
+	got := workspacemodel.TraceChangeImpact(ws, []string{"svc/client/api/new.go"}, opts)
 	if ids := impactProjectIDs(got.Projects); !slices.Equal(ids, []string{"/svc"}) {
 		t.Fatalf("a file the enclosing decision reads selected %v, want [/svc]", ids)
 	}
 	if scope := got.Trace.ScopeOf("/svc"); !slices.Equal(scope, []string{"validate~decisions"}) {
 		t.Errorf("scoped /svc to %v, want its decision step alone", scope)
 	}
-	if seeds := got.Trace.Seeds["/svc"]; len(seeds) != 1 || seeds[0].Kind != ImpactSeedEnclosingProject || seeds[0].Via != "svc" {
+	if seeds := got.Trace.Seeds["/svc"]; len(seeds) != 1 || seeds[0].Kind != workspacemodel.ImpactSeedEnclosingProject || seeds[0].Via != "svc" {
 		t.Errorf("seeds of /svc = %+v, want one enclosing-project claim via svc", seeds)
 	}
-	if got := traceChangeImpact(ws, []string{"svc/client/notes.txt"}, opts); len(got.Projects) != 0 {
+	if got := workspacemodel.TraceChangeImpact(ws, []string{"svc/client/notes.txt"}, opts); len(got.Projects) != 0 {
 		t.Errorf("a nested file nothing of /svc reads selected %v", impactProjectIDs(got.Projects))
 	}
-	got = traceChangeImpact(ws, []string{"svc/src/main.go"}, opts)
+	got = workspacemodel.TraceChangeImpact(ws, []string{"svc/src/main.go"}, opts)
 	if scope := got.Trace.ScopeOf("/svc"); !slices.Equal(impactProjectIDs(got.Projects), []string{"/svc"}) || !slices.Equal(scope, []string{"build~compile"}) {
 		t.Errorf("a file of /svc itself selected %v scoped to %v, want /svc scoped to build~compile", impactProjectIDs(got.Projects), scope)
 	}
@@ -248,8 +249,8 @@ func TestInputSelectorOfAnEnclosingProjectSelectsANestedPath(t *testing.T) {
 
 // nestedTaskIndexWorkspace is libs/http holding a nested fixture project, and
 // a service that depends on libs/http, both under the Go-shaped manifest.
-func nestedTaskIndexWorkspace() *Workspace {
-	return NewWorkspace("/workspace", nil, []*Project{
+func nestedTaskIndexWorkspace() *workspacemodel.Workspace {
+	return workspacemodel.NewWorkspace("/workspace", nil, []*workspacemodel.Project{
 		{ID: "/go/extension", Name: "@fixture/go", Path: "go/extension"},
 		{ID: "/libs/http", Name: "http", Path: "libs/http", Extensions: []string{"/go/extension"}},
 		{ID: "/libs/http/internal/fixture", Name: "fixture", Path: "libs/http/internal/fixture"},
@@ -260,7 +261,7 @@ func nestedTaskIndexWorkspace() *Workspace {
 
 // declaringNestedProjects returns ext with every project and closure port of
 // its tasks declaring nestedProjects.
-func declaringNestedProjects(ext *extension.ExtensionDescription) *extension.ExtensionDescription {
+func declaringNestedProjects(ext *extensionmodel.ExtensionDescription) *extensionmodel.ExtensionDescription {
 	for name, task := range ext.Tasks {
 		inputs := make(map[string]extproto.TaskInputPort, len(task.Inputs))
 		for port, input := range task.Inputs {
@@ -284,27 +285,27 @@ func TestEnclosingProjectPatternReadsANestedSourceOnlyByDeclaration(t *testing.T
 	spectest.Proves(t, "cli/workspace-discovery-selection", "nested-project-inputs",
 		"an-edit-in-a-nested-project-selects-no-undeclared-enclosing-task")
 	ws := nestedTaskIndexWorkspace()
-	idx := NewTaskIndex(ws, []*extension.ExtensionDescription{taskIndexExtension()}, nil)
-	got := traceChangeImpact(ws, []string{"libs/http/internal/fixture/fixture.go"}, ChangeImpactOptions{Tasks: idx})
+	idx := NewTaskIndex(ws, []*extensionmodel.ExtensionDescription{taskIndexExtension()}, nil)
+	got := workspacemodel.TraceChangeImpact(ws, []string{"libs/http/internal/fixture/fixture.go"}, workspacemodel.ChangeImpactOptions{Tasks: idx})
 	if ids := impactProjectIDs(got.Projects); len(ids) != 0 {
 		t.Fatalf("a nested Go source no enclosing task declares selected %v, want none", ids)
 	}
-	got = traceChangeImpact(ws, []string{"libs/http/client.go"}, ChangeImpactOptions{Tasks: idx})
+	got = workspacemodel.TraceChangeImpact(ws, []string{"libs/http/client.go"}, workspacemodel.ChangeImpactOptions{Tasks: idx})
 	if ids := impactProjectIDs(got.Projects); !slices.Equal(ids, []string{"/apps/service", "/libs/http"}) {
 		t.Fatalf("a source of the enclosing project itself selected %v, want [/apps/service /libs/http]", ids)
 	}
 
 	spectest.Proves(t, "cli/workspace-discovery-selection", "nested-project-inputs",
 		"an-edit-in-a-nested-project-selects-a-declaring-enclosing-task")
-	idx = NewTaskIndex(ws, []*extension.ExtensionDescription{declaringNestedProjects(taskIndexExtension())}, nil)
-	got = traceChangeImpact(ws, []string{"libs/http/internal/fixture/fixture.go"}, ChangeImpactOptions{Tasks: idx})
+	idx = NewTaskIndex(ws, []*extensionmodel.ExtensionDescription{declaringNestedProjects(taskIndexExtension())}, nil)
+	got = workspacemodel.TraceChangeImpact(ws, []string{"libs/http/internal/fixture/fixture.go"}, workspacemodel.ChangeImpactOptions{Tasks: idx})
 	if ids := impactProjectIDs(got.Projects); !slices.Equal(ids, []string{"/apps/service", "/libs/http"}) {
 		t.Fatalf("a nested Go source the enclosing tasks declare selected %v, want [/apps/service /libs/http]", ids)
 	}
 	if scope := got.Trace.ScopeOf("/libs/http"); !slices.Contains(scope, "build~describe") || !slices.Contains(scope, "lint~lint") {
 		t.Errorf("scoped /libs/http to %v, want the tasks its **/*.go ports declare", scope)
 	}
-	if edge := got.Trace.Edges["/apps/service"]; edge.From != "/libs/http" || edge.Kind != ImpactEdgeDependency {
+	if edge := got.Trace.Edges["/apps/service"]; edge.From != "/libs/http" || edge.Kind != workspacemodel.ImpactEdgeDependency {
 		t.Errorf("edge into /apps/service = %+v, want a dependency edge from /libs/http", edge)
 	}
 }
@@ -323,8 +324,8 @@ func TestEnclosingProjectLayerThatNamesANestedRootReadsIt(t *testing.T) {
 			}
 		}
 	}
-	idx := NewTaskIndex(ws, []*extension.ExtensionDescription{taskIndexExtension()}, nil)
-	got := traceChangeImpact(ws, []string{"libs/http/internal/fixture/fixture.go"}, ChangeImpactOptions{Tasks: idx})
+	idx := NewTaskIndex(ws, []*extensionmodel.ExtensionDescription{taskIndexExtension()}, nil)
+	got := workspacemodel.TraceChangeImpact(ws, []string{"libs/http/internal/fixture/fixture.go"}, workspacemodel.ChangeImpactOptions{Tasks: idx})
 	if scope := got.Trace.ScopeOf("/libs/http"); !slices.Contains(scope, "lint~lint") {
 		t.Fatalf("scoped /libs/http to %v, want lint~lint, whose layer names the nested root", scope)
 	}
@@ -348,8 +349,8 @@ func TestEnclosingProjectClosurePortTravelsToDependents(t *testing.T) {
 		task.Inputs = inputs
 		ext.Tasks["test-exec"] = task
 		ws := nestedTaskIndexWorkspace()
-		idx := NewTaskIndex(ws, []*extension.ExtensionDescription{ext}, nil)
-		got := traceChangeImpact(ws, []string{"libs/http/internal/fixture/conf/.env.yaml"}, ChangeImpactOptions{Tasks: idx})
+		idx := NewTaskIndex(ws, []*extensionmodel.ExtensionDescription{ext}, nil)
+		got := workspacemodel.TraceChangeImpact(ws, []string{"libs/http/internal/fixture/conf/.env.yaml"}, workspacemodel.ChangeImpactOptions{Tasks: idx})
 
 		if !declared {
 			if ids := impactProjectIDs(got.Projects); len(ids) != 0 {

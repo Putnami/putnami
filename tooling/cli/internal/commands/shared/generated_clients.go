@@ -4,7 +4,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"go.putnami.dev/tooling/cli/internal/workspace"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 )
 
 // ClientGenerateCommand is the command that renders the generated client of
@@ -21,7 +21,7 @@ const clientGeneratorConfigFile = "clientgen.json"
 // generated client. A project declares one when its putnami.json names a
 // provider in `generatedFrom`, or when it holds a clientgen.json. These are
 // the projects where client-generate plans a step.
-func DeclaresGeneratedClient(ws *workspace.Workspace) bool {
+func DeclaresGeneratedClient(ws *workspacemodel.Workspace) bool {
 	if ws == nil {
 		return false
 	}

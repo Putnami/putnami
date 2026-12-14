@@ -10,9 +10,9 @@ import (
 	"strings"
 	"sync"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	extensionproto "go.putnami.dev/protocol/extension"
 	registryproto "go.putnami.dev/protocol/registry"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/toolchain"
 )
 
@@ -50,7 +50,7 @@ type ProviderLaunch struct {
 // runtime cannot be prepared, a toolchain cannot be applied, or the executable
 // is not on the prepared PATH. Preparation writes ext.RuntimeExecutable and
 // ext.RuntimeDigest, so call it before any job that reads them runs.
-func PrepareProviderLaunch(ctx context.Context, workspaceRoot string, ext *extension.ExtensionDescription, command string) (ProviderLaunch, error) {
+func PrepareProviderLaunch(ctx context.Context, workspaceRoot string, ext *extensionmodel.ExtensionDescription, command string) (ProviderLaunch, error) {
 	if ext == nil {
 		return ProviderLaunch{}, fmt.Errorf("provider command %q has no extension", command)
 	}
@@ -62,22 +62,22 @@ func PrepareProviderLaunch(ctx context.Context, workspaceRoot string, ext *exten
 		return ProviderLaunch{}, err
 	}
 
-	vars := extension.BuildTemplateVars(workspaceRoot, workspaceRoot, ext.Path, filepath.Join(workspaceRoot, ".putnami", "out"))
+	vars := extensionmodel.BuildTemplateVars(workspaceRoot, workspaceRoot, ext.Path, filepath.Join(workspaceRoot, ".putnami", "out"))
 	vars[extensionproto.TemplateVarExtensionRuntime] = ext.RuntimeExecutable
 	launch := ProviderLaunch{
-		Command: extension.ExpandTemplateVars(job.Command, vars),
+		Command: extensionmodel.ExpandTemplateVars(job.Command, vars),
 		Args:    make([]string, 0, len(job.Args)),
 		Dir:     workspaceRoot,
 		Env:     withoutUncapturedCapabilities(os.Environ()),
 	}
 	for _, arg := range job.Args {
-		launch.Args = append(launch.Args, extension.ExpandTemplateVars(arg, vars))
+		launch.Args = append(launch.Args, extensionmodel.ExpandTemplateVars(arg, vars))
 	}
 	if job.Cwd != "" {
-		launch.Dir = extension.ExpandTemplateVars(job.Cwd, vars)
+		launch.Dir = extensionmodel.ExpandTemplateVars(job.Cwd, vars)
 	}
 	for _, key := range slices.Sorted(maps.Keys(job.Env)) {
-		launch.Env = append(launch.Env, key+"="+extension.ExpandTemplateVars(job.Env[key], vars))
+		launch.Env = append(launch.Env, key+"="+extensionmodel.ExpandTemplateVars(job.Env[key], vars))
 	}
 
 	// A provider that calls back into the CLI reaches this exact process, as a
@@ -106,8 +106,8 @@ func PrepareProviderLaunch(ctx context.Context, workspaceRoot string, ext *exten
 // provider command, with the runtime it prepares and verifies remembered in
 // providerRuntimes. A remembered runtime skips preparation and the handshake;
 // the command's toolchains are still resolved.
-func prepareProviderRuntime(ctx context.Context, workspaceRoot string, ext *extension.ExtensionDescription, command string) error {
-	extensions := []*extension.ExtensionDescription{ext}
+func prepareProviderRuntime(ctx context.Context, workspaceRoot string, ext *extensionmodel.ExtensionDescription, command string) error {
+	extensions := []*extensionmodel.ExtensionDescription{ext}
 	activeCommands := toolchain.CommandDependencyClosure(extensions, []string{command})
 	slot, memoized := providerRuntimeSlotFor(ext, activeCommands)
 	if memoized {
@@ -159,7 +159,7 @@ type providerRuntimeRecord struct {
 // providerRuntimeSlotFor names the runtime the active commands of ext use. It
 // is false when they use none: synchronization then only resolves toolchains,
 // which has no handshake to save.
-func providerRuntimeSlotFor(ext *extension.ExtensionDescription, activeCommands map[string]bool) (providerRuntimeSlot, bool) {
+func providerRuntimeSlotFor(ext *extensionmodel.ExtensionDescription, activeCommands map[string]bool) (providerRuntimeSlot, bool) {
 	if ext.Runtime == nil || commandRuntimeUse(ext, activeCommands) == nil {
 		return providerRuntimeSlot{}, false
 	}
@@ -176,7 +176,7 @@ func providerRuntimeSlotFor(ext *extension.ExtensionDescription, activeCommands 
 // prepared runtime it hashes the inputs of ext, the check synchronization
 // itself makes in workspaceRoot (runtimeInputDigest); a digest it cannot
 // compute is not a match.
-func (m *providerRuntimeMemo) current(workspaceRoot string, slot providerRuntimeSlot, ext *extension.ExtensionDescription) (providerRuntimeRecord, bool) {
+func (m *providerRuntimeMemo) current(workspaceRoot string, slot providerRuntimeSlot, ext *extensionmodel.ExtensionDescription) (providerRuntimeRecord, bool) {
 	m.mu.Lock()
 	record, ok := m.records[slot]
 	m.mu.Unlock()
@@ -198,7 +198,7 @@ func (m *providerRuntimeMemo) current(workspaceRoot string, slot providerRuntime
 
 // remember records the runtime synchronization just prepared and verified for
 // ext. A runtime whose file cannot be read now is not recorded.
-func (m *providerRuntimeMemo) remember(slot providerRuntimeSlot, ext *extension.ExtensionDescription) {
+func (m *providerRuntimeMemo) remember(slot providerRuntimeSlot, ext *extensionmodel.ExtensionDescription) {
 	if ext.RuntimeExecutable == "" {
 		return
 	}

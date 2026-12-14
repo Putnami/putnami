@@ -16,9 +16,10 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extensionproto "go.putnami.dev/protocol/extension"
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // unboundedJobTimeoutMs is the wall-clock budget a fixture job carries when
@@ -116,10 +117,10 @@ const burnCPUDuration = 60 * time.Millisecond
 func TestFixtureJobsCarryNoIncidentalWallClockBudget(t *testing.T) {
 	t.Parallel()
 
-	job := &ScheduledJob{
-		Project:   &workspace.Project{ID: "/site", Name: "site", Path: "."},
-		Extension: &extension.ExtensionDescription{Name: "@putnami/test"},
-		JobDef:    &extension.JobDefinition{Name: "build", ExtensionName: "@putnami/test", TimeoutMs: unboundedJobTimeoutMs},
+	job := &jobmodel.ScheduledJob{
+		Project:   &workspacemodel.Project{ID: "/site", Name: "site", Path: "."},
+		Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/test"},
+		JobDef:    &extensionmodel.JobDefinition{Name: "build", ExtensionName: "@putnami/test", TimeoutMs: unboundedJobTimeoutMs},
 	}
 	if got := job.EffectiveTimeoutMs(); got >= 0 {
 		t.Fatalf("EffectiveTimeoutMs = %d for the unbounded sentinel, want < 0 so no wall clock decides a fixture verdict", got)
@@ -215,7 +216,7 @@ func (s fixtureScript) then(more fixtureScript) fixtureScript {
 }
 
 // fixtureTask makes def run this test binary as a task that does s.
-func fixtureTask(t *testing.T, def *extension.JobDefinition, s fixtureScript) {
+func fixtureTask(t *testing.T, def *extensionmodel.JobDefinition, s fixtureScript) {
 	t.Helper()
 	command, env := fixtureCommand(t, s)
 	def.Command = command
@@ -526,7 +527,7 @@ func provisionFixture(args []string) error {
 
 // readyBatchKey is the batch key readyBatch computes now, without the pending
 // memo: the cases that pin what a key folds read it fresh.
-func (s *Scheduler) readyBatchKey(job *ScheduledJob) string {
+func (s *Scheduler) readyBatchKey(job *jobmodel.ScheduledJob) string {
 	key, _ := s.readyBatch(job)
 	return key
 }

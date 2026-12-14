@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	collab "go.putnami.dev/protocol/collaboration"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/collaboration"
@@ -131,7 +132,7 @@ func requireCompleteProviderDiscovery(
 			failures = append(failures, fmt.Sprintf("%s: %v", identity, skip.Reason))
 		}
 		for _, item := range prepared.Extensions {
-			if extension.FindExtensionByName(discovered.Extensions, item.Name) == nil {
+			if extensionmodel.FindExtensionByName(discovered.Extensions, item.Name) == nil {
 				failures = append(failures, fmt.Sprintf("%s@%s: exact manifest did not load", item.Name, item.Version))
 			}
 		}

@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 )
 
@@ -45,12 +46,12 @@ const (
 // allowing a weight change to affect the next comparable grant. Cold fallbacks
 // and batch/class grants are deliberately excluded.
 type taskStat struct {
-	CPUMs                    float64                             `json:"cpuMs"`
-	WallMs                   float64                             `json:"wallMs"`
-	MaxUnweightedConcurrency int                                 `json:"maxUnweightedConcurrency,omitempty"`
-	Samples                  int                                 `json:"samples"`
-	UpdatedAt                string                              `json:"updatedAt,omitempty"`
-	Observations             map[string]*taskResourceObservation `json:"observations,omitempty"`
+	CPUMs                    float64                                      `json:"cpuMs"`
+	WallMs                   float64                                      `json:"wallMs"`
+	MaxUnweightedConcurrency int                                          `json:"maxUnweightedConcurrency,omitempty"`
+	Samples                  int                                          `json:"samples"`
+	UpdatedAt                string                                       `json:"updatedAt,omitempty"`
+	Observations             map[string]*jobmodel.TaskResourceObservation `json:"observations,omitempty"`
 }
 
 type taskStatsFile struct {
@@ -117,11 +118,11 @@ func observationConfidence(samples int) float64 {
 	return min(float64(samples)/4, 1)
 }
 
-func sanitizeTaskObservations(observations map[string]*taskResourceObservation) map[string]*taskResourceObservation {
+func sanitizeTaskObservations(observations map[string]*jobmodel.TaskResourceObservation) map[string]*jobmodel.TaskResourceObservation {
 	if len(observations) == 0 {
 		return nil
 	}
-	clean := make(map[string]*taskResourceObservation, min(len(observations), maxTaskResourceObservations))
+	clean := make(map[string]*jobmodel.TaskResourceObservation, min(len(observations), maxTaskResourceObservations))
 	keys := make([]string, 0, len(observations))
 	for key := range observations {
 		keys = append(keys, key)
@@ -149,7 +150,7 @@ func sanitizeTaskObservations(observations map[string]*taskResourceObservation) 
 	return clean
 }
 
-func pruneTaskObservations(observations map[string]*taskResourceObservation) {
+func pruneTaskObservations(observations map[string]*jobmodel.TaskResourceObservation) {
 	for len(observations) > maxTaskResourceObservations {
 		oldestKey := ""
 		for key, observation := range observations {
@@ -199,7 +200,7 @@ func taskObservationKey(concurrency, batchSize int) string {
 
 // taskStatKey identifies a job's history across runs: stable for a given
 // project and job name, independent of cache keys and plan composition.
-func taskStatKey(job *ScheduledJob) string {
+func taskStatKey(job *jobmodel.ScheduledJob) string {
 	return job.Project.ID + "|" + job.DisplayName()
 }
 
@@ -232,7 +233,7 @@ func (s *Scheduler) markDryRuns() {
 }
 
 // statKey is taskStatKey in this run's history: a dry run's entry is apart.
-func (s *taskStatsStore) statKey(job *ScheduledJob) string {
+func (s *taskStatsStore) statKey(job *jobmodel.ScheduledJob) string {
 	if s.dryRuns[job.Key()] {
 		return taskStatKey(job) + dryRunStatSuffix
 	}
@@ -240,7 +241,7 @@ func (s *taskStatsStore) statKey(job *ScheduledJob) string {
 }
 
 // statName is the name part of statKey, which groups a job with its peers.
-func (s *taskStatsStore) statName(job *ScheduledJob) string {
+func (s *taskStatsStore) statName(job *jobmodel.ScheduledJob) string {
 	if s.dryRuns[job.Key()] {
 		return job.DisplayName() + dryRunStatSuffix
 	}
@@ -252,7 +253,7 @@ func (s *taskStatsStore) statName(job *ScheduledJob) string {
 // the store durations the task does not have. The pre-weight ceiling is
 // retained only when recommendation marked the singleton grant as derived from
 // prior history.
-func (s *taskStatsStore) record(job *ScheduledJob, result *JobResult) {
+func (s *taskStatsStore) record(job *jobmodel.ScheduledJob, result *jobmodel.JobResult) {
 	if s == nil || job == nil || result == nil {
 		return
 	}
@@ -289,12 +290,12 @@ func (s *taskStatsStore) record(job *ScheduledJob, result *JobResult) {
 		concurrency := result.Execution.Concurrency
 		batchSize := max(result.Execution.BatchSize, 1)
 		if stat.Observations == nil {
-			stat.Observations = make(map[string]*taskResourceObservation)
+			stat.Observations = make(map[string]*jobmodel.TaskResourceObservation)
 		}
 		observationKey := taskObservationKey(concurrency, batchSize)
 		observation := stat.Observations[observationKey]
 		if observation == nil || observation.Samples <= 0 {
-			observation = &taskResourceObservation{
+			observation = &jobmodel.TaskResourceObservation{
 				CPUMs:              cpuMs,
 				WallMs:             wallMs,
 				GrantedConcurrency: concurrency,
@@ -371,7 +372,7 @@ func (s *taskStatsStore) save() {
 // work and successful unweighted ceiling from run history. Wall time drives
 // dispatch; CPU/wall demand, the current weight, and the historical ceiling
 // drive allocation.
-func applyTaskTuning(planned []*ScheduledJob, stats *taskStatsStore) {
+func applyTaskTuning(planned []*jobmodel.ScheduledJob, stats *taskStatsStore) {
 	for _, job := range planned {
 		if job == nil {
 			continue
@@ -384,7 +385,7 @@ func applyTaskTuning(planned []*ScheduledJob, stats *taskStatsStore) {
 		job.ExpectedWallMs = 0
 		job.ExpectedCPUWorkMs = 0
 		job.HistoricalCPUCeiling = 0
-		job.ResourceProfile = taskResourceProfile{}
+		job.ResourceProfile = jobmodel.TaskResourceProfile{}
 	}
 	if stats == nil {
 		return
@@ -457,11 +458,11 @@ func measuredLiftCap(stat *taskStat) float64 {
 	return max(measured/ceiling, 1)
 }
 
-func resourceProfileFromStat(stat *taskStat) taskResourceProfile {
+func resourceProfileFromStat(stat *taskStat) jobmodel.TaskResourceProfile {
 	if stat == nil || len(stat.Observations) == 0 {
-		return taskResourceProfile{}
+		return jobmodel.TaskResourceProfile{}
 	}
-	profile := taskResourceProfile{Observations: make([]taskResourceObservation, 0, len(stat.Observations))}
+	profile := jobmodel.TaskResourceProfile{Observations: make([]jobmodel.TaskResourceObservation, 0, len(stat.Observations))}
 	for _, observation := range stat.Observations {
 		if observation == nil {
 			continue
@@ -481,7 +482,7 @@ func resourceProfileFromStat(stat *taskStat) taskResourceProfile {
 // project's putnami.json tasks entry (full step name first, then command
 // name), falling back to the pipeline step's cpuWeight. Zero means
 // unconfigured.
-func resolveConfigCPUWeight(job *ScheduledJob) float64 {
+func resolveConfigCPUWeight(job *jobmodel.ScheduledJob) float64 {
 	if job.Project != nil && job.Project.Config != nil {
 		tasks := job.Project.Config.Tasks
 		if len(tasks) > 0 {
@@ -523,8 +524,8 @@ func median(values []float64) float64 {
 // leaves every ExpectedWallMs at zero, so every chain is zero and dispatch
 // keeps its cold-history key order. Edges whose predecessor is outside the
 // plan are ignored, matching the DAG the scheduler actually gates on.
-func applyCriticalPathTuning(planned []*ScheduledJob) {
-	jobs := make(map[string]*ScheduledJob, len(planned))
+func applyCriticalPathTuning(planned []*jobmodel.ScheduledJob) {
+	jobs := make(map[string]*jobmodel.ScheduledJob, len(planned))
 	dependents := make(map[string][]string, len(planned))
 	for _, job := range planned {
 		if job == nil {
@@ -577,7 +578,7 @@ func applyCriticalPathTuning(planned []*ScheduledJob) {
 // short tail. Ties fall back to own expected duration, then key order for
 // determinism. Jobs without history sort last in key order — exactly the
 // previous behavior for a cold store.
-func sortPendingLongestFirst(pending []*ScheduledJob) {
+func sortPendingLongestFirst(pending []*jobmodel.ScheduledJob) {
 	sort.SliceStable(pending, func(i, j int) bool {
 		if pending[i].CriticalPathMs != pending[j].CriticalPathMs {
 			return pending[i].CriticalPathMs > pending[j].CriticalPathMs

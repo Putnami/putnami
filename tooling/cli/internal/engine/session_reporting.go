@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/extension"
@@ -22,7 +24,7 @@ import (
 // declared subscriber of the session's one event stream; the session stays the
 // stream's only producer. Each capability reports at most one diagnostic here
 // and never changes the run.
-func startSessionReporting(ctx context.Context, req *Request, ws *workspace.Workspace, discovered *extension.DiscoveryResult, session *workspace_state.Session) *sessionreporter.Runs {
+func startSessionReporting(ctx context.Context, req *Request, ws *workspacemodel.Workspace, discovered *extension.DiscoveryResult, session *workspace_state.Session) *sessionreporter.Runs {
 	if session == nil {
 		for _, capability := range sessionreporter.Selected(ctx) {
 			if !req.WorkspaceLifecycle {
@@ -152,9 +154,9 @@ const flushedPendingSessions = 3
 // replayLauncher starts the delivery of one retained session's reporting.
 type replayLauncher func(ctx context.Context, wsRoot, sessionID string) error
 
-func reportingResolver(ctx context.Context, capability sessionreporter.Capability, ws *workspace.Workspace, discovered *extension.DiscoveryResult) sessionreporter.Resolve {
+func reportingResolver(ctx context.Context, capability sessionreporter.Capability, ws *workspacemodel.Workspace, discovered *extension.DiscoveryResult) sessionreporter.Resolve {
 	return func(setupCtx context.Context) (sessionreporter.LaunchSpec, error) {
-		var selected []*extension.ExtensionDescription
+		var selected []*extensionmodel.ExtensionDescription
 		for _, ext := range discovered.Extensions {
 			if ext != nil && ext.Name == capability.Provider(ctx) {
 				selected = append(selected, ext)
@@ -163,7 +165,7 @@ func reportingResolver(ctx context.Context, capability sessionreporter.Capabilit
 		if len(selected) == 0 {
 			return sessionreporter.LaunchSpec{}, sessionreporter.Cause(fmt.Sprintf("%s names %s, which this workspace does not load", capability.SelectorEnv, capability.Provider(ctx)))
 		}
-		provider, err := extension.ResolveReservedProvider(selected, capability.Name)
+		provider, err := extensionmodel.ResolveReservedProvider(selected, capability.Name)
 		if err != nil {
 			return sessionreporter.LaunchSpec{}, err
 		}

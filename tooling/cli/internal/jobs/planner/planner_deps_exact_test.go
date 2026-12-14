@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/workspace"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 )
 
 // A dependency reference binds by exact identity only. Each test below drives
@@ -18,16 +18,16 @@ import (
 // exactRefWorkspace is the two-project fixture every test here shares:
 // /app depends on /utils. extensions name the extensions each project opts
 // into, so Plan-level tests can give the two projects different providers.
-func exactRefWorkspace(t *testing.T, extensions ...string) (*workspace.Workspace, *workspace.Project, *workspace.Project) {
+func exactRefWorkspace(t *testing.T, extensions ...string) (*workspacemodel.Workspace, *workspacemodel.Project, *workspacemodel.Project) {
 	t.Helper()
-	utils := &workspace.Project{ID: "/utils", Name: "utils", Path: "utils", Extensions: extensions}
-	app := &workspace.Project{ID: "/app", Name: "app", Path: "app", Dependencies: []string{"utils"}, Extensions: extensions}
-	ws := workspace.NewWorkspace("", nil, []*workspace.Project{utils, app})
+	utils := &workspacemodel.Project{ID: "/utils", Name: "utils", Path: "utils", Extensions: extensions}
+	app := &workspacemodel.Project{ID: "/app", Name: "app", Path: "app", Dependencies: []string{"utils"}, Extensions: extensions}
+	ws := workspacemodel.NewWorkspace("", nil, []*workspacemodel.Project{utils, app})
 	ws.Name = "exact-ws"
 	return ws, utils, app
 }
 
-func jobNamed(proj *workspace.Project, def *extension.JobDefinition) *jobmodel.ScheduledJob {
+func jobNamed(proj *workspacemodel.Project, def *extensionmodel.JobDefinition) *jobmodel.ScheduledJob {
 	return &jobmodel.ScheduledJob{Project: proj, JobDef: def}
 }
 
@@ -50,8 +50,8 @@ func TestResolveExternalDeps_DisplayNameBindsNothing(t *testing.T) {
 		// A standalone `generate` command in the upstream project. It is NOT
 		// the build pipeline's generate step, and nothing may bind to it as if
 		// it were.
-		jobNamed(utils, &extension.JobDefinition{Name: "generate"}),
-		jobNamed(app, &extension.JobDefinition{Name: "build~generate", DependsOn: []string{"^generate"}}),
+		jobNamed(utils, &extensionmodel.JobDefinition{Name: "generate"}),
+		jobNamed(app, &extensionmodel.JobDefinition{Name: "build~generate", DependsOn: []string{"^generate"}}),
 	}
 
 	resolveExternalDeps(jobs, ws)
@@ -66,9 +66,9 @@ func TestResolveExternalDeps_ExactStepStillResolves(t *testing.T) {
 	t.Parallel()
 	ws, utils, app := exactRefWorkspace(t)
 	jobs := []*jobmodel.ScheduledJob{
-		jobNamed(utils, &extension.JobDefinition{Name: "generate"}),
-		jobNamed(utils, &extension.JobDefinition{Name: "build~generate"}),
-		jobNamed(app, &extension.JobDefinition{Name: "build~generate", DependsOn: []string{"^generate"}}),
+		jobNamed(utils, &extensionmodel.JobDefinition{Name: "generate"}),
+		jobNamed(utils, &extensionmodel.JobDefinition{Name: "build~generate"}),
+		jobNamed(app, &extensionmodel.JobDefinition{Name: "build~generate", DependsOn: []string{"^generate"}}),
 	}
 
 	resolveExternalDeps(jobs, ws)
@@ -85,8 +85,8 @@ func TestResolveExternalDeps_PlanNameBindsNothing(t *testing.T) {
 	t.Parallel()
 	ws, utils, app := exactRefWorkspace(t)
 	jobs := []*jobmodel.ScheduledJob{
-		jobNamed(utils, &extension.JobDefinition{Name: "build~generate"}),
-		jobNamed(app, &extension.JobDefinition{Name: "test~check", DependsOn: []string{"^build~generate"}}),
+		jobNamed(utils, &extensionmodel.JobDefinition{Name: "build~generate"}),
+		jobNamed(app, &extensionmodel.JobDefinition{Name: "test~check", DependsOn: []string{"^build~generate"}}),
 	}
 
 	resolveExternalDeps(jobs, ws)
@@ -100,7 +100,7 @@ func TestResolveExternalDeps_PlanNameBindsNothing(t *testing.T) {
 func TestResolveExternalDeps_SynthesizedStepKeyBindsNothing(t *testing.T) {
 	t.Parallel()
 	ws, utils, app := exactRefWorkspace(t)
-	upstream := &extension.JobDefinition{
+	upstream := &extensionmodel.JobDefinition{
 		Name:         "gen",
 		InternalName: "build~generate", // → key /utils:build~generate
 		CommandName:  "package",
@@ -108,7 +108,7 @@ func TestResolveExternalDeps_SynthesizedStepKeyBindsNothing(t *testing.T) {
 	}
 	jobs := []*jobmodel.ScheduledJob{
 		jobNamed(utils, upstream),
-		jobNamed(app, &extension.JobDefinition{Name: "build~generate", DependsOn: []string{"^generate"}}),
+		jobNamed(app, &extensionmodel.JobDefinition{Name: "build~generate", DependsOn: []string{"^generate"}}),
 	}
 
 	resolveExternalDeps(jobs, ws)
@@ -122,12 +122,12 @@ func TestResolveExternalDeps_SynthesizedStepKeyBindsNothing(t *testing.T) {
 func TestResolveExternalDeps_WorkspaceRefBindsByExactIdentity(t *testing.T) {
 	t.Parallel()
 	ws, _, app := exactRefWorkspace(t)
-	wsProj := &workspace.Project{ID: ws.Name, Name: ws.Name, Path: "."}
+	wsProj := &workspacemodel.Project{ID: ws.Name, Name: ws.Name, Path: "."}
 
 	t.Run("step id resolves", func(t *testing.T) {
 		jobs := []*jobmodel.ScheduledJob{
-			jobNamed(wsProj, &extension.JobDefinition{Name: "lint~install"}),
-			jobNamed(app, &extension.JobDefinition{Name: "lint~format", DependsOn: []string{"/install"}}),
+			jobNamed(wsProj, &extensionmodel.JobDefinition{Name: "lint~install"}),
+			jobNamed(app, &extensionmodel.JobDefinition{Name: "lint~format", DependsOn: []string{"/install"}}),
 		}
 		resolveExternalDeps(jobs, ws)
 		if want := []string{ws.Name + ":lint~install"}; !equalStrings(jobs[1].DependsOn, want) {
@@ -137,8 +137,8 @@ func TestResolveExternalDeps_WorkspaceRefBindsByExactIdentity(t *testing.T) {
 
 	t.Run("plan name binds nothing", func(t *testing.T) {
 		jobs := []*jobmodel.ScheduledJob{
-			jobNamed(wsProj, &extension.JobDefinition{Name: "workspace-install~workspace-install"}),
-			jobNamed(app, &extension.JobDefinition{Name: "lint~format", DependsOn: []string{"/workspace-install~workspace-install"}}),
+			jobNamed(wsProj, &extensionmodel.JobDefinition{Name: "workspace-install~workspace-install"}),
+			jobNamed(app, &extensionmodel.JobDefinition{Name: "lint~format", DependsOn: []string{"/workspace-install~workspace-install"}}),
 		}
 		resolveExternalDeps(jobs, ws)
 		requireNoEdges(t, jobs[1])
@@ -152,8 +152,8 @@ func TestResolveExternalDeps_UnmatchedUpstreamRefBindsNothing(t *testing.T) {
 	t.Parallel()
 	ws, utils, app := exactRefWorkspace(t)
 	jobs := []*jobmodel.ScheduledJob{
-		jobNamed(utils, &extension.JobDefinition{Name: "build~transpile"}),
-		jobNamed(app, &extension.JobDefinition{Name: "build~tidy", DependsOn: []string{"^tidy"}}),
+		jobNamed(utils, &extensionmodel.JobDefinition{Name: "build~transpile"}),
+		jobNamed(app, &extensionmodel.JobDefinition{Name: "build~tidy", DependsOn: []string{"^tidy"}}),
 	}
 
 	resolveExternalDeps(jobs, ws)
@@ -170,8 +170,8 @@ func TestResolveExternalDeps_WildcardMatchesIdentityNamesOnly(t *testing.T) {
 
 	t.Run("step id resolves", func(t *testing.T) {
 		jobs := []*jobmodel.ScheduledJob{
-			jobNamed(utils, &extension.JobDefinition{Name: "build~generate"}),
-			jobNamed(app, &extension.JobDefinition{Name: "deploy~apply", DependsOn: []string{"*generate"}}),
+			jobNamed(utils, &extensionmodel.JobDefinition{Name: "build~generate"}),
+			jobNamed(app, &extensionmodel.JobDefinition{Name: "deploy~apply", DependsOn: []string{"*generate"}}),
 		}
 		resolveExternalDeps(jobs, ws)
 		if want := []string{"/utils:build~generate"}; !equalStrings(jobs[1].DependsOn, want) {
@@ -181,8 +181,8 @@ func TestResolveExternalDeps_WildcardMatchesIdentityNamesOnly(t *testing.T) {
 
 	t.Run("plan name binds nothing", func(t *testing.T) {
 		jobs := []*jobmodel.ScheduledJob{
-			jobNamed(utils, &extension.JobDefinition{Name: "build~generate"}),
-			jobNamed(app, &extension.JobDefinition{Name: "deploy~apply", DependsOn: []string{"*build~generate"}}),
+			jobNamed(utils, &extensionmodel.JobDefinition{Name: "build~generate"}),
+			jobNamed(app, &extensionmodel.JobDefinition{Name: "deploy~apply", DependsOn: []string{"*build~generate"}}),
 		}
 		resolveExternalDeps(jobs, ws)
 		requireNoEdges(t, jobs[1])
@@ -190,8 +190,8 @@ func TestResolveExternalDeps_WildcardMatchesIdentityNamesOnly(t *testing.T) {
 
 	t.Run("bare wildcard matches nothing", func(t *testing.T) {
 		jobs := []*jobmodel.ScheduledJob{
-			jobNamed(utils, &extension.JobDefinition{Name: "install"}),
-			jobNamed(app, &extension.JobDefinition{Name: "deploy~apply", DependsOn: []string{"*"}}),
+			jobNamed(utils, &extensionmodel.JobDefinition{Name: "install"}),
+			jobNamed(app, &extensionmodel.JobDefinition{Name: "deploy~apply", DependsOn: []string{"*"}}),
 		}
 		resolveExternalDeps(jobs, ws)
 		requireNoEdges(t, jobs[1])
@@ -209,29 +209,29 @@ func TestPlan_DoesNotEmitUpstreamCommandJobByDisplayName(t *testing.T) {
 	// step references "^build".
 	utils.Extensions = []string{"@test/flat"}
 
-	flat := &extension.ExtensionDescription{
+	flat := &extensionmodel.ExtensionDescription{
 		Name: "@test/flat",
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"build": {ExtensionName: "@test/flat", Name: "build", Kind: "command", Command: "true"},
 		},
 	}
-	pipeline := &extension.ExtensionDescription{
+	pipeline := &extensionmodel.ExtensionDescription{
 		Name: "@test/pipeline",
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"build": {
 				ExtensionName: "@test/pipeline",
 				Name:          "build",
 				Kind:          "command",
-				PipelineSteps: []extension.PipelineStep{
+				PipelineSteps: []extensionmodel.PipelineStep{
 					{ID: "compile", Task: "build-compile", DependsOn: []string{"^build"}},
 				},
 			},
 		},
-		Tasks: map[string]extension.TaskDefinition{"build-compile": {Kind: "command", Command: "true"}},
+		Tasks: map[string]extensionmodel.TaskDefinition{"build-compile": {Kind: "command", Command: "true"}},
 	}
 
-	planned, err := Plan(ws, []string{"build"}, []*workspace.Project{app},
-		[]*extension.ExtensionDescription{flat, pipeline}, nil, nil, nil, nil)
+	planned, err := Plan(ws, []string{"build"}, []*workspacemodel.Project{app},
+		[]*extensionmodel.ExtensionDescription{flat, pipeline}, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("Plan: %v", err)
 	}
@@ -260,24 +260,24 @@ func TestPlan_EmitsUpstreamStepForExactReference(t *testing.T) {
 	t.Parallel()
 	ws, _, app := exactRefWorkspace(t, "@test/pipeline")
 
-	ext := &extension.ExtensionDescription{
+	ext := &extensionmodel.ExtensionDescription{
 		Name: "@test/pipeline",
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"build": {
 				ExtensionName: "@test/pipeline",
 				Name:          "build",
 				Kind:          "command",
-				PipelineSteps: []extension.PipelineStep{
+				PipelineSteps: []extensionmodel.PipelineStep{
 					{ID: "generate", Task: "build-generate", DependsOn: []string{"^generate"}},
 				},
 			},
 		},
-		Tasks: map[string]extension.TaskDefinition{
+		Tasks: map[string]extensionmodel.TaskDefinition{
 			"build-generate": {Kind: "command", Command: "true"},
 		},
 	}
-	planned, err := Plan(ws, []string{"build"}, []*workspace.Project{app},
-		[]*extension.ExtensionDescription{ext}, nil, nil, nil, nil)
+	planned, err := Plan(ws, []string{"build"}, []*workspacemodel.Project{app},
+		[]*extensionmodel.ExtensionDescription{ext}, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("Plan: %v", err)
 	}
@@ -302,23 +302,23 @@ func TestPlan_EmitsUpstreamStepForExactReference(t *testing.T) {
 func TestPlan_CommandDependencyEmissionIsDeterministic(t *testing.T) {
 	t.Parallel()
 	ws, _, _ := exactRefWorkspace(t, "@test/multi")
-	step := func(id string) extension.PipelineStep {
-		return extension.PipelineStep{ID: id, Task: "task-" + id}
+	step := func(id string) extensionmodel.PipelineStep {
+		return extensionmodel.PipelineStep{ID: id, Task: "task-" + id}
 	}
-	ext := &extension.ExtensionDescription{
+	ext := &extensionmodel.ExtensionDescription{
 		Name: "@test/multi",
-		Jobs: map[string]*extension.JobDefinition{
-			"build":   {ExtensionName: "@test/multi", Name: "build", Kind: "command", PipelineSteps: []extension.PipelineStep{step("compile")}},
-			"package": {ExtensionName: "@test/multi", Name: "package", Kind: "command", PipelineSteps: []extension.PipelineStep{step("archive")}},
+		Jobs: map[string]*extensionmodel.JobDefinition{
+			"build":   {ExtensionName: "@test/multi", Name: "build", Kind: "command", PipelineSteps: []extensionmodel.PipelineStep{step("compile")}},
+			"package": {ExtensionName: "@test/multi", Name: "package", Kind: "command", PipelineSteps: []extensionmodel.PipelineStep{step("archive")}},
 			"publish": {
 				ExtensionName:    "@test/multi",
 				Name:             "publish",
 				Kind:             "command",
 				CommandDependsOn: []string{"build", "package"},
-				PipelineSteps:    []extension.PipelineStep{step("upload")},
+				PipelineSteps:    []extensionmodel.PipelineStep{step("upload")},
 			},
 		},
-		Tasks: map[string]extension.TaskDefinition{
+		Tasks: map[string]extensionmodel.TaskDefinition{
 			"task-compile": {Kind: "command", Command: "true"},
 			"task-archive": {Kind: "command", Command: "true"},
 			"task-upload":  {Kind: "command", Command: "true"},
@@ -326,7 +326,7 @@ func TestPlan_CommandDependencyEmissionIsDeterministic(t *testing.T) {
 	}
 
 	snapshot := func() string {
-		planned, err := Plan(ws, []string{"publish"}, ws.Projects, []*extension.ExtensionDescription{ext}, nil, nil, nil, nil)
+		planned, err := Plan(ws, []string{"publish"}, ws.Projects, []*extensionmodel.ExtensionDescription{ext}, nil, nil, nil, nil)
 		if err != nil {
 			t.Fatalf("Plan: %v", err)
 		}

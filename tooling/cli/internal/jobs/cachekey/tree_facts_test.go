@@ -10,14 +10,14 @@ import (
 	"sync/atomic"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	"go.putnami.dev/sdk/extension/gittest"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	putnamigit "go.putnami.dev/tooling/cli/internal/git"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 const treeFactsFeature = "cli/job-planning-execution"
@@ -48,21 +48,21 @@ func TestTreeFactsRepoIsTheSameOnAForeignMachine(t *testing.T) {
 }
 
 // treeFactsJob is a job of project whose task declares the runtime inputs.
-func treeFactsJob(project *workspace.Project, inputs ...string) *jobmodel.ScheduledJob {
-	ext := &extension.ExtensionDescription{Name: "@test/ext", Tasks: map[string]extension.TaskDefinition{"check": {}}}
-	def := extension.JobDefinition{
+func treeFactsJob(project *workspacemodel.Project, inputs ...string) *jobmodel.ScheduledJob {
+	ext := &extensionmodel.ExtensionDescription{Name: "@test/ext", Tasks: map[string]extensionmodel.TaskDefinition{"check": {}}}
+	def := extensionmodel.JobDefinition{
 		Name: "lint~check", ExtensionName: ext.Name, Cache: true,
-		TaskCachePolicy: &extension.TaskCachePolicy{Key: &extension.TaskCacheKey{Files: []string{"main.go"}, Runtime: inputs}},
+		TaskCachePolicy: &extensionmodel.TaskCachePolicy{Key: &extensionmodel.TaskCacheKey{Files: []string{"main.go"}, Runtime: inputs}},
 	}
 	return &jobmodel.ScheduledJob{Project: project, Extension: ext,
-		Step: &extension.PipelineStep{ID: "check", Task: "check"}, JobDef: &def}
+		Step: &extensionmodel.PipelineStep{ID: "check", Task: "check"}, JobDef: &def}
 }
 
-func treeFactsWorkspace(root string) *workspace.Workspace {
+func treeFactsWorkspace(root string) *workspacemodel.Workspace {
 	return testWorkspace(root,
-		&workspace.Project{ID: "/app", Name: "app", Path: "app"},
-		&workspace.Project{ID: "/lib", Name: "lib", Path: "lib"},
-		&workspace.Project{ID: "/other", Name: "other", Path: "other"})
+		&workspacemodel.Project{ID: "/app", Name: "app", Path: "app"},
+		&workspacemodel.Project{ID: "/lib", Name: "lib", Path: "lib"},
+		&workspacemodel.Project{ID: "/other", Name: "other", Path: "other"})
 }
 
 func newRunCache(t *testing.T) *store.CacheManager {
@@ -70,7 +70,7 @@ func newRunCache(t *testing.T) *store.CacheManager {
 	return store.NewCacheManager(store.NewLocalStore(t.TempDir()))
 }
 
-func keyOf(t *testing.T, ws *workspace.Workspace, job *jobmodel.ScheduledJob, cache *store.CacheManager) string {
+func keyOf(t *testing.T, ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob, cache *store.CacheManager) string {
 	t.Helper()
 	hash, err := ComputeJobCacheHash(ws, job, nil, nil, cache, nil)
 	if err != nil {
@@ -223,7 +223,7 @@ func TestAReleaseBaselineThroughALinkIsExtracted(t *testing.T) {
 	treeKeyedGit(t, root, "add", "-A")
 	treeKeyedGit(t, root, "commit", "-q", "-m", "feat: the workspace")
 	treeKeyedGit(t, root, "tag", "-a", "v1.0.0", "-m", "release 1.0.0")
-	ws := testWorkspace(root, &workspace.Project{ID: "/app", Name: "app", Path: "app"})
+	ws := testWorkspace(root, &workspacemodel.Project{ID: "/app", Name: "app", Path: "app"})
 	job := treeFactsJob(ws.ProjectByID("/app"), extproto.RuntimeInputReleaseBaseline, extproto.RuntimeInputReleaseBaselineFiles)
 
 	facts := RunTreeFacts(newRunCache(t), root)
@@ -425,14 +425,14 @@ func TestABuildOutputDirectoryDoesNotMoveTheGoLintKey(t *testing.T) {
 	root := treeFactsRepo(t)
 	writeFileAt(t, filepath.Join(root, ".gitignore"), "dist/\nbin/\n.gen/\n")
 	ws := treeFactsWorkspace(root)
-	ext := &extension.ExtensionDescription{Name: "@test/ext", Tasks: map[string]extension.TaskDefinition{"check": {}}}
-	def := extension.JobDefinition{
+	ext := &extensionmodel.ExtensionDescription{Name: "@test/ext", Tasks: map[string]extensionmodel.TaskDefinition{"check": {}}}
+	def := extensionmodel.JobDefinition{
 		Name: "lint~check", ExtensionName: ext.Name, Cache: true,
-		TaskCachePolicy: &extension.TaskCachePolicy{Key: &extension.TaskCacheKey{
+		TaskCachePolicy: &extensionmodel.TaskCachePolicy{Key: &extensionmodel.TaskCacheKey{
 			Files: []string{"**/*.go", "!**/.gen/**", "go.mod"}}},
 	}
 	job := &jobmodel.ScheduledJob{Project: ws.ProjectByID("/app"), Extension: ext,
-		Step: &extension.PipelineStep{ID: "check", Task: "check"}, JobDef: &def}
+		Step: &extensionmodel.PipelineStep{ID: "check", Task: "check"}, JobDef: &def}
 	if err := os.RemoveAll(filepath.Join(root, "app", "dist")); err != nil {
 		t.Fatal(err)
 	}
@@ -477,14 +477,14 @@ func TestABuildOutputDirectoryDoesNotMoveALintKey(t *testing.T) {
 	root := treeFactsRepo(t)
 	writeFileAt(t, filepath.Join(root, ".gitignore"), "dist/\n")
 	ws := treeFactsWorkspace(root)
-	ext := &extension.ExtensionDescription{Name: "@test/ext", Tasks: map[string]extension.TaskDefinition{"check": {}}}
-	def := extension.JobDefinition{
+	ext := &extensionmodel.ExtensionDescription{Name: "@test/ext", Tasks: map[string]extensionmodel.TaskDefinition{"check": {}}}
+	def := extensionmodel.JobDefinition{
 		Name: "lint~check", ExtensionName: ext.Name, Cache: true,
-		TaskCachePolicy: &extension.TaskCachePolicy{Key: &extension.TaskCacheKey{
+		TaskCachePolicy: &extensionmodel.TaskCachePolicy{Key: &extensionmodel.TaskCacheKey{
 			Files: []string{"**/*.ts", "**/*.js", "**/*.json"}}},
 	}
 	job := &jobmodel.ScheduledJob{Project: ws.ProjectByID("/app"), Extension: ext,
-		Step: &extension.PipelineStep{ID: "check", Task: "check"}, JobDef: &def}
+		Step: &extensionmodel.PipelineStep{ID: "check", Task: "check"}, JobDef: &def}
 	before := keyOf(t, ws, job, newRunCache(t))
 	writeFileAt(t, filepath.Join(root, "app", "dist", "index.js"), "export {};\n")
 	writeFileAt(t, filepath.Join(root, "app", "dist", "index.test.js"), "test.only('a', () => {});\n")

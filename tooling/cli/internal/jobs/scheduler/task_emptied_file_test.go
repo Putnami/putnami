@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/store"
 )
 
@@ -19,10 +19,10 @@ import (
 func emptiedFileFixture(t *testing.T) (*emptyingFixture, string) {
 	t.Helper()
 	f := newEmptyingFixture(t, false)
-	f.planned[0].Extension.Tasks[emptyingTask] = extension.TaskDefinition{Declares: &extension.TaskDeclaration{
-		Outputs: map[string]extension.DeclaredOutput{
+	f.planned[0].Extension.Tasks[emptyingTask] = extensionmodel.TaskDefinition{Declares: &extensionmodel.TaskDeclaration{
+		Outputs: map[string]extensionmodel.DeclaredOutput{
 			"index": {
-				Kind: extension.OutputKindFile, Root: extension.OutputRootProject, Path: ".gen/public/static/index.html",
+				Kind: extensionmodel.OutputKindFile, Root: extensionmodel.OutputRootProject, Path: ".gen/public/static/index.html",
 				OptionalEmpty: true, Emptied: true,
 			},
 		},

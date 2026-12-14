@@ -8,17 +8,18 @@ import (
 
 	"go.putnami.dev/protocol/features/spectest"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	wsproto "go.putnami.dev/protocol/workspace"
 )
 
 // runtimeComparisonWorkspace is a workspace-level extension /ext that imports
 // /lib, and a plain project /app that runs under it.
-func runtimeComparisonWorkspace(t *testing.T) *Workspace {
+func runtimeComparisonWorkspace(t *testing.T) *workspacemodel.Workspace {
 	t.Helper()
 	tmp := t.TempDir()
 	gitInitWithBaseline(t, tmp)
 	cfg := &wsproto.Config{Extensions: wsproto.ExtensionsConfig{List: map[string]string{"/ext": ""}}}
-	ws := NewWorkspace(tmp, cfg, []*Project{
+	ws := workspacemodel.NewWorkspace(tmp, cfg, []*workspacemodel.Project{
 		{ID: "/ext", Name: "ext", Path: "ext", Dependencies: []string{"/lib"}},
 		{ID: "/lib", Name: "lib", Path: "lib"},
 		{ID: "/app", Name: "app", Path: "app"},
@@ -93,7 +94,7 @@ func TestImpactedSelection_ARuntimeThatCannotBeComparedKeepsItsConsumers(t *test
 	}
 }
 
-func ownerIDs(projects []*Project) []string {
+func ownerIDs(projects []*workspacemodel.Project) []string {
 	ids := make([]string, 0, len(projects))
 	for _, p := range projects {
 		ids = append(ids, p.ID)

@@ -7,13 +7,14 @@ import (
 	"strings"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	distribution "go.putnami.dev/protocol/distribution"
 	extproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/sdk/extension/releaseset"
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // CacheEntryPresent reports whether the local store contains the cache entry a
@@ -69,7 +70,7 @@ func CacheEntryPresentAt(cache *store.CacheManager, job *jobmodel.ScheduledJob, 
 // and the ChangePlan a consumer projects from it, must not carry a key that
 // depends on an environment value or an ambient toolchain identity that the
 // ChangePlan digest deliberately does not publish.
-func CacheKeysRecomputableAtRevision(ws *workspace.Workspace, planned []*jobmodel.ScheduledJob, noCache bool) bool {
+func CacheKeysRecomputableAtRevision(ws *workspacemodel.Workspace, planned []*jobmodel.ScheduledJob, noCache bool) bool {
 	if noCache {
 		return false
 	}
@@ -84,7 +85,7 @@ func CacheKeysRecomputableAtRevision(ws *workspace.Workspace, planned []*jobmode
 	return true
 }
 
-func cacheKeyUsesAmbientInputs(ws *workspace.Workspace, job *jobmodel.ScheduledJob) bool {
+func cacheKeyUsesAmbientInputs(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob) bool {
 	if job == nil || job.JobDef == nil {
 		return false
 	}
@@ -163,7 +164,7 @@ func RevisionOnly() PrecomputeOption {
 // whose precomputed keys must equal the keys execution computes passes the
 // resolver of those store keys.
 func PrecomputeKeys(
-	ws *workspace.Workspace,
+	ws *workspacemodel.Workspace,
 	planned []*jobmodel.ScheduledJob,
 	commandParams map[string]any,
 	versions RunVersions,
@@ -265,13 +266,13 @@ func PrecomputeKeys(
 // fingerprints, which is what makes one project able to yield several
 // independently-selected members.
 func SelectionFingerprints(
-	ws *workspace.Workspace,
+	ws *workspacemodel.Workspace,
 	planned []*jobmodel.ScheduledJob,
 	commandParams map[string]any,
 	cache *store.CacheManager,
 	profiles *extproto.ProfileRegistry,
-	extensions []*extension.ExtensionDescription,
-	members map[string]*workspace.Project,
+	extensions []*extensionmodel.ExtensionDescription,
+	members map[string]*workspacemodel.Project,
 ) (map[string]string, error) {
 	if profiles == nil {
 		return nil, fmt.Errorf("selection fingerprints require the workspace ecosystem profiles")
@@ -357,7 +358,7 @@ func SelectionFingerprints(
 	return fingerprints, nil
 }
 
-func projectID(project *workspace.Project) string {
+func projectID(project *workspacemodel.Project) string {
 	if project == nil {
 		return ""
 	}

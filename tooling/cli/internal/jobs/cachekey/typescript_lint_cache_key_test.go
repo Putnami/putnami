@@ -5,12 +5,12 @@ import (
 	"path/filepath"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/repotest"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // A TypeScript lint verdict describes authored source and configuration, not
@@ -22,11 +22,11 @@ func TestTypeScriptLintCheckOnlyCacheKeyIgnoresGeneratedFiles(t *testing.T) {
 	t.Parallel()
 	repoRoot := findJobsRepoRoot(t)
 	manifestPath := filepath.Join(repoRoot, "typescript", "extension", "putnami.extension.json")
-	manifest, err := extension.LoadManifest(manifestPath)
+	manifest, err := extensionmodel.LoadManifest(manifestPath)
 	if err != nil {
 		t.Fatalf("load TypeScript extension manifest: %v", err)
 	}
-	typescript := extension.Resolve(manifest, filepath.Dir(manifestPath))
+	typescript := extensionmodel.Resolve(manifest, filepath.Dir(manifestPath))
 	typescript.Name = "@putnami/typescript"
 	pinInstalledTree(t, typescript)
 
@@ -34,12 +34,12 @@ func TestTypeScriptLintCheckOnlyCacheKeyIgnoresGeneratedFiles(t *testing.T) {
 	if lintCommand == nil {
 		t.Fatal("TypeScript extension has no lint command")
 	}
-	expanded, err := extension.ExpandPipeline(
+	expanded, err := extensionmodel.ExpandPipeline(
 		"lint",
 		lintCommand,
 		lintCommand.PipelineSteps,
 		typescript,
-		extension.ParamMap{"fix": false},
+		extensionmodel.ParamMap{"fix": false},
 	)
 	if err != nil {
 		t.Fatalf("expand TypeScript lint pipeline: %v", err)
@@ -66,8 +66,8 @@ func TestTypeScriptLintCheckOnlyCacheKeyIgnoresGeneratedFiles(t *testing.T) {
 	write(".gen/src/generated.ts", "export const generated = 1;\n")
 	write(".gen/schema/generated.json", "{\"generated\":1}\n")
 
-	project := &workspace.Project{ID: "/project", Name: "project", Path: "project"}
-	ws := workspace.NewWorkspace(root, &wsproto.Config{}, []*workspace.Project{project})
+	project := &workspacemodel.Project{ID: "/project", Name: "project", Path: "project"}
+	ws := workspacemodel.NewWorkspace(root, &wsproto.Config{}, []*workspacemodel.Project{project})
 	step := expanded[0].Step
 	job := &jobmodel.ScheduledJob{
 		Project:   project,
@@ -78,7 +78,7 @@ func TestTypeScriptLintCheckOnlyCacheKeyIgnoresGeneratedFiles(t *testing.T) {
 	key := func() string {
 		t.Helper()
 		cache := store.NewCacheManager(store.NewLocalStore(filepath.Join(root, ".putnami", "store")))
-		got, err := ComputeJobCacheHash(ws, job, extension.ParamMap{"fix": false}, nil, cache, nil)
+		got, err := ComputeJobCacheHash(ws, job, extensionmodel.ParamMap{"fix": false}, nil, cache, nil)
 		if err != nil {
 			t.Fatalf("compute lint~check-only cache key: %v", err)
 		}
@@ -106,7 +106,7 @@ func TestTypeScriptLintCheckOnlyCacheKeyIgnoresGeneratedFiles(t *testing.T) {
 	}
 }
 
-func expandedJobNames(steps []extension.ExpandedStep) []string {
+func expandedJobNames(steps []extensionmodel.ExpandedStep) []string {
 	names := make([]string, 0, len(steps))
 	for _, step := range steps {
 		names = append(names, step.JobDef.Name)

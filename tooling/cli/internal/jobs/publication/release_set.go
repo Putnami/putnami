@@ -13,6 +13,7 @@ import (
 	"sort"
 	"strings"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
 	"go.putnami.dev/cli/model/workspace"
 	ciproto "go.putnami.dev/protocol/ci"
@@ -64,7 +65,7 @@ var releaseSetInternalProject = &workspace.Project{
 	ID: "putnami", Name: "putnami", Path: ".putnami/internal/release-set",
 }
 
-var releaseSetInternalExtension = &extension.ExtensionDescription{
+var releaseSetInternalExtension = &extensionmodel.ExtensionDescription{
 	Name: "@putnami/cli", Version: "internal",
 }
 
@@ -77,14 +78,14 @@ func ReleaseSetCoordinatorJob() *jobmodel.ScheduledJob {
 	return &jobmodel.ScheduledJob{
 		Project:   releaseSetInternalProject,
 		Extension: releaseSetInternalExtension,
-		JobDef: &extension.JobDefinition{
+		JobDef: &extensionmodel.JobDefinition{
 			ExtensionName: releaseSetInternalExtension.Name,
 			Name:          "publish~release-set",
 			CommandName:   "publish",
 			Kind:          "release-set",
 			Cache:         false,
-			Traits: extension.CommandTraits{
-				SideEffects: extension.SideEffectsCloud,
+			Traits: extensionmodel.CommandTraits{
+				SideEffects: extensionmodel.SideEffectsCloud,
 			},
 		},
 	}
@@ -101,7 +102,7 @@ type releaseSetProvider interface {
 	Release(context.Context, *distribution.ReleaseRequest) (*distribution.ReleaseResponse, error)
 }
 
-var newReleaseSetProvider = func(ctx context.Context, provider *extension.ResolvedProvider) (releaseSetProvider, error) {
+var newReleaseSetProvider = func(ctx context.Context, provider *extensionmodel.ResolvedProvider) (releaseSetProvider, error) {
 	if provider == nil || provider.ExtensionName == "" || provider.Command != distribution.ProviderCommandName {
 		return nil, fmt.Errorf("resolved release-set provider is not bound to the reserved command")
 	}
@@ -1254,7 +1255,7 @@ func prepareListedReleaseSet(
 	if options.Profiles == nil {
 		return nil, fmt.Errorf("release-set publish requires the workspace ecosystem profiles")
 	}
-	var extensions []*extension.ExtensionDescription
+	var extensions []*extensionmodel.ExtensionDescription
 	if discovered != nil {
 		extensions = discovered.Extensions
 	}
@@ -1281,7 +1282,7 @@ func prepareListedReleaseSet(
 		return prepareReleaseSetRun(ctx, options, ws, selected, candidates, sessionResolver{publication}, publication)
 	}
 
-	providerDescription, err := extension.ResolveReservedProvider(discovered.Extensions, distribution.ProviderCommandName)
+	providerDescription, err := extensionmodel.ResolveReservedProvider(discovered.Extensions, distribution.ProviderCommandName)
 	if err != nil {
 		return nil, fmt.Errorf("resolve release-set provider: %w", err)
 	}
@@ -1457,7 +1458,7 @@ type ReleaseSetPreparation struct {
 	// Projects and Extensions are what the planner must build its final plan
 	// from. They equal the caller's inputs when Run is nil.
 	Projects   []*workspace.Project
-	Extensions []*extension.ExtensionDescription
+	Extensions []*extensionmodel.ExtensionDescription
 	// Verification is the gate selection this session verifies over, echoed
 	// back so the engine can report both sets: Projects is what the run plans
 	// (the verification set widened with the members the head requires) and
@@ -1525,7 +1526,7 @@ func PrepareReleaseSetRun(
 	ws *workspace.Workspace,
 	selected []*workspace.Project,
 	verification *ReleaseSetVerification,
-	planning []*extension.ExtensionDescription,
+	planning []*extensionmodel.ExtensionDescription,
 	discovered *extension.DiscoveryResult,
 	keying []*jobmodel.ScheduledJob,
 	commandParams map[string]any,
@@ -1847,10 +1848,10 @@ func (run *ReleaseSetRun) HeadRef() *distribution.ReleaseSetRef {
 // project the coordinator does not own.
 func (run *ReleaseSetRun) ScopePlanning(
 	selected, verification []*workspace.Project,
-	extensions []*extension.ExtensionDescription,
+	extensions []*extensionmodel.ExtensionDescription,
 	profiles *extproto.ProfileRegistry,
 	commands ...string,
-) ([]*workspace.Project, []*extension.ExtensionDescription, error) {
+) ([]*workspace.Project, []*extensionmodel.ExtensionDescription, error) {
 	if run == nil {
 		return selected, extensions, nil
 	}
@@ -1905,7 +1906,7 @@ func (run *ReleaseSetRun) ScopePlanning(
 		return nil, nil, fmt.Errorf("scope release-set planning: selected projects are missing %v", missing)
 	}
 
-	byName := make(map[string]*extension.ExtensionDescription, len(extensions))
+	byName := make(map[string]*extensionmodel.ExtensionDescription, len(extensions))
 	for _, candidate := range extensions {
 		if candidate != nil {
 			byName[candidate.Name] = candidate
@@ -1992,17 +1993,17 @@ func mergeProjectsByID(members, verification []*workspace.Project) []*workspace.
 // projectDeps are the commands projects name under commands.<command>.dependsOn,
 // which the planner follows too.
 func releaseVerificationExtensions(
-	extensions []*extension.ExtensionDescription,
+	extensions []*extensionmodel.ExtensionDescription,
 	selectedExtensions map[string]struct{},
 	commands []string,
 	projectDeps map[string][]string,
-) []*extension.ExtensionDescription {
-	publishes := func(_ string, job *extension.JobDefinition) bool {
-		return job != nil && job.Traits.SideEffects == extension.SideEffectsRegistry
+) []*extensionmodel.ExtensionDescription {
+	publishes := func(_ string, job *extensionmodel.JobDefinition) bool {
+		return job != nil && job.Traits.SideEffects == extensionmodel.SideEffectsRegistry
 	}
-	scoped := make([]*extension.ExtensionDescription, len(extensions))
-	kept := func() []*extension.ExtensionDescription {
-		out := make([]*extension.ExtensionDescription, 0, len(extensions))
+	scoped := make([]*extensionmodel.ExtensionDescription, len(extensions))
+	kept := func() []*extensionmodel.ExtensionDescription {
+		out := make([]*extensionmodel.ExtensionDescription, 0, len(extensions))
 		for _, description := range scoped {
 			if description != nil {
 				out = append(out, description)
@@ -2073,7 +2074,7 @@ type releaseCandidate struct {
 // A member's package command is the one extensions declare for its route
 // (extension.MemberPackageCommand), and "" when they declare none: ScopePlanning
 // refuses such a member, and AttachPlan finds no package step for it.
-func releaseProjects(projects []*workspace.Project, profiles *extproto.ProfileRegistry, extensions []*extension.ExtensionDescription) (map[string]*releaseCandidate, error) {
+func releaseProjects(projects []*workspace.Project, profiles *extproto.ProfileRegistry, extensions []*extensionmodel.ExtensionDescription) (map[string]*releaseCandidate, error) {
 	result := make(map[string]*releaseCandidate)
 	for _, project := range projects {
 		if project == nil {
@@ -3072,7 +3073,7 @@ func attachReleaseSetContext(planned []*jobmodel.ScheduledJob, plan *releaseset.
 		definition := *plannedJob.JobDef
 		definition.BoundParams = maps.Clone(plannedJob.JobDef.BoundParams)
 		if definition.BoundParams == nil {
-			definition.BoundParams = extension.ParamMap{}
+			definition.BoundParams = extensionmodel.ParamMap{}
 		}
 		definition.BoundParams[releaseset.ContextParamName] = releaseset.ClonePlan(plan)
 		plannedJob.JobDef = &definition
@@ -3431,7 +3432,7 @@ func releaseSetFailure(err error) *jobmodel.JobResult {
 }
 
 func releaseSetSuccess(outcome distribution.ReleaseSetPublishOutcome) *jobmodel.JobResult {
-	result := &jobmodel.JobResult{Status: "success", Data: extension.ParamMap{}}
+	result := &jobmodel.JobResult{Status: "success", Data: extensionmodel.ParamMap{}}
 	result.Data[runtimeproto.ReleaseSetResultDataKey] = outcome
 	return result
 }

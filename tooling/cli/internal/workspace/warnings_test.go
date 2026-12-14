@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
 )
 
@@ -16,15 +17,15 @@ func TestWarningReportHoldsEachWarningOnce(t *testing.T) {
 	t.Parallel()
 	var out bytes.Buffer
 	report := NewWarningReport(&out)
-	first := Warning{Code: WarningCodeJobsIgnored, Message: "first"}
-	second := Warning{Code: WarningCodeNameDivergence, Message: "second"}
-	ws := &Workspace{Warnings: []Warning{first}}
+	first := workspacemodel.Warning{Code: workspacemodel.WarningCodeJobsIgnored, Message: "first"}
+	second := workspacemodel.Warning{Code: workspacemodel.WarningCodeNameDivergence, Message: "second"}
+	ws := &workspacemodel.Workspace{Warnings: []workspacemodel.Warning{first}}
 
 	report.Report(ws)
 	report.Report(ws)
-	report.Report(&Workspace{Warnings: []Warning{first, second, second}})
+	report.Report(&workspacemodel.Workspace{Warnings: []workspacemodel.Warning{first, second, second}})
 
-	if got := report.Warnings(); !reflect.DeepEqual(got, []Warning{first, second}) {
+	if got := report.Warnings(); !reflect.DeepEqual(got, []workspacemodel.Warning{first, second}) {
 		t.Fatalf("Warnings = %+v, want each warning once, in order", got)
 	}
 	if want := "putnami: warning: first\nputnami: warning: second\n"; out.String() != want {
@@ -44,15 +45,15 @@ func TestWarningReportHoldsEachWarningOnce(t *testing.T) {
 // writing none, and a nil report to doing nothing.
 func TestWarningReportQuietWritesNothingAndKeepsEveryWarning(t *testing.T) {
 	t.Parallel()
-	first := Warning{Code: WarningCodeJobsIgnored, Message: "first"}
+	first := workspacemodel.Warning{Code: workspacemodel.WarningCodeJobsIgnored, Message: "first"}
 	quiet := NewWarningReport(nil)
-	quiet.Report(&Workspace{Warnings: []Warning{first}})
-	if got := quiet.Warnings(); !reflect.DeepEqual(got, []Warning{first}) {
+	quiet.Report(&workspacemodel.Workspace{Warnings: []workspacemodel.Warning{first}})
+	if got := quiet.Warnings(); !reflect.DeepEqual(got, []workspacemodel.Warning{first}) {
 		t.Fatalf("Warnings = %+v, want the quiet report to keep the warning", got)
 	}
 
 	var none *WarningReport
-	none.Report(&Workspace{Warnings: []Warning{first}})
+	none.Report(&workspacemodel.Workspace{Warnings: []workspacemodel.Warning{first}})
 	if none.Warnings() != nil || none.Envelope() != nil {
 		t.Fatal("a nil report kept a warning")
 	}
@@ -61,7 +62,7 @@ func TestWarningReportQuietWritesNothingAndKeepsEveryWarning(t *testing.T) {
 func TestAWarningAddedAfterTheLoadIsWrittenAndKeptOnce(t *testing.T) {
 	var out strings.Builder
 	report := NewWarningReport(&out)
-	warning := Warning{Code: "cache.input_record_discarded", Message: "discarded"}
+	warning := workspacemodel.Warning{Code: "cache.input_record_discarded", Message: "discarded"}
 	report.Add(warning)
 	report.Add(warning)
 	if got := report.Warnings(); len(got) != 1 || got[0] != warning {
@@ -77,7 +78,7 @@ func TestAWarningAddedAfterTheLoadIsWrittenAndKeptOnce(t *testing.T) {
 func TestAKeptWarningIsCarriedAtOnceAndWrittenOnFlush(t *testing.T) {
 	var out strings.Builder
 	report := NewWarningReport(&out)
-	warning := Warning{Code: "cache.input_record_discarded", Message: "discarded"}
+	warning := workspacemodel.Warning{Code: "cache.input_record_discarded", Message: "discarded"}
 	report.Keep(warning)
 	report.Keep(warning)
 	if got := report.Warnings(); len(got) != 1 || got[0] != warning || out.Len() != 0 {

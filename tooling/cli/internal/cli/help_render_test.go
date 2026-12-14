@@ -7,6 +7,7 @@ import (
 
 	"go.putnami.dev/protocol/features/spectest"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/tooling/cli/internal/commandmeta"
 	"go.putnami.dev/tooling/cli/internal/extension"
 )
@@ -118,7 +119,7 @@ func renderCatalog() ([]commandmeta.Command, []commandmeta.GlobalFlag) {
 // renderScope is the help scope of a workspace whose one extension declares
 // the job commands build and deploy.
 func renderScope() *helpScope {
-	return helpScopeOf(&extension.DiscoveryResult{Extensions: []*extension.ExtensionDescription{
+	return helpScopeOf(&extension.DiscoveryResult{Extensions: []*extensionmodel.ExtensionDescription{
 		{Name: "@acme/lang", Commands: map[string]string{"build": "Build the project.", "deploy": "Deploy the project."}},
 	}}, nil)
 }
@@ -275,22 +276,22 @@ func testCommandHelpRendersTheCatalogEntry(t *testing.T) {
 func testJobCommandHelpMergesExtensionFlags(t *testing.T) {
 	useRenderCatalog(t)
 
-	flags := map[string]extension.FlagDefinition{
+	flags := map[string]extensionmodel.FlagDefinition{
 		"environment":  {Type: "string", Description: "Deployment environment"},
 		"confirm":      {Type: "boolean", Short: "-c", Description: "Confirm deployment"},
 		"replicas":     {Type: "number", Description: "Replica count", Default: 3},
 		"undocumented": {Type: "boolean"},
 	}
-	dev := &extension.ExtensionDescription{Name: "@acme/dev", Verbs: []extension.VerbDefinition{
+	dev := &extensionmodel.ExtensionDescription{Name: "@acme/dev", Verbs: []extensionmodel.VerbDefinition{
 		{Name: "build", Description: "Build the project."},
 		{Name: "package", Description: "Package the project."},
 		{Name: "publish", Description: "Publish the project."},
 		{Name: "deploy", Description: "Deploy the project.", Related: []string{"build", "package", "publish"}},
 	}}
-	lang := &extension.ExtensionDescription{Name: "@acme/lang", Commands: map[string]string{
+	lang := &extensionmodel.ExtensionDescription{Name: "@acme/lang", Commands: map[string]string{
 		"build": "", "package": "", "publish": "", "deploy": "",
 	}}
-	scope := helpScopeOf(&extension.DiscoveryResult{Extensions: []*extension.ExtensionDescription{lang, dev}}, nil)
+	scope := helpScopeOf(&extension.DiscoveryResult{Extensions: []*extensionmodel.ExtensionDescription{lang, dev}}, nil)
 
 	got := captureStructuredHelp(t, func() { printCommandHelp("deploy", flags, scope) })
 	assertRendered(t, "help of the job command deploy", got, strings.Join([]string{

@@ -10,17 +10,17 @@ import (
 	"strings"
 	"testing"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/sdk/extension/gitread"
 	"go.putnami.dev/sdk/extension/gittest"
 	putnamigit "go.putnami.dev/tooling/cli/internal/git"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // runVersionsRepo is a repository of two lines, one of them tagged, so the two
 // halves of the derivation — the tag's version and the computed advance — are
 // both exercised in one workspace.
-func runVersionsRepo(t *testing.T) *workspace.Workspace {
+func runVersionsRepo(t *testing.T) *workspacemodel.Workspace {
 	t.Helper()
 	dir := t.TempDir()
 	for _, args := range [][]string{
@@ -39,9 +39,9 @@ func runVersionsRepo(t *testing.T) *workspace.Workspace {
 	// The typescript line is released AT HEAD; the go line has never been.
 	runVersionsGit(t, dir, "tag", "-a", "ts/v0.4.0", "-m", "release")
 
-	web := &workspace.Project{ID: "/typescript/web", Name: "web", Path: "typescript/web", Line: "typescript"}
-	api := &workspace.Project{ID: "/go/api", Name: "api", Path: "go/api", Line: "go"}
-	ws := workspace.NewWorkspace(dir, nil, []*workspace.Project{web, api})
+	web := &workspacemodel.Project{ID: "/typescript/web", Name: "web", Path: "typescript/web", Line: "typescript"}
+	api := &workspacemodel.Project{ID: "/go/api", Name: "api", Path: "go/api", Line: "go"}
+	ws := workspacemodel.NewWorkspace(dir, nil, []*workspacemodel.Project{web, api})
 	ws.Lines = map[string]string{"typescript": "ts/v{version}", "go": "go/v{version}"}
 	return ws
 }
@@ -167,8 +167,8 @@ func countingGit(t *testing.T) func() int {
 func TestBuildRunVersionsDegradesOutsideAGitRepository(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	project := &workspace.Project{ID: "/app", Name: "app", Path: "app"}
-	ws := workspace.NewWorkspace(dir, nil, []*workspace.Project{project})
+	project := &workspacemodel.Project{ID: "/app", Name: "app", Path: "app"}
+	ws := workspacemodel.NewWorkspace(dir, nil, []*workspacemodel.Project{project})
 	snapshot := &putnamigit.VersionInfo{SHA: "cafe123", Branch: "main", Suffix: "20260102030405-cafe123"}
 
 	versions, err := BuildRunVersions(ws, snapshot)

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	protocolcli "go.putnami.dev/protocol/cli"
 	collab "go.putnami.dev/protocol/collaboration"
 	extproto "go.putnami.dev/protocol/extension"
@@ -195,7 +196,7 @@ func collabCommandProjects(t *testing.T, root, document string) {
 
 const collabCommandBindings = `{"tasks":{"provider":"@test/cli-collab","version":1},"memory":{"provider":"@test/cli-collab","version":1}}`
 
-func collabCommandExtensions(t *testing.T, root string) []*extension.ExtensionDescription {
+func collabCommandExtensions(t *testing.T, root string) []*extensionmodel.ExtensionDescription {
 	t.Helper()
 	exts, err := extension.DiscoverExtensions(root, wsproto.Load(root), projectPathsForRoot(root))
 	if err != nil {

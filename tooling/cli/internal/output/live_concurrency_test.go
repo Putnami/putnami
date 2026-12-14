@@ -5,9 +5,9 @@ import (
 	"sync"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/cli/model/jobs"
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/workspace"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 )
 
 // TestLiveRenderer_ConcurrentJobReports stresses the renderer's worker-side
@@ -28,16 +28,16 @@ func TestLiveRenderer_ConcurrentJobReports(t *testing.T) {
 			projName := "p" + string(rune('a'+p))
 			cmdName := []string{"build", "lint", "test", "package"}[c]
 			planned = append(planned, &jobs.ScheduledJob{
-				Project: &workspace.Project{
+				Project: &workspacemodel.Project{
 					ID:   "/" + projName,
 					Name: projName,
 					Path: projName,
 				},
-				Extension: &extension.ExtensionDescription{
+				Extension: &extensionmodel.ExtensionDescription{
 					Name: "@putnami/test",
 					Path: "/ext/test",
 				},
-				JobDef: &extension.JobDefinition{
+				JobDef: &extensionmodel.JobDefinition{
 					Name:          cmdName,
 					ExtensionName: "@putnami/test",
 				},
@@ -83,9 +83,9 @@ func TestLiveRenderer_ConcurrentJobReports(t *testing.T) {
 func TestLiveRenderer_FinishDuringRedraw(t *testing.T) {
 	planned := []*jobs.ScheduledJob{
 		{
-			Project:   &workspace.Project{ID: "/x", Name: "x", Path: "x"},
-			Extension: &extension.ExtensionDescription{Name: "@putnami/test", Path: "/ext/test"},
-			JobDef:    &extension.JobDefinition{Name: "build", ExtensionName: "@putnami/test"},
+			Project:   &workspacemodel.Project{ID: "/x", Name: "x", Path: "x"},
+			Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/test", Path: "/ext/test"},
+			JobDef:    &extensionmodel.JobDefinition{Name: "build", ExtensionName: "@putnami/test"},
 		},
 	}
 	r := newLiveRenderer(io.Discard, io.Discard)

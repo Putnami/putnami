@@ -15,13 +15,13 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	modeljobs "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	workspacepb "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
-	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
 	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
@@ -283,16 +283,16 @@ func TestDryRun_ReportsWhatTheCacheServes(t *testing.T) {
 func TestClassifyCacheStates(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", "preview-no-effects",
 		"an-unknown-key-names-the-task-it-waits-for")
-	project := &workspace.Project{ID: "/p", Name: "p", Path: "p"}
-	provider := &extension.ExtensionDescription{Name: "@test/x", Tasks: map[string]extension.TaskDefinition{}}
-	job := func(name string, cacheable bool, deps ...string) *scheduler.ScheduledJob {
-		def := &extension.JobDefinition{Name: name, ExtensionName: "@test/x", Cache: cacheable}
-		provider.Tasks[name] = extension.TaskDefinition{Kind: "command", Command: name, Declares: &extension.TaskDeclaration{}}
-		return &scheduler.ScheduledJob{
+	project := &workspacemodel.Project{ID: "/p", Name: "p", Path: "p"}
+	provider := &extensionmodel.ExtensionDescription{Name: "@test/x", Tasks: map[string]extensionmodel.TaskDefinition{}}
+	job := func(name string, cacheable bool, deps ...string) *modeljobs.ScheduledJob {
+		def := &extensionmodel.JobDefinition{Name: name, ExtensionName: "@test/x", Cache: cacheable}
+		provider.Tasks[name] = extensionmodel.TaskDefinition{Kind: "command", Command: name, Declares: &extensionmodel.TaskDeclaration{}}
+		return &modeljobs.ScheduledJob{
 			Project: project, Extension: provider,
 			JobDef:    def,
 			DependsOn: deps,
-			Step:      &extension.PipelineStep{ID: name, Task: name},
+			Step:      &extensionmodel.PipelineStep{ID: name, Task: name},
 		}
 	}
 	hit, miss, failed := job("hit", true), job("miss", true), job("failed", true)
@@ -303,7 +303,7 @@ func TestClassifyCacheStates(t *testing.T) {
 	consumer.ArtifactInputs = []modeljobs.ArtifactInput{{Producers: []modeljobs.ArtifactProducer{{Key: miss.Key()}}}}
 	downstream := job("downstream", true, consumer.Key())
 	uncached := job("uncached", false)
-	planned := []*scheduler.ScheduledJob{hit, miss, failed, folds, writerA, writerB, written, consumer, downstream, uncached}
+	planned := []*modeljobs.ScheduledJob{hit, miss, failed, folds, writerA, writerB, written, consumer, downstream, uncached}
 
 	keys := map[string]string{}
 	for _, j := range planned {
@@ -322,9 +322,9 @@ func TestClassifyCacheStates(t *testing.T) {
 	}
 	present := map[string]bool{hit.Key(): true, writerA.Key(): true, writerB.Key(): true, written.Key(): true, downstream.Key(): true}
 	lookup := cacheLookup{
-		hit:     func(j *scheduler.ScheduledJob, _ string) bool { return present[j.Key()] },
-		failure: func(j *scheduler.ScheduledJob, _ string) bool { return j == failed },
-		holds:   func(*scheduler.ScheduledJob, string) bool { return true },
+		hit:     func(j *modeljobs.ScheduledJob, _ string) bool { return present[j.Key()] },
+		failure: func(j *modeljobs.ScheduledJob, _ string) bool { return j == failed },
+		holds:   func(*modeljobs.ScheduledJob, string) bool { return true },
 	}
 	for _, j := range planned {
 		if keys[j.Key()] == "" && j != uncached {
@@ -371,7 +371,7 @@ func TestClassifyCacheStates(t *testing.T) {
 	// A writer whose restore would rewrite what its readers read moves their
 	// keys, and so does each writer of the cycle; the writer itself names the
 	// writer it waits for, not itself.
-	lookup.holds = func(j *scheduler.ScheduledJob, _ string) bool { return j != writerA }
+	lookup.holds = func(j *modeljobs.ScheduledJob, _ string) bool { return j != writerA }
 	got = classifyCacheStates(planned, keys, movement, nil, cachekey.CacheBypass{}, lookup)
 	if got[written.Key()] != "UNKNOWN: depends on p writer-a" || got[writerB.Key()] != "UNKNOWN: depends on p writer-a" ||
 		got[writerA.Key()] != "UNKNOWN: depends on p writer-b" {

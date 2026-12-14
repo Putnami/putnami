@@ -8,12 +8,12 @@ import (
 	"sync"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // stubResolver answers each input query with what answer returns for it, and
@@ -50,28 +50,28 @@ func listingResolver(byProject map[string][]string) *stubResolver {
 // selectorExtension is the @test/selectors extension: its runtime lists
 // sel:build, and its compile task names the selector in a project input
 // beside src/**.
-func selectorExtension() *extension.ExtensionDescription {
-	return &extension.ExtensionDescription{
+func selectorExtension() *extensionmodel.ExtensionDescription {
+	return &extensionmodel.ExtensionDescription{
 		Name: "@test/selectors",
-		Tasks: map[string]extension.TaskDefinition{
-			"compile": {Inputs: map[string]extension.TaskInputPort{
-				"sources": {From: extension.TaskInputFromProject, Files: []string{"src/**", "sel:build", "!src/gen/**"}},
+		Tasks: map[string]extensionmodel.TaskDefinition{
+			"compile": {Inputs: map[string]extensionmodel.TaskInputPort{
+				"sources": {From: extensionmodel.TaskInputFromProject, Files: []string{"src/**", "sel:build", "!src/gen/**"}},
 			}},
 		},
-		Runtime: &extension.RuntimeDefinition{InputSelectors: []string{"sel:build"}},
+		Runtime: &extensionmodel.RuntimeDefinition{InputSelectors: []string{"sel:build"}},
 	}
 }
 
 // selectorJob is the compile job of @test/selectors for project.
-func selectorJob(ext *extension.ExtensionDescription, project *workspace.Project) *jobmodel.ScheduledJob {
-	derived := extension.DeriveTaskCacheKey(ext.Tasks["compile"].Inputs)
+func selectorJob(ext *extensionmodel.ExtensionDescription, project *workspacemodel.Project) *jobmodel.ScheduledJob {
+	derived := extensionmodel.DeriveTaskCacheKey(ext.Tasks["compile"].Inputs)
 	return &jobmodel.ScheduledJob{
 		Project:   project,
 		Extension: ext,
-		Step:      &extension.PipelineStep{Task: "compile"},
-		JobDef: &extension.JobDefinition{
+		Step:      &extensionmodel.PipelineStep{Task: "compile"},
+		JobDef: &extensionmodel.JobDefinition{
 			Name: "build~compile", CommandName: "build", ExtensionName: ext.Name, Cache: true,
-			TaskCachePolicy: &extension.TaskCachePolicy{Key: &derived},
+			TaskCachePolicy: &extensionmodel.TaskCachePolicy{Key: &derived},
 		},
 	}
 }
@@ -79,7 +79,7 @@ func selectorJob(ext *extension.ExtensionDescription, project *workspace.Project
 // selectorFixture is a library and an app that depends on it, each with one
 // compile job of @test/selectors; the app's job folds the library's key.
 type selectorFixture struct {
-	ws       *workspace.Workspace
+	ws       *workspacemodel.Workspace
 	lib, app *jobmodel.ScheduledJob
 	libDir   string
 }
@@ -87,10 +87,10 @@ type selectorFixture struct {
 func newSelectorFixture(t *testing.T) *selectorFixture {
 	t.Helper()
 	root := t.TempDir()
-	lib := &workspace.Project{ID: "/lib", Name: "lib", Path: "lib"}
-	app := &workspace.Project{ID: "/app", Name: "app", Path: "app", Dependencies: []string{"lib"}}
-	ws := workspace.NewWorkspace(root, &wsproto.Config{}, []*workspace.Project{lib, app})
-	ws.Graph = workspace.BuildGraph(ws.Projects)
+	lib := &workspacemodel.Project{ID: "/lib", Name: "lib", Path: "lib"}
+	app := &workspacemodel.Project{ID: "/app", Name: "app", Path: "app", Dependencies: []string{"lib"}}
+	ws := workspacemodel.NewWorkspace(root, &wsproto.Config{}, []*workspacemodel.Project{lib, app})
+	ws.Graph = workspacemodel.BuildGraph(ws.Projects)
 	writeProjectFile(t, root, "lib", "src/lib.txt", "lib")
 	writeProjectFile(t, root, "lib", "assets/migration.sql", "SELECT 1;\n")
 	writeProjectFile(t, root, "lib", "assets/other.sql", "SELECT 0;\n")
@@ -211,9 +211,9 @@ func TestAFailedAnswerFailsTheKey(t *testing.T) {
 func TestJobInputExpanderUnitesTheAnswersOfEveryInput(t *testing.T) {
 	fixture := newSelectorFixture(t)
 	ext := selectorExtension()
-	ext.Tasks["compile"] = extension.TaskDefinition{Inputs: map[string]extension.TaskInputPort{
-		"a": {From: extension.TaskInputFromProject, Files: []string{"sel:build", "src/**"}},
-		"b": {From: extension.TaskInputFromProject, Files: []string{"assets/**", "sel:build"}},
+	ext.Tasks["compile"] = extensionmodel.TaskDefinition{Inputs: map[string]extensionmodel.TaskInputPort{
+		"a": {From: extensionmodel.TaskInputFromProject, Files: []string{"sel:build", "src/**"}},
+		"b": {From: extensionmodel.TaskInputFromProject, Files: []string{"assets/**", "sel:build"}},
 	}}
 	job := selectorJob(ext, fixture.lib.Project)
 	resolver := &stubResolver{answer: func(query store.InputQuery) (store.InputExpansion, error) {

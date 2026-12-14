@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"time"
 
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/tooling/cli/internal/jobcontrol"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
@@ -74,7 +75,7 @@ import (
 // still wins and every existing hit path is unchanged. The replayed result is
 // an ordinary failed result — same Status, same effect on dependents, same
 // non-zero exit — carrying only the provenance renderers annotate it with.
-func (s *Scheduler) replayFailedEntry(job *ScheduledJob, hash string) *JobResult {
+func (s *Scheduler) replayFailedEntry(job *jobmodel.ScheduledJob, hash string) *jobmodel.JobResult {
 	if s.cache == nil || hash == "" || s.cfg.RetryFailed || s.cfg.NoCache {
 		return nil
 	}
@@ -94,13 +95,13 @@ func (s *Scheduler) replayFailedEntry(job *ScheduledJob, hash string) *JobResult
 	// its own top-level payload map rather than an alias of the record's.
 	// Events are already cloned on the way out of the entry.
 	result.Data = cachekey.CloneEventData(result.Data)
-	if result.Status != string(TaskStatusFailed) {
+	if result.Status != string(jobmodel.TaskStatusFailed) {
 		// Defense in depth: the store already refuses a record that does not
 		// state a failure. A non-failure here must never be replayed as one.
 		return nil
 	}
 	result.ExitCode = record.ExitCode
-	result.ReplayedFailure = &ReplayedFailure{
+	result.ReplayedFailure = &jobmodel.ReplayedFailure{
 		FirstFailedAt: record.FirstFailedAt,
 		Attempts:      record.Attempts,
 	}
@@ -169,7 +170,7 @@ func (s *Scheduler) replayRecordOnce(hash string) *store.TaskFailure {
 //
 // A task with no identity to compute (CanUseCache false, hash "") never
 // recorded a failure, so there is nothing to forget and this stays a no-op.
-func (s *Scheduler) recordExecutedOutcome(job *ScheduledJob, result *JobResult, cacheEnabled bool, hash string) {
+func (s *Scheduler) recordExecutedOutcome(job *jobmodel.ScheduledJob, result *jobmodel.JobResult, cacheEnabled bool, hash string) {
 	if s.cache == nil || hash == "" || result == nil {
 		return
 	}
@@ -227,8 +228,8 @@ func jobControlStopMessage(p jobcontrol.Stopped) string {
 
 // recordableFailure applies the correctness carve-outs: only a failure the
 // task's own logic produced, and never one a deadline produced.
-func recordableFailure(job *ScheduledJob, result *JobResult) bool {
-	if result.Status != string(TaskStatusFailed) {
+func recordableFailure(job *jobmodel.ScheduledJob, result *jobmodel.JobResult) bool {
+	if result.Status != string(jobmodel.TaskStatusFailed) {
 		return false
 	}
 	if result.TimedOut {
@@ -277,7 +278,7 @@ func recordableFailure(job *ScheduledJob, result *JobResult) bool {
 	if !cachekey.ResultEmittedMeta(result) {
 		return false
 	}
-	return CanUseCache(job)
+	return jobmodel.CanUseCache(job)
 }
 
 // claimFailureRecord reports whether this run has not yet recorded a failure at

@@ -5,17 +5,18 @@ import (
 	"path/filepath"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // inputDigestFixture plans three cacheable nodes over two projects:
 // `/a:build~compile` keyed on a/input.txt, `/b:build~compile` keyed on
 // b/input.txt, and `/b:build~consume`, keyed on b/input.txt too but depending
 // on `/a:build~compile`, so it consumes a's input through the upstream key.
-func inputDigestFixture(t *testing.T) (*workspace.Workspace, []*ScheduledJob) {
+func inputDigestFixture(t *testing.T) (*workspacemodel.Workspace, []*jobmodel.ScheduledJob) {
 	t.Helper()
 	root := t.TempDir()
 	writeTestFile(t, filepath.Join(root, "a", "input.txt"), "a\n")
@@ -27,27 +28,27 @@ func inputDigestFixture(t *testing.T) (*workspace.Workspace, []*ScheduledJob) {
 			"printf '%s\\n' '{\"v\":2,\"type\":\"result\",\"data\":{\"status\":\"OK\"}}'\n"+
 			"exit 0\n")
 
-	a := &workspace.Project{ID: "/a", Name: "a", Path: "a"}
-	b := &workspace.Project{ID: "/b", Name: "b", Path: "b"}
-	ws := workspace.NewWorkspace(root, nil, []*workspace.Project{a, b})
+	a := &workspacemodel.Project{ID: "/a", Name: "a", Path: "a"}
+	b := &workspacemodel.Project{ID: "/b", Name: "b", Path: "b"}
+	ws := workspacemodel.NewWorkspace(root, nil, []*workspacemodel.Project{a, b})
 	ws.Name = "input-digest-ws"
 
-	ext := &extension.ExtensionDescription{
+	ext := &extensionmodel.ExtensionDescription{
 		Name:    "@test/digest",
 		Version: "1.0.0",
 		Path:    filepath.Join(root, "ext"),
-		Tasks: map[string]extension.TaskDefinition{
-			"compile-task": {Declares: &extension.TaskDeclaration{}},
-			"consume-task": {Declares: &extension.TaskDeclaration{}},
+		Tasks: map[string]extensionmodel.TaskDefinition{
+			"compile-task": {Declares: &extensionmodel.TaskDeclaration{}},
+			"consume-task": {Declares: &extensionmodel.TaskDeclaration{}},
 		},
 	}
-	newJob := func(project *workspace.Project, name, task string) *ScheduledJob {
-		commandName, step := jobCommandAndStep(name)
-		return &ScheduledJob{
+	newJob := func(project *workspacemodel.Project, name, task string) *jobmodel.ScheduledJob {
+		commandName, step := jobmodel.JobCommandAndStep(name)
+		return &jobmodel.ScheduledJob{
 			Project:   project,
 			Extension: ext,
-			Step:      &extension.PipelineStep{ID: step, Task: task},
-			JobDef: &extension.JobDefinition{
+			Step:      &extensionmodel.PipelineStep{ID: step, Task: task},
+			JobDef: &extensionmodel.JobDefinition{
 				ExtensionName:   "@test/digest",
 				Name:            name,
 				CommandName:     commandName,
@@ -56,11 +57,11 @@ func inputDigestFixture(t *testing.T) (*workspace.Workspace, []*ScheduledJob) {
 				Cwd:             "{projectRoot}",
 				Cache:           true,
 				FilePatterns:    []string{"input.txt"},
-				TaskCachePolicy: &extension.TaskCachePolicy{NoOutput: true},
+				TaskCachePolicy: &extensionmodel.TaskCachePolicy{NoOutput: true},
 			},
 		}
 	}
-	planned := []*ScheduledJob{
+	planned := []*jobmodel.ScheduledJob{
 		newJob(a, "build~compile", "compile-task"),
 		newJob(b, "build~compile", "compile-task"),
 		newJob(b, "build~consume", "consume-task"),
@@ -82,13 +83,13 @@ func TestInputDigest_MovesExactlyWithTheInputsItWasKeyedOn(t *testing.T) {
 	ws, planned := inputDigestFixture(t)
 	storeRoot := filepath.Join(t.TempDir(), "store")
 	// One store, a fresh CacheManager per run: a second `putnami` invocation.
-	run := func() map[string]TaskResult {
+	run := func() map[string]jobmodel.TaskResult {
 		cache := store.NewCacheManager(store.NewLocalStore(storeRoot))
 		result := runSharedScheduler(context.Background(), ws, planned, SchedulerConfig{MaxParallel: 1}, cache)
-		tasks := make(map[string]TaskResult, len(planned))
+		tasks := make(map[string]jobmodel.TaskResult, len(planned))
 		for i, job := range planned {
-			task := TaskResultOf(job, resultOf(t, result, planned, i))
-			if task.Status != TaskStatusSuccess {
+			task := jobmodel.TaskResultOf(job, resultOf(t, result, planned, i))
+			if task.Status != jobmodel.TaskStatusSuccess {
 				t.Fatalf("%s status = %q, want success", job.Key(), task.Status)
 			}
 			if len(task.InputDigest) != len("sha256:")+64 || task.InputDigest[:len("sha256:")] != "sha256:" {
@@ -103,7 +104,7 @@ func TestInputDigest_MovesExactlyWithTheInputsItWasKeyedOn(t *testing.T) {
 	cold := run()
 	warm := run()
 	for key, task := range warm {
-		if task.Reuse != ReuseLocalCache {
+		if task.Reuse != jobmodel.ReuseLocalCache {
 			t.Errorf("%s reuse on the second run = %q, want local-cache", key, task.Reuse)
 		}
 		if task.InputDigest != cold[key].InputDigest {
@@ -121,7 +122,7 @@ func TestInputDigest_MovesExactlyWithTheInputsItWasKeyedOn(t *testing.T) {
 		if touched[key].InputDigest == warm[key].InputDigest {
 			t.Errorf("%s consumes a/input.txt, but its digest did not move", key)
 		}
-		if touched[key].Reuse != ReuseNone {
+		if touched[key].Reuse != jobmodel.ReuseNone {
 			t.Errorf("%s reuse after its input moved = %q, want it executed", key, touched[key].Reuse)
 		}
 	}
@@ -129,7 +130,7 @@ func TestInputDigest_MovesExactlyWithTheInputsItWasKeyedOn(t *testing.T) {
 		t.Errorf("%s does not consume a/input.txt, but its digest moved: %s -> %s",
 			compileB, warm[compileB].InputDigest, touched[compileB].InputDigest)
 	}
-	if touched[compileB].Reuse != ReuseLocalCache {
+	if touched[compileB].Reuse != jobmodel.ReuseLocalCache {
 		t.Errorf("%s reuse = %q, want local-cache: its inputs did not move", compileB, touched[compileB].Reuse)
 	}
 }

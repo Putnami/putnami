@@ -3,6 +3,7 @@ package extension
 import (
 	"slices"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	extproto "go.putnami.dev/protocol/extension"
 )
 
@@ -16,7 +17,7 @@ import (
 // command that consumes a release set, so a command that no loaded extension
 // declares, or a run whose discovery failed and passes nil extensions,
 // consumes none.
-func CommandConsumesReleaseSet(extensions []*ExtensionDescription, command string) bool {
+func CommandConsumesReleaseSet(extensions []*extensionmodel.ExtensionDescription, command string) bool {
 	name := extproto.BaseCommandName(command)
 	for _, ext := range extensions {
 		if ext == nil {
@@ -36,7 +37,7 @@ func CommandConsumesReleaseSet(extensions []*ExtensionDescription, command strin
 // registry side effect. A planned job answers the same question by its own
 // JobDef.Traits.SideEffects. A command that no loaded extension declares, or a
 // run whose discovery failed and passes nil extensions, publishes nothing.
-func CommandPublishes(extensions []*ExtensionDescription, command string) bool {
+func CommandPublishes(extensions []*extensionmodel.ExtensionDescription, command string) bool {
 	return slices.Contains(CommandSideEffects(extensions, command), extproto.SideEffectsRegistry)
 }
 
@@ -50,8 +51,8 @@ func CommandPublishes(extensions []*ExtensionDescription, command string) bool {
 // A step id alone cannot name the command: one extension can run the same
 // step in several commands, such as a package and a validate that both check
 // a member, or a build and a package that both describe it.
-func MemberPackageCommand(extensions []*ExtensionDescription, publisher, packagePublisher, publishCommand, packageStep string) string {
-	var publishes, packages *ExtensionDescription
+func MemberPackageCommand(extensions []*extensionmodel.ExtensionDescription, publisher, packagePublisher, publishCommand, packageStep string) string {
+	var publishes, packages *extensionmodel.ExtensionDescription
 	for _, ext := range extensions {
 		if ext == nil {
 			continue
@@ -68,7 +69,7 @@ func MemberPackageCommand(extensions []*ExtensionDescription, publisher, package
 	}
 	found := ""
 	for _, dependency := range publishes.Jobs[publishCommand].CommandDependsOn {
-		parsed := ParseCommandDependency(dependency)
+		parsed := extensionmodel.ParseCommandDependency(dependency)
 		if parsed.Session {
 			continue
 		}
@@ -77,7 +78,7 @@ func MemberPackageCommand(extensions []*ExtensionDescription, publisher, package
 		if command == publishCommand || job == nil || !job.Traits.InjectPublishChannels || command == found {
 			continue
 		}
-		if !slices.ContainsFunc(job.PipelineSteps, func(step PipelineStep) bool { return step.ID == packageStep }) {
+		if !slices.ContainsFunc(job.PipelineSteps, func(step extensionmodel.PipelineStep) bool { return step.ID == packageStep }) {
 			continue
 		}
 		if found != "" {

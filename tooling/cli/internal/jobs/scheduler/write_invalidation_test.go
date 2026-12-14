@@ -7,10 +7,11 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // cutRepository makes the fixture's workspace the top of a Git work tree that
@@ -25,15 +26,15 @@ func cutRepository(t *testing.T, f *captureFixture) {
 }
 
 // workspaceCutCheck keys on the workspace's `git:**`, as a lint-docs task does.
-func workspaceCutCheck() *ScheduledJob {
-	job := declaredJob("lint~docs", "docs", &extension.TaskDeclaration{})
-	job.JobDef.TaskCachePolicy = &extension.TaskCachePolicy{NoOutput: true,
-		Key: &extension.TaskCacheKey{WorkspaceFiles: []string{"git:**"}}}
+func workspaceCutCheck() *jobmodel.ScheduledJob {
+	job := declaredJob("lint~docs", "docs", &extensionmodel.TaskDeclaration{})
+	job.JobDef.TaskCachePolicy = &extensionmodel.TaskCachePolicy{NoOutput: true,
+		Key: &extensionmodel.TaskCacheKey{WorkspaceFiles: []string{"git:**"}}}
 	return job
 }
 
 // gitListedKey is the key job has when its `git:**` is listed with Git.
-func gitListedKey(t *testing.T, f *captureFixture, job *ScheduledJob) string {
+func gitListedKey(t *testing.T, f *captureFixture, job *jobmodel.ScheduledJob) string {
 	t.Helper()
 	return keyOf(t, f, job, store.NewCacheManager(nil))
 }
@@ -52,7 +53,7 @@ func TestAWriteOfTheRunMovesTheWorkspaceCutKey(t *testing.T) {
 			t.Fatal("the memo did not hold the key before the write, so this test cannot prove anything")
 		}
 		var mu sync.Mutex
-		f.sched.finalizeExecutedJob(t.Context(), producer, &JobResult{Status: "success"}, false, "", "", nil, &mu, map[string]string{})
+		f.sched.finalizeExecutedJob(t.Context(), producer, &jobmodel.JobResult{Status: "success"}, false, "", "", nil, &mu, map[string]string{})
 		if got, want := keyOf(t, f, check, f.cache), gitListedKey(t, f, check); got != want || got == stale {
 			t.Fatalf("after the output, the key is %q, want Git's %q", got, want)
 		}
@@ -75,15 +76,15 @@ func TestAWriteOfTheRunMovesTheWorkspaceCutKey(t *testing.T) {
 		}
 	})
 	t.Run("a source rewriter", func(t *testing.T) {
-		sources := extension.ResourceRef{ID: extension.ResourceIDSources, Scope: extension.ResourceScopeProject}
-		fixer := declaredJob("lint~fix", "fix", &extension.TaskDeclaration{MutatesSources: true}, sources)
+		sources := extensionmodel.ResourceRef{ID: extensionmodel.ResourceIDSources, Scope: extensionmodel.ResourceScopeProject}
+		fixer := declaredJob("lint~fix", "fix", &extensionmodel.TaskDeclaration{MutatesSources: true}, sources)
 		check := workspaceCutCheck()
 		f := newCaptureFixture(t, fixer, check)
 		cutRepository(t, f)
 		stale := keyOf(t, f, check, f.cache)
 		writeFileAt(t, filepath.Join(f.ws.Root, captureTestProject, "src", "added.ts"), "export {}\n")
 		var mu sync.Mutex
-		f.sched.finalizeExecutedJob(t.Context(), fixer, &JobResult{Status: "success"}, false, "", "", nil, &mu, map[string]string{})
+		f.sched.finalizeExecutedJob(t.Context(), fixer, &jobmodel.JobResult{Status: "success"}, false, "", "", nil, &mu, map[string]string{})
 		if got, want := keyOf(t, f, check, f.cache), gitListedKey(t, f, check); got != want || got == stale {
 			t.Fatalf("after the rewriter, the key is %q, want Git's %q", got, want)
 		}
@@ -96,15 +97,15 @@ func TestAWriteOfTheRunMovesTheWorkspaceCutKey(t *testing.T) {
 // (invalidateEverything) alike: either order reversed fails it.
 func TestAKeyBetweenTheInvalidationsKeepsNoStaleCut(t *testing.T) {
 	spectest.Proves(t, treeFactsFeature, "tree-keyed-task-cache", "a-write-of-the-run-reads-the-cut-again")
-	sources := extension.ResourceRef{ID: extension.ResourceIDSources, Scope: extension.ResourceScopeProject}
+	sources := extensionmodel.ResourceRef{ID: extensionmodel.ResourceIDSources, Scope: extensionmodel.ResourceScopeProject}
 	for _, tc := range []struct {
 		name  string
-		job   func() *ScheduledJob
+		job   func() *jobmodel.ScheduledJob
 		write func(t *testing.T, f *captureFixture)
 	}{
 		{"the outputs of a task", layersProducer, func(t *testing.T, f *captureFixture) { writeFileAt(t, layerPath(f), "layer\n") }},
-		{"a source rewriter", func() *ScheduledJob {
-			return declaredJob("lint~fix", "fix", &extension.TaskDeclaration{MutatesSources: true}, sources)
+		{"a source rewriter", func() *jobmodel.ScheduledJob {
+			return declaredJob("lint~fix", "fix", &extensionmodel.TaskDeclaration{MutatesSources: true}, sources)
 		}, func(t *testing.T, f *captureFixture) {
 			writeFileAt(t, filepath.Join(f.ws.Root, captureTestProject, "src", "added.ts"), "export {}\n")
 		}},
@@ -120,7 +121,7 @@ func TestAKeyBetweenTheInvalidationsKeepsNoStaleCut(t *testing.T) {
 			betweenInvalidations = func() { between++; keyOf(t, f, check, f.cache) }
 			t.Cleanup(func() { betweenInvalidations = saved })
 			var mu sync.Mutex
-			f.sched.finalizeExecutedJob(t.Context(), job, &JobResult{Status: "success"}, false, "", "", nil, &mu, map[string]string{})
+			f.sched.finalizeExecutedJob(t.Context(), job, &jobmodel.JobResult{Status: "success"}, false, "", "", nil, &mu, map[string]string{})
 			if between == 0 {
 				t.Fatal("no key was computed between the invalidations")
 			}
@@ -133,10 +134,10 @@ func TestAKeyBetweenTheInvalidationsKeepsNoStaleCut(t *testing.T) {
 
 // notesCheck keys on the workspace's text files among Git's candidates, a
 // listing the run's cut does not answer, so each digest of it asks Git.
-func notesCheck() *ScheduledJob {
-	job := declaredJob("lint~notes", "notes", &extension.TaskDeclaration{})
-	job.JobDef.TaskCachePolicy = &extension.TaskCachePolicy{NoOutput: true,
-		Key: &extension.TaskCacheKey{WorkspaceFiles: []string{"git:**/*.txt"}}}
+func notesCheck() *jobmodel.ScheduledJob {
+	job := declaredJob("lint~notes", "notes", &extensionmodel.TaskDeclaration{})
+	job.JobDef.TaskCachePolicy = &extensionmodel.TaskCachePolicy{NoOutput: true,
+		Key: &extensionmodel.TaskCacheKey{WorkspaceFiles: []string{"git:**/*.txt"}}}
 	return job
 }
 
@@ -260,10 +261,10 @@ func TestAWriteUnderAnExcludedPutnamiKeepsTheCandidateDigests(t *testing.T) {
 
 // workspaceTarCheck keys on every .tar file of the workspace, less what
 // exclusions name, as a check that verifies archives across projects would.
-func workspaceTarCheck(patterns ...string) *ScheduledJob {
-	job := declaredJob("lint~archives", "archives", &extension.TaskDeclaration{})
-	job.JobDef.TaskCachePolicy = &extension.TaskCachePolicy{NoOutput: true,
-		Key: &extension.TaskCacheKey{WorkspaceFiles: append([]string{"**/*.tar"}, patterns...)}}
+func workspaceTarCheck(patterns ...string) *jobmodel.ScheduledJob {
+	job := declaredJob("lint~archives", "archives", &extensionmodel.TaskDeclaration{})
+	job.JobDef.TaskCachePolicy = &extensionmodel.TaskCachePolicy{NoOutput: true,
+		Key: &extensionmodel.TaskCacheKey{WorkspaceFiles: append([]string{"**/*.tar"}, patterns...)}}
 	return job
 }
 
@@ -307,10 +308,10 @@ func TestARestoreMovesAWorkspaceKeyOnlyWhenItsPatternsSelectTheRestoredFile(t *t
 // those: a second hit over a destination that already holds the output writes
 // nothing and invalidates nothing.
 func TestRestoreInvalidatesOnlyTheOutputsItWrote(t *testing.T) {
-	job := declaredJob("build~emit", "emit", &extension.TaskDeclaration{
-		Outputs: map[string]extension.DeclaredOutput{
-			"out":  dirDeclaration(extension.OutputRootProject, "dist", false),
-			"same": fileDeclaration(extension.OutputRootProject, "same.txt", false),
+	job := declaredJob("build~emit", "emit", &extensionmodel.TaskDeclaration{
+		Outputs: map[string]extensionmodel.DeclaredOutput{
+			"out":  dirDeclaration(extensionmodel.OutputRootProject, "dist", false),
+			"same": fileDeclaration(extensionmodel.OutputRootProject, "same.txt", false),
 		},
 	})
 	f := newCaptureFixture(t, job)
@@ -363,10 +364,10 @@ func TestRestoreInvalidatesOnlyTheOutputsItWrote(t *testing.T) {
 // A restore that fails may have rewritten any of its outputs, so it drops the
 // digests of every one, the outputs it never reached included.
 func TestFailedRestoreInvalidatesEveryRecordedOutput(t *testing.T) {
-	job := declaredJob("build~emit", "emit", &extension.TaskDeclaration{
-		Outputs: map[string]extension.DeclaredOutput{
-			"out":  dirDeclaration(extension.OutputRootProject, "dist", false),
-			"same": fileDeclaration(extension.OutputRootProject, "same.txt", false),
+	job := declaredJob("build~emit", "emit", &extensionmodel.TaskDeclaration{
+		Outputs: map[string]extensionmodel.DeclaredOutput{
+			"out":  dirDeclaration(extensionmodel.OutputRootProject, "dist", false),
+			"same": fileDeclaration(extensionmodel.OutputRootProject, "same.txt", false),
 		},
 	})
 	f := newCaptureFixture(t, job)
@@ -414,9 +415,9 @@ func TestFailedRestoreInvalidatesEveryRecordedOutput(t *testing.T) {
 // read the tree may hold bytes another session wrote after a digest this run
 // memoized: the restore counts it as written and drops that digest.
 func TestRestoreOverARecentlyChangedHeldOutputInvalidatesIt(t *testing.T) {
-	job := declaredJob("build~emit", "emit", &extension.TaskDeclaration{
-		Outputs: map[string]extension.DeclaredOutput{
-			"out": dirDeclaration(extension.OutputRootProject, "dist", false),
+	job := declaredJob("build~emit", "emit", &extensionmodel.TaskDeclaration{
+		Outputs: map[string]extensionmodel.DeclaredOutput{
+			"out": dirDeclaration(extensionmodel.OutputRootProject, "dist", false),
 		},
 	})
 	f := newCaptureFixture(t, job)
@@ -455,8 +456,8 @@ func TestRestoreOverARecentlyChangedHeldOutputInvalidatesIt(t *testing.T) {
 // read the tree, writes no output, but its re-stamp can still rewrite the
 // stamp: the digests of the stamp it replaced are dropped.
 func TestHeldRestoreThatReStampsDropsTheStampDigest(t *testing.T) {
-	job := declaredJob("build~generate", "generate", &extension.TaskDeclaration{
-		Outputs: map[string]extension.DeclaredOutput{"gen": dirDeclaration(extension.OutputRootProject, ".gen", false)},
+	job := declaredJob("build~generate", "generate", &extensionmodel.TaskDeclaration{
+		Outputs: map[string]extensionmodel.DeclaredOutput{"gen": dirDeclaration(extensionmodel.OutputRootProject, ".gen", false)},
 	})
 	f := newCaptureFixture(t, job)
 	gen := filepath.Join(f.ws.Root, captureTestProject, ".gen")
@@ -496,15 +497,15 @@ func TestHeldRestoreThatReStampsDropsTheStampDigest(t *testing.T) {
 func TestRestoreThatWroteNothingKeepsTheSourceBinding(t *testing.T) {
 	ws := makeExecutorTestWorkspace(t)
 	runVersionsGit(t, ws.Root, "init")
-	project := &workspace.Project{ID: "/app", Name: "app", Path: "app"}
-	ws.Projects = []*workspace.Project{project}
+	project := &workspacemodel.Project{ID: "/app", Name: "app", Path: "app"}
+	ws.Projects = []*workspacemodel.Project{project}
 	projectRoot := filepath.Join(ws.Root, project.Path)
 	writeFileAt(t, filepath.Join(projectRoot, "main.go"), "package main\n")
 	s := &Scheduler{ws: ws, capabilitySourceBindings: newCapabilitySourceBindingMemo()}
 	calls := countSourceBindings(s)
-	job := &ScheduledJob{Project: project}
+	job := &jobmodel.ScheduledJob{Project: project}
 	covered := &store.TaskEntry{Outputs: []store.TaskEntryOutput{{
-		ID: "openapi", Kind: extension.OutputKindFile, Root: extension.OutputRootProject,
+		ID: "openapi", Kind: extensionmodel.OutputKindFile, Root: extensionmodel.OutputRootProject,
 		Path: "schema/openapi.json", State: store.TaskOutputPresent,
 	}}}
 	binding := func() string {
@@ -551,7 +552,7 @@ func TestTheSourceBindingRefreshInvalidatesTheStamp(t *testing.T) {
 // this run of the tidy or a later one, is still seen.
 func TestATidyForgetsOnlyTheFilesItRewrote(t *testing.T) {
 	spectest.Proves(t, treeFactsFeature, "tree-keyed-task-cache", "a-write-of-the-run-reads-the-cut-again")
-	tidy := declaredJob("build~tidy", "tidy", &extension.TaskDeclaration{Rewrites: []string{"go.mod", "go.sum"}})
+	tidy := declaredJob("build~tidy", "tidy", &extensionmodel.TaskDeclaration{Rewrites: []string{"go.mod", "go.sum"}})
 	f := newCaptureFixture(t, tidy)
 	project := filepath.Join(f.ws.Root, captureTestProject)
 	writeFileAt(t, filepath.Join(project, "go.mod"), "module proj\n")
@@ -577,7 +578,7 @@ func TestATidyForgetsOnlyTheFilesItRewrote(t *testing.T) {
 		t.Helper()
 		writeFileAt(t, filepath.Join(project, file), content)
 		var mu sync.Mutex
-		f.sched.finalizeExecutedJob(t.Context(), tidy, &JobResult{Status: "success"}, false, "", "", nil, &mu, map[string]string{})
+		f.sched.finalizeExecutedJob(t.Context(), tidy, &jobmodel.JobResult{Status: "success"}, false, "", "", nil, &mu, map[string]string{})
 	}
 	tidied("go.mod", "module proj\n\ngo 1.24\n")
 	if digest("*.go") != source {

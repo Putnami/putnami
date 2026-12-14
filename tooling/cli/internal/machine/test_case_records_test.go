@@ -7,17 +7,17 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 func testCaseJob() *jobs.ScheduledJob {
 	return &jobs.ScheduledJob{
-		Project:   &workspace.Project{ID: "/a", Name: "a"},
-		Extension: &extension.ExtensionDescription{Name: "test-ext"},
-		JobDef:    &extension.JobDefinition{Name: "test", ExtensionName: "test-ext", CommandName: "test"},
+		Project:   &workspacemodel.Project{ID: "/a", Name: "a"},
+		Extension: &extensionmodel.ExtensionDescription{Name: "test-ext"},
+		JobDef:    &extensionmodel.JobDefinition{Name: "test", ExtensionName: "test-ext", CommandName: "test"},
 	}
 }
 

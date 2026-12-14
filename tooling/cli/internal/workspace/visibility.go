@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"sort"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	diag "go.putnami.dev/protocol/diagnostic"
 	wsproto "go.putnami.dev/protocol/workspace"
 )
@@ -121,11 +122,11 @@ func visibilityModeNames() string {
 // The severity is the mode's: `enforce` produces errors, anything else
 // warnings. `off` produces nothing — the check is not evaluated, rather than
 // evaluated and muted, so a workspace that opted out pays nothing for it.
-func visibilityFindings(ws *Workspace, mode visibilityMode) []diag.Diagnostic {
+func visibilityFindings(ws *workspacemodel.Workspace, mode visibilityMode) []diag.Diagnostic {
 	if ws == nil || mode == VisibilityModeOff {
 		return nil
 	}
-	violations := VisibilityViolations(ws)
+	violations := workspacemodel.VisibilityViolations(ws)
 	if len(violations) == 0 {
 		return nil
 	}
@@ -135,8 +136,8 @@ func visibilityFindings(ws *Workspace, mode visibilityMode) []diag.Diagnostic {
 			"%s imports %s across a scope boundary: %s is in scope %s, %s is in scope %s, and %s declares "+
 				"visibility %q — mark it %q, move it into the importer's scope, or drop the %s import",
 			violation.Importer, violation.Imported,
-			violation.Importer, ScopeLabel(violation.ImporterScope),
-			violation.Imported, ScopeLabel(violation.ImportedScope),
+			violation.Importer, workspacemodel.ScopeLabel(violation.ImporterScope),
+			violation.Imported, workspacemodel.ScopeLabel(violation.ImportedScope),
 			violation.Imported, wsproto.DefaultVisibility, wsproto.VisibilityPublic, violation.Source)
 		if mode == VisibilityModeEnforce {
 			findings = append(findings, diag.Errorf(visibilityDiagnosticCode, violation.Importer, "%s", message))

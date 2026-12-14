@@ -7,14 +7,15 @@ import (
 	"path/filepath"
 	"strings"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
 	extensionproto "go.putnami.dev/protocol/extension"
 	protocoljob "go.putnami.dev/protocol/job"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/store"
 	"go.putnami.dev/tooling/cli/internal/useragent"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // JobCommandContext is the JSON structure written to a temp file and passed
@@ -220,8 +221,8 @@ const treeBaseVersion = "0.0.0"
 // line as Git resolved it. The rule reads the task, not --no-cache, so one task
 // reads one context whether or not the run uses the cache. versionVarSet tells
 // whether the job's resolved cache-key parameters set version-var.
-func versionsSeenBy(job *ScheduledJob, versions cachekey.RunVersions, versionVarSet bool) cachekey.RunVersions {
-	if len(versions) == 0 || !CanUseCache(job) || cachekey.KeyEmbedsVersion(job, versionVarSet) {
+func versionsSeenBy(job *jobmodel.ScheduledJob, versions cachekey.RunVersions, versionVarSet bool) cachekey.RunVersions {
+	if len(versions) == 0 || !jobmodel.CanUseCache(job) || cachekey.KeyEmbedsVersion(job, versionVarSet) {
 		return versions
 	}
 	tree := make(cachekey.RunVersions, len(versions))
@@ -246,8 +247,8 @@ func versionsSeenBy(job *ScheduledJob, versions cachekey.RunVersions, versionVar
 // (see task_capture.go). The staging root is the STORE's boundary, so
 // naming it here would hand a task directories it must not write to.
 func BuildJobContext(
-	ws *workspace.Workspace,
-	job *ScheduledJob,
+	ws *workspacemodel.Workspace,
+	job *jobmodel.ScheduledJob,
 	commandParams map[string]any,
 	configDefaults map[string]any,
 	versions cachekey.RunVersions,
@@ -259,14 +260,14 @@ func BuildJobContext(
 // membership. A nil membership resolves the workspace's own, which encodes the
 // configuration of every project: a run passes the one it resolved once.
 func buildJobContext(
-	ws *workspace.Workspace,
-	job *ScheduledJob,
-	commandParams extension.ParamMap,
-	configDefaults extension.ParamMap,
+	ws *workspacemodel.Workspace,
+	job *jobmodel.ScheduledJob,
+	commandParams extensionmodel.ParamMap,
+	configDefaults extensionmodel.ParamMap,
 	versions cachekey.RunVersions,
 	membership *cachekey.WorkspaceMembership,
 ) *JobCommandContext {
-	cmdName := jobCommandName(job)
+	cmdName := jobmodel.JobCommandName(job)
 	identity := job.TypedIdentity()
 	versions = versionsSeenBy(job, versions,
 		cachekey.ParamHasVersionVar(cachekey.TaskCacheParamsWith(ws, job, commandParams, false)))
@@ -331,7 +332,7 @@ func buildJobContext(
 	// none (cachekey.keyedSelectedProjectIDs), so it cannot read what the key
 	// omits. Without selectedProjects it also gets no PUTNAMI_SELECTED_*
 	// variable and no selection template variable.
-	if readsNoSelection(job) {
+	if jobmodel.ReadsNoSelection(job) {
 		ctx.SelectedProjects = nil
 		ctx.Selection = nil
 	}
@@ -367,7 +368,7 @@ func buildJobContext(
 	return ctx
 }
 
-func selectedProjectsContext(ws *workspace.Workspace, versions cachekey.RunVersions, projects []*workspace.Project, cmdName string) []jobContextSelectedProject {
+func selectedProjectsContext(ws *workspacemodel.Workspace, versions cachekey.RunVersions, projects []*workspacemodel.Project, cmdName string) []jobContextSelectedProject {
 	if len(projects) == 0 {
 		return nil
 	}
@@ -416,7 +417,7 @@ func selectedProjectsContext(ws *workspace.Workspace, versions cachekey.RunVersi
 // A workspace with no graph (a single-project resolution, a test fixture)
 // yields the project alone rather than nothing: "no edges" is a closure of one,
 // not an absent answer, and a consumer must not have to tell those apart.
-func dependencyClosureContext(ws *workspace.Workspace, versions cachekey.RunVersions, project *workspace.Project) []cachekey.JobContextProjectRef {
+func dependencyClosureContext(ws *workspacemodel.Workspace, versions cachekey.RunVersions, project *workspacemodel.Project) []cachekey.JobContextProjectRef {
 	members := cachekey.ProjectDependencyClosure(ws, project)
 	if len(members) == 0 {
 		return nil
@@ -445,7 +446,7 @@ func dependencyClosureContext(ws *workspace.Workspace, versions cachekey.RunVers
 // another's context. An empty map is returned as nil so the member is omitted —
 // an absent member and an empty object must not encode differently, because the
 // context document's bytes are what a consumer validates.
-func projectContextMetadata(project *workspace.Project) map[string]json.RawMessage {
+func projectContextMetadata(project *workspacemodel.Project) map[string]json.RawMessage {
 	if project == nil || len(project.Metadata) == 0 {
 		return nil
 	}
@@ -463,8 +464,8 @@ func projectContextMetadata(project *workspace.Project) map[string]json.RawMessa
 // project metadata digest hashes (workspace.Workspace.MetadataDigestFor). A
 // task therefore reads the tags its key holds: the order of the authored list,
 // a repeated tag and surrounding white space move neither.
-func projectContextTags(project *workspace.Project) []string {
-	tags := workspace.ProbeViewOf(project, nil).Tags
+func projectContextTags(project *workspacemodel.Project) []string {
+	tags := workspacemodel.ProbeViewOf(project, nil).Tags
 	if tags == nil {
 		return []string{}
 	}
@@ -476,7 +477,7 @@ func projectContextTags(project *workspace.Project) []string {
 // contract of the one provider that declares its service. The contract path is
 // empty when none or several do; the client's key then folds the unresolved
 // marker, and its generation fails naming the service.
-func projectContextGeneratedFrom(project *workspace.Project) *protocoljob.GeneratedFrom {
+func projectContextGeneratedFrom(project *workspacemodel.Project) *protocoljob.GeneratedFrom {
 	if project == nil || project.GeneratedClient == nil || project.Config == nil || project.Config.GeneratedFrom == nil {
 		return nil
 	}
@@ -494,14 +495,14 @@ func projectContextGeneratedFrom(project *workspace.Project) *protocoljob.Genera
 
 // contractDigestOf is the digest of the contract a resolved binding names, or
 // empty for an unresolved binding, whose digest is a placeholder.
-func contractDigestOf(binding *workspace.GeneratedClientBinding) string {
+func contractDigestOf(binding *workspacemodel.GeneratedClientBinding) string {
 	if binding.ContractPath == "" {
 		return ""
 	}
 	return binding.ContractSHA256
 }
 
-func projectContextOptions(project *workspace.Project) map[string]map[string]any {
+func projectContextOptions(project *workspacemodel.Project) map[string]map[string]any {
 	if project == nil || project.Config == nil || len(project.Config.Options) == 0 {
 		return nil
 	}
@@ -650,7 +651,7 @@ func addCamelCaseKeys(params map[string]any) {
 
 // jobRuntimePath is the runtime executable job runs: its runtime entry's when
 // its task names one, the main executable otherwise.
-func jobRuntimePath(job *ScheduledJob) string {
+func jobRuntimePath(job *jobmodel.ScheduledJob) string {
 	if job.JobDef != nil && job.JobDef.RuntimeEntry != "" {
 		if path, err := cachekey.RuntimeEntryExecutable(job.Extension, job.JobDef.RuntimeEntry); err == nil {
 			return path

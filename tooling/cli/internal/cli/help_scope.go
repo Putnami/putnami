@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/commandmeta"
 	"go.putnami.dev/tooling/cli/internal/extension"
@@ -30,7 +31,7 @@ type helpScope struct {
 	commands   map[string]bool
 	listed     []commandInfo
 	groups     []commandInfo
-	vocabulary extension.Vocabulary
+	vocabulary extensionmodel.Vocabulary
 }
 
 // newHelpScope returns the scope of the workspace at wsRoot, or nil outside a
@@ -43,7 +44,7 @@ func newHelpScope(wsRoot string, cfg *wsproto.Config) *helpScope {
 // discoverHelpScope returns the scope of the workspace at wsRoot and the
 // extensions that loaded there, so one discovery serves a help page's scope
 // and its job flags.
-func discoverHelpScope(wsRoot string, cfg *wsproto.Config) (*helpScope, []*extension.ExtensionDescription) {
+func discoverHelpScope(wsRoot string, cfg *wsproto.Config) (*helpScope, []*extensionmodel.ExtensionDescription) {
 	if wsRoot == "" {
 		return nil, nil
 	}
@@ -89,14 +90,14 @@ func helpScopeOf(result *extension.DiscoveryResult, user map[string]string) *hel
 // subcommand of the group, and a command named like a path of the catalog,
 // which runs the core's command instead. A command several extensions declare
 // takes the description of the first, in extension-name order, that gives one.
-func listedCommands(extensions []*extension.ExtensionDescription) []commandInfo {
-	ordered := make([]*extension.ExtensionDescription, 0, len(extensions))
+func listedCommands(extensions []*extensionmodel.ExtensionDescription) []commandInfo {
+	ordered := make([]*extensionmodel.ExtensionDescription, 0, len(extensions))
 	for _, ext := range extensions {
 		if ext != nil {
 			ordered = append(ordered, ext)
 		}
 	}
-	slices.SortStableFunc(ordered, func(a, b *extension.ExtensionDescription) int { return strings.Compare(a.Name, b.Name) })
+	slices.SortStableFunc(ordered, func(a, b *extensionmodel.ExtensionDescription) int { return strings.Compare(a.Name, b.Name) })
 	descriptions := map[string]string{}
 	for _, ext := range ordered {
 		carried, providers := extension.GroupCarriedCommands(ext.CommandGroups), extension.ProviderCommands(ext)
@@ -122,14 +123,14 @@ func listedCommands(extensions []*extension.ExtensionDescription) []commandInfo 
 // core answers that name without loading extensions (shouldDiscoverExtensions),
 // so help leaves it out. A group several extensions declare takes the
 // description of the first, in extension-name order, that gives one.
-func listedGroups(extensions []*extension.ExtensionDescription) []commandInfo {
-	ordered := make([]*extension.ExtensionDescription, 0, len(extensions))
+func listedGroups(extensions []*extensionmodel.ExtensionDescription) []commandInfo {
+	ordered := make([]*extensionmodel.ExtensionDescription, 0, len(extensions))
 	for _, ext := range extensions {
 		if ext != nil {
 			ordered = append(ordered, ext)
 		}
 	}
-	slices.SortStableFunc(ordered, func(a, b *extension.ExtensionDescription) int { return strings.Compare(a.Name, b.Name) })
+	slices.SortStableFunc(ordered, func(a, b *extensionmodel.ExtensionDescription) int { return strings.Compare(a.Name, b.Name) })
 	descriptions := map[string]string{}
 	for _, ext := range ordered {
 		for name, group := range ext.CommandGroups {
@@ -152,15 +153,15 @@ func listedGroups(extensions []*extension.ExtensionDescription) []commandInfo {
 // whose aliases are user. A vocabulary alias never takes a command path of the
 // catalog, and a workspace alias of the same name hides it
 // (commandmeta.ReservesVocabularyAlias).
-func commandVocabulary(extensions []*extension.ExtensionDescription, user map[string]string) extension.Vocabulary {
-	return extension.MergeVocabulary(extensions, func(name string) bool {
+func commandVocabulary(extensions []*extensionmodel.ExtensionDescription, user map[string]string) extensionmodel.Vocabulary {
+	return extensionmodel.MergeVocabulary(extensions, func(name string) bool {
 		return commandmeta.ReservesVocabularyAlias(name, user)
 	})
 }
 
 // hiddenAliasWarnings returns a warning for each vocabulary alias a workspace
 // alias of the same name hides, in merge order.
-func hiddenAliasWarnings(extensions []*extension.ExtensionDescription, user map[string]string) []string {
+func hiddenAliasWarnings(extensions []*extensionmodel.ExtensionDescription, user map[string]string) []string {
 	if len(user) == 0 {
 		return nil
 	}
@@ -183,9 +184,9 @@ func (s *helpScope) declares(command string) bool {
 }
 
 // verb returns the vocabulary's verb named command.
-func (s *helpScope) verb(command string) (extension.VerbDefinition, bool) {
+func (s *helpScope) verb(command string) (extensionmodel.VerbDefinition, bool) {
 	if s == nil {
-		return extension.VerbDefinition{}, false
+		return extensionmodel.VerbDefinition{}, false
 	}
 	return s.vocabulary.Verb(command)
 }

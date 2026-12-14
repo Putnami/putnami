@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	cache "go.putnami.dev/protocol/cache"
 	extensionproto "go.putnami.dev/protocol/extension"
 	hostrpcproto "go.putnami.dev/protocol/extension/hostrpc"
@@ -73,7 +74,7 @@ func withNativeCredentials(ctx context.Context, credentials *nativeCredentials) 
 // context carries no run answers (a job run outside the scheduler), or the run
 // is hosted: a hosted run calls nothing, and its jobs skip the
 // credential themselves.
-func nativeCredentialEnv(ctx context.Context, job *ScheduledJob) string {
+func nativeCredentialEnv(ctx context.Context, job *jobmodel.ScheduledJob) string {
 	credentials, _ := ctx.Value(nativeCredentialsKey{}).(*nativeCredentials)
 	if credentials == nil || job == nil || job.JobDef == nil || job.JobDef.NativeRegistryCredential == nil {
 		return ""
@@ -158,7 +159,7 @@ func nativeCredentialChildEnv(env []string) []string {
 // declares: member Endpoint of the project's effective registries entry
 // Registry, a URL or a bare host. It is "" when the entry, the member or its
 // value is absent or unreadable.
-func declaredRegistryHost(job *ScheduledJob, declared extensionproto.TaskRegistryCredential) string {
+func declaredRegistryHost(job *jobmodel.ScheduledJob, declared extensionproto.TaskRegistryCredential) string {
 	if job.Project == nil {
 		return ""
 	}

@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/repotest"
 	"go.putnami.dev/tooling/cli/internal/workspace"
 )
@@ -209,9 +209,9 @@ func writeUnitsTree(t *testing.T, root string, files map[string]string) {
 }
 
 // unitsExtensions are the shipped Go and TypeScript manifests.
-func unitsExtensions(t *testing.T) []*extension.ExtensionDescription {
+func unitsExtensions(t *testing.T) []*extensionmodel.ExtensionDescription {
 	t.Helper()
-	return []*extension.ExtensionDescription{
+	return []*extensionmodel.ExtensionDescription{
 		loadShippedExtension(t, "go/extension", "@putnami/go"),
 		loadShippedExtension(t, "typescript/extension", "@putnami/typescript"),
 	}
@@ -222,7 +222,7 @@ var unitsCommands = []string{"build", "test", "lint"}
 // planTree loads root as a run does and plans unitsCommands over every
 // project, from held units when keep is set; the error of the load or the
 // plan, rendered, is part of the outcome.
-func planTree(t *testing.T, root string, exts []*extension.ExtensionDescription, held *Units, keep bool) ([]*jobmodel.ScheduledJob, *Units, string) {
+func planTree(t *testing.T, root string, exts []*extensionmodel.ExtensionDescription, held *Units, keep bool) ([]*jobmodel.ScheduledJob, *Units, string) {
 	t.Helper()
 	workspace.InvalidateLoadCache(root)
 	ws, err := workspace.Load(root)
@@ -301,7 +301,7 @@ func assertSamePlan(t *testing.T, step string, cold, incremental []*jobmodel.Sch
 
 // planBothWays plans root cold and from held, checks the plans are equal,
 // and returns the units the incremental plan used.
-func planBothWays(t *testing.T, step, root string, exts []*extension.ExtensionDescription, held *Units) *Units {
+func planBothWays(t *testing.T, step, root string, exts []*extensionmodel.ExtensionDescription, held *Units) *Units {
 	t.Helper()
 	cold, _, coldErr := planTree(t, root, exts, nil, false)
 	incremental, units, incrementalErr := planTree(t, root, exts, held, true)

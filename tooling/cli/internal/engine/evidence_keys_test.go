@@ -9,6 +9,8 @@ import (
 	"sort"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/sdk/extension/gittest"
@@ -20,7 +22,6 @@ import (
 	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
 	"go.putnami.dev/tooling/cli/internal/repotest"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // The evidence tasks are the tasks of @putnami/sdd: the per-project validate
@@ -84,18 +85,18 @@ func evidenceRuntime(t *testing.T, repoRoot string) string {
 // root and keys every cacheable job as a run does, its selectors answered by
 // the shipped sdd runtime. It returns the key of each evidence task, by job,
 // and the task each job runs.
-func evidenceKeys(t *testing.T, root string, exts []*extension.ExtensionDescription) (map[string]string, map[string]string) {
+func evidenceKeys(t *testing.T, root string, exts []*extensionmodel.ExtensionDescription) (map[string]string, map[string]string) {
 	t.Helper()
-	var projects []*workspace.Project
+	var projects []*workspacemodel.Project
 	for _, name := range []string{"api", "web"} {
 		dir := filepath.Join(root, name)
-		projects = append(projects, &workspace.Project{
+		projects = append(projects, &workspacemodel.Project{
 			ID: "/" + name, Name: name, Path: name, Type: "application",
 			Extensions: []string{"@putnami/go", "@putnami/sdd"},
 			Config:     wsproto.LoadProjectConfig(dir),
 		})
 	}
-	ws := workspace.NewWorkspace(root, nil, projects)
+	ws := workspacemodel.NewWorkspace(root, nil, projects)
 	ws.Name = "ws"
 	data, err := os.ReadFile(filepath.Join(root, wsproto.WorkspaceConfigFilename))
 	if err != nil {
@@ -167,7 +168,7 @@ func TestEachEditReKeysOnlyTheEvidenceTasksThatReadIt(t *testing.T) {
 	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
 	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
 	repoRoot := evidenceRepoRoot(t)
-	var exts []*extension.ExtensionDescription
+	var exts []*extensionmodel.ExtensionDescription
 	for _, entry := range []struct{ name, dir string }{{"@putnami/go", "go/extension"}, {"@putnami/sdd", "tooling/sdd-extension"}} {
 		ext := extension.LoadExtensionFromDir(filepath.Join(repoRoot, filepath.FromSlash(entry.dir)), entry.name)
 		if ext == nil {

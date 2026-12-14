@@ -26,9 +26,8 @@ import (
 //
 // depguard is an IMPORT-path linter, and the invariant here is not about import
 // paths: internal/cli, internal/commands, internal/output and internal/watch
-// all legitimately import internal/jobs/scheduler — for
-// scheduler.JobResult, scheduler.RawJobEvent, scheduler.ScheduledJob,
-// scheduler.ReduceRun and the event-type constants. What must not cross the
+// may legitimately import internal/jobs/scheduler for what it holds besides
+// the execution entry points. What must not cross the
 // boundary is a SYMBOL SET: the execution entry points. depguard cannot express
 // "this package may be imported, but only internal/engine may name RunPlan in
 // it", so a depguard rule strong enough to

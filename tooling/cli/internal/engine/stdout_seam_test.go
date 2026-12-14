@@ -9,6 +9,7 @@ import (
 
 	"go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/workspace"
 )
@@ -118,7 +119,7 @@ func TestRun_RequestStdoutCapturesPreExecutionNotices(t *testing.T) {
 func TestPrintPlan_WritesToTheSuppliedWriter(t *testing.T) {
 	f := newExecuteFixture(t)
 	var table strings.Builder
-	leaked := captureStdout(t, func() { printPlan(&table, f.planned, []*workspace.Project{f.project}, nil) })
+	leaked := captureStdout(t, func() { printPlan(&table, f.planned, []*workspacemodel.Project{f.project}, nil) })
 	if leaked != "" {
 		t.Errorf("PrintPlan leaked to os.Stdout: %q", leaked)
 	}
@@ -135,19 +136,19 @@ func TestPrintPlan_WritesToTheSuppliedWriter(t *testing.T) {
 // builds prints the footer it always has.
 func TestPrintPlan_FooterSeparatesSelectedFromDependencyBuilds(t *testing.T) {
 	f := newExecuteFixture(t)
-	dep := &workspace.Project{ID: "/dep", Name: "dep", Path: "dep"}
+	dep := &workspacemodel.Project{ID: "/dep", Name: "dep", Path: "dep"}
 	depJob := &jobs.ScheduledJob{Project: dep, Extension: f.ext, JobDef: &extension.JobDefinition{
 		Name: "build", ExtensionName: "@putnami/test", Command: f.procPath,
 	}}
 
 	var table strings.Builder
-	printPlan(&table, append(f.planned, depJob), []*workspace.Project{f.project}, nil)
+	printPlan(&table, append(f.planned, depJob), []*workspacemodel.Project{f.project}, nil)
 	if want := "  2 jobs  ·  0 edges  ·  2 projects (1 selected · 1 dependency builds)\n"; !strings.Contains(table.String(), want) {
 		t.Errorf("plan table = %q, want it to carry %q", table.String(), want)
 	}
 
 	table.Reset()
-	printPlan(&table, f.planned, []*workspace.Project{f.project}, nil)
+	printPlan(&table, f.planned, []*workspacemodel.Project{f.project}, nil)
 	if want := "  1 jobs  ·  0 edges  ·  1 projects\n"; !strings.Contains(table.String(), want) {
 		t.Errorf("plan table = %q, want the unchanged footer %q", table.String(), want)
 	}
@@ -155,7 +156,7 @@ func TestPrintPlan_FooterSeparatesSelectedFromDependencyBuilds(t *testing.T) {
 	// A selected project that planned nothing is not counted as selected: the
 	// number must never exceed what the plan actually holds.
 	table.Reset()
-	printPlan(&table, append(f.planned, depJob), []*workspace.Project{f.project, {ID: "/idle", Name: "idle", Path: "idle"}}, nil)
+	printPlan(&table, append(f.planned, depJob), []*workspacemodel.Project{f.project, {ID: "/idle", Name: "idle", Path: "idle"}}, nil)
 	if want := "2 projects (1 selected · 1 dependency builds)"; !strings.Contains(table.String(), want) {
 		t.Errorf("plan table = %q, want %q", table.String(), want)
 	}
@@ -187,7 +188,7 @@ func TestPrintPlan_NamesWhatCannotConsultTheCache(t *testing.T) {
 	}
 
 	var table strings.Builder
-	printPlan(&table, []*jobs.ScheduledJob{cacheable, undeclared}, []*workspace.Project{f.project}, nil)
+	printPlan(&table, []*jobs.ScheduledJob{cacheable, undeclared}, []*workspacemodel.Project{f.project}, nil)
 
 	rendered := table.String()
 	for _, line := range strings.Split(rendered, "\n") {
@@ -367,9 +368,9 @@ func TestTheEmptyPlanDiagnosticElidesALongProjectList(t *testing.T) {
 	if got := summarizeProjectIDs(nil); got != "none" {
 		t.Errorf("summarizeProjectIDs(nil) = %q, want %q", got, "none")
 	}
-	many := make([]*workspace.Project, 0, summarizeProjectIDsLimit+3)
+	many := make([]*workspacemodel.Project, 0, summarizeProjectIDsLimit+3)
 	for i := range cap(many) {
-		many = append(many, &workspace.Project{ID: "/p" + strconv.Itoa(i)})
+		many = append(many, &workspacemodel.Project{ID: "/p" + strconv.Itoa(i)})
 	}
 	got := summarizeProjectIDs(many)
 	if !strings.HasSuffix(got, ", …") {

@@ -4,10 +4,10 @@ import (
 	"path/filepath"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
 	"go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/store"
 )
 
@@ -31,8 +31,8 @@ func TestParentSessionEnvIsNeverACacheKeyInput(t *testing.T) {
 	newJob := func() *jobmodel.ScheduledJob {
 		job := &jobmodel.ScheduledJob{
 			Project:   &workspace.Project{ID: "/proj", Name: "proj", Path: "proj"},
-			Extension: &extension.ExtensionDescription{Name: "@test/ext", Path: t.TempDir()},
-			JobDef: &extension.JobDefinition{
+			Extension: &extensionmodel.ExtensionDescription{Name: "@test/ext", Path: t.TempDir()},
+			JobDef: &extensionmodel.JobDefinition{
 				Name: "build", CommandName: "build", ExtensionName: "@test/ext", Cache: true,
 			},
 		}

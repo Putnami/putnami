@@ -12,6 +12,8 @@ import (
 	"sort"
 	"strings"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	diag "go.putnami.dev/protocol/diagnostic"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/extension"
@@ -151,8 +153,8 @@ func ProjectsSync(ctx context.Context, wsRoot string, cfg *wsproto.Config, args 
 	// runWorkspaceSyncTasks is core's half of the sync: Putnami membership and
 	// scopes, `--prune`, and the canonical report. No native manifest is touched
 	// by any of it.
-	scopePaths := workspace.ScopePaths(wsRoot, cfg)
-	rootProjects := workspace.RootProjectPaths(wsRoot, cfg)
+	scopePaths := workspacemodel.ScopePaths(wsRoot, cfg)
+	rootProjects := workspacemodel.RootProjectPaths(wsRoot, cfg)
 	scopeAdded, rootAdded := partitionByScope(scopePaths, added)
 	scopeRemoved, rootRemoved := partitionByScope(scopePaths, removed)
 
@@ -346,9 +348,9 @@ func duplicateNamesWithoutView(wsRoot string) map[string][]string {
 	ws, err := workspace.Load(wsRoot)
 	if err == nil {
 		ws.AdoptProbeViewUnvalidated(nil)
-		err = workspace.CheckDuplicateNames(ws.Projects)
+		err = workspacemodel.CheckDuplicateNames(ws.Projects)
 	}
-	var duplicates *workspace.DuplicateNamesError
+	var duplicates *workspacemodel.DuplicateNamesError
 	if !errors.As(err, &duplicates) {
 		return nil
 	}
@@ -439,7 +441,7 @@ func nameMember(wsRoot, member, name string, replace bool) (bool, error) {
 // keeps is the canonical REPORT, because it is the only side that knows what the
 // resolved name is — explicit putnami.json identity, scope namePattern and
 // directory fallback all applied.
-func reportNameDivergences(ws *workspace.Workspace) []string {
+func reportNameDivergences(ws *workspacemodel.Workspace) []string {
 	var changes []string
 	for _, p := range ws.Projects {
 		if p.SourceName == "" || p.SourceName == p.Name {
@@ -457,7 +459,7 @@ func reportNameDivergences(ws *workspace.Workspace) []string {
 // The pairing is a struct, not two parallel slices, so a binding can never
 // describe a different extension than the one at the same index.
 type workspaceAdapter struct {
-	ext     *extension.ExtensionDescription
+	ext     *extensionmodel.ExtensionDescription
 	binding workspace.ProviderBinding
 }
 
@@ -668,14 +670,14 @@ func discoverWorkspaceAdapters(ctx context.Context, wsRoot string, cfg *wsproto.
 // runtime is COMPILED here, and a canceled `projects sync` that left a compile
 // running would keep the toolchain busy after the user has already been given
 // their prompt back.
-func syncRuntimeResolver(ctx context.Context, wsRoot string, ext *extension.ExtensionDescription) func() (string, error) {
+func syncRuntimeResolver(ctx context.Context, wsRoot string, ext *extensionmodel.ExtensionDescription) func() (string, error) {
 	return func() (string, error) {
 		if ext.RuntimeExecutable != "" {
 			return ext.RuntimeExecutable, nil
 		}
 		// Runtime preparation reads only the root.
-		if err := scheduler.SynchronizeExtensionRuntimes(ctx, &workspace.Workspace{Root: wsRoot},
-			[]*extension.ExtensionDescription{ext}, nil); err != nil {
+		if err := scheduler.SynchronizeExtensionRuntimes(ctx, &workspacemodel.Workspace{Root: wsRoot},
+			[]*extensionmodel.ExtensionDescription{ext}, nil); err != nil {
 			return "", err
 		}
 		return ext.RuntimeExecutable, nil
@@ -855,7 +857,7 @@ func refreshWorkspaceSnapshot(
 // convention-named project looks unaligned. When no provider answered at all the
 // lines are still printed, and labeled for what they are: core's own fallback
 // identity, not a manifest's.
-func printRefreshedNameDivergences(ws *workspace.Workspace, reported []string, verified bool) {
+func printRefreshedNameDivergences(ws *workspacemodel.Workspace, reported []string, verified bool) {
 	fresh := reportNameDivergences(ws)
 	if len(fresh) == 0 || slices.Equal(fresh, reported) {
 		return
@@ -876,7 +878,7 @@ func printRefreshedNameDivergences(ws *workspace.Workspace, reported []string, v
 // workspace root. The union matters — a scan-only directory is how a brand-new
 // project becomes visible, and a member with no marker is how core learns a
 // provider does NOT claim it.
-func probeCandidatePaths(ws *workspace.Workspace, scanned []string) []string {
+func probeCandidatePaths(ws *workspacemodel.Workspace, scanned []string) []string {
 	paths := make([]string, 0, len(scanned)+len(ws.Projects)+1)
 	paths = append(paths, wsproto.ProbeRootPath)
 	for _, scan := range scanned {
@@ -926,10 +928,10 @@ func printSyncDiff(added, removed, nameChanges []string) {
 // (in root config and all scope configs).
 func allKnownProjects(wsRoot string, cfg *wsproto.Config) map[string]bool {
 	known := make(map[string]bool)
-	for _, p := range workspace.RootProjectPaths(wsRoot, cfg) {
+	for _, p := range workspacemodel.RootProjectPaths(wsRoot, cfg) {
 		known[p] = true
 	}
-	for _, scopePath := range workspace.ScopePaths(wsRoot, cfg) {
+	for _, scopePath := range workspacemodel.ScopePaths(wsRoot, cfg) {
 		sc := wsproto.ReadScopeConfig(filepath.Join(wsRoot, scopePath))
 		if sc == nil {
 			continue

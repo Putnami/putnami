@@ -5,12 +5,12 @@ import (
 	"reflect"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/repotest"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // A planned job exposes the publish channels its task declares, read from the
@@ -24,7 +24,7 @@ func TestPlan_APublishJobExposesItsTasksPublishChannels(t *testing.T) {
 	root := t.TempDir()
 	writeProjectFile(t, root, "subject", "go.mod", "module example.com/subject\n\ngo 1.25\n")
 	writeProjectFile(t, root, "subject", "subject.go", "package subject\n")
-	project := &workspace.Project{
+	project := &workspacemodel.Project{
 		ID:         "/subject",
 		Name:       "subject",
 		Path:       "subject",
@@ -33,8 +33,8 @@ func TestPlan_APublishJobExposesItsTasksPublishChannels(t *testing.T) {
 		Publish:    []string{"go"},
 		Config:     wsproto.LoadProjectConfig(filepath.Join(root, "subject")),
 	}
-	planned, err := Plan(testWorkspace(root, project), []string{"publish"}, []*workspace.Project{project},
-		[]*extension.ExtensionDescription{ext}, nil, nil, nil, nil)
+	planned, err := Plan(testWorkspace(root, project), []string{"publish"}, []*workspacemodel.Project{project},
+		[]*extensionmodel.ExtensionDescription{ext}, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("Plan(publish): %v", err)
 	}

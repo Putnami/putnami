@@ -13,12 +13,12 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	registry "go.putnami.dev/protocol/registry"
 	"go.putnami.dev/tooling/cli/internal/commandmeta"
 	"go.putnami.dev/tooling/cli/internal/credentialprovider"
 	"go.putnami.dev/tooling/cli/internal/env"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
 	"go.putnami.dev/tooling/cli/internal/runcredential"
 )
@@ -97,11 +97,11 @@ func TestProvidersFlagCatalog(t *testing.T) {
 	t.Fatal("--providers missing from the shared parser/help/completion catalog")
 }
 
-func credentialDeclarer(name string) *extension.ExtensionDescription {
-	return &extension.ExtensionDescription{
+func credentialDeclarer(name string) *extensionmodel.ExtensionDescription {
+	return &extensionmodel.ExtensionDescription{
 		Name: name, Version: "1.0.0",
 		Commands: map[string]string{registry.CredentialProviderCommand: "Credentials"},
-		Jobs:     map[string]*extension.JobDefinition{registry.CredentialProviderCommand: {Name: registry.CredentialProviderCommand, Command: "/does/not/exist"}},
+		Jobs:     map[string]*extensionmodel.JobDefinition{registry.CredentialProviderCommand: {Name: registry.CredentialProviderCommand, Command: "/does/not/exist"}},
 	}
 }
 
@@ -114,12 +114,12 @@ func credentialDeclarer(name string) *extension.ExtensionDescription {
 func TestInstallCredentialProviders(t *testing.T) {
 	t.Parallel()
 	spectest.Proves(t, "cli/credential-provider", "one-provider-or-none", "errors-name-their-source")
-	ambiguous := []*extension.ExtensionDescription{credentialDeclarer("@a/x"), credentialDeclarer("@b/y")}
+	ambiguous := []*extensionmodel.ExtensionDescription{credentialDeclarer("@a/x"), credentialDeclarer("@b/y")}
 	if broker := credentialBroker(nil, "", "", nil, ambiguous, io.Discard); broker != nil {
 		t.Fatal("flag off with two declarers built a broker; the flag off resolves nothing")
 	}
-	plain := &extension.ExtensionDescription{Name: "@a/plain", Version: "1.0.0", Commands: map[string]string{"build": "Build"}}
-	if broker := credentialBroker([]string{"install"}, providersFromFlag, "", nil, []*extension.ExtensionDescription{plain}, io.Discard); broker != nil {
+	plain := &extensionmodel.ExtensionDescription{Name: "@a/plain", Version: "1.0.0", Commands: map[string]string{"build": "Build"}}
+	if broker := credentialBroker([]string{"install"}, providersFromFlag, "", nil, []*extensionmodel.ExtensionDescription{plain}, io.Discard); broker != nil {
 		t.Fatal("flag on, no provider built a broker")
 	}
 	broker := credentialBroker([]string{"install"}, providersFromEnv, "", nil, ambiguous, io.Discard)
@@ -129,7 +129,7 @@ func TestInstallCredentialProviders(t *testing.T) {
 	t.Cleanup(func() { _ = broker.Close() })
 	target, _ := url.Parse("https://put.putnami.dev/x")
 	_, served, err := broker.Bearer(context.Background(), registry.PurposeRead, target)
-	if served || !errors.Is(err, extension.ErrProviderAmbiguous) {
+	if served || !errors.Is(err, extensionmodel.ErrProviderAmbiguous) {
 		t.Fatalf("flag on, two declarers: served=%v err=%v; want ErrProviderAmbiguous", served, err)
 	}
 	for _, want := range []string{"@a/x", "@b/y", "PUTNAMI_PROVIDERS"} {
@@ -150,7 +150,7 @@ func TestInstallCredentialProviders(t *testing.T) {
 // source: one that is not its extension's native runtime, and one that would
 // start after repository code.
 func TestInstallCredentialProvidersSourcesTheFetchJob(t *testing.T) {
-	ambiguous := []*extension.ExtensionDescription{credentialDeclarer("@a/x"), credentialDeclarer("@b/y")}
+	ambiguous := []*extensionmodel.ExtensionDescription{credentialDeclarer("@a/x"), credentialDeclarer("@b/y")}
 	for _, bearer := range []string{"", "run-bearer"} {
 		restoreCredential := runcredential.SetForTest(bearer)
 		restore, err := installCredentialProviders([]string{"install"}, providersFromFlag, "", nil, ambiguous, io.Discard)
@@ -161,7 +161,7 @@ func TestInstallCredentialProvidersSourcesTheFetchJob(t *testing.T) {
 		_, err = scheduler.ReadJobCredential(context.Background())
 		restore()
 		restoreCredential()
-		if !errors.Is(err, extension.ErrProviderAmbiguous) {
+		if !errors.Is(err, extensionmodel.ErrProviderAmbiguous) {
 			t.Fatalf("hosted %t, installed: err = %v; want the broker's answer, ErrProviderAmbiguous", bearer != "", err)
 		}
 		if credential, err := scheduler.ReadJobCredential(context.Background()); credential != nil || err != nil {
@@ -193,7 +193,7 @@ func TestInstallCredentialProvidersSourcesTheFetchJob(t *testing.T) {
 	} {
 		c.before()
 		restore, err := installCredentialProviders([]string{"install"}, providersFromFlag, "", nil,
-			[]*extension.ExtensionDescription{notRuntime}, io.Discard)
+			[]*extensionmodel.ExtensionDescription{notRuntime}, io.Discard)
 		restore()
 		if !c.refused(err) {
 			t.Errorf("%s: installCredentialProviders = %v; want the holder refusal", c.name, err)
@@ -210,7 +210,7 @@ func TestInstallCredentialProvidersSourcesTheFetchJob(t *testing.T) {
 // installs a credential source.
 func TestResolveExecutionPolicyExitCodes(t *testing.T) {
 	t.Parallel()
-	plain := []*extension.ExtensionDescription{{Name: "@a/plain", Version: "1.0.0", Commands: map[string]string{"build": "Build"}}}
+	plain := []*extensionmodel.ExtensionDescription{{Name: "@a/plain", Version: "1.0.0", Commands: map[string]string{"build": "Build"}}}
 	for name, c := range map[string]struct {
 		global    GlobalFlags
 		fromEnv   string

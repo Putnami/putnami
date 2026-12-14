@@ -7,7 +7,8 @@ import (
 	"slices"
 	"strings"
 
-	"go.putnami.dev/tooling/cli/internal/extension"
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/workspace"
 )
@@ -23,7 +24,7 @@ type planCache struct {
 	effectiveCommands map[string]map[string]bool
 	// effectiveCommandParams uses the same key, then command name, to retain the
 	// fully resolved parameter bag for each effective command.
-	effectiveCommandParams map[string]map[string]extension.ParamMap
+	effectiveCommandParams map[string]map[string]extensionmodel.ParamMap
 
 	// extActivates is keyed by extName + "\x00" + projRoot and memoizes the
 	// "any job of this extension that activates in this project?" answer.
@@ -45,7 +46,7 @@ type planCache struct {
 	closureRoots map[string][]string
 
 	// ownedChangedFiles is keyed by project ID and holds the run's changed files
-	// each project owns, project-relative (workspace.OwnedChangedFiles). A
+	// each project owns, project-relative (workspacemodel.OwnedChangedFiles). A
 	// changedFiles gate and a context binding read it; it is nil when the run
 	// measured no diff, so a gated step plans nowhere and a binding binds
 	// nothing.
@@ -64,7 +65,7 @@ type planCache struct {
 	wsRoot string
 
 	// ws is the workspace planned, nil for a cache built without one.
-	ws *workspace.Workspace
+	ws *workspacemodel.Workspace
 	// closureAsks counts the closures the plan's activation gates asked for.
 	closureAsks int
 	// dependencyClosures is keyed by project ID and memoizes the projects a
@@ -80,10 +81,10 @@ type planCache struct {
 // recursive activation probe does not enter, and names them (rootsDigest), so
 // the activation answers it decides are kept between runs under ws.Root. A nil
 // ws keeps none.
-func newPlanCache(ws *workspace.Workspace) *planCache {
+func newPlanCache(ws *workspacemodel.Workspace) *planCache {
 	cache := &planCache{
 		effectiveCommands:      make(map[string]map[string]bool),
-		effectiveCommandParams: make(map[string]map[string]extension.ParamMap),
+		effectiveCommandParams: make(map[string]map[string]extensionmodel.ParamMap),
 		extActivates:           make(map[string]bool),
 		hasFiles:               make(map[string]bool),
 		projectRoots:           make(map[string]bool),
@@ -147,11 +148,11 @@ func hasActivationFilesUncached(projRoot string, patterns []string, projectRoots
 // Merge order matches the TS SDK's evalJobOptions and BuildJobContext:
 // workspace config defaults → manifest flag defaults → project options → CLI flags.
 func mergeCommandParams(
-	ws *workspace.Workspace,
-	proj *workspace.Project,
-	ext *extension.ExtensionDescription,
+	ws *workspacemodel.Workspace,
+	proj *workspacemodel.Project,
+	ext *extensionmodel.ExtensionDescription,
 	cmdName string,
-	jobDef *extension.JobDefinition,
+	jobDef *extensionmodel.JobDefinition,
 	commandParams map[string]any,
 ) map[string]any {
 	var configDefaults map[string]any

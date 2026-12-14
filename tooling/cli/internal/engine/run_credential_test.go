@@ -14,6 +14,8 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	cache "go.putnami.dev/protocol/cache"
 	ciproto "go.putnami.dev/protocol/ci"
 	protocolcli "go.putnami.dev/protocol/cli"
@@ -27,7 +29,6 @@ import (
 	"go.putnami.dev/tooling/cli/internal/layout"
 	"go.putnami.dev/tooling/cli/internal/runcredential"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // The tests below that hold a run credential change it for the whole process
@@ -375,16 +376,16 @@ func TestHostedRunRemoteCacheNeverStartsAProviderAfterRepositoryCode(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	discovered := &extension.DiscoveryResult{Extensions: []*extension.ExtensionDescription{{
+	discovered := &extension.DiscoveryResult{Extensions: []*extensionmodel.ExtensionDescription{{
 		Name:     custodyProviderName,
 		Version:  "0.1.0",
 		Path:     t.TempDir(),
 		Commands: map[string]string{cache.ProviderCommandName: "serve"},
-		Jobs: map[string]*extension.JobDefinition{cache.ProviderCommandName: {
+		Jobs: map[string]*extensionmodel.JobDefinition{cache.ProviderCommandName: {
 			ExtensionName: custodyProviderName, Name: cache.ProviderCommandName, Command: executable,
 		}},
 	}}}
-	ws := workspace.NewWorkspace(wsRoot, nil, nil)
+	ws := workspacemodel.NewWorkspace(wsRoot, nil, nil)
 	cm := scheduler.NewRunCacheManager(store.ResolveStoreRoot(wsRoot), "")
 	req := &Request{WorkspaceRoot: wsRoot, Global: GlobalFlags{CacheTrust: string(store.CacheTrustAny)}}
 
@@ -500,7 +501,7 @@ func TestRequireHostedProviders(t *testing.T) {
 		{Extension: "@acme/cloud", Path: "/ws/cloud", Command: cache.ProviderCommandName},
 	}}
 	served := &extension.DiscoveryResult{
-		Extensions: []*extension.ExtensionDescription{{Name: "@acme/store", Commands: map[string]string{
+		Extensions: []*extensionmodel.ExtensionDescription{{Name: "@acme/store", Commands: map[string]string{
 			distribution.ProviderCommandName: "Serve release sets.", cache.ProviderCommandName: "Serve the cache.",
 		}}},
 		RemovedCapabilities: pathOnly.RemovedCapabilities,

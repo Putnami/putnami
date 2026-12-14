@@ -11,6 +11,9 @@ import (
 	"strings"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/commandmeta"
@@ -39,7 +42,7 @@ func (a *App) runExtensionStructuredCommand(
 	parsed *ParsedArgs,
 	cfg *wsproto.Config,
 	wsRoot string,
-	extensions []*extension.ExtensionDescription,
+	extensions []*extensionmodel.ExtensionDescription,
 	stdin io.Reader,
 	stdout, stderr io.Writer,
 ) int {
@@ -189,7 +192,7 @@ func (a *App) runExtensionStructuredCommand(
 		if resolved.Extension != nil && resolved.Extension.Runtime != nil &&
 			resolved.Extension.RuntimeExecutable == "" {
 			if err := scheduler.SynchronizeExtensionRuntimes(
-				ctx, ws, []*extension.ExtensionDescription{resolved.Extension}, nil); err != nil {
+				ctx, ws, []*extensionmodel.ExtensionDescription{resolved.Extension}, nil); err != nil {
 				iox.Fprintf(stderr, "putnami: prepare the %s runtime: %v\n", resolved.Extension.Name, err)
 				return ExitError
 			}
@@ -232,7 +235,7 @@ func (a *App) runExtensionStructuredCommand(
 		// the shared extension's flag map.
 		jobDef.Flags = effectiveFlags
 		jobDef.Args = append(append([]string{}, jobDef.Args...), parsed.RawJobArgs...)
-		job := &scheduler.ScheduledJob{
+		job := &jobmodel.ScheduledJob{
 			Project:       workspaceOnceProject(ws),
 			Extension:     resolved.Extension,
 			JobDef:        &jobDef,
@@ -315,7 +318,7 @@ func (a *App) runExtensionStructuredCommand(
 		}
 		// The Git reads of the versions are answered from the workspace's
 		// input record while what they read keeps its stats, and kept there, as a run's are.
-		versions, tree, err := interactiveCommandVersions(ws, group, sub, func(ws *workspace.Workspace) (cachekey.RunVersions, *git.VersionInfo, error) {
+		versions, tree, err := interactiveCommandVersions(ws, group, sub, func(ws *workspacemodel.Workspace) (cachekey.RunVersions, *git.VersionInfo, error) {
 			record := fileindex.OpenRecord(fileindex.RecordPath(wsRoot), fileindex.RecordIdentity())
 			restoreRecord, restoreReads := fileindex.UseRecord(record), git.UseHeldReads(record)
 			defer func() {
@@ -342,8 +345,8 @@ func (a *App) runExtensionStructuredCommand(
 // interactive extension command with resolve, engine.BuildVersionInfo in
 // production, and returns the tree state it captured. The credential seam gets no version line: its bearer
 // depends on the host alone.
-func interactiveCommandVersions(ws *workspace.Workspace, group, sub string,
-	resolve func(*workspace.Workspace) (cachekey.RunVersions, *git.VersionInfo, error),
+func interactiveCommandVersions(ws *workspacemodel.Workspace, group, sub string,
+	resolve func(*workspacemodel.Workspace) (cachekey.RunVersions, *git.VersionInfo, error),
 ) (cachekey.RunVersions, *git.VersionInfo, error) {
 	if lifecycle.IsCredentialSeam(group, sub) {
 		return nil, nil, nil
@@ -376,7 +379,7 @@ func interactiveCommandVersions(ws *workspace.Workspace, group, sub string,
 // forwarding in buildExtensionCommandParams: a subcommand that never declared
 // `<x>` receives nothing, so no unrelated command grows a stray param. An empty
 // Type counts as boolean because that is how a manifest spells a bare switch.
-func negatedGlobalFlagNames(originalArgs []string, flags map[string]extension.FlagDefinition) []string {
+func negatedGlobalFlagNames(originalArgs []string, flags map[string]extensionmodel.FlagDefinition) []string {
 	var names []string
 	for _, arg := range originalArgs[:passthroughCut(originalArgs)] {
 		name, negating := strings.CutPrefix(arg, "--no-")
@@ -401,7 +404,7 @@ func negatedGlobalFlagNames(originalArgs []string, flags map[string]extension.Fl
 	return names
 }
 
-func buildExtensionCommandParams(parsed *ParsedArgs, flags map[string]extension.FlagDefinition) map[string]any {
+func buildExtensionCommandParams(parsed *ParsedArgs, flags map[string]extensionmodel.FlagDefinition) map[string]any {
 	// A short alias reaches the job under its long name; the caller has
 	// already refused a flag spelled both ways.
 	renames, _ := shortAliasRenames(parsed.RawJobArgs, flags)
@@ -444,7 +447,7 @@ func extensionAliasPlanSelection(resolved *extension.ResolvedSubcommand) *engine
 	return &engine.PlanExtensionSelection{
 		Name:           resolved.Extension.Name,
 		Command:        resolved.CommandName,
-		InheritedFlags: extension.MergeFlagLayers(resolved.GroupFlags, resolved.Subdef.Flags),
+		InheritedFlags: extensionmodel.MergeFlagLayers(resolved.GroupFlags, resolved.Subdef.Flags),
 	}
 }
 
@@ -455,7 +458,7 @@ func extensionAliasPlanSelection(resolved *extension.ResolvedSubcommand) *engine
 // forwards when its effective flags declare dry-run; without that declaration
 // the subprocess would never learn it is a dry run and would run for real. A
 // planned subcommand is never refused: the engine previews its plan.
-func refuseUnhonoredPreview(stderr io.Writer, global GlobalFlags, resolved *extension.ResolvedSubcommand, commandPath string, flags map[string]extension.FlagDefinition) bool {
+func refuseUnhonoredPreview(stderr io.Writer, global GlobalFlags, resolved *extension.ResolvedSubcommand, commandPath string, flags map[string]extensionmodel.FlagDefinition) bool {
 	if !resolved.Subdef.Interactive {
 		return false
 	}
@@ -485,8 +488,8 @@ func refuseUnhonoredPreview(stderr io.Writer, global GlobalFlags, resolved *exte
 // names a command that passed its deadline.
 func runInteractiveExtensionCommand(
 	ctx context.Context,
-	ws *workspace.Workspace,
-	job *scheduler.ScheduledJob,
+	ws *workspacemodel.Workspace,
+	job *jobmodel.ScheduledJob,
 	commandPath string,
 	commandParams map[string]any,
 	versions cachekey.RunVersions,
@@ -518,7 +521,7 @@ func runInteractiveExtensionCommand(
 // load as every command reports those of its own: each once on stderr, unless
 // quiet. It returns them for the subcommand's job context, so the result
 // envelope the subcommand writes carries them.
-func launchWarnings(ws *workspace.Workspace, quiet bool, stderr io.Writer) []protocolcli.WorkspaceWarning {
+func launchWarnings(ws *workspacemodel.Workspace, quiet bool, stderr io.Writer) []protocolcli.WorkspaceWarning {
 	if quiet {
 		stderr = nil
 	}
@@ -560,7 +563,7 @@ func addOutputGlobalParams(params map[string]any, global *GlobalFlags) {
 //   - Any other failed run exits ExitError and prints its error: a child that
 //     ended from a signal outside a deadline (code -1), or a run that never
 //     started.
-func interactiveExitCode(result *scheduler.JobResult, commandPath string, deadline time.Duration, stderr io.Writer) int {
+func interactiveExitCode(result *jobmodel.JobResult, commandPath string, deadline time.Duration, stderr io.Writer) int {
 	switch {
 	case result.Status == "success":
 		return ExitSuccess
@@ -651,12 +654,12 @@ func runPlannedExtensionAlias(
 // workspaceOnceProject returns a synthetic project representing the workspace
 // itself, used when an extension command runs once for the whole workspace
 // rather than per-project.
-func workspaceOnceProject(ws *workspace.Workspace) *workspace.Project {
+func workspaceOnceProject(ws *workspacemodel.Workspace) *workspacemodel.Project {
 	name := ws.Name
 	if name == "" {
 		name = "workspace"
 	}
-	return &workspace.Project{
+	return &workspacemodel.Project{
 		ID:   name,
 		Name: name,
 		Path: ".",
@@ -669,7 +672,7 @@ func workspaceOnceProject(ws *workspace.Workspace) *workspace.Project {
 // <project> --help` prints the help of the positional default that runs it.
 // The output selector (--output=json|jsonl) opts into the machine-readable help
 // contract instead of the human text.
-func printExtensionGroupOrSubcommandHelp(extensions []*extension.ExtensionDescription, group, sub, output string) {
+func printExtensionGroupOrSubcommandHelp(extensions []*extensionmodel.ExtensionDescription, group, sub, output string) {
 	if sub != "" {
 		sub, _ = extension.ResolveGroupInvocation(extensions, group, sub)
 		printExtensionSubcommandHelp(extensions, group, sub, output)
@@ -681,7 +684,7 @@ func printExtensionGroupOrSubcommandHelp(extensions []*extension.ExtensionDescri
 // printExtensionGroupHelp lists the subcommands of an extension command group.
 // With --output=json|jsonl it emits the subcommands as a machine-readable catalog
 // so an agent can enumerate the surface in one call.
-func printExtensionGroupHelp(extensions []*extension.ExtensionDescription, group, output string) {
+func printExtensionGroupHelp(extensions []*extensionmodel.ExtensionDescription, group, output string) {
 	if format := helpJSONFormat(output); format != "" {
 		printExtensionGroupHelpJSON(extensions, group, format)
 		return
@@ -701,7 +704,7 @@ func printExtensionGroupHelp(extensions []*extension.ExtensionDescription, group
 // printExtensionGroupUsage prints the usage lines of a group. A group whose
 // default declares positionals gets a line for that spelling first, and a
 // sentence saying which word takes it.
-func printExtensionGroupUsage(extensions []*extension.ExtensionDescription, group string) {
+func printExtensionGroupUsage(extensions []*extensionmodel.ExtensionDescription, group string) {
 	def := extension.GroupPositionalDefault(extensions, group)
 	if def == nil {
 		iox.Fprintf(os.Stdout, "Usage: putnami %s <subcommand> [flags]\n\n", group)
@@ -719,7 +722,7 @@ func printExtensionGroupUsage(extensions []*extension.ExtensionDescription, grou
 
 // positionalUsage renders positionals for a usage line, in declaration order:
 // ` <name>` for a required one and ` [<name>]` otherwise.
-func positionalUsage(positionals []extension.PositionalDefinition) string {
+func positionalUsage(positionals []extensionmodel.PositionalDefinition) string {
 	var b strings.Builder
 	for _, positional := range positionals {
 		if positional.Required {
@@ -735,7 +738,7 @@ func positionalUsage(positionals []extension.PositionalDefinition) string {
 // catalog: a JSON array under --output=json, one JSON object per line under
 // --output=jsonl. Each entry carries enough (command path + description) for an
 // agent to enumerate the surface and drill into a subcommand's full help.
-func printExtensionGroupHelpJSON(extensions []*extension.ExtensionDescription, group, format string) {
+func printExtensionGroupHelpJSON(extensions []*extensionmodel.ExtensionDescription, group, format string) {
 	subs := extension.ListSubcommands(extensions, group)
 	summaries := make([]subcommandSummaryJSON, 0, len(subs))
 	def := extension.GroupDefaultSubcommand(extensions, group)
@@ -765,7 +768,7 @@ func printExtensionGroupHelpJSON(extensions []*extension.ExtensionDescription, g
 // command target is missing (a nested-parent subcommand or an unimplemented
 // command), so the output differs per subcommand instead of degenerating into
 // the flat group listing.
-func printExtensionSubcommandHelp(extensions []*extension.ExtensionDescription, group, sub, output string) {
+func printExtensionSubcommandHelp(extensions []*extensionmodel.ExtensionDescription, group, sub, output string) {
 	ext, subdef, ok := extension.LookupSubcommand(extensions, group, sub)
 	if !ok {
 		if helpJSONFormat(output) != "" {
@@ -821,7 +824,7 @@ func printExtensionSubcommandHelp(extensions []*extension.ExtensionDescription, 
 // subcommandDescription resolves a subcommand's one-line description, falling
 // back to the flat command target's description when the subcommand omits its
 // own. Shared by the text and JSON help renderers so both agree on the wording.
-func subcommandDescription(ext *extension.ExtensionDescription, subdef extension.SubcommandDefinition) string {
+func subcommandDescription(ext *extensionmodel.ExtensionDescription, subdef extensionmodel.SubcommandDefinition) string {
 	if subdef.Description != "" {
 		return subdef.Description
 	}
@@ -836,10 +839,10 @@ func subcommandDescription(ext *extension.ExtensionDescription, subdef extension
 // Rendered even when the flat command target is nil (an unimplemented or
 // nested-parent subcommand). Shared by the text and JSON help renderers so both
 // surface the identical flag set.
-func collectSubcommandFlags(ext *extension.ExtensionDescription, group string, subdef extension.SubcommandDefinition) map[string]extension.FlagDefinition {
-	flags := make(map[string]extension.FlagDefinition)
+func collectSubcommandFlags(ext *extensionmodel.ExtensionDescription, group string, subdef extensionmodel.SubcommandDefinition) map[string]extensionmodel.FlagDefinition {
+	flags := make(map[string]extensionmodel.FlagDefinition)
 	if job := ext.Jobs[subdef.Command]; job != nil {
-		maps.Copy(flags, extension.CollectCommandFlags([]*extension.JobDefinition{job}))
+		maps.Copy(flags, extensionmodel.CollectCommandFlags([]*extensionmodel.JobDefinition{job}))
 	}
 	if groupDef, ok := ext.CommandGroups[group]; ok {
 		maps.Copy(flags, groupDef.Flags)
@@ -873,7 +876,7 @@ type helpPositionalJSON struct {
 
 // helpPositionals returns positionals in the structured help contract, or nil
 // for none.
-func helpPositionals(positionals []extension.PositionalDefinition) []helpPositionalJSON {
+func helpPositionals(positionals []extensionmodel.PositionalDefinition) []helpPositionalJSON {
 	if len(positionals) == 0 {
 		return nil
 	}
@@ -940,7 +943,7 @@ func newHelpJSONEncoder(format string) *json.Encoder {
 // buildSubcommandHelpJSON assembles the structured per-subcommand help object
 // from the manifest definition, reusing the same description resolution and flag
 // union as the human renderer so the two never drift.
-func buildSubcommandHelpJSON(ext *extension.ExtensionDescription, group, sub string, subdef extension.SubcommandDefinition) subcommandHelpJSON {
+func buildSubcommandHelpJSON(ext *extensionmodel.ExtensionDescription, group, sub string, subdef extensionmodel.SubcommandDefinition) subcommandHelpJSON {
 	flags := collectSubcommandFlags(ext, group, subdef)
 	flagList := make([]helpFlagJSON, 0, len(flags))
 	for _, name := range sortedExtensionFlags(flags) {
@@ -977,7 +980,7 @@ func buildSubcommandHelpJSON(ext *extension.ExtensionDescription, group, sub str
 // arguments the global pass left after `help`. A word is refused only when it
 // names a subcommand of the group, because the core cannot tell the value of a
 // flag it does not know from a word.
-func flagBeforeGroupHelpSubcommand(extensions []*extension.ExtensionDescription, group string, args []string) error {
+func flagBeforeGroupHelpSubcommand(extensions []*extensionmodel.ExtensionDescription, group string, args []string) error {
 	cut := passthroughCut(args)
 	if cut == 0 || !isFlagToken(args[0]) {
 		return nil

@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/layout"
@@ -35,7 +36,7 @@ func sprintfManifest(version string) string {
 	return fmt.Sprintf(pinFixtureManifest, version)
 }
 
-func discoverPinFixture(t *testing.T, dir string, entries map[string]string) *ExtensionDescription {
+func discoverPinFixture(t *testing.T, dir string, entries map[string]string) *extensionmodel.ExtensionDescription {
 	t.Helper()
 	cfg := &wsproto.Config{Extensions: wsproto.ExtensionsConfig{List: entries}}
 	result, err := DiscoverExtensionsDetailed(dir, cfg, []string{"tools/acme"})

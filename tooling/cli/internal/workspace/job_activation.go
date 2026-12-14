@@ -5,9 +5,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/fileindex"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	wsproto "go.putnami.dev/protocol/workspace"
 )
 
@@ -27,7 +28,7 @@ var ProjectWalkExcludedDirs = map[string]bool{
 // The planner plans no job that fails these conditions in the project. It
 // also leaves out a disabled job, a job of another channel and a step whose
 // condition is false, so a job this reports true for may still not run.
-func mayPlanJob(proj *Project, job *extension.JobDefinition, hasFiles func(patterns []string) bool) bool {
+func mayPlanJob(proj *workspacemodel.Project, job *extensionmodel.JobDefinition, hasFiles func(patterns []string) bool) bool {
 	if job.Activation == workspaceOnceActivation {
 		return true
 	}
@@ -46,7 +47,7 @@ func mayPlanJob(proj *Project, job *extension.JobDefinition, hasFiles func(patte
 //     its name or its /path ID, OR
 //  4. The project IS the extension itself and the command's traits declare
 //     injectPublishChannels: an extension packages and publishes itself.
-func UsesJobExtension(proj *Project, job *extension.JobDefinition, matchedActivationFiles bool) bool {
+func UsesJobExtension(proj *workspacemodel.Project, job *extensionmodel.JobDefinition, matchedActivationFiles bool) bool {
 	extName := job.ExtensionName
 	extID := ""
 	if job.ExtensionPath != "" {

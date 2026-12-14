@@ -11,16 +11,17 @@ import (
 
 	"go.putnami.dev/protocol/features/spectest"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
 	extensionproto "go.putnami.dev/protocol/extension"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 type batchCompletenessRenderer struct {
 	mockRenderer
-	batchEvents []RawJobEvent
+	batchEvents []jobmodel.RawJobEvent
 }
 
 // A batch member whose selector fails is failed before the shared process
@@ -43,7 +44,7 @@ func TestSelectorInvalidBatchMemberNeverReachesSharedProcess(t *testing.T) {
 	cache.SetInputResolver(resolver)
 	result := runSharedScheduler(context.Background(), ws, jobs, SchedulerConfig{MaxParallel: 2, ContinueOnError: true}, cache)
 	a, b := result.Results[jobs[0].Key()], result.Results[jobs[1].Key()]
-	if a == nil || a.Status != string(TaskStatusFailed) || a.Error == nil || !strings.Contains(a.Error.Message, "missing.txt") {
+	if a == nil || a.Status != string(jobmodel.TaskStatusFailed) || a.Error == nil || !strings.Contains(a.Error.Message, "missing.txt") {
 		t.Fatalf("invalid batch member did not fail before execution: %+v", a)
 	}
 	if b == nil || b.Status != "success" {
@@ -54,13 +55,13 @@ func TestSelectorInvalidBatchMemberNeverReachesSharedProcess(t *testing.T) {
 	}
 }
 
-func (r *batchCompletenessRenderer) BatchJobEvent(_ *ScheduledJob, event RawJobEvent) {
+func (r *batchCompletenessRenderer) BatchJobEvent(_ *jobmodel.ScheduledJob, event jobmodel.RawJobEvent) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.batchEvents = append(r.batchEvents, event)
 }
 
-func (r *batchCompletenessRenderer) BatchMemberJobEvent(job *ScheduledJob, event RawJobEvent) {
+func (r *batchCompletenessRenderer) BatchMemberJobEvent(job *jobmodel.ScheduledJob, event jobmodel.RawJobEvent) {
 	r.JobEvent(job, event)
 }
 
@@ -109,7 +110,7 @@ func TestBatchMemberProjectionIsBoundedWithoutTruncatingCanonicalTask(t *testing
 		ProjectID:   planned[0].Project.ID,
 		Status:      "FAILED",
 		Diagnostics: diagnostics,
-	}, &JobResult{}, nil)
+	}, &jobmodel.JobResult{}, nil)
 	if result.Canonical == nil || len(result.Canonical.Diagnostics) != len(diagnostics) {
 		t.Fatalf("canonical diagnostics = %d, want complete %d", len(result.Canonical.Diagnostics), len(diagnostics))
 	}
@@ -118,7 +119,7 @@ func TestBatchMemberProjectionIsBoundedWithoutTruncatingCanonicalTask(t *testing
 	}
 	foundLateFailure := false
 	for _, event := range result.Events {
-		if event.Type == EventTypeDiagnostic && event.Data["message"] == "late failure" {
+		if event.Type == jobmodel.EventTypeDiagnostic && event.Data["message"] == "late failure" {
 			foundLateFailure = true
 		}
 	}
@@ -231,11 +232,11 @@ func TestBatchClassCPUBudgetStableAcrossSingletonAndRuntimeCohorts(t *testing.T)
 		t.Fatal(err)
 	}
 	writeTestFile(t, filepath.Join(ws.Root, "c", "src.txt"), "c")
-	projectC := &workspace.Project{ID: "/c", Name: "c", Path: "c"}
+	projectC := &workspacemodel.Project{ID: "/c", Name: "c", Path: "c"}
 	jobC := *planned[0]
 	jobC.Project = projectC
 	planned = append(planned, &jobC)
-	ws = workspace.NewWorkspace(ws.Root, nil, []*workspace.Project{
+	ws = workspacemodel.NewWorkspace(ws.Root, nil, []*workspacemodel.Project{
 		planned[0].Project,
 		planned[1].Project,
 		projectC,
@@ -256,7 +257,7 @@ func TestBatchClassCPUBudgetStableAcrossSingletonAndRuntimeCohorts(t *testing.T)
 			// This member recommends 2 on its own, but it has evidence that the
 			// class ceiling of 6 can occupy 4 CPUs. Admission must follow the
 			// actual fixed ceiling rather than retain the pre-class request of 1.
-			stat.Observations = map[string]*taskResourceObservation{
+			stat.Observations = map[string]*jobmodel.TaskResourceObservation{
 				"2x1": {
 					CPUMs: 100, WallMs: 100, GrantedConcurrency: 2,
 					BatchSize: 1, Samples: 4, Confidence: 1,
@@ -319,10 +320,10 @@ func TestBatchClassCPUBudgetStableAcrossSingletonAndRuntimeCohorts(t *testing.T)
 			t.Fatalf("cohort %v physical budget = %d, want singleton budget %d", indexes, leader.CPUBudget, singletonBudget)
 		}
 
-		aggregate := &JobResult{Execution: &Execution{Concurrency: leader.CPUBudget}}
-		results := make(map[string]*JobResult, len(work))
+		aggregate := &jobmodel.JobResult{Execution: &jobmodel.Execution{Concurrency: leader.CPUBudget}}
+		results := make(map[string]*jobmodel.JobResult, len(work))
 		for _, member := range work {
-			results[member.job.Key()] = &JobResult{}
+			results[member.job.Key()] = &jobmodel.JobResult{}
 		}
 		attributeSharedExecution(work, results, aggregate)
 		for _, member := range work {
@@ -343,13 +344,13 @@ func TestTakePendingGroupPreservesLongestFirstPriority(t *testing.T) {
 	scheduler := newScheduler(ws, batchJobs, nil, SchedulerConfig{}, &mockRenderer{}, nil)
 
 	ordinary := *batchJobs[0]
-	ordinary.Project = &workspace.Project{ID: "/ordinary", Name: "ordinary", Path: "ordinary"}
+	ordinary.Project = &workspacemodel.Project{ID: "/ordinary", Name: "ordinary", Path: "ordinary"}
 	ordinaryDef := *batchJobs[0].JobDef
 	ordinaryDef.Batchable = nil
 	ordinaryDef.FilePatterns = nil
 	ordinary.JobDef = &ordinaryDef
 
-	group, rest := scheduler.takePendingGroup([]*ScheduledJob{&ordinary, batchJobs[0], batchJobs[1]})
+	group, rest := scheduler.takePendingGroup([]*jobmodel.ScheduledJob{&ordinary, batchJobs[0], batchJobs[1]})
 	if len(group.jobs) != 1 || group.jobs[0] != &ordinary {
 		t.Fatalf("first dispatch = %v, want longest-ready ordinary job", group.jobs)
 	}
@@ -365,7 +366,7 @@ func TestTakePendingGroupPreservesLongestFirstPriority(t *testing.T) {
 		t.Fatalf("second remainder = %v, want empty", rest)
 	}
 
-	group, rest = scheduler.takePendingGroup([]*ScheduledJob{batchJobs[0], &ordinary})
+	group, rest = scheduler.takePendingGroup([]*jobmodel.ScheduledJob{batchJobs[0], &ordinary})
 	if len(group.jobs) != 1 || group.jobs[0] != &ordinary {
 		t.Fatalf("singleton dispatch = %v, want useful ordinary work", group.jobs)
 	}
@@ -392,7 +393,7 @@ func TestProjectPathsOverlap(t *testing.T) {
 }
 
 // declareBatchKind gives job its own copy of its batch policy, declaring kind.
-func declareBatchKind(job *ScheduledJob, kind string) {
+func declareBatchKind(job *jobmodel.ScheduledJob, kind string) {
 	policy := *job.JobDef.Batchable
 	policy.Kind = kind
 	job.JobDef.Batchable = &policy
@@ -457,21 +458,21 @@ func TestBatchMemberTalliesByItsDeclaredBatchKind(t *testing.T) {
 		job.JobDef.Name = "test~test"
 		declareBatchKind(job, test.kind)
 
-		result := jobResultFromBatchWire(ws.Root, job, wire, &JobResult{Duration: time.Second}, nil)
+		result := jobResultFromBatchWire(ws.Root, job, wire, &jobmodel.JobResult{Duration: time.Second}, nil)
 		var metrics, logs []string
 		var progress, summary, artifactPath string
 		for _, event := range result.Events {
 			switch event.Type {
-			case EventTypeMetric:
+			case jobmodel.EventTypeMetric:
 				name, _ := event.Data["name"].(string)
 				metrics = append(metrics, name)
-			case EventTypeProgress:
+			case jobmodel.EventTypeProgress:
 				progress = event.Message
-			case EventTypeLog:
+			case jobmodel.EventTypeLog:
 				logs = append(logs, event.Message)
-			case EventTypeSummary:
+			case jobmodel.EventTypeSummary:
 				summary = event.Message
-			case EventTypeArtifact:
+			case jobmodel.EventTypeArtifact:
 				artifactPath, _ = event.Data["path"].(string)
 			}
 		}
@@ -502,15 +503,15 @@ func TestABuildStepOfTheTestCommandProjectsNoTestLines(t *testing.T) {
 	job.JobDef.Args = []string{"cmd/putnami-ts", "build-generate"}
 
 	result := jobResultFromBatchWire(ws.Root, job, batchWireResult{ProjectID: job.Project.ID, Status: "FAILED"},
-		&JobResult{Duration: time.Second}, nil)
+		&jobmodel.JobResult{Duration: time.Second}, nil)
 	var types []string
 	for _, event := range result.Events {
 		types = append(types, event.Type)
-		if event.Type == EventTypeMeta && event.Message != "Starting test" {
+		if event.Type == jobmodel.EventTypeMeta && event.Message != "Starting test" {
 			t.Errorf("meta = %q, want the test command", event.Message)
 		}
 	}
-	want := []string{EventTypeMeta, EventTypePhase, EventTypePhase, EventTypeResult}
+	want := []string{jobmodel.EventTypeMeta, jobmodel.EventTypePhase, jobmodel.EventTypePhase, jobmodel.EventTypeResult}
 	if !slices.Equal(types, want) {
 		t.Fatalf("event types = %v, want %v with no progress and no summary", types, want)
 	}
@@ -523,7 +524,7 @@ func TestBatchMemberPhaseIsItsDeclaredPhaseElseItsStepID(t *testing.T) {
 		"a-batch-member-phase-is-its-declared-phase-else-its-step-id")
 	_, lint := makeBatchSchedulerFixture(t, "")
 	_, build := makeBuildBatchSchedulerFixture(t)
-	withPolicy := func(job *ScheduledJob, name, step, phase string, args ...string) *ScheduledJob {
+	withPolicy := func(job *jobmodel.ScheduledJob, name, step, phase string, args ...string) *jobmodel.ScheduledJob {
 		copied := *job
 		def := *job.JobDef
 		policy := *def.Batchable
@@ -533,7 +534,7 @@ func TestBatchMemberPhaseIsItsDeclaredPhaseElseItsStepID(t *testing.T) {
 		return &copied
 	}
 	for _, test := range []struct {
-		job  *ScheduledJob
+		job  *jobmodel.ScheduledJob
 		want string
 	}{
 		{withPolicy(lint[0], "lint~check-only", "check-only", "lint", "lint"), "lint"},
@@ -543,10 +544,10 @@ func TestBatchMemberPhaseIsItsDeclaredPhaseElseItsStepID(t *testing.T) {
 		{withPolicy(build[0], "build", "", "", "build-compile"), "batch"},
 	} {
 		result := jobResultFromBatchWire("", test.job, batchWireResult{ProjectID: test.job.Project.ID, Status: "OK"},
-			&JobResult{Duration: time.Second}, nil)
+			&jobmodel.JobResult{Duration: time.Second}, nil)
 		var phases []string
 		for _, event := range result.Events {
-			if event.Type == EventTypePhase {
+			if event.Type == jobmodel.EventTypePhase {
 				name, _ := event.Data["name"].(string)
 				phases = append(phases, name)
 			}
@@ -576,8 +577,8 @@ func TestSchedulerBatchPreservesRowsCachesAndScalesCPUWeight(t *testing.T) {
 	coldRenderer := &mockRenderer{}
 	coldScheduler := newScheduler(ws, planned, nil, SchedulerConfig{MaxParallel: 2}, coldRenderer, newCache())
 	var sessionEnds []string
-	coldScheduler.setSessionEventHandler(func(record SessionRecord) {
-		if record.Type == SessionRecordJobEnd {
+	coldScheduler.setSessionEventHandler(func(record jobmodel.SessionRecord) {
+		if record.Type == jobmodel.SessionRecordJobEnd {
 			sessionEnds = append(sessionEnds, record.JobKey)
 		}
 	})
@@ -675,13 +676,13 @@ func TestSchedulerBatchCompletesFixGroupBeforeCheckGroup(t *testing.T) {
 		"printf 'check\\n' >> "+shellQuote(logPath)+"\n"+
 		"printf '%s\\n' "+shellQuote(batchResult)+"\n")
 
-	planned := make([]*ScheduledJob, 0, len(formats)*2)
+	planned := make([]*jobmodel.ScheduledJob, 0, len(formats)*2)
 	for _, format := range formats {
 		format.JobDef.Command = formatCommand
 		format.JobDef.Name = "lint~format"
 		format.JobDef.StepID = "format"
 		format.JobDef.Args = []string{"lint-format"}
-		format.Step = &extension.PipelineStep{ID: "format", Task: "lint-format"}
+		format.Step = &extensionmodel.PipelineStep{ID: "format", Task: "lint-format"}
 
 		check := *format
 		checkDef := *format.JobDef
@@ -690,7 +691,7 @@ func TestSchedulerBatchCompletesFixGroupBeforeCheckGroup(t *testing.T) {
 		check.JobDef.Name = "lint~check"
 		check.JobDef.StepID = "check"
 		check.JobDef.Args = []string{"lint-check"}
-		check.Step = &extension.PipelineStep{ID: "check", Task: "lint-check"}
+		check.Step = &extensionmodel.PipelineStep{ID: "check", Task: "lint-check"}
 		check.DependsOn = []string{format.Key()}
 		planned = append(planned, format, &check)
 	}
@@ -729,13 +730,13 @@ func TestSchedulerDoesNotPrequeuePastWorkerCapacityBeforeBatchPeersAreReady(t *t
 	writeExecutable(t, prepCommand,
 		"#!/bin/sh\nprintf '%s\\n' '{\"v\":2,\"type\":\"result\",\"data\":{\"status\":\"OK\"}}'\n")
 
-	planned := make([]*ScheduledJob, 0, len(tests)*2)
+	planned := make([]*jobmodel.ScheduledJob, 0, len(tests)*2)
 	for _, testJob := range tests {
-		prep := &ScheduledJob{
+		prep := &jobmodel.ScheduledJob{
 			Project:   testJob.Project,
 			Extension: testJob.Extension,
-			Step:      &extension.PipelineStep{ID: "prepare", Task: "prepare"},
-			JobDef: &extension.JobDefinition{
+			Step:      &extensionmodel.PipelineStep{ID: "prepare", Task: "prepare"},
+			JobDef: &extensionmodel.JobDefinition{
 				ExtensionName: testJob.Extension.Name,
 				Name:          "lint~prepare",
 				CommandName:   "lint",
@@ -771,9 +772,9 @@ func TestSplitBatchResultAttributesDiagnosticsPerProject(t *testing.T) {
 	spectest.Proves(t, "cli/diagnostics-results", "bounded-test-output", "attributed-events-survive-batch-splitting")
 	_, planned := makeBatchSchedulerFixture(t, "")
 	work := []taskWork{{job: planned[0]}, {job: planned[1]}}
-	aggregate := &JobResult{
+	aggregate := &jobmodel.JobResult{
 		Status: "success",
-		Data: map[string]any{BatchResultsDataKey: []any{
+		Data: map[string]any{jobmodel.BatchResultsDataKey: []any{
 			map[string]any{
 				"projectId": "/a",
 				"status":    "FAILED",
@@ -799,12 +800,12 @@ func TestSplitBatchResultAttributesDiagnosticsPerProject(t *testing.T) {
 	}
 	var aDiagnostics, bDiagnostics int
 	for _, event := range results[planned[0].Key()].Events {
-		if event.Type == EventTypeDiagnostic {
+		if event.Type == jobmodel.EventTypeDiagnostic {
 			aDiagnostics++
 		}
 	}
 	for _, event := range results[planned[1].Key()].Events {
-		if event.Type == EventTypeDiagnostic {
+		if event.Type == jobmodel.EventTypeDiagnostic {
 			bDiagnostics++
 		}
 	}
@@ -821,23 +822,23 @@ func TestSplitBatchResultReattachesOnlyOwnedTestTranscripts(t *testing.T) {
 		declareBatchKind(job, extensionproto.CommandKindVerification)
 	}
 	work := []taskWork{{job: planned[0]}, {job: planned[1]}}
-	aggregate := &JobResult{
+	aggregate := &jobmodel.JobResult{
 		Status: "success",
-		Data: map[string]any{BatchResultsDataKey: []any{
+		Data: map[string]any{jobmodel.BatchResultsDataKey: []any{
 			map[string]any{"projectId": "/a", "status": "OK"},
 			map[string]any{"projectId": "/b", "status": "OK"},
 		}},
-		Events: []RawJobEvent{
-			{Version: 2, Type: EventTypeLog, Level: "debug", Message: "go: TestA passed", Data: map[string]any{
+		Events: []jobmodel.RawJobEvent{
+			{Version: 2, Type: jobmodel.EventTypeLog, Level: "debug", Message: "go: TestA passed", Data: map[string]any{
 				"context": map[string]any{protocolcli.BatchProjectLogContextKey: "/a"},
 			}},
-			{Version: 2, Type: EventTypeLog, Level: "debug", Message: "bun: test B passed", Data: map[string]any{
+			{Version: 2, Type: jobmodel.EventTypeLog, Level: "debug", Message: "bun: test B passed", Data: map[string]any{
 				"context": map[string]any{protocolcli.BatchProjectLogContextKey: "/b"},
 			}},
-			{Version: 2, Type: EventTypeLog, Level: "debug", Message: "shared toolchain failure", Data: map[string]any{
+			{Version: 2, Type: jobmodel.EventTypeLog, Level: "debug", Message: "shared toolchain failure", Data: map[string]any{
 				"context": map[string]any{protocolcli.BatchProjectLogsContextKey: []any{"/a", "/b"}},
 			}},
-			{Version: 2, Type: EventTypeLog, Level: "info", Message: "unattributed batch note"},
+			{Version: 2, Type: jobmodel.EventTypeLog, Level: "info", Message: "unattributed batch note"},
 		},
 	}
 
@@ -855,10 +856,10 @@ func TestSplitBatchResultReattachesOnlyOwnedTestTranscripts(t *testing.T) {
 		var messages []string
 		transcriptIndex, phaseEndIndex := -1, -1
 		for eventIndex, event := range results[planned[i].Key()].Events {
-			if event.Type == EventTypePhase && event.Data["action"] == "end" {
+			if event.Type == jobmodel.EventTypePhase && event.Data["action"] == "end" {
 				phaseEndIndex = eventIndex
 			}
-			if event.Type != EventTypeLog {
+			if event.Type != jobmodel.EventTypeLog {
 				continue
 			}
 			messages = append(messages, event.Message)
@@ -902,11 +903,11 @@ func TestBatchResultZeroCountFailureEmitsFailedRecap(t *testing.T) {
 		Data: map[string]any{"testSummary": map[string]any{
 			"passed": 0, "failed": 0, "skipped": 0, "total": 0,
 		}},
-	}, &JobResult{Duration: time.Second}, nil)
+	}, &jobmodel.JobResult{Duration: time.Second}, nil)
 
 	var summary string
 	for _, event := range result.Events {
-		if event.Type == EventTypeSummary {
+		if event.Type == jobmodel.EventTypeSummary {
 			summary = event.Message
 		}
 	}
@@ -967,7 +968,7 @@ func TestMixedRuntimeBatchSummaryUsesOneOutcomeVocabulary(t *testing.T) {
 // jobs. Build producers use the extension-loop batch form: their batch policy
 // declares only a stable tool label and NO configFiles, so config compatibility
 // never gates grouping.
-func makeBuildBatchSchedulerFixture(t *testing.T) (*workspace.Workspace, []*ScheduledJob) {
+func makeBuildBatchSchedulerFixture(t *testing.T) (*workspacemodel.Workspace, []*jobmodel.ScheduledJob) {
 	t.Helper()
 	root := t.TempDir()
 	for _, path := range []string{"packages/a", "packages/b", "extension"} {
@@ -979,34 +980,34 @@ func makeBuildBatchSchedulerFixture(t *testing.T) (*workspace.Workspace, []*Sche
 		writeTestFile(t, filepath.Join(root, project, "src.txt"), project)
 	}
 
-	projects := []*workspace.Project{
+	projects := []*workspacemodel.Project{
 		{ID: "/packages/a", Name: "a", Path: "packages/a"},
 		{ID: "/packages/b", Name: "b", Path: "packages/b"},
 	}
-	ws := workspace.NewWorkspace(root, nil, projects)
+	ws := workspacemodel.NewWorkspace(root, nil, projects)
 	ws.Name = "build-batch-test"
-	ext := &extension.ExtensionDescription{
+	ext := &extensionmodel.ExtensionDescription{
 		Name:    "@putnami/typescript",
 		Version: "1.0.0",
 		Path:    filepath.Join(root, "extension"),
-		Tasks: map[string]extension.TaskDefinition{
-			"build-transpile": {Declares: &extension.TaskDeclaration{}},
-			"build-types":     {Declares: &extension.TaskDeclaration{}},
+		Tasks: map[string]extensionmodel.TaskDefinition{
+			"build-transpile": {Declares: &extensionmodel.TaskDeclaration{}},
+			"build-types":     {Declares: &extensionmodel.TaskDeclaration{}},
 		},
 	}
 	// Extension-loop form: a stable tool label, NO configFiles. The absence of a
 	// per-project config file is the whole point — listing one that always exists
 	// (e.g. {projectRoot}/tsconfig.json) would give each project a distinct digest
 	// and silently disable batching (the P1 bug).
-	batchable := &extension.TaskBatchPolicy{Tool: "putnami-ts-build"}
+	batchable := &extensionmodel.TaskBatchPolicy{Tool: "putnami-ts-build"}
 	cpuWeight := 2.0
-	planned := make([]*ScheduledJob, 0, len(projects))
+	planned := make([]*jobmodel.ScheduledJob, 0, len(projects))
 	for _, project := range projects {
-		planned = append(planned, &ScheduledJob{
+		planned = append(planned, &jobmodel.ScheduledJob{
 			Project:   project,
 			Extension: ext,
-			Step:      &extension.PipelineStep{ID: "transpile", Task: "build-transpile"},
-			JobDef: &extension.JobDefinition{
+			Step:      &extensionmodel.PipelineStep{ID: "transpile", Task: "build-transpile"},
+			JobDef: &extensionmodel.JobDefinition{
 				ExtensionName: "@putnami/typescript",
 				Name:          "build~transpile",
 				CommandName:   "build",
@@ -1016,7 +1017,7 @@ func makeBuildBatchSchedulerFixture(t *testing.T) (*workspace.Workspace, []*Sche
 				Cwd:           "{projectRoot}",
 				Cache:         true,
 				FilePatterns:  []string{"src.txt"},
-				TaskCachePolicy: &extension.TaskCachePolicy{
+				TaskCachePolicy: &extensionmodel.TaskCachePolicy{
 					Deterministic: true,
 				},
 				Batchable: batchable,
@@ -1052,7 +1053,7 @@ func TestReadyBatchKeyGroupsSiblingBuildProducers(t *testing.T) {
 	typesDef.StepID = "types"
 	typesDef.Args = []string{"cmd/putnami-ts", "build-types"}
 	typesJob.JobDef = &typesDef
-	typesJob.Step = &extension.PipelineStep{ID: "types", Task: "build-types"}
+	typesJob.Step = &extensionmodel.PipelineStep{ID: "types", Task: "build-types"}
 	if key := scheduler.readyBatchKey(&typesJob); key == keyA {
 		t.Fatal("transpile and types producers share a batch key, would co-batch distinct kinds")
 	}
@@ -1068,12 +1069,12 @@ func TestBatchResultEventsRenderBuildPhaseAndMetrics(t *testing.T) {
 		Metrics: []batchWireMetric{
 			{Name: "transpiled-files", Value: 7, Unit: "count"},
 		},
-	}, &JobResult{Duration: time.Second}, nil)
+	}, &jobmodel.JobResult{Duration: time.Second}, nil)
 
 	var startPhase, endPhase string
 	metrics := make(map[string]float64)
 	for _, event := range result.Events {
-		if event.Type == EventTypePhase {
+		if event.Type == jobmodel.EventTypePhase {
 			name, _ := event.Data["name"].(string)
 			if event.Data["action"] == "start" {
 				startPhase = name
@@ -1082,7 +1083,7 @@ func TestBatchResultEventsRenderBuildPhaseAndMetrics(t *testing.T) {
 				endPhase = name
 			}
 		}
-		if event.Type == EventTypeMetric {
+		if event.Type == jobmodel.EventTypeMetric {
 			name, _ := event.Data["name"].(string)
 			value, _ := event.Data["value"].(float64)
 			metrics[name] = value
@@ -1102,9 +1103,9 @@ func TestBatchResultEventsRenderBuildPhaseAndMetrics(t *testing.T) {
 func TestSplitBatchResultBuildIsolatesFailedPeer(t *testing.T) {
 	_, planned := makeBuildBatchSchedulerFixture(t)
 	work := []taskWork{{job: planned[0]}, {job: planned[1]}}
-	aggregate := &JobResult{
+	aggregate := &jobmodel.JobResult{
 		Status: "success",
-		Data: map[string]any{BatchResultsDataKey: []any{
+		Data: map[string]any{jobmodel.BatchResultsDataKey: []any{
 			map[string]any{
 				"projectId": "/packages/a",
 				"status":    "FAILED",
@@ -1140,7 +1141,7 @@ func TestSplitBatchResultBuildIsolatesFailedPeer(t *testing.T) {
 	var bMetric float64
 	var bHasMetric bool
 	for _, event := range results[planned[1].Key()].Events {
-		if event.Type == EventTypeMetric {
+		if event.Type == jobmodel.EventTypeMetric {
 			if name, _ := event.Data["name"].(string); name == "transpiled-files" {
 				bMetric, _ = event.Data["value"].(float64)
 				bHasMetric = true
@@ -1152,7 +1153,7 @@ func TestSplitBatchResultBuildIsolatesFailedPeer(t *testing.T) {
 	}
 }
 
-func makeBatchSchedulerFixture(t *testing.T, logPath string) (*workspace.Workspace, []*ScheduledJob) {
+func makeBatchSchedulerFixture(t *testing.T, logPath string) (*workspacemodel.Workspace, []*jobmodel.ScheduledJob) {
 	t.Helper()
 	root := t.TempDir()
 	for _, path := range []string{"a", "b", "extension/config"} {
@@ -1174,21 +1175,21 @@ func makeBatchSchedulerFixture(t *testing.T, logPath string) (*workspace.Workspa
 		writeExecutable(t, command, script)
 	}
 
-	projects := []*workspace.Project{
+	projects := []*workspacemodel.Project{
 		{ID: "/a", Name: "a", Path: "a"},
 		{ID: "/b", Name: "b", Path: "b"},
 	}
-	ws := workspace.NewWorkspace(root, nil, projects)
+	ws := workspacemodel.NewWorkspace(root, nil, projects)
 	ws.Name = "batch-test"
-	ext := &extension.ExtensionDescription{
+	ext := &extensionmodel.ExtensionDescription{
 		Name:    "@putnami/typescript",
 		Version: "1.0.0",
 		Path:    filepath.Join(root, "extension"),
-		Tasks: map[string]extension.TaskDefinition{
-			"lint-all": {Declares: &extension.TaskDeclaration{}},
+		Tasks: map[string]extensionmodel.TaskDefinition{
+			"lint-all": {Declares: &extensionmodel.TaskDeclaration{}},
 		},
 	}
-	batchable := &extension.TaskBatchPolicy{
+	batchable := &extensionmodel.TaskBatchPolicy{
 		Tool: "biome",
 		ConfigFiles: []string{
 			"{projectRoot}/biome.json",
@@ -1199,13 +1200,13 @@ func makeBatchSchedulerFixture(t *testing.T, logPath string) (*workspace.Workspa
 		Phase: "lint",
 	}
 	cpuWeight := 2.0
-	planned := make([]*ScheduledJob, 0, len(projects))
+	planned := make([]*jobmodel.ScheduledJob, 0, len(projects))
 	for _, project := range projects {
-		planned = append(planned, &ScheduledJob{
+		planned = append(planned, &jobmodel.ScheduledJob{
 			Project:   project,
 			Extension: ext,
-			Step:      &extension.PipelineStep{ID: "check-only", Task: "lint-all"},
-			JobDef: &extension.JobDefinition{
+			Step:      &extensionmodel.PipelineStep{ID: "check-only", Task: "lint-all"},
+			JobDef: &extensionmodel.JobDefinition{
 				ExtensionName: "@putnami/typescript",
 				Name:          "lint~check-only",
 				CommandName:   "lint",
@@ -1214,7 +1215,7 @@ func makeBatchSchedulerFixture(t *testing.T, logPath string) (*workspace.Workspa
 				Cwd:           "{projectRoot}",
 				Cache:         true,
 				FilePatterns:  []string{"src.txt"},
-				TaskCachePolicy: &extension.TaskCachePolicy{
+				TaskCachePolicy: &extensionmodel.TaskCachePolicy{
 					NoOutput: true,
 				},
 				Batchable: batchable,
@@ -1253,33 +1254,33 @@ func TestTestRunBatchGroupsSiblingsOnSharedWorkspaceConfig(t *testing.T) {
 	// both projects, so both resolve the identical source-qualified digest.
 	writeTestFile(t, filepath.Join(root, "bun.lock"), `{"lockfileVersion":1}`)
 
-	projects := []*workspace.Project{
+	projects := []*workspacemodel.Project{
 		{ID: "/packages/a", Name: "a", Path: "packages/a"},
 		{ID: "/packages/b", Name: "b", Path: "packages/b"},
 	}
-	ws := workspace.NewWorkspace(root, nil, projects)
+	ws := workspacemodel.NewWorkspace(root, nil, projects)
 	ws.Name = "test-batch"
-	ext := &extension.ExtensionDescription{
+	ext := &extensionmodel.ExtensionDescription{
 		Name:    "@putnami/typescript",
 		Version: "1.0.0",
 		Path:    filepath.Join(root, "ts"),
-		Tasks: map[string]extension.TaskDefinition{
-			"test-run": {Declares: &extension.TaskDeclaration{}},
+		Tasks: map[string]extensionmodel.TaskDefinition{
+			"test-run": {Declares: &extensionmodel.TaskDeclaration{}},
 		},
 	}
-	batchable := &extension.TaskBatchPolicy{
+	batchable := &extensionmodel.TaskBatchPolicy{
 		Tool:        "bun",
 		MaxWorkers:  1,
 		MaxProjects: 4,
 		ConfigFiles: []string{"{workspaceRoot}/bun.lock", "{workspaceRoot}/bunfig.toml"},
 	}
-	planned := make([]*ScheduledJob, 0, len(projects))
+	planned := make([]*jobmodel.ScheduledJob, 0, len(projects))
 	for _, project := range projects {
-		planned = append(planned, &ScheduledJob{
+		planned = append(planned, &jobmodel.ScheduledJob{
 			Project:   project,
 			Extension: ext,
-			Step:      &extension.PipelineStep{ID: "test", Task: "test-run"},
-			JobDef: &extension.JobDefinition{
+			Step:      &extensionmodel.PipelineStep{ID: "test", Task: "test-run"},
+			JobDef: &extensionmodel.JobDefinition{
 				ExtensionName: "@putnami/typescript",
 				Name:          "test~test",
 				CommandName:   "test",
@@ -1360,10 +1361,10 @@ func TestReadyBatchKeyIsolatesInvocationConsumers(t *testing.T) {
 
 	// Stamp the first job as the consumer of a relation, exactly as
 	// planner.ResolveInvocationRelations does.
-	producer := &ScheduledJob{
+	producer := &jobmodel.ScheduledJob{
 		Project:   jobs[0].Project,
 		Extension: jobs[0].Extension,
-		JobDef:    &extension.JobDefinition{Name: "test~setup", ExtensionName: jobs[0].Extension.Name},
+		JobDef:    &extensionmodel.JobDefinition{Name: "test~setup", ExtensionName: jobs[0].Extension.Name},
 	}
 	jobs[0].InvocationProducer = producer
 	t.Cleanup(func() { jobs[0].InvocationProducer = nil })

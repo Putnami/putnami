@@ -4,7 +4,8 @@ import (
 	"os"
 	"strings"
 
-	"go.putnami.dev/tooling/cli/internal/extension"
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
@@ -24,9 +25,9 @@ var ProjectWalkExcludedDirs = workspace.ProjectWalkExcludedDirs
 //  6. CLI flags (commandParams)
 func MergeParamLayers(
 	configDefaults map[string]any,
-	jobDef *extension.JobDefinition,
+	jobDef *extensionmodel.JobDefinition,
 	jobDefaults map[string]string,
-	proj *workspace.Project,
+	proj *workspacemodel.Project,
 	extName, cmdName string,
 	publishChannels []string,
 	commandParams map[string]any,
@@ -34,7 +35,7 @@ func MergeParamLayers(
 	params := make(map[string]any)
 
 	// Manifest flag defaults (lowest priority — overridden by everything else)
-	flagDefaults := make(extension.ParamMap)
+	flagDefaults := make(extensionmodel.ParamMap)
 	ci := InCI()
 	if jobDef.Flags != nil {
 		for name, def := range jobDef.Flags {
@@ -48,7 +49,7 @@ func MergeParamLayers(
 	// Workspace config defaults (options.*, options.{cmd}, options.{ext}, options.{ext}:{cmd})
 	ApplyProjectedParamLayer(params, configDefaults)
 
-	resolvedJobDefaults := make(extension.ParamMap, len(jobDefaults))
+	resolvedJobDefaults := make(extensionmodel.ParamMap, len(jobDefaults))
 	for k, v := range jobDefaults {
 		resolvedJobDefaults[k] = v
 	}
@@ -67,7 +68,7 @@ func MergeParamLayers(
 		}
 	}
 
-	publishDefaults := make(extension.ParamMap, len(publishChannels))
+	publishDefaults := make(extensionmodel.ParamMap, len(publishChannels))
 	for _, ch := range publishChannels {
 		publishDefaults[ch] = true
 	}

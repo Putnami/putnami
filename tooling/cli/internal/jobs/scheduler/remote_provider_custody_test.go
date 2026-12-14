@@ -10,8 +10,8 @@ import (
 	"sync/atomic"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/tooling/cli/internal/cacheprovider"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/fixtureproc"
 	"go.putnami.dev/tooling/cli/internal/jobs/remotecache"
 	"go.putnami.dev/tooling/cli/internal/runcredential"
@@ -28,7 +28,7 @@ var custodyProviderEnv = map[string]string{"FAKE_RUN_CREDENTIAL_ECHO": "1", "FAK
 // storeRuntimeProviderExtension is runtimeProviderExtension installed in the
 // artifact store, as a hosted run requires: preparing its runtime starts no
 // repository code.
-func storeRuntimeProviderExtension(t *testing.T) *extension.ExtensionDescription {
+func storeRuntimeProviderExtension(t *testing.T) *extensionmodel.ExtensionDescription {
 	t.Helper()
 	ext := runtimeProviderExtension(t, custodyProviderEnv)
 	artifacts := t.TempDir()
@@ -43,7 +43,7 @@ func storeRuntimeProviderExtension(t *testing.T) *extension.ExtensionDescription
 // nativeProviderExtension is a cache-provider extension whose command is
 // {extensionRuntime}, with a native runtime that answers the handshake: the
 // only provider a hosted run starts.
-func nativeProviderExtension(t *testing.T) *extension.ExtensionDescription {
+func nativeProviderExtension(t *testing.T) *extensionmodel.ExtensionDescription {
 	t.Helper()
 	ext := storeRuntimeProviderExtension(t)
 	fixtureproc.Write(t, filepath.Join(ext.Path, filepath.FromSlash(providerRuntimeExecutable)),
@@ -55,7 +55,7 @@ func nativeProviderExtension(t *testing.T) *extension.ExtensionDescription {
 // in-process fake provider, which serves a run marker, and the number of
 // provider processes started so far. bearer, when set, is handed to the
 // provider.
-func custodyProviderCache(t *testing.T, bearer string, ext *extension.ExtensionDescription) (*remotecache.RemoteCache, *atomic.Int32) {
+func custodyProviderCache(t *testing.T, bearer string, ext *extensionmodel.ExtensionDescription) (*remotecache.RemoteCache, *atomic.Int32) {
 	t.Helper()
 	useInProcessFakeProvider(t)
 	inProcess := remotecache.SpawnProviderSession
@@ -69,7 +69,7 @@ func custodyProviderCache(t *testing.T, bearer string, ext *extension.ExtensionD
 	if bearer != "" {
 		options = append(options, remotecache.WithCacheRunCredential(bearer))
 	}
-	remote, notice := remotecache.LoadRemoteCache(context.Background(), t.TempDir(), []*extension.ExtensionDescription{ext}, nil, store.CacheTrustAny, preparedProviderLaunch, options...)
+	remote, notice := remotecache.LoadRemoteCache(context.Background(), t.TempDir(), []*extensionmodel.ExtensionDescription{ext}, nil, store.CacheTrustAny, preparedProviderLaunch, options...)
 	if remote == nil || notice != "" {
 		t.Fatalf("expected a provider-backed remote cache, got %+v, notice %q", remote, notice)
 	}
@@ -145,7 +145,7 @@ func TestCacheProviderWithoutARunCredentialIgnoresRepositoryCode(t *testing.T) {
 
 // launcherProviderExtension is nativeProviderExtension whose command is a
 // shell launcher in the extension root instead of {extensionRuntime}.
-func launcherProviderExtension(t *testing.T) *extension.ExtensionDescription {
+func launcherProviderExtension(t *testing.T) *extensionmodel.ExtensionDescription {
 	t.Helper()
 	ext := nativeProviderExtension(t)
 	launcher := filepath.Join(ext.Path, "bin", "provider")
@@ -159,7 +159,7 @@ func launcherProviderExtension(t *testing.T) *extension.ExtensionDescription {
 // scriptRuntimeProviderExtension is a cache-provider extension whose command
 // is {extensionRuntime} and whose runtime is a shell script that answers the
 // handshake.
-func scriptRuntimeProviderExtension(t *testing.T) *extension.ExtensionDescription {
+func scriptRuntimeProviderExtension(t *testing.T) *extensionmodel.ExtensionDescription {
 	t.Helper()
 	if runtime.GOOS == "windows" {
 		t.Skip("a #! runtime cannot answer the handshake on Windows")
@@ -180,12 +180,12 @@ func scriptRuntimeProviderExtension(t *testing.T) *extension.ExtensionDescriptio
 func TestHostedCacheProviderStartsOnlyAsItsNativeRuntime(t *testing.T) {
 	for _, tc := range []struct {
 		name string
-		ext  func(t *testing.T) *extension.ExtensionDescription
+		ext  func(t *testing.T) *extensionmodel.ExtensionDescription
 		// want is a fragment of the refusal, or "" when the provider starts.
 		want string
 	}{
 		{name: "the native runtime", ext: nativeProviderExtension},
-		{name: "a command that is not the runtime", ext: func(t *testing.T) *extension.ExtensionDescription {
+		{name: "a command that is not the runtime", ext: func(t *testing.T) *extensionmodel.ExtensionDescription {
 			return fakeProviderExtension(t, custodyProviderEnv)
 		}, want: "is not its extension's runtime executable"},
 		{name: "a launcher beside a native runtime", ext: launcherProviderExtension, want: "is not its extension's runtime executable"},

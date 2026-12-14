@@ -3,6 +3,7 @@ package workspace
 import (
 	"sort"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	wsproto "go.putnami.dev/protocol/workspace"
 )
 
@@ -66,5 +67,5 @@ func DeclaredLanguages(snapshot *Snapshot, scopes []ProviderScope) ProjectLangua
 // Of returns the languages declared for the project at a workspace-relative
 // path, or nil when no declaring provider claims it. The result is a copy.
 func (l ProjectLanguages) Of(projectPath string) []string {
-	return append([]string(nil), l[probePathOf(projectPath)]...)
+	return append([]string(nil), l[workspacemodel.ProbePathOf(projectPath)]...)
 }

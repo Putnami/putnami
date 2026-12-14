@@ -5,15 +5,15 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/extension"
 )
 
 // serveWorkloadAliases are the alias tables of a process whose loaded serve
 // command declares the serve workload, as the first-party extensions do.
 func serveWorkloadAliases(t *testing.T) commandAliases {
 	t.Helper()
-	aliases, _ := processAliases(nil, false, workloadExtensions(map[string]string{"serve": extension.WorkloadServe}))
+	aliases, _ := processAliases(nil, false, workloadExtensions(map[string]string{"serve": extensionmodel.WorkloadServe}))
 	return aliases
 }
 
@@ -25,7 +25,7 @@ func serveWorkloadAliases(t *testing.T) commandAliases {
 func TestParseArgs_WatchFalseIsNoWatch(t *testing.T) {
 	t.Parallel()
 	spectest.Proves(t, "cli/job-planning-execution", "workload-lifecycle", "a-serve-workload-command-owns-no-watch")
-	aliases, _ := processAliases(nil, false, workloadExtensions(map[string]string{"daemon": extension.WorkloadServe, "serve": ""}))
+	aliases, _ := processAliases(nil, false, workloadExtensions(map[string]string{"daemon": extensionmodel.WorkloadServe, "serve": ""}))
 	for _, spelling := range []string{"--watch=false", "--no-watch"} {
 		parsed := parseArgs([]string{"daemon", "--projects", "app", spelling}, aliases, nil)
 		if parsed.Err != nil {

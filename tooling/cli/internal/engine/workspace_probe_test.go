@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	diag "go.putnami.dev/protocol/diagnostic"
 	extproto "go.putnami.dev/protocol/extension"
 	wsproto "go.putnami.dev/protocol/workspace"
@@ -15,7 +17,7 @@ import (
 	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
-func probeTestWorkspace(t *testing.T) *workspace.Workspace {
+func probeTestWorkspace(t *testing.T) *workspacemodel.Workspace {
 	t.Helper()
 	root := t.TempDir()
 	write := func(rel, content string) {
@@ -48,7 +50,7 @@ func probeTestWorkspace(t *testing.T) *workspace.Workspace {
 func TestWorkspaceProviderBindings_OnlyAdapterDeclaringExtensions(t *testing.T) {
 	t.Parallel()
 	ws := probeTestWorkspace(t)
-	discovered := &extension.DiscoveryResult{Extensions: []*extension.ExtensionDescription{
+	discovered := &extension.DiscoveryResult{Extensions: []*extensionmodel.ExtensionDescription{
 		{Name: "@putnami/go"},
 		{Name: "@putnami/typescript", Workspace: &extproto.WorkspaceAdapter{
 			Markers: []string{"package.json"}, Inputs: []string{"package.json"},
@@ -72,7 +74,7 @@ func TestWorkspaceProviderBindings_OnlyAdapterDeclaringExtensions(t *testing.T) 
 func TestWorkspaceProviderBindings_DeferRuntimePreparation(t *testing.T) {
 	t.Parallel()
 	ws := probeTestWorkspace(t)
-	discovered := &extension.DiscoveryResult{Extensions: []*extension.ExtensionDescription{
+	discovered := &extension.DiscoveryResult{Extensions: []*extensionmodel.ExtensionDescription{
 		{Name: "@putnami/typescript", Workspace: &extproto.WorkspaceAdapter{
 			Markers: []string{"package.json"}, Inputs: []string{"package.json"},
 		}},
@@ -162,7 +164,7 @@ func TestSynchronizeWorkspaceProbe_NoAdaptersIsANoOp(t *testing.T) {
 	t.Parallel()
 	ws := probeTestWorkspace(t)
 	req := &Request{WorkspaceRoot: ws.Root, Commands: []string{"build"}}
-	discovered := &extension.DiscoveryResult{Extensions: []*extension.ExtensionDescription{{Name: "@putnami/go"}}}
+	discovered := &extension.DiscoveryResult{Extensions: []*extensionmodel.ExtensionDescription{{Name: "@putnami/go"}}}
 
 	if code := synchronizeWorkspaceProbe(context.Background(), req, ws, discovered); code != ExitSuccess {
 		t.Fatalf("synchronizeWorkspaceProbe = %d, want ExitSuccess", code)
@@ -211,7 +213,7 @@ func TestNameDivergences_ReportsAnUnalignedManifest(t *testing.T) {
 	// namePattern is authoritative and the manifest on disk is out of alignment:
 	// exactly the state the TypeScript extension's sync task repairs.
 	ws.AdoptProbeView(map[string]wsproto.MergedProject{"apps/web": {Path: "apps/web"}})
-	findings := workspace.NameDivergences(ws)
+	findings := workspacemodel.NameDivergences(ws)
 	if len(findings) != 1 || !strings.Contains(findings[0], "@acme/web") {
 		t.Fatalf("findings = %v, want one naming the resolved name", findings)
 	}
@@ -222,7 +224,7 @@ func TestNameDivergences_ReportsAnUnalignedManifest(t *testing.T) {
 	// Once the manifest declares it, the identity outranks the pattern and there
 	// is nothing left to align.
 	ws.AdoptProbeView(map[string]wsproto.MergedProject{"apps/web": {Path: "apps/web", SourceName: "@acme/web"}})
-	if findings := workspace.NameDivergences(ws); len(findings) != 0 {
+	if findings := workspacemodel.NameDivergences(ws); len(findings) != 0 {
 		t.Fatalf("an aligned manifest reported a divergence: %v", findings)
 	}
 }

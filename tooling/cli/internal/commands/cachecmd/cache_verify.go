@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
 	"go.putnami.dev/sdk/extension/gitread"
 	"go.putnami.dev/sdk/extension/procstat"
@@ -26,7 +27,7 @@ import (
 type CacheVerifyEngineResult struct {
 	ExitCode int
 	Plan     []*jobs.ScheduledJob
-	Projects []*workspace.Project
+	Projects []*workspacemodel.Project
 	Results  map[string]*jobs.JobResult
 }
 

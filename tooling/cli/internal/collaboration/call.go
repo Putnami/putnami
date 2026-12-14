@@ -17,8 +17,8 @@ import (
 	"os"
 	"strings"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	collab "go.putnami.dev/protocol/collaboration"
-	"go.putnami.dev/tooling/cli/internal/extension"
 )
 
 // Declared reports whether the workspace document declares an
@@ -32,7 +32,7 @@ func Declared(workspaceRoot string) bool {
 // Capabilities resolves one contract's binding against the extensions an
 // entry path discovered and renders its capabilities document.
 func Capabilities(
-	workspaceRoot, contract string, extensions []*extension.ExtensionDescription, unavailable map[string]bool,
+	workspaceRoot, contract string, extensions []*extensionmodel.ExtensionDescription, unavailable map[string]bool,
 ) collab.Capabilities {
 	document, _ := readCollabDocument(workspaceRoot)
 	return capabilitiesOf(resolveCollab(document, contract, extensions, unavailable))
@@ -44,7 +44,7 @@ func Capabilities(
 // declares workspaceSelection.
 type ProviderEnvironment struct {
 	WorkspaceRoot string
-	Extensions    []*extension.ExtensionDescription
+	Extensions    []*extensionmodel.ExtensionDescription
 	Unavailable   map[string]bool
 	AttachView    func(ctx context.Context, request *collab.ProviderRequest, args json.RawMessage) error
 	// Environ is the environment the provider inherits, whose credentials are

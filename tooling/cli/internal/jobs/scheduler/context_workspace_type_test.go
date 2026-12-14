@@ -5,27 +5,28 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	diag "go.putnami.dev/protocol/diagnostic"
 	"go.putnami.dev/protocol/features/spectest"
 	protocoljob "go.putnami.dev/protocol/job"
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // typedMembership returns a workspace with a Go library the provider probe
 // classified (its putnami.json authors no type), an application whose
 // putnami.json authors its type, and a project nothing classified.
-func typedMembership(libraryType string) *workspace.Workspace {
-	library := &workspace.Project{ID: "/go/lib", Path: "go/lib", Config: &wsproto.ProjectConfig{}}
-	workspace.ResolveProjectIdentity(library, &wsproto.MergedProject{
+func typedMembership(libraryType string) *workspacemodel.Workspace {
+	library := &workspacemodel.Project{ID: "/go/lib", Path: "go/lib", Config: &wsproto.ProjectConfig{}}
+	workspacemodel.ResolveProjectIdentity(library, &wsproto.MergedProject{
 		Path: "go/lib", SourceName: "example.com/lib", Type: libraryType,
 	})
-	app := &workspace.Project{ID: "/go/app", Path: "go/app",
+	app := &workspacemodel.Project{ID: "/go/app", Path: "go/app",
 		Config: &wsproto.ProjectConfig{Name: "example.com/app", Type: "application"}}
-	workspace.ResolveProjectIdentity(app, nil)
-	plain := &workspace.Project{ID: "/tools/plain", Name: "plain", Path: "tools/plain"}
-	ws := workspace.NewWorkspace("/workspace", &wsproto.Config{}, []*workspace.Project{library, app, plain})
+	workspacemodel.ResolveProjectIdentity(app, nil)
+	plain := &workspacemodel.Project{ID: "/tools/plain", Name: "plain", Path: "tools/plain"}
+	ws := workspacemodel.NewWorkspace("/workspace", &wsproto.Config{}, []*workspacemodel.Project{library, app, plain})
 	ws.Name = "ws"
 	return ws
 }
@@ -41,11 +42,11 @@ func TestBuildJobContext_WorkspaceProjectsCarryTheResolvedType(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", "job-context-names-member-types", "each-workspace-member-names-its-resolved-type")
 	ws := typedMembership("library")
 	app := ws.ProjectByID("/go/app")
-	ctx := BuildJobContext(ws, &ScheduledJob{
+	ctx := BuildJobContext(ws, &jobmodel.ScheduledJob{
 		Project:          app,
-		SelectedProjects: []*workspace.Project{app},
-		Extension:        &extension.ExtensionDescription{Name: "@putnami/cloud", Path: "/workspace/cloud"},
-		JobDef:           &extension.JobDefinition{Name: "cloud-infra-plan", ExtensionName: "@putnami/cloud"},
+		SelectedProjects: []*workspacemodel.Project{app},
+		Extension:        &extensionmodel.ExtensionDescription{Name: "@putnami/cloud", Path: "/workspace/cloud"},
+		JobDef:           &extensionmodel.JobDefinition{Name: "cloud-infra-plan", ExtensionName: "@putnami/cloud"},
 	}, nil, nil, nil)
 
 	types := map[string]string{}
@@ -97,14 +98,14 @@ func TestBuildJobContext_WorkspaceProjectsCarryTheResolvedType(t *testing.T) {
 // to write the member.
 func TestBuildJobContext_WorkspaceProjectsNamesAnEmptyList(t *testing.T) {
 	t.Parallel()
-	ws := workspace.NewWorkspace("/workspace", &wsproto.Config{}, nil)
+	ws := workspacemodel.NewWorkspace("/workspace", &wsproto.Config{}, nil)
 	ws.Name = "ws"
-	own := &workspace.Project{ID: "/tools/own", Name: "own", Path: "tools/own"}
-	ctx := BuildJobContext(ws, &ScheduledJob{
+	own := &workspacemodel.Project{ID: "/tools/own", Name: "own", Path: "tools/own"}
+	ctx := BuildJobContext(ws, &jobmodel.ScheduledJob{
 		Project:          own,
-		SelectedProjects: []*workspace.Project{own},
-		Extension:        &extension.ExtensionDescription{Name: "@putnami/cloud", Path: "/workspace/cloud"},
-		JobDef:           &extension.JobDefinition{Name: "cloud-infra-plan", ExtensionName: "@putnami/cloud"},
+		SelectedProjects: []*workspacemodel.Project{own},
+		Extension:        &extensionmodel.ExtensionDescription{Name: "@putnami/cloud", Path: "/workspace/cloud"},
+		JobDef:           &extensionmodel.JobDefinition{Name: "cloud-infra-plan", ExtensionName: "@putnami/cloud"},
 	}, nil, nil, nil)
 
 	data, err := json.Marshal(ctx)

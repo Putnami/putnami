@@ -6,8 +6,8 @@ import (
 	"io"
 	"strings"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	registry "go.putnami.dev/protocol/registry"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
 	"go.putnami.dev/tooling/cli/internal/runcredential"
 )
@@ -32,13 +32,13 @@ const ProvidersEnv = scheduler.ProvidersEnv
 // credential a consumer asks for with an error wrapping
 // extension.ErrProviderAmbiguous, so a command that needs no credential still
 // runs.
-func New(workspaceRoot string, extensions []*extension.ExtensionDescription, providers []string, source string, stderr io.Writer, options ...Option) *Broker {
+func New(workspaceRoot string, extensions []*extensionmodel.ExtensionDescription, providers []string, source string, stderr io.Writer, options ...Option) *Broker {
 	purposes := Purposes(providers)
 	if len(purposes) == 0 {
 		return nil
 	}
 	options = append([]Option{WithSource(source)}, options...)
-	provider, err := extension.ResolveReservedProvider(extensions, registry.CredentialProviderCommand)
+	provider, err := extensionmodel.ResolveReservedProvider(extensions, registry.CredentialProviderCommand)
 	if err != nil {
 		return NewBroker(purposes, func(context.Context) (*Session, error) {
 			return nil, fmt.Errorf("credential provider: %w", err)
@@ -51,7 +51,7 @@ func New(workspaceRoot string, extensions []*extension.ExtensionDescription, pro
 	// run credential from the broker it serves.
 	var broker *Broker
 	open := func(ctx context.Context) (*Session, error) {
-		ext := extension.FindExtensionByName(extensions, provider.ExtensionName)
+		ext := extensionmodel.FindExtensionByName(extensions, provider.ExtensionName)
 		if ext == nil {
 			return nil, fmt.Errorf("credential provider extension %q was not loaded", provider.ExtensionName)
 		}

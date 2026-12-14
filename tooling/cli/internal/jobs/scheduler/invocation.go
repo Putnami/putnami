@@ -53,9 +53,10 @@ package scheduler
 import (
 	"sync"
 
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/tooling/cli/internal/jobs/planner"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // invocationRelation is one `finalizes` relation resolved onto plan nodes.
@@ -96,7 +97,7 @@ type invocationRelation struct {
 	// waiting holds the consumers that missed before the producer finished,
 	// queued again once it does. Only the coordinator touches it, outside the
 	// mutex.
-	waiting []*ScheduledJob
+	waiting []*jobmodel.ScheduledJob
 	// finalized makes the finalizer's execution exactly-once across the
 	// frontier-completion path and the end-of-run sweep.
 	finalized bool
@@ -142,7 +143,7 @@ type invocationRelation struct {
 // this workspace today: the machinery lands with its tests before a manifest
 // uses it, exactly as B2b's plan-contract checks did.
 type invocationRuntime struct {
-	ws          *workspace.Workspace
+	ws          *workspacemodel.Workspace
 	relations   []*invocationRelation
 	byProducer  map[string]*invocationRelation
 	byConsumer  map[string]*invocationRelation
@@ -158,7 +159,7 @@ type invocationRuntime struct {
 // when there are none. It also stamps each consumer's producer onto the plan
 // node so cache-key derivation can fold in the producing action's digest
 // without a second resolution pass.
-func newInvocationRuntime(ws *workspace.Workspace, planned []*ScheduledJob) *invocationRuntime {
+func newInvocationRuntime(ws *workspacemodel.Workspace, planned []*jobmodel.ScheduledJob) *invocationRuntime {
 	resolved := planner.ResolveInvocationRelations(planned)
 	if len(resolved) == 0 {
 		return nil
@@ -211,7 +212,7 @@ func (rel *invocationRelation) refuse(reason string) {
 }
 
 // relationFor returns the relation a job participates in, or nil.
-func (rt *invocationRuntime) relationFor(job *ScheduledJob) *invocationRelation {
+func (rt *invocationRuntime) relationFor(job *jobmodel.ScheduledJob) *invocationRelation {
 	if rt == nil || job == nil {
 		return nil
 	}

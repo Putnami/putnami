@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"go.putnami.dev/tooling/cli/internal/workspace"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 )
 
 // A project declares a generated client through generatedFrom or through a
@@ -21,19 +21,19 @@ func TestDeclaresGeneratedClient(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "provider", clientGeneratorConfigFile), []byte("{}\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	project := func(path string) *workspace.Project { return &workspace.Project{Path: path} }
+	project := func(path string) *workspacemodel.Project { return &workspacemodel.Project{Path: path} }
 	bound := project("client")
-	bound.GeneratedClient = &workspace.GeneratedClientBinding{}
+	bound.GeneratedClient = &workspacemodel.GeneratedClientBinding{}
 
 	for _, tc := range []struct {
 		name string
-		ws   *workspace.Workspace
+		ws   *workspacemodel.Workspace
 		want bool
 	}{
 		{name: "no workspace"},
-		{name: "no client", ws: &workspace.Workspace{Root: root, Projects: []*workspace.Project{nil, project("plain"), project("folder")}}},
-		{name: "a generatedFrom binding", ws: &workspace.Workspace{Root: root, Projects: []*workspace.Project{project("plain"), bound}}, want: true},
-		{name: "a client generator config", ws: &workspace.Workspace{Root: root, Projects: []*workspace.Project{project("provider")}}, want: true},
+		{name: "no client", ws: &workspacemodel.Workspace{Root: root, Projects: []*workspacemodel.Project{nil, project("plain"), project("folder")}}},
+		{name: "a generatedFrom binding", ws: &workspacemodel.Workspace{Root: root, Projects: []*workspacemodel.Project{project("plain"), bound}}, want: true},
+		{name: "a client generator config", ws: &workspacemodel.Workspace{Root: root, Projects: []*workspacemodel.Project{project("provider")}}, want: true},
 	} {
 		if got := DeclaresGeneratedClient(tc.ws); got != tc.want {
 			t.Errorf("%s: DeclaresGeneratedClient = %v, want %v", tc.name, got, tc.want)

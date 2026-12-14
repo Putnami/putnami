@@ -11,16 +11,17 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/protocol/features/spectest"
 	"go.putnami.dev/tooling/cli/internal/abort"
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // interactiveStopJob is an interactive job that runs script, a /bin/sh script,
 // in a fresh workspace, with the path of a file the script writes once it
 // runs.
-func interactiveStopJob(t *testing.T, script string) (*workspace.Workspace, *ScheduledJob, string) {
+func interactiveStopJob(t *testing.T, script string) (*workspacemodel.Workspace, *jobmodel.ScheduledJob, string) {
 	t.Helper()
 	if _, err := os.Stat("/bin/sh"); err != nil {
 		t.Skip("/bin/sh unavailable on this platform")
@@ -28,11 +29,11 @@ func interactiveStopJob(t *testing.T, script string) (*workspace.Workspace, *Sch
 	wsRoot := t.TempDir()
 	scriptPath := filepath.Join(wsRoot, "job.sh")
 	writeExecutable(t, scriptPath, "#!/bin/sh\nREADY="+filepath.Join(wsRoot, "ready")+"\nSTOPPED="+filepath.Join(wsRoot, "stopped")+"\n"+script)
-	ws := &workspace.Workspace{Root: wsRoot, Name: "test-ws"}
-	job := &ScheduledJob{
-		Project:   &workspace.Project{ID: "test-ws", Name: "test-ws", Path: "."},
-		Extension: &extension.ExtensionDescription{Name: "@putnami/test", Path: wsRoot},
-		JobDef: &extension.JobDefinition{
+	ws := &workspacemodel.Workspace{Root: wsRoot, Name: "test-ws"}
+	job := &jobmodel.ScheduledJob{
+		Project:   &workspacemodel.Project{ID: "test-ws", Name: "test-ws", Path: "."},
+		Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/test", Path: wsRoot},
+		JobDef: &extensionmodel.JobDefinition{
 			ExtensionName: "@putnami/test",
 			Name:          "demo-stop",
 			Kind:          "command",
@@ -53,9 +54,9 @@ func withInteractiveStopBudget(t *testing.T, budget time.Duration) {
 
 // startInteractive runs the job until ctx is canceled and returns the channel
 // its result arrives on, once the script wrote its ready file.
-func startInteractive(t *testing.T, ctx context.Context, ws *workspace.Workspace, job *ScheduledJob, wsRoot string) <-chan *JobResult {
+func startInteractive(t *testing.T, ctx context.Context, ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob, wsRoot string) <-chan *jobmodel.JobResult {
 	t.Helper()
-	done := make(chan *JobResult, 1)
+	done := make(chan *jobmodel.JobResult, 1)
 	go func() {
 		res, err := runJobInteractive(ctx, ws, job)
 		if err != nil {
@@ -76,7 +77,7 @@ func startInteractive(t *testing.T, ctx context.Context, ws *workspace.Workspace
 }
 
 // awaitResult returns the job's result, or fails after limit.
-func awaitResult(t *testing.T, done <-chan *JobResult, limit time.Duration) *JobResult {
+func awaitResult(t *testing.T, done <-chan *jobmodel.JobResult, limit time.Duration) *jobmodel.JobResult {
 	t.Helper()
 	select {
 	case res := <-done:

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/layout"
@@ -82,10 +83,10 @@ func TestHostedDiscoveryKeepsStoreAndPathExtensions(t *testing.T) {
 	if got := len(local.Extensions); got != 3 {
 		t.Fatalf("a local run discovered %v, want 3 extensions", extensionNames(local.Extensions))
 	}
-	if tool := FindExtensionByName(local.Extensions, "@acme/tool"); tool == nil || tool.Path != layout.StableDir(ws, layout.Extensions, "@acme/tool") {
+	if tool := extensionmodel.FindExtensionByName(local.Extensions, "@acme/tool"); tool == nil || tool.Path != layout.StableDir(ws, layout.Extensions, "@acme/tool") {
 		t.Fatalf("a local run loads @acme/tool from its stable link, got %+v", tool)
 	}
-	if FindExtensionByName(local.Extensions, "@acme/dev") != nil {
+	if extensionmodel.FindExtensionByName(local.Extensions, "@acme/dev") != nil {
 		t.Error("a local run loaded the devDependency from node_modules")
 	}
 
@@ -98,12 +99,12 @@ func TestHostedDiscoveryKeepsStoreAndPathExtensions(t *testing.T) {
 	if got := extensionNames(hosted.Extensions); !slices.Equal(got, []string{"@acme/local", "@acme/tool"}) {
 		t.Fatalf("a hosted run discovered %v, want [@acme/local @acme/tool]", got)
 	}
-	tool := FindExtensionByName(hosted.Extensions, "@acme/tool")
+	tool := extensionmodel.FindExtensionByName(hosted.Extensions, "@acme/tool")
 	resolved, _ := filepath.EvalSymlinks(tool.Path)
 	if root, _ := filepath.EvalSymlinks(storeRoot); !within(root, resolved) {
 		t.Errorf("@acme/tool loaded from %s, want the artifact store %s", resolved, root)
 	}
-	if local := FindExtensionByName(hosted.Extensions, "@acme/local"); local.Jobs["build"] == nil || local.Jobs["build"].ExtensionPath != "tools/local" {
+	if local := extensionmodel.FindExtensionByName(hosted.Extensions, "@acme/local"); local.Jobs["build"] == nil || local.Jobs["build"].ExtensionPath != "tools/local" {
 		t.Errorf("a hosted run lost the build job of the path extension @acme/local: %+v", local.Jobs)
 	}
 	skipped := map[string]bool{}
@@ -115,7 +116,7 @@ func TestHostedDiscoveryKeepsStoreAndPathExtensions(t *testing.T) {
 	if !skipped["@acme/planted"] || skipped["@acme/local"] {
 		t.Errorf("a hosted run skipped %v as not from the store, want only @acme/planted: %+v", skipped, hosted.Skipped)
 	}
-	if FindExtensionByName(hosted.Extensions, "@acme/dev") != nil {
+	if extensionmodel.FindExtensionByName(hosted.Extensions, "@acme/dev") != nil {
 		t.Error("a hosted run loaded the devDependency from node_modules")
 	}
 }
@@ -180,7 +181,7 @@ func TestHostedDiscoverySkipsEveryOtherLocalSource(t *testing.T) {
 	}}}
 	projects := []string{filepath.Join("@acme", "project"), filepath.Join("tools", "unpinned")}
 	fromWorkspace := func(result *DiscoveryResult, name string) bool {
-		ext := FindExtensionByName(result.Extensions, name)
+		ext := extensionmodel.FindExtensionByName(result.Extensions, name)
 		return ext != nil && ext.LocalSource
 	}
 
@@ -207,7 +208,7 @@ func TestHostedDiscoverySkipsEveryOtherLocalSource(t *testing.T) {
 		t.Fatalf("a hosted run discovered %v, want [@acme/declared @acme/named @acme/project]", got)
 	}
 	for _, name := range []string{"@acme/named", "@acme/project"} {
-		if ext := FindExtensionByName(hosted.Extensions, name); ext == nil || !InArtifactStore(ws, ext) {
+		if ext := extensionmodel.FindExtensionByName(hosted.Extensions, name); ext == nil || !InArtifactStore(ws, ext) {
 			t.Errorf("a hosted run loaded %s as %+v, want its build from the artifact store", name, ext)
 		}
 	}
@@ -282,7 +283,7 @@ func TestHostedDiscoveryRemovesTheProviderCapabilitiesOfAPathExtension(t *testin
 		t.Fatal(err)
 	}
 	for _, command := range providers {
-		if FindExtensionByName(local.Extensions, "@acme/path-providers").Jobs[command] == nil {
+		if extensionmodel.FindExtensionByName(local.Extensions, "@acme/path-providers").Jobs[command] == nil {
 			t.Errorf("a local run removed the %s job of the path extension", command)
 		}
 	}
@@ -293,8 +294,8 @@ func TestHostedDiscoveryRemovesTheProviderCapabilitiesOfAPathExtension(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
-	path := FindExtensionByName(hosted.Extensions, "@acme/path-providers")
-	cloud := FindExtensionByName(hosted.Extensions, "@acme/cloud")
+	path := extensionmodel.FindExtensionByName(hosted.Extensions, "@acme/path-providers")
+	cloud := extensionmodel.FindExtensionByName(hosted.Extensions, "@acme/cloud")
 	if path == nil || cloud == nil {
 		t.Fatalf("a hosted run discovered %v, want both extensions", extensionNames(hosted.Extensions))
 	}
@@ -327,7 +328,7 @@ func TestHostedDiscoveryRemovesTheProviderCapabilitiesOfAPathExtension(t *testin
 		if cause := hosted.ProviderCause(command); cause != removed[command].Error() {
 			t.Errorf("the cause of an absent %s provider is %q, want the removal %q", command, cause, removed[command])
 		}
-		if provider, err := ResolveReservedProvider(hosted.Extensions, command); err != nil || provider == nil || provider.ExtensionName != "@acme/cloud" {
+		if provider, err := extensionmodel.ResolveReservedProvider(hosted.Extensions, command); err != nil || provider == nil || provider.ExtensionName != "@acme/cloud" {
 			t.Errorf("%s resolves to %+v (err %v), want the store extension @acme/cloud", command, provider, err)
 		}
 	}
@@ -396,7 +397,7 @@ func TestHostedDiscoveryKeepsTheProvidersOfASourceBuiltPathExtension(t *testing.
 			t.Fatalf("%s: %v", c.name, err)
 		}
 		for _, name := range []string{"@acme/built", "@acme/plain"} {
-			ext := FindExtensionByName(hosted.Extensions, name)
+			ext := extensionmodel.FindExtensionByName(hosted.Extensions, name)
 			if ext == nil {
 				t.Fatalf("%s: a hosted run discovered %v, want %s", c.name, extensionNames(hosted.Extensions), name)
 			}
@@ -447,12 +448,12 @@ func TestProviderCause(t *testing.T) {
 	if a < 0 || b < a || strings.Contains(cause, "@acme/c") || strings.Contains(cause, "could not be loaded") {
 		t.Errorf("the cache-provider cause is %q, want @acme/a then @acme/b and no load failure", cause)
 	}
-	result.Skipped = []SkippedExtension{{Name: "@acme/broken", Path: "/ws/broken", Reason: errors.New("bad manifest")}}
+	result.Skipped = []extensionmodel.SkippedExtension{{Name: "@acme/broken", Path: "/ws/broken", Reason: errors.New("bad manifest")}}
 	if cause := result.ProviderCause("log-reporter"); !strings.HasPrefix(cause, result.RemovedCapabilities[2].Reason().Error()+"; ") ||
 		!strings.Contains(cause, "@acme/broken") {
 		t.Errorf("the log-reporter cause is %q, want the removal then the load failure", cause)
 	}
-	if cause := result.ProviderCause("session-reporter"); cause != SkippedProviderCause(result.Skipped) {
+	if cause := result.ProviderCause("session-reporter"); cause != extensionmodel.SkippedProviderCause(result.Skipped) {
 		t.Errorf("the session-reporter cause is %q, want only the load failure", cause)
 	}
 }
@@ -465,7 +466,7 @@ func TestOnlyFromPathExtensions(t *testing.T) {
 		t.Errorf("a nil result returns %v, want nil", removed)
 	}
 	result := &DiscoveryResult{
-		Extensions: []*ExtensionDescription{{Name: "@acme/store", Commands: map[string]string{"log-reporter": "Report logs."}}},
+		Extensions: []*extensionmodel.ExtensionDescription{{Name: "@acme/store", Commands: map[string]string{"log-reporter": "Report logs."}}},
 		RemovedCapabilities: []RemovedCapability{
 			{Extension: "@acme/b", Path: "/ws/b", Command: "cache-provider"},
 			{Extension: "@acme/a", Path: "/ws/a", Command: "cache-provider"},
@@ -544,15 +545,15 @@ func TestInStoreRootAndInArtifactStore(t *testing.T) {
 	}
 	outside := t.TempDir()
 	for name, c := range map[string]struct {
-		ext  *ExtensionDescription
+		ext  *extensionmodel.ExtensionDescription
 		want bool
 	}{
-		"in the store":           {&ExtensionDescription{Path: stored}, true},
-		"linked into the store":  {&ExtensionDescription{Path: link}, true},
-		"a local source":         {&ExtensionDescription{Path: stored, LocalSource: true}, false},
-		"outside the store":      {&ExtensionDescription{Path: outside}, false},
-		"a path that is missing": {&ExtensionDescription{Path: filepath.Join(storeRoot, "missing")}, false},
-		"no path":                {&ExtensionDescription{}, false},
+		"in the store":           {&extensionmodel.ExtensionDescription{Path: stored}, true},
+		"linked into the store":  {&extensionmodel.ExtensionDescription{Path: link}, true},
+		"a local source":         {&extensionmodel.ExtensionDescription{Path: stored, LocalSource: true}, false},
+		"outside the store":      {&extensionmodel.ExtensionDescription{Path: outside}, false},
+		"a path that is missing": {&extensionmodel.ExtensionDescription{Path: filepath.Join(storeRoot, "missing")}, false},
+		"no path":                {&extensionmodel.ExtensionDescription{}, false},
 		"no extension":           {nil, false},
 	} {
 		if got := InStoreRoot(storeRoot, c.ext); got != c.want {
@@ -571,14 +572,14 @@ func TestInStoreRootAndInArtifactStore(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("PUTNAMI_ARTIFACT_DIR", inside)
-	ext := &ExtensionDescription{Path: extDir}
+	ext := &extensionmodel.ExtensionDescription{Path: extDir}
 	if !InStoreRoot(inside, ext) || InArtifactStore(ws, ext) {
 		t.Errorf("a store inside the workspace: InStoreRoot = %v, InArtifactStore = %v; want true, false",
 			InStoreRoot(inside, ext), InArtifactStore(ws, ext))
 	}
 }
 
-func extensionNames(extensions []*ExtensionDescription) []string {
+func extensionNames(extensions []*extensionmodel.ExtensionDescription) []string {
 	names := make([]string, 0, len(extensions))
 	for _, ext := range extensions {
 		names = append(names, ext.Name)

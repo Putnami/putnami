@@ -6,6 +6,7 @@ import (
 	"sync"
 	"testing"
 
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	"go.putnami.dev/protocol/features/spectest"
 )
 
@@ -286,7 +287,7 @@ func TestPlanCriticalityCeilings_ScalesByWallShareWithinThePlan(t *testing.T) {
 	tiny.ExpectedWallMs = 100
 	unknown := statJob("/unknown", "build")
 
-	ceilings := planCriticalityCeilings([]*ScheduledJob{longPole, half, tiny, unknown}, 10, 4)
+	ceilings := planCriticalityCeilings([]*jobmodel.ScheduledJob{longPole, half, tiny, unknown}, 10, 4)
 
 	if ceilings[longPole.Key()] != 10 {
 		t.Fatalf("long pole ceiling = %d, want the whole machine", ceilings[longPole.Key()])
@@ -309,7 +310,7 @@ func TestPlanCriticalityCeilings_ScalesByWallShareWithinThePlan(t *testing.T) {
 // the existing first-cold rule (the whole machine) has to survive untouched.
 func TestPlanCriticalityCeilings_EmptyWithoutWallHistory(t *testing.T) {
 	t.Parallel()
-	if got := planCriticalityCeilings([]*ScheduledJob{statJob("/a", "test"), nil}, 8, 4); got != nil {
+	if got := planCriticalityCeilings([]*jobmodel.ScheduledJob{statJob("/a", "test"), nil}, 8, 4); got != nil {
 		t.Fatalf("ceilings = %+v, want none without wall history", got)
 	}
 }
@@ -322,7 +323,7 @@ func TestPlanCriticalityCeilings_SkipsThroughputBoundPlans(t *testing.T) {
 	t.Parallel()
 	// Shaped from a large consumer workspace's real store: the longest task is
 	// a small fraction of total wall and several peers sit within 2x of it.
-	var flat []*ScheduledJob
+	var flat []*jobmodel.ScheduledJob
 	for i := range 40 {
 		job := statJob(fmt.Sprintf("/svc%d", i), "test")
 		job.ExpectedWallMs = int64(30_000 - 300*i)
@@ -335,7 +336,7 @@ func TestPlanCriticalityCeilings_SkipsThroughputBoundPlans(t *testing.T) {
 	// Shaped from this repo: one task dwarfs a tail that drains quickly.
 	pole := statJob("/cli", "test")
 	pole.ExpectedWallMs = 76_800
-	bounded := []*ScheduledJob{pole}
+	bounded := []*jobmodel.ScheduledJob{pole}
 	for i := range 20 {
 		job := statJob(fmt.Sprintf("/small%d", i), "test")
 		job.ExpectedWallMs = 17_000

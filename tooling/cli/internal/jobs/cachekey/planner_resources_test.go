@@ -4,10 +4,10 @@ import (
 	"path/filepath"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
-	"go.putnami.dev/tooling/cli/internal/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // TestSerializeWriteResources_CacheKeyUnaffected proves write serialization is
@@ -19,9 +19,9 @@ func TestSerializeWriteResources_CacheKeyUnaffected(t *testing.T) {
 	cache := store.NewCacheManager(store.NewLocalStore(filepath.Join(wsp.Root, ".putnami", "store")))
 
 	base := &jobmodel.ScheduledJob{
-		Project:   &workspace.Project{ID: "/proj", Name: "proj", Path: "proj"},
-		Extension: &extension.ExtensionDescription{Name: "@test/ext"},
-		JobDef:    &extension.JobDefinition{Name: "build~generate", ExtensionName: "@test/ext", Cache: true},
+		Project:   &workspacemodel.Project{ID: "/proj", Name: "proj", Path: "proj"},
+		Extension: &extensionmodel.ExtensionDescription{Name: "@test/ext"},
+		JobDef:    &extensionmodel.JobDefinition{Name: "build~generate", ExtensionName: "@test/ext", Cache: true},
 	}
 	withEdge := &jobmodel.ScheduledJob{
 		Project:        base.Project,

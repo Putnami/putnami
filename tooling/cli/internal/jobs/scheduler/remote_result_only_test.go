@@ -9,13 +9,14 @@ import (
 	"sync"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	cache "go.putnami.dev/protocol/cache"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/jobs/remotecache"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // ---------------------------------------------------------------------------
@@ -56,7 +57,7 @@ func attachRemote(t *testing.T, f *captureFixture, mode cache.Mode) *remotecache
 	t.Helper()
 	t.Setenv(fakeProviderModeEnv, string(mode))
 	remote, notice := remotecache.LoadRemoteCache(context.Background(), f.ws.Root,
-		[]*extension.ExtensionDescription{fakeProviderExtension(t, nil)}, nil, store.CacheTrustAny, fakeProviderLaunch)
+		[]*extensionmodel.ExtensionDescription{fakeProviderExtension(t, nil)}, nil, store.CacheTrustAny, fakeProviderLaunch)
 	if remote == nil || !remote.IsProviderBacked() {
 		t.Fatalf("expected a provider-backed remote cache, got %+v (notice %q)", remote, notice)
 	}
@@ -95,7 +96,7 @@ func TestResultOnlyHitPlacesNoBlobAndWritesNothing(t *testing.T) {
 
 	consumer, remote := resultOnlyConsumer(t, server, cache.ModeMinimal)
 	job := matrixJob()
-	remote.Negotiate(t.Context(), consumer.ws, []*ScheduledJob{job}, nil, nil, consumer.cache, cachekey.CacheBypass{})
+	remote.Negotiate(t.Context(), consumer.ws, []*jobmodel.ScheduledJob{job}, nil, nil, consumer.cache, cachekey.CacheBypass{})
 	if got := server.prefetchedResultOnly(); !slices.Equal(got, []string{remoteKey}) {
 		t.Fatalf("result-only prefetch keys = %v, want [%s]", got, remoteKey)
 	}
@@ -103,7 +104,7 @@ func TestResultOnlyHitPlacesNoBlobAndWritesNothing(t *testing.T) {
 
 	placed := server.placedBlobs()
 	result := consumer.runDeclaredLookup(t, job, hash)
-	if result == nil || result.Reuse != ReuseRemoteCache || result.Status != "success" {
+	if result == nil || result.Reuse != jobmodel.ReuseRemoteCache || result.Status != "success" {
 		t.Fatalf("result-only lookup = %+v, want a successful remote-cache hit", result)
 	}
 	if got := server.placedBlobs() - placed; got != 0 {
@@ -123,7 +124,7 @@ func TestResultOnlyHitPlacesNoBlobAndWritesNothing(t *testing.T) {
 
 	restores := server.requestCount(cache.OpRestore)
 	again := consumer.runDeclaredLookup(t, job, hash)
-	if again == nil || again.Reuse != ReuseLocalCache || again.Status != "success" {
+	if again == nil || again.Reuse != jobmodel.ReuseLocalCache || again.Status != "success" {
 		t.Fatalf("second lookup = %+v, want a local-cache hit from the result-only entry", again)
 	}
 	if got := server.requestCount(cache.OpRestore); got != restores {
@@ -145,8 +146,8 @@ func TestNegotiateCountsALocalResultOnlyEntryAsALocalHit(t *testing.T) {
 
 	consumer, remote := resultOnlyConsumer(t, server, cache.ModeMinimal)
 	job := matrixJob()
-	remote.Negotiate(t.Context(), consumer.ws, []*ScheduledJob{job}, nil, nil, consumer.cache, cachekey.CacheBypass{})
-	if result := consumer.runDeclaredLookup(t, job, hash); result == nil || result.Reuse != ReuseRemoteCache {
+	remote.Negotiate(t.Context(), consumer.ws, []*jobmodel.ScheduledJob{job}, nil, nil, consumer.cache, cachekey.CacheBypass{})
+	if result := consumer.runDeclaredLookup(t, job, hash); result == nil || result.Reuse != jobmodel.ReuseRemoteCache {
 		t.Fatalf("first run = %+v, want a remote-cache hit", result)
 	}
 	if consumer.cache.LookupResultOnlyTaskEntry(hash) == nil {
@@ -155,7 +156,7 @@ func TestNegotiateCountsALocalResultOnlyEntryAsALocalHit(t *testing.T) {
 
 	rerun := attachRemote(t, consumer, cache.ModeMinimal)
 	prefetches := server.requestCount(cache.OpPrefetch)
-	rerun.Negotiate(t.Context(), consumer.ws, []*ScheduledJob{job}, nil, nil, consumer.cache, cachekey.CacheBypass{})
+	rerun.Negotiate(t.Context(), consumer.ws, []*jobmodel.ScheduledJob{job}, nil, nil, consumer.cache, cachekey.CacheBypass{})
 	if !rerun.LocalHits[hash] {
 		t.Fatal("negotiate did not count the local result-only entry as a local hit")
 	}
@@ -164,7 +165,7 @@ func TestNegotiateCountsALocalResultOnlyEntryAsALocalHit(t *testing.T) {
 	}
 	restores := server.requestCount(cache.OpRestore)
 	result := consumer.runDeclaredLookup(t, job, hash)
-	if result == nil || result.Reuse != ReuseLocalCache {
+	if result == nil || result.Reuse != jobmodel.ReuseLocalCache {
 		t.Fatalf("rerun = %+v, want a local-cache hit from the result-only entry", result)
 	}
 	if got := server.requestCount(cache.OpRestore); got != restores {
@@ -175,7 +176,7 @@ func TestNegotiateCountsALocalResultOnlyEntryAsALocalHit(t *testing.T) {
 	}
 
 	full := attachRemote(t, consumer, cache.ModeFull)
-	full.Negotiate(t.Context(), consumer.ws, []*ScheduledJob{job}, nil, nil, consumer.cache, cachekey.CacheBypass{})
+	full.Negotiate(t.Context(), consumer.ws, []*jobmodel.ScheduledJob{job}, nil, nil, consumer.cache, cachekey.CacheBypass{})
 	if full.LocalHits[hash] {
 		t.Fatal("a run that reads the files counted the result-only entry as a local hit")
 	}
@@ -199,7 +200,7 @@ func TestResultOnlyHintIsAQuietMiss(t *testing.T) {
 	consumer, remote := resultOnlyConsumer(t, server, cache.ModeMinimal)
 	remote.Trust = store.CacheTrustCI
 	job := matrixJob()
-	remote.Negotiate(t.Context(), consumer.ws, []*ScheduledJob{job}, nil, nil, consumer.cache, cachekey.CacheBypass{})
+	remote.Negotiate(t.Context(), consumer.ws, []*jobmodel.ScheduledJob{job}, nil, nil, consumer.cache, cachekey.CacheBypass{})
 
 	placed := server.placedBlobs()
 	if result := consumer.runDeclaredLookup(t, job, hash); result != nil {
@@ -233,13 +234,13 @@ func TestResultOnlyHintIsAQuietMiss(t *testing.T) {
 func TestResultOnlyRestoresTheFilesOfATaskALaterJobWaitsFor(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", "failure-replay-cache",
 		"a-hit-a-planned-job-waits-for-keeps-its-files")
-	cases := map[string]func(later, task *ScheduledJob){
-		"depends on": func(later, task *ScheduledJob) { later.DependsOn = []string{task.Key()} },
-		"serialized after, its key reads the task's outputs": func(later, task *ScheduledJob) {
+	cases := map[string]func(later, task *jobmodel.ScheduledJob){
+		"depends on": func(later, task *jobmodel.ScheduledJob) { later.DependsOn = []string{task.Key()} },
+		"serialized after, its key reads the task's outputs": func(later, task *jobmodel.ScheduledJob) {
 			later.SerializeAfter = []string{task.Key()}
 			later.JobDef.FilePatterns = []string{".gen/**"}
 		},
-		"serialized after a task its dependents read": func(later, task *ScheduledJob) {
+		"serialized after a task its dependents read": func(later, task *jobmodel.ScheduledJob) {
 			later.SerializeAfter = []string{task.Key()}
 			definition := task.Extension.Tasks[task.Step.Task]
 			gen := definition.Declares.Outputs["gen"]
@@ -256,9 +257,9 @@ func TestResultOnlyRestoresTheFilesOfATaskALaterJobWaitsFor(t *testing.T) {
 
 			consumer, remote := resultOnlyConsumer(t, server, cache.ModeMinimal)
 			job := matrixJob()
-			later := declaredJob("test~check", "check", &extension.TaskDeclaration{})
+			later := declaredJob("test~check", "check", &extensionmodel.TaskDeclaration{})
 			wait(later, job)
-			planned := []*ScheduledJob{job, later}
+			planned := []*jobmodel.ScheduledJob{job, later}
 			remote.Negotiate(t.Context(), consumer.ws, planned, nil, nil, consumer.cache, cachekey.CacheBypass{})
 			if got := server.prefetchedResultOnly(); slices.Contains(got, store.RemoteTaskEntryKey(hash)) {
 				t.Fatalf("result-only prefetch keys = %v, want none for the task a later job reads", got)
@@ -266,7 +267,7 @@ func TestResultOnlyRestoresTheFilesOfATaskALaterJobWaitsFor(t *testing.T) {
 
 			placed := server.placedBlobs()
 			result := consumer.runDeclaredLookup(t, job, hash)
-			if result == nil || result.Reuse != ReuseRemoteCache {
+			if result == nil || result.Reuse != jobmodel.ReuseRemoteCache {
 				t.Fatalf("lookup = %+v, want a remote-cache hit", result)
 			}
 			if server.placedBlobs() == placed {
@@ -292,17 +293,17 @@ func TestAnOrderOnlyWaiterLeavesATaskResultOnly(t *testing.T) {
 
 	consumer, remote := resultOnlyConsumer(t, server, cache.ModeMinimal)
 	job := matrixJob()
-	later := declaredJob("build~infra", "infra", &extension.TaskDeclaration{})
+	later := declaredJob("build~infra", "infra", &extensionmodel.TaskDeclaration{})
 	later.JobDef.FilePatterns = []string{"infra/**"}
 	later.SerializeAfter = []string{job.Key()}
-	remote.Negotiate(t.Context(), consumer.ws, []*ScheduledJob{job, later}, nil, nil, consumer.cache, cachekey.CacheBypass{})
+	remote.Negotiate(t.Context(), consumer.ws, []*jobmodel.ScheduledJob{job, later}, nil, nil, consumer.cache, cachekey.CacheBypass{})
 	if got := server.prefetchedResultOnly(); !slices.Contains(got, store.RemoteTaskEntryKey(hash)) {
 		t.Fatalf("result-only prefetch keys = %v, want the task's key", got)
 	}
 
 	placed := server.placedBlobs()
 	result := consumer.runDeclaredLookup(t, job, hash)
-	if result == nil || result.Reuse != ReuseRemoteCache || result.Status != "success" {
+	if result == nil || result.Reuse != jobmodel.ReuseRemoteCache || result.Status != "success" {
 		t.Fatalf("lookup = %+v, want a successful remote-cache hit", result)
 	}
 	if got := server.placedBlobs() - placed; got != 0 {
@@ -341,8 +342,8 @@ func TestRunThatReadsTheFilesNeverServesAResultOnlyEntry(t *testing.T) {
 
 			consumer, remote := resultOnlyConsumer(t, server, cache.ModeMinimal)
 			job := matrixJob()
-			remote.Negotiate(t.Context(), consumer.ws, []*ScheduledJob{job}, nil, nil, consumer.cache, cachekey.CacheBypass{})
-			if result := consumer.runDeclaredLookup(t, job, hash); result == nil || result.Reuse != ReuseRemoteCache {
+			remote.Negotiate(t.Context(), consumer.ws, []*jobmodel.ScheduledJob{job}, nil, nil, consumer.cache, cachekey.CacheBypass{})
+			if result := consumer.runDeclaredLookup(t, job, hash); result == nil || result.Reuse != jobmodel.ReuseRemoteCache {
 				t.Fatalf("minimal run = %+v, want a remote-cache hit", result)
 			}
 			if consumer.cache.LookupResultOnlyTaskEntry(hash) == nil {
@@ -354,13 +355,13 @@ func TestRunThatReadsTheFilesNeverServesAResultOnlyEntry(t *testing.T) {
 
 			full := attachRemote(t, consumer, cache.ModeFull)
 			resultOnlyBefore := server.prefetchedResultOnly()
-			full.Negotiate(t.Context(), consumer.ws, []*ScheduledJob{job}, nil, nil, consumer.cache, cachekey.CacheBypass{})
+			full.Negotiate(t.Context(), consumer.ws, []*jobmodel.ScheduledJob{job}, nil, nil, consumer.cache, cachekey.CacheBypass{})
 			if got := server.prefetchedResultOnly(); !slices.Equal(got, resultOnlyBefore) {
 				t.Fatalf("a full run named result-only keys: %v", got)
 			}
 			result := consumer.runDeclaredLookup(t, job, hash)
 			if tc.breakRestore == nil {
-				if result == nil || result.Reuse != ReuseRemoteCache {
+				if result == nil || result.Reuse != jobmodel.ReuseRemoteCache {
 					t.Fatalf("full run = %+v, want a remote-cache hit restored with its files", result)
 				}
 				assertSameTree(t, "full run", want, declaredTree(t, consumer))
@@ -394,13 +395,13 @@ func TestAFailedFullRestoreNeverFallsBackToTheResultOnlyEntry(t *testing.T) {
 
 	consumer, remote := resultOnlyConsumer(t, server, cache.ModeMinimal)
 	job := matrixJob()
-	remote.Negotiate(t.Context(), consumer.ws, []*ScheduledJob{job}, nil, nil, consumer.cache, cachekey.CacheBypass{})
-	if result := consumer.runDeclaredLookup(t, job, hash); result == nil || result.Reuse != ReuseRemoteCache {
+	remote.Negotiate(t.Context(), consumer.ws, []*jobmodel.ScheduledJob{job}, nil, nil, consumer.cache, cachekey.CacheBypass{})
+	if result := consumer.runDeclaredLookup(t, job, hash); result == nil || result.Reuse != jobmodel.ReuseRemoteCache {
 		t.Fatalf("minimal run = %+v, want a remote-cache hit", result)
 	}
 	full := attachRemote(t, consumer, cache.ModeFull)
-	full.Negotiate(t.Context(), consumer.ws, []*ScheduledJob{job}, nil, nil, consumer.cache, cachekey.CacheBypass{})
-	if result := consumer.runDeclaredLookup(t, job, hash); result == nil || result.Reuse != ReuseRemoteCache {
+	full.Negotiate(t.Context(), consumer.ws, []*jobmodel.ScheduledJob{job}, nil, nil, consumer.cache, cachekey.CacheBypass{})
+	if result := consumer.runDeclaredLookup(t, job, hash); result == nil || result.Reuse != jobmodel.ReuseRemoteCache {
 		t.Fatalf("full run = %+v, want a remote-cache hit restored with its files", result)
 	}
 	entry, err := consumer.cache.LookupTaskEntry(hash)
@@ -428,8 +429,8 @@ func TestAFailedFullRestoreNeverFallsBackToTheResultOnlyEntry(t *testing.T) {
 	// A publish task always executes, so the rerun starts the provider and
 	// learns its echo even though the matrix task is a local hit.
 	rerun := attachRemote(t, consumer, cache.ModeMinimal)
-	publisher := declaredJob("publish~ship", "ship", &extension.TaskDeclaration{})
-	rerun.Negotiate(t.Context(), consumer.ws, []*ScheduledJob{job, publisher}, nil, nil, consumer.cache, cachekey.CacheBypass{})
+	publisher := declaredJob("publish~ship", "ship", &extensionmodel.TaskDeclaration{})
+	rerun.Negotiate(t.Context(), consumer.ws, []*jobmodel.ScheduledJob{job, publisher}, nil, nil, consumer.cache, cachekey.CacheBypass{})
 	if rerun.TaskFilesNeeded(job) {
 		t.Fatal("the rerun needs the files, so it cannot tell the two lookup orders apart")
 	}
@@ -455,9 +456,9 @@ func TestProviderWithoutTheEchoKeepsTheFullRestore(t *testing.T) {
 
 	consumer, remote := resultOnlyConsumer(t, server, cache.ModeMinimal)
 	job := matrixJob()
-	remote.Negotiate(t.Context(), consumer.ws, []*ScheduledJob{job}, nil, nil, consumer.cache, cachekey.CacheBypass{})
+	remote.Negotiate(t.Context(), consumer.ws, []*jobmodel.ScheduledJob{job}, nil, nil, consumer.cache, cachekey.CacheBypass{})
 	result := consumer.runDeclaredLookup(t, job, hash)
-	if result == nil || result.Reuse != ReuseRemoteCache {
+	if result == nil || result.Reuse != jobmodel.ReuseRemoteCache {
 		t.Fatalf("lookup = %+v, want a remote-cache hit", result)
 	}
 	assertSameTree(t, "no echo", want, declaredTree(t, consumer))
@@ -482,10 +483,10 @@ func TestProviderWithoutTheEchoKeepsTheFullRestore(t *testing.T) {
 // project: build writes out.txt into the project, and check, which depends on
 // build, fails unless out.txt holds what build wrote.
 type resultOnlyRun struct {
-	ws      *workspace.Workspace
+	ws      *workspacemodel.Workspace
 	root    string
-	project *workspace.Project
-	ext     *extension.ExtensionDescription
+	project *workspacemodel.Project
+	ext     *extensionmodel.ExtensionDescription
 	build   string
 	check   string
 }
@@ -498,7 +499,7 @@ func newResultOnlyRun(t *testing.T, server *fakeCacheServer) *resultOnlyRun {
 	useSharedFakeProvider(t, server)
 
 	root := t.TempDir()
-	project := &workspace.Project{ID: "/app", Name: "app", Path: "app"}
+	project := &workspacemodel.Project{ID: "/app", Name: "app", Path: "app"}
 	if err := os.MkdirAll(filepath.Join(root, "app"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -508,15 +509,15 @@ func newResultOnlyRun(t *testing.T, server *fakeCacheServer) *resultOnlyRun {
 	writeExecutable(t, build, "#!/bin/sh\nprintf 'built\\n' > out.txt\n"+result)
 	check := filepath.Join(root, "check.sh")
 	writeExecutable(t, check, "#!/bin/sh\n[ \"$(cat out.txt 2>/dev/null)\" = built ] || exit 1\n"+result)
-	ext := &extension.ExtensionDescription{
+	ext := &extensionmodel.ExtensionDescription{
 		Name:    "@putnami/test",
 		Version: "1.0.0",
 		Path:    filepath.Join(root, "extension"),
-		Tasks: map[string]extension.TaskDefinition{
-			"build-run": {Declares: &extension.TaskDeclaration{Outputs: map[string]extension.DeclaredOutput{
-				"out": fileDeclaration(extension.OutputRootProject, "out.txt", false),
+		Tasks: map[string]extensionmodel.TaskDefinition{
+			"build-run": {Declares: &extensionmodel.TaskDeclaration{Outputs: map[string]extensionmodel.DeclaredOutput{
+				"out": fileDeclaration(extensionmodel.OutputRootProject, "out.txt", false),
 			}}},
-			"check-run": {Declares: &extension.TaskDeclaration{}},
+			"check-run": {Declares: &extensionmodel.TaskDeclaration{}},
 		},
 	}
 	return &resultOnlyRun{
@@ -530,12 +531,12 @@ func newResultOnlyRun(t *testing.T, server *fakeCacheServer) *resultOnlyRun {
 }
 
 // jobs returns a fresh plan: build, and check when withCheck is set.
-func (f *resultOnlyRun) jobs(withCheck bool) []*ScheduledJob {
-	build := &ScheduledJob{
+func (f *resultOnlyRun) jobs(withCheck bool) []*jobmodel.ScheduledJob {
+	build := &jobmodel.ScheduledJob{
 		Project:   f.project,
 		Extension: f.ext,
-		Step:      &extension.PipelineStep{ID: "run", Task: "build-run"},
-		JobDef: &extension.JobDefinition{
+		Step:      &extensionmodel.PipelineStep{ID: "run", Task: "build-run"},
+		JobDef: &extensionmodel.JobDefinition{
 			ExtensionName: "@putnami/test",
 			Name:          "build",
 			CommandName:   "build",
@@ -547,13 +548,13 @@ func (f *resultOnlyRun) jobs(withCheck bool) []*ScheduledJob {
 		},
 	}
 	if !withCheck {
-		return []*ScheduledJob{build}
+		return []*jobmodel.ScheduledJob{build}
 	}
-	check := &ScheduledJob{
+	check := &jobmodel.ScheduledJob{
 		Project:   f.project,
 		Extension: f.ext,
-		Step:      &extension.PipelineStep{ID: "run", Task: "check-run"},
-		JobDef: &extension.JobDefinition{
+		Step:      &extensionmodel.PipelineStep{ID: "run", Task: "check-run"},
+		JobDef: &extensionmodel.JobDefinition{
 			ExtensionName:   "@putnami/test",
 			Name:            "check",
 			CommandName:     "check",
@@ -562,21 +563,21 @@ func (f *resultOnlyRun) jobs(withCheck bool) []*ScheduledJob {
 			Cache:           true,
 			FilePatterns:    []string{"src.txt"},
 			TimeoutMs:       unboundedJobTimeoutMs,
-			TaskCachePolicy: &extension.TaskCachePolicy{Deterministic: true, NoOutput: true},
+			TaskCachePolicy: &extensionmodel.TaskCachePolicy{Deterministic: true, NoOutput: true},
 		},
 		DependsOn: []string{build.Key()},
 	}
-	return []*ScheduledJob{build, check}
+	return []*jobmodel.ScheduledJob{build, check}
 }
 
 // run runs planned in mode against the store at storeDir, through a new
 // provider session and the object-cache fixture's scheduler runner.
-func (f *resultOnlyRun) run(t *testing.T, mode cache.Mode, storeDir string, planned []*ScheduledJob) (*SchedulerResult, *store.CacheManager) {
+func (f *resultOnlyRun) run(t *testing.T, mode cache.Mode, storeDir string, planned []*jobmodel.ScheduledJob) (*SchedulerResult, *store.CacheManager) {
 	t.Helper()
 	t.Setenv(fakeProviderModeEnv, string(mode))
 	cm := store.NewCacheManager(store.NewLocalStore(storeDir))
 	remote, notice := remotecache.LoadRemoteCache(context.Background(), f.ws.Root,
-		[]*extension.ExtensionDescription{fakeProviderExtension(t, nil)}, nil, store.CacheTrustAny, fakeProviderLaunch)
+		[]*extensionmodel.ExtensionDescription{fakeProviderExtension(t, nil)}, nil, store.CacheTrustAny, fakeProviderLaunch)
 	if remote == nil || !remote.IsProviderBacked() {
 		t.Fatalf("expected a provider-backed remote cache, got %+v (notice %q)", remote, notice)
 	}
@@ -649,7 +650,7 @@ func TestMinimalRunServesEveryHitWithoutItsFiles(t *testing.T) {
 	if !minimal.Success {
 		t.Fatalf("minimal run failed: %s", runOutcome(minimal))
 	}
-	if got := minimal.Results[planned[0].Key()]; got == nil || got.Reuse != ReuseRemoteCache {
+	if got := minimal.Results[planned[0].Key()]; got == nil || got.Reuse != jobmodel.ReuseRemoteCache {
 		t.Fatalf("build = %+v, want a remote-cache hit", got)
 	}
 	if got := server.placedBlobs() - placed; got != 0 {
@@ -672,10 +673,10 @@ func TestMinimalRunServesEveryHitWithoutItsFiles(t *testing.T) {
 	if !reader.Success {
 		t.Fatalf("a run whose executing job reads a hit's files failed: %s", runOutcome(reader))
 	}
-	if got := reader.Results[planned[0].Key()]; got == nil || got.Reuse != ReuseRemoteCache {
+	if got := reader.Results[planned[0].Key()]; got == nil || got.Reuse != jobmodel.ReuseRemoteCache {
 		t.Fatalf("build = %+v, want a remote-cache hit restored with its files", got)
 	}
-	if got := reader.Results[planned[1].Key()]; got == nil || got.Reuse != ReuseNone {
+	if got := reader.Results[planned[1].Key()]; got == nil || got.Reuse != jobmodel.ReuseNone {
 		t.Fatalf("check = %+v, want an execution", got)
 	}
 	if server.placedBlobs() == placed {
@@ -694,16 +695,16 @@ func TestMinimalRunServesEveryHitWithoutItsFiles(t *testing.T) {
 // on the status-only path: recorded edits must reach the worktree, so the
 // result cannot serve without them.
 func TestStatusOnlyHitRefusesASourceMutatingResult(t *testing.T) {
-	sources := extension.ResourceRef{ID: sourcesResourceID, Scope: extension.ResourceScopeProject}
-	job := declaredJob("lint~fix", "fix", &extension.TaskDeclaration{MutatesSources: true}, sources)
+	sources := extensionmodel.ResourceRef{ID: sourcesResourceID, Scope: extensionmodel.ResourceScopeProject}
+	job := declaredJob("lint~fix", "fix", &extensionmodel.TaskDeclaration{MutatesSources: true}, sources)
 	f := newCaptureFixture(t, job)
 	var mu sync.Mutex
 	hashes := map[string]string{}
 	mutated := &store.ResultOnlyTaskEntry{
 		Key:    captureHashA,
-		Result: cachekey.EntryResultFromJobResult(&JobResult{Status: "success", SourceMutated: true}),
+		Result: cachekey.EntryResultFromJobResult(&jobmodel.JobResult{Status: "success", SourceMutated: true}),
 	}
-	if result := f.sched.serveStatusOnlyHit(job, captureHashA, mutated, ReuseRemoteCache, &mu, hashes); result != nil {
+	if result := f.sched.serveStatusOnlyHit(job, captureHashA, mutated, jobmodel.ReuseRemoteCache, &mu, hashes); result != nil {
 		t.Fatalf("a source-mutating result served as a status-only hit: %+v", result)
 	}
 	if _, ok := hashes[job.Key()]; ok {
@@ -711,8 +712,8 @@ func TestStatusOnlyHitRefusesASourceMutatingResult(t *testing.T) {
 	}
 
 	clean := &store.ResultOnlyTaskEntry{Key: captureHashA, Result: &store.EntryResult{Status: "success"}}
-	result := f.sched.serveStatusOnlyHit(job, captureHashA, clean, ReuseRemoteCache, &mu, hashes)
-	if result == nil || result.Reuse != ReuseRemoteCache || hashes[job.Key()] != captureHashA {
+	result := f.sched.serveStatusOnlyHit(job, captureHashA, clean, jobmodel.ReuseRemoteCache, &mu, hashes)
+	if result == nil || result.Reuse != jobmodel.ReuseRemoteCache || hashes[job.Key()] != captureHashA {
 		t.Fatalf("a clean result = %+v (hashes %v), want a remote-cache hit keyed for dependents", result, hashes)
 	}
 }

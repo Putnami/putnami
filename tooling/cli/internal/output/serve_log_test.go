@@ -8,26 +8,25 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 	"go.putnami.dev/tooling/cli/internal/workspace_state"
 )
 
 const serveLogReadyLine = `{"v":2,"type":"ready","target":"server","name":"api","endpoints":[{"scheme":"http","host":"127.0.0.1","port":43120}],"durationMs":420}`
 
-func serveLogTestJob() *scheduler.ScheduledJob {
-	return &scheduler.ScheduledJob{
-		Project:   &workspace.Project{ID: "/api", Name: "api", Path: "api"},
-		Extension: &extension.ExtensionDescription{Name: "@putnami/go", Path: "/ext"},
-		JobDef:    &extension.JobDefinition{Name: "serve~serve", ExtensionName: "@putnami/go"},
+func serveLogTestJob() *jobmodel.ScheduledJob {
+	return &jobmodel.ScheduledJob{
+		Project:   &workspacemodel.Project{ID: "/api", Name: "api", Path: "api"},
+		Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/go", Path: "/ext"},
+		JobDef:    &extensionmodel.JobDefinition{Name: "serve~serve", ExtensionName: "@putnami/go"},
 	}
 }
 
-func serveLogEvent(t *testing.T, line string) scheduler.RawJobEvent {
+func serveLogEvent(t *testing.T, line string) jobmodel.RawJobEvent {
 	t.Helper()
 	event, ok := jobmodel.ParseRawEvent(line)
 	if !ok {
@@ -39,7 +38,7 @@ func serveLogEvent(t *testing.T, line string) scheduler.RawJobEvent {
 // serveLogRun renders one serve step that logs logs lines and then claims
 // readiness, through renderer recorded into a session, and returns the live
 // stream and the session artifact.
-func serveLogRun(t *testing.T, renderer scheduler.Renderer, live *bytes.Buffer, logs int) ([]byte, []byte) {
+func serveLogRun(t *testing.T, renderer jobmodel.Renderer, live *bytes.Buffer, logs int) ([]byte, []byte) {
 	t.Helper()
 	lines := make([]string, 0, logs+1)
 	for i := 0; i < logs; i++ {
@@ -51,7 +50,7 @@ func serveLogRun(t *testing.T, renderer scheduler.Renderer, live *bytes.Buffer, 
 
 // serveLogRunLines is serveLogRun with the step's lines before its ready
 // claim.
-func serveLogRunLines(t *testing.T, renderer scheduler.Renderer, live *bytes.Buffer, lines []string) ([]byte, []byte) {
+func serveLogRunLines(t *testing.T, renderer jobmodel.Renderer, live *bytes.Buffer, lines []string) ([]byte, []byte) {
 	t.Helper()
 	session, err := workspace_state.NewSession(t.TempDir())
 	if err != nil {
@@ -59,15 +58,15 @@ func serveLogRunLines(t *testing.T, renderer scheduler.Renderer, live *bytes.Buf
 	}
 	renderer = WithSessionRecording(renderer, session, false)
 	job := serveLogTestJob()
-	result := &scheduler.JobResult{Status: string(scheduler.TaskStatusSuccess)}
-	renderer.Start([]*scheduler.ScheduledJob{job})
+	result := &jobmodel.JobResult{Status: string(jobmodel.TaskStatusSuccess)}
+	renderer.Start([]*jobmodel.ScheduledJob{job})
 	renderer.JobStart(job)
 	for _, line := range lines {
 		renderer.JobEvent(job, serveLogEvent(t, line))
 	}
 	renderer.JobEvent(job, serveLogEvent(t, serveLogReadyLine))
 	renderer.JobComplete(job, result)
-	renderer.Finish(map[string]*scheduler.JobResult{job.Key(): result}, scheduler.SessionOutcome{})
+	renderer.Finish(map[string]*jobmodel.JobResult{job.Key(): result}, jobmodel.SessionOutcome{})
 	session.Close()
 	artifact, err := os.ReadFile(filepath.Join(session.Dir(), protocolcli.MachineOutputArtifactPath))
 	if err != nil {
@@ -138,15 +137,15 @@ func TestServeLogCarriesTheTasksAlone(t *testing.T) {
 	var live, serveLog bytes.Buffer
 	renderer := NewRenderer(Config{Output: "jsonl", Command: "serve", Out: &live, NoColor: true, ServeMode: true, ServeLog: &serveLog})
 	job := serveLogTestJob()
-	result := &scheduler.JobResult{
-		Status: string(scheduler.TaskStatusFailed),
+	result := &jobmodel.JobResult{
+		Status: string(jobmodel.TaskStatusFailed),
 		Error:  &jobmodel.JobError{Message: "api cannot start"},
 	}
-	renderer.Start([]*scheduler.ScheduledJob{job})
+	renderer.Start([]*jobmodel.ScheduledJob{job})
 	renderer.JobStart(job)
 	renderer.JobEvent(job, serveLogEvent(t, `{"v":2,"type":"log","level":"info","message":"api starting"}`))
 	renderer.JobComplete(job, result)
-	renderer.Finish(map[string]*scheduler.JobResult{job.Key(): result}, scheduler.SessionOutcome{Aborted: true, AbortedBy: jobmodel.SourceSignal})
+	renderer.Finish(map[string]*jobmodel.JobResult{job.Key(): result}, jobmodel.SessionOutcome{Aborted: true, AbortedBy: jobmodel.SourceSignal})
 
 	lines := strings.Split(strings.TrimSuffix(serveLog.String(), "\n"), "\n")
 	if len(lines) != 3 {

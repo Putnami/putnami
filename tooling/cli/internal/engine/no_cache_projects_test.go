@@ -3,9 +3,9 @@ package engine
 import (
 	"testing"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/protocol/features/spectest"
 	workspacepb "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // The selection stage owns --no-cache-projects: it is where the workspace, the
@@ -16,10 +16,10 @@ import (
 // default-excluded target stays nameable as a cache bypass: the flag states
 // cache policy, not the run's scope, and @putnami/clientgen's provider check
 // depends on exactly that (its providers carry the disabled `e2e` tag).
-func noCacheProjectsFixture(t *testing.T) (*workspace.Workspace, *Request) {
+func noCacheProjectsFixture(t *testing.T) (*workspacemodel.Workspace, *Request) {
 	t.Helper()
 	config := &workspacepb.Config{Disable: &workspacepb.DisableConfig{Tags: []string{"e2e"}}}
-	ws := workspace.NewWorkspace(t.TempDir(), config, []*workspace.Project{
+	ws := workspacemodel.NewWorkspace(t.TempDir(), config, []*workspacemodel.Project{
 		{ID: "/app", Name: "@scope/app", Path: "app"},
 		{ID: "/lib", Name: "@scope/lib", Path: "lib"},
 		{ID: "/samples/items", Name: "@example/items", Path: "samples/items", Tags: []string{"e2e"}},

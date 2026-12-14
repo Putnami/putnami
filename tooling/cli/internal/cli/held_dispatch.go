@@ -4,10 +4,10 @@ import (
 	"path/filepath"
 	"slices"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	extensionproto "go.putnami.dev/protocol/extension"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/engine"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/fileindex"
 	"go.putnami.dev/tooling/cli/internal/machineproc"
 )
@@ -34,7 +34,7 @@ type heldDispatch struct {
 	args       []string
 	index      *fileindex.Index
 	cfg        *wsproto.Config
-	extensions []*extension.ExtensionDescription
+	extensions []*extensionmodel.ExtensionDescription
 	groups     map[string]bool
 	// manifests witnesses each directory discovery probed for an extension,
 	// and the manifest and putnami.json there, present or absent, each taken
@@ -111,7 +111,7 @@ func (h *heldDispatch) movedManifest() string {
 // probes, the witnesses extension.WitnessProbes took while discovery ran; nil
 // when an extension it loaded has no witness of its manifest there, which a
 // stat taken now, after the read, cannot stand for.
-func loadedDispatch(wsRoot string, args []string, index *fileindex.Index, cfg *wsproto.Config, extensions []*extension.ExtensionDescription, groups map[string]bool, probes map[string]string) *heldDispatch {
+func loadedDispatch(wsRoot string, args []string, index *fileindex.Index, cfg *wsproto.Config, extensions []*extensionmodel.ExtensionDescription, groups map[string]bool, probes map[string]string) *heldDispatch {
 	for _, ext := range extensions {
 		if ext == nil || ext.Path == "" {
 			continue

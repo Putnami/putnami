@@ -3,11 +3,11 @@ package cachekey
 import (
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extensionproto "go.putnami.dev/protocol/extension"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // TestClosureInputsDigest_IsIndependentOfTheCheckoutDirectory pins that a
@@ -17,18 +17,18 @@ import (
 // exactly why this digest does not use it.)
 func TestClosureInputsDigest_IsIndependentOfTheCheckoutDirectory(t *testing.T) {
 	t.Parallel()
-	build := func(root string) (*workspace.Workspace, *jobmodel.ScheduledJob) {
+	build := func(root string) (*workspacemodel.Workspace, *jobmodel.ScheduledJob) {
 		writeProjectFile(t, root, "lib", "infra/requirements.json", `{"protocolVersion":2}`)
 		writeProjectFile(t, root, "app", "go.mod", "module example.com/app\n")
-		lib := &workspace.Project{ID: "/lib", Name: "lib", Path: "lib"}
-		app := &workspace.Project{ID: "/app", Name: "app", Path: "app", Dependencies: []string{"lib"}}
-		ws := workspace.NewWorkspace(root, nil, []*workspace.Project{lib, app})
-		ws.Graph = workspace.BuildGraph(ws.Projects)
+		lib := &workspacemodel.Project{ID: "/lib", Name: "lib", Path: "lib"}
+		app := &workspacemodel.Project{ID: "/app", Name: "app", Path: "app", Dependencies: []string{"lib"}}
+		ws := workspacemodel.NewWorkspace(root, nil, []*workspacemodel.Project{lib, app})
+		ws.Graph = workspacemodel.BuildGraph(ws.Projects)
 		job := &jobmodel.ScheduledJob{
 			Project: app,
-			JobDef: &extension.JobDefinition{
+			JobDef: &extensionmodel.JobDefinition{
 				Name: "test~setup",
-				TaskCachePolicy: &extension.TaskCachePolicy{
+				TaskCachePolicy: &extensionmodel.TaskCachePolicy{
 					Key: &extensionproto.TaskCacheKey{ClosureFiles: []string{"infra/requirements.json"}},
 				},
 			},
@@ -51,7 +51,7 @@ func TestClosureInputsDigest_IsIndependentOfTheCheckoutDirectory(t *testing.T) {
 	}
 
 	// A task that declares no closure input pays nothing and folds nothing.
-	bare := &jobmodel.ScheduledJob{Project: leftJob.Project, JobDef: &extension.JobDefinition{Name: "test~run"}}
+	bare := &jobmodel.ScheduledJob{Project: leftJob.Project, JobDef: &extensionmodel.JobDefinition{Name: "test~run"}}
 	if got, err := closureInputsDigest(leftWS, bare, store.NewCacheManager(store.NewLocalStore(t.TempDir())), nil); err != nil || got != "" {
 		t.Errorf("undeclared closure digest = %q, want empty", got)
 	}

@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"os"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/sdk/extension/gitread"
 	internalextension "go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/git"
@@ -21,7 +23,7 @@ import (
 // It also returns the tree state it captured, nil outside git, so the launch's
 // other readers of the tree, such as its host RPC channel, read the same
 // snapshot instead of asking git again.
-func BuildVersionInfo(ws *workspace.Workspace) (cachekey.RunVersions, *git.VersionInfo, error) {
+func BuildVersionInfo(ws *workspacemodel.Workspace) (cachekey.RunVersions, *git.VersionInfo, error) {
 	snapshot, err := captureVersionSnapshot(ws.Root)
 	if err != nil {
 		return nil, nil, err
@@ -74,7 +76,7 @@ func requireRepository(req *Request) (*internalextension.DiscoveryResult, error)
 		return nil, nil
 	}
 	discovered := discoverDeclaredExtensions(req)
-	var extensions []*internalextension.ExtensionDescription
+	var extensions []*extensionmodel.ExtensionDescription
 	if discovered != nil {
 		extensions = discovered.Extensions
 	}
@@ -145,7 +147,7 @@ func discoverDeclaredExtensions(req *Request) *internalextension.DiscoveryResult
 // A tree state this run captured is git answering inside the workspace root,
 // so the manager starts out knowing Git manages the root: no execution key and
 // no version stamp of the run asks Git again.
-func newRunCacheManager(req *Request, ws *workspace.Workspace) *store.CacheManager {
+func newRunCacheManager(req *Request, ws *workspacemodel.Workspace) *store.CacheManager {
 	var storeRootOverride string
 	if req.CacheVerification != nil {
 		storeRootOverride = req.CacheVerification.StoreRoot
@@ -166,7 +168,7 @@ func newRunCacheManager(req *Request, ws *workspace.Workspace) *store.CacheManag
 // workspace's Git history traversal. Engine.Run clears this memo on each run.
 // A nil snapshot still resolves any lines git can answer with their own tree
 // fields, as for callers outside the engine lifecycle.
-func (req *Request) runVersions(ws *workspace.Workspace) cachekey.RunVersions {
+func (req *Request) runVersions(ws *workspacemodel.Workspace) cachekey.RunVersions {
 	if req.versions == nil {
 		req.versions, req.versionsErr = scheduler.BuildRunVersions(ws, req.VersionSnapshot)
 		if req.Global.Debug {

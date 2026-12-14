@@ -9,13 +9,14 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	cache "go.putnami.dev/protocol/cache"
 	"go.putnami.dev/protocol/cache/objectcachetest"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/jobs/remotecache"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // The object cache is the one provider surface a JOB process talks to rather
@@ -97,8 +98,8 @@ func runObjectCacheClientJob(out string) {
 // objectCacheFixture is a workspace with one job that runs the object-cache
 // client, wired to a provider whose fake serves the socket.
 type objectCacheFixture struct {
-	ws      *workspace.Workspace
-	planned []*ScheduledJob
+	ws      *workspacemodel.Workspace
+	planned []*jobmodel.ScheduledJob
 	cache   *store.CacheManager
 	remote  *remotecache.RemoteCache
 	out     string
@@ -116,7 +117,7 @@ func newObjectCacheFixture(t *testing.T, providerEnv map[string]string, cacheabl
 	useInProcessFakeProvider(t)
 
 	root := t.TempDir()
-	project := &workspace.Project{ID: "/app", Name: "app", Path: "app"}
+	project := &workspacemodel.Project{ID: "/app", Name: "app", Path: "app"}
 	if err := os.MkdirAll(filepath.Join(root, "app"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -134,11 +135,11 @@ func newObjectCacheFixture(t *testing.T, providerEnv map[string]string, cacheabl
 			"printf '%s\\n' '{\"v\":2,\"type\":\"result\",\"data\":{\"status\":\"success\"}}'\n")
 		jobEnv = nil
 	}
-	ext := &extension.ExtensionDescription{Name: "@putnami/test", Version: "1.0.0", Path: filepath.Join(root, "extension")}
-	job := &ScheduledJob{
+	ext := &extensionmodel.ExtensionDescription{Name: "@putnami/test", Version: "1.0.0", Path: filepath.Join(root, "extension")}
+	job := &jobmodel.ScheduledJob{
 		Project:   project,
 		Extension: ext,
-		JobDef: &extension.JobDefinition{
+		JobDef: &extensionmodel.JobDefinition{
 			ExtensionName: "@putnami/test",
 			Name:          "build",
 			CommandName:   "build",
@@ -154,17 +155,17 @@ func newObjectCacheFixture(t *testing.T, providerEnv map[string]string, cacheabl
 		// Only a task-owned DECLARATION makes a job cacheable (CanUseCache), and
 		// a status-only declaration is the smallest one: this job produces no
 		// output, it is here to be a cache HIT on the second run.
-		ext.Tasks = map[string]extension.TaskDefinition{
-			"build-run": {Declares: &extension.TaskDeclaration{}},
+		ext.Tasks = map[string]extensionmodel.TaskDefinition{
+			"build-run": {Declares: &extensionmodel.TaskDeclaration{}},
 		}
-		job.Step = &extension.PipelineStep{ID: "run", Task: "build-run"}
-		job.JobDef.TaskCachePolicy = &extension.TaskCachePolicy{Deterministic: true, NoOutput: true}
+		job.Step = &extensionmodel.PipelineStep{ID: "run", Task: "build-run"}
+		job.JobDef.TaskCachePolicy = &extensionmodel.TaskCachePolicy{Deterministic: true, NoOutput: true}
 	}
 
 	localStore := store.NewLocalStore(filepath.Join(root, "store"))
 	cm := store.NewCacheManager(localStore)
 
-	f := &objectCacheFixture{ws: ws, planned: []*ScheduledJob{job}, cache: cm, out: out}
+	f := &objectCacheFixture{ws: ws, planned: []*jobmodel.ScheduledJob{job}, cache: cm, out: out}
 	f.remote = f.loadRemote(t, providerEnv)
 	return f
 }
@@ -179,7 +180,7 @@ func (f *objectCacheFixture) loadRemote(t *testing.T, providerEnv map[string]str
 		provider[k] = v
 	}
 	remote, notice := remotecache.LoadRemoteCache(context.Background(), f.ws.Root,
-		[]*extension.ExtensionDescription{fakeProviderExtension(t, provider)}, nil, store.CacheTrustAny, fakeProviderLaunch)
+		[]*extensionmodel.ExtensionDescription{fakeProviderExtension(t, provider)}, nil, store.CacheTrustAny, fakeProviderLaunch)
 	if remote == nil || !remote.IsProviderBacked() {
 		t.Fatalf("expected a provider-backed remote cache, got %+v (notice %q)", remote, notice)
 	}

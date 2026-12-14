@@ -7,6 +7,7 @@ import (
 	"slices"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	diag "go.putnami.dev/protocol/diagnostic"
 	proto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
@@ -69,7 +70,7 @@ func TestTheFirstPartyBatchableTasksKeepTheirTallyAndPhase(t *testing.T) {
 		want := firstPartyBatchPolicies[rel]
 		t.Run(filepath.ToSlash(rel), func(t *testing.T) {
 			t.Parallel()
-			data, err := os.ReadFile(filepath.Join(repoRoot, rel, ManifestFilename))
+			data, err := os.ReadFile(filepath.Join(repoRoot, rel, extensionmodel.ManifestFilename))
 			if err != nil {
 				t.Fatal(err)
 			}

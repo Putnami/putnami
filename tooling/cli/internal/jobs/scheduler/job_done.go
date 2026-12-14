@@ -1,9 +1,13 @@
 package scheduler
 
+import (
+	jobmodel "go.putnami.dev/cli/model/jobs"
+)
+
 // jobDone pairs a completed job with its result.
 type jobDone struct {
-	job    *ScheduledJob
-	result *JobResult
+	job    *jobmodel.ScheduledJob
+	result *jobmodel.JobResult
 	// deferred marks a consumer that missed the cache before its lazy
 	// producer finished: it has no result yet, and the coordinator queues it
 	// again once the producer did (invocation_lazy.go).
@@ -14,7 +18,7 @@ type jobDone struct {
 // execution path; multiple jobs are an opportunistic same-key batch formed
 // only from work that was already ready.
 type jobGroup struct {
-	jobs        []*ScheduledJob
+	jobs        []*jobmodel.ScheduledJob
 	reservation resourceReservation
 }
 

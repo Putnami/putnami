@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/protocol/features/spectest"
 )
 
@@ -44,23 +45,23 @@ func TestImpactedSelection_UnownedRootFilesExplanation(t *testing.T) {
 // list below follows.
 func traceFixtureSelection() ImpactedSelection {
 	ids := []string{"/tooling/extension-sdk", "/tooling/cli", "/go/extension", "/typescript/extension", "/apps/web"}
-	projects := make([]*Project, 0, len(ids))
+	projects := make([]*workspacemodel.Project, 0, len(ids))
 	for _, id := range ids {
-		projects = append(projects, &Project{ID: id})
+		projects = append(projects, &workspacemodel.Project{ID: id})
 	}
 	return ImpactedSelection{
 		Projects:     projects,
 		ChangedFiles: []string{"tooling/extension-sdk/sdk.go", ".github/CODEOWNERS", ".agents/skills/fix/SKILL.md"},
-		Trace: ImpactTrace{
-			Seeds: map[string][]ImpactSeed{
-				"/tooling/cli":           {{File: ".agents/skills/fix/SKILL.md", Kind: ImpactSeedDeclaredInput, Via: "../../.agents/skills/** !**/*.snap"}},
-				"/tooling/extension-sdk": {{File: "tooling/extension-sdk/sdk.go", Kind: ImpactSeedPathOwner, Via: "tooling/extension-sdk"}},
+		Trace: workspacemodel.ImpactTrace{
+			Seeds: map[string][]workspacemodel.ImpactSeed{
+				"/tooling/cli":           {{File: ".agents/skills/fix/SKILL.md", Kind: workspacemodel.ImpactSeedDeclaredInput, Via: "../../.agents/skills/** !**/*.snap"}},
+				"/tooling/extension-sdk": {{File: "tooling/extension-sdk/sdk.go", Kind: workspacemodel.ImpactSeedPathOwner, Via: "tooling/extension-sdk"}},
 			},
-			Edges: map[string]ImpactEdge{
-				"/go/extension":         {From: "/tooling/extension-sdk", Kind: ImpactEdgeDependency},
-				"/typescript/extension": {From: "/tooling/extension-sdk", Kind: ImpactEdgeDependency},
-				"/apps/web": {From: "/go/extension", Kind: ImpactEdgeExtensionConsumer,
-					Via: "tooling/extension-sdk/sdk.go", Cause: ImpactCauseRuntimeInput},
+			Edges: map[string]workspacemodel.ImpactEdge{
+				"/go/extension":         {From: "/tooling/extension-sdk", Kind: workspacemodel.ImpactEdgeDependency},
+				"/typescript/extension": {From: "/tooling/extension-sdk", Kind: workspacemodel.ImpactEdgeDependency},
+				"/apps/web": {From: "/go/extension", Kind: workspacemodel.ImpactEdgeExtensionConsumer,
+					Via: "tooling/extension-sdk/sdk.go", Cause: workspacemodel.ImpactCauseRuntimeInput},
 			},
 			Scopes: map[string][]string{"/apps/web": {"/go/extension", "/typescript/extension"}},
 		},
@@ -98,17 +99,17 @@ func TestImpactedSelection_TraceExplanation_RendersHeaderSeedsThenEdges(t *testi
 }
 
 func TestImpactedSelection_TraceExplanation_CapsSeedsAndEdges(t *testing.T) {
-	s := ImpactedSelection{Trace: ImpactTrace{Seeds: map[string][]ImpactSeed{}, Edges: map[string]ImpactEdge{}}}
+	s := ImpactedSelection{Trace: workspacemodel.ImpactTrace{Seeds: map[string][]workspacemodel.ImpactSeed{}, Edges: map[string]workspacemodel.ImpactEdge{}}}
 	for i := 0; i < 7; i++ {
 		id := fmt.Sprintf("/seed%d", i)
-		s.Projects = append(s.Projects, &Project{ID: id})
+		s.Projects = append(s.Projects, &workspacemodel.Project{ID: id})
 		s.ChangedFiles = append(s.ChangedFiles, fmt.Sprintf("seed%d/file.go", i))
-		s.Trace.Seeds[id] = []ImpactSeed{{File: fmt.Sprintf("seed%d/file.go", i), Kind: ImpactSeedPathOwner, Via: fmt.Sprintf("seed%d", i)}}
+		s.Trace.Seeds[id] = []workspacemodel.ImpactSeed{{File: fmt.Sprintf("seed%d/file.go", i), Kind: workspacemodel.ImpactSeedPathOwner, Via: fmt.Sprintf("seed%d", i)}}
 	}
 	for i := 0; i < 13; i++ {
 		id := fmt.Sprintf("/edge%d", i)
-		s.Projects = append(s.Projects, &Project{ID: id})
-		s.Trace.Edges[id] = ImpactEdge{From: "/seed0", Kind: ImpactEdgeDependency}
+		s.Projects = append(s.Projects, &workspacemodel.Project{ID: id})
+		s.Trace.Edges[id] = workspacemodel.ImpactEdge{From: "/seed0", Kind: workspacemodel.ImpactEdgeDependency}
 	}
 
 	got := s.TraceExplanation()
@@ -140,15 +141,15 @@ func TestImpactedSelection_TraceExplanation_CapsSeedsAndEdges(t *testing.T) {
 func TestImpactedSelection_AConsumerEdgeNamesWhatItCarries(t *testing.T) {
 	spectest.Proves(t, "cli/workspace-discovery-selection", "impacted-closure", "the-trace-names-the-runtime-input")
 	s := ImpactedSelection{
-		Projects:     []*Project{{ID: "/go/extension"}, {ID: "/apps/web"}, {ID: "/apps/svc"}},
+		Projects:     []*workspacemodel.Project{{ID: "/go/extension"}, {ID: "/apps/web"}, {ID: "/apps/svc"}},
 		ChangedFiles: []string{"go/extension/putnami.extension.json"},
-		Trace: ImpactTrace{
-			Seeds: map[string][]ImpactSeed{"/go/extension": {{File: "go/extension/putnami.extension.json", Kind: ImpactSeedPathOwner, Via: "go/extension"}}},
-			Edges: map[string]ImpactEdge{
-				"/apps/web": {From: "/go/extension", Kind: ImpactEdgeExtensionConsumer,
-					Via: "tooling/extension-sdk/registrycred/install.go", Cause: ImpactCauseRuntimeInput},
-				"/apps/svc": {From: "/go/extension", Kind: ImpactEdgeExtensionConsumer,
-					Via: "go/extension/putnami.extension.json", Cause: ImpactCauseTaskDeclaration},
+		Trace: workspacemodel.ImpactTrace{
+			Seeds: map[string][]workspacemodel.ImpactSeed{"/go/extension": {{File: "go/extension/putnami.extension.json", Kind: workspacemodel.ImpactSeedPathOwner, Via: "go/extension"}}},
+			Edges: map[string]workspacemodel.ImpactEdge{
+				"/apps/web": {From: "/go/extension", Kind: workspacemodel.ImpactEdgeExtensionConsumer,
+					Via: "tooling/extension-sdk/registrycred/install.go", Cause: workspacemodel.ImpactCauseRuntimeInput},
+				"/apps/svc": {From: "/go/extension", Kind: workspacemodel.ImpactEdgeExtensionConsumer,
+					Via: "go/extension/putnami.extension.json", Cause: workspacemodel.ImpactCauseTaskDeclaration},
 			},
 			Scopes: map[string][]string{
 				"/apps/web": {"/go/extension#build~describe"},
@@ -182,17 +183,17 @@ func TestImpactedSelection_AConsumerEdgeNamesWhatItCarries(t *testing.T) {
 // order, every edge in selection order, the whole pattern set — the lines a
 // terminal elides are exactly the ones an operator comparing two runs needs.
 func TestImpactedSelection_TraceRecord_KeepsEverySeedAndEdgeInTheBlockOrder(t *testing.T) {
-	s := ImpactedSelection{Trace: ImpactTrace{Seeds: map[string][]ImpactSeed{}, Edges: map[string]ImpactEdge{}}}
+	s := ImpactedSelection{Trace: workspacemodel.ImpactTrace{Seeds: map[string][]workspacemodel.ImpactSeed{}, Edges: map[string]workspacemodel.ImpactEdge{}}}
 	for i := 0; i < 7; i++ {
 		id := fmt.Sprintf("/seed%d", i)
-		s.Projects = append(s.Projects, &Project{ID: id})
+		s.Projects = append(s.Projects, &workspacemodel.Project{ID: id})
 		s.ChangedFiles = append(s.ChangedFiles, fmt.Sprintf("seed%d/file.go", i))
-		s.Trace.Seeds[id] = []ImpactSeed{{File: fmt.Sprintf("seed%d/file.go", i), Kind: ImpactSeedPathOwner, Via: fmt.Sprintf("seed%d", i)}}
+		s.Trace.Seeds[id] = []workspacemodel.ImpactSeed{{File: fmt.Sprintf("seed%d/file.go", i), Kind: workspacemodel.ImpactSeedPathOwner, Via: fmt.Sprintf("seed%d", i)}}
 	}
 	for i := 0; i < 13; i++ {
 		id := fmt.Sprintf("/edge%d", i)
-		s.Projects = append(s.Projects, &Project{ID: id})
-		s.Trace.Edges[id] = ImpactEdge{From: "/seed0", Kind: ImpactEdgeDependency}
+		s.Projects = append(s.Projects, &workspacemodel.Project{ID: id})
+		s.Trace.Edges[id] = workspacemodel.ImpactEdge{From: "/seed0", Kind: workspacemodel.ImpactEdgeDependency}
 	}
 
 	record := s.TraceRecord()
@@ -231,10 +232,10 @@ func TestImpactedSelection_TraceRecord_KeepsEverySeedAndEdgeInTheBlockOrder(t *t
 func TestImpactedSelection_TraceExplanation_ElidesALongPatternSet(t *testing.T) {
 	long := "doc/** internal/cli/testdata/** scripts/** ../../**/putnami.json ../../decisions.json ../../.agents/skills/**"
 	s := ImpactedSelection{
-		Projects:     []*Project{{ID: "/tooling/cli"}},
+		Projects:     []*workspacemodel.Project{{ID: "/tooling/cli"}},
 		ChangedFiles: []string{"decisions.json"},
-		Trace: ImpactTrace{Seeds: map[string][]ImpactSeed{
-			"/tooling/cli": {{File: "decisions.json", Kind: ImpactSeedDeclaredInput, Via: long}},
+		Trace: workspacemodel.ImpactTrace{Seeds: map[string][]workspacemodel.ImpactSeed{
+			"/tooling/cli": {{File: "decisions.json", Kind: workspacemodel.ImpactSeedDeclaredInput, Via: long}},
 		}},
 	}
 
@@ -257,9 +258,9 @@ func TestImpactedSelection_TraceExplanation_ElidesALongPatternSet(t *testing.T) 
 		}
 	}
 	if short := (ImpactedSelection{
-		Projects:     []*Project{{ID: "/a"}},
+		Projects:     []*workspacemodel.Project{{ID: "/a"}},
 		ChangedFiles: []string{"a/x.go"},
-		Trace:        ImpactTrace{Seeds: map[string][]ImpactSeed{"/a": {{File: "a/x.go", Kind: ImpactSeedPathOwner, Via: "a"}}}},
+		Trace:        workspacemodel.ImpactTrace{Seeds: map[string][]workspacemodel.ImpactSeed{"/a": {{File: "a/x.go", Kind: workspacemodel.ImpactSeedPathOwner, Via: "a"}}}},
 	}).TraceExplanation()[1]; short != "    a/x.go → /a  [path-owner a]" {
 		t.Errorf("a short claim was rewritten: %q", short)
 	}
@@ -269,7 +270,7 @@ func TestImpactedSelection_TraceExplanation_EmptyTraceRendersNothing(t *testing.
 	if got := (ImpactedSelection{ChangedFiles: []string{"bun.lock"}}).TraceExplanation(); got != nil {
 		t.Errorf("explanation with no trace = %q, want nothing", got)
 	}
-	empty := ImpactedSelection{Trace: ImpactTrace{Seeds: map[string][]ImpactSeed{}, Edges: map[string]ImpactEdge{}}}
+	empty := ImpactedSelection{Trace: workspacemodel.ImpactTrace{Seeds: map[string][]workspacemodel.ImpactSeed{}, Edges: map[string]workspacemodel.ImpactEdge{}}}
 	if got := empty.TraceExplanation(); got != nil {
 		t.Errorf("explanation with empty maps = %q, want nothing", got)
 	}
@@ -279,11 +280,11 @@ func TestImpactedSelection_TraceExplanation_EmptyTraceRendersNothing(t *testing.
 // operator is looking at — even though the record is keyed by project.
 func TestImpactedSelection_TraceExplanation_SeedsFollowTheDiffOrder(t *testing.T) {
 	s := ImpactedSelection{
-		Projects:     []*Project{{ID: "/a"}, {ID: "/b"}},
+		Projects:     []*workspacemodel.Project{{ID: "/a"}, {ID: "/b"}},
 		ChangedFiles: []string{"b/second.go", "a/first.go", "shared.json"},
-		Trace: ImpactTrace{Seeds: map[string][]ImpactSeed{
-			"/a": {{File: "a/first.go", Kind: ImpactSeedPathOwner, Via: "a"}, {File: "shared.json", Kind: ImpactSeedDeclaredInput, Via: "../shared.json"}},
-			"/b": {{File: "b/second.go", Kind: ImpactSeedPathOwner, Via: "b"}, {File: "shared.json", Kind: ImpactSeedDeclaredInput, Via: "../shared.json"}},
+		Trace: workspacemodel.ImpactTrace{Seeds: map[string][]workspacemodel.ImpactSeed{
+			"/a": {{File: "a/first.go", Kind: workspacemodel.ImpactSeedPathOwner, Via: "a"}, {File: "shared.json", Kind: workspacemodel.ImpactSeedDeclaredInput, Via: "../shared.json"}},
+			"/b": {{File: "b/second.go", Kind: workspacemodel.ImpactSeedPathOwner, Via: "b"}, {File: "shared.json", Kind: workspacemodel.ImpactSeedDeclaredInput, Via: "../shared.json"}},
 		}},
 	}
 	got := s.TraceExplanation()[1:]
@@ -306,18 +307,18 @@ func TestImpactedSelection_TraceExplanation_SeedsFollowTheDiffOrder(t *testing.T
 func TestImpactedSelection_TraceNamesTheContractThatMoved(t *testing.T) {
 	const digest = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 	s := ImpactedSelection{
-		Projects: []*Project{
+		Projects: []*workspacemodel.Project{
 			{ID: "/services/catalog"}, {ID: "/clients/catalog-ts"}, {ID: "/apps/storefront"},
 		},
 		ChangedFiles: []string{"services/catalog/schema/openapi.json"},
-		Trace: ImpactTrace{
-			Seeds: map[string][]ImpactSeed{
-				"/services/catalog": {{File: "services/catalog/schema/openapi.json", Kind: ImpactSeedPathOwner, Via: "services/catalog"}},
+		Trace: workspacemodel.ImpactTrace{
+			Seeds: map[string][]workspacemodel.ImpactSeed{
+				"/services/catalog": {{File: "services/catalog/schema/openapi.json", Kind: workspacemodel.ImpactSeedPathOwner, Via: "services/catalog"}},
 			},
-			Edges: map[string]ImpactEdge{
-				"/clients/catalog-ts": {From: "/services/catalog", Kind: ImpactEdgeContract,
+			Edges: map[string]workspacemodel.ImpactEdge{
+				"/clients/catalog-ts": {From: "/services/catalog", Kind: workspacemodel.ImpactEdgeContract,
 					Via: "services/catalog/schema/openapi.json", ContractSHA256: digest},
-				"/apps/storefront": {From: "/clients/catalog-ts", Kind: ImpactEdgeDependency},
+				"/apps/storefront": {From: "/clients/catalog-ts", Kind: workspacemodel.ImpactEdgeDependency},
 			},
 			Scopes: map[string][]string{"/clients/catalog-ts": {"build~generate"}},
 		},

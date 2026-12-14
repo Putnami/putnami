@@ -7,10 +7,11 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	cache "go.putnami.dev/protocol/cache"
 	"go.putnami.dev/protocol/features/spectest"
 	runtimeproto "go.putnami.dev/protocol/runtime"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/store"
 )
@@ -60,7 +61,7 @@ func TestCacheHitReportsTheCoverageItsProducingRunMeasured(t *testing.T) {
 			producingRemote := attachRemote(t, producing, cache.ModeFull)
 			hash := matrixKey(t, producing, job)
 			cold := coverageRunResult(t, producer.coverage)
-			if got := TaskResultOf(job, cold).Coverage; got == nil || *got != producer.want {
+			if got := jobmodel.TaskResultOf(job, cold).Coverage; got == nil || *got != producer.want {
 				t.Fatalf("producing run coverage = %+v, want %+v", got, producer.want)
 			}
 			if !producing.sched.storeDeclaredCapture(job, cold, hash) {
@@ -79,7 +80,7 @@ func TestCacheHitReportsTheCoverageItsProducingRunMeasured(t *testing.T) {
 
 			server.echoResultOnly()
 			statusOnly, statusOnlyRemote := resultOnlyConsumer(t, server, cache.ModeMinimal)
-			statusOnlyRemote.Negotiate(t.Context(), statusOnly.ws, []*ScheduledJob{job}, nil, nil, statusOnly.cache, cachekey.CacheBypass{})
+			statusOnlyRemote.Negotiate(t.Context(), statusOnly.ws, []*jobmodel.ScheduledJob{job}, nil, nil, statusOnly.cache, cachekey.CacheBypass{})
 			if got := server.prefetchedResultOnly(); !slices.Equal(got, []string{store.RemoteTaskEntryKey(hash)}) {
 				t.Fatalf("result-only prefetch keys = %v, want the task's one key", got)
 			}
@@ -88,17 +89,17 @@ func TestCacheHitReportsTheCoverageItsProducingRunMeasured(t *testing.T) {
 			for _, hit := range []struct {
 				name   string
 				f      *captureFixture
-				result *JobResult
-				reuse  ReuseKind
+				result *jobmodel.JobResult
+				reuse  jobmodel.ReuseKind
 			}{
-				{"local hit", producing, local, ReuseLocalCache},
-				{"remote hit", consuming, remote, ReuseRemoteCache},
-				{"result-only remote hit", statusOnly, resultOnly, ReuseRemoteCache},
+				{"local hit", producing, local, jobmodel.ReuseLocalCache},
+				{"remote hit", consuming, remote, jobmodel.ReuseRemoteCache},
+				{"result-only remote hit", statusOnly, resultOnly, jobmodel.ReuseRemoteCache},
 			} {
 				if hit.result == nil || hit.result.Reuse != hit.reuse {
 					t.Fatalf("%s: result = %+v, want a %q hit", hit.name, hit.result, hit.reuse)
 				}
-				if got := TaskResultOf(job, hit.result).Coverage; got == nil || *got != producer.want {
+				if got := jobmodel.TaskResultOf(job, hit.result).Coverage; got == nil || *got != producer.want {
 					t.Errorf("%s: coverage = %+v, want the producing run's %+v", hit.name, got, producer.want)
 				}
 				// The whole recorded block, producer detail included, is what the
@@ -106,7 +107,7 @@ func TestCacheHitReportsTheCoverageItsProducingRunMeasured(t *testing.T) {
 				if got := coverageJSON(t, hit.result.Data["coverageSummary"]); !bytes.Equal(got, recorded) {
 					t.Errorf("%s: result data coverage = %s, want the producing run's %s", hit.name, got, recorded)
 				}
-				events := hit.f.sched.renderer.(*mockRenderer).eventsOfType(job.Key(), EventTypeResult)
+				events := hit.f.sched.renderer.(*mockRenderer).eventsOfType(job.Key(), jobmodel.EventTypeResult)
 				if len(events) != 1 {
 					t.Fatalf("%s: replayed %d result events, want 1", hit.name, len(events))
 				}
@@ -120,20 +121,20 @@ func TestCacheHitReportsTheCoverageItsProducingRunMeasured(t *testing.T) {
 
 // coverageTestJob is a task-owned test task of a verification command, the
 // shape both first-party test tasks have.
-func coverageTestJob() *ScheduledJob {
-	job := declaredJob("test~run", "test-run", &extension.TaskDeclaration{})
-	job.JobDef.Traits = extension.CommandTraits{Kind: extension.CommandKindVerification}
+func coverageTestJob() *jobmodel.ScheduledJob {
+	job := declaredJob("test~run", "test-run", &extensionmodel.TaskDeclaration{})
+	job.JobDef.Traits = extensionmodel.CommandTraits{Kind: extensionmodel.CommandKindVerification}
 	return job
 }
 
 // coverageRunResult is the result an execution of the test task derives from
 // its stream: one result line carrying a test summary and the given coverage
 // summary, parsed and attached as the runner does.
-func coverageRunResult(t *testing.T, coverage string) *JobResult {
+func coverageRunResult(t *testing.T, coverage string) *jobmodel.JobResult {
 	t.Helper()
 	line := `{"v":2,"type":"result","data":{"status":"success","data":{` +
 		`"testSummary":{"total":4,"passed":4,"failed":0},"coverageSummary":` + coverage + `}}}` + "\n"
-	events, result := readJSONLEvents(strings.NewReader(line), nil, nil)
+	events, result := jobmodel.ReadJSONLEvents(strings.NewReader(line), nil, nil)
 	if result == nil || len(events) != 1 {
 		t.Fatalf("parsed %d events and result %+v from the producing stream, want one result", len(events), result)
 	}
@@ -157,7 +158,7 @@ func coverageJSON(t *testing.T, coverage any) []byte {
 
 // replayedCoverageJSON is the coverage block a replayed result event carries,
 // in the same canonical JSON as coverageJSON.
-func replayedCoverageJSON(t *testing.T, event RawJobEvent) []byte {
+func replayedCoverageJSON(t *testing.T, event jobmodel.RawJobEvent) []byte {
 	t.Helper()
 	raw, err := json.Marshal(event.Data)
 	if err != nil {

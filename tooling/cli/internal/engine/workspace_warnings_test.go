@@ -11,6 +11,8 @@ import (
 	"sync/atomic"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
@@ -78,7 +80,7 @@ func TestRun_ReturnsTheWarningsOfItsWorkspaceLoad(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Run: %v", err)
 			}
-			if len(result.WorkspaceWarnings) != 1 || result.WorkspaceWarnings[0].Code != workspace.WarningCodeJobsIgnored {
+			if len(result.WorkspaceWarnings) != 1 || result.WorkspaceWarnings[0].Code != workspacemodel.WarningCodeJobsIgnored {
 				t.Fatalf("WorkspaceWarnings = %+v, want the one ignored-jobs warning", result.WorkspaceWarnings)
 			}
 		})
@@ -104,20 +106,20 @@ func TestRun_ReturnsTheWarningsOfItsWorkspaceLoad(t *testing.T) {
 func TestBuildPlan_ReportsTheWarningsItsPlanRecords(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
-	ext := &extension.ExtensionDescription{Name: "@test/build", Jobs: map[string]*extension.JobDefinition{
+	ext := &extensionmodel.ExtensionDescription{Name: "@test/build", Jobs: map[string]*extensionmodel.JobDefinition{
 		"build": {Name: "build", ExtensionName: "@test/build", Command: "/bin/true"},
 	}}
-	proj := &workspace.Project{ID: "/app", Name: "app", Path: "app", Extensions: []string{"@test/build"}}
-	ws := workspace.NewWorkspace(root, nil, []*workspace.Project{proj})
+	proj := &workspacemodel.Project{ID: "/app", Name: "app", Path: "app", Extensions: []string{"@test/build"}}
+	ws := workspacemodel.NewWorkspace(root, nil, []*workspacemodel.Project{proj})
 	var out bytes.Buffer
 	req := &Request{WorkspaceRoot: root, Commands: []string{"build"}, workspaceWarnings: workspace.NewWarningReport(&out)}
-	ws.AddWarning(workspace.WarningCodeSharedExecutionsDropped, "the plan dropped its shared executions")
+	ws.AddWarning(workspacemodel.WarningCodeSharedExecutionsDropped, "the plan dropped its shared executions")
 
-	exts := []*extension.ExtensionDescription{ext}
+	exts := []*extensionmodel.ExtensionDescription{ext}
 	if _, code := buildPlan(req, ws, ws.Projects, exts, &extension.DiscoveryResult{Extensions: exts}); code != ExitSuccess {
 		t.Fatalf("buildPlan exit code = %d", code)
 	}
-	if got := req.workspaceWarnings.Warnings(); len(got) != 1 || got[0].Code != workspace.WarningCodeSharedExecutionsDropped {
+	if got := req.workspaceWarnings.Warnings(); len(got) != 1 || got[0].Code != workspacemodel.WarningCodeSharedExecutionsDropped {
 		t.Fatalf("the run holds %+v, want the one shared-executions-dropped warning", got)
 	}
 	if want := "putnami: warning: the plan dropped its shared executions\n"; out.String() != want {
@@ -165,7 +167,7 @@ func TestLoadWorkspaceAndExtensions_ReportsIntoTheCallersReport(t *testing.T) {
 	if req.workspaceWarnings != report {
 		t.Fatal("the load made its own report instead of the caller's")
 	}
-	if got := report.Warnings(); len(got) != 1 || got[0].Code != workspace.WarningCodeJobsIgnored {
+	if got := report.Warnings(); len(got) != 1 || got[0].Code != workspacemodel.WarningCodeJobsIgnored {
 		t.Fatalf("the caller's report holds %+v, want the one ignored-jobs warning", got)
 	}
 	if out.String() != written {
@@ -204,7 +206,7 @@ func TestLoadWorkspaceAndExtensions_ASupervisedServeRunWritesNoWarningOnItsServe
 			if got := strings.Count(stderr, "putnami: warning: "); got != tc.written {
 				t.Errorf("stderr carries %d warnings, want %d:\n%s", got, tc.written, stderr)
 			}
-			if got := req.workspaceWarnings.Warnings(); len(got) != 1 || got[0].Code != workspace.WarningCodeJobsIgnored {
+			if got := req.workspaceWarnings.Warnings(); len(got) != 1 || got[0].Code != workspacemodel.WarningCodeJobsIgnored {
 				t.Errorf("the run holds %+v, want the one ignored-jobs warning", got)
 			}
 		})

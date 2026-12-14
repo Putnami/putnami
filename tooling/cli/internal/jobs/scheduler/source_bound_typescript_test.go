@@ -8,9 +8,11 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/repotest"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // typeScriptEvidence is where the TypeScript framework writes its feature
@@ -33,7 +35,7 @@ var typeScriptGenerateProjects = []string{"a", "b"}
 //
 // The planned jobs are generate a, generate b, transpile a, transpile b, in
 // that order.
-func typeScriptGenerateFixture(t *testing.T, generateLog, shapeLog, transpileLog string) (*workspace.Workspace, []*ScheduledJob) {
+func typeScriptGenerateFixture(t *testing.T, generateLog, shapeLog, transpileLog string) (*workspacemodel.Workspace, []*jobmodel.ScheduledJob) {
 	t.Helper()
 	typeScriptExtension := extension.LoadExtensionFromDir(
 		filepath.Join(findJobsRepoRoot(t), "typescript", "extension"), "/typescript/extension")
@@ -45,7 +47,7 @@ func typeScriptGenerateFixture(t *testing.T, generateLog, shapeLog, transpileLog
 		t.Fatalf("build-generate = %+v, want a declared, cached, batchable task", generateTask)
 	}
 	generatePolicy := *generateTask.Cache
-	generateKeyFiles := extension.DeriveTaskCacheKey(generateTask.Inputs).Files
+	generateKeyFiles := extensionmodel.DeriveTaskCacheKey(generateTask.Inputs).Files
 
 	root := t.TempDir()
 	runVersionsGit(t, root, "init")
@@ -88,34 +90,34 @@ func typeScriptGenerateFixture(t *testing.T, generateLog, shapeLog, transpileLog
 		"printf '%s\\n' \"$(basename \"$PWD\")\" >> "+shellQuote(transpileLog)+"\n"+
 		sourceBoundEvents+"exit 0\n")
 
-	projects := make([]*workspace.Project, 0, len(typeScriptGenerateProjects))
+	projects := make([]*workspacemodel.Project, 0, len(typeScriptGenerateProjects))
 	for _, project := range typeScriptGenerateProjects {
-		projects = append(projects, &workspace.Project{ID: "/" + project, Name: project, Path: project})
+		projects = append(projects, &workspacemodel.Project{ID: "/" + project, Name: project, Path: project})
 	}
-	ws := workspace.NewWorkspace(root, nil, projects)
+	ws := workspacemodel.NewWorkspace(root, nil, projects)
 	ws.Name = "source-bound-typescript-ws"
-	ext := &extension.ExtensionDescription{
+	ext := &extensionmodel.ExtensionDescription{
 		Name:    "@putnami/typescript",
 		Version: "1.0.0",
 		Path:    filepath.Join(root, "ext"),
-		Tasks: map[string]extension.TaskDefinition{
+		Tasks: map[string]extensionmodel.TaskDefinition{
 			"build-generate":  generateTask,
-			"probe-transpile": {Declares: &extension.TaskDeclaration{}},
+			"probe-transpile": {Declares: &extensionmodel.TaskDeclaration{}},
 		},
 	}
-	job := func(project *workspace.Project, name, task, command string, files []string, policy *extension.TaskCachePolicy) *ScheduledJob {
-		commandName, step := jobCommandAndStep(name)
-		return &ScheduledJob{
+	job := func(project *workspacemodel.Project, name, task, command string, files []string, policy *extensionmodel.TaskCachePolicy) *jobmodel.ScheduledJob {
+		commandName, step := jobmodel.JobCommandAndStep(name)
+		return &jobmodel.ScheduledJob{
 			Project:   project,
 			Extension: ext,
-			Step:      &extension.PipelineStep{ID: step, Task: task},
-			JobDef: &extension.JobDefinition{
+			Step:      &extensionmodel.PipelineStep{ID: step, Task: task},
+			JobDef: &extensionmodel.JobDefinition{
 				ExtensionName: "@putnami/typescript", Name: name, CommandName: commandName, StepID: step,
 				Command: command, Cwd: "{projectRoot}", Cache: true, FilePatterns: files, TaskCachePolicy: policy,
 			},
 		}
 	}
-	planned := make([]*ScheduledJob, 0, 2*len(projects))
+	planned := make([]*jobmodel.ScheduledJob, 0, 2*len(projects))
 	for _, project := range projects {
 		generateJob := job(project, "build~generate", "build-generate", generate, generateKeyFiles, &generatePolicy)
 		generateJob.JobDef.Batchable = generateTask.Batchable
@@ -123,7 +125,7 @@ func typeScriptGenerateFixture(t *testing.T, generateLog, shapeLog, transpileLog
 	}
 	for i, project := range projects {
 		transpileJob := job(project, "build~transpile", "probe-transpile", transpile,
-			[]string{"src/**/*.ts", "src/**/*.tsx"}, &extension.TaskCachePolicy{Deterministic: true, NoOutput: true})
+			[]string{"src/**/*.ts", "src/**/*.tsx"}, &extensionmodel.TaskCachePolicy{Deterministic: true, NoOutput: true})
 		transpileJob.DependsOn = []string{planned[i].Key()}
 		planned = append(planned, transpileJob)
 	}
@@ -132,7 +134,7 @@ func typeScriptGenerateFixture(t *testing.T, generateLog, shapeLog, transpileLog
 
 // typeScriptEvidenceBinding returns the binding the TypeScript feature
 // evidence of project names for that project.
-func typeScriptEvidenceBinding(t *testing.T, ws *workspace.Workspace, project string) string {
+func typeScriptEvidenceBinding(t *testing.T, ws *workspacemodel.Workspace, project string) string {
 	t.Helper()
 	var evidence VersionInfo
 	raw := readFileAt(t, filepath.Join(ws.Root, project, filepath.FromSlash(typeScriptEvidence)))
@@ -150,7 +152,7 @@ func typeScriptEvidenceBinding(t *testing.T, ws *workspace.Workspace, project st
 
 // typeScriptStampBinding returns the binding the build stamp of project names
 // for that project: the binding of its tree as the run left it.
-func typeScriptStampBinding(t *testing.T, ws *workspace.Workspace, project string) string {
+func typeScriptStampBinding(t *testing.T, ws *workspacemodel.Workspace, project string) string {
 	t.Helper()
 	for _, pkg := range readVersionStamp(t, filepath.Join(ws.Root, project)).CapabilityPackages {
 		if pkg.Package == project {

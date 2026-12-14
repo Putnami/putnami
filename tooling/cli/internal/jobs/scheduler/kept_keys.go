@@ -6,6 +6,7 @@ import (
 	"slices"
 	"sync"
 
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/store"
 )
@@ -150,7 +151,7 @@ func (s *Scheduler) decideKept() {
 // keepable says whether job's key may be kept: a cacheable task of one
 // project that consumes no invocation and is not keyed on the Git candidate
 // cut, whose candidates Git's configuration outside the worktree can move.
-func (s *Scheduler) keepable(job *ScheduledJob) bool {
+func (s *Scheduler) keepable(job *jobmodel.ScheduledJob) bool {
 	return job != nil && job.JobDef != nil && job.Project != nil && cachekey.IsCacheEnabled(job, s.bypass) &&
 		job.InvocationProducer == nil && len(job.SelectedProjects) == 0 && !cachekey.KeysOnCandidateCut(job)
 }
@@ -158,7 +159,7 @@ func (s *Scheduler) keepable(job *ScheduledJob) bool {
 // keyOf returns job's key: its kept key when the run decided it may keep it
 // and its context holds, the key it computes otherwise. It records the key's
 // context for the run after it.
-func (s *Scheduler) keyOf(job *ScheduledJob, hashes map[string]string) (string, error) {
+func (s *Scheduler) keyOf(job *jobmodel.ScheduledJob, hashes map[string]string) (string, error) {
 	if s.keptRun == nil {
 		return cachekey.ComputeJobCacheHash(s.ws, job, s.commandParams, s.cfg.VersionInfo, s.cache, hashes)
 	}

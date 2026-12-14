@@ -3,6 +3,8 @@ package scheduler
 import (
 	"sync"
 	"time"
+
+	jobmodel "go.putnami.dev/cli/model/jobs"
 )
 
 // taskWaitsLedger accumulates, per task key, the wall the scheduler spends on
@@ -12,29 +14,29 @@ import (
 // recorded (stampWaits).
 type taskWaitsLedger struct {
 	mu    sync.Mutex
-	waits map[string]*TaskWaits
+	waits map[string]*jobmodel.TaskWaits
 }
 
 // entry is job's waits, nil for a job that has no task key: a scheduler
 // built by hand around a bare job measures nothing.
-func (l *taskWaitsLedger) entry(job *ScheduledJob) *TaskWaits {
+func (l *taskWaitsLedger) entry(job *jobmodel.ScheduledJob) *jobmodel.TaskWaits {
 	if job == nil || job.Project == nil || job.JobDef == nil {
 		return nil
 	}
 	if l.waits == nil {
-		l.waits = map[string]*TaskWaits{}
+		l.waits = map[string]*jobmodel.TaskWaits{}
 	}
 	key := job.Key()
 	w := l.waits[key]
 	if w == nil {
-		w = &TaskWaits{}
+		w = &jobmodel.TaskWaits{}
 		l.waits[key] = w
 	}
 	return w
 }
 
 // key records one key computation of job that started at started.
-func (l *taskWaitsLedger) key(job *ScheduledJob, started time.Time) {
+func (l *taskWaitsLedger) key(job *jobmodel.ScheduledJob, started time.Time) {
 	elapsed := time.Since(started)
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -44,7 +46,7 @@ func (l *taskWaitsLedger) key(job *ScheduledJob, started time.Time) {
 }
 
 // lockWait records one lock wait of job that started at started.
-func (l *taskWaitsLedger) lockWait(job *ScheduledJob, started time.Time) {
+func (l *taskWaitsLedger) lockWait(job *jobmodel.ScheduledJob, started time.Time) {
 	elapsed := time.Since(started)
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -54,7 +56,7 @@ func (l *taskWaitsLedger) lockWait(job *ScheduledJob, started time.Time) {
 }
 
 // restore records one restore of job that started at started.
-func (l *taskWaitsLedger) restore(job *ScheduledJob, started time.Time) {
+func (l *taskWaitsLedger) restore(job *jobmodel.ScheduledJob, started time.Time) {
 	elapsed := time.Since(started)
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -64,7 +66,7 @@ func (l *taskWaitsLedger) restore(job *ScheduledJob, started time.Time) {
 }
 
 // stampWaits moves what the ledger holds for job onto its result.
-func (l *taskWaitsLedger) stampWaits(job *ScheduledJob, result *JobResult) {
+func (l *taskWaitsLedger) stampWaits(job *jobmodel.ScheduledJob, result *jobmodel.JobResult) {
 	if result == nil || job == nil || job.Project == nil || job.JobDef == nil {
 		return
 	}

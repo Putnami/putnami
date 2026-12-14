@@ -12,9 +12,10 @@ import (
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
 
-	"go.putnami.dev/tooling/cli/internal/extension"
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // The engine-side half of the equivalence contract. The pure reducer and
@@ -35,15 +36,15 @@ func parseTestWire(t *testing.T, payload string) batchWireResult {
 	return wire
 }
 
-func canonicalTestJob(project, jobName, taskKind string) *ScheduledJob {
-	step := (*extension.PipelineStep)(nil)
+func canonicalTestJob(project, jobName, taskKind string) *jobmodel.ScheduledJob {
+	step := (*extensionmodel.PipelineStep)(nil)
 	if taskKind != "" {
-		step = &extension.PipelineStep{ID: jobName, Task: taskKind}
+		step = &extensionmodel.PipelineStep{ID: jobName, Task: taskKind}
 	}
-	return &ScheduledJob{
-		Project:   &workspace.Project{ID: "/" + project, Name: project, Path: project},
-		Extension: &extension.ExtensionDescription{Name: "@putnami/test"},
-		JobDef:    &extension.JobDefinition{Name: jobName, CommandName: jobName},
+	return &jobmodel.ScheduledJob{
+		Project:   &workspacemodel.Project{ID: "/" + project, Name: project, Path: project},
+		Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/test"},
+		JobDef:    &extensionmodel.JobDefinition{Name: jobName, CommandName: jobName},
 		Step:      step,
 	}
 }
@@ -60,11 +61,11 @@ type legacyBuckets struct {
 	durationMs                                              int64
 }
 
-func tallyLegacyBuckets(results map[string]*JobResult) legacyBuckets {
+func tallyLegacyBuckets(results map[string]*jobmodel.JobResult) legacyBuckets {
 	var b legacyBuckets
 	for _, result := range results {
 		b.total++
-		if result.ReuseKind() == ReuseCoalesced {
+		if result.ReuseKind() == jobmodel.ReuseCoalesced {
 			b.coalesced++
 			continue
 		}
@@ -100,15 +101,15 @@ func tallyLegacyBuckets(results map[string]*JobResult) legacyBuckets {
 func TestBatchWire_CanonicalMatchesSyntheticEvents(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", "single-engine", "machine-surfaces-reduce-through-the-canonical-model")
 	lintJob := canonicalTestJob("a", "lint~check", "lint")
-	lintJob.JobDef.Batchable = &extension.TaskBatchPolicy{Tool: "biome", Kind: extensionproto.CommandKindDiagnostics}
+	lintJob.JobDef.Batchable = &extensionmodel.TaskBatchPolicy{Tool: "biome", Kind: extensionproto.CommandKindDiagnostics}
 	testJob := canonicalTestJob("b", "test~test", "test")
-	testJob.JobDef.Batchable = &extension.TaskBatchPolicy{Tool: "go-test", Kind: extensionproto.CommandKindVerification}
+	testJob.JobDef.Batchable = &extensionmodel.TaskBatchPolicy{Tool: "go-test", Kind: extensionproto.CommandKindVerification}
 	buildJob := canonicalTestJob("c", "build~compile", "build-compile")
 	buildJob.JobDef.Args = []string{"build-compile"}
 
 	for _, test := range []struct {
 		name string
-		job  *ScheduledJob
+		job  *jobmodel.ScheduledJob
 		wire string
 	}{
 		{
@@ -150,16 +151,16 @@ func TestBatchWire_CanonicalMatchesSyntheticEvents(t *testing.T) {
 		},
 	} {
 		wire := parseTestWire(t, test.wire)
-		result := jobResultFromBatchWire("", test.job, wire, &JobResult{Duration: time.Second}, nil)
+		result := jobResultFromBatchWire("", test.job, wire, &jobmodel.JobResult{Duration: time.Second}, nil)
 		if result.Canonical == nil {
 			t.Fatalf("%s: batch conversion produced no canonical task result", test.name)
 		}
 
-		fromEvents := TaskResult{}
-		fromEvents.Diagnostics, fromEvents.Artifacts, fromEvents.Metrics, fromEvents.Publications = recordsFromEvents(result.Events)
-		applyTaskIdentity(&fromEvents, test.job)
+		fromEvents := jobmodel.TaskResult{}
+		fromEvents.Diagnostics, fromEvents.Artifacts, fromEvents.Metrics, fromEvents.Publications = jobmodel.RecordsFromEvents(result.Events)
+		jobmodel.ApplyTaskIdentity(&fromEvents, test.job)
 
-		canonical := TaskResultOf(test.job, result)
+		canonical := jobmodel.TaskResultOf(test.job, result)
 		if !reflect.DeepEqual(canonical.Diagnostics, fromEvents.Diagnostics) {
 			t.Errorf("%s: canonical diagnostics %+v, synthetic-event diagnostics %+v",
 				test.name, canonical.Diagnostics, fromEvents.Diagnostics)
@@ -189,13 +190,13 @@ func TestTaskResultOf_CarriesTheResultMeasurements(t *testing.T) {
 
 	for _, test := range []struct {
 		name   string
-		result *JobResult
+		result *jobmodel.JobResult
 	}{
-		{"solo stream", &JobResult{Status: "success", Data: measured}},
-		{"batch member", &JobResult{Status: "success", Data: measured, Canonical: &TaskResult{Status: TaskStatusSuccess}}},
-		{"warm cache hit", &JobResult{Status: "success", Data: measured, Reuse: ReuseLocalCache}},
+		{"solo stream", &jobmodel.JobResult{Status: "success", Data: measured}},
+		{"batch member", &jobmodel.JobResult{Status: "success", Data: measured, Canonical: &jobmodel.TaskResult{Status: jobmodel.TaskStatusSuccess}}},
+		{"warm cache hit", &jobmodel.JobResult{Status: "success", Data: measured, Reuse: jobmodel.ReuseLocalCache}},
 	} {
-		task := TaskResultOf(job, test.result)
+		task := jobmodel.TaskResultOf(job, test.result)
 		if task.Tests == nil || task.Tests.Total != 4 || task.Tests.Passed != 3 || task.Tests.Skipped != 1 ||
 			task.Tests.FailureDetailsTruncated != 2 {
 			t.Errorf("%s: tests = %+v, want counters and omission accounting the payload stated", test.name, task.Tests)
@@ -220,14 +221,14 @@ func TestTaskResultOf_MeasurementsAreAbsentNotZero(t *testing.T) {
 	malformed := parseTestWire(t, `{"projectId":"/a","status":"OK","data":{"coverageSummary":"78%"}}`).Data
 	for _, test := range []struct {
 		name   string
-		result *JobResult
+		result *jobmodel.JobResult
 	}{
 		{"no result", nil},
-		{"no data", &JobResult{Status: "success"}},
-		{"unrelated data", &JobResult{Status: "success", Data: unrelated}},
-		{"malformed payload", &JobResult{Status: "success", Data: malformed}},
+		{"no data", &jobmodel.JobResult{Status: "success"}},
+		{"unrelated data", &jobmodel.JobResult{Status: "success", Data: unrelated}},
+		{"malformed payload", &jobmodel.JobResult{Status: "success", Data: malformed}},
 	} {
-		task := TaskResultOf(job, test.result)
+		task := jobmodel.TaskResultOf(job, test.result)
 		if task.Tests != nil || task.Coverage != nil {
 			t.Errorf("%s: claimed measurements %+v / %+v", test.name, task.Tests, task.Coverage)
 		}

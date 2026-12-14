@@ -9,6 +9,9 @@ import (
 	"sort"
 	"strings"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocoljob "go.putnami.dev/protocol/job"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/cmderr"
@@ -35,9 +38,9 @@ import (
 // verbSupervisor is the supervisor a command line hands its verb to.
 type verbSupervisor struct {
 	verb      string
-	extension *extension.ExtensionDescription
+	extension *extensionmodel.ExtensionDescription
 	command   string
-	job       *extension.JobDefinition
+	job       *extensionmodel.JobDefinition
 }
 
 // SupervisorEnv is the variable the launch of a verb's supervisor sets to the
@@ -49,16 +52,16 @@ const SupervisorEnv = scheduler.SupervisorEnv
 // member run (--serve-env), or a verb whose declarer names no supervisor, or
 // whose supervisor the workspace disables. A supervisor that names no command
 // of its extension never loads (protocol validation), and is ignored here.
-func supervisorOf(parsed *ParsedArgs, cfg *wsproto.Config, extensions []*extension.ExtensionDescription) *verbSupervisor {
+func supervisorOf(parsed *ParsedArgs, cfg *wsproto.Config, extensions []*extensionmodel.ExtensionDescription) *verbSupervisor {
 	if len(parsed.Commands) != 1 || parsed.Global.ServeEnv != "" {
 		return nil
 	}
 	verb := parsed.Commands[0]
-	owner, command, ok := extension.MergeVocabulary(extensions, nil).Supervisor(verb)
+	owner, command, ok := extensionmodel.MergeVocabulary(extensions, nil).Supervisor(verb)
 	if !ok {
 		return nil
 	}
-	ext := extension.FindExtensionByName(extensions, owner)
+	ext := extensionmodel.FindExtensionByName(extensions, owner)
 	if ext == nil || ext.Jobs[command] == nil {
 		return nil
 	}
@@ -74,9 +77,9 @@ func supervisorOf(parsed *ParsedArgs, cfg *wsproto.Config, extensions []*extensi
 
 // flags returns the flag surface of the supervised invocation: the flags of
 // every job of the verb, under the supervisor's own, which win a shared name.
-func (s *verbSupervisor) flags(extensions []*extension.ExtensionDescription) map[string]extension.FlagDefinition {
-	flags := map[string]extension.FlagDefinition{}
-	for _, job := range extension.BuildJobMap(extensions)[s.verb] {
+func (s *verbSupervisor) flags(extensions []*extensionmodel.ExtensionDescription) map[string]extensionmodel.FlagDefinition {
+	flags := map[string]extensionmodel.FlagDefinition{}
+	for _, job := range extensionmodel.BuildJobMap(extensions)[s.verb] {
 		maps.Copy(flags, job.Flags)
 	}
 	maps.Copy(flags, s.job.Flags)
@@ -94,7 +97,7 @@ func (a *App) runVerbSupervisor(
 	supervisor *verbSupervisor,
 	tc *telemetry.Client,
 	interactive bool,
-	extensions []*extension.ExtensionDescription,
+	extensions []*extensionmodel.ExtensionDescription,
 	stdin io.Reader,
 	stdout, stderr io.Writer,
 ) int {
@@ -126,7 +129,7 @@ func (a *App) runVerbSupervisor(
 	warnings := launchWarnings(ws, parsed.Global.Quiet, stderr)
 	if supervisor.extension.Runtime != nil && supervisor.extension.RuntimeExecutable == "" {
 		if err := scheduler.SynchronizeExtensionRuntimes(
-			ctx, ws, []*extension.ExtensionDescription{supervisor.extension}, nil); err != nil {
+			ctx, ws, []*extensionmodel.ExtensionDescription{supervisor.extension}, nil); err != nil {
 			iox.Fprintf(stderr, "putnami: prepare the %s runtime: %v\n", supervisor.extension.Name, err)
 			return ExitError
 		}
@@ -150,7 +153,7 @@ func (a *App) runVerbSupervisor(
 		parsed.Global.FilterTag != "" || parsed.Global.ExcludeTag != "" || parsed.Global.Exclude != "" {
 		mode = protocoljob.SelectionModeProjects
 	}
-	job := &scheduler.ScheduledJob{
+	job := &jobmodel.ScheduledJob{
 		Project:           workspaceOnceProject(ws),
 		Extension:         supervisor.extension,
 		JobDef:            &jobDef,
@@ -180,7 +183,7 @@ func (a *App) runVerbSupervisor(
 	}
 	addOutputGlobalParams(commandParams, &parsed.Global)
 
-	versions, tree, err := interactiveCommandVersions(ws, verb, "", func(ws *workspace.Workspace) (cachekey.RunVersions, *git.VersionInfo, error) {
+	versions, tree, err := interactiveCommandVersions(ws, verb, "", func(ws *workspacemodel.Workspace) (cachekey.RunVersions, *git.VersionInfo, error) {
 		record := fileindex.OpenRecord(fileindex.RecordPath(wsRoot), fileindex.RecordIdentity())
 		restoreRecord, restoreReads := fileindex.UseRecord(record), git.UseHeldReads(record)
 		defer func() {
@@ -218,7 +221,7 @@ func (a *App) runVerbSupervisor(
 // supervisor's arguments as typed, which it hands on; read as params they
 // would set the supervisor's own flags, so `putnami serve <p> -- --x` would
 // turn on an --x the user meant for the jobs.
-func supervisorParams(parsed *ParsedArgs, flags map[string]extension.FlagDefinition) extension.ParamMap {
+func supervisorParams(parsed *ParsedArgs, flags map[string]extensionmodel.FlagDefinition) extensionmodel.ParamMap {
 	before := *parsed
 	before.RawJobArgs = parsed.RawJobArgs[:passthroughCut(parsed.RawJobArgs)]
 	return buildExtensionCommandParams(&before, flags)
@@ -226,7 +229,7 @@ func supervisorParams(parsed *ParsedArgs, flags map[string]extension.FlagDefinit
 
 // projectNamer reports whether a word names a project of ws by its name or
 // its id.
-func projectNamer(ws *workspace.Workspace) func(string) bool {
+func projectNamer(ws *workspacemodel.Workspace) func(string) bool {
 	return func(word string) bool {
 		for _, project := range ws.Projects {
 			if project != nil && (project.Name == word || project.ID == word) {
@@ -240,7 +243,7 @@ func projectNamer(ws *workspace.Workspace) func(string) bool {
 // addSupervisorRunParams hands the supervisor the globals every member run
 // takes: --no-cache, and --fail-on-drift, without which a member run on this
 // machine warns on drift and serves (scheduler.DriftWarnsInServe).
-func addSupervisorRunParams(commandParams extension.ParamMap, global *GlobalFlags) {
+func addSupervisorRunParams(commandParams extensionmodel.ParamMap, global *GlobalFlags) {
 	if global.NoCache {
 		commandParams["no-cache"] = true
 	}
@@ -256,7 +259,7 @@ func addSupervisorRunParams(commandParams extension.ParamMap, global *GlobalFlag
 // own command declares: supervisorFlags are the supervisor command's flags, not
 // those of the verb's jobs, which never run here. inherited is the
 // SupervisorEnv value the process inherited.
-func refuseSupervisedInvocation(stderr io.Writer, global GlobalFlags, verb string, supervisorFlags map[string]extension.FlagDefinition, inherited string) bool {
+func refuseSupervisedInvocation(stderr io.Writer, global GlobalFlags, verb string, supervisorFlags map[string]extensionmodel.FlagDefinition, inherited string) bool {
 	_, declaresDryRun := supervisorFlags["dry-run"]
 	switch {
 	case inherited == verb:
@@ -286,13 +289,13 @@ func refuseSupervisedInvocation(stderr io.Writer, global GlobalFlags, verb strin
 //     positional, what the selector resolves to under the same flags.
 //   - Excluded: the projects --exclude names.
 func resolveSupervisedSets(
-	ws *workspace.Workspace,
+	ws *workspacemodel.Workspace,
 	cfg *wsproto.Config,
 	verb string,
 	global *GlobalFlags,
-	extensions []*extension.ExtensionDescription,
-	commandParams extension.ParamMap,
-) (*protocoljob.Supervisor, []*workspace.Project, error) {
+	extensions []*extensionmodel.ExtensionDescription,
+	commandParams extensionmodel.ParamMap,
+) (*protocoljob.Supervisor, []*workspacemodel.Project, error) {
 	var disabledJobs, disabledExtensions, defaultExcludeTags []string
 	if cfg != nil && cfg.Disable != nil {
 		disabledJobs, disabledExtensions, defaultExcludeTags = cfg.Disable.Jobs, cfg.Disable.Extensions, cfg.Disable.Tags
@@ -312,7 +315,7 @@ func resolveSupervisedSets(
 	if selector == "" {
 		selector = "*"
 	}
-	selected := workspace.FilterProjects(ws, workspace.FilterOptions{
+	selected := workspacemodel.FilterProjects(ws, workspacemodel.FilterOptions{
 		Projects:           selector,
 		FilterTag:          global.FilterTag,
 		ExcludeTag:         global.ExcludeTag,
@@ -328,7 +331,7 @@ func resolveSupervisedSets(
 			engine.DescribeProjectSelection(*global), len(ws.Projects))
 	}
 	if !direct {
-		selected = slices.DeleteFunc(slices.Clone(selected), func(project *workspace.Project) bool {
+		selected = slices.DeleteFunc(slices.Clone(selected), func(project *workspacemodel.Project) bool {
 			_, found := slices.BinarySearch(serveableIDs, project.ID)
 			return !found
 		})
@@ -359,7 +362,7 @@ func resolveSupervisedSets(
 
 // projectIDs returns the ids of projects, sorted and free of duplicates, as
 // an empty list rather than nil: an empty set is an answer.
-func projectIDs(projects []*workspace.Project) []string {
+func projectIDs(projects []*workspacemodel.Project) []string {
 	ids := []string{}
 	for _, project := range projects {
 		if project != nil {
@@ -379,7 +382,7 @@ func projectIDs(projects []*workspace.Project) []string {
 // "--" belong to the jobs and are left alone. The refusal names the project
 // first only when the word reads as a selector (looksLikeSelector); any other
 // word is said to be no boolean.
-func refuseMisplacedSelector(verb string, rawArgs []string, flags map[string]extension.FlagDefinition, isProject func(string) bool) error {
+func refuseMisplacedSelector(verb string, rawArgs []string, flags map[string]extensionmodel.FlagDefinition, isProject func(string) bool) error {
 	shorts := shortAliasTargets(flags)
 	for i := 0; i < len(rawArgs); i++ {
 		arg := rawArgs[i]

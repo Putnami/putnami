@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"slices"
 	"sync"
+
+	extensionmodel "go.putnami.dev/cli/model/extension"
 )
 
 // A machine worker holds what extension discovery loaded under the stats of
@@ -58,7 +60,7 @@ func probing(dir string) {
 	// Discovery reads the putnami.json of a directory only beside a manifest
 	// (tryLoadExtension), so a project's own configuration is witnessed only
 	// there: the manifest's witness, taken absent, moves when one arrives.
-	paths := []string{dir, filepath.Join(dir, ManifestFilename)}
+	paths := []string{dir, filepath.Join(dir, extensionmodel.ManifestFilename)}
 	if _, err := os.Lstat(paths[1]); !os.IsNotExist(err) {
 		paths = append(paths, filepath.Join(dir, "putnami.json"))
 	}

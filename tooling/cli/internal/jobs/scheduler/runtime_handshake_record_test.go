@@ -12,11 +12,11 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	protocolcli "go.putnami.dev/protocol/cli"
 	"go.putnami.dev/protocol/features/spectest"
 	runtimeproto "go.putnami.dev/protocol/runtime"
 	"go.putnami.dev/tooling/cli/internal/artifactstore"
-	"go.putnami.dev/tooling/cli/internal/extension"
 )
 
 // countedRuntime publishes, in a new artifact store, an entry whose runtime
@@ -59,7 +59,7 @@ func starts(t *testing.T, counter string) int {
 
 func TestARecordedHandshakeStartsNoRuntime(t *testing.T) {
 	store, executable, counter := countedRuntime(t, "1.2.3")
-	ext := &extension.ExtensionDescription{Name: "@putnami/test", Version: "1.2.3"}
+	ext := &extensionmodel.ExtensionDescription{Name: "@putnami/test", Version: "1.2.3"}
 	for range 3 {
 		if err := verifyRuntimeHandshake(context.Background(), store, executable, ext, nil); err != nil {
 			t.Fatal(err)
@@ -74,14 +74,14 @@ func TestARecordedHandshakeStartsNoRuntime(t *testing.T) {
 
 func TestAChangedRuntimeIsHandshakenAgain(t *testing.T) {
 	store, executable, counter := countedRuntime(t, "1.2.3")
-	ext := &extension.ExtensionDescription{Name: "@putnami/test", Version: "1.2.3"}
+	ext := &extensionmodel.ExtensionDescription{Name: "@putnami/test", Version: "1.2.3"}
 	if err := verifyRuntimeHandshake(context.Background(), store, executable, ext, nil); err != nil {
 		t.Fatal(err)
 	}
 
 	// The record states another version than the run expects: the runtime is
 	// asked, and its answer is refused.
-	other := &extension.ExtensionDescription{Name: "@putnami/test", Version: "1.2.4"}
+	other := &extensionmodel.ExtensionDescription{Name: "@putnami/test", Version: "1.2.4"}
 	if err := verifyRuntimeHandshake(context.Background(), store, executable, other, nil); err == nil {
 		t.Fatal("a record of version 1.2.3 admitted a run that expects 1.2.4")
 	}
@@ -125,7 +125,7 @@ func TestARuntimeOutsideTheStoreIsAlwaysHandshaken(t *testing.T) {
 	counter := filepath.Join(t.TempDir(), "starts")
 	executable := filepath.Join(t.TempDir(), "ext")
 	mustWriteRuntimeFile(t, executable, runtimeAnswering(counter, "1.2.3"), 0o755)
-	ext := &extension.ExtensionDescription{Name: "@putnami/test", Version: "1.2.3"}
+	ext := &extensionmodel.ExtensionDescription{Name: "@putnami/test", Version: "1.2.3"}
 	for range 2 {
 		if err := verifyRuntimeHandshake(context.Background(), store, executable, ext, nil); err != nil {
 			t.Fatal(err)

@@ -9,6 +9,7 @@ import (
 	"slices"
 	"sort"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	clientcontract "go.putnami.dev/protocol/clientcontract"
 	wsproto "go.putnami.dev/protocol/workspace"
 )
@@ -39,7 +40,7 @@ const committedContractFile = "schema/openapi.json"
 // The provider scan is skipped entirely when no project declares a client: with
 // no client to bind, a service identity answers no question, and a workspace of
 // hundreds of providers pays nothing for a relation it does not use.
-func resolveContractBindings(root string, projects []*Project) {
+func resolveContractBindings(root string, projects []*workspacemodel.Project) {
 	clients := false
 	for _, project := range projects {
 		if project == nil {
@@ -51,7 +52,7 @@ func resolveContractBindings(root string, projects []*Project) {
 	if !clients {
 		return
 	}
-	providers := map[string][]*Project{}
+	providers := map[string][]*workspacemodel.Project{}
 	for _, project := range projects {
 		if project == nil {
 			continue
@@ -75,7 +76,7 @@ func resolveContractBindings(root string, projects []*Project) {
 }
 
 // generatedFromOf returns the `generatedFrom` member a project declares, or nil.
-func generatedFromOf(project *Project) *wsproto.GeneratedFrom {
+func generatedFromOf(project *workspacemodel.Project) *wsproto.GeneratedFrom {
 	if project.Config == nil || project.Config.GeneratedFrom == nil {
 		return nil
 	}
@@ -90,12 +91,12 @@ func generatedFromOf(project *Project) *wsproto.GeneratedFrom {
 // provider resolves the binding; none or several leave it unresolved, with the
 // fixed UnresolvedContractDigest, so the key does not depend on which of
 // several ambiguous providers was read.
-func bindGeneratedClient(from *wsproto.GeneratedFrom, providers []*Project) *GeneratedClientBinding {
-	binding := &GeneratedClientBinding{
+func bindGeneratedClient(from *wsproto.GeneratedFrom, providers []*workspacemodel.Project) *workspacemodel.GeneratedClientBinding {
+	binding := &workspacemodel.GeneratedClientBinding{
 		ServiceID:      from.Service,
 		Language:       from.Language,
 		Options:        canonicalGenerationOptions(from),
-		ContractSHA256: UnresolvedContractDigest,
+		ContractSHA256: workspacemodel.UnresolvedContractDigest,
 	}
 	if len(providers) == 1 {
 		provider := providers[0]
@@ -140,7 +141,7 @@ type committedContract struct {
 // file. It returns the zero value for a project that commits no contract and
 // for one whose contract carries no first-party marker: neither provides a
 // service a generated client can name.
-func readCommittedContract(root string, project *Project) committedContract {
+func readCommittedContract(root string, project *workspacemodel.Project) committedContract {
 	rel := projectRelativePath(project, committedContractFile)
 	data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
 	if err != nil {
@@ -156,7 +157,7 @@ func readCommittedContract(root string, project *Project) committedContract {
 
 // projectRelativePath joins a project-relative slash path onto the project's
 // workspace-relative directory.
-func projectRelativePath(project *Project, name string) string {
+func projectRelativePath(project *workspacemodel.Project, name string) string {
 	base := wsproto.CleanWorkspacePath(project.Path)
 	if base == "" {
 		return name

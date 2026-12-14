@@ -11,15 +11,15 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
 	runtimeproto "go.putnami.dev/protocol/runtime"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/sdk/extension/proctree"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
 	"go.putnami.dev/tooling/cli/internal/repotest"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // The serve/restart conformance proof the dataset row demands.
@@ -162,7 +162,7 @@ func announcedPort(t *testing.T, stream string) int {
 // through extension.LoadManifest is deliberate: the manifest has to clear the
 // same contract-3 ladder a published artifact does, so this proof cannot pass on
 // a manifest `putnami publish` would refuse to produce.
-func writeServeFixtureExtension(t *testing.T, root, streamPath string) *extension.ExtensionDescription {
+func writeServeFixtureExtension(t *testing.T, root, streamPath string) *extensionmodel.ExtensionDescription {
 	t.Helper()
 
 	extDir := filepath.Join(root, "fixture-extension")
@@ -223,16 +223,16 @@ func writeServeFixtureExtension(t *testing.T, root, streamPath string) *extensio
 }`, protocolcli.CurrentContract, os.Args[0],
 		serveFixtureStreamEnv, streamPath, serveFixturePIDsEnv, pidPath)
 
-	manifestPath := filepath.Join(extDir, extension.ManifestFilename)
+	manifestPath := filepath.Join(extDir, extensionmodel.ManifestFilename)
 	if err := os.WriteFile(manifestPath, []byte(manifest), 0o644); err != nil {
 		t.Fatalf("write manifest: %v", err)
 	}
 
-	loaded, err := extension.LoadManifest(manifestPath)
+	loaded, err := extensionmodel.LoadManifest(manifestPath)
 	if err != nil {
 		t.Fatalf("the fixture extension does not load under CLI contract %d: %v", protocolcli.CurrentContract, err)
 	}
-	return extension.Resolve(loaded, extDir)
+	return extensionmodel.Resolve(loaded, extDir)
 }
 
 // readinessRecorder counts the typed readiness events that actually crossed the
@@ -245,8 +245,8 @@ type readinessRecorder struct {
 	v1Ready    int
 }
 
-func (r *readinessRecorder) observe(event scheduler.RawJobEvent) {
-	if event.Type != scheduler.EventTypeReady {
+func (r *readinessRecorder) observe(event jobs.RawJobEvent) {
+	if event.Type != jobs.EventTypeReady {
 		return
 	}
 	r.mu.Lock()
@@ -293,19 +293,19 @@ func TestServeLoop_TypedReadinessFromARealJobArmsAndReArms(t *testing.T) {
 	}
 
 	desc := writeServeFixtureExtension(t, root, streamPath)
-	project := &workspace.Project{ID: "/packages/app", Name: "app", Path: "packages/app"}
-	ws := workspace.NewWorkspace(root, &wsproto.Config{}, []*workspace.Project{project})
+	project := &workspacemodel.Project{ID: "/packages/app", Name: "app", Path: "packages/app"}
+	ws := workspacemodel.NewWorkspace(root, &wsproto.Config{}, []*workspacemodel.Project{project})
 	ws.Name = "serve-e2e"
 
 	recorder := &readinessRecorder{}
-	runIteration := func(ctx context.Context, _ []*workspace.Project, sink scheduler.Renderer) IterationResult {
+	runIteration := func(ctx context.Context, _ []*workspacemodel.Project, sink jobs.Renderer) IterationResult {
 		recorder.startIteration()
-		job := &scheduler.ScheduledJob{
+		job := &jobs.ScheduledJob{
 			Project:   project,
 			Extension: desc,
 			JobDef:    desc.Jobs["serve"],
 		}
-		result, err := scheduler.RunJob(ctx, ws, job, nil, nil, nil, func(event scheduler.RawJobEvent) {
+		result, err := scheduler.RunJob(ctx, ws, job, nil, nil, nil, func(event jobs.RawJobEvent) {
 			recorder.observe(event)
 			sink.JobEvent(job, event)
 		})
@@ -328,7 +328,7 @@ func TestServeLoop_TypedReadinessFromARealJobArmsAndReArms(t *testing.T) {
 	session := &Session{
 		cfg: SessionConfig{
 			Workspace:        ws,
-			SelectedProjects: []*workspace.Project{project},
+			SelectedProjects: []*workspacemodel.Project{project},
 			Renderer:         &fakeRenderer{},
 			RunIteration:     runIteration,
 			CommandParams:    map[string]any{"port": freePort(t)},
@@ -439,14 +439,14 @@ func TestServeFixtureAnswersTheAdvertisedProtocolVersion(t *testing.T) {
 	}
 	desc := writeServeFixtureExtension(t, root, streamPath)
 
-	project := &workspace.Project{ID: "/packages/app", Name: "app", Path: "packages/app"}
-	ws := workspace.NewWorkspace(root, &wsproto.Config{}, []*workspace.Project{project})
+	project := &workspacemodel.Project{ID: "/packages/app", Name: "app", Path: "packages/app"}
+	ws := workspacemodel.NewWorkspace(root, &wsproto.Config{}, []*workspacemodel.Project{project})
 	ws.Name = "serve-e2e"
 
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 
-	readyCh := make(chan scheduler.RawJobEvent, 1)
+	readyCh := make(chan jobs.RawJobEvent, 1)
 	jobCtx, stop := context.WithCancel(ctx)
 	defer stop()
 	runDone := make(chan struct{})
@@ -464,12 +464,12 @@ func TestServeFixtureAnswersTheAdvertisedProtocolVersion(t *testing.T) {
 	}()
 	go func() {
 		defer close(runDone)
-		_, _ = scheduler.RunJob(jobCtx, ws, &scheduler.ScheduledJob{
+		_, _ = scheduler.RunJob(jobCtx, ws, &jobs.ScheduledJob{
 			Project:   project,
 			Extension: desc,
 			JobDef:    desc.Jobs["serve"],
-		}, nil, nil, nil, func(event scheduler.RawJobEvent) {
-			if event.Type == scheduler.EventTypeReady {
+		}, nil, nil, nil, func(event jobs.RawJobEvent) {
+			if event.Type == jobs.EventTypeReady {
 				select {
 				case readyCh <- event:
 				default:

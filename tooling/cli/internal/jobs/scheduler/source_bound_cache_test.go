@@ -11,6 +11,9 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	cache "go.putnami.dev/protocol/cache"
 	"go.putnami.dev/protocol/features/spectest"
 	"go.putnami.dev/tooling/cli/internal/extension"
@@ -18,7 +21,6 @@ import (
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/repotest"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 const sourceBoundFeature = "cli/job-planning-execution"
@@ -28,11 +30,11 @@ const sourceBoundSettleRequirement = "source-bound-cache"
 
 // sourceBoundJob is a declared-capture task that declares cache.sourceBound,
 // with one required project-rooted output directory.
-func sourceBoundJob() *ScheduledJob {
-	job := declaredJob("build~describe", "describe", &extension.TaskDeclaration{
-		Outputs: map[string]extension.DeclaredOutput{"out": dirDeclaration(extension.OutputRootProject, "out", false)},
+func sourceBoundJob() *jobmodel.ScheduledJob {
+	job := declaredJob("build~describe", "describe", &extensionmodel.TaskDeclaration{
+		Outputs: map[string]extensionmodel.DeclaredOutput{"out": dirDeclaration(extensionmodel.OutputRootProject, "out", false)},
 	})
-	job.JobDef.TaskCachePolicy = &extension.TaskCachePolicy{Deterministic: true, SourceBound: true}
+	job.JobDef.TaskCachePolicy = &extensionmodel.TaskCachePolicy{Deterministic: true, SourceBound: true}
 	return job
 }
 
@@ -52,11 +54,11 @@ func stubSourceBinding(s *Scheduler, binding string, err error, unmanaged bool) 
 // storeSourceBoundEntry publishes the job's entry at entryKey, then leaves the
 // output on disk different from what was captured, so a restore is
 // observable.
-func storeSourceBoundEntry(t *testing.T, f *captureFixture, job *ScheduledJob, entryKey string) string {
+func storeSourceBoundEntry(t *testing.T, f *captureFixture, job *jobmodel.ScheduledJob, entryKey string) string {
 	t.Helper()
 	output := filepath.Join(f.ws.Root, captureTestProject, "out", "evidence.json")
 	writeFileAt(t, output, "captured\n")
-	if !f.sched.storeDeclaredCapture(job, &JobResult{Status: "success"}, entryKey) {
+	if !f.sched.storeDeclaredCapture(job, &jobmodel.JobResult{Status: "success"}, entryKey) {
 		t.Fatal("declared capture did not publish an entry")
 	}
 	writeFileAt(t, output, "worktree\n")
@@ -65,7 +67,7 @@ func storeSourceBoundEntry(t *testing.T, f *captureFixture, job *ScheduledJob, e
 
 // lookupSourceBound drives the real read side and returns the key it derived,
 // its result and the keys it published for dependents.
-func lookupSourceBound(t *testing.T, f *captureFixture, job *ScheduledJob) (string, *JobResult, map[string]string) {
+func lookupSourceBound(t *testing.T, f *captureFixture, job *jobmodel.ScheduledJob) (string, *jobmodel.JobResult, map[string]string) {
 	t.Helper()
 	var mu sync.Mutex
 	hashes := map[string]string{}
@@ -96,7 +98,7 @@ func TestSourceBoundEntryIsFoundOnlyAtItsBinding(t *testing.T) {
 
 	stubSourceBinding(f.sched, "source-v1:sha256:before", nil, false)
 	_, result, hashes := lookupSourceBound(t, f, job)
-	if result == nil || result.Reuse != ReuseLocalCache || hashes[job.Key()] != key {
+	if result == nil || result.Reuse != jobmodel.ReuseLocalCache || hashes[job.Key()] != key {
 		t.Fatalf("lookup at its binding = %+v (hashes %v), want a local hit publishing the cache key", result, hashes)
 	}
 	if got := readFileAt(t, output); got != "captured\n" {
@@ -137,7 +139,7 @@ func TestSourceBoundBindingErrorInsideARepositoryExecutesAndStoresNothing(t *tes
 		t.Fatalf("a hit was served while the binding failed inside a repository: %+v", result)
 	}
 
-	finalize := func(result *JobResult) *captureFixture {
+	finalize := func(result *jobmodel.JobResult) *captureFixture {
 		t.Helper()
 		g := newCaptureFixture(t, job)
 		writeFileAt(t, filepath.Join(g.ws.Root, captureTestProject, "out", "evidence.json"), "executed\n")
@@ -155,14 +157,14 @@ func TestSourceBoundBindingErrorInsideARepositoryExecutesAndStoresNothing(t *tes
 		return err == nil && entry != nil
 	}
 
-	unstamped := finalize(&JobResult{Status: "success"})
+	unstamped := finalize(&jobmodel.JobResult{Status: "success"})
 	if stored(unstamped, key) || stored(unstamped, cachekey.SourceBoundEntryKey(key, "")) {
 		t.Fatal("an execution without a stamped binding stored an entry")
 	}
 	// The same execution stamped with a binding stores at that binding only,
 	// so the refusal above is the missing stamp's and not the fixture's.
 	const binding = "source-v1:sha256:stamped"
-	bound := finalize(&JobResult{Status: "success", SourceBinding: binding, SourceBindingStamped: true})
+	bound := finalize(&jobmodel.JobResult{Status: "success", SourceBinding: binding, SourceBindingStamped: true})
 	if !stored(bound, cachekey.SourceBoundEntryKey(key, binding)) || stored(bound, key) {
 		t.Fatal("a stamped execution did not store at its bound key alone")
 	}
@@ -190,16 +192,16 @@ func TestSourceBoundEntryInAnUnmanagedWorkspaceUsesTheEmptyBinding(t *testing.T)
 }
 
 // sourceBoundMatrixJob is the remote fixture task, declaring cache.sourceBound.
-func sourceBoundMatrixJob() *ScheduledJob {
+func sourceBoundMatrixJob() *jobmodel.ScheduledJob {
 	job := matrixJob()
-	job.JobDef.TaskCachePolicy = &extension.TaskCachePolicy{Deterministic: true, SourceBound: true}
+	job.JobDef.TaskCachePolicy = &extensionmodel.TaskCachePolicy{Deterministic: true, SourceBound: true}
 	return job
 }
 
 // publishSourceBoundMatrixEntry executes the fixture task in a producer
 // workspace stamped with binding, finalizes it through the scheduler and
 // shares its entry with server. It returns the cache key and the tree.
-func publishSourceBoundMatrixEntry(t *testing.T, server *fakeCacheServer, job *ScheduledJob, binding string) (string, map[string]string) {
+func publishSourceBoundMatrixEntry(t *testing.T, server *fakeCacheServer, job *jobmodel.ScheduledJob, binding string) (string, map[string]string) {
 	t.Helper()
 	producer, producerRemote := matrixFixture(t, server)
 	key := matrixKey(t, producer, job)
@@ -233,7 +235,7 @@ func TestSourceBoundRemoteAndStatusOnlyLegsUseTheBoundKey(t *testing.T) {
 		consumer, remote := resultOnlyConsumer(t, server, cache.ModeFull)
 		stubSourceBinding(consumer.sched, other, nil, false)
 		started := server.requestCount(cache.OpInitialize)
-		remote.Negotiate(t.Context(), consumer.ws, []*ScheduledJob{job}, nil, nil, consumer.cache, cachekey.CacheBypass{})
+		remote.Negotiate(t.Context(), consumer.ws, []*jobmodel.ScheduledJob{job}, nil, nil, consumer.cache, cachekey.CacheBypass{})
 		if slices.Contains(server.prefetched(), store.RemoteTaskEntryKey(key)) {
 			t.Fatal("negotiation offered the plain key of a source-bound task")
 		}
@@ -246,7 +248,7 @@ func TestSourceBoundRemoteAndStatusOnlyLegsUseTheBoundKey(t *testing.T) {
 			t.Fatalf("a remote entry stored at another binding was served: %+v", result)
 		}
 		stubSourceBinding(consumer.sched, stamped, nil, false)
-		if result := consumer.runDeclaredLookup(t, job, key); result == nil || result.Reuse != ReuseRemoteCache {
+		if result := consumer.runDeclaredLookup(t, job, key); result == nil || result.Reuse != jobmodel.ReuseRemoteCache {
 			t.Fatalf("remote lookup at the producer's binding = %+v, want a remote-cache hit", result)
 		}
 		assertSameTree(t, "remote at the producer's binding", want, declaredTree(t, consumer))
@@ -255,11 +257,11 @@ func TestSourceBoundRemoteAndStatusOnlyLegsUseTheBoundKey(t *testing.T) {
 		// key. Negotiation asks that key, so the warm run starts no provider.
 		next := attachRemote(t, consumer, cache.ModeFull)
 		warm := server.requestCount(cache.OpInitialize)
-		next.Negotiate(t.Context(), consumer.ws, []*ScheduledJob{job}, nil, nil, consumer.cache, cachekey.CacheBypass{})
+		next.Negotiate(t.Context(), consumer.ws, []*jobmodel.ScheduledJob{job}, nil, nil, consumer.cache, cachekey.CacheBypass{})
 		if got := server.requestCount(cache.OpInitialize); got != warm {
 			t.Fatalf("a warm negotiation started the provider for a source-bound task (%d initialize requests, want %d)", got, warm)
 		}
-		if result := consumer.runDeclaredLookup(t, job, key); result == nil || result.Reuse != ReuseLocalCache {
+		if result := consumer.runDeclaredLookup(t, job, key); result == nil || result.Reuse != jobmodel.ReuseLocalCache {
 			t.Fatalf("warm lookup at the producer's binding = %+v, want a local-cache hit", result)
 		}
 		if got := server.requestCount(cache.OpInitialize); got != warm {
@@ -274,7 +276,7 @@ func TestSourceBoundRemoteAndStatusOnlyLegsUseTheBoundKey(t *testing.T) {
 		key, _ := publishSourceBoundMatrixEntry(t, server, job, stamped)
 		consumer, remote := resultOnlyConsumer(t, server, cache.ModeMinimal)
 		stubSourceBinding(consumer.sched, other, nil, false)
-		remote.Negotiate(t.Context(), consumer.ws, []*ScheduledJob{job}, nil, nil, consumer.cache, cachekey.CacheBypass{})
+		remote.Negotiate(t.Context(), consumer.ws, []*jobmodel.ScheduledJob{job}, nil, nil, consumer.cache, cachekey.CacheBypass{})
 		if remote.TaskFilesNeeded(job) {
 			t.Fatal("the fixture reads the task's files, so the status-only legs would not run")
 		}
@@ -285,7 +287,7 @@ func TestSourceBoundRemoteAndStatusOnlyLegsUseTheBoundKey(t *testing.T) {
 			t.Fatalf("a status-only hit stored at another binding was served: %+v", result)
 		}
 		stubSourceBinding(consumer.sched, stamped, nil, false)
-		if result := consumer.runDeclaredLookup(t, job, key); result == nil || result.Reuse != ReuseRemoteCache {
+		if result := consumer.runDeclaredLookup(t, job, key); result == nil || result.Reuse != jobmodel.ReuseRemoteCache {
 			t.Fatalf("status-only lookup at the producer's binding = %+v, want a remote-cache hit", result)
 		}
 		assertNoMatrixOutputs(t, consumer)
@@ -295,7 +297,7 @@ func TestSourceBoundRemoteAndStatusOnlyLegsUseTheBoundKey(t *testing.T) {
 		if consumer.cache.LookupResultOnlyTaskEntry(key) != nil {
 			t.Fatal("the status-only hit recorded a local result-only entry at the plain key")
 		}
-		if result := consumer.runDeclaredLookup(t, job, key); result == nil || result.Reuse != ReuseLocalCache {
+		if result := consumer.runDeclaredLookup(t, job, key); result == nil || result.Reuse != jobmodel.ReuseLocalCache {
 			t.Fatalf("second lookup at the producer's binding = %+v, want a local result-only hit", result)
 		}
 		stubSourceBinding(consumer.sched, other, nil, false)
@@ -324,7 +326,7 @@ func TestSourceBoundLeaseAtOneBindingNeverHoldsAWaiterAtAnother(t *testing.T) {
 	var releaseOnce sync.Once
 	t.Cleanup(func() { releaseOnce.Do(release) })
 	waited := 0
-	f.sched.onCacheLeaseWait = func(*ScheduledJob) {
+	f.sched.onCacheLeaseWait = func(*jobmodel.ScheduledJob) {
 		waited++
 		// The other session publishes its entry at its own binding, then
 		// ends.
@@ -337,7 +339,7 @@ func TestSourceBoundLeaseAtOneBindingNeverHoldsAWaiterAtAnother(t *testing.T) {
 		t.Fatalf("lookup at another binding = %+v after %d lease waits, want a miss without waiting", result, waited)
 	}
 	stubSourceBinding(f.sched, held, nil, false)
-	if _, result, _ := lookupSourceBound(t, f, job); result == nil || result.Reuse != ReuseCoalesced || waited != 1 {
+	if _, result, _ := lookupSourceBound(t, f, job); result == nil || result.Reuse != jobmodel.ReuseCoalesced || waited != 1 {
 		t.Fatalf("lookup at the leased binding = %+v after %d lease waits, want one wait and a coalesced hit", result, waited)
 	}
 	stubSourceBinding(f.sched, other, nil, false)
@@ -351,8 +353,8 @@ func TestSourceBoundLeaseAtOneBindingNeverHoldsAWaiterAtAnother(t *testing.T) {
 // source-bound failure.
 func TestSourceBoundFailureIsNeverRecordedOrReplayed(t *testing.T) {
 	spectest.Proves(t, sourceBoundFeature, sourceBoundRequirement, "a-source-bound-failure-is-never-replayed")
-	failed := func() *JobResult {
-		return &JobResult{Status: "failed", Events: []RawJobEvent{metaEvent()}, Error: &JobError{Message: "invalid putnami.features.json"}}
+	failed := func() *jobmodel.JobResult {
+		return &jobmodel.JobResult{Status: "failed", Events: []jobmodel.RawJobEvent{metaEvent()}, Error: &jobmodel.JobError{Message: "invalid putnami.features.json"}}
 	}
 	bound := sourceBoundJob()
 	f := newCaptureFixture(t, bound)
@@ -467,7 +469,7 @@ const committedFeatureEvidence = "schema/feature-evidence/go-framework.json"
 // copied into .gen/schema/feature-evidence, then promoted to the committed
 // copy. The key reads the project's Go files without test files, as the real
 // sources input does; the fixture needs none of its other inputs.
-func sourceBoundRunFixture(t *testing.T, describeLog, compileLog string) (*workspace.Workspace, []*ScheduledJob) {
+func sourceBoundRunFixture(t *testing.T, describeLog, compileLog string) (*workspacemodel.Workspace, []*jobmodel.ScheduledJob) {
 	t.Helper()
 	goExtension := extension.LoadExtensionFromDir(filepath.Join(findJobsRepoRoot(t), "go", "extension"), "/go/extension")
 	if goExtension == nil {
@@ -497,35 +499,35 @@ func sourceBoundRunFixture(t *testing.T, describeLog, compileLog string) (*works
 		"printf 'run\\n' >> "+shellQuote(compileLog)+"\n"+
 		sourceBoundEvents+"exit 0\n")
 
-	project := &workspace.Project{ID: "/app", Name: "app", Path: "app"}
-	ws := workspace.NewWorkspace(root, nil, []*workspace.Project{project})
+	project := &workspacemodel.Project{ID: "/app", Name: "app", Path: "app"}
+	ws := workspacemodel.NewWorkspace(root, nil, []*workspacemodel.Project{project})
 	ws.Name = "source-bound-ws"
-	ext := &extension.ExtensionDescription{
+	ext := &extensionmodel.ExtensionDescription{
 		Name:    "@test/probe",
 		Version: "1.0.0",
 		Path:    filepath.Join(root, "ext"),
-		Tasks: map[string]extension.TaskDefinition{
+		Tasks: map[string]extensionmodel.TaskDefinition{
 			"build-describe": describeTask,
-			"probe-compile":  {Declares: &extension.TaskDeclaration{}},
+			"probe-compile":  {Declares: &extensionmodel.TaskDeclaration{}},
 		},
 	}
 	sources := []string{"**/*.go", "!**/*_test.go"}
-	job := func(name, task, command string, policy *extension.TaskCachePolicy) *ScheduledJob {
-		commandName, step := jobCommandAndStep(name)
-		return &ScheduledJob{
+	job := func(name, task, command string, policy *extensionmodel.TaskCachePolicy) *jobmodel.ScheduledJob {
+		commandName, step := jobmodel.JobCommandAndStep(name)
+		return &jobmodel.ScheduledJob{
 			Project:   project,
 			Extension: ext,
-			Step:      &extension.PipelineStep{ID: step, Task: task},
-			JobDef: &extension.JobDefinition{
+			Step:      &extensionmodel.PipelineStep{ID: step, Task: task},
+			JobDef: &extensionmodel.JobDefinition{
 				ExtensionName: "@test/probe", Name: name, CommandName: commandName, StepID: step,
 				Command: command, Cwd: "{projectRoot}", Cache: true, FilePatterns: sources, TaskCachePolicy: policy,
 			},
 		}
 	}
 	describeJob := job("build~describe", "build-describe", describe, &describePolicy)
-	compileJob := job("build~compile", "probe-compile", compile, &extension.TaskCachePolicy{Deterministic: true, NoOutput: true})
+	compileJob := job("build~compile", "probe-compile", compile, &extensionmodel.TaskCachePolicy{Deterministic: true, NoOutput: true})
 	compileJob.DependsOn = []string{describeJob.Key()}
-	return ws, []*ScheduledJob{describeJob, compileJob}
+	return ws, []*jobmodel.ScheduledJob{describeJob, compileJob}
 }
 
 // sourceBoundEvidenceBinding returns the binding the committed feature
@@ -676,13 +678,13 @@ func TestSourceBoundExecutionAfterAnInRunRewriteReadsTheCurrentBinding(t *testin
 	writeExecutable(t, fixer, "#!/bin/sh\n"+
 		"printf 'package main\\n\\n// fixed comment\\n' > main_test.go\n"+
 		sourceBoundEvents+"exit 0\n")
-	commandName, step := jobCommandAndStep("lint~fix")
-	describeJob.Extension.Tasks["probe-fix"] = extension.TaskDefinition{Declares: &extension.TaskDeclaration{}}
-	fixJob := &ScheduledJob{
+	commandName, step := jobmodel.JobCommandAndStep("lint~fix")
+	describeJob.Extension.Tasks["probe-fix"] = extensionmodel.TaskDefinition{Declares: &extensionmodel.TaskDeclaration{}}
+	fixJob := &jobmodel.ScheduledJob{
 		Project:   describeJob.Project,
 		Extension: describeJob.Extension,
-		Step:      &extension.PipelineStep{ID: step, Task: "probe-fix"},
-		JobDef: &extension.JobDefinition{
+		Step:      &extensionmodel.PipelineStep{ID: step, Task: "probe-fix"},
+		JobDef: &extensionmodel.JobDefinition{
 			ExtensionName: "@test/probe", Name: "lint~fix", CommandName: commandName, StepID: step,
 			Command: fixer, Cwd: "{projectRoot}",
 		},
@@ -691,7 +693,7 @@ func TestSourceBoundExecutionAfterAnInRunRewriteReadsTheCurrentBinding(t *testin
 	planned = append(planned, fixJob)
 
 	cache := sharedRuntimeCache(t)
-	run := func(name string) *JobResult {
+	run := func(name string) *jobmodel.JobResult {
 		t.Helper()
 		result := runSharedScheduler(t.Context(), ws, planned, SchedulerConfig{MaxParallel: 1}, cache)
 		for i := range planned {
@@ -730,7 +732,7 @@ func TestSourceBoundExecutionAfterAnInRunRewriteReadsTheCurrentBinding(t *testin
 // writes the evidence the way the fixture's own script does, then runs
 // sidecar in the project directory, the way Go describe converges committed
 // sidecars after its binary wrote the evidence.
-func useConvergingDescribe(t *testing.T, describeJob *ScheduledJob, describeLog, sidecar string) {
+func useConvergingDescribe(t *testing.T, describeJob *jobmodel.ScheduledJob, describeLog, sidecar string) {
 	t.Helper()
 	script := filepath.Join(t.TempDir(), "describe.sh")
 	writeExecutable(t, script, "#!/bin/sh\n"+
@@ -745,7 +747,7 @@ func useConvergingDescribe(t *testing.T, describeJob *ScheduledJob, describeLog,
 
 // projectTreeBinding computes the source binding of the fixture's project
 // from the tree as it stands, outside any scheduler memo.
-func projectTreeBinding(t *testing.T, ws *workspace.Workspace) string {
+func projectTreeBinding(t *testing.T, ws *workspacemodel.Workspace) string {
 	t.Helper()
 	binding, _, err := putnamigit.ProjectSourceBindingMeasured(ws.Root, filepath.Join(ws.Root, "app"))
 	if err != nil {
@@ -774,7 +776,7 @@ func TestSourceBoundExecutionThatMovesItsBindingSettlesAtTheBindingItLeaves(t *t
 	cache := sharedRuntimeCache(t)
 	before := projectTreeBinding(t, ws)
 
-	run := func(name string, cfg SchedulerConfig) (*JobResult, *JobResult) {
+	run := func(name string, cfg SchedulerConfig) (*jobmodel.JobResult, *jobmodel.JobResult) {
 		t.Helper()
 		result := runSharedScheduler(t.Context(), ws, planned, cfg, cache)
 		for i := range planned {
@@ -914,7 +916,7 @@ const describeLogLine = "printf '%s\\n' '{\"v\":2,\"type\":\"log\",\"level\":\"i
 // received for a job, in order.
 func renderedLogLines(renderer *mockRenderer, jobKey string) []string {
 	var lines []string
-	for _, event := range renderer.eventsOfType(jobKey, EventTypeLog) {
+	for _, event := range renderer.eventsOfType(jobKey, jobmodel.EventTypeLog) {
 		lines = append(lines, event.Message)
 	}
 	return lines

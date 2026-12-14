@@ -5,10 +5,10 @@ import (
 	"sort"
 	"strings"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
-	"go.putnami.dev/tooling/cli/internal/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 const maxDAGDiagnosticLines = 8
@@ -179,7 +179,7 @@ func StuckDAGMessage(planned []*jobmodel.ScheduledJob, remaining map[string]int)
 // DeliveredJobParams with JobConfigDefaults. The one input that differs is the
 // run's execution-only extension parameters, which the engine overlays after
 // planning; they are framework globals, never a batch cap.
-func ValidateBatchProjectLimits(planned []*jobmodel.ScheduledJob, ws *workspace.Workspace, commandParams extension.ParamMap) error {
+func ValidateBatchProjectLimits(planned []*jobmodel.ScheduledJob, ws *workspacemodel.Workspace, commandParams extensionmodel.ParamMap) error {
 	for _, job := range planned {
 		if job == nil || job.JobDef == nil || job.JobDef.Batchable == nil ||
 			job.JobDef.Batchable.MaxProjectsParam == "" || job.Extension == nil || job.Project == nil {

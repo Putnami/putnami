@@ -11,6 +11,8 @@ import (
 	"sort"
 	"strings"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
 	collab "go.putnami.dev/protocol/collaboration"
 	wsproto "go.putnami.dev/protocol/workspace"
@@ -55,7 +57,7 @@ func addCollaborationGroups(groups map[string]bool, wsRoot string) map[string]bo
 // the extensions' groups, plus the contract words when the workspace declares
 // options.collaboration. The internal release-set provider mode routes its
 // own group only.
-func commandGroupsFor(extensions []*extension.ExtensionDescription, wsRoot string, providerMode bool) map[string]bool {
+func commandGroupsFor(extensions []*extensionmodel.ExtensionDescription, wsRoot string, providerMode bool) map[string]bool {
 	groups := extension.CommandGroupNames(extensions)
 	if providerMode {
 		return groups
@@ -66,7 +68,7 @@ func commandGroupsFor(extensions []*extension.ExtensionDescription, wsRoot strin
 // printCommandGroupHelp prints the help of a structured command group: a
 // collaboration contract's binding and operations, or an extension group's
 // subcommands.
-func printCommandGroupHelp(ctx context.Context, w io.Writer, wsRoot string, cfg *wsproto.Config, extensions []*extension.ExtensionDescription, group, sub, outputMode string) {
+func printCommandGroupHelp(ctx context.Context, w io.Writer, wsRoot string, cfg *wsproto.Config, extensions []*extensionmodel.ExtensionDescription, group, sub, outputMode string) {
 	if isCollaborationCommand(wsRoot, group) {
 		providers, unavailable := collaborationProviders(ctx, wsRoot, cfg, extensions)
 		printCollaborationContractHelp(w, wsRoot, group, providers, unavailable)
@@ -83,7 +85,7 @@ func isCollaborationCommand(wsRoot, group string) bool {
 
 // collaborationCommandOwners names the extensions that declare a command or a
 // command group under a contract word.
-func collaborationCommandOwners(extensions []*extension.ExtensionDescription, word string) []string {
+func collaborationCommandOwners(extensions []*extensionmodel.ExtensionDescription, word string) []string {
 	var owners []string
 	for _, ext := range extensions {
 		if ext == nil {
@@ -107,7 +109,7 @@ func (a *App) runCollaborationCommand(
 	parsed *ParsedArgs,
 	cfg *wsproto.Config,
 	wsRoot string,
-	extensions []*extension.ExtensionDescription,
+	extensions []*extensionmodel.ExtensionDescription,
 	stdin io.Reader,
 	stdout, stderr io.Writer,
 ) int {
@@ -152,7 +154,7 @@ func (a *App) runCollaborationCommand(
 // collaboration.call both answer through it, so for one request the two return
 // the same envelope.
 func collaborationEnvelope(
-	ctx context.Context, wsRoot string, cfg *wsproto.Config, extensions []*extension.ExtensionDescription,
+	ctx context.Context, wsRoot string, cfg *wsproto.Config, extensions []*extensionmodel.ExtensionDescription,
 	contract, operation string, arguments json.RawMessage,
 ) collab.Envelope {
 	providers, unavailable := collaborationProviders(ctx, wsRoot, cfg, extensions)
@@ -171,8 +173,8 @@ func collaborationEnvelope(
 // from a stale stable link. Extensions the workspace disables are unavailable
 // too.
 func collaborationProviders(
-	ctx context.Context, wsRoot string, cfg *wsproto.Config, discovered []*extension.ExtensionDescription,
-) ([]*extension.ExtensionDescription, map[string]bool) {
+	ctx context.Context, wsRoot string, cfg *wsproto.Config, discovered []*extensionmodel.ExtensionDescription,
+) ([]*extensionmodel.ExtensionDescription, map[string]bool) {
 	roots, unprepared := preparedExtensionSelection(lifecycle.PrepareReadOnly(ctx, wsRoot, cfg))
 	unavailable := map[string]bool{}
 	if cfg != nil && cfg.Disable != nil {
@@ -278,7 +280,7 @@ func cliWorkspaceView(wsRoot string) func(context.Context, *collab.ProviderReque
 		if err != nil {
 			return fmt.Errorf("load workspace: %w", err)
 		}
-		return collaboration.AttachWorkspaceView(ws, request, args, func(ws *workspace.Workspace, selection collaboration.ProjectSelection) (*collab.Selection, error) {
+		return collaboration.AttachWorkspaceView(ws, request, args, func(ws *workspacemodel.Workspace, selection collaboration.ProjectSelection) (*collab.Selection, error) {
 			resolved, err := shared.ResolveProjectSelection(ws, catalogProjectSelection(selection))
 			if err != nil {
 				return nil, err
@@ -290,7 +292,7 @@ func cliWorkspaceView(wsRoot string) func(context.Context, *collab.ProviderReque
 
 // printCollaborationContractHelp resolves one contract against the entry
 // path's provider selection and describes it.
-func printCollaborationContractHelp(w io.Writer, wsRoot, contract string, providers []*extension.ExtensionDescription, unavailable map[string]bool) {
+func printCollaborationContractHelp(w io.Writer, wsRoot, contract string, providers []*extensionmodel.ExtensionDescription, unavailable map[string]bool) {
 	printCollaborationHelp(w, contract, collaboration.Capabilities(wsRoot, contract, providers, unavailable))
 }
 

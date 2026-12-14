@@ -13,6 +13,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
@@ -559,12 +560,12 @@ func TestDepsAddSplitsAScopedSpecAtItsLastAt(t *testing.T) {
 // manifestPruneWorkspace is a project tool whose putnami.json declares
 // acme/core and whose language manifest declares acme/lib, and no import backs
 // either.
-func manifestPruneWorkspace(t *testing.T) (root string, ws *workspace.Workspace) {
+func manifestPruneWorkspace(t *testing.T) (root string, ws *workspacemodel.Workspace) {
 	t.Helper()
 	root = t.TempDir()
 	writeRawFile(t, filepath.Join(root, "tools", "cli", "putnami.json"),
 		"{\n  \"name\": \"acme/tool\",\n  \"dependencies\": [\"acme/core\"]\n}\n")
-	tool := &workspace.Project{
+	tool := &workspacemodel.Project{
 		ID: "/tools/cli", Name: "acme/tool", Path: "tools/cli",
 		Config:       &wsproto.ProjectConfig{Name: "acme/tool", Dependencies: []string{"acme/core"}},
 		Dependencies: []string{"acme/core", "acme/lib"},
@@ -572,7 +573,7 @@ func manifestPruneWorkspace(t *testing.T) (root string, ws *workspace.Workspace)
 			"acme/lib": wsproto.DependencySourceDeclared,
 		},
 	}
-	return root, workspace.NewWorkspace(root, nil, []*workspace.Project{
+	return root, workspacemodel.NewWorkspace(root, nil, []*workspacemodel.Project{
 		{ID: "/libs/core", Name: "acme/core", Path: "libs/core"},
 		{ID: "/libs/lib", Name: "acme/lib", Path: "libs/lib"},
 		tool,

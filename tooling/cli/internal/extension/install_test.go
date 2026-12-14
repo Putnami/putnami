@@ -14,6 +14,7 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/tooling/cli/internal/layout"
 	"go.putnami.dev/tooling/cli/internal/lockfile"
 )
@@ -216,7 +217,7 @@ func TestInstallFallbackToManifestVersion(t *testing.T) {
 
 	// Read manifest and relocate (mirrors the logic in Install)
 	manifestPath := filepath.Join(fallbackDir, "putnami.extension.json")
-	m, err := LoadManifest(manifestPath)
+	m, err := extensionmodel.LoadManifest(manifestPath)
 	if err != nil {
 		t.Fatalf("LoadManifest: %v", err)
 	}
@@ -1088,7 +1089,7 @@ func TestManifestVersionProbe_AnswersForARefusedManifest(t *testing.T) {
 	if err := os.WriteFile(manifestPath, []byte(refused), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := LoadManifest(manifestPath); err == nil {
+	if _, err := extensionmodel.LoadManifest(manifestPath); err == nil {
 		t.Fatal("fixture must be below the current contract, or this test pins nothing")
 	}
 

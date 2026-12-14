@@ -3,6 +3,7 @@ package scheduler
 import (
 	"testing"
 
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	"go.putnami.dev/protocol/features/spectest"
 )
 
@@ -41,7 +42,7 @@ func TestAdmissionChargesTheMeasuredOccupancyNotItsRoundedCeiling(t *testing.T) 
 		resources:         newResourcePool(4, 0, nil),
 		resourcePlanByJob: map[string]scheduledResourcePlan{job.Key(): {recommendation: idle, ceiling: idle.budget, chargeMilli: planChargeMilli(job, idle, idle.budget, 4)}},
 	}
-	if request := scheduler.groupResourceRequest([]*ScheduledJob{job}); request.cpuMilli != milliCPU {
+	if request := scheduler.groupResourceRequest([]*jobmodel.ScheduledJob{job}); request.cpuMilli != milliCPU {
 		t.Fatalf("request of a 0.3-CPU task = %d, want the one-CPU floor", request.cpuMilli)
 	}
 	// A weight scales the occupancy charged, within the ceiling.
@@ -74,7 +75,7 @@ func TestAdmissionChargesTheOccupancyMeasuredAtTheGrantedCeiling(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", "executed-directory-output-starts-empty", "admission-charges-the-measured-occupancy")
 	t.Parallel()
 	job := statJob("/batched", "lint")
-	job.ResourceProfile = taskResourceProfile{Observations: []taskResourceObservation{
+	job.ResourceProfile = jobmodel.TaskResourceProfile{Observations: []jobmodel.TaskResourceObservation{
 		{CPUMs: 100, WallMs: 100, GrantedConcurrency: 1, BatchSize: 1, Samples: 4, Confidence: 1},
 		{CPUMs: 250, WallMs: 100, GrantedConcurrency: 3, BatchSize: 1, Samples: 4, Confidence: 1},
 	}}

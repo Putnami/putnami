@@ -6,8 +6,9 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/extension"
 )
 
 // A task that names a runtime entry runs that entry's executable, which
@@ -21,17 +22,17 @@ func TestRuntimeEntry_ATaskRunsItsEntry(t *testing.T) {
 	for _, name := range []string{"putnami-go", "putnami-go-codegen"} {
 		writeExecutable(t, filepath.Join(runtimeRoot, "compiled", name), "#!/bin/sh\n")
 	}
-	job := func(entry string) *ScheduledJob {
-		return &ScheduledJob{
-			Extension: &extension.ExtensionDescription{
+	job := func(entry string) *jobmodel.ScheduledJob {
+		return &jobmodel.ScheduledJob{
+			Extension: &extensionmodel.ExtensionDescription{
 				Name: "@putnami/go",
-				Runtime: &extension.RuntimeDefinition{
+				Runtime: &extensionmodel.RuntimeDefinition{
 					Executable: "compiled/putnami-go",
-					Entries:    map[string]extension.RuntimeEntry{"codegen": {Executable: "compiled/putnami-go-codegen"}},
+					Entries:    map[string]extensionmodel.RuntimeEntry{"codegen": {Executable: "compiled/putnami-go-codegen"}},
 				},
 				RuntimeExecutable: filepath.Join(runtimeRoot, "compiled", "putnami-go"),
 			},
-			JobDef: &extension.JobDefinition{
+			JobDef: &extensionmodel.JobDefinition{
 				Name: "build~generate", Command: "{extensionRuntime}", Args: []string{"build-generate"}, RuntimeEntry: entry,
 			},
 		}

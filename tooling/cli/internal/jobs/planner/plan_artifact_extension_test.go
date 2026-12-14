@@ -4,22 +4,22 @@ import (
 	"slices"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // otherTscExtension runs a test command whose tsc step has the id the
 // artifact extension's ^tsc binding names, and declares no artifact.
-func otherTscExtension() *extension.ExtensionDescription {
-	return extension.Resolve(&extension.Manifest{
+func otherTscExtension() *extensionmodel.ExtensionDescription {
+	return extensionmodel.Resolve(&extensionmodel.Manifest{
 		Name:    "@test/other",
 		Version: "1.0.0",
-		Commands: map[string]extension.CommandDefinition{
-			"test": {Run: []extension.PipelineStep{{ID: "tsc", Task: "check"}}},
+		Commands: map[string]extensionmodel.CommandDefinition{
+			"test": {Run: []extensionmodel.PipelineStep{{ID: "tsc", Task: "check"}}},
 		},
-		Tasks: map[string]extension.TaskDefinition{
+		Tasks: map[string]extensionmodel.TaskDefinition{
 			"check": {Kind: "command", Command: "check"},
 		},
 	}, "/other")
@@ -31,15 +31,15 @@ func otherTscExtension() *extension.ExtensionDescription {
 func TestPlan_AnUpstreamProducerIsAStepOfTheConsumersExtension(t *testing.T) {
 	t.Parallel()
 	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys", "an-artifact-binding-plans-its-producers")
-	projects := []*workspace.Project{
+	projects := []*workspacemodel.Project{
 		{ID: "/app", Name: "app", Path: "app", Extensions: []string{"@test/ts"}, Dependencies: []string{"/lib", "/direct"}},
 		{ID: "/lib", Name: "lib", Path: "lib", Extensions: []string{"@test/ts"}},
 		{ID: "/direct", Name: "direct", Path: "direct", Extensions: []string{"@test/other"}},
 	}
-	ws := workspace.NewWorkspace("", nil, projects)
+	ws := workspacemodel.NewWorkspace("", nil, projects)
 	ws.Name = "artifact-extensions"
-	planned, err := Plan(ws, []string{"test"}, []*workspace.Project{ws.ProjectByID("/app")},
-		[]*extension.ExtensionDescription{artifactExtension(t, nil), otherTscExtension()}, nil, nil, nil, nil)
+	planned, err := Plan(ws, []string{"test"}, []*workspacemodel.Project{ws.ProjectByID("/app")},
+		[]*extensionmodel.ExtensionDescription{artifactExtension(t, nil), otherTscExtension()}, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("Plan: %v", err)
 	}

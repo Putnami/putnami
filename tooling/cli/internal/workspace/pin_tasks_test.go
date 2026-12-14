@@ -7,8 +7,9 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/extension"
 )
 
 // pinnedGoManifest is an installed Go extension whose describe step runs a
@@ -71,13 +72,13 @@ const pinnedLock = `{
 }
 `
 
-func installedFixture(t *testing.T, manifestJSON string) *extension.ExtensionDescription {
+func installedFixture(t *testing.T, manifestJSON string) *extensionmodel.ExtensionDescription {
 	t.Helper()
-	var manifest extension.Manifest
+	var manifest extensionmodel.Manifest
 	if err := json.Unmarshal([]byte(manifestJSON), &manifest); err != nil {
 		t.Fatal(err)
 	}
-	return extension.Resolve(&manifest, filepath.Join(t.TempDir(), "installed"))
+	return extensionmodel.Resolve(&manifest, filepath.Join(t.TempDir(), "installed"))
 }
 
 // selectPinMove commits a workspace whose lock pins @fixture/go 1.0.0, moves
@@ -119,7 +120,7 @@ func selectPinMoveWith(t *testing.T, c pinMoveCase) ImpactedSelection {
 		writeFile(t, filepath.Join(root, file), "// edited\n")
 	}
 
-	ws := NewWorkspace(root, nil, []*Project{
+	ws := workspacemodel.NewWorkspace(root, nil, []*workspacemodel.Project{
 		{ID: "/apps/lib", Name: "lib", Path: "apps/lib", Extensions: []string{"@fixture/go"}},
 		{ID: "/apps/svc", Name: "svc", Path: "apps/svc", Dependencies: []string{"lib"}, Extensions: []string{"@fixture/go"}},
 		{ID: "/apps/web", Name: "web", Path: "apps/web", Extensions: []string{"@fixture/typescript"}},
@@ -134,7 +135,7 @@ func selectPinMoveWith(t *testing.T, c pinMoveCase) ImpactedSelection {
 	}
 	ext := installedFixture(t, pinnedExtManifest)
 	ext.Path, ext.RelPath, ext.LocalSource = filepath.Join(root, "tools", "ext"), "tools/ext", true
-	index := NewTaskIndex(ws, []*extension.ExtensionDescription{
+	index := NewTaskIndex(ws, []*extensionmodel.ExtensionDescription{
 		installedFixture(t, pinnedGoManifest), installedFixture(t, pinnedTSManifest), ext,
 	}, nil)
 	var asked string

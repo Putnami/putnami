@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	doctor "go.putnami.dev/protocol/doctor"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // TestDoctorReportsAProjectWithoutAReadme asserts doctor names a project that
@@ -30,7 +30,7 @@ func TestDoctorReportsAProjectWithoutAReadme(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, profile := range doctor.ProfileValues {
-		report, err := doctorRun(root, []*workspace.Project{proj("bare"), proj("documented"), proj("miscased")}, profile, doctorTestClock, nil)
+		report, err := doctorRun(root, []*workspacemodel.Project{proj("bare"), proj("documented"), proj("miscased")}, profile, doctorTestClock, nil)
 		if err != nil {
 			t.Fatalf("profile %s: a missing README blocked the run: %v", profile, err)
 		}
@@ -61,9 +61,9 @@ func TestDoctorExemptsATemplateFromTheReadmeCheck(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	template := &workspace.Project{ID: "/tpl", Path: "tpl", Type: "template"}
-	client := &workspace.Project{ID: "/client", Path: "client", GeneratedClient: &workspace.GeneratedClientBinding{}}
-	report, err := doctorRun(root, []*workspace.Project{template, client}, doctor.ProfileProduction, doctorTestClock, nil)
+	template := &workspacemodel.Project{ID: "/tpl", Path: "tpl", Type: "template"}
+	client := &workspacemodel.Project{ID: "/client", Path: "client", GeneratedClient: &workspacemodel.GeneratedClientBinding{}}
+	report, err := doctorRun(root, []*workspacemodel.Project{template, client}, doctor.ProfileProduction, doctorTestClock, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +85,7 @@ func TestDoctorAcceptsAReadmeThatLinksToAFile(t *testing.T) {
 	if err := os.Symlink(filepath.Join("doc", "index.md"), filepath.Join(root, "linked", "README.md")); err != nil {
 		t.Skipf("this host cannot create a symbolic link: %v", err)
 	}
-	report, err := doctorRun(root, []*workspace.Project{proj("linked")}, doctor.ProfileProduction, doctorTestClock, nil)
+	report, err := doctorRun(root, []*workspacemodel.Project{proj("linked")}, doctor.ProfileProduction, doctorTestClock, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

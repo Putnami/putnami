@@ -11,6 +11,7 @@ import (
 
 	"go.putnami.dev/cli/model/workspace"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	extproto "go.putnami.dev/protocol/extension"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/layout"
@@ -100,8 +101,8 @@ func SatisfiesRange(version, constraint string) bool {
 // dependencyNames returns the registry extensions deps names, sorted
 // (extproto.RegistryDependencies). Any other name is left to the package
 // manager that installed the extension.
-func dependencyNames(deps Dependencies) []string {
-	return extproto.RegistryDependencies(&Manifest{ExtensionDeps: deps})
+func dependencyNames(deps extensionmodel.Dependencies) []string {
+	return extproto.RegistryDependencies(&extensionmodel.Manifest{ExtensionDeps: deps})
 }
 
 // GraphDependency is an extension of the workspace's graph that
@@ -261,7 +262,7 @@ func dependencyNotLoaded(name, requiredBy string, reason error) error {
 
 // withoutDependencyProviders removes every reserved provider command from ext,
 // a dependency the workspace does not declare, and records the dependent.
-func withoutDependencyProviders(ext *ExtensionDescription, requiredBy string) []RemovedCapability {
+func withoutDependencyProviders(ext *extensionmodel.ExtensionDescription, requiredBy string) []RemovedCapability {
 	removed := withoutProviderCapabilities(ext)
 	for i := range removed {
 		removed[i].RequiredBy = requiredBy
@@ -273,12 +274,12 @@ func withoutDependencyProviders(ext *ExtensionDescription, requiredBy string) []
 // edges the CLI follows because it loaded from the artifact store or from a
 // declared path (extproto.CheckDependencyContract). The stamp is read from the
 // manifest itself, only when it names a registry dependency.
-func checkFollowedContract(ext *ExtensionDescription) error {
+func checkFollowedContract(ext *extensionmodel.ExtensionDescription) error {
 	if len(dependencyNames(ext.ExtDeps)) == 0 {
 		return nil
 	}
-	path := filepath.Join(ext.Path, ManifestFilename)
-	m := &Manifest{CLIContract: readManifestContract(path), ExtensionDeps: ext.ExtDeps}
+	path := filepath.Join(ext.Path, extensionmodel.ManifestFilename)
+	m := &extensionmodel.Manifest{CLIContract: readManifestContract(path), ExtensionDeps: ext.ExtDeps}
 	return extproto.CheckDependencyContract(path, m)
 }
 
@@ -307,10 +308,10 @@ type dependencyDiscovery struct {
 	hosted        bool
 	// installed holds the declared extensions loaded from the install layout:
 	// the stable link or the artifact directory of the lock pin.
-	installed map[*ExtensionDescription]bool
+	installed map[*extensionmodel.ExtensionDescription]bool
 	// projects holds the workspace projects discovery loaded because the
 	// workspace config does not pin their name.
-	projects map[*ExtensionDescription]bool
+	projects map[*extensionmodel.ExtensionDescription]bool
 }
 
 // run loads the dependencies of the declared extensions in extensions and
@@ -324,7 +325,7 @@ type dependencyDiscovery struct {
 // PinnedOver, or the extension of a global-configuration key, with one warning
 // that names the global configuration. A dependency that does not load is
 // returned in skipped, naming its dependent.
-func (d *dependencyDiscovery) run(extensions []*ExtensionDescription) ([]*ExtensionDescription, []GraphDependency, []SkippedExtension, []RemovedCapability) {
+func (d *dependencyDiscovery) run(extensions []*extensionmodel.ExtensionDescription) ([]*extensionmodel.ExtensionDescription, []GraphDependency, []extensionmodel.SkippedExtension, []RemovedCapability) {
 	candidates := d.roots(extensions, nil)
 	if !namesDependencies(candidates) {
 		return extensions, nil, nil, nil
@@ -332,7 +333,7 @@ func (d *dependencyDiscovery) run(extensions []*ExtensionDescription) ([]*Extens
 	globalOnly := GlobalOnlyExtensions(d.workspaceRoot)
 	roots := d.roots(extensions, globalOnly)
 
-	var skipped []SkippedExtension
+	var skipped []extensionmodel.SkippedExtension
 	var removed []RemovedCapability
 	declared := make(map[string]bool, len(roots))
 	var members []graphMember
@@ -345,8 +346,8 @@ func (d *dependencyDiscovery) run(extensions []*ExtensionDescription) ([]*Extens
 		}
 		if root.floor {
 			if err := checkFollowedContract(root.ext); err != nil {
-				extensions = slices.DeleteFunc(extensions, func(e *ExtensionDescription) bool { return e == root.ext })
-				skipped = append(skipped, SkippedExtension{Ref: root.key, Name: root.ext.Name, Path: root.ext.Path, Version: root.ext.Version, Reason: err})
+				extensions = slices.DeleteFunc(extensions, func(e *extensionmodel.ExtensionDescription) bool { return e == root.ext })
+				skipped = append(skipped, extensionmodel.SkippedExtension{Ref: root.key, Name: root.ext.Name, Path: root.ext.Path, Version: root.ext.Version, Reason: err})
 				warnOnce("dependency-floor:"+root.ext.Path, "extension manifest names extension dependencies under an older contract; extension skipped",
 					"extension", root.ext.Name, "error", err)
 				continue
@@ -358,13 +359,13 @@ func (d *dependencyDiscovery) run(extensions []*ExtensionDescription) ([]*Extens
 	deps := walkGraph(members, declared, func(name, requiredBy string) (graphMember, bool) {
 		var replaced string
 		fromGlobalKey := globalOnly[name]
-		if existing := FindExtensionByName(extensions, name); existing != nil {
+		if existing := extensionmodel.FindExtensionByName(extensions, name); existing != nil {
 			if d.projects[existing] {
 				replaced = existing.RelPath
 			} else {
 				fromGlobalKey = true
 			}
-			extensions = slices.DeleteFunc(extensions, func(e *ExtensionDescription) bool { return e == existing })
+			extensions = slices.DeleteFunc(extensions, func(e *extensionmodel.ExtensionDescription) bool { return e == existing })
 		}
 		if fromGlobalKey {
 			warnOnce("dependency-global-key:"+d.workspaceRoot+":"+name,
@@ -395,9 +396,9 @@ func (d *dependencyDiscovery) run(extensions []*ExtensionDescription) ([]*Extens
 
 // load loads the build the lock pins for the dependency name, or returns the
 // skip that says why it did not load.
-func (d *dependencyDiscovery) load(name, requiredBy string) (*ExtensionDescription, *SkippedExtension) {
-	skipped := func(path, version string, reason error) *SkippedExtension {
-		return &SkippedExtension{Ref: name, Name: name, Path: path, Version: version, Reason: dependencyNotLoaded(name, requiredBy, reason)}
+func (d *dependencyDiscovery) load(name, requiredBy string) (*extensionmodel.ExtensionDescription, *extensionmodel.SkippedExtension) {
+	skipped := func(path, version string, reason error) *extensionmodel.SkippedExtension {
+		return &extensionmodel.SkippedExtension{Ref: name, Name: name, Path: path, Version: version, Reason: dependencyNotLoaded(name, requiredBy, reason)}
 	}
 	var entry lockfile.LockEntry
 	pinned := false
@@ -427,7 +428,7 @@ func (d *dependencyDiscovery) load(name, requiredBy string) (*ExtensionDescripti
 // extension discovery loaded for it, when one did.
 type declaredRoot struct {
 	key string
-	ext *ExtensionDescription
+	ext *extensionmodel.ExtensionDescription
 	// declares are the names the key satisfies: the key itself, and the
 	// manifest name of the extension it declares by path.
 	declares []string
@@ -442,7 +443,7 @@ type declaredRoot struct {
 // followed and the rung applies. Any other key names an extension: its edges
 // are followed when it loaded from the install layout, where the rung applies,
 // or when the lock pins the key, wherever it loaded from.
-func (d *dependencyDiscovery) roots(extensions []*ExtensionDescription, globalOnly map[string]bool) []declaredRoot {
+func (d *dependencyDiscovery) roots(extensions []*extensionmodel.ExtensionDescription, globalOnly map[string]bool) []declaredRoot {
 	if d.cfg == nil {
 		return nil
 	}
@@ -456,7 +457,7 @@ func (d *dependencyDiscovery) roots(extensions []*ExtensionDescription, globalOn
 			continue
 		}
 		root := declaredRoot{key: key, declares: []string{key}}
-		if ext := FindExtensionByName(extensions, key); ext != nil {
+		if ext := extensionmodel.FindExtensionByName(extensions, key); ext != nil {
 			root.ext = ext
 			root.floor = d.installed[ext]
 			root.followed = root.floor || d.locks(key)
@@ -468,7 +469,7 @@ func (d *dependencyDiscovery) roots(extensions []*ExtensionDescription, globalOn
 
 // loadedByPath returns the extension that key loaded as a path: an absolute
 // path, or a workspace path a hosted run reads only from a path-shaped key.
-func (d *dependencyDiscovery) loadedByPath(extensions []*ExtensionDescription, key string) *ExtensionDescription {
+func (d *dependencyDiscovery) loadedByPath(extensions []*extensionmodel.ExtensionDescription, key string) *extensionmodel.ExtensionDescription {
 	if filepath.IsAbs(key) {
 		for _, ext := range extensions {
 			if ext.LocalSource && filepath.Clean(ext.Path) == filepath.Clean(key) {
@@ -657,7 +658,7 @@ func WalkWorkspaceGraph(workspaceRoot string, cfg *wsproto.Config, lf *lockfile.
 func installedDependencyDir(workspaceRoot, name, version string) string {
 	stable := layout.StableDir(workspaceRoot, layout.Extensions, name)
 	probing(stable)
-	if manifestResolves(stable, ManifestFilename) {
+	if manifestResolves(stable, extensionmodel.ManifestFilename) {
 		return stable
 	}
 	if version == "" {
@@ -665,7 +666,7 @@ func installedDependencyDir(workspaceRoot, name, version string) string {
 	}
 	dir := layout.ArtifactDir(workspaceRoot, layout.Extensions, name, version)
 	probing(dir)
-	if _, err := os.Stat(filepath.Join(dir, ManifestFilename)); err != nil {
+	if _, err := os.Stat(filepath.Join(dir, extensionmodel.ManifestFilename)); err != nil {
 		return ""
 	}
 	return dir
@@ -684,7 +685,7 @@ type rootLocation struct {
 func locateRoot(workspaceRoot, key string, lf *lockfile.LockFile, hosted bool) rootLocation {
 	holds := func(dir string) bool {
 		probing(dir)
-		_, err := os.Stat(filepath.Join(dir, ManifestFilename))
+		_, err := os.Stat(filepath.Join(dir, extensionmodel.ManifestFilename))
 		return err == nil
 	}
 	if filepath.IsAbs(key) && holds(key) {
@@ -714,7 +715,7 @@ type rawManifest struct {
 	path     string
 	name     string
 	contract int
-	declared Dependencies
+	declared extensionmodel.Dependencies
 	deps     []string
 }
 
@@ -725,7 +726,7 @@ func (m rawManifest) floorErr() error {
 	if len(m.deps) == 0 {
 		return nil
 	}
-	return extproto.CheckDependencyContract(m.path, &Manifest{CLIContract: m.contract, ExtensionDeps: m.declared})
+	return extproto.CheckDependencyContract(m.path, &extensionmodel.Manifest{CLIContract: m.contract, ExtensionDeps: m.declared})
 }
 
 // readRawManifest reads the name, the stamp and the registry dependencies of
@@ -733,15 +734,15 @@ func (m rawManifest) floorErr() error {
 // then ref.
 func readRawManifest(dir, ref string) rawManifest {
 	probing(dir)
-	path := filepath.Join(dir, ManifestFilename)
+	path := filepath.Join(dir, extensionmodel.ManifestFilename)
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return rawManifest{}
 	}
 	var m struct {
-		Name          string       `json:"name"`
-		CLIContract   int          `json:"cliContract"`
-		ExtensionDeps Dependencies `json:"extensionDependencies"`
+		Name          string                      `json:"name"`
+		CLIContract   int                         `json:"cliContract"`
+		ExtensionDeps extensionmodel.Dependencies `json:"extensionDependencies"`
 	}
 	if err := json.Unmarshal(data, &m); err != nil {
 		return rawManifest{}

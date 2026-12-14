@@ -6,27 +6,28 @@ import (
 	"path/filepath"
 	"testing"
 
-	"go.putnami.dev/tooling/cli/internal/extension"
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/jobs/remotecache"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // declareCacheTestTask gives a cache-key fixture the same task-owned contract
 // a planned cacheable job has. Key tests must not accidentally exercise a v2
 // job, because the scheduler deliberately never looks up entries for one.
-func declareCacheTestTask(job *ScheduledJob, task string) *ScheduledJob {
+func declareCacheTestTask(job *jobmodel.ScheduledJob, task string) *jobmodel.ScheduledJob {
 	if job.Extension.Tasks == nil {
-		job.Extension.Tasks = make(map[string]extension.TaskDefinition)
+		job.Extension.Tasks = make(map[string]extensionmodel.TaskDefinition)
 	}
-	job.Extension.Tasks[task] = extension.TaskDefinition{Declares: &extension.TaskDeclaration{}}
-	job.Step = &extension.PipelineStep{Task: task}
+	job.Extension.Tasks[task] = extensionmodel.TaskDefinition{Declares: &extensionmodel.TaskDeclaration{}}
+	job.Step = &extensionmodel.PipelineStep{Task: task}
 	return job
 }
 
 func TestSchedulerLocalTaskCacheHitRestoresResultEvents(t *testing.T) {
-	job := declaredJob("test~run", "run", &extension.TaskDeclaration{})
+	job := declaredJob("test~run", "run", &extensionmodel.TaskDeclaration{})
 	job.JobDef.FilePatterns = []string{"src.txt"}
 	f := newCaptureFixture(t, job)
 	writeFileAt(t, filepath.Join(f.ws.Root, captureTestProject, "src.txt"), "stable\n")
@@ -35,12 +36,12 @@ func TestSchedulerLocalTaskCacheHitRestoresResultEvents(t *testing.T) {
 	if err != nil {
 		t.Fatalf("compute task cache key: %v", err)
 	}
-	if !f.sched.storeDeclaredCapture(job, &JobResult{
+	if !f.sched.storeDeclaredCapture(job, &jobmodel.JobResult{
 		Status: "success",
-		Events: []RawJobEvent{
-			{Version: 1, Type: EventTypeMetric, Data: map[string]any{"name": "tests-total", "value": float64(51), "unit": "count"}},
-			{Version: 1, Type: EventTypeMetric, Data: map[string]any{"name": "tests-passed", "value": float64(51), "unit": "count"}},
-			{Version: 1, Type: EventTypeSummary, Data: map[string]any{"message": "51/51 passed"}},
+		Events: []jobmodel.RawJobEvent{
+			{Version: 1, Type: jobmodel.EventTypeMetric, Data: map[string]any{"name": "tests-total", "value": float64(51), "unit": "count"}},
+			{Version: 1, Type: jobmodel.EventTypeMetric, Data: map[string]any{"name": "tests-passed", "value": float64(51), "unit": "count"}},
+			{Version: 1, Type: jobmodel.EventTypeSummary, Data: map[string]any{"message": "51/51 passed"}},
 		},
 	}, hash) {
 		t.Fatal("store declared task entry")
@@ -54,7 +55,7 @@ func TestSchedulerLocalTaskCacheHitRestoresResultEvents(t *testing.T) {
 	if len(got.Events) != 3 {
 		t.Fatalf("restored events = %d, want 3: %+v", len(got.Events), got.Events)
 	}
-	if got.Events[0].Type != EventTypeMetric || got.Events[0].Data["name"] != "tests-total" {
+	if got.Events[0].Type != jobmodel.EventTypeMetric || got.Events[0].Data["name"] != "tests-total" {
 		t.Errorf("first restored event = %+v, want tests-total metric", got.Events[0])
 	}
 }
@@ -71,18 +72,18 @@ func TestSchedulerDeclaredGenerateIgnoresFilesLessLegacyEntryAndRunsJob(t *testi
 	}
 
 	cm := store.NewCacheManager(store.NewLocalStore(filepath.Join(ws.Root, ".putnami", "store")))
-	job := &ScheduledJob{
-		Project: &workspace.Project{ID: "/proj", Name: "proj", Path: "proj"},
-		Extension: &extension.ExtensionDescription{
+	job := &jobmodel.ScheduledJob{
+		Project: &workspacemodel.Project{ID: "/proj", Name: "proj", Path: "proj"},
+		Extension: &extensionmodel.ExtensionDescription{
 			Name: "@test/ext",
 			Path: t.TempDir(),
-			Tasks: map[string]extension.TaskDefinition{
-				"generate": {Declares: &extension.TaskDeclaration{Outputs: map[string]extension.DeclaredOutput{
-					"gen": dirDeclaration(extension.OutputRootProject, ".gen", false),
+			Tasks: map[string]extensionmodel.TaskDefinition{
+				"generate": {Declares: &extensionmodel.TaskDeclaration{Outputs: map[string]extensionmodel.DeclaredOutput{
+					"gen": dirDeclaration(extensionmodel.OutputRootProject, ".gen", false),
 				}}},
 			},
 		},
-		JobDef: &extension.JobDefinition{
+		JobDef: &extensionmodel.JobDefinition{
 			Name:          "build-generate",
 			ExtensionName: "@test/ext",
 			Command:       "/bin/sh",
@@ -90,9 +91,9 @@ func TestSchedulerDeclaredGenerateIgnoresFilesLessLegacyEntryAndRunsJob(t *testi
 			TimeoutMs:     unboundedJobTimeoutMs,
 			Cache:         true,
 			FilePatterns:  []string{"src.txt"},
-			Writes:        []extension.ResourceRef{{ID: "gen"}},
+			Writes:        []extensionmodel.ResourceRef{{ID: "gen"}},
 		},
-		Step: &extension.PipelineStep{Task: "generate"},
+		Step: &extensionmodel.PipelineStep{Task: "generate"},
 	}
 
 	hash, err := cachekey.ComputeJobCacheHash(ws, job, nil, nil, cm, nil)
@@ -102,7 +103,7 @@ func TestSchedulerDeclaredGenerateIgnoresFilesLessLegacyEntryAndRunsJob(t *testi
 	writeFormatOneEntry(t, cm.StoreRoot(), hash)
 
 	renderer := &mockRenderer{}
-	scheduler := newScheduler(ws, []*ScheduledJob{job}, nil, SchedulerConfig{MaxParallel: 1}, renderer, cm)
+	scheduler := newScheduler(ws, []*jobmodel.ScheduledJob{job}, nil, SchedulerConfig{MaxParallel: 1}, renderer, cm)
 	result := scheduler.Run(context.Background())
 
 	got := result.Results[job.Key()]
@@ -134,28 +135,28 @@ func TestSchedulerGenerateTaskCacheHitRematerializesGenTree(t *testing.T) {
 	writeFileAt(t, filepath.Join(projDir, "src.txt"), "stable\n")
 
 	cache := store.NewCacheManager(store.NewLocalStore(filepath.Join(ws.Root, ".putnami", "store")))
-	job := &ScheduledJob{
-		Project: &workspace.Project{ID: "/proj", Name: "proj", Path: "proj"},
-		Extension: &extension.ExtensionDescription{
+	job := &jobmodel.ScheduledJob{
+		Project: &workspacemodel.Project{ID: "/proj", Name: "proj", Path: "proj"},
+		Extension: &extensionmodel.ExtensionDescription{
 			Name: "@test/ext",
-			Tasks: map[string]extension.TaskDefinition{
-				"generate": {Declares: &extension.TaskDeclaration{Outputs: map[string]extension.DeclaredOutput{
-					"gen": dirDeclaration(extension.OutputRootProject, ".gen", false),
+			Tasks: map[string]extensionmodel.TaskDefinition{
+				"generate": {Declares: &extensionmodel.TaskDeclaration{Outputs: map[string]extensionmodel.DeclaredOutput{
+					"gen": dirDeclaration(extensionmodel.OutputRootProject, ".gen", false),
 				}}},
 			},
 		},
-		JobDef: &extension.JobDefinition{
+		JobDef: &extensionmodel.JobDefinition{
 			Name: "build-generate", Cache: true, FilePatterns: []string{"src.txt"},
-			Writes: []extension.ResourceRef{{ID: cachekey.GenResourceID}},
+			Writes: []extensionmodel.ResourceRef{{ID: cachekey.GenResourceID}},
 		},
-		Step: &extension.PipelineStep{Task: "generate"},
+		Step: &extensionmodel.PipelineStep{Task: "generate"},
 	}
 
 	genDir := filepath.Join(projDir, ".gen")
 	writeFileAt(t, filepath.Join(genDir, "public", "docs", "index.html"), "<html>docs</html>")
 	writeFileAt(t, filepath.Join(genDir, "generate-result.json"), `{"hash":"abc"}`)
 
-	prime := newScheduler(ws, []*ScheduledJob{job}, nil, SchedulerConfig{MaxParallel: 1}, &mockRenderer{}, cache)
+	prime := newScheduler(ws, []*jobmodel.ScheduledJob{job}, nil, SchedulerConfig{MaxParallel: 1}, &mockRenderer{}, cache)
 	hash, err := cachekey.ComputeJobCacheHash(ws, job, nil, nil, cache, nil)
 	if err != nil {
 		t.Fatalf("compute task cache key: %v", err)
@@ -167,7 +168,7 @@ func TestSchedulerGenerateTaskCacheHitRematerializesGenTree(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	result := newScheduler(ws, []*ScheduledJob{job}, nil, SchedulerConfig{MaxParallel: 1}, &mockRenderer{}, cache).Run(context.Background())
+	result := newScheduler(ws, []*jobmodel.ScheduledJob{job}, nil, SchedulerConfig{MaxParallel: 1}, &mockRenderer{}, cache).Run(context.Background())
 	got := result.Results[job.Key()]
 	if got == nil || !got.ReuseKind().CacheHit() {
 		t.Fatalf("result = %+v, want task-owned cache hit", got)
@@ -188,21 +189,21 @@ func TestSchedulerClientTaskCacheHitRematerializesConfiguredOutput(t *testing.T)
 	writeFileAt(t, filepath.Join(projDir, "src.txt"), "stable\n")
 
 	cache := store.NewCacheManager(store.NewLocalStore(filepath.Join(ws.Root, ".putnami", "store")))
-	job := &ScheduledJob{
-		Project: &workspace.Project{ID: "/proj", Name: "proj", Path: "proj"},
-		Extension: &extension.ExtensionDescription{
+	job := &jobmodel.ScheduledJob{
+		Project: &workspacemodel.Project{ID: "/proj", Name: "proj", Path: "proj"},
+		Extension: &extensionmodel.ExtensionDescription{
 			Name: "@test/ext",
-			Tasks: map[string]extension.TaskDefinition{
-				"describe": {Declares: &extension.TaskDeclaration{Outputs: map[string]extension.DeclaredOutput{
-					"client": {Kind: extension.OutputKindDirectory, PathFrom: "clientOutput"},
+			Tasks: map[string]extensionmodel.TaskDefinition{
+				"describe": {Declares: &extensionmodel.TaskDeclaration{Outputs: map[string]extensionmodel.DeclaredOutput{
+					"client": {Kind: extensionmodel.OutputKindDirectory, PathFrom: "clientOutput"},
 				}}},
 			},
 		},
-		JobDef: &extension.JobDefinition{
+		JobDef: &extensionmodel.JobDefinition{
 			Name: "build-describe", Cache: true, FilePatterns: []string{"src.txt"},
-			Writes: []extension.ResourceRef{{ID: remotecache.ClientsResourceID}},
+			Writes: []extensionmodel.ResourceRef{{ID: remotecache.ClientsResourceID}},
 		},
-		Step: &extension.PipelineStep{Task: "describe"},
+		Step: &extensionmodel.PipelineStep{Task: "describe"},
 	}
 
 	clientDir := filepath.Join(projDir, "internal", "api-client")
@@ -210,7 +211,7 @@ func TestSchedulerClientTaskCacheHitRematerializesConfiguredOutput(t *testing.T)
 	writeFileAt(t, filepath.Join(clientDir, "go.mod"), "module x\n")
 	resultData := map[string]any{"clientOutput": "internal/api-client"}
 
-	prime := newScheduler(ws, []*ScheduledJob{job}, nil, SchedulerConfig{MaxParallel: 1}, &mockRenderer{}, cache)
+	prime := newScheduler(ws, []*jobmodel.ScheduledJob{job}, nil, SchedulerConfig{MaxParallel: 1}, &mockRenderer{}, cache)
 	hash, err := cachekey.ComputeJobCacheHash(ws, job, nil, nil, cache, nil)
 	if err != nil {
 		t.Fatalf("compute task cache key: %v", err)
@@ -222,7 +223,7 @@ func TestSchedulerClientTaskCacheHitRematerializesConfiguredOutput(t *testing.T)
 		t.Fatal(err)
 	}
 
-	result := newScheduler(ws, []*ScheduledJob{job}, nil, SchedulerConfig{MaxParallel: 1}, &mockRenderer{}, cache).Run(context.Background())
+	result := newScheduler(ws, []*jobmodel.ScheduledJob{job}, nil, SchedulerConfig{MaxParallel: 1}, &mockRenderer{}, cache).Run(context.Background())
 	got := result.Results[job.Key()]
 	if got == nil || !got.ReuseKind().CacheHit() {
 		t.Fatalf("result = %+v, want task-owned cache hit", got)
@@ -240,22 +241,22 @@ func TestSchedulerGenerateTaskCacheHitRematerializesGenAndClients(t *testing.T) 
 	writeFileAt(t, filepath.Join(projDir, "src.txt"), "stable\n")
 
 	cache := store.NewCacheManager(store.NewLocalStore(filepath.Join(ws.Root, ".putnami", "store")))
-	job := &ScheduledJob{
-		Project: &workspace.Project{ID: "/proj", Name: "proj", Path: "proj"},
-		Extension: &extension.ExtensionDescription{
+	job := &jobmodel.ScheduledJob{
+		Project: &workspacemodel.Project{ID: "/proj", Name: "proj", Path: "proj"},
+		Extension: &extensionmodel.ExtensionDescription{
 			Name: "@test/ext",
-			Tasks: map[string]extension.TaskDefinition{
-				"generate": {Declares: &extension.TaskDeclaration{Outputs: map[string]extension.DeclaredOutput{
-					"gen":    dirDeclaration(extension.OutputRootProject, ".gen", false),
-					"client": {Kind: extension.OutputKindDirectory, PathFrom: "clientOutput"},
+			Tasks: map[string]extensionmodel.TaskDefinition{
+				"generate": {Declares: &extensionmodel.TaskDeclaration{Outputs: map[string]extensionmodel.DeclaredOutput{
+					"gen":    dirDeclaration(extensionmodel.OutputRootProject, ".gen", false),
+					"client": {Kind: extensionmodel.OutputKindDirectory, PathFrom: "clientOutput"},
 				}}},
 			},
 		},
-		JobDef: &extension.JobDefinition{
+		JobDef: &extensionmodel.JobDefinition{
 			Name: "build-generate", Cache: true, FilePatterns: []string{"src.txt"},
-			Writes: []extension.ResourceRef{{ID: cachekey.GenResourceID}, {ID: remotecache.ClientsResourceID}},
+			Writes: []extensionmodel.ResourceRef{{ID: cachekey.GenResourceID}, {ID: remotecache.ClientsResourceID}},
 		},
-		Step: &extension.PipelineStep{Task: "generate"},
+		Step: &extensionmodel.PipelineStep{Task: "generate"},
 	}
 
 	genDir := filepath.Join(projDir, ".gen")
@@ -264,7 +265,7 @@ func TestSchedulerGenerateTaskCacheHitRematerializesGenAndClients(t *testing.T) 
 	writeFileAt(t, filepath.Join(clientDir, "src", "index.ts"), "export class WidgetsClient {}\n")
 	resultData := map[string]any{"clientOutput": "clients/ts"}
 
-	prime := newScheduler(ws, []*ScheduledJob{job}, nil, SchedulerConfig{MaxParallel: 1}, &mockRenderer{}, cache)
+	prime := newScheduler(ws, []*jobmodel.ScheduledJob{job}, nil, SchedulerConfig{MaxParallel: 1}, &mockRenderer{}, cache)
 	hash, err := cachekey.ComputeJobCacheHash(ws, job, nil, nil, cache, nil)
 	if err != nil {
 		t.Fatalf("compute task cache key: %v", err)
@@ -279,7 +280,7 @@ func TestSchedulerGenerateTaskCacheHitRematerializesGenAndClients(t *testing.T) 
 		t.Fatal(err)
 	}
 
-	result := newScheduler(ws, []*ScheduledJob{job}, nil, SchedulerConfig{MaxParallel: 1}, &mockRenderer{}, cache).Run(context.Background())
+	result := newScheduler(ws, []*jobmodel.ScheduledJob{job}, nil, SchedulerConfig{MaxParallel: 1}, &mockRenderer{}, cache).Run(context.Background())
 	got := result.Results[job.Key()]
 	if got == nil || !got.ReuseKind().CacheHit() {
 		t.Fatalf("result = %+v, want task-owned cache hit", got)
@@ -309,56 +310,56 @@ func TestSchedulerGenerateTaskCacheHitRematerializesGenAndClients(t *testing.T) 
 func TestPrecomputeKeys_GenWriterIsCommitFreeWhileVersionEmbeddersInvalidateDependents(t *testing.T) {
 	ws := makeExecutorTestWorkspace(t)
 	cache := store.NewCacheManager(store.NewLocalStore(filepath.Join(ws.Root, ".putnami", "store")))
-	project := &workspace.Project{ID: "/proj", Name: "proj", Path: "proj"}
-	ext := &extension.ExtensionDescription{
+	project := &workspacemodel.Project{ID: "/proj", Name: "proj", Path: "proj"}
+	ext := &extensionmodel.ExtensionDescription{
 		Name: "@test/ext",
 		Path: t.TempDir(),
-		Tasks: map[string]extension.TaskDefinition{
-			"generate": {Declares: &extension.TaskDeclaration{Outputs: map[string]extension.DeclaredOutput{
-				"gen": dirDeclaration(extension.OutputRootProject, ".gen", false),
+		Tasks: map[string]extensionmodel.TaskDefinition{
+			"generate": {Declares: &extensionmodel.TaskDeclaration{Outputs: map[string]extensionmodel.DeclaredOutput{
+				"gen": dirDeclaration(extensionmodel.OutputRootProject, ".gen", false),
 			}}},
-			"compile": {Declares: &extension.TaskDeclaration{}},
-			"archive": {Declares: &extension.TaskDeclaration{}},
-			"attest":  {Declares: &extension.TaskDeclaration{}},
+			"compile": {Declares: &extensionmodel.TaskDeclaration{}},
+			"archive": {Declares: &extensionmodel.TaskDeclaration{}},
+			"attest":  {Declares: &extensionmodel.TaskDeclaration{}},
 		},
 	}
 
-	generate := &ScheduledJob{
+	generate := &jobmodel.ScheduledJob{
 		Project: project, Extension: ext,
-		JobDef: &extension.JobDefinition{
+		JobDef: &extensionmodel.JobDefinition{
 			Name: "build~generate", ExtensionName: "@test/ext", Cache: true,
-			Writes: []extension.ResourceRef{{ID: cachekey.GenResourceID}},
+			Writes: []extensionmodel.ResourceRef{{ID: cachekey.GenResourceID}},
 		},
-		Step: &extension.PipelineStep{Task: "generate"},
+		Step: &extensionmodel.PipelineStep{Task: "generate"},
 	}
-	compile := &ScheduledJob{
+	compile := &jobmodel.ScheduledJob{
 		Project: project, Extension: ext,
-		JobDef: &extension.JobDefinition{
+		JobDef: &extensionmodel.JobDefinition{
 			Name: "build~compile", ExtensionName: "@test/ext", Cache: true,
 		},
-		Step:      &extension.PipelineStep{Task: "compile"},
+		Step:      &extensionmodel.PipelineStep{Task: "compile"},
 		DependsOn: []string{generate.Key()},
 	}
 	// A version-stamped archive: its bytes carry the release id, so it is the
 	// task that MUST stay commit-aware.
-	archive := &ScheduledJob{
+	archive := &jobmodel.ScheduledJob{
 		Project: project, Extension: ext,
-		JobDef: &extension.JobDefinition{
+		JobDef: &extensionmodel.JobDefinition{
 			Name: "build~archive", ExtensionName: "@test/ext", Cache: true,
-			TaskCachePolicy: &extension.TaskCachePolicy{VersionAware: true},
+			TaskCachePolicy: &extensionmodel.TaskCachePolicy{VersionAware: true},
 		},
-		Step:      &extension.PipelineStep{Task: "archive"},
+		Step:      &extensionmodel.PipelineStep{Task: "archive"},
 		DependsOn: []string{generate.Key()},
 	}
-	attest := &ScheduledJob{
+	attest := &jobmodel.ScheduledJob{
 		Project: project, Extension: ext,
-		JobDef: &extension.JobDefinition{
+		JobDef: &extensionmodel.JobDefinition{
 			Name: "build~attest", ExtensionName: "@test/ext", Cache: true,
 		},
-		Step:      &extension.PipelineStep{Task: "attest"},
+		Step:      &extensionmodel.PipelineStep{Task: "attest"},
 		DependsOn: []string{archive.Key()},
 	}
-	planned := []*ScheduledJob{generate, compile, archive, attest}
+	planned := []*jobmodel.ScheduledJob{generate, compile, archive, attest}
 
 	oldVersion := rootLineVersions(&cachekey.JobContextVersion{Base: "1.0.0", Full: "1.0.0-5e748999", Suffix: "5e748999", SHA: "5e748999aa"})
 	newVersion := rootLineVersions(&cachekey.JobContextVersion{Base: "1.0.0", Full: "1.0.0-dec4e2ec", Suffix: "dec4e2ec", SHA: "dec4e2ecbb"})
@@ -409,14 +410,14 @@ func TestPrecomputeKeys_GenWriterIsCommitFreeWhileVersionEmbeddersInvalidateDepe
 
 // makeExecutorTestWorkspace creates a temp workspace with required .putnami subdirectories
 // and a project directory for test jobs.
-func makeExecutorTestWorkspace(t *testing.T) *workspace.Workspace {
+func makeExecutorTestWorkspace(t *testing.T) *workspacemodel.Workspace {
 	t.Helper()
 	root := t.TempDir()
 	os.MkdirAll(filepath.Join(root, ".putnami", "store"), 0o755)
 	os.MkdirAll(filepath.Join(root, ".putnami", "out"), 0o755)
 	os.MkdirAll(filepath.Join(root, "test-proj"), 0o755)
 	os.MkdirAll(filepath.Join(root, "proj"), 0o755)
-	return &workspace.Workspace{Root: root}
+	return &workspacemodel.Workspace{Root: root}
 }
 
 func writeTestFile(t *testing.T, path, contents string) {

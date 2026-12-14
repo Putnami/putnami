@@ -6,32 +6,33 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	diag "go.putnami.dev/protocol/diagnostic"
 	"go.putnami.dev/protocol/features/spectest"
 	protocoljob "go.putnami.dev/protocol/job"
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // runsWithMembership returns a workspace with a TypeScript-style application
 // whose runsWith only its provider's view reports (package.json's
 // putnami.runsWith; its putnami.json authors none), one whose putnami.json
 // authors the list over its provider's, and the provider they run with.
-func runsWithMembership() *workspace.Workspace {
-	app := &workspace.Project{ID: "/ts/app", Path: "ts/app", Config: &wsproto.ProjectConfig{}}
-	workspace.ResolveProjectIdentity(app, &wsproto.MergedProject{
+func runsWithMembership() *workspacemodel.Workspace {
+	app := &workspacemodel.Project{ID: "/ts/app", Path: "ts/app", Config: &wsproto.ProjectConfig{}}
+	workspacemodel.ResolveProjectIdentity(app, &wsproto.MergedProject{
 		Path: "ts/app", SourceName: "app", Type: "application", RunsWith: []string{"provider"},
 	})
-	authored := &workspace.Project{ID: "/ts/authored", Path: "ts/authored",
+	authored := &workspacemodel.Project{ID: "/ts/authored", Path: "ts/authored",
 		Config: &wsproto.ProjectConfig{Name: "authored", RunsWith: []string{"/ts/provider"}}}
-	workspace.ResolveProjectIdentity(authored, &wsproto.MergedProject{
+	workspacemodel.ResolveProjectIdentity(authored, &wsproto.MergedProject{
 		Path: "ts/authored", SourceName: "authored", RunsWith: []string{"elsewhere"},
 	})
-	provider := &workspace.Project{ID: "/ts/provider", Path: "ts/provider",
+	provider := &workspacemodel.Project{ID: "/ts/provider", Path: "ts/provider",
 		Config: &wsproto.ProjectConfig{Name: "provider", Type: "application"}}
-	workspace.ResolveProjectIdentity(provider, nil)
-	ws := workspace.NewWorkspace("/workspace", &wsproto.Config{}, []*workspace.Project{app, authored, provider})
+	workspacemodel.ResolveProjectIdentity(provider, nil)
+	ws := workspacemodel.NewWorkspace("/workspace", &wsproto.Config{}, []*workspacemodel.Project{app, authored, provider})
 	ws.Name = "ws"
 	return ws
 }
@@ -47,11 +48,11 @@ func TestBuildJobContext_WorkspaceProjectsCarryTheResolvedRunsWith(t *testing.T)
 	spectest.Proves(t, "cli/job-planning-execution", "job-context-names-member-types", "each-workspace-member-names-its-resolved-runs-with")
 	ws := runsWithMembership()
 	app := ws.ProjectByID("/ts/app")
-	ctx := BuildJobContext(ws, &ScheduledJob{
+	ctx := BuildJobContext(ws, &jobmodel.ScheduledJob{
 		Project:          app,
-		SelectedProjects: []*workspace.Project{app},
-		Extension:        &extension.ExtensionDescription{Name: "@putnami/dev", Path: "/workspace/dev"},
-		JobDef:           &extension.JobDefinition{Name: "compose-up", ExtensionName: "@putnami/dev"},
+		SelectedProjects: []*workspacemodel.Project{app},
+		Extension:        &extensionmodel.ExtensionDescription{Name: "@putnami/dev", Path: "/workspace/dev"},
+		JobDef:           &extensionmodel.JobDefinition{Name: "compose-up", ExtensionName: "@putnami/dev"},
 	}, nil, nil, nil)
 
 	data, err := json.Marshal(ctx)

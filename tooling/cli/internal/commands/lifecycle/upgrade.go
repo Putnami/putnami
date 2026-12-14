@@ -8,6 +8,7 @@ import (
 	"os"
 	"strings"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	protocolcli "go.putnami.dev/protocol/cli"
 	diag "go.putnami.dev/protocol/diagnostic"
 	distribution "go.putnami.dev/protocol/distribution"
@@ -66,7 +67,7 @@ var validateUpgradeReleaseSetProvider = func(wsRoot string, cfg *wsproto.Config)
 	if err != nil {
 		return fmt.Errorf("discover release-set provider: %w", err)
 	}
-	provider, err := providerext.ResolveReservedProvider(discovered.Extensions, distribution.ProviderCommandName)
+	provider, err := extensionmodel.ResolveReservedProvider(discovered.Extensions, distribution.ProviderCommandName)
 	if err != nil {
 		return fmt.Errorf("resolve release-set provider: %w", err)
 	}

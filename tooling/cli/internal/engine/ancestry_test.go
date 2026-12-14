@@ -8,18 +8,18 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/git"
 )
 
 // ancestryCommands declares, under names the core gives no meaning, a command
 // that publishes to a registry (ship), one that consumes the release set
 // (roll), and one that publishes and consumes nothing (publish).
-var ancestryCommands = []*extension.ExtensionDescription{{Name: "@acme/release", Jobs: map[string]*extension.JobDefinition{
-	"ship":    {Name: "ship", Traits: extension.CommandTraits{SideEffects: extension.SideEffectsRegistry}},
-	"roll":    {Name: "roll", Traits: extension.CommandTraits{ConsumesReleaseSet: true}},
+var ancestryCommands = []*extensionmodel.ExtensionDescription{{Name: "@acme/release", Jobs: map[string]*extensionmodel.JobDefinition{
+	"ship":    {Name: "ship", Traits: extensionmodel.CommandTraits{SideEffects: extensionmodel.SideEffectsRegistry}},
+	"roll":    {Name: "roll", Traits: extensionmodel.CommandTraits{ConsumesReleaseSet: true}},
 	"publish": {Name: "publish"},
 }}}
 

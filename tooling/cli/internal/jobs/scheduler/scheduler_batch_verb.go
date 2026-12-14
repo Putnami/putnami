@@ -3,6 +3,8 @@ package scheduler
 import (
 	"strings"
 	"sync"
+
+	jobmodel "go.putnami.dev/cli/model/jobs"
 )
 
 // A delegated verb runs as one tool command.
@@ -32,7 +34,7 @@ import (
 // delegatedVerb answers the verb a job's wait reads: the extension, the task
 // and the tool, for a batchable job whose cache is off. A cached batchable job
 // never waits for its peers, and answers false.
-func delegatedVerb(job *ScheduledJob) (string, bool) {
+func delegatedVerb(job *jobmodel.ScheduledJob) (string, bool) {
 	if job == nil || job.JobDef == nil || job.Extension == nil ||
 		job.JobDef.Batchable == nil || job.JobDef.Cache {
 		return "", false
@@ -65,7 +67,7 @@ type verbWaves struct {
 
 // track records jobs dispatched (delta 1) or completed (delta -1), counting
 // those that serve a workload.
-func (w *verbWaves) track(jobs []*ScheduledJob, delta int) {
+func (w *verbWaves) track(jobs []*jobmodel.ScheduledJob, delta int) {
 	if w == nil {
 		return
 	}
@@ -90,8 +92,8 @@ func (w *verbWaves) serves() int {
 
 // newVerbWaves derives the first wave of each delegated verb of the plan. A
 // plan with no delegated batchable job answers nil, and costs one pass.
-func newVerbWaves(jobs []*ScheduledJob, serveSteps map[string]bool) *verbWaves {
-	byKey := make(map[string]*ScheduledJob, len(jobs))
+func newVerbWaves(jobs []*jobmodel.ScheduledJob, serveSteps map[string]bool) *verbWaves {
+	byKey := make(map[string]*jobmodel.ScheduledJob, len(jobs))
 	delegated := false
 	for _, job := range jobs {
 		byKey[job.Key()] = job
@@ -154,7 +156,7 @@ func newVerbWaves(jobs []*ScheduledJob, serveSteps map[string]bool) *verbWaves {
 }
 
 // ready records that a job left the unready state: it was queued, or skipped.
-func (w *verbWaves) ready(job *ScheduledJob) {
+func (w *verbWaves) ready(job *jobmodel.ScheduledJob) {
 	if w == nil || job == nil {
 		return
 	}
@@ -168,7 +170,7 @@ func (w *verbWaves) ready(job *ScheduledJob) {
 
 // waits reports whether a ready job waits for a first-wave peer of its verb
 // that is not ready yet.
-func (w *verbWaves) waits(job *ScheduledJob) bool {
+func (w *verbWaves) waits(job *jobmodel.ScheduledJob) bool {
 	if w == nil || job == nil {
 		return false
 	}
@@ -190,7 +192,7 @@ func (w *verbWaves) waits(job *ScheduledJob) bool {
 // wait for its verb's peers moved to the front, and whether there is one; the
 // rest keeps its order. Only a job that batches at all waits: one the batch key
 // keeps alone, such as a cache-verification run, runs at once.
-func (s *Scheduler) withoutWaiting(pending []*ScheduledJob) ([]*ScheduledJob, bool) {
+func (s *Scheduler) withoutWaiting(pending []*jobmodel.ScheduledJob) ([]*jobmodel.ScheduledJob, bool) {
 	for i, job := range pending {
 		if s.verbWaves != nil {
 			if key, _ := s.pendingBatch(job); key != "" && s.verbWaves.waits(job) {
@@ -200,7 +202,7 @@ func (s *Scheduler) withoutWaiting(pending []*ScheduledJob) ([]*ScheduledJob, bo
 		if i == 0 {
 			return pending, true
 		}
-		reordered := make([]*ScheduledJob, 0, len(pending))
+		reordered := make([]*jobmodel.ScheduledJob, 0, len(pending))
 		reordered = append(reordered, job)
 		reordered = append(reordered, pending[:i]...)
 		return append(reordered, pending[i+1:]...), true

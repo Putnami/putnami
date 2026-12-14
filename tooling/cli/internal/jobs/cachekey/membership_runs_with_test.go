@@ -5,18 +5,18 @@ import (
 	"strings"
 	"testing"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // providerRunsWithWorkspace returns a workspace whose /ts/app declares no
 // runsWith in putnami.json and runs with what its provider's view reports.
-func providerRunsWithWorkspace(runsWith []string) *workspace.Workspace {
-	app := &workspace.Project{ID: "/ts/app", Path: "ts/app", Config: &wsproto.ProjectConfig{}}
-	workspace.ResolveProjectIdentity(app, &wsproto.MergedProject{
+func providerRunsWithWorkspace(runsWith []string) *workspacemodel.Workspace {
+	app := &workspacemodel.Project{ID: "/ts/app", Path: "ts/app", Config: &wsproto.ProjectConfig{}}
+	workspacemodel.ResolveProjectIdentity(app, &wsproto.MergedProject{
 		Path: "ts/app", SourceName: "app", Type: "application", RunsWith: runsWith,
 	})
-	return workspace.NewWorkspace("/workspace", &wsproto.Config{}, []*workspace.Project{app})
+	return workspacemodel.NewWorkspace("/workspace", &wsproto.Config{}, []*workspacemodel.Project{app})
 }
 
 // The membership a task keyed on the Git candidate cut hashes is the one its

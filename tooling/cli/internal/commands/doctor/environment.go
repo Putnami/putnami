@@ -8,7 +8,9 @@ import (
 	"sort"
 	"strings"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
 	extensionproto "go.putnami.dev/protocol/extension"
 	wsproto "go.putnami.dev/protocol/workspace"
@@ -108,8 +110,8 @@ func EnvironmentCommand(wsRoot string, args []string, globalProjects, outputForm
 
 // environmentRun builds the report of projects under inherited, the
 // environment a task would inherit.
-func environmentRun(ws *workspace.Workspace, projects []*workspace.Project, extensions []*extension.ExtensionDescription, inherited []string) environmentReport {
-	sorted := append([]*workspace.Project(nil), projects...)
+func environmentRun(ws *workspacemodel.Workspace, projects []*workspacemodel.Project, extensions []*extensionmodel.ExtensionDescription, inherited []string) environmentReport {
+	sorted := append([]*workspacemodel.Project(nil), projects...)
 	sort.Slice(sorted, func(i, j int) bool { return sorted[i].ID < sorted[j].ID })
 	environ := append([]string(nil), inherited...)
 	sort.Strings(environ)
@@ -136,7 +138,7 @@ func environmentRun(ws *workspace.Workspace, projects []*workspace.Project, exte
 
 // appliesTo reports whether project names ext among its extensions or
 // dependencies, by name or by its workspace path.
-func appliesTo(ext *extension.ExtensionDescription, project *workspace.Project) bool {
+func appliesTo(ext *extensionmodel.ExtensionDescription, project *workspacemodel.Project) bool {
 	id := ""
 	if ext.RelPath != "" {
 		id = wsproto.ProjectIDFromPath(ext.RelPath)
@@ -151,7 +153,7 @@ func appliesTo(ext *extension.ExtensionDescription, project *workspace.Project) 
 	return false
 }
 
-func environmentOf(ws *workspace.Workspace, project *workspace.Project, ext *extension.ExtensionDescription, environ []string) environmentExtension {
+func environmentOf(ws *workspacemodel.Workspace, project *workspacemodel.Project, ext *extensionmodel.ExtensionDescription, environ []string) environmentExtension {
 	catalog := ext.Environment
 	out := environmentExtension{Extension: ext.Name}
 	job := &jobmodel.ScheduledJob{Extension: ext, Project: project}
@@ -176,7 +178,7 @@ func environmentOf(ws *workspace.Workspace, project *workspace.Project, ext *ext
 	return out
 }
 
-func classify(ext *extension.ExtensionDescription, name, value, class string, configured map[string]string) EnvironmentVariable {
+func classify(ext *extensionmodel.ExtensionDescription, name, value, class string, configured map[string]string) EnvironmentVariable {
 	v := EnvironmentVariable{Name: name, Class: class}
 	switch class {
 	case extensionproto.EnvironmentClassSetting:

@@ -7,13 +7,13 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/sdk/extension/gittest"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	putnamigit "go.putnami.dev/tooling/cli/internal/git"
 	"go.putnami.dev/tooling/cli/internal/repotest"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // releaseBaselineBuildTime is the build time of every run of these tests: the
@@ -63,8 +63,8 @@ func TestReleaseBaselineHistoryIsTheSameOnAForeignMachine(t *testing.T) {
 // version.
 func openReleaseBaselineLane(t *testing.T, root string) *treeKeyedLane {
 	t.Helper()
-	project := func(name, projectType, language string, dependencies ...string) *workspace.Project {
-		return &workspace.Project{
+	project := func(name, projectType, language string, dependencies ...string) *workspacemodel.Project {
+		return &workspacemodel.Project{
 			ID: "/" + name, Name: name, Path: name, Type: projectType,
 			Extensions:   []string{language, "@putnami/sdd"},
 			Dependencies: dependencies,
@@ -85,7 +85,7 @@ func openReleaseBaselineLane(t *testing.T, root string) *treeKeyedLane {
 
 // apiCheckKey plans validate over the lane and returns the key of the api
 // project's API check.
-func apiCheckKey(t *testing.T, lane *treeKeyedLane, exts []*extension.ExtensionDescription) string {
+func apiCheckKey(t *testing.T, lane *treeKeyedLane, exts []*extensionmodel.ExtensionDescription) string {
 	t.Helper()
 	planned, keys := lane.keys(t, exts, []string{"validate"}, nil, releaseBaselineBuildTime)
 	for _, job := range planned {

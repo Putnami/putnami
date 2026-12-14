@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	ciproto "go.putnami.dev/protocol/ci"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/extension"
@@ -41,7 +42,7 @@ func gateTasksForWorkspace(wsRoot string) string {
 
 // gateTasks is gateTasksForWorkspace over the jobs the workspace's loaded
 // extensions declare, read once by the caller.
-func gateTasks(wsRoot string, jobs map[string][]*extension.JobDefinition) string {
+func gateTasks(wsRoot string, jobs map[string][]*extensionmodel.JobDefinition) string {
 	if tasks := gateCommandNames(readCIDocument(wsRoot)); len(tasks) > 0 {
 		return strings.Join(tasks, ",")
 	}
@@ -71,12 +72,12 @@ const coverageFlag = "enforce-coverage"
 // gate task, nothing says which flags the tasks accept, and the flag stays, as
 // the whole default stays in gateTasksForWorkspace.
 func gateCommandForWorkspace(wsRoot string) string {
-	return gateCommand(wsRoot, extension.BuildJobMap(loadedExtensions(wsRoot)))
+	return gateCommand(wsRoot, extensionmodel.BuildJobMap(loadedExtensions(wsRoot)))
 }
 
 // gateCommand is gateCommandForWorkspace over the jobs the workspace's loaded
 // extensions declare, read once by the caller.
-func gateCommand(wsRoot string, jobs map[string][]*extension.JobDefinition) string {
+func gateCommand(wsRoot string, jobs map[string][]*extensionmodel.JobDefinition) string {
 	tasks := strings.Split(gateTasks(wsRoot, jobs), ",")
 	command := strings.Join(tasks, ",") + " --impacted"
 	if !slices.ContainsFunc(tasks, func(task string) bool { return len(jobs[task]) > 0 }) ||
@@ -88,9 +89,9 @@ func gateCommand(wsRoot string, jobs map[string][]*extension.JobDefinition) stri
 
 // gateDeclaresFlag reports whether a gate task declares the flag, the
 // surface a run of those tasks validates its flags against.
-func gateDeclaresFlag(tasks []string, jobs map[string][]*extension.JobDefinition, flag string) bool {
+func gateDeclaresFlag(tasks []string, jobs map[string][]*extensionmodel.JobDefinition, flag string) bool {
 	for _, task := range tasks {
-		if _, ok := extension.CollectCommandFlags(jobs[task])[flag]; ok {
+		if _, ok := extensionmodel.CollectCommandFlags(jobs[task])[flag]; ok {
 			return true
 		}
 	}
@@ -101,13 +102,13 @@ func gateDeclaresFlag(tasks []string, jobs map[string][]*extension.JobDefinition
 // name, discovered as a job run discovers them: from the workspace projects
 // and the workspace extensions list. A workspace that does not load declares
 // nothing.
-func loadedJobs(wsRoot string) map[string][]*extension.JobDefinition {
-	return extension.BuildJobMap(loadedExtensions(wsRoot))
+func loadedJobs(wsRoot string) map[string][]*extensionmodel.JobDefinition {
+	return extensionmodel.BuildJobMap(loadedExtensions(wsRoot))
 }
 
 // loadedExtensions returns the workspace's loaded extensions, discovered as a
 // job run discovers them. A workspace that does not load has none.
-func loadedExtensions(wsRoot string) []*extension.ExtensionDescription {
+func loadedExtensions(wsRoot string) []*extensionmodel.ExtensionDescription {
 	var projectPaths []string
 	if ws, err := workspace.Load(wsRoot); err == nil && ws != nil {
 		projectPaths = ws.ProjectPaths()

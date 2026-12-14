@@ -9,11 +9,11 @@ import (
 	"runtime"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // The golden task key.
@@ -98,35 +98,35 @@ func TestGoldenTaskKey(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	project := &workspace.Project{
+	project := &workspacemodel.Project{
 		ID: "/app", Name: "app", Path: "app", Type: "library",
 		Tags:         []string{"golden"},
 		Dependencies: []string{"@golden/lib"},
 		Metadata:     map[string]json.RawMessage{"@putnami/golden": json.RawMessage(`{"b":1,"a":"x"}`)},
 	}
-	ws := workspace.NewWorkspace(root, &wsproto.Config{Name: "golden"}, []*workspace.Project{project})
+	ws := workspacemodel.NewWorkspace(root, &wsproto.Config{Name: "golden"}, []*workspacemodel.Project{project})
 	cache := store.NewCacheManager(store.NewLocalStore(filepath.Join(t.TempDir(), "store")))
 	job := &jobmodel.ScheduledJob{
 		Project: project,
-		Extension: &extension.ExtensionDescription{
+		Extension: &extensionmodel.ExtensionDescription{
 			Name:    "@putnami/golden",
 			Version: "1.2.3",
-			Tasks: map[string]extension.TaskDefinition{
-				"compile": {Declares: &extension.TaskDeclaration{}},
+			Tasks: map[string]extensionmodel.TaskDefinition{
+				"compile": {Declares: &extensionmodel.TaskDeclaration{}},
 			},
 		},
-		JobDef: &extension.JobDefinition{
+		JobDef: &extensionmodel.JobDefinition{
 			Name:           "build~compile",
 			CommandName:    "build",
 			ExtensionName:  "@putnami/golden",
 			Cache:          true,
 			ContractDigest: "tc1:golden-contract",
-			BoundParams:    extension.ParamMap{"mode": "release"},
-			TaskCachePolicy: &extension.TaskCachePolicy{Key: &extension.TaskCacheKey{
+			BoundParams:    extensionmodel.ParamMap{"mode": "release"},
+			TaskCachePolicy: &extensionmodel.TaskCachePolicy{Key: &extensionmodel.TaskCacheKey{
 				Files: []string{"src/*.txt"},
 			}},
 		},
-		Step:      &extension.PipelineStep{Task: "compile"},
+		Step:      &extensionmodel.PipelineStep{Task: "compile"},
 		DependsOn: []string{"/lib:build"},
 	}
 

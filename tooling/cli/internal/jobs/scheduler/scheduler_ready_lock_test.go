@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	"go.putnami.dev/protocol/features/spectest"
 )
 
@@ -122,7 +123,7 @@ func TestScheduler_AWriterRunsBesideAReadyServeStep(t *testing.T) {
 	writeExecutable(t, writeScript, "#!/bin/sh\nprintf 'a\\n' > "+shellQuote(f.genData())+"\n")
 
 	serve := f.resourceJob("serve~serve", serveScript, nil, genReads())
-	serving := runAsync(ctx, f.servePlan(outputRaceSessionA, nil, []*ScheduledJob{serve}, serve))
+	serving := runAsync(ctx, f.servePlan(outputRaceSessionA, nil, []*jobmodel.ScheduledJob{serve}, serve))
 	f.awaitFirstStarted(t, serving)
 
 	writer := f.resourceJob("build~generate", writeScript, genDataOutputs(), nil)

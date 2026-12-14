@@ -119,11 +119,12 @@ import (
 	"sync"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	cache "go.putnami.dev/protocol/cache"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 const sourcesResourceID = "sources"
@@ -141,8 +142,8 @@ const sourcesResourceID = "sources"
 // again. The caller reads that error as an unproven result and marks the entry
 // non-restorable — the same answer it gives any other indeterminate comparison.
 func sourceInputDigest(
-	ws *workspace.Workspace,
-	job *ScheduledJob,
+	ws *workspacemodel.Workspace,
+	job *jobmodel.ScheduledJob,
 	commandParams map[string]any,
 	cache *store.CacheManager,
 ) (string, error) {
@@ -205,7 +206,7 @@ func versionStampWithin(root, rel string) (string, bool) {
 // An error leaves an output that may still hold an earlier run's files. The
 // caller fails the task instead of executing it: a capture of that directory
 // would publish those files under this run's key.
-func (s *Scheduler) emptyOwnedOutputs(job *ScheduledJob) error {
+func (s *Scheduler) emptyOwnedOutputs(job *jobmodel.ScheduledJob) error {
 	if err := s.refuseTrackedEmptiedOutputs(job); err != nil {
 		return err
 	}
@@ -226,7 +227,7 @@ func (s *Scheduler) emptyOwnedOutputs(job *ScheduledJob) error {
 // It reports whether the emptying counts as a write of the destination: it
 // does not when the destination was absent before the run began to read the
 // tree, which it leaves absent.
-func (s *Scheduler) emptyDeclaredOutput(job *ScheduledJob, declared cachekey.EmptiedOutputDeclaration) (bool, error) {
+func (s *Scheduler) emptyDeclaredOutput(job *jobmodel.ScheduledJob, declared cachekey.EmptiedOutputDeclaration) (bool, error) {
 	roots := s.outputRoots()
 	if roots.Root == "" {
 		// Without a workspace root an output path would resolve against the
@@ -245,7 +246,7 @@ func (s *Scheduler) emptyDeclaredOutput(job *ScheduledJob, declared cachekey.Emp
 	_, statErr := os.Lstat(dest)
 	existed := !errors.Is(statErr, fs.ErrNotExist)
 	written := func() bool { return existed || s.cache == nil || !s.cache.AbsentBeforeTreeReads(dest) }
-	if declared.Output.Kind == extension.OutputKindFile {
+	if declared.Output.Kind == extensionmodel.OutputKindFile {
 		if err := removeFileOutput(dest); err != nil {
 			return true, fmt.Errorf("declared output %q: %w", declared.ID, err)
 		}
@@ -303,7 +304,7 @@ func emptyingKeep(declared cachekey.EmptiedOutputDeclaration) []string {
 // such an entry leaves the directory the execution that produced the entry
 // left, the kept subpaths and nothing else, and removes such a file, which
 // that execution did not write.
-func emptiedByRestore(job *ScheduledJob, entry *store.TaskEntry) map[string]cachekey.EmptiedOutputDeclaration {
+func emptiedByRestore(job *jobmodel.ScheduledJob, entry *store.TaskEntry) map[string]cachekey.EmptiedOutputDeclaration {
 	emptied := map[string]cachekey.EmptiedOutputDeclaration{}
 	for _, declared := range cachekey.EmptiedOutputDeclarations(job) {
 		if recorded, ok := entry.Output(declared.ID); ok && !recorded.Present() {
@@ -343,14 +344,14 @@ func (s *Scheduler) outputRoots() cachekey.WorkspaceRoots {
 // never made. The declaration then decides the outcome by itself: an all-optional
 // task records every output empty and caches its status, while a task with a
 // required output is simply not cached.
-func (s *Scheduler) storeDeclaredCapture(job *ScheduledJob, result *JobResult, hash string) bool {
+func (s *Scheduler) storeDeclaredCapture(job *jobmodel.ScheduledJob, result *jobmodel.JobResult, hash string) bool {
 	return s.storeDeclaredEntry(job, result, hash, nil) != nil
 }
 
 // storeDeclaredEntry is storeDeclaredCapture with an expected file set
 // (store.TaskEntrySpec.Expect), and returns the stored entry, or nil when it
 // stored none.
-func (s *Scheduler) storeDeclaredEntry(job *ScheduledJob, result *JobResult, hash string, expect *cache.Manifest) *store.TaskEntry {
+func (s *Scheduler) storeDeclaredEntry(job *jobmodel.ScheduledJob, result *jobmodel.JobResult, hash string, expect *cache.Manifest) *store.TaskEntry {
 	produced := result.Status == "success"
 	// A capture that finds nothing because the task legitimately produced nothing
 	// is expected; only a SUCCESSFUL run disagreeing with its declaration is a
@@ -460,7 +461,7 @@ func stageDeclaredOutput(plan cachekey.DeclaredOutputPlan, dst string) error {
 		return err
 	}
 
-	if plan.Spec.Kind == extension.OutputKindFile {
+	if plan.Spec.Kind == extensionmodel.OutputKindFile {
 		if info.IsDir() {
 			return fmt.Errorf("declared a file but %s is a directory", src)
 		}
@@ -556,12 +557,12 @@ func copyDeclaredFile(src, dst string, mode os.FileMode) error {
 // binds the project's source binding (lookupDeclaredEntry).
 func (s *Scheduler) restoreDeclaredCacheHit(
 	ctx context.Context,
-	job *ScheduledJob,
+	job *jobmodel.ScheduledJob,
 	hash string,
 	entry *store.TaskEntry,
 	mu *sync.Mutex,
 	hashes map[string]string,
-) *JobResult {
+) *jobmodel.JobResult {
 	if entry == nil {
 		return nil
 	}
@@ -582,8 +583,8 @@ func (s *Scheduler) restoreDeclaredCacheHit(
 	// Every event the result holds so far is the entry's: a session recorder
 	// may record them by reference to it. The events the restore
 	// appends below are this run's.
-	result.EntryRecords = &EntryRecords{Key: entry.Key, Result: entry.ResultDigest, Events: len(result.Events)}
-	_, outputs, err := s.lockTaskOutputs(ctx, []*ScheduledJob{job}, nil, false)
+	result.EntryRecords = &jobmodel.EntryRecords{Key: entry.Key, Result: entry.ResultDigest, Events: len(result.Events)}
+	_, outputs, err := s.lockTaskOutputs(ctx, []*jobmodel.ScheduledJob{job}, nil, false)
 	defer outputs.release()
 	if err != nil {
 		if ctx.Err() == nil {
@@ -641,7 +642,7 @@ func (s *Scheduler) restoreDeclaredCacheHit(
 		slog.Info("declared restore served a hit", "job", job.Key(), "entry", entry.Address)
 	}
 
-	result.MarkReuse(ReuseLocalCache)
+	result.MarkReuse(jobmodel.ReuseLocalCache)
 	s.replayCacheEvents(job, result)
 	return result
 }
@@ -670,7 +671,7 @@ func (s *Scheduler) restoreDeclaredCacheHit(
 // one the store wrote, and, when it detached the command's output directory
 // from a link or created it, every output under it. An output whose
 // destination already held it, or already lacked it, is not among them.
-func (s *Scheduler) materializeDeclaredOutputs(job *ScheduledJob, entry *store.TaskEntry) (map[string]bool, error) {
+func (s *Scheduler) materializeDeclaredOutputs(job *jobmodel.ScheduledJob, entry *store.TaskEntry) (map[string]bool, error) {
 	if err := s.refuseTrackedEmptiedOutputs(job); err != nil {
 		return nil, err
 	}
@@ -687,7 +688,7 @@ func (s *Scheduler) materializeDeclaredOutputs(job *ScheduledJob, entry *store.T
 	needsCommandOutput := false
 	for _, output := range entry.Outputs {
 		_, empties := emptied[output.ID]
-		if output.Root == extension.OutputRootCommandOutput && (output.Present() || empties) {
+		if output.Root == extensionmodel.OutputRootCommandOutput && (output.Present() || empties) {
 			needsCommandOutput = true
 			break
 		}
@@ -701,7 +702,7 @@ func (s *Scheduler) materializeDeclaredOutputs(job *ScheduledJob, entry *store.T
 		}
 		if detached {
 			for _, output := range entry.Outputs {
-				if output.Root == extension.OutputRootCommandOutput {
+				if output.Root == extensionmodel.OutputRootCommandOutput {
 					written[output.ID] = true
 				}
 			}
@@ -750,11 +751,11 @@ func (s *Scheduler) materializeDeclaredOutputs(job *ScheduledJob, entry *store.T
 // declaration), which is what keeps the two sides symmetric: a carve-out the
 // capture honored is one the restore honors, and one the capture dropped as
 // undecidable is dropped here too.
-func cededSubpathsOf(job *ScheduledJob, output store.TaskEntryOutput) []string {
-	if output.Kind != extension.OutputKindDirectory {
+func cededSubpathsOf(job *jobmodel.ScheduledJob, output store.TaskEntryOutput) []string {
+	if output.Kind != extensionmodel.OutputKindDirectory {
 		return nil
 	}
-	declaration := taskDeclarationOf(job)
+	declaration := jobmodel.TaskDeclarationOf(job)
 	if declaration == nil {
 		return nil
 	}
@@ -794,16 +795,16 @@ func restoreReplacesVersionStamp(entry *store.TaskEntry) bool {
 		// A recorded root is always one of the three symbolic roots:
 		// validateRecordedOutputs rejects an entry carrying anything else, so an
 		// empty (defaulted) root never reaches a restore.
-		if output.Root != extension.OutputRootProject {
+		if output.Root != extensionmodel.OutputRootProject {
 			continue
 		}
 		clean := path.Clean(output.Path)
 		switch output.Kind {
-		case extension.OutputKindDirectory:
+		case extensionmodel.OutputKindDirectory:
 			if clean == "." || strings.HasPrefix(versionStampRelPath, clean+"/") {
 				return true
 			}
-		case extension.OutputKindFile:
+		case extensionmodel.OutputKindFile:
 			if clean == versionStampRelPath {
 				return true
 			}
@@ -817,7 +818,7 @@ func restoreReplacesVersionStamp(entry *store.TaskEntry) bool {
 // named subpath into it. Materializing through a symlink left by an earlier
 // session would mutate the store blob it points at; MaterializeDirSymlink
 // atomically detaches it while preserving the sibling outputs it contains.
-func (s *Scheduler) ensureCommandOutputWritable(job *ScheduledJob) error {
+func (s *Scheduler) ensureCommandOutputWritable(job *jobmodel.ScheduledJob) error {
 	_, err := s.detachCommandOutput(job)
 	return err
 }
@@ -825,7 +826,7 @@ func (s *Scheduler) ensureCommandOutputWritable(job *ScheduledJob) error {
 // detachCommandOutput is ensureCommandOutputWritable, also reporting whether
 // the directory was a link it replaced, or absent and created: a restore then
 // counts every output under it as written (materializeDeclaredOutputs).
-func (s *Scheduler) detachCommandOutput(job *ScheduledJob) (bool, error) {
+func (s *Scheduler) detachCommandOutput(job *jobmodel.ScheduledJob) (bool, error) {
 	state := s.stateForCommandOutput(job)
 	state.mu.Lock()
 	defer state.mu.Unlock()
@@ -848,11 +849,11 @@ func (s *Scheduler) detachCommandOutput(job *ScheduledJob) (bool, error) {
 	return linked, nil
 }
 
-func commandOutputKey(job *ScheduledJob) string {
-	return job.Project.Path + "\x00" + jobCommandName(job)
+func commandOutputKey(job *jobmodel.ScheduledJob) string {
+	return job.Project.Path + "\x00" + jobmodel.JobCommandName(job)
 }
 
-func (s *Scheduler) stateForCommandOutput(job *ScheduledJob) *commandOutputState {
+func (s *Scheduler) stateForCommandOutput(job *jobmodel.ScheduledJob) *commandOutputState {
 	key := commandOutputKey(job)
 	s.commandOutputsMu.Lock()
 	defer s.commandOutputsMu.Unlock()
@@ -863,7 +864,7 @@ func (s *Scheduler) stateForCommandOutput(job *ScheduledJob) *commandOutputState
 	if state == nil {
 		state = &commandOutputState{
 			project: job.Project.Path,
-			command: jobCommandName(job),
+			command: jobmodel.JobCommandName(job),
 		}
 		s.commandOutputs[key] = state
 	}
@@ -879,13 +880,13 @@ func (s *Scheduler) stateForCommandOutput(job *ScheduledJob) *commandOutputState
 // workspace (serveStatusOnlyHit).
 func (s *Scheduler) lookupDeclaredEntry(
 	ctx context.Context,
-	job *ScheduledJob,
+	job *jobmodel.ScheduledJob,
 	hashCopy map[string]string,
 	mu *sync.Mutex,
 	hashes map[string]string,
 	admission *groupAdmission,
 	lazy lazyMiss,
-) (string, *JobResult, func()) {
+) (string, *jobmodel.JobResult, func()) {
 	noop := func() {}
 
 	keyStarted := time.Now()
@@ -900,7 +901,7 @@ func (s *Scheduler) lookupDeclaredEntry(
 		}
 		if errors.Is(err, store.ErrInputSelector) {
 			s.renderer.JobStart(job)
-			return "", &JobResult{Status: string(TaskStatusFailed), Error: &JobError{Message: err.Error()}}, noop
+			return "", &jobmodel.JobResult{Status: string(jobmodel.TaskStatusFailed), Error: &jobmodel.JobError{Message: err.Error()}}, noop
 		}
 		if s.answerOnly != nil {
 			return "", s.notAnswered(job, "the task has no key"), noop
@@ -956,7 +957,7 @@ func (s *Scheduler) lookupDeclaredEntry(
 	resultOnly := err == nil && entry == nil && s.remote != nil && !s.remote.TaskFilesNeeded(job)
 	if resultOnly {
 		if recorded := s.cache.LookupResultOnlyTaskEntry(entryKey); recorded != nil {
-			if result := s.serveStatusOnlyHit(job, hash, recorded, ReuseLocalCache, mu, hashes); result != nil {
+			if result := s.serveStatusOnlyHit(job, hash, recorded, jobmodel.ReuseLocalCache, mu, hashes); result != nil {
 				s.witnessServed(job, recorded.Witness)
 				s.cacheStats.RecordLocalRestoreVerify(restoreStarted, time.Now())
 				s.waits.restore(job, restoreStarted)
@@ -1022,7 +1023,7 @@ func (s *Scheduler) lookupDeclaredEntry(
 // lease at its own binding, and is served only an entry stored at it.
 type declaredCoalescer struct {
 	scheduler *Scheduler
-	job       *ScheduledJob
+	job       *jobmodel.ScheduledJob
 	key       string
 	mu        *sync.Mutex
 	hashes    map[string]string
@@ -1036,7 +1037,7 @@ func (c declaredCoalescer) wait(ctx context.Context, hash string, timeout time.D
 	return c.scheduler.cache.WaitForTaskEntry(ctx, hash, timeout)
 }
 
-func (c declaredCoalescer) restore(ctx context.Context, hash string) *JobResult {
+func (c declaredCoalescer) restore(ctx context.Context, hash string) *jobmodel.JobResult {
 	entry, err := c.scheduler.cache.LookupTaskEntry(hash)
 	if err != nil || entry == nil {
 		return nil
@@ -1050,11 +1051,11 @@ func (c declaredCoalescer) restore(ctx context.Context, hash string) *JobResult 
 // a remote cache, replays no recorded failure and claims no lease.
 func (s *Scheduler) lookupAnswerOnly(
 	ctx context.Context,
-	job *ScheduledJob,
+	job *jobmodel.ScheduledJob,
 	hash, entryKey string,
 	mu *sync.Mutex,
 	hashes map[string]string,
-) (string, *JobResult, func()) {
+) (string, *jobmodel.JobResult, func()) {
 	noop := func() {}
 	restoreStarted := time.Now()
 	entry, err := s.cache.LookupTaskEntry(entryKey)

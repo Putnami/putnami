@@ -5,9 +5,9 @@ import (
 	"path/filepath"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/store"
 )
 
@@ -19,21 +19,21 @@ func TestAClosedTaskReceivesNoUnkeyedRegistryOrCIDefault(t *testing.T) {
 	f := newEnvironmentFixture(t)
 	f.project.Registries = map[string]json.RawMessage{"go": json.RawMessage(`{"url":"https://proxy"}`)}
 	ci := "require"
-	f.extension.Jobs = map[string]*extension.JobDefinition{"build": {
-		Flags: map[string]extension.FlagDefinition{
+	f.extension.Jobs = map[string]*extensionmodel.JobDefinition{"build": {
+		Flags: map[string]extensionmodel.FlagDefinition{
 			"infra":   {Type: "string", Default: "auto", CIDefault: ci},
 			"verbose": {Type: "boolean", Default: false},
 		},
 	}}
-	params := extension.ParamMap{"infra": "require", "verbose": true}
+	params := extensionmodel.ParamMap{"infra": "require", "verbose": true}
 
 	reader, other := f.readerAndOther()
-	keyed := f.job("test", map[string]extension.TaskInputPort{"infra": {From: "params"}})
+	keyed := f.job("test", map[string]extensionmodel.TaskInputPort{"infra": {From: "params"}})
 	network := f.job("fetch", nil)
-	network.Extension.Tasks["fetch"] = extension.TaskDefinition{Declares: &extension.TaskDeclaration{Effects: []string{extensionproto.EffectNetwork}}}
+	network.Extension.Tasks["fetch"] = extensionmodel.TaskDefinition{Declares: &extensionmodel.TaskDeclaration{Effects: []string{extensionproto.EffectNetwork}}}
 
 	for name, tc := range map[string]struct {
-		got        extension.ParamMap
+		got        extensionmodel.ParamMap
 		registries bool
 		infra      bool
 	}{
@@ -77,11 +77,11 @@ func TestADeliveredRegistryOrCIDefaultKeysATaskWithoutACatalog(t *testing.T) {
 	}
 
 	ci := "require"
-	f.extension.Jobs = map[string]*extension.JobDefinition{"build": {
-		Flags: map[string]extension.FlagDefinition{"infra": {Type: "string", Default: "auto", CIDefault: ci}},
+	f.extension.Jobs = map[string]*extensionmodel.JobDefinition{"build": {
+		Flags: map[string]extensionmodel.FlagDefinition{"infra": {Type: "string", Default: "auto", CIDefault: ci}},
 	}}
 	_, other := f.readerAndOther()
-	key := func(params extension.ParamMap) string {
+	key := func(params extensionmodel.ParamMap) string {
 		t.Helper()
 		cm := store.NewCacheManager(store.NewLocalStore(filepath.Join(f.ws.Root, ".putnami", "store")))
 		h, err := ComputeJobCacheHash(f.ws, other, params, nil, cm, nil)
@@ -90,18 +90,18 @@ func TestADeliveredRegistryOrCIDefaultKeysATaskWithoutACatalog(t *testing.T) {
 		}
 		return h
 	}
-	local, onCI := key(extension.ParamMap{"infra": "auto"}), key(extension.ParamMap{"infra": "require"})
+	local, onCI := key(extensionmodel.ParamMap{"infra": "auto"}), key(extensionmodel.ParamMap{"infra": "require"})
 	if local == onCI {
 		t.Error("a different ciDefault flag value kept the key of a task without a catalog")
 	}
-	if key(extension.ParamMap{"infra": "auto"}) != local {
+	if key(extensionmodel.ParamMap{"infra": "auto"}) != local {
 		t.Error("the same ciDefault flag value moved the key")
 	}
 
 	f.project.Registries = map[string]json.RawMessage{"go": json.RawMessage(`{"url":"https://proxy"}`)}
-	before := key(extension.ParamMap{"infra": "auto"})
+	before := key(extensionmodel.ParamMap{"infra": "auto"})
 	f.project.Registries = map[string]json.RawMessage{"go": json.RawMessage(`{"url":"https://mirror"}`)}
-	if key(extension.ParamMap{"infra": "auto"}) == before {
+	if key(extensionmodel.ParamMap{"infra": "auto"}) == before {
 		t.Error("a different registry entry kept the key of a task without a catalog")
 	}
 }

@@ -5,10 +5,11 @@ import (
 	"strings"
 	"testing"
 
-	"go.putnami.dev/tooling/cli/internal/extension"
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
 	"go.putnami.dev/tooling/cli/internal/machine"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 func sampleTuning() *scheduler.TuningReport {
@@ -108,7 +109,7 @@ func TestReportSchedulerTuning_QuietAndNilAreSilent(t *testing.T) {
 func TestReportCacheSummary_HeadlineShowsByDefault(t *testing.T) {
 	t.Parallel()
 	var buf bytes.Buffer
-	c := &scheduler.CacheStatsSnapshot{
+	c := &jobmodel.CacheStatsSnapshot{
 		SetupMs: 90, NegotiateMs: 60, UploadMs: 30,
 		KeysRequested: 15, Hits: 12, Misses: 3,
 		Restored: 12, TimeSavedMs: 260000,
@@ -136,7 +137,7 @@ func TestReportCacheSummary_HeadlineShowsByDefault(t *testing.T) {
 func TestReportCacheSummary_AttributesLocalOnlyServing(t *testing.T) {
 	t.Parallel()
 	var buf bytes.Buffer
-	reportCacheSummary(&buf, &GlobalFlags{}, &scheduler.CacheStatsSnapshot{
+	reportCacheSummary(&buf, &GlobalFlags{}, &jobmodel.CacheStatsSnapshot{
 		LocalHits:             120,
 		LocalMisses:           0,
 		LocalServedMs:         11_200,
@@ -162,7 +163,7 @@ func TestReportCacheSummary_AttributesLocalOnlyServing(t *testing.T) {
 func TestReportCacheSummary_VerboseAddsBytes(t *testing.T) {
 	t.Parallel()
 	var buf bytes.Buffer
-	c := &scheduler.CacheStatsSnapshot{KeysRequested: 2, Hits: 1, Misses: 1, BytesFetched: 8_400_000}
+	c := &jobmodel.CacheStatsSnapshot{KeysRequested: 2, Hits: 1, Misses: 1, BytesFetched: 8_400_000}
 	reportCacheSummary(&buf, &GlobalFlags{Verbose: true}, c)
 	if !strings.Contains(buf.String(), "8.0 MB fetched") {
 		t.Errorf("verbose should show fetched bytes: %q", buf.String())
@@ -173,13 +174,13 @@ func TestReportCacheSummary_SilentWhenIdleOrQuietOrNil(t *testing.T) {
 	t.Parallel()
 	var buf bytes.Buffer
 	// No keys, no uploads, no restores: stay silent rather than print zeros.
-	reportCacheSummary(&buf, &GlobalFlags{}, &scheduler.CacheStatsSnapshot{SetupMs: 5})
+	reportCacheSummary(&buf, &GlobalFlags{}, &jobmodel.CacheStatsSnapshot{SetupMs: 5})
 	if buf.Len() != 0 {
 		t.Errorf("idle cache should print nothing, got %q", buf.String())
 	}
 
 	buf.Reset()
-	reportCacheSummary(&buf, &GlobalFlags{Quiet: true}, &scheduler.CacheStatsSnapshot{KeysRequested: 5, Hits: 5})
+	reportCacheSummary(&buf, &GlobalFlags{Quiet: true}, &jobmodel.CacheStatsSnapshot{KeysRequested: 5, Hits: 5})
 	if buf.Len() != 0 {
 		t.Errorf("quiet should suppress the summary, got %q", buf.String())
 	}
@@ -194,7 +195,7 @@ func TestReportCacheSummary_SilentWhenIdleOrQuietOrNil(t *testing.T) {
 func TestReportCacheSummary_FlagsUploadErrors(t *testing.T) {
 	t.Parallel()
 	var buf bytes.Buffer
-	c := &scheduler.CacheStatsSnapshot{KeysRequested: 4, Misses: 4, Uploads: 4, UploadErrors: 2}
+	c := &jobmodel.CacheStatsSnapshot{KeysRequested: 4, Misses: 4, Uploads: 4, UploadErrors: 2}
 	reportCacheSummary(&buf, &GlobalFlags{}, c)
 	if !strings.Contains(buf.String(), "2 upload error(s)") {
 		t.Errorf("upload errors should be surfaced: %q", buf.String())
@@ -204,7 +205,7 @@ func TestReportCacheSummary_FlagsUploadErrors(t *testing.T) {
 func TestReportCacheSummary_ExplainsWarmedHints(t *testing.T) {
 	t.Parallel()
 	var buf bytes.Buffer
-	reportCacheSummary(&buf, &GlobalFlags{}, &scheduler.CacheStatsSnapshot{
+	reportCacheSummary(&buf, &GlobalFlags{}, &jobmodel.CacheStatsSnapshot{
 		KeysRequested: 1, Misses: 1, HintsWarmed: 1,
 	})
 	out := buf.String()
@@ -238,11 +239,11 @@ func TestFormatBytes(t *testing.T) {
 // writes.
 func TestRecordedPlanIncludesSerializeAfter(t *testing.T) {
 	t.Parallel()
-	planned := []*scheduler.ScheduledJob{
+	planned := []*jobmodel.ScheduledJob{
 		{
-			Project:        &workspace.Project{ID: "/app", Name: "app", Path: "app"},
-			Extension:      &extension.ExtensionDescription{Name: "@putnami/typescript"},
-			JobDef:         &extension.JobDefinition{Name: "build~compile", Cache: true},
+			Project:        &workspacemodel.Project{ID: "/app", Name: "app", Path: "app"},
+			Extension:      &extensionmodel.ExtensionDescription{Name: "@putnami/typescript"},
+			JobDef:         &extensionmodel.JobDefinition{Name: "build~compile", Cache: true},
 			DependsOn:      []string{"/app:build~generate"},
 			SerializeAfter: []string{"/app:lint~format"},
 		},

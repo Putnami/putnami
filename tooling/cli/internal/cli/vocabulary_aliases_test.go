@@ -5,6 +5,7 @@ import (
 	"slices"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/extension"
@@ -15,16 +16,16 @@ import (
 // group, and one named like a development verb that no loaded extension
 // declares, and the language extension that declares the colliding command and
 // group.
-func aliasingExtensions() []*extension.ExtensionDescription {
-	dev := &extension.ExtensionDescription{Name: "@acme/dev", Verbs: []extension.VerbDefinition{
+func aliasingExtensions() []*extensionmodel.ExtensionDescription {
+	dev := &extensionmodel.ExtensionDescription{Name: "@acme/dev", Verbs: []extensionmodel.VerbDefinition{
 		{Name: "bundle", Description: "Bundle the project.", Aliases: []string{"b", "x", "help", "deploy", "fmt", "cloud", "w"}},
 	}}
-	lang := &extension.ExtensionDescription{
+	lang := &extensionmodel.ExtensionDescription{
 		Name:          "@acme/lang",
 		Commands:      map[string]string{"bundle": "", "fmt": ""},
-		CommandGroups: map[string]extension.CommandGroupDefinition{"cloud": {}},
+		CommandGroups: map[string]extensionmodel.CommandGroupDefinition{"cloud": {}},
 	}
-	return []*extension.ExtensionDescription{lang, dev}
+	return []*extensionmodel.ExtensionDescription{lang, dev}
 }
 
 func TestVocabularyAliasesResolveFirstAndNeverShadowACommand(t *testing.T) {

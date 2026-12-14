@@ -5,10 +5,10 @@ import (
 	"path/filepath"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
-	"go.putnami.dev/tooling/cli/internal/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/tooling/cli/internal/repotest"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // Shared fixtures for the package's plan-shaped tests.
@@ -17,8 +17,8 @@ import (
 // (go.putnami.dev/sdk/extension/dbtestenv, infraagg), reached through the job
 // context's project.dependencyClosure.
 
-func testWorkspace(root string, projects ...*workspace.Project) *workspace.Workspace {
-	ws := workspace.NewWorkspace(root, nil, projects)
+func testWorkspace(root string, projects ...*workspacemodel.Project) *workspacemodel.Workspace {
+	ws := workspacemodel.NewWorkspace(root, nil, projects)
 	ws.Name = "ws"
 	return ws
 }
@@ -65,9 +65,9 @@ func findJobsRepoRoot(t *testing.T) string {
 // makeJob builds a minimal ScheduledJob for DAG tests.
 func makeJob(projectName, jobName string, dependsOn []string) *jobmodel.ScheduledJob {
 	return &jobmodel.ScheduledJob{
-		Project:   &workspace.Project{ID: "/" + projectName, Name: projectName, Path: projectName},
-		Extension: &extension.ExtensionDescription{Name: "@test/ext"},
-		JobDef:    &extension.JobDefinition{Name: jobName},
+		Project:   &workspacemodel.Project{ID: "/" + projectName, Name: projectName, Path: projectName},
+		Extension: &extensionmodel.ExtensionDescription{Name: "@test/ext"},
+		JobDef:    &extensionmodel.JobDefinition{Name: jobName},
 		DependsOn: dependsOn,
 	}
 }
@@ -76,39 +76,39 @@ func makeJob(projectName, jobName string, dependsOn []string) *jobmodel.Schedule
 func cacheableJob(name, projID, projName, projPath string, deps ...string) *jobmodel.ScheduledJob {
 	const task = "cacheable"
 	return &jobmodel.ScheduledJob{
-		Project: &workspace.Project{ID: projID, Name: projName, Path: projPath},
-		Extension: &extension.ExtensionDescription{
+		Project: &workspacemodel.Project{ID: projID, Name: projName, Path: projPath},
+		Extension: &extensionmodel.ExtensionDescription{
 			Name: "@test/ext",
-			Tasks: map[string]extension.TaskDefinition{
-				task: {Declares: &extension.TaskDeclaration{}},
+			Tasks: map[string]extensionmodel.TaskDefinition{
+				task: {Declares: &extensionmodel.TaskDeclaration{}},
 			},
 		},
-		JobDef: &extension.JobDefinition{
+		JobDef: &extensionmodel.JobDefinition{
 			Name:          name,
 			ExtensionName: "@test/ext",
 			Cache:         true,
 		},
-		Step:      &extension.PipelineStep{Task: task},
+		Step:      &extensionmodel.PipelineStep{Task: task},
 		DependsOn: deps,
 	}
 }
 
 // makeExecutorTestWorkspace creates a temp workspace with required .putnami subdirectories
 // and a project directory for test jobs.
-func makeExecutorTestWorkspace(t *testing.T) *workspace.Workspace {
+func makeExecutorTestWorkspace(t *testing.T) *workspacemodel.Workspace {
 	t.Helper()
 	root := t.TempDir()
 	os.MkdirAll(filepath.Join(root, ".putnami", "store"), 0o755)
 	os.MkdirAll(filepath.Join(root, ".putnami", "out"), 0o755)
 	os.MkdirAll(filepath.Join(root, "test-proj"), 0o755)
 	os.MkdirAll(filepath.Join(root, "proj"), 0o755)
-	return &workspace.Workspace{Root: root}
+	return &workspacemodel.Workspace{Root: root}
 }
 
 // makeIntegrationWorkspace lays out a real workspace on disk with two
 // interdependent projects (utils ← app) so the planner has a dependency edge
 // between two projects to expand a pipeline over.
-func makeIntegrationWorkspace(t *testing.T) (*workspace.Workspace, *extension.ExtensionDescription) {
+func makeIntegrationWorkspace(t *testing.T) (*workspacemodel.Workspace, *extensionmodel.ExtensionDescription) {
 	t.Helper()
 	wsRoot := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(wsRoot, "packages", "utils"), 0o755); err != nil {
@@ -118,11 +118,11 @@ func makeIntegrationWorkspace(t *testing.T) (*workspace.Workspace, *extension.Ex
 		t.Fatal(err)
 	}
 
-	projects := []*workspace.Project{
+	projects := []*workspacemodel.Project{
 		{ID: "/packages/utils", Name: "utils", Path: "packages/utils", Extensions: []string{"@test/ts"}},
 		{ID: "/packages/app", Name: "app", Path: "packages/app", Dependencies: []string{"utils"}, Extensions: []string{"@test/ts"}},
 	}
-	ws := workspace.NewWorkspace(wsRoot, nil, projects)
+	ws := workspacemodel.NewWorkspace(wsRoot, nil, projects)
 	ws.Name = "integration-ws"
 
 	// Nothing here runs the command: the tests plan and validate only, so the
@@ -130,23 +130,23 @@ func makeIntegrationWorkspace(t *testing.T) (*workspace.Workspace, *extension.Ex
 	// utils→app) is the only thing under test.
 	const proc = "true"
 
-	ext := &extension.ExtensionDescription{
+	ext := &extensionmodel.ExtensionDescription{
 		Name: "@test/ts",
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"build": {
 				ExtensionName: "@test/ts",
 				Name:          "build",
 				Kind:          "command",
 				Command:       proc,
-				PipelineSteps: []extension.PipelineStep{
+				PipelineSteps: []extensionmodel.PipelineStep{
 					{ID: "generate", Task: "build-generate", DependsOn: []string{"^generate"}},
 					{ID: "transpile", Task: "build-transpile", DependsOn: []string{"generate"}},
 				},
 			},
 		},
-		Tasks: map[string]extension.TaskDefinition{
-			"build-generate":  {Kind: "command", Command: proc, Declares: &extension.TaskDeclaration{}},
-			"build-transpile": {Kind: "command", Command: proc, Declares: &extension.TaskDeclaration{}},
+		Tasks: map[string]extensionmodel.TaskDefinition{
+			"build-generate":  {Kind: "command", Command: proc, Declares: &extensionmodel.TaskDeclaration{}},
+			"build-transpile": {Kind: "command", Command: proc, Declares: &extensionmodel.TaskDeclaration{}},
 		},
 	}
 	return ws, ext

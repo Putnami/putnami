@@ -6,33 +6,33 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	distribution "go.putnami.dev/protocol/distribution"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/sdk/extension/releaseset"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // cacheableJob builds a minimal cache-enabled job for a project.
 func cacheableJob(name, projID, projName, projPath string, deps ...string) *jobmodel.ScheduledJob {
 	const task = "cacheable"
 	return &jobmodel.ScheduledJob{
-		Project: &workspace.Project{ID: projID, Name: projName, Path: projPath},
-		Extension: &extension.ExtensionDescription{
+		Project: &workspacemodel.Project{ID: projID, Name: projName, Path: projPath},
+		Extension: &extensionmodel.ExtensionDescription{
 			Name: "@test/ext",
-			Tasks: map[string]extension.TaskDefinition{
-				task: {Declares: &extension.TaskDeclaration{}},
+			Tasks: map[string]extensionmodel.TaskDefinition{
+				task: {Declares: &extensionmodel.TaskDeclaration{}},
 			},
 		},
-		JobDef: &extension.JobDefinition{
+		JobDef: &extensionmodel.JobDefinition{
 			Name:          name,
 			ExtensionName: "@test/ext",
 			Cache:         true,
 		},
-		Step:      &extension.PipelineStep{Task: task},
+		Step:      &extensionmodel.PipelineStep{Task: task},
 		DependsOn: deps,
 	}
 }
@@ -146,19 +146,19 @@ func TestSelectionFingerprintsPropagateInvocationProducerSelectorInputs(t *testi
 	if err := os.MkdirAll(filepath.Join(root, "library"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	project := &workspace.Project{
+	project := &workspacemodel.Project{
 		ID: "/library", Name: "@putnami/library", Path: "library", Type: "library",
 		Metadata: releaseSetProjectMetadata(t, "npm", "@putnami/library"),
 	}
-	ws := workspace.NewWorkspace(root, &wsproto.Config{Name: "putnami"}, []*workspace.Project{project})
+	ws := workspacemodel.NewWorkspace(root, &wsproto.Config{Name: "putnami"}, []*workspacemodel.Project{project})
 	memberKey := releaseset.MemberKey("npm", "@putnami/library")
-	members := map[string]*workspace.Project{memberKey: project}
+	members := map[string]*workspacemodel.Project{memberKey: project}
 	producer := cacheableJob("prepare", project.ID, project.Name, project.Path)
 	producer.Project = project
 	producer.JobDef.Cache = false
-	policy := &extension.TaskCachePolicy{Key: &extension.TaskCacheKey{Files: []string{"sel:build"}}}
+	policy := &extensionmodel.TaskCachePolicy{Key: &extensionmodel.TaskCacheKey{Files: []string{"sel:build"}}}
 	producer.JobDef.TaskCachePolicy = policy
-	producer.Extension.Tasks["cacheable"] = extension.TaskDefinition{Cache: policy}
+	producer.Extension.Tasks["cacheable"] = extensionmodel.TaskDefinition{Cache: policy}
 	packageJob := packageTaskFixture(project, "test-provider", "1.0.0", t.TempDir())
 	planned := []*jobmodel.ScheduledJob{producer, packageJob}
 	resolver := listingResolver(map[string][]string{"library": {"missing.sql"}})
@@ -272,11 +272,11 @@ func TestSelectionFingerprintChangesWithPackagerIdentity(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "library", "index.ts"), []byte("export const a = 1\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	project := &workspace.Project{
+	project := &workspacemodel.Project{
 		ID: "/library", Name: "@putnami/library", Path: "library", Version: "1.0.0", Type: "library",
 		Metadata: releaseSetProjectMetadata(t, "npm", "@putnami/library"),
 	}
-	ws := workspace.NewWorkspace(root, &wsproto.Config{Name: "putnami"}, []*workspace.Project{project})
+	ws := workspacemodel.NewWorkspace(root, &wsproto.Config{Name: "putnami"}, []*workspacemodel.Project{project})
 	cache := store.NewCacheManager(store.NewLocalStore(filepath.Join(root, ".putnami", "store")))
 
 	packagerPath := t.TempDir()
@@ -284,7 +284,7 @@ func TestSelectionFingerprintChangesWithPackagerIdentity(t *testing.T) {
 		return []*jobmodel.ScheduledJob{packageTaskFixture(project, "test-provider", version, packagerPath)}
 	}
 	memberKey := releaseset.MemberKey("npm", "@putnami/library")
-	members := map[string]*workspace.Project{memberKey: project}
+	members := map[string]*workspacemodel.Project{memberKey: project}
 
 	fingerprint := func(planned []*jobmodel.ScheduledJob, params map[string]any, versionInfo *JobContextVersion) string {
 		t.Helper()
@@ -319,7 +319,7 @@ func TestSelectionFingerprintChangesWithPackagerIdentity(t *testing.T) {
 
 	// The bound release-set plan is derived FROM these fingerprints.
 	withPlan := newPlan("1.0.0")
-	withPlan[0].JobDef.BoundParams = extension.ParamMap{
+	withPlan[0].JobDef.BoundParams = extensionmodel.ParamMap{
 		releaseset.ContextParamName: &releaseset.Plan{
 			ProtocolVersion: distribution.ProtocolVersion, Namespace: "putnami", Channels: []string{"canary"},
 		},
@@ -371,16 +371,16 @@ func TestSelectionFingerprintsFollowEachMembersDeclaredPackageStep(t *testing.T)
 	if err := os.MkdirAll(filepath.Join(root, "library"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	project := &workspace.Project{
+	project := &workspacemodel.Project{
 		ID: "/library", Name: "@putnami/library", Path: "library", Type: "library",
 		Metadata: releaseSetProjectMembers(t,
 			releaseset.MemberDeclaration{Ecosystem: "npm", Coordinate: "@putnami/a", PackageStep: "npm-a", PublishStep: "npm-a"},
 			releaseset.MemberDeclaration{Ecosystem: "npm", Coordinate: "@putnami/b", PackageStep: "npm-b", PublishStep: "npm-b"},
 		),
 	}
-	ws := workspace.NewWorkspace(root, &wsproto.Config{Name: "putnami"}, []*workspace.Project{project})
+	ws := workspacemodel.NewWorkspace(root, &wsproto.Config{Name: "putnami"}, []*workspacemodel.Project{project})
 	cache := store.NewCacheManager(store.NewLocalStore(filepath.Join(root, ".putnami", "store")))
-	members := map[string]*workspace.Project{
+	members := map[string]*workspacemodel.Project{
 		releaseset.MemberKey("npm", "@putnami/a"): project,
 		releaseset.MemberKey("npm", "@putnami/b"): project,
 	}
@@ -409,13 +409,13 @@ func TestSelectionFingerprintsFollowEachMembersDeclaredPackageStep(t *testing.T)
 // error names the project rather than producing a silent zero.
 func TestSelectionFingerprintsRequireThePackageTaskOfTheDeclaringPublisher(t *testing.T) {
 	root := t.TempDir()
-	project := &workspace.Project{
+	project := &workspacemodel.Project{
 		ID: "/library", Name: "@putnami/library", Path: "library", Type: "library",
 		Metadata: releaseSetProjectMetadata(t, "npm", "@putnami/library"),
 	}
-	ws := workspace.NewWorkspace(root, &wsproto.Config{Name: "putnami"}, []*workspace.Project{project})
+	ws := workspacemodel.NewWorkspace(root, &wsproto.Config{Name: "putnami"}, []*workspacemodel.Project{project})
 	cache := store.NewCacheManager(store.NewLocalStore(filepath.Join(root, ".putnami", "store")))
-	members := map[string]*workspace.Project{releaseset.MemberKey("npm", "@putnami/library"): project}
+	members := map[string]*workspacemodel.Project{releaseset.MemberKey("npm", "@putnami/library"): project}
 
 	// A package task owned by the profile owner is not automatically this
 	// member's packager: the metadata envelope names the actual publisher.
@@ -435,16 +435,16 @@ func TestSelectionFingerprintsUseTheDeclaredPackagePublisher(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "library", "main.go"), []byte("package library\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	project := &workspace.Project{
+	project := &workspacemodel.Project{
 		ID: "/library", Name: "putnami/cloud", Path: "library", Type: "library",
 		Metadata: releaseSetProjectMembers(t, releaseset.MemberDeclaration{
 			Ecosystem: "npm", Coordinate: "@putnami/library",
 			PackagePublisher: "go-packager", PackageStep: "archive", PublishStep: "archive",
 		}),
 	}
-	ws := workspace.NewWorkspace(root, &wsproto.Config{Name: "putnami"}, []*workspace.Project{project})
+	ws := workspacemodel.NewWorkspace(root, &wsproto.Config{Name: "putnami"}, []*workspacemodel.Project{project})
 	cache := store.NewCacheManager(store.NewLocalStore(filepath.Join(root, ".putnami", "store")))
-	members := map[string]*workspace.Project{releaseset.MemberKey("npm", "@putnami/library"): project}
+	members := map[string]*workspacemodel.Project{releaseset.MemberKey("npm", "@putnami/library"): project}
 	packageJob := packageTaskFixtureFor(project, "go-packager", "1.0.0", t.TempDir(), "archive")
 	goPackagerRoute := append(memberRoute("test-provider"), memberRoute("go-packager", "archive")...)
 
@@ -495,21 +495,21 @@ func TestSelectionFingerprintsFindTheMemberPackageJobByItsDeclaredRoute(t *testi
 	t.Parallel()
 	spectest.Proves(t, "cli/job-planning-execution", "publish-channels", "a-member-package-job-is-found-by-its-declared-route")
 	root := t.TempDir()
-	project := &workspace.Project{
+	project := &workspacemodel.Project{
 		ID: "/library", Name: "@putnami/library", Path: "library", Type: "library",
 		Metadata: releaseSetProjectMetadata(t, "npm", "@putnami/library"),
 	}
-	ws := workspace.NewWorkspace(root, &wsproto.Config{Name: "putnami"}, []*workspace.Project{project})
+	ws := workspacemodel.NewWorkspace(root, &wsproto.Config{Name: "putnami"}, []*workspacemodel.Project{project})
 	cache := store.NewCacheManager(store.NewLocalStore(filepath.Join(root, ".putnami", "store")))
-	members := map[string]*workspace.Project{releaseset.MemberKey("npm", "@putnami/library"): project}
-	step := []extension.PipelineStep{{ID: "npm"}}
-	inject := extension.CommandTraits{InjectPublishChannels: true}
-	route := func(publishRunsFirst ...string) []*extension.ExtensionDescription {
-		return []*extension.ExtensionDescription{{Name: "test-provider", Jobs: map[string]*extension.JobDefinition{
+	members := map[string]*workspacemodel.Project{releaseset.MemberKey("npm", "@putnami/library"): project}
+	step := []extensionmodel.PipelineStep{{ID: "npm"}}
+	inject := extensionmodel.CommandTraits{InjectPublishChannels: true}
+	route := func(publishRunsFirst ...string) []*extensionmodel.ExtensionDescription {
+		return []*extensionmodel.ExtensionDescription{{Name: "test-provider", Jobs: map[string]*extensionmodel.JobDefinition{
 			"build":   {Name: "build", PipelineSteps: step},
 			"bundle":  {Name: "bundle", Traits: inject, PipelineSteps: step},
 			"check":   {Name: "check", Traits: inject, PipelineSteps: step},
-			"publish": {Name: "publish", CommandDependsOn: publishRunsFirst, Traits: extension.CommandTraits{SideEffects: extension.SideEffectsRegistry}},
+			"publish": {Name: "publish", CommandDependsOn: publishRunsFirst, Traits: extensionmodel.CommandTraits{SideEffects: extensionmodel.SideEffectsRegistry}},
 		}}}
 	}
 	planned := make([]*jobmodel.ScheduledJob, 0, 3)
@@ -541,14 +541,14 @@ func TestSelectionFingerprintsFindTheMemberPackageJobByItsDeclaredRoute(t *testi
 // memberRoute declares the extension a member resolves its package command
 // from (extension.MemberPackageCommand): its publish runs package first, and
 // its package carries the injectPublishChannels trait and runs steps.
-func memberRoute(name string, steps ...string) []*extension.ExtensionDescription {
-	pipeline := make([]extension.PipelineStep, 0, len(steps))
+func memberRoute(name string, steps ...string) []*extensionmodel.ExtensionDescription {
+	pipeline := make([]extensionmodel.PipelineStep, 0, len(steps))
 	for _, step := range steps {
-		pipeline = append(pipeline, extension.PipelineStep{ID: step})
+		pipeline = append(pipeline, extensionmodel.PipelineStep{ID: step})
 	}
-	return []*extension.ExtensionDescription{{Name: name, Jobs: map[string]*extension.JobDefinition{
-		"package": {Name: "package", Traits: extension.CommandTraits{InjectPublishChannels: true}, PipelineSteps: pipeline},
-		"publish": {Name: "publish", CommandDependsOn: []string{"package"}, Traits: extension.CommandTraits{SideEffects: extension.SideEffectsRegistry}},
+	return []*extensionmodel.ExtensionDescription{{Name: name, Jobs: map[string]*extensionmodel.JobDefinition{
+		"package": {Name: "package", Traits: extensionmodel.CommandTraits{InjectPublishChannels: true}, PipelineSteps: pipeline},
+		"publish": {Name: "publish", CommandDependsOn: []string{"package"}, Traits: extensionmodel.CommandTraits{SideEffects: extensionmodel.SideEffectsRegistry}},
 	}}}
 }
 
@@ -556,17 +556,17 @@ func memberRoute(name string, steps ...string) []*extension.ExtensionDescription
 // task identity but is deliberately not cache-restorable because its package
 // command also owns a shared metadata merge point. Selection must still be
 // able to fingerprint it.
-func packageTaskFixture(project *workspace.Project, owner, version, path string) *jobmodel.ScheduledJob {
+func packageTaskFixture(project *workspacemodel.Project, owner, version, path string) *jobmodel.ScheduledJob {
 	return packageTaskFixtureFor(project, owner, version, path, "npm")
 }
 
-func packageTaskFixtureFor(project *workspace.Project, owner, version, path, task string) *jobmodel.ScheduledJob {
-	description := &extension.ExtensionDescription{
+func packageTaskFixtureFor(project *workspacemodel.Project, owner, version, path, task string) *jobmodel.ScheduledJob {
+	description := &extensionmodel.ExtensionDescription{
 		Name: owner, Version: version, Path: path,
-		Tasks: map[string]extension.TaskDefinition{task: {Declares: &extension.TaskDeclaration{
-			Outputs: map[string]extension.DeclaredOutput{task: {
-				Kind: extension.OutputKindDirectory,
-				Root: extension.OutputRootCommandOutput,
+		Tasks: map[string]extensionmodel.TaskDefinition{task: {Declares: &extensionmodel.TaskDeclaration{
+			Outputs: map[string]extensionmodel.DeclaredOutput{task: {
+				Kind: extensionmodel.OutputKindDirectory,
+				Root: extensionmodel.OutputRootCommandOutput,
 				Path: task,
 			}},
 		}}},
@@ -574,11 +574,11 @@ func packageTaskFixtureFor(project *workspace.Project, owner, version, path, tas
 	return &jobmodel.ScheduledJob{
 		Project:   project,
 		Extension: description,
-		Step:      &extension.PipelineStep{Task: task},
-		JobDef: &extension.JobDefinition{
+		Step:      &extensionmodel.PipelineStep{Task: task},
+		JobDef: &extensionmodel.JobDefinition{
 			Name: "package~" + task, CommandName: "package", ExtensionName: owner, Cache: true,
-			TaskCachePolicy: &extension.TaskCachePolicy{
-				Key: &extension.TaskCacheKey{Params: []string{"channel", "dry-run"}},
+			TaskCachePolicy: &extensionmodel.TaskCachePolicy{
+				Key: &extensionmodel.TaskCacheKey{Params: []string{"channel", "dry-run"}},
 			},
 		},
 	}
@@ -615,7 +615,7 @@ func TestCacheEntryPresentNeverReportsAFormatOneEntry(t *testing.T) {
 
 	declared := cacheableJob("build", "/proj", "proj", "proj")
 	undeclared := cacheableJob("build", "/proj", "proj", "proj")
-	undeclared.Extension.Tasks = map[string]extension.TaskDefinition{"cacheable": {}}
+	undeclared.Extension.Tasks = map[string]extensionmodel.TaskDefinition{"cacheable": {}}
 	if jobmodel.CanUseCache(undeclared) {
 		t.Fatal("the undeclared fixture job can use the cache")
 	}

@@ -3,9 +3,9 @@ package cli
 import (
 	"testing"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/tooling/cli/internal/git"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // The credential seam mints a bearer for one host. Every Go job of a run starts
@@ -13,10 +13,10 @@ import (
 // per job. Any other interactive command still gets its lines.
 func TestInteractiveCommandVersionsSkipsTheCredentialSeam(t *testing.T) {
 	t.Parallel()
-	ws := workspace.NewWorkspace(t.TempDir(), nil, nil)
+	ws := workspacemodel.NewWorkspace(t.TempDir(), nil, nil)
 	resolved := 0
 	captured := &git.VersionInfo{SHA: "abc123", Branch: "main"}
-	resolve := func(*workspace.Workspace) (cachekey.RunVersions, *git.VersionInfo, error) {
+	resolve := func(*workspacemodel.Workspace) (cachekey.RunVersions, *git.VersionInfo, error) {
 		resolved++
 		return cachekey.RunVersions{"app": {Base: "1.2.3", Line: "app"}}, captured, nil
 	}

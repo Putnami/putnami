@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
@@ -182,7 +184,7 @@ func TestSchedulerInitializesMachineRetentionBeforeAuditEvents(t *testing.T) {
 		Err:     &live,
 	}), session, false)
 	recorder, ok := renderer.(interface {
-		RecordSessionEvent(scheduler.SessionRecord)
+		RecordSessionEvent(jobmodel.SessionRecord)
 	})
 	if !ok {
 		t.Fatalf("renderer %T does not record scheduler events", renderer)
@@ -191,10 +193,10 @@ func TestSchedulerInitializesMachineRetentionBeforeAuditEvents(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	scheduler.RunPlan(ctx, scheduler.RunRequest{
-		Workspace: &workspace.Workspace{
+		Workspace: &workspacemodel.Workspace{
 			Name:  "machine-order",
 			Root:  root,
-			Graph: workspace.BuildGraph(nil),
+			Graph: workspacemodel.BuildGraph(nil),
 		},
 		Plan:          nil,
 		Config:        scheduler.SchedulerConfig{MaxParallel: 1, NoCache: true},
@@ -225,7 +227,7 @@ func TestExecutionRendererWithoutSessionMakesNoArtifactClaim(t *testing.T) {
 		Err:     &live,
 	}), nil, false)
 	renderer.Start(nil)
-	renderer.Finish(nil, scheduler.SessionOutcome{})
+	renderer.Finish(nil, jobmodel.SessionOutcome{})
 
 	lines := bytes.Split(bytes.TrimSpace(live.Bytes()), []byte{'\n'})
 	final := lines[len(lines)-1]

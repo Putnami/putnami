@@ -7,43 +7,43 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/runcredential"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 const serveEnvTestSecret = "supervisor-secret-value"
 
 // pipelineJob is a planned step whose command's resolved traits declare
 // workload, or none when it is empty.
-func pipelineJob(project *workspace.Project, name, workload string, cache bool, dependsOn ...string) *jobs.ScheduledJob {
+func pipelineJob(project *workspacemodel.Project, name, workload string, cache bool, dependsOn ...string) *jobs.ScheduledJob {
 	return &jobs.ScheduledJob{
 		Project:   project,
-		Extension: &extension.ExtensionDescription{Name: "@putnami/fixture"},
-		JobDef:    &extension.JobDefinition{Name: name, Cache: cache, Traits: extension.CommandTraits{Workload: workload}},
+		Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/fixture"},
+		JobDef:    &extensionmodel.JobDefinition{Name: name, Cache: cache, Traits: extensionmodel.CommandTraits{Workload: workload}},
 		DependsOn: dependsOn,
 	}
 }
 
 // servePipelineJob is a step of a command that declares the serve workload.
-func servePipelineJob(project *workspace.Project, name string, cache bool, dependsOn ...string) *jobs.ScheduledJob {
-	return pipelineJob(project, name, extension.WorkloadServe, cache, dependsOn...)
+func servePipelineJob(project *workspacemodel.Project, name string, cache bool, dependsOn ...string) *jobs.ScheduledJob {
+	return pipelineJob(project, name, extensionmodel.WorkloadServe, cache, dependsOn...)
 }
 
 // serveEnvPlan is one selected project's serve pipeline, a dependency's
 // finite step and a non-serve task.
-func serveEnvPlan() ([]*jobs.ScheduledJob, []*workspace.Project) {
-	app := &workspace.Project{ID: "/app", Name: "app", Path: "app"}
-	library := &workspace.Project{ID: "/library", Name: "library", Path: "library"}
+func serveEnvPlan() ([]*jobs.ScheduledJob, []*workspacemodel.Project) {
+	app := &workspacemodel.Project{ID: "/app", Name: "app", Path: "app"}
+	library := &workspacemodel.Project{ID: "/library", Name: "library", Path: "library"}
 	planned := []*jobs.ScheduledJob{
 		servePipelineJob(library, "serve~generate", true),
 		servePipelineJob(app, "serve~generate", true, "/library:serve~generate"),
 		servePipelineJob(app, "serve~serve", false, "/app:serve~generate"),
 		pipelineJob(app, "lint", "", false),
 	}
-	return planned, []*workspace.Project{app}
+	return planned, []*workspacemodel.Project{app}
 }
 
 func serveEnvRequest(env ...string) *Request {
@@ -95,9 +95,9 @@ func TestServeWorkloadSteps_NamesOnlyTheTerminalServeStep(t *testing.T) {
 // selects, so this step is the member's workload.
 func TestServeWorkloadSteps_TakesOnlyTheTerminalServeStepOfSelectedProjects(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", "workload-lifecycle", "a-composition-member-is-a-serve-workload-step")
-	provider := &workspace.Project{ID: "/provider", Name: "provider", Path: "provider"}
-	consumer := &workspace.Project{ID: "/consumer", Name: "consumer", Path: "consumer"}
-	library := &workspace.Project{ID: "/library", Name: "library", Path: "library"}
+	provider := &workspacemodel.Project{ID: "/provider", Name: "provider", Path: "provider"}
+	consumer := &workspacemodel.Project{ID: "/consumer", Name: "consumer", Path: "consumer"}
+	library := &workspacemodel.Project{ID: "/library", Name: "library", Path: "library"}
 
 	planned := []*jobs.ScheduledJob{
 		servePipelineJob(library, "serve~generate", true),
@@ -113,20 +113,20 @@ func TestServeWorkloadSteps_TakesOnlyTheTerminalServeStepOfSelectedProjects(t *t
 		servePipelineJob(library, "serve~serve", false),
 	}
 
-	steps := serveWorkloadSteps(planned, []*workspace.Project{provider, consumer})
+	steps := serveWorkloadSteps(planned, []*workspacemodel.Project{provider, consumer})
 	if got, want := sortedKeys(steps), []string{"/consumer:serve~serve", "/provider:serve~serve"}; !slices.Equal(got, want) {
 		t.Errorf("serve-workload steps = %v, want %v", got, want)
 	}
 }
 
 func TestServeWorkloadSteps_NonServeCommandsAreNeverOne(t *testing.T) {
-	app := &workspace.Project{ID: "/app", Name: "app", Path: "app"}
+	app := &workspacemodel.Project{ID: "/app", Name: "app", Path: "app"}
 	planned := []*jobs.ScheduledJob{
-		pipelineJob(app, "run~exec", extension.WorkloadOnce, false),
+		pipelineJob(app, "run~exec", extensionmodel.WorkloadOnce, false),
 		pipelineJob(app, "test", "", false),
 		nil,
 	}
-	if steps := serveWorkloadSteps(planned, []*workspace.Project{app, nil}); steps != nil {
+	if steps := serveWorkloadSteps(planned, []*workspacemodel.Project{app, nil}); steps != nil {
 		t.Errorf("serve-workload steps = %v, want none", sortedKeys(steps))
 	}
 }
@@ -138,12 +138,12 @@ func TestServeWorkloadSteps_NonServeCommandsAreNeverOne(t *testing.T) {
 func TestServeWorkloadSteps_FollowTheServeWorkloadNotTheName(t *testing.T) {
 	t.Parallel()
 	spectest.Proves(t, "cli/job-planning-execution", "workload-lifecycle", "a-serve-workload-command-of-any-name-streams-until-interrupted")
-	app := &workspace.Project{ID: "/app", Name: "app", Path: "app"}
+	app := &workspacemodel.Project{ID: "/app", Name: "app", Path: "app"}
 	planned := []*jobs.ScheduledJob{
-		pipelineJob(app, "daemon~start", extension.WorkloadServe, false),
+		pipelineJob(app, "daemon~start", extensionmodel.WorkloadServe, false),
 		pipelineJob(app, "serve~serve", "", false),
 	}
-	if got := sortedKeys(serveWorkloadSteps(planned, []*workspace.Project{app})); !slices.Equal(got, []string{"/app:daemon~start"}) {
+	if got := sortedKeys(serveWorkloadSteps(planned, []*workspacemodel.Project{app})); !slices.Equal(got, []string{"/app:daemon~start"}) {
 		t.Errorf("serve-workload steps = %v, want [/app:daemon~start]", got)
 	}
 }

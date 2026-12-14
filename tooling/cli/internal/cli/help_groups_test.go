@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	"go.putnami.dev/tooling/cli/internal/extension"
 )
@@ -30,24 +31,24 @@ func helpRowCount(help, name string) int {
 }
 
 func groupsScope() *helpScope {
-	zeta := &extension.ExtensionDescription{
+	zeta := &extensionmodel.ExtensionDescription{
 		Name:     "@acme/zeta",
 		Commands: map[string]string{"build": "Build.", "ship": "Flat ship."},
-		CommandGroups: map[string]extension.CommandGroupDefinition{
-			"zeta":     {Description: "Run zeta.", Subcommands: map[string]extension.SubcommandDefinition{}},
-			"ship":     {Description: "Ship the workspace", Subcommands: map[string]extension.SubcommandDefinition{"get": {Command: "ship-get"}}},
-			"projects": {Description: "Unreachable projects", Subcommands: map[string]extension.SubcommandDefinition{}},
+		CommandGroups: map[string]extensionmodel.CommandGroupDefinition{
+			"zeta":     {Description: "Run zeta.", Subcommands: map[string]extensionmodel.SubcommandDefinition{}},
+			"ship":     {Description: "Ship the workspace", Subcommands: map[string]extensionmodel.SubcommandDefinition{"get": {Command: "ship-get"}}},
+			"projects": {Description: "Unreachable projects", Subcommands: map[string]extensionmodel.SubcommandDefinition{}},
 		},
 	}
-	alpha := &extension.ExtensionDescription{
+	alpha := &extensionmodel.ExtensionDescription{
 		Name: "@acme/alpha",
-		CommandGroups: map[string]extension.CommandGroupDefinition{
-			"cloud": {Description: "Manage the cloud", Subcommands: map[string]extension.SubcommandDefinition{}},
-			"bare":  {Subcommands: map[string]extension.SubcommandDefinition{}},
-			"zeta":  {Description: "Alpha zeta.", Subcommands: map[string]extension.SubcommandDefinition{}},
+		CommandGroups: map[string]extensionmodel.CommandGroupDefinition{
+			"cloud": {Description: "Manage the cloud", Subcommands: map[string]extensionmodel.SubcommandDefinition{}},
+			"bare":  {Subcommands: map[string]extensionmodel.SubcommandDefinition{}},
+			"zeta":  {Description: "Alpha zeta.", Subcommands: map[string]extensionmodel.SubcommandDefinition{}},
 		},
 	}
-	return helpScopeOf(&extension.DiscoveryResult{Extensions: []*extension.ExtensionDescription{zeta, nil, alpha}}, nil)
+	return helpScopeOf(&extension.DiscoveryResult{Extensions: []*extensionmodel.ExtensionDescription{zeta, nil, alpha}}, nil)
 }
 
 func TestHelpListsTheCommandGroupsOfTheLoadedExtensions(t *testing.T) {
@@ -128,7 +129,7 @@ func helpWithoutGroups(t *testing.T) {
 	if strings.Contains(outside, commandGroupsTitle) || !strings.Contains(outside, "No extension is loaded.") {
 		t.Errorf("help outside a workspace must keep the no-extension text and have no groups section:\n%s", outside)
 	}
-	plain := helpScopeOf(&extension.DiscoveryResult{Extensions: []*extension.ExtensionDescription{
+	plain := helpScopeOf(&extension.DiscoveryResult{Extensions: []*extensionmodel.ExtensionDescription{
 		{Name: "@acme/go", Commands: map[string]string{"build": ""}},
 	}}, nil)
 	if strings.Contains(renderHelp(plain), commandGroupsTitle) {

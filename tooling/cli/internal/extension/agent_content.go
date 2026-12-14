@@ -11,6 +11,7 @@ import (
 
 	"go.putnami.dev/cli/model/workspace"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	diag "go.putnami.dev/protocol/diagnostic"
 	extproto "go.putnami.dev/protocol/extension"
 	wsproto "go.putnami.dev/protocol/workspace"
@@ -182,7 +183,7 @@ func isLocalExtensionReference(ref string) bool {
 func localExtensionReferenceDir(wsRoot, ref string) string {
 	native := filepath.FromSlash(ref)
 	if filepath.IsAbs(native) {
-		if _, err := os.Stat(filepath.Join(native, ManifestFilename)); err == nil {
+		if _, err := os.Stat(filepath.Join(native, extensionmodel.ManifestFilename)); err == nil {
 			return filepath.Clean(native)
 		}
 	}
@@ -308,7 +309,7 @@ type verifiedManifest struct {
 // readLocalManifest reads a local extension's manifest from its declared
 // directory.
 func readLocalManifest(declared DeclaredExtension) (*verifiedManifest, error) {
-	manifestPath := filepath.Join(declared.Dir, ManifestFilename)
+	manifestPath := filepath.Join(declared.Dir, extensionmodel.ManifestFilename)
 	data, err := readRegularManifest(manifestPath)
 	if err != nil {
 		return nil, fmt.Errorf("extension %s (declared as %s): %w", declared.Name, declared.Ref, err)
@@ -368,19 +369,19 @@ func readPinnedManifest(wsRoot, name, purpose string) (*verifiedManifest, error)
 // that one.
 func readInstalledManifest(wsRoot, name, version string) (root, display string, data []byte, err error) {
 	root = layout.StableDir(wsRoot, layout.Extensions, name)
-	display = filepath.ToSlash(filepath.Join(".putnami", "bin", string(layout.Extensions), layout.EncodeName(name), ManifestFilename))
-	data, err = readRegularManifest(filepath.Join(root, ManifestFilename))
+	display = filepath.ToSlash(filepath.Join(".putnami", "bin", string(layout.Extensions), layout.EncodeName(name), extensionmodel.ManifestFilename))
+	data, err = readRegularManifest(filepath.Join(root, extensionmodel.ManifestFilename))
 	if !errors.Is(err, fs.ErrNotExist) {
 		return root, display, data, err
 	}
 	artifact := layout.ArtifactDir(wsRoot, layout.Extensions, name, version)
-	artifactData, artifactErr := readRegularManifest(filepath.Join(artifact, ManifestFilename))
+	artifactData, artifactErr := readRegularManifest(filepath.Join(artifact, extensionmodel.ManifestFilename))
 	if artifactErr != nil {
 		return root, display, nil, err
 	}
-	relative, relErr := filepath.Rel(wsRoot, filepath.Join(artifact, ManifestFilename))
+	relative, relErr := filepath.Rel(wsRoot, filepath.Join(artifact, extensionmodel.ManifestFilename))
 	if relErr != nil {
-		relative = filepath.Join(artifact, ManifestFilename)
+		relative = filepath.Join(artifact, extensionmodel.ManifestFilename)
 	}
 	return artifact, filepath.ToSlash(relative), artifactData, nil
 }

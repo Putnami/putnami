@@ -11,14 +11,15 @@ import (
 	"sort"
 	"strings"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	ciproto "go.putnami.dev/protocol/ci"
 	protocolcli "go.putnami.dev/protocol/cli"
 	"go.putnami.dev/sdk/extension/gitread"
 	"go.putnami.dev/tooling/cli/internal/changeplan"
 	"go.putnami.dev/tooling/cli/internal/cmderr"
 	"go.putnami.dev/tooling/cli/internal/commands/shared"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/git"
 	"go.putnami.dev/tooling/cli/internal/iox"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
@@ -45,7 +46,7 @@ type PlanOptions struct {
 type PlannerResult struct {
 	Commands []string
 	Complete bool
-	Projects []*workspace.Project
+	Projects []*workspacemodel.Project
 	Jobs     []*jobs.ScheduledJob
 	Versions cachekey.RunVersions
 }
@@ -167,16 +168,16 @@ func planRange(ctx context.Context, wsRoot, baseSHA, headSHA string, opts PlanOp
 	}, nil
 }
 
-func planDirectProjects(ws *workspace.Workspace, paths []string) []*workspace.Project {
-	byID := make(map[string]*workspace.Project)
+func planDirectProjects(ws *workspacemodel.Workspace, paths []string) []*workspacemodel.Project {
+	byID := make(map[string]*workspacemodel.Project)
 	for _, path := range paths {
-		for _, project := range workspace.ProjectOwnersForPath(ws, path) {
+		for _, project := range workspacemodel.ProjectOwnersForPath(ws, path) {
 			if project != nil && project.ID != "" {
 				byID[project.ID] = project
 			}
 		}
 	}
-	projects := make([]*workspace.Project, 0, len(byID))
+	projects := make([]*workspacemodel.Project, 0, len(byID))
 	for _, project := range byID {
 		projects = append(projects, project)
 	}
@@ -184,7 +185,7 @@ func planDirectProjects(ws *workspace.Workspace, paths []string) []*workspace.Pr
 	return projects
 }
 
-func buildPlanCache(ctx context.Context, ws *workspace.Workspace, planned []*jobs.ScheduledJob, versions cachekey.RunVersions, noCache bool) ciproto.ChangePlanCache {
+func buildPlanCache(ctx context.Context, ws *workspacemodel.Workspace, planned []*jobs.ScheduledJob, versions cachekey.RunVersions, noCache bool) ciproto.ChangePlanCache {
 	if noCache {
 		return ciproto.ChangePlanCache{Status: "disabled"}
 	}
@@ -194,7 +195,7 @@ func buildPlanCache(ctx context.Context, ws *workspace.Workspace, planned []*job
 	cache := store.NewCacheManager(store.NewLocalStore(store.ResolveStoreRoot(ws.Root)))
 	// The keys expand their input selectors through the extensions the plan's
 	// jobs run under, as the run's keys do.
-	var extensions []*extension.ExtensionDescription
+	var extensions []*extensionmodel.ExtensionDescription
 	for _, job := range planned {
 		if job != nil && job.Extension != nil {
 			extensions = append(extensions, job.Extension)

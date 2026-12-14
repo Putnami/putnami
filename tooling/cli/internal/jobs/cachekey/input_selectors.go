@@ -7,9 +7,9 @@ import (
 	"strings"
 
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // JobInputQueries lists the input selectors a job's task names in its project
@@ -17,7 +17,7 @@ import (
 // project directory: one per selector of each input, with the input's other
 // patterns. A job whose task names none, or that runs no manifest task, has
 // none.
-func JobInputQueries(ws *workspace.Workspace, job *jobmodel.ScheduledJob) []store.InputQuery {
+func JobInputQueries(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob) []store.InputQuery {
 	if ws == nil || job == nil || job.Project == nil || job.Extension == nil {
 		return nil
 	}
@@ -36,7 +36,7 @@ func JobInputQueries(ws *workspace.Workspace, job *jobmodel.ScheduledJob) []stor
 			Extension: job.Extension.Name,
 			Dir:       dir,
 			Selector:  input.Selector,
-			Patterns:  workspace.StopAtNestedRoots(ws, job.Project, input.Patterns, job.ReadsNestedProjects()),
+			Patterns:  workspacemodel.StopAtNestedRoots(ws, job.Project, input.Patterns, job.ReadsNestedProjects()),
 		})
 	}
 	return queries
@@ -58,7 +58,7 @@ func jobTask(job *jobmodel.ScheduledJob) (extproto.TaskDefinition, bool) {
 // planInputQueries lists JobInputQueries for every planned job and the
 // producer whose invocation-scoped resource it consumes: every input selector
 // the plan's keys read.
-func planInputQueries(ws *workspace.Workspace, planned []*jobmodel.ScheduledJob) []store.InputQuery {
+func planInputQueries(ws *workspacemodel.Workspace, planned []*jobmodel.ScheduledJob) []store.InputQuery {
 	var queries []store.InputQuery
 	for _, job := range planned {
 		for current := job; current != nil; current = current.InvocationProducer {
@@ -71,7 +71,7 @@ func planInputQueries(ws *workspace.Workspace, planned []*jobmodel.ScheduledJob)
 // PrimePlanInputs asks the extensions once, through the resolver cache
 // carries, for every input selector the plan's keys read, before the first key
 // asks for one of them.
-func PrimePlanInputs(ws *workspace.Workspace, planned []*jobmodel.ScheduledJob, cache *store.CacheManager) {
+func PrimePlanInputs(ws *workspacemodel.Workspace, planned []*jobmodel.ScheduledJob, cache *store.CacheManager) {
 	if resolver := cache.InputResolver(); resolver != nil {
 		if queries := planInputQueries(ws, planned); len(queries) > 0 {
 			resolver.PrimeInputs(queries)
@@ -85,7 +85,7 @@ func PrimePlanInputs(ws *workspace.Workspace, planned []*jobmodel.ScheduledJob, 
 // with the union of the answers of every input that names it. It refuses every
 // selector of a job whose project filePatterns or --filePatterns flag names
 // one: only a task input of the manifest that lists a selector names it.
-func JobInputExpander(ws *workspace.Workspace, job *jobmodel.ScheduledJob, params map[string]any, resolver store.InputResolver) store.InputExpander {
+func JobInputExpander(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob, params map[string]any, resolver store.InputResolver) store.InputExpander {
 	expander := &jobInputExpander{resolver: resolver, queries: JobInputQueries(ws, job)}
 	if ws != nil && job != nil && job.Project != nil {
 		expander.dir = filepath.Join(ws.Root, job.Project.Path)
@@ -95,8 +95,8 @@ func JobInputExpander(ws *workspace.Workspace, job *jobmodel.ScheduledJob, param
 		// project's own that removes a nested root names none.
 		if !job.ReadsNestedProjects() {
 			files, _ := KeyFilePatterns(ws, job, params)
-			for _, root := range workspace.NestedProjectRoots(ws, job.Project) {
-				if len(workspace.NestedProjectStops([]string{root}, files)) > 0 {
+			for _, root := range workspacemodel.NestedProjectRoots(ws, job.Project) {
+				if len(workspacemodel.NestedProjectStops([]string{root}, files)) > 0 {
 					expander.nestedRoots = append(expander.nestedRoots, root)
 				}
 			}
@@ -155,7 +155,7 @@ func (e *jobInputExpander) ExpandInput(dir, selector string) (store.InputExpansi
 	slices.Sort(expansion.Files)
 	expansion.Files = slices.Compact(expansion.Files)
 	for _, file := range expansion.Files {
-		if root, below := workspace.UnderNestedRoot(e.nestedRoots, filepath.ToSlash(file)); below {
+		if root, below := workspacemodel.UnderNestedRoot(e.nestedRoots, filepath.ToSlash(file)); below {
 			return store.InputExpansion{}, fmt.Errorf("%w: selector %q lists %s, below the root of the project nested at %s, "+
 				"which the task does not declare: its extension declares nestedProjects on that input, or the project names the root in options.<command>.filePatterns",
 				store.ErrInputSelector, selector, filepath.ToSlash(file), root)

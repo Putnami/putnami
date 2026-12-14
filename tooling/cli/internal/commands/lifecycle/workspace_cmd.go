@@ -5,6 +5,7 @@ import (
 	"os"
 	"strings"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/commands/shared"
@@ -72,7 +73,7 @@ type wsInfo struct {
 	Extensions []string `json:"extensions,omitempty"`
 }
 
-func workspaceInfoFor(ws *workspace.Workspace, cfg *wsproto.Config) wsInfo {
+func workspaceInfoFor(ws *workspacemodel.Workspace, cfg *wsproto.Config) wsInfo {
 	info := wsInfo{
 		Name:       ws.Name,
 		Root:       ws.Root,

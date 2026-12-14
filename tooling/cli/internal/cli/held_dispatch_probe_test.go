@@ -6,6 +6,7 @@ import (
 	"runtime"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/machineproc"
@@ -36,7 +37,7 @@ func TestADispatchIsHeldOnlyUnderWitnessesTakenBeforeDiscoveryRead(t *testing.T)
 	taken := extension.WitnessProbes(machineproc.Witness)
 	extensions, err := extension.DiscoverExtensions(ws, cfg, nil)
 	probes := taken()
-	if err != nil || extension.FindExtensionByName(extensions, "@test/outside") == nil {
+	if err != nil || extensionmodel.FindExtensionByName(extensions, "@test/outside") == nil {
 		t.Fatalf("discovered %v, %v: want the outside extension", extensions, err)
 	}
 	loaded := loadedDispatch(ws, []string{"build"}, nil, cfg, extensions, nil, probes)

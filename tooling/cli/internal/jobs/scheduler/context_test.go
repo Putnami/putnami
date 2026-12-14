@@ -9,37 +9,38 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extensionproto "go.putnami.dev/protocol/extension"
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 func TestBuildJobContext(t *testing.T) {
 	t.Parallel()
-	ws := &workspace.Workspace{
+	ws := &workspacemodel.Workspace{
 		Name:   "test-workspace",
 		Root:   "/workspace",
 		Config: &wsproto.Config{},
 	}
 
-	proj := &workspace.Project{
+	proj := &workspacemodel.Project{
 		Name:    "my-app",
 		Path:    "packages/my-app",
 		Publish: []string{"npm"},
 	}
 
-	ext := &extension.ExtensionDescription{
+	ext := &extensionmodel.ExtensionDescription{
 		Name: "@putnami/typescript",
 		Path: "/workspace/node_modules/@putnami/typescript",
 	}
 
-	job := &ScheduledJob{
+	job := &jobmodel.ScheduledJob{
 		Project:   proj,
 		Extension: ext,
-		JobDef: &extension.JobDefinition{
+		JobDef: &extensionmodel.JobDefinition{
 			Name:          "build",
 			ExtensionName: "@putnami/typescript",
 			Defaults:      map[string]string{"target": "es2022"},
@@ -83,16 +84,16 @@ func TestBuildJobContext(t *testing.T) {
 }
 
 func TestBuildJobContextCarriesCommittedWorkspaceOptions(t *testing.T) {
-	ws := &workspace.Workspace{
+	ws := &workspacemodel.Workspace{
 		Name: "test-workspace", Root: "/workspace",
 		Config: &wsproto.Config{Options: map[string]map[string]any{
 			"sdd": {"verification": map[string]any{"architecture": "off"}},
 		}},
 	}
-	ctx := BuildJobContext(ws, &ScheduledJob{
-		Project:   &workspace.Project{Name: "workspace", Path: "."},
-		Extension: &extension.ExtensionDescription{Name: "@putnami/sdd", Path: "/workspace/sdd"},
-		JobDef:    &extension.JobDefinition{Name: "architecture-validate"},
+	ctx := BuildJobContext(ws, &jobmodel.ScheduledJob{
+		Project:   &workspacemodel.Project{Name: "workspace", Path: "."},
+		Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/sdd", Path: "/workspace/sdd"},
+		JobDef:    &extensionmodel.JobDefinition{Name: "architecture-validate"},
 	}, nil, nil, nil)
 	verification := ctx.Workspace.Options["sdd"]["verification"].(map[string]any)
 	if verification["architecture"] != "off" {
@@ -102,11 +103,11 @@ func TestBuildJobContextCarriesCommittedWorkspaceOptions(t *testing.T) {
 
 func TestBuildJobContext_LiteralBindingsOverrideSharedParamLayers(t *testing.T) {
 	t.Parallel()
-	ws := &workspace.Workspace{Name: "test-workspace", Root: "/workspace", Config: &wsproto.Config{}}
-	job := &ScheduledJob{
-		Project:   &workspace.Project{ID: "/app", Name: "app", Path: "app"},
-		Extension: &extension.ExtensionDescription{Name: "@test/runtime", Path: "/workspace/runtime"},
-		JobDef: &extension.JobDefinition{
+	ws := &workspacemodel.Workspace{Name: "test-workspace", Root: "/workspace", Config: &wsproto.Config{}}
+	job := &jobmodel.ScheduledJob{
+		Project:   &workspacemodel.Project{ID: "/app", Name: "app", Path: "app"},
+		Extension: &extensionmodel.ExtensionDescription{Name: "@test/runtime", Path: "/workspace/runtime"},
+		JobDef: &extensionmodel.JobDefinition{
 			Name: "test~generate",
 			BoundParams: map[string]any{
 				"mode":               "test",
@@ -152,19 +153,19 @@ func TestBuildJobContext_SelectedProjects(t *testing.T) {
 	storeRoot := filepath.Join(t.TempDir(), "store")
 	t.Setenv(extensionproto.MachineCacheDirEnv, machineCacheParent)
 	t.Setenv("PUTNAMI_STORE_DIR", storeRoot)
-	ws := &workspace.Workspace{
+	ws := &workspacemodel.Workspace{
 		Name:   "test-workspace",
 		Root:   "/workspace",
 		Config: &wsproto.Config{},
 	}
-	job := &ScheduledJob{
-		Project: &workspace.Project{Name: "test-workspace", Path: "."},
-		SelectedProjects: []*workspace.Project{
+	job := &jobmodel.ScheduledJob{
+		Project: &workspacemodel.Project{Name: "test-workspace", Path: "."},
+		SelectedProjects: []*workspacemodel.Project{
 			{ID: "/apps/api", Name: "api", Path: "apps/api"},
 			{ID: "/sites/web", Name: "web", Path: "sites/web"},
 		},
-		Extension: &extension.ExtensionDescription{Name: "@putnami/cloud", Path: "/workspace/cloud"},
-		JobDef:    &extension.JobDefinition{Name: "deploy", ExtensionName: "@putnami/cloud"},
+		Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/cloud", Path: "/workspace/cloud"},
+		JobDef:    &extensionmodel.JobDefinition{Name: "deploy", ExtensionName: "@putnami/cloud"},
 	}
 
 	ctx := BuildJobContext(ws, job, nil, nil, nil)
@@ -204,17 +205,17 @@ func TestBuildJobContext_SelectedProjects(t *testing.T) {
 
 func TestBuildJobContext_SelectedProjectsOutputPath(t *testing.T) {
 	t.Parallel()
-	ws := &workspace.Workspace{Name: "ws", Root: "/workspace", Config: &wsproto.Config{}}
-	job := &ScheduledJob{
-		Project: &workspace.Project{Name: "api", Path: "apps/api"},
-		SelectedProjects: []*workspace.Project{
+	ws := &workspacemodel.Workspace{Name: "ws", Root: "/workspace", Config: &wsproto.Config{}}
+	job := &jobmodel.ScheduledJob{
+		Project: &workspacemodel.Project{Name: "api", Path: "apps/api"},
+		SelectedProjects: []*workspacemodel.Project{
 			{ID: "/apps/api", Name: "api", Path: "apps/api"},
 			{ID: "/sites/web", Name: "web", Path: "sites/web"},
 		},
-		Extension: &extension.ExtensionDescription{Name: "@putnami/typescript", Path: "/workspace/ts"},
+		Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/typescript", Path: "/workspace/ts"},
 		// Pipeline step suffix must be stripped so OutputPath uses the command
 		// name ("test"), exactly like the leader's OutputPath.
-		JobDef: &extension.JobDefinition{Name: "test~test", ExtensionName: "@putnami/typescript"},
+		JobDef: &extensionmodel.JobDefinition{Name: "test~test", ExtensionName: "@putnami/typescript"},
 	}
 
 	ctx := BuildJobContext(ws, job, nil, nil, nil)
@@ -243,18 +244,18 @@ func TestBuildJobContext_SelectedProjectsOutputPath(t *testing.T) {
 // orphaning every `workspace:*` dependency that still spelled the npm name.
 func TestBuildJobContext_SelectedProjectsCarrySourceName(t *testing.T) {
 	t.Parallel()
-	ws := &workspace.Workspace{Name: "ws", Root: "/workspace", Config: &wsproto.Config{}}
-	job := &ScheduledJob{
-		Project: &workspace.Project{Name: "ws", Path: "."},
-		SelectedProjects: []*workspace.Project{
+	ws := &workspacemodel.Workspace{Name: "ws", Root: "/workspace", Config: &wsproto.Config{}}
+	job := &jobmodel.ScheduledJob{
+		Project: &workspacemodel.Project{Name: "ws", Path: "."},
+		SelectedProjects: []*workspacemodel.Project{
 			// Declared its own identity: nothing to align.
 			{ID: "/libs/core", Name: "@acme/core", SourceName: "@acme/core", Path: "libs/core"},
 			// Declared nothing; a scope namePattern resolved the name. This is
 			// the only member whose manifest is out of alignment.
 			{ID: "/apps/web", Name: "@acme/web", SourceName: "web", Path: "apps/web"},
 		},
-		Extension: &extension.ExtensionDescription{Name: "@putnami/typescript", Path: "/workspace/ts"},
-		JobDef:    &extension.JobDefinition{Name: "workspace-sync", ExtensionName: "@putnami/typescript"},
+		Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/typescript", Path: "/workspace/ts"},
+		JobDef:    &extensionmodel.JobDefinition{Name: "workspace-sync", ExtensionName: "@putnami/typescript"},
 	}
 
 	ctx := BuildJobContext(ws, job, nil, nil, nil)
@@ -292,20 +293,20 @@ func TestBuildJobContext_SelectedProjectsCarrySourceName(t *testing.T) {
 // "nothing was declared" rather than "nobody said".
 func TestBuildJobContext_DependencyClosureCarriesSourceName(t *testing.T) {
 	t.Parallel()
-	core := &workspace.Project{ID: "/libs/core", Name: "@acme/core", SourceName: "@acme/core", Path: "libs/core"}
-	web := &workspace.Project{
+	core := &workspacemodel.Project{ID: "/libs/core", Name: "@acme/core", SourceName: "@acme/core", Path: "libs/core"}
+	web := &workspacemodel.Project{
 		ID: "/apps/web", Name: "@acme/web", SourceName: "web", Path: "apps/web",
 		Dependencies: []string{"@acme/core"},
 	}
 	// NewWorkspace, not a struct literal: it is what builds the id index and the
 	// graph that cachekey.ProjectDependencyClosure walks.
-	ws := workspace.NewWorkspace("/workspace", &wsproto.Config{}, []*workspace.Project{web, core})
+	ws := workspacemodel.NewWorkspace("/workspace", &wsproto.Config{}, []*workspacemodel.Project{web, core})
 	ws.Name = "ws"
 
-	ctx := BuildJobContext(ws, &ScheduledJob{
+	ctx := BuildJobContext(ws, &jobmodel.ScheduledJob{
 		Project:   web,
-		Extension: &extension.ExtensionDescription{Name: "@putnami/typescript", Path: "/workspace/ts"},
-		JobDef:    &extension.JobDefinition{Name: "build", ExtensionName: "@putnami/typescript"},
+		Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/typescript", Path: "/workspace/ts"},
+		JobDef:    &extensionmodel.JobDefinition{Name: "build", ExtensionName: "@putnami/typescript"},
 	}, nil, nil, nil)
 
 	closure := ctx.Project.DependencyClosure
@@ -357,26 +358,26 @@ func TestBuildJobContext_DependencyClosureCarriesSourceName(t *testing.T) {
 // line's version rather than a single answer for the run.
 func TestBuildJobContext_ProjectReferencesCarryTheResolvedVersion(t *testing.T) {
 	t.Parallel()
-	core := &workspace.Project{
+	core := &workspacemodel.Project{
 		ID: "/libs/core", Name: "@acme/core", Path: "libs/core", Line: "libs",
 	}
-	web := &workspace.Project{
+	web := &workspacemodel.Project{
 		ID: "/apps/web", Name: "@acme/web", Path: "apps/web", Line: "apps",
 		Dependencies: []string{"@acme/core"},
 	}
-	ws := workspace.NewWorkspace("/workspace",
-		&wsproto.Config{}, []*workspace.Project{web, core})
+	ws := workspacemodel.NewWorkspace("/workspace",
+		&wsproto.Config{}, []*workspacemodel.Project{web, core})
 	ws.Name = "ws"
 	versions := cachekey.RunVersions{
 		"libs": &cachekey.JobContextVersion{Base: "2.1.0", Full: "2.1.0", Line: "libs"},
 		"apps": &cachekey.JobContextVersion{Base: "9.9.9", Full: "9.9.9", Line: "apps"},
 	}
 
-	ctx := BuildJobContext(ws, &ScheduledJob{
+	ctx := BuildJobContext(ws, &jobmodel.ScheduledJob{
 		Project:          web,
-		SelectedProjects: []*workspace.Project{web, core},
-		Extension:        &extension.ExtensionDescription{Name: "@putnami/sdd", Path: "/workspace/sdd"},
-		JobDef:           &extension.JobDefinition{Name: "validate", ExtensionName: "@putnami/sdd"},
+		SelectedProjects: []*workspacemodel.Project{web, core},
+		Extension:        &extensionmodel.ExtensionDescription{Name: "@putnami/sdd", Path: "/workspace/sdd"},
+		JobDef:           &extensionmodel.JobDefinition{Name: "validate", ExtensionName: "@putnami/sdd"},
 	}, nil, nil, versions)
 
 	selected := map[string]string{}
@@ -427,15 +428,15 @@ func TestBuildJobContext_ProjectReferencesCarryTheResolvedVersion(t *testing.T) 
 
 func TestBuildJobContext_RebasesWorkspaceExtensionRootFromRelPath(t *testing.T) {
 	t.Parallel()
-	ws := &workspace.Workspace{Name: "ws", Root: "/workspace", Config: &wsproto.Config{}}
-	job := &ScheduledJob{
-		Project: &workspace.Project{Name: "pkg", Path: "pkg"},
-		Extension: &extension.ExtensionDescription{
+	ws := &workspacemodel.Workspace{Name: "ws", Root: "/workspace", Config: &wsproto.Config{}}
+	job := &jobmodel.ScheduledJob{
+		Project: &workspacemodel.Project{Name: "pkg", Path: "pkg"},
+		Extension: &extensionmodel.ExtensionDescription{
 			Name:    "@putnami/go",
 			Path:    "/other-workspace/go/extension",
 			RelPath: "/go/extension",
 		},
-		JobDef: &extension.JobDefinition{Name: "build", ExtensionName: "@putnami/go"},
+		JobDef: &extensionmodel.JobDefinition{Name: "build", ExtensionName: "@putnami/go"},
 	}
 
 	ctx := BuildJobContext(ws, job, nil, nil, nil)
@@ -447,13 +448,13 @@ func TestBuildJobContext_RebasesWorkspaceExtensionRootFromRelPath(t *testing.T) 
 
 func TestBuildJobContext_ProjectOptionsMergeOrder(t *testing.T) {
 	t.Parallel()
-	ws := &workspace.Workspace{
+	ws := &workspacemodel.Workspace{
 		Name:   "ws",
 		Root:   "/workspace",
 		Config: &wsproto.Config{},
 	}
 
-	proj := &workspace.Project{
+	proj := &workspacemodel.Project{
 		Name: "my-cli",
 		Path: "tooling/cli",
 		Config: &wsproto.ProjectConfig{
@@ -465,15 +466,15 @@ func TestBuildJobContext_ProjectOptionsMergeOrder(t *testing.T) {
 		},
 	}
 
-	ext := &extension.ExtensionDescription{
+	ext := &extensionmodel.ExtensionDescription{
 		Name: "@putnami/typescript",
 		Path: "/ext",
 	}
 
-	job := &ScheduledJob{
+	job := &jobmodel.ScheduledJob{
 		Project:   proj,
 		Extension: ext,
-		JobDef:    &extension.JobDefinition{Name: "build", ExtensionName: "@putnami/typescript"},
+		JobDef:    &extensionmodel.JobDefinition{Name: "build", ExtensionName: "@putnami/typescript"},
 	}
 
 	ctx := BuildJobContext(ws, job, nil, nil, nil)
@@ -508,19 +509,19 @@ func TestBuildJobContext_ProjectOptionsMergeOrder(t *testing.T) {
 
 func TestBuildJobContext_PipelineStep(t *testing.T) {
 	t.Parallel()
-	ws := &workspace.Workspace{
+	ws := &workspacemodel.Workspace{
 		Name:   "ws",
 		Root:   "/workspace",
 		Config: &wsproto.Config{},
 	}
 
-	proj := &workspace.Project{Name: "pkg", Path: "packages/pkg"}
-	ext := &extension.ExtensionDescription{Name: "ext", Path: "/ext"}
+	proj := &workspacemodel.Project{Name: "pkg", Path: "packages/pkg"}
+	ext := &extensionmodel.ExtensionDescription{Name: "ext", Path: "/ext"}
 
-	job := &ScheduledJob{
+	job := &jobmodel.ScheduledJob{
 		Project:   proj,
 		Extension: ext,
-		JobDef: &extension.JobDefinition{
+		JobDef: &extensionmodel.JobDefinition{
 			Name:          "build~transpile",
 			ExtensionName: "ext",
 		},
@@ -591,10 +592,10 @@ func TestJobCommandName(t *testing.T) {
 	}
 
 	for _, tt := range tests {
-		job := &ScheduledJob{
-			JobDef: &extension.JobDefinition{Name: tt.name},
+		job := &jobmodel.ScheduledJob{
+			JobDef: &extensionmodel.JobDefinition{Name: tt.name},
 		}
-		got := jobCommandName(job)
+		got := jobmodel.JobCommandName(job)
 		if got != tt.want {
 			t.Errorf("jobCommandName(%q) = %q, want %q", tt.name, got, tt.want)
 		}
@@ -723,20 +724,20 @@ func TestWriteContextFile_NilProject(t *testing.T) {
 
 func TestBuildJobContext_OutputPath(t *testing.T) {
 	t.Parallel()
-	ws := &workspace.Workspace{
+	ws := &workspacemodel.Workspace{
 		Name:   "ws",
 		Root:   "/workspace",
 		Config: &wsproto.Config{},
 	}
 
-	proj := &workspace.Project{Name: "my-lib", Path: "packages/my-lib"}
+	proj := &workspacemodel.Project{Name: "my-lib", Path: "packages/my-lib"}
 	runtimePath := filepath.Join("/artifacts", "runtime", "compiled", "extension")
-	ext := &extension.ExtensionDescription{Name: "ext", Path: "/ext", RuntimeExecutable: runtimePath}
+	ext := &extensionmodel.ExtensionDescription{Name: "ext", Path: "/ext", RuntimeExecutable: runtimePath}
 
-	job := &ScheduledJob{
+	job := &jobmodel.ScheduledJob{
 		Project:   proj,
 		Extension: ext,
-		JobDef: &extension.JobDefinition{
+		JobDef: &extensionmodel.JobDefinition{
 			Name:          "build~transpile",
 			ExtensionName: "ext",
 		},
@@ -777,19 +778,19 @@ func TestBuildJobContext_OutputPath(t *testing.T) {
 
 func TestBuildJobContext_VersionInfo(t *testing.T) {
 	t.Parallel()
-	ws := &workspace.Workspace{
+	ws := &workspacemodel.Workspace{
 		Name:   "ws",
 		Root:   "/workspace",
 		Config: &wsproto.Config{},
 	}
 
-	proj := &workspace.Project{Name: "app", Path: "packages/app"}
-	ext := &extension.ExtensionDescription{Name: "ext", Path: "/ext"}
+	proj := &workspacemodel.Project{Name: "app", Path: "packages/app"}
+	ext := &extensionmodel.ExtensionDescription{Name: "ext", Path: "/ext"}
 
-	job := &ScheduledJob{
+	job := &jobmodel.ScheduledJob{
 		Project:   proj,
 		Extension: ext,
-		JobDef:    &extension.JobDefinition{Name: "build", ExtensionName: "ext"},
+		JobDef:    &extensionmodel.JobDefinition{Name: "build", ExtensionName: "ext"},
 	}
 
 	vi := &cachekey.JobContextVersion{
@@ -825,16 +826,16 @@ func TestBuildJobContext_VersionInfo(t *testing.T) {
 // publishes, not with what a manifest on disk says.
 func TestBuildJobContext_VersionComesFromTheProjectsLine(t *testing.T) {
 	t.Parallel()
-	ws := &workspace.Workspace{
+	ws := &workspacemodel.Workspace{
 		Name:   "ws",
 		Root:   "/workspace",
 		Config: &wsproto.Config{},
 	}
-	proj := &workspace.Project{Name: "app", Path: "packages/app", Version: "0.2.0", Line: "packages"}
-	job := &ScheduledJob{
+	proj := &workspacemodel.Project{Name: "app", Path: "packages/app", Version: "0.2.0", Line: "packages"}
+	job := &jobmodel.ScheduledJob{
 		Project:   proj,
-		Extension: &extension.ExtensionDescription{Name: "ext", Path: "/ext"},
-		JobDef:    &extension.JobDefinition{Name: "build", ExtensionName: "ext"},
+		Extension: &extensionmodel.ExtensionDescription{Name: "ext", Path: "/ext"},
+		JobDef:    &extensionmodel.JobDefinition{Name: "build", ExtensionName: "ext"},
 	}
 	versions := cachekey.RunVersions{"packages": &cachekey.JobContextVersion{
 		Base:   "0.1.0",
@@ -905,21 +906,21 @@ func TestAddCamelCaseKeys_NoOverwrite(t *testing.T) {
 
 func TestBuildJobContext_CamelCaseParams(t *testing.T) {
 	t.Parallel()
-	ws := &workspace.Workspace{
+	ws := &workspacemodel.Workspace{
 		Name: "test-ws",
 		Root: "/tmp/test-ws",
 	}
 
-	job := &ScheduledJob{
-		Project: &workspace.Project{
+	job := &jobmodel.ScheduledJob{
+		Project: &workspacemodel.Project{
 			Name: "test-project",
 			Path: "packages/test",
 		},
-		Extension: &extension.ExtensionDescription{
+		Extension: &extensionmodel.ExtensionDescription{
 			Name: "@test/ext",
 			Path: "extensions/test",
 		},
-		JobDef: &extension.JobDefinition{
+		JobDef: &extensionmodel.JobDefinition{
 			Name:          "build",
 			ExtensionName: "@test/ext",
 		},
@@ -960,8 +961,8 @@ func TestBuildJobContext_CamelCaseParams(t *testing.T) {
 // extension that understands them and carried verbatim.
 func TestBuildJobContext_CarriesNamespacedProviderMetadata(t *testing.T) {
 	t.Parallel()
-	ws := &workspace.Workspace{Name: "ws", Root: "/workspace", Config: &wsproto.Config{}}
-	proj := &workspace.Project{
+	ws := &workspacemodel.Workspace{Name: "ws", Root: "/workspace", Config: &wsproto.Config{}}
+	proj := &workspacemodel.Project{
 		Name: "my-app",
 		Path: "packages/my-app",
 		Metadata: map[string]json.RawMessage{
@@ -969,10 +970,10 @@ func TestBuildJobContext_CarriesNamespacedProviderMetadata(t *testing.T) {
 			"@putnami/go":         json.RawMessage(`{"module":"example.com/app"}`),
 		},
 	}
-	job := &ScheduledJob{
+	job := &jobmodel.ScheduledJob{
 		Project:   proj,
-		Extension: &extension.ExtensionDescription{Name: "@putnami/typescript"},
-		JobDef:    &extension.JobDefinition{Name: "build", ExtensionName: "@putnami/typescript"},
+		Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/typescript"},
+		JobDef:    &extensionmodel.JobDefinition{Name: "build", ExtensionName: "@putnami/typescript"},
 	}
 
 	ctx := BuildJobContext(ws, job, nil, nil, nil)
@@ -1005,11 +1006,11 @@ func TestBuildJobContext_CarriesNamespacedProviderMetadata(t *testing.T) {
 // document's BYTES are what a consumer validates.
 func TestBuildJobContext_OmitsEmptyProviderMetadata(t *testing.T) {
 	t.Parallel()
-	ws := &workspace.Workspace{Name: "ws", Root: "/workspace", Config: &wsproto.Config{}}
-	job := &ScheduledJob{
-		Project:   &workspace.Project{Name: "svc", Path: "svc", Metadata: map[string]json.RawMessage{}},
-		Extension: &extension.ExtensionDescription{Name: "@putnami/go"},
-		JobDef:    &extension.JobDefinition{Name: "test", ExtensionName: "@putnami/go"},
+	ws := &workspacemodel.Workspace{Name: "ws", Root: "/workspace", Config: &wsproto.Config{}}
+	job := &jobmodel.ScheduledJob{
+		Project:   &workspacemodel.Project{Name: "svc", Path: "svc", Metadata: map[string]json.RawMessage{}},
+		Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/go"},
+		JobDef:    &extensionmodel.JobDefinition{Name: "test", ExtensionName: "@putnami/go"},
 	}
 
 	ctx := BuildJobContext(ws, job, nil, nil, nil)
@@ -1030,16 +1031,16 @@ func TestBuildJobContext_OmitsEmptyProviderMetadata(t *testing.T) {
 // own context reach another's.
 func TestBuildJobContext_CopiesProviderMetadata(t *testing.T) {
 	t.Parallel()
-	ws := &workspace.Workspace{Name: "ws", Root: "/workspace", Config: &wsproto.Config{}}
-	proj := &workspace.Project{
+	ws := &workspacemodel.Workspace{Name: "ws", Root: "/workspace", Config: &wsproto.Config{}}
+	proj := &workspacemodel.Project{
 		Name:     "app",
 		Path:     "app",
 		Metadata: map[string]json.RawMessage{"@putnami/typescript": json.RawMessage(`{"main":"a.js"}`)},
 	}
-	job := &ScheduledJob{
+	job := &jobmodel.ScheduledJob{
 		Project:   proj,
-		Extension: &extension.ExtensionDescription{Name: "@putnami/typescript"},
-		JobDef:    &extension.JobDefinition{Name: "build", ExtensionName: "@putnami/typescript"},
+		Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/typescript"},
+		JobDef:    &extensionmodel.JobDefinition{Name: "build", ExtensionName: "@putnami/typescript"},
 	}
 
 	ctx := BuildJobContext(ws, job, nil, nil, nil)
@@ -1060,7 +1061,7 @@ func TestBuildJobContext_CopiesProviderMetadata(t *testing.T) {
 // unnarrowed one observed zero edges — a false violation and a missed one.
 func TestBuildJobContext_WorkspaceProjectsCarryTheWholeMembership(t *testing.T) {
 	t.Parallel()
-	core := &workspace.Project{
+	core := &workspacemodel.Project{
 		ID: "/libs/core", Name: "@acme/core", Path: "libs/core", Version: "2.1.0",
 		Config: &wsproto.ProjectConfig{
 			Name: "@acme/core",
@@ -1069,22 +1070,22 @@ func TestBuildJobContext_WorkspaceProjectsCarryTheWholeMembership(t *testing.T) 
 			},
 		},
 	}
-	web := &workspace.Project{
+	web := &workspacemodel.Project{
 		ID: "/apps/web", Name: "@acme/web", Path: "apps/web",
 		Dependencies: []string{"@acme/core"},
 		Extensions:   []string{"/typescript/extension"},
 	}
-	unselected := &workspace.Project{ID: "/libs/legacy", Name: "@acme/legacy", Path: "libs/legacy"}
-	ws := workspace.NewWorkspace("/workspace", &wsproto.Config{}, []*workspace.Project{web, core, unselected})
+	unselected := &workspacemodel.Project{ID: "/libs/legacy", Name: "@acme/legacy", Path: "libs/legacy"}
+	ws := workspacemodel.NewWorkspace("/workspace", &wsproto.Config{}, []*workspacemodel.Project{web, core, unselected})
 	ws.Name = "ws"
 
 	// A NARROWED run: only /apps/web is selected. The membership must still be
 	// the whole workspace, which is the entire point of the member.
-	ctx := BuildJobContext(ws, &ScheduledJob{
+	ctx := BuildJobContext(ws, &jobmodel.ScheduledJob{
 		Project:          web,
-		SelectedProjects: []*workspace.Project{web},
-		Extension:        &extension.ExtensionDescription{Name: "@putnami/sdd", Path: "/workspace/sdd"},
-		JobDef:           &extension.JobDefinition{Name: "validate-workspace", ExtensionName: "@putnami/sdd"},
+		SelectedProjects: []*workspacemodel.Project{web},
+		Extension:        &extensionmodel.ExtensionDescription{Name: "@putnami/sdd", Path: "/workspace/sdd"},
+		JobDef:           &extensionmodel.JobDefinition{Name: "validate-workspace", ExtensionName: "@putnami/sdd"},
 	}, nil, nil, nil)
 
 	if got, want := len(ctx.SelectedProjects), 1; got != want {
@@ -1143,15 +1144,15 @@ func TestBuildJobContext_WorkspaceProjectsCarryTheWholeMembership(t *testing.T) 
 // already carries.
 func TestBuildJobContext_WorkspaceProjectsReachAProjectScopedJobToo(t *testing.T) {
 	t.Parallel()
-	core := &workspace.Project{ID: "/libs/core", Name: "@acme/core", Path: "libs/core"}
-	sibling := &workspace.Project{ID: "/libs/other", Name: "@acme/other", Path: "libs/other"}
-	ws := workspace.NewWorkspace("/workspace", &wsproto.Config{}, []*workspace.Project{core, sibling})
+	core := &workspacemodel.Project{ID: "/libs/core", Name: "@acme/core", Path: "libs/core"}
+	sibling := &workspacemodel.Project{ID: "/libs/other", Name: "@acme/other", Path: "libs/other"}
+	ws := workspacemodel.NewWorkspace("/workspace", &wsproto.Config{}, []*workspacemodel.Project{core, sibling})
 	ws.Name = "ws"
 
-	ctx := BuildJobContext(ws, &ScheduledJob{
+	ctx := BuildJobContext(ws, &jobmodel.ScheduledJob{
 		Project:   core,
-		Extension: &extension.ExtensionDescription{Name: "@putnami/sdd", Path: "/workspace/sdd"},
-		JobDef:    &extension.JobDefinition{Name: "validate", ExtensionName: "@putnami/sdd"},
+		Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/sdd", Path: "/workspace/sdd"},
+		JobDef:    &extensionmodel.JobDefinition{Name: "validate", ExtensionName: "@putnami/sdd"},
 	}, nil, nil, nil)
 
 	// The selection stays absent: this job runs for one project and the
@@ -1180,21 +1181,21 @@ func TestBuildJobContext_WorkspaceProjectsReachAProjectScopedJobToo(t *testing.T
 // sourceName and version are pinned on both above.
 func TestBuildJobContext_ProjectReferencesCarryDirectDependencies(t *testing.T) {
 	t.Parallel()
-	core := &workspace.Project{ID: "/libs/core", Name: "@acme/core", Path: "libs/core"}
-	web := &workspace.Project{
+	core := &workspacemodel.Project{ID: "/libs/core", Name: "@acme/core", Path: "libs/core"}
+	web := &workspacemodel.Project{
 		ID: "/apps/web", Name: "@acme/web", Path: "apps/web",
 		// Declared by NAME; the wire must carry the resolved ID, because the
 		// name→id table is not on the wire for a consumer to apply itself.
 		Dependencies: []string{"@acme/core", "@acme/absent"},
 	}
-	ws := workspace.NewWorkspace("/workspace", &wsproto.Config{}, []*workspace.Project{web, core})
+	ws := workspacemodel.NewWorkspace("/workspace", &wsproto.Config{}, []*workspacemodel.Project{web, core})
 	ws.Name = "ws"
 
-	ctx := BuildJobContext(ws, &ScheduledJob{
+	ctx := BuildJobContext(ws, &jobmodel.ScheduledJob{
 		Project:          web,
-		SelectedProjects: []*workspace.Project{web, core},
-		Extension:        &extension.ExtensionDescription{Name: "@putnami/sdd", Path: "/workspace/sdd"},
-		JobDef:           &extension.JobDefinition{Name: "validate-workspace", ExtensionName: "@putnami/sdd"},
+		SelectedProjects: []*workspacemodel.Project{web, core},
+		Extension:        &extensionmodel.ExtensionDescription{Name: "@putnami/sdd", Path: "/workspace/sdd"},
+		JobDef:           &extensionmodel.JobDefinition{Name: "validate-workspace", ExtensionName: "@putnami/sdd"},
 	}, nil, nil, nil)
 
 	// An out-of-workspace edge is dropped: there is no member to point at.
@@ -1243,15 +1244,15 @@ func TestRegistriesParamIsNotACacheKeyInput(t *testing.T) {
 	t.Parallel()
 	ws := makeExecutorTestWorkspace(t)
 	cache := store.NewCacheManager(store.NewLocalStore(filepath.Join(ws.Root, ".putnami", "store")))
-	project := &workspace.Project{ID: "/proj", Name: "proj", Path: "proj", Registries: map[string]json.RawMessage{
+	project := &workspacemodel.Project{ID: "/proj", Name: "proj", Path: "proj", Registries: map[string]json.RawMessage{
 		"oci": json.RawMessage(`{"publish":"oci.example.test/team"}`),
 	}}
-	job := declareCacheTestTask(&ScheduledJob{
+	job := declareCacheTestTask(&jobmodel.ScheduledJob{
 		Project:   project,
-		Extension: &extension.ExtensionDescription{Name: "@test/ext", Path: t.TempDir()},
-		JobDef: &extension.JobDefinition{
+		Extension: &extensionmodel.ExtensionDescription{Name: "@test/ext", Path: t.TempDir()},
+		JobDef: &extensionmodel.JobDefinition{
 			Name: "publish~docker", CommandName: "publish", ExtensionName: "@test/ext", Cache: true,
-			TaskCachePolicy: &extension.TaskCachePolicy{Key: &extension.TaskCacheKey{
+			TaskCachePolicy: &extensionmodel.TaskCachePolicy{Key: &extensionmodel.TaskCacheKey{
 				Params: []string{"registries", "docker"},
 			}},
 		},
@@ -1259,7 +1260,7 @@ func TestRegistriesParamIsNotACacheKeyInput(t *testing.T) {
 	// The extension declares a catalog and the task the network effect: it
 	// receives the registries, and its key does not read them.
 	job.Extension.Environment = &extensionproto.EnvironmentCatalog{}
-	job.Extension.Tasks["docker"] = extension.TaskDefinition{Declares: &extension.TaskDeclaration{Effects: []string{extensionproto.EffectNetwork}}}
+	job.Extension.Tasks["docker"] = extensionmodel.TaskDefinition{Declares: &extensionmodel.TaskDeclaration{Effects: []string{extensionproto.EffectNetwork}}}
 
 	ctx := BuildJobContext(ws, job, nil, nil, nil)
 	entry, present := ctx.Params["registries"].(map[string]json.RawMessage)
@@ -1292,8 +1293,8 @@ func TestRegistriesParamIsNotACacheKeyInput(t *testing.T) {
 func TestBuildJobContextGivesTheLineVersionOnlyToATaskWhoseKeyCarriesIt(t *testing.T) {
 	t.Parallel()
 	ws := makeExecutorTestWorkspace(t)
-	project := &workspace.Project{ID: "/proj", Name: "proj", Path: "proj"}
-	ws.Projects = []*workspace.Project{project}
+	project := &workspacemodel.Project{ID: "/proj", Name: "proj", Path: "proj"}
+	ws.Projects = []*workspacemodel.Project{project}
 	resolved := &cachekey.JobContextVersion{
 		Base: "0.4.0", Full: "0.4.0-20261004094924-a389c95", Suffix: "20261004094924-a389c95",
 		SHA: "a389c95f00dfeed0123456789abcdef012345678", Branch: "main",
@@ -1302,13 +1303,13 @@ func TestBuildJobContextGivesTheLineVersionOnlyToATaskWhoseKeyCarriesIt(t *testi
 
 	cached := cacheableJob("lint", "/proj", "proj", "proj")
 	versionAware := cacheableJob("package", "/proj", "proj", "proj")
-	versionAware.JobDef.TaskCachePolicy = &extension.TaskCachePolicy{VersionAware: true}
+	versionAware.JobDef.TaskCachePolicy = &extensionmodel.TaskCachePolicy{VersionAware: true}
 	uncached := cacheableJob("deploy", "/proj", "proj", "proj")
 	uncached.JobDef.Cache = false
 
 	for _, tc := range []struct {
 		name string
-		job  *ScheduledJob
+		job  *jobmodel.ScheduledJob
 		want cachekey.JobContextVersion
 	}{
 		{"a cached task", cached, cachekey.JobContextVersion{Base: "0.0.0"}},
@@ -1334,11 +1335,11 @@ func TestBuildJobContextGivesTheLineVersionOnlyToATaskWhoseKeyCarriesIt(t *testi
 // here is no store any resolution would name.
 func TestBuildEnvVarsNamesTheRunsStoreRoot(t *testing.T) {
 	t.Setenv("PUTNAMI_STORE_DIR", filepath.Join(t.TempDir(), "resolved"))
-	ws := &workspace.Workspace{Name: "test-workspace", Root: t.TempDir(), Config: &wsproto.Config{}}
-	job := &ScheduledJob{
-		Project:   &workspace.Project{Name: "test-workspace", Path: "."},
-		Extension: &extension.ExtensionDescription{Name: "@putnami/cloud", Path: "/workspace/cloud"},
-		JobDef:    &extension.JobDefinition{Name: "deploy", ExtensionName: "@putnami/cloud"},
+	ws := &workspacemodel.Workspace{Name: "test-workspace", Root: t.TempDir(), Config: &wsproto.Config{}}
+	job := &jobmodel.ScheduledJob{
+		Project:   &workspacemodel.Project{Name: "test-workspace", Path: "."},
+		Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/cloud", Path: "/workspace/cloud"},
+		JobDef:    &extensionmodel.JobDefinition{Name: "deploy", ExtensionName: "@putnami/cloud"},
 	}
 	ctx := BuildJobContext(ws, job, nil, nil, nil)
 	ctx.storeRoot = filepath.Join(t.TempDir(), "run")

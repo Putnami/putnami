@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/tooling/cli/internal/git"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // unboundCommit is a well-formed commit id no fixture repository has.
@@ -49,7 +49,7 @@ func TestRunFailsWhenTheBoundCommitCannotBeVersioned(t *testing.T) {
 // the version keeps HEAD's base and commit time and carries the override's
 // fixed 12-character prefix as its SHA.
 func TestBoundVersionKeepsTheBaseAndTimeOfHEAD(t *testing.T) {
-	outside := workspace.NewWorkspace(t.TempDir(), nil, []*workspace.Project{{ID: "/app", Name: "app", Path: "."}})
+	outside := workspacemodel.NewWorkspace(t.TempDir(), nil, []*workspacemodel.Project{{ID: "/app", Name: "app", Path: "."}})
 	t.Setenv(git.SourceRevisionEnv, "")
 	t.Setenv(git.SourceCommitTimeEnv, "")
 	if _, _, err := BuildVersionInfo(outside); err != nil {

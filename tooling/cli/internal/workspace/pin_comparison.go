@@ -11,6 +11,8 @@ import (
 	"slices"
 	"sort"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/tooling/cli/internal/extension"
 	putnamigit "go.putnami.dev/tooling/cli/internal/git"
 	"go.putnami.dev/tooling/cli/internal/lockfile"
@@ -21,7 +23,7 @@ import (
 // digest its tasks key on: every task moved, or the runtime entries whose
 // tasks moved ("" for the main executable). The cache key derivation owns it
 // (cachekey.PinMovement).
-type pinMovementFunc func(ext *extension.ExtensionDescription, baseDir string) (every bool, moved []string, err error)
+type pinMovementFunc func(ext *extensionmodel.ExtensionDescription, baseDir string) (every bool, moved []string, err error)
 
 // PinArchiveAdmitter returns the directory of the archive lockEntry pins for
 // the extension named name, admitted to the artifact store without touching
@@ -41,8 +43,8 @@ type PinArchiveAdmitter func(ctx context.Context, name string, lockEntry lockfil
 // selection may only stay narrow on a proof. movement compares the two trees.
 func CompareExtensionPins(
 	ctx context.Context,
-	ws *Workspace,
-	extensions []*extension.ExtensionDescription,
+	ws *workspacemodel.Workspace,
+	extensions []*extensionmodel.ExtensionDescription,
 	diffBase string,
 	foreign bool,
 	admit PinArchiveAdmitter,
@@ -55,7 +57,7 @@ func CompareExtensionPins(
 	if head == nil && err == nil {
 		return nil
 	}
-	installed := make(map[string]*extension.ExtensionDescription)
+	installed := make(map[string]*extensionmodel.ExtensionDescription)
 	for _, ext := range extensions {
 		if ext != nil && !ext.LocalSource && ext.Name != "" {
 			installed[ext.Name] = ext
@@ -124,7 +126,7 @@ func CompareExtensionPins(
 // comparePin compares one moved pin with its base archive.
 func comparePin(
 	ctx context.Context,
-	ext *extension.ExtensionDescription,
+	ext *extensionmodel.ExtensionDescription,
 	baseEntry lockfile.LockEntry,
 	admit PinArchiveAdmitter,
 	movement pinMovementFunc,
@@ -158,7 +160,7 @@ func comparePin(
 // declaresWorkspaceProvider reports whether the extension manifest in dir
 // declares a workspace provider, or cannot be read: it errs wide.
 func declaresWorkspaceProvider(dir string) bool {
-	data, err := os.ReadFile(filepath.Join(dir, extension.ManifestFilename))
+	data, err := os.ReadFile(filepath.Join(dir, extensionmodel.ManifestFilename))
 	if err != nil {
 		return true
 	}
@@ -181,7 +183,7 @@ func pinMoved(base, head lockfile.LockEntry) bool {
 
 // AdmitPinnedArchive is the PinArchiveAdmitter of a run: the extension
 // installer of the workspace, which admits verified bytes only.
-func AdmitPinnedArchive(ws *Workspace) PinArchiveAdmitter {
+func AdmitPinnedArchive(ws *workspacemodel.Workspace) PinArchiveAdmitter {
 	return func(ctx context.Context, name string, lockEntry lockfile.LockEntry) (string, error) {
 		return extension.NewInstaller(ws.Root).AdmitLocked(ctx, name, lockEntry)
 	}

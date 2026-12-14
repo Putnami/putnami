@@ -1,6 +1,10 @@
 package scheduler
 
-import "strings"
+import (
+	"strings"
+
+	jobmodel "go.putnami.dev/cli/model/jobs"
+)
 
 const (
 	parallelModeEco     = "eco"
@@ -17,7 +21,7 @@ const (
 // memory may lower the capacity's share.
 func resolveParallelDecisionWithHardware(
 	cfg SchedulerConfig,
-	planned []*ScheduledJob,
+	planned []*jobmodel.ScheduledJob,
 	logicalCPU, cpuQuota int,
 	totalMemoryBytes uint64,
 ) ParallelDecision {
@@ -67,7 +71,7 @@ func resolveParallelDecisionWithHardware(
 // serveStepCount is the planned serve steps (SchedulerConfig.ServeSteps). A
 // serve step holds its worker until the run is interrupted and reserves no
 // CPU, so each one adds a worker beside those the capacity sizes.
-func serveStepCount(cfg SchedulerConfig, planned []*ScheduledJob) int {
+func serveStepCount(cfg SchedulerConfig, planned []*jobmodel.ScheduledJob) int {
 	count := 0
 	for _, job := range planned {
 		if job != nil && cfg.ServeSteps[job.Key()] {
@@ -96,7 +100,7 @@ func workersForCapacity(mode string, capacity int) int {
 	return max(1, capacity)
 }
 
-func heavyJobPermille(planned []*ScheduledJob) int {
+func heavyJobPermille(planned []*jobmodel.ScheduledJob) int {
 	if len(planned) == 0 {
 		return 0
 	}
@@ -112,7 +116,7 @@ func heavyJobPermille(planned []*ScheduledJob) int {
 // isHeavyJob answers from the declaration only: the step's heavy flag, the
 // command's heavy trait, the project's cpuWeight overrides and the measured EMA
 // history; a job's display name is never consulted.
-func isHeavyJob(job *ScheduledJob) bool {
+func isHeavyJob(job *jobmodel.ScheduledJob) bool {
 	if job == nil || job.JobDef == nil {
 		return false
 	}

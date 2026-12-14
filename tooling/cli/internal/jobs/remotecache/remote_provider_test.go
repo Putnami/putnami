@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	cache "go.putnami.dev/protocol/cache"
 	"go.putnami.dev/protocol/cache/objectcachetest"
 	extensionproto "go.putnami.dev/protocol/extension"
@@ -441,19 +442,19 @@ func writeExchangeBlobAtomically(path string, content []byte) {
 	}
 }
 
-func fakeProviderExtension(t *testing.T, env map[string]string) *extension.ExtensionDescription {
+func fakeProviderExtension(t *testing.T, env map[string]string) *extensionmodel.ExtensionDescription {
 	t.Helper()
 	extRoot := t.TempDir()
 	jobEnv := map[string]string{"PUTNAMI_JOBS_FAKE_PROVIDER": "1"}
 	for k, v := range env {
 		jobEnv[k] = v
 	}
-	return &extension.ExtensionDescription{
+	return &extensionmodel.ExtensionDescription{
 		Name:     fakeProviderExtensionName,
 		Version:  fakeProviderVersion,
 		Path:     extRoot,
 		Commands: map[string]string{cache.ProviderCommandName: "provider"},
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			cache.ProviderCommandName: {
 				ExtensionName: fakeProviderExtensionName,
 				Name:          cache.ProviderCommandName,
@@ -469,27 +470,27 @@ func fakeProviderExtension(t *testing.T, env map[string]string) *extension.Exten
 // (scheduler.PrepareProviderLaunch): it expands the provider command's templates,
 // working directory and environment the same way, and prepares no runtime.
 // The tests of the launch itself pass the runner's launch instead.
-func fakeProviderLaunch(_ context.Context, workspaceRoot string, ext *extension.ExtensionDescription, command string) (cacheprovider.LaunchSpec, error) {
+func fakeProviderLaunch(_ context.Context, workspaceRoot string, ext *extensionmodel.ExtensionDescription, command string) (cacheprovider.LaunchSpec, error) {
 	job := ext.Jobs[command]
 	if job == nil || strings.TrimSpace(job.Command) == "" {
 		return cacheprovider.LaunchSpec{}, fmt.Errorf("provider command %q of %s has no executable", command, ext.Name)
 	}
-	vars := extension.BuildTemplateVars(workspaceRoot, workspaceRoot, ext.Path, filepath.Join(workspaceRoot, ".putnami", "out"))
+	vars := extensionmodel.BuildTemplateVars(workspaceRoot, workspaceRoot, ext.Path, filepath.Join(workspaceRoot, ".putnami", "out"))
 	vars[extensionproto.TemplateVarExtensionRuntime] = ext.RuntimeExecutable
 	launch := cacheprovider.LaunchSpec{
-		Command: extension.ExpandTemplateVars(job.Command, vars),
+		Command: extensionmodel.ExpandTemplateVars(job.Command, vars),
 		Args:    make([]string, 0, len(job.Args)),
 		Dir:     workspaceRoot,
 		Env:     os.Environ(),
 	}
 	for _, arg := range job.Args {
-		launch.Args = append(launch.Args, extension.ExpandTemplateVars(arg, vars))
+		launch.Args = append(launch.Args, extensionmodel.ExpandTemplateVars(arg, vars))
 	}
 	if job.Cwd != "" {
-		launch.Dir = extension.ExpandTemplateVars(job.Cwd, vars)
+		launch.Dir = extensionmodel.ExpandTemplateVars(job.Cwd, vars)
 	}
 	for _, key := range slices.Sorted(maps.Keys(job.Env)) {
-		launch.Env = append(launch.Env, key+"="+extension.ExpandTemplateVars(job.Env[key], vars))
+		launch.Env = append(launch.Env, key+"="+extensionmodel.ExpandTemplateVars(job.Env[key], vars))
 	}
 	return launch, nil
 }
@@ -535,7 +536,7 @@ func TestLoadRemoteCache_TheProviderOwnsTheConfiguration(t *testing.T) {
 				t.Setenv("PUTNAMI_CACHE_URL", "")
 				t.Setenv("PUTNAMI_CACHE_MODE", "")
 			}
-			var exts []*extension.ExtensionDescription
+			var exts []*extensionmodel.ExtensionDescription
 			if tc.provider {
 				exts = append(exts, fakeProviderExtension(t, nil))
 			}
@@ -557,7 +558,7 @@ func TestLoadRemoteCache_TheProviderOwnsTheConfiguration(t *testing.T) {
 func TestLoadRemoteCache_ASkippedExtensionAddsNoNotice(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", "the-cache-provider-owns-its-configuration", "a-skipped-extension-adds-no-cache-notice")
 	remote, notice := LoadRemoteCache(context.Background(), t.TempDir(), nil, &extension.DiscoveryResult{
-		Skipped: []extension.SkippedExtension{
+		Skipped: []extensionmodel.SkippedExtension{
 			{Ref: "@acme/cache", Name: "@acme/cache", Reason: errors.New("requires a newer putnami (contract 4 > 3)")},
 		},
 		RemovedCapabilities: []extension.RemovedCapability{
@@ -603,14 +604,14 @@ func TestLoadRemoteCache_AmbiguousProviderFails(t *testing.T) {
 	second := fakeProviderExtension(t, nil)
 	second.Name = "@other/cache"
 	_, _, err := loadProviderRemoteCache(context.Background(), t.TempDir(),
-		[]*extension.ExtensionDescription{first, second}, nil, store.CacheTrustAny, fakeProviderLaunch)
-	if !errors.Is(err, extension.ErrProviderAmbiguous) {
+		[]*extensionmodel.ExtensionDescription{first, second}, nil, store.CacheTrustAny, fakeProviderLaunch)
+	if !errors.Is(err, extensionmodel.ErrProviderAmbiguous) {
 		t.Fatalf("error = %v, want ErrProviderAmbiguous", err)
 	}
 }
 
 func TestLoadRemoteCache_NoneIgnoresTheProvider(t *testing.T) {
-	remote, notice := LoadRemoteCache(context.Background(), t.TempDir(), []*extension.ExtensionDescription{
+	remote, notice := LoadRemoteCache(context.Background(), t.TempDir(), []*extensionmodel.ExtensionDescription{
 		fakeProviderExtension(t, nil),
 	}, nil, store.CacheTrustNone, fakeProviderLaunch)
 	if remote != nil || notice != "" {
@@ -625,7 +626,7 @@ func TestLoadRemoteCache_ShaStampedProviderVersionIsAccepted(t *testing.T) {
 	// and stamps are unordered, so the gate must accept it without a notice: a
 	// semver version floor here once rejected builds NEWER than the floor as
 	// "older", permanently disabling the remote cache.
-	remote, notice := LoadRemoteCache(context.Background(), t.TempDir(), []*extension.ExtensionDescription{
+	remote, notice := LoadRemoteCache(context.Background(), t.TempDir(), []*extensionmodel.ExtensionDescription{
 		fakeProviderExtension(t, nil),
 	}, nil, store.CacheTrustAny, fakeProviderLaunch)
 	if remote == nil || !remote.IsProviderBacked() {
@@ -646,7 +647,7 @@ func TestLoadRemoteCacheProvider_RunMarkers(t *testing.T) {
 		"FAKE_MARKER_OUT": markerOut,
 	})
 
-	remote, _ := LoadRemoteCache(context.Background(), wsRoot, []*extension.ExtensionDescription{ext}, nil, store.CacheTrustAny, fakeProviderLaunch)
+	remote, _ := LoadRemoteCache(context.Background(), wsRoot, []*extensionmodel.ExtensionDescription{ext}, nil, store.CacheTrustAny, fakeProviderLaunch)
 	if remote == nil || !remote.IsProviderBacked() {
 		t.Fatalf("expected provider-backed remote cache, got %+v", remote)
 	}
@@ -681,7 +682,7 @@ func TestLoadRemoteCacheProvider_CITrustRejectsUnprovenRunMarker(t *testing.T) {
 		"FAKE_MARKER_LOOKUP_OUT": lookupOut,
 	})
 
-	remote, _ := LoadRemoteCache(context.Background(), wsRoot, []*extension.ExtensionDescription{ext}, nil, store.CacheTrustCI, fakeProviderLaunch)
+	remote, _ := LoadRemoteCache(context.Background(), wsRoot, []*extensionmodel.ExtensionDescription{ext}, nil, store.CacheTrustCI, fakeProviderLaunch)
 	if remote == nil || !remote.IsProviderBacked() {
 		t.Fatalf("expected provider-backed remote cache, got %+v", remote)
 	}
@@ -730,7 +731,7 @@ func TestLoadRemoteCacheProvider_RunCredentialAuthenticatesOverTheRPC(t *testing
 	run := func(options ...RemoteCacheOption) ([]string, []string) {
 		t.Helper()
 		launchEnv = nil
-		remote, notice := LoadRemoteCache(context.Background(), wsRoot, []*extension.ExtensionDescription{ext}, nil, store.CacheTrustAny, fakeProviderLaunch, options...)
+		remote, notice := LoadRemoteCache(context.Background(), wsRoot, []*extensionmodel.ExtensionDescription{ext}, nil, store.CacheTrustAny, fakeProviderLaunch, options...)
 		if remote == nil || notice != "" {
 			t.Fatalf("expected a provider-backed remote cache, got %+v, notice %q", remote, notice)
 		}
@@ -766,7 +767,7 @@ func TestLoadRemoteCacheProvider_RunCredentialWithoutEchoSendsNothing(t *testing
 	wsRoot := t.TempDir()
 	opsOut := filepath.Join(wsRoot, "ops.txt")
 	ext := fakeProviderExtension(t, map[string]string{"FAKE_MARKER_SHA": "cafef00d", "FAKE_OPS_OUT": opsOut})
-	remote, _ := LoadRemoteCache(context.Background(), wsRoot, []*extension.ExtensionDescription{ext}, nil, store.CacheTrustAny, fakeProviderLaunch, WithCacheRunCredential(secret))
+	remote, _ := LoadRemoteCache(context.Background(), wsRoot, []*extensionmodel.ExtensionDescription{ext}, nil, store.CacheTrustAny, fakeProviderLaunch, WithCacheRunCredential(secret))
 	if remote == nil || !remote.IsProviderBacked() {
 		t.Fatalf("expected a provider-backed remote cache, got %+v", remote)
 	}
@@ -792,7 +793,7 @@ func TestLoadRemoteCacheProvider_RefusedAuthenticateBuildsLocally(t *testing.T) 
 	ext := fakeProviderExtension(t, map[string]string{
 		"FAKE_RUN_CREDENTIAL_ECHO": "1", "FAKE_AUTHENTICATE_FAIL": "1", "FAKE_MARKER_SHA": "cafef00d", "FAKE_OPS_OUT": opsOut,
 	})
-	remote, _ := LoadRemoteCache(context.Background(), wsRoot, []*extension.ExtensionDescription{ext}, nil, store.CacheTrustAny, fakeProviderLaunch, WithCacheRunCredential(secret))
+	remote, _ := LoadRemoteCache(context.Background(), wsRoot, []*extensionmodel.ExtensionDescription{ext}, nil, store.CacheTrustAny, fakeProviderLaunch, WithCacheRunCredential(secret))
 	if remote == nil || !remote.IsProviderBacked() {
 		t.Fatalf("expected a provider-backed remote cache, got %+v", remote)
 	}
@@ -826,7 +827,7 @@ func TestLoadRemoteCacheProvider_UploadCarriesEventsOnlyWhenTheProviderAdvertise
 		wsRoot := t.TempDir()
 		eventsOut := filepath.Join(wsRoot, "events.txt")
 		ext := fakeProviderExtension(t, map[string]string{"FAKE_ACTION_EVENTS_ECHO": echo, "FAKE_UPLOAD_EVENTS_OUT": eventsOut})
-		remote, notice := LoadRemoteCache(context.Background(), wsRoot, []*extension.ExtensionDescription{ext}, nil, store.CacheTrustAny, fakeProviderLaunch)
+		remote, notice := LoadRemoteCache(context.Background(), wsRoot, []*extensionmodel.ExtensionDescription{ext}, nil, store.CacheTrustAny, fakeProviderLaunch)
 		if remote == nil || !remote.IsProviderBacked() || notice != "" {
 			t.Fatalf("expected a provider-backed remote cache, got %+v, notice %q", remote, notice)
 		}
@@ -872,7 +873,7 @@ func TestRemoteRestoreEstimatedCostUsesLeaseCoalescingFloor(t *testing.T) {
 // A configured cache loaded without a launcher cannot start its provider: the
 // build runs locally, and the notice says why.
 func TestLoadRemoteCache_WithoutALauncherBuildsLocally(t *testing.T) {
-	remote, notice := LoadRemoteCache(context.Background(), t.TempDir(), []*extension.ExtensionDescription{
+	remote, notice := LoadRemoteCache(context.Background(), t.TempDir(), []*extensionmodel.ExtensionDescription{
 		fakeProviderExtension(t, nil),
 	}, nil, store.CacheTrustAny, nil)
 	if remote != nil {
@@ -893,7 +894,7 @@ func TestLoadRemoteCache_TheProviderStartsWithTheLaunchersLaunch(t *testing.T) {
 	wsRoot := t.TempDir()
 	ext := fakeProviderExtension(t, nil)
 	want := cacheprovider.LaunchSpec{Command: "provider-command", Args: []string{"--serve"}, Dir: wsRoot, Env: []string{"A=1"}}
-	launcher := func(_ context.Context, root string, got *extension.ExtensionDescription, command string) (cacheprovider.LaunchSpec, error) {
+	launcher := func(_ context.Context, root string, got *extensionmodel.ExtensionDescription, command string) (cacheprovider.LaunchSpec, error) {
 		if root != wsRoot || got != ext || command != cache.ProviderCommandName {
 			return cacheprovider.LaunchSpec{}, fmt.Errorf("launcher called with %q, %s, %q", root, got.Name, command)
 		}
@@ -907,7 +908,7 @@ func TestLoadRemoteCache_TheProviderStartsWithTheLaunchersLaunch(t *testing.T) {
 	}
 	t.Cleanup(func() { SpawnProviderSession = orig })
 
-	remote, notice := LoadRemoteCache(context.Background(), wsRoot, []*extension.ExtensionDescription{ext}, nil, store.CacheTrustAny, launcher)
+	remote, notice := LoadRemoteCache(context.Background(), wsRoot, []*extensionmodel.ExtensionDescription{ext}, nil, store.CacheTrustAny, launcher)
 	if remote == nil || notice != "" {
 		t.Fatalf("LoadRemoteCache = %v, notice %q; want a provider-backed cache", remote, notice)
 	}

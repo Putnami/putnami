@@ -9,13 +9,14 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	proto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	"go.putnami.dev/tooling/cli/internal/cmderr"
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/repotest"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // What the single validation pass rejects and what it must keep accepting.
@@ -235,12 +236,12 @@ func TestParseArgs_EmptyCommandListIsAUsageError(t *testing.T) {
 
 // --- undeclared flags ---
 
-func boolFlagDef() extension.FlagDefinition  { return proto.FlagDefinition{Type: "boolean"} }
-func valueFlagDef() extension.FlagDefinition { return proto.FlagDefinition{Type: "string"} }
+func boolFlagDef() extensionmodel.FlagDefinition  { return proto.FlagDefinition{Type: "boolean"} }
+func valueFlagDef() extensionmodel.FlagDefinition { return proto.FlagDefinition{Type: "string"} }
 
 func TestRejectUndeclaredFlags_IsAUsageError(t *testing.T) {
 	t.Parallel()
-	declared := map[string]extension.FlagDefinition{"minify": boolFlagDef()}
+	declared := map[string]extensionmodel.FlagDefinition{"minify": boolFlagDef()}
 	err := rejectUndeclaredFlags("build", []string{"--minify", "--mnify"}, declared, false)
 	if !errors.Is(err, cmderr.ErrUsage) {
 		t.Fatalf("rejectUndeclaredFlags = %v, want a usage error", err)
@@ -254,7 +255,7 @@ func TestRejectUndeclaredFlags_IsAUsageError(t *testing.T) {
 
 func TestUndeclaredFlags_AcceptKnownShapes(t *testing.T) {
 	t.Parallel()
-	declared := map[string]extension.FlagDefinition{
+	declared := map[string]extensionmodel.FlagDefinition{
 		"minify": boolFlagDef(),
 		"target": valueFlagDef(),
 		"token":  {Type: "string", Short: "t"},
@@ -321,7 +322,7 @@ func TestUndeclaredFlagsExemptCoreJobFlags(t *testing.T) {
 		if unknown := undeclaredFlags(args, nil, false); len(unknown) != 1 {
 			t.Errorf("no release-set consumer: undeclaredFlags(%v) = %v, want one", args, unknown)
 		}
-		declared := map[string]extension.FlagDefinition{flagBaseName(args[0]): valueFlagDef()}
+		declared := map[string]extensionmodel.FlagDefinition{flagBaseName(args[0]): valueFlagDef()}
 		if unknown := undeclaredFlags(args, declared, false); len(unknown) != 0 {
 			t.Errorf("a task that declares it: undeclaredFlags(%v) = %v, want none", args, unknown)
 		}
@@ -340,9 +341,9 @@ func TestUndeclaredFlagsExemptCoreJobFlags(t *testing.T) {
 func TestARunWithoutAReleaseSetConsumerRefusesTheReleaseSetFlags(t *testing.T) {
 	t.Parallel()
 	spectest.Proves(t, "cli/deploy-environments", "deploy-follows-the-environment-channel", "release-set-flags-are-refused-without-a-consumer")
-	discovered := func(traits extension.CommandTraits) *extension.DiscoveryResult {
-		return &extension.DiscoveryResult{Extensions: []*extension.ExtensionDescription{{
-			Name: "@test/rollout", Jobs: map[string]*extension.JobDefinition{"deploy": {Traits: traits}},
+	discovered := func(traits extensionmodel.CommandTraits) *extension.DiscoveryResult {
+		return &extension.DiscoveryResult{Extensions: []*extensionmodel.ExtensionDescription{{
+			Name: "@test/rollout", Jobs: map[string]*extensionmodel.JobDefinition{"deploy": {Traits: traits}},
 		}}}
 	}
 	parsed := parseArgs([]string{"deploy", "--env", "production"}, commandAliases{}, nil)
@@ -351,11 +352,11 @@ func TestARunWithoutAReleaseSetConsumerRefusesTheReleaseSetFlags(t *testing.T) {
 	}
 	for _, tc := range []struct {
 		name    string
-		traits  extension.CommandTraits
+		traits  extensionmodel.CommandTraits
 		refused bool
 	}{
-		{name: "a deploy that consumes the release set", traits: extension.CommandTraits{ConsumesReleaseSet: true}},
-		{name: "a deploy that declares only a cloud side effect", traits: extension.CommandTraits{SideEffects: extension.SideEffectsCloud}, refused: true},
+		{name: "a deploy that consumes the release set", traits: extensionmodel.CommandTraits{ConsumesReleaseSet: true}},
+		{name: "a deploy that declares only a cloud side effect", traits: extensionmodel.CommandTraits{SideEffects: extensionmodel.SideEffectsCloud}, refused: true},
 	} {
 		var stderr strings.Builder
 		err := commandFlagValidator(parsed, &stderr)(discovered(tc.traits), parsed.Global)
@@ -379,18 +380,18 @@ func TestUndeclaredFlags_ReportsEachFlagOnce(t *testing.T) {
 
 // --- conflicting multi-command flags ---
 
-func jobWithFlag(ext, name, flag string, def extension.FlagDefinition) *extension.JobDefinition {
-	return &extension.JobDefinition{
+func jobWithFlag(ext, name, flag string, def extensionmodel.FlagDefinition) *extensionmodel.JobDefinition {
+	return &extensionmodel.JobDefinition{
 		Name:          name,
 		ExtensionName: ext,
-		Flags:         map[string]extension.FlagDefinition{flag: def},
+		Flags:         map[string]extensionmodel.FlagDefinition{flag: def},
 	}
 }
 
 func TestConflictingTaskFlags_NamesTheConflictingTasks(t *testing.T) {
 	t.Parallel()
 	spectest.Proves(t, "cli/job-planning-execution", "extension-manifests", "a-token-two-commands-read-differently-is-a-usage-error")
-	jobMap := map[string][]*extension.JobDefinition{
+	jobMap := map[string][]*extensionmodel.JobDefinition{
 		"build":   {jobWithFlag("@putnami/go", "build", "stable", boolFlagDef())},
 		"publish": {jobWithFlag("@putnami/cloud", "publish", "stable", valueFlagDef())},
 	}
@@ -413,7 +414,7 @@ func TestConflictingTaskFlags_ADifferentDefaultIsNoConflict(t *testing.T) {
 	off.Default, off.Description = false, "Generate TypeScript type declarations"
 	on := boolFlagDef()
 	on.Default, on.CIDefault, on.Description = true, true, "Type-check every file"
-	jobs := map[string][]*extension.JobDefinition{
+	jobs := map[string][]*extensionmodel.JobDefinition{
 		"build": {jobWithFlag("@putnami/ts", "build", "types", off)},
 		"test":  {jobWithFlag("@putnami/ts", "test", "types", on)},
 	}
@@ -425,7 +426,7 @@ func TestConflictingTaskFlags_ADifferentDefaultIsNoConflict(t *testing.T) {
 func TestConflictingTaskFlags_SilentWhenCompatibleOrUnused(t *testing.T) {
 	t.Parallel()
 	spectest.Proves(t, "cli/job-planning-execution", "extension-manifests", "an-identical-or-unsupplied-flag-is-no-conflict")
-	compatible := map[string][]*extension.JobDefinition{
+	compatible := map[string][]*extensionmodel.JobDefinition{
 		"build": {jobWithFlag("@putnami/go", "build", "stable", boolFlagDef())},
 		"test":  {jobWithFlag("@putnami/ts", "test", "stable", boolFlagDef())},
 	}
@@ -433,7 +434,7 @@ func TestConflictingTaskFlags_SilentWhenCompatibleOrUnused(t *testing.T) {
 		t.Errorf("identical definitions are not a conflict: %v", err)
 	}
 
-	conflicting := map[string][]*extension.JobDefinition{
+	conflicting := map[string][]*extensionmodel.JobDefinition{
 		"build":   {jobWithFlag("@putnami/go", "build", "stable", boolFlagDef())},
 		"publish": {jobWithFlag("@putnami/cloud", "publish", "stable", valueFlagDef())},
 	}
@@ -595,7 +596,7 @@ func TestJobFlagTokens_SkipEachValueTheBindingTakes(t *testing.T) {
 // undeclared-flag check, against a `run` that declares only args.
 func TestParseArgs_HyphenValueSpellingsBindAndRefuse(t *testing.T) {
 	t.Parallel()
-	declared := map[string]extension.FlagDefinition{"args": valueFlagDef()}
+	declared := map[string]extensionmodel.FlagDefinition{"args": valueFlagDef()}
 	cases := []struct {
 		name        string
 		argv        []string
@@ -632,7 +633,7 @@ func TestParseArgs_HyphenValueSpellingsBindAndRefuse(t *testing.T) {
 // multi-word value and still judges the flag after it.
 func TestConflictingTaskFlags_SkipOnlyTheValue(t *testing.T) {
 	t.Parallel()
-	jobMap := map[string][]*extension.JobDefinition{
+	jobMap := map[string][]*extensionmodel.JobDefinition{
 		"build":   {jobWithFlag("@putnami/go", "build", "stable", boolFlagDef())},
 		"publish": {jobWithFlag("@putnami/cloud", "publish", "stable", valueFlagDef())},
 	}
@@ -643,7 +644,7 @@ func TestConflictingTaskFlags_SkipOnlyTheValue(t *testing.T) {
 
 // --- one supplied token across the commands of a list ---
 
-func flagDefWith(mutate func(*proto.FlagDefinition)) extension.FlagDefinition {
+func flagDefWith(mutate func(*proto.FlagDefinition)) extensionmodel.FlagDefinition {
 	def := proto.FlagDefinition{Type: "boolean"}
 	mutate(&def)
 	return def
@@ -659,7 +660,7 @@ func TestConflictingTaskFlags_DefaultOnlyDifferenceIsNotAConflict(t *testing.T) 
 	base := proto.FlagDefinition{Type: "boolean", Description: "first"}
 	cases := []struct {
 		name     string
-		other    extension.FlagDefinition
+		other    extensionmodel.FlagDefinition
 		conflict bool
 	}{
 		{"a different default", flagDefWith(func(d *proto.FlagDefinition) { d.Default = true }), false},
@@ -673,7 +674,7 @@ func TestConflictingTaskFlags_DefaultOnlyDifferenceIsNotAConflict(t *testing.T) 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			jobMap := map[string][]*extension.JobDefinition{
+			jobMap := map[string][]*extensionmodel.JobDefinition{
 				"build": {jobWithFlag("@putnami/ts", "build", "types", base)},
 				"test":  {jobWithFlag("@putnami/ts", "test", "types", tc.other)},
 			}
@@ -693,7 +694,7 @@ func TestConflictingTaskFlags_DefaultOnlyDifferenceIsNotAConflict(t *testing.T) 
 
 func TestConflictingTaskFlags_NamesTheCommandsToRunApart(t *testing.T) {
 	t.Parallel()
-	jobMap := map[string][]*extension.JobDefinition{
+	jobMap := map[string][]*extensionmodel.JobDefinition{
 		"build":   {jobWithFlag("@putnami/go", "build", "stable", boolFlagDef())},
 		"publish": {jobWithFlag("@putnami/cloud", "publish", "stable", valueFlagDef())},
 	}
@@ -707,7 +708,7 @@ func TestConflictingTaskFlags_NamesTheCommandsToRunApart(t *testing.T) {
 	}
 
 	// The rest of the list stays with the first run, in the order typed.
-	jobMap["lint"] = []*extension.JobDefinition{jobWithFlag("@putnami/ts", "lint", "fix", boolFlagDef())}
+	jobMap["lint"] = []*extensionmodel.JobDefinition{jobWithFlag("@putnami/ts", "lint", "fix", boolFlagDef())}
 	err = conflictingTaskFlags([]string{"lint", "publish", "build"}, jobMap, []string{"--stable"})
 	want = "flag --stable means different things to `publish` and `build`\n  Run them separately: `putnami lint,publish <args>` then `putnami build <args>`, or drop the flag."
 	if err == nil || err.Error() != want {
@@ -720,18 +721,18 @@ func TestConflictingTaskFlags_NamesTheCommandsToRunApart(t *testing.T) {
 // differs by default and description only, `compile` is build's alone, and
 // `compiler` is declared identically by both. The manifest itself is not read
 // here: loading it would make this suite depend on the repository's files.
-func typescriptGateJobs() map[string]*extension.JobDefinition {
+func typescriptGateJobs() map[string]*extensionmodel.JobDefinition {
 	compiler := proto.FlagDefinition{Type: "string", Default: "auto", Choices: []string{"auto", "bun", "tsc"}}
-	return map[string]*extension.JobDefinition{
-		"lint": {Name: "lint", ExtensionName: "@putnami/typescript", Flags: map[string]extension.FlagDefinition{
+	return map[string]*extensionmodel.JobDefinition{
+		"lint": {Name: "lint", ExtensionName: "@putnami/typescript", Flags: map[string]extensionmodel.FlagDefinition{
 			"fix": {Type: "boolean", Default: true},
 		}},
-		"test": {Name: "test", ExtensionName: "@putnami/typescript", Flags: map[string]extension.FlagDefinition{
+		"test": {Name: "test", ExtensionName: "@putnami/typescript", Flags: map[string]extensionmodel.FlagDefinition{
 			"types":    {Type: "boolean", Default: true, Description: "Type-check every TypeScript file of the project, tests included."},
 			"coverage": {Type: "boolean", Default: true},
 			"compiler": compiler,
 		}},
-		"build": {Name: "build", ExtensionName: "@putnami/typescript", Flags: map[string]extension.FlagDefinition{
+		"build": {Name: "build", ExtensionName: "@putnami/typescript", Flags: map[string]extensionmodel.FlagDefinition{
 			"types":    {Type: "boolean", Default: false, Description: "Generate TypeScript type declarations"},
 			"compile":  {Type: "boolean", Default: false},
 			"minify":   {Type: "boolean", Default: true},
@@ -749,7 +750,7 @@ func typescriptGateJobs() map[string]*extension.JobDefinition {
 func TestCommandListBindsEachCommandsOwnDefault(t *testing.T) {
 	t.Parallel()
 	jobs := typescriptGateJobs()
-	discovered := &extension.DiscoveryResult{Extensions: []*extension.ExtensionDescription{{
+	discovered := &extension.DiscoveryResult{Extensions: []*extensionmodel.ExtensionDescription{{
 		Name: "@putnami/typescript",
 		Jobs: jobs,
 	}}}
@@ -779,7 +780,7 @@ func TestCommandListBindsEachCommandsOwnDefault(t *testing.T) {
 			supplied := buildCommandParams(parsed.RawJobArgs)
 			bound := make([]string, 0, len(tc.commands))
 			for _, command := range tc.commands {
-				got := cachekey.MergeParamLayers(nil, jobs[command], nil, &workspace.Project{},
+				got := cachekey.MergeParamLayers(nil, jobs[command], nil, &workspacemodel.Project{},
 					"@putnami/typescript", command, nil, supplied)["types"]
 				bound = append(bound, fmt.Sprintf("%T(%v)", got, got))
 			}
@@ -794,14 +795,14 @@ func TestCommandListBindsEachCommandsOwnDefault(t *testing.T) {
 // watched that the command's own pipeline steps keep for the supplied
 // params: each step's `if` evaluated on the params MergeParamLayers binds for
 // that command, as the planner does.
-func plannedPhases(ext *extension.ExtensionDescription, commands []string, supplied map[string]any, watched ...string) string {
+func plannedPhases(ext *extensionmodel.ExtensionDescription, commands []string, supplied map[string]any, watched ...string) string {
 	entries := make([]string, 0, len(commands))
 	for _, command := range commands {
 		job := ext.Jobs[command]
-		params := cachekey.MergeParamLayers(nil, job, nil, &workspace.Project{}, ext.Name, command, nil, supplied)
+		params := cachekey.MergeParamLayers(nil, job, nil, &workspacemodel.Project{}, ext.Name, command, nil, supplied)
 		var active []string
 		for _, step := range job.PipelineSteps {
-			if slices.Contains(watched, step.ID) && extension.EvaluateExpression(step.If, &extension.WhenContext{Params: params}) {
+			if slices.Contains(watched, step.ID) && extensionmodel.EvaluateExpression(step.If, &extensionmodel.WhenContext{Params: params}) {
 				active = append(active, step.ID)
 			}
 		}
@@ -828,7 +829,7 @@ func TestTemplateGuidanceCommandsPassTheParser(t *testing.T) {
 	if ext == nil {
 		t.Fatal("typescript/extension/putnami.extension.json did not load")
 	}
-	discovered := &extension.DiscoveryResult{Extensions: []*extension.ExtensionDescription{ext}}
+	discovered := &extension.DiscoveryResult{Extensions: []*extensionmodel.ExtensionDescription{ext}}
 	gate := []string{"test", "build"}
 	cases := []struct {
 		argv     []string

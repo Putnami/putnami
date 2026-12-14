@@ -16,13 +16,14 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/sdk/extension/ownerperm"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/jobs/planner"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // The fixture PROVIDER of this suite is three fixture scripts, and that is the
@@ -34,11 +35,11 @@ import (
 const fixtureSecret = "postgres://fixture:s3kr1t@127.0.0.1:5432/db"
 
 type invocationFixture struct {
-	ws        *workspace.Workspace
-	producer  *ScheduledJob
-	consumer  *ScheduledJob
-	finalizer *ScheduledJob
-	planned   []*ScheduledJob
+	ws        *workspacemodel.Workspace
+	producer  *jobmodel.ScheduledJob
+	consumer  *jobmodel.ScheduledJob
+	finalizer *jobmodel.ScheduledJob
+	planned   []*jobmodel.ScheduledJob
 	// resource is the fixture provider's external resource: it exists between
 	// setup and teardown and carries the non-secret invocation id.
 	resource string
@@ -60,7 +61,7 @@ type invocationFixture struct {
 	// second scheduler.
 	renderer *mockRenderer
 	// onSession, when set, receives the run's session records.
-	onSession func(SessionRecord)
+	onSession func(jobmodel.SessionRecord)
 }
 
 // newInvocationFixture builds a one-relation plan: setup → run, with a
@@ -86,13 +87,13 @@ func newInvocationFixture(t *testing.T, setupBody, consumeBody fixtureScript) *i
 		{"remove", fixture.resource},
 	}
 
-	project := &workspace.Project{ID: "/proj", Name: "proj", Path: "."}
+	project := &workspacemodel.Project{ID: "/proj", Name: "proj", Path: "."}
 	// The extension is installed in a directory of its own: its installed tree
 	// names it in every key, so it must not hold the workspace's files.
-	ext := &extension.ExtensionDescription{
+	ext := &extensionmodel.ExtensionDescription{
 		Name: "@acme/provider",
 		Path: t.TempDir(),
-		Tasks: map[string]extension.TaskDefinition{
+		Tasks: map[string]extensionmodel.TaskDefinition{
 			"provision": {
 				Kind: "command",
 				Declares: &extensionproto.TaskDeclaration{
@@ -112,10 +113,10 @@ func newInvocationFixture(t *testing.T, setupBody, consumeBody fixtureScript) *i
 		},
 	}
 
-	step := func(id, task string, dependsOn []string) extension.PipelineStep {
-		return extension.PipelineStep{ID: id, Task: task, DependsOn: dependsOn}
+	step := func(id, task string, dependsOn []string) extensionmodel.PipelineStep {
+		return extensionmodel.PipelineStep{ID: id, Task: task, DependsOn: dependsOn}
 	}
-	finalizerStep := extension.PipelineStep{
+	finalizerStep := extensionmodel.PipelineStep{
 		ID:    "teardown",
 		Task:  "teardown",
 		RunOn: extensionproto.StepRunOnFinally,
@@ -125,14 +126,14 @@ func newInvocationFixture(t *testing.T, setupBody, consumeBody fixtureScript) *i
 		},
 	}
 
-	node := func(stepDef extension.PipelineStep, script fixtureScript, args []string, deps []string) *ScheduledJob {
+	node := func(stepDef extensionmodel.PipelineStep, script fixtureScript, args []string, deps []string) *jobmodel.ScheduledJob {
 		local := stepDef
-		job := &ScheduledJob{
+		job := &jobmodel.ScheduledJob{
 			Project:   project,
 			Extension: ext,
 			Step:      &local,
-			JobDef: &extension.JobDefinition{
-				Name:          extension.StepJobName("test", stepDef.ID),
+			JobDef: &extensionmodel.JobDefinition{
+				Name:          extensionmodel.StepJobName("test", stepDef.ID),
 				ExtensionName: ext.Name,
 				CommandName:   "test",
 				StepID:        stepDef.ID,
@@ -155,8 +156,8 @@ func newInvocationFixture(t *testing.T, setupBody, consumeBody fixtureScript) *i
 		[]string{artifact, fixture.consumed}, []string{"/proj:test~setup"})
 	fixture.finalizer = node(finalizerStep, teardown, nil, nil)
 
-	fixture.planned = []*ScheduledJob{fixture.producer, fixture.consumer, fixture.finalizer}
-	fixture.ws = workspace.NewWorkspace(root, nil, []*workspace.Project{project})
+	fixture.planned = []*jobmodel.ScheduledJob{fixture.producer, fixture.consumer, fixture.finalizer}
+	fixture.ws = workspacemodel.NewWorkspace(root, nil, []*workspacemodel.Project{project})
 	fixture.ws.Name = "test-ws"
 	return fixture
 }
@@ -291,10 +292,10 @@ func TestInvocation_FinalizerExecutionResolvesInTheSessionLedger(t *testing.T) {
 func TestInvocation_ArtifactRootReachesOnlyTheRelation(t *testing.T) {
 	t.Parallel()
 	fixture := newInvocationFixture(t, provisionBody, consumeBody)
-	bystander := &ScheduledJob{
+	bystander := &jobmodel.ScheduledJob{
 		Project:   fixture.producer.Project,
 		Extension: fixture.producer.Extension,
-		JobDef: &extension.JobDefinition{
+		JobDef: &extensionmodel.JobDefinition{
 			Name:          "test~unrelated",
 			ExtensionName: fixture.producer.Extension.Name,
 			CommandName:   "test",
@@ -309,7 +310,7 @@ func TestInvocation_ArtifactRootReachesOnlyTheRelation(t *testing.T) {
 	defer cancel()
 	fixture.run(t, ctx, SchedulerConfig{MaxParallel: 2, NoCache: true}, nil)
 
-	for _, job := range []*ScheduledJob{fixture.producer, fixture.consumer, fixture.finalizer} {
+	for _, job := range []*jobmodel.ScheduledJob{fixture.producer, fixture.consumer, fixture.finalizer} {
 		locator := job.InvocationLocator()
 		if locator == nil || locator.ID == "" || locator.ArtifactRoot == "" {
 			t.Fatalf("%s received no invocation locator", job.Key())
@@ -461,8 +462,8 @@ func TestInvocation_LeakingConsumerFailsClosed(t *testing.T) {
 
 	scheduler := newScheduler(fixture.ws, fixture.planned, nil,
 		SchedulerConfig{MaxParallel: 2, NoCache: true}, &mockRenderer{}, nil)
-	var recorded []SessionRecord
-	scheduler.setSessionEventHandler(func(record SessionRecord) {
+	var recorded []jobmodel.SessionRecord
+	scheduler.setSessionEventHandler(func(record jobmodel.SessionRecord) {
 		recorded = append(recorded, record)
 	})
 	result := scheduler.Run(ctx)
@@ -516,9 +517,9 @@ func TestInvocation_ProducerOutputIsWithheldUntilItCanBeRedacted(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
-	var records []SessionRecord
+	var records []jobmodel.SessionRecord
 	var mu sync.Mutex
-	fixture.onSession = func(record SessionRecord) {
+	fixture.onSession = func(record jobmodel.SessionRecord) {
 		mu.Lock()
 		records = append(records, record)
 		mu.Unlock()
@@ -589,19 +590,19 @@ func TestInvocation_LateLeakAfterNoisyStreamFailsClosed(t *testing.T) {
 		name      string
 		setupBody fixtureScript
 		runBody   fixtureScript
-		target    func(*invocationFixture) *ScheduledJob
+		target    func(*invocationFixture) *jobmodel.ScheduledJob
 	}{
 		{
 			name:      "producer replay",
 			setupBody: provisionBody.then(flood),
 			runBody:   consumeBody,
-			target:    func(f *invocationFixture) *ScheduledJob { return f.producer },
+			target:    func(f *invocationFixture) *jobmodel.ScheduledJob { return f.producer },
 		},
 		{
 			name:      "live consumer",
 			setupBody: provisionBody,
 			runBody:   consumeBody.then(flood),
-			target:    func(f *invocationFixture) *ScheduledJob { return f.consumer },
+			target:    func(f *invocationFixture) *jobmodel.ScheduledJob { return f.consumer },
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -609,8 +610,8 @@ func TestInvocation_LateLeakAfterNoisyStreamFailsClosed(t *testing.T) {
 			target := tc.target(fixture)
 			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 			defer cancel()
-			var records []SessionRecord
-			fixture.onSession = func(record SessionRecord) { records = append(records, record) }
+			var records []jobmodel.SessionRecord
+			fixture.onSession = func(record jobmodel.SessionRecord) { records = append(records, record) }
 			result := fixture.run(t, ctx, SchedulerConfig{MaxParallel: 2, NoCache: true}, nil)
 
 			got := result.Results[target.Key()]
@@ -623,7 +624,7 @@ func TestInvocation_LateLeakAfterNoisyStreamFailsClosed(t *testing.T) {
 			}
 
 			fixture.renderer.mu.Lock()
-			events := append([]RawJobEvent(nil), fixture.renderer.jobEvents[target.Key()]...)
+			events := append([]jobmodel.RawJobEvent(nil), fixture.renderer.jobEvents[target.Key()]...)
 			fixture.renderer.mu.Unlock()
 			ordinary, redacted := 0, false
 			for _, event := range events {
@@ -707,20 +708,20 @@ func TestRedactData_ScrubsNestedPayloadsAtAnyDepth(t *testing.T) {
 func TestInvocation_AStepInTwoFrontiersIsRefusedRatherThanGivenAWinner(t *testing.T) {
 	t.Parallel()
 	fixture := newInvocationFixture(t, provisionBody, consumeBody)
-	sibling := func(model *ScheduledJob, step extension.PipelineStep) *ScheduledJob {
+	sibling := func(model *jobmodel.ScheduledJob, step extensionmodel.PipelineStep) *jobmodel.ScheduledJob {
 		local := step
 		def := *model.JobDef
-		def.Name = extension.StepJobName("test", step.ID)
+		def.Name = extensionmodel.StepJobName("test", step.ID)
 		def.StepID = step.ID
-		return &ScheduledJob{
+		return &jobmodel.ScheduledJob{
 			Project:   model.Project,
 			Extension: model.Extension,
 			Step:      &local,
 			JobDef:    &def,
 		}
 	}
-	secondProducer := sibling(fixture.producer, extension.PipelineStep{ID: "setup-2", Task: "provision"})
-	secondFinalizer := sibling(fixture.finalizer, extension.PipelineStep{
+	secondProducer := sibling(fixture.producer, extensionmodel.PipelineStep{ID: "setup-2", Task: "provision"})
+	secondFinalizer := sibling(fixture.finalizer, extensionmodel.PipelineStep{
 		ID:    "teardown-2",
 		Task:  "teardown",
 		RunOn: extensionproto.StepRunOnFinally,
@@ -729,7 +730,7 @@ func TestInvocation_AStepInTwoFrontiersIsRefusedRatherThanGivenAWinner(t *testin
 			Consumers: []string{"run"},
 		},
 	})
-	planned := append(append([]*ScheduledJob(nil), fixture.planned...), secondProducer, secondFinalizer)
+	planned := append(append([]*jobmodel.ScheduledJob(nil), fixture.planned...), secondProducer, secondFinalizer)
 
 	// PLAN TIME: the run refuses to start, naming the step and both relations.
 	err := planner.ValidateInvocationFrontiers(planned)
@@ -759,7 +760,7 @@ func TestInvocation_AStepInTwoFrontiersIsRefusedRatherThanGivenAWinner(t *testin
 		!strings.Contains(cause.Message, secondProducer.Key()) {
 		t.Errorf("causal diagnostic %q does not name both relations", cause.Message)
 	}
-	for _, producer := range []*ScheduledJob{fixture.producer, secondProducer} {
+	for _, producer := range []*jobmodel.ScheduledJob{fixture.producer, secondProducer} {
 		relation := runtime.byProducer[producer.Key()]
 		if relation == nil {
 			t.Fatalf("%s resolved no relation", producer.Key())
@@ -847,7 +848,7 @@ func TestInvocation_AllHitFrontierPrunesSetupAndFinalizer(t *testing.T) {
 	// an invocation-scoped output.
 	fixture.consumer.Step.Task = "consume-cached"
 	fixture.consumer.JobDef.Cache = true
-	fixture.consumer.Extension.Tasks["consume-cached"] = extension.TaskDefinition{
+	fixture.consumer.Extension.Tasks["consume-cached"] = extensionmodel.TaskDefinition{
 		Kind:    "command",
 		Command: fixture.consumer.JobDef.Command,
 		Declares: &extensionproto.TaskDeclaration{
@@ -945,7 +946,7 @@ func TestInvocation_PruneIfPreservesImperativeSideEffects(t *testing.T) {
 			fixture.finalizer.Step.Finalizes.PruneIf = tt.expression
 			fixture.consumer.Step.Task = "consume-cached"
 			fixture.consumer.JobDef.Cache = true
-			fixture.consumer.Extension.Tasks["consume-cached"] = extension.TaskDefinition{
+			fixture.consumer.Extension.Tasks["consume-cached"] = extensionmodel.TaskDefinition{
 				Kind:    "command",
 				Command: fixture.consumer.JobDef.Command,
 				Declares: &extensionproto.TaskDeclaration{
@@ -1032,7 +1033,7 @@ func TestInvocation_PrunedRelationStillServesTheConsumersCachedResult(t *testing
 	fixture := newInvocationFixture(t, provisionBody, consumeBody)
 	fixture.consumer.Step.Task = "consume-cached"
 	fixture.consumer.JobDef.Cache = true
-	fixture.consumer.Extension.Tasks["consume-cached"] = extension.TaskDefinition{
+	fixture.consumer.Extension.Tasks["consume-cached"] = extensionmodel.TaskDefinition{
 		Kind:    "command",
 		Command: fixture.consumer.JobDef.Command,
 		Declares: &extensionproto.TaskDeclaration{
@@ -1117,7 +1118,7 @@ func TestInvocation_ConsumerWhoseEntryCannotBeServedRunsAfterItsSetup(t *testing
 	fixture := newInvocationFixture(t, provisionBody, consumeBody)
 	fixture.consumer.Step.Task = "consume-cached"
 	fixture.consumer.JobDef.Cache = true
-	fixture.consumer.Extension.Tasks["consume-cached"] = extension.TaskDefinition{
+	fixture.consumer.Extension.Tasks["consume-cached"] = extensionmodel.TaskDefinition{
 		Kind:    "command",
 		Command: fixture.consumer.JobDef.Command,
 		Declares: &extensionproto.TaskDeclaration{
@@ -1202,7 +1203,7 @@ func TestInvocation_ConsumerKeyFollowsTheProducingAction(t *testing.T) {
 	t.Parallel()
 	fixture := newInvocationFixture(t, provisionBody, consumeBody)
 	fixture.consumer.JobDef.Cache = true
-	fixture.consumer.Extension.Tasks["consume"] = extension.TaskDefinition{
+	fixture.consumer.Extension.Tasks["consume"] = extensionmodel.TaskDefinition{
 		Kind:     "command",
 		Command:  fixture.consumer.JobDef.Command,
 		Declares: &extensionproto.TaskDeclaration{},
@@ -1287,15 +1288,15 @@ func TestInvocation_ConsumerKeyFollowsTheProducersClosure(t *testing.T) {
 	writeProjectFile(t, root, "lib", "unrelated.txt", "before\n")
 	writeProjectFile(t, root, "app", "go.mod", "module example.com/app\n")
 
-	lib := &workspace.Project{ID: "/lib", Name: "lib", Path: "lib"}
-	app := &workspace.Project{ID: "/app", Name: "app", Path: "app", Dependencies: []string{"lib"}}
-	ws := workspace.NewWorkspace(root, nil, []*workspace.Project{lib, app})
-	ws.Graph = workspace.BuildGraph(ws.Projects)
+	lib := &workspacemodel.Project{ID: "/lib", Name: "lib", Path: "lib"}
+	app := &workspacemodel.Project{ID: "/app", Name: "app", Path: "app", Dependencies: []string{"lib"}}
+	ws := workspacemodel.NewWorkspace(root, nil, []*workspacemodel.Project{lib, app})
+	ws.Graph = workspacemodel.BuildGraph(ws.Projects)
 
-	ext := &extension.ExtensionDescription{
+	ext := &extensionmodel.ExtensionDescription{
 		Name: "@acme/provider",
 		Path: t.TempDir(),
-		Tasks: map[string]extension.TaskDefinition{
+		Tasks: map[string]extensionmodel.TaskDefinition{
 			"provision": {Kind: "command", Command: "/bin/true", Declares: &extensionproto.TaskDeclaration{
 				Outputs: map[string]extensionproto.DeclaredOutput{
 					"dsn": {
@@ -1311,14 +1312,14 @@ func TestInvocation_ConsumerKeyFollowsTheProducersClosure(t *testing.T) {
 		},
 	}
 
-	node := func(step extension.PipelineStep, cache bool, key *extensionproto.TaskCacheKey) *ScheduledJob {
+	node := func(step extensionmodel.PipelineStep, cache bool, key *extensionproto.TaskCacheKey) *jobmodel.ScheduledJob {
 		local := step
-		job := &ScheduledJob{
+		job := &jobmodel.ScheduledJob{
 			Project:   app,
 			Extension: ext,
 			Step:      &local,
-			JobDef: &extension.JobDefinition{
-				Name:          extension.StepJobName("test", step.ID),
+			JobDef: &extensionmodel.JobDefinition{
+				Name:          extensionmodel.StepJobName("test", step.ID),
 				ExtensionName: ext.Name,
 				CommandName:   "test",
 				StepID:        step.ID,
@@ -1327,28 +1328,28 @@ func TestInvocation_ConsumerKeyFollowsTheProducersClosure(t *testing.T) {
 			},
 		}
 		if key != nil {
-			job.JobDef.TaskCachePolicy = &extension.TaskCachePolicy{Key: key}
+			job.JobDef.TaskCachePolicy = &extensionmodel.TaskCachePolicy{Key: key}
 		}
 		return job
 	}
 
 	// The producer declares the closure input the runtime actually reads.
-	producer := node(extension.PipelineStep{ID: "setup", Task: "provision"}, false,
+	producer := node(extensionmodel.PipelineStep{ID: "setup", Task: "provision"}, false,
 		&extensionproto.TaskCacheKey{ClosureFiles: []string{"infra/requirements.json"}})
 	// The consumer keys on its own sources, as the real `test-exec` does, so an
 	// unrelated file cannot move its key through its OWN patterns and the
 	// assertions below observe only the producing action's fold.
-	consumer := node(extension.PipelineStep{ID: "run", Task: "consume", DependsOn: []string{"setup"}}, true,
+	consumer := node(extensionmodel.PipelineStep{ID: "run", Task: "consume", DependsOn: []string{"setup"}}, true,
 		&extensionproto.TaskCacheKey{Files: []string{"**/*.go"}})
 	consumer.DependsOn = []string{producer.Key()}
-	finalizer := node(extension.PipelineStep{
+	finalizer := node(extensionmodel.PipelineStep{
 		ID:        "teardown",
 		Task:      "teardown",
 		RunOn:     extensionproto.StepRunOnFinally,
 		Finalizes: &extensionproto.FinalizesRelation{Producer: "setup", Consumers: []string{"run"}},
 	}, false, nil)
 
-	planned := []*ScheduledJob{producer, consumer, finalizer}
+	planned := []*jobmodel.ScheduledJob{producer, consumer, finalizer}
 	planner.ResolveInvocationRelations(planned)
 	if consumer.InvocationProducer != producer {
 		t.Fatal("the fixture must resolve the finalizes relation for the fold to exist")
@@ -1513,11 +1514,11 @@ func TestResolveInvocationRelations_DropsAnIncompleteFrontier(t *testing.T) {
 		t.Error("the consumer's producing action was not stamped for cache-key derivation")
 	}
 
-	withoutConsumer := []*ScheduledJob{fixture.producer, fixture.finalizer}
+	withoutConsumer := []*jobmodel.ScheduledJob{fixture.producer, fixture.finalizer}
 	if got := planner.ResolveInvocationRelations(withoutConsumer); len(got) != 0 {
 		t.Errorf("resolved %d relations with an absent consumer, want none", len(got))
 	}
-	withoutProducer := []*ScheduledJob{fixture.consumer, fixture.finalizer}
+	withoutProducer := []*jobmodel.ScheduledJob{fixture.consumer, fixture.finalizer}
 	if got := planner.ResolveInvocationRelations(withoutProducer); len(got) != 0 {
 		t.Errorf("resolved %d relations with an absent producer, want none", len(got))
 	}
@@ -1538,7 +1539,7 @@ func TestSchedulableJobs_HoldsFinalizersOutOfTheDAG(t *testing.T) {
 			t.Fatal("a runOn:finally step reached the dependency DAG")
 		}
 	}
-	plain := []*ScheduledJob{fixture.producer, fixture.consumer}
+	plain := []*jobmodel.ScheduledJob{fixture.producer, fixture.consumer}
 	if got := planner.SchedulableJobs(plain); len(got) != 2 {
 		t.Errorf("a plan with no finalizer must be returned unchanged, got %d", len(got))
 	}
@@ -1588,19 +1589,19 @@ func TestInvocation_LeakGuardLeavesDeclaredArtifactPathsPublishable(t *testing.T
 	if err := os.WriteFile(sensitiveArtifactPath, []byte(document), 0o600); err != nil {
 		t.Fatalf("write artifact: %v", err)
 	}
-	job := &ScheduledJob{
-		Project: &workspace.Project{ID: "/" + projectPath, Path: projectPath},
-		Extension: &extension.ExtensionDescription{Tasks: map[string]extension.TaskDefinition{
-			"test-run": {Declares: &extension.TaskDeclaration{Outputs: map[string]extension.DeclaredOutput{
+	job := &jobmodel.ScheduledJob{
+		Project: &workspacemodel.Project{ID: "/" + projectPath, Path: projectPath},
+		Extension: &extensionmodel.ExtensionDescription{Tasks: map[string]extensionmodel.TaskDefinition{
+			"test-run": {Declares: &extensionmodel.TaskDeclaration{Outputs: map[string]extensionmodel.DeclaredOutput{
 				"junit": {
-					Kind: extension.OutputKindFile,
-					Root: extension.OutputRootCommandOutput,
+					Kind: extensionmodel.OutputKindFile,
+					Root: extensionmodel.OutputRootCommandOutput,
 					Path: "results.junit.xml",
 				},
 			}}},
 		}},
-		JobDef: &extension.JobDefinition{Name: "test~test"},
-		Step:   &extension.PipelineStep{Task: "test-run"},
+		JobDef: &extensionmodel.JobDefinition{Name: "test~test"},
+		Step:   &extensionmodel.PipelineStep{Task: "test-run"},
 	}
 	needles := sensitiveNeedles(scratch, "database/bindings.json",
 		(&invocationRelation{InvocationRelation: planner.InvocationRelation{Producer: job}}).publicStructure())
@@ -1620,11 +1621,11 @@ func TestInvocation_LeakGuardLeavesDeclaredArtifactPathsPublishable(t *testing.T
 		projectPath + "/test/results.junit.xml",
 		".putnami/out/" + projectPath + "/~test/results.junit.xml",
 	} {
-		junitEvent, ok := parseRawEvent(`{"v":2,"type":"artifact","id":"junit","name":"JUnit Report","kind":"report","path":"` + junitPath + `"}`)
+		junitEvent, ok := jobmodel.ParseRawEvent(`{"v":2,"type":"artifact","id":"junit","name":"JUnit Report","kind":"report","path":"` + junitPath + `"}`)
 		if !ok {
 			t.Fatal("parse JUnit artifact event")
 		}
-		publishable := runtime.guardResult(job, &JobResult{Status: "success", Events: []RawJobEvent{junitEvent}})
+		publishable := runtime.guardResult(job, &jobmodel.JobResult{Status: "success", Events: []jobmodel.RawJobEvent{junitEvent}})
 		if publishable.Status != "success" {
 			t.Fatalf("JUnit artifact result = %+v, want publishable success", publishable)
 		}
@@ -1637,8 +1638,8 @@ func TestInvocation_LeakGuardLeavesDeclaredArtifactPathsPublishable(t *testing.T
 	// (putnami-ts test.go: `"Tests passed for "+ctx.Project.Name`). Workspace
 	// structure must never be a needle, or every green run of a project whose
 	// test env mentions its own name becomes a leak verdict.
-	summaryEvent := RawJobEvent{Type: EventTypeLog, Message: "Tests passed for " + projectPath}
-	summary := runtime.guardResult(job, &JobResult{Status: "success", Events: []RawJobEvent{summaryEvent}})
+	summaryEvent := jobmodel.RawJobEvent{Type: jobmodel.EventTypeLog, Message: "Tests passed for " + projectPath}
+	summary := runtime.guardResult(job, &jobmodel.JobResult{Status: "success", Events: []jobmodel.RawJobEvent{summaryEvent}})
 	if summary.Status != "success" {
 		t.Fatalf("project-name summary log = %+v, want publishable success", summary)
 	}
@@ -1648,9 +1649,9 @@ func TestInvocation_LeakGuardLeavesDeclaredArtifactPathsPublishable(t *testing.T
 
 	// A driver stack trace names its own package — which is also the artifact's
 	// engine value. Structural vocabulary must not needle.
-	stackEvent := RawJobEvent{Type: EventTypeLog,
+	stackEvent := jobmodel.RawJobEvent{Type: jobmodel.EventTypeLog,
 		Message: "at ErrorResponse (/ws/node_modules/.bun/postgres@3.4.9/node_modules/postgres/src/connection.js:815:30)"}
-	stack := runtime.guardResult(job, &JobResult{Status: "success", Events: []RawJobEvent{stackEvent}})
+	stack := runtime.guardResult(job, &jobmodel.JobResult{Status: "success", Events: []jobmodel.RawJobEvent{stackEvent}})
 	if stack.Status != "success" {
 		t.Fatalf("driver stack-trace log = %+v, want publishable success", stack)
 	}
@@ -1660,25 +1661,25 @@ func TestInvocation_LeakGuardLeavesDeclaredArtifactPathsPublishable(t *testing.T
 
 	// The locator is encoded as a JSON string: a Windows path's backslashes
 	// spliced into the line are invalid escapes, and the event never parses.
-	pathEvent, ok := parseRawEvent(`{"v":2,"type":"artifact","id":"bindings","path":` + jsonString(t, sensitiveArtifactPath) + `}`)
+	pathEvent, ok := jobmodel.ParseRawEvent(`{"v":2,"type":"artifact","id":"bindings","path":` + jsonString(t, sensitiveArtifactPath) + `}`)
 	if !ok {
 		t.Fatal("parse sensitive artifact event")
 	}
-	declaredIDPathEvent, ok := parseRawEvent(`{"v":2,"type":"artifact","id":"junit","path":` + jsonString(t, sensitiveArtifactPath) + `}`)
+	declaredIDPathEvent, ok := jobmodel.ParseRawEvent(`{"v":2,"type":"artifact","id":"junit","path":` + jsonString(t, sensitiveArtifactPath) + `}`)
 	if !ok {
 		t.Fatal("parse mismatched declared artifact event")
 	}
 	for _, tc := range []struct {
 		name   string
-		event  RawJobEvent
+		event  jobmodel.RawJobEvent
 		needle string
 	}{
 		{name: "exact sensitive artifact locator", event: pathEvent, needle: sensitiveArtifactPath},
 		{name: "declared artifact id with sensitive path", event: declaredIDPathEvent, needle: sensitiveArtifactPath},
-		{name: "credential bytes", event: RawJobEvent{Type: EventTypeLog, Message: fixtureSecret}, needle: fixtureSecret},
+		{name: "credential bytes", event: jobmodel.RawJobEvent{Type: jobmodel.EventTypeLog, Message: fixtureSecret}, needle: fixtureSecret},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			result := runtime.guardResult(job, &JobResult{Status: "success", Events: []RawJobEvent{tc.event}})
+			result := runtime.guardResult(job, &jobmodel.JobResult{Status: "success", Events: []jobmodel.RawJobEvent{tc.event}})
 			if result.Status != "failed" || result.Error == nil || result.Error.Code != extensionproto.FailureSensitiveLeakDetected {
 				t.Fatalf("leak result = %+v, want %s", result, extensionproto.FailureSensitiveLeakDetected)
 			}
@@ -2181,7 +2182,7 @@ func TestUrlUserinfoPassword_OnlyMatchesURLs(t *testing.T) {
 
 func TestFinalizerCleanupContext_IsIndependentOnlyAfterCancellation(t *testing.T) {
 	t.Parallel()
-	job := &ScheduledJob{JobDef: &extension.JobDefinition{TimeoutMs: 1_000}}
+	job := &jobmodel.ScheduledJob{JobDef: &extensionmodel.JobDefinition{TimeoutMs: 1_000}}
 
 	live, cancelLive := context.WithCancel(context.Background())
 	defer cancelLive()
@@ -2331,13 +2332,13 @@ func TestInvocation_KilledProviderIsReapedBeforeTheNextProvisions(t *testing.T) 
 
 	orphanID, orphanDir := startAndKillProvider(t, fixture.ws.Root)
 
-	var records []SessionRecord
+	var records []jobmodel.SessionRecord
 	var mu sync.Mutex
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 	scheduler := newScheduler(fixture.ws, fixture.planned, nil,
 		SchedulerConfig{MaxParallel: 2, NoCache: true}, &mockRenderer{}, nil)
-	scheduler.setSessionEventHandler(func(record SessionRecord) {
+	scheduler.setSessionEventHandler(func(record jobmodel.SessionRecord) {
 		mu.Lock()
 		records = append(records, record)
 		mu.Unlock()
@@ -2371,7 +2372,7 @@ func TestInvocation_KilledProviderIsReapedBeforeTheNextProvisions(t *testing.T) 
 	// IT IS REPORTED.
 	mu.Lock()
 	defer mu.Unlock()
-	var reaped []SessionRecord
+	var reaped []jobmodel.SessionRecord
 	for _, record := range records {
 		if record.Type == "invocation:reaped" {
 			reaped = append(reaped, record)
@@ -2410,7 +2411,7 @@ type publishedSurface struct {
 // records (events.jsonl), the canonical result model (task results, their
 // errors, their events, the reduction the exit code and every renderer read),
 // and the reaped leases inside those records.
-func publishedSurfaces(t *testing.T, records []SessionRecord, result *SchedulerResult) []publishedSurface {
+func publishedSurfaces(t *testing.T, records []jobmodel.SessionRecord, result *SchedulerResult) []publishedSurface {
 	t.Helper()
 	render := func(name string, value any) publishedSurface {
 		data, err := json.Marshal(value)

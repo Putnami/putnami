@@ -10,27 +10,28 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	ciproto "go.putnami.dev/protocol/ci"
 	protocolcli "go.putnami.dev/protocol/cli"
 	"go.putnami.dev/protocol/features/spectest"
 	"go.putnami.dev/sdk/extension/gitread"
 	"go.putnami.dev/sdk/extension/gittest"
 	"go.putnami.dev/tooling/cli/internal/cmderr"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/iox"
 	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // impactPlanTestPlanner reports a complete plan of commands over project, and
 // counts its calls.
-func impactPlanTestPlanner(project *workspace.Project, commands []string, calls *int) Planner {
+func impactPlanTestPlanner(project *workspacemodel.Project, commands []string, calls *int) Planner {
 	return func(context.Context, string, bool) (PlannerResult, error) {
 		*calls++
 		return PlannerResult{
 			Commands: commands,
 			Complete: true,
-			Projects: []*workspace.Project{project},
+			Projects: []*workspacemodel.Project{project},
 			Jobs:     []*jobs.ScheduledJob{impactPlanTestJob(project)},
 		}, nil
 	}
@@ -52,7 +53,7 @@ func TestEmitImpactPlanPinsTheRangeAndIsByteStable(t *testing.T) {
 		return PlannerResult{
 			Commands: []string{"test", "lint"},
 			Complete: true,
-			Projects: []*workspace.Project{project},
+			Projects: []*workspacemodel.Project{project},
 			Jobs:     []*jobs.ScheduledJob{impactPlanTestJob(project)},
 		}, nil
 	}
@@ -125,7 +126,7 @@ func TestEmitImpactPlanRefusalsNameImpactPlan(t *testing.T) {
 	spectest.Proves(t, "cli/impact-plan", "pinned-revisions", "the-range-is-refused-before-planning")
 	root, baseSHA, _, project := writeImpactPlanRepository(t)
 	complete := func(context.Context, string, bool) (PlannerResult, error) {
-		return PlannerResult{Commands: []string{"lint"}, Complete: true, Projects: []*workspace.Project{project}}, nil
+		return PlannerResult{Commands: []string{"lint"}, Complete: true, Projects: []*workspacemodel.Project{project}}, nil
 	}
 	plannerErr := errors.New("plan lint: engine refused the plan")
 	orphanSHA := impactPlanGitOutput(t, root, "commit-tree", "HEAD^{tree}", "-m", "orphan")
@@ -275,7 +276,7 @@ func TestRenderImpactPlanWritesOneEnvelope(t *testing.T) {
 // writeImpactPlanRepository is a two-commit workspace repository whose head
 // changes one file of its one project, app. Its origin remote carries
 // credentials. It returns the root, both commits and the project.
-func writeImpactPlanRepository(t *testing.T) (root, baseSHA, headSHA string, project *workspace.Project) {
+func writeImpactPlanRepository(t *testing.T) (root, baseSHA, headSHA string, project *workspacemodel.Project) {
 	t.Helper()
 	root = t.TempDir()
 	writeImpactPlanFile(t, filepath.Join(root, "putnami.workspace.json"), `{"name":"fixture","includes":["app"]}`)
@@ -310,15 +311,15 @@ func writeImpactPlanRepository(t *testing.T) (root, baseSHA, headSHA string, pro
 	return root, baseSHA, headSHA, ws.Projects[0]
 }
 
-func impactPlanTestJob(project *workspace.Project) *jobs.ScheduledJob {
+func impactPlanTestJob(project *workspacemodel.Project) *jobs.ScheduledJob {
 	return &jobs.ScheduledJob{
 		Project:   project,
-		Extension: &extension.ExtensionDescription{Name: "@putnami/test", Version: "1.0.0"},
-		JobDef: &extension.JobDefinition{
+		Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/test", Version: "1.0.0"},
+		JobDef: &extensionmodel.JobDefinition{
 			Name:           "lint",
 			CommandName:    "lint",
 			ContractDigest: "tc1:test-contract",
-			Reads:          []extension.ResourceRef{{ID: extension.ResourceIDSources, Scope: extension.ResourceScopeProject}},
+			Reads:          []extensionmodel.ResourceRef{{ID: extensionmodel.ResourceIDSources, Scope: extensionmodel.ResourceScopeProject}},
 		},
 	}
 }

@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	cache "go.putnami.dev/protocol/cache"
 	protocolcli "go.putnami.dev/protocol/cli"
 	extensionproto "go.putnami.dev/protocol/extension"
@@ -18,7 +19,6 @@ import (
 	registryproto "go.putnami.dev/protocol/registry"
 	runtimeproto "go.putnami.dev/protocol/runtime"
 	"go.putnami.dev/tooling/cli/internal/cacheprovider"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/fixtureproc"
 	"go.putnami.dev/tooling/cli/internal/jobs/remotecache"
 	"go.putnami.dev/tooling/cli/internal/store"
@@ -34,7 +34,7 @@ const fakeRuntimeInfoEnv = "PUTNAMI_JOBS_FAKE_RUNTIME_INFO"
 const providerRuntimeExecutable = "compiled/putnami-acme"
 
 // runtimeInfoFor is the handshake answer that verifies ext on this machine.
-func runtimeInfoFor(t *testing.T, ext *extension.ExtensionDescription) string {
+func runtimeInfoFor(t *testing.T, ext *extensionmodel.ExtensionDescription) string {
 	t.Helper()
 	data, err := json.Marshal(runtimeproto.Info{
 		Extension:       ext.Name,
@@ -52,7 +52,7 @@ func runtimeInfoFor(t *testing.T, ext *extension.ExtensionDescription) string {
 
 // preparedProviderLaunch is the cache-provider launcher the engine passes:
 // the runner's provider launch, as the cache provider's launch type.
-func preparedProviderLaunch(ctx context.Context, workspaceRoot string, ext *extension.ExtensionDescription, command string) (cacheprovider.LaunchSpec, error) {
+func preparedProviderLaunch(ctx context.Context, workspaceRoot string, ext *extensionmodel.ExtensionDescription, command string) (cacheprovider.LaunchSpec, error) {
 	launch, err := PrepareProviderLaunch(ctx, workspaceRoot, ext, command)
 	return cacheprovider.LaunchSpec(launch), err
 }
@@ -60,7 +60,7 @@ func preparedProviderLaunch(ctx context.Context, workspaceRoot string, ext *exte
 // recordProviderLaunch is preparedProviderLaunch that also keeps the launch
 // it returned in got.
 func recordProviderLaunch(got *cacheprovider.LaunchSpec) remotecache.Launcher {
-	return func(ctx context.Context, workspaceRoot string, ext *extension.ExtensionDescription, command string) (cacheprovider.LaunchSpec, error) {
+	return func(ctx context.Context, workspaceRoot string, ext *extensionmodel.ExtensionDescription, command string) (cacheprovider.LaunchSpec, error) {
 		launch, err := preparedProviderLaunch(ctx, workspaceRoot, ext, command)
 		*got = launch
 		return launch, err
@@ -70,10 +70,10 @@ func recordProviderLaunch(got *cacheprovider.LaunchSpec) remotecache.Launcher {
 // runtimeProviderExtension is an installed cache-provider extension whose
 // provider command runs its declared runtime, the way an archive that ships
 // compiled/<name> declares it. No executable is placed.
-func runtimeProviderExtension(t *testing.T, env map[string]string) *extension.ExtensionDescription {
+func runtimeProviderExtension(t *testing.T, env map[string]string) *extensionmodel.ExtensionDescription {
 	t.Helper()
 	ext := fakeProviderExtension(t, env)
-	ext.Runtime = &extension.RuntimeDefinition{Executable: providerRuntimeExecutable}
+	ext.Runtime = &extensionmodel.RuntimeDefinition{Executable: providerRuntimeExecutable}
 	job := ext.Jobs[cache.ProviderCommandName]
 	job.Command = "{extensionRuntime}"
 	job.Args = []string{"cache-provider", "--runtime", "{extensionRuntime}"}
@@ -95,7 +95,7 @@ func TestLoadRemoteCacheLaunchesThePreparedProviderRuntime(t *testing.T) {
 	}
 
 	var launch cacheprovider.LaunchSpec
-	remote, notice := remotecache.LoadRemoteCache(context.Background(), t.TempDir(), []*extension.ExtensionDescription{ext}, nil, store.CacheTrustAny, recordProviderLaunch(&launch))
+	remote, notice := remotecache.LoadRemoteCache(context.Background(), t.TempDir(), []*extensionmodel.ExtensionDescription{ext}, nil, store.CacheTrustAny, recordProviderLaunch(&launch))
 	if remote == nil || !remote.IsProviderBacked() {
 		t.Fatalf("remote cache is not provider-backed (nil %v), notice %q", remote == nil, notice)
 	}
@@ -134,7 +134,7 @@ func TestProviderRemoteCacheStartsThePreparedRuntime(t *testing.T) {
 
 	wsRoot := t.TempDir()
 	var launch cacheprovider.LaunchSpec
-	remote, notice := remotecache.LoadRemoteCache(context.Background(), wsRoot, []*extension.ExtensionDescription{ext}, nil, store.CacheTrustAny, recordProviderLaunch(&launch))
+	remote, notice := remotecache.LoadRemoteCache(context.Background(), wsRoot, []*extensionmodel.ExtensionDescription{ext}, nil, store.CacheTrustAny, recordProviderLaunch(&launch))
 	if remote == nil || !remote.IsProviderBacked() {
 		t.Fatalf("remote cache is not provider-backed (nil %v), notice %q", remote == nil, notice)
 	}
@@ -155,7 +155,7 @@ func TestLoadRemoteCacheBuildsLocallyWhenTheProviderRuntimeIsMissing(t *testing.
 	spectest.Proves(t, "cli/windows-consumers", "providers-run-the-prepared-runtime", "an-unprepared-cache-provider-runtime-builds-locally-with-a-notice")
 	ext := runtimeProviderExtension(t, nil)
 
-	remote, notice := remotecache.LoadRemoteCache(context.Background(), t.TempDir(), []*extension.ExtensionDescription{ext}, nil, store.CacheTrustAny, preparedProviderLaunch)
+	remote, notice := remotecache.LoadRemoteCache(context.Background(), t.TempDir(), []*extensionmodel.ExtensionDescription{ext}, nil, store.CacheTrustAny, preparedProviderLaunch)
 	if remote != nil {
 		remote.Close()
 		t.Fatal("a provider whose runtime is missing must build locally, got a remote cache")
@@ -169,9 +169,9 @@ func TestLoadRemoteCacheBuildsLocallyWhenTheProviderRuntimeIsMissing(t *testing.
 
 // loadRuntimeProvider loads the provider-backed remote cache for ext and closes
 // it, failing the test unless the provider resolved without a notice.
-func loadRuntimeProvider(t *testing.T, ext *extension.ExtensionDescription) {
+func loadRuntimeProvider(t *testing.T, ext *extensionmodel.ExtensionDescription) {
 	t.Helper()
-	remote, notice := remotecache.LoadRemoteCache(context.Background(), t.TempDir(), []*extension.ExtensionDescription{ext}, nil, store.CacheTrustAny, preparedProviderLaunch)
+	remote, notice := remotecache.LoadRemoteCache(context.Background(), t.TempDir(), []*extensionmodel.ExtensionDescription{ext}, nil, store.CacheTrustAny, preparedProviderLaunch)
 	if remote == nil || !remote.IsProviderBacked() {
 		t.Fatalf("remote cache is not provider-backed (nil %v), notice %q", remote == nil, notice)
 	}
@@ -193,7 +193,7 @@ func TestProviderRuntimeIsVerifiedOncePerRuntimeIdentity(t *testing.T) {
 	runs := func() int { return len(fixtureproc.Runs(t, handshakes)) }
 
 	failing := fixtureproc.Write(t, path, fixtureproc.Program{Record: handshakes, Stderr: "not a runtime", Exit: 3})
-	remote, notice := remotecache.LoadRemoteCache(context.Background(), t.TempDir(), []*extension.ExtensionDescription{ext}, nil, store.CacheTrustAny, preparedProviderLaunch)
+	remote, notice := remotecache.LoadRemoteCache(context.Background(), t.TempDir(), []*extensionmodel.ExtensionDescription{ext}, nil, store.CacheTrustAny, preparedProviderLaunch)
 	if remote != nil {
 		remote.Close()
 		t.Fatal("a runtime that fails its handshake must leave the build local")

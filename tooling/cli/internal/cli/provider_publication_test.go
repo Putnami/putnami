@@ -9,11 +9,11 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	protocolcli "go.putnami.dev/protocol/cli"
 	"go.putnami.dev/protocol/features/spectest"
 	registry "go.putnami.dev/protocol/registry"
 	"go.putnami.dev/tooling/cli/internal/credentialprovider"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/runcredential"
 )
 
@@ -44,7 +44,7 @@ func TestPublishPurposeStartsTheProviderBeforeTheFirstHook(t *testing.T) {
 		provider.Path = t.TempDir()
 		provider.Jobs[registry.CredentialProviderCommand].Command = "/bin/sh"
 		provider.Jobs[registry.CredentialProviderCommand].Args = []string{"-c", "printf started > '" + marker + "'"}
-		stop, err := installCredentialProviders(tc.providers, providersFromFlag, t.TempDir(), nil, []*extension.ExtensionDescription{provider}, io.Discard)
+		stop, err := installCredentialProviders(tc.providers, providersFromFlag, t.TempDir(), nil, []*extensionmodel.ExtensionDescription{provider}, io.Discard)
 		_, statErr := os.Stat(marker)
 		stop()
 		if err != nil {
@@ -63,7 +63,7 @@ func TestPublishPurposeStartsTheProviderBeforeTheFirstHook(t *testing.T) {
 	provider.Path = t.TempDir()
 	provider.Jobs[registry.CredentialProviderCommand].Command = "/bin/sh"
 	provider.Jobs[registry.CredentialProviderCommand].Args = []string{"-c", `read line; printf '%s\n' '{"protocolVersion":1,"id":1,"ok":true,"payload":{"protocolVersion":1,"capabilities":["credential-v1","publication-v1"]}}'; read line; printf '%s\n' '{"protocolVersion":1,"id":2,"ok":true}'`}
-	stop, err := installCredentialProviders([]string{"publish"}, providersFromFlag, t.TempDir(), nil, []*extension.ExtensionDescription{provider}, io.Discard)
+	stop, err := installCredentialProviders([]string{"publish"}, providersFromFlag, t.TempDir(), nil, []*extensionmodel.ExtensionDescription{provider}, io.Discard)
 	stop()
 	var required *credentialprovider.UploaderRequiredError
 	if !errors.As(err, &required) || protocolcli.ExitCodeForError(err) != protocolcli.ExitUsage {

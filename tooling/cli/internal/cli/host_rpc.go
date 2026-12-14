@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strings"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	collab "go.putnami.dev/protocol/collaboration"
 	diag "go.putnami.dev/protocol/diagnostic"
 	hostrpcproto "go.putnami.dev/protocol/extension/hostrpc"
@@ -38,9 +40,9 @@ import (
 type hostRPCBinding struct {
 	root       string
 	config     *wsproto.Config
-	extensions []*extension.ExtensionDescription
+	extensions []*extensionmodel.ExtensionDescription
 	callerDir  string
-	userScope  *workspace.Workspace
+	userScope  *workspacemodel.Workspace
 	// tree is the tree state the launch captured when it resolved its
 	// versions, which version.lines reads instead of asking git again. Nil, as
 	// outside git or for a launch that resolved none, version.lines reads it.
@@ -136,7 +138,7 @@ func (b hostRPCBinding) verificationReport(_ context.Context, ref hostrpcproto.V
 	return report, nil
 }
 
-// workspaceOwners answers workspace.owners with what workspace.ProjectOwnersForPath
+// workspaceOwners answers workspace.owners with what workspacemodel.ProjectOwnersForPath
 // returns for each path in the launch's workspace: the nearest project whose
 // directory holds the path, plus every project that claims it as an asset.
 // It loads the workspace once for the call. The server has already refused an
@@ -152,7 +154,7 @@ func (b hostRPCBinding) workspaceOwners(_ context.Context, params hostrpcproto.W
 	}
 	result := hostrpcproto.WorkspaceOwnersResult{Owners: make([]hostrpcproto.PathOwners, 0, len(params.Paths))}
 	for _, path := range params.Paths {
-		owners := workspace.ProjectOwnersForPath(ws, path)
+		owners := workspacemodel.ProjectOwnersForPath(ws, path)
 		projects := make([]hostrpcproto.OwningProject, 0, len(owners))
 		for _, project := range owners {
 			projects = append(projects, hostrpcproto.OwningProject{ID: project.ID, Path: project.Path})
@@ -182,7 +184,7 @@ func (b hostRPCBinding) workspaceProbe(ctx context.Context, _ hostrpcproto.Works
 
 // workspaceViewProbe answers workspace.probe from the synchronized view of the
 // workspace at root, whose extensions are the ones the dispatch discovered.
-func workspaceViewProbe(ctx context.Context, root string, extensions []*extension.ExtensionDescription) (hostrpcproto.WorkspaceProbeResult, error) {
+func workspaceViewProbe(ctx context.Context, root string, extensions []*extensionmodel.ExtensionDescription) (hostrpcproto.WorkspaceProbeResult, error) {
 	ws, err := workspace.Load(root)
 	if err != nil {
 		return hostrpcproto.WorkspaceProbeResult{}, err
@@ -217,9 +219,9 @@ func workspaceViewProbe(ctx context.Context, root string, extensions []*extensio
 // read fails the call.
 func probeDirectory(
 	ctx context.Context,
-	ws *workspace.Workspace,
+	ws *workspacemodel.Workspace,
 	dir string,
-	extensions []*extension.ExtensionDescription,
+	extensions []*extensionmodel.ExtensionDescription,
 ) (hostrpcproto.WorkspaceProbeResult, error) {
 	bindings := engine.WorkspaceProviderBindings(ctx, ws, dir, &extension.DiscoveryResult{Extensions: extensions}, nil)
 	scopes := make([]workspace.ProviderScope, len(bindings))

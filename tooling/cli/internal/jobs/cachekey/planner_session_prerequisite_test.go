@@ -4,10 +4,10 @@ import (
 	"reflect"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 func TestSessionPrerequisiteParamProjectionMatchesDispatch(t *testing.T) {
@@ -16,7 +16,7 @@ func TestSessionPrerequisiteParamProjectionMatchesDispatch(t *testing.T) {
 		{"foo-bar", "fooBar", "foo--bar"},
 		{"foo--bar", "fooBar", "foo-bar"},
 	} {
-		exact := make(extension.ParamMap)
+		exact := make(extensionmodel.ParamMap)
 		for _, name := range order {
 			switch name {
 			case "foo-bar":
@@ -28,7 +28,7 @@ func TestSessionPrerequisiteParamProjectionMatchesDispatch(t *testing.T) {
 			}
 		}
 		projected, sources := ProjectParamAliases(exact)
-		want := extension.ParamMap{
+		want := extensionmodel.ParamMap{
 			"foo-bar":  "kebab",
 			"foo--bar": "double-kebab",
 			"fooBar":   "camel",
@@ -47,7 +47,7 @@ func TestSessionPrerequisiteParamProjectionMatchesDispatch(t *testing.T) {
 		{"foo-bar", "foo--bar"},
 		{"foo--bar", "foo-bar"},
 	} {
-		exact := make(extension.ParamMap)
+		exact := make(extensionmodel.ParamMap)
 		for _, name := range order {
 			exact[name] = name
 		}
@@ -61,14 +61,14 @@ func TestSessionPrerequisiteParamProjectionMatchesDispatch(t *testing.T) {
 	}
 
 	job := &jobmodel.ScheduledJob{
-		Project:   &workspace.Project{ID: "/A", Name: "A", Path: "A", Config: &wsproto.ProjectConfig{}},
-		Extension: &extension.ExtensionDescription{Name: "@test/publisher"},
-		JobDef: &extension.JobDefinition{
+		Project:   &workspacemodel.Project{ID: "/A", Name: "A", Path: "A", Config: &wsproto.ProjectConfig{}},
+		Extension: &extensionmodel.ExtensionDescription{Name: "@test/publisher"},
+		JobDef: &extensionmodel.JobDefinition{
 			ExtensionName: "@test/publisher", Name: "publish",
-			BoundParams: extension.ParamMap{"foo-bar": "bound-kebab"},
+			BoundParams: extensionmodel.ParamMap{"foo-bar": "bound-kebab"},
 		},
 	}
-	params := ResolvedJobParams(job, extension.ParamMap{"fooBar": "exact-camel"}, nil)
+	params := ResolvedJobParams(job, extensionmodel.ParamMap{"fooBar": "exact-camel"}, nil)
 	if params["foo-bar"] != "bound-kebab" || params["fooBar"] != "bound-kebab" {
 		t.Fatalf("dispatch projection = %#v, want higher-precedence bound layer to expose both spellings", params)
 	}

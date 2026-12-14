@@ -8,12 +8,13 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/commands/lifecycle"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/hometest"
-	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
 	"go.putnami.dev/tooling/cli/internal/workspace"
 	"go.putnami.dev/tooling/cli/internal/workspace_state"
 )
@@ -533,18 +534,18 @@ func TestReportWorkspaceJobActionsNamesTheProjectJobs(t *testing.T) {
 		{"deps-edit", false, "Dependencies edited (@acme/go)"},
 		{"deps-edit", true, "Dependency edit planned, no file changed (@acme/go)"},
 	} {
-		scheduled := &scheduler.ScheduledJob{
-			Project:   &workspace.Project{ID: "/api", Name: "api"},
-			Extension: &extension.ExtensionDescription{Name: "@acme/go"},
-			JobDef:    &extension.JobDefinition{Name: tc.job},
+		scheduled := &jobmodel.ScheduledJob{
+			Project:   &workspacemodel.Project{ID: "/api", Name: "api"},
+			Extension: &extensionmodel.ExtensionDescription{Name: "@acme/go"},
+			JobDef:    &extensionmodel.JobDefinition{Name: tc.job},
 		}
 		var got []string
 		reportWorkspaceJobActions(lifecycle.WorkspaceJobRequest{
 			Job:      tc.job,
 			DryRun:   tc.dryRun,
 			OnAction: func(action lifecycle.LifecycleAction) { got = append(got, action.Description) },
-		}, []*scheduler.ScheduledJob{scheduled}, map[string]*scheduler.JobResult{
-			scheduled.Key(): {Status: string(scheduler.TaskStatusSuccess)},
+		}, []*jobmodel.ScheduledJob{scheduled}, map[string]*jobmodel.JobResult{
+			scheduled.Key(): {Status: string(jobmodel.TaskStatusSuccess)},
 		})
 		if len(got) != 1 || got[0] != tc.want {
 			t.Errorf("actions of %s (dry run %t) = %v, want [%s]", tc.job, tc.dryRun, got, tc.want)

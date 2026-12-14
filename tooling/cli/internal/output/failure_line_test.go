@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
-	"go.putnami.dev/tooling/cli/internal/workspace"
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 )
 
 // A delegated tool writes its own log before it fails, and the job's error is
@@ -49,18 +49,18 @@ func TestFailureRecapQuotesTheFailingLineOfADelegatedTool(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			var errOut bytes.Buffer
 			renderer := NewTextRenderer(&bytes.Buffer{}, &errOut, TextRendererConfig{})
-			failed := &scheduler.ScheduledJob{
-				Project:   &workspace.Project{ID: "/tool", Name: "tool", Path: "tool"},
-				Extension: &extension.ExtensionDescription{Name: "@putnami/pants", Path: "/ext"},
-				JobDef:    &extension.JobDefinition{Name: "test~test", ExtensionName: "@putnami/pants"},
+			failed := &jobmodel.ScheduledJob{
+				Project:   &workspacemodel.Project{ID: "/tool", Name: "tool", Path: "tool"},
+				Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/pants", Path: "/ext"},
+				JobDef:    &extensionmodel.JobDefinition{Name: "test~test", ExtensionName: "@putnami/pants"},
 			}
 			passed := makeRendererTestJob()
-			renderer.Start([]*scheduler.ScheduledJob{failed, passed})
-			results := map[string]*scheduler.JobResult{
-				failed.Key(): {Status: string(scheduler.TaskStatusFailed), Error: &scheduler.JobError{Message: strings.TrimSpace(tc.output)}},
-				passed.Key(): {Status: string(scheduler.TaskStatusSuccess)},
+			renderer.Start([]*jobmodel.ScheduledJob{failed, passed})
+			results := map[string]*jobmodel.JobResult{
+				failed.Key(): {Status: string(jobmodel.TaskStatusFailed), Error: &jobmodel.JobError{Message: strings.TrimSpace(tc.output)}},
+				passed.Key(): {Status: string(jobmodel.TaskStatusSuccess)},
 			}
-			renderer.Finish(results, scheduler.SessionOutcome{})
+			renderer.Finish(results, jobmodel.SessionOutcome{})
 
 			recap := recapLine(errOut.String(), failed.Key())
 			if recap != failed.Key()+" — "+tc.want {

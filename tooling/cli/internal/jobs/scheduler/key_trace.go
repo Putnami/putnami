@@ -7,6 +7,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 )
 
@@ -164,7 +165,7 @@ func (s *Scheduler) startKeyTrace() *keyTrace {
 
 // started records the key job computed at its start, and whether the local
 // store served it there.
-func (r *keyTrace) started(job *ScheduledJob, key string, servedLocally bool) {
+func (r *keyTrace) started(job *jobmodel.ScheduledJob, key string, servedLocally bool) {
 	if r == nil || job == nil {
 		return
 	}
@@ -204,7 +205,7 @@ func (r *keyTrace) finish() {
 // or for a source-bound task hash bound to its project's current source
 // binding (lookupEntryKey), which the run's stamp already computed. The key
 // trace reads it.
-func (s *Scheduler) entryPresentAtCurrentBinding(job *ScheduledJob, hash string) bool {
+func (s *Scheduler) entryPresentAtCurrentBinding(job *jobmodel.ScheduledJob, hash string) bool {
 	present, err := cachekey.CacheEntryPresentAt(s.cache, job, hash, s.lookupEntryKey)
 	return err == nil && present
 }

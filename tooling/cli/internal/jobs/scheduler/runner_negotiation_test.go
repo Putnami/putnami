@@ -8,24 +8,25 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	registryproto "go.putnami.dev/protocol/registry"
 	runtimeproto "go.putnami.dev/protocol/runtime"
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 func negotiationTestInvocation(t *testing.T, extraEnv []string) *jobInvocation {
 	t.Helper()
-	ws := &workspace.Workspace{
+	ws := &workspacemodel.Workspace{
 		Name:   "test-workspace",
 		Root:   t.TempDir(),
 		Config: &wsproto.Config{},
 	}
-	job := &ScheduledJob{
-		Project:   &workspace.Project{Name: "my-app", Path: "packages/my-app"},
-		Extension: &extension.ExtensionDescription{Name: "@putnami/go", Path: ws.Root},
-		JobDef: &extension.JobDefinition{
+	job := &jobmodel.ScheduledJob{
+		Project:   &workspacemodel.Project{Name: "my-app", Path: "packages/my-app"},
+		Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/go", Path: ws.Root},
+		JobDef: &extensionmodel.JobDefinition{
 			Name:          "serve",
 			ExtensionName: "@putnami/go",
 			Command:       "true",
@@ -162,11 +163,11 @@ func TestJobEnv_AdvertisementOverridesExtraEnvironment(t *testing.T) {
 // final, the v1 result was dropped and exit 0 synthesized a misleading success.
 func TestRunJob_RuntimeEventAdvertisementOverridesTaskEnvironment(t *testing.T) {
 	wsRoot := t.TempDir()
-	ws := &workspace.Workspace{Root: wsRoot, Name: "test-ws", Config: &wsproto.Config{}}
-	job := &ScheduledJob{
-		Project:   &workspace.Project{ID: "/site", Name: "site", Path: "."},
-		Extension: &extension.ExtensionDescription{Name: "@putnami/widget", Path: wsRoot},
-		JobDef: &extension.JobDefinition{
+	ws := &workspacemodel.Workspace{Root: wsRoot, Name: "test-ws", Config: &wsproto.Config{}}
+	job := &jobmodel.ScheduledJob{
+		Project:   &workspacemodel.Project{ID: "/site", Name: "site", Path: "."},
+		Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/widget", Path: wsRoot},
+		JobDef: &extensionmodel.JobDefinition{
 			ExtensionName: "@putnami/widget",
 			Name:          "build",
 			Kind:          "command",
@@ -195,11 +196,11 @@ func TestRunJob_RuntimeEventAdvertisementOverridesTaskEnvironment(t *testing.T) 
 	}
 
 	wantSummary := "negotiated=" + strconv.Itoa(runtimeproto.MaxKnownProtocolVersion)
-	if got := result.Events[0]; got.Version != runtimeproto.MaxKnownProtocolVersion || got.Type != EventTypeSummary || got.Message != wantSummary {
-		t.Errorf("summary event = %+v, want v=%d type=%q message=%q", got, runtimeproto.MaxKnownProtocolVersion, EventTypeSummary, wantSummary)
+	if got := result.Events[0]; got.Version != runtimeproto.MaxKnownProtocolVersion || got.Type != jobmodel.EventTypeSummary || got.Message != wantSummary {
+		t.Errorf("summary event = %+v, want v=%d type=%q message=%q", got, runtimeproto.MaxKnownProtocolVersion, jobmodel.EventTypeSummary, wantSummary)
 	}
-	if got := result.Events[1]; got.Version != runtimeproto.MaxKnownProtocolVersion || got.Type != EventTypeResult {
-		t.Errorf("result event = %+v, want v=%d type=%q", got, runtimeproto.MaxKnownProtocolVersion, EventTypeResult)
+	if got := result.Events[1]; got.Version != runtimeproto.MaxKnownProtocolVersion || got.Type != jobmodel.EventTypeResult {
+		t.Errorf("result event = %+v, want v=%d type=%q", got, runtimeproto.MaxKnownProtocolVersion, jobmodel.EventTypeResult)
 	}
 }
 
@@ -211,11 +212,11 @@ func TestRunJob_RuntimeEventAdvertisementOverridesTaskEnvironment(t *testing.T) 
 // dropped advertisement, a renamed variable) would actually show up.
 func TestRunJob_NegotiatesReadinessEndToEnd(t *testing.T) {
 	wsRoot := t.TempDir()
-	ws := &workspace.Workspace{Root: wsRoot, Name: "test-ws", Config: &wsproto.Config{}}
-	job := &ScheduledJob{
-		Project:   &workspace.Project{ID: "/site", Name: "site", Path: "."},
-		Extension: &extension.ExtensionDescription{Name: "@putnami/widget", Path: wsRoot},
-		JobDef: &extension.JobDefinition{
+	ws := &workspacemodel.Workspace{Root: wsRoot, Name: "test-ws", Config: &wsproto.Config{}}
+	job := &jobmodel.ScheduledJob{
+		Project:   &workspacemodel.Project{ID: "/site", Name: "site", Path: "."},
+		Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/widget", Path: wsRoot},
+		JobDef: &extensionmodel.JobDefinition{
 			ExtensionName: "@putnami/widget",
 			Name:          "serve",
 			Kind:          "command",
@@ -245,13 +246,13 @@ func TestRunJob_NegotiatesReadinessEndToEnd(t *testing.T) {
 			t.Errorf("event %q carried v = %d, want %d", event.Type, event.Version, runtimeproto.ProtocolVersion)
 		}
 		switch event.Type {
-		case EventTypeSummary:
+		case jobmodel.EventTypeSummary:
 			if event.Message == wantSummary {
 				sawSummary = true
 			} else {
 				t.Errorf("job saw %q, want %q", event.Message, wantSummary)
 			}
-		case EventTypeReady:
+		case jobmodel.EventTypeReady:
 			sawReady = true
 			ready, readyErr := runtimeproto.ExtractReadyData(event.Data)
 			if readyErr != nil {

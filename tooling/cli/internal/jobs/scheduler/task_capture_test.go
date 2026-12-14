@@ -7,15 +7,16 @@ import (
 	"sync"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extensionproto "go.putnami.dev/protocol/extension"
 	features "go.putnami.dev/protocol/features"
 	"go.putnami.dev/protocol/features/spectest"
 	"go.putnami.dev/sdk/extension/pkgmeta"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/jobs/remotecache"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // ---------------------------------------------------------------------------
@@ -25,12 +26,12 @@ import (
 const captureTestProject = "proj"
 
 type captureFixture struct {
-	ws    *workspace.Workspace
+	ws    *workspacemodel.Workspace
 	cache *store.CacheManager
 	sched *Scheduler
 }
 
-func newCaptureFixture(t *testing.T, jobs ...*ScheduledJob) *captureFixture {
+func newCaptureFixture(t *testing.T, jobs ...*jobmodel.ScheduledJob) *captureFixture {
 	t.Helper()
 	ws := makeExecutorTestWorkspace(t)
 	cm := store.NewCacheManager(store.NewLocalStore(filepath.Join(ws.Root, ".putnami", "store")))
@@ -45,24 +46,24 @@ func newCaptureFixture(t *testing.T, jobs ...*ScheduledJob) *captureFixture {
 // The declaration hangs off the extension's task table (never off JobDefinition),
 // exactly as extension.Resolve leaves it, so the tests exercise the same lookup
 // the scheduler does.
-func declaredJob(name, task string, declaration *extension.TaskDeclaration, writes ...extension.ResourceRef) *ScheduledJob {
-	return &ScheduledJob{
-		Project: &workspace.Project{ID: "/" + captureTestProject, Name: captureTestProject, Path: captureTestProject},
-		Extension: &extension.ExtensionDescription{
+func declaredJob(name, task string, declaration *extensionmodel.TaskDeclaration, writes ...extensionmodel.ResourceRef) *jobmodel.ScheduledJob {
+	return &jobmodel.ScheduledJob{
+		Project: &workspacemodel.Project{ID: "/" + captureTestProject, Name: captureTestProject, Path: captureTestProject},
+		Extension: &extensionmodel.ExtensionDescription{
 			Name:  "@test/ext",
-			Tasks: map[string]extension.TaskDefinition{task: {Declares: declaration}},
+			Tasks: map[string]extensionmodel.TaskDefinition{task: {Declares: declaration}},
 		},
-		JobDef: &extension.JobDefinition{Name: name, Cache: true, Writes: writes},
-		Step:   &extension.PipelineStep{Task: task},
+		JobDef: &extensionmodel.JobDefinition{Name: name, Cache: true, Writes: writes},
+		Step:   &extensionmodel.PipelineStep{Task: task},
 	}
 }
 
-func dirDeclaration(root, path string, optional bool) extension.DeclaredOutput {
-	return extension.DeclaredOutput{Kind: extension.OutputKindDirectory, Root: root, Path: path, OptionalEmpty: optional}
+func dirDeclaration(root, path string, optional bool) extensionmodel.DeclaredOutput {
+	return extensionmodel.DeclaredOutput{Kind: extensionmodel.OutputKindDirectory, Root: root, Path: path, OptionalEmpty: optional}
 }
 
-func fileDeclaration(root, path string, optional bool) extension.DeclaredOutput {
-	return extension.DeclaredOutput{Kind: extension.OutputKindFile, Root: root, Path: path, OptionalEmpty: optional}
+func fileDeclaration(root, path string, optional bool) extensionmodel.DeclaredOutput {
+	return extensionmodel.DeclaredOutput{Kind: extensionmodel.OutputKindFile, Root: root, Path: path, OptionalEmpty: optional}
 }
 
 func writeFileAt(t *testing.T, path, content string) {
@@ -86,7 +87,7 @@ func readFileAt(t *testing.T, path string) string {
 
 // hitOrFail runs the full read side of a declared-capture job and fails unless
 // it produced a cache hit.
-func (f *captureFixture) hitOrFail(t *testing.T, job *ScheduledJob, hash string) *JobResult {
+func (f *captureFixture) hitOrFail(t *testing.T, job *jobmodel.ScheduledJob, hash string) *jobmodel.JobResult {
 	t.Helper()
 	entry, err := f.cache.LookupTaskEntry(hash)
 	if err != nil || entry == nil {
@@ -104,8 +105,8 @@ func (f *captureFixture) commandDir(command string) string {
 	return cachekey.CommandOutputDir(f.ws.Root, captureTestProject, command)
 }
 
-func capturedResult(data map[string]any) *JobResult {
-	return &JobResult{Status: "success", Data: data}
+func capturedResult(data map[string]any) *jobmodel.JobResult {
+	return &jobmodel.JobResult{Status: "success", Data: data}
 }
 
 const captureHashA = "aa11223344556677889900aabbccddeeff00112233445566778899aabbccddee"
@@ -129,19 +130,19 @@ func TestDeclaredCaptureRoundTripPerRoot(t *testing.T) {
 	}{
 		{
 			name:    "command-output",
-			root:    extension.OutputRootCommandOutput,
+			root:    extensionmodel.OutputRootCommandOutput,
 			relPath: "lib",
 			dest:    func(f *captureFixture) string { return filepath.Join(f.commandDir("build"), "lib") },
 		},
 		{
 			name:    "project",
-			root:    extension.OutputRootProject,
+			root:    extensionmodel.OutputRootProject,
 			relPath: ".gen",
 			dest:    func(f *captureFixture) string { return filepath.Join(f.ws.Root, captureTestProject, ".gen") },
 		},
 		{
 			name:    "workspace",
-			root:    extension.OutputRootWorkspace,
+			root:    extensionmodel.OutputRootWorkspace,
 			relPath: "dist/shared",
 			dest:    func(f *captureFixture) string { return filepath.Join(f.ws.Root, "dist", "shared") },
 		},
@@ -149,13 +150,13 @@ func TestDeclaredCaptureRoundTripPerRoot(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			job := declaredJob("build~emit", "emit", &extension.TaskDeclaration{
-				Outputs: map[string]extension.DeclaredOutput{
+			job := declaredJob("build~emit", "emit", &extensionmodel.TaskDeclaration{
+				Outputs: map[string]extensionmodel.DeclaredOutput{
 					"out": dirDeclaration(tc.root, tc.relPath, false),
 				},
 			})
 			f := newCaptureFixture(t, job)
-			if !usesDeclaredCapture(job) {
+			if !jobmodel.UsesDeclaredCapture(job) {
 				t.Fatal("job with a covering declaration did not take the declared path")
 			}
 
@@ -209,9 +210,9 @@ func TestDeclaredCaptureRoundTripPerRoot(t *testing.T) {
 // A declared FILE output round-trips too, and its restore replaces whatever is
 // at the path rather than merging into it.
 func TestDeclaredCaptureRoundTripsFileOutput(t *testing.T) {
-	job := declaredJob("test~run", "run", &extension.TaskDeclaration{
-		Outputs: map[string]extension.DeclaredOutput{
-			"coverage": fileDeclaration(extension.OutputRootCommandOutput, "lcov.info", true),
+	job := declaredJob("test~run", "run", &extensionmodel.TaskDeclaration{
+		Outputs: map[string]extensionmodel.DeclaredOutput{
+			"coverage": fileDeclaration(extensionmodel.OutputRootCommandOutput, "lcov.info", true),
 		},
 	})
 	f := newCaptureFixture(t, job)
@@ -242,21 +243,21 @@ func TestDeclaredCaptureRoundTripsFileOutput(t *testing.T) {
 // by build-describe, while build-generate keeps its own pre-merge mirror at
 // .gen/generate-staging — a path it still owns, which is how the hand-off
 // between the two tasks survives a generate cache hit.
-func cededGenJobs() (generate, describe *ScheduledJob) {
-	generate = declaredJob("build~generate", "generate", &extension.TaskDeclaration{
-		Outputs: map[string]extension.DeclaredOutput{
+func cededGenJobs() (generate, describe *jobmodel.ScheduledJob) {
+	generate = declaredJob("build~generate", "generate", &extensionmodel.TaskDeclaration{
+		Outputs: map[string]extensionmodel.DeclaredOutput{
 			"gen": {
-				Kind:     extension.OutputKindDirectory,
-				Root:     extension.OutputRootProject,
+				Kind:     extensionmodel.OutputKindDirectory,
+				Root:     extensionmodel.OutputRootProject,
 				Path:     ".gen",
 				Excludes: []string{".gen/migration-bundle", ".gen/schema"},
 			},
 		},
 	})
-	describe = declaredJob("build~describe", "describe", &extension.TaskDeclaration{
-		Outputs: map[string]extension.DeclaredOutput{
-			"migrationBundle": dirDeclaration(extension.OutputRootProject, ".gen/migration-bundle", true),
-			"schema":          dirDeclaration(extension.OutputRootProject, ".gen/schema", true),
+	describe = declaredJob("build~describe", "describe", &extensionmodel.TaskDeclaration{
+		Outputs: map[string]extensionmodel.DeclaredOutput{
+			"migrationBundle": dirDeclaration(extensionmodel.OutputRootProject, ".gen/migration-bundle", true),
+			"schema":          dirDeclaration(extensionmodel.OutputRootProject, ".gen/schema", true),
 		},
 	})
 	return generate, describe
@@ -533,9 +534,9 @@ func TestDeclaredRestoreRecoversReservedArtifactsWithoutCachedEvents(t *testing.
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			job := declaredJob(test.job, "producer", &extension.TaskDeclaration{
-				Outputs: map[string]extension.DeclaredOutput{
-					test.outputID: fileDeclaration(extension.OutputRootCommandOutput, test.path, true),
+			job := declaredJob(test.job, "producer", &extensionmodel.TaskDeclaration{
+				Outputs: map[string]extensionmodel.DeclaredOutput{
+					test.outputID: fileDeclaration(extensionmodel.OutputRootCommandOutput, test.path, true),
 				},
 			})
 			job.JobDef.Traits.Kind = test.kind
@@ -553,7 +554,7 @@ func TestDeclaredRestoreRecoversReservedArtifactsWithoutCachedEvents(t *testing.
 			}
 
 			result := f.hitOrFail(t, job, captureHashA)
-			artifacts := TaskResultOf(job, result).Artifacts
+			artifacts := jobmodel.TaskResultOf(job, result).Artifacts
 			if test.artifactID == "" {
 				if len(artifacts) != 0 {
 					t.Fatalf("restored artifacts = %+v, want none without the command kind", artifacts)
@@ -571,10 +572,10 @@ func TestDeclaredRestoreRecoversReservedArtifactsWithoutCachedEvents(t *testing.
 // left a file at the same shared command-output path. Recovery follows the
 // verified entry descriptor, never ambient filesystem state.
 func TestDeclaredRestoreDoesNotRecoverStaleEmptyReservedArtifact(t *testing.T) {
-	job := declaredJob("test~run", "run", &extension.TaskDeclaration{
-		Outputs: map[string]extension.DeclaredOutput{
+	job := declaredJob("test~run", "run", &extensionmodel.TaskDeclaration{
+		Outputs: map[string]extensionmodel.DeclaredOutput{
 			"featureVerification": fileDeclaration(
-				extension.OutputRootCommandOutput, features.VerificationReportFilename, true),
+				extensionmodel.OutputRootCommandOutput, features.VerificationReportFilename, true),
 		},
 	})
 	f := newCaptureFixture(t, job)
@@ -584,7 +585,7 @@ func TestDeclaredRestoreDoesNotRecoverStaleEmptyReservedArtifact(t *testing.T) {
 	writeFileAt(t, filepath.Join(f.commandDir("test"), features.VerificationReportFilename), "stale\n")
 
 	result := f.hitOrFail(t, job, captureHashA)
-	if artifacts := TaskResultOf(job, result).Artifacts; len(artifacts) != 0 {
+	if artifacts := jobmodel.TaskResultOf(job, result).Artifacts; len(artifacts) != 0 {
 		t.Fatalf("empty cache output recovered stale artifacts: %+v", artifacts)
 	}
 }
@@ -593,9 +594,9 @@ func TestDeclaredRestoreDoesNotRecoverStaleEmptyReservedArtifact(t *testing.T) {
 // entry is reclaimed. A task that declares a command-output subtree must still
 // receive a real writable directory before its restore or execution begins.
 func TestDeclaredCommandOutputCreatesDirectoryAfterDanglingLink(t *testing.T) {
-	job := declaredJob("build~transpile", "transpile", &extension.TaskDeclaration{
-		Outputs: map[string]extension.DeclaredOutput{
-			"lib": dirDeclaration(extension.OutputRootCommandOutput, "lib", false),
+	job := declaredJob("build~transpile", "transpile", &extensionmodel.TaskDeclaration{
+		Outputs: map[string]extensionmodel.DeclaredOutput{
+			"lib": dirDeclaration(extensionmodel.OutputRootCommandOutput, "lib", false),
 		},
 	})
 	f := newCaptureFixture(t, job)
@@ -623,9 +624,9 @@ func TestDeclaredCommandOutputCreatesDirectoryAfterDanglingLink(t *testing.T) {
 // restoring just this task's named subtree. The unrelated prior output remains
 // available to siblings, while writes cannot mutate the link target's bytes.
 func TestDeclaredRestoreDetachesPriorSessionCommandOutputLink(t *testing.T) {
-	job := declaredJob("build~transpile", "transpile", &extension.TaskDeclaration{
-		Outputs: map[string]extension.DeclaredOutput{
-			"lib": dirDeclaration(extension.OutputRootCommandOutput, "lib", false),
+	job := declaredJob("build~transpile", "transpile", &extensionmodel.TaskDeclaration{
+		Outputs: map[string]extensionmodel.DeclaredOutput{
+			"lib": dirDeclaration(extensionmodel.OutputRootCommandOutput, "lib", false),
 		},
 	})
 	f := newCaptureFixture(t, job)
@@ -669,9 +670,9 @@ func TestDeclaredRestoreDetachesPriorSessionCommandOutputLink(t *testing.T) {
 // The emptying then removes the copy and never reaches the link target.
 func TestDeclaredEmptyRestoreDetachesPriorSessionCommandOutputLink(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", "executed-directory-output-starts-empty", "a-restore-of-an-empty-command-output-record-empties-it")
-	job := declaredJob("build~transpile", "transpile", &extension.TaskDeclaration{
-		Outputs: map[string]extension.DeclaredOutput{
-			"lib": dirDeclaration(extension.OutputRootCommandOutput, "lib", true),
+	job := declaredJob("build~transpile", "transpile", &extensionmodel.TaskDeclaration{
+		Outputs: map[string]extensionmodel.DeclaredOutput{
+			"lib": dirDeclaration(extensionmodel.OutputRootCommandOutput, "lib", true),
 		},
 	})
 	f := newCaptureFixture(t, job)
@@ -728,10 +729,10 @@ func TestDeclaredEmptyRestoreDetachesPriorSessionCommandOutputLink(t *testing.T)
 // only, so "this entry has nothing for it" must never be read as "this file
 // should be gone": that would delete what something else wrote there.
 func TestDeclaredCaptureOptionalEmptyLeavesSiblingsAlone(t *testing.T) {
-	job := declaredJob("test~run", "run", &extension.TaskDeclaration{
-		Outputs: map[string]extension.DeclaredOutput{
-			"coverage": fileDeclaration(extension.OutputRootCommandOutput, "lcov.info", true),
-			"junit":    fileDeclaration(extension.OutputRootCommandOutput, "results.junit.xml", true),
+	job := declaredJob("test~run", "run", &extensionmodel.TaskDeclaration{
+		Outputs: map[string]extensionmodel.DeclaredOutput{
+			"coverage": fileDeclaration(extensionmodel.OutputRootCommandOutput, "lcov.info", true),
+			"junit":    fileDeclaration(extensionmodel.OutputRootCommandOutput, "results.junit.xml", true),
 		},
 	})
 	f := newCaptureFixture(t, job)
@@ -782,10 +783,10 @@ func TestDeclaredCaptureOptionalEmptyLeavesSiblingsAlone(t *testing.T) {
 // Go and TypeScript build-infra descriptions say so instead of promising that
 // the file is gone.
 func TestDeclaredCaptureEmptyProjectFileLeavesAnEarlierFileInPlace(t *testing.T) {
-	job := declaredJob("build~infra", "infra", &extension.TaskDeclaration{
-		Outputs: map[string]extension.DeclaredOutput{
-			"requirements":    fileDeclaration(extension.OutputRootProject, ".gen/requirements.json", false),
-			"runtimeDefaults": fileDeclaration(extension.OutputRootProject, ".gen/infra/runtime.json", true),
+	job := declaredJob("build~infra", "infra", &extensionmodel.TaskDeclaration{
+		Outputs: map[string]extensionmodel.DeclaredOutput{
+			"requirements":    fileDeclaration(extensionmodel.OutputRootProject, ".gen/requirements.json", false),
+			"runtimeDefaults": fileDeclaration(extensionmodel.OutputRootProject, ".gen/infra/runtime.json", true),
 		},
 	})
 	f := newCaptureFixture(t, job)
@@ -826,12 +827,12 @@ func TestDeclaredCaptureEmptyProjectFileLeavesAnEarlierFileInPlace(t *testing.T)
 // from the entry when the port reports nothing — and present when it does. The
 // positive control is what keeps this from passing for the wrong reason.
 func TestDeclaredCapturePortPathOutput(t *testing.T) {
-	newJob := func() *ScheduledJob {
-		return declaredJob("build~describe", "describe", &extension.TaskDeclaration{
-			Outputs: map[string]extension.DeclaredOutput{
-				"client": {Kind: extension.OutputKindDirectory, PathFrom: "clientOutput", OptionalEmpty: true},
+	newJob := func() *jobmodel.ScheduledJob {
+		return declaredJob("build~describe", "describe", &extensionmodel.TaskDeclaration{
+			Outputs: map[string]extensionmodel.DeclaredOutput{
+				"client": {Kind: extensionmodel.OutputKindDirectory, PathFrom: "clientOutput", OptionalEmpty: true},
 			},
-		}, extension.ResourceRef{ID: remotecache.ClientsResourceID, Scope: extension.ResourceScopeProject})
+		}, extensionmodel.ResourceRef{ID: remotecache.ClientsResourceID, Scope: extensionmodel.ResourceScopeProject})
 	}
 
 	t.Run("port reports a path", func(t *testing.T) {
@@ -870,10 +871,10 @@ func TestDeclaredCapturePortPathOutput(t *testing.T) {
 	// A bounded port that reports a path outside its bound wrote where the
 	// planner did not look, so the run caches nothing; one inside it caches.
 	t.Run("port reports a path outside its bound", func(t *testing.T) {
-		bounded := func() *ScheduledJob {
-			return declaredJob("build~merge", "merge", &extension.TaskDeclaration{
-				Outputs: map[string]extension.DeclaredOutput{
-					"merged": {Kind: extension.OutputKindFile, PathFrom: "mergedConfig", Within: ".gen/conf", OptionalEmpty: true},
+		bounded := func() *jobmodel.ScheduledJob {
+			return declaredJob("build~merge", "merge", &extensionmodel.TaskDeclaration{
+				Outputs: map[string]extensionmodel.DeclaredOutput{
+					"merged": {Kind: extensionmodel.OutputKindFile, PathFrom: "mergedConfig", Within: ".gen/conf", OptionalEmpty: true},
 				},
 			})
 		}
@@ -900,12 +901,12 @@ func TestDeclaredCapturePortPathOutput(t *testing.T) {
 // publishing an entry that restores less than the declaration promises. It must
 // also not write a blob at the raw key, which nothing reads.
 func TestDeclaredCaptureRefusesToPublishWithoutARequiredOutput(t *testing.T) {
-	job := declaredJob("build~generate", "generate", &extension.TaskDeclaration{
-		Outputs: map[string]extension.DeclaredOutput{
-			"gen":      dirDeclaration(extension.OutputRootProject, ".gen", false),
-			"optional": dirDeclaration(extension.OutputRootCommandOutput, "extras", true),
+	job := declaredJob("build~generate", "generate", &extensionmodel.TaskDeclaration{
+		Outputs: map[string]extensionmodel.DeclaredOutput{
+			"gen":      dirDeclaration(extensionmodel.OutputRootProject, ".gen", false),
+			"optional": dirDeclaration(extensionmodel.OutputRootCommandOutput, "extras", true),
 		},
-	}, extension.ResourceRef{ID: cachekey.GenResourceID, Scope: extension.ResourceScopeProject})
+	}, extensionmodel.ResourceRef{ID: cachekey.GenResourceID, Scope: extensionmodel.ResourceScopeProject})
 	f := newCaptureFixture(t, job)
 
 	// The optional output exists; the required one does not.
@@ -932,9 +933,9 @@ func TestDeclaredCaptureRefusesToPublishWithoutARequiredOutput(t *testing.T) {
 // bytes, and publishing those under this key would attribute a tree to an
 // execution that never made it.
 func TestDeclaredCaptureOfASkipNeverAdoptsAnEarlierRunsBytes(t *testing.T) {
-	job := declaredJob("build~transpile", "transpile", &extension.TaskDeclaration{
-		Outputs: map[string]extension.DeclaredOutput{
-			"lib": dirDeclaration(extension.OutputRootCommandOutput, "lib", true),
+	job := declaredJob("build~transpile", "transpile", &extensionmodel.TaskDeclaration{
+		Outputs: map[string]extensionmodel.DeclaredOutput{
+			"lib": dirDeclaration(extensionmodel.OutputRootCommandOutput, "lib", true),
 		},
 	})
 	f := newCaptureFixture(t, job)
@@ -943,7 +944,7 @@ func TestDeclaredCaptureOfASkipNeverAdoptsAnEarlierRunsBytes(t *testing.T) {
 	lib := filepath.Join(f.commandDir("build"), "lib")
 	writeFileAt(t, filepath.Join(lib, "index.js"), "from an earlier run\n")
 
-	skipped := &JobResult{Status: "skipped"}
+	skipped := &jobmodel.JobResult{Status: "skipped"}
 	if !f.sched.storeDeclaredCapture(job, skipped, captureHashA) {
 		t.Fatal("an all-optional declaration must still cache a deterministic skip")
 	}
@@ -986,43 +987,43 @@ func TestUsesDeclaredCaptureEligibility(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", "failure-replay-cache", "local-docker-candidate-is-task-owned-cache-eligible")
 	cases := []struct {
 		name string
-		job  *ScheduledJob
+		job  *jobmodel.ScheduledJob
 		want bool
 	}{
 		{name: "v2 task without a declaration", job: declaredJob("build~transpile", "transpile", nil), want: false},
-		{name: "empty declaration is a status-only contract", job: declaredJob("build~lint", "lint", &extension.TaskDeclaration{}), want: true},
-		{name: "declared command output", job: declaredJob("build~transpile", "transpile", &extension.TaskDeclaration{
-			Outputs: map[string]extension.DeclaredOutput{"lib": dirDeclaration(extension.OutputRootCommandOutput, "lib", true)},
+		{name: "empty declaration is a status-only contract", job: declaredJob("build~lint", "lint", &extensionmodel.TaskDeclaration{}), want: true},
+		{name: "declared command output", job: declaredJob("build~transpile", "transpile", &extensionmodel.TaskDeclaration{
+			Outputs: map[string]extensionmodel.DeclaredOutput{"lib": dirDeclaration(extensionmodel.OutputRootCommandOutput, "lib", true)},
 		}), want: true},
-		{name: "effects-only declaration is still explicit", job: declaredJob("deps-upgrade~exec", "exec", &extension.TaskDeclaration{
-			Effects: []string{extension.EffectNetwork},
+		{name: "effects-only declaration is still explicit", job: declaredJob("deps-upgrade~exec", "exec", &extensionmodel.TaskDeclaration{
+			Effects: []string{extensionmodel.EffectNetwork},
 		}), want: true},
-		{name: "package step with a status-only contract", job: declaredJob("package~verify", "verify", &extension.TaskDeclaration{}), want: true},
-		{name: "package candidate directory", job: declaredJob("package~docker", "docker", &extension.TaskDeclaration{
-			Outputs: map[string]extension.DeclaredOutput{"docker": dirDeclaration(extension.OutputRootCommandOutput, "docker", false)},
+		{name: "package step with a status-only contract", job: declaredJob("package~verify", "verify", &extensionmodel.TaskDeclaration{}), want: true},
+		{name: "package candidate directory", job: declaredJob("package~docker", "docker", &extensionmodel.TaskDeclaration{
+			Outputs: map[string]extensionmodel.DeclaredOutput{"docker": dirDeclaration(extensionmodel.OutputRootCommandOutput, "docker", false)},
 		}), want: true},
-		{name: "package step owning a directory and a file", job: declaredJob("package~owned", "owned", &extension.TaskDeclaration{
-			Outputs: map[string]extension.DeclaredOutput{
-				"owned":    dirDeclaration(extension.OutputRootCommandOutput, "owned", true),
-				"manifest": fileDeclaration(extension.OutputRootCommandOutput, "manifest.json", true),
+		{name: "package step owning a directory and a file", job: declaredJob("package~owned", "owned", &extensionmodel.TaskDeclaration{
+			Outputs: map[string]extensionmodel.DeclaredOutput{
+				"owned":    dirDeclaration(extensionmodel.OutputRootCommandOutput, "owned", true),
+				"manifest": fileDeclaration(extensionmodel.OutputRootCommandOutput, "manifest.json", true),
 			},
 		}), want: true},
-		{name: "source rewriter uses a clean-only status entry", job: declaredJob("lint~fix", "fix", &extension.TaskDeclaration{MutatesSources: true}), want: true},
+		{name: "source rewriter uses a clean-only status entry", job: declaredJob("lint~fix", "fix", &extensionmodel.TaskDeclaration{MutatesSources: true}), want: true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := usesDeclaredCapture(tc.job); got != tc.want {
+			if got := jobmodel.UsesDeclaredCapture(tc.job); got != tc.want {
 				t.Errorf("usesDeclaredCapture = %v, want %v", got, tc.want)
 			}
 		})
 	}
 }
 func TestDeclaredCaptureStoresStatusOnlyForNoOutputTasks(t *testing.T) {
-	job := declaredJob("lint~staticcheck", "staticcheck", &extension.TaskDeclaration{})
-	job.JobDef.TaskCachePolicy = &extension.TaskCachePolicy{NoOutput: true}
+	job := declaredJob("lint~staticcheck", "staticcheck", &extensionmodel.TaskDeclaration{})
+	job.JobDef.TaskCachePolicy = &extensionmodel.TaskCachePolicy{NoOutput: true}
 	f := newCaptureFixture(t, job)
 
-	if !usesDeclaredCapture(job) {
+	if !jobmodel.UsesDeclaredCapture(job) {
 		t.Fatal("a noOutput task with an empty declaration must take the declared path")
 	}
 	if !f.sched.storeDeclaredCapture(job, capturedResult(nil), captureHashA) {
@@ -1047,20 +1048,20 @@ func TestDeclaredCaptureStoresStatusOnlyForNoOutputTasks(t *testing.T) {
 // altogether and every packaging task executed on every run.
 func TestPackageDeclaredCaptureRoundTrip(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", "failure-replay-cache", "a-restored-package-output-carries-the-channel-it-recorded")
-	declaration := &extension.TaskDeclaration{
-		Outputs: map[string]extension.DeclaredOutput{
-			"owned": dirDeclaration(extension.OutputRootCommandOutput, "owned", true),
+	declaration := &extensionmodel.TaskDeclaration{
+		Outputs: map[string]extensionmodel.DeclaredOutput{
+			"owned": dirDeclaration(extensionmodel.OutputRootCommandOutput, "owned", true),
 		},
 	}
 	job := declaredJob("package~owned", "owned", declaration)
 	f := newCaptureFixture(t, job)
 
-	if !usesDeclaredCapture(job) || !cachekey.IsCacheEnabled(job, cachekey.CacheBypass{}) {
+	if !jobmodel.UsesDeclaredCapture(job) || !cachekey.IsCacheEnabled(job, cachekey.CacheBypass{}) {
 		t.Fatal("a package step whose declaration covers what it writes must use task-owned caching")
 	}
 	// The same declaration under another command is eligible too: eligibility is
 	// the declaration, not the command it runs in.
-	if built := declaredJob("build~owned", "owned", declaration); !usesDeclaredCapture(built) {
+	if built := declaredJob("build~owned", "owned", declaration); !jobmodel.UsesDeclaredCapture(built) {
 		t.Fatal("the same declaration outside package lost task-owned caching")
 	}
 
@@ -1108,8 +1109,8 @@ func TestPackageDeclaredCaptureRoundTrip(t *testing.T) {
 
 func TestRestoredDockerCandidateFeedsSelectedPublishAlongsideSiblingMetadata(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", "failure-replay-cache", "restored-docker-candidate-feeds-selected-publish")
-	job := declaredJob("package~docker", "docker", &extension.TaskDeclaration{Outputs: map[string]extension.DeclaredOutput{
-		"docker": dirDeclaration(extension.OutputRootCommandOutput, "docker", false),
+	job := declaredJob("package~docker", "docker", &extensionmodel.TaskDeclaration{Outputs: map[string]extensionmodel.DeclaredOutput{
+		"docker": dirDeclaration(extensionmodel.OutputRootCommandOutput, "docker", false),
 	}})
 	f := newCaptureFixture(t, job)
 	dockerDir := filepath.Join(f.commandDir("package"), "docker")
@@ -1145,10 +1146,10 @@ func TestRestoredDockerCandidateFeedsSelectedPublishAlongsideSiblingMetadata(t *
 // warm-lint fast path: once a formatter proves the keyed tree needs no edits,
 // another run can reuse that verdict without replaying source bytes.
 func TestCleanSourceRewriterPublishesReusableStatusEntry(t *testing.T) {
-	sources := extension.ResourceRef{ID: extension.ResourceIDSources, Scope: extension.ResourceScopeProject}
-	job := declaredJob("lint~fix", "fix", &extension.TaskDeclaration{MutatesSources: true}, sources)
+	sources := extensionmodel.ResourceRef{ID: extensionmodel.ResourceIDSources, Scope: extensionmodel.ResourceScopeProject}
+	job := declaredJob("lint~fix", "fix", &extensionmodel.TaskDeclaration{MutatesSources: true}, sources)
 	job.JobDef.FilePatterns = []string{"index.ts"}
-	job.JobDef.TaskCachePolicy = &extension.TaskCachePolicy{NoOutput: true}
+	job.JobDef.TaskCachePolicy = &extensionmodel.TaskCachePolicy{NoOutput: true}
 	job.DependsOn = []string{"/workspace-install"}
 	f := newCaptureFixture(t, job)
 
@@ -1185,10 +1186,10 @@ func TestCleanSourceRewriterPublishesReusableStatusEntry(t *testing.T) {
 // A successful fixer whose keyed inputs changed still publishes a marker so a
 // coalesced waiter wakes promptly, but no worktree may consume it as green.
 func TestMutatingSourceRewriterEntryIsNeverReused(t *testing.T) {
-	sources := extension.ResourceRef{ID: extension.ResourceIDSources, Scope: extension.ResourceScopeProject}
-	job := declaredJob("lint~fix", "fix", &extension.TaskDeclaration{MutatesSources: true}, sources)
+	sources := extensionmodel.ResourceRef{ID: extensionmodel.ResourceIDSources, Scope: extensionmodel.ResourceScopeProject}
+	job := declaredJob("lint~fix", "fix", &extensionmodel.TaskDeclaration{MutatesSources: true}, sources)
 	job.JobDef.FilePatterns = []string{"index.ts"}
-	job.JobDef.TaskCachePolicy = &extension.TaskCachePolicy{NoOutput: true}
+	job.JobDef.TaskCachePolicy = &extensionmodel.TaskCachePolicy{NoOutput: true}
 	f := newCaptureFixture(t, job)
 
 	sourcePath := filepath.Join(f.ws.Root, captureTestProject, "index.ts")
@@ -1229,9 +1230,9 @@ func TestMutatingSourceRewriterEntryIsNeverReused(t *testing.T) {
 // forever: the first green would be served to every later run and the fixer
 // would stop running against any tree state. The detector fails closed instead.
 func TestPatternlessSourceRewriterIsNeverProvenClean(t *testing.T) {
-	sources := extension.ResourceRef{ID: extension.ResourceIDSources, Scope: extension.ResourceScopeProject}
-	job := declaredJob("lint~fix", "fix", &extension.TaskDeclaration{MutatesSources: true}, sources)
-	job.JobDef.TaskCachePolicy = &extension.TaskCachePolicy{NoOutput: true}
+	sources := extensionmodel.ResourceRef{ID: extensionmodel.ResourceIDSources, Scope: extensionmodel.ResourceScopeProject}
+	job := declaredJob("lint~fix", "fix", &extensionmodel.TaskDeclaration{MutatesSources: true}, sources)
+	job.JobDef.TaskCachePolicy = &extensionmodel.TaskCachePolicy{NoOutput: true}
 	f := newCaptureFixture(t, job)
 
 	writeFileAt(t, filepath.Join(f.ws.Root, captureTestProject, "index.ts"), "const dirty=true\n")
@@ -1262,12 +1263,12 @@ func TestPatternlessSourceRewriterIsNeverProvenClean(t *testing.T) {
 // a shared root file that rewrites it would otherwise compare only its project
 // tree, find it unchanged, and publish the pre-fix workspace key as clean.
 func TestSourceRewriterDetectsWorkspaceKeyedRewrite(t *testing.T) {
-	sources := extension.ResourceRef{ID: extension.ResourceIDSources, Scope: extension.ResourceScopeProject}
-	job := declaredJob("lint~fix", "fix", &extension.TaskDeclaration{MutatesSources: true}, sources)
+	sources := extensionmodel.ResourceRef{ID: extensionmodel.ResourceIDSources, Scope: extensionmodel.ResourceScopeProject}
+	job := declaredJob("lint~fix", "fix", &extensionmodel.TaskDeclaration{MutatesSources: true}, sources)
 	job.JobDef.FilePatterns = []string{"index.ts"}
-	job.JobDef.TaskCachePolicy = &extension.TaskCachePolicy{
+	job.JobDef.TaskCachePolicy = &extensionmodel.TaskCachePolicy{
 		NoOutput: true,
-		Key:      &extension.TaskCacheKey{WorkspaceFiles: []string{"biome.json"}},
+		Key:      &extensionmodel.TaskCacheKey{WorkspaceFiles: []string{"biome.json"}},
 	}
 	f := newCaptureFixture(t, job)
 
@@ -1302,9 +1303,9 @@ func TestSourceRewriterDetectsWorkspaceKeyedRewrite(t *testing.T) {
 // scheduler computing its key from pre-fix bytes — a cache key that no longer
 // describes the worktree.
 func TestSourceRewritersStillInvalidateMemoizedInputDigests(t *testing.T) {
-	sources := extension.ResourceRef{ID: extension.ResourceIDSources, Scope: extension.ResourceScopeProject}
-	fixer := declaredJob("lint~fix", "fix", &extension.TaskDeclaration{MutatesSources: true}, sources)
-	fixer.JobDef.TaskCachePolicy = &extension.TaskCachePolicy{NoOutput: true}
+	sources := extensionmodel.ResourceRef{ID: extensionmodel.ResourceIDSources, Scope: extensionmodel.ResourceScopeProject}
+	fixer := declaredJob("lint~fix", "fix", &extensionmodel.TaskDeclaration{MutatesSources: true}, sources)
+	fixer.JobDef.TaskCachePolicy = &extensionmodel.TaskCachePolicy{NoOutput: true}
 
 	// A downstream consumer of the same project's sources: its key is what must
 	// move once the fixer rewrote them.

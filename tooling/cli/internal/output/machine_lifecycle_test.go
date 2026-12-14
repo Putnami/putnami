@@ -10,11 +10,11 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 	"go.putnami.dev/tooling/cli/internal/workspace_state"
 )
 
@@ -32,15 +32,15 @@ func TestMachineStreamCarriesTheLifecycleOfEveryTask(t *testing.T) {
 	}
 	renderer := WithSessionRecording(newMachineDocumentRenderer(&live, "lint", true), session, false)
 
-	planned := make([]*scheduler.ScheduledJob, tasks)
+	planned := make([]*jobmodel.ScheduledJob, tasks)
 	for i := range planned {
-		planned[i] = &scheduler.ScheduledJob{
-			Project:   &workspace.Project{ID: fmt.Sprintf("/p%03d", i), Name: fmt.Sprintf("p%03d", i), Path: fmt.Sprintf("p%03d", i)},
-			Extension: &extension.ExtensionDescription{Name: "test-ext", Path: "/ext"},
-			JobDef:    &extension.JobDefinition{Name: "lint", ExtensionName: "test-ext"},
+		planned[i] = &jobmodel.ScheduledJob{
+			Project:   &workspacemodel.Project{ID: fmt.Sprintf("/p%03d", i), Name: fmt.Sprintf("p%03d", i), Path: fmt.Sprintf("p%03d", i)},
+			Extension: &extensionmodel.ExtensionDescription{Name: "test-ext", Path: "/ext"},
+			JobDef:    &extensionmodel.JobDefinition{Name: "lint", ExtensionName: "test-ext"},
 		}
 	}
-	results := make(map[string]*scheduler.JobResult, tasks)
+	results := make(map[string]*jobmodel.JobResult, tasks)
 	renderer.Start(planned)
 	for i, job := range planned {
 		renderer.JobStart(job)
@@ -49,14 +49,14 @@ func TestMachineStreamCarriesTheLifecycleOfEveryTask(t *testing.T) {
 			event.Version = 2
 			renderer.JobEvent(job, event)
 		}
-		result := &scheduler.JobResult{Status: string(scheduler.TaskStatusSuccess), Duration: time.Millisecond}
+		result := &jobmodel.JobResult{Status: string(jobmodel.TaskStatusSuccess), Duration: time.Millisecond}
 		if i == tasks-1 {
-			result = &scheduler.JobResult{Status: string(scheduler.TaskStatusFailed), Error: &scheduler.JobError{Message: "lint failed"}}
+			result = &jobmodel.JobResult{Status: string(jobmodel.TaskStatusFailed), Error: &jobmodel.JobError{Message: "lint failed"}}
 		}
 		results[job.Key()] = result
 		renderer.JobComplete(job, result)
 	}
-	renderer.Finish(results, scheduler.SessionOutcome{})
+	renderer.Finish(results, jobmodel.SessionOutcome{})
 	session.Close()
 
 	starts, ends := 0, 0

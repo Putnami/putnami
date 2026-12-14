@@ -5,12 +5,12 @@ import (
 	"sort"
 	"strings"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/sdk/extension/envkeys"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/iox"
-	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
 	"go.putnami.dev/tooling/cli/internal/runcredential"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // serveWorkloadSteps returns, by job key, the plan's serve-workload steps:
@@ -28,7 +28,7 @@ import (
 //
 // A finite step of a serve pipeline (config merge, generate, describe) is
 // therefore never one. Nil when the plan holds none.
-func serveWorkloadSteps(planned []*scheduler.ScheduledJob, selected []*workspace.Project) map[string]bool {
+func serveWorkloadSteps(planned []*jobmodel.ScheduledJob, selected []*workspacemodel.Project) map[string]bool {
 	selectedIDs := make(map[string]bool, len(selected))
 	for _, project := range selected {
 		if project != nil {
@@ -47,7 +47,7 @@ func serveWorkloadSteps(planned []*scheduler.ScheduledJob, selected []*workspace
 	for _, job := range planned {
 		if job == nil || job.Project == nil || job.JobDef == nil ||
 			!selectedIDs[job.Project.ID] ||
-			job.JobDef.Traits.Workload != extension.WorkloadServe ||
+			job.JobDef.Traits.Workload != extensionmodel.WorkloadServe ||
 			job.JobDef.Cache ||
 			predecessors[job.Key()] {
 			continue
@@ -72,7 +72,7 @@ func serveWorkloadSteps(planned []*scheduler.ScheduledJob, selected []*workspace
 //     therefore silently replace, the supervisor's value.
 //
 // The refusal names the project, the task and the variable, never a value.
-func refuseInvalidServeEnv(req *Request, planned []*scheduler.ScheduledJob, steps map[string]bool, stderr io.Writer) bool {
+func refuseInvalidServeEnv(req *Request, planned []*jobmodel.ScheduledJob, steps map[string]bool, stderr io.Writer) bool {
 	if req.Global.ServeEnv == "" && len(req.ServeProcessEnv) == 0 {
 		return false
 	}

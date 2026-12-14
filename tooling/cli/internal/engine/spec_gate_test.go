@@ -8,19 +8,19 @@ import (
 
 	"go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extensionproto "go.putnami.dev/protocol/extension"
 	features "go.putnami.dev/protocol/features"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/specgate"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // specGateFixture builds the on-disk shape a completed session leaves behind:
 // one spec-owning project whose criteria command emitted a criteria
 // projection and whose verification command emitted an observation report.
 type specGateFixture struct {
-	ws      *workspace.Workspace
+	ws      *workspacemodel.Workspace
 	planned []*jobs.ScheduledJob
 	results map[string]*jobs.JobResult
 }
@@ -28,9 +28,9 @@ type specGateFixture struct {
 func newSpecGateFixture(t *testing.T, observationStatus string) *specGateFixture {
 	t.Helper()
 	root := t.TempDir()
-	project := &workspace.Project{ID: "/billing", Name: "@acme/billing", Path: "billing",
+	project := &workspacemodel.Project{ID: "/billing", Name: "@acme/billing", Path: "billing",
 		Config: &wsproto.ProjectConfig{}}
-	ws := workspace.NewWorkspace(root, &wsproto.Config{Name: "gate"}, []*workspace.Project{project})
+	ws := workspacemodel.NewWorkspace(root, &wsproto.Config{Name: "gate"}, []*workspacemodel.Project{project})
 
 	writeSpecGateFile(t, filepath.Join(root, "billing", "invoice_test.go"), "package billing\n")
 	writeSpecGateFile(t, filepath.Join(root, ".putnami", "out", "billing", "~validate", "spec-criteria.json"), `{
@@ -295,7 +295,7 @@ func TestSpecGateFinalizer_TruncatedSessionsWarnAboutNothing(t *testing.T) {
 // shape of a run whose evidence scope holds no project it did not already plan.
 type exhaustedRecovery struct{}
 
-func (exhaustedRecovery) RecoverReports([]*workspace.Project) specgate.Recovery {
+func (exhaustedRecovery) RecoverReports([]*workspacemodel.Project) specgate.Recovery {
 	return specgate.Recovery{}
 }
 
@@ -349,17 +349,17 @@ func TestProjectionProducerPlanAnswersFromTheWholeExtensionSet(t *testing.T) {
 	writeSpecGateFile(t, filepath.Join(root, "billing", "specs", "invoicing.json"), "{}")
 	writeSpecGateFile(t, filepath.Join(root, "ledger", "ledger.go"), "package ledger\n")
 	writeSpecGateFile(t, filepath.Join(root, "audit", "specs", "audit.json"), "{}")
-	billing := &workspace.Project{ID: "/billing", Name: "billing", Path: "billing",
+	billing := &workspacemodel.Project{ID: "/billing", Name: "billing", Path: "billing",
 		Extensions: []string{"@acme/sdd"}, Config: &wsproto.ProjectConfig{}}
-	ledger := &workspace.Project{ID: "/ledger", Name: "ledger", Path: "ledger",
+	ledger := &workspacemodel.Project{ID: "/ledger", Name: "ledger", Path: "ledger",
 		Extensions: []string{"@acme/sdd"}, Config: &wsproto.ProjectConfig{}}
-	audit := &workspace.Project{ID: "/audit", Name: "audit", Path: "audit",
+	audit := &workspacemodel.Project{ID: "/audit", Name: "audit", Path: "audit",
 		Extensions: []string{"@acme/sdd"}, Config: &wsproto.ProjectConfig{}}
-	ws := workspace.NewWorkspace(root, &wsproto.Config{Name: "gate"}, []*workspace.Project{billing, ledger, audit})
+	ws := workspacemodel.NewWorkspace(root, &wsproto.Config{Name: "gate"}, []*workspacemodel.Project{billing, ledger, audit})
 	req := &Request{Commands: []string{"test"}, Config: &wsproto.Config{Disable: &wsproto.DisableConfig{
 		Jobs: []string{"validate"}, Extensions: []string{"@acme/sdd"},
 	}}}
-	plan := &projectionProducerPlan{req: req, ws: ws, projects: []*workspace.Project{billing, ledger},
+	plan := &projectionProducerPlan{req: req, ws: ws, projects: []*workspacemodel.Project{billing, ledger},
 		extensions: []*extension.ExtensionDescription{projectionProducerExtension()}}
 
 	applicable, err := plan.ApplicableProjects()
@@ -508,18 +508,18 @@ func TestProjectionProducerPlanFollowsTheDeclaringCommand(t *testing.T) {
 	root := t.TempDir()
 	writeSpecGateFile(t, filepath.Join(root, "billing", "specs", "invoicing.json"), "{}")
 	writeSpecGateFile(t, filepath.Join(root, "ledger", "ledger.go"), "package ledger\n")
-	billing := &workspace.Project{ID: "/billing", Name: "billing", Path: "billing",
+	billing := &workspacemodel.Project{ID: "/billing", Name: "billing", Path: "billing",
 		Extensions: []string{"@acme/sdd"}, Config: &wsproto.ProjectConfig{}}
-	ledger := &workspace.Project{ID: "/ledger", Name: "ledger", Path: "ledger",
+	ledger := &workspacemodel.Project{ID: "/ledger", Name: "ledger", Path: "ledger",
 		Extensions: []string{"@acme/sdd"}, Config: &wsproto.ProjectConfig{}}
-	ws := workspace.NewWorkspace(root, &wsproto.Config{Name: "gate"}, []*workspace.Project{billing, ledger})
+	ws := workspacemodel.NewWorkspace(root, &wsproto.Config{Name: "gate"}, []*workspacemodel.Project{billing, ledger})
 
 	sdd := projectionProducerExtension()
 	criteria := sdd.Jobs["validate"]
 	criteria.Name = "criteria"
 	sdd.Jobs = map[string]*extension.JobDefinition{"criteria": criteria}
 	plan := &projectionProducerPlan{req: &Request{Commands: []string{"criteria"}}, ws: ws,
-		projects:   []*workspace.Project{billing, ledger},
+		projects:   []*workspacemodel.Project{billing, ledger},
 		extensions: []*extension.ExtensionDescription{sdd}}
 
 	billing.Config.Disable = &wsproto.ProjectDisableConfig{Jobs: []string{"validate"}}

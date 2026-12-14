@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"path/filepath"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/jsonutil"
 )
@@ -26,7 +27,7 @@ import (
 //
 // Key order is preserved and unrelated members are left byte-identical
 // (jsonutil), so a `projects tag` never reformats a file the user maintains.
-func UpdateProjectConfigField(wsRoot string, proj *Project, field string, value any) error {
+func UpdateProjectConfigField(wsRoot string, proj *workspacemodel.Project, field string, value any) error {
 	if proj == nil {
 		return fmt.Errorf("no project to update")
 	}

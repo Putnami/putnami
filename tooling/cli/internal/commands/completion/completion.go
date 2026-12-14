@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/commandmeta"
 	"go.putnami.dev/tooling/cli/internal/commands/shared"
@@ -59,7 +60,7 @@ type completionContext struct {
 // commands they declare, and whether an extension did not load. An extension
 // that did not load could provide any flag, so completion then hides no flag
 // for a missing provider, as help does.
-func discoverCompletionExtensions(wsRoot string, cfg *wsproto.Config, projectPaths []string) ([]*extension.ExtensionDescription, map[string]bool, bool) {
+func discoverCompletionExtensions(wsRoot string, cfg *wsproto.Config, projectPaths []string) ([]*extensionmodel.ExtensionDescription, map[string]bool, bool) {
 	declared := map[string]bool{}
 	result, err := extension.DiscoverExtensionsDetailed(wsRoot, cfg, projectPaths)
 	if err != nil {
@@ -101,7 +102,7 @@ func gatherCompletionContext(wsRoot string, cfg *wsproto.Config, warnings *works
 
 	// Add the job commands and aliases, which only the loaded extensions
 	// declare: the core declares none.
-	var vocabulary extension.Vocabulary
+	var vocabulary extensionmodel.Vocabulary
 	var workspaceAliases map[string]string
 	declaresCommands := false
 	declared := map[string]bool{}
@@ -157,13 +158,13 @@ func gatherCompletionContext(wsRoot string, cfg *wsproto.Config, warnings *works
 			}
 		}
 
-		var extensions []*extension.ExtensionDescription
+		var extensions []*extensionmodel.ExtensionDescription
 		extensions, declared, declaresAll = discoverCompletionExtensions(wsRoot, cfg, projectPaths)
 		// The loaded vocabulary describes its verbs ahead of the commands that
 		// serve them. The CLI's own alias tables reserve the same names: a
 		// vocabulary alias never takes a catalog command, and a workspace alias
 		// of the same name hides it.
-		vocabulary = extension.MergeVocabulary(extensions, func(name string) bool {
+		vocabulary = extensionmodel.MergeVocabulary(extensions, func(name string) bool {
 			return commandmeta.ReservesVocabularyAlias(name, workspaceAliases)
 		})
 		for _, verb := range vocabulary.Verbs {
@@ -189,13 +190,13 @@ func gatherCompletionContext(wsRoot string, cfg *wsproto.Config, warnings *works
 				addCompletionCommand(&ctx, name, description)
 			}
 		}
-		jobMap := extension.BuildJobMap(extensions)
+		jobMap := extensionmodel.BuildJobMap(extensions)
 		for name, jobs := range jobMap {
 			publicJobs := publicCompletionJobs(jobs)
 			if len(publicJobs) == 0 {
 				continue
 			}
-			if flags := extension.CollectCommandFlags(publicJobs); len(flags) > 0 {
+			if flags := extensionmodel.CollectCommandFlags(publicJobs); len(flags) > 0 {
 				ctx.structuredFlags[name] = mergeStructuredCompletionFlags(
 					ctx.structuredFlags[name],
 					manifestFlagsToStructured(flags),
@@ -281,11 +282,11 @@ func addCatalogCompletions(ctx *completionContext) {
 	}
 }
 
-func publicCompletionJobs(jobs []*extension.JobDefinition) []*extension.JobDefinition {
+func publicCompletionJobs(jobs []*extensionmodel.JobDefinition) []*extensionmodel.JobDefinition {
 	if len(jobs) == 0 {
 		return nil
 	}
-	publicJobs := make([]*extension.JobDefinition, 0, len(jobs))
+	publicJobs := make([]*extensionmodel.JobDefinition, 0, len(jobs))
 	for _, job := range jobs {
 		if job == nil || job.Visibility == "internal" {
 			continue
@@ -311,7 +312,7 @@ func addCompletionCommand(ctx *completionContext, name, description string) {
 // addCommandAliasCompletions offers every alias: those of the loaded
 // vocabulary, then the workspace's that name no catalog command, in name
 // order. The core declares no alias.
-func addCommandAliasCompletions(ctx *completionContext, vocabulary []extension.VerbAlias, workspace map[string]string) {
+func addCommandAliasCompletions(ctx *completionContext, vocabulary []extensionmodel.VerbAlias, workspace map[string]string) {
 	aliases := make([]commandmeta.Alias, 0, len(vocabulary)+len(workspace))
 	for _, alias := range vocabulary {
 		aliases = append(aliases, commandmeta.Alias{Name: alias.Name, Command: alias.Verb})
@@ -360,8 +361,8 @@ func coreRootOf(command string, workspace map[string]string, roots []commandmeta
 // declaresReachableGroup reports whether a loaded extension declares a command
 // group that dispatch reaches. A group named like a core structured root is
 // unreachable, because the core answers that name first.
-func declaresReachableGroup(extensions []*extension.ExtensionDescription) bool {
-	return slices.ContainsFunc(extensions, func(ext *extension.ExtensionDescription) bool {
+func declaresReachableGroup(extensions []*extensionmodel.ExtensionDescription) bool {
+	return slices.ContainsFunc(extensions, func(ext *extensionmodel.ExtensionDescription) bool {
 		for name := range ext.CommandGroups {
 			if !commandmeta.IsStructuredRoot(name) {
 				return true
@@ -371,7 +372,7 @@ func declaresReachableGroup(extensions []*extension.ExtensionDescription) bool {
 	})
 }
 
-func addExtensionCommandGroupCompletions(ctx *completionContext, extensions []*extension.ExtensionDescription) {
+func addExtensionCommandGroupCompletions(ctx *completionContext, extensions []*extensionmodel.ExtensionDescription) {
 	for _, ext := range extensions {
 		for groupName, group := range ext.CommandGroups {
 			ctx.structured = shared.AppendUnique(ctx.structured, groupName)
@@ -393,7 +394,7 @@ func addExtensionCommandGroupCompletions(ctx *completionContext, extensions []*e
 // completes the project IDs when the first positional is named project: an ID
 // starts with a slash, so it never names a subcommand. The group word offers
 // the default's flags, as `putnami <group> --flag` runs the default.
-func addPositionalDefaultCompletions(ctx *completionContext, extensions []*extension.ExtensionDescription) {
+func addPositionalDefaultCompletions(ctx *completionContext, extensions []*extensionmodel.ExtensionDescription) {
 	for group := range extension.CommandGroupNames(extensions) {
 		def := extension.GroupPositionalDefault(extensions, group)
 		if def == nil {
@@ -416,11 +417,11 @@ func (c completionContext) projectPositionalGroups() []string {
 
 func addExtensionSubcommandCompletions(
 	ctx *completionContext,
-	ext *extension.ExtensionDescription,
+	ext *extensionmodel.ExtensionDescription,
 	parentPath string,
-	subcommands map[string]extension.SubcommandDefinition,
+	subcommands map[string]extensionmodel.SubcommandDefinition,
 	inheritedCommand string,
-	inheritedFlags map[string]extension.FlagDefinition,
+	inheritedFlags map[string]extensionmodel.FlagDefinition,
 ) {
 	for name, sub := range subcommands {
 		childPath := parentPath + " " + name
@@ -447,7 +448,7 @@ func addExtensionSubcommandCompletions(
 	}
 }
 
-func commandFlags(ext *extension.ExtensionDescription, commandName string) map[string]extension.FlagDefinition {
+func commandFlags(ext *extensionmodel.ExtensionDescription, commandName string) map[string]extensionmodel.FlagDefinition {
 	if ext == nil || commandName == "" {
 		return nil
 	}
@@ -459,13 +460,13 @@ func commandFlags(ext *extension.ExtensionDescription, commandName string) map[s
 }
 
 func mergeManifestFlags(
-	first map[string]extension.FlagDefinition,
-	second map[string]extension.FlagDefinition,
-) map[string]extension.FlagDefinition {
+	first map[string]extensionmodel.FlagDefinition,
+	second map[string]extensionmodel.FlagDefinition,
+) map[string]extensionmodel.FlagDefinition {
 	if len(first) == 0 && len(second) == 0 {
 		return nil
 	}
-	merged := make(map[string]extension.FlagDefinition, len(first)+len(second))
+	merged := make(map[string]extensionmodel.FlagDefinition, len(first)+len(second))
 	for name, flag := range first {
 		merged[name] = flag
 	}
@@ -475,7 +476,7 @@ func mergeManifestFlags(
 	return merged
 }
 
-func manifestFlagsToStructured(flags map[string]extension.FlagDefinition) []StructuredFlagInfo {
+func manifestFlagsToStructured(flags map[string]extensionmodel.FlagDefinition) []StructuredFlagInfo {
 	if len(flags) == 0 {
 		return nil
 	}
@@ -678,7 +679,7 @@ func (c completionContext) copyFlagValues(from, to string) {
 
 // addManifestFlagValues records the choices an extension lists for the flags
 // of the command path.
-func (c completionContext) addManifestFlagValues(path string, flags map[string]extension.FlagDefinition) {
+func (c completionContext) addManifestFlagValues(path string, flags map[string]extensionmodel.FlagDefinition) {
 	for name, flag := range flags {
 		for _, choice := range flag.Choices {
 			key := path + " --" + name

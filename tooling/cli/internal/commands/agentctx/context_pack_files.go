@@ -14,11 +14,11 @@ import (
 	"strconv"
 	"strings"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	archproto "go.putnami.dev/protocol/architecture"
 	protocolcli "go.putnami.dev/protocol/cli"
 	featureproto "go.putnami.dev/protocol/features"
 	"go.putnami.dev/tooling/cli/internal/iox"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // The checks that apply to the files a change touches.
@@ -166,13 +166,13 @@ var dependencyDeclarations = map[string]bool{
 
 // contextFileChecks reads the checks that apply to files, workspace-relative
 // slash paths. A registry, manifest or test that cannot be read adds nothing.
-func contextFileChecks(ws *workspace.Workspace, files []string) FileChecks {
+func contextFileChecks(ws *workspacemodel.Workspace, files []string) FileChecks {
 	files = normalizeCheckFiles(ws.Root, files)
 	result := FileChecks{Files: files, Decisions: []fileDecision{}, Requirements: []fileRequirement{}, Boundaries: []fileBoundary{}}
 	if len(files) == 0 {
 		return result
 	}
-	owners := make(map[string]*workspace.Project, len(files))
+	owners := make(map[string]*workspacemodel.Project, len(files))
 	for _, file := range files {
 		if project := nearestProject(ws, file); project != nil {
 			owners[file] = project
@@ -264,8 +264,8 @@ func normalizeCheckFiles(root string, files []string) []string {
 
 // nearestProject is the project whose directory is the nearest one holding
 // file, or nil.
-func nearestProject(ws *workspace.Workspace, file string) *workspace.Project {
-	var best *workspace.Project
+func nearestProject(ws *workspacemodel.Workspace, file string) *workspacemodel.Project {
+	var best *workspacemodel.Project
 	bestLen := -1
 	for _, project := range ws.Projects {
 		if project == nil {
@@ -288,7 +288,7 @@ func nearestProject(ws *workspace.Workspace, file string) *workspace.Project {
 // fileDecisions lists the decisions of the root registry and of each project
 // registry whose check globs match a file under the registry's directory,
 // sorted by registry and id.
-func fileDecisions(ws *workspace.Workspace, files []string) []fileDecision {
+func fileDecisions(ws *workspacemodel.Workspace, files []string) []fileDecision {
 	scopes := []string{""}
 	for _, project := range ws.Projects {
 		if project == nil {
@@ -357,9 +357,9 @@ type requirementRef struct {
 // whose name starts with the touched file's stem. Budgets come first, then
 // the requirements a test named after the file proves, each group sorted by
 // feature and id.
-func fileRequirements(ws *workspace.Workspace, files []string, owners map[string]*workspace.Project, unread *int) []fileRequirement {
+func fileRequirements(ws *workspacemodel.Workspace, files []string, owners map[string]*workspacemodel.Project, unread *int) []fileRequirement {
 	byProject := map[string][]string{}
-	projects := map[string]*workspace.Project{}
+	projects := map[string]*workspacemodel.Project{}
 	for _, file := range files {
 		if project := owners[file]; project != nil {
 			byProject[project.ID] = append(byProject[project.ID], file)
@@ -703,7 +703,7 @@ func stringLiterals(line string) []string {
 
 // fileBoundaries lists the domain of each touched dependency declaration's
 // project, with the domains its imports name.
-func fileBoundaries(ws *workspace.Workspace, files []string, owners map[string]*workspace.Project) []fileBoundary {
+func fileBoundaries(ws *workspacemodel.Workspace, files []string, owners map[string]*workspacemodel.Project) []fileBoundary {
 	var manifests map[string]architectureSource
 	byDomain := map[string]*fileBoundary{}
 	for _, file := range files {
@@ -751,7 +751,7 @@ type architectureSource struct {
 // lists it. It finds the manifests as architecture validation does: every
 // putnami.architecture.json of the workspace, outside the directories
 // archproto.SkipDiscoveryDirectory names, symlinks excluded.
-func architectureManifests(ws *workspace.Workspace) map[string]architectureSource {
+func architectureManifests(ws *workspacemodel.Workspace) map[string]architectureSource {
 	var paths []string
 	_ = filepath.WalkDir(ws.Root, func(current string, entry fs.DirEntry, err error) error {
 		if err != nil {

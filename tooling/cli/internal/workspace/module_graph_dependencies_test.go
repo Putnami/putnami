@@ -6,6 +6,7 @@ import (
 	"slices"
 	"testing"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	wsproto "go.putnami.dev/protocol/workspace"
 )
 
@@ -25,11 +26,11 @@ func TestModuleGraphDependenciesKeepEveryOtherBacking(t *testing.T) {
 		}
 		return sources
 	}
-	core := &Project{ID: "/libs/core", Name: "acme/core", Path: "libs/core"}
-	client := &Project{ID: "/libs/client", Name: "acme/client", Path: "libs/client"}
-	catalog := &Project{ID: "/services/catalog", Name: "acme/catalog", Path: "services/catalog",
+	core := &workspacemodel.Project{ID: "/libs/core", Name: "acme/core", Path: "libs/core"}
+	client := &workspacemodel.Project{ID: "/libs/client", Name: "acme/client", Path: "libs/client"}
+	catalog := &workspacemodel.Project{ID: "/services/catalog", Name: "acme/catalog", Path: "services/catalog",
 		ContractServiceID: "catalog"}
-	projects := []*Project{core, client, catalog,
+	projects := []*workspacemodel.Project{core, client, catalog,
 		// An indirect require alone: a module-graph dependency.
 		{ID: "/apps/indirect", Name: "acme/indirect", Path: "apps/indirect",
 			Dependencies: []string{"acme/core"}, DependencySources: moduleGraph("acme/core")},
@@ -49,9 +50,9 @@ func TestModuleGraphDependenciesKeepEveryOtherBacking(t *testing.T) {
 		// A generated client whose provider its go.mod also requires indirectly.
 		{ID: "/clients/catalog-go", Name: "acme/catalog-client", Path: "clients/catalog-go",
 			Dependencies: []string{"acme/catalog"}, DependencySources: moduleGraph("acme/catalog"),
-			GeneratedClient: &GeneratedClientBinding{ServiceID: "catalog"}},
+			GeneratedClient: &workspacemodel.GeneratedClientBinding{ServiceID: "catalog"}},
 	}
-	got := ModuleGraphDependencies(NewWorkspace(root, nil, projects))
+	got := ModuleGraphDependencies(workspacemodel.NewWorkspace(root, nil, projects))
 	want := map[string][]string{
 		"/apps/indirect": {"/libs/core"},
 		"/apps/reader":   {"/libs/client"},

@@ -6,24 +6,25 @@ import (
 	"path/filepath"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	diag "go.putnami.dev/protocol/diagnostic"
 	"go.putnami.dev/protocol/features/spectest"
 	protocoljob "go.putnami.dev/protocol/job"
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // userScopeTestJob is the shape the CLI builds for an interactive subcommand
 // that runs outside any workspace: a synthetic workspace rooted at the
 // user-scope directory, its single root project, and the caller directory.
-func userScopeTestJob(t *testing.T, callerDir string) (*workspace.Workspace, *ScheduledJob) {
+func userScopeTestJob(t *testing.T, callerDir string) (*workspacemodel.Workspace, *jobmodel.ScheduledJob) {
 	t.Helper()
-	ws := &workspace.Workspace{Name: "user", Root: t.TempDir(), Config: &wsproto.Config{Name: "user"}}
-	job := &ScheduledJob{
-		Project:   &workspace.Project{ID: "user", Name: "user", Path: "."},
-		Extension: &extension.ExtensionDescription{Name: "@acme/audit", Path: filepath.Join(ws.Root, "ext")},
-		JobDef: &extension.JobDefinition{
+	ws := &workspacemodel.Workspace{Name: "user", Root: t.TempDir(), Config: &wsproto.Config{Name: "user"}}
+	job := &jobmodel.ScheduledJob{
+		Project:   &workspacemodel.Project{ID: "user", Name: "user", Path: "."},
+		Extension: &extensionmodel.ExtensionDescription{Name: "@acme/audit", Path: filepath.Join(ws.Root, "ext")},
+		JobDef: &extensionmodel.JobDefinition{
 			Name:          "audit-run",
 			ExtensionName: "@acme/audit",
 			Command:       "true",
@@ -131,7 +132,7 @@ const (
 
 // interactiveTestJob is a job the CLI launches interactively: a workspace job
 // that also records where the user typed the command.
-func interactiveTestJob(t *testing.T, invocationDir string) (*workspace.Workspace, *ScheduledJob) {
+func interactiveTestJob(t *testing.T, invocationDir string) (*workspacemodel.Workspace, *jobmodel.ScheduledJob) {
 	t.Helper()
 	ws, job := userScopeTestJob(t, "")
 	job.InvocationDir = invocationDir

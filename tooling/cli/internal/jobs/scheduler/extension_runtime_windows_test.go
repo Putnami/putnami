@@ -11,9 +11,9 @@ import (
 	"syscall"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/sdk/extension/dirlink"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 )
 
@@ -75,11 +75,11 @@ func TestRuntimeFileLinkWithoutPrivilegeNamesDeveloperMode(t *testing.T) {
 func TestInstalledRuntimeWithoutExeSuffixIsMissingOnWindows(t *testing.T) {
 	root := t.TempDir()
 	mustWriteRuntimeFile(t, filepath.Join(root, "compiled", "putnami-script"), "#!/bin/sh\n", 0o755)
-	ext := &extension.ExtensionDescription{
+	ext := &extensionmodel.ExtensionDescription{
 		Name:    "@putnami/script",
 		Version: "1.0.0",
 		Path:    root,
-		Runtime: &extension.RuntimeDefinition{Executable: "compiled/putnami-script"},
+		Runtime: &extensionmodel.RuntimeDefinition{Executable: "compiled/putnami-script"},
 	}
 
 	_, err := prepareOrLoadExtensionRuntime(context.Background(), nil, ext)

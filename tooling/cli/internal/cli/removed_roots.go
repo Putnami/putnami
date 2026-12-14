@@ -4,8 +4,8 @@ import (
 	"slices"
 	"strings"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/tooling/cli/internal/commandmeta"
-	"go.putnami.dev/tooling/cli/internal/extension"
 )
 
 // removedCoreRoots are the command roots the core CLI no longer serves. An
@@ -45,11 +45,11 @@ var removedCoreSubcommands = []string{"tree verify", "proposals finalize"}
 // otherwise. App.Run calls it after the parse and before the workspace
 // bootstrap, so a refused root runs no install and plans nothing. The message
 // assumes no workspace, because the refusal also applies outside one.
-func refuseRemovedCoreRoot(command string, groups map[string]bool, extensions []*extension.ExtensionDescription) error {
+func refuseRemovedCoreRoot(command string, groups map[string]bool, extensions []*extensionmodel.ExtensionDescription) error {
 	if !slices.Contains(removedCoreRoots, command) || groups[command] {
 		return nil
 	}
-	if len(extension.BuildJobMap(extensions)[command]) > 0 {
+	if len(extensionmodel.BuildJobMap(extensions)[command]) > 0 {
 		return nil
 	}
 	if successors, ok := removedRootSuccessors[command]; ok {

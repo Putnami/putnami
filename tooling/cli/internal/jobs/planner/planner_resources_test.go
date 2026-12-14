@@ -5,24 +5,24 @@ import (
 	"reflect"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // resourceJob builds a ScheduledJob that declares write/read resources.
-func resourceJob(projID, name string, deps []string, writes, reads []extension.ResourceRef) *jobmodel.ScheduledJob {
+func resourceJob(projID, name string, deps []string, writes, reads []extensionmodel.ResourceRef) *jobmodel.ScheduledJob {
 	pathName := projID
 	if len(pathName) > 0 && pathName[0] == '/' {
 		pathName = pathName[1:]
 	}
 	return &jobmodel.ScheduledJob{
-		Project:   &workspace.Project{ID: projID, Name: pathName, Path: pathName},
-		Extension: &extension.ExtensionDescription{Name: "@test/ext"},
-		JobDef: &extension.JobDefinition{
+		Project:   &workspacemodel.Project{ID: projID, Name: pathName, Path: pathName},
+		Extension: &extensionmodel.ExtensionDescription{Name: "@test/ext"},
+		JobDef: &extensionmodel.JobDefinition{
 			Name:          name,
 			ExtensionName: "@test/ext",
 			Writes:        writes,
@@ -33,19 +33,19 @@ func resourceJob(projID, name string, deps []string, writes, reads []extension.R
 }
 
 // proj builds project-scoped resource refs from ids.
-func proj(ids ...string) []extension.ResourceRef {
-	refs := make([]extension.ResourceRef, len(ids))
+func proj(ids ...string) []extensionmodel.ResourceRef {
+	refs := make([]extensionmodel.ResourceRef, len(ids))
 	for i, id := range ids {
-		refs[i] = extension.ResourceRef{ID: id}
+		refs[i] = extensionmodel.ResourceRef{ID: id}
 	}
 	return refs
 }
 
 // ws builds workspace-scoped resource refs from ids.
-func wsRes(ids ...string) []extension.ResourceRef {
-	refs := make([]extension.ResourceRef, len(ids))
+func wsRes(ids ...string) []extensionmodel.ResourceRef {
+	refs := make([]extensionmodel.ResourceRef, len(ids))
 	for i, id := range ids {
-		refs[i] = extension.ResourceRef{ID: id, Scope: extension.ResourceScopeWorkspace}
+		refs[i] = extensionmodel.ResourceRef{ID: id, Scope: extensionmodel.ResourceScopeWorkspace}
 	}
 	return refs
 }

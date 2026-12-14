@@ -27,8 +27,9 @@ import (
 	"path/filepath"
 	"sync"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	cache "go.putnami.dev/protocol/cache"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/store"
 )
@@ -39,7 +40,7 @@ import (
 // pathFrom output's path. entry is the task-owned entry a hit restored, or nil
 // for an execution. A digest that cannot be read is not published: its
 // consumers fold the job's key instead.
-func (s *Scheduler) publishArtifactDigests(job *ScheduledJob, result *JobResult, entry *store.TaskEntry, mu *sync.Mutex, hashes map[string]string) {
+func (s *Scheduler) publishArtifactDigests(job *jobmodel.ScheduledJob, result *jobmodel.JobResult, entry *store.TaskEntry, mu *sync.Mutex, hashes map[string]string) {
 	if job == nil || result == nil || len(job.ArtifactOutputs) == 0 || job.Step == nil || job.Extension == nil {
 		return
 	}
@@ -58,7 +59,7 @@ func (s *Scheduler) publishArtifactDigests(job *ScheduledJob, result *JobResult,
 		byID[plan.Spec.ID] = plan
 	}
 	for _, port := range job.ArtifactOutputs {
-		id, _, err := extension.ArtifactOutputFor(task, port)
+		id, _, err := extensionmodel.ArtifactOutputFor(task, port)
 		if err != nil {
 			continue
 		}
@@ -77,7 +78,7 @@ func (s *Scheduler) publishArtifactDigests(job *ScheduledJob, result *JobResult,
 
 // witnessArtifact records the digest job published for port, for the record a
 // machine worker holds of the plan; outside a worker it records nothing.
-func (s *Scheduler) witnessArtifact(job *ScheduledJob, port, digest string) {
+func (s *Scheduler) witnessArtifact(job *jobmodel.ScheduledJob, port, digest string) {
 	if s.servedArtifacts == nil {
 		return
 	}
@@ -94,7 +95,7 @@ func (s *Scheduler) witnessArtifact(job *ScheduledJob, port, digest string) {
 // (cachekey.ArtifactFilesFromEntry), from the tree otherwise, without the
 // subpaths the port excludes. An output without a plan is a pathFrom output
 // whose port reported no path, which holds nothing.
-func artifactDigest(task extension.TaskDefinition, port string, plans map[string]cachekey.DeclaredOutputPlan, id string, entry *store.TaskEntry) (string, error) {
+func artifactDigest(task extensionmodel.TaskDefinition, port string, plans map[string]cachekey.DeclaredOutputPlan, id string, entry *store.TaskEntry) (string, error) {
 	plan, planned := plans[id]
 	if !planned {
 		return cachekey.ArtifactEmptyDigest, nil
@@ -123,7 +124,7 @@ func artifactFilesOnDisk(plan cachekey.DeclaredOutputPlan) ([]cachekey.ArtifactF
 	if err != nil {
 		return nil, err
 	}
-	if plan.Spec.Kind == extension.OutputKindFile {
+	if plan.Spec.Kind == extensionmodel.OutputKindFile {
 		if info.IsDir() {
 			return nil, fmt.Errorf("declared a file but %s is a directory", plan.Src)
 		}
@@ -204,7 +205,7 @@ func artifactFile(path string, info os.FileInfo) (cachekey.ArtifactFile, error) 
 // the scheduler synthesizes on a task's behalf always carries its cause as the
 // result's error (CapabilityAncestorSatisfied); a task's own skip carries none,
 // or the host-unsupported code it marks a skip the host caused with.
-func inJobSkip(result *JobResult) bool {
+func inJobSkip(result *jobmodel.JobResult) bool {
 	return result != nil && result.Status == "skipped" &&
 		(result.Error == nil || cachekey.ResultIsHostUnsupported(result))
 }

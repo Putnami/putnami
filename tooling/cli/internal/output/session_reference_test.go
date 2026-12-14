@@ -11,7 +11,6 @@ import (
 	jobmodel "go.putnami.dev/cli/model/jobs"
 	protocolcli "go.putnami.dev/protocol/cli"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
 	"go.putnami.dev/tooling/cli/internal/workspace_state"
 )
 
@@ -75,14 +74,14 @@ func recordReusedTask(t *testing.T, result *jobmodel.JobResult, byReference bool
 	}
 	job := makeRendererTestJob()
 	job.Project.ID = "/packages/my-app"
-	renderer.Start([]*scheduler.ScheduledJob{job})
+	renderer.Start([]*jobmodel.ScheduledJob{job})
 	renderer.JobStart(job)
 	for i, event := range result.Events {
 		event.FromCacheEntry = i < marked
 		renderer.JobEvent(job, event)
 	}
 	renderer.JobComplete(job, result)
-	renderer.Finish(map[string]*scheduler.JobResult{job.Key(): result}, scheduler.SessionOutcome{})
+	renderer.Finish(map[string]*jobmodel.JobResult{job.Key(): result}, jobmodel.SessionOutcome{})
 	session.Close()
 	data, err := os.ReadFile(filepath.Join(session.Dir(), protocolcli.MachineOutputArtifactPath))
 	if err != nil {

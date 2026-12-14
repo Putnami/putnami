@@ -31,9 +31,10 @@ import (
 	"sort"
 	"sync"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	extensionproto "go.putnami.dev/protocol/extension"
 	protocoljob "go.putnami.dev/protocol/job"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/jobs/planner"
 	"go.putnami.dev/tooling/cli/internal/store"
@@ -53,7 +54,7 @@ import (
 // actionDigest is the producing action's cache identity. It is recorded in the
 // lease so a reader can attribute an orphaned resource to the action that made
 // it without reading the resource.
-func (rt *invocationRuntime) arm(job *ScheduledJob, actionDigest string) (reaped []store.InvocationLease, err error) {
+func (rt *invocationRuntime) arm(job *jobmodel.ScheduledJob, actionDigest string) (reaped []store.InvocationLease, err error) {
 	if rt == nil {
 		return nil, nil
 	}
@@ -122,7 +123,7 @@ func (rt *invocationRuntime) arm(job *ScheduledJob, actionDigest string) (reaped
 // exists for; deriving needles only from a successful producer would leave that
 // run's own output — and the held events released right after this — matched
 // against an empty set.
-func (rt *invocationRuntime) provisioned(job *ScheduledJob, result *JobResult) *JobError {
+func (rt *invocationRuntime) provisioned(job *jobmodel.ScheduledJob, result *jobmodel.JobResult) *jobmodel.JobError {
 	if rt == nil {
 		return nil
 	}
@@ -151,7 +152,7 @@ func (rt *invocationRuntime) provisioned(job *ScheduledJob, result *JobResult) *
 				continue
 			}
 			rel.setupFailed = true
-			return &JobError{
+			return &jobmodel.JobError{
 				Code:    extensionproto.FailureSensitiveArtifactMissing,
 				Message: err.Error(),
 			}
@@ -161,7 +162,7 @@ func (rt *invocationRuntime) provisioned(job *ScheduledJob, result *JobResult) *
 		}
 		if err := rel.scratch.Harden(output.Path); err != nil {
 			rel.setupFailed = true
-			return &JobError{
+			return &jobmodel.JobError{
 				Code:    extensionproto.FailureSensitiveArtifactMissing,
 				Message: err.Error(),
 			}
@@ -186,7 +187,7 @@ func (rt *invocationRuntime) provisioned(job *ScheduledJob, result *JobResult) *
 // A lazy producer that was never needed never reaches it: its skipped row is
 // written once its whole frontier is terminal (settleUnneededProducers), when
 // no consumer is left to block.
-func (rt *invocationRuntime) observe(job *ScheduledJob, result *JobResult) {
+func (rt *invocationRuntime) observe(job *jobmodel.ScheduledJob, result *jobmodel.JobResult) {
 	if rt == nil {
 		return
 	}
@@ -202,7 +203,7 @@ func (rt *invocationRuntime) observe(job *ScheduledJob, result *JobResult) {
 // blockedError is the typed causal diagnostic for a consumer the scheduler is
 // about to skip because its setup failed. It returns nil for every other skip,
 // which keeps the generic "dependency failed" message for ordinary DAG skips.
-func (rt *invocationRuntime) blockedError(job *ScheduledJob) *JobError {
+func (rt *invocationRuntime) blockedError(job *jobmodel.ScheduledJob) *jobmodel.JobError {
 	if rt == nil {
 		return nil
 	}
@@ -220,7 +221,7 @@ func (rt *invocationRuntime) blockedError(job *ScheduledJob) *JobError {
 	if rel.conflict != "" {
 		message = "blocked: " + rel.conflict
 	}
-	return &JobError{Code: extensionproto.FailureSensitiveSetupFailed, Message: message}
+	return &jobmodel.JobError{Code: extensionproto.FailureSensitiveSetupFailed, Message: message}
 }
 
 // discard destroys the private scratch. It is idempotent and is called after the
@@ -263,7 +264,7 @@ func (rt *invocationRuntime) leases() []store.InvocationLease {
 // and left empty. Both mean the same thing for a credential: the consumers have
 // nothing to read. A declaration that legitimately produces nothing says so with
 // optionalEmpty, which the caller honors.
-func verifyProducedArtifact(scratch *store.InvocationScratch, output extension.DeclaredOutput) error {
+func verifyProducedArtifact(scratch *store.InvocationScratch, output extensionmodel.DeclaredOutput) error {
 	if err := scratch.Verify(output.Path); err != nil {
 		return err
 	}
@@ -295,7 +296,7 @@ func verifyProducedArtifact(scratch *store.InvocationScratch, output extension.D
 // (a task with an invocation-scoped output must set cache:false), so no cache
 // hash was computed for it. A digest is not a secret: it is a function of the
 // inputs, never of anything the producer wrote.
-func (s *Scheduler) armInvocation(job *ScheduledJob, mu *sync.Mutex, hashes map[string]string) error {
+func (s *Scheduler) armInvocation(job *jobmodel.ScheduledJob, mu *sync.Mutex, hashes map[string]string) error {
 	if s.invocations == nil || s.invocations.byProducer[job.Key()] == nil {
 		return nil
 	}
@@ -313,7 +314,7 @@ func (s *Scheduler) armInvocation(job *ScheduledJob, mu *sync.Mutex, hashes map[
 // not the job is cacheable. It returns "" when the digest cannot be computed;
 // the lease then simply records no action, which costs a reader attribution and
 // never blocks recovery.
-func (s *Scheduler) actionDigest(job *ScheduledJob, mu *sync.Mutex, hashes map[string]string) string {
+func (s *Scheduler) actionDigest(job *jobmodel.ScheduledJob, mu *sync.Mutex, hashes map[string]string) string {
 	if s.cache == nil {
 		return ""
 	}
@@ -342,7 +343,7 @@ func (s *Scheduler) emitLeaseReaped(lease store.InvocationLease) {
 	if s.onSessionEvent == nil {
 		return
 	}
-	s.onSessionEvent(SessionRecord{Type: "invocation:reaped", Data: map[string]any{
+	s.onSessionEvent(jobmodel.SessionRecord{Type: "invocation:reaped", Data: map[string]any{
 		"code":         extensionproto.RecoverySensitiveLeaseReaped,
 		"invocationId": lease.ID,
 		"pid":          lease.PID,

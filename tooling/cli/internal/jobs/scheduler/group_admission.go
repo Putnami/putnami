@@ -3,6 +3,8 @@ package scheduler
 import (
 	"context"
 	"slices"
+
+	jobmodel "go.putnami.dev/cli/model/jobs"
 )
 
 // groupAdmission is the CPU and memory one physical execution reserves. A
@@ -19,23 +21,23 @@ import (
 // waits for its leader. A nil admission reserves nothing.
 type groupAdmission struct {
 	scheduler *Scheduler
-	group     []*ScheduledJob
+	group     []*jobmodel.ScheduledJob
 	// from is the first member not yet looked up.
 	from int
 	// executing are the members looked up that execute.
-	executing []*ScheduledJob
+	executing []*jobmodel.ScheduledJob
 	hold      resourceReservation
 	held      bool
 	pinned    bool
 }
 
-func newGroupAdmission(s *Scheduler, group []*ScheduledJob) *groupAdmission {
+func newGroupAdmission(s *Scheduler, group []*jobmodel.ScheduledJob) *groupAdmission {
 	return &groupAdmission{scheduler: s, group: group}
 }
 
 // candidates are the members the reservation covers: those that execute and
 // those not yet looked up.
-func (a *groupAdmission) candidates() []*ScheduledJob {
+func (a *groupAdmission) candidates() []*jobmodel.ScheduledJob {
 	return append(slices.Clone(a.executing), a.group[min(a.from, len(a.group)):]...)
 }
 
@@ -48,7 +50,7 @@ func (a *groupAdmission) acquire(ctx context.Context) bool {
 	return a.take(ctx, a.candidates())
 }
 
-func (a *groupAdmission) take(ctx context.Context, jobs []*ScheduledJob) bool {
+func (a *groupAdmission) take(ctx context.Context, jobs []*jobmodel.ScheduledJob) bool {
 	s := a.scheduler
 	hold, ok := s.resources.acquireExecution(ctx, s.groupResourceRequest(jobs), rankOf(jobs))
 	if !ok {
@@ -60,7 +62,7 @@ func (a *groupAdmission) take(ctx context.Context, jobs []*ScheduledJob) bool {
 
 // settle records whether the member just looked up executes, and resizes the
 // reservation to the candidates left.
-func (a *groupAdmission) settle(job *ScheduledJob, executes bool) {
+func (a *groupAdmission) settle(job *jobmodel.ScheduledJob, executes bool) {
 	if a == nil {
 		return
 	}

@@ -14,11 +14,12 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	"go.putnami.dev/cli/model/workspace"
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	"go.putnami.dev/sdk/extension/filelock"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/store"
 )
@@ -82,7 +83,7 @@ func TestTaskOutputLockNames(t *testing.T) {
 
 	for _, tc := range []struct {
 		name string
-		job  *ScheduledJob
+		job  *jobmodel.ScheduledJob
 		want []string
 	}{
 		{name: "nil job", job: nil, want: nil},
@@ -98,31 +99,31 @@ func TestTaskOutputLockNames(t *testing.T) {
 		},
 		{
 			name: "command-output declarations stay inside the command-output key",
-			job: outputLockJob("proj", "test~exec", map[string]extension.DeclaredOutput{
-				"coverage": fileDeclaration(extension.OutputRootCommandOutput, "coverage.out", true),
+			job: outputLockJob("proj", "test~exec", map[string]extensionmodel.DeclaredOutput{
+				"coverage": fileDeclaration(extensionmodel.OutputRootCommandOutput, "coverage.out", true),
 			}),
 			want: []string{"command-output:.putnami/out/proj/~test"},
 		},
 		{
 			name: "project-rooted literal and pathFrom outputs share one project key",
-			job: outputLockJob("proj", "build~generate", map[string]extension.DeclaredOutput{
-				"gen":    dirDeclaration(extension.OutputRootProject, ".gen", false),
-				"client": {Kind: extension.OutputKindDirectory, PathFrom: "clientOutput", OptionalEmpty: true},
-				"schema": {Kind: extension.OutputKindFile, Path: "schema/config.json", OptionalEmpty: true},
+			job: outputLockJob("proj", "build~generate", map[string]extensionmodel.DeclaredOutput{
+				"gen":    dirDeclaration(extensionmodel.OutputRootProject, ".gen", false),
+				"client": {Kind: extensionmodel.OutputKindDirectory, PathFrom: "clientOutput", OptionalEmpty: true},
+				"schema": {Kind: extensionmodel.OutputKindFile, Path: "schema/config.json", OptionalEmpty: true},
 			}),
 			want: []string{"command-output:.putnami/out/proj/~build", "project:proj"},
 		},
 		{
 			name: "a workspace-rooted output adds the workspace key",
-			job: outputLockJob("proj", "build~infra", map[string]extension.DeclaredOutput{
-				"manifest": fileDeclaration(extension.OutputRootWorkspace, "infra.json", true),
+			job: outputLockJob("proj", "build~infra", map[string]extensionmodel.DeclaredOutput{
+				"manifest": fileDeclaration(extensionmodel.OutputRootWorkspace, "infra.json", true),
 			}),
 			want: []string{"command-output:.putnami/out/proj/~build", "workspace:"},
 		},
 		{
 			name: "invocation-scoped outputs take no key",
-			job: outputLockJob("proj", "test~env-up", map[string]extension.DeclaredOutput{
-				"lease": {Kind: extension.OutputKindFile, Scope: extensionproto.OutputScopeInvocation, Path: "database/lease.json"},
+			job: outputLockJob("proj", "test~env-up", map[string]extensionmodel.DeclaredOutput{
+				"lease": {Kind: extensionmodel.OutputKindFile, Scope: extensionproto.OutputScopeInvocation, Path: "database/lease.json"},
 			}),
 			want: []string{"command-output:.putnami/out/proj/~test"},
 		},
@@ -142,15 +143,15 @@ func TestTaskOutputLockKeysAreSortedDedupedAndWorkspaceBound(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	m := newTestOutputLocks(t, root, "s", "", nil)
-	jobs := []*ScheduledJob{
+	jobs := []*jobmodel.ScheduledJob{
 		outputLockJob("a", "test~exec", nil),
 		outputLockJob("b", "test~exec", nil),
-		outputLockJob("a", "test~merge", map[string]extension.DeclaredOutput{
-			"merged": fileDeclaration(extension.OutputRootProject, ".gen/conf/merged.yaml", true),
+		outputLockJob("a", "test~merge", map[string]extensionmodel.DeclaredOutput{
+			"merged": fileDeclaration(extensionmodel.OutputRootProject, ".gen/conf/merged.yaml", true),
 		}),
 	}
 	forward := m.keysFor(jobs, nil, false)
-	backward := m.keysFor([]*ScheduledJob{jobs[2], jobs[1], jobs[0]}, nil, false)
+	backward := m.keysFor([]*jobmodel.ScheduledJob{jobs[2], jobs[1], jobs[0]}, nil, false)
 	if len(forward) != 3 {
 		t.Fatalf("keys = %v, want command-output:a/test, command-output:b/test and project:a once each", forward)
 	}
@@ -189,7 +190,7 @@ func TestTaskOutputLockAcquiresInOneGlobalOrder(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", "session-locks",
 		"locks-are-taken-in-one-global-order")
 	root := t.TempDir()
-	jobs := []*ScheduledJob{
+	jobs := []*jobmodel.ScheduledJob{
 		outputLockJob("p1", "test~exec", nil),
 		outputLockJob("p2", "test~exec", nil),
 		outputLockJob("p3", "test~exec", nil),
@@ -199,13 +200,13 @@ func TestTaskOutputLockAcquiresInOneGlobalOrder(t *testing.T) {
 	if len(keys) != 3 {
 		t.Fatalf("keys = %v, want three", keys)
 	}
-	var middle *ScheduledJob
+	var middle *jobmodel.ScheduledJob
 	for _, job := range jobs {
 		if taskOutputLockNames(job)[0] == keys[1].name {
 			middle = job
 		}
 	}
-	middleHold, err := holder.acquire(t.Context(), []*ScheduledJob{middle}, nil, false)
+	middleHold, err := holder.acquire(t.Context(), []*jobmodel.ScheduledJob{middle}, nil, false)
 	if err != nil {
 		t.Fatalf("hold middle key: %v", err)
 	}
@@ -217,7 +218,7 @@ func TestTaskOutputLockAcquiresInOneGlobalOrder(t *testing.T) {
 	go func() {
 		var err error
 		// Reverse declaration order: the manager must sort.
-		all, err = waiter.acquire(t.Context(), []*ScheduledJob{jobs[2], jobs[1], jobs[0]}, nil, false)
+		all, err = waiter.acquire(t.Context(), []*jobmodel.ScheduledJob{jobs[2], jobs[1], jobs[0]}, nil, false)
 		done <- err
 	}()
 
@@ -255,23 +256,23 @@ func TestTaskOutputLockWaiterHoldsNoWiderKey(t *testing.T) {
 		"locks-are-taken-in-one-global-order")
 	root := t.TempDir()
 	running := outputLockJob("proj", "test~exec", nil)
-	generating := outputLockJob("proj", "test~exec", map[string]extension.DeclaredOutput{
-		"gen": fileDeclaration(extension.OutputRootProject, ".gen/conf/merged.yaml", true),
+	generating := outputLockJob("proj", "test~exec", map[string]extensionmodel.DeclaredOutput{
+		"gen": fileDeclaration(extensionmodel.OutputRootProject, ".gen/conf/merged.yaml", true),
 	})
 	holder := newTestOutputLocks(t, root, "holder", "", nil)
-	hold, err := holder.acquire(t.Context(), []*ScheduledJob{running}, nil, false)
+	hold, err := holder.acquire(t.Context(), []*jobmodel.ScheduledJob{running}, nil, false)
 	if err != nil {
 		t.Fatalf("hold the command output: %v", err)
 	}
 
 	messages := make(chan string, 1)
 	waiter := newTestOutputLocks(t, root, "waiter", "", func(message string) { messages <- message })
-	keys := waiter.keysFor([]*ScheduledJob{generating}, nil, false)
+	keys := waiter.keysFor([]*jobmodel.ScheduledJob{generating}, nil, false)
 	done := make(chan error, 1)
 	var waited *outputLockHold
 	go func() {
 		var err error
-		waited, err = waiter.acquire(t.Context(), []*ScheduledJob{generating}, nil, false)
+		waited, err = waiter.acquire(t.Context(), []*jobmodel.ScheduledJob{generating}, nil, false)
 		done <- err
 	}()
 
@@ -296,7 +297,7 @@ func TestTaskOutputLockWaitLineNamesTheHolder(t *testing.T) {
 	root := t.TempDir()
 	job := outputLockJob("tooling/cli", "test~test", nil)
 	holder := newTestOutputLocks(t, root, "20260925-192012-876307", "", nil)
-	hold, err := holder.acquire(t.Context(), []*ScheduledJob{job}, nil, false)
+	hold, err := holder.acquire(t.Context(), []*jobmodel.ScheduledJob{job}, nil, false)
 	if err != nil {
 		t.Fatalf("holder acquire: %v", err)
 	}
@@ -315,7 +316,7 @@ func TestTaskOutputLockWaitLineNamesTheHolder(t *testing.T) {
 	})
 	done := make(chan error, 1)
 	go func() {
-		waiterHold, err := waiter.acquire(t.Context(), []*ScheduledJob{job}, nil, false)
+		waiterHold, err := waiter.acquire(t.Context(), []*jobmodel.ScheduledJob{job}, nil, false)
 		waiterHold.release()
 		done <- err
 	}()
@@ -363,7 +364,7 @@ func TestTaskOutputLockWaitLineWithoutALiveHolderRecord(t *testing.T) {
 			job := outputLockJob("proj", "test~exec", nil)
 			messages := make(chan string, 1)
 			waiter := newTestOutputLocks(t, root, "waiter", "", func(message string) { messages <- message })
-			key := waiter.keysFor([]*ScheduledJob{job}, nil, false)[0]
+			key := waiter.keysFor([]*jobmodel.ScheduledJob{job}, nil, false)[0]
 			if err := os.MkdirAll(waiter.dir, 0o755); err != nil {
 				t.Fatal(err)
 			}
@@ -377,7 +378,7 @@ func TestTaskOutputLockWaitLineWithoutALiveHolderRecord(t *testing.T) {
 
 			done := make(chan error, 1)
 			go func() {
-				hold, err := waiter.acquire(t.Context(), []*ScheduledJob{job}, nil, false)
+				hold, err := waiter.acquire(t.Context(), []*jobmodel.ScheduledJob{job}, nil, false)
 				hold.release()
 				done <- err
 			}()
@@ -403,7 +404,7 @@ func TestTaskOutputLockHolderRecordFollowsTheHoldingTasks(t *testing.T) {
 	execTask := outputLockJob("proj", "test~exec", nil)
 	merge := outputLockJob("proj", "test~merge", nil)
 	session := newTestOutputLocks(t, root, "20260925-192012-876307", "", nil)
-	key := session.keysFor([]*ScheduledJob{execTask}, nil, false)[0]
+	key := session.keysFor([]*jobmodel.ScheduledJob{execTask}, nil, false)[0]
 	lockPath := filepath.Join(session.dir, key.id+".lock")
 	holdingTasks := func() []string {
 		t.Helper()
@@ -414,11 +415,11 @@ func TestTaskOutputLockHolderRecordFollowsTheHoldingTasks(t *testing.T) {
 		return holder.Tasks
 	}
 
-	first, err := session.acquire(t.Context(), []*ScheduledJob{execTask}, nil, false)
+	first, err := session.acquire(t.Context(), []*jobmodel.ScheduledJob{execTask}, nil, false)
 	if err != nil {
 		t.Fatalf("first acquire: %v", err)
 	}
-	second, err := session.acquire(t.Context(), []*ScheduledJob{merge}, nil, false)
+	second, err := session.acquire(t.Context(), []*jobmodel.ScheduledJob{merge}, nil, false)
 	if err != nil {
 		t.Fatalf("second acquire: %v", err)
 	}
@@ -431,7 +432,7 @@ func TestTaskOutputLockHolderRecordFollowsTheHoldingTasks(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 	go func() {
-		_, err := waiter.acquire(ctx, []*ScheduledJob{execTask}, nil, false)
+		_, err := waiter.acquire(ctx, []*jobmodel.ScheduledJob{execTask}, nil, false)
 		done <- err
 	}()
 	message := waitMessage(t, messages, "the waiter never reported the holders")
@@ -469,28 +470,28 @@ func TestTaskOutputLockPreparationKeys(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	plain := outputLockJob("proj", "test~exec", nil)
-	generating := outputLockJob("proj", "build~generate", map[string]extension.DeclaredOutput{
-		"gen": dirDeclaration(extension.OutputRootProject, ".gen", false),
+	generating := outputLockJob("proj", "build~generate", map[string]extensionmodel.DeclaredOutput{
+		"gen": dirDeclaration(extensionmodel.OutputRootProject, ".gen", false),
 	})
-	always := func(*ScheduledJob) bool { return true }
+	always := func(*jobmodel.ScheduledJob) bool { return true }
 	session := newTestOutputLocks(t, root, "session", "", nil)
 
-	keys := session.keysFor([]*ScheduledJob{plain}, always, false)
+	keys := session.keysFor([]*jobmodel.ScheduledJob{plain}, always, false)
 	project := keyNamed(t, keys, "project:proj")
 	commandOutput := keyNamed(t, keys, "command-output:.putnami/out/proj/~test")
 	if !project.preparation || commandOutput.preparation {
 		t.Fatalf("keys = %+v, want only project:proj as a preparation key", keys)
 	}
-	if len(session.keysFor([]*ScheduledJob{plain}, nil, false)) != 1 {
+	if len(session.keysFor([]*jobmodel.ScheduledJob{plain}, nil, false)) != 1 {
 		t.Fatal("a task whose preparation writes no project tree took more than its command-output key")
 	}
-	for _, key := range session.keysFor([]*ScheduledJob{generating, plain}, always, false) {
+	for _, key := range session.keysFor([]*jobmodel.ScheduledJob{generating, plain}, always, false) {
 		if key.preparation {
 			t.Fatalf("%s is a preparation key although a member declares it until capture", key.name)
 		}
 	}
 
-	hold, err := session.acquire(t.Context(), []*ScheduledJob{plain}, always, false)
+	hold, err := session.acquire(t.Context(), []*jobmodel.ScheduledJob{plain}, always, false)
 	if err != nil {
 		t.Fatalf("acquire: %v", err)
 	}
@@ -527,34 +528,34 @@ func TestTaskOutputLockServeKeys(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", "session-locks",
 		"a-serve-step-keeps-every-other-key-until-capture")
 	root := t.TempDir()
-	clients := extension.ResourceRef{ID: "workspace-clients", Scope: extension.ResourceScopeWorkspace}
-	serving := readerJob("proj", "serve~serve", map[string]extension.DeclaredOutput{
-		"state": dirDeclaration(extension.OutputRootProject, ".gen/serve", false),
+	clients := extensionmodel.ResourceRef{ID: "workspace-clients", Scope: extensionmodel.ResourceScopeWorkspace}
+	serving := readerJob("proj", "serve~serve", map[string]extensionmodel.DeclaredOutput{
+		"state": dirDeclaration(extensionmodel.OutputRootProject, ".gen/serve", false),
 	}, clients)
 	finite := outputLockJob("proj", "serve~generate", nil)
-	always := func(*ScheduledJob) bool { return true }
+	always := func(*jobmodel.ScheduledJob) bool { return true }
 	session := newTestOutputLocks(t, root, "session", "", nil)
 	session.serveSteps = map[string]bool{serving.Key(): true}
 
-	keys := session.keysFor([]*ScheduledJob{serving}, always, true)
+	keys := session.keysFor([]*jobmodel.ScheduledJob{serving}, always, true)
 	commandOutput := keyNamed(t, keys, "command-output:.putnami/out/proj/~serve")
 	project := keyNamed(t, keys, "project:proj")
 	workspace := keyNamed(t, keys, "workspace:")
 	if !commandOutput.serve || project.serve || workspace.serve {
 		t.Fatalf("keys = %+v, want only the command-output key released once the process started", keys)
 	}
-	for _, key := range session.keysFor([]*ScheduledJob{serving, finite}, always, true) {
+	for _, key := range session.keysFor([]*jobmodel.ScheduledJob{serving, finite}, always, true) {
 		if key.serve {
 			t.Fatalf("%s is a serve key although a finite step of the acquisition needs it until capture", key.name)
 		}
 	}
-	for _, key := range session.keysFor([]*ScheduledJob{finite}, always, true) {
+	for _, key := range session.keysFor([]*jobmodel.ScheduledJob{finite}, always, true) {
 		if key.serve {
 			t.Fatalf("%s is a serve key of a step that is not a serve-workload step", key.name)
 		}
 	}
 
-	hold, err := session.acquire(t.Context(), []*ScheduledJob{serving}, always, true)
+	hold, err := session.acquire(t.Context(), []*jobmodel.ScheduledJob{serving}, always, true)
 	if err != nil {
 		t.Fatalf("acquire: %v", err)
 	}
@@ -610,18 +611,18 @@ func TestTaskOutputLockServeKeysKeepADeclaredCommandOutput(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", "session-locks",
 		"a-serve-step-that-declares-a-command-output-keeps-it-until-capture")
 	root := t.TempDir()
-	serving := outputLockJob("proj", "serve~serve", map[string]extension.DeclaredOutput{
-		"state": fileDeclaration(extension.OutputRootCommandOutput, "serve.txt", false),
+	serving := outputLockJob("proj", "serve~serve", map[string]extensionmodel.DeclaredOutput{
+		"state": fileDeclaration(extensionmodel.OutputRootCommandOutput, "serve.txt", false),
 	})
 	session := newTestOutputLocks(t, root, "session", "", nil)
 	session.serveSteps = map[string]bool{serving.Key(): true}
 
-	keys := session.keysFor([]*ScheduledJob{serving}, nil, true)
+	keys := session.keysFor([]*jobmodel.ScheduledJob{serving}, nil, true)
 	commandOutput := keyNamed(t, keys, "command-output:.putnami/out/proj/~serve")
 	if commandOutput.serve {
 		t.Fatalf("keys = %+v, want the declared command-output key kept until the capture", keys)
 	}
-	hold, err := session.acquire(t.Context(), []*ScheduledJob{serving}, nil, true)
+	hold, err := session.acquire(t.Context(), []*jobmodel.ScheduledJob{serving}, nil, true)
 	if err != nil {
 		t.Fatalf("acquire: %v", err)
 	}
@@ -648,7 +649,7 @@ func TestPreparationWritesProjectTree(t *testing.T) {
 	s := &Scheduler{versionFiles: make(map[string]bool), hookSlots: make(map[string]*hookSlot)}
 	plain := outputLockJob("proj", "test~exec", nil)
 	hooked := outputLockJob("proj", "build~compile", nil)
-	hooked.Extension.Hooks = &extension.ManifestHooks{PreBuild: &extension.HookDefinition{Kind: "command", Command: "true"}}
+	hooked.Extension.Hooks = &extensionmodel.ManifestHooks{PreBuild: &extensionmodel.HookDefinition{Kind: "command", Command: "true"}}
 
 	if !s.preparationWritesProjectTree(plain) {
 		t.Fatal("the first execution of a project does not lock the project for its version stamp")
@@ -678,7 +679,7 @@ func TestTaskOutputLockWaitHonorsCancellation(t *testing.T) {
 	root := t.TempDir()
 	job := outputLockJob("proj", "test~exec", nil)
 	holder := newTestOutputLocks(t, root, "holder", "", nil)
-	hold, err := holder.acquire(t.Context(), []*ScheduledJob{job}, nil, false)
+	hold, err := holder.acquire(t.Context(), []*jobmodel.ScheduledJob{job}, nil, false)
 	if err != nil {
 		t.Fatalf("holder acquire: %v", err)
 	}
@@ -689,7 +690,7 @@ func TestTaskOutputLockWaitHonorsCancellation(t *testing.T) {
 	waiter := newTestOutputLocks(t, root, "waiter", "", func(message string) { messages <- message })
 	done := make(chan error, 1)
 	go func() {
-		_, err := waiter.acquire(ctx, []*ScheduledJob{job}, nil, false)
+		_, err := waiter.acquire(ctx, []*jobmodel.ScheduledJob{job}, nil, false)
 		done <- err
 	}()
 	waitMessage(t, messages, "the waiter never started waiting")
@@ -704,7 +705,7 @@ func TestTaskOutputLockWaitHonorsCancellation(t *testing.T) {
 	}
 
 	hold.release()
-	key := holder.keysFor([]*ScheduledJob{job}, nil, false)[0]
+	key := holder.keysFor([]*jobmodel.ScheduledJob{job}, nil, false)[0]
 	if !probeFree(t, holder, key) {
 		t.Fatal("the canceled waiter took the lock after it returned")
 	}
@@ -724,15 +725,15 @@ func TestTaskOutputLockIsSharedWithinASession(t *testing.T) {
 	session := newTestOutputLocks(t, root, "session", "", func(message string) {
 		t.Errorf("a task waited for its own session: %s", message)
 	})
-	first, err := session.acquire(t.Context(), []*ScheduledJob{job}, nil, false)
+	first, err := session.acquire(t.Context(), []*jobmodel.ScheduledJob{job}, nil, false)
 	if err != nil {
 		t.Fatalf("first acquire: %v", err)
 	}
-	second, err := session.acquire(t.Context(), []*ScheduledJob{job}, nil, false)
+	second, err := session.acquire(t.Context(), []*jobmodel.ScheduledJob{job}, nil, false)
 	if err != nil {
 		t.Fatalf("second acquire in the same session: %v", err)
 	}
-	key := session.keysFor([]*ScheduledJob{job}, nil, false)[0]
+	key := session.keysFor([]*jobmodel.ScheduledJob{job}, nil, false)[0]
 	first.release()
 	first.release() // a release is idempotent
 	if probeFree(t, session, key) {
@@ -755,20 +756,20 @@ func TestTaskOutputLockReentersAncestorLocks(t *testing.T) {
 	unrelated := outputLockJob("other", "build~compile", nil)
 
 	parent := newTestOutputLocks(t, root, "parent", "", nil)
-	parentHold, err := parent.acquire(t.Context(), []*ScheduledJob{spawner}, nil, false)
+	parentHold, err := parent.acquire(t.Context(), []*jobmodel.ScheduledJob{spawner}, nil, false)
 	if err != nil {
 		t.Fatalf("parent acquire: %v", err)
 	}
 	defer parentHold.release()
 	inherited := parentHold.value()
-	spawnerKey := parent.keysFor([]*ScheduledJob{spawner}, nil, false)[0]
+	spawnerKey := parent.keysFor([]*jobmodel.ScheduledJob{spawner}, nil, false)[0]
 	if inherited != spawnerKey.id {
 		t.Fatalf("children inherit %q, want the spawner's key %q", inherited, spawnerKey.id)
 	}
 
 	messages := make(chan string, 1)
 	child := newTestOutputLocks(t, root, "child", inherited, func(message string) { messages <- message })
-	childHold, err := child.acquire(t.Context(), []*ScheduledJob{spawner}, nil, false)
+	childHold, err := child.acquire(t.Context(), []*jobmodel.ScheduledJob{spawner}, nil, false)
 	if err != nil {
 		t.Fatalf("a descendant could not re-enter its ancestor's key: %v", err)
 	}
@@ -786,14 +787,14 @@ func TestTaskOutputLockReentersAncestorLocks(t *testing.T) {
 	}
 
 	other := newTestOutputLocks(t, root, "unrelated", "", nil)
-	otherHold, err := other.acquire(t.Context(), []*ScheduledJob{unrelated}, nil, false)
+	otherHold, err := other.acquire(t.Context(), []*jobmodel.ScheduledJob{unrelated}, nil, false)
 	if err != nil {
 		t.Fatalf("unrelated acquire: %v", err)
 	}
 	done := make(chan error, 1)
 	var childValue string
 	go func() {
-		hold, err := child.acquire(t.Context(), []*ScheduledJob{unrelated}, nil, false)
+		hold, err := child.acquire(t.Context(), []*jobmodel.ScheduledJob{unrelated}, nil, false)
 		childValue = hold.value()
 		hold.release()
 		done <- err
@@ -803,7 +804,7 @@ func TestTaskOutputLockReentersAncestorLocks(t *testing.T) {
 	if err := <-done; err != nil {
 		t.Fatalf("descendant acquire of an unrelated key: %v", err)
 	}
-	unrelatedKey := child.keysFor([]*ScheduledJob{unrelated}, nil, false)[0]
+	unrelatedKey := child.keysFor([]*jobmodel.ScheduledJob{unrelated}, nil, false)[0]
 	want := []string{spawnerKey.id, unrelatedKey.id}
 	slices.Sort(want)
 	if childValue != strings.Join(want, ",") {
@@ -858,10 +859,10 @@ func TestHeldOutputLocksEnvIsNeverACacheKeyInput(t *testing.T) {
 	cache := store.NewCacheManager(store.NewLocalStore(filepath.Join(ws.Root, ".putnami", "store")))
 	hash := func() string {
 		t.Helper()
-		job := declareCacheTestTask(&ScheduledJob{
+		job := declareCacheTestTask(&jobmodel.ScheduledJob{
 			Project:   &workspace.Project{ID: "/proj", Name: "proj", Path: "proj"},
-			Extension: &extension.ExtensionDescription{Name: "@test/ext", Path: t.TempDir()},
-			JobDef: &extension.JobDefinition{
+			Extension: &extensionmodel.ExtensionDescription{Name: "@test/ext", Path: t.TempDir()},
+			JobDef: &extensionmodel.JobDefinition{
 				Name: "build", CommandName: "build", ExtensionName: "@test/ext", Cache: true,
 			},
 		}, "")
@@ -880,7 +881,7 @@ func TestHeldOutputLocksEnvIsNeverACacheKeyInput(t *testing.T) {
 }
 
 // readerJob is outputLockJob whose definition reads reads.
-func readerJob(projectPath, name string, outputs map[string]extension.DeclaredOutput, reads ...extension.ResourceRef) *ScheduledJob {
+func readerJob(projectPath, name string, outputs map[string]extensionmodel.DeclaredOutput, reads ...extensionmodel.ResourceRef) *jobmodel.ScheduledJob {
 	job := outputLockJob(projectPath, name, outputs)
 	job.JobDef.Reads = reads
 	return job
@@ -888,16 +889,16 @@ func readerJob(projectPath, name string, outputs map[string]extension.DeclaredOu
 
 // genWriter is a plan node that writes proj's .gen as a declared
 // project-rooted output, the way build~generate does.
-func genWriter(name string) *ScheduledJob {
-	return outputLockJob("proj", name, map[string]extension.DeclaredOutput{
-		"gen": dirDeclaration(extension.OutputRootProject, ".gen", false),
+func genWriter(name string) *jobmodel.ScheduledJob {
+	return outputLockJob("proj", name, map[string]extensionmodel.DeclaredOutput{
+		"gen": dirDeclaration(extensionmodel.OutputRootProject, ".gen", false),
 	})
 }
 
 // genReader is a plan node that reads proj's gen resource and the sources,
 // the way build~transpile does.
-func genReader(name string) *ScheduledJob {
-	return readerJob("proj", name, nil, extension.ResourceRef{ID: "gen"}, extension.ResourceRef{ID: extension.ResourceIDSources})
+func genReader(name string) *jobmodel.ScheduledJob {
+	return readerJob("proj", name, nil, extensionmodel.ResourceRef{ID: "gen"}, extensionmodel.ResourceRef{ID: extensionmodel.ResourceIDSources})
 }
 
 // probeShared reports whether key's lock file can be locked shared right now,
@@ -924,7 +925,7 @@ func noWaitLine(t *testing.T) func(string) {
 }
 
 // acquireAsync acquires the jobs' execution keys on its own goroutine.
-func acquireAsync(ctx context.Context, m *taskOutputLocks, jobs ...*ScheduledJob) <-chan acquired {
+func acquireAsync(ctx context.Context, m *taskOutputLocks, jobs ...*jobmodel.ScheduledJob) <-chan acquired {
 	done := make(chan acquired, 1)
 	go func() {
 		hold, err := m.acquire(ctx, jobs, nil, true)
@@ -978,17 +979,17 @@ func heldEntry(m *taskOutputLocks, key outputLockKey) (exclusive bool, tasks []s
 
 func TestTaskReadLockNames(t *testing.T) {
 	t.Parallel()
-	gen := extension.ResourceRef{ID: "gen"}
-	sources := extension.ResourceRef{ID: extension.ResourceIDSources}
-	clients := extension.ResourceRef{ID: "workspace-clients", Scope: extension.ResourceScopeWorkspace}
+	gen := extensionmodel.ResourceRef{ID: "gen"}
+	sources := extensionmodel.ResourceRef{ID: extensionmodel.ResourceIDSources}
+	clients := extensionmodel.ResourceRef{ID: "workspace-clients", Scope: extensionmodel.ResourceScopeWorkspace}
 	written := readerJob("proj", "build~describe", nil, gen, sources)
-	written.JobDef.Writes = []extension.ResourceRef{{ID: "clients"}}
+	written.JobDef.Writes = []extensionmodel.ResourceRef{{ID: "clients"}}
 	rewritten := readerJob("proj", "build~generate", nil, gen, sources)
-	rewritten.JobDef.Writes = []extension.ResourceRef{gen}
+	rewritten.JobDef.Writes = []extensionmodel.ResourceRef{gen}
 
 	for _, tc := range []struct {
 		name string
-		job  *ScheduledJob
+		job  *jobmodel.ScheduledJob
 		want []string
 	}{
 		{name: "nil job", job: nil, want: nil},
@@ -1016,9 +1017,9 @@ func TestTaskOutputLockReaderKeyModes(t *testing.T) {
 	t.Parallel()
 	session := newTestOutputLocks(t, t.TempDir(), "session", "", nil)
 	reader := genReader("build~transpile")
-	always := func(*ScheduledJob) bool { return true }
+	always := func(*jobmodel.ScheduledJob) bool { return true }
 
-	keys := session.keysFor([]*ScheduledJob{reader}, nil, true)
+	keys := session.keysFor([]*jobmodel.ScheduledJob{reader}, nil, true)
 	if len(keys) != 2 {
 		t.Fatalf("keys = %+v, want the command output and the project", keys)
 	}
@@ -1029,28 +1030,28 @@ func TestTaskOutputLockReaderKeyModes(t *testing.T) {
 	if project.exclusive || project.preparation {
 		t.Fatalf("reader key = %+v, want shared and held until capture", project)
 	}
-	if restore := session.keysFor([]*ScheduledJob{reader}, nil, false); len(restore) != 1 || restore[0].name != "command-output:.putnami/out/proj/~build" {
+	if restore := session.keysFor([]*jobmodel.ScheduledJob{reader}, nil, false); len(restore) != 1 || restore[0].name != "command-output:.putnami/out/proj/~build" {
 		t.Fatalf("restore keys = %+v, want the command output alone", restore)
 	}
 
-	clients := readerJob("proj", "test~run", nil, extension.ResourceRef{ID: "workspace-clients", Scope: extension.ResourceScopeWorkspace})
-	if workspaceKey := keyNamed(t, session.keysFor([]*ScheduledJob{clients}, nil, true), "workspace:"); workspaceKey.exclusive {
+	clients := readerJob("proj", "test~run", nil, extensionmodel.ResourceRef{ID: "workspace-clients", Scope: extensionmodel.ResourceScopeWorkspace})
+	if workspaceKey := keyNamed(t, session.keysFor([]*jobmodel.ScheduledJob{clients}, nil, true), "workspace:"); workspaceKey.exclusive {
 		t.Fatal("a workspace-scoped read took the workspace key exclusively")
 	}
 
-	declaring := readerJob("proj", "build~compile", map[string]extension.DeclaredOutput{
-		"dist": dirDeclaration(extension.OutputRootProject, "dist", false),
-	}, extension.ResourceRef{ID: "gen"})
-	if key := keyNamed(t, session.keysFor([]*ScheduledJob{declaring}, nil, true), "project:proj"); !key.exclusive || key.preparation {
+	declaring := readerJob("proj", "build~compile", map[string]extensionmodel.DeclaredOutput{
+		"dist": dirDeclaration(extensionmodel.OutputRootProject, "dist", false),
+	}, extensionmodel.ResourceRef{ID: "gen"})
+	if key := keyNamed(t, session.keysFor([]*jobmodel.ScheduledJob{declaring}, nil, true), "project:proj"); !key.exclusive || key.preparation {
 		t.Fatalf("project key of a reader with a project-rooted output = %+v, want exclusive until capture", key)
 	}
-	if key := keyNamed(t, session.keysFor([]*ScheduledJob{reader}, always, true), "project:proj"); !key.exclusive || key.preparation {
+	if key := keyNamed(t, session.keysFor([]*jobmodel.ScheduledJob{reader}, always, true), "project:proj"); !key.exclusive || key.preparation {
 		t.Fatalf("project key of a reader whose preparation writes the project = %+v, want exclusive until capture", key)
 	}
-	if key := keyNamed(t, session.keysFor([]*ScheduledJob{reader}, always, false), "project:proj"); !key.exclusive || !key.preparation {
+	if key := keyNamed(t, session.keysFor([]*jobmodel.ScheduledJob{reader}, always, false), "project:proj"); !key.exclusive || !key.preparation {
 		t.Fatalf("project key of a restore's preparation = %+v, want an exclusive preparation key", key)
 	}
-	if key := keyNamed(t, session.keysFor([]*ScheduledJob{reader, genWriter("build~generate")}, nil, true), "project:proj"); !key.exclusive {
+	if key := keyNamed(t, session.keysFor([]*jobmodel.ScheduledJob{reader, genWriter("build~generate")}, nil, true), "project:proj"); !key.exclusive {
 		t.Fatal("a batch of a reader and a writer of one project took its key shared")
 	}
 }
@@ -1069,17 +1070,17 @@ func TestTaskOutputLockRecordSaysReadingOnceOnlyReadersHoldIt(t *testing.T) {
 	reader := genReader("build~transpile")
 	session := newTestOutputLocks(t, root, "20260925-192012-876307", "", noWaitLine(t))
 	session.onOwnSessionWait = func(task string) { t.Errorf("%s waited for its own session", task) }
-	project := keyNamed(t, session.keysFor([]*ScheduledJob{reader}, nil, true), "project:proj")
+	project := keyNamed(t, session.keysFor([]*jobmodel.ScheduledJob{reader}, nil, true), "project:proj")
 	if project.exclusive {
 		t.Fatal("a reader took its reader key exclusively")
 	}
 	lockPath := filepath.Join(session.dir, project.id+".lock")
 
-	writeHold, err := session.acquire(t.Context(), []*ScheduledJob{writer}, nil, true)
+	writeHold, err := session.acquire(t.Context(), []*jobmodel.ScheduledJob{writer}, nil, true)
 	if err != nil {
 		t.Fatalf("writer acquire: %v", err)
 	}
-	readHold, err := session.acquire(t.Context(), []*ScheduledJob{reader}, nil, true)
+	readHold, err := session.acquire(t.Context(), []*jobmodel.ScheduledJob{reader}, nil, true)
 	if err != nil {
 		t.Fatalf("reader acquire: %v", err)
 	}
@@ -1122,7 +1123,7 @@ func TestTaskOutputLockReadersShareAcrossSessions(t *testing.T) {
 	second := newTestOutputLocks(t, root, "second", "", noWaitLine(t))
 	transpile := genReader("build~transpile")
 	run := genReader("test~run")
-	project := keyNamed(t, first.keysFor([]*ScheduledJob{transpile}, nil, true), "project:proj")
+	project := keyNamed(t, first.keysFor([]*jobmodel.ScheduledJob{transpile}, nil, true), "project:proj")
 	lockPath := filepath.Join(first.dir, project.id+".lock")
 	recordSize := func() int64 {
 		t.Helper()
@@ -1133,11 +1134,11 @@ func TestTaskOutputLockReadersShareAcrossSessions(t *testing.T) {
 		return info.Size()
 	}
 
-	firstHold, err := first.acquire(t.Context(), []*ScheduledJob{transpile}, nil, true)
+	firstHold, err := first.acquire(t.Context(), []*jobmodel.ScheduledJob{transpile}, nil, true)
 	if err != nil {
 		t.Fatalf("first reader: %v", err)
 	}
-	secondHold, err := second.acquire(t.Context(), []*ScheduledJob{run}, nil, true)
+	secondHold, err := second.acquire(t.Context(), []*jobmodel.ScheduledJob{run}, nil, true)
 	if err != nil {
 		t.Fatalf("second reader: %v", err)
 	}
@@ -1179,7 +1180,7 @@ func TestTaskOutputLockReaderAndWriterExcludeEachOther(t *testing.T) {
 
 	t.Run("a reader waits for the writer", func(t *testing.T) {
 		writing := newTestOutputLocks(t, root, "20260925-192012-876307", "", nil)
-		hold, err := writing.acquire(t.Context(), []*ScheduledJob{writer}, nil, true)
+		hold, err := writing.acquire(t.Context(), []*jobmodel.ScheduledJob{writer}, nil, true)
 		if err != nil {
 			t.Fatalf("writer acquire: %v", err)
 		}
@@ -1199,7 +1200,7 @@ func TestTaskOutputLockReaderAndWriterExcludeEachOther(t *testing.T) {
 
 	t.Run("a writer waits for the reader", func(t *testing.T) {
 		reading := newTestOutputLocks(t, root, "20260925-192014-000002", "", nil)
-		project := keyNamed(t, reading.keysFor([]*ScheduledJob{reader}, nil, true), "project:proj")
+		project := keyNamed(t, reading.keysFor([]*jobmodel.ScheduledJob{reader}, nil, true), "project:proj")
 		if err := os.MkdirAll(reading.dir, 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -1207,7 +1208,7 @@ func TestTaskOutputLockReaderAndWriterExcludeEachOther(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(reading.dir, project.id+".lock"), []byte(gone), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		hold, err := reading.acquire(t.Context(), []*ScheduledJob{reader}, nil, true)
+		hold, err := reading.acquire(t.Context(), []*jobmodel.ScheduledJob{reader}, nil, true)
 		if err != nil {
 			t.Fatalf("reader acquire: %v", err)
 		}
@@ -1238,9 +1239,9 @@ func TestTaskOutputLockExclusiveNeedWaitsForItsSessionsReaders(t *testing.T) {
 	waits := make(chan string, 8)
 	session := newTestOutputLocks(t, root, "session", "", noWaitLine(t))
 	session.onOwnSessionWait = func(task string) { waits <- task }
-	project := keyNamed(t, session.keysFor([]*ScheduledJob{reader}, nil, true), "project:proj")
+	project := keyNamed(t, session.keysFor([]*jobmodel.ScheduledJob{reader}, nil, true), "project:proj")
 
-	readHold, err := session.acquire(t.Context(), []*ScheduledJob{reader}, nil, true)
+	readHold, err := session.acquire(t.Context(), []*jobmodel.ScheduledJob{reader}, nil, true)
 	if err != nil {
 		t.Fatalf("reader acquire: %v", err)
 	}
@@ -1293,9 +1294,9 @@ func TestTaskOutputLockCanceledExclusiveNeedReopensTheSharedHold(t *testing.T) {
 	waits := make(chan string, 8)
 	session := newTestOutputLocks(t, t.TempDir(), "session", "", noWaitLine(t))
 	session.onOwnSessionWait = func(task string) { waits <- task }
-	project := keyNamed(t, session.keysFor([]*ScheduledJob{reader}, nil, true), "project:proj")
+	project := keyNamed(t, session.keysFor([]*jobmodel.ScheduledJob{reader}, nil, true), "project:proj")
 
-	readHold, err := session.acquire(t.Context(), []*ScheduledJob{reader}, nil, true)
+	readHold, err := session.acquire(t.Context(), []*jobmodel.ScheduledJob{reader}, nil, true)
 	if err != nil {
 		t.Fatalf("reader acquire: %v", err)
 	}
@@ -1343,18 +1344,18 @@ func TestTaskOutputLockInheritedReaderKeyCountsAsHeld(t *testing.T) {
 	root := t.TempDir()
 	reader := genReader("clientgen-sync~sync")
 	parent := newTestOutputLocks(t, root, "parent", "", nil)
-	parentHold, err := parent.acquire(t.Context(), []*ScheduledJob{reader}, nil, true)
+	parentHold, err := parent.acquire(t.Context(), []*jobmodel.ScheduledJob{reader}, nil, true)
 	if err != nil {
 		t.Fatalf("parent acquire: %v", err)
 	}
 	defer parentHold.release()
-	project := keyNamed(t, parent.keysFor([]*ScheduledJob{reader}, nil, true), "project:proj")
+	project := keyNamed(t, parent.keysFor([]*jobmodel.ScheduledJob{reader}, nil, true), "project:proj")
 	if !strings.Contains(parentHold.value(), project.id) {
 		t.Fatalf("children inherit %q, which lacks the reader key %s", parentHold.value(), project.id)
 	}
 
 	child := newTestOutputLocks(t, root, "child", parentHold.value(), noWaitLine(t))
-	childHold, err := child.acquire(t.Context(), []*ScheduledJob{genWriter("build~generate")}, nil, true)
+	childHold, err := child.acquire(t.Context(), []*jobmodel.ScheduledJob{genWriter("build~generate")}, nil, true)
 	if err != nil {
 		t.Fatalf("a descendant could not write under its ancestor's reader key: %v", err)
 	}
@@ -1386,9 +1387,9 @@ func TestTaskOutputLockFollowerCaptureHoldsItsKeysShared(t *testing.T) {
 	reader := genReader("build~compile")
 	session := newTestOutputLocks(t, root, "session", "", noWaitLine(t))
 	session.onOwnSessionWait = func(task string) { t.Errorf("%s waited for its session's reader", task) }
-	project := keyNamed(t, session.keysFor([]*ScheduledJob{follower}, nil, true), "project:proj")
+	project := keyNamed(t, session.keysFor([]*jobmodel.ScheduledJob{follower}, nil, true), "project:proj")
 
-	readHold, err := session.acquire(t.Context(), []*ScheduledJob{reader}, nil, true)
+	readHold, err := session.acquire(t.Context(), []*jobmodel.ScheduledJob{reader}, nil, true)
 	if err != nil {
 		t.Fatalf("reader acquire: %v", err)
 	}

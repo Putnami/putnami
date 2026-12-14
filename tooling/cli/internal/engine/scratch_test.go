@@ -7,9 +7,10 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/sdk/extension/filelock"
 	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 func TestExecuteReclaimsExpiredScratchGeneration(t *testing.T) {
@@ -35,8 +36,8 @@ func TestExecuteReclaimsExpiredScratchGeneration(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
-	result := f.engine.execute(ctx, f.req, f.ws, []*workspace.Project{f.project},
-		&extension.DiscoveryResult{Extensions: []*extension.ExtensionDescription{f.ext}}, f.planned, nil, nil)
+	result := f.engine.execute(ctx, f.req, f.ws, []*workspacemodel.Project{f.project},
+		&extension.DiscoveryResult{Extensions: []*extensionmodel.ExtensionDescription{f.ext}}, f.planned, nil, nil)
 	if result.ExitCode != ExitSuccess {
 		t.Fatalf("execution failed: %d", result.ExitCode)
 	}

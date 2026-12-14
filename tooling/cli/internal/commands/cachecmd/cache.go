@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extensionproto "go.putnami.dev/protocol/extension"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/artifactstore"
@@ -202,7 +203,7 @@ func runExtensionCacheCommands(
 	}
 
 	if loadErr != nil || ws == nil {
-		ws = workspace.NewWorkspace(wsRoot, cfg, nil)
+		ws = workspacemodel.NewWorkspace(wsRoot, cfg, nil)
 	}
 	if err := scheduler.SynchronizeExtensionRuntimes(ctx, ws, declaring, nil); err != nil {
 		return fmt.Errorf("synchronize extension runtimes: %w", err)

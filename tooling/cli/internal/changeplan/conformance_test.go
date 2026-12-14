@@ -8,11 +8,11 @@ import (
 	"slices"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	ciproto "go.putnami.dev/protocol/ci"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // changePlanCorpus is the protocol's ChangePlan conformance corpus. The CLI
@@ -204,11 +204,11 @@ var corpusCommands = []string{"lint", "test", "build", "validate"}
 // scrambledInput is the planner data a plan projects, in reverse order and
 // with every list entry repeated, for commands.
 func scrambledInput(plan ciproto.ChangePlan, commands []string) Input {
-	projects := func(in []ciproto.ChangePlanProject) []*workspace.Project {
-		out := make([]*workspace.Project, 0, 2*len(in))
+	projects := func(in []ciproto.ChangePlanProject) []*workspacemodel.Project {
+		out := make([]*workspacemodel.Project, 0, 2*len(in))
 		for _, project := range slices.Backward(in) {
-			out = append(out, &workspace.Project{ID: project.ID, Name: project.Name, Path: project.Path})
-			out = append(out, &workspace.Project{ID: project.ID, Name: project.Name, Path: project.Path})
+			out = append(out, &workspacemodel.Project{ID: project.ID, Name: project.Name, Path: project.Path})
+			out = append(out, &workspacemodel.Project{ID: project.ID, Name: project.Name, Path: project.Path})
 		}
 		return out
 	}
@@ -236,17 +236,17 @@ func plannedTask(task ciproto.ChangePlanTask) *jobs.ScheduledJob {
 	identity := task.Identity
 	heavy := task.ResourceClass.Heavy
 	weight := task.ResourceClass.CPUWeight
-	resources := func(in []ciproto.ChangePlanResource) []extension.ResourceRef {
-		out := make([]extension.ResourceRef, 0, len(in))
+	resources := func(in []ciproto.ChangePlanResource) []extensionmodel.ResourceRef {
+		out := make([]extensionmodel.ResourceRef, 0, len(in))
 		for _, resource := range slices.Backward(in) {
-			out = append(out, extension.ResourceRef{ID: resource.ID, Scope: resource.Scope})
+			out = append(out, extensionmodel.ResourceRef{ID: resource.ID, Scope: resource.Scope})
 		}
 		return out
 	}
 	return &jobs.ScheduledJob{
-		Project:   &workspace.Project{ID: identity.Project.ID, Name: identity.Project.Name},
-		Extension: &extension.ExtensionDescription{Name: identity.Provider.Extension, Version: identity.Provider.Version},
-		JobDef: &extension.JobDefinition{
+		Project:   &workspacemodel.Project{ID: identity.Project.ID, Name: identity.Project.Name},
+		Extension: &extensionmodel.ExtensionDescription{Name: identity.Provider.Extension, Version: identity.Provider.Version},
+		JobDef: &extensionmodel.JobDefinition{
 			Name:           identity.Task.Name,
 			CommandName:    identity.Task.Command,
 			TimeoutMs:      task.DeadlineMS,

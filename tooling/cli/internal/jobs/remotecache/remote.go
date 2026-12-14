@@ -7,12 +7,13 @@ import (
 	"sync"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	cache "go.putnami.dev/protocol/cache"
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // uploadConcurrency bounds the number of post-build provider upload exchanges
@@ -178,7 +179,7 @@ func (r *RemoteCache) RecordSetup(d time.Duration) {
 // runtime the provider command references; provider startup is deferred to the
 // first request that needs it. launcher prepares that launch; a nil launcher
 // leaves a declared provider unserved, with a notice.
-func LoadRemoteCache(ctx context.Context, wsRoot string, exts []*extension.ExtensionDescription, discovered *extension.DiscoveryResult, trust store.CacheTrust, launcher Launcher, options ...RemoteCacheOption) (*RemoteCache, string) {
+func LoadRemoteCache(ctx context.Context, wsRoot string, exts []*extensionmodel.ExtensionDescription, discovered *extension.DiscoveryResult, trust store.CacheTrust, launcher Launcher, options ...RemoteCacheOption) (*RemoteCache, string) {
 	if trust == store.CacheTrustNone {
 		return nil, ""
 	}
@@ -230,7 +231,7 @@ type RunRemoteCache struct {
 // got from LoadRemoteCache with these arguments, whatever later calls pass. A
 // caller that prints the notice prints it once per run, and a nil c returns
 // LoadRemoteCache's answer as is.
-func (c *RunRemoteCache) Load(ctx context.Context, wsRoot string, exts []*extension.ExtensionDescription, discovered *extension.DiscoveryResult, trust store.CacheTrust, launcher Launcher, options ...RemoteCacheOption) (*RemoteCache, string) {
+func (c *RunRemoteCache) Load(ctx context.Context, wsRoot string, exts []*extensionmodel.ExtensionDescription, discovered *extension.DiscoveryResult, trust store.CacheTrust, launcher Launcher, options ...RemoteCacheOption) (*RemoteCache, string) {
 	if c == nil {
 		return LoadRemoteCache(ctx, wsRoot, exts, discovered, trust, launcher, options...)
 	}
@@ -273,7 +274,7 @@ func (c *RunRemoteCache) Close() {
 // is never recorded as the job's key.
 func (r *RemoteCache) Negotiate(
 	ctx context.Context,
-	ws *workspace.Workspace,
+	ws *workspacemodel.Workspace,
 	planned []*jobmodel.ScheduledJob,
 	commandParams map[string]any,
 	versions cachekey.RunVersions,

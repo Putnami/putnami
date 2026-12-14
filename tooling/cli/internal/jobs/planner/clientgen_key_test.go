@@ -9,7 +9,9 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/sdk/extension/gittest"
@@ -17,7 +19,6 @@ import (
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/repotest"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // clientgenTasks are the generator tasks that key on a provider's committed
@@ -31,7 +32,7 @@ var clientgenTasks = []struct{ name, job string }{
 // loadShippedExtension loads an extension manifest of this repository the way
 // a run loads an installed one, so a key never reads the extension's sources,
 // which a concurrent build may rewrite.
-func loadShippedExtension(t *testing.T, rel, name string) *extension.ExtensionDescription {
+func loadShippedExtension(t *testing.T, rel, name string) *extensionmodel.ExtensionDescription {
 	t.Helper()
 	ext := extension.LoadExtensionFromDir(filepath.Join(findJobsRepoRoot(t), filepath.FromSlash(rel)), name)
 	if ext == nil {
@@ -48,14 +49,14 @@ func loadShippedExtension(t *testing.T, rel, name string) *extension.ExtensionDe
 // task digests every file under ext.Path, and a build of the same run writes
 // into the repository's extension directory, so the installed tree is one only
 // the test writes.
-func pinInstalledTree(t *testing.T, ext *extension.ExtensionDescription) {
+func pinInstalledTree(t *testing.T, ext *extensionmodel.ExtensionDescription) {
 	t.Helper()
-	manifest, err := os.ReadFile(filepath.Join(ext.Path, extension.ManifestFilename))
+	manifest, err := os.ReadFile(filepath.Join(ext.Path, extensionmodel.ManifestFilename))
 	if err != nil {
 		t.Fatal(err)
 	}
 	ext.Path = t.TempDir()
-	writeTestFile(t, filepath.Join(ext.Path, extension.ManifestFilename), string(manifest))
+	writeTestFile(t, filepath.Join(ext.Path, extensionmodel.ManifestFilename), string(manifest))
 }
 
 // isolateTreeKeyedGit keeps the machine's Git configuration and repository
@@ -95,7 +96,7 @@ func treeKeyedGit(t *testing.T, dir string, args ...string) string {
 type clientgenKeyFixture struct {
 	root string
 	dir  string
-	ws   *workspace.Workspace
+	ws   *workspacemodel.Workspace
 }
 
 func newClientgenKeyFixture(t *testing.T) *clientgenKeyFixture {
@@ -112,9 +113,9 @@ func newClientgenKeyFixture(t *testing.T) *clientgenKeyFixture {
 	writeTestFile(t, filepath.Join(dir, "package.json"), "{\"name\":\"provider\"}\n")
 	writeTestFile(t, filepath.Join(dir, "schema", "openapi.json"), "{\"openapi\":\"3.1.0\"}\n")
 	writeTestFile(t, filepath.Join(dir, "clientgen.json"), "{\"targets\":[\"go\",\"ts\"]}\n")
-	provider := &workspace.Project{ID: "/provider", Name: "provider", Path: "provider"}
-	ws := workspace.NewWorkspace(root, &wsproto.Config{}, []*workspace.Project{provider})
-	ws.Graph = workspace.BuildGraph(ws.Projects)
+	provider := &workspacemodel.Project{ID: "/provider", Name: "provider", Path: "provider"}
+	ws := workspacemodel.NewWorkspace(root, &wsproto.Config{}, []*workspacemodel.Project{provider})
+	ws.Graph = workspacemodel.BuildGraph(ws.Projects)
 	return &clientgenKeyFixture{root: root, dir: dir, ws: ws}
 }
 
@@ -124,7 +125,7 @@ func TestClientgenKeyFixtureIsTheSameOnAForeignMachine(t *testing.T) {
 
 // key computes the task's key with a fresh cache manager, as a new process
 // does, so no memoized digest hides a change.
-func (f *clientgenKeyFixture) key(t *testing.T, clientgen *extension.ExtensionDescription, task, jobName string) string {
+func (f *clientgenKeyFixture) key(t *testing.T, clientgen *extensionmodel.ExtensionDescription, task, jobName string) string {
 	t.Helper()
 	definition, ok := clientgen.Tasks[task]
 	if !ok || definition.Cache == nil || definition.Cache.Key == nil {
@@ -133,10 +134,10 @@ func (f *clientgenKeyFixture) key(t *testing.T, clientgen *extension.ExtensionDe
 	job := &jobmodel.ScheduledJob{
 		Project:   f.ws.Projects[0],
 		Extension: clientgen,
-		Step:      &extension.PipelineStep{Task: task},
-		JobDef: &extension.JobDefinition{
+		Step:      &extensionmodel.PipelineStep{Task: task},
+		JobDef: &extensionmodel.JobDefinition{
 			Name: jobName, CommandName: "client-generate", ExtensionName: clientgen.Name, Cache: true,
-			TaskCachePolicy: &extension.TaskCachePolicy{Key: definition.Cache.Key},
+			TaskCachePolicy: &extensionmodel.TaskCachePolicy{Key: definition.Cache.Key},
 		},
 	}
 	cache := store.NewCacheManager(store.NewLocalStore(filepath.Join(f.root, ".putnami", "store")))
@@ -188,7 +189,7 @@ func TestClientgenKeyIgnoresTheDescribeOwnedTrees(t *testing.T) {
 // go.putnami.dev/app, so describe is planned, and which commits an in-module
 // target in clientgen.json.
 type clientgenPlan struct {
-	ws      *workspace.Workspace
+	ws      *workspacemodel.Workspace
 	dir     string
 	planned []*jobmodel.ScheduledJob
 }
@@ -207,13 +208,13 @@ func planClientgenOnAGoProvider(t *testing.T) *clientgenPlan {
 	writeTestFile(t, filepath.Join(dir, "main.go"), "package main\n\nimport _ \"go.putnami.dev/app\"\n\nfunc main() {}\n")
 	writeTestFile(t, filepath.Join(dir, "schema", "openapi.json"), "{\"openapi\":\"3.1.0\"}\n")
 	writeTestFile(t, filepath.Join(dir, "clientgen.json"), "{\"targets\":[\"go\"],\"go\":{\"output\":\"client\"}}\n")
-	project := &workspace.Project{
+	project := &workspacemodel.Project{
 		ID: "/provider", Name: "provider", Path: "provider", Type: "application",
 		Extensions: []string{"@putnami/go", "@putnami/clientgen"},
 		Config:     wsproto.LoadProjectConfig(dir),
 	}
 	ws := testWorkspace(root, project)
-	exts := []*extension.ExtensionDescription{
+	exts := []*extensionmodel.ExtensionDescription{
 		loadShippedExtension(t, "go/extension", "@putnami/go"),
 		loadShippedExtension(t, "tooling/clientgen-extension", "@putnami/clientgen"),
 	}

@@ -3,6 +3,7 @@ package scheduler
 import (
 	"sync"
 
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	"go.putnami.dev/tooling/cli/internal/store"
 )
 
@@ -61,7 +62,7 @@ func (a *answerOnly) refusedAll() string {
 
 // restoreHolds says whether serving job from entry leaves the tree as it
 // stands. The forecast is for one goroutine; the guard serializes it.
-func (a *answerOnly) restoreHolds(job *ScheduledJob, entry *store.TaskEntry) bool {
+func (a *answerOnly) restoreHolds(job *jobmodel.ScheduledJob, entry *store.TaskEntry) bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return a.forecast.RestoreHolds(job, entry)
@@ -69,7 +70,7 @@ func (a *answerOnly) restoreHolds(job *ScheduledJob, entry *store.TaskEntry) boo
 
 // rewrittenStamps names the build stamps the run would rewrite before it
 // computes a key.
-func (a *answerOnly) rewrittenStamps(planned []*ScheduledJob) []string {
+func (a *answerOnly) rewrittenStamps(planned []*jobmodel.ScheduledJob) []string {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	_, all := a.forecast.RewrittenStamps(planned)
@@ -80,14 +81,14 @@ func (a *answerOnly) rewrittenStamps(planned []*ScheduledJob) []string {
 // opens the task's row and ends it failed, unexecuted. Like an input
 // selector's failure, it is no executed result: nothing records it in the
 // store.
-func (s *Scheduler) notAnswered(job *ScheduledJob, why string) *JobResult {
+func (s *Scheduler) notAnswered(job *jobmodel.ScheduledJob, why string) *jobmodel.JobResult {
 	// The worker records the first task its settling run did not serve, and
 	// why: `putnami machine status` shows it.
 	if memory := servedHeldRuns(); memory != nil && s.ws != nil {
 		memory.Refused(s.ws.Root, "the settling run did not serve "+job.Key()+": "+why)
 	}
 	s.renderer.JobStart(job)
-	return &JobResult{Status: string(TaskStatusFailed), Error: &JobError{Message: "not answered while settling: " + why}}
+	return &jobmodel.JobResult{Status: string(jobmodel.TaskStatusFailed), Error: &jobmodel.JobError{Message: "not answered while settling: " + why}}
 }
 
 // refusesAll is the reason every task of a settling run refuses, or "" for
@@ -101,6 +102,6 @@ func (s *Scheduler) refusesAll() string {
 
 // refusedExecution is the result of an execution a settling run refuses: a
 // last guard behind its lookups, which leave nothing to execute.
-func refusedExecution() *JobResult {
-	return &JobResult{Status: string(TaskStatusFailed), Error: &JobError{Message: "not answered while settling: a settling run executes no task"}}
+func refusedExecution() *jobmodel.JobResult {
+	return &jobmodel.JobResult{Status: string(jobmodel.TaskStatusFailed), Error: &jobmodel.JobError{Message: "not answered while settling: a settling run executes no task"}}
 }

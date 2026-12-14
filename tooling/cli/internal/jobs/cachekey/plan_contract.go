@@ -5,10 +5,10 @@ import (
 	"path/filepath"
 	"sort"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // resolvedOutputRoot is the root every declared output with a literal path
@@ -23,13 +23,13 @@ const resolvedOutputRoot = "resolved"
 type DeclaredOutputOwner struct {
 	Job *jobmodel.ScheduledJob
 	ID  string
-	Ref extension.OutputRef
+	Ref extensionmodel.OutputRef
 }
 
 // DeclaredOutputOwners flattens the plan into resolved output claims. Nodes
 // without a v3 declaration contribute nothing, which is what makes the whole
 // check vacuous for v2 manifests.
-func DeclaredOutputOwners(planned []*jobmodel.ScheduledJob, ws *workspace.Workspace) []DeclaredOutputOwner {
+func DeclaredOutputOwners(planned []*jobmodel.ScheduledJob, ws *workspacemodel.Workspace) []DeclaredOutputOwner {
 	var owners []DeclaredOutputOwner
 	for _, job := range planned {
 		declaration := jobmodel.TaskDeclarationOf(job)
@@ -65,19 +65,19 @@ func DeclaredOutputOwners(planned []*jobmodel.ScheduledJob, ws *workspace.Worksp
 // cross-extension check apply the predicate the manifest-local one applies:
 // both call extension.OutputsOverlap with the carve-out attached, so a subpath
 // one task cedes and another owns is legal in exactly one place, or in neither.
-func resolveDeclaredOutput(job *jobmodel.ScheduledJob, output extension.DeclaredOutput, ws *workspace.Workspace) (extension.OutputRef, bool) {
+func resolveDeclaredOutput(job *jobmodel.ScheduledJob, output extensionmodel.DeclaredOutput, ws *workspacemodel.Workspace) (extensionmodel.OutputRef, bool) {
 	base, ok := declaredOutputBase(job, output.EffectiveRoot(), ws)
 	if !ok {
-		return extension.OutputRef{}, false
+		return extensionmodel.OutputRef{}, false
 	}
 	if output.PathFrom != "" {
-		return extension.OutputRef{Root: base, FromPort: output.PathFrom}, true
+		return extensionmodel.OutputRef{Root: base, FromPort: output.PathFrom}, true
 	}
-	normalized, err := extension.NormalizeOutputPath(output.Path)
+	normalized, err := extensionmodel.NormalizeOutputPath(output.Path)
 	if err != nil {
-		return extension.OutputRef{}, false
+		return extensionmodel.OutputRef{}, false
 	}
-	decidable := extension.DecidableExcludes(normalized, output.Excludes)
+	decidable := extensionmodel.DecidableExcludes(normalized, output.Excludes)
 	var excludes []string
 	if len(decidable) > 0 {
 		excludes = make([]string, 0, len(decidable))
@@ -85,7 +85,7 @@ func resolveDeclaredOutput(job *jobmodel.ScheduledJob, output extension.Declared
 			excludes = append(excludes, path.Join(base, exclude))
 		}
 	}
-	return extension.OutputRef{
+	return extensionmodel.OutputRef{
 		Root:     resolvedOutputRoot,
 		Path:     path.Join(base, normalized),
 		Excludes: excludes,
@@ -96,17 +96,17 @@ func resolveDeclaredOutput(job *jobmodel.ScheduledJob, output extension.Declared
 // the plan node writes it under. The command-output base is the shared
 // per-command directory the scheduler uses, so two steps of one command resolve
 // to the same base and two commands never do.
-func declaredOutputBase(job *jobmodel.ScheduledJob, root string, ws *workspace.Workspace) (string, bool) {
+func declaredOutputBase(job *jobmodel.ScheduledJob, root string, ws *workspacemodel.Workspace) (string, bool) {
 	wsRoot := ""
 	if ws != nil {
 		wsRoot = filepath.ToSlash(ws.Root)
 	}
 	switch root {
-	case extension.OutputRootWorkspace:
+	case extensionmodel.OutputRootWorkspace:
 		return path.Join(wsRoot, "."), true
-	case extension.OutputRootProject:
+	case extensionmodel.OutputRootProject:
 		return path.Join(wsRoot, ProjectRelPath(job)), true
-	case extension.OutputRootCommandOutput:
+	case extensionmodel.OutputRootCommandOutput:
 		return path.Join(wsRoot, wsproto.CommandOutputRel(projectPath(job), job.CommandName())), true
 	default:
 		return "", false

@@ -14,6 +14,9 @@ import (
 	"sync/atomic"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	cache "go.putnami.dev/protocol/cache"
 	protocolcli "go.putnami.dev/protocol/cli"
 	extensionproto "go.putnami.dev/protocol/extension"
@@ -24,7 +27,6 @@ import (
 	"go.putnami.dev/sdk/extension/filelock"
 	"go.putnami.dev/sdk/extension/procstat"
 	"go.putnami.dev/sdk/extension/proctree"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/git"
 	"go.putnami.dev/tooling/cli/internal/iox"
 	"go.putnami.dev/tooling/cli/internal/jobcontrol"
@@ -32,7 +34,6 @@ import (
 	"go.putnami.dev/tooling/cli/internal/jobs/toolchain"
 	"go.putnami.dev/tooling/cli/internal/runcredential"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 var (
@@ -60,7 +61,7 @@ const goExtensionName = "@putnami/go"
 // channel, and an entry already in the environment is just an outer putnami's
 // allocation leaking into a nested run (putnami testing putnami). os/exec
 // keeps the last duplicate, so the append overrides the inherited value.
-func applyCPUBudget(env []string, job *ScheduledJob) []string {
+func applyCPUBudget(env []string, job *jobmodel.ScheduledJob) []string {
 	if job == nil || job.CPUBudget <= 0 {
 		return env
 	}
@@ -78,7 +79,7 @@ func applyCPUBudget(env []string, job *ScheduledJob) []string {
 // timeout is that value, zero is DefaultTimeoutMs, and a negative one is
 // unbounded, reported as false. The subprocess context and the message that
 // names a passed deadline both read it, so they cannot disagree.
-func TaskDeadline(job *ScheduledJob) (time.Duration, bool) {
+func TaskDeadline(job *jobmodel.ScheduledJob) (time.Duration, bool) {
 	timeoutMs := job.EffectiveTimeoutMs()
 	if timeoutMs == 0 {
 		timeoutMs = DefaultTimeoutMs
@@ -97,7 +98,7 @@ func TaskDeadline(job *ScheduledJob) (time.Duration, bool) {
 // No scheduler deadline is represented by absence, not a sentinel. The input
 // starts from os.Environ, so an unbounded nested task must remove a deadline an
 // outer putnami left behind rather than accidentally inheriting a false bound.
-func applyTaskDeadline(env []string, job *ScheduledJob) []string {
+func applyTaskDeadline(env []string, job *jobmodel.ScheduledJob) []string {
 	if job == nil {
 		return removeEnvKey(env, extensionproto.TaskDeadlineMsEnv)
 	}
@@ -152,8 +153,8 @@ func removeEnvKey(env []string, key string) []string {
 }
 
 type jobReadResult struct {
-	events []RawJobEvent
-	result *JobResult
+	events []jobmodel.RawJobEvent
+	result *jobmodel.JobResult
 }
 
 // jobInvocation is the resolved subprocess setup shared by RunJob and
@@ -190,7 +191,7 @@ func (inv *jobInvocation) execCommand(ctx context.Context) *exec.Cmd {
 // hands the job the run credential when the job receives one
 // (attachJobCredential). The invocation cleanup closes that handoff after the
 // process and its pipes, however the job ended.
-func (inv *jobInvocation) jobCommand(ctx context.Context, job *ScheduledJob, env []string) (*exec.Cmd, error) {
+func (inv *jobInvocation) jobCommand(ctx context.Context, job *jobmodel.ScheduledJob, env []string) (*exec.Cmd, error) {
 	cmd := inv.execCommand(ctx)
 	cmd.Dir = inv.cwd
 	cmd.Env = env
@@ -208,7 +209,7 @@ func (inv *jobInvocation) jobCommand(ctx context.Context, job *ScheduledJob, env
 // Every other job runs repository code, which this process records first
 // (runcredential.MarkRepositoryCodeStarted): a hosted run hands its credential
 // to no process started after it.
-func (inv *jobInvocation) startJob(job *ScheduledJob, start func() error) error {
+func (inv *jobInvocation) startJob(job *jobmodel.ScheduledJob, start func() error) error {
 	if inv.credential != nil {
 		return runcredential.StartHolder("job "+job.Key(), start)
 	}
@@ -222,15 +223,15 @@ func (inv *jobInvocation) startJob(job *ScheduledJob, start func() error) error 
 // classification needs the same pre-context command shape without creating a
 // temporary file during cache precomputation.
 func buildJobInvocation(
-	ws *workspace.Workspace,
-	job *ScheduledJob,
+	ws *workspacemodel.Workspace,
+	job *jobmodel.ScheduledJob,
 	jobCtx *JobCommandContext,
 	extraEnv []string,
 	extensionRuntime string,
 ) *jobInvocation {
 	projRoot := filepath.Join(ws.Root, job.Project.Path)
 	extensionRoot := cachekey.JobExtensionRoot(ws, job)
-	tmplVars := extension.BuildTemplateVars(
+	tmplVars := extensionmodel.BuildTemplateVars(
 		ws.Root,
 		projRoot,
 		extensionRoot,
@@ -250,7 +251,7 @@ func buildJobInvocation(
 
 	args := make([]string, 0, len(job.JobDef.Args)+1)
 	for _, arg := range job.JobDef.Args {
-		args = append(args, extension.ExpandTemplateVars(arg, tmplVars))
+		args = append(args, extensionmodel.ExpandTemplateVars(arg, tmplVars))
 	}
 
 	cwd := projRoot
@@ -261,7 +262,7 @@ func buildJobInvocation(
 		cwd = jobCtx.UserScope.CallerDir
 	}
 	if job.JobDef.Cwd != "" {
-		cwd = extension.ExpandTemplateVars(job.JobDef.Cwd, tmplVars)
+		cwd = extensionmodel.ExpandTemplateVars(job.JobDef.Cwd, tmplVars)
 	}
 
 	// A closed task (toolchain.ClosesTaskEnvironment) receives only the environment its key reads
@@ -298,7 +299,7 @@ func buildJobInvocation(
 	// A task that reads no selection gets none in its context, and its key
 	// holds none. A nested run would otherwise hand it the outer run's
 	// selection through the inherited variables.
-	if readsNoSelection(job) {
+	if jobmodel.ReadsNoSelection(job) {
 		for _, key := range selectedProjectsEnv {
 			env = removeEnvKey(env, key)
 		}
@@ -307,7 +308,7 @@ func buildJobInvocation(
 	env = append(env, extraEnv...)
 	if job.JobDef.Env != nil {
 		for k, v := range job.JobDef.Env {
-			expanded := extension.ExpandTemplateVars(v, tmplVars)
+			expanded := extensionmodel.ExpandTemplateVars(v, tmplVars)
 			env = append(env, k+"="+expanded)
 		}
 	}
@@ -380,7 +381,7 @@ func buildJobInvocation(
 
 	return &jobInvocation{
 		jobCtx:           jobCtx,
-		command:          extension.ExpandTemplateVars(job.JobDef.Command, tmplVars),
+		command:          extensionmodel.ExpandTemplateVars(job.JobDef.Command, tmplVars),
 		args:             args,
 		cwd:              cwd,
 		projRoot:         projRoot,
@@ -408,8 +409,8 @@ func buildJobInvocation(
 // digest.
 func prepareJobInvocation(
 	ctx context.Context,
-	ws *workspace.Workspace,
-	job *ScheduledJob,
+	ws *workspacemodel.Workspace,
+	job *jobmodel.ScheduledJob,
 	commandParams map[string]any,
 	configDefaults map[string]any,
 	versions cachekey.RunVersions,
@@ -498,7 +499,7 @@ func missingWorkingDir(cwd string) bool {
 // a sibling worktree) and could not self-heal, leaving the stable symlink
 // dangling — far more useful than a raw "start subprocess …: no such file or
 // directory".
-func missingBinaryError(job *ScheduledJob, command string, cause error) error {
+func missingBinaryError(job *jobmodel.ScheduledJob, command string, cause error) error {
 	subject := "a required extension binary"
 	if job != nil && job.Extension != nil && job.Extension.Name != "" {
 		subject = fmt.Sprintf("the %s extension binary", job.Extension.Name)
@@ -522,13 +523,13 @@ func missingBinaryError(job *ScheduledJob, command string, cause error) error {
 // process facts to add (the object-cache socket).
 func RunJob(
 	ctx context.Context,
-	ws *workspace.Workspace,
-	job *ScheduledJob,
+	ws *workspacemodel.Workspace,
+	job *jobmodel.ScheduledJob,
 	commandParams map[string]any,
 	configDefaults map[string]any,
 	versions cachekey.RunVersions,
-	onEvent EventHandler,
-) (*JobResult, error) {
+	onEvent jobmodel.EventHandler,
+) (*jobmodel.JobResult, error) {
 	return runJob(ctx, ws, job, commandParams, configDefaults, versions, nil, onEvent)
 }
 
@@ -565,7 +566,7 @@ func withServeStep(ctx context.Context) context.Context {
 // group (announceProcessGroup). For a finite
 // step it does nothing. The release comes first: a process event therefore
 // tells an observer that the serve keys are already released.
-func serveStepStarted(ctx context.Context, group int, onEvent EventHandler) {
+func serveStepStarted(ctx context.Context, group int, onEvent jobmodel.EventHandler) {
 	releaseServeOutputLocks(ctx)
 	announceProcessGroup(ctx, group, onEvent)
 }
@@ -588,13 +589,13 @@ func WithServeReadyHook(ctx context.Context, hook func()) context.Context {
 // step's ready keys (releaseServeReadyLocks), calls the context's serve-ready
 // hook (WithServeReadyHook), then reaches onEvent. Under a context without
 // withServeStep it returns onEvent.
-func observeServeReadiness(ctx context.Context, onEvent EventHandler) EventHandler {
+func observeServeReadiness(ctx context.Context, onEvent jobmodel.EventHandler) jobmodel.EventHandler {
 	if serving, _ := ctx.Value(serveStepKey{}).(bool); !serving {
 		return onEvent
 	}
 	hook, _ := ctx.Value(serveReadyHookKey{}).(func())
-	return func(event RawJobEvent) {
-		if isServeReadyEvent(event) {
+	return func(event jobmodel.RawJobEvent) {
+		if jobmodel.IsServeReadyEvent(event) {
 			releaseServeReadyLocks(ctx)
 			if hook != nil {
 				hook()
@@ -613,7 +614,7 @@ func observeServeReadiness(ctx context.Context, onEvent EventHandler) EventHandl
 // before it reads the step's stdout, so the event precedes every event the
 // step writes. leaderStart is empty when the start time cannot be read. A
 // finite step, or a context without withServeStep, emits nothing.
-func announceProcessGroup(ctx context.Context, group int, onEvent EventHandler) {
+func announceProcessGroup(ctx context.Context, group int, onEvent jobmodel.EventHandler) {
 	if onEvent == nil {
 		return
 	}
@@ -621,9 +622,9 @@ func announceProcessGroup(ctx context.Context, group int, onEvent EventHandler) 
 		return
 	}
 	leaderStart, _ := proctree.StartTime(group)
-	onEvent(RawJobEvent{
+	onEvent(jobmodel.RawJobEvent{
 		Version: runtimeproto.MaxKnownProtocolVersion,
-		Type:    EventTypeProcess,
+		Type:    jobmodel.EventTypeProcess,
 		Time:    time.Now().UTC().Format(time.RFC3339Nano),
 		Data:    map[string]any{"group": group, "leaderStart": leaderStart},
 	})
@@ -654,12 +655,12 @@ type processReportReader struct {
 }
 
 // mapper wraps next with the removal of the report from a result event.
-func (r *processReportReader) mapper(next eventMapper) eventMapper {
-	return func(event RawJobEvent) RawJobEvent {
+func (r *processReportReader) mapper(next jobmodel.EventMapper) jobmodel.EventMapper {
+	return func(event jobmodel.RawJobEvent) jobmodel.RawJobEvent {
 		if next != nil {
 			event = next(event)
 		}
-		event, report := takeProcessReport(event)
+		event, report := jobmodel.TakeProcessReport(event)
 		if report != nil {
 			r.report = report
 		}
@@ -673,14 +674,14 @@ func (r *processReportReader) mapper(next eventMapper) eventMapper {
 // not taskParams, not a cache key.
 func runJob(
 	ctx context.Context,
-	ws *workspace.Workspace,
-	job *ScheduledJob,
+	ws *workspacemodel.Workspace,
+	job *jobmodel.ScheduledJob,
 	commandParams map[string]any,
 	configDefaults map[string]any,
 	versions cachekey.RunVersions,
 	extraEnv []string,
-	onEvent EventHandler,
-) (*JobResult, error) {
+	onEvent jobmodel.EventHandler,
+) (*jobmodel.JobResult, error) {
 	// Production reaches this point with App/Engine already captured; a direct
 	// call, as package tests and the interactive adapter make, is captured here
 	// so the API fails closed too.
@@ -806,7 +807,7 @@ func runJob(
 	}
 
 	go func() {
-		events, result := readJSONLEventsObserved(
+		events, result := jobmodel.ReadJSONLEventsObserved(
 			stdout,
 			onEvent,
 			reports.mapper(workspacePathEventMapper(ws.Root, inv.projRoot, inv.cwd)),
@@ -853,9 +854,9 @@ func runJob(
 		// No result event was parsed from stdout. Default based on exit code:
 		// exit 0 → success, non-zero → failed.
 		if waitErr == nil {
-			result = &JobResult{Status: "success"}
+			result = &jobmodel.JobResult{Status: "success"}
 		} else {
-			result = &JobResult{Status: "failed"}
+			result = &jobmodel.JobResult{Status: "failed"}
 		}
 	}
 	// The job process's own accounting joins the run's: what it started, and
@@ -880,7 +881,7 @@ func runJob(
 
 	if p := stoppedByJobControl.Load(); p != nil {
 		result.Status = "failed"
-		result.Error = &JobError{Code: jobControlStopCode, Message: jobControlStopMessage(*p)}
+		result.Error = &jobmodel.JobError{Code: jobControlStopCode, Message: jobControlStopMessage(*p)}
 	}
 
 	if waitErr != nil {
@@ -899,7 +900,7 @@ func runJob(
 				// deadline depends on host load and not on the cache key.
 				result.TimedOut = true
 				if result.Error == nil {
-					result.Error = &JobError{Message: "job timed out"}
+					result.Error = &jobmodel.JobError{Message: "job timed out"}
 				}
 			} else {
 				result.Status = "canceled"
@@ -926,9 +927,9 @@ func runJob(
 // for context. When stderr is empty (e.g. the subprocess was killed by a
 // signal before it could write anything), the wait error itself is surfaced
 // so the job doesn't render as "(no details emitted)".
-func jobErrorFromWaitFailure(waitErr error, stderrText string) *JobError {
+func jobErrorFromWaitFailure(waitErr error, stderrText string) *jobmodel.JobError {
 	if stderrText == "" {
-		return &JobError{Message: waitErr.Error()}
+		return &jobmodel.JobError{Message: waitErr.Error()}
 	}
 
 	// Take last 50 lines of stderr for better error context
@@ -936,7 +937,7 @@ func jobErrorFromWaitFailure(waitErr error, stderrText string) *JobError {
 	if len(lines) > 50 {
 		lines = lines[len(lines)-50:]
 	}
-	return &JobError{Message: strings.Join(lines, "\n")}
+	return &jobmodel.JobError{Message: strings.Join(lines, "\n")}
 }
 
 func waitForJobRead(ch <-chan jobReadResult, pipe io.Closer, tree *proctree.Tree) jobReadResult {

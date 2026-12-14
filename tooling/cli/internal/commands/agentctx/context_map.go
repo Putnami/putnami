@@ -16,6 +16,7 @@ import (
 	"os"
 	"strings"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
 	"go.putnami.dev/tooling/cli/internal/cmderr"
 	"go.putnami.dev/tooling/cli/internal/iox"
@@ -87,7 +88,7 @@ func ContextMapCommand(wsRoot string, opts ContextMapOptions) error {
 // It also refuses a STALE view, not just a missing one: the snapshot records
 // the digests of its probe inputs, and Validate re-hashes them without running
 // any provider, so the check costs file reads only.
-func requireResolvedIdentity(ws *workspace.Workspace) error {
+func requireResolvedIdentity(ws *workspacemodel.Workspace) error {
 	if ws.Config == nil || len(ws.Config.Extensions.Names()) == 0 {
 		return nil
 	}
@@ -131,7 +132,7 @@ func requireResolvedIdentity(ws *workspace.Workspace) error {
 // `--impacted` with an empty impacted set is a legitimate selection: it prints a
 // map with no project, which is why it does not error the way an explicit
 // `--projects` selector matching nothing does.
-func selectMapProjects(ws *workspace.Workspace, opts ContextMapOptions) (map[string]bool, error) {
+func selectMapProjects(ws *workspacemodel.Workspace, opts ContextMapOptions) (map[string]bool, error) {
 	if opts.Impacted {
 		impacted, _, err := workspace.ImpactedProjectsWithBaseline(ws, opts.Baseline)
 		if err != nil {
@@ -142,7 +143,7 @@ func selectMapProjects(ws *workspace.Workspace, opts ContextMapOptions) (map[str
 	if opts.Projects == "" {
 		return nil, nil
 	}
-	selected := workspace.FilterProjects(ws, workspace.FilterOptions{
+	selected := workspacemodel.FilterProjects(ws, workspacemodel.FilterOptions{
 		Projects:     opts.Projects,
 		DirectTarget: true,
 		ScopeIndex:   ws.ScopeIndex,
@@ -155,7 +156,7 @@ func selectMapProjects(ws *workspace.Workspace, opts ContextMapOptions) (map[str
 
 // projectIDSet returns the ids of projects as a set, empty but never nil, so
 // an empty selection still narrows.
-func projectIDSet(projects []*workspace.Project) map[string]bool {
+func projectIDSet(projects []*workspacemodel.Project) map[string]bool {
 	ids := make(map[string]bool, len(projects))
 	for _, p := range projects {
 		if p != nil {

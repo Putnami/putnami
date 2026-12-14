@@ -5,6 +5,7 @@ import (
 	"slices"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	"go.putnami.dev/tooling/cli/internal/extension"
 )
@@ -16,7 +17,7 @@ import (
 const groupDefaultPositionalsExtension = "e2e/groupdefault/testdata/group-default-positionals/stage-extension"
 
 // groupDefaultPositionalsExtensions loads the fixture's extension.
-func groupDefaultPositionalsExtensions(t *testing.T) []*extension.ExtensionDescription {
+func groupDefaultPositionalsExtensions(t *testing.T) []*extensionmodel.ExtensionDescription {
 	t.Helper()
 	dir, err := filepath.Abs(groupDefaultPositionalsExtension)
 	if err != nil {
@@ -26,7 +27,7 @@ func groupDefaultPositionalsExtensions(t *testing.T) []*extension.ExtensionDescr
 	if ext == nil {
 		t.Fatal("the fixture extension does not load")
 	}
-	return []*extension.ExtensionDescription{ext}
+	return []*extensionmodel.ExtensionDescription{ext}
 }
 
 // A group invocation whose subcommand, or default, runs a serve-workload

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	protocolcli "go.putnami.dev/protocol/cli"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
@@ -17,11 +18,11 @@ import (
 // declaringDiscovery is a discovery that loaded one extension declaring
 // commands as jobs.
 func declaringDiscovery(commands ...string) *extension.DiscoveryResult {
-	jobs := make(map[string]*extension.JobDefinition, len(commands))
+	jobs := make(map[string]*extensionmodel.JobDefinition, len(commands))
 	for _, command := range commands {
-		jobs[command] = &extension.JobDefinition{Name: command}
+		jobs[command] = &extensionmodel.JobDefinition{Name: command}
 	}
-	return &extension.DiscoveryResult{Extensions: []*extension.ExtensionDescription{
+	return &extension.DiscoveryResult{Extensions: []*extensionmodel.ExtensionDescription{
 		{Name: "@acme/lang", Jobs: jobs},
 	}}
 }
@@ -87,7 +88,7 @@ func TestRefuseUndeclaredCommands(t *testing.T) {
 	// the refusal names it and its reason, as a failed run rather than a usage
 	// error, and only for a command the loaded extensions do not declare.
 	skipped := declaringDiscovery("lint")
-	skipped.Skipped = []extension.SkippedExtension{{Ref: "./tools/acme", Reason: errors.New("bad manifest")}}
+	skipped.Skipped = []extensionmodel.SkippedExtension{{Ref: "./tools/acme", Reason: errors.New("bad manifest")}}
 	err = refuseUndeclaredCommands(&Request{Commands: []string{"lint", "build"}}, skipped)
 	const wantSkipped = "no loaded extension declares build; extension ./tools/acme did not load: bad manifest"
 	if err == nil || err.Error() != wantSkipped {
@@ -151,7 +152,7 @@ func TestRefuseUndeclaredCommands_SuggestsTheClosestCommand(t *testing.T) {
 
 	// An extension that did not load is still named with its reason.
 	skipped := declaringDiscovery("test")
-	skipped.Skipped = []extension.SkippedExtension{{Ref: "./tools/acme", Reason: errors.New("bad manifest")}}
+	skipped.Skipped = []extensionmodel.SkippedExtension{{Ref: "./tools/acme", Reason: errors.New("bad manifest")}}
 	err := refuseUndeclaredCommands(&Request{Commands: []string{"tset"}}, skipped)
 	if err == nil || err.Error() != "no loaded extension declares tset; extension ./tools/acme did not load: bad manifest" {
 		t.Errorf("refusal beside a skipped extension = %v", err)

@@ -6,6 +6,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 )
 
 // reloadFixture is a workspace with a scope of two libraries, a direct
@@ -45,7 +47,7 @@ func writeReloadFile(t *testing.T, root, rel, content string) {
 	}
 }
 
-func loadFresh(t *testing.T, root string) *Workspace {
+func loadFresh(t *testing.T, root string) *workspacemodel.Workspace {
 	t.Helper()
 	InvalidateLoadCache(root)
 	ws, err := Load(root)
@@ -56,7 +58,7 @@ func loadFresh(t *testing.T, root string) *Workspace {
 }
 
 // assertSameWorkspace fails when reloaded is not what a load computes.
-func assertSameWorkspace(t *testing.T, cold, reloaded *Workspace) {
+func assertSameWorkspace(t *testing.T, cold, reloaded *workspacemodel.Workspace) {
 	t.Helper()
 	if len(cold.Projects) != len(reloaded.Projects) {
 		t.Fatalf("the reload holds %v, a load %v", reloaded.ProjectPaths(), cold.ProjectPaths())
@@ -102,7 +104,7 @@ func TestAReloadOfChangedProjectConfigurationsIsTheLoadOfTheTree(t *testing.T) {
 		t.Run(edit.name, func(t *testing.T) {
 			root := writeReloadFixture(t)
 			held := loadFresh(t, root)
-			heldProjects := make([]Project, len(held.Projects))
+			heldProjects := make([]workspacemodel.Project, len(held.Projects))
 			for i, project := range held.Projects {
 				heldProjects[i] = *project
 			}

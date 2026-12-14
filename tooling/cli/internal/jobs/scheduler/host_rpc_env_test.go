@@ -5,10 +5,11 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	"go.putnami.dev/cli/model/workspace"
 	hostrpcproto "go.putnami.dev/protocol/extension/hostrpc"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/extension"
 )
 
 // TestHostRPCChannelComesOnlyFromTheSpawn pins who names a job's host RPC
@@ -34,10 +35,10 @@ func TestHostRPCChannelComesOnlyFromTheSpawn(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ws := makeExecutorTestWorkspace(t)
-			job := &ScheduledJob{
+			job := &jobmodel.ScheduledJob{
 				Project:   &workspace.Project{ID: "/proj", Name: "proj", Path: "proj"},
-				Extension: &extension.ExtensionDescription{Name: "@test/ext", Path: t.TempDir()},
-				JobDef: &extension.JobDefinition{
+				Extension: &extensionmodel.ExtensionDescription{Name: "@test/ext", Path: t.TempDir()},
+				JobDef: &extensionmodel.JobDefinition{
 					Name: "build", CommandName: "build", ExtensionName: "@test/ext",
 					Command: "true", Env: tc.taskEnv,
 				},

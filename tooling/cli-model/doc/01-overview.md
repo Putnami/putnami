@@ -72,10 +72,10 @@ exception list for the three that still need one symbol each.
 Packages are named after the internal `tooling/cli` packages they were extracted from,
 so selectors at call sites are unchanged: `workspace.Project` stays `workspace.Project`,
 `jobs.JobResult` stays `jobs.JobResult`. Moving a symbol here is an import-line change
-for its consumers, never a rewrite. Each origin package keeps a `model_alias.go` of
-`type X = model.X` aliases so consumers can be flipped one at a time.
+for its consumers, never a rewrite. The origin packages keep no alias of a model
+name: a consumer imports the model package itself.
 
-That convenience has a cost worth knowing about: because the two spellings are
-identical, a package re-coupling itself to the origin is invisible at every call
-site. The import line is the only evidence, which is exactly what the ratchet
+That convenience has a cost worth knowing about: because a model package and its
+origin share a name, a package re-coupling itself to the origin looks the same at
+every call site. The import line is the only evidence, which is exactly what the ratchet
 above asserts on.

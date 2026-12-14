@@ -50,6 +50,9 @@ import (
 	"sync/atomic"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
 	features "go.putnami.dev/protocol/features"
 	protocoljob "go.putnami.dev/protocol/job"
@@ -87,7 +90,7 @@ const (
 // renderer contract, so an adapter that already owns a renderer (watch) can
 // pass its own unchanged. A nil sink makes the engine build the default
 // renderer from Request.Global.
-type EventSink = scheduler.Renderer
+type EventSink = jobmodel.Renderer
 
 // Observer receives the engine's run-lifecycle observations. It is the
 // telemetry SEAM, not telemetry itself: the engine
@@ -186,7 +189,7 @@ type Request struct {
 	// The watch adapter uses this to freeze the extension set selected by the
 	// outer run for every iteration. Extension aliases use PlanExtension instead
 	// because their owner must be rebound after before-hooks.
-	PlanExtensions []*extension.ExtensionDescription
+	PlanExtensions []*extensionmodel.ExtensionDescription
 	// WorkspaceLifecycle marks a WORKSPACE LIFECYCLE run — `putnami install`'s
 	// workspace-install pass and `putnami upgrade`'s deps-upgrade pass — rather
 	// than a user build. It was added when the private composition
@@ -305,7 +308,7 @@ type Request struct {
 	//
 	// UNEXPORTED for the same reason preparation is: it is engine-internal
 	// plumbing between two of this package's own phases.
-	synchronizedExtensions []*extension.ExtensionDescription
+	synchronizedExtensions []*extensionmodel.ExtensionDescription
 	// inputResolver expands the input selectors of the run's tasks through the
 	// extensions that list them, for change impact, every cache key and key
 	// movement alike. Nil before phase 1d.
@@ -437,7 +440,7 @@ type Request struct {
 	// (scheduler.SchedulerConfig.FinalizeAnswered), and finalizersReplayed
 	// says it did.
 	heldFinalizers     *heldFinalizers
-	answeredFinalizers func(map[string]*scheduler.JobResult)
+	answeredFinalizers func(map[string]*jobmodel.JobResult)
 	finalizersReplayed bool
 	// runStart is the tree state workspace.CaptureRunStart recorded for this run: the
 	// uncommitted paths before the process wrote anything. Nil when none was
@@ -548,7 +551,7 @@ type CacheVerificationRequest struct {
 type PlanExtensionSelection struct {
 	Name           string
 	Command        string
-	InheritedFlags map[string]extension.FlagDefinition
+	InheritedFlags map[string]extensionmodel.FlagDefinition
 }
 
 // stdout returns the run's human-notice stream. It is the ONLY place the engine
@@ -575,25 +578,25 @@ func (r *Request) runMarkerParams() map[string]any {
 // planExtensions returns the extension set the run plans against. A stable
 // single-extension selection is rebound to the current discovery result first;
 // a frozen set supplied by watch comes next; otherwise every extension is used.
-func (r *Request) planExtensions(discovered *extension.DiscoveryResult) []*extension.ExtensionDescription {
+func (r *Request) planExtensions(discovered *extension.DiscoveryResult) []*extensionmodel.ExtensionDescription {
 	if selection := r.PlanExtension; selection != nil {
-		fresh := extension.FindExtensionByName(discovered.Extensions, selection.Name)
+		fresh := extensionmodel.FindExtensionByName(discovered.Extensions, selection.Name)
 		if fresh == nil {
 			return nil
 		}
 		job := fresh.Jobs[selection.Command]
 		if job == nil || len(selection.InheritedFlags) == 0 {
-			return []*extension.ExtensionDescription{fresh}
+			return []*extensionmodel.ExtensionDescription{fresh}
 		}
 
 		jobCopy := *job
-		jobCopy.Flags = extension.MergeFlagLayers(job.Flags, selection.InheritedFlags)
+		jobCopy.Flags = extensionmodel.MergeFlagLayers(job.Flags, selection.InheritedFlags)
 
 		extensionCopy := *fresh
-		extensionCopy.Jobs = make(map[string]*extension.JobDefinition, len(fresh.Jobs))
+		extensionCopy.Jobs = make(map[string]*extensionmodel.JobDefinition, len(fresh.Jobs))
 		maps.Copy(extensionCopy.Jobs, fresh.Jobs)
 		extensionCopy.Jobs[selection.Command] = &jobCopy
-		return []*extension.ExtensionDescription{&extensionCopy}
+		return []*extensionmodel.ExtensionDescription{&extensionCopy}
 	}
 	if r.PlanExtensions != nil {
 		return r.PlanExtensions
@@ -618,20 +621,20 @@ type SessionResult struct {
 	ExitCode int
 	// Session is the canonical reduction of the run, or nil when no scheduler ran
 	// (--plan, --dry-run, watch mode, an aborted-before-execution stage).
-	Session *scheduler.SessionResult
+	Session *jobmodel.SessionResult
 	// Results are the raw job results, keyed by job key. Nil when nothing ran.
-	Results map[string]*scheduler.JobResult
+	Results map[string]*jobmodel.JobResult
 	// Plan is the scheduled plan, or nil when planning did not complete.
-	Plan []*scheduler.ScheduledJob
+	Plan []*jobmodel.ScheduledJob
 	// Projects are the selected projects, or nil when selection did not complete.
-	Projects []*workspace.Project
+	Projects []*workspacemodel.Project
 	// WorkspaceWarnings are every warning the run's report holds, in order:
 	// those the caller's Request.WarningReport already held, then the new ones
 	// of the run's workspace load. Nil when there are none, or when the run
 	// ended before it loaded the workspace. The run's report already wrote
 	// them: a command that writes its own result envelope carries them in
 	// workspaceWarnings.
-	WorkspaceWarnings []workspace.Warning
+	WorkspaceWarnings []workspacemodel.Warning
 	// ancestry is the snapshot the run read before its first hook, or nil
 	// (Request.ancestry).
 	ancestry *ancestrySnapshot
@@ -725,7 +728,7 @@ func (e *Engine) Run(ctx context.Context, request Request, sink EventSink) (Sess
 		// discarded: the run's result carries it from then on, and the run
 		// writes it once, after it rendered.
 		record.OnDiscard(func(reason string) {
-			req.workspaceWarnings.Keep(workspace.Warning{
+			req.workspaceWarnings.Keep(workspacemodel.Warning{
 				Code:    "cache.input_record_discarded",
 				Message: reason + "; the input record is discarded and every input digest is collected",
 			})
@@ -739,7 +742,7 @@ func (e *Engine) Run(ctx context.Context, request Request, sink EventSink) (Sess
 			reason = fileindex.TakeDeferredDiscard(fileindex.RecordPath(req.WorkspaceRoot))
 		}
 		if reason != "" {
-			req.workspaceWarnings.Keep(workspace.Warning{
+			req.workspaceWarnings.Keep(workspacemodel.Warning{
 				Code:    "cache.input_record_discarded",
 				Message: reason + "; the input record was discarded once the previous run returned, and every input digest is collected",
 			})
@@ -1214,11 +1217,11 @@ func (e *Engine) lifecycle(ctx context.Context, req *Request, sink EventSink) (S
 // options, and what the publication guard found. A machine worker holds it
 // (heldRun).
 type plannedRun struct {
-	ws          *workspace.Workspace
+	ws          *workspacemodel.Workspace
 	discovered  *extension.DiscoveryResult
-	extensions  []*extension.ExtensionDescription
-	projects    []*workspace.Project
-	planned     []*scheduler.ScheduledJob
+	extensions  []*extensionmodel.ExtensionDescription
+	projects    []*workspacemodel.Project
+	planned     []*jobmodel.ScheduledJob
 	releaseSet  *publication.ReleaseSetRun
 	options     publication.ReleaseSetOptions
 	unpublished []unservedProject
@@ -1244,7 +1247,7 @@ func (e *Engine) executePlanned(ctx context.Context, req *Request, run *plannedR
 	}
 
 	fatalUnpublished := len(run.unpublished) > 0 && !req.previewsOnly()
-	var finalizers []func(map[string]*scheduler.JobResult)
+	var finalizers []func(map[string]*jobmodel.JobResult)
 	if fatalUnpublished {
 		finalizers = append(finalizers, unpublishedFailure(run.unpublished, run.unannounced, run.discovered.Skipped))
 	}
@@ -1258,7 +1261,7 @@ func (e *Engine) executePlanned(ctx context.Context, req *Request, run *plannedR
 	// verification kind in any discovered extension.
 	recovery := runObservationRecovery(ctx, req, run.ws, run.extensions, cacheManager, run.planned, run.projects)
 	gate := specGateFinalizer(req, run.ws, run.planned,
-		scheduler.CommandsOfKind(run.discovered.Extensions, extension.CommandKindVerification),
+		jobmodel.CommandsOfKind(run.discovered.Extensions, extensionmodel.CommandKindVerification),
 		recovery,
 		&projectionProducerPlan{req: req, ws: run.ws, projects: run.projects, extensions: run.discovered.Extensions, skipped: run.discovered.Skipped},
 		req.specGate)
@@ -1267,7 +1270,7 @@ func (e *Engine) executePlanned(ctx context.Context, req *Request, run *plannedR
 	}
 	// The evidence verdict reads the finding fragments every result carries,
 	// run or restored, and fails the run on the selected projects' errors.
-	var evidenceVerdict func(map[string]*scheduler.JobResult)
+	var evidenceVerdict func(map[string]*jobmodel.JobResult)
 	var summary *specgate.SummaryPrinter
 	if run.ws != nil {
 		recorder := &lateSessionRecorder{}
@@ -1277,7 +1280,7 @@ func (e *Engine) executePlanned(ctx context.Context, req *Request, run *plannedR
 		// --verbose, or for a machine output, as they always did.
 		g := req.Global
 		summary = &specgate.SummaryPrinter{Planned: run.planned, Out: os.Stderr,
-			Checks: scheduler.CommandsOfKind(run.discovered.Extensions, extension.CommandKindCriteria),
+			Checks: jobmodel.CommandsOfKind(run.discovered.Extensions, extensionmodel.CommandKindCriteria),
 			Output: g.Output, Verbose: g.Verbose || g.Debug, Quiet: g.Quiet,
 			Spec: func() *features.SpecVerificationRecord {
 				if gate := req.specGate; gate != nil && gate.applied {
@@ -1287,7 +1290,7 @@ func (e *Engine) executePlanned(ctx context.Context, req *Request, run *plannedR
 			}}
 		evidenceVerdict = summary.After(specgate.EvidenceVerdictFinalizer(run.ws, run.planned, req.selection,
 			specgate.ChecksDetail(g.Output, g.Verbose || g.Debug),
-			func(record scheduler.SessionRecord) {
+			func(record jobmodel.SessionRecord) {
 				if recorder.handler != nil {
 					recorder.handler(record)
 				}
@@ -1345,7 +1348,7 @@ func (e *Engine) executePlanned(ctx context.Context, req *Request, run *plannedR
 // and returns the context that carries the private outboxes of a
 // publication-v1 run's publication jobs, and the function that removes them
 // when the run ends.
-func releaseSetExecution(ctx context.Context, req *Request, run *publication.ReleaseSetRun, publishes bool, finalizers []func(map[string]*scheduler.JobResult)) (context.Context, []func(map[string]*scheduler.JobResult), func(), error) {
+func releaseSetExecution(ctx context.Context, req *Request, run *publication.ReleaseSetRun, publishes bool, finalizers []func(map[string]*jobmodel.JobResult)) (context.Context, []func(map[string]*jobmodel.JobResult), func(), error) {
 	finalizers = append(finalizers, publishFinalizers(ctx, req, run, publishes)...)
 	ctx, closeOutboxes, err := run.PublicationContext(ctx)
 	return ctx, finalizers, closeOutboxes, err
@@ -1355,7 +1358,7 @@ func releaseSetExecution(ctx context.Context, req *Request, run *publication.Rel
 // plan with the in-process runners of those nodes. A run that publishes
 // through a publication-v1 provider first binds what open sends: its plan
 // tuple and the ancestry snapshot the run read before any repository code ran.
-func attachReleaseSet(req *Request, run *publication.ReleaseSetRun, planned []*scheduler.ScheduledJob) ([]*scheduler.ScheduledJob, map[string]scheduler.InternalJobRunner, error) {
+func attachReleaseSet(req *Request, run *publication.ReleaseSetRun, planned []*jobmodel.ScheduledJob) ([]*jobmodel.ScheduledJob, map[string]scheduler.InternalJobRunner, error) {
 	planned, err := run.AttachPlan(planned)
 	if err != nil {
 		return planned, nil, err
@@ -1383,9 +1386,9 @@ func attachReleaseSet(req *Request, run *publication.ReleaseSetRun, planned []*s
 // session gate or of the probe report, and publishes no successful outcome
 // after one. A run whose deploy barrier releases the set has no release
 // finalizer.
-func publishFinalizers(ctx context.Context, req *Request, releaseSetRun *publication.ReleaseSetRun, publishes bool) []func(map[string]*scheduler.JobResult) {
+func publishFinalizers(ctx context.Context, req *Request, releaseSetRun *publication.ReleaseSetRun, publishes bool) []func(map[string]*jobmodel.JobResult) {
 	dryRun, _ := req.CommandParams["dry-run"].(bool)
-	finalizers := []func(map[string]*scheduler.JobResult){publication.MemberProbeReport{
+	finalizers := []func(map[string]*jobmodel.JobResult){publication.MemberProbeReport{
 		Run: releaseSetRun, Publishes: publishes, DryRun: dryRun, Quiet: req.Global.Quiet, Out: os.Stderr,
 	}.Finalizer()}
 	if release := releaseSetRun.Finalizer(ctx); release != nil {
@@ -1402,7 +1405,7 @@ func publishFinalizers(ctx context.Context, req *Request, releaseSetRun *publica
 // and consumes the release set when one of them does
 // (extension.CommandConsumesReleaseSet).
 func buildReleaseSetOptions(
-	req *Request, ws *workspace.Workspace, extensions ...*extension.ExtensionDescription,
+	req *Request, ws *workspacemodel.Workspace, extensions ...*extensionmodel.ExtensionDescription,
 ) (publication.ReleaseSetOptions, error) {
 	channel, _ := req.CommandParams["channel"].(string)
 	baselineChannel, _ := req.CommandParams["baseline-channel"].(string)
@@ -1529,5 +1532,5 @@ func runAfterHooks(ctx context.Context, req *Request, verbose bool, code int, re
 // finalizer's record reaches it; a run that records no session leaves it nil
 // and the record is dropped.
 type lateSessionRecorder struct {
-	handler scheduler.SessionEventHandler
+	handler jobmodel.SessionEventHandler
 }

@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/extension"
 )
 
 // writeNoStateFixture is writeWorkspaceFixture with one more subcommand,
@@ -89,33 +89,33 @@ func TestAppRun_NoStateSubcommandRunsNoBootstrap(t *testing.T) {
 
 func TestReadsNoWorkspaceState(t *testing.T) {
 	spectest.Proves(t, "cli/first-use-path", "a-subcommand-that-reads-no-workspace-state-skips-the-bootstrap", "every-other-command-keeps-the-bootstrap")
-	job := &extension.JobDefinition{}
-	owner := &extension.ExtensionDescription{
+	job := &extensionmodel.JobDefinition{}
+	owner := &extensionmodel.ExtensionDescription{
 		Name: "@acme/demo",
-		Jobs: map[string]*extension.JobDefinition{"demo-whoami": job, "demo-login": job},
-		CommandGroups: map[string]extension.CommandGroupDefinition{
-			"demo": {Default: "whoami", Subcommands: map[string]extension.SubcommandDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{"demo-whoami": job, "demo-login": job},
+		CommandGroups: map[string]extensionmodel.CommandGroupDefinition{
+			"demo": {Default: "whoami", Subcommands: map[string]extensionmodel.SubcommandDefinition{
 				"whoami": {Command: "demo-whoami", Interactive: true, WorkspaceState: "none"},
 				"login":  {Command: "demo-login", Interactive: true},
 				"odd":    {Command: "demo-login", Interactive: true, WorkspaceState: "installed"},
 			}},
 		},
 	}
-	rival := &extension.ExtensionDescription{
+	rival := &extensionmodel.ExtensionDescription{
 		Name: "@acme/rival",
-		Jobs: map[string]*extension.JobDefinition{"demo-whoami": job},
-		CommandGroups: map[string]extension.CommandGroupDefinition{
-			"demo": {Subcommands: map[string]extension.SubcommandDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{"demo-whoami": job},
+		CommandGroups: map[string]extensionmodel.CommandGroupDefinition{
+			"demo": {Subcommands: map[string]extensionmodel.SubcommandDefinition{
 				"whoami": {Command: "demo-whoami", Interactive: true, WorkspaceState: "none"},
 			}},
 		},
 	}
 	groups := map[string]bool{"demo": true}
-	single := []*extension.ExtensionDescription{owner}
+	single := []*extensionmodel.ExtensionDescription{owner}
 	for _, tc := range []struct {
 		name       string
 		parsed     *ParsedArgs
-		extensions []*extension.ExtensionDescription
+		extensions []*extensionmodel.ExtensionDescription
 		want       bool
 	}{
 		{"declared none", &ParsedArgs{Commands: []string{"demo"}, Subcommand: "whoami"}, single, true},
@@ -123,7 +123,7 @@ func TestReadsNoWorkspaceState(t *testing.T) {
 		{"no declaration", &ParsedArgs{Commands: []string{"demo"}, Subcommand: "login"}, single, false},
 		{"an unknown value", &ParsedArgs{Commands: []string{"demo"}, Subcommand: "odd"}, single, false},
 		{"an unknown subcommand", &ParsedArgs{Commands: []string{"demo"}, Subcommand: "nope"}, single, false},
-		{"two owners", &ParsedArgs{Commands: []string{"demo"}, Subcommand: "whoami"}, []*extension.ExtensionDescription{owner, rival}, false},
+		{"two owners", &ParsedArgs{Commands: []string{"demo"}, Subcommand: "whoami"}, []*extensionmodel.ExtensionDescription{owner, rival}, false},
 		{"a job command", &ParsedArgs{Commands: []string{"build"}}, single, false},
 		{"several commands", &ParsedArgs{Commands: []string{"demo", "build"}, Subcommand: "whoami"}, single, false},
 	} {

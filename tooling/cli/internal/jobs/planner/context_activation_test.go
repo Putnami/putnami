@@ -6,9 +6,10 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/fileindex"
 	"go.putnami.dev/tooling/cli/internal/repotest"
 	"go.putnami.dev/tooling/cli/internal/workspace"
@@ -19,17 +20,17 @@ import (
 // matching what its task reads would drop real work while its own unit tests
 // still pass.
 
-func loadRepoExtension(t *testing.T, dir, name string) *extension.ExtensionDescription {
+func loadRepoExtension(t *testing.T, dir, name string) *extensionmodel.ExtensionDescription {
 	t.Helper()
 	path := filepath.Join(findJobsRepoRoot(t), filepath.FromSlash(dir), "putnami.extension.json")
 	if _, err := os.Stat(path); err != nil {
 		t.Skipf("%s manifest unavailable: %v", name, err)
 	}
-	manifest, err := extension.LoadManifest(path)
+	manifest, err := extensionmodel.LoadManifest(path)
 	if err != nil {
 		t.Fatalf("LoadManifest %s: %v", path, err)
 	}
-	description := extension.Resolve(manifest, filepath.Dir(path))
+	description := extensionmodel.Resolve(manifest, filepath.Dir(path))
 	description.Name = name
 	return description
 }
@@ -44,7 +45,7 @@ func goModule(module string, requires ...string) string {
 
 // contextWorkspace is a Go and TypeScript workspace whose projects differ only
 // in what gives the idle-prone steps work.
-func contextWorkspace(t *testing.T) (string, []*workspace.Project) {
+func contextWorkspace(t *testing.T) (string, []*workspacemodel.Project) {
 	t.Helper()
 	root := t.TempDir()
 	writeProjectFile(t, root, "plain", "go.mod", goModule("example.com/plain"))
@@ -76,7 +77,7 @@ func contextWorkspace(t *testing.T) (string, []*workspace.Project) {
 
 	goExt := []string{"@putnami/go"}
 	tsExt := []string{"@putnami/typescript"}
-	return root, []*workspace.Project{
+	return root, []*workspacemodel.Project{
 		{ID: "/plain", Name: "plain", Path: "plain", Type: "library", Extensions: goExt},
 		{ID: "/server", Name: "server", Path: "server", Type: "application", Extensions: goExt, Dependencies: []string{"plain"}},
 		{ID: "/routes", Name: "routes", Path: "routes", Type: "library", Extensions: goExt},
@@ -87,11 +88,11 @@ func contextWorkspace(t *testing.T) (string, []*workspace.Project) {
 	}
 }
 
-func planContext(t *testing.T, root string, projects []*workspace.Project) map[string]bool {
+func planContext(t *testing.T, root string, projects []*workspacemodel.Project) map[string]bool {
 	t.Helper()
-	ws := workspace.NewWorkspace(root, nil, projects)
+	ws := workspacemodel.NewWorkspace(root, nil, projects)
 	ws.Name = "ws"
-	extensions := []*extension.ExtensionDescription{
+	extensions := []*extensionmodel.ExtensionDescription{
 		loadRepoExtension(t, "go/extension", "@putnami/go"),
 		loadRepoExtension(t, "typescript/extension", "@putnami/typescript"),
 	}
@@ -152,9 +153,9 @@ func TestAnIdleLibraryStillCarriesItsSourcesToItsDependents(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", "selection-before-plan", "an-idle-library-still-carries-its-sources-to-its-dependents")
 	t.Parallel()
 	root, projects := contextWorkspace(t)
-	ws := workspace.NewWorkspace(root, nil, projects)
+	ws := workspacemodel.NewWorkspace(root, nil, projects)
 	ws.Name = "ws"
-	planned, err := Plan(ws, []string{"build", "test", "lint"}, projects, []*extension.ExtensionDescription{
+	planned, err := Plan(ws, []string{"build", "test", "lint"}, projects, []*extensionmodel.ExtensionDescription{
 		loadRepoExtension(t, "go/extension", "@putnami/go"),
 	}, nil, nil, nil, nil)
 	if err != nil {
@@ -236,9 +237,9 @@ func TestADroppedStepSplicesItsDependents(t *testing.T) {
 	repotest.Require(t)
 	t.Parallel()
 	root, projects := contextWorkspace(t)
-	ws := workspace.NewWorkspace(root, nil, projects)
+	ws := workspacemodel.NewWorkspace(root, nil, projects)
 	ws.Name = "ws"
-	planned, err := Plan(ws, []string{"build"}, projects, []*extension.ExtensionDescription{
+	planned, err := Plan(ws, []string{"build"}, projects, []*extensionmodel.ExtensionDescription{
 		loadRepoExtension(t, "go/extension", "@putnami/go"),
 	}, nil, nil, nil, nil)
 	if err != nil {

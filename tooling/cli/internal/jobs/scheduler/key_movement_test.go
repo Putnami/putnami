@@ -9,11 +9,12 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	cache "go.putnami.dev/protocol/cache"
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/jobs/planner"
 	"go.putnami.dev/tooling/cli/internal/jobs/remotecache"
@@ -22,20 +23,20 @@ import (
 
 // layersProducer declares its project's .gen/layers tree, the shape of a task
 // that produces image layers.
-func layersProducer() *ScheduledJob {
-	return declaredJob("package~layers", "layers", &extension.TaskDeclaration{
-		Outputs: map[string]extension.DeclaredOutput{
-			"layers": dirDeclaration(extension.OutputRootProject, ".gen/layers", false),
+func layersProducer() *jobmodel.ScheduledJob {
+	return declaredJob("package~layers", "layers", &extensionmodel.TaskDeclaration{
+		Outputs: map[string]extensionmodel.DeclaredOutput{
+			"layers": dirDeclaration(extensionmodel.OutputRootProject, ".gen/layers", false),
 		},
 	})
 }
 
 // layersCheck keys on the producer's layers and records a verdict only, the
 // shape of a check that verifies them.
-func layersCheck() *ScheduledJob {
-	job := declaredJob("package~layers-check", "layers-check", &extension.TaskDeclaration{})
+func layersCheck() *jobmodel.ScheduledJob {
+	job := declaredJob("package~layers-check", "layers-check", &extensionmodel.TaskDeclaration{})
 	job.JobDef.FilePatterns = []string{".gen/layers/**"}
-	job.JobDef.TaskCachePolicy = &extension.TaskCachePolicy{NoOutput: true}
+	job.JobDef.TaskCachePolicy = &extensionmodel.TaskCachePolicy{NoOutput: true}
 	return job
 }
 
@@ -44,7 +45,7 @@ func layerPath(f *captureFixture) string {
 }
 
 // keyOf computes job's key through cm, from no published dependency key.
-func keyOf(t *testing.T, f *captureFixture, job *ScheduledJob, cm *store.CacheManager) string {
+func keyOf(t *testing.T, f *captureFixture, job *jobmodel.ScheduledJob, cm *store.CacheManager) string {
 	t.Helper()
 	hash, err := cachekey.ComputeJobCacheHash(f.ws, job, nil, nil, cm, nil)
 	if err != nil || hash == "" {
@@ -72,7 +73,7 @@ func TestAnExecutedOutputMovesTheKeyOfAJobThatReadsIt(t *testing.T) {
 			}
 
 			var mu sync.Mutex
-			f.sched.finalizeExecutedJob(t.Context(), producer, &JobResult{Status: status},
+			f.sched.finalizeExecutedJob(t.Context(), producer, &jobmodel.JobResult{Status: status},
 				false, "", "", nil, &mu, map[string]string{})
 
 			if got, want := keyOf(t, f, check, f.cache), keyOf(t, f, check, store.NewCacheManager(nil)); got != want {
@@ -115,12 +116,12 @@ func TestARestoredOutputMovesTheKeyOfAJobThatReadsIt(t *testing.T) {
 func TestPlanKeyMovementFollowsWritersAndFoldedKeys(t *testing.T) {
 	t.Run("a declared path", func(t *testing.T) {
 		producer, check := layersProducer(), layersCheck()
-		summary := declaredJob("package~summary", "summary", &extension.TaskDeclaration{})
+		summary := declaredJob("package~summary", "summary", &extensionmodel.TaskDeclaration{})
 		summary.JobDef.FilePatterns = []string{"summary.json"}
 		summary.DependsOn = []string{check.Key()}
-		lint := declaredJob("lint~lint", "lint", &extension.TaskDeclaration{})
+		lint := declaredJob("lint~lint", "lint", &extensionmodel.TaskDeclaration{})
 		lint.JobDef.FilePatterns = []string{"src/**"}
-		planned := []*ScheduledJob{producer, check, summary, lint}
+		planned := []*jobmodel.ScheduledJob{producer, check, summary, lint}
 		f := newCaptureFixture(t, planned...)
 
 		movement := cachekey.PlanKeyMovement(cachekey.KeyInputs{Workspace: f.ws}, planned)
@@ -134,14 +135,14 @@ func TestPlanKeyMovementFollowsWritersAndFoldedKeys(t *testing.T) {
 	})
 
 	t.Run("a source rewriter", func(t *testing.T) {
-		sources := extension.ResourceRef{ID: extension.ResourceIDSources, Scope: extension.ResourceScopeProject}
-		fixer := declaredJob("lint~fix", "fix", &extension.TaskDeclaration{MutatesSources: true}, sources)
+		sources := extensionmodel.ResourceRef{ID: extensionmodel.ResourceIDSources, Scope: extensionmodel.ResourceScopeProject}
+		fixer := declaredJob("lint~fix", "fix", &extensionmodel.TaskDeclaration{MutatesSources: true}, sources)
 		fixer.JobDef.FilePatterns = []string{"src/**"}
-		compile := declaredJob("build~compile", "compile", &extension.TaskDeclaration{})
+		compile := declaredJob("build~compile", "compile", &extensionmodel.TaskDeclaration{})
 		compile.JobDef.FilePatterns = []string{"src/**/*.ts"}
-		docs := declaredJob("build~docs", "docs", &extension.TaskDeclaration{})
+		docs := declaredJob("build~docs", "docs", &extensionmodel.TaskDeclaration{})
 		docs.JobDef.FilePatterns = []string{"doc/**"}
-		planned := []*ScheduledJob{fixer, compile, docs}
+		planned := []*jobmodel.ScheduledJob{fixer, compile, docs}
 		f := newCaptureFixture(t, planned...)
 
 		movement := cachekey.PlanKeyMovement(cachekey.KeyInputs{Workspace: f.ws}, planned)
@@ -154,14 +155,14 @@ func TestPlanKeyMovementFollowsWritersAndFoldedKeys(t *testing.T) {
 	})
 
 	t.Run("a port-reported path", func(t *testing.T) {
-		client := declaredJob("build~client", "client", &extension.TaskDeclaration{
-			Outputs: map[string]extension.DeclaredOutput{
-				"client": {Kind: extension.OutputKindDirectory, PathFrom: "clientOutput", OptionalEmpty: true},
+		client := declaredJob("build~client", "client", &extensionmodel.TaskDeclaration{
+			Outputs: map[string]extensionmodel.DeclaredOutput{
+				"client": {Kind: extensionmodel.OutputKindDirectory, PathFrom: "clientOutput", OptionalEmpty: true},
 			},
 		})
-		lint := declaredJob("lint~lint", "lint", &extension.TaskDeclaration{})
+		lint := declaredJob("lint~lint", "lint", &extensionmodel.TaskDeclaration{})
 		lint.JobDef.FilePatterns = []string{"src/**"}
-		planned := []*ScheduledJob{client, lint}
+		planned := []*jobmodel.ScheduledJob{client, lint}
 		f := newCaptureFixture(t, planned...)
 
 		if movement := cachekey.PlanKeyMovement(cachekey.KeyInputs{Workspace: f.ws}, planned); !movement.Moving[lint.Key()] {
@@ -172,16 +173,16 @@ func TestPlanKeyMovementFollowsWritersAndFoldedKeys(t *testing.T) {
 	t.Run("a bounded port-reported path", func(t *testing.T) {
 		spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys",
 			"a-bounded-port-output-moves-only-the-keys-that-read-its-bound")
-		merge := declaredJob("build~merge", "merge", &extension.TaskDeclaration{
-			Outputs: map[string]extension.DeclaredOutput{
-				"merged": {Kind: extension.OutputKindFile, PathFrom: "mergedConfig", Within: ".gen/conf", OptionalEmpty: true},
+		merge := declaredJob("build~merge", "merge", &extensionmodel.TaskDeclaration{
+			Outputs: map[string]extensionmodel.DeclaredOutput{
+				"merged": {Kind: extensionmodel.OutputKindFile, PathFrom: "mergedConfig", Within: ".gen/conf", OptionalEmpty: true},
 			},
 		})
-		lint := declaredJob("lint~lint", "lint", &extension.TaskDeclaration{})
+		lint := declaredJob("lint~lint", "lint", &extensionmodel.TaskDeclaration{})
 		lint.JobDef.FilePatterns = []string{"src/**"}
-		serve := declaredJob("build~serve", "serve", &extension.TaskDeclaration{})
+		serve := declaredJob("build~serve", "serve", &extensionmodel.TaskDeclaration{})
 		serve.JobDef.FilePatterns = []string{".gen/conf/**"}
-		planned := []*ScheduledJob{merge, lint, serve}
+		planned := []*jobmodel.ScheduledJob{merge, lint, serve}
 		f := newCaptureFixture(t, planned...)
 
 		movement := cachekey.PlanKeyMovement(cachekey.KeyInputs{Workspace: f.ws}, planned)
@@ -210,13 +211,13 @@ func TestPlanKeyMovementCountsOnlyWritesThatReachASelectedFile(t *testing.T) {
 			Listing: [][]string{{"go.mod"}},
 		},
 	})
-	compile := func() *ScheduledJob {
-		return nameSelectorInput(declaredJob("build~compile", "compile", &extension.TaskDeclaration{}),
+	compile := func() *jobmodel.ScheduledJob {
+		return nameSelectorInput(declaredJob("build~compile", "compile", &extensionmodel.TaskDeclaration{}),
 			"**/*.go", "!**/*_test.go", "sel:build", "!**/.gen/**")
 	}
-	writer := func(name string, output extension.DeclaredOutput) *ScheduledJob {
-		return declaredJob(name, name, &extension.TaskDeclaration{
-			Outputs: map[string]extension.DeclaredOutput{"out": output},
+	writer := func(name string, output extensionmodel.DeclaredOutput) *jobmodel.ScheduledJob {
+		return declaredJob(name, name, &extensionmodel.TaskDeclaration{
+			Outputs: map[string]extensionmodel.DeclaredOutput{"out": output},
 		})
 	}
 	key := func(name string) string { return "/" + captureTestProject + ":" + name }
@@ -230,11 +231,11 @@ func TestPlanKeyMovementCountsOnlyWritesThatReachASelectedFile(t *testing.T) {
 	}
 
 	t.Run("an excluded tree and an unselected file", func(t *testing.T) {
-		generate := writer("build~generate", dirDeclaration(extension.OutputRootProject, ".gen/schema", false))
-		infra := writer("build~infra", fileDeclaration(extension.OutputRootProject, "infra/runtime.json", true))
-		check := declaredJob("build~check", "check", &extension.TaskDeclaration{})
+		generate := writer("build~generate", dirDeclaration(extensionmodel.OutputRootProject, ".gen/schema", false))
+		infra := writer("build~infra", fileDeclaration(extensionmodel.OutputRootProject, "infra/runtime.json", true))
+		check := declaredJob("build~check", "check", &extensionmodel.TaskDeclaration{})
 		check.JobDef.FilePatterns = []string{".gen/schema/**"}
-		planned := []*ScheduledJob{generate, infra, compile(), check}
+		planned := []*jobmodel.ScheduledJob{generate, infra, compile(), check}
 		f := newCaptureFixture(t, planned...)
 		writeSources(t, f)
 
@@ -248,9 +249,9 @@ func TestPlanKeyMovementCountsOnlyWritesThatReachASelectedFile(t *testing.T) {
 	})
 
 	t.Run("a listed file", func(t *testing.T) {
-		stamp := writer("build~stamp", fileDeclaration(extension.OutputRootProject, ".gen/version.json", false))
-		conf := writer("build~conf", dirDeclaration(extension.OutputRootProject, ".gen/conf", true))
-		planned := []*ScheduledJob{stamp, conf, compile()}
+		stamp := writer("build~stamp", fileDeclaration(extensionmodel.OutputRootProject, ".gen/version.json", false))
+		conf := writer("build~conf", dirDeclaration(extensionmodel.OutputRootProject, ".gen/conf", true))
+		planned := []*jobmodel.ScheduledJob{stamp, conf, compile()}
 		f := newCaptureFixture(t, planned...)
 		writeSources(t, f)
 
@@ -261,9 +262,9 @@ func TestPlanKeyMovementCountsOnlyWritesThatReachASelectedFile(t *testing.T) {
 	})
 
 	t.Run("a write that can change the answer", func(t *testing.T) {
-		conf := writer("build~conf", dirDeclaration(extension.OutputRootProject, ".gen/conf", true))
-		client := writer("build~client", dirDeclaration(extension.OutputRootProject, "client", true))
-		planned := []*ScheduledJob{conf, client, compile()}
+		conf := writer("build~conf", dirDeclaration(extensionmodel.OutputRootProject, ".gen/conf", true))
+		client := writer("build~client", dirDeclaration(extensionmodel.OutputRootProject, "client", true))
+		planned := []*jobmodel.ScheduledJob{conf, client, compile()}
 		f := newCaptureFixture(t, planned...)
 		writeSources(t, f)
 
@@ -284,12 +285,12 @@ func TestPlanKeyMovementCountsOnlyWritesThatReachASelectedFile(t *testing.T) {
 				Listing: [][]string{{"**/[gG][oO].[mM][oO][dD]"}, {"assets/**"}},
 			},
 		})
-		unnest := writer("build~unnest", fileDeclaration(extension.OutputRootProject, "sub/go.mod", false))
-		embed := writer("build~embed", fileDeclaration(extension.OutputRootProject, "sub/assets/x.txt", false))
-		producer := declaredJob("build~produce", "produce", &extension.TaskDeclaration{})
+		unnest := writer("build~unnest", fileDeclaration(extensionmodel.OutputRootProject, "sub/go.mod", false))
+		embed := writer("build~embed", fileDeclaration(extensionmodel.OutputRootProject, "sub/assets/x.txt", false))
+		producer := declaredJob("build~produce", "produce", &extensionmodel.TaskDeclaration{})
 		producer.DependsOn = []string{unnest.Key()}
 		consumer := compile()
-		planned := []*ScheduledJob{unnest, embed, producer, consumer}
+		planned := []*jobmodel.ScheduledJob{unnest, embed, producer, consumer}
 		f := newCaptureFixture(t, planned...)
 		writeSources(t, f)
 		project := filepath.Join(f.ws.Root, captureTestProject)
@@ -303,8 +304,8 @@ func TestPlanKeyMovementCountsOnlyWritesThatReachASelectedFile(t *testing.T) {
 	})
 
 	t.Run("a selector that does not expand", func(t *testing.T) {
-		conf := writer("build~conf", dirDeclaration(extension.OutputRootProject, ".gen/conf", true))
-		planned := []*ScheduledJob{conf, compile()}
+		conf := writer("build~conf", dirDeclaration(extensionmodel.OutputRootProject, ".gen/conf", true))
+		planned := []*jobmodel.ScheduledJob{conf, compile()}
 		f := newCaptureFixture(t, planned...)
 		writeSources(t, f)
 
@@ -348,10 +349,10 @@ func TestAPrecomputedKeyAnEarlierWriteMovesIsNeverLookedUpNorUploaded(t *testing
 	useSharedFakeProvider(t, server)
 
 	producer, check := layersProducer(), layersCheck()
-	planned := []*ScheduledJob{producer, check}
+	planned := []*jobmodel.ScheduledJob{producer, check}
 	f := newCaptureFixture(t, planned...)
 	remote, notice := remotecache.LoadRemoteCache(context.Background(), f.ws.Root,
-		[]*extension.ExtensionDescription{fakeProviderExtension(t, nil)}, nil, store.CacheTrustAny, fakeProviderLaunch)
+		[]*extensionmodel.ExtensionDescription{fakeProviderExtension(t, nil)}, nil, store.CacheTrustAny, fakeProviderLaunch)
 	if remote == nil || !remote.IsProviderBacked() {
 		t.Fatalf("expected a provider-backed remote cache, got %+v (notice %q)", remote, notice)
 	}
@@ -411,7 +412,7 @@ func (f *invocationFixture) cacheConsumerOfLayers() {
 	f.consumer.Step.Task = "consume-cached"
 	f.consumer.JobDef.Cache = true
 	f.consumer.JobDef.FilePatterns = []string{"layers/**"}
-	f.consumer.Extension.Tasks["consume-cached"] = extension.TaskDefinition{
+	f.consumer.Extension.Tasks["consume-cached"] = extensionmodel.TaskDefinition{
 		Kind:    "command",
 		Command: f.consumer.JobDef.Command,
 		Declares: &extensionproto.TaskDeclaration{
@@ -424,16 +425,16 @@ func (f *invocationFixture) cacheConsumerOfLayers() {
 
 // planLayersWriter plans an uncached task that writes content into the
 // project's layers tree, which it declares, after the jobs named in after.
-func (f *invocationFixture) planLayersWriter(t *testing.T, content string, after ...string) *ScheduledJob {
+func (f *invocationFixture) planLayersWriter(t *testing.T, content string, after ...string) *jobmodel.ScheduledJob {
 	t.Helper()
 	ext := f.producer.Extension
-	step := extension.PipelineStep{ID: "layers", Task: "layers"}
-	writer := &ScheduledJob{
+	step := extensionmodel.PipelineStep{ID: "layers", Task: "layers"}
+	writer := &jobmodel.ScheduledJob{
 		Project:   f.producer.Project,
 		Extension: ext,
 		Step:      &step,
-		JobDef: &extension.JobDefinition{
-			Name:          extension.StepJobName("test", step.ID),
+		JobDef: &extensionmodel.JobDefinition{
+			Name:          extensionmodel.StepJobName("test", step.ID),
 			ExtensionName: ext.Name,
 			CommandName:   "test",
 			StepID:        step.ID,
@@ -442,7 +443,7 @@ func (f *invocationFixture) planLayersWriter(t *testing.T, content string, after
 		DependsOn: after,
 	}
 	fixtureTask(t, writer.JobDef, fixtureScript{{"write", content, f.layersOf()}})
-	ext.Tasks[step.Task] = extension.TaskDefinition{
+	ext.Tasks[step.Task] = extensionmodel.TaskDefinition{
 		Kind:    "command",
 		Command: writer.JobDef.Command,
 		Declares: &extensionproto.TaskDeclaration{
@@ -451,7 +452,7 @@ func (f *invocationFixture) planLayersWriter(t *testing.T, content string, after
 			},
 		},
 	}
-	f.planned = append([]*ScheduledJob{writer}, f.planned...)
+	f.planned = append([]*jobmodel.ScheduledJob{writer}, f.planned...)
 	return writer
 }
 
@@ -577,16 +578,16 @@ func TestInvocation_ASetupAWriterWaitsForStaysEager(t *testing.T) {
 // reported nothing, and the whole project when it reported a path outside the
 // bound.
 func TestDeclaredOutputPathsOfABoundedPortOutput(t *testing.T) {
-	job := declaredJob("build~merge", "merge", &extension.TaskDeclaration{
-		Outputs: map[string]extension.DeclaredOutput{
-			"merged": {Kind: extension.OutputKindFile, PathFrom: "mergedConfig", Within: ".gen/conf", OptionalEmpty: true},
+	job := declaredJob("build~merge", "merge", &extensionmodel.TaskDeclaration{
+		Outputs: map[string]extensionmodel.DeclaredOutput{
+			"merged": {Kind: extensionmodel.OutputKindFile, PathFrom: "mergedConfig", Within: ".gen/conf", OptionalEmpty: true},
 		},
 	})
 	f := newCaptureFixture(t, job)
 	project := filepath.Join(f.ws.Root, captureTestProject)
 	cases := []struct {
 		name   string
-		result *JobResult
+		result *jobmodel.JobResult
 		want   string
 	}{
 		{"a path inside the bound", portResult("mergedConfig", ".gen/conf/.env.local.yaml"), filepath.Join(project, ".gen", "conf", ".env.local.yaml")},
@@ -604,12 +605,12 @@ func TestDeclaredOutputPathsOfABoundedPortOutput(t *testing.T) {
 // linkReadFixture plans a job that writes the project file at write and a job
 // that reads patterns, in a project whose src/gen is a symbolic link to its
 // .gen. When target is false, .gen does not exist, so the link dangles.
-func linkReadFixture(t *testing.T, write string, target bool, patterns ...string) (*captureFixture, *ScheduledJob, *ScheduledJob) {
+func linkReadFixture(t *testing.T, write string, target bool, patterns ...string) (*captureFixture, *jobmodel.ScheduledJob, *jobmodel.ScheduledJob) {
 	t.Helper()
-	writer := declaredJob("build~write", "write", &extension.TaskDeclaration{
-		Outputs: map[string]extension.DeclaredOutput{"out": fileDeclaration(extension.OutputRootProject, write, false)},
+	writer := declaredJob("build~write", "write", &extensionmodel.TaskDeclaration{
+		Outputs: map[string]extensionmodel.DeclaredOutput{"out": fileDeclaration(extensionmodel.OutputRootProject, write, false)},
 	})
-	reader := declaredJob("build~read", "read", &extension.TaskDeclaration{})
+	reader := declaredJob("build~read", "read", &extensionmodel.TaskDeclaration{})
 	reader.JobDef.FilePatterns = patterns
 	f := newCaptureFixture(t, writer, reader)
 	project := filepath.Join(f.ws.Root, captureTestProject)
@@ -645,7 +646,7 @@ func TestAWriteToALinkTargetMovesAKeyThatReadsThroughTheLink(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			f, writer, reader := linkReadFixture(t, tc.write, tc.target, tc.patterns...)
-			movement := cachekey.PlanKeyMovement(cachekey.KeyInputs{Workspace: f.ws}, []*ScheduledJob{writer, reader})
+			movement := cachekey.PlanKeyMovement(cachekey.KeyInputs{Workspace: f.ws}, []*jobmodel.ScheduledJob{writer, reader})
 			if got := movement.Writers[reader.Key()]; !reflect.DeepEqual(got, []string{writer.Key()}) {
 				t.Fatalf("writers of a key that reads %v = %v, want the job that writes %s", tc.patterns, got, tc.write)
 			}
@@ -667,7 +668,7 @@ func TestAWrittenLinkTargetMovesTheKeyOfAJobThatReadsThroughTheLink(t *testing.T
 	}
 
 	var mu sync.Mutex
-	f.sched.finalizeExecutedJob(t.Context(), writer, &JobResult{Status: "success"},
+	f.sched.finalizeExecutedJob(t.Context(), writer, &jobmodel.JobResult{Status: "success"},
 		false, "", "", nil, &mu, map[string]string{})
 
 	got, want := keyOf(t, f, reader, f.cache), keyOf(t, f, reader, store.NewCacheManager(nil))

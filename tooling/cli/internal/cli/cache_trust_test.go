@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/store"
 )
 
@@ -68,10 +68,10 @@ func TestResolveCacheTrustReleasePathsForceAuthoritative(t *testing.T) {
 	t.Setenv("CI", "")
 	// The publish job of a language extension declares its registry side
 	// effect: the core gives the command none.
-	loaded := []*extension.ExtensionDescription{{
+	loaded := []*extensionmodel.ExtensionDescription{{
 		Name: "@test/lang",
-		Jobs: map[string]*extension.JobDefinition{
-			"publish": {Traits: extension.CommandTraits{SideEffects: extension.SideEffectsRegistry, InjectPublishChannels: true}},
+		Jobs: map[string]*extensionmodel.JobDefinition{
+			"publish": {Traits: extensionmodel.CommandTraits{SideEffects: extensionmodel.SideEffectsRegistry, InjectPublishChannels: true}},
 		},
 	}}
 	tests := []struct {
@@ -105,17 +105,17 @@ func TestResolveCacheTrustReleasePathsForceAuthoritative(t *testing.T) {
 // requested trust, so neither CI nor PUTNAMI_CACHE_TRUST is read.
 func TestResolveCacheTrustReleaseFollowsTheDeclaredSideEffects(t *testing.T) {
 	t.Parallel()
-	loaded := []*extension.ExtensionDescription{{
+	loaded := []*extensionmodel.ExtensionDescription{{
 		Name: "@test/release",
-		Jobs: map[string]*extension.JobDefinition{
-			"release":  {Traits: extension.CommandTraits{SideEffects: extension.SideEffectsRegistry}},
-			"converge": {Traits: extension.CommandTraits{SideEffects: extension.SideEffectsCloud}},
-			"publish":  {Traits: extension.CommandTraits{InjectPublishChannels: true}},
+		Jobs: map[string]*extensionmodel.JobDefinition{
+			"release":  {Traits: extensionmodel.CommandTraits{SideEffects: extensionmodel.SideEffectsRegistry}},
+			"converge": {Traits: extensionmodel.CommandTraits{SideEffects: extensionmodel.SideEffectsCloud}},
+			"publish":  {Traits: extensionmodel.CommandTraits{InjectPublishChannels: true}},
 		},
 	}}
 	tests := []struct {
 		name       string
-		extensions []*extension.ExtensionDescription
+		extensions []*extensionmodel.ExtensionDescription
 		commands   []string
 		want       store.CacheTrust
 	}{

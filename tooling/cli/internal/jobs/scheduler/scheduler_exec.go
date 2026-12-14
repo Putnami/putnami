@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	protocolcli "go.putnami.dev/protocol/cli"
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/tooling/cli/internal/hooks"
@@ -50,7 +51,7 @@ var runPreBuildHookFunc = hooks.RunPreBuildHook
 // per-task lifecycle state the scheduler holds from the moment its cache
 // lookup said "miss" until its result is published.
 type taskWork struct {
-	job             *ScheduledJob
+	job             *jobmodel.ScheduledJob
 	cacheEnabled    bool
 	cacheHash       string
 	sourceInputHash string
@@ -70,7 +71,7 @@ type taskWork struct {
 	shared *sharedExecutionLease
 	// sharedResult is the leader's result this follower adopts. Non-nil only
 	// for a follower, and its presence is what replaces the subprocess.
-	sharedResult *JobResult
+	sharedResult *jobmodel.JobResult
 	// drift is the pre-write snapshot of every declared output carrying a drift
 	// policy, taken before the hook and the subprocess (task_drift.go). Nil when
 	// the task polices nothing or adopts a leader's result.
@@ -83,16 +84,16 @@ type taskWork struct {
 // subprocess and its CPU grant are shared.
 func (s *Scheduler) executeJobGroup(
 	ctx context.Context,
-	group []*ScheduledJob,
+	group []*jobmodel.ScheduledJob,
 	mu *sync.Mutex,
 	hashes map[string]string,
-	results map[string]*JobResult,
+	results map[string]*jobmodel.JobResult,
 ) []jobDone {
 	if len(group) == 0 {
 		return nil
 	}
 	var internalRunner InternalJobRunner
-	var internalJob *ScheduledJob
+	var internalJob *jobmodel.ScheduledJob
 	for _, job := range group {
 		if runner := s.internalJobs[job.Key()]; runner != nil {
 			internalRunner = runner
@@ -108,9 +109,9 @@ func (s *Scheduler) executeJobGroup(
 		if len(group) != 1 || internalJob != group[0] {
 			failed := make([]jobDone, 0, len(group))
 			for _, job := range group {
-				failed = append(failed, jobDone{job: job, result: &JobResult{
+				failed = append(failed, jobDone{job: job, result: &jobmodel.JobResult{
 					Status: "failed",
-					Error:  &JobError{Message: "framework-owned jobs cannot share a physical dispatch"},
+					Error:  &jobmodel.JobError{Message: "framework-owned jobs cannot share a physical dispatch"},
 				}})
 			}
 			return failed
@@ -121,16 +122,16 @@ func (s *Scheduler) executeJobGroup(
 		started := time.Now()
 		s.renderer.JobStart(internalJob)
 		mu.Lock()
-		snapshot := make(map[string]*JobResult, len(results))
+		snapshot := make(map[string]*jobmodel.JobResult, len(results))
 		for key, result := range results {
 			snapshot[key] = result
 		}
 		mu.Unlock()
 		result := internalRunner(ctx, snapshot)
 		if result == nil {
-			result = &JobResult{
+			result = &jobmodel.JobResult{
 				Status: "failed",
-				Error:  &JobError{Message: "framework-owned job returned no result"},
+				Error:  &jobmodel.JobError{Message: "framework-owned job returned no result"},
 			}
 		}
 		// The renderers see a framework-owned node's events under its own
@@ -187,7 +188,7 @@ func (s *Scheduler) executeJobGroup(
 	// another task writes. The hold spans preparation, the subprocess and its
 	// retries, and closeTask's capture; the keys only a preparation needs end
 	// with it (task_output_lock.go).
-	lockJobs := make([]*ScheduledJob, len(opened))
+	lockJobs := make([]*jobmodel.ScheduledJob, len(opened))
 	for i := range opened {
 		lockJobs[i] = opened[i].job
 	}
@@ -256,7 +257,7 @@ func (s *Scheduler) executeJobGroup(
 // execution's locks are taken after it returns.
 func (s *Scheduler) openTask(
 	ctx context.Context,
-	job *ScheduledJob,
+	job *jobmodel.ScheduledJob,
 	mu *sync.Mutex,
 	hashes map[string]string,
 	admission *groupAdmission,
@@ -292,7 +293,7 @@ func (s *Scheduler) openTask(
 	// spawns nothing, so a follower parked on it would be waiting for work that
 	// is never going to happen.
 	shared := s.enterSharedExecution(job)
-	var sharedResult *JobResult
+	var sharedResult *jobmodel.JobResult
 	if shared != nil && !shared.leader {
 		// A follower never batches, so the reservation is its own: it gives
 		// it back while its leader runs.
@@ -317,7 +318,7 @@ func (s *Scheduler) openTask(
 // abandonTask ends an opened task that will not execute: it releases the
 // cache lease, opens the row and publishes result as the task's terminal
 // result.
-func (s *Scheduler) abandonTask(item taskWork, result *JobResult) jobDone {
+func (s *Scheduler) abandonTask(item taskWork, result *jobmodel.JobResult) jobDone {
 	item.release()
 	s.renderer.JobStart(item.job)
 	// A leader that dies before its subprocess exists still owes its followers
@@ -342,9 +343,9 @@ func (s *Scheduler) prepareTask(
 ) (*taskWork, jobDone) {
 	job := item.job
 	fail := func(err error) (*taskWork, jobDone) {
-		return nil, s.abandonTask(item, &JobResult{
+		return nil, s.abandonTask(item, &jobmodel.JobResult{
 			Status: "failed",
-			Error:  &JobError{Message: err.Error()},
+			Error:  &jobmodel.JobError{Message: err.Error()},
 			// The key was computed before preparation failed, and the record
 			// names it like any other keyed verdict.
 			CacheKey: item.cacheHash,
@@ -435,7 +436,7 @@ func (s *Scheduler) prepareTask(
 // so the recompute is only for a job that reached execution without a plan; it
 // reproduces the same deterministic inputs rather than inventing a fallback.
 // A missing class entry reads as zero, which max leaves alone.
-func (s *Scheduler) plannedCeiling(job *ScheduledJob) (cpuRecommendation, int) {
+func (s *Scheduler) plannedCeiling(job *jobmodel.ScheduledJob) (cpuRecommendation, int) {
 	classBudget := s.batchCPUBudgetByJob[job.Key()]
 	if plan, ok := s.resourcePlanByJob[job.Key()]; ok {
 		return plan.recommendation, max(plan.ceiling, classBudget)
@@ -538,7 +539,7 @@ func (s *Scheduler) acquireGroupCPUBudget(work []taskWork, reservesCPU bool) int
 // charged for a batch-mate's, which would inflate exactly the walls B5b
 // measures the batching economics from.
 type taskRun struct {
-	result *JobResult
+	result *jobmodel.JobResult
 	ranAt  time.Time
 }
 
@@ -634,7 +635,7 @@ func (s *Scheduler) runWorkItems(ctx context.Context, work []taskWork) map[strin
 // spawns the batch leader and splits its typed wire back onto the members
 // (scheduler_batch_exec.go); either way the caller receives one result per work
 // item and cannot tell which shape produced it.
-func (s *Scheduler) runSharedAttempt(ctx context.Context, work []taskWork) map[string]*JobResult {
+func (s *Scheduler) runSharedAttempt(ctx context.Context, work []taskWork) map[string]*jobmodel.JobResult {
 	if len(work) == 1 {
 		// A follower of a plan-level shared node already holds the result its
 		// leader produced. This is the ONE place the subprocess is skipped; every
@@ -642,9 +643,9 @@ func (s *Scheduler) runSharedAttempt(ctx context.Context, work []taskWork) map[s
 		// — runs exactly as it would for a task that executed.
 		if work[0].sharedResult != nil {
 			s.replayResultEvents(work[0].job, work[0].sharedResult)
-			return map[string]*JobResult{work[0].job.Key(): work[0].sharedResult}
+			return map[string]*jobmodel.JobResult{work[0].job.Key(): work[0].sharedResult}
 		}
-		return map[string]*JobResult{work[0].job.Key(): s.runTaskAttempt(ctx, work[0].job, nil)}
+		return map[string]*jobmodel.JobResult{work[0].job.Key(): s.runTaskAttempt(ctx, work[0].job, nil)}
 	}
 	return s.runBatchAttempt(ctx, work)
 }
@@ -655,14 +656,14 @@ func (s *Scheduler) runSharedAttempt(ctx context.Context, work []taskWork) map[s
 //
 // render receives the attempt's live events, after redaction; nil renders them
 // as they arrive.
-func (s *Scheduler) runTaskAttempt(ctx context.Context, job *ScheduledJob, render EventHandler) *JobResult {
+func (s *Scheduler) runTaskAttempt(ctx context.Context, job *jobmodel.ScheduledJob, render jobmodel.EventHandler) *jobmodel.JobResult {
 	if s.answerOnly != nil {
 		// A settling run executes nothing (answer_only.go): a finalizer, which
 		// reaches here without a lookup, included.
 		return refusedExecution()
 	}
 	if render == nil {
-		render = func(event RawJobEvent) { s.renderer.JobEvent(job, event) }
+		render = func(event jobmodel.RawJobEvent) { s.renderer.JobEvent(job, event) }
 	}
 	ctx = s.processCapabilities.contextForJob(ctx, job)
 	if s.cfg.ServeSteps[job.Key()] {
@@ -735,7 +736,7 @@ func (s *Scheduler) closeTask(
 		// The producer's live stream was withheld until this moment for the same
 		// reason; it is redacted with the same needle set and released now, after
 		// the guard has read the events it shares its payload maps with.
-		s.invocations.releaseProducerEvents(item.job, func(event RawJobEvent) {
+		s.invocations.releaseProducerEvents(item.job, func(event jobmodel.RawJobEvent) {
 			s.renderer.JobEvent(item.job, event)
 		})
 		// Producer replay observes the complete spooled stream, including events
@@ -751,9 +752,9 @@ func (s *Scheduler) closeTask(
 		// Unreachable by construction: a split that cannot name every member
 		// fails the whole group instead (sharedFailureResults). Kept so a future
 		// runner shape cannot silently publish a nil row.
-		result = &JobResult{
+		result = &jobmodel.JobResult{
 			Status: "failed",
-			Error:  &JobError{Message: "runner returned no result for " + item.job.Key()},
+			Error:  &jobmodel.JobError{Message: "runner returned no result for " + item.job.Key()},
 		}
 	}
 	if item.sharedResult == nil && cachekey.TaskIsSourceBound(item.job) {
@@ -786,17 +787,17 @@ func (s *Scheduler) closeTask(
 // spawnFailureResult classifies a RunJob error that never produced a result: a
 // cancellation that is not a deadline is the session being cut short, anything
 // else is this task failing.
-func spawnFailureResult(ctx context.Context, err error) *JobResult {
+func spawnFailureResult(ctx context.Context, err error) *jobmodel.JobResult {
 	if ctx.Err() != nil && !errors.Is(ctx.Err(), context.DeadlineExceeded) {
-		return &JobResult{Status: "canceled"}
+		return &jobmodel.JobResult{Status: "canceled"}
 	}
 	// TimedOut marks the deadline structurally so no consumer has to read the
 	// message: a timeout is a function of host load, not of the cache key, and
 	// the failure cache must never pin one as this key's verdict.
-	return &JobResult{
+	return &jobmodel.JobResult{
 		Status:   "failed",
 		TimedOut: errors.Is(ctx.Err(), context.DeadlineExceeded),
-		Error:    &JobError{Message: err.Error()},
+		Error:    &jobmodel.JobError{Message: err.Error()},
 	}
 }
 
@@ -804,7 +805,7 @@ func spawnFailureResult(ctx context.Context, err error) *JobResult {
 // retry's result. The measurement answers "how long did this task take to say
 // anything", which the first attempt already answered; the singleton retry loop
 // has always kept it and a per-task batch retry must not report differently.
-func retainFirstEventLatency(previous, next *JobResult) *JobResult {
+func retainFirstEventLatency(previous, next *jobmodel.JobResult) *jobmodel.JobResult {
 	if previous != nil && previous.FirstEventObserved && next != nil {
 		next.SpawnToFirstEvent = previous.SpawnToFirstEvent
 		next.FirstEventObserved = true
@@ -850,7 +851,7 @@ func (s *Scheduler) jobProcessEnv() []string {
 // protocolcli.ServeRestartsEnv, before the supervisor's entries. The batch
 // attempt keeps jobProcessEnv: a serve step is never batched, and a step that
 // does not receive the entries fails closed.
-func (s *Scheduler) jobProcessEnvFor(job *ScheduledJob) []string {
+func (s *Scheduler) jobProcessEnvFor(job *jobmodel.ScheduledJob) []string {
 	env := s.jobProcessEnv()
 	if job == nil || !s.cfg.ServeSteps[job.Key()] {
 		return env
@@ -862,11 +863,11 @@ func (s *Scheduler) jobProcessEnvFor(job *ScheduledJob) []string {
 }
 
 // commandDefaults resolves the workspace config defaults for a job's command.
-func (s *Scheduler) commandDefaults(job *ScheduledJob) map[string]any {
+func (s *Scheduler) commandDefaults(job *jobmodel.ScheduledJob) map[string]any {
 	if s.ws == nil || s.ws.Config == nil {
 		return map[string]any{}
 	}
-	return s.ws.Config.GetCommandDefaults(jobCommandName(job), job.Extension.Name)
+	return s.ws.Config.GetCommandDefaults(jobmodel.JobCommandName(job), job.Extension.Name)
 }
 
 // finalizeExecutedJob applies the per-project history, source-mutation, cache
@@ -876,15 +877,15 @@ func (s *Scheduler) commandDefaults(job *ScheduledJob) map[string]any {
 // and remote upload it would have published alone.
 func (s *Scheduler) finalizeExecutedJob(
 	ctx context.Context,
-	job *ScheduledJob,
-	result *JobResult,
+	job *jobmodel.ScheduledJob,
+	result *jobmodel.JobResult,
 	cacheEnabled bool,
 	cacheHash string,
 	sourceInputHash string,
 	shared *sharedExecutionLease,
 	mu *sync.Mutex,
 	hashes map[string]string,
-) *JobResult {
+) *jobmodel.JobResult {
 	// A real task may update tracked source bytes even when those sidecars cannot
 	// be declared as task-owned outputs (Go describe/generate are the canonical
 	// examples). The next version-stamp refresh must therefore recompute this
@@ -979,13 +980,13 @@ func (s *Scheduler) finalizeExecutedJob(
 // ownership for a genuine miss. The returned release is always non-nil.
 func (s *Scheduler) lookupRestoreOrClaim(
 	ctx context.Context,
-	job *ScheduledJob,
+	job *jobmodel.ScheduledJob,
 	cacheEnabled bool,
 	mu *sync.Mutex,
 	hashes map[string]string,
 	admission *groupAdmission,
 	lazy lazyMiss,
-) (string, *JobResult, func()) {
+) (string, *jobmodel.JobResult, func()) {
 	noop := func() {}
 	if s.answerOnly != nil {
 		if reason := s.refusesAll(); reason != "" {
@@ -998,7 +999,7 @@ func (s *Scheduler) lookupRestoreOrClaim(
 	if s.cache == nil {
 		if err := cachekey.ValidateUnkeyedInputSelectors(s.ws, job, s.commandParams, s.cache.InputResolver()); err != nil {
 			s.renderer.JobStart(job)
-			return "", &JobResult{Status: string(TaskStatusFailed), Error: &JobError{Message: err.Error()}}, noop
+			return "", &jobmodel.JobResult{Status: string(jobmodel.TaskStatusFailed), Error: &jobmodel.JobError{Message: err.Error()}}, noop
 		}
 		return "", nil, noop
 	}
@@ -1022,10 +1023,10 @@ func (s *Scheduler) lookupRestoreOrClaim(
 	// served, and a bypassed run must not report cache wall it never spent
 	// serving anything.
 	if !cacheEnabled {
-		if !CanUseCache(job) {
+		if !jobmodel.CanUseCache(job) {
 			if err := cachekey.ValidateUnkeyedInputSelectors(s.ws, job, s.commandParams, s.cache.InputResolver()); err != nil {
 				s.renderer.JobStart(job)
-				return "", &JobResult{Status: string(TaskStatusFailed), Error: &JobError{Message: err.Error()}}, noop
+				return "", &jobmodel.JobResult{Status: string(jobmodel.TaskStatusFailed), Error: &jobmodel.JobError{Message: err.Error()}}, noop
 			}
 			s.memoizeKeylessIdentity(job, mu, hashes)
 			return "", nil, noop
@@ -1041,7 +1042,7 @@ func (s *Scheduler) lookupRestoreOrClaim(
 			}
 			if errors.Is(err, store.ErrInputSelector) {
 				s.renderer.JobStart(job)
-				return "", &JobResult{Status: string(TaskStatusFailed), Error: &JobError{Message: err.Error()}}, noop
+				return "", &jobmodel.JobResult{Status: string(jobmodel.TaskStatusFailed), Error: &jobmodel.JobError{Message: err.Error()}}, noop
 			}
 			return "", nil, noop
 		}
@@ -1058,7 +1059,7 @@ type cacheCoalescer interface {
 	wait(ctx context.Context, hash string, timeout time.Duration) error
 	// restore consumes an entry the lease winner published, or returns nil when
 	// there is none this job can use.
-	restore(ctx context.Context, hash string) *JobResult
+	restore(ctx context.Context, hash string) *jobmodel.JobResult
 }
 
 // coalesceMiss turns a production cache miss into claim-or-wait. A lease
@@ -1069,11 +1070,11 @@ type cacheCoalescer interface {
 // previous reliable behavior by falling through to independent execution.
 func (s *Scheduler) coalesceMiss(
 	ctx context.Context,
-	job *ScheduledJob,
+	job *jobmodel.ScheduledJob,
 	hash string,
 	coalescer cacheCoalescer,
 	admission *groupAdmission,
-) (*JobResult, func()) {
+) (*jobmodel.JobResult, func()) {
 	noop := func() {}
 	estimatedCost := time.Duration(job.ExpectedWallMs) * time.Millisecond
 	waitDeadline := time.Now().Add(s.cacheLeaseWaitTimeout(job))
@@ -1110,7 +1111,7 @@ func (s *Scheduler) coalesceMiss(
 				// published by the lease owner while we waited. Keep the stored
 				// execution status for DAG semantics, but report the reuse as
 				// coalesced rather than as an ordinary warm-cache hit.
-				result.MarkReuse(ReuseCoalesced)
+				result.MarkReuse(jobmodel.ReuseCoalesced)
 				return result, noop
 			}
 			// The winner reported a publish but its entry is unavailable or cannot
@@ -1129,7 +1130,7 @@ func (s *Scheduler) coalesceMiss(
 // owner receives, expanded for configured retries. A crashed owner normally
 // wakes waiters much earlier through the lease TTL; this ceiling handles a live
 // but wedged owner and keeps coordination strictly best-effort.
-func (s *Scheduler) cacheLeaseWaitTimeout(job *ScheduledJob) time.Duration {
+func (s *Scheduler) cacheLeaseWaitTimeout(job *jobmodel.ScheduledJob) time.Duration {
 	timeoutMs := DefaultTimeoutMs
 	if resolved := job.EffectiveTimeoutMs(); resolved > 0 {
 		timeoutMs = resolved
@@ -1158,7 +1159,7 @@ func (s *Scheduler) cacheLeaseWaitTimeout(job *ScheduledJob) time.Duration {
 // it from the restored result so those legacy warm streams still carry
 // testSummary/coverageSummary and fold like a cold run — emitted last, matching
 // the order a cold subprocess streams its result event.
-func (s *Scheduler) replayCacheEvents(job *ScheduledJob, result *JobResult) {
+func (s *Scheduler) replayCacheEvents(job *jobmodel.ScheduledJob, result *jobmodel.JobResult) {
 	s.renderer.JobStart(job)
 	s.replayResultEvents(job, result)
 }
@@ -1176,7 +1177,7 @@ func (s *Scheduler) replayCacheEvents(job *ScheduledJob, result *JobResult) {
 // The events the entry that result.EntryRecords names supplied reach the
 // renderers marked FromCacheEntry, so a session recorder can tell them from
 // the events this run added.
-func (s *Scheduler) replayResultEvents(job *ScheduledJob, result *JobResult) {
+func (s *Scheduler) replayResultEvents(job *jobmodel.ScheduledJob, result *jobmodel.JobResult) {
 	if result == nil {
 		return
 	}
@@ -1186,7 +1187,7 @@ func (s *Scheduler) replayResultEvents(job *ScheduledJob, result *JobResult) {
 	}
 	sawResult := false
 	for i, ev := range result.Events {
-		if ev.Type == EventTypeResult {
+		if ev.Type == jobmodel.EventTypeResult {
 			sawResult = true
 		}
 		ev.FromCacheEntry = i < fromEntry
@@ -1208,7 +1209,7 @@ func (s *Scheduler) replayResultEvents(job *ScheduledJob, result *JobResult) {
 // the TypeScript getBuildInfo(). No key over a plain file pattern or a generate
 // asset holds it (store.versionStampInvocationFields); a raw git: input over a
 // stamp Git does not ignore does, and moves only when the identity does.
-func (s *Scheduler) refreshVersionFile(job *ScheduledJob) {
+func (s *Scheduler) refreshVersionFile(job *jobmodel.ScheduledJob) {
 	if job == nil || job.Project == nil {
 		return
 	}
@@ -1220,7 +1221,7 @@ func (s *Scheduler) refreshVersionFile(job *ScheduledJob) {
 	s.versionFiles[job.Project.Path] = true
 	started := time.Now()
 	spawned := generateVersionFilesAtWithSourceBindings(
-		s.ws, []*ScheduledJob{job}, s.cfg.VersionInfo, s.versionBuildTime, true, s.capabilitySourceBindings,
+		s.ws, []*jobmodel.ScheduledJob{job}, s.cfg.VersionInfo, s.versionBuildTime, true, s.capabilitySourceBindings,
 	)
 	s.cacheStats.RecordLocalBindings(started, time.Now(), spawned)
 }
@@ -1265,7 +1266,7 @@ func (s *Scheduler) refreshVersionFile(job *ScheduledJob) {
 //
 // It returns the stamp's path when it rewrote the stamp, so the restore drops
 // the digests of the stamp it replaced even when the restore wrote no output.
-func (s *Scheduler) restampRestoredVersionStamp(job *ScheduledJob, entry *store.TaskEntry) string {
+func (s *Scheduler) restampRestoredVersionStamp(job *jobmodel.ScheduledJob, entry *store.TaskEntry) string {
 	if job == nil || job.Project == nil || !restoreReplacesVersionStamp(entry) {
 		return ""
 	}
@@ -1278,7 +1279,7 @@ func (s *Scheduler) restampRestoredVersionStamp(job *ScheduledJob, entry *store.
 	before, beforeErr := os.Lstat(stamp)
 	started := time.Now()
 	spawned := generateVersionFilesAtWithSourceBindings(
-		s.ws, []*ScheduledJob{job}, s.cfg.VersionInfo, s.versionBuildTime, true, s.capabilitySourceBindings,
+		s.ws, []*jobmodel.ScheduledJob{job}, s.cfg.VersionInfo, s.versionBuildTime, true, s.capabilitySourceBindings,
 	)
 	s.cacheStats.RecordLocalBindings(started, time.Now(), spawned)
 	after, afterErr := os.Lstat(stamp)
@@ -1291,7 +1292,7 @@ func (s *Scheduler) restampRestoredVersionStamp(job *ScheduledJob, entry *store.
 }
 
 // emitSessionJobEnd emits a session event for job completion.
-func (s *Scheduler) emitSessionJobEnd(job *ScheduledJob, result *JobResult) {
+func (s *Scheduler) emitSessionJobEnd(job *jobmodel.ScheduledJob, result *jobmodel.JobResult) {
 	if s.onSessionEvent == nil {
 		return
 	}
@@ -1309,10 +1310,10 @@ func (s *Scheduler) emitSessionJobEnd(job *ScheduledJob, result *JobResult) {
 	// One projection, two representations: the typed task the in-process
 	// consumers read and the untyped payload events.jsonl persists, the latter
 	// derived from the former so they cannot drift.
-	task := TaskSummaryOf(job, result)
-	s.onSessionEvent(SessionRecord{
+	task := jobmodel.TaskSummaryOf(job, result)
+	s.onSessionEvent(jobmodel.SessionRecord{
 		JobKey: job.Key(),
-		Type:   SessionRecordJobEnd,
+		Type:   jobmodel.SessionRecordJobEnd,
 		Data:   JobEndPayload(&task, job.CPUBudget),
 		Task:   &task,
 	})
@@ -1325,7 +1326,7 @@ func (s *Scheduler) emitSessionJobEnd(job *ScheduledJob, result *JobResult) {
 // internal/commands/sessions/sessions_helpers.go reads "duration", "cache" and "coalesced"
 // off a recorded session, and workspace_state projects the rest into
 // session.json's job table. TestJobEndPayload_PinsTheRecordedWire pins them.
-func JobEndPayload(task *TaskResult, cpuBudget int) map[string]any {
+func JobEndPayload(task *jobmodel.TaskResult, cpuBudget int) map[string]any {
 	data := map[string]any{
 		"project":    task.Project,
 		"job":        task.Job,
@@ -1336,7 +1337,7 @@ func JobEndPayload(task *TaskResult, cpuBudget int) map[string]any {
 		"duration":   task.Timing.Duration.Milliseconds(),
 		"taskWallMs": task.Timing.TaskWall.Milliseconds(),
 		"cache":      task.Reuse.CacheHit(),
-		"coalesced":  task.Reuse == ReuseCoalesced,
+		"coalesced":  task.Reuse == jobmodel.ReuseCoalesced,
 	}
 	if task.Timing.FirstEventObserved {
 		data["spawnToFirstEventMs"] = task.Timing.SpawnToFirstEvent.Milliseconds()
@@ -1371,7 +1372,7 @@ func JobEndPayload(task *TaskResult, cpuBudget int) map[string]any {
 // A job of a hosted install's dependency fetch (WithDependencyFetch) runs no
 // preBuild hook: a fetch runs no workspace code, and a hook is repository code
 // that would run while another extension's fetch holds the job credential.
-func (s *Scheduler) runPreBuildHook(ctx context.Context, job *ScheduledJob) error {
+func (s *Scheduler) runPreBuildHook(ctx context.Context, job *jobmodel.ScheduledJob) error {
 	if job.Extension.Hooks == nil || job.Extension.Hooks.PreBuild == nil || dependencyFetch(ctx) {
 		return nil
 	}

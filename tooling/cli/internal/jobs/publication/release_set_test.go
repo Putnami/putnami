@@ -231,12 +231,12 @@ func TestReleaseSetPlanSelectsChangedMembersAndTheirDependents(t *testing.T) {
 		// project and every verifying extension but strips each publish job:
 		// the session publishes nothing. MemberProjectIDs names the projects the
 		// coordinator accounts for, so the session's archive check skips them.
-		verifier := &extension.ExtensionDescription{Name: "@putnami/verifier", Jobs: map[string]*extension.JobDefinition{
+		verifier := &modelextension.ExtensionDescription{Name: "@putnami/verifier", Jobs: map[string]*modelextension.JobDefinition{
 			"test":    {Name: "test"},
 			"publish": {Name: "publish", Traits: registryPublication},
 		}}
 		selected := []*workspace.Project{upstream, downstream}
-		projects, extensions, err = run.ScopePlanning(selected, nil, []*extension.ExtensionDescription{verifier}, testProfiles(), "test", "publish")
+		projects, extensions, err = run.ScopePlanning(selected, nil, []*modelextension.ExtensionDescription{verifier}, testProfiles(), "test", "publish")
 		if err != nil || len(projects) != 2 || len(extensions) != 1 || extensions[0].Jobs["publish"] != nil || extensions[0].Jobs["test"] == nil {
 			t.Fatalf("no-impact verification scope = %+v, %+v, %v; want both projects and a publish-free verifier", projects, extensions, err)
 		}
@@ -244,12 +244,12 @@ func TestReleaseSetPlanSelectsChangedMembersAndTheirDependents(t *testing.T) {
 		// that selected nothing plans no project at all: the whole
 		// workspace the coordinator keyed from is never the fallback.
 		projects, extensions, err = run.ScopePlanning(selected, []*workspace.Project{downstream},
-			[]*extension.ExtensionDescription{verifier}, testProfiles(), "test", "publish")
+			[]*modelextension.ExtensionDescription{verifier}, testProfiles(), "test", "publish")
 		if err != nil || len(projects) != 1 || projects[0] != downstream || len(extensions) != 1 {
 			t.Fatalf("no-impact gate scope = %+v, %+v, %v; want the gate's one project", projects, extensions, err)
 		}
 		projects, extensions, err = run.ScopePlanning(selected, []*workspace.Project{},
-			[]*extension.ExtensionDescription{verifier}, testProfiles(), "test", "publish")
+			[]*modelextension.ExtensionDescription{verifier}, testProfiles(), "test", "publish")
 		if err != nil || len(projects) != 0 || len(extensions) != 1 {
 			t.Fatalf("no-impact empty-gate scope = %+v, %+v, %v; want no project", projects, extensions, err)
 		}
@@ -434,7 +434,7 @@ func TestPrepareReleaseSetDryRunDoesNotClaimPublication(t *testing.T) {
 func TestReleaseSetProtocolClientReceivesCapturedRunnerBearerWithoutAfter(t *testing.T) {
 	const token = "release-set-runner-capability"
 	ctx := capturedCapabilityContext(t, token, "lint,test,build,validate,validate-workspace")
-	provider, err := newReleaseSetProvider(ctx, &extension.ResolvedProvider{
+	provider, err := newReleaseSetProvider(ctx, &modelextension.ResolvedProvider{
 		ExtensionName: "provider",
 		Version:       "0.1.0",
 		Command:       distribution.ProviderCommandName,
@@ -527,7 +527,7 @@ func TestReleaseSetProtocolClientTokenOnlyKeepsHistoricalParentAndUsesReservedCh
 		t.Fatal(err)
 	}
 	ctx := scheduler.CaptureProcessCapabilities(context.Background())
-	provider, err := newReleaseSetProvider(ctx, &extension.ResolvedProvider{
+	provider, err := newReleaseSetProvider(ctx, &modelextension.ResolvedProvider{
 		ExtensionName: "provider",
 		Version:       "0.1.0",
 		Command:       distribution.ProviderCommandName,
@@ -554,7 +554,7 @@ func TestReleaseSetProtocolClientTokenOnlyKeepsHistoricalParentAndUsesReservedCh
 }
 
 func TestReleaseSetProtocolClientRejectsUnboundProviderBeforeChild(t *testing.T) {
-	for name, provider := range map[string]*extension.ResolvedProvider{
+	for name, provider := range map[string]*modelextension.ResolvedProvider{
 		"missing": nil,
 		"non-reserved": {
 			ExtensionName: "provider",
@@ -583,7 +583,7 @@ func TestReleaseSetScopePlanningKeepsOnlyMembersAndTheirPublishers(t *testing.T)
 	}}
 	projects, extensions, err := run.ScopePlanning(
 		[]*workspace.Project{upstream, downstream, other}, nil,
-		[]*extension.ExtensionDescription{provider, goOwner, publisher, npmOwner},
+		[]*modelextension.ExtensionDescription{provider, goOwner, publisher, npmOwner},
 		testProfiles(),
 	)
 	if err != nil {
@@ -598,19 +598,19 @@ func TestReleaseSetScopePlanningKeepsOnlyMembersAndTheirPublishers(t *testing.T)
 
 	// The metadata envelope names the publisher. The profile owner may supply
 	// registry semantics without supplying this project's publish jobs.
-	_, _, err = run.ScopePlanning([]*workspace.Project{downstream}, nil, []*extension.ExtensionDescription{goOwner}, testProfiles())
+	_, _, err = run.ScopePlanning([]*workspace.Project{downstream}, nil, []*modelextension.ExtensionDescription{goOwner}, testProfiles())
 	if err == nil || !strings.Contains(err.Error(), `published by "test-provider"`) {
 		t.Fatalf("missing publisher error = %v", err)
 	}
 	undeclared := releaseSetPublisherExtension("test-provider")
-	_, _, err = run.ScopePlanning([]*workspace.Project{downstream}, nil, []*extension.ExtensionDescription{undeclared}, testProfiles())
+	_, _, err = run.ScopePlanning([]*workspace.Project{downstream}, nil, []*modelextension.ExtensionDescription{undeclared}, testProfiles())
 	if err == nil || !strings.Contains(err.Error(), "neither owns nor declares use") {
 		t.Fatalf("undeclared ecosystem use error = %v", err)
 	}
 	incomplete := &modelextension.ExtensionDescription{Name: "test-provider", Uses: []string{"npm"}, Jobs: map[string]*modelextension.JobDefinition{
 		"publish": {Flags: map[string]modelextension.FlagDefinition{"npm": {}}},
 	}}
-	_, _, err = run.ScopePlanning([]*workspace.Project{downstream}, nil, []*extension.ExtensionDescription{incomplete}, testProfiles())
+	_, _, err = run.ScopePlanning([]*workspace.Project{downstream}, nil, []*modelextension.ExtensionDescription{incomplete}, testProfiles())
 	if err == nil || !strings.Contains(err.Error(), "declares no command that publish runs first") {
 		t.Fatalf("incomplete publisher error = %v", err)
 	}
@@ -629,10 +629,10 @@ func TestReleaseSetScopePlanningRetainsVerificationProviders(t *testing.T) {
 			run := prepareReleaseSetWithHead(t, releaseSetRequest(), ws, releaseSetHead(t))
 			publisher := releaseSetPublisherExtension("test-provider", "npm")
 			validationJob := &modelextension.JobDefinition{}
-			validator := &extension.ExtensionDescription{Name: "validator", Jobs: map[string]*modelextension.JobDefinition{
+			validator := &modelextension.ExtensionDescription{Name: "validator", Jobs: map[string]*modelextension.JobDefinition{
 				"validate": validationJob, "publish": {Traits: registryPublication},
 			}}
-			unrequested := &extension.ExtensionDescription{Name: "unrequested", Jobs: map[string]*modelextension.JobDefinition{
+			unrequested := &modelextension.ExtensionDescription{Name: "unrequested", Jobs: map[string]*modelextension.JobDefinition{
 				"publish": {Traits: registryPublication},
 			}}
 			// The session verifies a project that owns no member, which is
@@ -641,7 +641,7 @@ func TestReleaseSetScopePlanningRetainsVerificationProviders(t *testing.T) {
 			library := &workspace.Project{ID: "/library", Name: "@putnami/library", Type: "library"}
 			projects, providers, err := run.ScopePlanning(
 				[]*workspace.Project{upstream, downstream}, []*workspace.Project{library},
-				[]*extension.ExtensionDescription{publisher, validator, unrequested},
+				[]*modelextension.ExtensionDescription{publisher, validator, unrequested},
 				testProfiles(), "validate", "publish",
 			)
 			if err != nil {
@@ -680,14 +680,14 @@ func TestReleaseSetScopePlanningKeepsVerificationProjectsBesideMembers(t *testin
 	run := prepareReleaseSetWithHead(t, releaseSetRequest(), ws, releaseSetHead(t))
 	publisher := releaseSetPublisherExtension("test-provider", "npm")
 	verifierJob := &modelextension.JobDefinition{}
-	verifier := &extension.ExtensionDescription{Name: "verifier", Jobs: map[string]*modelextension.JobDefinition{
+	verifier := &modelextension.ExtensionDescription{Name: "verifier", Jobs: map[string]*modelextension.JobDefinition{
 		"test": verifierJob, "publish": {Traits: registryPublication},
 	}}
 
 	projects, extensions, err := run.ScopePlanning(
 		[]*workspace.Project{upstream, downstream},
 		[]*workspace.Project{library},
-		[]*extension.ExtensionDescription{publisher, verifier},
+		[]*modelextension.ExtensionDescription{publisher, verifier},
 		testProfiles(), "test", "publish",
 	)
 	if err != nil {
@@ -722,7 +722,7 @@ func TestReleaseSetScopePlanningNilVerificationIsPublishOnly(t *testing.T) {
 
 	projects, extensions, err := run.ScopePlanning(
 		[]*workspace.Project{upstream, downstream, other}, nil,
-		[]*extension.ExtensionDescription{publisher},
+		[]*modelextension.ExtensionDescription{publisher},
 		testProfiles(), "publish",
 	)
 	if err != nil {
@@ -766,22 +766,22 @@ func TestReleaseSetScopePlanningKeepsTheProvidersOfCommandDependencies(t *testin
 	publisher := releaseSetPublisherExtension("test-provider", "npm")
 	publisher.Jobs["package"].CommandDependsOn = []string{"client-generate"}
 	generateJob := &modelextension.JobDefinition{CommandDependsOn: []string{"^schema-generate"}}
-	generator := &extension.ExtensionDescription{Name: "generator", Jobs: map[string]*modelextension.JobDefinition{
+	generator := &modelextension.ExtensionDescription{Name: "generator", Jobs: map[string]*modelextension.JobDefinition{
 		"client-generate": generateJob, "publish": {Traits: registryPublication},
 	}}
-	schemer := &extension.ExtensionDescription{Name: "schemer", Jobs: map[string]*modelextension.JobDefinition{
+	schemer := &modelextension.ExtensionDescription{Name: "schemer", Jobs: map[string]*modelextension.JobDefinition{
 		"schema-generate": {},
 	}}
-	documenter := &extension.ExtensionDescription{Name: "documenter", Jobs: map[string]*modelextension.JobDefinition{
+	documenter := &modelextension.ExtensionDescription{Name: "documenter", Jobs: map[string]*modelextension.JobDefinition{
 		"docs-generate": {},
 	}}
-	unrelated := &extension.ExtensionDescription{Name: "unrelated", Jobs: map[string]*modelextension.JobDefinition{
+	unrelated := &modelextension.ExtensionDescription{Name: "unrelated", Jobs: map[string]*modelextension.JobDefinition{
 		"lint": {}, "publish": {Traits: registryPublication},
 	}}
 
 	_, extensions, err := run.ScopePlanning(
 		[]*workspace.Project{upstream, downstream}, nil,
-		[]*extension.ExtensionDescription{unrelated, schemer, publisher, documenter, generator},
+		[]*modelextension.ExtensionDescription{unrelated, schemer, publisher, documenter, generator},
 		testProfiles(), "publish",
 	)
 	if err != nil {
@@ -817,7 +817,7 @@ func TestReleaseSetRunSelectionReportsBothHalvesOfAMixedSession(t *testing.T) {
 	projects, _, err := run.ScopePlanning(
 		[]*workspace.Project{upstream, downstream},
 		[]*workspace.Project{library},
-		[]*extension.ExtensionDescription{publisher},
+		[]*modelextension.ExtensionDescription{publisher},
 		testProfiles(), "test", "publish",
 	)
 	if err != nil {
@@ -953,7 +953,7 @@ func TestReleaseSetScopePlanningKeepsDistinctPackagePublisher(t *testing.T) {
 
 	projects, extensions, err := run.ScopePlanning(
 		[]*workspace.Project{downstream}, nil,
-		[]*extension.ExtensionDescription{publication, packager},
+		[]*modelextension.ExtensionDescription{publication, packager},
 		testProfiles(),
 	)
 	if err != nil {
@@ -968,7 +968,7 @@ func TestReleaseSetScopePlanningKeepsDistinctPackagePublisher(t *testing.T) {
 
 	_, _, err = run.ScopePlanning(
 		[]*workspace.Project{downstream}, nil,
-		[]*extension.ExtensionDescription{publication},
+		[]*modelextension.ExtensionDescription{publication},
 		testProfiles(),
 	)
 	if err == nil || !strings.Contains(err.Error(), `packaged by "go-packager"`) {
@@ -987,7 +987,7 @@ func TestReleaseSetScopePlanningNarrowsEmptyChannelPlanToMembers(t *testing.T) {
 	}}
 	gotProjects, gotExtensions, err := run.ScopePlanning(
 		[]*workspace.Project{upstream, downstream, otherProject}, nil,
-		[]*extension.ExtensionDescription{publisher, otherPublisher},
+		[]*modelextension.ExtensionDescription{publisher, otherPublisher},
 		testProfiles(),
 	)
 	if err != nil {
@@ -1014,7 +1014,7 @@ func TestReleaseSetScopePlanningUsesTheMetadataPublisherForBuiltinOCI(t *testing
 	publisher := releaseSetPublisherExtension("test-provider", "oci")
 
 	projects, extensions, err := run.ScopePlanning(
-		[]*workspace.Project{project}, nil, []*extension.ExtensionDescription{publisher}, testProfiles(),
+		[]*workspace.Project{project}, nil, []*modelextension.ExtensionDescription{publisher}, testProfiles(),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -1443,17 +1443,17 @@ func TestReleaseSetScopePlanningResolvesTheShippedNpmOwner(t *testing.T) {
 	repotest.Require(t)
 	root := findJobsRepoRoot(t)
 	path := filepath.Join(root, filepath.FromSlash("typescript/extension/putnami.extension.json"))
-	manifest, err := extension.LoadManifest(path)
+	manifest, err := modelextension.LoadManifest(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	resolved := extension.Resolve(manifest, filepath.Dir(path))
+	resolved := modelextension.Resolve(manifest, filepath.Dir(path))
 	// Discovery names an extension from its project document when the manifest
 	// carries no name of its own, which is the shipped shape here.
 	resolved.Name = shippedExtensionName(t, filepath.Dir(path))
 
 	registry, err := extension.ResolveInstalledProfiles(&extension.DiscoveryResult{
-		Extensions: []*extension.ExtensionDescription{resolved},
+		Extensions: []*modelextension.ExtensionDescription{resolved},
 	})
 	if err != nil {
 		t.Fatalf("resolve profiles: %v", err)
@@ -1496,7 +1496,7 @@ func TestPrepareReleaseSetProviderResolutionIsExactAndResolveOnce(t *testing.T) 
 		t.Fatalf("absent provider error = %v", err)
 	}
 	legacyOnly := &modelextension.ExtensionDescription{Name: "legacy", Commands: map[string]string{"release-set": "wrong identity"}}
-	_, err = prepareReleaseSet(t, releaseSetRequest(), ws, ws.Projects, &extension.DiscoveryResult{Extensions: []*extension.ExtensionDescription{legacyOnly}})
+	_, err = prepareReleaseSet(t, releaseSetRequest(), ws, ws.Projects, &extension.DiscoveryResult{Extensions: []*modelextension.ExtensionDescription{legacyOnly}})
 	if err == nil || !errors.Is(err, releaseset.ErrProviderAbsent) {
 		t.Fatalf("legacy command should not resolve provider: %v", err)
 	}
@@ -2376,7 +2376,9 @@ func (provider *fakeReleaseSetProvider) Release(_ context.Context, request *dist
 func useReleaseSetProviderFake(t *testing.T, provider releaseSetProvider) {
 	t.Helper()
 	previousFactory := newReleaseSetProvider
-	newReleaseSetProvider = func(context.Context, *extension.ResolvedProvider) (releaseSetProvider, error) { return provider, nil }
+	newReleaseSetProvider = func(context.Context, *modelextension.ResolvedProvider) (releaseSetProvider, error) {
+		return provider, nil
+	}
 	t.Cleanup(func() { newReleaseSetProvider = previousFactory })
 }
 
@@ -2475,15 +2477,15 @@ func releaseSetTestFingerprints(t *testing.T, ws *workspace.Workspace) map[strin
 // providerDiscovery is a run's discovery: the release-set provider, and the
 // fixture routes.
 func providerDiscovery() *extension.DiscoveryResult {
-	return &extension.DiscoveryResult{Extensions: append([]*extension.ExtensionDescription{{
+	return &extension.DiscoveryResult{Extensions: append([]*modelextension.ExtensionDescription{{
 		Name: "provider", Commands: map[string]string{distribution.ProviderCommandName: "release sets"},
 	}}, fixtureRoutes()...)}
 }
 
 // fixtureRoutes are the routes of every fixture member's publisher and
 // package publisher.
-func fixtureRoutes() []*extension.ExtensionDescription {
-	return []*extension.ExtensionDescription{
+func fixtureRoutes() []*modelextension.ExtensionDescription {
+	return []*modelextension.ExtensionDescription{
 		releaseSetRoute("test-provider", "npm", "npm-client", "oci", "docker", "image", "put", "go", "archive"),
 		releaseSetRoute("go-packager", "archive"),
 	}

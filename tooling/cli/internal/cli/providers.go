@@ -7,6 +7,7 @@ import (
 	"os"
 	"strings"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	protocolcli "go.putnami.dev/protocol/cli"
 	registry "go.putnami.dev/protocol/registry"
 	runner "go.putnami.dev/protocol/runner"
@@ -83,7 +84,7 @@ func parseProviders(value, source string) ([]string, error) {
 // provider for the providers. It returns the function that stops the provider
 // and ExitSuccess, or the exit code of a usage error, with the reason written
 // to stderr.
-func resolveExecutionPolicy(g *GlobalFlags, cfg *wsproto.Config, commands []string, wsRoot string, extensions []*extension.ExtensionDescription, fromEnv string) (func(), int) {
+func resolveExecutionPolicy(g *GlobalFlags, cfg *wsproto.Config, commands []string, wsRoot string, extensions []*extensionmodel.ExtensionDescription, fromEnv string) (func(), int) {
 	if err := resolveCPUPolicy(g, cfg, commands); err != nil {
 		iox.Fprintf(os.Stderr, "putnami: %v\n", err)
 		return func() {}, ExitUsage
@@ -143,7 +144,7 @@ func guardCredentials(providers []string) error {
 // (*credentialprovider.UploaderRequiredError, an invalid configuration): the
 // engine sends every publication upload to the provider. Any other failed
 // start answers the first credentials as a lazy start would.
-func installCredentialProviders(providers []string, source, wsRoot string, cfg *wsproto.Config, extensions []*extension.ExtensionDescription, stderr io.Writer) (func(), error) {
+func installCredentialProviders(providers []string, source, wsRoot string, cfg *wsproto.Config, extensions []*extensionmodel.ExtensionDescription, stderr io.Writer) (func(), error) {
 	broker := credentialBroker(providers, source, wsRoot, cfg, extensions, stderr)
 	if broker == nil {
 		return func() {}, nil
@@ -177,7 +178,7 @@ func failsAtStart(err error) bool {
 
 // credentialBroker returns the broker installCredentialProviders installs, or
 // nil when it installs nothing.
-func credentialBroker(providers []string, source, wsRoot string, cfg *wsproto.Config, extensions []*extension.ExtensionDescription, stderr io.Writer) *credentialprovider.Broker {
+func credentialBroker(providers []string, source, wsRoot string, cfg *wsproto.Config, extensions []*extensionmodel.ExtensionDescription, stderr io.Writer) *credentialprovider.Broker {
 	if len(credentialprovider.Purposes(providers)) == 0 {
 		return nil
 	}

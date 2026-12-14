@@ -4,12 +4,13 @@ import (
 	"path/filepath"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/repotest"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // goSourceKeyFixture is a two-project Go workspace — one library and one app
@@ -17,7 +18,7 @@ import (
 // project, wired the way the manifest's `^<step>` edge wires them: the app's
 // job folds the library's cache key.
 type goSourceKeyFixture struct {
-	ws     *workspace.Workspace
+	ws     *workspacemodel.Workspace
 	lib    *jobmodel.ScheduledJob
 	app    *jobmodel.ScheduledJob
 	libDir string
@@ -43,13 +44,13 @@ func newGoSourceKeyFixture(t *testing.T, taskName, jobName string, crossProjectE
 	if !ok {
 		t.Fatalf("real Go manifest has no %s task", taskName)
 	}
-	derived := extension.DeriveTaskCacheKey(task.Inputs)
+	derived := extensionmodel.DeriveTaskCacheKey(task.Inputs)
 
 	root := t.TempDir()
-	lib := &workspace.Project{ID: "/lib", Name: "lib", Path: "lib"}
-	app := &workspace.Project{ID: "/app", Name: "app", Path: "app", Dependencies: []string{"lib"}}
-	ws := workspace.NewWorkspace(root, &wsproto.Config{}, []*workspace.Project{lib, app})
-	ws.Graph = workspace.BuildGraph(ws.Projects)
+	lib := &workspacemodel.Project{ID: "/lib", Name: "lib", Path: "lib"}
+	app := &workspacemodel.Project{ID: "/app", Name: "app", Path: "app", Dependencies: []string{"lib"}}
+	ws := workspacemodel.NewWorkspace(root, &wsproto.Config{}, []*workspacemodel.Project{lib, app})
+	ws.Graph = workspacemodel.BuildGraph(ws.Projects)
 
 	fixture := &goSourceKeyFixture{
 		ws:     ws,
@@ -64,14 +65,14 @@ func newGoSourceKeyFixture(t *testing.T, taskName, jobName string, crossProjectE
 	writeTestFile(t, filepath.Join(fixture.appDir, "main_test.go"), "package main\n\nimport \"testing\"\n\nfunc TestMain(t *testing.T) {}\n")
 	writeTestFile(t, filepath.Join(root, "go.work"), "go 1.26\n\nuse (\n\t./lib\n\t./app\n)\n")
 
-	job := func(project *workspace.Project) *jobmodel.ScheduledJob {
+	job := func(project *workspacemodel.Project) *jobmodel.ScheduledJob {
 		return &jobmodel.ScheduledJob{
 			Project:   project,
 			Extension: goExtension,
-			Step:      &extension.PipelineStep{Task: taskName},
-			JobDef: &extension.JobDefinition{
+			Step:      &extensionmodel.PipelineStep{Task: taskName},
+			JobDef: &extensionmodel.JobDefinition{
 				Name: jobName, CommandName: "build", ExtensionName: goExtension.Name, Cache: true,
-				TaskCachePolicy: &extension.TaskCachePolicy{Key: &derived},
+				TaskCachePolicy: &extensionmodel.TaskCachePolicy{Key: &derived},
 			},
 		}
 	}

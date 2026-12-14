@@ -10,9 +10,9 @@ import (
 	"path/filepath"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	collab "go.putnami.dev/protocol/collaboration"
 	proto "go.putnami.dev/protocol/extension"
-	"go.putnami.dev/tooling/cli/internal/extension"
 )
 
 // echoHelperEnv makes this test binary the echo provider
@@ -41,12 +41,12 @@ func TestEchoProviderHelperProcess(t *testing.T) {
 	os.Exit(0)
 }
 
-func testProviderDeclaration(command string) extension.ProviderDeclaration {
+func testProviderDeclaration(command string) extensionmodel.ProviderDeclaration {
 	openWorld := true
-	return extension.ProviderDeclaration{
+	return extensionmodel.ProviderDeclaration{
 		Version: 1,
 		Command: command,
-		Operations: map[string]extension.ProviderOperation{
+		Operations: map[string]extensionmodel.ProviderOperation{
 			collab.OperationFind: {Description: "Test provider operation.", OpenWorld: &openWorld},
 		},
 	}
@@ -68,7 +68,7 @@ func TestAProviderMayNameThePreparedRuntime(t *testing.T) {
 	declaration := testProviderDeclaration("{" + proto.TemplateVarExtensionRuntime + "}")
 	declaration.Args = []string{"-test.run=^TestEchoProviderHelperProcess$"}
 	declaration.Env = map[string]string{echoHelperEnv: "1"}
-	candidate := providerCandidate{contract: collab.ContractTasks, declaration: declaration, ext: &extension.ExtensionDescription{
+	candidate := providerCandidate{contract: collab.ContractTasks, declaration: declaration, ext: &extensionmodel.ExtensionDescription{
 		Name: "@putnami/echo", Path: t.TempDir(),
 		Runtime: &proto.RuntimeDefinition{Executable: "compiled/echo"},
 		// Already synchronized, which is what a second call sees. Preparing one
@@ -101,7 +101,7 @@ func TestAProviderMayNameThePreparedRuntime(t *testing.T) {
 	// An extension that declares no runtime has no answer for the token: the
 	// invocation fails before any process starts.
 	undeclared := candidate
-	undeclared.ext = &extension.ExtensionDescription{Name: "@putnami/without", Path: t.TempDir()}
+	undeclared.ext = &extensionmodel.ExtensionDescription{Name: "@putnami/without", Path: t.TempDir()}
 	_, err = invokeProvider(context.Background(), workspaceRoot, undeclared, sent)
 	var failure *providerError
 	if !errors.As(err, &failure) || failure.stage != stagePrepare {
@@ -118,7 +118,7 @@ func TestAProviderEnvMayNameThePreparedRuntime(t *testing.T) {
 	declaration := testProviderDeclaration("provider")
 	declaration.Env = map[string]string{"PROVIDER_RUNTIME": token}
 	executable := filepath.Join(t.TempDir(), "compiled", "provider")
-	candidate := providerCandidate{contract: collab.ContractTasks, declaration: declaration, ext: &extension.ExtensionDescription{
+	candidate := providerCandidate{contract: collab.ContractTasks, declaration: declaration, ext: &extensionmodel.ExtensionDescription{
 		Name: "@putnami/provider", Path: t.TempDir(),
 		Runtime: &proto.RuntimeDefinition{Executable: "compiled/provider"},
 		// Already synchronized, which is what a second call sees.
@@ -129,7 +129,7 @@ func TestAProviderEnvMayNameThePreparedRuntime(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := extension.ExpandTemplateVars(token, vars); got != executable {
+	if got := extensionmodel.ExpandTemplateVars(token, vars); got != executable {
 		t.Fatalf("an env value naming {extensionRuntime} expands to %q, want the prepared runtime %q", got, executable)
 	}
 }

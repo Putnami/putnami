@@ -13,7 +13,9 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	modeljobs "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
 	extensionproto "go.putnami.dev/protocol/extension"
 	features "go.putnami.dev/protocol/features"
@@ -22,7 +24,6 @@ import (
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/fixtureproc"
 	"go.putnami.dev/tooling/cli/internal/jobs/planner"
-	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
 	"go.putnami.dev/tooling/cli/internal/output"
 	"go.putnami.dev/tooling/cli/internal/repotest"
 	"go.putnami.dev/tooling/cli/internal/workspace"
@@ -30,24 +31,24 @@ import (
 
 // scopedJob is a planned job whose command declares no traits and takes none
 // from a vocabulary: the core gives no command a trait, whatever its name.
-func scopedJob(project *workspace.Project, extRelPath, name string, predecessors ...string) *scheduler.ScheduledJob {
-	return &scheduler.ScheduledJob{
+func scopedJob(project *workspacemodel.Project, extRelPath, name string, predecessors ...string) *modeljobs.ScheduledJob {
+	return &modeljobs.ScheduledJob{
 		Project:   project,
-		Extension: &extension.ExtensionDescription{Name: "@fixture/" + filepath.Base(extRelPath), RelPath: extRelPath},
-		JobDef:    &extension.JobDefinition{Name: name},
+		Extension: &extensionmodel.ExtensionDescription{Name: "@fixture/" + filepath.Base(extRelPath), RelPath: extRelPath},
+		JobDef:    &extensionmodel.JobDefinition{Name: name},
 		DependsOn: predecessors,
 	}
 }
 
 // ofKind gives a planned job the command kind its command's resolved traits
 // declare.
-func ofKind(kind string, job *scheduler.ScheduledJob) *scheduler.ScheduledJob {
+func ofKind(kind string, job *modeljobs.ScheduledJob) *modeljobs.ScheduledJob {
 	job.JobDef.Traits.Kind = kind
 	return job
 }
 
 // withSideEffects gives job the side effects its command declares.
-func withSideEffects(job *scheduler.ScheduledJob, sideEffects string) *scheduler.ScheduledJob {
+func withSideEffects(job *modeljobs.ScheduledJob, sideEffects string) *modeljobs.ScheduledJob {
 	job.JobDef.Traits.SideEffects = sideEffects
 	job.JobDef.TraitsDeclared = true
 	return job
@@ -59,14 +60,14 @@ func withSideEffects(job *scheduler.ScheduledJob, sideEffects string) *scheduler
 // declares side effects is never narrowed. The kept plan is a closed graph.
 func TestNarrowToTaskScopes_KeepsTheScopedExtensionsJobsAndTheirPredecessors(t *testing.T) {
 	spectest.Proves(t, "cli/workspace-discovery-selection", "impacted-closure", "changed-files-select-owners-and-transitive-dependents")
-	goExt := &workspace.Project{ID: "/go/extension", Name: "@putnami/go", Path: "go/extension"}
-	tsExt := &workspace.Project{ID: "/typescript/extension", Name: "@putnami/typescript", Path: "typescript/extension"}
-	lib := &workspace.Project{ID: "/lib", Name: "lib", Path: "lib"}
-	app := &workspace.Project{ID: "/app", Name: "app", Path: "app"}
-	full := &workspace.Project{ID: "/full", Name: "full", Path: "full"}
-	ws := workspace.NewWorkspace("/workspace", nil, []*workspace.Project{goExt, tsExt, lib, app, full})
+	goExt := &workspacemodel.Project{ID: "/go/extension", Name: "@putnami/go", Path: "go/extension"}
+	tsExt := &workspacemodel.Project{ID: "/typescript/extension", Name: "@putnami/typescript", Path: "typescript/extension"}
+	lib := &workspacemodel.Project{ID: "/lib", Name: "lib", Path: "lib"}
+	app := &workspacemodel.Project{ID: "/app", Name: "app", Path: "app"}
+	full := &workspacemodel.Project{ID: "/full", Name: "full", Path: "full"}
+	ws := workspacemodel.NewWorkspace("/workspace", nil, []*workspacemodel.Project{goExt, tsExt, lib, app, full})
 
-	planned := []*scheduler.ScheduledJob{
+	planned := []*modeljobs.ScheduledJob{
 		// lib: scoped to the Go extension. Its Go test depends on a TS
 		// generate step, which is kept through the closure.
 		scopedJob(lib, "typescript/extension", "generate"),
@@ -132,14 +133,14 @@ func TestNarrowToTaskScopes_KeepsTheScopedExtensionsJobsAndTheirPredecessors(t *
 	// is not the workspace project the scope names.
 	foreign := scopedJob(lib, "", "build")
 	foreign.Extension.Name = "@putnami/go"
-	if got := narrowToTaskScopes(ws, []*scheduler.ScheduledJob{foreign}, scopes, nil); len(got) != 0 {
+	if got := narrowToTaskScopes(ws, []*modeljobs.ScheduledJob{foreign}, scopes, nil); len(got) != 0 {
 		t.Errorf("a registry extension named like the scoped project was kept: %v", got)
 	}
 	// A registry build pinned over that project replaces it: the scope that
 	// names the project keeps the pinned build's jobs.
 	pinned := scopedJob(lib, "", "build")
 	pinned.Extension.Name, pinned.Extension.PinnedOver = "@putnami/go", "go/extension"
-	if got := narrowToTaskScopes(ws, []*scheduler.ScheduledJob{pinned}, scopes, nil); len(got) != 1 {
+	if got := narrowToTaskScopes(ws, []*modeljobs.ScheduledJob{pinned}, scopes, nil); len(got) != 1 {
 		t.Errorf("a registry build pinned over the scoped project was dropped: %v", got)
 	}
 }
@@ -150,13 +151,13 @@ func TestNarrowToTaskScopes_KeepsTheScopedExtensionsJobsAndTheirPredecessors(t *
 // not keep another extension's job of the same command and step.
 func TestNarrowToTaskScopes_MatchesTheJobsCommandAndStep(t *testing.T) {
 	spectest.Proves(t, "cli/workspace-discovery-selection", "impacted-closure", "changed-files-select-owners-and-transitive-dependents")
-	goExt := &workspace.Project{ID: "/go/extension", Name: "@putnami/go", Path: "go/extension"}
-	tsExt := &workspace.Project{ID: "/typescript/extension", Name: "@putnami/typescript", Path: "typescript/extension"}
-	lib := &workspace.Project{ID: "/lib", Name: "lib", Path: "lib"}
-	tool := &workspace.Project{ID: "/tool", Name: "tool", Path: "tool"}
-	ws := workspace.NewWorkspace("/workspace", nil, []*workspace.Project{goExt, tsExt, lib, tool})
+	goExt := &workspacemodel.Project{ID: "/go/extension", Name: "@putnami/go", Path: "go/extension"}
+	tsExt := &workspacemodel.Project{ID: "/typescript/extension", Name: "@putnami/typescript", Path: "typescript/extension"}
+	lib := &workspacemodel.Project{ID: "/lib", Name: "lib", Path: "lib"}
+	tool := &workspacemodel.Project{ID: "/tool", Name: "tool", Path: "tool"}
+	ws := workspacemodel.NewWorkspace("/workspace", nil, []*workspacemodel.Project{goExt, tsExt, lib, tool})
 
-	planned := []*scheduler.ScheduledJob{
+	planned := []*modeljobs.ScheduledJob{
 		// lib runs its tests: the scope names test~test, and the closure keeps
 		// the generate it sits behind whichever extension owns it.
 		scopedJob(lib, "typescript/extension", "build~generate"),
@@ -189,7 +190,7 @@ func TestNarrowToTaskScopes_MatchesTheJobsCommandAndStep(t *testing.T) {
 // namespacedJob is a job the planner namespaced because two extensions serve
 // one command on one project: its display name carries the extension, while its
 // command and step stay the manifest's.
-func namespacedJob(project *workspace.Project, extRelPath, command, step string) *scheduler.ScheduledJob {
+func namespacedJob(project *workspacemodel.Project, extRelPath, command, step string) *modeljobs.ScheduledJob {
 	job := scopedJob(project, extRelPath, command+"~"+filepath.Base(extRelPath)+":"+step)
 	job.JobDef.CommandName = command
 	job.JobDef.StepID = step
@@ -288,7 +289,7 @@ func TestRunPlansOnlyTheChangedExtensionsJobsOnItsConsumers(t *testing.T) {
 	}
 }
 
-func projectIDs(projects []*workspace.Project) []string {
+func projectIDs(projects []*workspacemodel.Project) []string {
 	ids := make([]string, 0, len(projects))
 	for _, p := range projects {
 		ids = append(ids, p.ID)
@@ -307,9 +308,9 @@ func TestNarrowToTaskScopes_KeepsACriteriaKindCommandWhenTheScopeNamesATaskOfAKi
 	t.Parallel()
 	spectest.Proves(t, "cli/workspace-discovery-selection", "impacted-closure", "a-criteria-job-is-kept-when-the-scope-names-a-task-of-a-kind")
 	criteria := extensionproto.CommandKindCriteria
-	project := &workspace.Project{ID: "/libs/http", Name: "http", Path: "libs/http"}
-	ws := workspace.NewWorkspace("/ws", nil, []*workspace.Project{project})
-	planned := []*scheduler.ScheduledJob{
+	project := &workspacemodel.Project{ID: "/libs/http", Name: "http", Path: "libs/http"}
+	ws := workspacemodel.NewWorkspace("/ws", nil, []*workspacemodel.Project{project})
+	planned := []*modeljobs.ScheduledJob{
 		namespacedJob(project, "go/extension", "build", "compile"),
 		ofKind(extensionproto.CommandKindVerification, namespacedJob(project, "go/extension", "test", "test")),
 		ofKind(criteria, namespacedJob(project, "tooling/sdd-extension", "validate", "features")),
@@ -361,23 +362,23 @@ func TestNarrowToTaskScopes_AScopeOfTasksWithoutAKindKeepsNoCriteriaJob(t *testi
 	t.Parallel()
 	spectest.Proves(t, "cli/workspace-discovery-selection", "impacted-closure", "a-scope-of-tasks-without-a-kind-keeps-no-criteria-job")
 	criteria := extensionproto.CommandKindCriteria
-	project := &workspace.Project{ID: "/libs/http", Name: "http", Path: "libs/http"}
-	ws := workspace.NewWorkspace("/ws", nil, []*workspace.Project{project})
-	planned := []*scheduler.ScheduledJob{
+	project := &workspacemodel.Project{ID: "/libs/http", Name: "http", Path: "libs/http"}
+	ws := workspacemodel.NewWorkspace("/ws", nil, []*workspacemodel.Project{project})
+	planned := []*modeljobs.ScheduledJob{
 		namespacedJob(project, "go/extension", "build", "compile"),
 		ofKind(extensionproto.CommandKindVerification, namespacedJob(project, "go/extension", "test", "test")),
 		ofKind(criteria, namespacedJob(project, "tooling/sdd-extension", "validate", "features")),
 		ofKind(criteria, namespacedJob(project, "tooling/sdd-extension", "validate", "specs")),
 		withSideEffects(namespacedJob(project, "go/extension", "publish", "go"), extensionproto.SideEffectsRegistry),
 	}
-	kinded := commandsWithAKind([]*extension.ExtensionDescription{
-		{Jobs: map[string]*extension.JobDefinition{
+	kinded := commandsWithAKind([]*extensionmodel.ExtensionDescription{
+		{Jobs: map[string]*extensionmodel.JobDefinition{
 			"build":   {Traits: extensionproto.CommandTraits{Kind: extensionproto.CommandKindFiles}},
 			"test":    {Traits: extensionproto.CommandTraits{Kind: extensionproto.CommandKindVerification}},
 			"package": {},
 			"publish": {},
 		}},
-		{Jobs: map[string]*extension.JobDefinition{
+		{Jobs: map[string]*extensionmodel.JobDefinition{
 			"sdd:validate": {CommandName: "validate", Traits: extensionproto.CommandTraits{Kind: criteria}},
 		}},
 		nil,
@@ -401,20 +402,20 @@ func TestNarrowToTaskScopes_AScopeOfTasksWithoutAKindKeepsNoCriteriaJob(t *testi
 
 // declaredJob is a pipeline step whose manifest task carries a v3 declaration,
 // the shape the spec gate's producer predicates read.
-func declaredJob(project *workspace.Project, extRelPath, command, step string,
-	declaration *extension.TaskDeclaration, predecessors ...string) *scheduler.ScheduledJob {
+func declaredJob(project *workspacemodel.Project, extRelPath, command, step string,
+	declaration *extensionmodel.TaskDeclaration, predecessors ...string) *modeljobs.ScheduledJob {
 	job := scopedJob(project, extRelPath, command+"~"+step, predecessors...)
 	task := command + "-" + step
 	job.JobDef.CommandName, job.JobDef.StepID = command, step
-	job.Step = &extension.PipelineStep{ID: step, Task: task}
-	job.Extension.Tasks = map[string]extension.TaskDefinition{task: {Kind: "command", Declares: declaration}}
+	job.Step = &extensionmodel.PipelineStep{ID: step, Task: task}
+	job.Extension.Tasks = map[string]extensionmodel.TaskDefinition{task: {Kind: "command", Declares: declaration}}
 	return job
 }
 
 // declaresFile is a v3 declaration of one command-output file.
-func declaresFile(path string) *extension.TaskDeclaration {
-	return &extension.TaskDeclaration{Outputs: map[string]extension.DeclaredOutput{
-		"file": {Kind: extension.OutputKindFile, Root: extension.OutputRootCommandOutput, Path: path},
+func declaresFile(path string) *extensionmodel.TaskDeclaration {
+	return &extensionmodel.TaskDeclaration{Outputs: map[string]extensionmodel.DeclaredOutput{
+		"file": {Kind: extensionmodel.OutputKindFile, Root: extensionmodel.OutputRootCommandOutput, Path: path},
 	}}
 }
 
@@ -426,16 +427,16 @@ func declaresFile(path string) *extension.TaskDeclaration {
 func TestNarrowToTaskScopes_AKeptSpecGateKeepsNoUnscopedTest(t *testing.T) {
 	t.Parallel()
 	spectest.Proves(t, "cli/workspace-discovery-selection", "impacted-closure", "a-kept-spec-gate-keeps-no-unscoped-test")
-	sdd := &workspace.Project{ID: "/tooling/sdd-extension", Name: "@putnami/sdd", Path: "tooling/sdd-extension"}
-	http := &workspace.Project{ID: "/libs/http", Name: "http", Path: "libs/http"}
-	core := &workspace.Project{ID: "/libs/core", Name: "core", Path: "libs/core"}
-	ws := workspace.NewWorkspace("/ws", nil, []*workspace.Project{sdd, http, core})
+	sdd := &workspacemodel.Project{ID: "/tooling/sdd-extension", Name: "@putnami/sdd", Path: "tooling/sdd-extension"}
+	http := &workspacemodel.Project{ID: "/libs/http", Name: "http", Path: "libs/http"}
+	core := &workspacemodel.Project{ID: "/libs/core", Name: "core", Path: "libs/core"}
+	ws := workspacemodel.NewWorkspace("/ws", nil, []*workspacemodel.Project{sdd, http, core})
 	report := declaresFile(features.VerificationReportFilename)
 	projection := declaresFile(features.SpecCriteriaProjectionFilename)
 	verification, criteria := extensionproto.CommandKindVerification, extensionproto.CommandKindCriteria
-	plan := func(project *workspace.Project, withSpecs bool) []*scheduler.ScheduledJob {
+	plan := func(project *workspacemodel.Project, withSpecs bool) []*modeljobs.ScheduledJob {
 		id := project.ID
-		planned := []*scheduler.ScheduledJob{
+		planned := []*modeljobs.ScheduledJob{
 			declaredJob(project, "go/extension", "build", "compile", nil),
 			ofKind(verification, declaredJob(project, "go/extension", "test", "generate", nil)),
 			ofKind(verification, declaredJob(project, "go/extension", "test", "test", report, id+":build~compile", id+":test~generate")),
@@ -478,7 +479,7 @@ func TestNarrowToTaskScopes_AKeptSpecGateKeepsNoUnscopedTest(t *testing.T) {
 // through the loader a run uses, and returns a workspace whose one project,
 // /lib, runs it, with a function that plans build, test and lint on it through
 // the planner a run uses.
-func planFixtureLanguage(t *testing.T, manifest string) (*workspace.Workspace, func() []*scheduler.ScheduledJob) {
+func planFixtureLanguage(t *testing.T, manifest string) (*workspacemodel.Workspace, func() []*modeljobs.ScheduledJob) {
 	t.Helper()
 	root := t.TempDir()
 	for rel, content := range map[string]string{"lib/a.src": "a\n", "lang/putnami.extension.json": manifest} {
@@ -490,16 +491,16 @@ func planFixtureLanguage(t *testing.T, manifest string) (*workspace.Workspace, f
 			t.Fatal(err)
 		}
 	}
-	if _, err := extension.LoadManifest(filepath.Join(root, "lang", "putnami.extension.json")); err != nil {
+	if _, err := extensionmodel.LoadManifest(filepath.Join(root, "lang", "putnami.extension.json")); err != nil {
 		t.Fatalf("load the fixture manifest: %v", err)
 	}
 	ext := extension.LoadExtensionFromDir(filepath.Join(root, "lang"), "@fixture/lang")
-	lib := &workspace.Project{ID: "/lib", Name: "lib", Path: "lib", Extensions: []string{"@fixture/lang"}, Config: &wsproto.ProjectConfig{}}
-	ws := workspace.NewWorkspace(root, &wsproto.Config{Name: "scope"}, []*workspace.Project{lib})
-	ws.Graph = workspace.BuildGraph(ws.Projects)
-	return ws, func() []*scheduler.ScheduledJob {
+	lib := &workspacemodel.Project{ID: "/lib", Name: "lib", Path: "lib", Extensions: []string{"@fixture/lang"}, Config: &wsproto.ProjectConfig{}}
+	ws := workspacemodel.NewWorkspace(root, &wsproto.Config{Name: "scope"}, []*workspacemodel.Project{lib})
+	ws.Graph = workspacemodel.BuildGraph(ws.Projects)
+	return ws, func() []*modeljobs.ScheduledJob {
 		t.Helper()
-		planned, err := planner.Plan(ws, []string{"build", "test", "lint"}, ws.Projects, []*extension.ExtensionDescription{ext}, nil, nil, nil, nil)
+		planned, err := planner.Plan(ws, []string{"build", "test", "lint"}, ws.Projects, []*extensionmodel.ExtensionDescription{ext}, nil, nil, nil, nil)
 		if err != nil {
 			t.Fatalf("plan: %v", err)
 		}
@@ -509,7 +510,7 @@ func planFixtureLanguage(t *testing.T, manifest string) (*workspace.Workspace, f
 
 // jobByKey returns the planned job key names, and fails the test when there is
 // none.
-func jobByKey(t *testing.T, planned []*scheduler.ScheduledJob, key string) *scheduler.ScheduledJob {
+func jobByKey(t *testing.T, planned []*modeljobs.ScheduledJob, key string) *modeljobs.ScheduledJob {
 	t.Helper()
 	for _, job := range planned {
 		if job.Key() == key {
@@ -522,8 +523,8 @@ func jobByKey(t *testing.T, planned []*scheduler.ScheduledJob, key string) *sche
 
 // runsBefore maps each planned job to every job the plan orders before it,
 // through functional and write-serialization edges, however many hops away.
-func runsBefore(planned []*scheduler.ScheduledJob) map[string]map[string]bool {
-	byKey := make(map[string]*scheduler.ScheduledJob, len(planned))
+func runsBefore(planned []*modeljobs.ScheduledJob) map[string]map[string]bool {
+	byKey := make(map[string]*modeljobs.ScheduledJob, len(planned))
 	for _, job := range planned {
 		byKey[job.Key()] = job
 	}
@@ -629,7 +630,7 @@ func TestNarrowToTaskScopes_KeepsTheOrderOfEveryPairOfKeptJobs(t *testing.T) {
 		`"test":{"kind":"command","command":"fixture","cache":false,"reads":["sources"]},`+
 		`"fix":{"kind":"command","command":"fixture","cache":false,"writes":["sources"]},`+
 		`"check":{"kind":"command","command":"fixture","cache":false,"reads":["sources"]}}}`)
-	edges := func(planned []*scheduler.ScheduledJob) string {
+	edges := func(planned []*modeljobs.ScheduledJob) string {
 		var lines []string
 		for _, job := range planned {
 			lines = append(lines, job.Key()+" "+strings.Join(job.DependsOn, ",")+" | "+strings.Join(job.SerializeAfter, ","))
@@ -685,9 +686,9 @@ func TestNarrowToTaskScopes_KeepsTheOrderOfEveryPairOfKeptJobs(t *testing.T) {
 func TestNarrowToTaskScopes_KeepsAnOrderThatRestsOnADroppedJob(t *testing.T) {
 	t.Parallel()
 	spectest.Proves(t, "cli/workspace-discovery-selection", "impacted-closure", "a-narrowed-plan-orders-its-jobs-as-the-full-plan-does")
-	provider := &workspace.Project{ID: "/api", Name: "api", Path: "api"}
-	client := &workspace.Project{ID: "/client", Name: "client", Path: "client"}
-	ws := workspace.NewWorkspace("/ws", nil, []*workspace.Project{provider, client})
+	provider := &workspacemodel.Project{ID: "/api", Name: "api", Path: "api"}
+	client := &workspacemodel.Project{ID: "/client", Name: "client", Path: "client"}
+	ws := workspacemodel.NewWorkspace("/ws", nil, []*workspacemodel.Project{provider, client})
 	providerGenerate := declaredJob(provider, "go/extension", "build", "generate", nil)
 	providerDescribe := declaredJob(provider, "go/extension", "build", "describe", nil, "/api:build~generate")
 	providerTest := declaredJob(provider, "go/extension", "test", "generate", nil)
@@ -701,7 +702,7 @@ func TestNarrowToTaskScopes_KeepsAnOrderThatRestsOnADroppedJob(t *testing.T) {
 	providerFix.SerializeAfter = []string{"/client:test~test"}
 	clientTest := declaredJob(client, "go/extension", "test", "test", nil)
 	clientTest.SerializeAfter = []string{"/client:lint~check"}
-	planned := []*scheduler.ScheduledJob{
+	planned := []*modeljobs.ScheduledJob{
 		providerGenerate, providerDescribe, providerTest, clientGenerate, clientCompile, clientLint, providerFix, clientTest,
 	}
 	scopes := map[string][]string{
@@ -840,14 +841,14 @@ func TestNarrowToTaskScopes_FollowsTheDeclaredSideEffectsNotTheCommandName(t *te
 			t.Fatal(err)
 		}
 	}
-	if _, err := extension.LoadManifest(filepath.Join(root, "release", "putnami.extension.json")); err != nil {
+	if _, err := extensionmodel.LoadManifest(filepath.Join(root, "release", "putnami.extension.json")); err != nil {
 		t.Fatalf("load the fixture manifest: %v", err)
 	}
 	ext := extension.LoadExtensionFromDir(filepath.Join(root, "release"), "@fixture/release")
-	lib := &workspace.Project{ID: "/lib", Name: "lib", Path: "lib", Extensions: []string{"@fixture/release"}, Config: &wsproto.ProjectConfig{}}
-	ws := workspace.NewWorkspace(root, &wsproto.Config{Name: "scope"}, []*workspace.Project{lib})
-	ws.Graph = workspace.BuildGraph(ws.Projects)
-	planned, err := planner.Plan(ws, []string{"build", "ship", "publish", "deploy", "docs"}, ws.Projects, []*extension.ExtensionDescription{ext}, nil, nil, nil, nil)
+	lib := &workspacemodel.Project{ID: "/lib", Name: "lib", Path: "lib", Extensions: []string{"@fixture/release"}, Config: &wsproto.ProjectConfig{}}
+	ws := workspacemodel.NewWorkspace(root, &wsproto.Config{Name: "scope"}, []*workspacemodel.Project{lib})
+	ws.Graph = workspacemodel.BuildGraph(ws.Projects)
+	planned, err := planner.Plan(ws, []string{"build", "ship", "publish", "deploy", "docs"}, ws.Projects, []*extensionmodel.ExtensionDescription{ext}, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("plan: %v", err)
 	}
@@ -880,8 +881,8 @@ func TestNarrowToTaskScopes_KeepsWhatEveryFirstPartyCommandKept(t *testing.T) {
 	keptWithoutAKind := map[string]bool{"publish": true, "deploy": true}
 	repotest.Reads(t)
 	repoRoot := filepath.Join(engineModuleRoot(t), "..", "..")
-	project := &workspace.Project{ID: "/app", Name: "app", Path: "app"}
-	ws := workspace.NewWorkspace("/ws", nil, []*workspace.Project{project})
+	project := &workspacemodel.Project{ID: "/app", Name: "app", Path: "app"}
+	ws := workspacemodel.NewWorkspace("/ws", nil, []*workspacemodel.Project{project})
 	// Neither scope names a planned job: no first-party command has a `none` step.
 	scopes := map[string][]string{"/app": {"test~none"}}
 	scopesWithoutAKind := map[string][]string{"/app": {"package~none"}}
@@ -914,7 +915,7 @@ func TestNarrowToTaskScopes_KeepsWhatEveryFirstPartyCommandKept(t *testing.T) {
 	if len(dirs) < 16 {
 		t.Fatalf("discovered %d first-party manifests %v, want at least 16", len(dirs), dirs)
 	}
-	loaded := make([]*extension.ExtensionDescription, 0, len(dirs))
+	loaded := make([]*extensionmodel.ExtensionDescription, 0, len(dirs))
 	for _, dir := range dirs {
 		ext := extension.LoadExtensionFromDir(filepath.Join(repoRoot, dir), dir)
 		if ext == nil {
@@ -922,7 +923,7 @@ func TestNarrowToTaskScopes_KeepsWhatEveryFirstPartyCommandKept(t *testing.T) {
 		}
 		loaded = append(loaded, ext)
 	}
-	if warnings := extension.ApplyVocabularyTraits(loaded); len(warnings) > 0 {
+	if warnings := extensionmodel.ApplyVocabularyTraits(loaded); len(warnings) > 0 {
 		t.Fatalf("the first-party vocabularies merge with warnings: %v", warnings)
 	}
 	kinded := commandsWithAKind(loaded)
@@ -933,14 +934,14 @@ func TestNarrowToTaskScopes_KeepsWhatEveryFirstPartyCommandKept(t *testing.T) {
 	for i, ext := range loaded {
 		dir := dirs[i]
 		for _, def := range ext.Jobs {
-			job := &scheduler.ScheduledJob{Project: project, Extension: ext, JobDef: def}
+			job := &modeljobs.ScheduledJob{Project: project, Extension: ext, JobDef: def}
 			command := modeljobs.JobCommandName(job)
-			got := len(narrowToTaskScopes(ws, []*scheduler.ScheduledJob{job}, scopes, kinded)) == 1
+			got := len(narrowToTaskScopes(ws, []*modeljobs.ScheduledJob{job}, scopes, kinded)) == 1
 			if got != keptByName[command] {
 				t.Errorf("%s %s: kept under a scope that does not name it = %t, want %t (traits %+v)",
 					dir, command, got, keptByName[command], def.Traits)
 			}
-			if without := len(narrowToTaskScopes(ws, []*scheduler.ScheduledJob{job}, scopesWithoutAKind, kinded)) == 1; without != keptWithoutAKind[command] {
+			if without := len(narrowToTaskScopes(ws, []*modeljobs.ScheduledJob{job}, scopesWithoutAKind, kinded)) == 1; without != keptWithoutAKind[command] {
 				t.Errorf("%s %s: kept under a scope of a command with no kind = %t, want %t (traits %+v)",
 					dir, command, without, keptWithoutAKind[command], def.Traits)
 			}
@@ -957,7 +958,7 @@ func TestNarrowToTaskScopes_KeepsWhatEveryFirstPartyCommandKept(t *testing.T) {
 	}
 }
 
-func sortedJobKeys(planned []*scheduler.ScheduledJob) []string {
+func sortedJobKeys(planned []*modeljobs.ScheduledJob) []string {
 	keys := make([]string, 0, len(planned))
 	for _, job := range planned {
 		if job != nil {

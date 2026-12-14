@@ -11,9 +11,10 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/protocol/features/spectest"
 	"go.putnami.dev/sdk/extension/gittest"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/lockfile"
 )
 
@@ -48,7 +49,7 @@ func pinGit(t *testing.T, root string, args ...string) string {
 // main executable and a codegen entry.
 func writePinnedTree(t *testing.T, dir, version, main, codegen string) {
 	t.Helper()
-	writePinFile(t, dir, extension.ManifestFilename, fmt.Sprintf(`{"name": "@fixture/go", "version": %q}`+"\n", version), 0o644)
+	writePinFile(t, dir, extensionmodel.ManifestFilename, fmt.Sprintf(`{"name": "@fixture/go", "version": %q}`+"\n", version), 0o644)
 	writePinFile(t, dir, "config/defaults.json", "{}\n", 0o644)
 	writePinFile(t, dir, "bin/putnami-go", main, 0o755)
 	writePinFile(t, dir, "bin/putnami-go-codegen", codegen, 0o755)
@@ -66,7 +67,7 @@ func pinnedLockJSON(goVersion, goDigest string) string {
 // "base-digest", writes a lock that moves it to 1.1.0 under "head-digest",
 // and lays out both installed trees: the head tree as the run loads it, the
 // base tree where the admitter finds it.
-func pinComparisonRepo(t *testing.T, headCodegen string) (*Workspace, []*extension.ExtensionDescription, string, string) {
+func pinComparisonRepo(t *testing.T, headCodegen string) (*workspacemodel.Workspace, []*extensionmodel.ExtensionDescription, string, string) {
 	t.Helper()
 	root := t.TempDir()
 	writePinFile(t, root, "putnami.lock.json", pinnedLockJSON("1.0.0", "base-digest"), 0o644)
@@ -80,22 +81,22 @@ func pinComparisonRepo(t *testing.T, headCodegen string) (*Workspace, []*extensi
 	headDir := filepath.Join(t.TempDir(), "head")
 	writePinnedTree(t, baseDir, "1.0.0", "main bytes", "codegen bytes")
 	writePinnedTree(t, headDir, "1.1.0", "main bytes", headCodegen)
-	goExt := &extension.ExtensionDescription{
+	goExt := &extensionmodel.ExtensionDescription{
 		Name: "@fixture/go", Version: "1.1.0", Path: headDir,
-		Runtime: &extension.RuntimeDefinition{
+		Runtime: &extensionmodel.RuntimeDefinition{
 			Executable:     "bin/putnami-go",
-			Entries:        map[string]extension.RuntimeEntry{"codegen": {Executable: "bin/putnami-go-codegen"}},
+			Entries:        map[string]extensionmodel.RuntimeEntry{"codegen": {Executable: "bin/putnami-go-codegen"}},
 			CompiledInputs: []string{"cmd/**"},
 		},
 	}
-	tsExt := &extension.ExtensionDescription{Name: "@fixture/typescript", Version: "1.0.0", Path: filepath.Join(t.TempDir(), "ts")}
-	return &Workspace{Root: root}, []*extension.ExtensionDescription{goExt, tsExt}, base, baseDir
+	tsExt := &extensionmodel.ExtensionDescription{Name: "@fixture/typescript", Version: "1.0.0", Path: filepath.Join(t.TempDir(), "ts")}
+	return &workspacemodel.Workspace{Root: root}, []*extensionmodel.ExtensionDescription{goExt, tsExt}, base, baseDir
 }
 
 // codegenMovement stands for cachekey.PinMovement, which a test of its own
 // checks against the keys: it reports the codegen entry moved when its bytes
 // differ between the two trees.
-func codegenMovement(ext *extension.ExtensionDescription, baseDir string) (bool, []string, error) {
+func codegenMovement(ext *extensionmodel.ExtensionDescription, baseDir string) (bool, []string, error) {
 	head, err := os.ReadFile(filepath.Join(ext.Path, "bin", "putnami-go-codegen"))
 	if err != nil {
 		return false, nil, err
@@ -161,21 +162,21 @@ func TestCompareExtensionPins_AnUncomparablePinSelectsEveryTask(t *testing.T) {
 	if len(got) != 1 || !got[0].Every || !got[0].ProbeMoved {
 		t.Fatalf("a run on another platform compared %+v, want every task and every project it may describe", got)
 	}
-	failing := func(*extension.ExtensionDescription, string) (bool, []string, error) {
+	failing := func(*extensionmodel.ExtensionDescription, string) (bool, []string, error) {
 		return false, nil, errors.New("unreadable tree")
 	}
 	got = CompareExtensionPins(context.Background(), ws, extensions, base, false, found, failing)
 	if len(got) != 1 || !got[0].Every {
 		t.Fatalf("a failed comparison compared %+v, want every task", got)
 	}
-	whole := func(*extension.ExtensionDescription, string) (bool, []string, error) { return true, nil, nil }
+	whole := func(*extensionmodel.ExtensionDescription, string) (bool, []string, error) { return true, nil, nil }
 	got = CompareExtensionPins(context.Background(), ws, extensions, base, false, found, whole)
 	if len(got) != 1 || !got[0].Every || got[0].Reason == "" || got[0].ProbeMoved {
 		t.Fatalf("a tree that moved beside its executables compared %+v, want every task, no probe", got)
 	}
 	// A base that declared a workspace provider the tree dropped moved its
 	// probe's answers.
-	writePinFile(t, baseDir, extension.ManifestFilename, `{"name": "@fixture/go", "version": "1.0.0", "workspace": {"provider": {}}}`+"\n", 0o644)
+	writePinFile(t, baseDir, extensionmodel.ManifestFilename, `{"name": "@fixture/go", "version": "1.0.0", "workspace": {"provider": {}}}`+"\n", 0o644)
 	got = CompareExtensionPins(context.Background(), ws, extensions, base, false, found, whole)
 	if len(got) != 1 || !got[0].ProbeMoved {
 		t.Fatalf("a dropped provider compared %+v, want every project it described", got)

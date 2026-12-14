@@ -8,10 +8,11 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/repotest"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // planLedgerFile is the waste ledger of the plan, relative to the repository
@@ -29,7 +30,7 @@ const planLedgerWorkspaceGroup = "workspace"
 type planLedger struct {
 	Commands     []string                             `json:"commands"`
 	StepCommands []string                             `json:"stepCommands"`
-	Params       map[string]extension.ParamMap        `json:"params"`
+	Params       map[string]extensionmodel.ParamMap   `json:"params"`
 	Steps        map[string]map[string]planLedgerStep `json:"steps"`
 	Plans        map[string]map[string][]string       `json:"plans"`
 }
@@ -156,7 +157,7 @@ func unledgeredManifestSteps(t *testing.T, repoRoot string, ledger planLedger) [
 	var problems []string
 	seen := map[string]bool{}
 	for _, rel := range planLedgerExtensions {
-		data, err := os.ReadFile(filepath.Join(repoRoot, filepath.FromSlash(rel), extension.ManifestFilename))
+		data, err := os.ReadFile(filepath.Join(repoRoot, filepath.FromSlash(rel), extensionmodel.ManifestFilename))
 		if err != nil {
 			t.Fatalf("read %s: %v", rel, err)
 		}
@@ -197,18 +198,18 @@ func unledgeredManifestSteps(t *testing.T, repoRoot string, ledger planLedger) [
 
 // writePlanLedgerFixtures writes the ledger's fixture projects under root and
 // returns them with the plans group of each.
-func writePlanLedgerFixtures(t *testing.T, root string) ([]*workspace.Project, map[string]string) {
+func writePlanLedgerFixtures(t *testing.T, root string) ([]*workspacemodel.Project, map[string]string) {
 	t.Helper()
 	groups := map[string]string{}
-	var projects []*workspace.Project
-	add := func(group string, project *workspace.Project, files map[string]string) {
+	var projects []*workspacemodel.Project
+	add := func(group string, project *workspacemodel.Project, files map[string]string) {
 		for rel, contents := range files {
 			writeProjectFile(t, root, project.Path, rel, contents)
 		}
 		groups[project.ID] = group
 		projects = append(projects, project)
 	}
-	add("go-library", &workspace.Project{
+	add("go-library", &workspacemodel.Project{
 		ID: "/golib", Name: "example.com/golib", Path: "golib", Type: "library",
 		Tags: []string{"go"}, Extensions: []string{"/go/extension"},
 	}, map[string]string{
@@ -216,7 +217,7 @@ func writePlanLedgerFixtures(t *testing.T, root string) ([]*workspace.Project, m
 		"lib.go":      "package golib\n\n// A returns one.\nfunc A() int { return 1 }\n",
 		"lib_test.go": "package golib\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) {\n\tif A() != 1 {\n\t\tt.Fatal(\"A\")\n\t}\n}\n",
 	})
-	add("ts-library", &workspace.Project{
+	add("ts-library", &workspacemodel.Project{
 		ID: "/tslib", Name: "tslib", Path: "tslib", Type: "library",
 		Tags: []string{"ts"}, Extensions: []string{"/typescript/extension"},
 	}, map[string]string{
@@ -225,7 +226,7 @@ func writePlanLedgerFixtures(t *testing.T, root string) ([]*workspace.Project, m
 		"src/index.ts":       "export const a = 1;\n",
 		"test/index.test.ts": "import { expect, test } from 'bun:test';\nimport { a } from '../src/index';\n\ntest('a', () => expect(a).toBe(1));\n",
 	})
-	add("go-library-with-decisions", &workspace.Project{
+	add("go-library-with-decisions", &workspacemodel.Project{
 		ID: "/declib", Name: "example.com/declib", Path: "declib", Type: "library",
 		Tags: []string{"go"}, Extensions: []string{"/go/extension", "/tooling/sdd-extension"},
 	}, map[string]string{
@@ -253,13 +254,13 @@ func readPlanLedger(t *testing.T, repoRoot string) planLedger {
 	return ledger
 }
 
-func loadPlanLedgerExtensions(t *testing.T, repoRoot string) []*extension.ExtensionDescription {
+func loadPlanLedgerExtensions(t *testing.T, repoRoot string) []*extensionmodel.ExtensionDescription {
 	t.Helper()
-	var loaded []*extension.ExtensionDescription
+	var loaded []*extensionmodel.ExtensionDescription
 	for _, rel := range planLedgerExtensions {
 		ext := extension.LoadExtensionFromDir(filepath.Join(repoRoot, filepath.FromSlash(rel)), "/"+rel)
 		if ext == nil {
-			t.Fatalf("%s/%s did not load", rel, extension.ManifestFilename)
+			t.Fatalf("%s/%s did not load", rel, extensionmodel.ManifestFilename)
 		}
 		ext.RelPath = rel
 		for _, job := range ext.Jobs {

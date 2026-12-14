@@ -3,9 +3,8 @@ package remotecache
 import (
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
-
-	"go.putnami.dev/tooling/cli/internal/extension"
 )
 
 // TestTheEvidenceFileIsAPostRunReport pins that a task declaring the evidence
@@ -13,17 +12,17 @@ import (
 // file from the command output directory after the scheduler finishes, so a
 // hit that placed no bytes would read as a refused file.
 func TestTheEvidenceFileIsAPostRunReport(t *testing.T) {
-	job := declaredJob("validate~features", "features-validate", &extension.TaskDeclaration{
-		Outputs: map[string]extension.DeclaredOutput{
-			"evidence": fileDeclaration(extension.OutputRootCommandOutput, cachekey.EvidenceFragmentFilename, true),
+	job := declaredJob("validate~features", "features-validate", &extensionmodel.TaskDeclaration{
+		Outputs: map[string]extensionmodel.DeclaredOutput{
+			"evidence": fileDeclaration(extensionmodel.OutputRootCommandOutput, cachekey.EvidenceFragmentFilename, true),
 		},
 	})
 	if !declaresPostRunReport(job) {
 		t.Fatal("a task declaring putnami-evidence.jsonl does not declare a post-run report")
 	}
-	project := declaredJob("validate~features", "features-validate", &extension.TaskDeclaration{
-		Outputs: map[string]extension.DeclaredOutput{
-			"evidence": fileDeclaration(extension.OutputRootProject, cachekey.EvidenceFragmentFilename, true),
+	project := declaredJob("validate~features", "features-validate", &extensionmodel.TaskDeclaration{
+		Outputs: map[string]extensionmodel.DeclaredOutput{
+			"evidence": fileDeclaration(extensionmodel.OutputRootProject, cachekey.EvidenceFragmentFilename, true),
 		},
 	})
 	if declaresPostRunReport(project) {

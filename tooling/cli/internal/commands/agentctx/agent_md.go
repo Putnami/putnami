@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/tooling/cli/internal/commands/shared"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/iox"
 )
 
@@ -50,7 +50,7 @@ func writeAgentEntrypoints(wsRoot string, force bool) (guidanceWriteReport, erro
 	// THIS workspace rather than hardcoded sentences, each read once. The gate
 	// and the recipe line come from one discovery of the loaded extensions.
 	extensions := loadedExtensions(wsRoot)
-	gate := gateCommand(wsRoot, extension.BuildJobMap(extensions))
+	gate := gateCommand(wsRoot, extensionmodel.BuildJobMap(extensions))
 	decisions := decisionsGuidanceForWorkspace(wsRoot)
 	recipe := recipeGuidance(wsRoot, extensions)
 

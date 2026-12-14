@@ -14,7 +14,9 @@ import (
 	"sort"
 	"strings"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extproto "go.putnami.dev/protocol/extension"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/sdk/extension/releaseset"
@@ -22,7 +24,6 @@ import (
 	"go.putnami.dev/tooling/cli/internal/jobs/machineprobe"
 	"go.putnami.dev/tooling/cli/internal/jobs/toolchain"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // TaskRuntimeIdentity resolves the ambient runtime facts a task DECLARED as
@@ -156,7 +157,7 @@ func jobWritesSourceTree(job *jobmodel.ScheduledJob) bool {
 		return false
 	}
 	for _, ref := range job.JobDef.Writes {
-		if ref.ID == extension.ResourceIDSources {
+		if ref.ID == extensionmodel.ResourceIDSources {
 			return true
 		}
 	}
@@ -307,7 +308,7 @@ func taskReadsVersionVar(job *jobmodel.ScheduledJob) bool {
 // over-key sibling steps of one command, but cannot leak a parent-only flag such
 // as `publish --channel` into a dependency owned by `build`.
 func taskCacheParams(
-	ws *workspace.Workspace,
+	ws *workspacemodel.Workspace,
 	job *jobmodel.ScheduledJob,
 	commandParams map[string]any,
 ) map[string]any {
@@ -321,7 +322,7 @@ func taskCacheParams(
 // nor the release-set plan bound into the job, which is DERIVED from the
 // fingerprints and would make the computation circular.
 func TaskCacheParamsWith(
-	ws *workspace.Workspace,
+	ws *workspacemodel.Workspace,
 	job *jobmodel.ScheduledJob,
 	commandParams map[string]any,
 	selection bool,
@@ -423,7 +424,7 @@ func taskCacheParamNames(job *jobmodel.ScheduledJob) map[string]struct{} {
 // naturally key their options by the same ref they declared, and a
 // canonical-name-only match silently drops those declarations. Patterns are
 // project-relative globs, like a job definition's own filePatterns.
-func projectFilePatterns(ws *workspace.Workspace, job *jobmodel.ScheduledJob) []string {
+func projectFilePatterns(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob) []string {
 	proj := job.Project
 	if proj == nil || proj.Config == nil || proj.Config.Options == nil {
 		return nil
@@ -459,7 +460,7 @@ func projectFilePatterns(ws *workspace.Workspace, job *jobmodel.ScheduledJob) []
 // A job that rewrites its sources gets a Verbatim scope: it reads every
 // config it keys as text, so the key and the post-run mutation detector hash
 // the raw bytes. Both read this function, so they cannot disagree.
-func JobConfigScope(ws *workspace.Workspace, job *jobmodel.ScheduledJob) store.ProjectConfigScope {
+func JobConfigScope(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob) store.ProjectConfigScope {
 	unpinnedRoot := ""
 	if ws != nil && jobmodel.ReadsNoExtensionPin(job) {
 		// The task reads no extension pin: the build it runs reaches its key
@@ -513,7 +514,7 @@ func JobConfigScope(ws *workspace.Workspace, job *jobmodel.ScheduledJob) store.P
 // It is derived from the PROJECT LIST, never from the run's selection: two runs
 // over one tree must answer the same thing, or a task would key differently
 // depending on which projects were asked for.
-func workspaceExtensionReferences(ws *workspace.Workspace) []string {
+func workspaceExtensionReferences(ws *workspacemodel.Workspace) []string {
 	seen := make(map[string]bool)
 	var references []string
 	add := func(ref string) {
@@ -559,7 +560,7 @@ func workspaceExtensionReferences(ws *workspace.Workspace) []string {
 // A step that declares commandLayerInputs false gets the extension layers
 // alone: no {cmd} layer and no {ext}:{cmd} form. The task index attributes a
 // command layer by the same rule (workspace.taskIndex.layerTasks).
-func projectOptionLayers(ws *workspace.Workspace, job *jobmodel.ScheduledJob) []string {
+func projectOptionLayers(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob) []string {
 	cmdName := jobmodel.JobCommandName(job)
 	command := !job.JobDef.NoCommandLayerInputs
 	var layers []string
@@ -605,7 +606,7 @@ func projectOptionLayers(ws *workspace.Workspace, job *jobmodel.ScheduledJob) []
 // not deduplicate, so declaring the same var twice — once literally and once via
 // a glob that also matches it — must collapse here, or the duplicate would
 // destabilize the key relative to declaring it once.
-func projectEnvInputs(ws *workspace.Workspace, job *jobmodel.ScheduledJob) []string {
+func projectEnvInputs(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob) []string {
 	decls := optionLayerStrings(ws, job, "envInputs")
 	if len(decls) == 0 {
 		return nil
@@ -663,7 +664,7 @@ func matchEnvNames(pattern string) []string {
 // assets declared in the job's project config, so they contribute to the cache
 // key. The deeply-typed config map walk is isolated here, using early returns,
 // to keep ComputeJobCacheHash flat and readable.
-func GenerateAssetFiles(ws *workspace.Workspace, job *jobmodel.ScheduledJob) []string {
+func GenerateAssetFiles(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob) []string {
 	if job.Project.Config == nil {
 		return nil
 	}
@@ -715,7 +716,7 @@ func GenerateAssetFiles(ws *workspace.Workspace, job *jobmodel.ScheduledJob) []s
 // must be read from those layers directly or an edit to it silently hits a
 // stale entry.
 func KeyFilePatterns(
-	ws *workspace.Workspace,
+	ws *workspacemodel.Workspace,
 	job *jobmodel.ScheduledJob,
 	commandParams map[string]any,
 ) (files, workspaceFiles []string) {
@@ -737,7 +738,7 @@ func KeyFilePatterns(
 	}
 	files = append(files, ParamStrings(commandParams, "filePatterns")...)
 	files = append(files, projectFilePatterns(ws, job)...)
-	return workspace.StopAtNestedRoots(ws, job.Project, files, job.ReadsNestedProjects()), workspaceFiles
+	return workspacemodel.StopAtNestedRoots(ws, job.Project, files, job.ReadsNestedProjects()), workspaceFiles
 }
 
 // ValidateUnkeyedInputSelectors keeps the input selectors a task names
@@ -745,7 +746,7 @@ func KeyFilePatterns(
 // would (JobInputExpander), and returns the error that would fail the key.
 // Keyed tasks validate the same declarations through ComputeHashUsing; this
 // path runs only when key computation is skipped.
-func ValidateUnkeyedInputSelectors(ws *workspace.Workspace, job *jobmodel.ScheduledJob, params map[string]any, resolver store.InputResolver) error {
+func ValidateUnkeyedInputSelectors(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob, params map[string]any, resolver store.InputResolver) error {
 	files, _ := KeyFilePatterns(ws, job, params)
 	if slices.ContainsFunc(files, extproto.NamesInputSelector) {
 		expander := JobInputExpander(ws, job, params, resolver)
@@ -783,7 +784,7 @@ var WorkspaceSourceState = func(cache *store.CacheManager, workspaceRoot string)
 // edge that declares an artifact input folds the digest of the artifact its
 // producer published instead (artifact_inputs.go).
 func ComputeJobCacheHash(
-	ws *workspace.Workspace,
+	ws *workspacemodel.Workspace,
 	job *jobmodel.ScheduledJob,
 	commandParams map[string]any,
 	versions RunVersions,
@@ -808,7 +809,7 @@ func ComputeJobCacheHash(
 // upstream change republishes, while re-running the same tree at a new version
 // stamp does not.
 func ComputeJobCacheHashWith(
-	ws *workspace.Workspace,
+	ws *workspacemodel.Workspace,
 	job *jobmodel.ScheduledJob,
 	commandParams map[string]any,
 	versions RunVersions,
@@ -828,9 +829,9 @@ func ComputeJobCacheHashWith(
 // consumes an invocation-scoped resource, whose key folds its producer's
 // files.
 func ComputeJobContextKey(
-	ws *workspace.Workspace,
+	ws *workspacemodel.Workspace,
 	job *jobmodel.ScheduledJob,
-	commandParams extension.ParamMap,
+	commandParams extensionmodel.ParamMap,
 	versions RunVersions,
 	cache *store.CacheManager,
 	hashes map[string]string,
@@ -844,9 +845,9 @@ func ComputeJobContextKey(
 // computeJobKey is the derivation of ComputeJobCacheHashWith, and of the
 // context ComputeJobContextKey returns when contextOnly is set.
 func computeJobKey(
-	ws *workspace.Workspace,
+	ws *workspacemodel.Workspace,
 	job *jobmodel.ScheduledJob,
-	commandParams extension.ParamMap,
+	commandParams extensionmodel.ParamMap,
 	versions RunVersions,
 	cache *store.CacheManager,
 	hashes map[string]string,
@@ -1120,7 +1121,7 @@ func KeysOnCandidateCut(job *jobmodel.ScheduledJob) bool {
 
 // embeddedVersionOf is the version job's key embeds under cacheParams, its
 // resolved cache parameters, or "" for a job whose output embeds none.
-func embeddedVersionOf(job *jobmodel.ScheduledJob, cacheParams extension.ParamMap, versions RunVersions) string {
+func embeddedVersionOf(job *jobmodel.ScheduledJob, cacheParams extensionmodel.ParamMap, versions RunVersions) string {
 	if len(versions) == 0 || !KeyEmbedsVersion(job, ParamHasVersionVar(cacheParams)) {
 		return ""
 	}
@@ -1132,7 +1133,7 @@ func embeddedVersionOf(job *jobmodel.ScheduledJob, cacheParams extension.ParamMa
 
 // EmbeddedVersion is the version job's execution key embeds, or "" for a job
 // whose output embeds none: what ComputeJobCacheHash folds of versions.
-func EmbeddedVersion(ws *workspace.Workspace, job *jobmodel.ScheduledJob, commandParams extension.ParamMap, versions RunVersions) string {
+func EmbeddedVersion(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob, commandParams extensionmodel.ParamMap, versions RunVersions) string {
 	if job == nil || job.Project == nil || job.JobDef == nil {
 		return ""
 	}
@@ -1141,14 +1142,14 @@ func EmbeddedVersion(ws *workspace.Workspace, job *jobmodel.ScheduledJob, comman
 
 // WorkspaceMembershipDigest is the digest of the workspace membership the key
 // of a task that keys on the Git candidate cut folds (KeysOnCandidateCut).
-func WorkspaceMembershipDigest(ws *workspace.Workspace) (string, error) {
+func WorkspaceMembershipDigest(ws *workspacemodel.Workspace) (string, error) {
 	return workspaceMembershipDigest(ws)
 }
 
 // workspaceMembershipDigest hashes the membership a job context carries
 // (WorkspaceProjectsContext), less what differs between two checkouts of one
 // tree: the line's base version and the absolute path.
-func workspaceMembershipDigest(ws *workspace.Workspace) (string, error) {
+func workspaceMembershipDigest(ws *workspacemodel.Workspace) (string, error) {
 	members := WorkspaceProjectsContext(ws, nil)
 	for i := range members {
 		members[i].Version = ""
@@ -1189,7 +1190,7 @@ func closureKeyPatterns(job *jobmodel.ScheduledJob) []string {
 // editing one does. The per-member digests come from the CacheManager's memo, so
 // one closure walk costs one stat per (member, pattern set) per CLI invocation.
 // expander expands the input selectors the closure patterns name.
-func closureInputsDigest(ws *workspace.Workspace, job *jobmodel.ScheduledJob, cache *store.CacheManager, expander store.InputExpander) (string, error) {
+func closureInputsDigest(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob, cache *store.CacheManager, expander store.InputExpander) (string, error) {
 	patterns := closureKeyPatterns(job)
 	if len(patterns) == 0 || ws == nil || cache == nil || job == nil || job.Project == nil {
 		return "", nil
@@ -1205,7 +1206,7 @@ func closureInputsDigest(ws *workspace.Workspace, job *jobmodel.ScheduledJob, ca
 		// Each member stops at its own nested roots, as the seed does in
 		// KeyFilePatterns: a nested project that is a member of the closure
 		// contributes its own digest.
-		memberPatterns := workspace.StopAtNestedRoots(ws, member, patterns, job.ReadsNestedProjects())
+		memberPatterns := workspacemodel.StopAtNestedRoots(ws, member, patterns, job.ReadsNestedProjects())
 		digest, err := cache.HashFiles(filepath.Join(ws.Root, member.Path), memberPatterns, expander, JobConfigScope(ws, job))
 		if err != nil {
 			return "", fmt.Errorf("closure inputs for %s: %w", member.ID, err)
@@ -1220,7 +1221,7 @@ func closureInputsDigest(ws *workspace.Workspace, job *jobmodel.ScheduledJob, ca
 // closureInputsContext is what closureInputsDigest folds, but the contents of
 // the files it reads: the closure's patterns and the directories of its
 // members.
-func closureInputsContext(ws *workspace.Workspace, job *jobmodel.ScheduledJob) string {
+func closureInputsContext(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob) string {
 	patterns := closureKeyPatterns(job)
 	if len(patterns) == 0 || ws == nil || job == nil || job.Project == nil {
 		return ""
@@ -1247,7 +1248,7 @@ func closureInputsContext(ws *workspace.Workspace, job *jobmodel.ScheduledJob) s
 // producer in an acyclic plan, so following producer links strictly ascends the
 // graph.
 func invocationProducerDigest(
-	ws *workspace.Workspace,
+	ws *workspacemodel.Workspace,
 	job *jobmodel.ScheduledJob,
 	commandParams map[string]any,
 	versions RunVersions,
@@ -1286,7 +1287,7 @@ func CacheKeyDependencies(job *jobmodel.ScheduledJob) []string {
 }
 
 // jobContractDigest is the task-contract digest stamped on the job's manifest
-// task at discovery (extension.Resolve / pipeline expansion). Empty for jobs
+// task at discovery (extensionmodel.Resolve / pipeline expansion). Empty for jobs
 // with no manifest task; the key treats that as a stable value.
 func jobContractDigest(job *jobmodel.ScheduledJob) string {
 	if job == nil || job.JobDef == nil {
@@ -1306,7 +1307,7 @@ func keyedSelectedProjectIDs(job *jobmodel.ScheduledJob) []string {
 	return SelectedProjectIDs(job.SelectedProjects)
 }
 
-func SelectedProjectIDs(projects []*workspace.Project) []string {
+func SelectedProjectIDs(projects []*workspacemodel.Project) []string {
 	if len(projects) == 0 {
 		return nil
 	}

@@ -8,8 +8,8 @@ import (
 	"sort"
 	"strings"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/store"
 )
 
@@ -76,7 +76,7 @@ func ArtifactDigest(kind string, files []ArtifactFile) string {
 	if len(files) == 0 {
 		return ArtifactEmptyDigest
 	}
-	if kind == extension.OutputKindFile {
+	if kind == extensionmodel.OutputKindFile {
 		return "artifact-v1:file:" + files[0].Digest
 	}
 	sorted := append([]ArtifactFile(nil), files...)
@@ -97,9 +97,9 @@ func ArtifactDigest(kind string, files []ArtifactFile) string {
 // names, made of files of kind: ArtifactDigest of the files outside the
 // subpaths the port excludes (extension.ArtifactExcludes). An execution and a
 // hit both digest through it, so one set of bytes has one digest.
-func PortArtifactDigest(task extension.TaskDefinition, port, kind string, files []ArtifactFile) string {
-	excludes := extension.ArtifactExcludes(task, port)
-	if kind != extension.OutputKindDirectory || len(excludes) == 0 {
+func PortArtifactDigest(task extensionmodel.TaskDefinition, port, kind string, files []ArtifactFile) string {
+	excludes := extensionmodel.ArtifactExcludes(task, port)
+	if kind != extensionmodel.OutputKindDirectory || len(excludes) == 0 {
 		return ArtifactDigest(kind, files)
 	}
 	kept := make([]ArtifactFile, 0, len(files))
@@ -132,7 +132,7 @@ const VersionStampRelPath = ".gen/version.json"
 // stamp lives under the project root only. The containment folds case, as
 // every ownership comparison does.
 func VersionStampWithin(root, rel string) (string, bool) {
-	if root != extension.OutputRootProject {
+	if root != extensionmodel.OutputRootProject {
 		return "", false
 	}
 	if len(VersionStampRelPath) <= len(rel)+1 || VersionStampRelPath[len(rel)] != '/' ||
@@ -150,8 +150,8 @@ func VersionStampWithin(root, rel string) (string, bool) {
 // embeds the version folds the version itself (TaskIsVersionAware). Folding
 // it would move every consumer's key on every run.
 func IsArtifactVersionStamp(root, kind, path, rel string) bool {
-	if kind == extension.OutputKindFile {
-		return root == extension.OutputRootProject && strings.EqualFold(path, VersionStampRelPath)
+	if kind == extensionmodel.OutputKindFile {
+		return root == extensionmodel.OutputRootProject && strings.EqualFold(path, VersionStampRelPath)
 	}
 	stamp, held := VersionStampWithin(root, path)
 	return held && strings.EqualFold(rel, stamp)
@@ -177,9 +177,9 @@ func ArtifactFilesFromEntry(entry *store.TaskEntry, id string) ([]ArtifactFile, 
 	for _, file := range entry.Manifest.Files {
 		var artifact ArtifactFile
 		switch {
-		case recorded.Kind == extension.OutputKindFile && file.Path == id:
+		case recorded.Kind == extensionmodel.OutputKindFile && file.Path == id:
 			artifact = ArtifactFile{Mode: file.Mode, Digest: file.Digest}
-		case recorded.Kind != extension.OutputKindFile && strings.HasPrefix(file.Path, id+"/"):
+		case recorded.Kind != extensionmodel.OutputKindFile && strings.HasPrefix(file.Path, id+"/"):
 			artifact = ArtifactFile{Path: strings.TrimPrefix(file.Path, id+"/"), Mode: file.Mode, Digest: file.Digest}
 		default:
 			continue
@@ -233,7 +233,7 @@ func publishRecordedArtifacts(job *jobmodel.ScheduledJob, key string, cache *sto
 		return
 	}
 	for _, port := range job.ArtifactOutputs {
-		id, output, err := extension.ArtifactOutputFor(task, port)
+		id, output, err := extensionmodel.ArtifactOutputFor(task, port)
 		if err != nil {
 			continue
 		}

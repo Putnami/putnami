@@ -4,6 +4,7 @@ import (
 	"context"
 	"sync"
 
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	cache "go.putnami.dev/protocol/cache"
 	"go.putnami.dev/tooling/cli/internal/store"
 )
@@ -62,7 +63,7 @@ import (
 // readable without the lock.
 type sharedExecutionSlot struct {
 	done   chan struct{}
-	result *JobResult
+	result *jobmodel.JobResult
 	// capture is the file set of the entry the leader stored, or nil when it
 	// stored none. The leader writes it before it closes done.
 	capture *cache.Manifest
@@ -82,7 +83,7 @@ type sharedExecutionLease struct {
 
 // enterSharedExecution registers this job with its shared node, returning nil
 // when the job has no shared peers.
-func (s *Scheduler) enterSharedExecution(job *ScheduledJob) *sharedExecutionLease {
+func (s *Scheduler) enterSharedExecution(job *jobmodel.ScheduledJob) *sharedExecutionLease {
 	if job == nil || job.SharedExecutionID == "" {
 		return nil
 	}
@@ -103,7 +104,7 @@ func (s *Scheduler) enterSharedExecution(job *ScheduledJob) *sharedExecutionLeas
 // call from any exit path and from a non-leader (where it does nothing), which
 // is what lets the lifecycle call it in one place per outcome instead of
 // reasoning about which path ran.
-func (l *sharedExecutionLease) publish(result *JobResult) {
+func (l *sharedExecutionLease) publish(result *jobmodel.JobResult) {
 	if l == nil || !l.leader {
 		return
 	}
@@ -148,7 +149,7 @@ func (l *sharedExecutionLease) expectedCapture() (*cache.Manifest, bool) {
 // is running it, so at most workers-1 goroutines can ever be parked on a leader
 // that is itself making progress. A follower holds no CPU while it waits: it
 // gives back the reservation it took before its lease claim (groupAdmission).
-func (l *sharedExecutionLease) await(ctx context.Context) *JobResult {
+func (l *sharedExecutionLease) await(ctx context.Context) *jobmodel.JobResult {
 	if l == nil || l.leader {
 		return nil
 	}
@@ -167,7 +168,7 @@ func (l *sharedExecutionLease) await(ctx context.Context) *JobResult {
 // alone, so its dependents skip, its diagnostics land and its artifacts are
 // reported identically. The timings are the one thing that changes, and they
 // change in the direction of the truth — see the file header.
-func adoptSharedResult(leader *JobResult) *JobResult {
+func adoptSharedResult(leader *jobmodel.JobResult) *jobmodel.JobResult {
 	if leader == nil {
 		return nil
 	}
@@ -185,7 +186,7 @@ func adoptSharedResult(leader *JobResult) *JobResult {
 	adopted.TaskWall = 0
 	// Waits are the leader's key, lock and restore walls; the follower's own
 	// are stamped when its row is recorded.
-	adopted.Waits = TaskWaits{}
+	adopted.Waits = jobmodel.TaskWaits{}
 	// SourceMutated is a verdict about this task's own keyed source inputs,
 	// recomputed by finalizeExecutedJob when the task rewrites sources.
 	adopted.SourceMutated = false
@@ -197,6 +198,6 @@ func adoptSharedResult(leader *JobResult) *JobResult {
 	// The PHYSICAL execution both logical rows came out of. The ledger keys on
 	// its id, so the subprocess is recorded once and referenced twice.
 	adopted.Execution = leader.Execution
-	adopted.MarkReuse(ReuseCoalesced)
+	adopted.MarkReuse(jobmodel.ReuseCoalesced)
 	return &adopted
 }

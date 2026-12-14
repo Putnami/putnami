@@ -4,12 +4,13 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/lockfile"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // TestBuildPlan_FailsOnlyAPlannedJobWithAnUnresolvedToolchain pins where the
@@ -26,7 +27,7 @@ func TestBuildPlan_FailsOnlyAPlannedJobWithAnUnresolvedToolchain(t *testing.T) {
 	if err := lockfile.WriteLockFile(root, locked); err != nil {
 		t.Fatal(err)
 	}
-	goExt := &extension.ExtensionDescription{
+	goExt := &extensionmodel.ExtensionDescription{
 		Name: "@putnami/go",
 		Runtime: &extensionproto.RuntimeDefinition{
 			Executable: "compiled/go",
@@ -37,26 +38,26 @@ func TestBuildPlan_FailsOnlyAPlannedJobWithAnUnresolvedToolchain(t *testing.T) {
 			}},
 			RunToolchains: []string{"compiler"},
 		},
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"build": {Name: "build", ExtensionName: "@putnami/go", Command: "/bin/true", Toolchains: []string{"compiler"}},
 		},
 	}
-	plain := &extension.ExtensionDescription{
+	plain := &extensionmodel.ExtensionDescription{
 		Name: "@putnami/plain",
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"build": {Name: "build", ExtensionName: "@putnami/plain", Command: "/bin/true"},
 		},
 	}
-	exts := []*extension.ExtensionDescription{goExt, plain}
+	exts := []*extensionmodel.ExtensionDescription{goExt, plain}
 	plan := func(uses string) ([]*jobs.ScheduledJob, int, string) {
 		t.Helper()
-		proj := &workspace.Project{ID: "/app", Name: "app", Path: "app", Extensions: []string{uses}}
-		ws := workspace.NewWorkspace(root, nil, []*workspace.Project{proj})
+		proj := &workspacemodel.Project{ID: "/app", Name: "app", Path: "app", Extensions: []string{uses}}
+		ws := workspacemodel.NewWorkspace(root, nil, []*workspacemodel.Project{proj})
 		req := &Request{WorkspaceRoot: root, Commands: []string{"build"}}
 		var planned []*jobs.ScheduledJob
 		var code int
 		stderr := captureStderr(t, func() {
-			planned, code = buildPlan(req, ws, []*workspace.Project{proj}, exts, &extension.DiscoveryResult{Extensions: exts})
+			planned, code = buildPlan(req, ws, []*workspacemodel.Project{proj}, exts, &extension.DiscoveryResult{Extensions: exts})
 		})
 		return planned, code, stderr
 	}

@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	collab "go.putnami.dev/protocol/collaboration"
 	extproto "go.putnami.dev/protocol/extension"
 	hostrpcproto "go.putnami.dev/protocol/extension/hostrpc"
@@ -23,7 +24,6 @@ import (
 	wsproto "go.putnami.dev/protocol/workspace"
 	sdkhostrpc "go.putnami.dev/sdk/extension/hostrpc"
 	"go.putnami.dev/tooling/cli/internal/engine"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/hostrpc"
 	"go.putnami.dev/tooling/cli/internal/iox"
 	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
@@ -104,11 +104,11 @@ func hostRPCProviderEnv(t *testing.T, root string) []string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	provider := &extension.ExtensionDescription{
+	provider := &extensionmodel.ExtensionDescription{
 		Name:    "@test/hostrpc-provider",
 		Version: "0.0.1",
 		Path:    root,
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"provider": {ExtensionName: "@test/hostrpc-provider", Name: "provider", Command: executable},
 		},
 	}

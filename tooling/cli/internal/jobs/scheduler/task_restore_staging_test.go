@@ -11,7 +11,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"go.putnami.dev/tooling/cli/internal/extension"
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/tooling/cli/internal/store"
 )
 
@@ -25,9 +25,9 @@ import (
 func TestDeclaredRestoreStagesUnderTheScratchRoot(t *testing.T) {
 	const restores = 100
 
-	job := declaredJob("clientgen~generate-ts", "generate-ts", &extension.TaskDeclaration{
-		Outputs: map[string]extension.DeclaredOutput{
-			"client": dirDeclaration(extension.OutputRootProject, "clients/ts", false),
+	job := declaredJob("clientgen~generate-ts", "generate-ts", &extensionmodel.TaskDeclaration{
+		Outputs: map[string]extensionmodel.DeclaredOutput{
+			"client": dirDeclaration(extensionmodel.OutputRootProject, "clients/ts", false),
 		},
 	})
 	f := newCaptureFixture(t, job)

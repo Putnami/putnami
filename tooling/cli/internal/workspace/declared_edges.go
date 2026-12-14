@@ -208,7 +208,7 @@ func declaredEdgesModeNames() string {
 // Its edges are not judged, and the answer is stated rather than silently
 // skipped: a workspace has to be able to see that a whole ecosystem is outside
 // the check rather than conclude it is clean.
-func unattributedProjects(ws *Workspace) []string {
+func unattributedProjects(ws *model.Workspace) []string {
 	if ws == nil {
 		return nil
 	}
@@ -225,7 +225,7 @@ func unattributedProjects(ws *Workspace) []string {
 // judge — one whose entry resolves to a workspace project — and that no provider
 // reported a provenance map for it. A non-nil empty map is a provider's answer
 // that none of the project's edges is imported.
-func attributionUnavailable(ws *Workspace, project *Project) bool {
+func attributionUnavailable(ws *model.Workspace, project *model.Project) bool {
 	if project.DependencySources != nil {
 		return false
 	}
@@ -241,11 +241,11 @@ func attributionUnavailable(ws *Workspace, project *Project) bool {
 // graph that no import, contract or declared input backs, sorted by
 // (project, class, entry) so two runs over one tree report the same list in the
 // same order.
-func DeclaredEdgeFindings(ws *Workspace) []DeclaredEdgeFinding {
+func DeclaredEdgeFindings(ws *model.Workspace) []DeclaredEdgeFinding {
 	if ws == nil || ws.Graph == nil {
 		return nil
 	}
-	assets := CollectProjectAssetPaths(ws)
+	assets := model.CollectProjectAssetPaths(ws)
 	var findings []DeclaredEdgeFinding
 	for _, project := range ws.Projects {
 		findings = append(findings, projectDeclaredEdges(ws, project, assets)...)
@@ -263,7 +263,7 @@ func DeclaredEdgeFindings(ws *Workspace) []DeclaredEdgeFinding {
 }
 
 // projectDeclaredEdges evaluates one project's declarations.
-func projectDeclaredEdges(ws *Workspace, project *Project,
+func projectDeclaredEdges(ws *model.Workspace, project *model.Project,
 	assets map[string][]string) []DeclaredEdgeFinding {
 	if project == nil || attributionUnavailable(ws, project) {
 		return nil
@@ -318,7 +318,7 @@ func projectDeclaredEdges(ws *Workspace, project *Project,
 // folds the fixed unresolved marker, and its generation has no source. The
 // repair is a choice between the client and the provider's contract, so this
 // finding names the file and stops there.
-func orphanClientFinding(ws *Workspace, project *Project) *DeclaredEdgeFinding {
+func orphanClientFinding(ws *model.Workspace, project *model.Project) *DeclaredEdgeFinding {
 	if project.GeneratedClient == nil || ws.Graph.ContractProviderOf(project.ID) != "" {
 		return nil
 	}
@@ -334,7 +334,7 @@ func orphanClientFinding(ws *Workspace, project *Project) *DeclaredEdgeFinding {
 // REAL import, or through a file input it declares inside them.
 //
 // One backing is enough. The target is read, whatever else also declares it.
-func backedTargets(ws *Workspace, project *Project, assets map[string][]string) map[string]bool {
+func backedTargets(ws *model.Workspace, project *model.Project, assets map[string][]string) map[string]bool {
 	backed := make(map[string]bool, len(project.Dependencies))
 	for entry, source := range project.DependencySources {
 		if !source.Backs() {
@@ -352,7 +352,7 @@ func backedTargets(ws *Workspace, project *Project, assets map[string][]string) 
 
 // inputReadTargets collects the project IDs this project reads through a file
 // input it declares inside them (DeclaredInputRoots and its asset roots).
-func inputReadTargets(ws *Workspace, project *Project, assets map[string][]string) map[string]bool {
+func inputReadTargets(ws *model.Workspace, project *model.Project, assets map[string][]string) map[string]bool {
 	declared := model.DeclaredInputRoots(project)
 	roots := make([]string, 0, len(declared)+len(assets[project.ID]))
 	roots = append(roots, declared...)
@@ -377,7 +377,7 @@ func inputReadTargets(ws *Workspace, project *Project, assets map[string][]strin
 
 // authoredDependencySet is the putnami.json `dependencies` list, in the exact
 // spellings the file carries — the values `deps prune` removes from it.
-func authoredDependencySet(project *Project) map[string]bool {
+func authoredDependencySet(project *model.Project) map[string]bool {
 	if project.Config == nil {
 		return nil
 	}
@@ -390,7 +390,7 @@ func authoredDependencySet(project *Project) map[string]bool {
 
 // dependencyTargetID resolves one dependency spelling — an ID or a name — to a
 // project ID, or "" for an entry this workspace does not contain.
-func dependencyTargetID(ws *Workspace, entry string) string {
+func dependencyTargetID(ws *model.Workspace, entry string) string {
 	if strings.HasPrefix(entry, "/") {
 		if project := ws.ProjectByID(entry); project != nil {
 			return project.ID
@@ -406,7 +406,7 @@ func dependencyTargetID(ws *Workspace, entry string) string {
 // declaredEdgeDiagnostics renders one diagnostic per finding, at the severity
 // the mode asks for. `off` produces nothing — the check is not evaluated,
 // rather than evaluated and muted.
-func declaredEdgeDiagnostics(ws *Workspace, mode declaredEdgesMode) []diag.Diagnostic {
+func declaredEdgeDiagnostics(ws *model.Workspace, mode declaredEdgesMode) []diag.Diagnostic {
 	if ws == nil || mode == DeclaredEdgesModeOff {
 		return nil
 	}
@@ -495,7 +495,7 @@ func declaredEdgesRefusal(findings []diag.Diagnostic) *wsproto.ProbeFailure {
 // project declares inside the target. Each states a dependency the module
 // graph does not explain. The edge itself stays in the graph; this answers
 // which edges a rule about what the code reads leaves out.
-func ModuleGraphDependencies(ws *Workspace) map[string][]string {
+func ModuleGraphDependencies(ws *model.Workspace) map[string][]string {
 	if ws == nil {
 		return nil
 	}
@@ -528,7 +528,7 @@ func ModuleGraphDependencies(ws *Workspace) map[string][]string {
 			}
 		}
 		if assets == nil {
-			assets = CollectProjectAssetPaths(ws)
+			assets = model.CollectProjectAssetPaths(ws)
 		}
 		for target := range inputReadTargets(ws, project, assets) {
 			other[target] = true

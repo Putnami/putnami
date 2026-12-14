@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
 )
@@ -217,7 +218,7 @@ func TestLoad_ARecordedViewWithADelegatedCycleIsAdopted(t *testing.T) {
 	if err != nil {
 		t.Fatalf("load with the recorded view: %v", err)
 	}
-	if !reloaded.HasProbeView() || reloaded.HasWarningCode(WarningCodeProviderViewUnavailable) {
+	if !reloaded.HasProbeView() || reloaded.HasWarningCode(workspacemodel.WarningCodeProviderViewUnavailable) {
 		t.Fatalf("the recorded delegated cycle was not adopted: %v", reloaded.WarningMessages())
 	}
 	if got, want := reloaded.Graph.ComponentOf("/proto"), []string{"/proto", "/proto/api/v1"}; !slices.Equal(got, want) {

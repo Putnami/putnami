@@ -5,17 +5,17 @@ import (
 	"sort"
 	"strings"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
-	"go.putnami.dev/tooling/cli/internal/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // KeyInputs reads the file inputs of a plan's cache keys under one
 // invocation's command parameters, with the resolver the keys expand their
 // input selectors through.
 type KeyInputs struct {
-	Workspace     *workspace.Workspace
+	Workspace     *workspacemodel.Workspace
 	CommandParams map[string]any
 	Resolver      store.InputResolver
 }
@@ -37,7 +37,7 @@ func (k KeyInputs) reads(job *jobmodel.ScheduledJob, scanner *selectionScanner) 
 	}
 	if patterns := closureKeyPatterns(job); len(patterns) > 0 {
 		for _, member := range ProjectDependencyClosure(k.Workspace, job.Project) {
-			stopped := workspace.StopAtNestedRoots(k.Workspace, member, patterns, job.ReadsNestedProjects())
+			stopped := workspacemodel.StopAtNestedRoots(k.Workspace, member, patterns, job.ReadsNestedProjects())
 			reads = append(reads, scanner.Select(filepath.Join(k.Workspace.Root, member.Path), stopped, nil))
 		}
 	}
@@ -272,7 +272,7 @@ func declaredOutputWrites(roots WorkspaceRoots, job *jobmodel.ScheduledJob, resu
 		case err == nil && resolved:
 			writes = append(writes, plannedWrite{
 				Path: filepath.Join(base, filepath.FromSlash(rel)),
-				Tree: output.Kind != extension.OutputKindFile,
+				Tree: output.Kind != extensionmodel.OutputKindFile,
 			})
 		case bound != "" && !reported:
 			writes = append(writes, plannedWrite{Path: filepath.Join(base, filepath.FromSlash(bound)), Tree: true})

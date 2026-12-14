@@ -5,11 +5,11 @@ import (
 	"path/filepath"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extensionproto "go.putnami.dev/protocol/extension"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // A key's context folds everything its key folds but what the files hold: it
@@ -30,17 +30,17 @@ func TestAKeyContextFoldsEverythingButTheFilesContents(t *testing.T) {
 	}
 	write("lib/infra/requirements.json", `{"protocolVersion":2}`)
 	write("app/src/main.go", "package main\n")
-	lib := &workspace.Project{ID: "/lib", Name: "lib", Path: "lib"}
-	app := &workspace.Project{ID: "/app", Name: "app", Path: "app", Dependencies: []string{"lib"}}
-	ws := workspace.NewWorkspace(root, nil, []*workspace.Project{lib, app})
-	ws.Graph = workspace.BuildGraph(ws.Projects)
+	lib := &workspacemodel.Project{ID: "/lib", Name: "lib", Path: "lib"}
+	app := &workspacemodel.Project{ID: "/app", Name: "app", Path: "app", Dependencies: []string{"lib"}}
+	ws := workspacemodel.NewWorkspace(root, nil, []*workspacemodel.Project{lib, app})
+	ws.Graph = workspacemodel.BuildGraph(ws.Projects)
 	job := &jobmodel.ScheduledJob{
 		Project:   app,
 		DependsOn: []string{"/lib:build~build"},
-		Extension: &extension.ExtensionDescription{Name: "@test/ext", Path: t.TempDir()},
-		JobDef: &extension.JobDefinition{
+		Extension: &extensionmodel.ExtensionDescription{Name: "@test/ext", Path: t.TempDir()},
+		JobDef: &extensionmodel.JobDefinition{
 			Name: "build~compile", CommandName: "build", ExtensionName: "@test/ext", Cache: true,
-			TaskCachePolicy: &extension.TaskCachePolicy{Key: &extensionproto.TaskCacheKey{
+			TaskCachePolicy: &extensionmodel.TaskCachePolicy{Key: &extensionproto.TaskCacheKey{
 				Files:        []string{"src/**"},
 				Params:       []string{"target"},
 				ClosureFiles: []string{"infra/requirements.json"},
@@ -49,7 +49,7 @@ func TestAKeyContextFoldsEverythingButTheFilesContents(t *testing.T) {
 	}
 	declareCacheTestTask(job, "compile")
 	cache := store.NewCacheManager(store.NewLocalStore(filepath.Join(root, ".putnami", "store")))
-	params := extension.ParamMap{"target": "linux"}
+	params := extensionmodel.ParamMap{"target": "linux"}
 	hashes := map[string]string{"/lib:build~build": "lib-key"}
 	derive := func() (context, key string) {
 		t.Helper()
@@ -86,7 +86,7 @@ func TestAKeyContextFoldsEverythingButTheFilesContents(t *testing.T) {
 		apply    func()
 		keyMoves bool
 	}{
-		{"a parameter", func() { params = extension.ParamMap{"target": "darwin"} }, true},
+		{"a parameter", func() { params = extensionmodel.ParamMap{"target": "darwin"} }, true},
 		{"a dependency's key", func() { hashes = map[string]string{"/lib:build~build": "lib-key, again"} }, true},
 		{"a pattern", func() { job.JobDef.TaskCachePolicy.Key.Files = []string{"src/**", "go.mod"} }, false},
 	} {

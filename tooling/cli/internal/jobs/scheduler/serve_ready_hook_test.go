@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	"go.putnami.dev/protocol/features/spectest"
 )
 
@@ -12,11 +13,11 @@ import (
 // serve-workload step, once, and only there.
 func TestServeReadyHookFollowsTheReadinessClaims(t *testing.T) {
 	spectest.Proves(t, "cli/first-use-path", "first-runs-are-reported", "a-serve-succeeds-when-a-step-is-ready")
-	ready, ok := parseRawEvent(`{"v":2,"type":"ready","time":"2026-07-28T09:00:01.000Z","data":{"target":"server","endpoints":[{"scheme":"http","host":"localhost","port":3000}]}}`)
+	ready, ok := jobmodel.ParseRawEvent(`{"v":2,"type":"ready","time":"2026-07-28T09:00:01.000Z","data":{"target":"server","endpoints":[{"scheme":"http","host":"localhost","port":3000}]}}`)
 	if !ok {
 		t.Fatal("readiness event did not parse")
 	}
-	log, ok := parseRawEvent(`{"v":2,"type":"log","time":"2026-07-28T09:00:00.000Z","data":{"level":"info","message":"starting"}}`)
+	log, ok := jobmodel.ParseRawEvent(`{"v":2,"type":"log","time":"2026-07-28T09:00:00.000Z","data":{"level":"info","message":"starting"}}`)
 	if !ok {
 		t.Fatal("log event did not parse")
 	}
@@ -24,7 +25,7 @@ func TestServeReadyHookFollowsTheReadinessClaims(t *testing.T) {
 	calls := 0
 	hooked := WithServeReadyHook(context.Background(), func() { calls++ })
 	forwarded := 0
-	handler := observeServeReadiness(withServeStep(hooked), func(RawJobEvent) { forwarded++ })
+	handler := observeServeReadiness(withServeStep(hooked), func(jobmodel.RawJobEvent) { forwarded++ })
 	handler(log)
 	if calls != 0 {
 		t.Fatalf("hook calls after a log event = %d, want 0", calls)

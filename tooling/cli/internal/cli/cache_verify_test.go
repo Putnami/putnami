@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	ciproto "go.putnami.dev/protocol/ci"
 	protocolcli "go.putnami.dev/protocol/cli"
 	"go.putnami.dev/protocol/features/spectest"
@@ -20,7 +21,7 @@ import (
 
 func TestCacheVerifyRunnerRoutesExecutionThroughEngine(t *testing.T) {
 	t.Parallel()
-	project := &workspace.Project{ID: "/app", Name: "app", Path: "app"}
+	project := &workspacemodel.Project{ID: "/app", Name: "app", Path: "app"}
 	job := &jobs.ScheduledJob{Project: project}
 	var requests []engine.Request
 	commands := []string{"lint", "test", "build", "validate"}
@@ -30,7 +31,7 @@ func TestCacheVerifyRunnerRoutesExecutionThroughEngine(t *testing.T) {
 				t.Fatal("cache verify engine renderer is nil")
 			}
 			requests = append(requests, request)
-			return engine.SessionResult{ExitCode: engine.ExitSuccess, Projects: []*workspace.Project{project},
+			return engine.SessionResult{ExitCode: engine.ExitSuccess, Projects: []*workspacemodel.Project{project},
 				Plan: []*jobs.ScheduledJob{job}, Results: map[string]*jobs.JobResult{}}, nil
 		}, nil)
 
@@ -63,7 +64,7 @@ func TestCacheVerifyRunnerRoutesExecutionThroughEngine(t *testing.T) {
 // warning once, and the cache verify envelope lists it once.
 func TestCacheVerifyRunnerReportsTheLoadOfTheFirstRunOnly(t *testing.T) {
 	t.Parallel()
-	warning := workspace.Warning{Code: workspace.WarningCodeJobsIgnored, Message: "project /app declares jobs"}
+	warning := workspacemodel.Warning{Code: workspacemodel.WarningCodeJobsIgnored, Message: "project /app declares jobs"}
 	var written strings.Builder
 	report := workspace.NewWarningReport(&written)
 	var reports []*workspace.WarningReport
@@ -72,7 +73,7 @@ func TestCacheVerifyRunnerReportsTheLoadOfTheFirstRunOnly(t *testing.T) {
 			// The engine reports its load into the request's report, or into a
 			// quiet report of its own when the request has none.
 			reports = append(reports, request.WarningReport)
-			request.WarningReport.Report(&workspace.Workspace{Warnings: []workspace.Warning{warning}})
+			request.WarningReport.Report(&workspacemodel.Workspace{Warnings: []workspacemodel.Warning{warning}})
 			return engine.SessionResult{ExitCode: engine.ExitSuccess}, nil
 		}, report)
 	for _, label := range []string{"first live run", "second live run", "cache-hit run"} {

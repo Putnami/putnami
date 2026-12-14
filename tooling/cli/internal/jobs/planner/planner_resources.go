@@ -4,8 +4,8 @@ import (
 	"sort"
 	"strings"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 )
 
@@ -126,13 +126,13 @@ func serializeResourceGroups(jobs []*jobmodel.ScheduledJob, leaders map[string]s
 		// the tasks that rewrite one file run one at a time.
 		writes := job.JobDef.Writes
 		if rewrites := cachekey.DeclaredRewrites(job); len(rewrites) > 0 {
-			writes = append(make([]extension.ResourceRef, 0, len(writes)+len(rewrites)), writes...)
+			writes = append(make([]extensionmodel.ResourceRef, 0, len(writes)+len(rewrites)), writes...)
 			for _, rel := range rewrites {
-				writes = append(writes, extension.ResourceRef{ID: rewrittenFileResource + rel})
+				writes = append(writes, extensionmodel.ResourceRef{ID: rewrittenFileResource + rel})
 			}
 		}
 		for _, ref := range writes {
-			if ref.ID == extension.ResourceIDSourceFixes && ref.EffectiveScope() != extension.ResourceScopeWorkspace {
+			if ref.ID == extensionmodel.ResourceIDSourceFixes && ref.EffectiveScope() != extensionmodel.ResourceScopeWorkspace {
 				fixers[key] = true
 			}
 			ck := ResourceConflictKey(job.Project.ID, ref)
@@ -141,7 +141,7 @@ func serializeResourceGroups(jobs []*jobmodel.ScheduledJob, leaders map[string]s
 			}
 			written[ck] = true
 			accessed[key] = append(accessed[key], ck)
-			if groups[ck] == nil && ref.EffectiveScope() != extension.ResourceScopeWorkspace {
+			if groups[ck] == nil && ref.EffectiveScope() != extensionmodel.ResourceScopeWorkspace {
 				projectGroups[ref.ID] = append(projectGroups[ref.ID], ck)
 			}
 			if leader, ok := leaders[key]; ok {
@@ -158,14 +158,14 @@ func serializeResourceGroups(jobs []*jobmodel.ScheduledJob, leaders map[string]s
 			// source-fixes is write-only: a read of it would wait for the fixers
 			// that the run's source readers already wait behind, a cycle, and
 			// validatePlanContract refuses it naming the task instead.
-			if ref.ID == extension.ResourceIDSourceFixes {
+			if ref.ID == extensionmodel.ResourceIDSourceFixes {
 				continue
 			}
-			if ref.EffectiveScope() != extension.ResourceScopeWorkspace && len(job.SelectedProjects) > 0 {
+			if ref.EffectiveScope() != extensionmodel.ResourceScopeWorkspace && len(job.SelectedProjects) > 0 {
 				spanning = append(spanning, spanningRead{job: key, resource: ref.ID})
 				continue
 			}
-			if groups[ck] == nil && ref.EffectiveScope() != extension.ResourceScopeWorkspace {
+			if groups[ck] == nil && ref.EffectiveScope() != extensionmodel.ResourceScopeWorkspace {
 				projectGroups[ref.ID] = append(projectGroups[ref.ID], ck)
 			}
 			g := ensure(ck, ref.ID)
@@ -251,7 +251,7 @@ func serializeResourceGroups(jobs []*jobmodel.ScheduledJob, leaders map[string]s
 		// keeps the reader before it, as do the writers after it. Only a
 		// project's own sources are ordered so: a workspace-scoped resource of
 		// the same id keeps its readers before its writers.
-		if g.resource == extension.ResourceIDSources && strings.HasPrefix(ck, "proj::") {
+		if g.resource == extensionmodel.ResourceIDSources && strings.HasPrefix(ck, "proj::") {
 			for _, r := range g.readers {
 				if derived[r] >= 0 {
 					continue
@@ -421,8 +421,8 @@ func functionallyReaches(start, target string, deps map[string][]string) bool {
 // ResourceConflictKey maps a resource reference to the key two accesses must
 // share to conflict. Project-scoped resources are confined to their project;
 // workspace-scoped resources collide across the whole workspace.
-func ResourceConflictKey(projectID string, ref extension.ResourceRef) string {
-	if ref.EffectiveScope() == extension.ResourceScopeWorkspace {
+func ResourceConflictKey(projectID string, ref extensionmodel.ResourceRef) string {
+	if ref.EffectiveScope() == extensionmodel.ResourceScopeWorkspace {
 		return "ws::" + ref.ID
 	}
 	return "proj::" + projectID + "::" + ref.ID

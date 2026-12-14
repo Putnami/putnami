@@ -9,8 +9,9 @@ import (
 	"sort"
 	"strings"
 
+	extensionspec "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
-	extensionmodel "go.putnami.dev/tooling/cli/internal/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey/framing"
 	"go.putnami.dev/tooling/cli/internal/jobs/toolchain"
 	"go.putnami.dev/tooling/cli/internal/workspace"
@@ -110,7 +111,7 @@ type RunVersions map[string]*JobContextVersion
 // line whose git state could not be read — falls back to the root line when the
 // workspace declares one, and otherwise answers nil: a job then carries no
 // version member, which is exactly what a run without git already did.
-func VersionInfoForProject(versions RunVersions, project *workspace.Project) *JobContextVersion {
+func VersionInfoForProject(versions RunVersions, project *workspacemodel.Project) *JobContextVersion {
 	if len(versions) == 0 {
 		return nil
 	}
@@ -150,7 +151,7 @@ func (v RunVersions) Primary() *JobContextVersion {
 // version was computed for it. It is the value the wire's project references
 // and the workspace block carry: a package reference is a pair, and the version
 // half of the pair is the line's, never a field an author declared.
-func LineBaseVersion(versions RunVersions, project *workspace.Project) string {
+func LineBaseVersion(versions RunVersions, project *workspacemodel.Project) string {
 	if info := VersionInfoForProject(versions, project); info != nil {
 		return info.Base
 	}
@@ -200,7 +201,7 @@ func unkeyedCIDefaultFlags(job *jobmodel.ScheduledJob) []string {
 		keyed[name] = true
 	}
 	var names []string
-	add := func(name string, def extensionmodel.FlagDefinition) {
+	add := func(name string, def extensionspec.FlagDefinition) {
 		if def.CIDefault != nil && !keyed[name] {
 			names = append(names, name)
 		}
@@ -224,7 +225,7 @@ func unkeyedCIDefaultFlags(job *jobmodel.ScheduledJob) []string {
 // declare: the project's effective registry entry of each ecosystem and the
 // value of each flag with a ciDefault its key does not read. It is "" for any
 // other task, and for one that receives neither, which keeps its key.
-func deliveredParamsIdentity(ws *workspace.Workspace, job *jobmodel.ScheduledJob, commandParams extensionmodel.ParamMap) string {
+func deliveredParamsIdentity(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob, commandParams extensionspec.ParamMap) string {
 	if !toolchain.ClosesTaskEnvironment(job) || job.Extension.Environment != nil {
 		return ""
 	}
@@ -269,9 +270,9 @@ func deliveredParamsIdentity(ws *workspace.Workspace, job *jobmodel.ScheduledJob
 // the task receives.
 func DeliveredJobParams(
 	job *jobmodel.ScheduledJob,
-	commandParams extensionmodel.ParamMap,
-	configDefaults extensionmodel.ParamMap,
-) extensionmodel.ParamMap {
+	commandParams extensionspec.ParamMap,
+	configDefaults extensionspec.ParamMap,
+) extensionspec.ParamMap {
 	params := ResolvedJobParams(job, commandParams, configDefaults)
 	// The project's effective registry endpoints, one raw entry per ecosystem,
 	// travel to the task that publishes: an extension reads its own ecosystem's
@@ -305,7 +306,7 @@ func DeliveredJobParams(
 // command and extension: options["*"], options[command], options[extension]
 // and options[extension:command], merged in that order. A workspace without a
 // config contributes nothing.
-func JobConfigDefaults(ws *workspace.Workspace, job *jobmodel.ScheduledJob) extensionmodel.ParamMap {
+func JobConfigDefaults(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob) extensionspec.ParamMap {
 	if ws == nil || ws.Config == nil || job.Extension == nil {
 		return nil
 	}
@@ -316,7 +317,7 @@ func JobConfigDefaults(ws *workspace.Workspace, job *jobmodel.ScheduledJob) exte
 // parameters. The planner uses it when a prerequisite command becomes the
 // owner of another prerequisite, and BuildJobContext uses it at dispatch, so a
 // synthetic value cannot activate a different plan than the task receives.
-func ApplyBoundParams(params extensionmodel.ParamMap, bound extensionmodel.ParamMap) {
+func ApplyBoundParams(params extensionspec.ParamMap, bound extensionspec.ParamMap) {
 	// A literal step binding is an explicit task input, not another command
 	// default. Apply it after every shared layer so a CLI/project value cannot
 	// override the same exact spelling and so the value remains local to this
@@ -332,8 +333,8 @@ func ApplyBoundParams(params extensionmodel.ParamMap, bound extensionmodel.Param
 // always wins; when several legacy spellings collapse to the same alias, the
 // lexicographically first source wins. Sources name the exact input spelling
 // used for collision diagnostics.
-func ProjectParamAliases(params extensionmodel.ParamMap) (extensionmodel.ParamMap, map[string]string) {
-	projected := make(extensionmodel.ParamMap, len(params))
+func ProjectParamAliases(params extensionspec.ParamMap) (extensionspec.ParamMap, map[string]string) {
+	projected := make(extensionspec.ParamMap, len(params))
 	sources := make(map[string]string, len(params))
 	names := make([]string, 0, len(params))
 	for name := range params {
@@ -365,7 +366,7 @@ func ProjectParamAliases(params extensionmodel.ParamMap) (extensionmodel.ParamMa
 // aliases. A higher-precedence kebab spelling therefore overrides a lower
 // camelCase default, while an exact camel spelling within the same layer still
 // wins over that layer's derived alias.
-func ApplyProjectedParamLayer(destination, layer extensionmodel.ParamMap) {
+func ApplyProjectedParamLayer(destination, layer extensionspec.ParamMap) {
 	projected, _ := ProjectParamAliases(layer)
 	for name, value := range projected {
 		destination[name] = value
@@ -381,7 +382,7 @@ func ApplyProjectedParamLayer(destination, layer extensionmodel.ParamMap) {
 // ws.Projects order — because a membership answer must be the same bytes for the
 // same workspace whichever run produced it, which is also what the contract
 // validates.
-func WorkspaceProjectsContext(ws *workspace.Workspace, versions RunVersions) []JobContextProjectRef {
+func WorkspaceProjectsContext(ws *workspacemodel.Workspace, versions RunVersions) []JobContextProjectRef {
 	return NewWorkspaceMembership(ws).Context(versions)
 }
 
@@ -395,17 +396,17 @@ func WorkspaceProjectsContext(ws *workspace.Workspace, versions RunVersions) []J
 // It is a snapshot: a project changed after NewWorkspaceMembership is not seen.
 // A run does not change its workspace's projects once it is planned.
 type WorkspaceMembership struct {
-	projects []*workspace.Project
+	projects []*workspacemodel.Project
 	refs     []JobContextProjectRef
 }
 
 // NewWorkspaceMembership resolves the membership of ws, in canonical
 // project-id order. A nil workspace has no member.
-func NewWorkspaceMembership(ws *workspace.Workspace) *WorkspaceMembership {
+func NewWorkspaceMembership(ws *workspacemodel.Workspace) *WorkspaceMembership {
 	if ws == nil {
 		return &WorkspaceMembership{}
 	}
-	members := make([]*workspace.Project, 0, len(ws.Projects))
+	members := make([]*workspacemodel.Project, 0, len(ws.Projects))
 	for _, project := range ws.Projects {
 		if project != nil {
 			members = append(members, project)
@@ -466,7 +467,7 @@ const defaultProjectType = "application"
 // carries: the resolved type, else the workspace default. The member is never
 // empty, so a consumer reads an entry without it as one from a producer that
 // predates the member.
-func workspaceMemberType(project *workspace.Project) string {
+func workspaceMemberType(project *workspacemodel.Project) string {
 	if project.Type == "" {
 		return defaultProjectType
 	}
@@ -478,7 +479,7 @@ func workspaceMemberType(project *workspace.Project) string {
 // A config that will not re-encode is omitted rather than failing every job in
 // the workspace: the raw member is an optional refinement, while the loader's
 // strict diagnostics remain the authority for invalid authored configuration.
-func encodedProjectConfig(project *workspace.Project) json.RawMessage {
+func encodedProjectConfig(project *workspacemodel.Project) json.RawMessage {
 	if project == nil || project.Config == nil {
 		return nil
 	}
@@ -497,7 +498,7 @@ func encodedProjectConfig(project *workspace.Project) json.RawMessage {
 // during resolution, and a consumer that walked putnami.json itself would build
 // a different graph. Sorted because two runs over one workspace must produce
 // byte-identical documents; the graph's own slice order is insertion order.
-func DirectDependencyIDs(ws *workspace.Workspace, project *workspace.Project) []string {
+func DirectDependencyIDs(ws *workspacemodel.Workspace, project *workspacemodel.Project) []string {
 	if ws == nil || project == nil || ws.Graph == nil {
 		return nil
 	}
@@ -513,7 +514,7 @@ func DirectDependencyIDs(ws *workspace.Workspace, project *workspace.Project) []
 // moduleGraphDependencyIDs keeps, of the project's module-graph dependencies,
 // those its resolved direct edges carry, so the member is a subset of
 // Dependencies as the job contract requires.
-func moduleGraphDependencyIDs(ws *workspace.Workspace, project *workspace.Project, candidates []string) []string {
+func moduleGraphDependencyIDs(ws *workspacemodel.Workspace, project *workspacemodel.Project, candidates []string) []string {
 	if len(candidates) == 0 {
 		return nil
 	}
@@ -531,7 +532,7 @@ func moduleGraphDependencyIDs(ws *workspace.Workspace, project *workspace.Projec
 // cache-key input. A gate, a key and a task that each computed their own answer
 // is exactly how a step gets dropped for a project whose need is transitive, or
 // gets a stored verdict keyed on a smaller set of inputs than it read.
-func ProjectDependencyClosure(ws *workspace.Workspace, project *workspace.Project) []*workspace.Project {
+func ProjectDependencyClosure(ws *workspacemodel.Workspace, project *workspacemodel.Project) []*workspacemodel.Project {
 	if ws == nil || project == nil {
 		return nil
 	}
@@ -539,7 +540,7 @@ func ProjectDependencyClosure(ws *workspace.Workspace, project *workspace.Projec
 	if ws.Graph != nil {
 		ids = ws.Graph.TransitiveDependenciesOf(ids)
 	}
-	members := make([]*workspace.Project, 0, len(ids))
+	members := make([]*workspacemodel.Project, 0, len(ids))
 	for _, id := range ids {
 		if member := ws.ProjectByID(id); member != nil {
 			members = append(members, member)
@@ -550,7 +551,7 @@ func ProjectDependencyClosure(ws *workspace.Workspace, project *workspace.Projec
 
 // ProjectClosureRoots returns the absolute directory of every member of the
 // project's dependency closure, in the closure's canonical order.
-func ProjectClosureRoots(ws *workspace.Workspace, project *workspace.Project) []string {
+func ProjectClosureRoots(ws *workspacemodel.Workspace, project *workspacemodel.Project) []string {
 	members := ProjectDependencyClosure(ws, project)
 	roots := make([]string, 0, len(members))
 	for _, member := range members {
@@ -559,7 +560,7 @@ func ProjectClosureRoots(ws *workspace.Workspace, project *workspace.Project) []
 	return roots
 }
 
-func JobExtensionRoot(ws *workspace.Workspace, job *jobmodel.ScheduledJob) string {
+func JobExtensionRoot(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob) string {
 	if job == nil || job.Extension == nil {
 		return ""
 	}

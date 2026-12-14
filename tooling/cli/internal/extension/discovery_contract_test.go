@@ -12,6 +12,7 @@ import (
 
 	protocolcli "go.putnami.dev/protocol/cli"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/layout"
 )
@@ -291,7 +292,7 @@ func TestDiscoverExtensionsDetailed_AWorkerRunWarnsAgain(t *testing.T) {
 // capability nobody installed: absence is (nil, nil), never an error, so the
 // caller decides whether to degrade silently or say so once.
 func TestResolveReservedProvider_AbsentStaysSilent(t *testing.T) {
-	provider, err := ResolveReservedProvider(nil, "cache-provider")
+	provider, err := extensionmodel.ResolveReservedProvider(nil, "cache-provider")
 	if provider != nil || err != nil {
 		t.Fatalf("absent provider should be (nil, nil), got (%v, %v)", provider, err)
 	}
@@ -304,7 +305,7 @@ func TestResolveReservedProvider_AbsentStaysSilent(t *testing.T) {
 // reports the skips it has, with their reasons, instead of degrading in silence
 // on a fixable fault.
 func TestSkippedProviderCause_CitesRootCause(t *testing.T) {
-	cause := SkippedProviderCause([]SkippedExtension{
+	cause := extensionmodel.SkippedProviderCause([]extensionmodel.SkippedExtension{
 		{Ref: "@acme/provider", Name: "@acme/provider", Reason: errors.New("extension manifest x requires a newer putnami (contract 4 > 3)")},
 	})
 	for _, want := range []string{"@acme/provider", "requires a newer putnami", "putnami upgrade"} {
@@ -312,7 +313,7 @@ func TestSkippedProviderCause_CitesRootCause(t *testing.T) {
 			t.Errorf("cause %q missing %q", cause, want)
 		}
 	}
-	if got := SkippedProviderCause(nil); got != "" {
+	if got := extensionmodel.SkippedProviderCause(nil); got != "" {
 		t.Errorf("no skips should produce no cause, got %q", got)
 	}
 }

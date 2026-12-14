@@ -4,6 +4,8 @@ import (
 	"math"
 	"sort"
 	"sync"
+
+	jobmodel "go.putnami.dev/cli/model/jobs"
 )
 
 // cpuAllocation records one budget grant for the run's tuning report.
@@ -203,7 +205,7 @@ const criticalityDecay = 2
 // the previous run happened to select — the very coupling this whole change
 // removes. A plan with no wall history at all yields nothing, leaving the
 // existing first-cold rule (the whole machine) untouched.
-func planCriticalityCeilings(planned []*ScheduledJob, totalCPU, workers int) map[string]int {
+func planCriticalityCeilings(planned []*jobmodel.ScheduledJob, totalCPU, workers int) map[string]int {
 	longest, total := int64(0), int64(0)
 	for _, job := range planned {
 		if job == nil || job.ExpectedWallMs <= 0 {

@@ -13,9 +13,10 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/sdk/extension/proctree"
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 func TestRunJob_DoesNotHangWhenBackgroundChildKeepsStdoutOpen(t *testing.T) {
@@ -144,12 +145,12 @@ exit 0
 		descendantOutput = "detached"
 	}
 
-	ws := &workspace.Workspace{Root: wsRoot, Name: "test-ws"}
-	project := &workspace.Project{ID: "/pkg", Name: "pkg", Path: "."}
-	job := &ScheduledJob{
+	ws := &workspacemodel.Workspace{Root: wsRoot, Name: "test-ws"}
+	project := &workspacemodel.Project{ID: "/pkg", Name: "pkg", Path: "."}
+	job := &jobmodel.ScheduledJob{
 		Project:   project,
-		Extension: &extension.ExtensionDescription{Name: "@putnami/test", Path: wsRoot},
-		JobDef: &extension.JobDefinition{
+		Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/test", Path: wsRoot},
+		JobDef: &extensionmodel.JobDefinition{
 			ExtensionName: "@putnami/test",
 			Name:          "lint~leaky",
 			Kind:          "command",
@@ -196,8 +197,8 @@ exit 0
 		}
 	}()
 
-	result, err := RunJob(ctx, ws, job, nil, nil, nil, func(event RawJobEvent) {
-		if event.Type == EventTypeProcess {
+	result, err := RunJob(ctx, ws, job, nil, nil, nil, func(event jobmodel.RawJobEvent) {
+		if event.Type == jobmodel.EventTypeProcess {
 			group, _ := event.Data["group"].(int)
 			pgid.Store(int64(group))
 			if ctx.Err() != nil {

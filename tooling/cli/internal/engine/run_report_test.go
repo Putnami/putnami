@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/cli/model/jobs"
 	protocolcli "go.putnami.dev/protocol/cli"
 	"go.putnami.dev/sdk/extension/gitread"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/git"
 	"go.putnami.dev/tooling/cli/internal/machine"
 	"go.putnami.dev/tooling/cli/internal/workspace_state"
@@ -221,15 +221,15 @@ func TestWriteRunReport_RecordsTheExplicitFixFlag(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name   string
-		params extension.ParamMap
+		params extensionmodel.ParamMap
 		// want is the report's fix member as JSON, empty when the member is absent.
 		want string
 	}{
-		{name: "--fix=false", params: extension.ParamMap{"fix": "false"}, want: "false"},
-		{name: "--no-fix", params: extension.ParamMap{"fix": false}, want: "false"},
-		{name: "--fix", params: extension.ParamMap{"fix": true}, want: "true"},
-		{name: "--fix=0", params: extension.ParamMap{"fix": "0"}},
-		{name: "without the flag", params: extension.ParamMap{"enforce-coverage": true}},
+		{name: "--fix=false", params: extensionmodel.ParamMap{"fix": "false"}, want: "false"},
+		{name: "--no-fix", params: extensionmodel.ParamMap{"fix": false}, want: "false"},
+		{name: "--fix", params: extensionmodel.ParamMap{"fix": true}, want: "true"},
+		{name: "--fix=0", params: extensionmodel.ParamMap{"fix": "0"}},
+		{name: "without the flag", params: extensionmodel.ParamMap{"enforce-coverage": true}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

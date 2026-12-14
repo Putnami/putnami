@@ -8,14 +8,15 @@ import (
 	"testing"
 	"time"
 
-	"go.putnami.dev/tooling/cli/internal/extension"
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/tooling/cli/internal/hooks"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 func withFakeHookRunner(
 	t *testing.T,
-	fn func(context.Context, *workspace.Workspace, *extension.ExtensionDescription, *workspace.Project, bool, []string) (*hooks.HookResult, error),
+	fn func(context.Context, *workspacemodel.Workspace, *extensionmodel.ExtensionDescription, *workspacemodel.Project, bool, []string) (*hooks.HookResult, error),
 ) {
 	t.Helper()
 	orig := runPreBuildHookFunc
@@ -23,27 +24,27 @@ func withFakeHookRunner(
 	runPreBuildHookFunc = fn
 }
 
-func jobWithHook(projName string) *ScheduledJob {
-	return &ScheduledJob{
-		Project: &workspace.Project{
+func jobWithHook(projName string) *jobmodel.ScheduledJob {
+	return &jobmodel.ScheduledJob{
+		Project: &workspacemodel.Project{
 			ID:   "/" + projName,
 			Name: projName,
 			Path: projName,
 		},
-		Extension: &extension.ExtensionDescription{
+		Extension: &extensionmodel.ExtensionDescription{
 			Name: "@putnami/web",
 			Path: "/ext/web",
-			Hooks: &extension.ManifestHooks{
-				PreBuild: &extension.HookDefinition{Kind: "command", Command: "bun"},
+			Hooks: &extensionmodel.ManifestHooks{
+				PreBuild: &extensionmodel.HookDefinition{Kind: "command", Command: "bun"},
 			},
 		},
-		JobDef: &extension.JobDefinition{Name: "build"},
+		JobDef: &extensionmodel.JobDefinition{Name: "build"},
 	}
 }
 
 func newTestScheduler() *Scheduler {
 	return &Scheduler{
-		ws:        &workspace.Workspace{Root: "/ws"},
+		ws:        &workspacemodel.Workspace{Root: "/ws"},
 		hookSlots: make(map[string]*hookSlot),
 	}
 }
@@ -62,7 +63,7 @@ func TestRunPreBuildHook_DedupesConcurrentCallers(t *testing.T) {
 	hookStart := make(chan struct{})
 	hookRelease := make(chan struct{})
 
-	withFakeHookRunner(t, func(ctx context.Context, _ *workspace.Workspace, _ *extension.ExtensionDescription, _ *workspace.Project, _ bool, _ []string) (*hooks.HookResult, error) {
+	withFakeHookRunner(t, func(ctx context.Context, _ *workspacemodel.Workspace, _ *extensionmodel.ExtensionDescription, _ *workspacemodel.Project, _ bool, _ []string) (*hooks.HookResult, error) {
 		calls.Add(1)
 		close(hookStart)
 		<-hookRelease
@@ -128,7 +129,7 @@ func TestRunPreBuildHook_FailurePropagatesToAllWaiters(t *testing.T) {
 	job := jobWithHook("proj-b")
 
 	wantErr := errors.New("hook crashed: bundle failed")
-	withFakeHookRunner(t, func(ctx context.Context, _ *workspace.Workspace, _ *extension.ExtensionDescription, _ *workspace.Project, _ bool, _ []string) (*hooks.HookResult, error) {
+	withFakeHookRunner(t, func(ctx context.Context, _ *workspacemodel.Workspace, _ *extensionmodel.ExtensionDescription, _ *workspacemodel.Project, _ bool, _ []string) (*hooks.HookResult, error) {
 		time.Sleep(20 * time.Millisecond)
 		return nil, wantErr
 	})
@@ -161,7 +162,7 @@ func TestRunPreBuildHook_DifferentKeysRunInParallel(t *testing.T) {
 
 	inFlight := make(chan struct{}, 2)
 	release := make(chan struct{})
-	withFakeHookRunner(t, func(ctx context.Context, _ *workspace.Workspace, _ *extension.ExtensionDescription, _ *workspace.Project, _ bool, _ []string) (*hooks.HookResult, error) {
+	withFakeHookRunner(t, func(ctx context.Context, _ *workspacemodel.Workspace, _ *extensionmodel.ExtensionDescription, _ *workspacemodel.Project, _ bool, _ []string) (*hooks.HookResult, error) {
 		inFlight <- struct{}{}
 		<-release
 		return &hooks.HookResult{}, nil
@@ -190,7 +191,7 @@ func TestRunPreBuildHook_ContextCancellationUnblocksFollower(t *testing.T) {
 
 	leaderEntered := make(chan struct{})
 	hold := make(chan struct{})
-	withFakeHookRunner(t, func(ctx context.Context, _ *workspace.Workspace, _ *extension.ExtensionDescription, _ *workspace.Project, _ bool, _ []string) (*hooks.HookResult, error) {
+	withFakeHookRunner(t, func(ctx context.Context, _ *workspacemodel.Workspace, _ *extensionmodel.ExtensionDescription, _ *workspacemodel.Project, _ bool, _ []string) (*hooks.HookResult, error) {
 		close(leaderEntered)
 		<-hold
 		return &hooks.HookResult{}, nil
@@ -232,7 +233,7 @@ func TestRunPreBuildHook_NoHookDefined(t *testing.T) {
 	job.Extension.Hooks = nil
 
 	called := false
-	withFakeHookRunner(t, func(ctx context.Context, _ *workspace.Workspace, _ *extension.ExtensionDescription, _ *workspace.Project, _ bool, _ []string) (*hooks.HookResult, error) {
+	withFakeHookRunner(t, func(ctx context.Context, _ *workspacemodel.Workspace, _ *extensionmodel.ExtensionDescription, _ *workspacemodel.Project, _ bool, _ []string) (*hooks.HookResult, error) {
 		called = true
 		return &hooks.HookResult{}, nil
 	})
@@ -255,17 +256,17 @@ func TestRunPreBuildHook_NoHookDefined(t *testing.T) {
 func TestRunPreBuildHook_TheDependencyFetchRunsNoHook(t *testing.T) {
 	s := newTestScheduler()
 	var ran []string
-	withFakeHookRunner(t, func(_ context.Context, _ *workspace.Workspace, ext *extension.ExtensionDescription, project *workspace.Project, _ bool, _ []string) (*hooks.HookResult, error) {
+	withFakeHookRunner(t, func(_ context.Context, _ *workspacemodel.Workspace, ext *extensionmodel.ExtensionDescription, project *workspacemodel.Project, _ bool, _ []string) (*hooks.HookResult, error) {
 		ran = append(ran, ext.Name+" "+project.Name)
 		return &hooks.HookResult{}, nil
 	})
-	fetch := func(extensionName string) *ScheduledJob {
+	fetch := func(extensionName string) *jobmodel.ScheduledJob {
 		job := jobWithHook("proj-fetch")
 		job.Extension.Name = extensionName
-		job.JobDef = &extension.JobDefinition{Name: "workspace-fetch"}
+		job.JobDef = &extensionmodel.JobDefinition{Name: "workspace-fetch"}
 		return job
 	}
-	jobs := []*ScheduledJob{fetch("@acme/a"), fetch("@acme/b")}
+	jobs := []*jobmodel.ScheduledJob{fetch("@acme/a"), fetch("@acme/b")}
 
 	for _, job := range jobs {
 		if err := s.runPreBuildHook(WithDependencyFetch(context.Background()), job); err != nil {
@@ -293,7 +294,7 @@ func TestRunPreBuildHook_TheDependencyFetchRunsNoHook(t *testing.T) {
 func TestRunPreBuildHook_PassesTheHeldOutputLocks(t *testing.T) {
 	s := newTestScheduler()
 	var got [][]string
-	withFakeHookRunner(t, func(_ context.Context, _ *workspace.Workspace, _ *extension.ExtensionDescription, _ *workspace.Project, _ bool, env []string) (*hooks.HookResult, error) {
+	withFakeHookRunner(t, func(_ context.Context, _ *workspacemodel.Workspace, _ *extensionmodel.ExtensionDescription, _ *workspacemodel.Project, _ bool, env []string) (*hooks.HookResult, error) {
 		got = append(got, env)
 		return &hooks.HookResult{}, nil
 	})

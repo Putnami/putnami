@@ -14,11 +14,11 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	cache "go.putnami.dev/protocol/cache"
 	"go.putnami.dev/protocol/cache/objectcachetest"
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/tooling/cli/internal/cacheprovider"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/fixtureproc"
 	"go.putnami.dev/tooling/cli/internal/jobs/remotecache"
 )
@@ -397,19 +397,19 @@ func writeExchangeBlobAtomically(path string, content []byte) {
 	}
 }
 
-func fakeProviderExtension(t *testing.T, env map[string]string) *extension.ExtensionDescription {
+func fakeProviderExtension(t *testing.T, env map[string]string) *extensionmodel.ExtensionDescription {
 	t.Helper()
 	extRoot := t.TempDir()
 	jobEnv := map[string]string{"PUTNAMI_JOBS_FAKE_PROVIDER": "1"}
 	for k, v := range env {
 		jobEnv[k] = v
 	}
-	return &extension.ExtensionDescription{
+	return &extensionmodel.ExtensionDescription{
 		Name:     fakeProviderExtensionName,
 		Version:  fakeProviderVersion,
 		Path:     extRoot,
 		Commands: map[string]string{cache.ProviderCommandName: "provider"},
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			cache.ProviderCommandName: {
 				ExtensionName: fakeProviderExtensionName,
 				Name:          cache.ProviderCommandName,
@@ -425,27 +425,27 @@ func fakeProviderExtension(t *testing.T, env map[string]string) *extension.Exten
 // (scheduler.PrepareProviderLaunch): it expands the provider command's templates,
 // working directory and environment the same way, and prepares no runtime.
 // The tests of the launch itself pass the runner's launch instead.
-func fakeProviderLaunch(_ context.Context, workspaceRoot string, ext *extension.ExtensionDescription, command string) (cacheprovider.LaunchSpec, error) {
+func fakeProviderLaunch(_ context.Context, workspaceRoot string, ext *extensionmodel.ExtensionDescription, command string) (cacheprovider.LaunchSpec, error) {
 	job := ext.Jobs[command]
 	if job == nil || strings.TrimSpace(job.Command) == "" {
 		return cacheprovider.LaunchSpec{}, fmt.Errorf("provider command %q of %s has no executable", command, ext.Name)
 	}
-	vars := extension.BuildTemplateVars(workspaceRoot, workspaceRoot, ext.Path, filepath.Join(workspaceRoot, ".putnami", "out"))
+	vars := extensionmodel.BuildTemplateVars(workspaceRoot, workspaceRoot, ext.Path, filepath.Join(workspaceRoot, ".putnami", "out"))
 	vars[extensionproto.TemplateVarExtensionRuntime] = ext.RuntimeExecutable
 	launch := cacheprovider.LaunchSpec{
-		Command: extension.ExpandTemplateVars(job.Command, vars),
+		Command: extensionmodel.ExpandTemplateVars(job.Command, vars),
 		Args:    make([]string, 0, len(job.Args)),
 		Dir:     workspaceRoot,
 		Env:     os.Environ(),
 	}
 	for _, arg := range job.Args {
-		launch.Args = append(launch.Args, extension.ExpandTemplateVars(arg, vars))
+		launch.Args = append(launch.Args, extensionmodel.ExpandTemplateVars(arg, vars))
 	}
 	if job.Cwd != "" {
-		launch.Dir = extension.ExpandTemplateVars(job.Cwd, vars)
+		launch.Dir = extensionmodel.ExpandTemplateVars(job.Cwd, vars)
 	}
 	for _, key := range slices.Sorted(maps.Keys(job.Env)) {
-		launch.Env = append(launch.Env, key+"="+extension.ExpandTemplateVars(job.Env[key], vars))
+		launch.Env = append(launch.Env, key+"="+extensionmodel.ExpandTemplateVars(job.Env[key], vars))
 	}
 	return launch, nil
 }

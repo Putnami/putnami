@@ -15,6 +15,9 @@ import (
 	"sync"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
 	doctor "go.putnami.dev/protocol/doctor"
 	extensionproto "go.putnami.dev/protocol/extension"
@@ -132,8 +135,8 @@ type heldRun struct {
 	root         string
 	config       *wsproto.Config
 	commands     []string
-	params       extension.ParamMap
-	markerParams extension.ParamMap
+	params       extensionmodel.ParamMap
+	markerParams extensionmodel.ParamMap
 	flags        GlobalFlags
 	hooks        *wsproto.HooksConfig
 	detached     bool
@@ -151,7 +154,7 @@ type heldRun struct {
 
 	run             *plannedRun
 	resolved        GlobalFlags
-	renamed         extension.ParamMap
+	renamed         extensionmodel.ParamMap
 	selection       *protocoljob.Selection
 	evidence        selectionEvidence
 	noCacheProjects map[string]bool
@@ -426,8 +429,8 @@ func holdFinalizers(onlyGate, gate bool, outcome *specGateOutcome, recovery *cac
 // on the answered results as it runs after the gate in any run: it reads
 // those results and the fragment files their tasks left in the worktree,
 // which the worker's journal covers.
-func (h *heldFinalizers) replay(req *Request, evidenceVerdict func(map[string]*scheduler.JobResult)) func(map[string]*scheduler.JobResult) {
-	return func(results map[string]*scheduler.JobResult) {
+func (h *heldFinalizers) replay(req *Request, evidenceVerdict func(map[string]*jobmodel.JobResult)) func(map[string]*jobmodel.JobResult) {
+	return func(results map[string]*jobmodel.JobResult) {
 		req.finalizersReplayed = true
 		if h.gate {
 			var record *features.SpecVerificationRecord
@@ -683,7 +686,7 @@ func collectPlanningReads(run *plannedRun, snapshot *internalworkspace.Snapshot,
 		return nil, "the probe left no snapshot of its metadata inputs"
 	}
 	reads := &planningReads{metadata: snapshot, activation: activation}
-	var extensions []*extension.ExtensionDescription
+	var extensions []*extensionmodel.ExtensionDescription
 	if run.discovered != nil {
 		extensions = append(extensions, run.discovered.Extensions...)
 		for _, skipped := range run.discovered.Skipped {
@@ -926,7 +929,7 @@ type HeldReloading interface {
 // make.
 type reloadedRun struct {
 	held    *heldRun
-	ws      *internalworkspace.Workspace
+	ws      *workspacemodel.Workspace
 	configs []string
 	// units are the units the run's plan used, nil until it planned.
 	units *planner.Units

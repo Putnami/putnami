@@ -9,17 +9,18 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extensionproto "go.putnami.dev/protocol/extension"
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // makeDelegatedVerbPlan is the plan of a delegated stack's lint over two
 // projects: each project's lint waits for its own graph step, and b's graph
 // step ends well after a's. Each lint is batchable with its cache off, as a
 // delegated tool's task is.
-func makeDelegatedVerbPlan(t *testing.T, logPath string) (*workspace.Workspace, []*ScheduledJob) {
+func makeDelegatedVerbPlan(t *testing.T, logPath string) (*workspacemodel.Workspace, []*jobmodel.ScheduledJob) {
 	t.Helper()
 	ws, lints := makeBatchSchedulerFixture(t, logPath)
 	okResult := `{"v":2,"type":"result","data":{"status":"OK"}}`
@@ -28,17 +29,17 @@ func makeDelegatedVerbPlan(t *testing.T, logPath string) (*workspace.Workspace, 
 	writeExecutable(t, graphFast, "#!/bin/sh\nprintf '%s\\n' "+shellQuote(okResult)+"\n")
 	writeExecutable(t, graphSlow, "#!/bin/sh\nsleep 0.4\nprintf '%s\\n' "+shellQuote(okResult)+"\n")
 
-	planned := make([]*ScheduledJob, 0, len(lints)*2)
+	planned := make([]*jobmodel.ScheduledJob, 0, len(lints)*2)
 	for _, lint := range lints {
 		command := graphFast
 		if lint.Project.Path == "b" {
 			command = graphSlow
 		}
-		graph := &ScheduledJob{
+		graph := &jobmodel.ScheduledJob{
 			Project:   lint.Project,
 			Extension: lint.Extension,
-			Step:      &extension.PipelineStep{ID: "graph", Task: "graph-run"},
-			JobDef: &extension.JobDefinition{
+			Step:      &extensionmodel.PipelineStep{ID: "graph", Task: "graph-run"},
+			JobDef: &extensionmodel.JobDefinition{
 				ExtensionName: lint.Extension.Name,
 				Name:          "lint~graph",
 				CommandName:   "lint",
@@ -58,7 +59,7 @@ func makeDelegatedVerbPlan(t *testing.T, logPath string) (*workspace.Workspace, 
 // delegatedVerbScheduler is the one scheduler the delegated-verb cases run:
 // "a verb waits for its peers" is a property of takeAdmissiblePendingGroup and
 // the coordinator's readiness together, scheduler methods both.
-func delegatedVerbScheduler(ws *workspace.Workspace, planned []*ScheduledJob, serveSteps ...string) *Scheduler {
+func delegatedVerbScheduler(ws *workspacemodel.Workspace, planned []*jobmodel.ScheduledJob, serveSteps ...string) *Scheduler {
 	cfg := SchedulerConfig{MaxParallel: 2}
 	for _, key := range serveSteps {
 		if cfg.ServeSteps == nil {
@@ -105,7 +106,7 @@ func TestALaterWaveOfADelegatedVerbRunsItsOwnCommand(t *testing.T) {
 	ws, planned := makeDelegatedVerbPlan(t, logPath)
 	// a's lint waits for b's: it is of the verb's second wave, and must not
 	// hold b's back.
-	var lintA, lintB *ScheduledJob
+	var lintA, lintB *jobmodel.ScheduledJob
 	for _, job := range planned {
 		if job.JobDef.Batchable == nil {
 			continue
@@ -147,14 +148,14 @@ func TestAWaitingTaskRunsWhenNothingIsInFlight(t *testing.T) {
 	ws, planned := makeDelegatedVerbPlan(t, "")
 	s := delegatedVerbScheduler(ws, planned)
 	s.verbWaves = newVerbWaves(planned, nil)
-	var lintA *ScheduledJob
+	var lintA *jobmodel.ScheduledJob
 	for _, job := range planned {
 		if job.JobDef.Batchable != nil && job.Project.Path == "a" {
 			lintA = job
 		}
 	}
 	s.verbWaves.ready(lintA)
-	pending := []*ScheduledJob{lintA}
+	pending := []*jobmodel.ScheduledJob{lintA}
 	if key, _ := s.pendingBatch(lintA); key == "" {
 		t.Fatal("a delegated lint has no batch key: it would never batch")
 	}
@@ -173,7 +174,7 @@ func TestADelegatedVerbSharesItsKeyAcrossTheProjectsOwnOptions(t *testing.T) {
 	t.Parallel()
 	ws, planned := makeDelegatedVerbPlan(t, "")
 	s := delegatedVerbScheduler(ws, planned)
-	var lints []*ScheduledJob
+	var lints []*jobmodel.ScheduledJob
 	for _, job := range planned {
 		if job.JobDef.Batchable != nil {
 			lints = append(lints, job)
@@ -224,8 +225,8 @@ func TestTwoVerbsWaitingOnEachOtherRunWhileAServeIsInFlight(t *testing.T) {
 	// lint and test are two delegated verbs. b's lint waits for a's test and
 	// b's test for a's lint: each verb's ready task waits for a peer that
 	// waits on the other verb.
-	var planned []*ScheduledJob
-	tests := map[string]*ScheduledJob{}
+	var planned []*jobmodel.ScheduledJob
+	tests := map[string]*jobmodel.ScheduledJob{}
 	for _, lint := range lints {
 		lint.JobDef.Cache = false
 		lint.JobDef.TaskCachePolicy = nil
@@ -235,7 +236,7 @@ func TestTwoVerbsWaitingOnEachOtherRunWhileAServeIsInFlight(t *testing.T) {
 		test.JobDef.Name = "test~check"
 		test.JobDef.CommandName = "test"
 		test.JobDef.StepID = "check"
-		test.Step = &extension.PipelineStep{ID: "check", Task: "lint-all"}
+		test.Step = &extensionmodel.PipelineStep{ID: "check", Task: "lint-all"}
 		tests[lint.Project.Path] = &test
 		planned = append(planned, lint, &test)
 	}
@@ -257,12 +258,12 @@ func TestTwoVerbsWaitingOnEachOtherRunWhileAServeIsInFlight(t *testing.T) {
 	serveCommand := filepath.Join(ws.Root, "serve.sh")
 	writeExecutable(t, serveCommand, "#!/bin/sh\nwhile [ ! -s "+shellQuote(logPath)+" ]; do sleep 0.1; done\n"+
 		"printf '%s\\n' '{\"v\":2,\"type\":\"result\",\"data\":{\"status\":\"OK\"}}'\n")
-	serve := &ScheduledJob{
+	serve := &jobmodel.ScheduledJob{
 		Project:        lints[0].Project,
 		Extension:      lints[0].Extension,
-		Step:           &extension.PipelineStep{ID: "serve", Task: "serve"},
+		Step:           &extensionmodel.PipelineStep{ID: "serve", Task: "serve"},
 		CriticalPathMs: 1_000_000,
-		JobDef: &extension.JobDefinition{
+		JobDef: &extensionmodel.JobDefinition{
 			ExtensionName: lints[0].Extension.Name,
 			Name:          "serve~serve",
 			CommandName:   "serve",
@@ -293,11 +294,11 @@ func TestAFiniteStepOfAServePipelineCountsAsWorkThatEnds(t *testing.T) {
 	finite.JobDef.Traits.Workload = extensionproto.WorkloadServe
 	serve := planned[2]
 	waves := newVerbWaves(planned, map[string]bool{serve.Key(): true})
-	waves.track([]*ScheduledJob{finite, serve}, 1)
+	waves.track([]*jobmodel.ScheduledJob{finite, serve}, 1)
 	if got := waves.serves(); got != 1 {
 		t.Errorf("serves = %d, want the serve step alone", got)
 	}
-	waves.track([]*ScheduledJob{finite, serve}, -1)
+	waves.track([]*jobmodel.ScheduledJob{finite, serve}, -1)
 	if got := waves.serves(); got != 0 {
 		t.Errorf("serves after completion = %d, want 0", got)
 	}

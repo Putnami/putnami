@@ -13,10 +13,9 @@ import (
 	"go.putnami.dev/protocol/features/spectest"
 	runtimeproto "go.putnami.dev/protocol/runtime"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
 	protocolcli "go.putnami.dev/protocol/cli"
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
 	"go.putnami.dev/tooling/cli/internal/workspace_state"
 )
 
@@ -33,28 +32,28 @@ func TestMachineStreamIsBoundedFailureFirstSanitizedAndCompletelyRecorded(t *tes
 		false,
 	)
 	job := makeRendererTestJob()
-	failed := &scheduler.JobResult{
-		Status:   string(scheduler.TaskStatusFailed),
+	failed := &jobmodel.JobResult{
+		Status:   string(jobmodel.TaskStatusFailed),
 		Duration: 100 * time.Millisecond,
-		Error:    &scheduler.JobError{Message: "compile failed"},
+		Error:    &jobmodel.JobError{Message: "compile failed"},
 	}
 
-	renderer.Start([]*scheduler.ScheduledJob{job})
+	renderer.Start([]*jobmodel.ScheduledJob{job})
 	recorder, ok := renderer.(interface {
-		RecordSessionEvent(scheduler.SessionRecord)
+		RecordSessionEvent(jobmodel.SessionRecord)
 	})
 	if !ok {
 		t.Fatalf("renderer %T does not retain session audit signals", renderer)
 	}
-	recorder.RecordSessionEvent(scheduler.SessionRecord{Type: "invocation:reaped", Data: map[string]any{
+	recorder.RecordSessionEvent(jobmodel.SessionRecord{Type: "invocation:reaped", Data: map[string]any{
 		"invocationId":  "orphan-1",
 		"Authorization": "session-secret",
 	}})
 	renderer.JobStart(job)
 	for i := 0; i < 800; i++ {
-		renderer.JobEvent(job, scheduler.RawJobEvent{
+		renderer.JobEvent(job, jobmodel.RawJobEvent{
 			Version: 2,
-			Type:    scheduler.EventTypeLog,
+			Type:    jobmodel.EventTypeLog,
 			Data: map[string]any{
 				"type":    "log",
 				"level":   "info",
@@ -63,9 +62,9 @@ func TestMachineStreamIsBoundedFailureFirstSanitizedAndCompletelyRecorded(t *tes
 		})
 	}
 	secret := "gh" + "p_" + strings.Repeat("a", 36)
-	renderer.JobEvent(job, scheduler.RawJobEvent{
+	renderer.JobEvent(job, jobmodel.RawJobEvent{
 		Version: 2,
-		Type:    scheduler.EventTypeLog,
+		Type:    jobmodel.EventTypeLog,
 		Data: map[string]any{
 			"type":          "log",
 			"level":         "error",
@@ -74,7 +73,7 @@ func TestMachineStreamIsBoundedFailureFirstSanitizedAndCompletelyRecorded(t *tes
 		},
 	})
 	renderer.JobComplete(job, failed)
-	renderer.Finish(map[string]*scheduler.JobResult{job.Key(): failed}, scheduler.SessionOutcome{})
+	renderer.Finish(map[string]*jobmodel.JobResult{job.Key(): failed}, jobmodel.SessionOutcome{})
 	session.Close()
 
 	artifact, err := os.ReadFile(filepath.Join(session.Dir(), protocolcli.MachineOutputArtifactPath))
@@ -123,15 +122,15 @@ func TestMachineStreamVerboseChangesCapacityNotVerdict(t *testing.T) {
 		var out bytes.Buffer
 		renderer := newMachineDocumentRendererMode(&out, "build", true, mode)
 		job := makeRendererTestJob()
-		result := &scheduler.JobResult{Status: string(scheduler.TaskStatusSuccess)}
-		renderer.Start([]*scheduler.ScheduledJob{job})
+		result := &jobmodel.JobResult{Status: string(jobmodel.TaskStatusSuccess)}
+		renderer.Start([]*jobmodel.ScheduledJob{job})
 		for i := 0; i < 1200; i++ {
-			renderer.JobEvent(job, scheduler.RawJobEvent{Data: map[string]any{
+			renderer.JobEvent(job, jobmodel.RawJobEvent{Data: map[string]any{
 				"type": "log", "level": "info", "message": "bounded",
 			}})
 		}
 		renderer.JobComplete(job, result)
-		renderer.Finish(map[string]*scheduler.JobResult{job.Key(): result}, scheduler.SessionOutcome{})
+		renderer.Finish(map[string]*jobmodel.JobResult{job.Key(): result}, jobmodel.SessionOutcome{})
 		lines := bytes.Split(bytes.TrimSpace(out.Bytes()), []byte{'\n'})
 		var final protocolcli.BoundedSessionEndRecord
 		if err := json.Unmarshal(lines[len(lines)-1], &final); err != nil {
@@ -173,8 +172,8 @@ func TestMachineStreamNormalSuppressesDebugTranscriptAndVerboseRetainsIt(t *test
 			verbose,
 		)
 		job := makeRendererTestJob()
-		result := &scheduler.JobResult{Status: string(scheduler.TaskStatusSuccess)}
-		event := func(raw string) scheduler.RawJobEvent {
+		result := &jobmodel.JobResult{Status: string(jobmodel.TaskStatusSuccess)}
+		event := func(raw string) jobmodel.RawJobEvent {
 			t.Helper()
 			parsed, ok := jobmodel.ParseRawEvent(raw)
 			if !ok {
@@ -182,12 +181,12 @@ func TestMachineStreamNormalSuppressesDebugTranscriptAndVerboseRetainsIt(t *test
 			}
 			return parsed
 		}
-		renderer.Start([]*scheduler.ScheduledJob{job})
+		renderer.Start([]*jobmodel.ScheduledJob{job})
 		renderer.JobStart(job)
 		renderer.JobEvent(job, event(`{"v":2,"type":"log","level":"debug","message":"passing test transcript"}`))
 		renderer.JobEvent(job, event(`{"v":2,"type":"summary","message":"1/1 passed"}`))
 		renderer.JobComplete(job, result)
-		renderer.Finish(map[string]*scheduler.JobResult{job.Key(): result}, scheduler.SessionOutcome{})
+		renderer.Finish(map[string]*jobmodel.JobResult{job.Key(): result}, jobmodel.SessionOutcome{})
 		session.Close()
 
 		artifact, err := os.ReadFile(filepath.Join(session.Dir(), protocolcli.MachineOutputArtifactPath))
@@ -240,11 +239,11 @@ func TestMachineStreamReservesNormalizedFailedResultAfterOrdinaryExhaustion(t *t
 	}
 	renderer := WithSessionRecording(newMachineDocumentRenderer(&live, "test", true), session, false)
 	job := makeRendererTestJob()
-	failed := &scheduler.JobResult{Status: string(scheduler.TaskStatusFailed), Error: &scheduler.JobError{Message: "tests failed"}}
+	failed := &jobmodel.JobResult{Status: string(jobmodel.TaskStatusFailed), Error: &jobmodel.JobError{Message: "tests failed"}}
 
-	renderer.Start([]*scheduler.ScheduledJob{job})
+	renderer.Start([]*jobmodel.ScheduledJob{job})
 	for i := 0; i < 800; i++ {
-		renderer.JobEvent(job, scheduler.RawJobEvent{Data: map[string]any{
+		renderer.JobEvent(job, jobmodel.RawJobEvent{Data: map[string]any{
 			"type": "log", "level": "info", "message": "ordinary",
 		}})
 	}
@@ -257,7 +256,7 @@ func TestMachineStreamReservesNormalizedFailedResultAfterOrdinaryExhaustion(t *t
 	}
 	renderer.JobEvent(job, resultEvent)
 	renderer.JobComplete(job, failed)
-	renderer.Finish(map[string]*scheduler.JobResult{job.Key(): failed}, scheduler.SessionOutcome{})
+	renderer.Finish(map[string]*jobmodel.JobResult{job.Key(): failed}, jobmodel.SessionOutcome{})
 	session.Close()
 
 	artifact, err := os.ReadFile(filepath.Join(session.Dir(), protocolcli.MachineOutputArtifactPath))
@@ -286,17 +285,17 @@ func TestMachineStreamReservesABuiltFailedResultAfterOrdinaryExhaustion(t *testi
 	}
 	renderer := WithSessionRecording(newMachineDocumentRenderer(&live, "test", true), session, false)
 	job := makeRendererTestJob()
-	failed := &scheduler.JobResult{Status: string(scheduler.TaskStatusFailed), Error: &scheduler.JobError{Message: "tests failed"}}
+	failed := &jobmodel.JobResult{Status: string(jobmodel.TaskStatusFailed), Error: &jobmodel.JobError{Message: "tests failed"}}
 
-	renderer.Start([]*scheduler.ScheduledJob{job})
+	renderer.Start([]*jobmodel.ScheduledJob{job})
 	for i := 0; i < 800; i++ {
-		renderer.JobEvent(job, scheduler.RawJobEvent{Data: map[string]any{
+		renderer.JobEvent(job, jobmodel.RawJobEvent{Data: map[string]any{
 			"type": "log", "level": "info", "message": "ordinary",
 		}})
 	}
-	renderer.JobEvent(job, scheduler.RawJobEvent{
+	renderer.JobEvent(job, jobmodel.RawJobEvent{
 		Version: runtimeproto.MaxKnownProtocolVersion,
-		Type:    scheduler.EventTypeResult,
+		Type:    jobmodel.EventTypeResult,
 		Level:   "info",
 		Message: "Job FAILED",
 		Data: map[string]any{
@@ -305,7 +304,7 @@ func TestMachineStreamReservesABuiltFailedResultAfterOrdinaryExhaustion(t *testi
 		},
 	})
 	renderer.JobComplete(job, failed)
-	renderer.Finish(map[string]*scheduler.JobResult{job.Key(): failed}, scheduler.SessionOutcome{})
+	renderer.Finish(map[string]*jobmodel.JobResult{job.Key(): failed}, jobmodel.SessionOutcome{})
 	session.Close()
 
 	artifact, err := os.ReadFile(filepath.Join(session.Dir(), protocolcli.MachineOutputArtifactPath))
@@ -334,33 +333,33 @@ func TestMachineStreamNamesTheTypeOfEventsTheCLIBuilds(t *testing.T) {
 	renderer := WithSessionRecording(newMachineDocumentRenderer(&live, "test,publish", true), session, false)
 	test := testCaseJob("app")
 	upload := dockerPublicationTestJob("/app", "app", "publish~docker~upload", "publish")
-	cached := &scheduler.JobResult{Status: string(scheduler.TaskStatusSuccess), Reuse: scheduler.ReuseLocalCache, Data: map[string]any{
+	cached := &jobmodel.JobResult{Status: string(jobmodel.TaskStatusSuccess), Reuse: jobmodel.ReuseLocalCache, Data: map[string]any{
 		"coverageSummary": map[string]any{"percentage": 78.57, "granularity": "statements", "threshold": float64(70)},
 	}}
-	replayed := scheduler.RawJobEvent{
+	replayed := jobmodel.RawJobEvent{
 		Version: runtimeproto.MaxKnownProtocolVersion,
-		Type:    scheduler.EventTypeResult,
+		Type:    jobmodel.EventTypeResult,
 		Data:    map[string]any{"status": cached.Status, "data": cached.Data},
 	}
-	published := scheduler.RawJobEvent{
+	published := jobmodel.RawJobEvent{
 		Version: runtimeproto.MaxKnownProtocolVersion,
-		Type:    scheduler.EventTypeArtifact,
+		Type:    jobmodel.EventTypeArtifact,
 		Data: map[string]any{
 			"id": "oci", "name": "acme/app", "kind": "published-member", "ecosystem": "oci",
 			"coordinate": "acme/app", "version": "1.0.0", "artifactDigest": "sha256:" + strings.Repeat("a", 64),
 		},
 	}
-	uploaded := &scheduler.JobResult{Status: string(scheduler.TaskStatusSuccess), Events: []scheduler.RawJobEvent{published}}
+	uploaded := &jobmodel.JobResult{Status: string(jobmodel.TaskStatusSuccess), Events: []jobmodel.RawJobEvent{published}}
 
-	stream := recordTestCaseStream(t, renderer, session, &live, func(renderer scheduler.Renderer) {
-		renderer.Start([]*scheduler.ScheduledJob{test, upload})
+	stream := recordTestCaseStream(t, renderer, session, &live, func(renderer jobmodel.Renderer) {
+		renderer.Start([]*jobmodel.ScheduledJob{test, upload})
 		renderer.JobStart(test)
 		renderer.JobEvent(test, replayed)
 		renderer.JobComplete(test, cached)
 		renderer.JobStart(upload)
 		renderer.JobEvent(upload, published)
 		renderer.JobComplete(upload, uploaded)
-		renderer.Finish(map[string]*scheduler.JobResult{test.Key(): cached, upload.Key(): uploaded}, scheduler.SessionOutcome{})
+		renderer.Finish(map[string]*jobmodel.JobResult{test.Key(): cached, upload.Key(): uploaded}, jobmodel.SessionOutcome{})
 	})
 
 	for name, output := range map[string][]byte{"live": stream.live, "events.jsonl": stream.artifact} {
@@ -373,11 +372,11 @@ func TestMachineStreamNamesTheTypeOfEventsTheCLIBuilds(t *testing.T) {
 		}
 		result := events[test.Key()]
 		data, _ := result["data"].(map[string]any)
-		if result["type"] != scheduler.EventTypeResult || data["coverageSummary"] == nil {
+		if result["type"] != jobmodel.EventTypeResult || data["coverageSummary"] == nil {
 			t.Errorf("%s: the cache hit's result event = %v, want type result with its coverageSummary", name, result)
 		}
 		artifact := events[upload.Key()]
-		if artifact["type"] != scheduler.EventTypeArtifact || artifact["kind"] != "published-member" || artifact["coordinate"] != "acme/app" {
+		if artifact["type"] != jobmodel.EventTypeArtifact || artifact["kind"] != "published-member" || artifact["coordinate"] != "acme/app" {
 			t.Errorf("%s: the upload's event = %v, want a published-member artifact", name, artifact)
 		}
 	}
@@ -408,22 +407,22 @@ func TestMachineStreamEmitsOneCanonicalReleaseSetResultBeforeSyntheticTerminal(t
 			}
 			renderer := WithSessionRecording(newMachineDocumentRenderer(&live, "publish", true), session, false)
 			job := makeRendererTestJob()
-			result := &scheduler.JobResult{Status: string(scheduler.TaskStatusSuccess)}
-			releaseResult := &scheduler.JobResult{
-				Status: string(scheduler.TaskStatusSuccess),
-				Data:   extension.ParamMap{runtimeproto.ReleaseSetResultDataKey: outcome},
+			result := &jobmodel.JobResult{Status: string(jobmodel.TaskStatusSuccess)}
+			releaseResult := &jobmodel.JobResult{
+				Status: string(jobmodel.TaskStatusSuccess),
+				Data:   extensionmodel.ParamMap{runtimeproto.ReleaseSetResultDataKey: outcome},
 			}
 
-			renderer.Start([]*scheduler.ScheduledJob{job})
+			renderer.Start([]*jobmodel.ScheduledJob{job})
 			if saturated {
 				for i := 0; i < 800; i++ {
-					renderer.JobEvent(job, scheduler.RawJobEvent{Data: extension.ParamMap{
+					renderer.JobEvent(job, jobmodel.RawJobEvent{Data: extensionmodel.ParamMap{
 						"type": "log", "level": "info", "message": strings.Repeat("ordinary publish detail ", 100),
 					}})
 				}
 			}
 			renderer.JobComplete(job, result)
-			renderer.Finish(map[string]*scheduler.JobResult{job.Key(): result, resultKey: releaseResult}, scheduler.SessionOutcome{})
+			renderer.Finish(map[string]*jobmodel.JobResult{job.Key(): result, resultKey: releaseResult}, jobmodel.SessionOutcome{})
 			session.Close()
 
 			artifact, err := os.ReadFile(filepath.Join(session.Dir(), protocolcli.MachineOutputArtifactPath))
@@ -445,7 +444,7 @@ func TestMachineStreamEmitsOneCanonicalReleaseSetResultBeforeSyntheticTerminal(t
 				t.Fatal("release-set result was not emitted before stdout session:end")
 			}
 
-			identity := scheduler.TaskIdentityOfKey(resultKey)
+			identity := jobmodel.TaskIdentityOfKey(resultKey)
 			if got := artifactRecords[artifactIndex].Identity; got == nil || *got != identity {
 				t.Fatalf("release-set identity = %#v, want canonical fallback %#v", got, identity)
 			}
@@ -462,7 +461,7 @@ func TestMachineStreamEmitsOneCanonicalReleaseSetResultBeforeSyntheticTerminal(t
 
 			payload, err := json.Marshal(runtimeproto.ResultData{
 				Status: runtimeproto.ResultOK,
-				Data:   extension.ParamMap{runtimeproto.ReleaseSetResultDataKey: &outcome},
+				Data:   extensionmodel.ParamMap{runtimeproto.ReleaseSetResultDataKey: &outcome},
 			})
 			if err != nil {
 				t.Fatal(err)
@@ -471,7 +470,7 @@ func TestMachineStreamEmitsOneCanonicalReleaseSetResultBeforeSyntheticTerminal(t
 			if err != nil {
 				t.Fatal(err)
 			}
-			var wantEventObject extension.ParamMap
+			var wantEventObject extensionmodel.ParamMap
 			if err := json.Unmarshal(wantEvent, &wantEventObject); err != nil {
 				t.Fatal(err)
 			}
@@ -494,22 +493,22 @@ func TestMachineStreamReleaseSetResultFailsClosed(t *testing.T) {
 	valid := releaseSetRendererTestOutcome("b")
 	tests := []struct {
 		name    string
-		results map[string]*scheduler.JobResult
+		results map[string]*jobmodel.JobResult
 	}{
-		{name: "zero", results: map[string]*scheduler.JobResult{"publish": {Status: string(scheduler.TaskStatusSuccess)}}},
+		{name: "zero", results: map[string]*jobmodel.JobResult{"publish": {Status: string(jobmodel.TaskStatusSuccess)}}},
 		{name: "dry-run", results: nil},
-		{name: "duplicate", results: map[string]*scheduler.JobResult{
-			"publish-a": {Status: string(scheduler.TaskStatusSuccess), Data: extension.ParamMap{runtimeproto.ReleaseSetResultDataKey: valid}},
-			"publish-b": {Status: string(scheduler.TaskStatusSuccess), Data: extension.ParamMap{runtimeproto.ReleaseSetResultDataKey: valid}},
+		{name: "duplicate", results: map[string]*jobmodel.JobResult{
+			"publish-a": {Status: string(jobmodel.TaskStatusSuccess), Data: extensionmodel.ParamMap{runtimeproto.ReleaseSetResultDataKey: valid}},
+			"publish-b": {Status: string(jobmodel.TaskStatusSuccess), Data: extensionmodel.ParamMap{runtimeproto.ReleaseSetResultDataKey: valid}},
 		}},
-		{name: "failed-result", results: map[string]*scheduler.JobResult{
-			"publish": {Status: string(scheduler.TaskStatusFailed), Data: extension.ParamMap{runtimeproto.ReleaseSetResultDataKey: valid}},
+		{name: "failed-result", results: map[string]*jobmodel.JobResult{
+			"publish": {Status: string(jobmodel.TaskStatusFailed), Data: extensionmodel.ParamMap{runtimeproto.ReleaseSetResultDataKey: valid}},
 		}},
-		{name: "malformed", results: map[string]*scheduler.JobResult{
-			"publish": {Status: string(scheduler.TaskStatusSuccess), Data: extension.ParamMap{runtimeproto.ReleaseSetResultDataKey: extension.ParamMap{"protocolVersion": 1}}},
+		{name: "malformed", results: map[string]*jobmodel.JobResult{
+			"publish": {Status: string(jobmodel.TaskStatusSuccess), Data: extensionmodel.ParamMap{runtimeproto.ReleaseSetResultDataKey: extensionmodel.ParamMap{"protocolVersion": 1}}},
 		}},
-		{name: "cas-conflict", results: map[string]*scheduler.JobResult{
-			"publish": {Status: string(scheduler.TaskStatusFailed), Error: &scheduler.JobError{Message: "release-set channel CAS conflict"}},
+		{name: "cas-conflict", results: map[string]*jobmodel.JobResult{
+			"publish": {Status: string(jobmodel.TaskStatusFailed), Error: &jobmodel.JobError{Message: "release-set channel CAS conflict"}},
 		}},
 	}
 
@@ -518,7 +517,7 @@ func TestMachineStreamReleaseSetResultFailsClosed(t *testing.T) {
 			var live bytes.Buffer
 			renderer := WithoutSessionArtifact(newMachineDocumentRenderer(&live, "publish", true))
 			renderer.Start(nil)
-			renderer.Finish(testCase.results, scheduler.SessionOutcome{})
+			renderer.Finish(testCase.results, jobmodel.SessionOutcome{})
 			records, lines := parseOuterV2Records(t, live.Bytes())
 			for i, record := range records {
 				if isReleaseSetOuterEvent(record) {
@@ -588,8 +587,8 @@ func isReleaseSetOuterEvent(record protocolcli.SessionStreamRecord) bool {
 	if record.Record != protocolcli.RecordTaskEvent || record.Event["type"] != string(runtimeproto.EventResult) {
 		return false
 	}
-	result, _ := record.Event["data"].(extension.ParamMap)
-	data, _ := result["data"].(extension.ParamMap)
+	result, _ := record.Event["data"].(extensionmodel.ParamMap)
+	data, _ := result["data"].(extensionmodel.ParamMap)
 	_, present := data[runtimeproto.ReleaseSetResultDataKey]
 	return present
 }
@@ -635,25 +634,25 @@ func TestMachineBatchStreamRecordsPhysicalEventsOnceUnderWorkspaceIdentity(t *te
 	}
 	renderer := WithSessionRecording(newMachineDocumentRenderer(&live, "test", true), session, false)
 	job := makeRendererTestJob()
-	result := &scheduler.JobResult{Status: string(scheduler.TaskStatusSuccess)}
-	renderer.Start([]*scheduler.ScheduledJob{job})
+	result := &jobmodel.JobResult{Status: string(jobmodel.TaskStatusSuccess)}
+	renderer.Start([]*jobmodel.ScheduledJob{job})
 	batchRenderer, ok := renderer.(interface {
-		BatchJobEvent(*scheduler.ScheduledJob, scheduler.RawJobEvent)
-		BatchMemberJobEvent(*scheduler.ScheduledJob, scheduler.RawJobEvent)
+		BatchJobEvent(*jobmodel.ScheduledJob, jobmodel.RawJobEvent)
+		BatchMemberJobEvent(*jobmodel.ScheduledJob, jobmodel.RawJobEvent)
 	})
 	if !ok {
 		t.Fatalf("renderer %T does not implement batch recording", renderer)
 	}
 	for i := 0; i < 800; i++ {
-		batchRenderer.BatchJobEvent(job, scheduler.RawJobEvent{Data: map[string]any{
+		batchRenderer.BatchJobEvent(job, jobmodel.RawJobEvent{Data: map[string]any{
 			"type": "log", "level": "info", "message": "physical-batch-event",
 		}})
 	}
-	batchRenderer.BatchMemberJobEvent(job, scheduler.RawJobEvent{Data: map[string]any{
+	batchRenderer.BatchMemberJobEvent(job, jobmodel.RawJobEvent{Data: map[string]any{
 		"type": "log", "level": "info", "message": "projected-member-duplicate",
 	}})
 	renderer.JobComplete(job, result)
-	renderer.Finish(map[string]*scheduler.JobResult{job.Key(): result}, scheduler.SessionOutcome{})
+	renderer.Finish(map[string]*jobmodel.JobResult{job.Key(): result}, jobmodel.SessionOutcome{})
 	session.Close()
 
 	artifact, err := os.ReadFile(filepath.Join(session.Dir(), protocolcli.MachineOutputArtifactPath))
@@ -680,15 +679,15 @@ func TestMachineStreamWithoutArtifactFallsBackWithoutFalseReference(t *testing.T
 	var live bytes.Buffer
 	renderer := WithoutSessionArtifact(newMachineDocumentRenderer(&live, "build", true))
 	job := makeRendererTestJob()
-	result := &scheduler.JobResult{Status: string(scheduler.TaskStatusSuccess)}
-	renderer.Start([]*scheduler.ScheduledJob{job})
+	result := &jobmodel.JobResult{Status: string(jobmodel.TaskStatusSuccess)}
+	renderer.Start([]*jobmodel.ScheduledJob{job})
 	for i := 0; i < 1100; i++ {
-		renderer.JobEvent(job, scheduler.RawJobEvent{Data: map[string]any{
+		renderer.JobEvent(job, jobmodel.RawJobEvent{Data: map[string]any{
 			"type": "log", "level": "info", "message": "complete fallback",
 		}})
 	}
 	renderer.JobComplete(job, result)
-	renderer.Finish(map[string]*scheduler.JobResult{job.Key(): result}, scheduler.SessionOutcome{})
+	renderer.Finish(map[string]*jobmodel.JobResult{job.Key(): result}, jobmodel.SessionOutcome{})
 	if got := bytes.Count(live.Bytes(), []byte("complete fallback")); got != 1100 {
 		t.Fatalf("fallback events = %d, want complete 1100", got)
 	}
@@ -709,13 +708,13 @@ func TestMachineStreamSurfacesArtifactAppendFailureWithoutBoundedClaim(t *testin
 		return os.ErrPermission
 	}, protocolcli.MachineOutputModeNormal)
 	job := makeRendererTestJob()
-	result := &scheduler.JobResult{Status: string(scheduler.TaskStatusSuccess)}
-	renderer.Start([]*scheduler.ScheduledJob{job})
+	result := &jobmodel.JobResult{Status: string(jobmodel.TaskStatusSuccess)}
+	renderer.Start([]*jobmodel.ScheduledJob{job})
 	for i := 0; i < 1100; i++ {
-		renderer.JobEvent(job, scheduler.RawJobEvent{Data: map[string]any{"type": "log", "message": "event"}})
+		renderer.JobEvent(job, jobmodel.RawJobEvent{Data: map[string]any{"type": "log", "message": "event"}})
 	}
 	renderer.JobComplete(job, result)
-	renderer.Finish(map[string]*scheduler.JobResult{job.Key(): result}, scheduler.SessionOutcome{})
+	renderer.Finish(map[string]*jobmodel.JobResult{job.Key(): result}, jobmodel.SessionOutcome{})
 	if err := SessionRecordingError(renderer); err == nil {
 		t.Fatal("artifact append failure was not surfaced")
 	}
@@ -753,10 +752,10 @@ func TestMachineV2RendererEnvelopeCarriesTheLatestWorkspaceWarnings(t *testing.T
 		out.Reset()
 		current = tc.warnings
 		job := makeRendererTestJob()
-		result := &scheduler.JobResult{Status: string(scheduler.TaskStatusSuccess)}
-		renderer.Start([]*scheduler.ScheduledJob{job})
+		result := &jobmodel.JobResult{Status: string(jobmodel.TaskStatusSuccess)}
+		renderer.Start([]*jobmodel.ScheduledJob{job})
 		renderer.JobComplete(job, result)
-		renderer.Finish(map[string]*scheduler.JobResult{job.Key(): result}, scheduler.SessionOutcome{})
+		renderer.Finish(map[string]*jobmodel.JobResult{job.Key(): result}, jobmodel.SessionOutcome{})
 
 		var envelope protocolcli.ResultV2
 		if err := json.Unmarshal(out.Bytes(), &envelope); err != nil {

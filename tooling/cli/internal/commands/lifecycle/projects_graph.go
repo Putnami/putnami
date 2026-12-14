@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/cmderr"
@@ -24,11 +25,11 @@ type projectRef struct {
 	Path string `json:"path"`
 }
 
-func refForProject(p *workspace.Project) projectRef {
+func refForProject(p *workspacemodel.Project) projectRef {
 	return projectRef{ID: p.ID, Name: p.Name, Path: p.Path}
 }
 
-func refsForIDs(ws *workspace.Workspace, ids []string) []projectRef {
+func refsForIDs(ws *workspacemodel.Workspace, ids []string) []projectRef {
 	refs := make([]projectRef, 0, len(ids))
 	for _, id := range ids {
 		if p := ws.ProjectByID(id); p != nil {
@@ -40,7 +41,7 @@ func refsForIDs(ws *workspace.Workspace, ids []string) []projectRef {
 
 // resolveGraphProject finds a project by ID, then by name, as projects
 // describe does. A selector that names none is a not-found error.
-func resolveGraphProject(ws *workspace.Workspace, selector string) (*workspace.Project, error) {
+func resolveGraphProject(ws *workspacemodel.Workspace, selector string) (*workspacemodel.Project, error) {
 	proj := ws.ProjectByID(selector)
 	if proj == nil {
 		proj = ws.ProjectByName(selector)
@@ -66,7 +67,7 @@ func ProjectsOwner(wsRoot string, cfg *wsproto.Config, args []string, outputForm
 	}
 	warnings.Report(ws)
 
-	owners := workspace.ProjectOwnersForPath(ws, path)
+	owners := workspacemodel.ProjectOwnersForPath(ws, path)
 	refs := make([]projectRef, 0, len(owners))
 	for _, p := range owners {
 		refs = append(refs, refForProject(p))
@@ -219,7 +220,7 @@ func ProjectsWhy(ctx context.Context, wsRoot string, cfg *wsproto.Config, args [
 		return err
 	}
 
-	var index workspace.TaskImpactIndex
+	var index workspacemodel.TaskImpactIndex
 	if from.ID != to.ID {
 		index = graphTaskIndex(ctx, wsRoot, cfg, ws)
 	}
@@ -229,7 +230,7 @@ func ProjectsWhy(ctx context.Context, wsRoot string, cfg *wsproto.Config, args [
 // graphTaskIndex builds the task index the engine's selection builds, from the
 // workspace's discovered extensions. It is nil when they cannot be discovered,
 // and the walk then answers at project resolution.
-func graphTaskIndex(ctx context.Context, wsRoot string, cfg *wsproto.Config, ws *workspace.Workspace) workspace.TaskImpactIndex {
+func graphTaskIndex(ctx context.Context, wsRoot string, cfg *wsproto.Config, ws *workspacemodel.Workspace) workspacemodel.TaskImpactIndex {
 	if cfg == nil {
 		cfg = wsproto.Load(wsRoot)
 	}
@@ -245,7 +246,7 @@ func graphTaskIndex(ctx context.Context, wsRoot string, cfg *wsproto.Config, ws 
 	return workspace.NewTaskIndex(ws, discovered.Extensions, resolver.Matcher())
 }
 
-func whyAnswerFor(ws *workspace.Workspace, from, to *workspace.Project, index workspace.TaskImpactIndex) whyAnswer {
+func whyAnswerFor(ws *workspacemodel.Workspace, from, to *workspacemodel.Project, index workspacemodel.TaskImpactIndex) whyAnswer {
 	answer := whyAnswer{
 		From:      refForProject(from),
 		To:        refForProject(to),
@@ -259,7 +260,7 @@ func whyAnswerFor(ws *workspace.Workspace, from, to *workspace.Project, index wo
 		return answer
 	}
 
-	reach := workspace.ImpactReachWithTasks(ws, from.ID, index)
+	reach := workspacemodel.ImpactReachWithTasks(ws, from.ID, index)
 	steps := reach.Trace.PathTo(to.ID)
 	if len(steps) == 0 {
 		return answer

@@ -4,8 +4,8 @@ import (
 	"reflect"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 )
 
@@ -13,9 +13,9 @@ import (
 // its project in place (declares.rewrites).
 func rewritingJob(projID, name string, deps []string, rewrites ...string) *jobmodel.ScheduledJob {
 	job := resourceJob(projID, name, deps, nil, nil)
-	job.Step = &extension.PipelineStep{ID: name, Task: name}
-	job.Extension.Tasks = map[string]extension.TaskDefinition{
-		name: {Kind: "command", Declares: &extension.TaskDeclaration{Rewrites: rewrites}},
+	job.Step = &extensionmodel.PipelineStep{ID: name, Task: name}
+	job.Extension.Tasks = map[string]extensionmodel.TaskDefinition{
+		name: {Kind: "command", Declares: &extensionmodel.TaskDeclaration{Rewrites: rewrites}},
 	}
 	return job
 }

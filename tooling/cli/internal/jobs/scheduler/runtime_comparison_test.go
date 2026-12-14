@@ -8,12 +8,12 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	"go.putnami.dev/sdk/extension/gittest"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/runcredential"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 func writeRuntimeFile(t *testing.T, dir, rel, content string) {
@@ -107,7 +107,7 @@ func TestCheckoutBase(t *testing.T) {
 // Only candidates that are extensions preparing from source get an answer,
 // and a diff with no base keeps every edge.
 func TestCompareExtensionRuntimes_AnswersOnlyForSourcePreparedExtensions(t *testing.T) {
-	ws := &workspace.Workspace{Root: t.TempDir(), Projects: []*workspace.Project{{ID: "/app", Name: "app", Path: "app"}}}
+	ws := &workspacemodel.Workspace{Root: t.TempDir(), Projects: []*workspacemodel.Project{{ID: "/app", Name: "app", Path: "app"}}}
 	if got := CompareExtensionRuntimes(context.Background(), ws, nil, []string{"/app"}, "abc"); got != nil {
 		t.Errorf("a plain project got an answer: %+v", got)
 	}
@@ -120,7 +120,7 @@ func TestCompareExtensionRuntimes_AnswersOnlyForSourcePreparedExtensions(t *test
 // extension, /ext, whose prepared runtime copies bin/runtime-template and
 // nothing else, committed once. It returns the workspace, the extension and the
 // base commit; the test then edits the working tree as the head.
-func runtimeComparisonRepo(t *testing.T) (*workspace.Workspace, *extension.ExtensionDescription, string) {
+func runtimeComparisonRepo(t *testing.T) (*workspacemodel.Workspace, *extensionmodel.ExtensionDescription, string) {
 	t.Helper()
 	if runtime.GOOS == "windows" {
 		t.Skip("shell runtime fixture")
@@ -132,14 +132,14 @@ func runtimeComparisonRepo(t *testing.T) (*workspace.Workspace, *extension.Exten
 	}
 	extDir := filepath.Join(root, "ext")
 	writeRuntimeFixture(t, extDir, "@putnami/test", "1.2.3")
-	writeRuntimeFile(t, extDir, extension.ManifestFilename, "{}\n")
+	writeRuntimeFile(t, extDir, extensionmodel.ManifestFilename, "{}\n")
 	writeRuntimeFile(t, root, "putnami.lock.json", `{"version":5,"cli":{"source":"workspace"}}`+"\n")
 	commitRuntimeRepo(t, root, "base")
 	base := gitOutput(t, root, "rev-parse", "HEAD")
 
 	ext := runtimeTestExtension(extDir)
 	ext.RelPath = "ext"
-	ws := &workspace.Workspace{Root: root, Projects: []*workspace.Project{{ID: "/ext", Name: "ext", Path: "ext"}}}
+	ws := &workspacemodel.Workspace{Root: root, Projects: []*workspacemodel.Project{{ID: "/ext", Name: "ext", Path: "ext"}}}
 	return ws, ext, base
 }
 
@@ -172,7 +172,7 @@ func gitOutput(t *testing.T, root string, args ...string) string {
 func TestCompareExtensionRuntimes_AnUnlinkedInputLeavesTheRuntimeUnchanged(t *testing.T) {
 	ws, ext, base := runtimeComparisonRepo(t)
 	writeRuntimeFile(t, ext.Path, "cmd/source", "source, edited")
-	got := CompareExtensionRuntimes(context.Background(), ws, []*extension.ExtensionDescription{ext}, []string{"/ext"}, base)
+	got := CompareExtensionRuntimes(context.Background(), ws, []*extensionmodel.ExtensionDescription{ext}, []string{"/ext"}, base)
 	if len(got) != 1 || !got[0].Unchanged {
 		t.Fatalf("an unlinked input change compared %+v, want /ext unchanged", got)
 	}
@@ -186,7 +186,7 @@ func TestCompareExtensionRuntimes_AMovedRuntimeKeepsTheEdge(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeExecutable(t, filepath.Join(ext.Path, "bin", "runtime-template"), string(template)+"# moved\n")
-	got := CompareExtensionRuntimes(context.Background(), ws, []*extension.ExtensionDescription{ext}, []string{"/ext"}, base)
+	got := CompareExtensionRuntimes(context.Background(), ws, []*extensionmodel.ExtensionDescription{ext}, []string{"/ext"}, base)
 	if len(got) != 1 || got[0].Unchanged || got[0].Reason != runtimeReasonDiffers {
 		t.Fatalf("a moved runtime compared %+v, want /ext kept because it differs", got)
 	}
@@ -197,11 +197,11 @@ func TestCompareExtensionRuntimes_AnExtensionAbsentAtTheBaseKeepsTheEdge(t *test
 	ws, ext, base := runtimeComparisonRepo(t)
 	added := filepath.Join(ws.Root, "added")
 	writeRuntimeFixture(t, added, "@putnami/added", "1.0.0")
-	writeRuntimeFile(t, added, extension.ManifestFilename, "{}\n")
+	writeRuntimeFile(t, added, extensionmodel.ManifestFilename, "{}\n")
 	addedExt := runtimeTestExtension(added)
 	addedExt.Name, addedExt.RelPath = "@putnami/added", "added"
-	ws.Projects = append(ws.Projects, &workspace.Project{ID: "/added", Name: "added", Path: "added"})
-	got := CompareExtensionRuntimes(context.Background(), ws, []*extension.ExtensionDescription{ext, addedExt}, []string{"/added"}, base)
+	ws.Projects = append(ws.Projects, &workspacemodel.Project{ID: "/added", Name: "added", Path: "added"})
+	got := CompareExtensionRuntimes(context.Background(), ws, []*extensionmodel.ExtensionDescription{ext, addedExt}, []string{"/added"}, base)
 	if len(got) != 1 || got[0].Project != "/added" || got[0].Unchanged || got[0].Reason != runtimeReasonNoBaseExtension {
 		t.Fatalf("an extension absent at the base compared %+v, want it kept", got)
 	}
@@ -215,7 +215,7 @@ func TestCompareExtensionRuntimes_AHostedRunPreparesNothing(t *testing.T) {
 	restore := runcredential.SetForTest("bearer")
 	defer restore()
 	writeRuntimeFile(t, ext.Path, "cmd/source", "source, edited")
-	got := CompareExtensionRuntimes(context.Background(), ws, []*extension.ExtensionDescription{ext}, []string{"/ext"}, base)
+	got := CompareExtensionRuntimes(context.Background(), ws, []*extensionmodel.ExtensionDescription{ext}, []string{"/ext"}, base)
 	if len(got) != 1 || got[0].Unchanged || got[0].Reason != runtimeReasonHeadNotPrepared {
 		t.Fatalf("a hosted run compared %+v, want /ext kept because nothing prepared its runtime", got)
 	}
@@ -247,7 +247,7 @@ func TestCompareExtensionRuntimes_DifferentLockedToolchainsKeepTheEdge(t *testin
 	}
 	extDir := filepath.Join(root, "ext")
 	writeRuntimeFixture(t, extDir, "@putnami/test", "1.2.3")
-	writeRuntimeFile(t, extDir, extension.ManifestFilename, "{}\n")
+	writeRuntimeFile(t, extDir, extensionmodel.ManifestFilename, "{}\n")
 	lock("1.0.0")
 	commitRuntimeRepo(t, root, "base")
 	base := gitOutput(t, root, "rev-parse", "HEAD")
@@ -257,8 +257,8 @@ func TestCompareExtensionRuntimes_DifferentLockedToolchainsKeepTheEdge(t *testin
 	ext.RelPath = "ext"
 	ext.Runtime.Toolchains = map[string]extensionproto.RuntimeToolchain{"compiler": {Lock: "tool", Optional: true}}
 	ext.Runtime.Prepare.Toolchains = []string{"compiler"}
-	ws := &workspace.Workspace{Root: root, Projects: []*workspace.Project{{ID: "/ext", Name: "ext", Path: "ext"}}}
-	got := CompareExtensionRuntimes(context.Background(), ws, []*extension.ExtensionDescription{ext}, []string{"/ext"}, base)
+	ws := &workspacemodel.Workspace{Root: root, Projects: []*workspacemodel.Project{{ID: "/ext", Name: "ext", Path: "ext"}}}
+	got := CompareExtensionRuntimes(context.Background(), ws, []*extensionmodel.ExtensionDescription{ext}, []string{"/ext"}, base)
 	if len(got) != 1 || got[0].Unchanged || got[0].Reason != runtimeReasonToolchains {
 		t.Fatalf("a toolchain bump compared %+v, want /ext kept because its toolchains differ", got)
 	}
@@ -271,7 +271,7 @@ func TestPrepareComparisonRuntimes_LetsAHostedRunCompare(t *testing.T) {
 	spectest.Proves(t, "cli/workspace-discovery-selection", "a-hosted-run-compares-runtimes-prepared-before-it", "extensions-prepare-admits-the-runtimes-a-hosted-comparison-looks-up")
 	ws, ext, base := runtimeComparisonRepo(t)
 	writeRuntimeFile(t, ext.Path, "cmd/source", "source, edited")
-	notes, err := prepareComparisonRuntimes(context.Background(), ws, []*extension.ExtensionDescription{ext}, base, nil)
+	notes, err := prepareComparisonRuntimes(context.Background(), ws, []*extensionmodel.ExtensionDescription{ext}, base, nil)
 	if err != nil || len(notes) != 0 {
 		t.Fatalf("prepareComparisonRuntimes: notes %v, err %v", notes, err)
 	}
@@ -280,7 +280,7 @@ func TestPrepareComparisonRuntimes_LetsAHostedRunCompare(t *testing.T) {
 	defer restore()
 	hosted := runtimeTestExtension(ext.Path)
 	hosted.RelPath = "ext"
-	got := CompareExtensionRuntimes(context.Background(), ws, []*extension.ExtensionDescription{hosted}, []string{"/ext"}, base)
+	got := CompareExtensionRuntimes(context.Background(), ws, []*extensionmodel.ExtensionDescription{hosted}, []string{"/ext"}, base)
 	if len(got) != 1 || !got[0].Unchanged {
 		t.Fatalf("a hosted run after the preparation compared %+v, want /ext unchanged", got)
 	}
@@ -290,7 +290,7 @@ func TestPrepareComparisonRuntimes_LetsAHostedRunCompare(t *testing.T) {
 	if err := runcredential.RequireCustody("test"); err != nil {
 		t.Errorf("the hosted comparison recorded repository code: %v", err)
 	}
-	if _, err := prepareComparisonRuntimes(context.Background(), ws, []*extension.ExtensionDescription{ext}, base, nil); err == nil {
+	if _, err := prepareComparisonRuntimes(context.Background(), ws, []*extensionmodel.ExtensionDescription{ext}, base, nil); err == nil {
 		t.Error("prepareComparisonRuntimes ran under the run credential")
 	}
 }
@@ -310,7 +310,7 @@ func TestPrepareReachedComparisonRuntimes_PreparesOnlyWhatTheDiffReaches(t *test
 
 	ws, ext, base := runtimeComparisonRepo(t)
 	writeRuntimeFile(t, ext.Path, "cmd/source", "source, edited")
-	notes, err := PrepareReachedComparisonRuntimes(context.Background(), ws, []*extension.ExtensionDescription{ext}, base, []string{"docs/readme.md"})
+	notes, err := PrepareReachedComparisonRuntimes(context.Background(), ws, []*extensionmodel.ExtensionDescription{ext}, base, []string{"docs/readme.md"})
 	if err != nil || len(notes) != 0 {
 		t.Fatalf("PrepareReachedComparisonRuntimes: notes %v, err %v", notes, err)
 	}
@@ -321,13 +321,13 @@ func TestPrepareReachedComparisonRuntimes_PreparesOnlyWhatTheDiffReaches(t *test
 	t.Cleanup(restore)
 	hosted := runtimeTestExtension(ext.Path)
 	hosted.RelPath = "ext"
-	got := CompareExtensionRuntimes(context.Background(), ws, []*extension.ExtensionDescription{hosted}, []string{"/ext"}, base)
+	got := CompareExtensionRuntimes(context.Background(), ws, []*extensionmodel.ExtensionDescription{hosted}, []string{"/ext"}, base)
 	restore()
 	if len(got) != 1 || got[0].Unchanged {
 		t.Fatalf("a hosted run compared a skipped, changed runtime as %+v, want its edge kept", got)
 	}
 
-	notes, err = PrepareReachedComparisonRuntimes(context.Background(), ws, []*extension.ExtensionDescription{ext}, base, []string{"ext/cmd/source"})
+	notes, err = PrepareReachedComparisonRuntimes(context.Background(), ws, []*extensionmodel.ExtensionDescription{ext}, base, []string{"ext/cmd/source"})
 	if err != nil || len(notes) != 0 {
 		t.Fatalf("PrepareReachedComparisonRuntimes: notes %v, err %v", notes, err)
 	}
@@ -353,7 +353,7 @@ func TestPrepareReachedComparisonRuntimes_FollowsReplacementsAndTheLock(t *testi
 	}
 	extDir := filepath.Join(root, "ext")
 	writeRuntimeFixture(t, extDir, "@putnami/test", "1.2.3")
-	writeRuntimeFile(t, extDir, extension.ManifestFilename, "{}\n")
+	writeRuntimeFile(t, extDir, extensionmodel.ManifestFilename, "{}\n")
 	writeRuntimeFile(t, extDir, "go.mod", "module example.com/ext\n\ngo 1.22\n\nrequire example.com/lib v0.0.0\n\nreplace example.com/lib => ../lib\n")
 	writeRuntimeFile(t, root, "lib/go.mod", "module example.com/lib\n\ngo 1.22\n")
 	writeRuntimeFile(t, root, "lib/lib.go", "package lib\n")
@@ -363,13 +363,13 @@ func TestPrepareReachedComparisonRuntimes_FollowsReplacementsAndTheLock(t *testi
 	writeRuntimeFile(t, root, "lib/lib.go", "package lib\n\nconst Edited = true\n")
 	ext := runtimeTestExtension(extDir)
 	ext.RelPath = "ext"
-	ws := &workspace.Workspace{Root: root, Projects: []*workspace.Project{{ID: "/ext", Name: "ext", Path: "ext"}}}
+	ws := &workspacemodel.Workspace{Root: root, Projects: []*workspacemodel.Project{{ID: "/ext", Name: "ext", Path: "ext"}}}
 	prepare := func(changed ...string) int {
 		t.Helper()
 		if err := os.RemoveAll(filepath.Join(os.Getenv("PUTNAMI_ARTIFACT_DIR"), "sha256")); err != nil {
 			t.Fatal(err)
 		}
-		notes, err := PrepareReachedComparisonRuntimes(context.Background(), ws, []*extension.ExtensionDescription{ext}, base, changed)
+		notes, err := PrepareReachedComparisonRuntimes(context.Background(), ws, []*extensionmodel.ExtensionDescription{ext}, base, changed)
 		if err != nil || len(notes) != 0 {
 			t.Fatalf("PrepareReachedComparisonRuntimes(%v): notes %v, err %v", changed, notes, err)
 		}
@@ -390,7 +390,7 @@ func TestPrepareReachedComparisonRuntimes_FollowsReplacementsAndTheLock(t *testi
 // a hosted run answers it unchanged from the two digests alone.
 func TestPrepareComparisonRuntimes_SkipsAnUnchangedExtension(t *testing.T) {
 	ws, ext, base := runtimeComparisonRepo(t)
-	notes, err := prepareComparisonRuntimes(context.Background(), ws, []*extension.ExtensionDescription{ext}, base, nil)
+	notes, err := prepareComparisonRuntimes(context.Background(), ws, []*extensionmodel.ExtensionDescription{ext}, base, nil)
 	if err != nil || len(notes) != 0 {
 		t.Fatalf("prepareComparisonRuntimes: notes %v, err %v", notes, err)
 	}
@@ -415,7 +415,7 @@ func TestCompareExtensionRuntimes_AHostedRunOutsideASourceWorkspaceComparesNothi
 	writeRuntimeFile(t, ws.Root, "putnami.lock.json", `{"version":5}`+"\n")
 	restore := runcredential.SetForTest("bearer")
 	defer restore()
-	got := CompareExtensionRuntimes(context.Background(), ws, []*extension.ExtensionDescription{ext}, []string{"/ext"}, base)
+	got := CompareExtensionRuntimes(context.Background(), ws, []*extensionmodel.ExtensionDescription{ext}, []string{"/ext"}, base)
 	if len(got) != 1 || got[0].Unchanged || got[0].Reason != runtimeReasonNotSourceWorkspace {
 		t.Fatalf("a hosted run outside a source workspace compared %+v, want /ext kept", got)
 	}
@@ -428,7 +428,7 @@ func TestCompareExtensionRuntimes_AHostedRunAnswersEqualDigestsUnchanged(t *test
 	ws, ext, base := runtimeComparisonRepo(t)
 	restore := runcredential.SetForTest("bearer")
 	defer restore()
-	got := CompareExtensionRuntimes(context.Background(), ws, []*extension.ExtensionDescription{ext}, []string{"/ext"}, base)
+	got := CompareExtensionRuntimes(context.Background(), ws, []*extensionmodel.ExtensionDescription{ext}, []string{"/ext"}, base)
 	if len(got) != 1 || !got[0].Unchanged {
 		t.Fatalf("equal digests compared %+v, want /ext unchanged", got)
 	}

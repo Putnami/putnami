@@ -4,10 +4,10 @@ import (
 	"slices"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // ProjectsPlanning keeps the projects a step of the command is planned for
@@ -17,24 +17,24 @@ import (
 func TestProjectsPlanning_KeepsTheProjectsThatPlanAStep(t *testing.T) {
 	t.Parallel()
 	spectest.Proves(t, "job/execution-context", "a-supervisor-launch-names-what-it-supervises", "the-cli-writes-the-supervisor-sets")
-	ext := &extension.ExtensionDescription{
+	ext := &extensionmodel.ExtensionDescription{
 		Name:     "@acme/dev",
 		Commands: map[string]string{"serve": "serve"},
-		Jobs: map[string]*extension.JobDefinition{
-			"serve": {Name: "serve", ExtensionName: "@acme/dev", Traits: extension.CommandTraits{RequiresRunnable: true}},
+		Jobs: map[string]*extensionmodel.JobDefinition{
+			"serve": {Name: "serve", ExtensionName: "@acme/dev", Traits: extensionmodel.CommandTraits{RequiresRunnable: true}},
 		},
 	}
-	project := func(id, kind string, tags []string, config *wsproto.ProjectConfig, extensions ...string) *workspace.Project {
-		return &workspace.Project{ID: id, Name: id[1:], Path: id[1:], Type: kind, Tags: tags, Config: config, Extensions: extensions}
+	project := func(id, kind string, tags []string, config *wsproto.ProjectConfig, extensions ...string) *workspacemodel.Project {
+		return &workspacemodel.Project{ID: id, Name: id[1:], Path: id[1:], Type: kind, Tags: tags, Config: config, Extensions: extensions}
 	}
 	app := project("/app", "application", []string{"e2e"}, nil, "@acme/dev")
 	lib := project("/lib", "library", nil, nil, "@acme/dev")
 	other := project("/other", "application", nil, nil)
 	disabled := project("/disabled", "application", nil,
 		&wsproto.ProjectConfig{Disable: &wsproto.ProjectDisableConfig{Jobs: []string{"serve"}}}, "@acme/dev")
-	ws := workspace.NewWorkspace(t.TempDir(), &wsproto.Config{}, []*workspace.Project{app, lib, other, disabled})
+	ws := workspacemodel.NewWorkspace(t.TempDir(), &wsproto.Config{}, []*workspacemodel.Project{app, lib, other, disabled})
 
-	got, err := ProjectsPlanning(ws, "serve", ws.Projects, []*extension.ExtensionDescription{ext}, nil, nil, nil)
+	got, err := ProjectsPlanning(ws, "serve", ws.Projects, []*extensionmodel.ExtensionDescription{ext}, nil, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +46,7 @@ func TestProjectsPlanning_KeepsTheProjectsThatPlanAStep(t *testing.T) {
 		t.Fatalf("projects planning serve = %q, want %q", ids, want)
 	}
 	// A workspace that disables the job plans none.
-	got, err = ProjectsPlanning(ws, "serve", ws.Projects, []*extension.ExtensionDescription{ext}, nil, []string{"@acme/dev:serve"}, nil)
+	got, err = ProjectsPlanning(ws, "serve", ws.Projects, []*extensionmodel.ExtensionDescription{ext}, nil, []string{"@acme/dev:serve"}, nil)
 	if err != nil || len(got) != 0 {
 		t.Fatalf("projects planning a disabled serve = %v, %v; want none", got, err)
 	}

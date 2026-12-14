@@ -6,10 +6,11 @@ import (
 	"slices"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/extension"
 )
 
 // activationIndexExtensions are three manifests in the shapes this repository
@@ -18,22 +19,22 @@ import (
 // file of the project and of its dependency closure, and a specification
 // extension with a per-project check activated by its manifest and a
 // workspace-once check, both reading the whole tree.
-func activationIndexExtensions() []*extension.ExtensionDescription {
-	goExt := &extension.ExtensionDescription{
+func activationIndexExtensions() []*extensionmodel.ExtensionDescription {
+	goExt := &extensionmodel.ExtensionDescription{
 		Name: "@fixture/go", RelPath: "go/extension",
 		Tasks: map[string]extproto.TaskDefinition{
 			"go-compile": {Inputs: map[string]extproto.TaskInputPort{
 				"sources": {From: extproto.TaskInputFromProject, Files: []string{"**/*.go"}},
 			}},
 		},
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"build": {
 				CommandName: "build", Name: "build", ExtensionName: "@fixture/go", ExtensionPath: "go/extension",
 				PipelineSteps: []extproto.PipelineStep{{ID: "compile", Task: "go-compile"}},
 			},
 		},
 	}
-	otherExt := &extension.ExtensionDescription{
+	otherExt := &extensionmodel.ExtensionDescription{
 		Name: "@fixture/dart", RelPath: "dart/extension",
 		Tasks: map[string]extproto.TaskDefinition{
 			"lint-docs": {Inputs: map[string]extproto.TaskInputPort{
@@ -44,7 +45,7 @@ func activationIndexExtensions() []*extension.ExtensionDescription {
 				"references":  {From: extproto.TaskInputFromClosure, Files: []string{"**/*"}},
 			}},
 		},
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"lint": {
 				CommandName: "lint", Name: "lint", ExtensionName: "@fixture/dart", ExtensionPath: "dart/extension",
 				PipelineSteps: []extproto.PipelineStep{{ID: "docs", Task: "lint-docs"}},
@@ -55,7 +56,7 @@ func activationIndexExtensions() []*extension.ExtensionDescription {
 			},
 		},
 	}
-	specExt := &extension.ExtensionDescription{
+	specExt := &extensionmodel.ExtensionDescription{
 		Name: "@fixture/sdd", RelPath: "sdd/extension",
 		Tasks: map[string]extproto.TaskDefinition{
 			"features-validate": {Inputs: map[string]extproto.TaskInputPort{
@@ -65,7 +66,7 @@ func activationIndexExtensions() []*extension.ExtensionDescription {
 				"repository": {From: extproto.TaskInputFromProject, Files: []string{"git:**"}},
 			}},
 		},
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"validate": {
 				CommandName: "validate", Name: "validate", ExtensionName: "@fixture/sdd", ExtensionPath: "sdd/extension",
 				ActivationFiles: []string{"putnami.features.json"},
@@ -78,13 +79,13 @@ func activationIndexExtensions() []*extension.ExtensionDescription {
 			},
 		},
 	}
-	return []*extension.ExtensionDescription{goExt, otherExt, specExt}
+	return []*extensionmodel.ExtensionDescription{goExt, otherExt, specExt}
 }
 
 // activationIndexWorkspace holds a Go library a project of the other stack
 // depends on, a Go library nothing depends on, the other stack's application,
 // and a Go library that declares features.
-func activationIndexWorkspace(t *testing.T) *Workspace {
+func activationIndexWorkspace(t *testing.T) *workspacemodel.Workspace {
 	t.Helper()
 	root := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(root, "libs/specs"), 0o755); err != nil {
@@ -93,7 +94,7 @@ func activationIndexWorkspace(t *testing.T) *Workspace {
 	if err := os.WriteFile(filepath.Join(root, "libs/specs/putnami.features.json"), []byte("{}\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	projects := []*Project{
+	projects := []*workspacemodel.Project{
 		{ID: "/go/extension", Name: "@fixture/go", Path: "go/extension"},
 		{ID: "/dart/extension", Name: "@fixture/dart", Path: "dart/extension"},
 		{ID: "/sdd/extension", Name: "@fixture/sdd", Path: "sdd/extension"},
@@ -102,8 +103,8 @@ func activationIndexWorkspace(t *testing.T) *Workspace {
 		{ID: "/libs/specs", Name: "specs", Path: "libs/specs", Extensions: []string{"/go/extension", "@fixture/sdd"}},
 		{ID: "/apps/web", Name: "web", Path: "apps/web", Extensions: []string{"/dart/extension"}, Dependencies: []string{"/libs/http"}},
 	}
-	ws := NewWorkspace(root, nil, projects)
-	ws.Graph = BuildGraph(projects)
+	ws := workspacemodel.NewWorkspace(root, nil, projects)
+	ws.Graph = workspacemodel.BuildGraph(projects)
 	return ws
 }
 
@@ -153,20 +154,20 @@ func TestTraceChangeImpact_AFileOfAnotherStackSelectsNoProject(t *testing.T) {
 		"a-file-claims-only-the-tasks-its-project-may-plan")
 	ws := activationIndexWorkspace(t)
 	idx := NewTaskIndex(ws, activationIndexExtensions(), nil)
-	opts := ChangeImpactOptions{Tasks: idx}
-	if got := traceChangeImpact(ws, []string{"libs/core/scratch.txt"}, opts); len(got.Projects) != 0 {
+	opts := workspacemodel.ChangeImpactOptions{Tasks: idx}
+	if got := workspacemodel.TraceChangeImpact(ws, []string{"libs/core/scratch.txt"}, opts); len(got.Projects) != 0 {
 		t.Errorf("a text file in a Go library selects %v, want nothing", impactProjectIDs(got.Projects))
 	}
-	if got := traceChangeImpact(ws, []string{"libs/core/core.go"}, opts); !slices.Equal(impactProjectIDs(got.Projects), []string{"/libs/core"}) {
+	if got := workspacemodel.TraceChangeImpact(ws, []string{"libs/core/core.go"}, opts); !slices.Equal(impactProjectIDs(got.Projects), []string{"/libs/core"}) {
 		t.Errorf("a Go source selects %v, want /libs/core", impactProjectIDs(got.Projects))
 	}
-	got := traceChangeImpact(ws, []string{"libs/http/scratch.txt"}, opts)
+	got := workspacemodel.TraceChangeImpact(ws, []string{"libs/http/scratch.txt"}, opts)
 	if scope := got.Trace.ScopeOf("/apps/web"); !slices.Contains(scope, "package~docker") || slices.Contains(scope, "lint~docs") {
 		t.Errorf("the dependent's scope is %v, want its packaging and not its docs check", scope)
 	}
 }
 
-func impactProjectIDs(projects []*Project) []string {
+func impactProjectIDs(projects []*workspacemodel.Project) []string {
 	ids := make([]string, 0, len(projects))
 	for _, p := range projects {
 		ids = append(ids, p.ID)
@@ -182,7 +183,7 @@ func impactProjectIDs(projects []*Project) []string {
 func TestTaskIndex_AnUpstreamStepIsReadWhereADependentMayRunIt(t *testing.T) {
 	spectest.Proves(t, "cli/workspace-discovery-selection", "impacted-closure",
 		"a-file-claims-only-the-tasks-its-project-may-plan")
-	javaExt := &extension.ExtensionDescription{
+	javaExt := &extensionmodel.ExtensionDescription{
 		Name: "@fixture/java", RelPath: "java/extension",
 		Tasks: map[string]extproto.TaskDefinition{
 			"java-build": {Inputs: map[string]extproto.TaskInputPort{
@@ -190,22 +191,22 @@ func TestTaskIndex_AnUpstreamStepIsReadWhereADependentMayRunIt(t *testing.T) {
 				"poms":    {From: extproto.TaskInputFromWorkspace, Files: []string{"*/*/pom.xml"}},
 			}},
 		},
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"build": {
 				CommandName: "build", Name: "build", ExtensionName: "@fixture/java", ExtensionPath: "java/extension",
 				PipelineSteps: []extproto.PipelineStep{{ID: "build", Task: "java-build", DependsOn: []string{"^build"}}},
 			},
 		},
 	}
-	projects := []*Project{
+	projects := []*workspacemodel.Project{
 		{ID: "/java/extension", Name: "@fixture/java", Path: "java/extension"},
 		{ID: "/libs/shared", Name: "shared", Path: "libs/shared"},
 		{ID: "/libs/alone", Name: "alone", Path: "libs/alone"},
 		{ID: "/apps/svc", Name: "svc", Path: "apps/svc", Extensions: []string{"/java/extension"}, Dependencies: []string{"/libs/shared"}},
 	}
-	ws := NewWorkspace(t.TempDir(), nil, projects)
-	ws.Graph = BuildGraph(projects)
-	idx := NewTaskIndex(ws, []*extension.ExtensionDescription{javaExt}, nil)
+	ws := workspacemodel.NewWorkspace(t.TempDir(), nil, projects)
+	ws.Graph = workspacemodel.BuildGraph(projects)
+	idx := NewTaskIndex(ws, []*extensionmodel.ExtensionDescription{javaExt}, nil)
 	for _, tc := range []struct {
 		project, path string
 		want          []string
@@ -230,7 +231,7 @@ func TestTaskIndex_AnUpstreamStepIsReadWhereADependentMayRunIt(t *testing.T) {
 func TestTaskIndex_APortOnlyADependentReadsClaimsNoStepOfTheProject(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", "selection-before-plan",
 		"a-port-only-a-dependent-reads-claims-no-step-of-the-project")
-	goExt := &extension.ExtensionDescription{
+	goExt := &extensionmodel.ExtensionDescription{
 		Name: "@fixture/go", RelPath: "go/extension",
 		Tasks: map[string]extproto.TaskDefinition{
 			"go-compile": {Inputs: map[string]extproto.TaskInputPort{
@@ -240,7 +241,7 @@ func TestTaskIndex_APortOnlyADependentReadsClaimsNoStepOfTheProject(t *testing.T
 				"sources": {From: extproto.TaskInputFromProject, Files: []string{"**/*.go"}},
 			}},
 		},
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"build": {
 				CommandName: "build", Name: "build", ExtensionName: "@fixture/go", ExtensionPath: "go/extension",
 				PipelineSteps: []extproto.PipelineStep{{ID: "compile", Task: "go-compile", DependsOn: []string{"^compile"}}},
@@ -251,7 +252,7 @@ func TestTaskIndex_APortOnlyADependentReadsClaimsNoStepOfTheProject(t *testing.T
 			},
 		},
 	}
-	tsExt := &extension.ExtensionDescription{
+	tsExt := &extensionmodel.ExtensionDescription{
 		Name: "@fixture/typescript", RelPath: "typescript/extension",
 		Tasks: map[string]extproto.TaskDefinition{
 			"build-tsc": {Inputs: map[string]extproto.TaskInputPort{
@@ -261,7 +262,7 @@ func TestTaskIndex_APortOnlyADependentReadsClaimsNoStepOfTheProject(t *testing.T
 				"sources": {From: extproto.TaskInputFromProject, Files: []string{"src/**/*.ts"}},
 			}},
 		},
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"build": {
 				CommandName: "build", Name: "build", ExtensionName: "@fixture/typescript", ExtensionPath: "typescript/extension",
 				PipelineSteps: []extproto.PipelineStep{
@@ -271,16 +272,16 @@ func TestTaskIndex_APortOnlyADependentReadsClaimsNoStepOfTheProject(t *testing.T
 			},
 		},
 	}
-	projects := []*Project{
+	projects := []*workspacemodel.Project{
 		{ID: "/go/extension", Name: "@fixture/go", Path: "go/extension"},
 		{ID: "/typescript/extension", Name: "@fixture/typescript", Path: "typescript/extension"},
 		{ID: "/libs/features", Name: "features", Path: "libs/features", Extensions: []string{"/go/extension"}},
 		{ID: "/libs/api", Name: "api", Path: "libs/api", Extensions: []string{"/go/extension"}, Dependencies: []string{"/libs/features"}},
 		{ID: "/apps/web", Name: "web", Path: "apps/web", Extensions: []string{"/typescript/extension"}, Dependencies: []string{"/libs/features"}},
 	}
-	ws := NewWorkspace(t.TempDir(), nil, projects)
-	ws.Graph = BuildGraph(projects)
-	idx := NewTaskIndex(ws, []*extension.ExtensionDescription{goExt, tsExt}, nil)
+	ws := workspacemodel.NewWorkspace(t.TempDir(), nil, projects)
+	ws.Graph = workspacemodel.BuildGraph(projects)
+	idx := NewTaskIndex(ws, []*extensionmodel.ExtensionDescription{goExt, tsExt}, nil)
 	for _, tc := range []struct {
 		path string
 		want []string
@@ -292,7 +293,7 @@ func TestTaskIndex_APortOnlyADependentReadsClaimsNoStepOfTheProject(t *testing.T
 			t.Errorf("%s is read by %v, want %v", tc.path, got, tc.want)
 		}
 	}
-	got := traceChangeImpact(ws, []string{"libs/features/fixtures/tasks.golden.json"}, ChangeImpactOptions{Tasks: idx})
+	got := workspacemodel.TraceChangeImpact(ws, []string{"libs/features/fixtures/tasks.golden.json"}, workspacemodel.ChangeImpactOptions{Tasks: idx})
 	if ids := impactProjectIDs(got.Projects); slices.Contains(ids, "/libs/api") {
 		t.Errorf("a fixture of a Go library selects %v, want no Go dependent", ids)
 	}
@@ -311,7 +312,7 @@ func TestTaskIndex_APortOnlyADependentReadsClaimsNoStepOfTheProject(t *testing.T
 func TestTraceChangeImpact_AClosureScopeClaimsItsTaskOnlyWhereItsPortMayBePlanned(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", "selection-before-plan",
 		"a-closure-scope-claims-its-task-only-where-its-port-may-be-planned")
-	goExt := &extension.ExtensionDescription{
+	goExt := &extensionmodel.ExtensionDescription{
 		Name: "@fixture/go", RelPath: "go/extension",
 		Tasks: map[string]extproto.TaskDefinition{
 			"go-compile": {Inputs: map[string]extproto.TaskInputPort{
@@ -321,7 +322,7 @@ func TestTraceChangeImpact_AClosureScopeClaimsItsTaskOnlyWhereItsPortMayBePlanne
 				"binary": {From: extproto.TaskInputFromProject, Files: []string{"Dockerfile"}},
 			}},
 		},
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"build": {
 				CommandName: "build", Name: "build", ExtensionName: "@fixture/go", ExtensionPath: "go/extension",
 				PipelineSteps: []extproto.PipelineStep{{ID: "compile", Task: "go-compile", DependsOn: []string{"^compile"}}},
@@ -332,7 +333,7 @@ func TestTraceChangeImpact_AClosureScopeClaimsItsTaskOnlyWhereItsPortMayBePlanne
 			},
 		},
 	}
-	pyExt := &extension.ExtensionDescription{
+	pyExt := &extensionmodel.ExtensionDescription{
 		Name: "@fixture/python", RelPath: "python/extension",
 		Tasks: map[string]extproto.TaskDefinition{
 			"py-docker": {Inputs: map[string]extproto.TaskInputPort{
@@ -341,7 +342,7 @@ func TestTraceChangeImpact_AClosureScopeClaimsItsTaskOnlyWhereItsPortMayBePlanne
 			}},
 			"py-publish": {},
 		},
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"package": {
 				CommandName: "package", Name: "package", ExtensionName: "@fixture/python", ExtensionPath: "python/extension",
 				PipelineSteps: []extproto.PipelineStep{
@@ -351,16 +352,16 @@ func TestTraceChangeImpact_AClosureScopeClaimsItsTaskOnlyWhereItsPortMayBePlanne
 			},
 		},
 	}
-	projects := []*Project{
+	projects := []*workspacemodel.Project{
 		{ID: "/go/extension", Name: "@fixture/go", Path: "go/extension", Dependencies: []string{"/libs/features"}},
 		{ID: "/python/extension", Name: "@fixture/python", Path: "python/extension"},
 		{ID: "/libs/features", Name: "features", Path: "libs/features", Extensions: []string{"/go/extension"}},
 		{ID: "/libs/api", Name: "api", Path: "libs/api", Extensions: []string{"/go/extension"}},
 		{ID: "/apps/py", Name: "py", Path: "apps/py", Extensions: []string{"/python/extension"}, Dependencies: []string{"/go/extension"}},
 	}
-	ws := NewWorkspace(t.TempDir(), nil, projects)
-	ws.Graph = BuildGraph(projects)
-	idx := NewTaskIndex(ws, []*extension.ExtensionDescription{goExt, pyExt}, nil)
+	ws := workspacemodel.NewWorkspace(t.TempDir(), nil, projects)
+	ws.Graph = workspacemodel.BuildGraph(projects)
+	idx := NewTaskIndex(ws, []*extensionmodel.ExtensionDescription{goExt, pyExt}, nil)
 	ti := idx.(*taskIndex)
 	moved := []string{closureScopePrefix + "package~docker"}
 	if got, want := ti.TasksReachedIn("/go/extension", moved), moved; !slices.Equal(got, want) {
@@ -390,7 +391,7 @@ func TestTraceChangeImpact_AClosureScopeClaimsItsTaskOnlyWhereItsPortMayBePlanne
 		}
 	}
 
-	got := traceChangeImpact(ws, []string{"libs/features/fixtures/tasks.golden.json"}, ChangeImpactOptions{Tasks: idx})
+	got := workspacemodel.TraceChangeImpact(ws, []string{"libs/features/fixtures/tasks.golden.json"}, workspacemodel.ChangeImpactOptions{Tasks: idx})
 	if ids := impactProjectIDs(got.Projects); slices.Contains(ids, "/libs/api") {
 		t.Errorf("a fixture the Go extension only relays selects %v, want no consumer of the extension", ids)
 	}
@@ -403,14 +404,14 @@ func TestTraceChangeImpact_AClosureScopeClaimsItsTaskOnlyWhereItsPortMayBePlanne
 // declarations are workspace-once attribute nothing: the index is nil and the
 // selection keeps the project-level mapping instead of selecting nothing.
 func TestNewTaskIndex_OnlyWorkspaceOnceDeclarationsIsANilInterface(t *testing.T) {
-	ext := &extension.ExtensionDescription{
+	ext := &extensionmodel.ExtensionDescription{
 		Name: "@fixture/sdd", RelPath: "sdd/extension",
 		Tasks: map[string]extproto.TaskDefinition{
 			"decisions-validate": {Inputs: map[string]extproto.TaskInputPort{
 				"repository": {From: extproto.TaskInputFromProject, Files: []string{"git:**"}},
 			}},
 		},
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"validate-workspace": {
 				CommandName: "validate-workspace", Name: "validate-workspace", ExtensionName: "@fixture/sdd",
 				ExtensionPath: "sdd/extension", Activation: workspaceOnceActivation,
@@ -418,7 +419,7 @@ func TestNewTaskIndex_OnlyWorkspaceOnceDeclarationsIsANilInterface(t *testing.T)
 			},
 		},
 	}
-	if idx := NewTaskIndex(activationIndexWorkspace(t), []*extension.ExtensionDescription{ext}, nil); idx != nil {
+	if idx := NewTaskIndex(activationIndexWorkspace(t), []*extensionmodel.ExtensionDescription{ext}, nil); idx != nil {
 		t.Fatalf("NewTaskIndex = %T, want a nil interface", idx)
 	}
 }
@@ -428,30 +429,30 @@ func TestNewTaskIndex_OnlyWorkspaceOnceDeclarationsIsANilInterface(t *testing.T)
 // reaches the dependent command only where a command that declares the
 // dependency may be planned.
 func TestTraceChangeImpact_AClosureDependencyCarriesThePrerequisiteToTheDependentCommand(t *testing.T) {
-	lintExt := &extension.ExtensionDescription{
+	lintExt := &extensionmodel.ExtensionDescription{
 		Name: "@fixture/lint", RelPath: "lint/extension",
 		Tasks: map[string]extproto.TaskDefinition{
 			"lint-exec": {Inputs: map[string]extproto.TaskInputPort{
 				"sources": {From: extproto.TaskInputFromProject, Files: []string{"**/*.go"}},
 			}},
 		},
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"lint": {
 				CommandName: "lint", CommandDependsOn: []string{"^client-generate"},
 				PipelineSteps: []extproto.PipelineStep{{ID: "lint", Task: "lint-exec"}},
 			},
 		},
 	}
-	clientgenExt := &extension.ExtensionDescription{
+	clientgenExt := &extensionmodel.ExtensionDescription{
 		Name: "@fixture/clientgen", RelPath: "clientgen/extension",
 		Tasks: map[string]extproto.TaskDefinition{"client-go": {Inputs: map[string]extproto.TaskInputPort{
 			"contract": {From: extproto.TaskInputFromProject, Files: []string{"clientgen.json"}},
 		}}},
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"client-generate": {CommandName: "client-generate", PipelineSteps: []extproto.PipelineStep{{ID: "go", Task: "client-go"}}},
 		},
 	}
-	projects := []*Project{
+	projects := []*workspacemodel.Project{
 		{ID: "/lint/extension", Name: "@fixture/lint", Path: "lint/extension"},
 		{ID: "/clientgen/extension", Name: "@fixture/clientgen", Path: "clientgen/extension"},
 		{ID: "/libs/api", Name: "api", Path: "libs/api", Extensions: []string{"/clientgen/extension"}},
@@ -459,9 +460,9 @@ func TestTraceChangeImpact_AClosureDependencyCarriesThePrerequisiteToTheDependen
 		{ID: "/apps/web", Name: "web", Path: "apps/web", Extensions: []string{"/lint/extension"}, Dependencies: []string{"/libs/mid"}},
 		{ID: "/apps/bare", Name: "bare", Path: "apps/bare", Dependencies: []string{"/libs/api"}},
 	}
-	ws := NewWorkspace(t.TempDir(), nil, projects)
-	ws.Graph = BuildGraph(projects)
-	idx := NewTaskIndex(ws, []*extension.ExtensionDescription{lintExt, clientgenExt}, nil)
+	ws := workspacemodel.NewWorkspace(t.TempDir(), nil, projects)
+	ws.Graph = workspacemodel.BuildGraph(projects)
+	idx := NewTaskIndex(ws, []*extensionmodel.ExtensionDescription{lintExt, clientgenExt}, nil)
 	if idx == nil {
 		t.Fatal("NewTaskIndex returned nil")
 	}
@@ -476,7 +477,7 @@ func TestTraceChangeImpact_AClosureDependencyCarriesThePrerequisiteToTheDependen
 	if got := ti.TasksReachedIn("/apps/web", nil); !slices.Contains(got, "lint~lint") || !slices.Contains(got, "client-generate~go") {
 		t.Errorf("a dependent of a whole project carries %v, want lint~lint and client-generate~go", got)
 	}
-	got := traceChangeImpact(ws, []string{"libs/api/clientgen.json"}, ChangeImpactOptions{Tasks: idx})
+	got := workspacemodel.TraceChangeImpact(ws, []string{"libs/api/clientgen.json"}, workspacemodel.ChangeImpactOptions{Tasks: idx})
 	if scope := got.Trace.ScopeOf("/apps/web"); !slices.Contains(scope, "lint~lint") {
 		t.Errorf("the dependent two edges up runs %v, want lint~lint", scope)
 	}
@@ -487,35 +488,35 @@ func TestTraceChangeImpact_AClosureDependencyCarriesThePrerequisiteToTheDependen
 // runs in a dependency carries a change to the test that waits for it, and not
 // to the test of a project whose file names no such entry.
 func TestTaskIndex_AProjectCommandDependencyReachesTheDependentCommand(t *testing.T) {
-	toolExt := &extension.ExtensionDescription{
+	toolExt := &extensionmodel.ExtensionDescription{
 		Name: "@fixture/tool", RelPath: "tool/extension",
 		Tasks: map[string]extproto.TaskDefinition{"build-exec": {Inputs: map[string]extproto.TaskInputPort{
 			"sources": {From: extproto.TaskInputFromProject, Files: []string{"src/**"}},
 		}}},
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"build": {CommandName: "build", PipelineSteps: []extproto.PipelineStep{{ID: "build", Task: "build-exec"}}},
 		},
 	}
-	tsExt := &extension.ExtensionDescription{
+	tsExt := &extensionmodel.ExtensionDescription{
 		Name: "@fixture/ts", RelPath: "ts/extension",
 		Tasks: map[string]extproto.TaskDefinition{"test-exec": {Inputs: map[string]extproto.TaskInputPort{
 			"sources": {From: extproto.TaskInputFromProject, Files: []string{"test/**"}},
 		}}},
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"test": {CommandName: "test", PipelineSteps: []extproto.PipelineStep{{ID: "test", Task: "test-exec"}}},
 		},
 	}
 	index := func(config *wsproto.ProjectConfig) *taskIndex {
-		projects := []*Project{
+		projects := []*workspacemodel.Project{
 			{ID: "/tool/extension", Name: "@fixture/tool", Path: "tool/extension"},
 			{ID: "/ts/extension", Name: "@fixture/ts", Path: "ts/extension"},
 			{ID: "/libs/types", Name: "types", Path: "libs/types", Extensions: []string{"/tool/extension"}},
 			{ID: "/apps/report", Name: "report", Path: "apps/report", Extensions: []string{"/ts/extension"}, Dependencies: []string{"/libs/types"}, Config: config},
 			{ID: "/apps/other", Name: "other", Path: "apps/other", Extensions: []string{"/ts/extension"}, Dependencies: []string{"/libs/types"}},
 		}
-		ws := NewWorkspace(t.TempDir(), nil, projects)
-		ws.Graph = BuildGraph(projects)
-		idx := NewTaskIndex(ws, []*extension.ExtensionDescription{toolExt, tsExt}, nil)
+		ws := workspacemodel.NewWorkspace(t.TempDir(), nil, projects)
+		ws.Graph = workspacemodel.BuildGraph(projects)
+		idx := NewTaskIndex(ws, []*extensionmodel.ExtensionDescription{toolExt, tsExt}, nil)
 		if idx == nil {
 			t.Fatal("NewTaskIndex returned nil")
 		}
@@ -542,39 +543,39 @@ func TestTaskIndex_AProjectCommandDependencyReachesTheDependentCommand(t *testin
 // the tool runs two edges below reaches the test that waits for it, through a
 // project whose file names no entry.
 func TestTraceChangeImpact_AProjectCommandDependencyReachesTwoEdgesUp(t *testing.T) {
-	toolExt := &extension.ExtensionDescription{
+	toolExt := &extensionmodel.ExtensionDescription{
 		Name: "@fixture/tool", RelPath: "tool/extension",
 		Tasks: map[string]extproto.TaskDefinition{"build-exec": {Inputs: map[string]extproto.TaskInputPort{
 			"sources": {From: extproto.TaskInputFromProject, Files: []string{"src/**"}},
 		}}},
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"build": {CommandName: "build", PipelineSteps: []extproto.PipelineStep{{ID: "build", Task: "build-exec"}}},
 		},
 	}
-	tsExt := &extension.ExtensionDescription{
+	tsExt := &extensionmodel.ExtensionDescription{
 		Name: "@fixture/ts", RelPath: "ts/extension",
 		Tasks: map[string]extproto.TaskDefinition{"test-exec": {Inputs: map[string]extproto.TaskInputPort{
 			"sources": {From: extproto.TaskInputFromProject, Files: []string{"test/**"}},
 		}}},
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"test": {CommandName: "test", PipelineSteps: []extproto.PipelineStep{{ID: "test", Task: "test-exec"}}},
 		},
 	}
 	waits := &wsproto.ProjectConfig{Commands: map[string]wsproto.ProjectCommand{"test": {DependsOn: []string{"^build"}}}}
-	projects := []*Project{
+	projects := []*workspacemodel.Project{
 		{ID: "/tool/extension", Name: "@fixture/tool", Path: "tool/extension"},
 		{ID: "/ts/extension", Name: "@fixture/ts", Path: "ts/extension"},
 		{ID: "/libs/types", Name: "types", Path: "libs/types", Extensions: []string{"/tool/extension"}},
 		{ID: "/libs/mid", Name: "mid", Path: "libs/mid", Extensions: []string{"/ts/extension"}, Dependencies: []string{"/libs/types"}},
 		{ID: "/apps/top", Name: "top", Path: "apps/top", Extensions: []string{"/ts/extension"}, Dependencies: []string{"/libs/mid"}, Config: waits},
 	}
-	ws := NewWorkspace(t.TempDir(), nil, projects)
-	ws.Graph = BuildGraph(projects)
-	idx := NewTaskIndex(ws, []*extension.ExtensionDescription{toolExt, tsExt}, nil)
+	ws := workspacemodel.NewWorkspace(t.TempDir(), nil, projects)
+	ws.Graph = workspacemodel.BuildGraph(projects)
+	idx := NewTaskIndex(ws, []*extensionmodel.ExtensionDescription{toolExt, tsExt}, nil)
 	if idx == nil {
 		t.Fatal("NewTaskIndex returned nil")
 	}
-	got := traceChangeImpact(ws, []string{"libs/types/src/common.ts"}, ChangeImpactOptions{Tasks: idx})
+	got := workspacemodel.TraceChangeImpact(ws, []string{"libs/types/src/common.ts"}, workspacemodel.ChangeImpactOptions{Tasks: idx})
 	if scope := got.Trace.ScopeOf("/apps/top"); !slices.Contains(scope, "test~test") {
 		t.Errorf("the test two edges up runs %v, want test~test", scope)
 	}

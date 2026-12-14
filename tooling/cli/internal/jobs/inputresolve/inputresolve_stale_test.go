@@ -6,8 +6,8 @@ import (
 	"slices"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/store"
 )
 
@@ -59,7 +59,7 @@ func TestAnAnswerThatListsAVanishedFileIsAskedAgain(t *testing.T) {
 				}
 			}
 		}}
-		resolver := newResolver(root, []*extension.ExtensionDescription{selectorsExtension()}, func(string) provider { return p })
+		resolver := newResolver(root, []*extensionmodel.ExtensionDescription{selectorsExtension()}, func(string) provider { return p })
 		if primed {
 			resolver.PrimeInputs([]store.InputQuery{query(app)})
 		}
@@ -84,7 +84,7 @@ func TestAnAnswerThatListsAVanishedFileIsAskedAgain(t *testing.T) {
 func TestAnAnswerThatListsAMissingFileIsKeptAfterBoundedAsks(t *testing.T) {
 	root, app := selectorWorkspace(t)
 	p := &missingProvider{}
-	resolver := newResolver(root, []*extension.ExtensionDescription{selectorsExtension()}, func(string) provider { return p })
+	resolver := newResolver(root, []*extensionmodel.ExtensionDescription{selectorsExtension()}, func(string) provider { return p })
 	for range 2 {
 		got, err := resolver.ResolveInput(query(app))
 		if err != nil || !slices.Equal(got.Files, []string{"missing.txt"}) {
@@ -134,7 +134,7 @@ func TestABasisPathGoneAtItsDigestIsAskedAgain(t *testing.T) {
 			}
 		}
 	}
-	resolver := newResolver(root, []*extension.ExtensionDescription{selectorsExtension()}, func(string) provider { return p })
+	resolver := newResolver(root, []*extensionmodel.ExtensionDescription{selectorsExtension()}, func(string) provider { return p })
 	got, err := resolver.ResolveInput(query(app))
 	if err != nil {
 		t.Fatalf("a basis path gone at its digest failed the input: %v", err)

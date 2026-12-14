@@ -10,13 +10,14 @@ import (
 
 	"go.putnami.dev/protocol/features/spectest"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/sdk/extension/gitread"
 	"go.putnami.dev/sdk/extension/gittest"
 	"go.putnami.dev/tooling/cli/internal/git"
 )
 
-func impactNameSet(ps []*Project) map[string]bool {
+func impactNameSet(ps []*workspacemodel.Project) map[string]bool {
 	m := make(map[string]bool, len(ps))
 	for _, p := range ps {
 		m[p.Name] = true
@@ -64,12 +65,12 @@ func TestImpactedProjects_DirectAndTransitive(t *testing.T) {
 	tmp := t.TempDir()
 	gitInitWithBaseline(t, tmp)
 
-	projects := []*Project{
+	projects := []*workspacemodel.Project{
 		{ID: "/packages/app", Name: "app", Path: "packages/app", Dependencies: []string{"lib"}},
 		{ID: "/packages/lib", Name: "lib", Path: "packages/lib"},
 		{ID: "/packages/utils", Name: "utils", Path: "packages/utils"},
 	}
-	ws := &Workspace{Root: tmp, Projects: projects, Graph: BuildGraph(projects)}
+	ws := &workspacemodel.Workspace{Root: tmp, Projects: projects, Graph: workspacemodel.BuildGraph(projects)}
 
 	// Change a file in lib (untracked). app depends on lib, so both are impacted.
 	libFile := filepath.Join(tmp, "packages", "lib", "lib.go")
@@ -101,12 +102,12 @@ func TestImpactedSelection_TraceExplainsEverySelectedProject(t *testing.T) {
 	tmp := t.TempDir()
 	gitInitWithBaseline(t, tmp)
 
-	projects := []*Project{
+	projects := []*workspacemodel.Project{
 		{ID: "/packages/app", Name: "app", Path: "packages/app", Dependencies: []string{"lib"}},
 		{ID: "/packages/lib", Name: "lib", Path: "packages/lib"},
 		{ID: "/packages/utils", Name: "utils", Path: "packages/utils"},
 	}
-	ws := &Workspace{Root: tmp, Projects: projects, Graph: BuildGraph(projects)}
+	ws := &workspacemodel.Workspace{Root: tmp, Projects: projects, Graph: workspacemodel.BuildGraph(projects)}
 	libFile := filepath.Join(tmp, "packages", "lib", "lib.go")
 	if err := os.MkdirAll(filepath.Dir(libFile), 0o755); err != nil {
 		t.Fatal(err)
@@ -129,11 +130,11 @@ func TestImpactedSelection_TraceExplainsEverySelectedProject(t *testing.T) {
 			t.Errorf("%s: seeded=%v propagated=%v, want exactly one explanation", p.ID, seeded, propagated)
 		}
 	}
-	wantSeeds := []ImpactSeed{{File: "packages/lib/lib.go", Kind: ImpactSeedPathOwner, Via: "packages/lib"}}
+	wantSeeds := []workspacemodel.ImpactSeed{{File: "packages/lib/lib.go", Kind: workspacemodel.ImpactSeedPathOwner, Via: "packages/lib"}}
 	if got := selection.Trace.Seeds["/packages/lib"]; !slices.Equal(got, wantSeeds) {
 		t.Errorf("seeds of lib = %+v, want %+v", got, wantSeeds)
 	}
-	if got, want := selection.Trace.Edges["/packages/app"], (ImpactEdge{From: "/packages/lib", Kind: ImpactEdgeDependency}); got != want {
+	if got, want := selection.Trace.Edges["/packages/app"], (workspacemodel.ImpactEdge{From: "/packages/lib", Kind: workspacemodel.ImpactEdgeDependency}); got != want {
 		t.Errorf("edge into app = %+v, want %+v", got, want)
 	}
 	if explanation := selection.TraceExplanation(); len(explanation) != 3 || explanation[0] != "  --impacted: 1 changed file(s) reached 1 project(s) directly; propagation added 1 (dependency 1)" {
@@ -152,11 +153,11 @@ func TestImpactedSelection_TraceRecordStatesTheDiffAndEveryReason(t *testing.T) 
 	gitInitWithBaseline(t, tmp)
 	runGitForImpact(t, tmp, "checkout", "-b", "feature")
 
-	projects := []*Project{
+	projects := []*workspacemodel.Project{
 		{ID: "/packages/app", Name: "app", Path: "packages/app", Dependencies: []string{"lib"}},
 		{ID: "/packages/lib", Name: "lib", Path: "packages/lib"},
 	}
-	ws := &Workspace{Root: tmp, Projects: projects, Graph: BuildGraph(projects)}
+	ws := &workspacemodel.Workspace{Root: tmp, Projects: projects, Graph: workspacemodel.BuildGraph(projects)}
 	write := func(rel string) {
 		t.Helper()
 		path := filepath.Join(tmp, rel)
@@ -232,11 +233,11 @@ func TestImpactedProjects_RenameAcrossProjectsIncludesBothOwners(t *testing.T) {
 	// the destination path for a pure rename.
 	runGitForImpact(t, tmp, "config", "diff.renames", "true")
 
-	projects := []*Project{
+	projects := []*workspacemodel.Project{
 		{ID: "/apps/from", Name: "from", Path: "apps/from"},
 		{ID: "/packages/to", Name: "to", Path: "packages/to"},
 	}
-	ws := &Workspace{Root: tmp, Projects: projects, Graph: BuildGraph(projects)}
+	ws := &workspacemodel.Workspace{Root: tmp, Projects: projects, Graph: workspacemodel.BuildGraph(projects)}
 
 	got, err := ImpactedProjects(ws, "main")
 	if err != nil {
@@ -265,7 +266,7 @@ func TestResolveImpactedBaselineDetailed_EpicBranchesFromConfig(t *testing.T) {
 	runGitForImpact(t, tmp, "update-ref", "refs/remotes/origin/epic/store", "HEAD")
 	runGitForImpact(t, tmp, "checkout", "-b", "feat")
 
-	ws := &Workspace{Root: tmp, Config: &wsproto.Config{EpicBranches: []string{"epic/*"}}}
+	ws := &workspacemodel.Workspace{Root: tmp, Config: &wsproto.Config{EpicBranches: []string{"epic/*"}}}
 	resolved, err := ResolveImpactedBaselineDetailed(ws, "")
 	if err != nil {
 		t.Fatalf("ResolveImpactedBaselineDetailed: %v", err)
@@ -283,12 +284,12 @@ func TestImpactedProjects_UsesWorkspaceConfiguredBaseline(t *testing.T) {
 	tmp := t.TempDir()
 	gitInitWithBaseline(t, tmp)
 
-	projects := []*Project{{ID: "/packages/lib", Name: "lib", Path: "packages/lib"}}
-	ws := &Workspace{
+	projects := []*workspacemodel.Project{{ID: "/packages/lib", Name: "lib", Path: "packages/lib"}}
+	ws := &workspacemodel.Workspace{
 		Root:     tmp,
 		Config:   &wsproto.Config{Baseline: "main"},
 		Projects: projects,
-		Graph:    BuildGraph(projects),
+		Graph:    workspacemodel.BuildGraph(projects),
 	}
 
 	libFile := filepath.Join(tmp, "packages", "lib", "lib.go")
@@ -319,8 +320,8 @@ func TestImpactedProjects_ResolvesOriginHeadWithoutLocalMain(t *testing.T) {
 	runGitForImpact(t, tmp, "checkout", "-b", "feature")
 	runGitForImpact(t, tmp, "branch", "-D", "main")
 
-	projects := []*Project{{ID: "/packages/lib", Name: "lib", Path: "packages/lib"}}
-	ws := &Workspace{Root: tmp, Projects: projects, Graph: BuildGraph(projects)}
+	projects := []*workspacemodel.Project{{ID: "/packages/lib", Name: "lib", Path: "packages/lib"}}
+	ws := &workspacemodel.Workspace{Root: tmp, Projects: projects, Graph: workspacemodel.BuildGraph(projects)}
 
 	libFile := filepath.Join(tmp, "packages", "lib", "lib.go")
 	if err := os.MkdirAll(filepath.Dir(libFile), 0o755); err != nil {
@@ -375,17 +376,17 @@ func TestImpactedProjects_SingleBranchCloneOfMasterUsesOriginMaster(t *testing.T
 	runGitForImpact(t, clone, "add", "-A")
 	runGitForImpact(t, clone, "commit", "-m", "lib")
 
-	projects := []*Project{
+	projects := []*workspacemodel.Project{
 		{ID: "/packages/lib", Name: "lib", Path: "packages/lib"},
 		{ID: "/packages/other", Name: "other", Path: "packages/other"},
 	}
-	ws := &Workspace{Root: clone, Config: &wsproto.Config{}, Projects: projects, Graph: BuildGraph(projects)}
+	ws := &workspacemodel.Workspace{Root: clone, Config: &wsproto.Config{}, Projects: projects, Graph: workspacemodel.BuildGraph(projects)}
 
 	auto, err := ResolveAutoSelection(ws, []string{"validate"}, nil)
 	if err != nil {
 		t.Fatalf("ResolveAutoSelection: %v", err)
 	}
-	if auto.Mode != AutoSelectionImpacted || auto.Baseline != "origin/master" || auto.Reason != AutoSelectionReasonTrunk {
+	if auto.Mode != workspacemodel.AutoSelectionImpacted || auto.Baseline != "origin/master" || auto.Reason != workspacemodel.AutoSelectionReasonTrunk {
 		t.Errorf("auto selection = %+v, want impacted against origin/master (trunk)", auto)
 	}
 
@@ -411,13 +412,13 @@ func TestImpactedProjects_AssetPathTriggersConsumer(t *testing.T) {
 	tmp := t.TempDir()
 	gitInitWithBaseline(t, tmp)
 
-	projects := []*Project{
+	projects := []*workspacemodel.Project{
 		{ID: "/web", Name: "web", Path: "web", Config: &wsproto.ProjectConfig{
 			Build: &wsproto.BuildConfig{Assets: []wsproto.BuildAsset{{From: "/shared/icons"}}},
 		}},
 		{ID: "/other", Name: "other", Path: "other"},
 	}
-	ws := &Workspace{Root: tmp, Projects: projects, Graph: BuildGraph(projects)}
+	ws := &workspacemodel.Workspace{Root: tmp, Projects: projects, Graph: workspacemodel.BuildGraph(projects)}
 
 	// Change a file under the shared asset dir that "web" consumes.
 	assetFile := filepath.Join(tmp, "shared", "icons", "a.svg")
@@ -445,8 +446,8 @@ func TestImpactedProjects_NoChangesReturnsNil(t *testing.T) {
 	tmp := t.TempDir()
 	gitInitWithBaseline(t, tmp)
 
-	projects := []*Project{{ID: "/a", Name: "a", Path: "a"}}
-	ws := &Workspace{Root: tmp, Projects: projects, Graph: BuildGraph(projects)}
+	projects := []*workspacemodel.Project{{ID: "/a", Name: "a", Path: "a"}}
+	ws := &workspacemodel.Workspace{Root: tmp, Projects: projects, Graph: workspacemodel.BuildGraph(projects)}
 
 	got, err := ImpactedProjects(ws, "main")
 	if err != nil {
@@ -474,11 +475,11 @@ func TestImpactedSelection_ReportsUnownedRootFiles(t *testing.T) {
 	tmp := t.TempDir()
 	gitInitWithBaseline(t, tmp)
 
-	projects := []*Project{
+	projects := []*workspacemodel.Project{
 		{ID: "/packages/app", Name: "app", Path: "packages/app", Dependencies: []string{"lib"}},
 		{ID: "/packages/lib", Name: "lib", Path: "packages/lib"},
 	}
-	ws := &Workspace{Root: tmp, Projects: projects, Graph: BuildGraph(projects)}
+	ws := &workspacemodel.Workspace{Root: tmp, Projects: projects, Graph: workspacemodel.BuildGraph(projects)}
 
 	writeImpactFile(t, tmp, "go.work.sum", "example.com/dep v1.0.0 h1:new=\n")
 	writeImpactFile(t, tmp, "bun.lock", "{\"lockfileVersion\":1}\n")
@@ -511,11 +512,11 @@ func TestImpactedSelection_ReportsUnownedRootFilesBesideASelection(t *testing.T)
 	tmp := t.TempDir()
 	gitInitWithBaseline(t, tmp)
 
-	projects := []*Project{
+	projects := []*workspacemodel.Project{
 		{ID: "/packages/app", Name: "app", Path: "packages/app", Dependencies: []string{"lib"}},
 		{ID: "/packages/lib", Name: "lib", Path: "packages/lib"},
 	}
-	ws := &Workspace{Root: tmp, Projects: projects, Graph: BuildGraph(projects)}
+	ws := &workspacemodel.Workspace{Root: tmp, Projects: projects, Graph: workspacemodel.BuildGraph(projects)}
 
 	writeImpactFile(t, tmp, filepath.Join("packages", "lib", "lib.go"), "package lib\n")
 	writeImpactFile(t, tmp, "bun.lock", "{\"lockfileVersion\":1}\n")
@@ -541,8 +542,8 @@ func TestImpactedSelection_UnownedNestedFilesAreNotReported(t *testing.T) {
 	tmp := t.TempDir()
 	gitInitWithBaseline(t, tmp)
 
-	projects := []*Project{{ID: "/packages/lib", Name: "lib", Path: "packages/lib"}}
-	ws := &Workspace{Root: tmp, Projects: projects, Graph: BuildGraph(projects)}
+	projects := []*workspacemodel.Project{{ID: "/packages/lib", Name: "lib", Path: "packages/lib"}}
+	ws := &workspacemodel.Workspace{Root: tmp, Projects: projects, Graph: workspacemodel.BuildGraph(projects)}
 
 	writeImpactFile(t, tmp, filepath.Join(".github", "workflows", "ci.yml"), "on: push\n")
 
@@ -575,11 +576,11 @@ func TestImpactedSelection_IgnoresThePathsPutnamiWrites(t *testing.T) {
 	tmp := t.TempDir()
 	gitInitWithBaseline(t, tmp)
 
-	projects := []*Project{
+	projects := []*workspacemodel.Project{
 		{ID: "/packages/app", Name: "app", Path: "packages/app"},
 		{ID: "/packages/lib", Name: "lib", Path: "packages/lib"},
 	}
-	ws := &Workspace{Root: tmp, Projects: projects, Graph: BuildGraph(projects)}
+	ws := &workspacemodel.Workspace{Root: tmp, Projects: projects, Graph: workspacemodel.BuildGraph(projects)}
 
 	writeImpactFile(t, tmp, filepath.Join("packages", "lib", "lib.go"), "package lib\n")
 	writeImpactFile(t, tmp, filepath.Join("packages", "app", ".gen", "version.json"), "{\"buildTime\":\"now\"}\n")
@@ -614,12 +615,12 @@ func TestImpactedSelection_LeavesOutTheFilesTheRunWrote(t *testing.T) {
 	runGitForImpact(t, tmp, "add", "-A")
 	runGitForImpact(t, tmp, "commit", "-m", "web lock")
 
-	projects := []*Project{
+	projects := []*workspacemodel.Project{
 		{ID: "/packages/app", Name: "app", Path: "packages/app"},
 		{ID: "/packages/lib", Name: "lib", Path: "packages/lib"},
 		{ID: "/packages/web", Name: "web", Path: "packages/web"},
 	}
-	ws := &Workspace{Root: tmp, Projects: projects, Graph: BuildGraph(projects)}
+	ws := &workspacemodel.Workspace{Root: tmp, Projects: projects, Graph: workspacemodel.BuildGraph(projects)}
 
 	// The operator's edit, before the run.
 	writeImpactFile(t, tmp, filepath.Join("packages", "lib", "lib.go"), "package lib\n")
@@ -675,8 +676,8 @@ func TestImpactedSelection_BaselineExplanationNamesTheBaseAndItsOrigin(t *testin
 	runGitForImpact(t, tmp, "add", "-A")
 	runGitForImpact(t, tmp, "commit", "-m", "next")
 
-	projects := []*Project{{ID: "/packages/lib", Name: "lib", Path: "packages/lib"}}
-	ws := &Workspace{Root: tmp, Projects: projects, Graph: BuildGraph(projects)}
+	projects := []*workspacemodel.Project{{ID: "/packages/lib", Name: "lib", Path: "packages/lib"}}
+	ws := &workspacemodel.Workspace{Root: tmp, Projects: projects, Graph: workspacemodel.BuildGraph(projects)}
 
 	explicit, err := ImpactedSelectionForBaseline(ws, "HEAD~1")
 	if err != nil {

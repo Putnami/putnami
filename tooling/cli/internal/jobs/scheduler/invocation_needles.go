@@ -39,6 +39,7 @@ import (
 	"sort"
 	"strings"
 
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	"go.putnami.dev/tooling/cli/internal/jobs/planner"
 	"go.putnami.dev/tooling/cli/internal/store"
 )
@@ -130,7 +131,7 @@ func (rel *invocationRelation) publicStructure() map[string]bool {
 			}
 		}
 	}
-	participants := append([]*ScheduledJob{rel.Producer, rel.Finalizer}, rel.Consumers...)
+	participants := append([]*jobmodel.ScheduledJob{rel.Producer, rel.Finalizer}, rel.Consumers...)
 	for _, job := range participants {
 		if job == nil || job.Project == nil {
 			continue

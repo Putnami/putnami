@@ -27,9 +27,8 @@ status and feature maturity are separate declarations.
 
 Package names match the internal `tooling/cli` packages they were extracted from,
 so call sites read the same before and after the move (`workspace.Project`,
-`jobs.JobResult`). Each origin package in `tooling/cli` keeps a `model_alias.go`
-of `type X = model.X` aliases, so a consumer moves onto the model one import line
-at a time.
+`jobs.JobResult`). `tooling/cli` imports these packages directly: the origin
+packages keep no alias of a model name, so each concept has one import path.
 
 ## Dependencies
 

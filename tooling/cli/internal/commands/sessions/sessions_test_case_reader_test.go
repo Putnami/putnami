@@ -7,11 +7,11 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/machine"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 	"go.putnami.dev/tooling/cli/internal/workspace_state"
 )
 
@@ -62,9 +62,9 @@ func recordTestCaseSession(t *testing.T, job *jobs.ScheduledJob, result *jobs.Jo
 // keeps the record whole for the JSONL dump.
 func TestSessionReadersSkipTestCaseRecords(t *testing.T) {
 	job := &jobs.ScheduledJob{
-		Project:   &workspace.Project{ID: "/api", Name: "@acme/api", Path: "api"},
-		Extension: &extension.ExtensionDescription{Name: "go"},
-		JobDef:    &extension.JobDefinition{Name: "test", CommandName: "test", Cache: true},
+		Project:   &workspacemodel.Project{ID: "/api", Name: "@acme/api", Path: "api"},
+		Extension: &extensionmodel.ExtensionDescription{Name: "go"},
+		JobDef:    &extensionmodel.JobDefinition{Name: "test", CommandName: "test", Cache: true},
 	}
 	result := &jobs.JobResult{
 		Status:   "failed",

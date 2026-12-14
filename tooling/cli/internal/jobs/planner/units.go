@@ -11,9 +11,9 @@ import (
 	"strings"
 	"sync/atomic"
 
-	"go.putnami.dev/tooling/cli/internal/extension"
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // A plan is two layers: the per-project units, and the assembly over them.
@@ -92,16 +92,16 @@ func (u *Units) Len() int {
 
 // matchUnit is matchJobs' answer for one command and one project.
 type matchUnit struct {
-	defs []*extension.JobDefinition
+	defs []*extensionmodel.JobDefinition
 }
 
 // expandUnit is the expansion of one job definition's pipeline steps for one
 // project. jobDef and ext are kept so the pointers its key names stay
 // allocated while the unit is held.
 type expandUnit struct {
-	jobDef *extension.JobDefinition
-	ext    *extension.ExtensionDescription
-	steps  []extension.ExpandedStep
+	jobDef *extensionmodel.JobDefinition
+	ext    *extensionmodel.ExtensionDescription
+	steps  []extensionmodel.ExpandedStep
 	// closure is the roots of the project's dependency closure the expansion
 	// read for a closureFiles gate; readsClosure says it read them.
 	closure      []string
@@ -127,11 +127,11 @@ type unitMemo struct {
 	held *Units
 	next *Units
 	// params is the plan's command parameters, whose digest is computed once.
-	params       extension.ParamMap
+	params       extensionmodel.ParamMap
 	paramsDigest string
 	// projects keeps each project's digest for the plan; keying by the
 	// pointer keeps it allocated, so no other project takes its address.
-	projects map[*workspace.Project]string
+	projects map[*workspacemodel.Project]string
 	// facts keeps the digest of each (project, provider) effective command
 	// facts, which are final once primeEffectiveCommands returns.
 	facts map[string]string
@@ -141,16 +141,16 @@ type unitMemo struct {
 // units of held when its global key is the plan's.
 func newUnitMemo(
 	held *Units,
-	ws *workspace.Workspace,
-	extensions []*extension.ExtensionDescription,
-	commandParams extension.ParamMap,
+	ws *workspacemodel.Workspace,
+	extensions []*extensionmodel.ExtensionDescription,
+	commandParams extensionmodel.ParamMap,
 	disabledJobs, disabledExtensions []string,
 	rootsDigest string,
 ) *unitMemo {
 	memo := &unitMemo{
 		next:     &Units{match: map[string]*matchUnit{}, expand: map[string]*expandUnit{}, computed: map[string]int{}},
 		params:   commandParams,
-		projects: map[*workspace.Project]string{},
+		projects: map[*workspacemodel.Project]string{},
 		facts:    map[string]string{},
 	}
 	memo.paramsDigest, _ = digestJSON(commandParams)
@@ -164,8 +164,8 @@ func newUnitMemo(
 // unitsGlobal is the key of what every unit of a plan reads alike, or "" when
 // it cannot be named: such a plan takes and keeps no unit.
 func unitsGlobal(
-	ws *workspace.Workspace,
-	extensions []*extension.ExtensionDescription,
+	ws *workspacemodel.Workspace,
+	extensions []*extensionmodel.ExtensionDescription,
 	disabledJobs, disabledExtensions []string,
 	rootsDigest string,
 ) string {
@@ -189,7 +189,7 @@ func unitsGlobal(
 
 // counted counts a unit of proj the plan took from held units (reused) or
 // computed.
-func (m *unitMemo) counted(proj *workspace.Project, reused bool) {
+func (m *unitMemo) counted(proj *workspacemodel.Project, reused bool) {
 	if reused {
 		unitsReused.Add(1)
 		m.next.reused++
@@ -201,7 +201,7 @@ func (m *unitMemo) counted(proj *workspace.Project, reused bool) {
 
 // project is proj's digest: every field of it, its configuration included,
 // which is all a unit reads of it. "" when it cannot be encoded.
-func (m *unitMemo) project(proj *workspace.Project) string {
+func (m *unitMemo) project(proj *workspacemodel.Project) string {
 	if digest, ok := m.projects[proj]; ok {
 		return digest
 	}
@@ -211,7 +211,7 @@ func (m *unitMemo) project(proj *workspace.Project) string {
 }
 
 // commandParams is the digest of params, "" when they cannot be encoded.
-func (m *unitMemo) commandParams(params extension.ParamMap) string {
+func (m *unitMemo) commandParams(params extensionmodel.ParamMap) string {
 	if reflect.ValueOf(params).Pointer() == reflect.ValueOf(m.params).Pointer() {
 		return m.paramsDigest
 	}
@@ -227,7 +227,7 @@ func (m *unitMemo) effectiveFacts(cache *planCache, contextKey string) string {
 	}
 	digest, _ := digestJSON(struct {
 		Commands map[string]bool
-		Params   map[string]extension.ParamMap
+		Params   map[string]extensionmodel.ParamMap
 	}{cache.effectiveCommands[contextKey], cache.effectiveCommandParams[contextKey]})
 	m.facts[contextKey] = digest
 	return digest
@@ -235,7 +235,7 @@ func (m *unitMemo) effectiveFacts(cache *planCache, contextKey string) string {
 
 // matched answers matchJobs for cmdName and proj from the plan's units, or
 // computes it with compute and keeps it.
-func (m *unitMemo) matched(cmdName string, proj *workspace.Project, compute func() []*extension.JobDefinition) []*extension.JobDefinition {
+func (m *unitMemo) matched(cmdName string, proj *workspacemodel.Project, compute func() []*extensionmodel.JobDefinition) []*extensionmodel.JobDefinition {
 	project := m.project(proj)
 	if project == "" {
 		m.counted(proj, false)
@@ -265,15 +265,15 @@ func (m *unitMemo) matched(cmdName string, proj *workspace.Project, compute func
 // read one.
 func (m *unitMemo) expanded(
 	cache *planCache,
-	proj *workspace.Project,
-	ext *extension.ExtensionDescription,
+	proj *workspacemodel.Project,
+	ext *extensionmodel.ExtensionDescription,
 	cmdName string,
-	jobDef *extension.JobDefinition,
-	steps []extension.PipelineStep,
-	params extension.ParamMap,
+	jobDef *extensionmodel.JobDefinition,
+	steps []extensionmodel.PipelineStep,
+	params extensionmodel.ParamMap,
 	namespace bool,
-	compute func() ([]extension.ExpandedStep, error),
-) ([]extension.ExpandedStep, error) {
+	compute func() ([]extensionmodel.ExpandedStep, error),
+) ([]extensionmodel.ExpandedStep, error) {
 	key := m.expandKey(cache, proj, ext, cmdName, jobDef, steps, params, namespace)
 	if key == "" {
 		m.counted(proj, false)
@@ -309,12 +309,12 @@ func (m *unitMemo) expanded(
 // closure roots, or "" when a part cannot be named.
 func (m *unitMemo) expandKey(
 	cache *planCache,
-	proj *workspace.Project,
-	ext *extension.ExtensionDescription,
+	proj *workspacemodel.Project,
+	ext *extensionmodel.ExtensionDescription,
 	cmdName string,
-	jobDef *extension.JobDefinition,
-	steps []extension.PipelineStep,
-	params extension.ParamMap,
+	jobDef *extensionmodel.JobDefinition,
+	steps []extensionmodel.PipelineStep,
+	params extensionmodel.ParamMap,
 	namespace bool,
 ) string {
 	project, paramsDigest := m.project(proj), m.commandParams(params)
@@ -337,7 +337,7 @@ func (m *unitMemo) expandKey(
 
 // closureRootsOf is proj's closure roots as the plan resolves them for a
 // closureFiles gate (pipelineExpansionOptions).
-func closureRootsOf(cache *planCache, proj *workspace.Project) []string {
+func closureRootsOf(cache *planCache, proj *workspacemodel.Project) []string {
 	if roots, ok := cache.closureRoots[proj.ID]; ok {
 		return roots
 	}

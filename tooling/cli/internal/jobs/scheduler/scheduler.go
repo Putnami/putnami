@@ -12,13 +12,14 @@ import (
 	"sync/atomic"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/tooling/cli/internal/abort"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/jobs/machineprobe"
 	"go.putnami.dev/tooling/cli/internal/jobs/planner"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // SchedulerConfig holds configuration for the DAG scheduler.
@@ -88,12 +89,12 @@ type SchedulerConfig struct {
 	// project-tree writes; it never changes cache identity or entry formats.
 	CacheVerification bool
 	VersionInfo       cachekey.RunVersions
-	FinalizeResults   func(results map[string]*JobResult)
+	FinalizeResults   func(results map[string]*jobmodel.JobResult)
 	// FinalizeAnswered runs in place of FinalizeResults when a machine
 	// worker answers the plan from the record the held run's plan left: it
 	// replays what the held run's finalizers did. Nil, or a plan that runs,
 	// runs FinalizeResults.
-	FinalizeAnswered func(results map[string]*JobResult)
+	FinalizeAnswered func(results map[string]*jobmodel.JobResult)
 	// SessionID is the id of the session this run records, or "" for a run that
 	// records none (every lifecycle run). The scheduler exports it into each
 	// task subprocess as protocolcli.ParentSessionEnv so a CLI a task spawns can
@@ -143,29 +144,29 @@ type SchedulerConfig struct {
 
 // SchedulerResult holds the outcome of a full scheduler run.
 type SchedulerResult struct {
-	Results map[string]*JobResult
+	Results map[string]*jobmodel.JobResult
 	Success bool
 	// Outcome reports how the session itself ended — notably whether a signal
 	// cut it short. Success is never true for an aborted run.
-	Outcome  SessionOutcome
+	Outcome  jobmodel.SessionOutcome
 	Duration time.Duration
 	// Tuning summarizes the auto-tuning decision and DAG wait behavior for the
 	// run. Always set by Run; nil only on a zero-value SchedulerResult.
 	Tuning *TuningReport
 	// Cache summarizes remote build cache activity (hits, bytes, time saved vs
 	// spent). Nil when no remote cache was active for the run.
-	Cache *CacheStatsSnapshot
+	Cache *jobmodel.CacheStatsSnapshot
 	// Session is the canonical reduction of this run: task and session counts,
 	// diagnostics, failures, artifacts, timings, aborted state, and the cache
 	// summary above. Success above is Session.Success(), and a later change
 	// pointed the session stats writer and the exit-code derivation here too, so
 	// no consumer tallies Results itself any more.
-	Session *SessionResult
+	Session *jobmodel.SessionResult
 	// Tasks is every task of the run projected with its records, once, after
 	// the finalizers (RunTasks): the projection Session reduces and the
 	// renderers' Finish reads (SessionOutcome.Tasks), for the session writer
 	// to read too instead of decoding every task's results again.
-	Tasks []ScheduledTask
+	Tasks []jobmodel.ScheduledTask
 	// served is the witness of the entry each task served from the local
 	// cache was read from, by job key, when a machine worker runs the plan
 	// (held_answer.go); nil otherwise.
@@ -186,14 +187,14 @@ type SchedulerResult struct {
 
 // Scheduler executes a DAG of scheduled jobs with parallel goroutines.
 type Scheduler struct {
-	ws            *workspace.Workspace
-	planned       []*ScheduledJob
+	ws            *workspacemodel.Workspace
+	planned       []*jobmodel.ScheduledJob
 	commandParams map[string]any
 	// taskParams is the parameter bag serialized for extension execution. It is
 	// commandParams plus execution-only framework globals such as max-parallel
 	// and no-cache. Cache keys and run markers continue to read commandParams so
 	// resource policy cannot perturb content identity.
-	taskParams extension.ParamMap
+	taskParams extensionmodel.ParamMap
 	cfg        SchedulerConfig
 	// bypass is cfg.NoCache and cfg.NoCacheProjects resolved over this exact
 	// plan, once, at construction: every cache decision of the run reads it
@@ -205,10 +206,10 @@ type Scheduler struct {
 	keyless map[string]bool
 	// byKey indexes the plan by job key, and keylessMemo holds the identity
 	// of each keyless job once a dependent computed it (dependencyKeys).
-	byKey       map[string]*ScheduledJob
+	byKey       map[string]*jobmodel.ScheduledJob
 	keylessMu   sync.Mutex
 	keylessMemo map[string]string
-	renderer    Renderer
+	renderer    jobmodel.Renderer
 	cache       *store.CacheManager
 	// tree is the run's one read of the tree facts:
 	// every key and every job context of the run answer from it, and the
@@ -229,7 +230,7 @@ type Scheduler struct {
 	// onCacheLeaseWait observes a genuine miss after this scheduler lost the
 	// per-key lease and immediately before it waits for the owner. Tests install
 	// it before Run; production leaves it nil.
-	onCacheLeaseWait func(*ScheduledJob)
+	onCacheLeaseWait func(*jobmodel.ScheduledJob)
 	// onResourcePool observes the run's CPU and memory pool once Run created
 	// it, before the first dispatch. Tests install it before Run; production
 	// leaves it nil.
@@ -237,7 +238,7 @@ type Scheduler struct {
 	// onSharedFollowerWait observes a follower of a plan-level shared node
 	// immediately before it waits for its leader. Tests install it before
 	// Run; production leaves it nil.
-	onSharedFollowerWait func(*ScheduledJob)
+	onSharedFollowerWait func(*jobmodel.ScheduledJob)
 	// outputLocks excludes other sessions of this workspace from the outputs a
 	// task writes, and from the resources it reads while it reads them
 	// (task_output_lock.go). Nil takes no lock.
@@ -246,10 +247,10 @@ type Scheduler struct {
 	// prints. Tests install it before Run; production leaves it nil and the
 	// line goes to stderr.
 	onOutputLockWait func(message string)
-	onSessionEvent   SessionEventHandler
+	onSessionEvent   jobmodel.SessionEventHandler
 	// openingSessionEvents are RunRequest.OpeningSessionEvents, recorded once
 	// after the opening scheduler summary.
-	openingSessionEvents []SessionRecord
+	openingSessionEvents []jobmodel.SessionRecord
 	// sessionEnded de-duplicates terminal job events across coordinator paths
 	// (normal completion, drain, stuck DAG, and final cancellation synthesis).
 	sessionEnded   map[string]bool
@@ -408,7 +409,7 @@ type Scheduler struct {
 	// pendingBatches memoizes each pending job's batch key from the moment it
 	// becomes ready: see pendingBatch.
 	pendingBatchMu sync.Mutex
-	pendingBatches map[*ScheduledJob]readyBatchResult
+	pendingBatches map[*jobmodel.ScheduledJob]readyBatchResult
 	// verbWaves holds a delegated verb's ready tasks for its first-wave peers,
 	// so the verb runs as one tool command (scheduler_batch_verb.go). Nil when
 	// the plan holds no delegated batchable task.
@@ -451,7 +452,7 @@ type commandOutputState struct {
 
 type coordinatorWaitResult struct {
 	completed jobGroupDone
-	pending   []*ScheduledJob
+	pending   []*jobmodel.ScheduledJob
 	sent      bool
 	canceled  bool
 }
@@ -467,11 +468,11 @@ type coordinatorWaitResult struct {
 // private function, so no production package outside this one can reach it
 // even by accident. internal/cli/engine_boundary_test.go pins the rest.
 func newScheduler(
-	ws *workspace.Workspace,
-	planned []*ScheduledJob,
+	ws *workspacemodel.Workspace,
+	planned []*jobmodel.ScheduledJob,
 	commandParams map[string]any,
 	cfg SchedulerConfig,
-	renderer Renderer,
+	renderer jobmodel.Renderer,
 	cache *store.CacheManager,
 ) *Scheduler {
 	s := &Scheduler{
@@ -531,7 +532,7 @@ func newScheduler(
 // different subset of, which is how five hand-assembled run loops appeared.
 type RunRequest struct {
 	// Workspace is the resolved workspace the plan belongs to.
-	Workspace *workspace.Workspace
+	Workspace *workspacemodel.Workspace
 	// Reloaded says a machine worker's engine planned Plan from the units of
 	// the run it holds, after project configurations changed and nothing else
 	// its phases read; nil otherwise. A run on that changed tree then answers
@@ -539,7 +540,7 @@ type RunRequest struct {
 	// (held_partial.go).
 	Reloaded *ReloadedPlan
 	// Plan is the scheduled job DAG to execute.
-	Plan []*ScheduledJob
+	Plan []*jobmodel.ScheduledJob
 	// CommandParams are the run's command params. Values declared as task inputs
 	// retain their Go TYPES in cache keys (store.hashParams), so this bag travels
 	// as the caller built it before each task projects its own semantic subset.
@@ -547,11 +548,11 @@ type RunRequest struct {
 	// ExtensionParams are execution-only framework globals delivered to the
 	// extension task context. They are overlaid after CommandParams but never
 	// participate in cache keys or run-marker identity.
-	ExtensionParams extension.ParamMap
+	ExtensionParams extensionmodel.ParamMap
 	// Config is the scheduler tuning for this run.
 	Config SchedulerConfig
 	// Renderer receives the run's job events.
-	Renderer Renderer
+	Renderer jobmodel.Renderer
 	// Cache is the local cache manager, or nil when caching is off.
 	Cache *store.CacheManager
 	// Remote enables the remote build cache. A nil Remote (or a nil Cache)
@@ -567,13 +568,13 @@ type RunRequest struct {
 	StoreBudget *store.RunBudget
 	// SessionEvents receives the run's session records, or nil when neither a
 	// session file nor the profiler is recording.
-	SessionEvents SessionEventHandler
+	SessionEvents jobmodel.SessionEventHandler
 	// OpeningSessionEvents are session records the engine resolved before the
 	// run — the --impacted selection trace — delivered to SessionEvents in order
 	// right after the opening scheduler:parallel event and before any task
 	// starts. They wait for the scheduler because only then has the renderer
 	// initialized the bounded machine-output state its final record summarizes.
-	OpeningSessionEvents []SessionRecord
+	OpeningSessionEvents []jobmodel.SessionRecord
 	// ProcessCapabilityAuthorization is the engine-produced, non-serializable
 	// proof for this exact final plan. Nil keeps direct adapters unarmed.
 	ProcessCapabilityAuthorization *ProcessCapabilityAuthorization
@@ -587,7 +588,7 @@ type RunRequest struct {
 // InternalJobRunner executes one framework-owned DAG node against an immutable
 // snapshot of already-completed results. Only the engine can supply these
 // runners; repository manifests can schedule no function value.
-type InternalJobRunner func(context.Context, map[string]*JobResult) *JobResult
+type InternalJobRunner func(context.Context, map[string]*jobmodel.JobResult) *jobmodel.JobResult
 
 // RunPlan is the ONE entry point into job execution.
 //
@@ -642,7 +643,7 @@ func RunPlan(ctx context.Context, req RunRequest) *SchedulerResult {
 func (req RunRequest) scheduler() *Scheduler {
 	s := newScheduler(req.Workspace, req.Plan, req.CommandParams, req.Config, req.Renderer, req.Cache)
 	if len(req.ExtensionParams) > 0 {
-		s.taskParams = make(extension.ParamMap, len(req.CommandParams)+len(req.ExtensionParams))
+		s.taskParams = make(extensionmodel.ParamMap, len(req.CommandParams)+len(req.ExtensionParams))
 		for name, value := range req.CommandParams {
 			s.taskParams[name] = value
 		}
@@ -660,7 +661,7 @@ func (req RunRequest) scheduler() *Scheduler {
 }
 
 // setSessionEventHandler sets the callback for session event recording.
-func (s *Scheduler) setSessionEventHandler(handler SessionEventHandler) {
+func (s *Scheduler) setSessionEventHandler(handler jobmodel.SessionEventHandler) {
 	s.onSessionEvent = handler
 }
 
@@ -698,7 +699,7 @@ func (s *Scheduler) prepareRun() {
 	started := time.Now()
 	versionedPlan := s.planned
 	if len(s.internalJobs) > 0 {
-		versionedPlan = make([]*ScheduledJob, 0, len(s.planned)-len(s.internalJobs))
+		versionedPlan = make([]*jobmodel.ScheduledJob, 0, len(s.planned)-len(s.internalJobs))
 		for _, job := range s.planned {
 			if job != nil && s.internalJobs[job.Key()] != nil {
 				continue
@@ -778,7 +779,7 @@ func (s *Scheduler) prepareScheduling(decision ParallelDecision) {
 	s.batchCPUBudgetByJob = make(map[string]int)
 	s.resourcePlanByJob = make(map[string]scheduledResourcePlan, len(s.planned))
 	classBudget := make(map[string]int)
-	classMembers := make(map[string][]*ScheduledJob)
+	classMembers := make(map[string][]*jobmodel.ScheduledJob)
 	for _, job := range s.planned {
 		recommendation := s.cpuAlloc.recommend(
 			job.EffectiveCPUWeight(),
@@ -825,23 +826,23 @@ func (s *Scheduler) prepareScheduling(decision ParallelDecision) {
 	// params never hold its command's flag defaults. pruneIf reads those
 	// defaults, aliases included, under the delivered params, so a declared
 	// flag the command line leaves out reads as its default, not as missing.
-	s.invocations.decideLazy(s.planned, func(job *ScheduledJob) extension.ParamMap {
+	s.invocations.decideLazy(s.planned, func(job *jobmodel.ScheduledJob) extensionmodel.ParamMap {
 		params := cachekey.DeliveredJobParams(job, s.taskParams, cachekey.JobConfigDefaults(s.ws, job))
 		if job.Extension == nil {
 			return params
 		}
-		command := job.Extension.Jobs[jobCommandName(job)]
+		command := job.Extension.Jobs[jobmodel.JobCommandName(job)]
 		if command == nil {
 			return params
 		}
 		ci := cachekey.InCI()
-		defaults := extension.ParamMap{}
+		defaults := extensionmodel.ParamMap{}
 		for name, flag := range command.Flags {
 			if value := flag.DefaultFor(ci); value != nil {
 				defaults[name] = value
 			}
 		}
-		merged := extension.ParamMap{}
+		merged := extensionmodel.ParamMap{}
 		cachekey.ApplyProjectedParamLayer(merged, defaults)
 		maps.Copy(merged, params)
 		return merged
@@ -913,7 +914,7 @@ func (s *Scheduler) Run(ctx context.Context) *SchedulerResult {
 	state := planner.NewDAGState(schedulable)
 	s.verbWaves = newVerbWaves(schedulable, s.cfg.ServeSteps)
 
-	results := make(map[string]*JobResult, len(s.planned))
+	results := make(map[string]*jobmodel.JobResult, len(s.planned))
 	hashes := make(map[string]string) // jobKey → cache hash
 	var mu sync.Mutex
 
@@ -1049,7 +1050,7 @@ func (s *Scheduler) Run(ctx context.Context) *SchedulerResult {
 			break
 		}
 
-		var again []*ScheduledJob
+		var again []*jobmodel.ScheduledJob
 		pending, again = s.deferToProducers(pending, deferred)
 		pending = s.queueReady(pending, append(newlyReady, again...), state, results, &mu, &totalCompleted)
 		s.settleUnneededProducers(results, &mu, &totalCompleted)
@@ -1170,7 +1171,7 @@ func (s *Scheduler) startWorkers(
 	doneCh chan<- jobGroupDone,
 	mu *sync.Mutex,
 	hashes map[string]string,
-	results map[string]*JobResult,
+	results map[string]*jobmodel.JobResult,
 ) {
 	for i := 0; i < workers; i++ {
 		wg.Add(1)
@@ -1206,10 +1207,10 @@ func (s *Scheduler) startWorkers(
 func (s *Scheduler) recordCompletedGroup(
 	completed jobGroupDone,
 	state *planner.DAGState,
-	results map[string]*JobResult,
+	results map[string]*jobmodel.JobResult,
 	mu *sync.Mutex,
 	totalCompleted *int,
-) (groupFailed bool, newlyReady, deferred []*ScheduledJob) {
+) (groupFailed bool, newlyReady, deferred []*jobmodel.ScheduledJob) {
 	for _, done := range completed.jobs {
 		// A consumer that missed the cache before its lazy producer finished
 		// is not done: it waits for the producer (deferToProducers).
@@ -1249,15 +1250,15 @@ func (s *Scheduler) recordCompletedGroup(
 // than captured: this helper decides membership and order, never dispatch, so
 // no channel send can hide inside it.
 func (s *Scheduler) queueReady(
-	pending []*ScheduledJob,
-	newlyReady []*ScheduledJob,
+	pending []*jobmodel.ScheduledJob,
+	newlyReady []*jobmodel.ScheduledJob,
 	state *planner.DAGState,
-	results map[string]*JobResult,
+	results map[string]*jobmodel.JobResult,
 	mu *sync.Mutex,
 	totalCompleted *int,
-) []*ScheduledJob {
+) []*jobmodel.ScheduledJob {
 	queued := false
-	ready := append([]*ScheduledJob(nil), newlyReady...)
+	ready := append([]*jobmodel.ScheduledJob(nil), newlyReady...)
 	for i := 0; i < len(ready); i++ {
 		job := ready[i]
 		s.verbWaves.ready(job)
@@ -1329,7 +1330,7 @@ func (s *Scheduler) finalizeRun(
 	parentCtx context.Context,
 	decision ParallelDecision,
 	start time.Time,
-	results map[string]*JobResult,
+	results map[string]*jobmodel.JobResult,
 	mu *sync.Mutex,
 ) *SchedulerResult {
 	// Mark any remaining planned jobs as canceled (if aborted).
@@ -1343,7 +1344,7 @@ func (s *Scheduler) finalizeRun(
 	outcome := resolveSessionOutcome(parentCtx)
 	duration := time.Since(start)
 	outcome.Duration = duration
-	var cacheStats *CacheStatsSnapshot
+	var cacheStats *jobmodel.CacheStatsSnapshot
 	if s.cacheStats != nil {
 		cacheStats = s.cacheStats.Snapshot()
 		if !cacheStats.HasActivity() {
@@ -1359,7 +1360,7 @@ func (s *Scheduler) finalizeRun(
 	// rows: decoding each task's records and test cases is the larger part of
 	// the end of an unchanged run, and the renderers, the reduction and the
 	// session writer each read the same projection.
-	tasks := RunTasks(s.planned, results)
+	tasks := jobmodel.RunTasks(s.planned, results)
 	finished := outcome
 	finished.Tasks = tasks
 	s.renderer.Finish(results, finished)
@@ -1371,7 +1372,7 @@ func (s *Scheduler) finalizeRun(
 	// The run's verdict is the canonical reduction's, not a second walk of the
 	// result map: a later change deleted runSucceeded in favor of Session.Success,
 	// which applies the same strict rule (a reused failure still fails the run).
-	session := reduceSchedulerTasks(tasks, outcome, duration, cacheStats)
+	session := jobmodel.ReduceSchedulerTasks(tasks, outcome, duration, cacheStats)
 	// The physical ledger is ATTACHED, not reduced: it is the one quantity in
 	// the session that cannot be recovered from the surviving task results.
 	session.Executions = s.executions.snapshot()
@@ -1405,7 +1406,7 @@ func (s *Scheduler) finalizeRun(
 
 func (s *Scheduler) waitForWorker(
 	ctx context.Context,
-	pending []*ScheduledJob,
+	pending []*jobmodel.ScheduledJob,
 	inFlight int,
 	maxWorkers int,
 	readyCh chan<- jobGroup,
@@ -1467,15 +1468,15 @@ func (s *Scheduler) resetSessionJobEnds() {
 // end exactly as intended; treating a bare cancellation as an abort would
 // report each restart as a stopped, unsuccessful session. The recorded signal
 // is what separates "someone stopped this" from "this iteration is over".
-func resolveSessionOutcome(parentCtx context.Context) SessionOutcome {
+func resolveSessionOutcome(parentCtx context.Context) jobmodel.SessionOutcome {
 	if parentCtx.Err() == nil {
-		return SessionOutcome{}
+		return jobmodel.SessionOutcome{}
 	}
 	by := abort.Source()
 	if by == "" {
-		return SessionOutcome{}
+		return jobmodel.SessionOutcome{}
 	}
-	return SessionOutcome{Aborted: true, AbortedBy: by}
+	return jobmodel.SessionOutcome{Aborted: true, AbortedBy: by}
 }
 
 // synthesizeCanceledResults gives every planned job that never reached a
@@ -1486,16 +1487,16 @@ func resolveSessionOutcome(parentCtx context.Context) SessionOutcome {
 // whole point of the code: "canceled" says the run was cut short and tells the
 // reader nothing, while `sensitive.setup_failed` names the provisioning task
 // whose failure is the reason this task never ran.
-func (s *Scheduler) synthesizeCanceledResults(results map[string]*JobResult, mu *sync.Mutex) {
+func (s *Scheduler) synthesizeCanceledResults(results map[string]*jobmodel.JobResult, mu *sync.Mutex) {
 	var synthesized []jobDone
 	mu.Lock()
 	for _, job := range s.planned {
 		if _, ok := results[job.Key()]; ok {
 			continue
 		}
-		terminal := &JobResult{Status: "canceled"}
+		terminal := &jobmodel.JobResult{Status: "canceled"}
 		if cause := s.invocations.blockedError(job); cause != nil {
-			terminal = &JobResult{Status: "skipped", Error: cause}
+			terminal = &jobmodel.JobResult{Status: "skipped", Error: cause}
 		}
 		results[job.Key()] = terminal
 		synthesized = append(synthesized, jobDone{job: job, result: terminal})
@@ -1536,7 +1537,7 @@ func (s *Scheduler) emitSchedulerSummary(decision ParallelDecision) {
 	if s.cfg.SessionID != "" {
 		data["sessionId"] = s.cfg.SessionID
 	}
-	s.onSessionEvent(SessionRecord{Type: "scheduler:parallel", Data: data})
+	s.onSessionEvent(jobmodel.SessionRecord{Type: "scheduler:parallel", Data: data})
 	// The engine's pre-run records follow the opening event, so it stays the
 	// first session record a stream reader binds to.
 	for _, record := range s.openingSessionEvents {
@@ -1544,7 +1545,7 @@ func (s *Scheduler) emitSchedulerSummary(decision ParallelDecision) {
 	}
 }
 
-func (s *Scheduler) failStuckDAG(state *planner.DAGState, results map[string]*JobResult, mu *sync.Mutex) {
+func (s *Scheduler) failStuckDAG(state *planner.DAGState, results map[string]*jobmodel.JobResult, mu *sync.Mutex) {
 	remainingJobs, remainingCounts := state.RemainingSnapshot()
 	if len(remainingJobs) == 0 {
 		return
@@ -1552,9 +1553,9 @@ func (s *Scheduler) failStuckDAG(state *planner.DAGState, results map[string]*Jo
 
 	message := planner.StuckDAGMessage(s.planned, remainingCounts)
 	failedJob := remainingJobs[0]
-	failed := &JobResult{
+	failed := &jobmodel.JobResult{
 		Status: "failed",
-		Error:  &JobError{Message: message},
+		Error:  &jobmodel.JobError{Message: message},
 	}
 	terminal := make([]jobDone, 0, len(remainingJobs))
 	terminal = append(terminal, jobDone{job: failedJob, result: failed})
@@ -1563,9 +1564,9 @@ func (s *Scheduler) failStuckDAG(state *planner.DAGState, results map[string]*Jo
 	results[failedJob.Key()] = failed
 	for _, job := range remainingJobs[1:] {
 		if _, exists := results[job.Key()]; !exists {
-			canceled := &JobResult{
+			canceled := &jobmodel.JobResult{
 				Status: "canceled",
-				Error:  &JobError{Message: "dependency graph could not make progress"},
+				Error:  &jobmodel.JobError{Message: "dependency graph could not make progress"},
 			}
 			results[job.Key()] = canceled
 			terminal = append(terminal, jobDone{job: job, result: canceled})
@@ -1581,7 +1582,7 @@ func (s *Scheduler) failStuckDAG(state *planner.DAGState, results map[string]*Jo
 }
 
 // drainInFlight waits for all in-flight jobs to complete and records their results.
-func (s *Scheduler) drainInFlight(doneCh <-chan jobGroupDone, count int, results map[string]*JobResult, mu *sync.Mutex) {
+func (s *Scheduler) drainInFlight(doneCh <-chan jobGroupDone, count int, results map[string]*jobmodel.JobResult, mu *sync.Mutex) {
 	for i := 0; i < count; i++ {
 		completed := <-doneCh
 		s.releaseGroupResources(completed)
@@ -1609,13 +1610,13 @@ func (s *Scheduler) drainInFlight(doneCh <-chan jobGroupDone, count int, results
 // nothing a caller can act on, while `sensitive.setup_failed` names the
 // provisioning task's failure as the reason this task never ran against a
 // resource that does not exist.
-func (s *Scheduler) skipJob(job *ScheduledJob, state *planner.DAGState, results map[string]*JobResult, mu *sync.Mutex, totalCompleted *int) {
+func (s *Scheduler) skipJob(job *jobmodel.ScheduledJob, state *planner.DAGState, results map[string]*jobmodel.JobResult, mu *sync.Mutex, totalCompleted *int) {
 	s.verbWaves.ready(job)
 	cause := s.invocations.blockedError(job)
 	if cause == nil {
-		cause = &JobError{Message: "dependency failed"}
+		cause = &jobmodel.JobError{Message: "dependency failed"}
 	}
-	skipped := &JobResult{
+	skipped := &jobmodel.JobResult{
 		Status: "skipped",
 		Error:  cause,
 	}
@@ -1639,7 +1640,7 @@ func (s *Scheduler) skipJob(job *ScheduledJob, state *planner.DAGState, results 
 // not "run this task against a resource that does not exist": the producer's
 // whole purpose was to provision what this consumer reads, so running it would
 // report a failure about a missing database instead of about the setup.
-func (s *Scheduler) shouldSkip(job *ScheduledJob, results map[string]*JobResult, mu *sync.Mutex) bool {
+func (s *Scheduler) shouldSkip(job *jobmodel.ScheduledJob, results map[string]*jobmodel.JobResult, mu *sync.Mutex) bool {
 	if s.invocations.blockedError(job) != nil {
 		return true
 	}

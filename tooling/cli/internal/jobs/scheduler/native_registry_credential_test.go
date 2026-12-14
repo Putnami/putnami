@@ -10,14 +10,15 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	cache "go.putnami.dev/protocol/cache"
 	extensionproto "go.putnami.dev/protocol/extension"
 	hostrpcproto "go.putnami.dev/protocol/extension/hostrpc"
 	registryproto "go.putnami.dev/protocol/registry"
 	"go.putnami.dev/sdk/extension/registrycred"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/runcredential"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // countSeamCalls replaces the engine's seam call with one that answers
@@ -51,14 +52,14 @@ func seamCalls(calls *sync.Map, host string) int64 {
 
 // credentialJob is a job whose task declares the Go origin of a project that
 // declares registries.
-func credentialJob(registries string) *ScheduledJob {
-	project := &workspace.Project{Name: "lib"}
+func credentialJob(registries string) *jobmodel.ScheduledJob {
+	project := &workspacemodel.Project{Name: "lib"}
 	if registries != "" {
 		_ = json.Unmarshal([]byte(registries), &project.Registries)
 	}
-	return &ScheduledJob{
+	return &jobmodel.ScheduledJob{
 		Project: project,
-		JobDef: &extension.JobDefinition{
+		JobDef: &extensionmodel.JobDefinition{
 			Name:                     "build",
 			NativeRegistryCredential: &extensionproto.TaskRegistryCredential{Registry: "go", Endpoint: "origin"},
 		},
@@ -157,13 +158,13 @@ func TestNativeCredentialEnv_AFailedAnswerHoldsForTheWindowToo(t *testing.T) {
 
 func TestNativeCredentialEnv_CallsNothing(t *testing.T) {
 	cases := map[string]struct {
-		job     *ScheduledJob
+		job     *jobmodel.ScheduledJob
 		ctx     func() context.Context
 		hosted  bool
 		offline bool
 		outcome registrycred.Outcome
 	}{
-		"a task that declares nothing": {job: &ScheduledJob{Project: &workspace.Project{}, JobDef: &extension.JobDefinition{}}},
+		"a task that declares nothing": {job: &jobmodel.ScheduledJob{Project: &workspacemodel.Project{}, JobDef: &extensionmodel.JobDefinition{}}},
 		"no registries entry":          {job: credentialJob("")},
 		"no origin member":             {job: credentialJob(`{"go": {"proxy": ["direct"]}}`)},
 		"an empty origin":              {job: credentialJob(`{"go": {"origin": ""}}`)},

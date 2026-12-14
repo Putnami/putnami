@@ -7,12 +7,12 @@ import (
 	"slices"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	diag "go.putnami.dev/protocol/diagnostic"
 	protocoljob "go.putnami.dev/protocol/job"
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/repotest"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // apiCheckTagged opens a lane over the checkout at root, gives the api project
@@ -23,7 +23,7 @@ import (
 func apiCheckTagged(
 	t *testing.T,
 	root string,
-	exts []*extension.ExtensionDescription,
+	exts []*extensionmodel.ExtensionDescription,
 	tags []string,
 ) (string, []string, []byte) {
 	t.Helper()
@@ -163,14 +163,14 @@ func TestTheJobContextTagsFollowTheResolvedTags(t *testing.T) {
 	}
 	digests := map[string]string{}
 	for _, tc := range cases {
-		project := &workspace.Project{
+		project := &workspacemodel.Project{
 			ID: "/lib/greet", Path: "lib/greet",
-			Scope: workspace.ScopeContribution{Tags: tc.scope},
+			Scope: workspacemodel.ScopeContribution{Tags: tc.scope},
 		}
 		if tc.declares {
 			project.Config = &wsproto.ProjectConfig{Tags: tc.authored}
 		}
-		workspace.ResolveProjectIdentity(project, &wsproto.MergedProject{Path: "lib/greet", Tags: tc.provider})
+		workspacemodel.ResolveProjectIdentity(project, &wsproto.MergedProject{Path: "lib/greet", Tags: tc.provider})
 
 		got := projectContextTags(project)
 		if got == nil || !slices.Equal(got, tc.want) {

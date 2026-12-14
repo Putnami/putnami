@@ -14,6 +14,8 @@ import (
 	"time"
 
 	"go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	cache "go.putnami.dev/protocol/cache"
 	extensionproto "go.putnami.dev/protocol/extension"
 	features "go.putnami.dev/protocol/features"
@@ -22,9 +24,7 @@ import (
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/jobs/planner"
 	"go.putnami.dev/tooling/cli/internal/jobs/remotecache"
-	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // TestCandidateOutcomeSeparatesSilenceFromUnreachability is the guard on the
@@ -159,10 +159,10 @@ var recoveryReportOutput = store.DeclaredEntryOutput{
 }
 
 type recoveryPlanFixture struct {
-	ws      *workspace.Workspace
+	ws      *workspacemodel.Workspace
 	cache   *store.CacheManager
 	source  *cachedObservationRecovery
-	planned []*scheduler.ScheduledJob
+	planned []*jobmodel.ScheduledJob
 	keys    map[string]string
 }
 
@@ -185,10 +185,10 @@ func newRecoveryPlanFixtureFor(t *testing.T, withTestEnv bool, command string) *
 	if withTestEnv {
 		writeSpecGateFile(t, filepath.Join(root, "billing", "infra", "requirements.json"), `{"protocolVersion":2}`)
 	}
-	project := &workspace.Project{ID: recoveryProjectID, Name: "@acme/billing", Path: "billing",
+	project := &workspacemodel.Project{ID: recoveryProjectID, Name: "@acme/billing", Path: "billing",
 		Extensions: []string{"@acme/lang"}, Config: &wsproto.ProjectConfig{}}
-	ws := workspace.NewWorkspace(root, &wsproto.Config{Name: "gate"}, []*workspace.Project{project})
-	ws.Graph = workspace.BuildGraph(ws.Projects)
+	ws := workspacemodel.NewWorkspace(root, &wsproto.Config{Name: "gate"}, []*workspacemodel.Project{project})
+	ws.Graph = workspacemodel.BuildGraph(ws.Projects)
 
 	ext := recoveryTestExtension()
 	if command != "test" {
@@ -482,7 +482,7 @@ func newRemoteEntryFake() *remoteEntryFake {
 func (f *remoteEntryFake) resolve() remoteTaskEntries { return f }
 
 func (f *remoteEntryFake) FetchTaskEntry(_ context.Context, within time.Duration, hash string,
-	_ *scheduler.ScheduledJob, cm *store.CacheManager) (*store.TaskEntry, error) {
+	_ *jobmodel.ScheduledJob, cm *store.CacheManager) (*store.TaskEntry, error) {
 	f.mu.Lock()
 	f.asked = append(f.asked, hash)
 	f.within = append(f.within, within)
@@ -779,7 +779,7 @@ func TestRecoverReportsReturnsAPresentFragmentFile(t *testing.T) {
 	fixture := newRecoveryPlanFixture(t, true)
 	fixture.requirePlanShape(t, true)
 	fragments := store.DeclaredEntryOutput{ID: "evidence", Kind: extension.OutputKindFile,
-		Root: extension.OutputRootCommandOutput, Path: scheduler.ProofFragmentFilename}
+		Root: extension.OutputRootCommandOutput, Path: jobmodel.ProofFragmentFilename}
 	entry := fixture.publish(t, recoveryReportTask, []store.DeclaredEntryOutput{fragments},
 		`{"protocolVersion":1,"kind":"proof","source":{"format":"junit"},"subject":{"path":"billing_test.go"},"feature":"billing/invoicing","requirement":"issue","check":"issue-check","status":"passed"}`+"\n")
 

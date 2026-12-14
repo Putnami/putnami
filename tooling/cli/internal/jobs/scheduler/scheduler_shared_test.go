@@ -11,13 +11,14 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocache "go.putnami.dev/protocol/cache"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/hooks"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // The runtime half of a plan-level shared node, exercised through the REAL
@@ -30,7 +31,7 @@ import (
 // write-serialization edge does). Each invocation of the probe script appends a
 // line to logPath and emits a diagnostic plus a result event, so a test can see
 // both how many subprocesses ran and what each logical row carried.
-func sharedRuntimeFixture(t *testing.T, logPath, exitCode string) (*workspace.Workspace, []*ScheduledJob) {
+func sharedRuntimeFixture(t *testing.T, logPath, exitCode string) (*workspacemodel.Workspace, []*jobmodel.ScheduledJob) {
 	t.Helper()
 	root := t.TempDir()
 	writeTestFile(t, filepath.Join(root, "app", "main.go"), "package main\n")
@@ -47,27 +48,27 @@ func sharedRuntimeFixture(t *testing.T, logPath, exitCode string) (*workspace.Wo
 			"printf '%s\\n' '{\"v\":2,\"type\":\"result\",\"data\":{\"status\":\"OK\"}}'\n"+
 			"exit "+exitCode+"\n")
 
-	project := &workspace.Project{ID: "/app", Name: "app", Path: "app"}
-	ws := workspace.NewWorkspace(root, nil, []*workspace.Project{project})
+	project := &workspacemodel.Project{ID: "/app", Name: "app", Path: "app"}
+	ws := workspacemodel.NewWorkspace(root, nil, []*workspacemodel.Project{project})
 	ws.Name = "shared-ws"
 
-	ext := &extension.ExtensionDescription{
+	ext := &extensionmodel.ExtensionDescription{
 		Name:    "@test/probe",
 		Version: "1.0.0",
 		Path:    filepath.Join(root, "ext"),
-		Tasks: map[string]extension.TaskDefinition{
-			"probe-describe": {Declares: &extension.TaskDeclaration{}},
+		Tasks: map[string]extensionmodel.TaskDefinition{
+			"probe-describe": {Declares: &extensionmodel.TaskDeclaration{}},
 		},
 	}
 
-	planned := make([]*ScheduledJob, 0, 2)
+	planned := make([]*jobmodel.ScheduledJob, 0, 2)
 	for _, name := range []string{"build~describe", "test~describe"} {
-		command, step := jobCommandAndStep(name)
-		planned = append(planned, &ScheduledJob{
+		command, step := jobmodel.JobCommandAndStep(name)
+		planned = append(planned, &jobmodel.ScheduledJob{
 			Project:   project,
 			Extension: ext,
-			Step:      &extension.PipelineStep{ID: step, Task: "probe-describe"},
-			JobDef: &extension.JobDefinition{
+			Step:      &extensionmodel.PipelineStep{ID: step, Task: "probe-describe"},
+			JobDef: &extensionmodel.JobDefinition{
 				ExtensionName: "@test/probe",
 				Name:          name,
 				CommandName:   command,
@@ -76,7 +77,7 @@ func sharedRuntimeFixture(t *testing.T, logPath, exitCode string) (*workspace.Wo
 				Cwd:           "{projectRoot}",
 				Cache:         true,
 				FilePatterns:  []string{"main.go"},
-				TaskCachePolicy: &extension.TaskCachePolicy{
+				TaskCachePolicy: &extensionmodel.TaskCachePolicy{
 					Deterministic: true,
 					NoOutput:      true,
 				},
@@ -143,7 +144,7 @@ func TestSelectorInvalidInputFailsBeforeTaskExecutionAcrossCacheModes(t *testing
 			}
 			result := runSharedScheduler(context.Background(), ws, planned[:1], SchedulerConfig{MaxParallel: 1, NoCache: tc.bypass}, cache)
 			row := result.Results[job.Key()]
-			if result.Success || row == nil || row.Status != string(TaskStatusFailed) || row.Error == nil || !strings.Contains(row.Error.Message, tc.want) {
+			if result.Success || row == nil || row.Status != string(jobmodel.TaskStatusFailed) || row.Error == nil || !strings.Contains(row.Error.Message, tc.want) {
 				t.Fatalf("invalid input must fail before task opens: %+v", row)
 			}
 			if got := invocationCount(t, logPath); got != 0 {
@@ -197,7 +198,7 @@ func TestMixedGitSelectorInputUnavailableFailsAcrossCacheModes(t *testing.T) {
 			}
 			result := runSharedScheduler(context.Background(), ws, planned[:1], SchedulerConfig{MaxParallel: 1, NoCache: tc.bypass}, cache)
 			row := result.Results[job.Key()]
-			if result.Success || row == nil || row.Status != string(TaskStatusFailed) || row.Error == nil || !strings.Contains(row.Error.Message, "input selection unavailable") {
+			if result.Success || row == nil || row.Status != string(jobmodel.TaskStatusFailed) || row.Error == nil || !strings.Contains(row.Error.Message, "input selection unavailable") {
 				t.Fatalf("unknown Git candidate inventory must fail closed: %+v", row)
 			}
 			if got := invocationCount(t, logPath); got != 0 {
@@ -236,7 +237,7 @@ func TestGenericProducerKeyErrorCannotHideConsumerSelectorFailure(t *testing.T) 
 			consumer.InvocationProducer = producer
 			hookPath := filepath.Join(ws.Root, "prebuild.sh")
 			writeExecutable(t, hookPath, "#!/bin/sh\nprintf 'hook\\n' >> "+shellQuote(hookLog)+"\n")
-			consumer.Extension.Hooks = &extension.ManifestHooks{PreBuild: &extension.HookDefinition{
+			consumer.Extension.Hooks = &extensionmodel.ManifestHooks{PreBuild: &extensionmodel.HookDefinition{
 				Kind: "command", Command: hookPath,
 			}}
 			cache := selectorRuntimeCache(t, listedInputs(store.InputExpansion{Files: []string{"payload.txt"}}))
@@ -246,7 +247,7 @@ func TestGenericProducerKeyErrorCannotHideConsumerSelectorFailure(t *testing.T) 
 			result := runSharedScheduler(context.Background(), ws, planned[:1], SchedulerConfig{MaxParallel: 1, NoCache: tc.bypass}, cache)
 			row := result.Results[consumer.Key()]
 			if tc.missing {
-				if result.Success || row == nil || row.Status != string(TaskStatusFailed) || row.Error == nil || !strings.Contains(row.Error.Message, "payload.txt") {
+				if result.Success || row == nil || row.Status != string(jobmodel.TaskStatusFailed) || row.Error == nil || !strings.Contains(row.Error.Message, "payload.txt") {
 					t.Fatalf("generic producer error hid the consumer's failed selector: %+v", row)
 				}
 				if got := invocationCount(t, logPath); got != 0 {
@@ -285,9 +286,9 @@ func TestSelectorMissingListedFileCannotRestoreOwnedOutput(t *testing.T) {
 		"#!/bin/sh\nmkdir -p .gen\ncat payload.txt > .gen/bundle.txt\n"+
 			"printf 'run\\n' >> "+shellQuote(logPath)+"\n"+
 			"printf '%s\\n' '{\"v\":2,\"type\":\"result\",\"data\":{\"status\":\"success\"}}'\n")
-	job.JobDef.TaskCachePolicy = &extension.TaskCachePolicy{Deterministic: true}
-	job.Extension.Tasks["probe-describe"] = extension.TaskDefinition{Declares: &extension.TaskDeclaration{Outputs: map[string]extension.DeclaredOutput{
-		"bundle": dirDeclaration(extension.OutputRootProject, ".gen", false),
+	job.JobDef.TaskCachePolicy = &extensionmodel.TaskCachePolicy{Deterministic: true}
+	job.Extension.Tasks["probe-describe"] = extensionmodel.TaskDefinition{Declares: &extensionmodel.TaskDeclaration{Outputs: map[string]extensionmodel.DeclaredOutput{
+		"bundle": dirDeclaration(extensionmodel.OutputRootProject, ".gen", false),
 	}}}
 	nameSelectorInput(job, "**/*.go", "sel:build")
 	resolver := listedInputs(store.InputExpansion{Files: []string{"payload.txt"}})
@@ -311,7 +312,7 @@ func TestSelectorMissingListedFileCannotRestoreOwnedOutput(t *testing.T) {
 	}
 	result := runSharedScheduler(context.Background(), ws, planned[:1], SchedulerConfig{MaxParallel: 1}, cache())
 	row := result.Results[job.Key()]
-	if result.Success || row == nil || row.Status != string(TaskStatusFailed) || row.Error == nil || !strings.Contains(row.Error.Message, "payload.txt") {
+	if result.Success || row == nil || row.Status != string(jobmodel.TaskStatusFailed) || row.Error == nil || !strings.Contains(row.Error.Message, "payload.txt") {
 		t.Fatalf("a missing listed file must reject restore and execution: %+v", row)
 	}
 	if got := invocationCount(t, logPath); got != 1 {
@@ -336,10 +337,10 @@ func TestSelectorInFilePatternsFailsBeforeTaskExecution(t *testing.T) {
 		if withCache {
 			cache = selectorRuntimeCache(t, listedInputs(store.InputExpansion{}))
 		}
-		params := extension.ParamMap{"filePatterns": []any{"sel:build"}}
+		params := extensionmodel.ParamMap{"filePatterns": []any{"sel:build"}}
 		result := runSharedScheduler(context.Background(), ws, planned[:1], SchedulerConfig{MaxParallel: 1}, cache, params)
 		row := result.Results[job.Key()]
-		if result.Success || row == nil || row.Status != string(TaskStatusFailed) || row.Error == nil || !strings.Contains(row.Error.Message, "requires an extension task input") {
+		if result.Success || row == nil || row.Status != string(jobmodel.TaskStatusFailed) || row.Error == nil || !strings.Contains(row.Error.Message, "requires an extension task input") {
 			t.Fatalf("user selector with cache=%v must fail before execution: %+v", withCache, row)
 		}
 		if got := invocationCount(t, logPath); got != 0 {
@@ -371,13 +372,13 @@ func TestNonSemanticCacheKeyFailureStillExecutesTask(t *testing.T) {
 // property of the real coordinator and of nothing smaller.
 func runSharedScheduler(
 	ctx context.Context,
-	ws *workspace.Workspace,
-	planned []*ScheduledJob,
+	ws *workspacemodel.Workspace,
+	planned []*jobmodel.ScheduledJob,
 	cfg SchedulerConfig,
 	cache *store.CacheManager,
-	params ...extension.ParamMap,
+	params ...extensionmodel.ParamMap,
 ) *SchedulerResult {
-	var commandParams extension.ParamMap
+	var commandParams extensionmodel.ParamMap
 	if len(params) > 0 {
 		commandParams = params[0]
 	}
@@ -407,9 +408,9 @@ func TestSelectorMixedBuildTestKeepsEditedOwnedOutput(t *testing.T) {
 			"printf 'run:%s\\n' \"$PUTNAMI_JOB_NAME\" >> "+shellQuote(logPath)+"\n"+
 			"printf '%s\\n' '{\"v\":2,\"type\":\"result\",\"data\":{\"status\":\"success\"}}'\n")
 	for _, job := range planned {
-		job.JobDef.TaskCachePolicy = &extension.TaskCachePolicy{Deterministic: true}
-		job.Extension.Tasks["probe-describe"] = extension.TaskDefinition{Declares: &extension.TaskDeclaration{Outputs: map[string]extension.DeclaredOutput{
-			"bundle": dirDeclaration(extension.OutputRootProject, ".gen", false),
+		job.JobDef.TaskCachePolicy = &extensionmodel.TaskCachePolicy{Deterministic: true}
+		job.Extension.Tasks["probe-describe"] = extensionmodel.TaskDefinition{Declares: &extensionmodel.TaskDeclaration{Outputs: map[string]extensionmodel.DeclaredOutput{
+			"bundle": dirDeclaration(extensionmodel.OutputRootProject, ".gen", false),
 		}}}
 		nameSelectorInput(job, "**/*.go", "sel:build")
 	}
@@ -429,7 +430,7 @@ func TestSelectorMixedBuildTestKeepsEditedOwnedOutput(t *testing.T) {
 		t.Fatalf("seed A failed: %+v", seed.Results)
 	}
 	for _, job := range planned {
-		if result := seed.Results[job.Key()]; result == nil || result.Status != "success" || result.ReuseKind() == ReuseLocalCache {
+		if result := seed.Results[job.Key()]; result == nil || result.Status != "success" || result.ReuseKind() == jobmodel.ReuseLocalCache {
 			t.Fatalf("%s did not seed its A entry: %+v", job.Key(), result)
 		}
 	}
@@ -443,7 +444,7 @@ func TestSelectorMixedBuildTestKeepsEditedOwnedOutput(t *testing.T) {
 		t.Fatalf("mixed B run failed: %+v", mixed.Results)
 	}
 	for _, job := range planned {
-		if result := mixed.Results[job.Key()]; result == nil || result.Status != "success" || result.ReuseKind() == ReuseLocalCache {
+		if result := mixed.Results[job.Key()]; result == nil || result.Status != "success" || result.ReuseKind() == jobmodel.ReuseLocalCache {
 			t.Fatalf("%s reused the old A bundle: %+v", job.Key(), result)
 		}
 	}
@@ -455,7 +456,7 @@ func TestSelectorMixedBuildTestKeepsEditedOwnedOutput(t *testing.T) {
 		t.Fatalf("warm B run failed: %+v", warm.Results)
 	}
 	for _, job := range planned {
-		if got := warm.Results[job.Key()].ReuseKind(); got != ReuseLocalCache {
+		if got := warm.Results[job.Key()].ReuseKind(); got != jobmodel.ReuseLocalCache {
 			t.Fatalf("%s warm B reuse = %q, want owned-output restoration", job.Key(), got)
 		}
 	}
@@ -492,10 +493,10 @@ func TestSharedExecution_RunsOncePhysically(t *testing.T) {
 	if leader.Status != "success" || follower.Status != "success" {
 		t.Fatalf("statuses = %q/%q, want both success", leader.Status, follower.Status)
 	}
-	if leader.ReuseKind() != ReuseNone {
+	if leader.ReuseKind() != jobmodel.ReuseNone {
 		t.Errorf("leader reuse = %q, want none — it did the work", leader.ReuseKind())
 	}
-	if follower.ReuseKind() != ReuseCoalesced {
+	if follower.ReuseKind() != jobmodel.ReuseCoalesced {
 		t.Errorf("follower reuse = %q, want coalesced", follower.ReuseKind())
 	}
 	// Each command's node reports its own diagnostics: from the test command's
@@ -524,7 +525,7 @@ func TestSharedExecution_LedgerRecordsOneSubprocess(t *testing.T) {
 	execution := result.Session.Executions[0]
 	leader := result.Results[planned[0].Key()]
 	follower := result.Results[planned[1].Key()]
-	for name, row := range map[string]*JobResult{"leader": leader, "follower": follower} {
+	for name, row := range map[string]*jobmodel.JobResult{"leader": leader, "follower": follower} {
 		if row.Execution == nil || row.Execution.ID != execution.ID {
 			t.Errorf("%s names execution %+v, want %s", name, row.Execution, execution.ID)
 		}
@@ -593,14 +594,14 @@ func TestSharedExecution_FallsBackWhenNoPeerExecutes(t *testing.T) {
 	if !result.Success {
 		t.Fatalf("mixed run failed: %+v", result.Results)
 	}
-	if got := result.Results[planned[0].Key()].ReuseKind(); got != ReuseLocalCache {
+	if got := result.Results[planned[0].Key()].ReuseKind(); got != jobmodel.ReuseLocalCache {
 		t.Fatalf("build~describe reuse = %q, want a cache hit", got)
 	}
 	follower := result.Results[planned[1].Key()]
 	if follower.Status != "success" {
 		t.Fatalf("test~describe status = %q, want success: %+v", follower.Status, follower.Error)
 	}
-	if follower.ReuseKind() != ReuseNone {
+	if follower.ReuseKind() != jobmodel.ReuseNone {
 		t.Errorf("test~describe reuse = %q, want none — it had to do the work itself", follower.ReuseKind())
 	}
 	if log := invocationLog(t, logPath); len(log) != 2 {
@@ -639,7 +640,7 @@ func TestSharedExecution_KeepsWarmRunsIdentical(t *testing.T) {
 		t.Fatalf("warm run spawned again: invocations = %v", log)
 	}
 	for name, key := range map[string]string{"leader": planned[0].Key(), "follower": planned[1].Key()} {
-		if got := warm.Results[key].ReuseKind(); got != ReuseLocalCache {
+		if got := warm.Results[key].ReuseKind(); got != jobmodel.ReuseLocalCache {
 			t.Errorf("%s warm reuse = %q, want an ordinary cache hit", name, got)
 		}
 	}
@@ -652,7 +653,7 @@ func TestSharedExecution_KeepsWarmRunsIdentical(t *testing.T) {
 // project's .gen directory as its output and writes .gen/out.txt. Each run of
 // the script links the build stamp it finds at stampSeen (sharedStampSeen), so
 // a test can tell whether anything replaced the stamp after the leader ran.
-func sharedGenFixture(t *testing.T, logPath string) (*workspace.Workspace, []*ScheduledJob) {
+func sharedGenFixture(t *testing.T, logPath string) (*workspacemodel.Workspace, []*jobmodel.ScheduledJob) {
 	t.Helper()
 	ws, planned := sharedRuntimeFixture(t, logPath, "0")
 	writeExecutable(t, filepath.Join(ws.Root, "describe.sh"),
@@ -660,18 +661,18 @@ func sharedGenFixture(t *testing.T, logPath string) (*workspace.Workspace, []*Sc
 			"ln -f "+versionStampRelPath+" "+shellQuote(sharedStampSeen(ws))+"\n"+
 			"printf 'run:%s\\n' \"$PUTNAMI_JOB_NAME\" >> "+shellQuote(logPath)+"\n"+
 			"printf '%s\\n' '{\"v\":2,\"type\":\"result\",\"data\":{\"status\":\"success\"}}'\n")
-	planned[0].Extension.Tasks["probe-describe"] = extension.TaskDefinition{Declares: &extension.TaskDeclaration{Outputs: map[string]extension.DeclaredOutput{
-		"gen": dirDeclaration(extension.OutputRootProject, ".gen", false),
+	planned[0].Extension.Tasks["probe-describe"] = extensionmodel.TaskDefinition{Declares: &extensionmodel.TaskDeclaration{Outputs: map[string]extensionmodel.DeclaredOutput{
+		"gen": dirDeclaration(extensionmodel.OutputRootProject, ".gen", false),
 	}}}
 	for _, job := range planned {
-		job.JobDef.TaskCachePolicy = &extension.TaskCachePolicy{Deterministic: true}
+		job.JobDef.TaskCachePolicy = &extensionmodel.TaskCachePolicy{Deterministic: true}
 	}
 	return ws, planned
 }
 
 // sharedStampSeen is where the describe of sharedGenFixture links the build
 // stamp it finds.
-func sharedStampSeen(ws *workspace.Workspace) string {
+func sharedStampSeen(ws *workspacemodel.Workspace) string {
 	return filepath.Join(ws.Root, "stamp-seen")
 }
 
@@ -696,11 +697,11 @@ func TestSharedExecution_FollowerCapturesTheLeadersTree(t *testing.T) {
 	logPath := filepath.Join(t.TempDir(), "invocations")
 	ws, planned := sharedGenFixture(t, logPath)
 	var hookRuns atomic.Int32
-	withFakeHookRunner(t, func(context.Context, *workspace.Workspace, *extension.ExtensionDescription, *workspace.Project, bool, []string) (*hooks.HookResult, error) {
+	withFakeHookRunner(t, func(context.Context, *workspacemodel.Workspace, *extensionmodel.ExtensionDescription, *workspacemodel.Project, bool, []string) (*hooks.HookResult, error) {
 		hookRuns.Add(1)
 		return &hooks.HookResult{}, nil
 	})
-	planned[0].Extension.Hooks = &extension.ManifestHooks{PreBuild: &extension.HookDefinition{Kind: "command", Command: "unused"}}
+	planned[0].Extension.Hooks = &extensionmodel.ManifestHooks{PreBuild: &extensionmodel.HookDefinition{Kind: "command", Command: "unused"}}
 	cache := sharedRuntimeCache(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -714,7 +715,7 @@ func TestSharedExecution_FollowerCapturesTheLeadersTree(t *testing.T) {
 	}
 	leader := result.Results[planned[0].Key()]
 	follower := result.Results[planned[1].Key()]
-	if follower.ReuseKind() != ReuseCoalesced {
+	if follower.ReuseKind() != jobmodel.ReuseCoalesced {
 		t.Fatalf("follower reuse = %q, want coalesced", follower.ReuseKind())
 	}
 	if got := hookRuns.Load(); got != 1 {
@@ -762,10 +763,10 @@ func TestSharedExecution_FollowerStoresNothingFromAChangedTree(t *testing.T) {
 	ws, planned := sharedGenFixture(t, logPath)
 	intruderScript := filepath.Join(ws.Root, "intrude.sh")
 	writeExecutable(t, intruderScript, "#!/bin/sh\nprintf 'foreign' > .gen/out.txt\n")
-	intruder := &ScheduledJob{
+	intruder := &jobmodel.ScheduledJob{
 		Project:   planned[0].Project,
-		Extension: &extension.ExtensionDescription{Name: "@test/other", Version: "1.0.0", Path: filepath.Join(ws.Root, "other")},
-		JobDef: &extension.JobDefinition{
+		Extension: &extensionmodel.ExtensionDescription{Name: "@test/other", Version: "1.0.0", Path: filepath.Join(ws.Root, "other")},
+		JobDef: &extensionmodel.JobDefinition{
 			ExtensionName: "@test/other", Name: "lint", CommandName: "lint",
 			Command: intruderScript, Cwd: "{projectRoot}",
 		},
@@ -784,7 +785,7 @@ func TestSharedExecution_FollowerStoresNothingFromAChangedTree(t *testing.T) {
 		t.Fatalf("control: .gen/out.txt = %q, want the intruder's bytes", got)
 	}
 	follower := result.Results[planned[1].Key()]
-	if follower.Status != "success" || follower.ReuseKind() != ReuseCoalesced {
+	if follower.Status != "success" || follower.ReuseKind() != jobmodel.ReuseCoalesced {
 		t.Fatalf("follower = %q/%q, want an adopted success", follower.Status, follower.ReuseKind())
 	}
 	requireEntryManifest(t, cache, "leader", result.Results[planned[0].Key()].CacheKey)
@@ -805,27 +806,27 @@ func TestSharedExecutionMembersNeverBatch(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	writeTestFile(t, filepath.Join(root, "a", "src.txt"), "a")
-	project := &workspace.Project{ID: "/a", Name: "a", Path: "a"}
-	ws := workspace.NewWorkspace(root, nil, []*workspace.Project{project})
+	project := &workspacemodel.Project{ID: "/a", Name: "a", Path: "a"}
+	ws := workspacemodel.NewWorkspace(root, nil, []*workspacemodel.Project{project})
 	ws.Name = "batch-ws"
 
-	job := &ScheduledJob{
+	job := &jobmodel.ScheduledJob{
 		Project: project,
-		Extension: &extension.ExtensionDescription{
+		Extension: &extensionmodel.ExtensionDescription{
 			Name: "@test/probe", Version: "1.0.0", Path: filepath.Join(root, "ext"),
-			Tasks: map[string]extension.TaskDefinition{"lint-all": {Declares: &extension.TaskDeclaration{}}},
+			Tasks: map[string]extensionmodel.TaskDefinition{"lint-all": {Declares: &extensionmodel.TaskDeclaration{}}},
 		},
-		Step: &extension.PipelineStep{ID: "check", Task: "lint-all"},
-		JobDef: &extension.JobDefinition{
+		Step: &extensionmodel.PipelineStep{ID: "check", Task: "lint-all"},
+		JobDef: &extensionmodel.JobDefinition{
 			ExtensionName: "@test/probe",
 			Name:          "lint~check",
 			Command:       "/bin/true",
 			Cache:         true,
 			FilePatterns:  []string{"src.txt"},
-			Batchable:     &extension.TaskBatchPolicy{Tool: "probe"},
+			Batchable:     &extensionmodel.TaskBatchPolicy{Tool: "probe"},
 		},
 	}
-	scheduler := newScheduler(ws, []*ScheduledJob{job}, nil, SchedulerConfig{}, &mockRenderer{}, nil)
+	scheduler := newScheduler(ws, []*jobmodel.ScheduledJob{job}, nil, SchedulerConfig{}, &mockRenderer{}, nil)
 	if scheduler.readyBatchKey(job) == "" {
 		t.Fatal("fixture is not batchable, so the exclusion below proves nothing")
 	}

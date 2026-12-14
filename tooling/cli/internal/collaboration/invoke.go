@@ -12,10 +12,10 @@ import (
 	"strings"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	collab "go.putnami.dev/protocol/collaboration"
 	proto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/sdk/extension/procstat"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
 	"go.putnami.dev/tooling/cli/internal/runcredential"
 	"go.putnami.dev/tooling/cli/internal/workspace"
@@ -32,10 +32,10 @@ type providerCandidate struct {
 	// provider may name the extension's PREPARED RUNTIME ({extensionRuntime})
 	// as its command — and resolving that needs the extension's runtime
 	// declaration, which lives on the description.
-	ext *extension.ExtensionDescription
+	ext *extensionmodel.ExtensionDescription
 	// contract names the declaration, for messages.
 	contract    string
-	declaration extension.ProviderDeclaration
+	declaration extensionmodel.ProviderDeclaration
 }
 
 func (c providerCandidate) extensionRoot() string {
@@ -55,10 +55,10 @@ func (c providerCandidate) extensionName() string {
 
 // providerWorkingDir resolves the provider's Cwd. A relative command is
 // interpreted by exec.Command from cmd.Dir.
-func providerWorkingDir(workspaceRoot string, vars map[string]string, declaration extension.ProviderDeclaration) string {
+func providerWorkingDir(workspaceRoot string, vars map[string]string, declaration extensionmodel.ProviderDeclaration) string {
 	cwd := workspaceRoot
 	if declaration.Cwd != "" {
-		cwd = extension.ExpandTemplateVars(declaration.Cwd, vars)
+		cwd = extensionmodel.ExpandTemplateVars(declaration.Cwd, vars)
 	}
 	if !filepath.IsAbs(cwd) {
 		cwd = filepath.Join(workspaceRoot, cwd)
@@ -143,10 +143,10 @@ func invokeProvider(ctx context.Context, workspaceRoot string, candidate provide
 	if err != nil {
 		return nil, &providerError{stage: stagePrepare, err: err}
 	}
-	command := extension.ExpandTemplateVars(candidate.declaration.Command, vars)
+	command := extensionmodel.ExpandTemplateVars(candidate.declaration.Command, vars)
 	argsForCommand := make([]string, len(candidate.declaration.Args))
 	for i, arg := range candidate.declaration.Args {
-		argsForCommand[i] = extension.ExpandTemplateVars(arg, vars)
+		argsForCommand[i] = extensionmodel.ExpandTemplateVars(arg, vars)
 	}
 	cwd := providerWorkingDir(workspaceRoot, vars, candidate.declaration)
 
@@ -163,7 +163,7 @@ func invokeProvider(ctx context.Context, workspaceRoot string, candidate provide
 		"PUTNAMI_EXTENSION_ROOT="+candidate.extensionRoot(),
 	)
 	for key, value := range candidate.declaration.Env {
-		cmd.Env = append(cmd.Env, key+"="+extension.ExpandTemplateVars(value, vars))
+		cmd.Env = append(cmd.Env, key+"="+extensionmodel.ExpandTemplateVars(value, vars))
 	}
 	stdout, err := procstat.Output(cmd, procstat.Control)
 	if err != nil {
@@ -227,7 +227,7 @@ func referencesExtensionRuntime(value string) bool {
 func providerTemplateVars(
 	ctx context.Context, workspaceRoot string, candidate providerCandidate,
 ) (map[string]string, error) {
-	vars := extension.BuildTemplateVars(
+	vars := extensionmodel.BuildTemplateVars(
 		workspaceRoot, workspaceRoot, candidate.extensionRoot(), "")
 	if !referencesExtensionRuntime(candidate.declaration.Command) && !providerArgsReferenceRuntime(candidate.declaration) {
 		return vars, nil
@@ -243,7 +243,7 @@ func providerTemplateVars(
 // providerArgsReferenceRuntime reports whether the args, the cwd or an env
 // value of the declaration name the prepared runtime; each is expanded with
 // the same variables.
-func providerArgsReferenceRuntime(declaration extension.ProviderDeclaration) bool {
+func providerArgsReferenceRuntime(declaration extensionmodel.ProviderDeclaration) bool {
 	for _, arg := range declaration.Args {
 		if referencesExtensionRuntime(arg) {
 			return true
@@ -273,7 +273,7 @@ func providerRuntime(
 		return "", fmt.Errorf("load workspace: %w", err)
 	}
 	if err := scheduler.SynchronizeExtensionRuntimes(
-		ctx, ws, []*extension.ExtensionDescription{ext}, nil); err != nil {
+		ctx, ws, []*extensionmodel.ExtensionDescription{ext}, nil); err != nil {
 		return "", fmt.Errorf("prepare the %s runtime for its %s provider: %w", ext.Name, candidate.contract, err)
 	}
 	if ext.RuntimeExecutable == "" {

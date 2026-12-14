@@ -4,26 +4,27 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 )
 
 // closedEnvironmentJob is a task of an extension that declares a catalog,
 // cached when cached is true, of command.
-func closedEnvironmentJob(command string, cached bool) *ScheduledJob {
+func closedEnvironmentJob(command string, cached bool) *jobmodel.ScheduledJob {
 	job := jobCredentialTestJob(command+"~compile", command, "true")
 	job.Extension.Environment = &extensionproto.EnvironmentCatalog{
 		Variables: map[string]extensionproto.EnvironmentVariable{
 			"SAMPLE_LIBS": {Class: extensionproto.EnvironmentClassMachine},
 		},
 	}
-	job.Extension.Tasks = map[string]extension.TaskDefinition{"compile": {Declares: &extension.TaskDeclaration{}}}
-	job.Step = &extension.PipelineStep{Task: "compile"}
+	job.Extension.Tasks = map[string]extensionmodel.TaskDefinition{"compile": {Declares: &extensionmodel.TaskDeclaration{}}}
+	job.Step = &extensionmodel.PipelineStep{Task: "compile"}
 	job.JobDef.Cache = cached
-	key := extension.DeriveTaskCacheKey(map[string]extension.TaskInputPort{"SAMPLE_IN": {From: "env"}})
-	job.JobDef.TaskCachePolicy = &extension.TaskCachePolicy{Key: &key}
+	key := extensionmodel.DeriveTaskCacheKey(map[string]extensionmodel.TaskInputPort{"SAMPLE_IN": {From: "env"}})
+	job.JobDef.TaskCachePolicy = &extensionmodel.TaskCachePolicy{Key: &key}
 	job.JobDef.Env = map[string]string{"SAMPLE_LITERAL": "literal"}
 	return job
 }

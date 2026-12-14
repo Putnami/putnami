@@ -11,6 +11,9 @@ import (
 	"sync/atomic"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
 	runtimeproto "go.putnami.dev/protocol/runtime"
 	"go.putnami.dev/tooling/cli/internal/artifactstore"
@@ -34,12 +37,12 @@ import (
 // workloadModes reports whether the command set includes a command whose
 // resolved traits in extensions declare the serve workload and one that
 // declares the once workload. Both stream the child workload's output live.
-func workloadModes(extensions []*extension.ExtensionDescription, commands []string) (serve, once bool) {
+func workloadModes(extensions []*extensionmodel.ExtensionDescription, commands []string) (serve, once bool) {
 	for _, command := range commands {
-		switch scheduler.CommandWorkload(extensions, command) {
-		case extension.WorkloadServe:
+		switch jobmodel.CommandWorkload(extensions, command) {
+		case extensionmodel.WorkloadServe:
 			serve = true
-		case extension.WorkloadOnce:
+		case extensionmodel.WorkloadOnce:
 			once = true
 		}
 	}
@@ -49,17 +52,17 @@ func workloadModes(extensions []*extension.ExtensionDescription, commands []stri
 func executionRenderer(
 	req *Request,
 	sessStore *workspace_state.SessionStore,
-	extensions []*extension.ExtensionDescription,
+	extensions []*extensionmodel.ExtensionDescription,
 	sink EventSink,
 	isServeMode, isRunMode bool,
-) scheduler.Renderer {
+) jobmodel.Renderer {
 	if sink != nil {
 		return sink
 	}
 	noColor := req.Global.Color != nil && !*req.Global.Color
 	// The live view replays the last coverage measured under a command of the
 	// verification kind that the session names.
-	verification := scheduler.CommandsOfKind(extensions, extension.CommandKindVerification)
+	verification := jobmodel.CommandsOfKind(extensions, extensionmodel.CommandKindVerification)
 	replayed := slices.DeleteFunc(slices.Clone(req.Commands), func(command string) bool {
 		return !slices.Contains(verification, command)
 	})
@@ -82,7 +85,7 @@ func executionRenderer(
 			return sessStore.LatestValidationCoverage(replayed, nil)
 		},
 		// The live view orders its command columns by the merged vocabulary.
-		VerbOrder: extension.MergeVocabulary(extensions, nil).VerbNames(),
+		VerbOrder: extensionmodel.MergeVocabulary(extensions, nil).VerbNames(),
 		ServeLog:  serveLog,
 		WorkspaceWarnings: func() []protocolcli.WorkspaceWarning {
 			if req.latestWarnings != nil {
@@ -102,10 +105,10 @@ func SupervisedServe(g *GlobalFlags) bool {
 }
 
 func executionSessionRenderer(
-	renderer scheduler.Renderer,
+	renderer jobmodel.Renderer,
 	session *workspace_state.Session,
 	verbose bool,
-) scheduler.Renderer {
+) jobmodel.Renderer {
 	if session != nil {
 		return output.WithSessionRecording(renderer, session, verbose)
 	}
@@ -130,7 +133,7 @@ func recordsReusedTasksByReference(req *Request, cache *store.CacheManager) bool
 // its session records through a renderer that does: the session directory dir
 // first declares it, naming storeRoot, and the session pins what it references
 // in that store when it ends. A session that cannot declare it records whole.
-func recordByReference(req *Request, cache *store.CacheManager, renderer scheduler.Renderer, dir, storeRoot string) {
+func recordByReference(req *Request, cache *store.CacheManager, renderer jobmodel.Renderer, dir, storeRoot string) {
 	if !recordsReusedTasksByReference(req, cache) || !output.RecordsByReference(renderer) {
 		return
 	}
@@ -175,13 +178,13 @@ func recordedSessionDocument(
 func (e *Engine) execute(
 	ctx context.Context,
 	req *Request,
-	ws *workspace.Workspace,
-	selectedProjects []*workspace.Project,
+	ws *workspacemodel.Workspace,
+	selectedProjects []*workspacemodel.Project,
 	discovered *extension.DiscoveryResult,
-	planned []*scheduler.ScheduledJob,
+	planned []*jobmodel.ScheduledJob,
 	cache *store.CacheManager,
 	sink EventSink,
-	resultFinalizers ...func(map[string]*scheduler.JobResult),
+	resultFinalizers ...func(map[string]*jobmodel.JobResult),
 ) SessionResult {
 	if !req.previewsOnly() {
 		lease, err := store.AcquireScratch(req.WorkspaceRoot)
@@ -250,13 +253,13 @@ func sessionRemoteCache(
 func (e *Engine) executeSession(
 	ctx context.Context,
 	req *Request,
-	ws *workspace.Workspace,
-	selectedProjects []*workspace.Project,
+	ws *workspacemodel.Workspace,
+	selectedProjects []*workspacemodel.Project,
 	discovered *extension.DiscoveryResult,
-	planned []*scheduler.ScheduledJob,
+	planned []*jobmodel.ScheduledJob,
 	cache *store.CacheManager,
 	sink EventSink,
-	resultFinalizers ...func(map[string]*scheduler.JobResult),
+	resultFinalizers ...func(map[string]*jobmodel.JobResult),
 ) SessionResult {
 	wsRoot := req.WorkspaceRoot
 	extensions := discovered.Extensions
@@ -428,11 +431,11 @@ func (e *Engine) executeSession(
 	// Wire scheduler/recovery audit signals into the v2 artifact and profiler.
 	// Canonical task ends are recorded by renderer.JobComplete, so the recorder
 	// ignores the scheduler's legacy job:end projection.
-	var sessionEvents scheduler.SessionEventHandler
+	var sessionEvents jobmodel.SessionEventHandler
 	if session != nil || prof.IsEnabled() {
-		sessionEvents = func(record scheduler.SessionRecord) {
+		sessionEvents = func(record jobmodel.SessionRecord) {
 			if recorder, ok := renderer.(interface {
-				RecordSessionEvent(scheduler.SessionRecord)
+				RecordSessionEvent(jobmodel.SessionRecord)
 			}); ok {
 				recorder.RecordSessionEvent(record)
 			}
@@ -453,7 +456,7 @@ func (e *Engine) executeSession(
 	// Framework resource/cache globals shape extension execution but not its
 	// content identity. Deliver only selected overrides through the task context
 	// while keeping Request.CommandParams unchanged for cache keys and markers.
-	extensionParams := make(extension.ParamMap, 3)
+	extensionParams := make(extensionmodel.ParamMap, 3)
 	if req.Global.MaxParallel > 0 {
 		extensionParams["max-parallel"] = strconv.Itoa(req.Global.MaxParallel)
 	} else if req.Global.MaxParallelMode != "" {
@@ -616,7 +619,7 @@ func (e *Engine) executeSession(
 // language caches. The build store's in-run half is RunRequest.StoreBudget;
 // this pass also records the usage the next run's in-run budget starts from.
 // cachingOn is false under --no-cache.
-func boundMachineCachesAfterRun(req *Request, ws *workspace.Workspace, extensions []*extension.ExtensionDescription, cachingOn bool) {
+func boundMachineCachesAfterRun(req *Request, ws *workspacemodel.Workspace, extensions []*extensionmodel.ExtensionDescription, cachingOn bool) {
 	// Opportunistically bound the shared global store's disk use. Throttled to
 	// at most once per machine per hour, non-blocking (it never waits for a busy
 	// store), and best-effort. While it evicts from a store it holds that
@@ -648,7 +651,7 @@ func boundMachineCachesAfterRun(req *Request, ws *workspace.Workspace, extension
 // nil has to be returned untyped. (The v1 session writer guarded the same trap
 // with a conditional SetCache call; both it and that path are deleted, and this
 // is the one guard left.)
-func cacheSummary(cache *scheduler.CacheStatsSnapshot) any {
+func cacheSummary(cache *jobmodel.CacheStatsSnapshot) any {
 	if cache == nil {
 		return nil
 	}
@@ -668,7 +671,7 @@ func cacheSummary(cache *scheduler.CacheStatsSnapshot) any {
 // failure. The v2 envelope agrees — status "aborted", exitCode 130 — while still
 // counting and listing the failures the run collected (machine.Run.Summary):
 // one reduction, one precedence, on both the process and the wire.
-func sessionExitCode(session *scheduler.SessionResult, forwarded func() (int, bool)) int {
+func sessionExitCode(session *jobmodel.SessionResult, forwarded func() (int, bool)) int {
 	if session.Aborted {
 		return ExitSignalReceived
 	}
@@ -683,11 +686,11 @@ func sessionExitCode(session *scheduler.SessionResult, forwarded func() (int, bo
 	return ExitError
 }
 
-func attachResultFinalizers(schedCfg *scheduler.SchedulerConfig, resultFinalizers []func(map[string]*scheduler.JobResult)) {
+func attachResultFinalizers(schedCfg *scheduler.SchedulerConfig, resultFinalizers []func(map[string]*jobmodel.JobResult)) {
 	if len(resultFinalizers) == 0 {
 		return
 	}
-	schedCfg.FinalizeResults = func(results map[string]*scheduler.JobResult) {
+	schedCfg.FinalizeResults = func(results map[string]*jobmodel.JobResult) {
 		for _, finalize := range resultFinalizers {
 			if finalize != nil {
 				finalize(results)
@@ -701,9 +704,9 @@ func attachResultFinalizers(schedCfg *scheduler.SchedulerConfig, resultFinalizer
 // CLI process can exit with it. It returns (0, false) when no such workload
 // reported a non-zero code (e.g. an upstream build step failed before the
 // workload ran), leaving the caller to use the generic failure code.
-func runForwardedExitCode(planned []*scheduler.ScheduledJob, results map[string]*scheduler.JobResult) (int, bool) {
+func runForwardedExitCode(planned []*jobmodel.ScheduledJob, results map[string]*jobmodel.JobResult) (int, bool) {
 	for _, job := range planned {
-		if job == nil || job.JobDef == nil || job.JobDef.Traits.Workload != extension.WorkloadOnce {
+		if job == nil || job.JobDef == nil || job.JobDef.Traits.Workload != extensionmodel.WorkloadOnce {
 			continue
 		}
 		res, ok := results[job.Key()]
@@ -759,9 +762,9 @@ const stageStopFormat = "%s stopped the run with exit code %d"
 
 // earlyStopProject is the internal project of a planning stop. Its ID names
 // no workspace project, whose IDs start with "/".
-var earlyStopProject = &workspace.Project{ID: "putnami", Name: "putnami", Path: ".putnami/internal/plan"}
+var earlyStopProject = &workspacemodel.Project{ID: "putnami", Name: "putnami", Path: ".putnami/internal/plan"}
 
-var earlyStopExtension = &extension.ExtensionDescription{Name: "@putnami/cli", Version: "internal"}
+var earlyStopExtension = &extensionmodel.ExtensionDescription{Name: "@putnami/cli", Version: "internal"}
 
 // stopBeforeExecution returns the result of a run that stops before its plan
 // executes, with exit code code. When a session reporter or a machine output
@@ -774,12 +777,12 @@ var earlyStopExtension = &extension.ExtensionDescription{Name: "@putnami/cli", V
 func (e *Engine) stopBeforeExecution(
 	ctx context.Context,
 	req *Request,
-	ws *workspace.Workspace,
+	ws *workspacemodel.Workspace,
 	discovered *extension.DiscoveryResult,
-	projects []*workspace.Project,
+	projects []*workspacemodel.Project,
 	cache *store.CacheManager,
 	sink EventSink,
-	job *scheduler.ScheduledJob,
+	job *jobmodel.ScheduledJob,
 	code int,
 	message string,
 ) SessionResult {
@@ -798,10 +801,10 @@ func (e *Engine) stopBeforeExecution(
 		if len(req.Commands) > 0 {
 			command = req.Commands[0]
 		}
-		job = &scheduler.ScheduledJob{
+		job = &jobmodel.ScheduledJob{
 			Project:   earlyStopProject,
 			Extension: earlyStopExtension,
-			JobDef: &extension.JobDefinition{
+			JobDef: &extensionmodel.JobDefinition{
 				ExtensionName: earlyStopExtension.Name,
 				Name:          command + "~plan",
 				CommandName:   command,
@@ -811,13 +814,13 @@ func (e *Engine) stopBeforeExecution(
 		}
 	}
 	req.internalJobs = map[string]scheduler.InternalJobRunner{
-		job.Key(): func(context.Context, map[string]*scheduler.JobResult) *scheduler.JobResult {
-			return &scheduler.JobResult{
+		job.Key(): func(context.Context, map[string]*jobmodel.JobResult) *jobmodel.JobResult {
+			return &jobmodel.JobResult{
 				Status: "failed",
-				Error:  &scheduler.JobError{Message: message},
-				Events: []scheduler.RawJobEvent{{
+				Error:  &jobmodel.JobError{Message: message},
+				Events: []jobmodel.RawJobEvent{{
 					Version: runtimeproto.MaxKnownProtocolVersion,
-					Type:    scheduler.EventTypeDiagnostic,
+					Type:    jobmodel.EventTypeDiagnostic,
 					Message: message,
 					Data: map[string]any{
 						"severity": string(runtimeproto.SeverityError),
@@ -833,7 +836,7 @@ func (e *Engine) stopBeforeExecution(
 	// remote: its one step writes no output and keys nothing, so a stop of
 	// either still reaches the session store and the reporter.
 	req.Global.NoCache = true
-	result := e.executeSession(ctx, req, ws, projects, discovered, []*scheduler.ScheduledJob{job}, cache, sink)
+	result := e.executeSession(ctx, req, ws, projects, discovered, []*jobmodel.ScheduledJob{job}, cache, sink)
 	result.ExitCode, result.Projects = code, projects
 	return result
 }

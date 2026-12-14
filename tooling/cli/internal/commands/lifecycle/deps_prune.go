@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/iox"
 	"go.putnami.dev/tooling/cli/internal/workspace"
@@ -100,7 +101,7 @@ func DepsPrune(ctx context.Context, wsRoot, projectSelector string, dryRun bool,
 // the findings would describe the previous tree: prune would report nothing,
 // or drop a requirement an import now backs. Validate re-hashes the recorded
 // inputs and starts no provider, as `putnami context map` does.
-func requireFreshProviderView(ws *workspace.Workspace) error {
+func requireFreshProviderView(ws *workspacemodel.Workspace) error {
 	snapshot, err := workspace.LoadSnapshot(ws.Root)
 	if err != nil || snapshot == nil {
 		return fmt.Errorf(
@@ -125,7 +126,7 @@ func requireFreshProviderView(ws *workspace.Workspace) error {
 // discovery of the editors, the extension whose deps-edit job edits each
 // project's manifest by project ID, so a test exercises both halves on a
 // fixture. env runs the deps-edit jobs.
-func prunePlan(ctx context.Context, wsRoot string, ws *workspace.Workspace, editors map[string]string,
+func prunePlan(ctx context.Context, wsRoot string, ws *workspacemodel.Workspace, editors map[string]string,
 	projectSelector string, dryRun bool, out io.Writer, env LifecycleEnv) error {
 	routed := routeFindings(ws, editors, selectedFindings(ws, projectSelector))
 	if len(routed) == 0 {
@@ -149,7 +150,7 @@ func prunePlan(ctx context.Context, wsRoot string, ws *workspace.Workspace, edit
 
 // selectedFindings is the check's answer, narrowed to one project when the
 // caller named one.
-func selectedFindings(ws *workspace.Workspace, projectSelector string) []workspace.DeclaredEdgeFinding {
+func selectedFindings(ws *workspacemodel.Workspace, projectSelector string) []workspace.DeclaredEdgeFinding {
 	findings := workspace.DeclaredEdgeFindings(ws)
 	selector := strings.TrimSpace(projectSelector)
 	switch selector {
@@ -166,7 +167,7 @@ func selectedFindings(ws *workspace.Workspace, projectSelector string) []workspa
 }
 
 // routeFindings decides the repair for each finding.
-func routeFindings(ws *workspace.Workspace, editors map[string]string,
+func routeFindings(ws *workspacemodel.Workspace, editors map[string]string,
 	findings []workspace.DeclaredEdgeFinding) []routedFinding {
 	routed := make([]routedFinding, 0, len(findings))
 	for _, finding := range findings {
@@ -183,7 +184,7 @@ func routeFindings(ws *workspace.Workspace, editors map[string]string,
 // manifestOf names the file the workspace provider read the importer of a
 // manifest finding from, when this command keeps the finding. It is empty when
 // the provider reported no file: guessing one is worse than naming none.
-func manifestOf(ws *workspace.Workspace, entry routedFinding) string {
+func manifestOf(ws *workspacemodel.Workspace, entry routedFinding) string {
 	if entry.finding.Class != workspace.DeclaredEdgeManifest || entry.route != pruneRouteKeep {
 		return ""
 	}
@@ -200,7 +201,7 @@ func manifestOf(ws *workspace.Workspace, entry routedFinding) string {
 // (editors) when both ends are workspace projects. Anything else is reported
 // rather than guessed at: editing the wrong manifest is worse than editing
 // none.
-func routeOf(ws *workspace.Workspace, editors map[string]string, finding workspace.DeclaredEdgeFinding) pruneRoute {
+func routeOf(ws *workspacemodel.Workspace, editors map[string]string, finding workspace.DeclaredEdgeFinding) pruneRoute {
 	switch finding.Class {
 	case workspace.DeclaredEdgeProjectConfig:
 		return pruneRouteProjectConfig
@@ -275,7 +276,7 @@ func manualManifestEdit(entry routedFinding) string {
 // job puts the manifests it edits back when it fails, and a failure puts every
 // putnami.json this command edited back as it was, so a rerun reads the
 // provider view this one read.
-func applyPrune(ctx context.Context, wsRoot string, ws *workspace.Workspace,
+func applyPrune(ctx context.Context, wsRoot string, ws *workspacemodel.Workspace,
 	routed []routedFinding, pruned int, out io.Writer, env LifecycleEnv) error {
 	byProject := make(map[string][]routedFinding)
 	var kept []routedFinding
@@ -293,7 +294,7 @@ func applyPrune(ctx context.Context, wsRoot string, ws *workspace.Workspace,
 	}
 	sort.Strings(projects)
 
-	edited := make([]*workspace.Project, 0, len(projects))
+	edited := make([]*workspacemodel.Project, 0, len(projects))
 	configs := make([]string, 0, len(projects))
 	for _, id := range projects {
 		project := ws.ProjectByID(id)
@@ -345,7 +346,7 @@ func keptFindingsError(kept []routedFinding) error {
 // pruneProjectConfig rewrites one project's putnami.json `dependencies`,
 // dropping the entries no import backs and leaving every other member of the
 // file untouched.
-func pruneProjectConfig(wsRoot string, project *workspace.Project, routed []routedFinding) error {
+func pruneProjectConfig(wsRoot string, project *workspacemodel.Project, routed []routedFinding) error {
 	drop := make(map[string]bool, len(routed))
 	for _, entry := range routed {
 		if entry.route == pruneRouteProjectConfig {
@@ -381,8 +382,8 @@ func pruneProjectConfig(wsRoot string, project *workspace.Project, routed []rout
 // of the targets whose requirement the project's manifest drops. A job puts
 // back the manifests it edits when it fails; the manifests an earlier editor's
 // job edited stay edited.
-func pruneManifests(ctx context.Context, wsRoot string, ws *workspace.Workspace,
-	edited []*workspace.Project, byProject map[string][]routedFinding, env LifecycleEnv) error {
+func pruneManifests(ctx context.Context, wsRoot string, ws *workspacemodel.Workspace,
+	edited []*workspacemodel.Project, byProject map[string][]routedFinding, env LifecycleEnv) error {
 	byEditor := map[string][]depsEdit{}
 	for _, project := range edited {
 		editor := ""

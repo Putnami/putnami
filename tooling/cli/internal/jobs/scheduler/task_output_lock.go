@@ -275,10 +275,11 @@ import (
 	"sync"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	"go.putnami.dev/sdk/extension/dirlink"
 	"go.putnami.dev/sdk/extension/filelock"
 	"go.putnami.dev/sdk/extension/proctree"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/iox"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/jobs/planner"
@@ -475,12 +476,12 @@ func canonicalOutputLockRoot(root string) string {
 // taskOutputLockNames returns the canonical names of the writer keys one task
 // holds until its capture. See the file comment for why each key has the
 // granularity it has.
-func taskOutputLockNames(job *ScheduledJob) []string {
+func taskOutputLockNames(job *jobmodel.ScheduledJob) []string {
 	if job == nil || job.Project == nil || job.JobDef == nil {
 		return nil
 	}
-	names := []string{"command-output:" + cachekey.CommandOutputRel(job.Project.Path, jobCommandName(job))}
-	declaration := taskDeclarationOf(job)
+	names := []string{"command-output:" + cachekey.CommandOutputRel(job.Project.Path, jobmodel.JobCommandName(job))}
+	declaration := jobmodel.TaskDeclarationOf(job)
 	if declaration == nil {
 		return names
 	}
@@ -490,9 +491,9 @@ func taskOutputLockNames(job *ScheduledJob) []string {
 			continue
 		}
 		switch output.EffectiveRoot() {
-		case extension.OutputRootProject:
+		case extensionmodel.OutputRootProject:
 			projectRooted = true
-		case extension.OutputRootWorkspace:
+		case extensionmodel.OutputRootWorkspace:
 			workspaceRooted = true
 		}
 	}
@@ -513,7 +514,7 @@ func taskOutputLockNames(job *ScheduledJob) []string {
 // write it mutate the source tree, which no output key covers. A source-bound
 // task also reads its project's version stamp, whose binding its outputs
 // embed, so it holds its project key until its capture whatever it declares.
-func taskReadLockNames(job *ScheduledJob) []string {
+func taskReadLockNames(job *jobmodel.ScheduledJob) []string {
 	if job == nil || job.Project == nil || job.JobDef == nil {
 		return nil
 	}
@@ -523,10 +524,10 @@ func taskReadLockNames(job *ScheduledJob) []string {
 	}
 	projectRead, workspaceRead := cachekey.TaskIsSourceBound(job), false
 	for _, ref := range job.JobDef.Reads {
-		if ref.ID == extension.ResourceIDSources || written[planner.ResourceConflictKey(job.Project.ID, ref)] {
+		if ref.ID == extensionmodel.ResourceIDSources || written[planner.ResourceConflictKey(job.Project.ID, ref)] {
 			continue
 		}
-		if ref.EffectiveScope() == extension.ResourceScopeWorkspace {
+		if ref.EffectiveScope() == extensionmodel.ResourceScopeWorkspace {
 			workspaceRead = true
 		} else {
 			projectRead = true
@@ -543,7 +544,7 @@ func taskReadLockNames(job *ScheduledJob) []string {
 }
 
 // projectOutputLockName is the key of job's project tree.
-func projectOutputLockName(job *ScheduledJob) string {
+func projectOutputLockName(job *jobmodel.ScheduledJob) string {
 	return "project:" + cachekey.ProjectRelPath(job)
 }
 
@@ -578,7 +579,7 @@ func outputLockSubject(name string) string {
 // preparation, a ready key when every need ends by a serve-workload step's
 // readiness claim: the step's reader need, or a preparation. A key is
 // exclusive when any job writes under it.
-func (m *taskOutputLocks) keysFor(jobs []*ScheduledJob, preparing func(*ScheduledJob) bool, reading bool) []outputLockKey {
+func (m *taskOutputLocks) keysFor(jobs []*jobmodel.ScheduledJob, preparing func(*jobmodel.ScheduledJob) bool, reading bool) []outputLockKey {
 	index := make(map[string]int)
 	var keys []outputLockKey
 	add := func(name string, exclusive bool, until outputLockRelease) {
@@ -700,8 +701,8 @@ func outputLockClass(name string) int {
 // are as for keysFor. A nil manager, and an error, return a nil hold.
 func (m *taskOutputLocks) acquire(
 	ctx context.Context,
-	jobs []*ScheduledJob,
-	preparing func(*ScheduledJob) bool,
+	jobs []*jobmodel.ScheduledJob,
+	preparing func(*jobmodel.ScheduledJob) bool,
 	reading bool,
 ) (*outputLockHold, error) {
 	if m == nil || len(jobs) == 0 {
@@ -717,12 +718,12 @@ func (m *taskOutputLocks) acquire(
 // shared hold keeps another session's writer out of the outputs it captures.
 // A command-output directory resolves per command and a follower never
 // declares one (planner.DeclaresCommandOutput).
-func (m *taskOutputLocks) acquireCapture(ctx context.Context, job *ScheduledJob) (*outputLockHold, error) {
+func (m *taskOutputLocks) acquireCapture(ctx context.Context, job *jobmodel.ScheduledJob) (*outputLockHold, error) {
 	if m == nil || job == nil {
 		return nil, nil
 	}
 	var keys []outputLockKey
-	for _, key := range m.keysFor([]*ScheduledJob{job}, nil, true) {
+	for _, key := range m.keysFor([]*jobmodel.ScheduledJob{job}, nil, true) {
 		if strings.HasPrefix(key.name, "command-output:") {
 			continue
 		}
@@ -1211,7 +1212,7 @@ func (s *Scheduler) announceOutputLockWait(message string) {
 
 // preBuildHookKey names the extension+project pair whose preBuild hook a
 // session runs at most once (runPreBuildHook's slot key).
-func preBuildHookKey(job *ScheduledJob) string {
+func preBuildHookKey(job *jobmodel.ScheduledJob) string {
 	return job.Extension.Name + ":" + job.Project.Name
 }
 
@@ -1225,7 +1226,7 @@ func preBuildHookKey(job *ScheduledJob) string {
 // present writes nothing: it waits for the session's hook run or skips the
 // stamp. A source-bound task always writes it: its preparation brings the
 // project's stamp to the current tree (restampSourceBinding).
-func (s *Scheduler) preparationWritesProjectTree(job *ScheduledJob) bool {
+func (s *Scheduler) preparationWritesProjectTree(job *jobmodel.ScheduledJob) bool {
 	if job == nil || job.Project == nil {
 		return false
 	}
@@ -1250,8 +1251,8 @@ func (s *Scheduler) preparationWritesProjectTree(job *ScheduledJob) bool {
 // hook and the subprocesses inherit, and the hold, nil on error.
 func (s *Scheduler) lockTaskOutputs(
 	ctx context.Context,
-	jobs []*ScheduledJob,
-	preparing func(*ScheduledJob) bool,
+	jobs []*jobmodel.ScheduledJob,
+	preparing func(*jobmodel.ScheduledJob) bool,
 	reading bool,
 ) (context.Context, *outputLockHold, error) {
 	hold, err := s.outputLocks.acquire(ctx, jobs, preparing, reading)
@@ -1264,7 +1265,7 @@ func (s *Scheduler) lockTaskOutputs(
 // lockFollowerOutputs acquires the keys a follower of a plan-level shared node
 // holds until its capture (acquireCapture), and returns ctx as lockTaskOutputs
 // does.
-func (s *Scheduler) lockFollowerOutputs(ctx context.Context, job *ScheduledJob) (context.Context, *outputLockHold, error) {
+func (s *Scheduler) lockFollowerOutputs(ctx context.Context, job *jobmodel.ScheduledJob) (context.Context, *outputLockHold, error) {
 	hold, err := s.outputLocks.acquireCapture(ctx, job)
 	if err != nil {
 		return ctx, nil, err

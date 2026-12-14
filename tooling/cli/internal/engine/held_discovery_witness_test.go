@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/fileindex"
@@ -68,7 +69,7 @@ func TestADiscoveryWitnessIsTakenBeforeTheRead(t *testing.T) {
 	}
 	serveHeldRuns(t, memory)
 	req.hold = &heldRun{}
-	if _, discovered, code := loadWorkspaceAndExtensions(&req); code != ExitSuccess || extension.FindExtensionByName(discovered.Extensions, "@test/outside") == nil {
+	if _, discovered, code := loadWorkspaceAndExtensions(&req); code != ExitSuccess || extensionmodel.FindExtensionByName(discovered.Extensions, "@test/outside") == nil {
 		t.Fatalf("discovery exited %d, want the outside extension loaded", code)
 	}
 	if memory.witnessing != nil {
@@ -97,7 +98,7 @@ func TestADiscoveredExtensionWithNoWitnessIsNotHeld(t *testing.T) {
 	root, _ := heldRunFixture(t)
 	serveHeldRuns(t, &statHeldRuns{})
 	ext := filepath.Join(root, "extension")
-	discovered := &extension.DiscoveryResult{Extensions: []*extension.ExtensionDescription{{Name: "@test/held", Path: ext}}}
+	discovered := &extension.DiscoveryResult{Extensions: []*extensionmodel.ExtensionDescription{{Name: "@test/held", Path: ext}}}
 	req := &Request{WorkspaceRoot: root, hold: &heldRun{}}
 	req.witnessDiscovery(discovered, map[string]string{ext: "dir"})
 	if req.hold != nil {

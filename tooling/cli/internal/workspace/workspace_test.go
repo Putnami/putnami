@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
 )
@@ -123,7 +124,7 @@ func TestFindRoot_WithPutnamiRC(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FindRoot: %v", err)
 	}
-	wantRoot := canonicalRoot(dir)
+	wantRoot := workspacemodel.CanonicalRoot(dir)
 	if root != wantRoot {
 		t.Errorf("FindRoot = %q, want %q", root, wantRoot)
 	}
@@ -156,7 +157,7 @@ func TestFindRoot_IgnoresPackageJSONWorkspaces(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FindRoot: %v", err)
 	}
-	if want := canonicalRoot(dir); root != want {
+	if want := workspacemodel.CanonicalRoot(dir); root != want {
 		t.Errorf("FindRoot = %q, want %q", root, want)
 	}
 }
@@ -177,7 +178,7 @@ func TestFindRoot_WalksUp(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FindRoot: %v", err)
 	}
-	wantRoot := canonicalRoot(dir)
+	wantRoot := workspacemodel.CanonicalRoot(dir)
 	if root != wantRoot {
 		t.Errorf("FindRoot = %q, want %q", root, wantRoot)
 	}
@@ -197,7 +198,7 @@ func TestFindRoot_CanonicalizesSymlinkedWorkspaceRoot(t *testing.T) {
 	if err := os.Symlink(realRoot, linkRoot); err != nil {
 		t.Skipf("symlink unavailable on this platform: %v", err)
 	}
-	wantRoot := canonicalRoot(realRoot)
+	wantRoot := workspacemodel.CanonicalRoot(realRoot)
 
 	root, err := FindRoot(linkRoot)
 	if err != nil {
@@ -233,7 +234,7 @@ func TestFindRoot_NotFound(t *testing.T) {
 
 func TestProject_ID(t *testing.T) {
 	spectest.Proves(t, "cli/workspace-discovery-selection", "project-inventory", "identities-and-dependencies-come-from-discovery")
-	projects := []*Project{
+	projects := []*workspacemodel.Project{
 		{Name: "@putnami/application", Path: "typescript/frameworks/application"},
 		{Name: "go.putnami.dev/http", Path: "go/frameworks/http"},
 		{Name: "cli", Path: "tooling/cli"},
@@ -368,22 +369,22 @@ func TestLoad_PopulatesScopeIndex(t *testing.T) {
 // otherwise silently overwrite projectMap and clobber config-server storage.
 func TestCheckDuplicateNames(t *testing.T) {
 	t.Run("no duplicates", func(t *testing.T) {
-		projects := []*Project{
+		projects := []*workspacemodel.Project{
 			{ID: "/a", Name: "@acme/a", Path: "a"},
 			{ID: "/b", Name: "@acme/b", Path: "b"},
 		}
-		if err := checkDuplicateNames(projects); err != nil {
+		if err := workspacemodel.CheckDuplicateNames(projects); err != nil {
 			t.Errorf("expected no error, got: %v", err)
 		}
 	})
 
 	t.Run("duplicate name is an error listing both paths", func(t *testing.T) {
-		projects := []*Project{
+		projects := []*workspacemodel.Project{
 			{ID: "/x", Name: "@acme/dup", Path: "pkg/x"},
 			{ID: "/y", Name: "@acme/dup", Path: "pkg/y"},
 			{ID: "/z", Name: "@acme/ok", Path: "pkg/z"},
 		}
-		err := checkDuplicateNames(projects)
+		err := workspacemodel.CheckDuplicateNames(projects)
 		if err == nil {
 			t.Fatal("expected duplicate-name error, got nil")
 		}
@@ -399,11 +400,11 @@ func TestCheckDuplicateNames(t *testing.T) {
 	})
 
 	t.Run("empty names are skipped, not reported as a collision", func(t *testing.T) {
-		projects := []*Project{
+		projects := []*workspacemodel.Project{
 			{ID: "/a", Name: "", Path: "a"},
 			{ID: "/b", Name: "", Path: "b"},
 		}
-		if err := checkDuplicateNames(projects); err != nil {
+		if err := workspacemodel.CheckDuplicateNames(projects); err != nil {
 			t.Errorf("empty names should be skipped, got: %v", err)
 		}
 	})
@@ -436,7 +437,7 @@ func TestLoad_WarnsOnIgnoredProjectJobs(t *testing.T) {
 
 	var warning string
 	for _, w := range ws.Warnings {
-		if w.Code == WarningCodeJobsIgnored {
+		if w.Code == workspacemodel.WarningCodeJobsIgnored {
 			if warning != "" {
 				t.Fatalf("two projects declaring jobs produced two warnings, want one:\n%v", ws.Warnings)
 			}
@@ -505,7 +506,7 @@ func TestLoad_WarnsOnEmptyProjectJobsBlock(t *testing.T) {
 
 	var warning string
 	for _, w := range ws.Warnings {
-		if w.Code == WarningCodeJobsIgnored {
+		if w.Code == workspacemodel.WarningCodeJobsIgnored {
 			warning = w.Message
 		}
 	}

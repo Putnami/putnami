@@ -3,10 +3,10 @@ package cachekey
 import (
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // TestNewCacheBypass_ResolvesTheDependentClosure pins the closure rule on its
@@ -18,8 +18,8 @@ func TestNewCacheBypass_ResolvesTheDependentClosure(t *testing.T) {
 
 	job := func(projectID, name string) *jobmodel.ScheduledJob {
 		return &jobmodel.ScheduledJob{
-			Project: &workspace.Project{ID: projectID, Name: projectID, Path: projectID[1:]},
-			JobDef:  &extension.JobDefinition{Name: name, Cache: true},
+			Project: &workspacemodel.Project{ID: projectID, Name: projectID, Path: projectID[1:]},
+			JobDef:  &extensionmodel.JobDefinition{Name: name, Cache: true},
 		}
 	}
 	seed := job("/lib", "build~compile")

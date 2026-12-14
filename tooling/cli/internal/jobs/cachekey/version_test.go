@@ -3,7 +3,7 @@ package cachekey
 import (
 	"testing"
 
-	"go.putnami.dev/tooling/cli/internal/workspace"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 )
 
 // A project takes the version of ITS line, not one answer for the run.
@@ -13,11 +13,11 @@ func TestVersionInfoForProject_ResolvesTheProjectsLine(t *testing.T) {
 		"typescript": &JobContextVersion{Base: "0.4.0", Full: "0.4.0-abc1234", Line: "typescript"},
 		"go":         &JobContextVersion{Base: "1.2.0", Full: "1.2.0-abc1234", Line: "go"},
 	}
-	got := VersionInfoForProject(versions, &workspace.Project{Line: "go"})
+	got := VersionInfoForProject(versions, &workspacemodel.Project{Line: "go"})
 	if got == nil || got.Full != "1.2.0-abc1234" {
 		t.Fatalf("version = %+v, want the go line's", got)
 	}
-	if base := LineBaseVersion(versions, &workspace.Project{Line: "typescript"}); base != "0.4.0" {
+	if base := LineBaseVersion(versions, &workspacemodel.Project{Line: "typescript"}); base != "0.4.0" {
 		t.Errorf("LineBaseVersion = %q, want the typescript line's base", base)
 	}
 }
@@ -27,11 +27,11 @@ func TestVersionInfoForProject_ResolvesTheProjectsLine(t *testing.T) {
 func TestVersionInfoForProject_FallsBackToTheRootLine(t *testing.T) {
 	t.Parallel()
 	versions := RunVersions{"": &JobContextVersion{Base: "0.0.0", Full: "0.0.0-abc1234"}}
-	got := VersionInfoForProject(versions, &workspace.Project{Line: "unknown"})
+	got := VersionInfoForProject(versions, &workspacemodel.Project{Line: "unknown"})
 	if got == nil || got.Full != "0.0.0-abc1234" {
 		t.Fatalf("version = %+v, want the root line's", got)
 	}
-	if base := LineBaseVersion(nil, &workspace.Project{}); base != "" {
+	if base := LineBaseVersion(nil, &workspacemodel.Project{}); base != "" {
 		t.Errorf("LineBaseVersion without versions = %q, want none", base)
 	}
 	if info := VersionInfoForProject(nil, nil); info != nil {

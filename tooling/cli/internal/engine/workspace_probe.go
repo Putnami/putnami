@@ -6,6 +6,8 @@ import (
 	"os"
 	"sort"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	diag "go.putnami.dev/protocol/diagnostic"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/commandmeta"
@@ -47,7 +49,7 @@ import (
 func synchronizeWorkspaceProbe(
 	ctx context.Context,
 	req *Request,
-	ws *workspace.Workspace,
+	ws *workspacemodel.Workspace,
 	discovered *extension.DiscoveryResult,
 ) int {
 	if req.stageOut == nil {
@@ -101,7 +103,7 @@ func synchronizeWorkspaceProbe(
 // the recorded answer without starting another provider.
 func PrepareWorkspaceGraph(
 	ctx context.Context,
-	ws *workspace.Workspace,
+	ws *workspacemodel.Workspace,
 	discovered *extension.DiscoveryResult,
 ) (*workspace.SyncOutcome, error) {
 	if ws == nil {
@@ -147,7 +149,7 @@ func probeReasonFor(req *Request) wsproto.ProbeReason {
 // changed is precisely the cost the snapshot exists to avoid.
 func WorkspaceProviderBindings(
 	ctx context.Context,
-	ws *workspace.Workspace,
+	ws *workspacemodel.Workspace,
 	dir string,
 	discovered *extension.DiscoveryResult,
 	preparation *scheduler.PreparationReport,
@@ -189,14 +191,14 @@ func WorkspaceProviderBindings(
 // failed" — the two failures with different remedies.
 func runtimeResolverFor(
 	ctx context.Context,
-	ws *workspace.Workspace,
-	ext *extension.ExtensionDescription,
+	ws *workspacemodel.Workspace,
+	ext *extensionmodel.ExtensionDescription,
 	preparation *scheduler.PreparationReport,
 ) func() (string, error) {
 	return func() (string, error) {
 		if ext.RuntimeExecutable == "" {
 			if err := scheduler.SynchronizeExtensionRuntimes(
-				ctx, ws, []*extension.ExtensionDescription{ext}, preparation,
+				ctx, ws, []*extensionmodel.ExtensionDescription{ext}, preparation,
 			); err != nil {
 				return "", err
 			}
@@ -267,7 +269,7 @@ func primaryCommandPath(req *Request) string {
 // manifest on disk spelling the project differently from the name the workspace
 // resolved for it — as a warning, never an error, because the resolved name is
 // what this run uses either way.
-func reportProbeDiagnostics(req *Request, ws *workspace.Workspace, outcome *workspace.SyncOutcome) {
+func reportProbeDiagnostics(req *Request, ws *workspacemodel.Workspace, outcome *workspace.SyncOutcome) {
 	if req.Global.Quiet {
 		return
 	}
@@ -280,7 +282,7 @@ func reportProbeDiagnostics(req *Request, ws *workspace.Workspace, outcome *work
 		}
 		iox.Fprintf(out, "putnami: warning: %s\n", d.String())
 	}
-	for _, warning := range workspace.NameDivergences(ws) {
+	for _, warning := range workspacemodel.NameDivergences(ws) {
 		iox.Fprintf(out, "putnami: warning: %s\n", warning)
 	}
 	if req.Global.Debug {

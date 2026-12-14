@@ -5,21 +5,21 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	"go.putnami.dev/tooling/cli/internal/cmderr"
 	"go.putnami.dev/tooling/cli/internal/engine"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/runcredential"
 )
 
 // workloadExtensions is one loaded extension whose commands declare the given
 // workloads; an empty workload declares none.
-func workloadExtensions(workloads map[string]string) []*extension.ExtensionDescription {
-	jobs := make(map[string]*extension.JobDefinition, len(workloads))
+func workloadExtensions(workloads map[string]string) []*extensionmodel.ExtensionDescription {
+	jobs := make(map[string]*extensionmodel.JobDefinition, len(workloads))
 	for command, workload := range workloads {
-		jobs[command] = &extension.JobDefinition{Name: command, Kind: "command", Traits: extension.CommandTraits{Workload: workload}}
+		jobs[command] = &extensionmodel.JobDefinition{Name: command, Kind: "command", Traits: extensionmodel.CommandTraits{Workload: workload}}
 	}
-	return []*extension.ExtensionDescription{{Name: "@acme/lang", Jobs: jobs}}
+	return []*extensionmodel.ExtensionDescription{{Name: "@acme/lang", Jobs: jobs}}
 }
 
 // A hosted run that watches is refused as a usage error: --watch, and a
@@ -31,12 +31,12 @@ func workloadExtensions(workloads map[string]string) []*extension.ExtensionDescr
 func TestAHostedRunRefusesToWatch(t *testing.T) {
 	t.Parallel()
 	spectest.Proves(t, "cli/job-planning-execution", "workload-lifecycle", "a-hosted-run-refuses-a-serve-workload-command")
-	firstParty := workloadExtensions(map[string]string{"serve": extension.WorkloadServe, "run": extension.WorkloadOnce})
-	renamed := workloadExtensions(map[string]string{"daemon": extension.WorkloadServe, "serve": "", "run": extension.WorkloadOnce})
+	firstParty := workloadExtensions(map[string]string{"serve": extensionmodel.WorkloadServe, "run": extensionmodel.WorkloadOnce})
+	renamed := workloadExtensions(map[string]string{"daemon": extensionmodel.WorkloadServe, "serve": "", "run": extensionmodel.WorkloadOnce})
 	for name, tc := range map[string]struct {
 		hosted     bool
 		watch      bool
-		extensions []*extension.ExtensionDescription
+		extensions []*extensionmodel.ExtensionDescription
 		commands   []string
 		refused    bool
 	}{

@@ -5,9 +5,10 @@ import (
 	"sort"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/repotest"
 	"go.putnami.dev/tooling/cli/internal/store"
@@ -146,9 +147,9 @@ func writeClosureWorkspace(t *testing.T) string {
 }
 
 // closureExtensions are the shipped Go, TypeScript and clientgen manifests.
-func closureExtensions(t *testing.T) []*extension.ExtensionDescription {
+func closureExtensions(t *testing.T) []*extensionmodel.ExtensionDescription {
 	t.Helper()
-	return []*extension.ExtensionDescription{
+	return []*extensionmodel.ExtensionDescription{
 		loadShippedExtension(t, "go/extension", "@putnami/go"),
 		loadShippedExtension(t, "typescript/extension", "@putnami/typescript"),
 		loadShippedExtension(t, "tooling/clientgen-extension", "@putnami/clientgen"),
@@ -158,7 +159,7 @@ func closureExtensions(t *testing.T) []*extension.ExtensionDescription {
 // planConsumer loads the workspace from disk, as a run does, so the client
 // binds to the contract the provider commits now, and plans command for the
 // consumer alone.
-func planConsumer(t *testing.T, root string, exts []*extension.ExtensionDescription, command, consumer string) (*workspace.Workspace, []*jobmodel.ScheduledJob) {
+func planConsumer(t *testing.T, root string, exts []*extensionmodel.ExtensionDescription, command, consumer string) (*workspacemodel.Workspace, []*jobmodel.ScheduledJob) {
 	t.Helper()
 	workspace.InvalidateLoadCache(root)
 	ws, err := workspace.Load(root)
@@ -169,7 +170,7 @@ func planConsumer(t *testing.T, root string, exts []*extension.ExtensionDescript
 	if selected == nil {
 		t.Fatalf("the workspace has no %s; it holds %v", consumer, ws.ProjectPaths())
 	}
-	planned, err := Plan(ws, []string{command}, []*workspace.Project{selected}, exts, nil, nil, nil, nil)
+	planned, err := Plan(ws, []string{command}, []*workspacemodel.Project{selected}, exts, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("plan %s of %s: %v", command, consumer, err)
 	}
@@ -250,7 +251,7 @@ func TestAConsumerOnlySelectionPlansTheGenerationOfItsClosureClients(t *testing.
 
 // consumerKeys precomputes the plan's keys, as a run does before any job
 // starts, with a fresh cache manager standing for a new process.
-func consumerKeys(t *testing.T, ws *workspace.Workspace, planned []*jobmodel.ScheduledJob, label string) map[string]string {
+func consumerKeys(t *testing.T, ws *workspacemodel.Workspace, planned []*jobmodel.ScheduledJob, label string) map[string]string {
 	t.Helper()
 	cache := store.NewCacheManager(store.NewLocalStore(filepath.Join(t.TempDir(), label)))
 	cache.SetInputResolver(noListedFiles{})

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"go.putnami.dev/tooling/cli/internal/extension"
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/tooling/cli/internal/repotest"
 )
 
@@ -38,10 +38,10 @@ var uncachedByVerdict = map[string]string{
 // subcommand marked interactive, and of no other. The CLI gives such a run the
 // terminal's own stdout and captures nothing, so a cache entry would have
 // nothing to replay.
-func interactiveTasks(manifest *extension.Manifest) map[string]bool {
+func interactiveTasks(manifest *extensionmodel.Manifest) map[string]bool {
 	interactive, captured := map[string]bool{}, map[string]bool{}
-	var visit func(sub extension.SubcommandDefinition, target string)
-	visit = func(sub extension.SubcommandDefinition, target string) {
+	var visit func(sub extensionmodel.SubcommandDefinition, target string)
+	visit = func(sub extensionmodel.SubcommandDefinition, target string) {
 		if sub.Command != "" {
 			target = sub.Command
 		}
@@ -85,7 +85,7 @@ func interactiveTasks(manifest *extension.Manifest) map[string]bool {
 // effect; the terminal of an interactive subcommand, which leaves the task no
 // output port and no declared output to capture; or a result about the commit
 // or the invocation itself.
-func uncachedTaskExemption(manifestPath, name string, task extension.TaskDefinition, interactive bool) (string, bool) {
+func uncachedTaskExemption(manifestPath, name string, task extensionmodel.TaskDefinition, interactive bool) (string, bool) {
 	key := filepath.ToSlash(manifestPath) + ":" + name
 	switch {
 	case task.Declares != nil && len(task.Declares.Effects) > 0:
@@ -104,17 +104,17 @@ func uncachedTaskExemption(manifestPath, name string, task extension.TaskDefinit
 // not follow its task name into another manifest.
 func TestUncachedTaskExemptionsRestOnStructuredFacts(t *testing.T) {
 	t.Parallel()
-	bare := extension.TaskDefinition{}
-	withPort := extension.TaskDefinition{Outputs: map[string]extension.TaskOutputPort{"data": {}}}
-	withDeclaredOutput := extension.TaskDefinition{Declares: &extension.TaskDeclaration{Outputs: map[string]extension.DeclaredOutput{
-		"report": {Kind: extension.OutputKindFile, Root: extension.OutputRootProject, Path: "report.json"},
+	bare := extensionmodel.TaskDefinition{}
+	withPort := extensionmodel.TaskDefinition{Outputs: map[string]extensionmodel.TaskOutputPort{"data": {}}}
+	withDeclaredOutput := extensionmodel.TaskDefinition{Declares: &extensionmodel.TaskDeclaration{Outputs: map[string]extensionmodel.DeclaredOutput{
+		"report": {Kind: extensionmodel.OutputKindFile, Root: extensionmodel.OutputRootProject, Path: "report.json"},
 	}}}
-	effect := extension.TaskDefinition{Declares: &extension.TaskDeclaration{Effects: []string{extension.EffectNetwork}}}
+	effect := extensionmodel.TaskDefinition{Declares: &extensionmodel.TaskDeclaration{Effects: []string{extensionmodel.EffectNetwork}}}
 	const sdd, ts = "tooling/sdd-extension/putnami.extension.json", "typescript/extension/putnami.extension.json"
 
 	for _, test := range []struct {
 		name, manifest, task string
-		def                  extension.TaskDefinition
+		def                  extensionmodel.TaskDefinition
 		interactive, want    bool
 	}{
 		{"interactive", sdd, "sdd-specs-list-exec", bare, true, true},
@@ -130,14 +130,14 @@ func TestUncachedTaskExemptionsRestOnStructuredFacts(t *testing.T) {
 		}
 	}
 
-	step := func(task string) extension.CommandDefinition {
-		return extension.CommandDefinition{Run: []extension.PipelineStep{{ID: "run", Task: task}}}
+	step := func(task string) extensionmodel.CommandDefinition {
+		return extensionmodel.CommandDefinition{Run: []extensionmodel.PipelineStep{{ID: "run", Task: task}}}
 	}
-	manifest := &extension.Manifest{
-		Commands: map[string]extension.CommandDefinition{
+	manifest := &extensionmodel.Manifest{
+		Commands: map[string]extensionmodel.CommandDefinition{
 			"x-login": step("login"), "x-list": step("list"), "validate": step("list"), "x-check": step("check"),
 		},
-		CommandGroups: map[string]extension.CommandGroupDefinition{"x": {Subcommands: map[string]extension.SubcommandDefinition{
+		CommandGroups: map[string]extensionmodel.CommandGroupDefinition{"x": {Subcommands: map[string]extensionmodel.SubcommandDefinition{
 			"login": {Command: "x-login", Interactive: true},
 			"list":  {Command: "x-list", Interactive: true},
 			"check": {Command: "x-check"},
@@ -187,7 +187,7 @@ func TestEveryUncachedTaskHasAnEffectACacheEntryCannotReplay(t *testing.T) {
 	uncached := 0
 	listed := make(map[string]bool, len(uncachedByVerdict))
 	for _, path := range manifests {
-		manifest, err := extension.LoadManifest(path)
+		manifest, err := extensionmodel.LoadManifest(path)
 		if err != nil {
 			t.Fatalf("LoadManifest(%s): %v", path, err)
 		}

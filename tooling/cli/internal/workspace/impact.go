@@ -16,14 +16,14 @@ import (
 // ImpactedProjects computes which projects are affected by git changes.
 // It finds changed files, maps them to projects, then propagates through
 // the dependency graph to include transitively affected projects.
-func ImpactedProjects(ws *Workspace, baseline string) ([]*Project, error) {
+func ImpactedProjects(ws *model.Workspace, baseline string) ([]*model.Project, error) {
 	projects, _, err := ImpactedProjectsWithBaseline(ws, baseline)
 	return projects, err
 }
 
 // ImpactedProjectsWithBaseline computes impacted projects and returns the
 // resolved baseline ref used for the diff.
-func ImpactedProjectsWithBaseline(ws *Workspace, baseline string) ([]*Project, string, error) {
+func ImpactedProjectsWithBaseline(ws *model.Workspace, baseline string) ([]*model.Project, string, error) {
 	selection, err := ImpactedSelectionForBaseline(ws, baseline)
 	return selection.Projects, selection.Baseline, err
 }
@@ -40,7 +40,7 @@ func ImpactedProjectsWithBaseline(ws *Workspace, baseline string) ([]*Project, s
 // remaining gap from a genuinely empty diff.
 type ImpactedSelection struct {
 	// Projects is the selected set, ordered by ws.Projects.
-	Projects []*Project
+	Projects []*model.Project
 	// Baseline is the ref the diff actually resolved to.
 	Baseline string
 	// BaselineSource is the resolution tier that produced Baseline. Fallback
@@ -87,7 +87,7 @@ type ImpactedSelection struct {
 	// one, and which of them run a subset of their tasks (Trace.Scopes). It is
 	// the evidence for a selection that is too LARGE, where UnownedRootFiles is
 	// the evidence for one that is too small.
-	Trace ImpactTrace
+	Trace model.ImpactTrace
 }
 
 // TaskScopes is the plan's view of Trace.Scopes: every task-scoped project ID
@@ -402,15 +402,15 @@ const impactTraceDigestShown = 12
 // ` runtime input tooling/extension-sdk/registrycred/install.go`, or
 // ` task declaration go/extension/putnami.extension.json`. It is "" for an
 // edge that names no file.
-func edgeEvidence(edge ImpactEdge) string {
+func edgeEvidence(edge model.ImpactEdge) string {
 	if edge.Via == "" {
 		return ""
 	}
 	evidence := " " + filepath.ToSlash(edge.Via)
 	switch edge.Cause {
-	case ImpactCauseRuntimeInput:
+	case model.ImpactCauseRuntimeInput:
 		evidence = " runtime input" + evidence
-	case ImpactCauseTaskDeclaration:
+	case model.ImpactCauseTaskDeclaration:
 		evidence = " task declaration" + evidence
 	}
 	if digest := edge.ContractSHA256; digest != "" {
@@ -487,12 +487,12 @@ func (s ImpactedSelection) traceHeader() string {
 	if len(s.Trace.Edges) == 0 {
 		return header
 	}
-	byKind := make(map[ImpactEdgeKind]int)
+	byKind := make(map[model.ImpactEdgeKind]int)
 	for _, edge := range s.Trace.Edges {
 		byKind[edge.Kind]++
 	}
 	var parts []string
-	for _, kind := range []ImpactEdgeKind{ImpactEdgeDependency, ImpactEdgeContract, ImpactEdgeExtensionConsumer} {
+	for _, kind := range []model.ImpactEdgeKind{model.ImpactEdgeDependency, model.ImpactEdgeContract, model.ImpactEdgeExtensionConsumer} {
 		if byKind[kind] > 0 {
 			parts = append(parts, fmt.Sprintf("%s %d", kind, byKind[kind]))
 		}
@@ -506,7 +506,7 @@ func (s ImpactedSelection) traceHeader() string {
 // orderedSeed is one seed line's worth of evidence: the claim and the project
 // it claimed.
 type orderedSeed struct {
-	ImpactSeed
+	model.ImpactSeed
 	project string
 }
 
@@ -540,7 +540,7 @@ func (s ImpactedSelection) orderedSeeds() []orderedSeed {
 // ImpactedSelectionForBaseline computes the impacted set and the evidence for
 // it. It is what ImpactedProjectsWithBaseline is built from, and the surface a
 // caller reaches for when "nothing was selected" needs a reason.
-func ImpactedSelectionForBaseline(ws *Workspace, baseline string) (ImpactedSelection, error) {
+func ImpactedSelectionForBaseline(ws *model.Workspace, baseline string) (ImpactedSelection, error) {
 	return ImpactedSelectionWithOptions(ws, baseline, ImpactedSelectionOptions{})
 }
 
@@ -550,7 +550,7 @@ type ImpactedSelectionOptions struct {
 	// tasks that read it, and propagation carries tasks instead of whole
 	// projects. Nil keeps the project-level mapping, which is what a
 	// caller that could not load the workspace's extensions gets.
-	Tasks TaskImpactIndex
+	Tasks model.TaskImpactIndex
 	// RunStart is the tree state the process recorded before it wrote anything
 	// (git.UncommittedPaths). An uncommitted path that was not uncommitted
 	// then, and that no commit since the base changed, was written by this run
@@ -638,7 +638,7 @@ func (s ImpactedSelection) PinComparisonsExplanation() string {
 // tasks, as a project an extension declared for the whole workspace does
 // where its activation files are. A project the probe stopped answering for,
 // and that runs none of the extension's tasks, is not found.
-func answersFor(project *Project, extensionName string, pinned pinnedTasksIndex) bool {
+func answersFor(project *model.Project, extensionName string, pinned pinnedTasksIndex) bool {
 	if _, ok := project.Metadata[extensionName]; ok {
 		return true
 	}
@@ -651,7 +651,7 @@ func answersFor(project *Project, extensionName string, pinned pinnedTasksIndex)
 // pinSeeds resolves the answers of ComparePins onto the projects that may run
 // the tasks they moved. Without an index that names an extension's tasks, a
 // moved pin seeds every project whole.
-func pinSeeds(ws *Workspace, index TaskImpactIndex, pins []PinComparison) []model.PinSeed {
+func pinSeeds(ws *model.Workspace, index model.TaskImpactIndex, pins []PinComparison) []model.PinSeed {
 	var seeds []model.PinSeed
 	pinned, _ := index.(pinnedTasksIndex)
 	for _, pin := range pins {
@@ -697,7 +697,7 @@ type RuntimeComparison struct {
 // the paths this run wrote (ImpactedSelectionOptions.RunStart) before any of
 // it reaches the mapping.
 func ImpactedSelectionWithOptions(
-	ws *Workspace,
+	ws *model.Workspace,
 	baseline string,
 	opts ImpactedSelectionOptions,
 ) (ImpactedSelection, error) {
@@ -750,7 +750,7 @@ func ImpactedSelectionWithOptions(
 	// file→project mapping, cross-project assets, and graph propagation — is the
 	// shared calculation in the model package, which the watch loop replans
 	// against too.
-	impact := traceChangeImpact(ws, diff.Files, ChangeImpactOptions{Tasks: tasks, PinSeeds: seeds})
+	impact := model.TraceChangeImpact(ws, diff.Files, model.ChangeImpactOptions{Tasks: tasks, PinSeeds: seeds})
 	var comparisons []RuntimeComparison
 	if opts.CompareRuntimes != nil {
 		if candidates := runtimeCandidates(impact); len(candidates) > 0 {
@@ -764,7 +764,7 @@ func ImpactedSelectionWithOptions(
 			// A second walk with the proof: the cut-off edges select nothing,
 			// and everything they alone reached leaves the selection.
 			if len(unchanged) > 0 {
-				impact = traceChangeImpact(ws, diff.Files, ChangeImpactOptions{Tasks: tasks, UnchangedRuntimes: unchanged, PinSeeds: seeds})
+				impact = model.TraceChangeImpact(ws, diff.Files, model.ChangeImpactOptions{Tasks: tasks, UnchangedRuntimes: unchanged, PinSeeds: seeds})
 			}
 		}
 	}
@@ -838,7 +838,7 @@ func excludeRunWrittenPaths(root string, diff *git.WorkingTreeDiff, runStart []s
 // branch, trunk (origin/HEAD, origin/main, origin/master), local main/master, then the upstream
 // tracking ref — never the current branch itself. It returns the resolution
 // tier too, for callers that explain fallback choices.
-func ResolveImpactedBaselineDetailed(ws *Workspace, explicit string) (git.ResolvedBaseline, error) {
+func ResolveImpactedBaselineDetailed(ws *model.Workspace, explicit string) (git.ResolvedBaseline, error) {
 	if ws == nil {
 		return git.ResolvedBaseline{}, fmt.Errorf("workspace is nil")
 	}

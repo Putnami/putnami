@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/commands/sharedtest"
 	"go.putnami.dev/tooling/cli/internal/hometest"
@@ -826,7 +827,7 @@ func TestProjectsList_WarnsOnAnUnindexedWorkspace(t *testing.T) {
 			}
 			assertProviderViewWarning(t, stderr.String())
 			kept := report.Warnings()
-			if len(kept) != 1 || kept[0].Code != workspace.WarningCodeProviderViewUnavailable ||
+			if len(kept) != 1 || kept[0].Code != workspacemodel.WarningCodeProviderViewUnavailable ||
 				!strings.Contains(stderr.String(), kept[0].Message) {
 				t.Errorf("report kept %v, want the one provider-view warning written to stderr", kept)
 			}

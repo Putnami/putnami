@@ -13,7 +13,6 @@ import (
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	runtimeproto "go.putnami.dev/protocol/runtime"
-	"go.putnami.dev/tooling/cli/internal/extension"
 )
 
 func TestExtensionRuntimeDigestDeterministicAndComplete(t *testing.T) {
@@ -194,15 +193,15 @@ func TestExtensionRuntimeDigestFollowsThePrepareToolchainIdentity(t *testing.T) 
 		"a-prepared-runtime-digest-follows-the-resolved-identity")
 }
 
-func runtimeTestExtension(root string) *extension.ExtensionDescription {
-	return &extension.ExtensionDescription{
+func runtimeTestExtension(root string) *model.ExtensionDescription {
+	return &model.ExtensionDescription{
 		Name:        "@putnami/test",
 		Version:     "1.2.3",
 		Path:        root,
 		LocalSource: true,
-		Runtime: &extension.RuntimeDefinition{
+		Runtime: &model.RuntimeDefinition{
 			Executable: "bin/runtime",
-			Prepare: &extension.RuntimePrepare{
+			Prepare: &model.RuntimePrepare{
 				Command: "{extensionRoot}/bin/prepare",
 				Args:    []string{"--output", "{runtimeOutput}"},
 				Inputs:  []string{"bin/**", "cmd/**"},

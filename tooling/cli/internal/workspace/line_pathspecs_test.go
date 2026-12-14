@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/protocol/features/spectest"
 )
 
@@ -12,10 +13,10 @@ import (
 func TestLinePathspecs_AddsOnlyAContractOutsideTheLine(t *testing.T) {
 	spectest.Proves(t, "cli/version-from-git", "a-client-line-follows-its-contract",
 		"a-contract-inside-the-line-adds-no-pathspec")
-	binding := func(contract string) *GeneratedClientBinding {
-		return &GeneratedClientBinding{ServiceID: "s", Language: "ts", ContractPath: contract}
+	binding := func(contract string) *workspacemodel.GeneratedClientBinding {
+		return &workspacemodel.GeneratedClientBinding{ServiceID: "s", Language: "ts", ContractPath: contract}
 	}
-	ws := &Workspace{Projects: []*Project{
+	ws := &workspacemodel.Workspace{Projects: []*workspacemodel.Project{
 		{ID: "/ts/inside", Path: "ts/inside", Line: "ts", GeneratedClient: binding("ts/provider/schema/openapi.json")},
 		{ID: "/ts/outside", Path: "ts/outside", Line: "ts", GeneratedClient: binding("go/provider/schema/openapi.json")},
 		{ID: "/ts/again", Path: "ts/again", Line: "ts", GeneratedClient: binding("go/provider/schema/openapi.json")},

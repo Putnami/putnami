@@ -7,12 +7,12 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extensionproto "go.putnami.dev/protocol/extension"
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/fixtureproc"
 	"go.putnami.dev/tooling/cli/internal/runcredential"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // hostedHookTest makes the test a hosted run when hosted, or a local one, with
@@ -66,17 +66,17 @@ func TestExtensionHooksSeeTheOfflineSignalOfTheirRun(t *testing.T) {
 		dir := t.TempDir()
 		record = filepath.Join(dir, "runs.jsonl")
 		script := fixtureproc.Write(t, filepath.Join(dir, "on-install"), fixtureproc.Program{Record: record})
-		ext = &extension.ExtensionDescription{
+		ext = &extensionmodel.ExtensionDescription{
 			Name:  "@putnami/cloud",
 			Path:  filepath.Join(dir, "ext"),
-			Hooks: &extension.ManifestHooks{OnInstall: &extension.HookDefinition{Kind: "command", Command: script, Cwd: "{workspaceRoot}"}},
+			Hooks: &extensionmodel.ManifestHooks{OnInstall: &extensionmodel.HookDefinition{Kind: "command", Command: script, Cwd: "{workspaceRoot}"}},
 		}
-		if err := RunOnInstallHookWithWriters(context.Background(), workspace.NewWorkspace(dir, &wsproto.Config{Name: "test-ws"}, nil), ext, false, os.Stdout, os.Stderr); err != nil {
+		if err := RunOnInstallHookWithWriters(context.Background(), workspacemodel.NewWorkspace(dir, &wsproto.Config{Name: "test-ws"}, nil), ext, false, os.Stdout, os.Stderr); err != nil {
 			t.Fatalf("RunOnInstallHookWithWriters: %v", err)
 		}
 		wantHostedEnv(t, hosted, onlyRun(t, record).LookupEnv)
 
-		env := cacheCommandEnv(&workspace.Workspace{Root: dir}, ext, &extension.JobDefinition{}, dir, dir, nil)
+		env := cacheCommandEnv(&workspacemodel.Workspace{Root: dir}, ext, &extensionmodel.JobDefinition{}, dir, dir, nil)
 		wantHostedEnv(t, hosted, func(name string) (string, bool) {
 			for i := len(env) - 1; i >= 0; i-- {
 				if value, ok := strings.CutPrefix(env[i], name+"="); ok {

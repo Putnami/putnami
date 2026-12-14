@@ -8,11 +8,12 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extensionproto "go.putnami.dev/protocol/extension"
 	runtimeproto "go.putnami.dev/protocol/runtime"
 	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 	"go.putnami.dev/tooling/cli/internal/workspace_state"
 )
 
@@ -20,12 +21,12 @@ func TestExecuteWritesCoverageReportOnlyAfterSuccessfulValidation(t *testing.T) 
 	t.Parallel()
 	f := newExecuteFixture(t)
 	f.req.Commands = []string{"test"}
-	f.req.CommandParams = extension.ParamMap{"enforce-coverage": true}
+	f.req.CommandParams = extensionmodel.ParamMap{"enforce-coverage": true}
 	f.planned[0].JobDef.Name = "test"
 	f.planned[0].JobDef.Traits.Kind = extensionproto.CommandKindVerification
 	injectCoverage := func(results map[string]*jobs.JobResult) {
-		results[f.planned[0].Key()].Data = extension.ParamMap{
-			"coverageSummary": extension.ParamMap{
+		results[f.planned[0].Key()].Data = extensionmodel.ParamMap{
+			"coverageSummary": extensionmodel.ParamMap{
 				"percentage":  81.5,
 				"granularity": runtimeproto.CoverageStatements,
 				"covered":     163,
@@ -36,8 +37,8 @@ func TestExecuteWritesCoverageReportOnlyAfterSuccessfulValidation(t *testing.T) 
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	result := f.engine.execute(ctx, f.req, f.ws, []*workspace.Project{f.project},
-		&extension.DiscoveryResult{Extensions: []*extension.ExtensionDescription{f.ext}},
+	result := f.engine.execute(ctx, f.req, f.ws, []*workspacemodel.Project{f.project},
+		&extension.DiscoveryResult{Extensions: []*extensionmodel.ExtensionDescription{f.ext}},
 		f.planned, nil, nil, injectCoverage)
 	if result.ExitCode != ExitSuccess {
 		t.Fatalf("exit code = %d, want success", result.ExitCode)

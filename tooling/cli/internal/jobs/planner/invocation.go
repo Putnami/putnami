@@ -5,8 +5,8 @@ import (
 	"sort"
 	"strings"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
-	"go.putnami.dev/tooling/cli/internal/extension"
 )
 
 // InvocationRelation is one `finalizes` relation resolved onto plan nodes: the
@@ -150,7 +150,7 @@ func declaresSensitiveArtifact(producer *jobmodel.ScheduledJob) bool {
 // SortedInvocationOutputs returns the job's invocation-scoped declared outputs
 // in canonical id order, so preparation, verification and hardening are
 // order-independent.
-func SortedInvocationOutputs(job *jobmodel.ScheduledJob) []extension.DeclaredOutput {
+func SortedInvocationOutputs(job *jobmodel.ScheduledJob) []extensionmodel.DeclaredOutput {
 	declaration := jobmodel.TaskDeclarationOf(job)
 	if declaration == nil {
 		return nil
@@ -162,7 +162,7 @@ func SortedInvocationOutputs(job *jobmodel.ScheduledJob) []extension.DeclaredOut
 		}
 	}
 	sort.Strings(ids)
-	out := make([]extension.DeclaredOutput, 0, len(ids))
+	out := make([]extensionmodel.DeclaredOutput, 0, len(ids))
 	for _, id := range ids {
 		out = append(out, declaration.Outputs[id])
 	}

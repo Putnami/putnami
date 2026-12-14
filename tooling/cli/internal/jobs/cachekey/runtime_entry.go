@@ -11,10 +11,10 @@ import (
 	"runtime"
 	"strings"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
 	runtimeproto "go.putnami.dev/protocol/runtime"
 	"go.putnami.dev/sdk/extension/dirlink"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey/framing"
 	"go.putnami.dev/tooling/cli/internal/jobs/toolchain"
 	"go.putnami.dev/tooling/cli/internal/store"
@@ -28,7 +28,7 @@ const runtimeEntryDigestVersion = "putnami-extension-entry-v1"
 // where its command says {extensionRuntime}: the runtime's main executable for
 // an empty entry, the entry's executable otherwise, under the root that holds
 // the main executable. It needs a synchronized runtime (ext.RuntimeExecutable).
-func RuntimeEntryExecutable(ext *extension.ExtensionDescription, entry string) (string, error) {
+func RuntimeEntryExecutable(ext *extensionmodel.ExtensionDescription, entry string) (string, error) {
 	if ext == nil || ext.Runtime == nil {
 		return "", fmt.Errorf("extension declares no runtime")
 	}
@@ -111,7 +111,7 @@ func runtimeEntryDigest(job *jobmodel.ScheduledJob, cache *store.CacheManager) (
 // prepare input file that some non-compiled pattern selects. The module
 // replacement closure is left out with the compiled inputs: it is the Go
 // modules prepare compiles into the executables.
-func runtimeUncompiledDigest(ext *extension.ExtensionDescription) (string, error) {
+func runtimeUncompiledDigest(ext *extensionmodel.ExtensionDescription) (string, error) {
 	root, err := dirlink.Resolve(ext.Path)
 	if err != nil {
 		return "", fmt.Errorf("resolve extension root: %w", err)
@@ -163,11 +163,11 @@ func runtimeUncompiledDigest(ext *extension.ExtensionDescription) (string, error
 
 // extensionHookRunsRuntime reports whether a lifecycle hook of ext runs its
 // runtime's main executable.
-func extensionHookRunsRuntime(ext *extension.ExtensionDescription) bool {
+func extensionHookRunsRuntime(ext *extensionmodel.ExtensionDescription) bool {
 	if ext.Hooks == nil {
 		return false
 	}
-	for _, hook := range []*extension.HookDefinition{ext.Hooks.PreBuild, ext.Hooks.OnInstall} {
+	for _, hook := range []*extensionmodel.HookDefinition{ext.Hooks.PreBuild, ext.Hooks.OnInstall} {
 		if hook == nil {
 			continue
 		}

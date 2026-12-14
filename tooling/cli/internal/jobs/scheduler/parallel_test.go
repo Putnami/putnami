@@ -7,10 +7,11 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 func TestResolveMaxWorkers_ExplicitNumericWins(t *testing.T) {
@@ -44,7 +45,7 @@ func TestResolveMaxWorkers_QuotaSetsTheCapacity(t *testing.T) {
 
 func TestResolveMaxWorkers_EachServeStepAddsAWorker(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", "executed-directory-output-starts-empty", "the-worker-count-follows-the-cpu-capacity")
-	var planned []*ScheduledJob
+	var planned []*jobmodel.ScheduledJob
 	serves := map[string]bool{}
 	for i := range 10 {
 		job := statJob(fmt.Sprintf("/p%d", i), "build~generate")
@@ -90,7 +91,7 @@ func TestResolveMaxWorkers_Modes(t *testing.T) {
 
 func TestResolveMaxWorkers_PlanMixKeepsOneWorkerPerCPU(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", "executed-directory-output-starts-empty", "the-worker-count-follows-the-cpu-capacity")
-	plans := map[string][]*ScheduledJob{
+	plans := map[string][]*jobmodel.ScheduledJob{
 		"heavy": makePlannedJobs(100, "test~test"),
 		"mixed": append(makePlannedJobs(30, "test~test"), makePlannedJobs(70, "build~generate")...),
 		"light": makePlannedJobs(100, "build~generate"),
@@ -148,10 +149,10 @@ func TestResolveMaxWorkers_EmptyPlanStillReturnsWorker(t *testing.T) {
 }
 
 func TestApplyCPUBudget(t *testing.T) {
-	goJob := func(budget int) *ScheduledJob {
-		return &ScheduledJob{
-			Extension: &extension.ExtensionDescription{Name: goExtensionName},
-			JobDef:    &extension.JobDefinition{Name: "test~test"},
+	goJob := func(budget int) *jobmodel.ScheduledJob {
+		return &jobmodel.ScheduledJob{
+			Extension: &extensionmodel.ExtensionDescription{Name: goExtensionName},
+			JobDef:    &extensionmodel.JobDefinition{Name: "test~test"},
 			CPUBudget: budget,
 		}
 	}
@@ -178,9 +179,9 @@ func TestApplyCPUBudget(t *testing.T) {
 
 	t.Run("non-go job gets only the generic budget", func(t *testing.T) {
 		os.Unsetenv("GOMAXPROCS")
-		job := &ScheduledJob{
-			Extension: &extension.ExtensionDescription{Name: "@putnami/typescript"},
-			JobDef:    &extension.JobDefinition{Name: "test~test"},
+		job := &jobmodel.ScheduledJob{
+			Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/typescript"},
+			JobDef:    &extensionmodel.JobDefinition{Name: "test~test"},
 			CPUBudget: 3,
 		}
 		env := applyCPUBudget([]string{"PATH=/bin"}, job)
@@ -250,12 +251,12 @@ func TestHeavyJobPermille(t *testing.T) {
 // TestIsHeavyJob covers the two declaration routes that survive: the
 // per-step `heavy` override and the command's heavy trait.
 func TestIsHeavyJob(t *testing.T) {
-	heavyStep := func(name string, heavy bool) *ScheduledJob {
+	heavyStep := func(name string, heavy bool) *jobmodel.ScheduledJob {
 		job := makePlannedJobs(1, name)[0]
 		job.JobDef.Heavy = &heavy
 		return job
 	}
-	traitJob := func(name string, heavy bool) *ScheduledJob {
+	traitJob := func(name string, heavy bool) *jobmodel.ScheduledJob {
 		job := makePlannedJobs(1, name)[0]
 		job.JobDef.Heavy = nil
 		job.JobDef.Traits = extensionproto.CommandTraits{Heavy: heavy}
@@ -264,21 +265,21 @@ func TestIsHeavyJob(t *testing.T) {
 
 	tests := []struct {
 		name string
-		job  *ScheduledJob
+		job  *jobmodel.ScheduledJob
 		want bool
 	}{
 		{name: "declared heavy step", job: heavyStep("test~test", true), want: true},
 		{name: "declared light step", job: heavyStep("test~test", false), want: false},
 		{name: "command heavy trait", job: traitJob("build~generate", true), want: true},
 		{name: "no declaration", job: traitJob("build~generate", false), want: false},
-		{name: "step override beats the trait", job: func() *ScheduledJob {
+		{name: "step override beats the trait", job: func() *jobmodel.ScheduledJob {
 			job := traitJob("build~generate", true)
 			light := false
 			job.JobDef.Heavy = &light
 			return job
 		}(), want: false},
 		{name: "nil job", job: nil, want: false},
-		{name: "job without a definition", job: &ScheduledJob{}, want: false},
+		{name: "job without a definition", job: &jobmodel.ScheduledJob{}, want: false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -401,7 +402,7 @@ func TestUsableMemoryKeepsAFixedQuarterHeadroom(t *testing.T) {
 
 // workersFor resolves just the selected worker count, the value most of these
 // tests assert on.
-func workersFor(cfg SchedulerConfig, planned []*ScheduledJob, logicalCPU int, totalMemoryBytes uint64) int {
+func workersFor(cfg SchedulerConfig, planned []*jobmodel.ScheduledJob, logicalCPU int, totalMemoryBytes uint64) int {
 	return resolveParallelDecisionWithHardware(cfg, planned, logicalCPU, 0, totalMemoryBytes).Workers
 }
 
@@ -425,11 +426,11 @@ var declaredHeavySteps = map[string]bool{
 	"package~types":         true, // typescript
 }
 
-func makePlannedJobs(count int, jobName string) []*ScheduledJob {
-	jobs := make([]*ScheduledJob, 0, count)
+func makePlannedJobs(count int, jobName string) []*jobmodel.ScheduledJob {
+	jobs := make([]*jobmodel.ScheduledJob, 0, count)
 	heavy := declaredHeavySteps[jobName]
 	for i := 0; i < count; i++ {
-		def := &extension.JobDefinition{
+		def := &extensionmodel.JobDefinition{
 			Name:        jobName,
 			CommandName: commandFromJobName(jobName),
 		}
@@ -437,8 +438,8 @@ func makePlannedJobs(count int, jobName string) []*ScheduledJob {
 			declared := true
 			def.Heavy = &declared
 		}
-		jobs = append(jobs, &ScheduledJob{
-			Project: &workspace.Project{
+		jobs = append(jobs, &jobmodel.ScheduledJob{
+			Project: &workspacemodel.Project{
 				ID:   "/project",
 				Name: "project",
 				Path: "project",

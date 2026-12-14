@@ -10,9 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"go.putnami.dev/tooling/cli/internal/extension"
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // putBudgetEntry publishes a task-owned entry whose one output file is size
@@ -23,7 +24,7 @@ func putBudgetEntry(s *store.LocalStore, hash string, size int, fill byte) error
 		return err
 	}
 	defer os.RemoveAll(staging)
-	out := store.DeclaredEntryOutput{ID: "out", Kind: extension.OutputKindFile, Root: extension.OutputRootProject, Path: "out.bin"}
+	out := store.DeclaredEntryOutput{ID: "out", Kind: extensionmodel.OutputKindFile, Root: extensionmodel.OutputRootProject, Path: "out.bin"}
 	path := store.TaskStagingPath(staging, out)
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
@@ -85,12 +86,12 @@ func TestRunPlan_StoreBudgetCollectsAtABatchBoundaryAndSparesInFlightEntries(t *
 
 	holdJob := makeScheduledJob("app", "hold", nil)
 	growJob := makeScheduledJob("lib", "grow", nil)
-	failed := func(format string, args ...any) *JobResult {
-		return &JobResult{Status: "failed", Error: &JobError{Message: fmt.Sprintf(format, args...)}}
+	failed := func(format string, args ...any) *jobmodel.JobResult {
+		return &jobmodel.JobResult{Status: "failed", Error: &jobmodel.JobError{Message: fmt.Sprintf(format, args...)}}
 	}
 	holding := make(chan struct{})
 	internal := map[string]InternalJobRunner{
-		holdJob.Key(): func(ctx context.Context, _ map[string]*JobResult) *JobResult {
+		holdJob.Key(): func(ctx context.Context, _ map[string]*jobmodel.JobResult) *jobmodel.JobResult {
 			_, _ = cache.LookupTaskEntry(held)
 			close(holding)
 			deadline := time.Now().Add(20 * time.Second)
@@ -106,9 +107,9 @@ func TestRunPlan_StoreBudgetCollectsAtABatchBoundaryAndSparesInFlightEntries(t *
 			if !budgetEntryPublished(storeRoot, held) {
 				return failed("the pass evicted the entry this in-flight job looked up")
 			}
-			return &JobResult{Status: "success"}
+			return &jobmodel.JobResult{Status: "success"}
 		},
-		growJob.Key(): func(ctx context.Context, _ map[string]*JobResult) *JobResult {
+		growJob.Key(): func(ctx context.Context, _ map[string]*jobmodel.JobResult) *jobmodel.JobResult {
 			select {
 			case <-holding:
 			case <-time.After(20 * time.Second):
@@ -117,16 +118,16 @@ func TestRunPlan_StoreBudgetCollectsAtABatchBoundaryAndSparesInFlightEntries(t *
 			if err := putBudgetEntry(cache.Store(), grown, 4000, 'g'); err != nil {
 				return failed("publish: %v", err)
 			}
-			return &JobResult{Status: "success"}
+			return &jobmodel.JobResult{Status: "success"}
 		},
 	}
 
-	ws := &workspace.Workspace{Name: "store-budget", Root: t.TempDir(), Graph: workspace.BuildGraph(nil)}
+	ws := &workspacemodel.Workspace{Name: "store-budget", Root: t.TempDir(), Graph: workspacemodel.BuildGraph(nil)}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	result := RunPlan(ctx, RunRequest{
 		Workspace:    ws,
-		Plan:         []*ScheduledJob{holdJob, growJob},
+		Plan:         []*jobmodel.ScheduledJob{holdJob, growJob},
 		InternalJobs: internal,
 		Config:       SchedulerConfig{MaxParallel: 2},
 		Renderer:     &mockRenderer{},

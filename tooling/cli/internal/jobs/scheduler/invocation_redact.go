@@ -36,8 +36,9 @@ import (
 	"path/filepath"
 	"strings"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	extensionproto "go.putnami.dev/protocol/extension"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 )
 
@@ -77,7 +78,7 @@ func redactSensitive(text string, needles []string) (string, bool) {
 
 // redactEvent scrubs one runtime event in place and reports whether it carried a
 // sensitive value.
-func redactEvent(job *ScheduledJob, event *RawJobEvent, needles []string) bool {
+func redactEvent(job *jobmodel.ScheduledJob, event *jobmodel.RawJobEvent, needles []string) bool {
 	if event == nil || len(needles) == 0 {
 		return false
 	}
@@ -104,8 +105,8 @@ func redactEvent(job *ScheduledJob, event *RawJobEvent, needles []string) bool {
 // segment of a declared report's path, but only at the exact display path the
 // declaration owns. All other event fields, including an undeclared, sensitive,
 // or mismatched artifact path, remain subject to the leak guard.
-func declaredArtifactPath(job *ScheduledJob, event *RawJobEvent) (string, bool) {
-	if event == nil || event.Type != EventTypeArtifact || event.Data == nil {
+func declaredArtifactPath(job *jobmodel.ScheduledJob, event *jobmodel.RawJobEvent) (string, bool) {
+	if event == nil || event.Type != jobmodel.EventTypeArtifact || event.Data == nil {
 		return "", false
 	}
 	artifactPath, ok := event.Data["path"].(string)
@@ -116,7 +117,7 @@ func declaredArtifactPath(job *ScheduledJob, event *RawJobEvent) (string, bool) 
 	if !ok {
 		return "", false
 	}
-	declaration := taskDeclarationOf(job)
+	declaration := jobmodel.TaskDeclarationOf(job)
 	if declaration == nil {
 		return "", false
 	}
@@ -132,22 +133,22 @@ func declaredArtifactPath(job *ScheduledJob, event *RawJobEvent) (string, bool) 
 // retained for the pre-v3 event shape; the runner's current mapper
 // emits the .putnami/out form. A suffix match would let a task smuggle a secret
 // before a declared filename, so every accepted spelling is exact.
-func matchesDeclaredArtifactPath(job *ScheduledJob, output extension.DeclaredOutput, artifactPath string) bool {
-	outputPath, err := extension.NormalizeOutputPath(output.Path)
+func matchesDeclaredArtifactPath(job *jobmodel.ScheduledJob, output extensionmodel.DeclaredOutput, artifactPath string) bool {
+	outputPath, err := extensionmodel.NormalizeOutputPath(output.Path)
 	if err != nil {
 		return false
 	}
 	actual := path.Clean(strings.ReplaceAll(artifactPath, "\\", "/"))
 	expected := []string{outputPath}
 	switch output.EffectiveRoot() {
-	case extension.OutputRootCommandOutput:
+	case extensionmodel.OutputRootCommandOutput:
 		commandDir := cachekey.CommandOutputRel(job.Project.Path, job.CommandName())
 		expected = append(expected,
 			path.Join(strings.TrimPrefix(commandDir, ".putnami/out/"), outputPath),
 			path.Join(commandDir, outputPath))
-	case extension.OutputRootProject:
+	case extensionmodel.OutputRootProject:
 		expected = append(expected, path.Join(cachekey.ProjectRelPath(job), outputPath))
-	case extension.OutputRootWorkspace:
+	case extensionmodel.OutputRootWorkspace:
 		// outputPath already names the workspace-relative display form.
 	default:
 		return false
@@ -222,7 +223,7 @@ func redactValue(value any, needles []string) (any, bool) {
 // surfaces that already hold a reference to the result; failing is what the
 // contract requires, because a task that emitted a secret has already lost
 // control of it and reporting success would publish it under a reusable key.
-func (rt *invocationRuntime) guardResult(job *ScheduledJob, result *JobResult) *JobResult {
+func (rt *invocationRuntime) guardResult(job *jobmodel.ScheduledJob, result *jobmodel.JobResult) *jobmodel.JobResult {
 	if rt == nil || result == nil {
 		return result
 	}
@@ -256,7 +257,7 @@ func (rt *invocationRuntime) guardResult(job *ScheduledJob, result *JobResult) *
 	return failSensitiveLeak(result)
 }
 
-func failSensitiveLeak(result *JobResult) *JobResult {
+func failSensitiveLeak(result *jobmodel.JobResult) *jobmodel.JobResult {
 	if result == nil {
 		return result
 	}
@@ -264,7 +265,7 @@ func failSensitiveLeak(result *JobResult) *JobResult {
 	result.SourceMutated = false
 	// The withheld values are no longer the entry's records.
 	result.EntryRecords = nil
-	result.Error = &JobError{
+	result.Error = &jobmodel.JobError{
 		Code: extensionproto.FailureSensitiveLeakDetected,
 		Message: "task emitted a sensitive invocation artifact's path or bytes; " +
 			"the value was withheld and the task failed rather than publishing it",
@@ -272,7 +273,7 @@ func failSensitiveLeak(result *JobResult) *JobResult {
 	return result
 }
 
-func (rel *invocationRelation) recordLeak(job *ScheduledJob) {
+func (rel *invocationRelation) recordLeak(job *jobmodel.ScheduledJob) {
 	if rel == nil || job == nil {
 		return
 	}
@@ -284,7 +285,7 @@ func (rel *invocationRelation) recordLeak(job *ScheduledJob) {
 	rel.mu.Unlock()
 }
 
-func (rel *invocationRelation) jobLeaked(job *ScheduledJob) bool {
+func (rel *invocationRelation) jobLeaked(job *jobmodel.ScheduledJob) bool {
 	if rel == nil || job == nil {
 		return false
 	}
@@ -313,7 +314,7 @@ func (rel *invocationRelation) jobLeaked(job *ScheduledJob) bool {
 // with an invocation-scoped output must set cache:false (the manifest's
 // `invocation-cache-conflict` rule), so a producer is always a singleton
 // dispatch.
-func (rt *invocationRuntime) eventSink(job *ScheduledJob, handler EventHandler) EventHandler {
+func (rt *invocationRuntime) eventSink(job *jobmodel.ScheduledJob, handler jobmodel.EventHandler) jobmodel.EventHandler {
 	if rt == nil {
 		return handler
 	}
@@ -331,7 +332,7 @@ func (rt *invocationRuntime) eventSink(job *ScheduledJob, handler EventHandler) 
 	if rel == nil || !rel.Sensitive {
 		return handler
 	}
-	return func(event RawJobEvent) {
+	return func(event jobmodel.RawJobEvent) {
 		if needles := rel.needleSet(); len(needles) > 0 {
 			if redactEvent(job, &event, needles) {
 				rel.recordLeak(job)
@@ -351,8 +352,8 @@ func (rt *invocationRuntime) eventSink(job *ScheduledJob, handler EventHandler) 
 // completing worker runs provisioned/releaseProducerEvents; the relation's
 // mutex is what orders the two, so an event either lands in the spool the
 // release will drain or is scrubbed with the set the release published.
-func (rel *invocationRelation) holdEvents(handler EventHandler) EventHandler {
-	return func(event RawJobEvent) {
+func (rel *invocationRelation) holdEvents(handler jobmodel.EventHandler) jobmodel.EventHandler {
+	return func(event jobmodel.RawJobEvent) {
 		rel.mu.Lock()
 		if !rel.released {
 			rel.spoolEventLocked(event)
@@ -368,7 +369,7 @@ func (rel *invocationRelation) holdEvents(handler EventHandler) EventHandler {
 	}
 }
 
-func (rel *invocationRelation) spoolEventLocked(event RawJobEvent) {
+func (rel *invocationRelation) spoolEventLocked(event jobmodel.RawJobEvent) {
 	if rel.held == nil {
 		rel.held = &producerEventSpool{}
 		scratch := rel.scratch
@@ -405,7 +406,7 @@ func (rel *invocationRelation) spoolEventLocked(event RawJobEvent) {
 // A producer that never reaches closeTask never releases: dropping its output
 // is the fail-closed direction, and the only paths that skip closeTask are the
 // ones where no subprocess ran.
-func (rt *invocationRuntime) releaseProducerEvents(job *ScheduledJob, sink EventHandler) {
+func (rt *invocationRuntime) releaseProducerEvents(job *jobmodel.ScheduledJob, sink jobmodel.EventHandler) {
 	if rt == nil {
 		return
 	}
@@ -434,7 +435,7 @@ func (rt *invocationRuntime) releaseProducerEvents(job *ScheduledJob, sink Event
 	}
 	decoder := json.NewDecoder(held.file)
 	for {
-		var event RawJobEvent
+		var event jobmodel.RawJobEvent
 		err := decoder.Decode(&event)
 		if errors.Is(err, io.EOF) {
 			break

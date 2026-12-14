@@ -6,10 +6,10 @@ import (
 	"testing"
 
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/sdk/extension/releaseset"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // keyAsHost makes every key this package builds carry osClass, the OS class
@@ -36,11 +36,11 @@ func TestSelectionFingerprintIgnoresTheHostOSClass(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "library", "index.ts"), []byte("export const a = 1\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	project := &workspace.Project{
+	project := &workspacemodel.Project{
 		ID: "/library", Name: "@putnami/library", Path: "library", Version: "1.0.0", Type: "library",
 		Metadata: releaseSetProjectMetadata(t, "npm", "@putnami/library"),
 	}
-	ws := workspace.NewWorkspace(root, &wsproto.Config{Name: "putnami"}, []*workspace.Project{project})
+	ws := workspacemodel.NewWorkspace(root, &wsproto.Config{Name: "putnami"}, []*workspacemodel.Project{project})
 	cache := store.NewCacheManager(store.NewLocalStore(filepath.Join(root, ".putnami", "store")))
 
 	build := cacheableJob("build", project.ID, project.Name, project.Path)
@@ -50,7 +50,7 @@ func TestSelectionFingerprintIgnoresTheHostOSClass(t *testing.T) {
 	planned := []*jobmodel.ScheduledJob{build, packageJob}
 
 	memberKey := releaseset.MemberKey("npm", "@putnami/library")
-	members := map[string]*workspace.Project{memberKey: project}
+	members := map[string]*workspacemodel.Project{memberKey: project}
 
 	fingerprint := func() string {
 		t.Helper()

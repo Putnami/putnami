@@ -7,12 +7,13 @@ import (
 	"strings"
 	"testing"
 
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	"go.putnami.dev/tooling/cli/internal/store"
 )
 
 // countingFixture is inputDigestFixture whose tasks append a line to a file
 // outside the workspace each time one executes; it returns that file.
-func countingFixture(t *testing.T) (ws func() RunRequest, planned []*ScheduledJob, executions string, storeRoot string) {
+func countingFixture(t *testing.T) (ws func() RunRequest, planned []*jobmodel.ScheduledJob, executions string, storeRoot string) {
 	t.Helper()
 	workspace, planned := inputDigestFixture(t)
 	executions = filepath.Join(t.TempDir(), "executions")
@@ -77,7 +78,7 @@ func TestASettlingRunExecutesNothingAndHoldsWhatARunComputes(t *testing.T) {
 		t.Fatalf("a settling run on an empty store succeeded or left a record: success=%v", settled.Success)
 	}
 	for _, job := range planned {
-		if r := settled.Results[job.Key()]; r == nil || r.Status == string(TaskStatusSuccess) || r.Reuse != ReuseNone {
+		if r := settled.Results[job.Key()]; r == nil || r.Status == string(jobmodel.TaskStatusSuccess) || r.Reuse != jobmodel.ReuseNone {
 			t.Fatalf("%s: %+v, want a task that neither ran nor was served", job.Key(), r)
 		}
 	}
@@ -87,7 +88,7 @@ func TestASettlingRunExecutesNothingAndHoldsWhatARunComputes(t *testing.T) {
 			cold.Success, executedTimes(t, executions))
 	}
 	for _, job := range planned {
-		if r := cold.Results[job.Key()]; r == nil || r.Reuse != ReuseNone || r.Status != string(TaskStatusSuccess) {
+		if r := cold.Results[job.Key()]; r == nil || r.Reuse != jobmodel.ReuseNone || r.Status != string(jobmodel.TaskStatusSuccess) {
 			t.Fatalf("%s after a settling run: %+v, want executed, not a replayed failure", job.Key(), r)
 		}
 		awaitWitnessed(t, storeRoot, cold.Results[job.Key()].CacheKey)
@@ -138,7 +139,7 @@ func TestASettlingRunRefusesAnExecutionItsLookupsDidNotStop(t *testing.T) {
 	s := request().scheduler()
 	s.answerOnly = newAnswerOnly(s)
 	result := s.runTaskAttempt(context.Background(), planned[0], nil)
-	if result == nil || result.Status != string(TaskStatusFailed) || !strings.Contains(result.Error.Message, "executes no task") {
+	if result == nil || result.Status != string(jobmodel.TaskStatusFailed) || !strings.Contains(result.Error.Message, "executes no task") {
 		t.Fatalf("result %+v, want a refused execution", result)
 	}
 	if n := executedTimes(t, executions); n != 0 {
@@ -168,7 +169,7 @@ func TestASettlingRunRewritesNoBuildStamp(t *testing.T) {
 	refused := 0
 	for _, job := range planned {
 		r := settled.Results[job.Key()]
-		if r == nil || r.Status == string(TaskStatusSuccess) {
+		if r == nil || r.Status == string(jobmodel.TaskStatusSuccess) {
 			t.Fatalf("%s: %+v, want refused or canceled", job.Key(), r)
 		}
 		if r.Error != nil && strings.Contains(r.Error.Message, "build stamp") {

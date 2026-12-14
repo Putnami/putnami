@@ -8,6 +8,7 @@ import (
 
 	"go.putnami.dev/protocol/features/spectest"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	wsproto "go.putnami.dev/protocol/workspace"
 )
 
@@ -68,7 +69,7 @@ func TestDiscoverProject_DockerBaseProjectIsAGraphDependency(t *testing.T) {
 
 	base := discoverProject(dir, "base")
 	app := discoverProject(dir, "app")
-	ws := NewWorkspace(dir, &wsproto.Config{}, []*Project{base, app})
+	ws := workspacemodel.NewWorkspace(dir, &wsproto.Config{}, []*workspacemodel.Project{base, app})
 
 	if !slices.Equal(app.Dependencies, []string{"other", "/base"}) {
 		t.Fatalf("dependencies = %v, want authored dependency plus docker base project", app.Dependencies)
@@ -83,7 +84,7 @@ func TestDiscoverProject_DockerBaseProjectIsAGraphDependency(t *testing.T) {
 	if got := ws.Graph.DependencyPath("/app", "/base"); !slices.Equal(got, []string{"/app", "/base"}) {
 		t.Fatalf("dependency path after provider-view adoption = %v, want [/app /base]", got)
 	}
-	impacted := ProjectsForChangedFiles(ws, []string{"base/toolchain.tar"}, ChangeImpactOptions{})
+	impacted := workspacemodel.ProjectsForChangedFiles(ws, []string{"base/toolchain.tar"}, workspacemodel.ChangeImpactOptions{})
 	if len(impacted) != 2 || impacted[0] != base || impacted[1] != app {
 		t.Fatalf("base change impacted %v, want base then dependent app", projectIDs(impacted))
 	}
@@ -154,7 +155,7 @@ func TestAdoption_DeclaredSourceIdentityDefersTheScopePattern(t *testing.T) {
 		`{"name":"@example/s2s-client","version":"0.0.0"}`)
 
 	proj := discoverProject(dir, "go/sites/examples/ts")
-	ws := NewWorkspace(dir, &wsproto.Config{}, []*Project{proj})
+	ws := workspacemodel.NewWorkspace(dir, &wsproto.Config{}, []*workspacemodel.Project{proj})
 	ws.AdoptProbeView(map[string]wsproto.MergedProject{
 		"go/sites/examples/ts": {Path: "go/sites/examples/ts", SourceName: "@example/s2s-client"},
 	})
@@ -167,7 +168,7 @@ func TestAdoption_DeclaredSourceIdentityDefersTheScopePattern(t *testing.T) {
 	if proj.SourceName != proj.Name {
 		t.Errorf("sourceName = %q, want it to equal name %q", proj.SourceName, proj.Name)
 	}
-	if findings := NameDivergences(ws); len(findings) != 0 {
+	if findings := workspacemodel.NameDivergences(ws); len(findings) != 0 {
 		t.Errorf("divergences = %v, want none", findings)
 	}
 }
@@ -275,7 +276,7 @@ func TestDiscoverProjects_ActivatedScope(t *testing.T) {
 	writeFile(t, filepath.Join(dir, "cloud", "workloads", "api", "go.mod"), "module go.putnami.dev/cloud/api\n\ngo 1.26\n")
 
 	projects := discoverProjects(dir, &wsproto.Config{Includes: []string{"cloud"}})
-	byID := make(map[string]*Project, len(projects))
+	byID := make(map[string]*workspacemodel.Project, len(projects))
 	for _, p := range projects {
 		byID[p.ID] = p
 	}
@@ -400,7 +401,7 @@ func TestIsScopeOnlyConfig_ActivateMakesItAProject(t *testing.T) {
 func TestUpdateProjectConfigField_WritesPutnamiJSON(t *testing.T) {
 	dir := t.TempDir()
 	writeFile(t, filepath.Join(dir, "app", wsproto.ConfigFilename), `{"name":"app","type":"library"}`)
-	proj := &Project{Name: "app", Path: "app"}
+	proj := &workspacemodel.Project{Name: "app", Path: "app"}
 
 	if err := UpdateProjectConfigField(dir, proj, "tags", []string{"web"}); err != nil {
 		t.Fatalf("UpdateProjectConfigField: %v", err)
@@ -425,7 +426,7 @@ func TestUpdateProjectConfigField_CreatesTheConfigWhenAbsent(t *testing.T) {
 	dir := t.TempDir()
 	writeFile(t, filepath.Join(dir, "app", "go.mod"), "module example.com/app\n")
 
-	if err := UpdateProjectConfigField(dir, &Project{Name: "app", Path: "app"}, "tags", []string{"go"}); err != nil {
+	if err := UpdateProjectConfigField(dir, &workspacemodel.Project{Name: "app", Path: "app"}, "tags", []string{"go"}); err != nil {
 		t.Fatalf("UpdateProjectConfigField: %v", err)
 	}
 	cfg := wsproto.LoadProjectConfig(filepath.Join(dir, "app"))
@@ -435,7 +436,7 @@ func TestUpdateProjectConfigField_CreatesTheConfigWhenAbsent(t *testing.T) {
 }
 
 func TestUpdateProjectConfigField_MissingProjectDirectoryIsAnError(t *testing.T) {
-	if err := UpdateProjectConfigField(t.TempDir(), &Project{Name: "x", Path: "gone"}, "tags", nil); err == nil {
+	if err := UpdateProjectConfigField(t.TempDir(), &workspacemodel.Project{Name: "x", Path: "gone"}, "tags", nil); err == nil {
 		t.Error("want an error for a project directory that does not exist")
 	}
 }
@@ -443,7 +444,7 @@ func TestUpdateProjectConfigField_MissingProjectDirectoryIsAnError(t *testing.T)
 // projectIDs is the discovery assertions' shorthand. It duplicates the helper
 // of the same name in the model package's target_test.go: a test helper cannot
 // be re-exported across modules the way the model symbols themselves are.
-func projectIDs(projects []*Project) []string {
+func projectIDs(projects []*workspacemodel.Project) []string {
 	ids := make([]string, len(projects))
 	for i, p := range projects {
 		ids[i] = p.ID

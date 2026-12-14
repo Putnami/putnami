@@ -5,9 +5,9 @@ import (
 	"path/filepath"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/workspace"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 )
 
 const captureTestProject = "proj"
@@ -16,24 +16,24 @@ const captureTestProject = "proj"
 // The declaration hangs off the extension's task table (never off JobDefinition),
 // exactly as extension.Resolve leaves it, so the tests exercise the same lookup
 // the scheduler does.
-func declaredJob(name, task string, declaration *extension.TaskDeclaration, writes ...extension.ResourceRef) *jobmodel.ScheduledJob {
+func declaredJob(name, task string, declaration *extensionmodel.TaskDeclaration, writes ...extensionmodel.ResourceRef) *jobmodel.ScheduledJob {
 	return &jobmodel.ScheduledJob{
-		Project: &workspace.Project{ID: "/" + captureTestProject, Name: captureTestProject, Path: captureTestProject},
-		Extension: &extension.ExtensionDescription{
+		Project: &workspacemodel.Project{ID: "/" + captureTestProject, Name: captureTestProject, Path: captureTestProject},
+		Extension: &extensionmodel.ExtensionDescription{
 			Name:  "@test/ext",
-			Tasks: map[string]extension.TaskDefinition{task: {Declares: declaration}},
+			Tasks: map[string]extensionmodel.TaskDefinition{task: {Declares: declaration}},
 		},
-		JobDef: &extension.JobDefinition{Name: name, Cache: true, Writes: writes},
-		Step:   &extension.PipelineStep{Task: task},
+		JobDef: &extensionmodel.JobDefinition{Name: name, Cache: true, Writes: writes},
+		Step:   &extensionmodel.PipelineStep{Task: task},
 	}
 }
 
-func dirDeclaration(root, path string, optional bool) extension.DeclaredOutput {
-	return extension.DeclaredOutput{Kind: extension.OutputKindDirectory, Root: root, Path: path, OptionalEmpty: optional}
+func dirDeclaration(root, path string, optional bool) extensionmodel.DeclaredOutput {
+	return extensionmodel.DeclaredOutput{Kind: extensionmodel.OutputKindDirectory, Root: root, Path: path, OptionalEmpty: optional}
 }
 
-func fileDeclaration(root, path string, optional bool) extension.DeclaredOutput {
-	return extension.DeclaredOutput{Kind: extension.OutputKindFile, Root: root, Path: path, OptionalEmpty: optional}
+func fileDeclaration(root, path string, optional bool) extensionmodel.DeclaredOutput {
+	return extensionmodel.DeclaredOutput{Kind: extensionmodel.OutputKindFile, Root: root, Path: path, OptionalEmpty: optional}
 }
 
 func writeFileAt(t *testing.T, path, content string) {
@@ -49,9 +49,9 @@ func writeFileAt(t *testing.T, path, content string) {
 // A v2 source writer still executes uncached: no inferred directory capture
 // remains after the v3 cutover.
 func TestV2SourceWriterStaysUncachedWithoutDeclaration(t *testing.T) {
-	sources := extension.ResourceRef{ID: extension.ResourceIDSources, Scope: extension.ResourceScopeProject}
+	sources := extensionmodel.ResourceRef{ID: extensionmodel.ResourceIDSources, Scope: extensionmodel.ResourceScopeProject}
 	job := declaredJob("lint~fix", "fix", nil, sources)
-	job.JobDef.TaskCachePolicy = &extension.TaskCachePolicy{NoOutput: true}
+	job.JobDef.TaskCachePolicy = &extensionmodel.TaskCachePolicy{NoOutput: true}
 	if IsCacheEnabled(job, CacheBypass{}) {
 		t.Fatal("a v2 source writer reached a cache path without a declaration")
 	}
@@ -64,9 +64,9 @@ func TestV2SourceWriterStaysUncachedWithoutDeclaration(t *testing.T) {
 // ownership is decided — the manifest validator and validatePlanContract.
 func TestResolveDeclaredOutputsResolvesAnOwnedCommandOutputFile(t *testing.T) {
 	for _, path := range []string{"metadata.json", "npm/metadata.json"} {
-		job := declaredJob("package~owned", "owned", &extension.TaskDeclaration{
-			Outputs: map[string]extension.DeclaredOutput{
-				"manifest": fileDeclaration(extension.OutputRootCommandOutput, path, false),
+		job := declaredJob("package~owned", "owned", &extensionmodel.TaskDeclaration{
+			Outputs: map[string]extensionmodel.DeclaredOutput{
+				"manifest": fileDeclaration(extensionmodel.OutputRootCommandOutput, path, false),
 			},
 		})
 		plans, err := ResolveDeclaredOutputs(WorkspaceRoots{Root: "/ws"}, job, nil)
@@ -80,11 +80,11 @@ func TestResolveDeclaredOutputsResolvesAnOwnedCommandOutputFile(t *testing.T) {
 }
 
 func TestResolveDeclaredOutputsResolvesRootsAbsolutely(t *testing.T) {
-	job := declaredJob("build~emit", "emit", &extension.TaskDeclaration{
-		Outputs: map[string]extension.DeclaredOutput{
-			"cmd":  dirDeclaration(extension.OutputRootCommandOutput, "lib", false),
-			"proj": dirDeclaration(extension.OutputRootProject, ".gen", false),
-			"ws":   fileDeclaration(extension.OutputRootWorkspace, "bun.lock", false),
+	job := declaredJob("build~emit", "emit", &extensionmodel.TaskDeclaration{
+		Outputs: map[string]extensionmodel.DeclaredOutput{
+			"cmd":  dirDeclaration(extensionmodel.OutputRootCommandOutput, "lib", false),
+			"proj": dirDeclaration(extensionmodel.OutputRootProject, ".gen", false),
+			"ws":   fileDeclaration(extensionmodel.OutputRootWorkspace, "bun.lock", false),
 		},
 	})
 	plans, err := ResolveDeclaredOutputs(WorkspaceRoots{Root: "/ws"}, job, nil)
@@ -112,8 +112,8 @@ func TestResolveDeclaredOutputsResolvesRootsAbsolutely(t *testing.T) {
 // ownership refs drop it — so capture ignores it too. Honoring it on one side
 // only is how a subtree ends up owned by one task and captured by neither.
 func TestDeclaredCarveOutsAreIgnoredOnAPortPath(t *testing.T) {
-	port := extension.DeclaredOutput{
-		Kind:     extension.OutputKindDirectory,
+	port := extensionmodel.DeclaredOutput{
+		Kind:     extensionmodel.OutputKindDirectory,
 		PathFrom: "clientOutputs",
 		Excludes: []string{"clients/go/vendor"},
 	}
@@ -127,9 +127,9 @@ func TestDeclaredCarveOutsAreIgnoredOnAPortPath(t *testing.T) {
 	// Control: the same carve-out on a literal path IS honored and is rebased
 	// onto the output, so the assertions above are about the port rather than
 	// about carve-outs in general.
-	literal := extension.DeclaredOutput{
-		Kind:     extension.OutputKindDirectory,
-		Root:     extension.OutputRootProject,
+	literal := extensionmodel.DeclaredOutput{
+		Kind:     extensionmodel.OutputKindDirectory,
+		Root:     extensionmodel.OutputRootProject,
 		Path:     ".gen",
 		Excludes: []string{".gen/migration-bundle"},
 	}

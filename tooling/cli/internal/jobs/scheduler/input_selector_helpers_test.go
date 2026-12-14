@@ -4,7 +4,8 @@ import (
 	"slices"
 	"sync"
 
-	"go.putnami.dev/tooling/cli/internal/extension"
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	"go.putnami.dev/tooling/cli/internal/store"
 )
 
@@ -40,13 +41,13 @@ func listedInputs(expansion store.InputExpansion) *stubInputResolver {
 // input, and has its extension list sel:build, as the @test/selectors
 // extension does: the key reads patterns, and the task's input names the
 // selector the resolver expands.
-func nameSelectorInput(job *ScheduledJob, patterns ...string) *ScheduledJob {
+func nameSelectorInput(job *jobmodel.ScheduledJob, patterns ...string) *jobmodel.ScheduledJob {
 	task := job.Extension.Tasks[job.Step.Task]
-	task.Inputs = map[string]extension.TaskInputPort{
-		"sources": {From: extension.TaskInputFromProject, Files: patterns},
+	task.Inputs = map[string]extensionmodel.TaskInputPort{
+		"sources": {From: extensionmodel.TaskInputFromProject, Files: patterns},
 	}
 	job.Extension.Tasks[job.Step.Task] = task
-	job.Extension.Runtime = &extension.RuntimeDefinition{InputSelectors: []string{"sel:build"}}
+	job.Extension.Runtime = &extensionmodel.RuntimeDefinition{InputSelectors: []string{"sel:build"}}
 	job.JobDef.FilePatterns = patterns
 	return job
 }

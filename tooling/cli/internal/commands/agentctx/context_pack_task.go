@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
 	"go.putnami.dev/tooling/cli/internal/cmderr"
 	"go.putnami.dev/tooling/cli/internal/commands/shared"
@@ -180,7 +181,7 @@ func skillDescription(path string) string {
 }
 
 // guide returns the guide of project p.
-func (r *frameworkReferenceResolver) guide(p *workspace.Project) (ProjectGuide, error) {
+func (r *frameworkReferenceResolver) guide(p *workspacemodel.Project) (ProjectGuide, error) {
 	projDir := filepath.Join(r.root, p.Path)
 	refs, err := r.references(p)
 	if err != nil {
@@ -265,7 +266,7 @@ func findTask(pages []TaskPage, task string) (TaskPage, bool) {
 // selectTaskProject returns the project a task pack reads and its guide: the
 // project --project names, otherwise the one project whose packages ship the
 // task.
-func selectTaskProject(ws *workspace.Workspace, resolver *frameworkReferenceResolver, args []string, task string) (*workspace.Project, ProjectGuide, error) {
+func selectTaskProject(ws *workspacemodel.Workspace, resolver *frameworkReferenceResolver, args []string, task string) (*workspacemodel.Project, ProjectGuide, error) {
 	selector, err := shared.ParseProjectFlag(args)
 	if err != nil {
 		return nil, ProjectGuide{}, err
@@ -278,9 +279,9 @@ func selectTaskProject(ws *workspace.Workspace, resolver *frameworkReferenceReso
 		guide, err := resolver.guide(proj)
 		return proj, guide, err
 	}
-	projects := append([]*workspace.Project(nil), ws.Projects...)
+	projects := append([]*workspacemodel.Project(nil), ws.Projects...)
 	sort.Slice(projects, func(i, j int) bool { return projects[i].ID < projects[j].ID })
-	var shipping []*workspace.Project
+	var shipping []*workspacemodel.Project
 	shippers := map[string][]string{}
 	for _, p := range projects {
 		pages := resolver.tasks(filepath.Join(ws.Root, p.Path))
@@ -379,7 +380,7 @@ func boundTaskContent(page string, footer []string, project string) (content str
 // missingTaskError is the error for a task the packages of project p do not
 // ship, when they ship no task page at all: their packages are not
 // installed, or the installed versions ship no page.
-func missingTaskError(resolver *frameworkReferenceResolver, p *workspace.Project, guide ProjectGuide, task string) error {
+func missingTaskError(resolver *frameworkReferenceResolver, p *workspacemodel.Project, guide ProjectGuide, task string) error {
 	projDir := filepath.Join(resolver.root, p.Path)
 	if len(guide.Dependencies) == 0 {
 		return cmderr.NotFoundf("no task %s: %s depends on no @putnami package", task, p.Name)
@@ -422,7 +423,7 @@ func readPackageVersion(dir string) string {
 
 // contextTaskPack builds the task pack of task for the project args select.
 // A task with no name is a usage error.
-func contextTaskPack(ws *workspace.Workspace, args []string, task string) (taskPackReport, error) {
+func contextTaskPack(ws *workspacemodel.Workspace, args []string, task string) (taskPackReport, error) {
 	if task == "" {
 		return taskPackReport{}, cmderr.Usagef("--task needs a task name: pass --task <name>, such as web-app")
 	}

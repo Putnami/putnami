@@ -10,22 +10,21 @@ import (
 	jobmodel "go.putnami.dev/cli/model/jobs"
 	"go.putnami.dev/protocol/features/spectest"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
 	runtimeproto "go.putnami.dev/protocol/runtime"
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
-func makeRendererTestJob() *scheduler.ScheduledJob {
-	return &scheduler.ScheduledJob{
-		Project:   &workspace.Project{Name: "my-app", Path: "packages/my-app"},
-		Extension: &extension.ExtensionDescription{Name: "test-ext", Path: "/ext"},
-		JobDef:    &extension.JobDefinition{Name: "build", ExtensionName: "test-ext"},
+func makeRendererTestJob() *jobmodel.ScheduledJob {
+	return &jobmodel.ScheduledJob{
+		Project:   &workspacemodel.Project{Name: "my-app", Path: "packages/my-app"},
+		Extension: &extensionmodel.ExtensionDescription{Name: "test-ext", Path: "/ext"},
+		JobDef:    &extensionmodel.JobDefinition{Name: "build", ExtensionName: "test-ext"},
 	}
 }
 
-func makeRendererDiagnostic(t *testing.T, severity runtimeproto.DiagnosticSeverity, message string) scheduler.RawJobEvent {
+func makeRendererDiagnostic(t *testing.T, severity runtimeproto.DiagnosticSeverity, message string) jobmodel.RawJobEvent {
 	t.Helper()
 	wire, err := json.Marshal(&runtimeproto.Event{
 		V:        runtimeproto.MaxKnownProtocolVersion,
@@ -48,17 +47,17 @@ func TestTextRenderer_SuccessOutput(t *testing.T) {
 	r := NewTextRenderer(&out, &errOut, TextRendererConfig{Verbose: true})
 
 	job := makeRendererTestJob()
-	planned := []*scheduler.ScheduledJob{job}
+	planned := []*jobmodel.ScheduledJob{job}
 
 	r.Start(planned)
 	r.JobStart(job)
-	r.JobComplete(job, &scheduler.JobResult{
+	r.JobComplete(job, &jobmodel.JobResult{
 		Status:   "success",
 		Duration: 150 * time.Millisecond,
 	})
-	r.Finish(map[string]*scheduler.JobResult{
+	r.Finish(map[string]*jobmodel.JobResult{
 		job.Key(): {Status: "success"},
-	}, scheduler.SessionOutcome{})
+	}, jobmodel.SessionOutcome{})
 
 	output := errOut.String()
 	if !strings.Contains(output, "done") {
@@ -76,16 +75,16 @@ func TestTextRenderer_FailureOutput(t *testing.T) {
 
 	job := makeRendererTestJob()
 
-	r.Start([]*scheduler.ScheduledJob{job})
+	r.Start([]*jobmodel.ScheduledJob{job})
 	r.JobStart(job)
-	r.JobComplete(job, &scheduler.JobResult{
+	r.JobComplete(job, &jobmodel.JobResult{
 		Status:   "failed",
 		Duration: 200 * time.Millisecond,
-		Error:    &scheduler.JobError{Message: "compilation error"},
+		Error:    &jobmodel.JobError{Message: "compilation error"},
 	})
-	r.Finish(map[string]*scheduler.JobResult{
+	r.Finish(map[string]*jobmodel.JobResult{
 		job.Key(): {Status: "failed"},
-	}, scheduler.SessionOutcome{})
+	}, jobmodel.SessionOutcome{})
 
 	output := errOut.String()
 	if !strings.Contains(output, "FAIL") {
@@ -105,9 +104,9 @@ func TestTextRenderer_QuietMode(t *testing.T) {
 
 	job := makeRendererTestJob()
 
-	r.Start([]*scheduler.ScheduledJob{job})
+	r.Start([]*jobmodel.ScheduledJob{job})
 	r.JobStart(job)
-	r.JobComplete(job, &scheduler.JobResult{Status: "success", Duration: 100 * time.Millisecond})
+	r.JobComplete(job, &jobmodel.JobResult{Status: "success", Duration: 100 * time.Millisecond})
 
 	// In quiet mode, no per-job output before finish
 	beforeFinish := errOut.String()
@@ -123,12 +122,12 @@ func TestLifecycleRenderer_CompactSuccessAndVisibleDiagnostics(t *testing.T) {
 	warning := makeRendererDiagnostic(t, runtimeproto.SeverityWarning, "optional tool unavailable")
 	errorDiagnostic := makeRendererDiagnostic(t, runtimeproto.SeverityError, "provider reported an error")
 
-	r.Start([]*scheduler.ScheduledJob{job})
+	r.Start([]*jobmodel.ScheduledJob{job})
 	r.JobStart(job)
 	r.JobEvent(job, warning)
 	r.JobEvent(job, errorDiagnostic)
-	r.JobComplete(job, &scheduler.JobResult{Status: "success"})
-	r.Finish(map[string]*scheduler.JobResult{job.Key(): {Status: "success"}}, scheduler.SessionOutcome{})
+	r.JobComplete(job, &jobmodel.JobResult{Status: "success"})
+	r.Finish(map[string]*jobmodel.JobResult{job.Key(): {Status: "success"}}, jobmodel.SessionOutcome{})
 
 	got := errOut.String()
 	if !strings.Contains(got, "warning: optional tool unavailable") {
@@ -151,13 +150,13 @@ func TestLifecycleRenderer_QuietTakesPrecedenceAndShowsFailureDetails(t *testing
 	}, true)
 	job := makeRendererTestJob()
 	warning := makeRendererDiagnostic(t, runtimeproto.SeverityWarning, "optional tool unavailable")
-	failed := &scheduler.JobResult{Status: "failed", Error: &scheduler.JobError{Message: "installer failed"}}
+	failed := &jobmodel.JobResult{Status: "failed", Error: &jobmodel.JobError{Message: "installer failed"}}
 
-	r.Start([]*scheduler.ScheduledJob{job})
+	r.Start([]*jobmodel.ScheduledJob{job})
 	r.JobStart(job)
 	r.JobEvent(job, warning)
 	r.JobComplete(job, failed)
-	r.Finish(map[string]*scheduler.JobResult{job.Key(): failed}, scheduler.SessionOutcome{})
+	r.Finish(map[string]*jobmodel.JobResult{job.Key(): failed}, jobmodel.SessionOutcome{})
 
 	got := errOut.String()
 	if !strings.Contains(got, "warning: optional tool unavailable") ||
@@ -181,20 +180,20 @@ func TestJSONLRenderer_EmitsTheV2SessionStream(t *testing.T) {
 
 	job := makeRendererTestJob()
 
-	r.Start([]*scheduler.ScheduledJob{job})
+	r.Start([]*jobmodel.ScheduledJob{job})
 	r.JobStart(job)
-	r.JobEvent(job, scheduler.RawJobEvent{
+	r.JobEvent(job, jobmodel.RawJobEvent{
 		Version: 1,
 		Type:    "phase",
 		Data:    map[string]any{"name": "compile", "action": "start"},
 	})
-	r.JobComplete(job, &scheduler.JobResult{
+	r.JobComplete(job, &jobmodel.JobResult{
 		Status:   "success",
 		Duration: 100 * time.Millisecond,
 	})
-	r.Finish(map[string]*scheduler.JobResult{
+	r.Finish(map[string]*jobmodel.JobResult{
 		job.Key(): {Status: "success"},
-	}, scheduler.SessionOutcome{})
+	}, jobmodel.SessionOutcome{})
 
 	lines := strings.Split(strings.TrimSpace(buf.String()), "\n")
 	if len(lines) < 3 {
@@ -235,16 +234,16 @@ func TestMachineRenderers_BoundedStreamOmitsButAggregateCarriesCacheSummary(t *t
 	var buf bytes.Buffer
 	r := NewRenderer(Config{Output: "jsonl", Out: &buf, Err: &buf})
 	job := makeRendererTestJob()
-	cached := &scheduler.JobResult{Status: "success", Reuse: scheduler.ReuseLocalCache}
+	cached := &jobmodel.JobResult{Status: "success", Reuse: jobmodel.ReuseLocalCache}
 
-	r.Start([]*scheduler.ScheduledJob{job})
+	r.Start([]*jobmodel.ScheduledJob{job})
 	r.JobStart(job)
 	r.JobComplete(job, cached)
-	cache := &scheduler.CacheStatsSnapshot{
+	cache := &jobmodel.CacheStatsSnapshot{
 		LocalHits: 1, LocalServedMs: 80, LocalKeysMs: 20,
 		LocalBindingsMs: 50, LocalRestoreVerifyMs: 10, LocalSpawnedProcesses: 2,
 	}
-	r.Finish(map[string]*scheduler.JobResult{job.Key(): cached}, scheduler.SessionOutcome{Cache: cache})
+	r.Finish(map[string]*jobmodel.JobResult{job.Key(): cached}, jobmodel.SessionOutcome{Cache: cache})
 
 	lines := strings.Split(strings.TrimSpace(buf.String()), "\n")
 	var end protocolcli.SessionStreamRecord
@@ -260,8 +259,8 @@ func TestMachineRenderers_BoundedStreamOmitsButAggregateCarriesCacheSummary(t *t
 
 	var aggregate bytes.Buffer
 	jsonRenderer := newMachineDocumentRenderer(&aggregate, "build", false)
-	jsonRenderer.Start([]*scheduler.ScheduledJob{job})
-	jsonRenderer.Finish(map[string]*scheduler.JobResult{job.Key(): cached}, scheduler.SessionOutcome{Cache: cache})
+	jsonRenderer.Start([]*jobmodel.ScheduledJob{job})
+	jsonRenderer.Finish(map[string]*jobmodel.JobResult{job.Key(): cached}, jobmodel.SessionOutcome{Cache: cache})
 	var envelope protocolcli.ResultV2
 	if err := json.Unmarshal(aggregate.Bytes(), &envelope); err != nil {
 		t.Fatal(err)
@@ -281,14 +280,14 @@ func TestMachineV2Renderer_ProjectsDockerPublicationFactsOnBothMachineSurfaces(t
 	packageB := dockerPublicationTestJob("/services/b", "b", "package~docker", "package")
 	publishA := dockerPublicationTestJob("/services/a", "a", "publish~docker", "publish")
 	publishB := dockerPublicationTestJob("/services/b", "b", "publish~docker", "publish")
-	planned := []*scheduler.ScheduledJob{packageA, packageB, publishA, publishB}
+	planned := []*jobmodel.ScheduledJob{packageA, packageB, publishA, publishB}
 	artifactA := dockerPublicationArtifact("ghcr.io/acme/a", "release-1", digestA, "miss", "pushed", false)
 	artifactB := dockerPublicationArtifact("ghcr.io/acme/b", "release-1", digestB, "hit", "retagged", true)
-	results := map[string]*scheduler.JobResult{
+	results := map[string]*jobmodel.JobResult{
 		packageA.Key(): {Status: "success", TaskWall: 40 * time.Millisecond},
 		packageB.Key(): {Status: "success", TaskWall: 60 * time.Millisecond},
-		publishA.Key(): {Status: "success", Events: []scheduler.RawJobEvent{artifactA}},
-		publishB.Key(): {Status: "success", Events: []scheduler.RawJobEvent{artifactB}},
+		publishA.Key(): {Status: "success", Events: []jobmodel.RawJobEvent{artifactA}},
+		publishB.Key(): {Status: "success", Events: []jobmodel.RawJobEvent{artifactB}},
 	}
 
 	var stream bytes.Buffer
@@ -305,7 +304,7 @@ func TestMachineV2Renderer_ProjectsDockerPublicationFactsOnBothMachineSurfaces(t
 	jsonl.JobEvent(publishB, dockerPushPhase("end"))
 	jsonl.JobComplete(publishA, results[publishA.Key()])
 	jsonl.JobComplete(publishB, results[publishB.Key()])
-	jsonl.Finish(results, scheduler.SessionOutcome{})
+	jsonl.Finish(results, jobmodel.SessionOutcome{})
 
 	var terminal protocolcli.SessionStreamRecord
 	sawTypedArtifact := false
@@ -315,7 +314,7 @@ func TestMachineV2Renderer_ProjectsDockerPublicationFactsOnBothMachineSurfaces(t
 			t.Fatalf("decode machine record: %v", err)
 		}
 		if record.Record == protocolcli.RecordTaskEvent && record.Event["kind"] == "published" {
-			sawTypedArtifact = record.Event["type"] == scheduler.EventTypeArtifact &&
+			sawTypedArtifact = record.Event["type"] == jobmodel.EventTypeArtifact &&
 				(record.Event["imageDigest"] == digestA || record.Event["imageDigest"] == digestB)
 		}
 		if record.Record == protocolcli.RecordSessionEnd {
@@ -338,7 +337,7 @@ func TestMachineV2Renderer_ProjectsDockerPublicationFactsOnBothMachineSurfaces(t
 	jsonOutput := newMachineDocumentRenderer(&aggregate, "publish", false)
 	jsonOutput.SetPublishConcurrency(100)
 	jsonOutput.Start(planned)
-	jsonOutput.Finish(results, scheduler.SessionOutcome{})
+	jsonOutput.Finish(results, jobmodel.SessionOutcome{})
 	var envelope protocolcli.ResultV2
 	if err := json.Unmarshal(aggregate.Bytes(), &envelope); err != nil {
 		t.Fatalf("decode --output=json envelope: %v\n%s", err, aggregate.String())
@@ -356,24 +355,24 @@ func TestMachineV2Renderer_ProjectsDockerPublicationFactsOnBothMachineSurfaces(t
 	}
 }
 
-func dockerPublicationTestJob(projectID, projectName, taskName, command string) *scheduler.ScheduledJob {
-	return &scheduler.ScheduledJob{
-		Project:   &workspace.Project{ID: projectID, Name: projectName},
-		Extension: &extension.ExtensionDescription{Name: "docker-test"},
-		JobDef: &extension.JobDefinition{
+func dockerPublicationTestJob(projectID, projectName, taskName, command string) *jobmodel.ScheduledJob {
+	return &jobmodel.ScheduledJob{
+		Project:   &workspacemodel.Project{ID: projectID, Name: projectName},
+		Extension: &extensionmodel.ExtensionDescription{Name: "docker-test"},
+		JobDef: &extensionmodel.JobDefinition{
 			Name:         taskName,
 			InternalName: taskName,
 			CommandName:  command,
 			StepID:       "docker",
 		},
-		Step: &extension.PipelineStep{Task: command + "-docker"},
+		Step: &extensionmodel.PipelineStep{Task: command + "-docker"},
 	}
 }
 
-func dockerPublicationArtifact(name, version, digest, cacheOutcome, contentStatus string, digestReused bool) scheduler.RawJobEvent {
-	return scheduler.RawJobEvent{
+func dockerPublicationArtifact(name, version, digest, cacheOutcome, contentStatus string, digestReused bool) jobmodel.RawJobEvent {
+	return jobmodel.RawJobEvent{
 		Version: 2,
-		Type:    scheduler.EventTypeArtifact,
+		Type:    jobmodel.EventTypeArtifact,
 		Data: map[string]any{
 			"id": "docker", "name": name, "kind": "published", "path": name + "@" + digest,
 			"registry": "docker", "targetRegistry": "ghcr.io", "version": version, "tags": []any{"edge"},
@@ -387,8 +386,8 @@ func dockerPublicationArtifact(name, version, digest, cacheOutcome, contentStatu
 	}
 }
 
-func dockerPushPhase(action string) scheduler.RawJobEvent {
-	return scheduler.RawJobEvent{Version: 2, Type: scheduler.EventTypePhase, Data: map[string]any{"name": "docker-push", "action": action}}
+func dockerPushPhase(action string) jobmodel.RawJobEvent {
+	return jobmodel.RawJobEvent{Version: 2, Type: jobmodel.EventTypePhase, Data: map[string]any{"name": "docker-push", "action": action}}
 }
 
 // TestJSONLRenderer_TaskEndCarriesTheTasksDiagnostics pins the one thing a
@@ -408,7 +407,7 @@ func TestJSONLRenderer_TaskEndCarriesTheTasksDiagnostics(t *testing.T) {
 	// The event is decoded from its wire bytes rather than spelled as a literal
 	// payload: this is the shape scheduler.parseRawEvent leaves behind, and the
 	// record extraction under test reads exactly that.
-	event := scheduler.RawJobEvent{Version: 2, Type: "diagnostic", Time: "2026-01-01T00:00:05Z"}
+	event := jobmodel.RawJobEvent{Version: 2, Type: "diagnostic", Time: "2026-01-01T00:00:05Z"}
 	if err := json.Unmarshal([]byte(`{
 		"severity": "error",
 		"code": "ASSERT",
@@ -417,18 +416,18 @@ func TestJSONLRenderer_TaskEndCarriesTheTasksDiagnostics(t *testing.T) {
 	}`), &event.Data); err != nil {
 		t.Fatalf("decode diagnostic payload: %v", err)
 	}
-	failed := &scheduler.JobResult{
-		Status:   string(scheduler.TaskStatusFailed),
+	failed := &jobmodel.JobResult{
+		Status:   string(jobmodel.TaskStatusFailed),
 		Duration: 100 * time.Millisecond,
-		Error:    &scheduler.JobError{Message: "2 assertions failed"},
-		Events:   []scheduler.RawJobEvent{event},
+		Error:    &jobmodel.JobError{Message: "2 assertions failed"},
+		Events:   []jobmodel.RawJobEvent{event},
 	}
 
-	r.Start([]*scheduler.ScheduledJob{job})
+	r.Start([]*jobmodel.ScheduledJob{job})
 	r.JobStart(job)
 	r.JobEvent(job, event)
 	r.JobComplete(job, failed)
-	r.Finish(map[string]*scheduler.JobResult{job.Key(): failed}, scheduler.SessionOutcome{})
+	r.Finish(map[string]*jobmodel.JobResult{job.Key(): failed}, jobmodel.SessionOutcome{})
 
 	var end protocolcli.SessionStreamRecord
 	for _, line := range strings.Split(strings.TrimSpace(buf.String()), "\n") {
@@ -463,15 +462,15 @@ func TestCloudLoggingRenderer_EmitsStructuredJSON(t *testing.T) {
 
 	job := makeRendererTestJob()
 
-	r.Start([]*scheduler.ScheduledJob{job})
+	r.Start([]*jobmodel.ScheduledJob{job})
 	r.JobStart(job)
-	r.JobComplete(job, &scheduler.JobResult{
+	r.JobComplete(job, &jobmodel.JobResult{
 		Status:   "success",
 		Duration: 100 * time.Millisecond,
 	})
-	r.Finish(map[string]*scheduler.JobResult{
+	r.Finish(map[string]*jobmodel.JobResult{
 		job.Key(): {Status: "success"},
-	}, scheduler.SessionOutcome{})
+	}, jobmodel.SessionOutcome{})
 
 	lines := strings.Split(strings.TrimSpace(buf.String()), "\n")
 	if len(lines) < 2 {
@@ -500,18 +499,18 @@ func TestTextRenderer_DebugEvents(t *testing.T) {
 
 	job := makeRendererTestJob()
 
-	r.Start([]*scheduler.ScheduledJob{job})
+	r.Start([]*jobmodel.ScheduledJob{job})
 	r.JobStart(job)
 
-	r.JobEvent(job, scheduler.RawJobEvent{
+	r.JobEvent(job, jobmodel.RawJobEvent{
 		Version: 1, Type: "phase",
 		Data: map[string]any{"name": "compile", "action": "start"},
 	})
-	r.JobEvent(job, scheduler.RawJobEvent{
+	r.JobEvent(job, jobmodel.RawJobEvent{
 		Version: 1, Type: "progress",
 		Data: map[string]any{"current": float64(1), "total": float64(3), "label": "Compiling..."},
 	})
-	r.JobEvent(job, scheduler.RawJobEvent{
+	r.JobEvent(job, jobmodel.RawJobEvent{
 		Version: 1, Type: "metric",
 		Data: map[string]any{"name": "binary-size", "value": float64(4096), "unit": "bytes"},
 	})

@@ -9,6 +9,7 @@ import (
 
 	"go.putnami.dev/protocol/features/spectest"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	diag "go.putnami.dev/protocol/diagnostic"
 	wsproto "go.putnami.dev/protocol/workspace"
 )
@@ -20,20 +21,20 @@ import (
 // libsVisibility is written into the imported project's putnami.json, so one
 // fixture covers both the refused and the allowed shape. extraIncludes adds
 // workspace members a test writes itself.
-func visibilityFixture(t *testing.T, mode string, libsVisibility string, extraIncludes ...string) (root string, ws *Workspace) {
+func visibilityFixture(t *testing.T, mode string, libsVisibility string, extraIncludes ...string) (root string, ws *workspacemodel.Workspace) {
 	t.Helper()
 	root = t.TempDir()
 	return root, loadVisibilityFixture(t, root, mode, libsVisibility, extraIncludes...)
 }
 
-func loadVisibilityFixture(t *testing.T, root, mode, libsVisibility string, extraIncludes ...string) *Workspace {
+func loadVisibilityFixture(t *testing.T, root, mode, libsVisibility string, extraIncludes ...string) *workspacemodel.Workspace {
 	t.Helper()
 	return loadVisibilityFixtureWithCore(t, root, mode, libsVisibility, "", extraIncludes...)
 }
 
 // loadVisibilityFixtureWithCore loads the fixture with coreMembers, a list of
 // JSON members, appended to libs/core's putnami.json.
-func loadVisibilityFixtureWithCore(t *testing.T, root, mode, libsVisibility, coreMembers string, extraIncludes ...string) *Workspace {
+func loadVisibilityFixtureWithCore(t *testing.T, root, mode, libsVisibility, coreMembers string, extraIncludes ...string) *workspacemodel.Workspace {
 	t.Helper()
 	options := ""
 	if mode != "" {

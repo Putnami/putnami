@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/fixtureproc"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // TestMain lets this test binary stand in for the extension commands the
@@ -175,12 +175,12 @@ func TestRunOnInstallHookWorkspaceScoped(t *testing.T) {
 		PathEnv: []string{"PUTNAMI_WORKSPACE_ROOT", "PUTNAMI_HOOK_CONTEXT"},
 	})
 
-	ws := workspace.NewWorkspace(dir, &wsproto.Config{Name: "test-ws"}, nil)
-	ext := &extension.ExtensionDescription{
+	ws := workspacemodel.NewWorkspace(dir, &wsproto.Config{Name: "test-ws"}, nil)
+	ext := &extensionmodel.ExtensionDescription{
 		Name: "@putnami/cloud",
 		Path: filepath.Join(dir, "ext"),
-		Hooks: &extension.ManifestHooks{
-			OnInstall: &extension.HookDefinition{
+		Hooks: &extensionmodel.ManifestHooks{
+			OnInstall: &extensionmodel.HookDefinition{
 				Kind:    "command",
 				Command: script,
 				Args:    []string{"{workspaceRoot}/marker.txt"},
@@ -330,20 +330,20 @@ func fileExists(path string) bool {
 // preBuildFixture builds a workspace, project, and extension whose preBuild
 // hook runs the given program. The project directory is created so the hook
 // subprocess has a valid working directory.
-func preBuildFixture(t *testing.T, program fixtureproc.Program, timeoutMs int) (*workspace.Workspace, *extension.ExtensionDescription, *workspace.Project) {
+func preBuildFixture(t *testing.T, program fixtureproc.Program, timeoutMs int) (*workspacemodel.Workspace, *extensionmodel.ExtensionDescription, *workspacemodel.Project) {
 	t.Helper()
 	dir := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(dir, "app"), 0o755); err != nil {
 		t.Fatalf("mkdir project: %v", err)
 	}
 	script := fixtureproc.Write(t, filepath.Join(dir, "pre-build"), program)
-	ws := workspace.NewWorkspace(dir, &wsproto.Config{Name: "test-ws"}, nil)
-	proj := &workspace.Project{Name: "my-app", Path: "app"}
-	ext := &extension.ExtensionDescription{
+	ws := workspacemodel.NewWorkspace(dir, &wsproto.Config{Name: "test-ws"}, nil)
+	proj := &workspacemodel.Project{Name: "my-app", Path: "app"}
+	ext := &extensionmodel.ExtensionDescription{
 		Name: "@putnami/cloud",
 		Path: filepath.Join(dir, "ext"),
-		Hooks: &extension.ManifestHooks{
-			PreBuild: &extension.HookDefinition{
+		Hooks: &extensionmodel.ManifestHooks{
+			PreBuild: &extensionmodel.HookDefinition{
 				Kind:      "command",
 				Command:   script,
 				TimeoutMs: timeoutMs,

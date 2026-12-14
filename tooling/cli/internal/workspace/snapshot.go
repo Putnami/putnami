@@ -19,6 +19,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/fileindex"
 	"go.putnami.dev/tooling/cli/internal/git"
@@ -216,7 +217,7 @@ func SnapshotPath(root string) string {
 // NewSnapshot builds the snapshot describing ws as currently resolved.
 // probeDigest is the aggregate probe digest the resolution was taken under;
 // callers with no probe providers yet pass the workspace's own probe digest.
-func NewSnapshot(ws *Workspace, probeDigest string) *Snapshot {
+func NewSnapshot(ws *workspacemodel.Workspace, probeDigest string) *Snapshot {
 	return NewSnapshotWithProviders(ws, probeDigest, nil)
 }
 
@@ -224,13 +225,13 @@ func NewSnapshot(ws *Workspace, probeDigest string) *Snapshot {
 // answer alongside core's own resolution. Providers
 // are stored in extension-name order so two runs over one tree produce
 // byte-identical snapshots.
-func NewSnapshotWithProviders(ws *Workspace, probeDigest string, providers []SnapshotProvider) *Snapshot {
+func NewSnapshotWithProviders(ws *workspacemodel.Workspace, probeDigest string, providers []SnapshotProvider) *Snapshot {
 	return newSnapshotAt(ws, probeDigest, providers, time.Now())
 }
 
 // newSnapshotAt is NewSnapshotWithProviders with an explicit clock, so a test
 // can state the observation time it is arguing about instead of sleeping.
-func newSnapshotAt(ws *Workspace, probeDigest string, providers []SnapshotProvider, observedAt time.Time) *Snapshot {
+func newSnapshotAt(ws *workspacemodel.Workspace, probeDigest string, providers []SnapshotProvider, observedAt time.Time) *Snapshot {
 	snapshot := &Snapshot{
 		Version:        snapshotFormatVersion,
 		ProbeDigest:    probeDigest,
@@ -263,20 +264,20 @@ func newSnapshotAt(ws *Workspace, probeDigest string, providers []SnapshotProvid
 // The root package.json is not one of them: whichever adapter declares it
 // records it, with its content digest, which is what makes a change to it
 // re-probe that one provider instead of invalidating every provider at once.
-func workspaceMetadataInputs(ws *Workspace) []SnapshotInput {
+func workspaceMetadataInputs(ws *workspacemodel.Workspace) []SnapshotInput {
 	names := []string{wsproto.WorkspaceConfigFilename}
 	inputs := make([]SnapshotInput, 0, len(names)+8)
 	for _, name := range names {
 		inputs = append(inputs, digestInput(ws.Root, name))
 	}
-	for _, scopePath := range ScopePaths(ws.Root, ws.Config) {
+	for _, scopePath := range workspacemodel.ScopePaths(ws.Root, ws.Config) {
 		inputs = append(inputs, digestInput(ws.Root, scopePath+"/"+wsproto.ConfigFilename))
 	}
 	sort.SliceStable(inputs, func(i, j int) bool { return inputs[i].Path < inputs[j].Path })
 	return inputs
 }
 
-func projectMetadataInputs(root string, project *Project) []SnapshotInput {
+func projectMetadataInputs(root string, project *workspacemodel.Project) []SnapshotInput {
 	base := wsproto.CleanWorkspacePath(project.Path)
 	inputs := make([]SnapshotInput, 0, len(projectMetadataInputNames))
 	for _, name := range projectMetadataInputNames {
@@ -873,7 +874,7 @@ func WriteSnapshot(root string, snapshot *Snapshot, policy SnapshotWritePolicy) 
 // with: Synchronize is the path that resolves provider answers, decides what is
 // stale, and persists the result. This is the narrow "core's own resolution
 // moved" refresh.
-func RefreshSnapshot(ws *Workspace, policy SnapshotWritePolicy) (*Snapshot, error) {
+func RefreshSnapshot(ws *workspacemodel.Workspace, policy SnapshotWritePolicy) (*Snapshot, error) {
 	recorded, _ := LoadSnapshot(ws.Root)
 	var carried []SnapshotProvider
 	if recorded != nil {

@@ -5,7 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"go.putnami.dev/tooling/cli/internal/extension"
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
@@ -17,17 +18,17 @@ import (
 func TestAJobThatGainsItsActivationFileIsPlannedInTheNextRun(t *testing.T) {
 	root := t.TempDir()
 	writeProjectFile(t, root, "lib", "src/lib.txt", "x\n")
-	projects := []*workspace.Project{{ID: "/lib", Name: "lib", Path: "lib", Extensions: []string{"@test/proto"}}}
-	ext := &extension.ExtensionDescription{
+	projects := []*workspacemodel.Project{{ID: "/lib", Name: "lib", Path: "lib", Extensions: []string{"@test/proto"}}}
+	ext := &extensionmodel.ExtensionDescription{
 		Name: "@test/proto",
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"build": {ExtensionName: "@test/proto", Name: "build", Kind: "command", Command: "run", ActivationFiles: []string{"**/*.proto"}},
 		},
 	}
 	plan := func(settled bool) bool {
-		ws := workspace.NewWorkspace(root, nil, projects)
+		ws := workspacemodel.NewWorkspace(root, nil, projects)
 		ws.Name = "ws"
-		planned, err := Plan(ws, []string{"build"}, projects, []*extension.ExtensionDescription{ext}, nil, nil, nil, nil)
+		planned, err := Plan(ws, []string{"build"}, projects, []*extensionmodel.ExtensionDescription{ext}, nil, nil, nil, nil)
 		if err != nil {
 			t.Fatalf("Plan: %v", err)
 		}
@@ -35,7 +36,7 @@ func TestAJobThatGainsItsActivationFileIsPlannedInTheNextRun(t *testing.T) {
 		// reads the answers the plan just kept, and walks nothing of its own.
 		// A file written within the record's margin keeps no answer.
 		held := workspace.ActivationHolds()
-		InactiveChannels(ws, []string{"build"}, projects, []*extension.ExtensionDescription{ext}, nil, nil, nil)
+		InactiveChannels(ws, []string{"build"}, projects, []*extensionmodel.ExtensionDescription{ext}, nil, nil, nil)
 		if settled && workspace.ActivationHolds() == held {
 			t.Error("the gap check read no activation answer the plan decided")
 		}

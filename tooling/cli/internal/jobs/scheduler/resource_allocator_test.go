@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	"go.putnami.dev/protocol/features/spectest"
 )
 
@@ -24,7 +25,7 @@ func assertResourcePoolIdle(t *testing.T, scheduler *Scheduler) {
 	}
 }
 
-func heavyResourceJob(id string) *ScheduledJob {
+func heavyResourceJob(id string) *jobmodel.ScheduledJob {
 	job := statJob(id, "test")
 	heavy := true
 	job.JobDef.Heavy = &heavy
@@ -102,14 +103,14 @@ func TestAdmissionChargesTheHistoryBackedOccupancy(t *testing.T) {
 	scheduler.resourcePlanByJob = map[string]scheduledResourcePlan{
 		job.Key(): {recommendation: recommendation, ceiling: recommendation.budget, chargeMilli: planChargeMilli(job, recommendation, recommendation.budget, 10)},
 	}
-	if request := scheduler.groupResourceRequest([]*ScheduledJob{job}); request.cpuMilli != 1500 {
+	if request := scheduler.groupResourceRequest([]*jobmodel.ScheduledJob{job}); request.cpuMilli != 1500 {
 		t.Fatalf("admission charge = %d, want the measured occupancy 1500 under the ceiling 3", request.cpuMilli)
 	}
 }
 
 func TestRegularColdProfileControlsMemoryAdmission(t *testing.T) {
 	t.Parallel()
-	profile := taskResourceProfile{Observations: []taskResourceObservation{{
+	profile := jobmodel.TaskResourceProfile{Observations: []jobmodel.TaskResourceObservation{{
 		CPUMs:              3000,
 		WallMs:             1000,
 		MaxRSSBytes:        int64(600 * testMiB),
@@ -220,7 +221,7 @@ func TestACacheHitReservesNoCPU(t *testing.T) {
 		resourcePlanByJob: map[string]scheduledResourcePlan{job.Key(): {ceiling: 4, chargeMilli: 4 * milliCPU}},
 	}
 	for range 8 {
-		group, _, ok := scheduler.takeAdmissiblePendingGroup([]*ScheduledJob{job}, false)
+		group, _, ok := scheduler.takeAdmissiblePendingGroup([]*jobmodel.ScheduledJob{job}, false)
 		if !ok || group.reservation.request.cpuMilli != 0*milliCPU || group.reservation.request.memoryBytes != 0 {
 			t.Fatalf("dispatch reservation = %+v admitted=%v, want no CPU or memory before the cache lookup", group.reservation.request, ok)
 		}
@@ -260,7 +261,7 @@ func TestFirstColdBatchSharesPhysicalClassEnvelopeAndCPU(t *testing.T) {
 		a.Key(): {ceiling: 3, chargeMilli: 3 * milliCPU, memoryFallback: 600 * testMiB},
 		b.Key(): {ceiling: 2, chargeMilli: 2 * milliCPU, memoryFallback: 700 * testMiB},
 	}}
-	request := scheduler.groupResourceRequest([]*ScheduledJob{a, b})
+	request := scheduler.groupResourceRequest([]*jobmodel.ScheduledJob{a, b})
 	if request.cpuMilli != 3*milliCPU {
 		t.Fatalf("batch CPU reservation = %d, want shared maximum 3", request.cpuMilli)
 	}
@@ -272,10 +273,10 @@ func TestFirstColdBatchSharesPhysicalClassEnvelopeAndCPU(t *testing.T) {
 func TestBatchAdmissionSumsLearnedSingletonMemory(t *testing.T) {
 	a := statJob("/a", "test")
 	b := statJob("/b", "test")
-	a.ResourceProfile = taskResourceProfile{Observations: []taskResourceObservation{{
+	a.ResourceProfile = jobmodel.TaskResourceProfile{Observations: []jobmodel.TaskResourceObservation{{
 		MaxRSSBytes: 600 * int64(testMiB), GrantedConcurrency: 2, BatchSize: 1, Samples: 4, Confidence: 1,
 	}}}
-	b.ResourceProfile = taskResourceProfile{Observations: []taskResourceObservation{{
+	b.ResourceProfile = jobmodel.TaskResourceProfile{Observations: []jobmodel.TaskResourceObservation{{
 		MaxRSSBytes: 700 * int64(testMiB), GrantedConcurrency: 2, BatchSize: 1, Samples: 4, Confidence: 1,
 	}}}
 	scheduler := &Scheduler{
@@ -285,14 +286,14 @@ func TestBatchAdmissionSumsLearnedSingletonMemory(t *testing.T) {
 			b.Key(): {ceiling: 2, chargeMilli: 2 * milliCPU, memoryFallback: 512 * testMiB},
 		},
 	}
-	request := scheduler.groupResourceRequest([]*ScheduledJob{a, b})
+	request := scheduler.groupResourceRequest([]*jobmodel.ScheduledJob{a, b})
 	if request.memoryBytes != 1300*testMiB {
 		t.Fatalf("learned singleton memory = %d MiB, want additive 1300 MiB", request.memoryBytes/testMiB)
 	}
 }
 
 func TestBatchRSSContextAvoidsDoubleCountButKeepsSingletonEnvelope(t *testing.T) {
-	profile := taskResourceProfile{Observations: []taskResourceObservation{{
+	profile := jobmodel.TaskResourceProfile{Observations: []jobmodel.TaskResourceObservation{{
 		CPUMs:              2000,
 		WallMs:             1000,
 		MaxRSSBytes:        int64(1000 * testMiB),
@@ -313,11 +314,11 @@ func TestBatchRSSContextAvoidsDoubleCountButKeepsSingletonEnvelope(t *testing.T)
 		},
 	}
 
-	repeatedBatch := scheduler.groupResourceRequest([]*ScheduledJob{a, b})
+	repeatedBatch := scheduler.groupResourceRequest([]*jobmodel.ScheduledJob{a, b})
 	if repeatedBatch.memoryBytes != 1000*testMiB {
 		t.Fatalf("batch→batch reservation = %d MiB, want one 1000 MiB physical envelope", repeatedBatch.memoryBytes/testMiB)
 	}
-	singleton := scheduler.groupResourceRequest([]*ScheduledJob{a})
+	singleton := scheduler.groupResourceRequest([]*jobmodel.ScheduledJob{a})
 	if singleton.memoryBytes != 1000*testMiB {
 		t.Fatalf("batch→singleton reservation = %d MiB, want the full 1000 MiB envelope", singleton.memoryBytes/testMiB)
 	}
@@ -332,7 +333,7 @@ func TestResourceReservationReleasesOnEveryTerminalOutcome(t *testing.T) {
 				t.Fatal("reservation was not acquired")
 			}
 			completed := jobGroupDone{
-				jobs:        []jobDone{{result: &JobResult{Status: status}}},
+				jobs:        []jobDone{{result: &jobmodel.JobResult{Status: status}}},
 				reservation: reservation,
 			}
 			scheduler.releaseGroupResources(completed)
@@ -386,14 +387,14 @@ func TestAServeStepReservesNoCPU(t *testing.T) {
 			finite.Key(): {ceiling: 4, chargeMilli: 4 * milliCPU},
 		},
 	}
-	held, ok := scheduler.resources.tryAcquire(scheduler.groupResourceRequest([]*ScheduledJob{serve}))
+	held, ok := scheduler.resources.tryAcquire(scheduler.groupResourceRequest([]*jobmodel.ScheduledJob{serve}))
 	if !ok || held.request.cpuMilli != 0*milliCPU {
 		t.Fatalf("serve reservation = %+v admitted=%v, want no CPU", held.request, ok)
 	}
-	if request := scheduler.groupResourceRequest([]*ScheduledJob{finite}); request.cpuMilli != 4*milliCPU {
+	if request := scheduler.groupResourceRequest([]*jobmodel.ScheduledJob{finite}); request.cpuMilli != 4*milliCPU {
 		t.Fatalf("finite reservation = %d, want its ceiling 4", request.cpuMilli)
 	}
-	if _, ok := scheduler.resources.tryAcquire(scheduler.groupResourceRequest([]*ScheduledJob{finite})); !ok {
+	if _, ok := scheduler.resources.tryAcquire(scheduler.groupResourceRequest([]*jobmodel.ScheduledJob{finite})); !ok {
 		t.Fatal("a running serve held CPU a finite task waits for")
 	}
 }

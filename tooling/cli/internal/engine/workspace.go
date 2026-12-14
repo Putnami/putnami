@@ -5,6 +5,8 @@ import (
 	"os"
 	"strings"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/iox"
@@ -33,7 +35,7 @@ import (
 // strength of the old wording would make zero-init worktrees plan against a
 // pre-install extension set — the failure this comment exists to prevent.
 // Corrected during a later integration review.
-func loadWorkspaceAndExtensions(req *Request) (*workspace.Workspace, *extension.DiscoveryResult, int) {
+func loadWorkspaceAndExtensions(req *Request) (*workspacemodel.Workspace, *extension.DiscoveryResult, int) {
 	if reload := req.reload; reload != nil {
 		// The configurations that changed were read again (held_reload.go);
 		// discovery read none of them, and the worker witnessed what it read.
@@ -93,7 +95,7 @@ func loadWorkspaceAndExtensions(req *Request) (*workspace.Workspace, *extension.
 // supervised: a supervised serve run's stderr is its serve log, and its
 // supervisor reports the warnings of its own load of the workspace. Every
 // result envelope the run writes carries them, quiet or not.
-func reportWorkspaceWarnings(req *Request, ws *workspace.Workspace) {
+func reportWorkspaceWarnings(req *Request, ws *workspacemodel.Workspace) {
 	req.workspaceWarnings = req.WarningReport
 	if req.workspaceWarnings == nil {
 		var warningOut io.Writer = os.Stderr
@@ -116,7 +118,7 @@ func reportWorkspaceWarnings(req *Request, ws *workspace.Workspace) {
 // the commands no loaded extension declares (refuseUndeclaredCommands), once
 // for every entry point, before any flag, policy or selection is read. It
 // prints the refusal and returns its exit code and error.
-func loadRunWorkspace(req *Request) (*workspace.Workspace, *extension.DiscoveryResult, int, error) {
+func loadRunWorkspace(req *Request) (*workspacemodel.Workspace, *extension.DiscoveryResult, int, error) {
 	ws, discovered, code := loadWorkspaceAndExtensions(req)
 	if code != ExitSuccess {
 		return nil, nil, code, nil
@@ -149,7 +151,7 @@ func loadRunWorkspace(req *Request) (*workspace.Workspace, *extension.DiscoveryR
 // resolves the trust before the first-use bootstrap, from the extensions
 // installed then; an extension that the bootstrap installs can only raise the
 // trust here, never lower it.
-func raiseReleaseCacheTrust(req *Request, extensions []*extension.ExtensionDescription) {
+func raiseReleaseCacheTrust(req *Request, extensions []*extensionmodel.ExtensionDescription) {
 	if store.CacheTrust(req.Global.CacheTrust) != store.CacheTrustAny {
 		return
 	}

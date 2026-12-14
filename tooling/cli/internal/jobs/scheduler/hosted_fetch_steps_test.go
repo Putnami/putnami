@@ -7,6 +7,7 @@ import (
 	"slices"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	"go.putnami.dev/tooling/cli/internal/extension"
 )
@@ -21,16 +22,16 @@ func TestTheHostedFetchStepsRunDisjointExtensions(t *testing.T) {
 	spectest.Proves(t, "cli/credential-custody", "fetch-before-repository-code", "path-extension-fetch-runs-after-custody")
 	wsRoot, storeRoot := t.TempDir(), t.TempDir()
 	t.Setenv("PUTNAMI_ARTIFACT_DIR", storeRoot)
-	stored := &extension.ExtensionDescription{Name: "@acme/cloud", Path: filepath.Join(storeRoot, "extensions", "acme-cloud@1.0.0")}
-	path := &extension.ExtensionDescription{Name: "@acme/local", Path: filepath.Join(wsRoot, "tools", "local"), RelPath: "tools/local", LocalSource: true}
-	for _, ext := range []*extension.ExtensionDescription{stored, path} {
+	stored := &extensionmodel.ExtensionDescription{Name: "@acme/cloud", Path: filepath.Join(storeRoot, "extensions", "acme-cloud@1.0.0")}
+	path := &extensionmodel.ExtensionDescription{Name: "@acme/local", Path: filepath.Join(wsRoot, "tools", "local"), RelPath: "tools/local", LocalSource: true}
+	for _, ext := range []*extensionmodel.ExtensionDescription{stored, path} {
 		if err := os.MkdirAll(ext.Path, 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
-	all := []*extension.ExtensionDescription{path, stored}
-	discovered := &extension.DiscoveryResult{Extensions: all, Skipped: []extension.SkippedExtension{{Name: "@acme/planted"}}}
-	names := func(exts []*extension.ExtensionDescription) []string {
+	all := []*extensionmodel.ExtensionDescription{path, stored}
+	discovered := &extension.DiscoveryResult{Extensions: all, Skipped: []extensionmodel.SkippedExtension{{Name: "@acme/planted"}}}
+	names := func(exts []*extensionmodel.ExtensionDescription) []string {
 		out := make([]string, 0, len(exts))
 		for _, ext := range exts {
 			out = append(out, ext.Name)

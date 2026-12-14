@@ -4,6 +4,8 @@ import (
 	"sort"
 	"sync"
 	"time"
+
+	jobmodel "go.putnami.dev/cli/model/jobs"
 )
 
 // ParallelDecision captures how the scheduler chose its worker count, plus the
@@ -149,8 +151,8 @@ func (m *schedulerMetrics) readyWaits() map[string]time.Duration {
 // ready waits.
 func buildTuningReport(
 	decision ParallelDecision,
-	planned []*ScheduledJob,
-	results map[string]*JobResult,
+	planned []*jobmodel.ScheduledJob,
+	results map[string]*jobmodel.JobResult,
 	readyWaits map[string]time.Duration,
 	grants []cpuAllocation,
 ) *TuningReport {
@@ -175,7 +177,7 @@ func buildTuningReport(
 // aggregateReadyWait groups per-job ready waits by command, dropping commands
 // whose aggregate rounds below a millisecond (measurement noise). The result is
 // sorted by total wait descending, then command name, for stable output.
-func aggregateReadyWait(planned []*ScheduledJob, waits map[string]time.Duration) []ReadyWaitByCommand {
+func aggregateReadyWait(planned []*jobmodel.ScheduledJob, waits map[string]time.Duration) []ReadyWaitByCommand {
 	if len(waits) == 0 {
 		return nil
 	}
@@ -242,7 +244,7 @@ func aggregateReadyWait(planned []*ScheduledJob, waits map[string]time.Duration)
 // whole milliseconds, so a chain that ran in less than a millisecond is still
 // the critical path: it is left out only when no job of the plan has a
 // measured duration.
-func computeCriticalPath(planned []*ScheduledJob, results map[string]*JobResult) *CriticalPath {
+func computeCriticalPath(planned []*jobmodel.ScheduledJob, results map[string]*jobmodel.JobResult) *CriticalPath {
 	if len(planned) == 0 {
 		return nil
 	}

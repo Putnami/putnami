@@ -6,11 +6,11 @@ import (
 	"strings"
 	"testing"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	"go.putnami.dev/tooling/cli/internal/cli/clitest"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // jobWorkspace writes a workspace whose one project, example, runs a `build`
@@ -54,8 +54,8 @@ func assertJobsIgnoredWarning(t *testing.T, envelope protocolcli.ResultV2) {
 	if len(envelope.WorkspaceWarnings) != 1 {
 		t.Fatalf("workspaceWarnings = %+v, want the one ignored-jobs warning", envelope.WorkspaceWarnings)
 	}
-	if code := envelope.WorkspaceWarnings[0].Code; code != string(workspace.WarningCodeJobsIgnored) {
-		t.Errorf("code = %q, want %q", code, workspace.WarningCodeJobsIgnored)
+	if code := envelope.WorkspaceWarnings[0].Code; code != string(workspacemodel.WarningCodeJobsIgnored) {
+		t.Errorf("code = %q, want %q", code, workspacemodel.WarningCodeJobsIgnored)
 	}
 }
 

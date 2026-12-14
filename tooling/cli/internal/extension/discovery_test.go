@@ -5,29 +5,30 @@ import (
 	"path/filepath"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
 )
 
 func TestBuildJobMap(t *testing.T) {
-	exts := []*ExtensionDescription{
+	exts := []*extensionmodel.ExtensionDescription{
 		{
 			Name: "@putnami/ts",
-			Jobs: map[string]*JobDefinition{
+			Jobs: map[string]*extensionmodel.JobDefinition{
 				"build": {Name: "build", ExtensionName: "@putnami/ts"},
 				"test":  {Name: "test", ExtensionName: "@putnami/ts"},
 			},
 		},
 		{
 			Name: "@putnami/go",
-			Jobs: map[string]*JobDefinition{
+			Jobs: map[string]*extensionmodel.JobDefinition{
 				"build": {Name: "build", ExtensionName: "@putnami/go"},
 				"lint":  {Name: "lint", ExtensionName: "@putnami/go"},
 			},
 		},
 	}
 
-	jobMap := BuildJobMap(exts)
+	jobMap := extensionmodel.BuildJobMap(exts)
 
 	if len(jobMap["build"]) != 2 {
 		t.Errorf("build jobs = %d, want 2", len(jobMap["build"]))
@@ -41,12 +42,12 @@ func TestBuildJobMap(t *testing.T) {
 }
 
 func TestFindExtensionByName(t *testing.T) {
-	exts := []*ExtensionDescription{
+	exts := []*extensionmodel.ExtensionDescription{
 		{Name: "@putnami/ts"},
 		{Name: "@putnami/go"},
 	}
 
-	found := FindExtensionByName(exts, "@putnami/go")
+	found := extensionmodel.FindExtensionByName(exts, "@putnami/go")
 	if found == nil {
 		t.Fatal("FindExtensionByName should find @putnami/go")
 	}
@@ -54,7 +55,7 @@ func TestFindExtensionByName(t *testing.T) {
 		t.Errorf("Name = %q, want %q", found.Name, "@putnami/go")
 	}
 
-	notFound := FindExtensionByName(exts, "@putnami/python")
+	notFound := extensionmodel.FindExtensionByName(exts, "@putnami/python")
 	if notFound != nil {
 		t.Error("FindExtensionByName should return nil for unknown extension")
 	}
@@ -409,13 +410,13 @@ func TestDiscoverExtensions_NameAndVersionFromManifest(t *testing.T) {
 func TestSelectPreparedExtensionsReplacesAmbientAndHonorsUnavailable(t *testing.T) {
 	root := t.TempDir()
 	manifest := `{"name":"@putnami/cloud","version":"1.2.3","cliContract":4,"commands":{}}`
-	if err := os.WriteFile(filepath.Join(root, ManifestFilename), []byte(manifest), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, extensionmodel.ManifestFilename), []byte(manifest), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	ambient := &ExtensionDescription{Name: "@putnami/cloud", Version: "9.9.9", Path: "/ambient/cloud"}
-	local := &ExtensionDescription{Name: "local", Version: "dev", Path: "/workspace/local", LocalSource: true}
+	ambient := &extensionmodel.ExtensionDescription{Name: "@putnami/cloud", Version: "9.9.9", Path: "/ambient/cloud"}
+	local := &extensionmodel.ExtensionDescription{Name: "local", Version: "dev", Path: "/workspace/local", LocalSource: true}
 
-	selected := SelectPreparedExtensions([]*ExtensionDescription{ambient, local}, map[string]string{"@putnami/cloud": root})
+	selected := SelectPreparedExtensions([]*extensionmodel.ExtensionDescription{ambient, local}, map[string]string{"@putnami/cloud": root})
 	if len(selected) != 2 || selected[0] != local {
 		t.Fatalf("prepared selection = %+v, want unrelated local plus exact cloud", selected)
 	}
@@ -423,7 +424,7 @@ func TestSelectPreparedExtensionsReplacesAmbientAndHonorsUnavailable(t *testing.
 		t.Fatalf("selected cloud = %+v, want exact installed root", selected[1])
 	}
 
-	selected = SelectPreparedExtensions([]*ExtensionDescription{ambient, local}, map[string]string{"@putnami/cloud": ""})
+	selected = SelectPreparedExtensions([]*extensionmodel.ExtensionDescription{ambient, local}, map[string]string{"@putnami/cloud": ""})
 	if len(selected) != 1 || selected[0] != local {
 		t.Fatalf("unavailable selection = %+v, want only unrelated local extension", selected)
 	}

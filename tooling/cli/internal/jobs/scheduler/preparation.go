@@ -4,6 +4,8 @@ import (
 	"os"
 	"sync"
 	"time"
+
+	jobmodel "go.putnami.dev/cli/model/jobs"
 )
 
 // Where the dependency-preparation stage's time goes, and why it is NOT an
@@ -36,12 +38,12 @@ import (
 // preparationPhaseOrder is the canonical emission order: the classes as the
 // epic names them, so two sessions list them the same way regardless of which
 // phase a given run happened to enter first.
-var preparationPhaseOrder = []PreparationPhase{
-	PreparationNetwork,
-	PreparationResolution,
-	PreparationVerification,
-	PreparationGeneration,
-	PreparationMutation,
+var preparationPhaseOrder = []jobmodel.PreparationPhase{
+	jobmodel.PreparationNetwork,
+	jobmodel.PreparationResolution,
+	jobmodel.PreparationVerification,
+	jobmodel.PreparationGeneration,
+	jobmodel.PreparationMutation,
 }
 
 // preparationSpans accumulates one independent step's spans WITHOUT
@@ -52,13 +54,13 @@ var preparationPhaseOrder = []PreparationPhase{
 // the non-session callers (cache, extensions, projects sync) opt out by passing
 // nil rather than by growing a second code path.
 type preparationSpans struct {
-	totals map[PreparationPhase]PreparationPhaseTotals
+	totals map[jobmodel.PreparationPhase]jobmodel.PreparationPhaseTotals
 	total  time.Duration
 }
 
 // add files one span. A negative wall (a clock that went backwards) is clamped
 // to zero rather than subtracted from the phase.
-func (s *preparationSpans) add(phase PreparationPhase, wall, cpu time.Duration) {
+func (s *preparationSpans) add(phase jobmodel.PreparationPhase, wall, cpu time.Duration) {
 	if s == nil {
 		return
 	}
@@ -69,7 +71,7 @@ func (s *preparationSpans) add(phase PreparationPhase, wall, cpu time.Duration) 
 		cpu = 0
 	}
 	if s.totals == nil {
-		s.totals = make(map[PreparationPhase]PreparationPhaseTotals, len(preparationPhaseOrder))
+		s.totals = make(map[jobmodel.PreparationPhase]jobmodel.PreparationPhaseTotals, len(preparationPhaseOrder))
 	}
 	entry := s.totals[phase]
 	entry.Phase = phase
@@ -81,7 +83,7 @@ func (s *preparationSpans) add(phase PreparationPhase, wall, cpu time.Duration) 
 }
 
 // since files a span that started at start and ended now.
-func (s *preparationSpans) since(phase PreparationPhase, start time.Time) {
+func (s *preparationSpans) since(phase jobmodel.PreparationPhase, start time.Time) {
 	if s == nil {
 		return
 	}
@@ -127,7 +129,7 @@ type PreparationReport struct {
 	mu          sync.Mutex
 	wall        time.Duration
 	parallelism int
-	totals      map[PreparationPhase]PreparationPhaseTotals
+	totals      map[jobmodel.PreparationPhase]jobmodel.PreparationPhaseTotals
 }
 
 // merge folds one worker's finished accumulator into the report.
@@ -138,7 +140,7 @@ func (r *PreparationReport) merge(spans *preparationSpans) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.totals == nil {
-		r.totals = make(map[PreparationPhase]PreparationPhaseTotals, len(preparationPhaseOrder))
+		r.totals = make(map[jobmodel.PreparationPhase]jobmodel.PreparationPhaseTotals, len(preparationPhaseOrder))
 	}
 	for phase, add := range spans.totals {
 		entry := r.totals[phase]
@@ -172,7 +174,7 @@ func (r *PreparationReport) observeStage(wall time.Duration, parallelism int) {
 // Snapshot copies the report in canonical phase order. It returns nil when the
 // stage did nothing, so a run that prepared no runtime publishes no preparation
 // block at all rather than an empty one.
-func (r *PreparationReport) Snapshot() *PreparationSummary {
+func (r *PreparationReport) Snapshot() *jobmodel.PreparationSummary {
 	if r == nil {
 		return nil
 	}
@@ -181,7 +183,7 @@ func (r *PreparationReport) Snapshot() *PreparationSummary {
 	if len(r.totals) == 0 {
 		return nil
 	}
-	summary := &PreparationSummary{Wall: r.wall, Parallelism: max(r.parallelism, 1)}
+	summary := &jobmodel.PreparationSummary{Wall: r.wall, Parallelism: max(r.parallelism, 1)}
 	for _, phase := range preparationPhaseOrder {
 		entry, entered := r.totals[phase]
 		if !entered {

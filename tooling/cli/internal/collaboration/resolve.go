@@ -5,9 +5,9 @@ import (
 	"sort"
 	"strings"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	collab "go.putnami.dev/protocol/collaboration"
 	diag "go.putnami.dev/protocol/diagnostic"
-	"go.putnami.dev/tooling/cli/internal/extension"
 )
 
 // collabResolution is one contract's binding resolved against the extensions an
@@ -21,7 +21,7 @@ type collabResolution struct {
 	Spec *collab.ContractSpec
 	// Provider is the bound extension, when exactly one available extension
 	// carries the bound name.
-	Provider *extension.ExtensionDescription
+	Provider *extensionmodel.ExtensionDescription
 	// Operations are the bound provider's operations of the bound version,
 	// present only when Status is bound.
 	Operations map[string]collab.ProvidedOperation
@@ -37,7 +37,7 @@ type collabResolution struct {
 // available extension that implements every required operation of the bound
 // version and every operation the binding requires; nothing else is ever
 // substituted for it.
-func resolveCollab(document collabDocument, contract string, extensions []*extension.ExtensionDescription, unavailable map[string]bool) collabResolution {
+func resolveCollab(document collabDocument, contract string, extensions []*extensionmodel.ExtensionDescription, unavailable map[string]bool) collabResolution {
 	resolution := collabResolution{Contract: contract, Status: collab.BindingStatusUnbound}
 	resolution.Candidates = candidates(contract, extensions, unavailable)
 	blockIssues := document.Issues[""]
@@ -78,7 +78,7 @@ func resolveCollab(document collabDocument, contract string, extensions []*exten
 		return resolution
 	}
 
-	var matches []*extension.ExtensionDescription
+	var matches []*extensionmodel.ExtensionDescription
 	for _, ext := range extensions {
 		if ext != nil && ext.Name == binding.Provider {
 			matches = append(matches, ext)
@@ -140,7 +140,7 @@ func contractDiagnostics(diags []diag.Diagnostic, contract string) string {
 }
 
 // candidates lists the available extensions declaring any version of contract.
-func candidates(contract string, extensions []*extension.ExtensionDescription, unavailable map[string]bool) []collab.ProviderIdentity {
+func candidates(contract string, extensions []*extensionmodel.ExtensionDescription, unavailable map[string]bool) []collab.ProviderIdentity {
 	var found []collab.ProviderIdentity
 	for _, ext := range extensions {
 		if ext == nil || unavailable[ext.Name] {

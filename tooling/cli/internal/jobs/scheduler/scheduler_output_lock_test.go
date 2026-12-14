@@ -12,10 +12,11 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // outputRaceFixture is one workspace two sessions share. The FIRST execution of
@@ -32,8 +33,8 @@ type outputRaceFixture struct {
 	release  string
 	seen     string
 	endState string
-	project  *workspace.Project
-	ws       *workspace.Workspace
+	project  *workspacemodel.Project
+	ws       *workspacemodel.Workspace
 }
 
 const outputRaceSessionA = "20260925-192012-876307"
@@ -56,7 +57,7 @@ func newOutputRaceFixture(t *testing.T) *outputRaceFixture {
 		release:  filepath.Join(root, "release"),
 		seen:     filepath.Join(root, "seen-by-second"),
 		endState: filepath.Join(root, "first-end-state"),
-		project:  &workspace.Project{ID: "/proj", Name: "proj", Path: "proj"},
+		project:  &workspacemodel.Project{ID: "/proj", Name: "proj", Path: "proj"},
 	}
 	if err := os.MkdirAll(filepath.Join(root, "proj"), 0o755); err != nil {
 		t.Fatal(err)
@@ -65,7 +66,7 @@ func newOutputRaceFixture(t *testing.T) *outputRaceFixture {
 	if err := syscall.Mkfifo(f.started, 0o600); err != nil {
 		t.Fatalf("mkfifo: %v", err)
 	}
-	f.ws = workspace.NewWorkspace(root, nil, []*workspace.Project{f.project})
+	f.ws = workspacemodel.NewWorkspace(root, nil, []*workspacemodel.Project{f.project})
 	f.ws.Name = "output-lock"
 	t.Cleanup(func() { _ = os.WriteFile(f.release, []byte("release"), 0o644) })
 	return f
@@ -130,8 +131,8 @@ func (f *outputRaceFixture) noopScript(t *testing.T) string {
 
 // withPreBuildHook gives job's extension a preBuild hook running script. Its
 // timeout is far beyond every guard of the test, so it never decides a case.
-func withPreBuildHook(job *ScheduledJob, script string) *ScheduledJob {
-	job.Extension.Hooks = &extension.ManifestHooks{PreBuild: &extension.HookDefinition{
+func withPreBuildHook(job *jobmodel.ScheduledJob, script string) *jobmodel.ScheduledJob {
+	job.Extension.Hooks = &extensionmodel.ManifestHooks{PreBuild: &extensionmodel.HookDefinition{
 		Kind: "command", Command: script, TimeoutMs: int(time.Hour / time.Millisecond),
 	}}
 	return job
@@ -150,25 +151,25 @@ func (f *outputRaceFixture) secondScript(t *testing.T, content string) string {
 
 // job is proj's test~report task. A cacheable job declares report.txt as its
 // command-output file; an uncached one runs the same way without an entry.
-func (f *outputRaceFixture) job(command string, cacheable bool) *ScheduledJob {
+func (f *outputRaceFixture) job(command string, cacheable bool) *jobmodel.ScheduledJob {
 	return f.jobNamed("test~report", command, cacheable)
 }
 
 // jobNamed is job under another command~step name.
-func (f *outputRaceFixture) jobNamed(name, command string, cacheable bool) *ScheduledJob {
+func (f *outputRaceFixture) jobNamed(name, command string, cacheable bool) *jobmodel.ScheduledJob {
 	const task = "test-report"
-	return &ScheduledJob{
+	return &jobmodel.ScheduledJob{
 		Project: f.project,
-		Extension: &extension.ExtensionDescription{
+		Extension: &extensionmodel.ExtensionDescription{
 			Name: "@putnami/test", Path: f.extDir,
-			Tasks: map[string]extension.TaskDefinition{
-				task: {Declares: &extension.TaskDeclaration{Outputs: map[string]extension.DeclaredOutput{
-					"report": fileDeclaration(extension.OutputRootCommandOutput, "report.txt", false),
+			Tasks: map[string]extensionmodel.TaskDefinition{
+				task: {Declares: &extensionmodel.TaskDeclaration{Outputs: map[string]extensionmodel.DeclaredOutput{
+					"report": fileDeclaration(extensionmodel.OutputRootCommandOutput, "report.txt", false),
 				}}},
 			},
 		},
-		Step: &extension.PipelineStep{Task: task},
-		JobDef: &extension.JobDefinition{
+		Step: &extensionmodel.PipelineStep{Task: task},
+		JobDef: &extensionmodel.JobDefinition{
 			Name:          name,
 			ExtensionName: "@putnami/test",
 			Command:       command,
@@ -179,19 +180,19 @@ func (f *outputRaceFixture) jobNamed(name, command string, cacheable bool) *Sche
 	}
 }
 
-func (f *outputRaceFixture) scheduler(job *ScheduledJob, session string, cache *store.CacheManager) *Scheduler {
+func (f *outputRaceFixture) scheduler(job *jobmodel.ScheduledJob, session string, cache *store.CacheManager) *Scheduler {
 	return f.plan(session, cache, job)
 }
 
 // plan is a session running jobs one at a time.
-func (f *outputRaceFixture) plan(session string, cache *store.CacheManager, jobs ...*ScheduledJob) *Scheduler {
+func (f *outputRaceFixture) plan(session string, cache *store.CacheManager, jobs ...*jobmodel.ScheduledJob) *Scheduler {
 	return f.servePlan(session, cache, nil, jobs...)
 }
 
 // servePlan is a session running jobs one at a time whose serving jobs are its
 // serve-workload steps (SchedulerConfig.ServeSteps). It is the fixture's one
 // scheduler construction.
-func (f *outputRaceFixture) servePlan(session string, cache *store.CacheManager, serving []*ScheduledJob, jobs ...*ScheduledJob) *Scheduler {
+func (f *outputRaceFixture) servePlan(session string, cache *store.CacheManager, serving []*jobmodel.ScheduledJob, jobs ...*jobmodel.ScheduledJob) *Scheduler {
 	var steps map[string]bool
 	if len(serving) > 0 {
 		steps = make(map[string]bool, len(serving))
@@ -235,14 +236,14 @@ func (f *outputRaceFixture) awaitFirstStarted(t *testing.T, first <-chan *Schedu
 // serve keys, so the release has happened once the event is recorded. The
 // child process writes the start FIFO earlier, before the scheduler returns
 // from the spawn, so the FIFO alone does not prove the release.
-func awaitServeKeysReleased(t *testing.T, s *Scheduler, serving *ScheduledJob) {
+func awaitServeKeysReleased(t *testing.T, s *Scheduler, serving *jobmodel.ScheduledJob) {
 	t.Helper()
 	renderer, ok := s.renderer.(*mockRenderer)
 	if !ok {
 		t.Fatalf("scheduler renderer is %T, want *mockRenderer", s.renderer)
 	}
 	deadline := time.Now().Add(answerWaitBudget)
-	for len(renderer.eventsOfType(serving.Key(), EventTypeProcess)) == 0 {
+	for len(renderer.eventsOfType(serving.Key(), jobmodel.EventTypeProcess)) == 0 {
 		if time.Now().After(deadline) {
 			t.Fatal("the serving step never announced its process group")
 		}
@@ -266,7 +267,7 @@ func awaitSecondWaits(t *testing.T, waits <-chan string, second <-chan *Schedule
 	return ""
 }
 
-func requireSuccess(t *testing.T, name string, result *SchedulerResult, key string) *JobResult {
+func requireSuccess(t *testing.T, name string, result *SchedulerResult, key string) *jobmodel.JobResult {
 	t.Helper()
 	job := result.Results[key]
 	if job == nil || job.Status != "success" {
@@ -452,17 +453,17 @@ func TestScheduler_AnExecutionReleasesItsPreparationKey(t *testing.T) {
 // serveJob is a step of proj's serve command, whose resolved traits declare
 // the serve workload as every step of a serve pipeline does. Its task declares
 // outputs; the command's terminal step declares none.
-func (f *outputRaceFixture) serveJob(name, command string, outputs map[string]extension.DeclaredOutput) *ScheduledJob {
+func (f *outputRaceFixture) serveJob(name, command string, outputs map[string]extensionmodel.DeclaredOutput) *jobmodel.ScheduledJob {
 	job := f.resourceJob(name, command, outputs, nil)
-	job.JobDef.Traits.Workload = extension.WorkloadServe
+	job.JobDef.Traits.Workload = extensionmodel.WorkloadServe
 	return job
 }
 
 // serveGenerateOutputs declares the file a finite serve step writes into
 // proj's serve command output, .putnami/out/proj/~serve.
-func serveGenerateOutputs() map[string]extension.DeclaredOutput {
-	return map[string]extension.DeclaredOutput{
-		"stamp": fileDeclaration(extension.OutputRootCommandOutput, "generate.txt", false),
+func serveGenerateOutputs() map[string]extensionmodel.DeclaredOutput {
+	return map[string]extensionmodel.DeclaredOutput{
+		"stamp": fileDeclaration(extensionmodel.OutputRootCommandOutput, "generate.txt", false),
 	}
 }
 
@@ -501,7 +502,7 @@ func TestScheduler_AFiniteStepRunsBesideAnotherSessionsServeStep(t *testing.T) {
 	defer cancel()
 
 	serving := f.serveJob("serve~serve", f.servingScript(t), nil)
-	firstScheduler := f.servePlan(outputRaceSessionA, nil, []*ScheduledJob{serving}, serving)
+	firstScheduler := f.servePlan(outputRaceSessionA, nil, []*jobmodel.ScheduledJob{serving}, serving)
 	first := runAsync(ctx, firstScheduler)
 	f.awaitFirstStarted(t, first)
 	awaitServeKeysReleased(t, firstScheduler, serving)
@@ -547,7 +548,7 @@ func TestScheduler_AFiniteStepWaitsForAnotherSessionsFiniteStep(t *testing.T) {
 	generating := f.serveJob("serve~generate", f.blockingWriter(t, "blocking-generate.sh", generated), serveGenerateOutputs())
 	serving := f.serveJob("serve~serve", f.noopScript(t), nil)
 	serving.DependsOn = []string{generating.Key()}
-	first := runAsync(ctx, f.servePlan(outputRaceSessionA, nil, []*ScheduledJob{serving}, generating, serving))
+	first := runAsync(ctx, f.servePlan(outputRaceSessionA, nil, []*jobmodel.ScheduledJob{serving}, generating, serving))
 	f.awaitFirstStarted(t, first)
 
 	waits := make(chan string, 1)
@@ -585,10 +586,10 @@ func TestScheduler_AServeStepThatDeclaresACommandOutputKeepsIt(t *testing.T) {
 	defer cancel()
 
 	served := filepath.Join(f.root, ".putnami", "out", "proj", "~serve", "serve.txt")
-	serving := f.serveJob("serve~serve", f.blockingWriter(t, "blocking-serve.sh", served), map[string]extension.DeclaredOutput{
-		"state": fileDeclaration(extension.OutputRootCommandOutput, "serve.txt", false),
+	serving := f.serveJob("serve~serve", f.blockingWriter(t, "blocking-serve.sh", served), map[string]extensionmodel.DeclaredOutput{
+		"state": fileDeclaration(extensionmodel.OutputRootCommandOutput, "serve.txt", false),
 	})
-	firstScheduler := f.servePlan(outputRaceSessionA, nil, []*ScheduledJob{serving}, serving)
+	firstScheduler := f.servePlan(outputRaceSessionA, nil, []*jobmodel.ScheduledJob{serving}, serving)
 	first := runAsync(ctx, firstScheduler)
 	f.awaitFirstStarted(t, first)
 	awaitServeKeysReleased(t, firstScheduler, serving)
@@ -622,31 +623,31 @@ func (f *outputRaceFixture) genData() string {
 
 // genDataOutputs declares proj's .gen/data.txt as a project-rooted output, the
 // way a generate task declares .gen.
-func genDataOutputs() map[string]extension.DeclaredOutput {
-	return map[string]extension.DeclaredOutput{
-		"gen": fileDeclaration(extension.OutputRootProject, ".gen/data.txt", true),
+func genDataOutputs() map[string]extensionmodel.DeclaredOutput {
+	return map[string]extensionmodel.DeclaredOutput{
+		"gen": fileDeclaration(extensionmodel.OutputRootProject, ".gen/data.txt", true),
 	}
 }
 
 // genReads are the resources a build step reads: proj's gen and its sources.
-func genReads() []extension.ResourceRef {
-	return []extension.ResourceRef{{ID: "gen"}, {ID: extension.ResourceIDSources}}
+func genReads() []extensionmodel.ResourceRef {
+	return []extensionmodel.ResourceRef{{ID: "gen"}, {ID: extensionmodel.ResourceIDSources}}
 }
 
 // resourceJob is proj's name task running command: its task declares
 // outputs, and its definition reads reads.
-func (f *outputRaceFixture) resourceJob(name, command string, outputs map[string]extension.DeclaredOutput, reads []extension.ResourceRef) *ScheduledJob {
+func (f *outputRaceFixture) resourceJob(name, command string, outputs map[string]extensionmodel.DeclaredOutput, reads []extensionmodel.ResourceRef) *jobmodel.ScheduledJob {
 	task := strings.ReplaceAll(name, "~", "-")
-	return &ScheduledJob{
+	return &jobmodel.ScheduledJob{
 		Project: f.project,
-		Extension: &extension.ExtensionDescription{
+		Extension: &extensionmodel.ExtensionDescription{
 			Name: "@putnami/test", Path: f.extDir,
-			Tasks: map[string]extension.TaskDefinition{
-				task: {Declares: &extension.TaskDeclaration{Outputs: outputs}},
+			Tasks: map[string]extensionmodel.TaskDefinition{
+				task: {Declares: &extensionmodel.TaskDeclaration{Outputs: outputs}},
 			},
 		},
-		Step: &extension.PipelineStep{Task: task},
-		JobDef: &extension.JobDefinition{
+		Step: &extensionmodel.PipelineStep{Task: task},
+		JobDef: &extensionmodel.JobDefinition{
 			Name:          name,
 			ExtensionName: "@putnami/test",
 			Command:       command,
@@ -958,8 +959,8 @@ func TestScheduler_AnInfraStepWaitsForItsSessionsReaders(t *testing.T) {
 			"[ -f "+shellQuote(otherDone)+" ] && seen=\"$seen other\"\n"+
 			"printf '%s\\n' \"$seen\" > "+shellQuote(infraSaw)+"\n"+
 			"printf '{}\\n' > "+shellQuote(requirements)+"\n"),
-		map[string]extension.DeclaredOutput{
-			"requirements": fileDeclaration(extension.OutputRootProject, ".gen/requirements.json", true),
+		map[string]extensionmodel.DeclaredOutput{
+			"requirements": fileDeclaration(extensionmodel.OutputRootProject, ".gen/requirements.json", true),
 		}, nil)
 	infra.DependsOn = []string{compile.Key()}
 	building := f.plan(outputRaceSessionA, nil, buildStamp, testRun, compile, infra)
@@ -1004,7 +1005,7 @@ func TestScheduler_AnInfraStepWaitsForItsSessionsReaders(t *testing.T) {
 	release(otherRelease)
 	requireSuccess(t, "other", <-other, otherRead.Key())
 	result := <-first
-	for _, job := range []*ScheduledJob{testRun, compile, infra} {
+	for _, job := range []*jobmodel.ScheduledJob{testRun, compile, infra} {
 		requireSuccess(t, "building", result, job.Key())
 	}
 	if got := readFileAt(t, infraSaw); got != " test other\n" {

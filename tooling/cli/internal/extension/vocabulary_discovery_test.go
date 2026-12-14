@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	protocolcli "go.putnami.dev/protocol/cli"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
@@ -45,12 +46,12 @@ func TestDiscovery_AJobWithoutTraitsTakesItsVerbsDefaultTraits(t *testing.T) {
 	if err != nil || len(result.Skipped) != 0 || len(result.Extensions) != 2 {
 		t.Fatalf("discovery = %+v, %v", result, err)
 	}
-	lang := FindExtensionByName(result.Extensions, "@acme/lang")
+	lang := extensionmodel.FindExtensionByName(result.Extensions, "@acme/lang")
 	if lang == nil {
 		t.Fatal("@acme/lang did not load")
 	}
-	want := map[string]CommandTraits{
-		"bundle":      {RequiresRunnable: true, SideEffects: SideEffectsRegistry},
+	want := map[string]extensionmodel.CommandTraits{
+		"bundle":      {RequiresRunnable: true, SideEffects: extensionmodel.SideEffectsRegistry},
 		"bundle-fast": {Heavy: true},
 		// The vocabulary gives publish no trait, and the core gives it none.
 		"publish": {},
@@ -76,8 +77,8 @@ func TestDiscovery_AVocabularyStampedBelowContract9DoesNotLoad(t *testing.T) {
 	if len(result.Skipped) != 1 || !strings.Contains(result.Skipped[0].Reason.Error(), "requires 9 for its verb vocabulary") {
 		t.Fatalf("skipped = %v, want the vocabulary refused for its contract", result.Skipped)
 	}
-	lang := FindExtensionByName(result.Extensions, "@acme/lang")
-	if lang == nil || lang.Jobs["bundle"].Traits != (CommandTraits{}) {
+	lang := extensionmodel.FindExtensionByName(result.Extensions, "@acme/lang")
+	if lang == nil || lang.Jobs["bundle"].Traits != (extensionmodel.CommandTraits{}) {
 		t.Fatal("a vocabulary that did not load gives no default traits")
 	}
 }

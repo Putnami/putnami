@@ -8,7 +8,9 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	distribution "go.putnami.dev/protocol/distribution"
 	extensionproto "go.putnami.dev/protocol/extension"
 	protocoljob "go.putnami.dev/protocol/job"
@@ -20,7 +22,6 @@ import (
 	"go.putnami.dev/tooling/cli/internal/jobs/planner"
 	"go.putnami.dev/tooling/cli/internal/repotest"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // A deployment declaration is a put member a language extension packages: the
@@ -67,9 +68,9 @@ func deploymentProfiles(t *testing.T) *extensionproto.ProfileRegistry {
 // deploymentWorkload declares a workload's image and its deployment
 // declaration. The declaration's publish step is one no step table knows, so
 // its kind can only come from its package step.
-func deploymentWorkload(t *testing.T) *workspace.Workspace {
+func deploymentWorkload(t *testing.T) *workspacemodel.Workspace {
 	t.Helper()
-	service := &workspace.Project{
+	service := &workspacemodel.Project{
 		ID: "/apps/service", Name: "service", Version: "1.1.0", Type: "application",
 		Metadata: releaseSetProjectMembers(t,
 			releaseset.MemberDeclaration{
@@ -81,7 +82,7 @@ func deploymentWorkload(t *testing.T) *workspace.Workspace {
 			},
 		),
 	}
-	return workspace.NewWorkspace(t.TempDir(), &wsproto.Config{Name: "putnami"}, []*workspace.Project{service})
+	return workspacemodel.NewWorkspace(t.TempDir(), &wsproto.Config{Name: "putnami"}, []*workspacemodel.Project{service})
 }
 
 // deploymentMemberFingerprint is the selection fingerprint a member has while
@@ -96,7 +97,7 @@ func deploymentMemberFingerprint(ecosystem distribution.Ecosystem, coordinate st
 // deploymentMemberFingerprint gives it, except the ones moved names.
 func prepareDeploymentReleaseSet(
 	t *testing.T,
-	ws *workspace.Workspace,
+	ws *workspacemodel.Workspace,
 	heads map[string]*distribution.ChannelHead,
 	moved map[string]string,
 ) *ReleaseSetRun {
@@ -256,11 +257,11 @@ func TestTheDeploymentSelectionFingerprintFollowsTheDeclarationInputs(t *testing
 	writeProjectFile(t, root, "lib", "go.mod", "module example.com/lib\n")
 	writeProjectFile(t, root, "lib", "infra/requirements.json", `{"protocolVersion":2}`)
 	writeProjectFile(t, root, "app", "go.mod", "module example.com/app\n")
-	lib := &workspace.Project{
+	lib := &workspacemodel.Project{
 		ID: "/lib", Name: "lib", Path: "lib", Version: "1.0.0", Type: "library",
 		Extensions: []string{goExtension.Name},
 	}
-	app := &workspace.Project{
+	app := &workspacemodel.Project{
 		ID: "/app", Name: "app", Path: "app", Version: "1.0.0", Type: "application",
 		Dependencies: []string{"lib"}, Extensions: []string{goExtension.Name},
 		Metadata: releaseSetProjectMembers(t, releaseset.MemberDeclaration{
@@ -268,26 +269,26 @@ func TestTheDeploymentSelectionFingerprintFollowsTheDeclarationInputs(t *testing
 			PackagePublisher: goExtension.Name, PackageStep: "deployment", PublishStep: "publish-deployment",
 		}),
 	}
-	ws := workspace.NewWorkspace(root, &wsproto.Config{Name: "putnami"}, []*workspace.Project{lib, app})
-	ws.Graph = workspace.BuildGraph(ws.Projects)
+	ws := workspacemodel.NewWorkspace(root, &wsproto.Config{Name: "putnami"}, []*workspacemodel.Project{lib, app})
+	ws.Graph = workspacemodel.BuildGraph(ws.Projects)
 	memberKey := releaseset.MemberKey("put", "putnami/app-deployment")
-	members := map[string]*workspace.Project{memberKey: app}
+	members := map[string]*workspacemodel.Project{memberKey: app}
 	// The member's publisher runs package first, and the Go extension's
 	// package carries the deployment step (extension.MemberPackageCommand).
-	routes := []*extension.ExtensionDescription{{Name: "test-provider", Jobs: map[string]*extension.JobDefinition{
-		"publish": {Name: "publish", CommandDependsOn: []string{"package"}, Traits: extension.CommandTraits{SideEffects: extension.SideEffectsRegistry}},
+	routes := []*extensionmodel.ExtensionDescription{{Name: "test-provider", Jobs: map[string]*extensionmodel.JobDefinition{
+		"publish": {Name: "publish", CommandDependsOn: []string{"package"}, Traits: extensionmodel.CommandTraits{SideEffects: extensionmodel.SideEffectsRegistry}},
 	}}, goExtension}
 
-	plan := func(params extension.ParamMap) []*jobmodel.ScheduledJob {
+	plan := func(params extensionmodel.ParamMap) []*jobmodel.ScheduledJob {
 		t.Helper()
-		planned, err := planner.Plan(ws, []string{"package"}, []*workspace.Project{app},
-			[]*extension.ExtensionDescription{goExtension}, params, nil, nil, nil)
+		planned, err := planner.Plan(ws, []string{"package"}, []*workspacemodel.Project{app},
+			[]*extensionmodel.ExtensionDescription{goExtension}, params, nil, nil, nil)
 		if err != nil {
 			t.Fatalf("plan package: %v", err)
 		}
 		return planned
 	}
-	params := extension.ParamMap{"deployment": true}
+	params := extensionmodel.ParamMap{"deployment": true}
 	planned := plan(params)
 	var step *jobmodel.ScheduledJob
 	for _, job := range planned {
@@ -374,18 +375,18 @@ func TestARoutedImageKeepsTheDeploymentMemberKeyable(t *testing.T) {
 	pinInstalledTree(t, goExtension)
 
 	const packager = "@test/oci"
-	directory := func(path string) extension.DeclaredOutput {
-		return extension.DeclaredOutput{Kind: extension.OutputKindDirectory, Root: extension.OutputRootCommandOutput, Path: path, OptionalEmpty: true}
+	directory := func(path string) extensionmodel.DeclaredOutput {
+		return extensionmodel.DeclaredOutput{Kind: extensionmodel.OutputKindDirectory, Root: extensionmodel.OutputRootCommandOutput, Path: path, OptionalEmpty: true}
 	}
-	imagePackager := &extension.ExtensionDescription{
+	imagePackager := &extensionmodel.ExtensionDescription{
 		Name: packager, Version: "1.0.0", Path: t.TempDir(),
-		Jobs: map[string]*extension.JobDefinition{"package": {
+		Jobs: map[string]*extensionmodel.JobDefinition{"package": {
 			ExtensionName: packager, Name: "package", Kind: "command",
-			Traits:        extension.CommandTraits{InjectPublishChannels: true},
-			PipelineSteps: []extension.PipelineStep{{ID: "oci-image", Task: "oci-image", If: "params.docker"}},
+			Traits:        extensionmodel.CommandTraits{InjectPublishChannels: true},
+			PipelineSteps: []extensionmodel.PipelineStep{{ID: "oci-image", Task: "oci-image", If: "params.docker"}},
 		}},
-		Tasks: map[string]extension.TaskDefinition{"oci-image": {Kind: "command", Command: "true", Declares: &extension.TaskDeclaration{
-			Outputs: map[string]extension.DeclaredOutput{"bin": directory("bin"), "docker": directory("docker")},
+		Tasks: map[string]extensionmodel.TaskDefinition{"oci-image": {Kind: "command", Command: "true", Declares: &extensionmodel.TaskDeclaration{
+			Outputs: map[string]extensionmodel.DeclaredOutput{"bin": directory("bin"), "docker": directory("docker")},
 		}}},
 	}
 
@@ -402,24 +403,24 @@ func TestARoutedImageKeepsTheDeploymentMemberKeyable(t *testing.T) {
 		Ecosystem: "oci", Coordinate: "putnami/app",
 		PackagePublisher: packager, PackageStep: "oci-image", PublishStep: "docker",
 	})["test-provider"]
-	app := &workspace.Project{
+	app := &workspacemodel.Project{
 		ID: "/app", Name: "app", Path: "app", Version: "1.0.0", Type: "application",
 		Extensions: []string{goExtension.Name, packager}, Metadata: metadata,
 		Config: wsproto.LoadProjectConfig(filepath.Join(root, "app")),
 	}
 	app.Publish = app.Config.Publish
-	ws := workspace.NewWorkspace(root, &wsproto.Config{Name: "putnami"}, []*workspace.Project{app})
-	ws.Graph = workspace.BuildGraph(ws.Projects)
+	ws := workspacemodel.NewWorkspace(root, &wsproto.Config{Name: "putnami"}, []*workspacemodel.Project{app})
+	ws.Graph = workspacemodel.BuildGraph(ws.Projects)
 
-	planned, err := planner.Plan(ws, []string{"publish"}, []*workspace.Project{app},
-		[]*extension.ExtensionDescription{goExtension, imagePackager}, nil, nil, nil, nil)
+	planned, err := planner.Plan(ws, []string{"publish"}, []*workspacemodel.Project{app},
+		[]*extensionmodel.ExtensionDescription{goExtension, imagePackager}, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("plan publish: %v", err)
 	}
-	routes := []*extension.ExtensionDescription{{Name: "test-provider", Jobs: map[string]*extension.JobDefinition{
-		"publish": {Name: "publish", CommandDependsOn: []string{"package"}, Traits: extension.CommandTraits{SideEffects: extension.SideEffectsRegistry}},
+	routes := []*extensionmodel.ExtensionDescription{{Name: "test-provider", Jobs: map[string]*extensionmodel.JobDefinition{
+		"publish": {Name: "publish", CommandDependsOn: []string{"package"}, Traits: extensionmodel.CommandTraits{SideEffects: extensionmodel.SideEffectsRegistry}},
 	}}, goExtension, imagePackager}
-	members := map[string]*workspace.Project{
+	members := map[string]*workspacemodel.Project{
 		releaseset.MemberKey("put", "putnami/app-deployment"): app,
 		releaseset.MemberKey("oci", "putnami/app"):            app,
 	}
@@ -441,14 +442,14 @@ func TestARoutedImageKeepsTheDeploymentMemberKeyable(t *testing.T) {
 // task digests every file under ext.Path, and a build of the same run writes
 // into the repository's extension directory, so the installed tree is one only
 // the test writes.
-func pinInstalledTree(t *testing.T, ext *extension.ExtensionDescription) {
+func pinInstalledTree(t *testing.T, ext *extensionmodel.ExtensionDescription) {
 	t.Helper()
-	manifest, err := os.ReadFile(filepath.Join(ext.Path, extension.ManifestFilename))
+	manifest, err := os.ReadFile(filepath.Join(ext.Path, extensionmodel.ManifestFilename))
 	if err != nil {
 		t.Fatal(err)
 	}
 	ext.Path = t.TempDir()
-	writeTestFile(t, filepath.Join(ext.Path, extension.ManifestFilename), string(manifest))
+	writeTestFile(t, filepath.Join(ext.Path, extensionmodel.ManifestFilename), string(manifest))
 }
 
 // noListedFiles answers every input selector with no file: the fixtures' Go

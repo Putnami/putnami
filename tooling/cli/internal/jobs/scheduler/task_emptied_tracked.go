@@ -9,8 +9,9 @@ import (
 	"strings"
 	"sync"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	"go.putnami.dev/sdk/extension/gitread"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	putnamigit "go.putnami.dev/tooling/cli/internal/git"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 )
@@ -91,7 +92,7 @@ func (s *Scheduler) trackedIndexPaths(root string) ([]string, error) {
 // with a Git entry at or above its root but no git program to read the index
 // fails instead: the engine cannot tell whether the output holds a tracked
 // file there.
-func (s *Scheduler) refuseTrackedEmptiedOutputs(job *ScheduledJob) error {
+func (s *Scheduler) refuseTrackedEmptiedOutputs(job *jobmodel.ScheduledJob) error {
 	roots := s.outputRoots()
 	if roots.Root == "" {
 		return nil // emptyDeclaredOutput refuses a run without a workspace root.
@@ -114,7 +115,7 @@ func (s *Scheduler) refuseTrackedEmptiedOutputs(job *ScheduledJob) error {
 		// and a restore that writes it overwrites nothing, so the index is not
 		// read for it: a library whose skip writes no manifest
 		// starts no git.
-		if declared.Output.Kind == extension.OutputKindFile {
+		if declared.Output.Kind == extensionmodel.OutputKindFile {
 			if _, statErr := os.Lstat(filepath.Join(roots.Root, filepath.FromSlash(rel))); errors.Is(statErr, fs.ErrNotExist) {
 				continue
 			}

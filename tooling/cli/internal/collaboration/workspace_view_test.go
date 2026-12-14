@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	collab "go.putnami.dev/protocol/collaboration"
 	"go.putnami.dev/protocol/features/spectest"
 	"go.putnami.dev/tooling/cli/internal/workspace"
@@ -28,7 +29,7 @@ import (
 // why the production wiring is proven by the collaboration command tests in
 // internal/cli instead.
 func fixtureSelectionResolver(
-	ws *workspace.Workspace, selection ProjectSelection,
+	ws *workspacemodel.Workspace, selection ProjectSelection,
 ) (*collab.Selection, error) {
 	if selection.Projects == "" && !selection.Impacted {
 		ids := make([]string, 0, len(ws.Projects))
@@ -167,7 +168,7 @@ func TestAttachWorkspaceViewFailsClosed(t *testing.T) {
 	}
 	for _, tc := range []struct {
 		name, args, want string
-		resolve          func(*workspace.Workspace, ProjectSelection) (*collab.Selection, error)
+		resolve          func(*workspacemodel.Workspace, ProjectSelection) (*collab.Selection, error)
 	}{
 		{"an unknown selector", `{"projects":["nope"]}`, "projects not found: nope", fixtureSelectionResolver},
 		{"two ways to select", `{"projects":["app"],"impacted":true}`, "pass one", fixtureSelectionResolver},

@@ -7,6 +7,8 @@ import (
 	"sort"
 	"strings"
 	"sync"
+
+	jobmodel "go.putnami.dev/cli/model/jobs"
 )
 
 // machineCPUAdmission asks the machine-wide admission for cpuMilli thousandths of a
@@ -137,7 +139,7 @@ func newResourcePool(cpu int, memoryBytes uint64, budgets map[string]int) *resou
 	return pool
 }
 
-func resourceReservationKey(jobs []*ScheduledJob) string {
+func resourceReservationKey(jobs []*jobmodel.ScheduledJob) string {
 	keys := make([]string, 0, len(jobs))
 	for _, job := range jobs {
 		keys = append(keys, job.Key())
@@ -165,7 +167,7 @@ func (r executionRank) before(other executionRank) bool {
 }
 
 // rankOf is the rank of a physical execution: its highest-ranked member.
-func rankOf(jobs []*ScheduledJob) executionRank {
+func rankOf(jobs []*jobmodel.ScheduledJob) executionRank {
 	var rank executionRank
 	for i, job := range jobs {
 		member := executionRank{criticalPathMs: job.CriticalPathMs, expectedWallMs: job.ExpectedWallMs, key: job.Key()}
@@ -547,7 +549,7 @@ func usableMemoryBytes(capacity uint64) uint64 {
 // work admission holds back. A task with none is charged one CPU, scaled by
 // its configured weight: charging a cold task more than it fills left CPUs
 // idle and lengthened a no-cache gate.
-func planChargeMilli(job *ScheduledJob, recommendation cpuRecommendation, ceiling, totalCPU int) int {
+func planChargeMilli(job *jobmodel.ScheduledJob, recommendation cpuRecommendation, ceiling, totalCPU int) int {
 	if !recommendation.fromHistory {
 		return bootstrapCPUCharge(job, totalCPU) * milliCPU
 	}
@@ -575,7 +577,7 @@ func planChargeMilli(job *ScheduledJob, recommendation cpuRecommendation, ceilin
 
 // bootstrapCPUCharge is the first-cold CPU charge: one CPU, raised by a
 // configured weight, capped by the machine.
-func bootstrapCPUCharge(job *ScheduledJob, totalCPU int) int {
+func bootstrapCPUCharge(job *jobmodel.ScheduledJob, totalCPU int) int {
 	totalCPU = max(totalCPU, 1)
 	charge := 1.0
 	if weight := job.EffectiveCPUWeight(); weight > 1 && !math.IsNaN(weight) && !math.IsInf(weight, 0) {
@@ -587,7 +589,7 @@ func bootstrapCPUCharge(job *ScheduledJob, totalCPU int) int {
 // bootstrapMemoryBytes is the first-cold physical-process memory envelope:
 // 512 MiB for a light step, 1280 MiB for a declared-heavy one, clamped to
 // usable memory.
-func bootstrapMemoryBytes(job *ScheduledJob, usableMemory uint64) uint64 {
+func bootstrapMemoryBytes(job *jobmodel.ScheduledJob, usableMemory uint64) uint64 {
 	memoryMiB := lightBootstrapMemoryMiB
 	if isHeavyJob(job) {
 		memoryMiB = heavyBootstrapMemoryMiB
@@ -606,7 +608,7 @@ func bootstrapMemoryBytes(job *ScheduledJob, usableMemory uint64) uint64 {
 // because a process filling its grant is the one most likely to fan out more at
 // a larger ceiling.
 func profiledMemoryRequest(
-	profile taskResourceProfile,
+	profile jobmodel.TaskResourceProfile,
 	ceiling int,
 	targetBatchSize int,
 	fallback resourceRequest,
@@ -635,7 +637,7 @@ func profiledMemoryRequest(
 	return uint64(estimated), max(observation.BatchSize, 1)
 }
 
-func (s *Scheduler) groupResourceRequest(jobs []*ScheduledJob) resourceRequest {
+func (s *Scheduler) groupResourceRequest(jobs []*jobmodel.ScheduledJob) resourceRequest {
 	// Named external claims are summed, not shared: see groupResourceClaims.
 	request := resourceRequest{cpuMilli: milliCPU, claims: groupResourceClaims(jobs)}
 	maxPhysicalMemory := uint64(0)
@@ -689,7 +691,7 @@ func (s *Scheduler) groupResourceRequest(jobs []*ScheduledJob) resourceRequest {
 
 // allServeSteps reports whether every job is a serve step
 // (SchedulerConfig.ServeSteps).
-func (s *Scheduler) allServeSteps(jobs []*ScheduledJob) bool {
+func (s *Scheduler) allServeSteps(jobs []*jobmodel.ScheduledJob) bool {
 	if len(jobs) == 0 || len(s.cfg.ServeSteps) == 0 {
 		return false
 	}
@@ -704,13 +706,13 @@ func (s *Scheduler) allServeSteps(jobs []*ScheduledJob) bool {
 // dispatchRequest is what the coordinator reserves for a dispatch: its named
 // claims. Its CPU and memory are taken when a subprocess starts
 // (acquireExecution), so a cache hit holds none.
-func dispatchRequest(jobs []*ScheduledJob) resourceRequest {
+func dispatchRequest(jobs []*jobmodel.ScheduledJob) resourceRequest {
 	return resourceRequest{claims: groupResourceClaims(jobs)}
 }
 
 func (s *Scheduler) releaseGroupResources(completed jobGroupDone) {
 	s.resources.release(completed.reservation)
-	jobs := make([]*ScheduledJob, len(completed.jobs))
+	jobs := make([]*jobmodel.ScheduledJob, len(completed.jobs))
 	for i, done := range completed.jobs {
 		jobs[i] = done.job
 	}
@@ -730,7 +732,7 @@ func (s *Scheduler) releaseGroupResources(completed jobGroupDone) {
 // (inFlight: a serve, which runs until interrupted, does not count), since a
 // completion is what makes a peer ready; with nothing such in flight, the
 // queue's first job runs with the peers that are ready.
-func (s *Scheduler) takeAdmissiblePendingGroup(pending []*ScheduledJob, inFlight bool) (jobGroup, []*ScheduledJob, bool) {
+func (s *Scheduler) takeAdmissiblePendingGroup(pending []*jobmodel.ScheduledJob, inFlight bool) (jobGroup, []*jobmodel.ScheduledJob, bool) {
 	if len(pending) == 0 {
 		return jobGroup{}, pending, false
 	}

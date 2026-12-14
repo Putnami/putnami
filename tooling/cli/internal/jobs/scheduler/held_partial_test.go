@@ -12,28 +12,29 @@ import (
 	"sync"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // partialTestPlan is three tasks of one project: lint keys on src/**, test on
 // test/** and folds lint's key, and docs keys on docs/** and declares the
 // project's out/ directory.
-func partialTestPlan() []*ScheduledJob {
-	lint := declaredJob("lint~lint", "lint", &extension.TaskDeclaration{})
+func partialTestPlan() []*jobmodel.ScheduledJob {
+	lint := declaredJob("lint~lint", "lint", &extensionmodel.TaskDeclaration{})
 	lint.JobDef.FilePatterns = []string{"src/**"}
-	test := declaredJob("test~test", "test", &extension.TaskDeclaration{})
+	test := declaredJob("test~test", "test", &extensionmodel.TaskDeclaration{})
 	test.JobDef.FilePatterns = []string{"test/**"}
 	test.DependsOn = []string{lint.Key()}
-	docs := declaredJob("build~docs", "docs", &extension.TaskDeclaration{
-		Outputs: map[string]extension.DeclaredOutput{"out": dirDeclaration(extension.OutputRootProject, "out", true)},
+	docs := declaredJob("build~docs", "docs", &extensionmodel.TaskDeclaration{
+		Outputs: map[string]extensionmodel.DeclaredOutput{"out": dirDeclaration(extensionmodel.OutputRootProject, "out", true)},
 	})
 	docs.JobDef.FilePatterns = []string{"docs/**"}
-	return []*ScheduledJob{lint, test, docs}
+	return []*jobmodel.ScheduledJob{lint, test, docs}
 }
 
 // partialFixture is a scheduler over partialTestPlan whose store holds the
@@ -41,12 +42,12 @@ func partialTestPlan() []*ScheduledJob {
 // left.
 type partialFixture struct {
 	f       *captureFixture
-	planned []*ScheduledJob
+	planned []*jobmodel.ScheduledJob
 	held    *heldPlan
 	memory  *fakeChangedTree
 }
 
-func newPartialFixture(t *testing.T, planned ...*ScheduledJob) *partialFixture {
+func newPartialFixture(t *testing.T, planned ...*jobmodel.ScheduledJob) *partialFixture {
 	t.Helper()
 	if len(planned) == 0 {
 		planned = partialTestPlan()
@@ -241,7 +242,7 @@ func TestATaskWhoseShapeTheHeldRecordCannotAnswerIsComputed(t *testing.T) {
 		t.Fatal("docs is not answerable, so this test proves nothing")
 	}
 	once := *docs
-	once.SelectedProjects = []*workspace.Project{docs.Project}
+	once.SelectedProjects = []*workspacemodel.Project{docs.Project}
 	if s.answerable(&once, changed) {
 		t.Error("a task that runs once for the workspace is answerable")
 	}
@@ -252,7 +253,7 @@ func TestATaskWhoseShapeTheHeldRecordCannotAnswerIsComputed(t *testing.T) {
 	}
 	bound := *docs
 	jobDef := *docs.JobDef
-	jobDef.TaskCachePolicy = &extension.TaskCachePolicy{SourceBound: true}
+	jobDef.TaskCachePolicy = &extensionmodel.TaskCachePolicy{SourceBound: true}
 	bound.JobDef = &jobDef
 	if !cachekey.TaskIsSourceBound(&bound) || s.answerable(&bound, changed) {
 		t.Error("a source-bound task of the changed project is answerable")
@@ -288,13 +289,13 @@ func TestAnAnsweredTaskIsCompletedAsALocalHit(t *testing.T) {
 		t.Fatalf("the worker was told %+v, want 2 tasks answered and 1 keyed", p.memory)
 	}
 
-	pending, released := s.splitAnswered([]*ScheduledJob{lint, p.planned[2]}, nil)
+	pending, released := s.splitAnswered([]*jobmodel.ScheduledJob{lint, p.planned[2]}, nil)
 	if len(pending) != 1 || pending[0] != p.planned[2] || len(released) != 1 || released[0] != lint {
 		t.Fatalf("split %v and %v, want docs pending and lint released", pending, released)
 	}
 
 	var mu sync.Mutex
-	hashes, results, completed := map[string]string{}, map[string]*JobResult{}, 0
+	hashes, results, completed := map[string]string{}, map[string]*jobmodel.JobResult{}, 0
 	s.partialHashes = hashes
 	if !s.completeAnswered(lint, results, &mu, &completed) || completed != 1 {
 		t.Fatalf("lint was not completed in line (%d completed)", completed)
@@ -302,7 +303,7 @@ func TestAnAnsweredTaskIsCompletedAsALocalHit(t *testing.T) {
 	if hashes[lint.Key()] != heldTestKey(lint.Key()) || hashes[cachekey.ArtifactDigestKey(lint.Key(), "report")] != "sha256:held" {
 		t.Errorf("lint published %v, want its held key and artifact digest", hashes)
 	}
-	if results[lint.Key()] == nil || results[lint.Key()].Reuse != ReuseLocalCache || !s.servedEntries[lint.Key()].Sound() ||
+	if results[lint.Key()] == nil || results[lint.Key()].Reuse != jobmodel.ReuseLocalCache || !s.servedEntries[lint.Key()].Sound() ||
 		s.servedArtifacts[lint.Key()]["report"] != "sha256:held" {
 		t.Errorf("lint completed as %+v with witness %+v, want a local hit served from its entry", results[lint.Key()], s.servedEntries[lint.Key()])
 	}
@@ -401,8 +402,8 @@ func TestAChangedTreeComputesTheTasksAKeyInputItDoesNotNameReaches(t *testing.T)
 	t.Run("a computed writer ordered before the reader", func(t *testing.T) {
 		planned := partialTestPlan()
 		lint, docs := planned[0], planned[2]
-		lint.Extension.Tasks["lint"] = extension.TaskDefinition{Declares: &extension.TaskDeclaration{
-			Outputs: map[string]extension.DeclaredOutput{"gen": dirDeclaration(extension.OutputRootProject, "gen", true)},
+		lint.Extension.Tasks["lint"] = extensionmodel.TaskDefinition{Declares: &extensionmodel.TaskDeclaration{
+			Outputs: map[string]extensionmodel.DeclaredOutput{"gen": dirDeclaration(extensionmodel.OutputRootProject, "gen", true)},
 		}}
 		docs.JobDef.FilePatterns = []string{"docs/**", "gen/**"}
 		p := newPartialFixture(t, planned...)
@@ -420,14 +421,14 @@ func TestAChangedTreeComputesTheTasksAKeyInputItDoesNotNameReaches(t *testing.T)
 		lint, docs := planned[0], planned[2]
 		// docs is source-bound, in a project of its own the change does not
 		// touch; lint, which the change reaches, writes there.
-		lint.Extension.Tasks["lint"] = extension.TaskDefinition{Declares: &extension.TaskDeclaration{
-			Outputs: map[string]extension.DeclaredOutput{"gen": dirDeclaration(extension.OutputRootWorkspace, "other/gen", true)},
+		lint.Extension.Tasks["lint"] = extensionmodel.TaskDefinition{Declares: &extensionmodel.TaskDeclaration{
+			Outputs: map[string]extensionmodel.DeclaredOutput{"gen": dirDeclaration(extensionmodel.OutputRootWorkspace, "other/gen", true)},
 		}}
 		other := *docs.Project
 		other.ID, other.Name, other.Path = "/other", "other", "other"
 		docs.Project = &other
 		bound := *docs.JobDef
-		bound.TaskCachePolicy = &extension.TaskCachePolicy{SourceBound: true}
+		bound.TaskCachePolicy = &extensionmodel.TaskCachePolicy{SourceBound: true}
 		docs.JobDef = &bound
 		p := newPartialFixture(t, planned...)
 		if answers, _ := p.f.sched.unreached(p.offer("src/main.go")); slices.Contains(answeredKeys(answers), docs.Key()) {
@@ -435,9 +436,9 @@ func TestAChangedTreeComputesTheTasksAKeyInputItDoesNotNameReaches(t *testing.T)
 		}
 		// A source rewriter writes where it reads, before a lookup it is
 		// ordered before; unordered, it may run after the lookup.
-		lint.Extension.Tasks["lint"] = extension.TaskDefinition{Declares: &extension.TaskDeclaration{}}
+		lint.Extension.Tasks["lint"] = extensionmodel.TaskDefinition{Declares: &extensionmodel.TaskDeclaration{}}
 		rewriter := *lint.JobDef
-		rewriter.Writes = []extension.ResourceRef{{ID: extension.ResourceIDSources}}
+		rewriter.Writes = []extensionmodel.ResourceRef{{ID: extensionmodel.ResourceIDSources}}
 		lint.JobDef = &rewriter
 		if !cachekey.RewritesSourceTree(lint) {
 			t.Fatal("lint does not rewrite its sources, so this proves nothing")
@@ -469,7 +470,7 @@ func TestAChangedTreeComputesTheTasksAKeyInputItDoesNotNameReaches(t *testing.T)
 			{"workspaceCandidateFiles", true, true},
 		} {
 			def := *docs.JobDef
-			def.TaskCachePolicy = &extension.TaskCachePolicy{Key: &extension.TaskCacheKey{Runtime: []string{c.fact}}}
+			def.TaskCachePolicy = &extensionmodel.TaskCachePolicy{Key: &extensionmodel.TaskCacheKey{Runtime: []string{c.fact}}}
 			job := *docs
 			job.JobDef = &def
 			if got := s.treeFactReached(&job, []string{filepath.Join(project, "new.txt")}); got != c.inside {
@@ -518,7 +519,7 @@ func TestADirectoryGitIgnoresDoesNotMoveASourceBinding(t *testing.T) {
 	other.ID, other.Name, other.Path = "/other", "other", "other"
 	docs.Project = &other
 	bound := *docs.JobDef
-	bound.TaskCachePolicy = &extension.TaskCachePolicy{SourceBound: true}
+	bound.TaskCachePolicy = &extensionmodel.TaskCachePolicy{SourceBound: true}
 	docs.JobDef = &bound
 	p := newPartialFixture(t, planned...)
 	s := p.f.sched
@@ -591,7 +592,7 @@ func TestAReloadedPlanIsMatchedToTheHeldRecordByKey(t *testing.T) {
 	moved.identity = "another workspace"
 	offer := reloaded()
 	offer.held = &moved
-	p.f.sched.planned = []*ScheduledJob{docs, lint, test}
+	p.f.sched.planned = []*jobmodel.ScheduledJob{docs, lint, test}
 	if answers, reason := p.f.sched.unreached(offer); len(answers) != 3 || reason != "" {
 		t.Fatalf("a reordered plan answered %v (%q), want every task", answeredKeys(answers), reason)
 	}
@@ -605,13 +606,13 @@ func TestAReloadedPlanIsMatchedToTheHeldRecordByKey(t *testing.T) {
 	changedDef := *lint.JobDef
 	changedDef.FilePatterns = []string{"src/**", "lib/**"}
 	changedLint.JobDef = &changedDef
-	p.f.sched.planned = []*ScheduledJob{&changedLint, test, docs}
+	p.f.sched.planned = []*jobmodel.ScheduledJob{&changedLint, test, docs}
 	if answers, reason := p.f.sched.unreached(reloaded()); !slices.Equal(answeredKeys(answers), []string{docs.Key()}) || reason != "" {
 		t.Fatalf("a moved definition answered %v (%q), want %s alone", answeredKeys(answers), reason, docs.Key())
 	}
 	// A task the record does not hold is keyed.
-	extra := declaredJob("build~extra", "extra", &extension.TaskDeclaration{})
-	p.f.sched.planned = []*ScheduledJob{lint, test, docs, extra}
+	extra := declaredJob("build~extra", "extra", &extensionmodel.TaskDeclaration{})
+	p.f.sched.planned = []*jobmodel.ScheduledJob{lint, test, docs, extra}
 	answers, _ := p.f.sched.unreached(reloaded())
 	if _, answered := answers[extra.Key()]; answered || len(answers) != 3 {
 		t.Fatalf("a new task answered %v, want the three held ones", answeredKeys(answers))

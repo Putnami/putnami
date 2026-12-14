@@ -5,10 +5,10 @@ import (
 	"path/filepath"
 
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extproto "go.putnami.dev/protocol/extension"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // releaseBaselineIdentity resolves the releaseBaseline runtime input of a task
@@ -28,7 +28,7 @@ import (
 // A git failure is the key's error, so the task runs uncached instead of
 // keying a verdict to a baseline nobody read. One run reads each project's
 // baseline once.
-func releaseBaselineIdentity(ws *workspace.Workspace, job *jobmodel.ScheduledJob, cache *store.CacheManager) (string, error) {
+func releaseBaselineIdentity(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob, cache *store.CacheManager) (string, error) {
 	if !DeclaresRuntimeInput(job, extproto.RuntimeInputReleaseBaseline) {
 		return "", nil
 	}
@@ -48,7 +48,7 @@ func releaseBaselineIdentity(ws *workspace.Workspace, job *jobmodel.ScheduledJob
 
 // LineTagPattern is the tag pattern of a version line: the one the line's scope
 // declares, or the default for its scope path. "" is the root line.
-func LineTagPattern(ws *workspace.Workspace, line string) string {
+func LineTagPattern(ws *workspacemodel.Workspace, line string) string {
 	if pattern, ok := ws.Lines[line]; ok {
 		return pattern
 	}

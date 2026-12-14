@@ -30,7 +30,6 @@ import (
 	"go.putnami.dev/sdk/extension/publicationupload/publicationuploadtest"
 	"go.putnami.dev/sdk/extension/releaseset"
 	"go.putnami.dev/tooling/cli/internal/credentialprovider/providertest"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/planner"
 	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
 	"go.putnami.dev/tooling/cli/internal/store"
@@ -1359,7 +1358,7 @@ func TestResolveRunsThroughTheSessionNotTheNestedProvider(t *testing.T) {
 	useReleaseSetProvenance(t, nil)
 	nested := 0
 	previous := newReleaseSetProvider
-	newReleaseSetProvider = func(context.Context, *extension.ResolvedProvider) (releaseSetProvider, error) {
+	newReleaseSetProvider = func(context.Context, *modelextension.ResolvedProvider) (releaseSetProvider, error) {
 		nested++
 		return nil, fmt.Errorf("no provider process may start")
 	}

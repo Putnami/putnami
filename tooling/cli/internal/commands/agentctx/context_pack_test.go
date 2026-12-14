@@ -12,6 +12,7 @@ import (
 
 	"go.putnami.dev/protocol/features/spectest"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	agentcontext "go.putnami.dev/protocol/agentcontext"
 	protocolcli "go.putnami.dev/protocol/cli"
 	diag "go.putnami.dev/protocol/diagnostic"
@@ -92,7 +93,7 @@ var fixtureLanguages = workspace.ProjectLanguages{"svc/app": {"go"}}
 // infra/migration artifacts including a secret-declaring infra manifest) that
 // depends on a library "lib". It returns the loaded workspace and the app
 // project, so a test pins buildDocument's inputs entirely.
-func buildFixtureWorkspace(t *testing.T) (*workspace.Workspace, *workspace.Project) {
+func buildFixtureWorkspace(t *testing.T) (*workspacemodel.Workspace, *workspacemodel.Project) {
 	t.Helper()
 	root := t.TempDir()
 
@@ -125,7 +126,7 @@ func buildFixtureWorkspace(t *testing.T) (*workspace.Workspace, *workspace.Proje
 	write("svc/lib/go.mod", "module example/lib\n\ngo 1.25\n")
 	write("svc/lib/helper.go", "package lib\n")
 
-	app := &workspace.Project{
+	app := &workspacemodel.Project{
 		ID:           "/svc/app",
 		Name:         "example/app",
 		Path:         "svc/app",
@@ -134,12 +135,12 @@ func buildFixtureWorkspace(t *testing.T) (*workspace.Workspace, *workspace.Proje
 		Config:       &wsproto.ProjectConfig{Main: "main.go"},
 		Dependencies: []string{"example/lib"},
 	}
-	lib := &workspace.Project{
+	lib := &workspacemodel.Project{
 		ID:   "/svc/lib",
 		Name: "example/lib",
 		Path: "svc/lib",
 	}
-	ws := workspace.NewWorkspace(root, &wsproto.Config{}, []*workspace.Project{app, lib})
+	ws := workspacemodel.NewWorkspace(root, &wsproto.Config{}, []*workspacemodel.Project{app, lib})
 	return ws, app
 }
 
@@ -305,9 +306,9 @@ func TestBuildCompositionRoots_GoConventionMain(t *testing.T) {
 	// A library-shaped project whose root main.go declares a non-main package.
 	writeFile("svc/golib/main.go", "package golib\n")
 
-	goapp := &workspace.Project{ID: "/svc/goapp", Name: "goapp", Path: "svc/goapp", Type: "application"}
-	golib := &workspace.Project{ID: "/svc/golib", Name: "golib", Path: "svc/golib", Type: "application"}
-	ws := workspace.NewWorkspace(root, &wsproto.Config{}, []*workspace.Project{goapp, golib})
+	goapp := &workspacemodel.Project{ID: "/svc/goapp", Name: "goapp", Path: "svc/goapp", Type: "application"}
+	golib := &workspacemodel.Project{ID: "/svc/golib", Name: "golib", Path: "svc/golib", Type: "application"}
+	ws := workspacemodel.NewWorkspace(root, &wsproto.Config{}, []*workspacemodel.Project{goapp, golib})
 
 	appDoc, _, err := buildDocument(ws, goapp, nil, fixtureRevision, fixtureVersion)
 	if err != nil {
@@ -638,9 +639,9 @@ func TestBuildDocument_Docs(t *testing.T) {
 	write("svc/app/README.md", "# App\n\nSee main.go for the entrypoint.\n")
 	write("svc/app/docs/design.md", "# Design\n\nNo source references here.\n")
 
-	app := &workspace.Project{ID: "/svc/app", Name: "example/app", Path: "svc/app", Type: "application",
+	app := &workspacemodel.Project{ID: "/svc/app", Name: "example/app", Path: "svc/app", Type: "application",
 		Config: &wsproto.ProjectConfig{Main: "main.go"}}
-	ws := workspace.NewWorkspace(root, &wsproto.Config{}, []*workspace.Project{app})
+	ws := workspacemodel.NewWorkspace(root, &wsproto.Config{}, []*workspacemodel.Project{app})
 
 	doc, _, err := buildDocument(ws, app, nil, fixtureRevision, fixtureVersion)
 	if err != nil {
@@ -762,7 +763,7 @@ const conformanceCapabilitiesManifest = `{
 // conformance pack (a stable id, matching capabilityKinds, and a committed corpus).
 // withOptIn controls whether app ships a *_test.go referencing a conformance
 // runner token. It returns the loaded workspace and the app project.
-func buildConformanceFixture(t *testing.T, withOptIn bool) (*workspace.Workspace, *workspace.Project) {
+func buildConformanceFixture(t *testing.T, withOptIn bool) (*workspacemodel.Workspace, *workspacemodel.Project) {
 	t.Helper()
 	root := t.TempDir()
 	write := func(rel, content string) {
@@ -793,12 +794,12 @@ func buildConformanceFixture(t *testing.T, withOptIn bool) (*workspace.Workspace
 	write("svc/lib/conformance/manifest.json", `{"cases":["c1","c2"]}`+"\n")
 
 	cfg := &wsproto.Config{}
-	app := &workspace.Project{
+	app := &workspacemodel.Project{
 		ID: "/svc/app", Name: "example/app", Path: "svc/app", Type: "application",
 		Config: &wsproto.ProjectConfig{Main: "main.go"}, Dependencies: []string{"example/lib"},
 	}
-	lib := &workspace.Project{ID: "/svc/lib", Name: "example/lib", Path: "svc/lib"}
-	ws := workspace.NewWorkspace(root, cfg, []*workspace.Project{app, lib})
+	lib := &workspacemodel.Project{ID: "/svc/lib", Name: "example/lib", Path: "svc/lib"}
+	ws := workspacemodel.NewWorkspace(root, cfg, []*workspacemodel.Project{app, lib})
 	return ws, app
 }
 

@@ -10,9 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"go.putnami.dev/tooling/cli/internal/extension"
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // The physical execution ledger.
@@ -93,7 +94,7 @@ func TestCaptureExecution_DegradesWithoutAProcessState(t *testing.T) {
 	if execution := captureExecution(nil, time.Second, 2); execution != nil {
 		t.Errorf("captureExecution(nil) = %+v, want nil", execution)
 	}
-	if (*Execution)(nil).CPUTime() != 0 {
+	if (*jobmodel.Execution)(nil).CPUTime() != 0 {
 		t.Error("a nil execution reported CPU time")
 	}
 }
@@ -144,10 +145,10 @@ func TestExecutionShare_SumsToTheMeasuredTotal(t *testing.T) {
 func batchWorkFixture(n int) []taskWork {
 	work := make([]taskWork, 0, n)
 	for i := range n {
-		work = append(work, taskWork{job: &ScheduledJob{
-			Project:   &workspace.Project{ID: "/p" + string(rune('a'+i)), Name: "p"},
-			JobDef:    &extension.JobDefinition{Name: "lint"},
-			Extension: &extension.ExtensionDescription{Name: "@putnami/typescript"},
+		work = append(work, taskWork{job: &jobmodel.ScheduledJob{
+			Project:   &workspacemodel.Project{ID: "/p" + string(rune('a'+i)), Name: "p"},
+			JobDef:    &extensionmodel.JobDefinition{Name: "lint"},
+			Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/typescript"},
 		}})
 	}
 	return work
@@ -160,15 +161,15 @@ func batchWorkFixture(n int) []taskWork {
 func TestAttributeSharedExecution_MembersShareOneExecutionAndSplitItsCost(t *testing.T) {
 	const members = 5
 	work := batchWorkFixture(members)
-	aggregate := &JobResult{
+	aggregate := &jobmodel.JobResult{
 		Status:    "success",
 		Duration:  3_000_000_007,
 		CPUTime:   11_000_000_003,
-		Execution: &Execution{ID: "exec-1", Wall: 2_900_000_000, UserCPU: 9 * time.Second, SystemCPU: 2 * time.Second},
+		Execution: &jobmodel.Execution{ID: "exec-1", Wall: 2_900_000_000, UserCPU: 9 * time.Second, SystemCPU: 2 * time.Second},
 	}
-	results := make(map[string]*JobResult, members)
+	results := make(map[string]*jobmodel.JobResult, members)
 	for i := range work {
-		results[work[i].job.Key()] = &JobResult{
+		results[work[i].job.Key()] = &jobmodel.JobResult{
 			Status:   "success",
 			Duration: aggregate.Duration,
 			CPUTime:  aggregate.CPUTime,
@@ -202,15 +203,15 @@ func TestAttributeSharedExecution_MembersShareOneExecutionAndSplitItsCost(t *tes
 // is a no-op, and a result that spawned nothing adds nothing.
 func TestExecutionLedger_RecordsEachSubprocessOnce(t *testing.T) {
 	var ledger executionLedger
-	shared := &Execution{ID: "exec-1", Wall: time.Second}
+	shared := &jobmodel.Execution{ID: "exec-1", Wall: time.Second}
 
 	ledger.record(nil)
-	ledger.record(&JobResult{Status: "success"})
+	ledger.record(&jobmodel.JobResult{Status: "success"})
 	for range 5 {
-		ledger.record(&JobResult{Status: "success", Execution: shared})
+		ledger.record(&jobmodel.JobResult{Status: "success", Execution: shared})
 	}
-	ledger.record(&JobResult{Status: "success", Execution: &Execution{ID: "exec-2"}})
-	ledger.record(&JobResult{Status: "failed", Execution: &Execution{ID: ""}})
+	ledger.record(&jobmodel.JobResult{Status: "success", Execution: &jobmodel.Execution{ID: "exec-2"}})
+	ledger.record(&jobmodel.JobResult{Status: "failed", Execution: &jobmodel.Execution{ID: ""}})
 
 	snapshot := ledger.snapshot()
 	if len(snapshot) != 2 {
@@ -231,7 +232,7 @@ func TestExecutionLedger_RecordsEachSubprocessOnce(t *testing.T) {
 // closed. A solo invocation of the same script succeeds, so with a retry budget
 // all n members re-execute alone — the case where nothing that survives the run
 // still points at the batch leader.
-func splitFailureBatchFixture(t *testing.T, logPath string) (*workspace.Workspace, []*ScheduledJob) {
+func splitFailureBatchFixture(t *testing.T, logPath string) (*workspacemodel.Workspace, []*jobmodel.ScheduledJob) {
 	t.Helper()
 	ws, planned := makeBatchSchedulerFixture(t, "")
 	command := filepath.Join(ws.Root, "split-failure.sh")
@@ -244,14 +245,14 @@ func splitFailureBatchFixture(t *testing.T, logPath string) (*workspace.Workspac
 }
 
 // unreferencedExecutions returns the ledger entries no surviving result names.
-func unreferencedExecutions(result *SchedulerResult) []Execution {
+func unreferencedExecutions(result *SchedulerResult) []jobmodel.Execution {
 	referenced := make(map[string]bool, len(result.Results))
 	for _, job := range result.Results {
 		if job != nil && job.Execution != nil {
 			referenced[job.Execution.ID] = true
 		}
 	}
-	var orphans []Execution
+	var orphans []jobmodel.Execution
 	for _, execution := range result.Session.Executions {
 		if !referenced[execution.ID] {
 			orphans = append(orphans, execution)
@@ -343,9 +344,9 @@ func TestLedger_KeepsABatchLeaderNoResultReferences(t *testing.T) {
 // byte-identical: there is nothing to share and nothing to split.
 func TestAttributeSharedExecution_LeavesASingletonAlone(t *testing.T) {
 	work := batchWorkFixture(1)
-	execution := &Execution{ID: "exec-1", Wall: time.Second}
-	aggregate := &JobResult{Status: "success", Duration: time.Second, CPUTime: 2 * time.Second, Execution: execution}
-	results := map[string]*JobResult{work[0].job.Key(): {
+	execution := &jobmodel.Execution{ID: "exec-1", Wall: time.Second}
+	aggregate := &jobmodel.JobResult{Status: "success", Duration: time.Second, CPUTime: 2 * time.Second, Execution: execution}
+	results := map[string]*jobmodel.JobResult{work[0].job.Key(): {
 		Status:    "success",
 		Duration:  time.Second,
 		CPUTime:   2 * time.Second,

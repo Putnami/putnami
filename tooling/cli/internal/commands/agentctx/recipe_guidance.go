@@ -3,8 +3,8 @@ package agentctx
 import (
 	"strings"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/extension"
 )
 
 // recipePlaceholder is replaced with the line that names the service recipe
@@ -60,7 +60,7 @@ func recipeGuidanceForWorkspace(wsRoot string) string {
 // workspace opts into the agent content that carries it. The opt-in is read
 // from the declaration, never from the disk, so the line does not depend on
 // whether agent content was installed before the guidance was written.
-func recipeGuidance(wsRoot string, extensions []*extension.ExtensionDescription) string {
+func recipeGuidance(wsRoot string, extensions []*extensionmodel.ExtensionDescription) string {
 	loaded := make(map[string]bool, len(extensions))
 	for _, ext := range extensions {
 		if ext != nil {

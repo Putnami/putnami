@@ -3,6 +3,7 @@ package extension
 import (
 	"slices"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	extproto "go.putnami.dev/protocol/extension"
 )
 
@@ -12,7 +13,7 @@ import (
 // result means the command changes nothing outside the workspace.
 //
 // It reads command traits only. The effects a task declares (declares.effects)
-// are read by scheduler.HasExternalEffects.
+// are read by jobs.HasExternalEffects of the model.
 //
 // A job's traits are the ones its manifest declares, or its verb's default
 // traits in the merged vocabulary when it declares none. The core gives no
@@ -20,7 +21,7 @@ import (
 // declares, or a run whose discovery failed and passes nil extensions, has
 // none. A command several extensions declare carries the side effects of all
 // of them, because a run schedules all of them.
-func CommandSideEffects(extensions []*ExtensionDescription, command string) []string {
+func CommandSideEffects(extensions []*extensionmodel.ExtensionDescription, command string) []string {
 	name := extproto.BaseCommandName(command)
 	var effects []string
 	for _, ext := range extensions {

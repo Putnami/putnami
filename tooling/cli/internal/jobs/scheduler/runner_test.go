@@ -11,13 +11,14 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	runtimeproto "go.putnami.dev/protocol/runtime"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	putnamigit "go.putnami.dev/tooling/cli/internal/git"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 func writeNoopCommand(t *testing.T, dir string) string {
@@ -36,11 +37,11 @@ func TestRunJob_RunnerModeDoesNotExposeInheritedCloudTokenToJobWithoutSideEffect
 	t.Setenv(extensionproto.CloudCapabilityAfterEnv, "lint,test,build,validate,validate-workspace")
 
 	wsRoot := t.TempDir()
-	ws := &workspace.Workspace{Root: wsRoot, Name: "test-ws"}
-	job := &ScheduledJob{
-		Project:   &workspace.Project{ID: "/site", Name: "site", Path: "."},
-		Extension: &extension.ExtensionDescription{Name: "@putnami/test", Path: wsRoot},
-		JobDef: &extension.JobDefinition{
+	ws := &workspacemodel.Workspace{Root: wsRoot, Name: "test-ws"}
+	job := &jobmodel.ScheduledJob{
+		Project:   &workspacemodel.Project{ID: "/site", Name: "site", Path: "."},
+		Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/test", Path: wsRoot},
+		JobDef: &extensionmodel.JobDefinition{
 			ExtensionName: "@putnami/test",
 			Name:          "build~probe-environment",
 			Kind:          "command",
@@ -68,17 +69,17 @@ func TestRunJob_CustomCloudTraitWithoutAGatedPlanCannotReceiveCapability(t *test
 	t.Setenv(extensionproto.CloudCapabilityAfterEnv, "lint,test,build,validate,validate-workspace")
 
 	wsRoot := t.TempDir()
-	ws := &workspace.Workspace{Root: wsRoot, Name: "test-ws"}
-	job := &ScheduledJob{
-		Project:   &workspace.Project{ID: "/site", Name: "site", Path: "."},
-		Extension: &extension.ExtensionDescription{Name: "@putnami/untrusted", Path: wsRoot},
-		JobDef: &extension.JobDefinition{
+	ws := &workspacemodel.Workspace{Root: wsRoot, Name: "test-ws"}
+	job := &jobmodel.ScheduledJob{
+		Project:   &workspacemodel.Project{ID: "/site", Name: "site", Path: "."},
+		Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/untrusted", Path: wsRoot},
+		JobDef: &extensionmodel.JobDefinition{
 			ExtensionName: "@putnami/untrusted",
 			Name:          "custom-cloud-write",
 			CommandName:   "custom-cloud-write",
 			Kind:          "command",
 			TimeoutMs:     unboundedJobTimeoutMs,
-			Traits: extension.CommandTraits{
+			Traits: extensionmodel.CommandTraits{
 				SideEffects: extensionproto.SideEffectsCloud,
 			},
 		},
@@ -110,7 +111,7 @@ func TestMissingBinaryError(t *testing.T) {
 		t.Error("a permission error must not be classified as a missing binary")
 	}
 
-	job := &ScheduledJob{Extension: &extension.ExtensionDescription{Name: "@putnami/cloud"}}
+	job := &jobmodel.ScheduledJob{Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/cloud"}}
 	msg := missingBinaryError(job, "/ws/.putnami/bin/extensions/acme-tool/bin/acme-tool", os.ErrNotExist).Error()
 	for _, want := range []string{"@putnami/cloud", "putnami install", "cache clean"} {
 		if !strings.Contains(msg, want) {
@@ -131,12 +132,12 @@ func TestRunJob_MissingExtensionBinaryGivesActionableError(t *testing.T) {
 	wsRoot := t.TempDir()
 	missing := filepath.Join(wsRoot, ".putnami", "bin", "extensions", "acme-tool", "bin", "acme-tool")
 
-	ws := &workspace.Workspace{Root: wsRoot, Name: "test-ws"}
-	project := &workspace.Project{ID: "/site", Name: "site", Path: "."}
-	job := &ScheduledJob{
+	ws := &workspacemodel.Workspace{Root: wsRoot, Name: "test-ws"}
+	project := &workspacemodel.Project{ID: "/site", Name: "site", Path: "."}
+	job := &jobmodel.ScheduledJob{
 		Project:   project,
-		Extension: &extension.ExtensionDescription{Name: "@putnami/widget", Path: wsRoot},
-		JobDef: &extension.JobDefinition{
+		Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/widget", Path: wsRoot},
+		JobDef: &extensionmodel.JobDefinition{
 			ExtensionName: "@putnami/widget",
 			Name:          "publish~publish-migration",
 			Kind:          "command",
@@ -162,11 +163,11 @@ func TestRunJob_MissingExtensionBinaryGivesActionableError(t *testing.T) {
 
 func TestRunJob_MissingCwdPreservesCwdDiagnostic(t *testing.T) {
 	wsRoot := t.TempDir()
-	ws := &workspace.Workspace{Root: wsRoot, Name: "test-ws"}
-	job := &ScheduledJob{
-		Project:   &workspace.Project{ID: "/site", Name: "site", Path: "."},
-		Extension: &extension.ExtensionDescription{Name: "@putnami/widget", Path: wsRoot},
-		JobDef: &extension.JobDefinition{
+	ws := &workspacemodel.Workspace{Root: wsRoot, Name: "test-ws"}
+	job := &jobmodel.ScheduledJob{
+		Project:   &workspacemodel.Project{ID: "/site", Name: "site", Path: "."},
+		Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/widget", Path: wsRoot},
+		JobDef: &extensionmodel.JobDefinition{
 			ExtensionName: "@putnami/widget",
 			Name:          "build~missing-cwd",
 			Kind:          "command",
@@ -191,11 +192,11 @@ func TestRunJob_MissingCwdPreservesCwdDiagnostic(t *testing.T) {
 
 func TestRunJob_RecordsSpawnToFirstJSONLEvent(t *testing.T) {
 	wsRoot := t.TempDir()
-	ws := &workspace.Workspace{Root: wsRoot, Name: "test-ws"}
-	job := &ScheduledJob{
-		Project:   &workspace.Project{ID: "/site", Name: "site", Path: "."},
-		Extension: &extension.ExtensionDescription{Name: "@putnami/widget", Path: wsRoot},
-		JobDef: &extension.JobDefinition{
+	ws := &workspacemodel.Workspace{Root: wsRoot, Name: "test-ws"}
+	job := &jobmodel.ScheduledJob{
+		Project:   &workspacemodel.Project{ID: "/site", Name: "site", Path: "."},
+		Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/widget", Path: wsRoot},
+		JobDef: &extensionmodel.JobDefinition{
 			ExtensionName: "@putnami/widget",
 			Name:          "version~report",
 			Kind:          "command",
@@ -226,7 +227,7 @@ func TestRunJob_RecordsSpawnToFirstJSONLEvent(t *testing.T) {
 func TestParseRawEvent_Valid(t *testing.T) {
 	line := `{"v":2,"type":"phase","time":"2026-01-01T00:00:00Z","level":"info","message":"compile start","data":{"name":"compile","action":"start"}}`
 
-	event, ok := parseRawEvent(line)
+	event, ok := jobmodel.ParseRawEvent(line)
 	if !ok {
 		t.Fatal("parseRawEvent returned false for valid event")
 	}
@@ -247,7 +248,7 @@ func TestParseRawEvent_InvalidVersion(t *testing.T) {
 		`{"v":3,"type":"phase"}`,
 		`{"type":"phase"}`,
 	} {
-		if _, ok := parseRawEvent(line); ok {
+		if _, ok := jobmodel.ParseRawEvent(line); ok {
 			t.Errorf("parseRawEvent(%s) should return false for an unknown protocol version", line)
 		}
 	}
@@ -264,7 +265,7 @@ func TestParseRawEvent_RejectsProtocolV1(t *testing.T) {
 		`{"v":1,"type":"log","level":"info","message":"hello"}`,
 		`{"v":1,"type":"result","data":{"status":"success"}}`,
 	} {
-		if _, ok := parseRawEvent(line); ok {
+		if _, ok := jobmodel.ParseRawEvent(line); ok {
 			t.Errorf("parseRawEvent(%s) accepted a v1 line; v2 is required", line)
 		}
 	}
@@ -278,12 +279,12 @@ func TestParseRawEvent_AcceptsExactlyWhatTheCLIAdvertises(t *testing.T) {
 	advertised := runtimeproto.NegotiatedVersion(
 		strings.TrimPrefix(runtimeEventsAdvertisement(), runtimeproto.AcceptedVersionEnv+"="))
 	line := fmt.Sprintf(`{"v":%d,"type":"log","level":"info","message":"hello"}`, advertised)
-	if _, ok := parseRawEvent(line); !ok {
+	if _, ok := jobmodel.ParseRawEvent(line); !ok {
 		t.Fatalf("the CLI advertises v%d but does not parse it", advertised)
 	}
 	for _, other := range []int{advertised - 1, advertised + 1} {
 		other := fmt.Sprintf(`{"v":%d,"type":"log"}`, other)
-		if _, ok := parseRawEvent(other); ok {
+		if _, ok := jobmodel.ParseRawEvent(other); ok {
 			t.Errorf("parseRawEvent(%s) accepted a version the CLI does not advertise", other)
 		}
 	}
@@ -297,15 +298,15 @@ func TestParseRawEvent_AcceptsExactlyWhatTheCLIAdvertises(t *testing.T) {
 func TestParseRawEvent_AcceptsProtocolV2(t *testing.T) {
 	line := `{"v":2,"type":"ready","time":"2026-07-28T09:00:01.000Z","data":{"target":"server","endpoints":[{"scheme":"http","host":"localhost","port":3000}],"durationMs":420}}`
 
-	event, ok := parseRawEvent(line)
+	event, ok := jobmodel.ParseRawEvent(line)
 	if !ok {
 		t.Fatal("a v2 readiness event must be accepted")
 	}
 	if event.Version != runtimeproto.ProtocolVersion {
 		t.Errorf("Version = %d, want %d", event.Version, runtimeproto.ProtocolVersion)
 	}
-	if event.Type != EventTypeReady {
-		t.Errorf("Type = %q, want %q", event.Type, EventTypeReady)
+	if event.Type != jobmodel.EventTypeReady {
+		t.Errorf("Type = %q, want %q", event.Type, jobmodel.EventTypeReady)
 	}
 	ready, err := runtimeproto.ExtractReadyData(event.Data)
 	if err != nil {
@@ -334,14 +335,14 @@ func TestReadJSONLEvents_V2ServeStreamSurvives(t *testing.T) {
 		`{"v":2,"type":"result","data":{"status":"success"}}`,
 	}, "\n")
 
-	events, result := readJSONLEvents(strings.NewReader(lines), nil, nil)
+	events, result := jobmodel.ReadJSONLEvents(strings.NewReader(lines), nil, nil)
 
 	if len(events) != 6 {
 		t.Fatalf("len(events) = %d, want 6 — a v2 stream must not be dropped", len(events))
 	}
 	ready := 0
 	for _, event := range events {
-		if event.Type == EventTypeReady {
+		if event.Type == jobmodel.EventTypeReady {
 			ready++
 		}
 	}
@@ -355,14 +356,14 @@ func TestReadJSONLEvents_V2ServeStreamSurvives(t *testing.T) {
 
 func TestParseRawEvent_MissingType(t *testing.T) {
 	line := `{"v":1}`
-	_, ok := parseRawEvent(line)
+	_, ok := jobmodel.ParseRawEvent(line)
 	if ok {
 		t.Error("parseRawEvent should return false for missing type")
 	}
 }
 
 func TestParseRawEvent_InvalidJSON(t *testing.T) {
-	_, ok := parseRawEvent("not json")
+	_, ok := jobmodel.ParseRawEvent("not json")
 	if ok {
 		t.Error("parseRawEvent should return false for invalid JSON")
 	}
@@ -377,12 +378,12 @@ func TestReadJSONLEvents_MultipleEvents(t *testing.T) {
 		`{"v":2,"type":"result","data":{"status":"success","data":{"output":"/dist"}}}`,
 	}, "\n")
 
-	var received []RawJobEvent
-	onEvent := func(e RawJobEvent) {
+	var received []jobmodel.RawJobEvent
+	onEvent := func(e jobmodel.RawJobEvent) {
 		received = append(received, e)
 	}
 
-	events, result := readJSONLEvents(strings.NewReader(lines), onEvent, nil)
+	events, result := jobmodel.ReadJSONLEvents(strings.NewReader(lines), onEvent, nil)
 
 	if len(events) != 5 {
 		t.Errorf("len(events) = %d, want 5", len(events))
@@ -409,18 +410,18 @@ func TestReadJSONLEvents_ObservesBeforeMappingAndRendering(t *testing.T) {
 		`{"v":2,"type":"log","message":"ready"}`,
 	}, "\n")
 	var order []string
-	mapper := func(event RawJobEvent) RawJobEvent {
+	mapper := func(event jobmodel.RawJobEvent) jobmodel.RawJobEvent {
 		order = append(order, "map")
 		return event
 	}
-	onEvent := func(RawJobEvent) {
+	onEvent := func(jobmodel.RawJobEvent) {
 		order = append(order, "render")
 	}
 	observe := func() {
 		order = append(order, "observe")
 	}
 
-	events, _ := readJSONLEventsObserved(strings.NewReader(lines), onEvent, mapper, observe)
+	events, _ := jobmodel.ReadJSONLEventsObserved(strings.NewReader(lines), onEvent, mapper, observe)
 	if len(events) != 1 {
 		t.Fatalf("events = %d, want one valid event", len(events))
 	}
@@ -438,7 +439,7 @@ func TestReadJSONLEvents_SkipsInvalidLines(t *testing.T) {
 		`{"v":2,"type":"result","data":{"status":"success"}}`,
 	}, "\n")
 
-	events, result := readJSONLEvents(strings.NewReader(lines), nil, nil)
+	events, result := jobmodel.ReadJSONLEvents(strings.NewReader(lines), nil, nil)
 
 	if len(events) != 2 {
 		t.Errorf("len(events) = %d, want 2 (only valid events)", len(events))
@@ -452,7 +453,7 @@ func TestReadJSONLEvents_SkipsInvalidLines(t *testing.T) {
 func TestReadJSONLEvents_FailedResult(t *testing.T) {
 	lines := `{"v":2,"type":"result","data":{"status":"failed","error":{"message":"build failed","code":"BUILD_ERROR"}}}`
 
-	_, result := readJSONLEvents(strings.NewReader(lines), nil, nil)
+	_, result := jobmodel.ReadJSONLEvents(strings.NewReader(lines), nil, nil)
 
 	if result == nil {
 		t.Fatal("result is nil")
@@ -474,7 +475,7 @@ func TestReadJSONLEvents_FailedResult(t *testing.T) {
 func TestReadJSONLEvents_LargeGeneratedAssetResult(t *testing.T) {
 	line := `{"v":2,"type":"result","data":{"status":"success","data":{"exports":{"api-loader":"./api/.api-application.gen","static-loader":"./static/.static.gen"},"assets":{"public/install.sh":"/project/.gen/public/install.sh"},"manifest":"` + strings.Repeat("x", 2*1024*1024) + `"}}}`
 
-	events, result := readJSONLEvents(strings.NewReader(line), nil, nil)
+	events, result := jobmodel.ReadJSONLEvents(strings.NewReader(line), nil, nil)
 
 	if len(events) != 0 {
 		t.Fatalf("len(events) = %d, want oversized detail omitted from bounded retention", len(events))
@@ -515,7 +516,7 @@ func TestReadJSONLEvents_BoundsRetentionWithoutDroppingCallbacksOrVerdict(t *tes
 		`{"v":2,"type":"result","data":{"status":"FAILED","error":{"message":"build failed"}}}`,
 	)
 	callbackCount := 0
-	events, result := readJSONLEvents(strings.NewReader(strings.Join(lines, "\n")), func(RawJobEvent) {
+	events, result := jobmodel.ReadJSONLEvents(strings.NewReader(strings.Join(lines, "\n")), func(jobmodel.RawJobEvent) {
 		callbackCount++
 	}, nil)
 
@@ -536,7 +537,7 @@ func TestReadJSONLEvents_BoundsRetentionWithoutDroppingCallbacksOrVerdict(t *tes
 			sawFailureLog = true
 		}
 		status, _ := event.Data["status"].(string)
-		if event.Type == EventTypeResult && normalizeStatus(status) == string(TaskStatusFailed) {
+		if event.Type == jobmodel.EventTypeResult && jobmodel.NormalizeStatus(status) == string(jobmodel.TaskStatusFailed) {
 			sawFailedResult = true
 		}
 	}
@@ -546,7 +547,7 @@ func TestReadJSONLEvents_BoundsRetentionWithoutDroppingCallbacksOrVerdict(t *tes
 	if !sawFailedResult {
 		t.Fatal("normalized FAILED result did not survive ordinary-event exhaustion")
 	}
-	if result == nil || result.Status != string(TaskStatusFailed) || result.Error == nil || result.Error.Message != "build failed" {
+	if result == nil || result.Status != string(jobmodel.TaskStatusFailed) || result.Error == nil || result.Error.Message != "build failed" {
 		t.Fatalf("result = %+v, verdict extraction must be independent of retention", result)
 	}
 	if !result.EmittedMeta {
@@ -555,22 +556,22 @@ func TestReadJSONLEvents_BoundsRetentionWithoutDroppingCallbacksOrVerdict(t *tes
 }
 
 func TestBoundedJobEventsClassifiesExplicitPayloadBeforeStructProjection(t *testing.T) {
-	ordinary := make([]RawJobEvent, 900)
+	ordinary := make([]jobmodel.RawJobEvent, 900)
 	for i := range ordinary {
-		ordinary[i] = RawJobEvent{Version: 2, Type: EventTypeLog, Level: "info", Message: "ordinary"}
+		ordinary[i] = jobmodel.RawJobEvent{Version: 2, Type: jobmodel.EventTypeLog, Level: "info", Message: "ordinary"}
 	}
 
-	explicitFailure := RawJobEvent{Version: 2, Type: EventTypeLog, Level: "info",
-		Data: map[string]any{"type": EventTypeDiagnostic, "severity": "error", "message": "opaque failure"}}
-	retained := BoundedJobEvents(append(ordinary, explicitFailure))
-	if !slices.ContainsFunc(retained, func(event RawJobEvent) bool { return event.Data["message"] == "opaque failure" }) {
+	explicitFailure := jobmodel.RawJobEvent{Version: 2, Type: jobmodel.EventTypeLog, Level: "info",
+		Data: map[string]any{"type": jobmodel.EventTypeDiagnostic, "severity": "error", "message": "opaque failure"}}
+	retained := jobmodel.BoundedJobEvents(append(ordinary, explicitFailure))
+	if !slices.ContainsFunc(retained, func(event jobmodel.RawJobEvent) bool { return event.Data["message"] == "opaque failure" }) {
 		t.Fatal("explicit failure payload was overwritten by the RawJobEvent compatibility fields")
 	}
 
-	explicitOrdinary := RawJobEvent{Version: 2, Type: EventTypeDiagnostic, Level: "error",
-		Data: map[string]any{"type": EventTypeLog, "level": "info", "message": "opaque ordinary"}}
-	retained = BoundedJobEvents(append(ordinary, explicitOrdinary))
-	if slices.ContainsFunc(retained, func(event RawJobEvent) bool { return event.Data["message"] == "opaque ordinary" }) {
+	explicitOrdinary := jobmodel.RawJobEvent{Version: 2, Type: jobmodel.EventTypeDiagnostic, Level: "error",
+		Data: map[string]any{"type": jobmodel.EventTypeLog, "level": "info", "message": "opaque ordinary"}}
+	retained = jobmodel.BoundedJobEvents(append(ordinary, explicitOrdinary))
+	if slices.ContainsFunc(retained, func(event jobmodel.RawJobEvent) bool { return event.Data["message"] == "opaque ordinary" }) {
 		t.Fatal("compatibility fields overrode explicit ordinary payload and consumed failure reserve")
 	}
 }
@@ -595,7 +596,7 @@ func TestNormalizeStatus(t *testing.T) {
 	}
 
 	for _, tt := range tests {
-		got := normalizeStatus(tt.input)
+		got := jobmodel.NormalizeStatus(tt.input)
 		if got != tt.want {
 			t.Errorf("normalizeStatus(%q) = %q, want %q", tt.input, got, tt.want)
 		}
@@ -603,7 +604,7 @@ func TestNormalizeStatus(t *testing.T) {
 }
 
 func TestReadJSONLEvents_EmptyInput(t *testing.T) {
-	events, result := readJSONLEvents(strings.NewReader(""), nil, nil)
+	events, result := jobmodel.ReadJSONLEvents(strings.NewReader(""), nil, nil)
 	if len(events) != 0 {
 		t.Errorf("empty input should produce 0 events, got %d", len(events))
 	}
@@ -613,7 +614,7 @@ func TestReadJSONLEvents_EmptyInput(t *testing.T) {
 }
 
 func TestReadJSONLEvents_OnlyBlankLines(t *testing.T) {
-	events, result := readJSONLEvents(strings.NewReader("\n\n  \n"), nil, nil)
+	events, result := jobmodel.ReadJSONLEvents(strings.NewReader("\n\n  \n"), nil, nil)
 	if len(events) != 0 {
 		t.Errorf("blank-line input should produce 0 events, got %d", len(events))
 	}
@@ -628,7 +629,7 @@ func TestReadJSONLEvents_NoResultEvent(t *testing.T) {
 		`{"v":2,"type":"phase","data":{"name":"compile","action":"start"}}`,
 	}, "\n")
 
-	events, result := readJSONLEvents(strings.NewReader(lines), nil, nil)
+	events, result := jobmodel.ReadJSONLEvents(strings.NewReader(lines), nil, nil)
 	if len(events) != 2 {
 		t.Errorf("len(events) = %d, want 2", len(events))
 	}
@@ -650,12 +651,12 @@ func TestRunJob_NonZeroExitOverridesSkippedResult(t *testing.T) {
 		"exit 7\n"
 	writeExecutable(t, scriptPath, script)
 
-	ws := &workspace.Workspace{Root: wsRoot, Name: "test-ws"}
-	project := &workspace.Project{ID: "/auth/server", Name: "auth/server", Path: "."}
-	job := &ScheduledJob{
+	ws := &workspacemodel.Workspace{Root: wsRoot, Name: "test-ws"}
+	project := &workspacemodel.Project{ID: "/auth/server", Name: "auth/server", Path: "."}
+	job := &jobmodel.ScheduledJob{
 		Project:   project,
-		Extension: &extension.ExtensionDescription{Name: "@putnami/cloud", Path: wsRoot},
-		JobDef: &extension.JobDefinition{
+		Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/cloud", Path: wsRoot},
+		JobDef: &extensionmodel.JobDefinition{
 			ExtensionName: "@putnami/cloud",
 			Name:          "publish~cloud-publish-config",
 			Kind:          "command",
@@ -707,16 +708,16 @@ func TestRunJob_NoConfigSchemaScan(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	ws := &workspace.Workspace{Root: wsRoot, Name: "test-ws"}
-	project := &workspace.Project{
+	ws := &workspacemodel.Workspace{Root: wsRoot, Name: "test-ws"}
+	project := &workspacemodel.Project{
 		ID:   "/delivery/workloads/cache-server",
 		Name: "delivery/cache-server",
 		Path: "delivery/workloads/cache-server",
 	}
-	job := &ScheduledJob{
+	job := &jobmodel.ScheduledJob{
 		Project:   project,
-		Extension: &extension.ExtensionDescription{Name: "@putnami/cloud", Path: wsRoot},
-		JobDef: &extension.JobDefinition{
+		Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/cloud", Path: wsRoot},
+		JobDef: &extensionmodel.JobDefinition{
 			ExtensionName: "@putnami/cloud",
 			Name:          "deploy~cloud-release",
 			Kind:          "command",
@@ -741,15 +742,15 @@ func TestRunJob_NoConfigSchemaScan(t *testing.T) {
 
 func TestPrepareJobInvocation_RebasesWorkspaceExtensionRootFromRelPath(t *testing.T) {
 	wsRoot := t.TempDir()
-	ws := &workspace.Workspace{Root: wsRoot, Name: "test-ws"}
-	job := &ScheduledJob{
-		Project: &workspace.Project{ID: "/pkg", Name: "pkg", Path: "."},
-		Extension: &extension.ExtensionDescription{
+	ws := &workspacemodel.Workspace{Root: wsRoot, Name: "test-ws"}
+	job := &jobmodel.ScheduledJob{
+		Project: &workspacemodel.Project{ID: "/pkg", Name: "pkg", Path: "."},
+		Extension: &extensionmodel.ExtensionDescription{
 			Name:    "@putnami/go",
 			Path:    filepath.Join(filepath.Dir(wsRoot), "other-workspace", "go", "extension"),
 			RelPath: "/go/extension",
 		},
-		JobDef: &extension.JobDefinition{
+		JobDef: &extensionmodel.JobDefinition{
 			ExtensionName: "@putnami/go",
 			Name:          "build~config-merge",
 			Kind:          "command",
@@ -785,15 +786,15 @@ func TestPrepareJobInvocation_RebasesWorkspaceExtensionRootFromRelPath(t *testin
 
 func TestPrepareJobInvocation_ExpandsSelectedProjectTemplates(t *testing.T) {
 	wsRoot := t.TempDir()
-	ws := &workspace.Workspace{Root: wsRoot, Name: "test-ws"}
-	job := &ScheduledJob{
-		Project: &workspace.Project{ID: "test-ws", Name: "test-ws", Path: "."},
-		SelectedProjects: []*workspace.Project{
+	ws := &workspacemodel.Workspace{Root: wsRoot, Name: "test-ws"}
+	job := &jobmodel.ScheduledJob{
+		Project: &workspacemodel.Project{ID: "test-ws", Name: "test-ws", Path: "."},
+		SelectedProjects: []*workspacemodel.Project{
 			{ID: "/apps/api", Name: "api", Path: "apps/api"},
 			{ID: "/sites/web", Name: "web", Path: "sites/web"},
 		},
-		Extension: &extension.ExtensionDescription{Name: "@putnami/cloud", Path: wsRoot},
-		JobDef: &extension.JobDefinition{
+		Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/cloud", Path: wsRoot},
+		JobDef: &extensionmodel.JobDefinition{
 			ExtensionName: "@putnami/cloud",
 			Name:          "deploy",
 			Kind:          "command",
@@ -835,12 +836,12 @@ func TestRunJob_StderrErrorDoesNotAppendJSONLHint(t *testing.T) {
 		"exit 1\n"
 	writeExecutable(t, scriptPath, script)
 
-	ws := &workspace.Workspace{Root: wsRoot, Name: "test-ws"}
-	project := &workspace.Project{ID: "/pkg", Name: "pkg", Path: "."}
-	job := &ScheduledJob{
+	ws := &workspacemodel.Workspace{Root: wsRoot, Name: "test-ws"}
+	project := &workspacemodel.Project{ID: "/pkg", Name: "pkg", Path: "."}
+	job := &jobmodel.ScheduledJob{
 		Project:   project,
-		Extension: &extension.ExtensionDescription{Name: "@putnami/test", Path: wsRoot},
-		JobDef: &extension.JobDefinition{
+		Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/test", Path: wsRoot},
+		JobDef: &extensionmodel.JobDefinition{
 			ExtensionName: "@putnami/test",
 			Name:          "lint~check",
 			Kind:          "command",
@@ -877,12 +878,12 @@ func TestRunJob_SignalKillWithEmptyStderrSurfacesWaitError(t *testing.T) {
 		"kill -KILL $$\n"
 	writeExecutable(t, scriptPath, script)
 
-	ws := &workspace.Workspace{Root: wsRoot, Name: "test-ws"}
-	project := &workspace.Project{ID: "/pkg", Name: "pkg", Path: "."}
-	job := &ScheduledJob{
+	ws := &workspacemodel.Workspace{Root: wsRoot, Name: "test-ws"}
+	project := &workspacemodel.Project{ID: "/pkg", Name: "pkg", Path: "."}
+	job := &jobmodel.ScheduledJob{
 		Project:   project,
-		Extension: &extension.ExtensionDescription{Name: "@putnami/test", Path: wsRoot},
-		JobDef: &extension.JobDefinition{
+		Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/test", Path: wsRoot},
+		JobDef: &extensionmodel.JobDefinition{
 			ExtensionName: "@putnami/test",
 			Name:          "build~self-kill",
 			Kind:          "command",
@@ -908,7 +909,7 @@ func TestRunJob_SignalKillWithEmptyStderrSurfacesWaitError(t *testing.T) {
 
 func TestReadJSONLEvents_NilHandler(t *testing.T) {
 	line := `{"v":2,"type":"log","data":{"level":"info","message":"test"}}`
-	events, _ := readJSONLEvents(strings.NewReader(line), nil, nil)
+	events, _ := jobmodel.ReadJSONLEvents(strings.NewReader(line), nil, nil)
 	if len(events) != 1 {
 		t.Errorf("expected 1 event, got %d", len(events))
 	}
@@ -916,13 +917,13 @@ func TestReadJSONLEvents_NilHandler(t *testing.T) {
 
 func TestParseRawEvent_AllEventTypes(t *testing.T) {
 	types := []string{
-		EventTypeLog, EventTypeProgress, EventTypeArtifact,
-		EventTypeDiagnostic, EventTypeMetric, EventTypePhase,
-		EventTypeSummary, EventTypeResult, EventTypeMeta,
+		jobmodel.EventTypeLog, jobmodel.EventTypeProgress, jobmodel.EventTypeArtifact,
+		jobmodel.EventTypeDiagnostic, jobmodel.EventTypeMetric, jobmodel.EventTypePhase,
+		jobmodel.EventTypeSummary, jobmodel.EventTypeResult, jobmodel.EventTypeMeta,
 	}
 	for _, typ := range types {
 		line := `{"v":2,"type":"` + typ + `"}`
-		event, ok := parseRawEvent(line)
+		event, ok := jobmodel.ParseRawEvent(line)
 		if !ok {
 			t.Errorf("parseRawEvent should accept type %q", typ)
 			continue
@@ -935,7 +936,7 @@ func TestParseRawEvent_AllEventTypes(t *testing.T) {
 
 func TestParseRawEvent_WithMessageAndLevel(t *testing.T) {
 	line := `{"v":2,"type":"log","level":"warn","message":"deprecated API"}`
-	event, ok := parseRawEvent(line)
+	event, ok := jobmodel.ParseRawEvent(line)
 	if !ok {
 		t.Fatal("parseRawEvent returned false")
 	}
@@ -976,7 +977,7 @@ func TestExtractResult(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			result := extractResult(tt.data)
+			result := jobmodel.ExtractResult(tt.data)
 			if result.Status != tt.wantStatus {
 				t.Errorf("Status = %q, want %q", result.Status, tt.wantStatus)
 			}
@@ -1006,11 +1007,11 @@ func TestRunJob_ExportsCPUBudgetAndCapturesCPUTime(t *testing.T) {
 		"printf '%s\\n' \"{\\\"v\\\":2,\\\"type\\\":\\\"log\\\",\\\"level\\\":\\\"info\\\",\\\"message\\\":\\\"budget=$PUTNAMI_CPU_BUDGET gomaxprocs=$GOMAXPROCS\\\"}\"\n"
 	writeExecutable(t, scriptPath, script)
 
-	ws := &workspace.Workspace{Root: wsRoot, Name: "test-ws"}
-	job := &ScheduledJob{
-		Project:   &workspace.Project{ID: "/proj", Name: "proj", Path: "."},
-		Extension: &extension.ExtensionDescription{Name: goExtensionName, Path: wsRoot},
-		JobDef: &extension.JobDefinition{
+	ws := &workspacemodel.Workspace{Root: wsRoot, Name: "test-ws"}
+	job := &jobmodel.ScheduledJob{
+		Project:   &workspacemodel.Project{ID: "/proj", Name: "proj", Path: "."},
+		Extension: &extensionmodel.ExtensionDescription{Name: goExtensionName, Path: wsRoot},
+		JobDef: &extensionmodel.JobDefinition{
 			ExtensionName: goExtensionName,
 			Name:          "lint",
 			Kind:          "command",
@@ -1053,11 +1054,11 @@ func TestRunJob_NeverForwardsTheBoundSourceRevision(t *testing.T) {
 	t.Setenv(putnamigit.SourceCommitTimeEnv, "1767323045")
 
 	wsRoot := t.TempDir()
-	ws := &workspace.Workspace{Root: wsRoot, Name: "test-ws"}
-	job := &ScheduledJob{
-		Project:   &workspace.Project{ID: "/pkg", Name: "pkg", Path: "."},
-		Extension: &extension.ExtensionDescription{Name: "@putnami/test", Path: wsRoot},
-		JobDef: &extension.JobDefinition{
+	ws := &workspacemodel.Workspace{Root: wsRoot, Name: "test-ws"}
+	job := &jobmodel.ScheduledJob{
+		Project:   &workspacemodel.Project{ID: "/pkg", Name: "pkg", Path: "."},
+		Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/test", Path: wsRoot},
+		JobDef: &extensionmodel.JobDefinition{
 			ExtensionName: "@putnami/test", Name: "test~probe-environment", Kind: "command",
 			TimeoutMs: unboundedJobTimeoutMs,
 		},
@@ -1079,11 +1080,11 @@ func TestPrepareJobInvocation_NeverForwardsTheProvidersChoice(t *testing.T) {
 	spectest.Proves(t, "cli/credential-provider", "providers-are-opt-in", "choice-holds-for-one-process")
 	t.Setenv(ProvidersEnv, "install,publish")
 	wsRoot := t.TempDir()
-	ws := &workspace.Workspace{Root: wsRoot, Name: "test-ws"}
-	job := &ScheduledJob{
-		Project:   &workspace.Project{ID: "/pkg", Name: "pkg", Path: "."},
-		Extension: &extension.ExtensionDescription{Name: "@fixture/gate", Path: filepath.Join(wsRoot, "ext")},
-		JobDef: &extension.JobDefinition{
+	ws := &workspacemodel.Workspace{Root: wsRoot, Name: "test-ws"}
+	job := &jobmodel.ScheduledJob{
+		Project:   &workspacemodel.Project{ID: "/pkg", Name: "pkg", Path: "."},
+		Extension: &extensionmodel.ExtensionDescription{Name: "@fixture/gate", Path: filepath.Join(wsRoot, "ext")},
+		JobDef: &extensionmodel.JobDefinition{
 			ExtensionName: "@fixture/gate", Name: "build", Kind: "command", Command: "/bin/true",
 			TimeoutMs: unboundedJobTimeoutMs,
 		},

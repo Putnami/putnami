@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/tooling/cli/internal/artifactstore"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/runcredential"
 )
 
@@ -34,9 +34,9 @@ func TestPreparingARuntimeOutsideTheStoreRecordsRepositoryCode(t *testing.T) {
 		"without a store":          {path: stored, records: true},
 	} {
 		restore := runcredential.SetForTest("run-bearer")
-		ext := &extension.ExtensionDescription{
+		ext := &extensionmodel.ExtensionDescription{
 			Name: "@acme/tool", Version: "1.0.0", Path: c.path, LocalSource: c.local,
-			Runtime: &extension.RuntimeDefinition{Executable: "missing-runtime"},
+			Runtime: &extensionmodel.RuntimeDefinition{Executable: "missing-runtime"},
 		}
 		// The runtime is missing, so the preparation fails before any spawn;
 		// the record comes first.

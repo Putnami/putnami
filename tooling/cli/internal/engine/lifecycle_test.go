@@ -10,7 +10,9 @@ import (
 
 	"go.putnami.dev/protocol/features/spectest"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/workspace"
@@ -23,12 +25,12 @@ import (
 // forgets one ships, not after a user notices their install wrote a session.
 
 // scheduledJobFor builds a plan entry attributed to extension name over project.
-func scheduledJobFor(extName string, proj *workspace.Project) *jobs.ScheduledJob {
-	ext := &extension.ExtensionDescription{Name: extName, Path: "/ext/" + extName}
+func scheduledJobFor(extName string, proj *workspacemodel.Project) *jobs.ScheduledJob {
+	ext := &extensionmodel.ExtensionDescription{Name: extName, Path: "/ext/" + extName}
 	return &jobs.ScheduledJob{
 		Project:   proj,
 		Extension: ext,
-		JobDef: &extension.JobDefinition{
+		JobDef: &extensionmodel.JobDefinition{
 			Name:          "workspace-install",
 			ExtensionName: extName,
 			Command:       "/bin/true",
@@ -41,9 +43,9 @@ func scheduledJobFor(extName string, proj *workspace.Project) *jobs.ScheduledJob
 // was a private filter in internal/commands/deps.go.
 func TestDedupePlanByExtension_KeepsOneJobPerProvider(t *testing.T) {
 	t.Parallel()
-	a := &workspace.Project{ID: "/a", Name: "a", Path: "a"}
-	b := &workspace.Project{ID: "/b", Name: "b", Path: "b"}
-	c := &workspace.Project{ID: "/c", Name: "c", Path: "c"}
+	a := &workspacemodel.Project{ID: "/a", Name: "a", Path: "a"}
+	b := &workspacemodel.Project{ID: "/b", Name: "b", Path: "b"}
+	c := &workspacemodel.Project{ID: "/c", Name: "c", Path: "c"}
 	planned := []*jobs.ScheduledJob{
 		scheduledJobFor("@putnami/typescript", a),
 		scheduledJobFor("@putnami/typescript", b),
@@ -67,8 +69,8 @@ func TestDedupePlanByExtension_KeepsOneJobPerProvider(t *testing.T) {
 // have, so a job with no extension is kept rather than deduped away.
 func TestDedupePlanByExtension_KeepsUnattributedJobs(t *testing.T) {
 	t.Parallel()
-	proj := &workspace.Project{ID: "/a", Name: "a", Path: "a"}
-	orphan := &jobs.ScheduledJob{Project: proj, JobDef: &extension.JobDefinition{Name: "workspace-install"}}
+	proj := &workspacemodel.Project{ID: "/a", Name: "a", Path: "a"}
+	orphan := &jobs.ScheduledJob{Project: proj, JobDef: &extensionmodel.JobDefinition{Name: "workspace-install"}}
 	planned := []*jobs.ScheduledJob{scheduledJobFor("@putnami/go", proj), orphan}
 
 	if got := dedupePlanByExtension(planned); len(got) != 2 {
@@ -81,7 +83,7 @@ func TestDedupePlanByExtension_KeepsUnattributedJobs(t *testing.T) {
 // SessionResult.Plan, so the filter must not overwrite its input.
 func TestDedupePlanByExtension_DoesNotMutateItsInput(t *testing.T) {
 	t.Parallel()
-	proj := &workspace.Project{ID: "/a", Name: "a", Path: "a"}
+	proj := &workspacemodel.Project{ID: "/a", Name: "a", Path: "a"}
 	first := scheduledJobFor("@putnami/typescript", proj)
 	second := scheduledJobFor("@putnami/typescript", proj)
 	third := scheduledJobFor("@putnami/go", proj)
@@ -236,8 +238,8 @@ func TestExecute_LifecycleRunWritesNoSession(t *testing.T) {
 	control := newExecuteFixture(t)
 	control.req.Global.NoCache = true
 	_ = control.engine.execute(context.Background(), control.req, control.ws,
-		[]*workspace.Project{control.project},
-		&extension.DiscoveryResult{Extensions: []*extension.ExtensionDescription{control.ext}},
+		[]*workspacemodel.Project{control.project},
+		&extension.DiscoveryResult{Extensions: []*extensionmodel.ExtensionDescription{control.ext}},
 		control.planned, nil, discardEvents{})
 	if entries, err := os.ReadDir(sessionsDir(control)); err != nil || len(entries) == 0 {
 		t.Fatalf("control run recorded no session (%v, %d entries) — fixture cannot prove the lifecycle case", err, len(entries))
@@ -247,8 +249,8 @@ func TestExecute_LifecycleRunWritesNoSession(t *testing.T) {
 	f.req.Global.NoCache = true
 	f.req.WorkspaceLifecycle = true
 	code := f.engine.execute(context.Background(), f.req, f.ws,
-		[]*workspace.Project{f.project},
-		&extension.DiscoveryResult{Extensions: []*extension.ExtensionDescription{f.ext}},
+		[]*workspacemodel.Project{f.project},
+		&extension.DiscoveryResult{Extensions: []*extensionmodel.ExtensionDescription{f.ext}},
 		f.planned, nil, discardEvents{}).ExitCode
 	if code != ExitSuccess {
 		t.Fatalf("lifecycle run exit code = %d, want %d", code, ExitSuccess)
@@ -361,10 +363,10 @@ func TestBuildPlan_LifecycleIgnoresDisableLists(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg := &wsproto.Config{Disable: &wsproto.DisableConfig{Jobs: []string{"workspace-install"}}}
-	ext := &extension.ExtensionDescription{
+	ext := &extensionmodel.ExtensionDescription{
 		Name: "@putnami/test",
 		Path: "/ext/test",
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"workspace-install": {
 				Name:          "workspace-install",
 				ExtensionName: "@putnami/test",
@@ -388,10 +390,10 @@ func TestBuildPlan_LifecycleIgnoresDisableLists(t *testing.T) {
 	}
 
 	_ = captureStderr(t, func() {
-		if planned, _ := buildPlan(newReq(false), ws, ws.Projects, []*extension.ExtensionDescription{ext}, nil); len(planned) != 0 {
+		if planned, _ := buildPlan(newReq(false), ws, ws.Projects, []*extensionmodel.ExtensionDescription{ext}, nil); len(planned) != 0 {
 			t.Errorf("control: disable.jobs must drop the job on the build path, got %d jobs", len(planned))
 		}
-		planned, code := buildPlan(newReq(true), ws, ws.Projects, []*extension.ExtensionDescription{ext}, nil)
+		planned, code := buildPlan(newReq(true), ws, ws.Projects, []*extensionmodel.ExtensionDescription{ext}, nil)
 		if code != ExitSuccess || len(planned) == 0 {
 			t.Errorf("a lifecycle run must plan a disabled job anyway; got %d jobs, code %d", len(planned), code)
 		}
@@ -447,7 +449,7 @@ func TestShouldRecordSuccessfulBuild_NarrowedPlanNeverRecords(t *testing.T) {
 		t.Fatal("control: a bare auto-selected run must record a marker, or this test proves nothing")
 	}
 
-	req.PlanExtensions = []*extension.ExtensionDescription{{Name: "@putnami/cloud"}}
+	req.PlanExtensions = []*extensionmodel.ExtensionDescription{{Name: "@putnami/cloud"}}
 	if shouldRecordSuccessfulBuild(req) {
 		t.Error("a run planned against a narrowed extension set must not publish a marker " +
 			"claiming the whole command is built: the key carries no extension dimension")

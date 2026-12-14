@@ -9,6 +9,7 @@ import (
 
 	"go.putnami.dev/protocol/features/spectest"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	wsproto "go.putnami.dev/protocol/workspace"
 )
 
@@ -20,18 +21,18 @@ func TestResolveAutoSelection_FeatureBranchUsesTrunk(t *testing.T) {
 	runGitForImpact(t, tmp, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
 	runGitForImpact(t, tmp, "checkout", "-b", "feature")
 
-	ws := &Workspace{Root: tmp, Config: &wsproto.Config{}}
+	ws := &workspacemodel.Workspace{Root: tmp, Config: &wsproto.Config{}}
 	got, err := ResolveAutoSelection(ws, []string{"build"}, nil)
 	if err != nil {
 		t.Fatalf("ResolveAutoSelection: %v", err)
 	}
-	if got.Mode != AutoSelectionImpacted {
+	if got.Mode != workspacemodel.AutoSelectionImpacted {
 		t.Errorf("Mode = %q, want impacted", got.Mode)
 	}
 	if got.Baseline != "origin/main" {
 		t.Errorf("Baseline = %q, want origin/main", got.Baseline)
 	}
-	if got.Reason != AutoSelectionReasonTrunk {
+	if got.Reason != workspacemodel.AutoSelectionReasonTrunk {
 		t.Errorf("Reason = %q, want trunk", got.Reason)
 	}
 }
@@ -41,7 +42,7 @@ func TestResolveAutoSelection_MainFreshBuildUsesAll(t *testing.T) {
 	tmp := t.TempDir()
 	gitInitWithBaseline(t, tmp)
 
-	ws := &Workspace{Root: tmp, Config: &wsproto.Config{}}
+	ws := &workspacemodel.Workspace{Root: tmp, Config: &wsproto.Config{}}
 	got, err := ResolveAutoSelection(ws, []string{"build"}, func(branch string, commands []string) (string, error) {
 		if branch != "main" {
 			t.Errorf("branch = %q, want main", branch)
@@ -54,13 +55,13 @@ func TestResolveAutoSelection_MainFreshBuildUsesAll(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ResolveAutoSelection: %v", err)
 	}
-	if got.Mode != AutoSelectionAll {
+	if got.Mode != workspacemodel.AutoSelectionAll {
 		t.Errorf("Mode = %q, want all", got.Mode)
 	}
 	if got.Baseline != "" {
 		t.Errorf("Baseline = %q, want empty", got.Baseline)
 	}
-	if got.Reason != AutoSelectionReasonFirstBuild {
+	if got.Reason != workspacemodel.AutoSelectionReasonFirstBuild {
 		t.Errorf("Reason = %q, want first-build", got.Reason)
 	}
 }
@@ -70,15 +71,15 @@ func TestResolveAutoSelection_UnbornMainUsesAll(t *testing.T) {
 	runGitForImpact(t, tmp, "init")
 	runGitForImpact(t, tmp, "symbolic-ref", "HEAD", "refs/heads/main")
 
-	ws := &Workspace{Root: tmp, Config: &wsproto.Config{}}
+	ws := &workspacemodel.Workspace{Root: tmp, Config: &wsproto.Config{}}
 	got, err := ResolveAutoSelection(ws, []string{"build"}, nil)
 	if err != nil {
 		t.Fatalf("ResolveAutoSelection: %v", err)
 	}
-	if got.Mode != AutoSelectionAll {
+	if got.Mode != workspacemodel.AutoSelectionAll {
 		t.Errorf("Mode = %q, want all", got.Mode)
 	}
-	if got.Reason != AutoSelectionReasonFirstBuild {
+	if got.Reason != workspacemodel.AutoSelectionReasonFirstBuild {
 		t.Errorf("Reason = %q, want first-build", got.Reason)
 	}
 }
@@ -91,12 +92,12 @@ func TestResolveAutoSelection_BranchWithoutATrunkUsesAll(t *testing.T) {
 	gitInitWithBaseline(t, tmp)
 	runGitForImpact(t, tmp, "branch", "-M", "work/x")
 
-	ws := &Workspace{Root: tmp, Config: &wsproto.Config{}}
+	ws := &workspacemodel.Workspace{Root: tmp, Config: &wsproto.Config{}}
 	got, err := ResolveAutoSelection(ws, []string{"lint"}, nil)
 	if err != nil {
 		t.Fatalf("ResolveAutoSelection: %v", err)
 	}
-	want := AutoSelection{Mode: AutoSelectionAll, Branch: "work/x", Reason: AutoSelectionReasonNoTrunk}
+	want := workspacemodel.AutoSelection{Mode: workspacemodel.AutoSelectionAll, Branch: "work/x", Reason: workspacemodel.AutoSelectionReasonNoTrunk}
 	if got != want {
 		t.Errorf("ResolveAutoSelection = %+v, want %+v", got, want)
 	}
@@ -111,12 +112,12 @@ func TestResolveAutoSelection_BranchWithoutAGitProgramNamesGit(t *testing.T) {
 	runGitForImpact(t, tmp, "checkout", "-b", "work/x")
 	t.Setenv("PATH", t.TempDir())
 
-	ws := &Workspace{Root: tmp, Config: &wsproto.Config{}}
+	ws := &workspacemodel.Workspace{Root: tmp, Config: &wsproto.Config{}}
 	got, err := ResolveAutoSelection(ws, []string{"lint"}, nil)
 	if err != nil {
 		t.Fatalf("ResolveAutoSelection: %v", err)
 	}
-	if got.Mode != AutoSelectionAll || got.Reason != AutoSelectionReasonNoRepository {
+	if got.Mode != workspacemodel.AutoSelectionAll || got.Reason != workspacemodel.AutoSelectionReasonNoRepository {
 		t.Errorf("ResolveAutoSelection = %+v, want all with reason no-repository", got)
 	}
 }
@@ -130,7 +131,7 @@ func TestResolveAutoSelection_UnreadableRepositoryStaysAnError(t *testing.T) {
 	runGitForImpact(t, tmp, "config", "core.repositoryformatversion", "1")
 	runGitForImpact(t, tmp, "config", "extensions.putnamiUnknown", "true")
 
-	ws := &Workspace{Root: tmp, Config: &wsproto.Config{}}
+	ws := &workspacemodel.Workspace{Root: tmp, Config: &wsproto.Config{}}
 	got, err := ResolveAutoSelection(ws, []string{"lint"}, nil)
 	if err == nil {
 		t.Fatalf("ResolveAutoSelection = %+v, want git's error", got)
@@ -145,7 +146,7 @@ func TestResolveAutoSelection_MainPreviousBuildUsesLastSHA(t *testing.T) {
 	tmp := t.TempDir()
 	gitInitWithBaseline(t, tmp)
 
-	ws := &Workspace{Root: tmp, Config: &wsproto.Config{}}
+	ws := &workspacemodel.Workspace{Root: tmp, Config: &wsproto.Config{}}
 	got, err := ResolveAutoSelection(ws, []string{"build"}, func(branch string, commands []string) (string, error) {
 		if branch != "main" {
 			t.Errorf("branch = %q, want main", branch)
@@ -158,13 +159,13 @@ func TestResolveAutoSelection_MainPreviousBuildUsesLastSHA(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ResolveAutoSelection: %v", err)
 	}
-	if got.Mode != AutoSelectionImpacted {
+	if got.Mode != workspacemodel.AutoSelectionImpacted {
 		t.Errorf("Mode = %q, want impacted", got.Mode)
 	}
 	if got.Baseline != "abc123" {
 		t.Errorf("Baseline = %q, want abc123", got.Baseline)
 	}
-	if got.Reason != AutoSelectionReasonLastBuild {
+	if got.Reason != workspacemodel.AutoSelectionReasonLastBuild {
 		t.Errorf("Reason = %q, want last-build", got.Reason)
 	}
 }
@@ -175,7 +176,7 @@ func TestResolveAutoSelection_OutsideARepositoryUsesAll(t *testing.T) {
 	tmp := t.TempDir()
 	t.Setenv("GIT_CEILING_DIRECTORIES", filepath.Dir(tmp))
 
-	ws := &Workspace{Root: tmp, Config: &wsproto.Config{}}
+	ws := &workspacemodel.Workspace{Root: tmp, Config: &wsproto.Config{}}
 	got, err := ResolveAutoSelection(ws, []string{"build"}, func(string, []string) (string, error) {
 		t.Error("the last build was looked up for a root with no branch")
 		return "", nil
@@ -183,7 +184,7 @@ func TestResolveAutoSelection_OutsideARepositoryUsesAll(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ResolveAutoSelection: %v", err)
 	}
-	want := AutoSelection{Mode: AutoSelectionAll, Reason: AutoSelectionReasonNoRepository}
+	want := workspacemodel.AutoSelection{Mode: workspacemodel.AutoSelectionAll, Reason: workspacemodel.AutoSelectionReasonNoRepository}
 	if got != want {
 		t.Errorf("selection = %+v, want %+v", got, want)
 	}
@@ -210,7 +211,7 @@ func TestResolveAutoSelection_AnotherGitFailureStaysAnError(t *testing.T) {
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+"/bin"+string(os.PathListSeparator)+"/usr/bin")
 
-	ws := &Workspace{Root: t.TempDir(), Config: &wsproto.Config{}}
+	ws := &workspacemodel.Workspace{Root: t.TempDir(), Config: &wsproto.Config{}}
 	got, err := ResolveAutoSelection(ws, []string{"build"}, nil)
 	if err == nil {
 		t.Fatalf("ResolveAutoSelection = %+v, want the git failure", got)

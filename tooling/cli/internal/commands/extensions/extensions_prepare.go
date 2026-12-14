@@ -6,6 +6,8 @@ import (
 	"io"
 	"os"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/cmderr"
@@ -66,7 +68,7 @@ func extensionsPrepare(ctx context.Context, wsRoot string, cfg *wsproto.Config, 
 	if err != nil {
 		return fmt.Errorf("discover extensions: %w", err)
 	}
-	var built []*extension.ExtensionDescription
+	var built []*extensionmodel.ExtensionDescription
 	for _, ext := range discovered.Extensions {
 		if extension.PreparedBySourceBuild(wsRoot, ext) {
 			built = append(built, ext)
@@ -104,7 +106,7 @@ func extensionsPrepare(ctx context.Context, wsRoot string, cfg *wsproto.Config, 
 // tree resolves, and prepares the runtimes its runtime comparison looks up
 // for the paths the diff changes (scheduler.PrepareReachedComparisonRuntimes).
 // It returns what it could not do.
-func prepareComparisonRuntimes(ctx context.Context, ws *workspace.Workspace, extensions []*extension.ExtensionDescription) []string {
+func prepareComparisonRuntimes(ctx context.Context, ws *workspacemodel.Workspace, extensions []*extensionmodel.ExtensionDescription) []string {
 	// Only a source workspace's hosted run compares runtimes.
 	if !extension.SourceWorkspace(ws.Root) {
 		return nil

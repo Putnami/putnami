@@ -6,6 +6,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	protocolcli "go.putnami.dev/protocol/cli"
 	runtimeproto "go.putnami.dev/protocol/runtime"
 	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
@@ -69,7 +70,7 @@ type ReportMeta struct {
 func (r Run) Report(
 	meta ReportMeta,
 	scheduler *scheduler.TuningReport,
-	cache *scheduler.CacheStatsSnapshot,
+	cache *jobmodel.CacheStatsSnapshot,
 ) *protocolcli.ReportFile {
 	// The wall is the session's own — end minus start — for the same reason
 	// Session.FinalizeV2 re-derives it: the run's CPU allocation is stated
@@ -121,9 +122,9 @@ func (r Run) countedTasks() []Task {
 // countedStatus reports whether a verdict reaches one of the four buckets the
 // reduction histograms. jobs.TaskCounts.add drops anything else, and so does
 // this document.
-func countedStatus(status scheduler.TaskStatus) bool {
+func countedStatus(status jobmodel.TaskStatus) bool {
 	switch status {
-	case scheduler.TaskStatusSuccess, scheduler.TaskStatusFailed, scheduler.TaskStatusCanceled, scheduler.TaskStatusSkipped:
+	case jobmodel.TaskStatusSuccess, jobmodel.TaskStatusFailed, jobmodel.TaskStatusCanceled, jobmodel.TaskStatusSkipped:
 		return true
 	default:
 		return false
@@ -422,27 +423,27 @@ func boundedPercentage(percentage float64) float64 {
 
 // addCounts folds one verdict into a command's histogram, on the same buckets
 // the reduction uses.
-func addCounts(counts *protocolcli.RunCounts, status scheduler.TaskStatus) {
+func addCounts(counts *protocolcli.RunCounts, status jobmodel.TaskStatus) {
 	switch status {
-	case scheduler.TaskStatusSuccess:
+	case jobmodel.TaskStatusSuccess:
 		counts.Succeeded++
-	case scheduler.TaskStatusFailed:
+	case jobmodel.TaskStatusFailed:
 		counts.Failed++
-	case scheduler.TaskStatusCanceled:
+	case jobmodel.TaskStatusCanceled:
 		counts.Canceled++
-	case scheduler.TaskStatusSkipped:
+	case jobmodel.TaskStatusSkipped:
 		counts.Skipped++
 	}
 }
 
 // addReuse folds one reused task's provenance in.
-func addReuse(reuse *protocolcli.RunReuse, kind scheduler.ReuseKind) {
+func addReuse(reuse *protocolcli.RunReuse, kind jobmodel.ReuseKind) {
 	switch kind {
-	case scheduler.ReuseLocalCache:
+	case jobmodel.ReuseLocalCache:
 		reuse.LocalCache++
-	case scheduler.ReuseRemoteCache:
+	case jobmodel.ReuseRemoteCache:
 		reuse.RemoteCache++
-	case scheduler.ReuseCoalesced:
+	case jobmodel.ReuseCoalesced:
 		reuse.Coalesced++
 	}
 }
@@ -451,7 +452,7 @@ func addReuse(reuse *protocolcli.RunReuse, kind scheduler.ReuseKind) {
 // reported, including records the bounded job list will drop. The producer's
 // synthetic omission marker is accounting rather than another error; its
 // omitted details are added separately from the typed test summary.
-func countDiagnostics(row *protocolcli.ReportCommand, reported []scheduler.TaskDiagnostic) {
+func countDiagnostics(row *protocolcli.ReportCommand, reported []jobmodel.TaskDiagnostic) {
 	for i := range reported {
 		if reported[i].Code == protocolcli.TestFailureDetailsTruncatedCode {
 			continue
@@ -518,7 +519,7 @@ func reportJobList(tasks []Task, enforced bool) ([]protocolcli.ReportJob, int) {
 // per-command row states the command's aggregate, never this project's share.
 func noteworthiness(task *Task) int {
 	switch {
-	case task.Result.Status == scheduler.TaskStatusFailed:
+	case task.Result.Status == jobmodel.TaskStatusFailed:
 		return rankFailed
 	case len(task.Result.Diagnostics) > 0:
 		return rankDiagnostic
@@ -581,7 +582,7 @@ func reportJob(task Task, enforced bool) protocolcli.ReportJob {
 // counters fold every real reported diagnostic, elided or not, and
 // reportCommands separately adds producer-side omitted failure details. The
 // synthetic accounting marker is informational rather than another error.
-func reportJobDiagnostics(reported []scheduler.TaskDiagnostic) ([]protocolcli.Diagnostic, int) {
+func reportJobDiagnostics(reported []jobmodel.TaskDiagnostic) ([]protocolcli.Diagnostic, int) {
 	if len(reported) == 0 {
 		return nil, 0
 	}
@@ -658,7 +659,7 @@ func truncateMessage(message string) string {
 // would claim the cache was asked and answered nothing, which is a different
 // fact. Per-command byte traffic is deliberately not offered anywhere: any
 // split of a deduplicated transfer is a fiction, so bytes are stated once.
-func reportCache(cache *scheduler.CacheStatsSnapshot) *protocolcli.ReportCache {
+func reportCache(cache *jobmodel.CacheStatsSnapshot) *protocolcli.ReportCache {
 	if cache == nil || (cache.KeysRequested == 0 && cache.Hits == 0 && cache.Misses == 0 &&
 		cache.Restored == 0 && cache.Uploads == 0 && cache.BytesFetched == 0 && cache.BytesUploaded == 0) {
 		return nil

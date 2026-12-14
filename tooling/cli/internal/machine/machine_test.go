@@ -7,13 +7,13 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	runtimeproto "go.putnami.dev/protocol/runtime"
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // TestErrorClasses_MatchTheProtocolVocabulary pins the two class spellings this
@@ -32,15 +32,15 @@ func TestErrorClasses_MatchTheProtocolVocabulary(t *testing.T) {
 
 func TestIdentity_IsDerivedFromThePlanNode(t *testing.T) {
 	job := &jobs.ScheduledJob{
-		Project:   &workspace.Project{ID: "/tooling/cli", Name: "@putnami/cli"},
-		Extension: &extension.ExtensionDescription{Name: "@putnami/go"},
-		JobDef: &extension.JobDefinition{
+		Project:   &workspacemodel.Project{ID: "/tooling/cli", Name: "@putnami/cli"},
+		Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/go"},
+		JobDef: &extensionmodel.JobDefinition{
 			Name:         "build",
 			InternalName: "build~compile",
 			CommandName:  "build",
 			StepID:       "compile",
 		},
-		Step: &extension.PipelineStep{Task: "go-build"},
+		Step: &extensionmodel.PipelineStep{Task: "go-build"},
 	}
 
 	id := Identity(job)
@@ -74,10 +74,10 @@ func TestIdentity_IsDerivedFromThePlanNode(t *testing.T) {
 // expressed as a synthetic project a reader had to recognize.
 func TestIdentity_WorkspaceScope(t *testing.T) {
 	job := &jobs.ScheduledJob{
-		Project:          &workspace.Project{ID: "/", Name: "workspace"},
-		Extension:        &extension.ExtensionDescription{Name: "@putnami/go"},
-		JobDef:           &extension.JobDefinition{Name: "install"},
-		SelectedProjects: []*workspace.Project{{ID: "/a"}, {ID: "/b"}},
+		Project:          &workspacemodel.Project{ID: "/", Name: "workspace"},
+		Extension:        &extensionmodel.ExtensionDescription{Name: "@putnami/go"},
+		JobDef:           &extensionmodel.JobDefinition{Name: "install"},
+		SelectedProjects: []*workspacemodel.Project{{ID: "/a"}, {ID: "/b"}},
 	}
 	if got := Identity(job).Scope; got != protocolcli.TaskScopeWorkspace {
 		t.Errorf("scope = %q, want %q", got, protocolcli.TaskScopeWorkspace)

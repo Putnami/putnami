@@ -7,21 +7,22 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
 	"go.putnami.dev/protocol/features/spectest"
 	runtimeproto "go.putnami.dev/protocol/runtime"
 	"go.putnami.dev/sdk/extension/procstat"
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
-func reportingJob(t *testing.T, script fixtureScript) (*workspace.Workspace, *ScheduledJob) {
+func reportingJob(t *testing.T, script fixtureScript) (*workspacemodel.Workspace, *jobmodel.ScheduledJob) {
 	t.Helper()
 	wsRoot := t.TempDir()
-	job := &ScheduledJob{
-		Project:   &workspace.Project{ID: "/site", Name: "site", Path: "."},
-		Extension: &extension.ExtensionDescription{Name: "@putnami/widget", Path: wsRoot},
-		JobDef: &extension.JobDefinition{
+	job := &jobmodel.ScheduledJob{
+		Project:   &workspacemodel.Project{ID: "/site", Name: "site", Path: "."},
+		Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/widget", Path: wsRoot},
+		JobDef: &extensionmodel.JobDefinition{
 			ExtensionName: "@putnami/widget",
 			Name:          "build~compile",
 			Kind:          "command",
@@ -29,7 +30,7 @@ func reportingJob(t *testing.T, script fixtureScript) (*workspace.Workspace, *Sc
 		},
 	}
 	fixtureTask(t, job.JobDef, script)
-	return &workspace.Workspace{Root: wsRoot, Name: "test-ws"}, job
+	return &workspacemodel.Workspace{Root: wsRoot, Name: "test-ws"}, job
 }
 
 func TestRunJob_CountsTheJobAndAbsorbsItsProcessReport(t *testing.T) {
@@ -75,7 +76,7 @@ func TestRunJob_CountsTheJobAndAbsorbsItsProcessReport(t *testing.T) {
 
 func TestAdoptSharedResult_DropsTheLeadersWaits(t *testing.T) {
 	spectest.Proves(t, "cli/diagnostics-results", "a-run-reports-its-orchestration-cost", "the-session-and-the-result-carry-the-engine-phases-and-the-task-waits")
-	leader := &JobResult{Status: "success"}
+	leader := &jobmodel.JobResult{Status: "success"}
 	leader.Waits.AddKey(time.Millisecond)
 	if adopted := adoptSharedResult(leader); adopted.Waits.Any() {
 		t.Errorf("the follower adopted the leader's waits %+v", adopted.Waits)
@@ -123,13 +124,13 @@ func TestOrchestrationClock_SumsAPhaseAndSettlesTheLedgers(t *testing.T) {
 
 func TestTaskWaitsLedger_StampsWhatATaskEnteredOnce(t *testing.T) {
 	spectest.Proves(t, "cli/diagnostics-results", "a-run-reports-its-orchestration-cost", "the-session-and-the-result-carry-the-engine-phases-and-the-task-waits")
-	job := &ScheduledJob{Project: &workspace.Project{ID: "/site", Name: "site"}, JobDef: &extension.JobDefinition{Name: "build~compile"}}
+	job := &jobmodel.ScheduledJob{Project: &workspacemodel.Project{ID: "/site", Name: "site"}, JobDef: &extensionmodel.JobDefinition{Name: "build~compile"}}
 	var ledger taskWaitsLedger
 	started := time.Now().Add(-2 * time.Millisecond)
 	ledger.key(job, started)
 	ledger.lockWait(job, started)
 	ledger.lockWait(job, started)
-	result := &JobResult{}
+	result := &jobmodel.JobResult{}
 	ledger.stampWaits(job, result)
 	if !result.Waits.KeyObserved || !result.Waits.LockObserved || result.Waits.RestoreObserved {
 		t.Fatalf("waits = %+v, want key and lock observed, restore not", result.Waits)
@@ -137,7 +138,7 @@ func TestTaskWaitsLedger_StampsWhatATaskEnteredOnce(t *testing.T) {
 	if result.Waits.LockWait < 4*time.Millisecond {
 		t.Errorf("lock wait = %s, want both waits summed", result.Waits.LockWait)
 	}
-	again := &JobResult{}
+	again := &jobmodel.JobResult{}
 	ledger.stampWaits(job, again)
 	if again.Waits.Any() {
 		t.Error("a second result of the same task was stamped again")

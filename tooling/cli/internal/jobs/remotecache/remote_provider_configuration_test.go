@@ -10,10 +10,10 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	cache "go.putnami.dev/protocol/cache"
 	"go.putnami.dev/protocol/features/spectest"
 	"go.putnami.dev/tooling/cli/internal/cacheprovider"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/store"
 )
 
@@ -22,7 +22,7 @@ import (
 func loadFakeProvider(t *testing.T, wsRoot string, env map[string]string) (*RemoteCache, *bytes.Buffer) {
 	t.Helper()
 	remote, notice := LoadRemoteCache(context.Background(), wsRoot,
-		[]*extension.ExtensionDescription{fakeProviderExtension(t, env)}, nil, store.CacheTrustAny, fakeProviderLaunch)
+		[]*extensionmodel.ExtensionDescription{fakeProviderExtension(t, env)}, nil, store.CacheTrustAny, fakeProviderLaunch)
 	if remote == nil || !remote.IsProviderBacked() || notice != "" {
 		t.Fatalf("remote %+v, notice %q; want a provider-backed remote cache and no notice", remote, notice)
 	}
@@ -201,7 +201,7 @@ func TestRunRemoteCache_LoadsOnce(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", "the-cache-provider-owns-its-configuration", "one-provider-per-run")
 	useInProcessFakeProvider(t)
 	opsOut := filepath.Join(t.TempDir(), "ops")
-	exts := []*extension.ExtensionDescription{fakeProviderExtension(t, map[string]string{"FAKE_OPS_OUT": opsOut})}
+	exts := []*extensionmodel.ExtensionDescription{fakeProviderExtension(t, map[string]string{"FAKE_OPS_OUT": opsOut})}
 	wsRoot := t.TempDir()
 
 	run := &RunRemoteCache{}

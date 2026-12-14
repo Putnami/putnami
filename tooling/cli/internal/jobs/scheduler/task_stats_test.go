@@ -7,24 +7,25 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
-func statJob(projectID, jobName string) *ScheduledJob {
-	return &ScheduledJob{
-		Project: &workspace.Project{ID: projectID, Name: projectID, Path: projectID},
-		JobDef: &extension.JobDefinition{
+func statJob(projectID, jobName string) *jobmodel.ScheduledJob {
+	return &jobmodel.ScheduledJob{
+		Project: &workspacemodel.Project{ID: projectID, Name: projectID, Path: projectID},
+		JobDef: &extensionmodel.JobDefinition{
 			Name:        jobName,
 			CommandName: commandFromJobName(jobName),
 		},
 	}
 }
 
-func successResult(wall, cpu time.Duration) *JobResult {
-	return &JobResult{Status: "success", Duration: wall, CPUTime: cpu}
+func successResult(wall, cpu time.Duration) *jobmodel.JobResult {
+	return &jobmodel.JobResult{Status: "success", Duration: wall, CPUTime: cpu}
 }
 
 func TestTaskStats_RecordAndEMA(t *testing.T) {
@@ -60,10 +61,10 @@ func TestTaskStats_IgnoresCacheHitsFailuresAndCancels(t *testing.T) {
 	store := loadTaskStats(t.TempDir())
 	job := statJob("/cli", "lint")
 
-	store.record(job, &JobResult{Status: "success", Duration: time.Second, Reuse: ReuseLocalCache})
-	store.record(job, &JobResult{Status: "failed", Duration: time.Second})
-	store.record(job, &JobResult{Status: "canceled", Duration: time.Second})
-	store.record(job, &JobResult{Status: "success"}) // zero duration
+	store.record(job, &jobmodel.JobResult{Status: "success", Duration: time.Second, Reuse: jobmodel.ReuseLocalCache})
+	store.record(job, &jobmodel.JobResult{Status: "failed", Duration: time.Second})
+	store.record(job, &jobmodel.JobResult{Status: "canceled", Duration: time.Second})
+	store.record(job, &jobmodel.JobResult{Status: "success"}) // zero duration
 
 	if len(store.entries) != 0 {
 		t.Fatalf("entries = %d, want 0", len(store.entries))
@@ -79,7 +80,7 @@ func TestTaskStats_SaveLoadRoundTrip(t *testing.T) {
 	job.CPUBudgetHistoryEligible = true
 	job.CPUBudgetUnweightedCeiling = 8
 	result := successResult(13*time.Second, 90*time.Second)
-	result.Execution = &Execution{Concurrency: 8, MaxRSSBytes: 900 * 1024 * 1024}
+	result.Execution = &jobmodel.Execution{Concurrency: 8, MaxRSSBytes: 900 * 1024 * 1024}
 	store.record(job, result)
 	store.save()
 
@@ -103,10 +104,10 @@ func TestTaskStats_RecordsRSSWithObservationConcurrency(t *testing.T) {
 	store := loadTaskStats(t.TempDir())
 	job := statJob("/cli", "test")
 	first := successResult(10*time.Second, 15*time.Second)
-	first.Execution = &Execution{Concurrency: 8, MaxRSSBytes: 700 * 1024 * 1024}
+	first.Execution = &jobmodel.Execution{Concurrency: 8, MaxRSSBytes: 700 * 1024 * 1024}
 	store.record(job, first)
 	second := successResult(8*time.Second, 16*time.Second)
-	second.Execution = &Execution{Concurrency: 4, MaxRSSBytes: 500 * 1024 * 1024}
+	second.Execution = &jobmodel.Execution{Concurrency: 4, MaxRSSBytes: 500 * 1024 * 1024}
 	store.record(job, second)
 
 	stat := store.entries[taskStatKey(job)]
@@ -127,18 +128,18 @@ func TestTaskStats_RecordsPhysicalBatchContext(t *testing.T) {
 	a := statJob("/a", "test")
 	b := statJob("/b", "test")
 	work := []taskWork{{job: a}, {job: b}}
-	aggregate := &JobResult{
+	aggregate := &jobmodel.JobResult{
 		Status:    "success",
 		Duration:  2 * time.Second,
 		CPUTime:   3 * time.Second,
-		Execution: &Execution{Concurrency: 4, MaxRSSBytes: 1000 * 1024 * 1024},
+		Execution: &jobmodel.Execution{Concurrency: 4, MaxRSSBytes: 1000 * 1024 * 1024},
 	}
-	results := map[string]*JobResult{
+	results := map[string]*jobmodel.JobResult{
 		a.Key(): {Status: "success"},
 		b.Key(): {Status: "success"},
 	}
 	attributeSharedExecution(work, results, aggregate)
-	for _, job := range []*ScheduledJob{a, b} {
+	for _, job := range []*jobmodel.ScheduledJob{a, b} {
 		store.record(job, results[job.Key()])
 		observation := store.entries[taskStatKey(job)].Observations["4x2"]
 		if observation == nil || observation.BatchSize != 2 || observation.MaxRSSBytes != 1000*1024*1024 {
@@ -149,7 +150,7 @@ func TestTaskStats_RecordsPhysicalBatchContext(t *testing.T) {
 
 func TestTaskResourceProfileNearestObservationUsesStableConservativeTies(t *testing.T) {
 	t.Parallel()
-	profile := taskResourceProfile{Observations: []taskResourceObservation{
+	profile := jobmodel.TaskResourceProfile{Observations: []jobmodel.TaskResourceObservation{
 		{GrantedConcurrency: 2, BatchSize: 3, MaxRSSBytes: 200},
 		{GrantedConcurrency: 6, BatchSize: 1, MaxRSSBytes: 600},
 	}}
@@ -158,7 +159,7 @@ func TestTaskResourceProfileNearestObservationUsesStableConservativeTies(t *test
 		t.Fatalf("equal-distance observation = %+v, want higher concurrency", observation)
 	}
 
-	profile = taskResourceProfile{Observations: []taskResourceObservation{
+	profile = jobmodel.TaskResourceProfile{Observations: []jobmodel.TaskResourceObservation{
 		{GrantedConcurrency: 4, BatchSize: 1, MaxRSSBytes: 400},
 		{GrantedConcurrency: 4, BatchSize: 3, MaxRSSBytes: 800},
 	}}
@@ -174,7 +175,7 @@ func TestTaskResourceProfileNearestObservationUsesStableConservativeTies(t *test
 func TestPruneTaskObservations_EvictsOldestInstantNotSmallestString(t *testing.T) {
 	t.Parallel()
 	base := time.Date(2026, 8, 12, 10, 0, 0, 0, time.UTC)
-	observations := map[string]*taskResourceObservation{}
+	observations := map[string]*jobmodel.TaskResourceObservation{}
 	for i := range maxTaskResourceObservations + 1 {
 		// 100ms renders as ".1Z"; 150ms as ".15Z", which is later but sorts first.
 		offset := 150 * time.Millisecond
@@ -182,7 +183,7 @@ func TestPruneTaskObservations_EvictsOldestInstantNotSmallestString(t *testing.T
 			offset = 100 * time.Millisecond
 		}
 		key := taskObservationKey(i+1, 1)
-		observations[key] = &taskResourceObservation{
+		observations[key] = &jobmodel.TaskResourceObservation{
 			GrantedConcurrency: i + 1,
 			BatchSize:          1,
 			Samples:            1,
@@ -203,11 +204,11 @@ func TestPruneTaskObservations_EvictsOldestInstantNotSmallestString(t *testing.T
 func TestPruneTaskObservations_EvictsUnstampedObservationsFirst(t *testing.T) {
 	t.Parallel()
 	stamp := time.Date(2026, 8, 12, 10, 0, 0, 0, time.UTC).Format(time.RFC3339Nano)
-	observations := map[string]*taskResourceObservation{
+	observations := map[string]*jobmodel.TaskResourceObservation{
 		taskObservationKey(1, 1): {GrantedConcurrency: 1, BatchSize: 1, Samples: 1},
 	}
 	for i := 1; i <= maxTaskResourceObservations; i++ {
-		observations[taskObservationKey(i+1, 1)] = &taskResourceObservation{
+		observations[taskObservationKey(i+1, 1)] = &jobmodel.TaskResourceObservation{
 			GrantedConcurrency: i + 1,
 			BatchSize:          1,
 			Samples:            1,
@@ -233,13 +234,13 @@ func TestTaskStats_DoesNotRetainColdFallbackAsProvenConcurrency(t *testing.T) {
 	}
 
 	result := successResult(88*time.Second, 65*time.Second)
-	result.Execution = &Execution{Concurrency: 10}
+	result.Execution = &jobmodel.Execution{Concurrency: 10}
 	store.record(job, result)
 	if got := store.entries[taskStatKey(job)].MaxUnweightedConcurrency; got != 0 {
 		t.Fatalf("cold fallback persisted as max concurrency %d", got)
 	}
 
-	applyTaskTuning([]*ScheduledJob{job}, store)
+	applyTaskTuning([]*jobmodel.ScheduledJob{job}, store)
 	job.LearnedCPUWeight = 8
 	scheduler.acquireGroupCPUBudget([]taskWork{{job: job}}, false)
 	if job.CPUBudget != 8 || !job.CPUBudgetHistoryEligible {
@@ -262,7 +263,7 @@ func TestTaskStats_ConfigWeightChangeDoesNotRatchetHistoricalDemand(t *testing.T
 	}
 	scheduler := &Scheduler{cpuAlloc: newCPUAllocator(8, "")}
 
-	applyTaskTuning([]*ScheduledJob{job}, store)
+	applyTaskTuning([]*jobmodel.ScheduledJob{job}, store)
 	scheduler.acquireGroupCPUBudget([]taskWork{{job: job}}, false)
 	if job.CPUBudget != 4 {
 		t.Fatalf("weighted budget = %d, want 4", job.CPUBudget)
@@ -273,7 +274,7 @@ func TestTaskStats_ConfigWeightChangeDoesNotRatchetHistoricalDemand(t *testing.T
 	}
 
 	weight = 1
-	applyTaskTuning([]*ScheduledJob{job}, store)
+	applyTaskTuning([]*jobmodel.ScheduledJob{job}, store)
 	scheduler.acquireGroupCPUBudget([]taskWork{{job: job}}, false)
 	if job.CPUBudget != 1 {
 		t.Fatalf("budget after weight 4 -> 1 = %d, want unweighted demand 1", job.CPUBudget)
@@ -286,7 +287,7 @@ func TestTaskStats_LearnedWeightChangeDoesNotRatchetHistoricalDemand(t *testing.
 	job := statJob("/cli", "lint")
 	// One observation measured four CPUs busy: the learned weight may lift the
 	// ceiling that far.
-	store.entries[taskStatKey(job)] = &taskStat{CPUMs: 4_000, WallMs: 4_000, Samples: 1, Observations: map[string]*taskResourceObservation{
+	store.entries[taskStatKey(job)] = &taskStat{CPUMs: 4_000, WallMs: 4_000, Samples: 1, Observations: map[string]*jobmodel.TaskResourceObservation{
 		taskObservationKey(4, 1): {CPUMs: 4_000, WallMs: 1_000, GrantedConcurrency: 4, BatchSize: 1, Samples: 1},
 	}}
 	for _, key := range []string{"/a|lint", "/b|lint"} {
@@ -294,7 +295,7 @@ func TestTaskStats_LearnedWeightChangeDoesNotRatchetHistoricalDemand(t *testing.
 	}
 	scheduler := &Scheduler{cpuAlloc: newCPUAllocator(8, "")}
 
-	applyTaskTuning([]*ScheduledJob{job}, store)
+	applyTaskTuning([]*jobmodel.ScheduledJob{job}, store)
 	if job.LearnedCPUWeight != 4 {
 		t.Fatalf("initial learned weight = %v, want 4", job.LearnedCPUWeight)
 	}
@@ -306,7 +307,7 @@ func TestTaskStats_LearnedWeightChangeDoesNotRatchetHistoricalDemand(t *testing.
 
 	store.entries["/a|lint"].CPUMs = 4_000
 	store.entries["/b|lint"].CPUMs = 4_000
-	applyTaskTuning([]*ScheduledJob{job}, store)
+	applyTaskTuning([]*jobmodel.ScheduledJob{job}, store)
 	if job.LearnedCPUWeight != 0 {
 		t.Fatalf("adapted learned weight = %v, want neutral", job.LearnedCPUWeight)
 	}
@@ -326,7 +327,7 @@ func TestTaskStats_LoadSanitizesCorruptResourceObservations(t *testing.T) {
 	data, err := json.Marshal(taskStatsFile{Version: taskStatsVersion, Tasks: map[string]*taskStat{
 		"/cli|test": {
 			WallMs: 1000, CPUMs: 1500, Samples: 1,
-			Observations: map[string]*taskResourceObservation{
+			Observations: map[string]*jobmodel.TaskResourceObservation{
 				"bad": {WallMs: 1000, CPUMs: 1000, MaxRSSBytes: -1, GrantedConcurrency: 8, Samples: 1, Confidence: 1},
 				"4":   {WallMs: 1000, CPUMs: 1500, MaxRSSBytes: 500, GrantedConcurrency: 4, Samples: 1, Confidence: 99, Saturation: 4},
 			},
@@ -420,7 +421,7 @@ func TestApplyTaskTuning_LearnedBoostAgainstPeers(t *testing.T) {
 	expensive.CPUBudgetUnweightedCeiling = 6
 	store.record(expensive, successResult(80*time.Second, 80*time.Second))
 
-	planned := []*ScheduledJob{expensive, statJob("/a", "lint")}
+	planned := []*jobmodel.ScheduledJob{expensive, statJob("/a", "lint")}
 	applyTaskTuning(planned, store)
 
 	// Median cpu across {2000 ×4, 80000} = 2000 → raw boost 40, capped at 8,
@@ -452,12 +453,12 @@ func TestApplyTaskTuning_LearnedWeightLiftsOnlyToMeasuredUse(t *testing.T) {
 		store.record(statJob(id, "test"), successResult(time.Second, time.Second))
 	}
 	busy := statJob("/busy", "test")
-	store.entries[taskStatKey(busy)] = &taskStat{CPUMs: 8_000, WallMs: 8_000, Samples: 1, Observations: map[string]*taskResourceObservation{
+	store.entries[taskStatKey(busy)] = &taskStat{CPUMs: 8_000, WallMs: 8_000, Samples: 1, Observations: map[string]*jobmodel.TaskResourceObservation{
 		taskObservationKey(4, 1): {CPUMs: 3_000, WallMs: 1_000, GrantedConcurrency: 4, BatchSize: 1, Samples: 1},
 	}}
 	idle := statJob("/idle", "test")
 	store.entries[taskStatKey(idle)] = &taskStat{CPUMs: 8_000, WallMs: 11_000, Samples: 1}
-	applyTaskTuning([]*ScheduledJob{busy, idle}, store)
+	applyTaskTuning([]*jobmodel.ScheduledJob{busy, idle}, store)
 	if busy.LearnedCPUWeight != 3 {
 		t.Fatalf("busy learned weight = %v, want 3: its observation used 3 CPUs", busy.LearnedCPUWeight)
 	}
@@ -473,7 +474,7 @@ func TestApplyTaskTuning_NoBoostWithoutPeersOrHistory(t *testing.T) {
 	store.record(solo, successResult(80*time.Second, 80*time.Second))
 
 	fresh := statJob("/new", "test")
-	planned := []*ScheduledJob{solo, fresh}
+	planned := []*jobmodel.ScheduledJob{solo, fresh}
 	applyTaskTuning(planned, store)
 
 	if solo.LearnedCPUWeight != 0 {
@@ -494,7 +495,7 @@ func TestApplyTaskTuning_CPUWorkExpectationIsIndependentOfBudgetShapedWall(t *te
 	// lower the size signal that the next CPU grant consumes.
 	store.record(job, successResult(120*time.Second, 60*time.Second))
 	store.record(job, successResult(30*time.Second, 60*time.Second))
-	applyTaskTuning([]*ScheduledJob{job}, store)
+	applyTaskTuning([]*jobmodel.ScheduledJob{job}, store)
 
 	if job.ExpectedWallMs != 75000 {
 		t.Fatalf("expected wall = %d, want budget-shaped EMA 75000", job.ExpectedWallMs)
@@ -511,7 +512,7 @@ func TestApplyTaskTuning_NilStoreStillResolvesConfigWeights(t *testing.T) {
 	job.Project.Config = &wsproto.ProjectConfig{
 		Tasks: map[string]wsproto.ProjectTaskTuning{"lint": {CPUWeight: &weight}},
 	}
-	applyTaskTuning([]*ScheduledJob{job}, nil)
+	applyTaskTuning([]*jobmodel.ScheduledJob{job}, nil)
 	if job.CPUWeight != 4 {
 		t.Fatalf("config weight = %v, want 4", job.CPUWeight)
 	}
@@ -533,7 +534,7 @@ func TestApplyTaskTuning_ResetsRunScopedFields(t *testing.T) {
 		Tasks: map[string]wsproto.ProjectTaskTuning{"lint": {CPUWeight: &weight}},
 	}
 
-	applyTaskTuning([]*ScheduledJob{job}, nil)
+	applyTaskTuning([]*jobmodel.ScheduledJob{job}, nil)
 
 	if job.CPUBudget != 0 {
 		t.Fatalf("cpu budget = %d, want reset to 0 before execution", job.CPUBudget)
@@ -630,10 +631,10 @@ func TestApplyCriticalPathTuning_ChainOutranksOwnDuration(t *testing.T) {
 	medium := statJob("/other", "test~test")
 	medium.ExpectedWallMs = 5000
 
-	applyCriticalPathTuning([]*ScheduledJob{configMerge, compile, longTest, medium, nil})
+	applyCriticalPathTuning([]*jobmodel.ScheduledJob{configMerge, compile, longTest, medium, nil})
 
 	for _, tc := range []struct {
-		job  *ScheduledJob
+		job  *jobmodel.ScheduledJob
 		want int64
 	}{
 		{longTest, 90000},
@@ -646,7 +647,7 @@ func TestApplyCriticalPathTuning_ChainOutranksOwnDuration(t *testing.T) {
 		}
 	}
 
-	pending := []*ScheduledJob{medium, configMerge}
+	pending := []*jobmodel.ScheduledJob{medium, configMerge}
 	sortPendingLongestFirst(pending)
 	if pending[0] != configMerge {
 		t.Fatalf("dispatch order = %v, want the chain link %s first", keysOf(pending), configMerge.Key())
@@ -666,7 +667,7 @@ func TestApplyCriticalPathTuning_SerializeEdgesAndForeignPredecessors(t *testing
 	orphan.ExpectedWallMs = 200
 	orphan.DependsOn = []string{"/gone:build~describe"}
 
-	applyCriticalPathTuning([]*ScheduledJob{writer, reader, orphan})
+	applyCriticalPathTuning([]*jobmodel.ScheduledJob{writer, reader, orphan})
 
 	if writer.CriticalPathMs != 60100 {
 		t.Fatalf("serialize predecessor CriticalPathMs = %d, want 60100", writer.CriticalPathMs)
@@ -686,7 +687,7 @@ func TestApplyCriticalPathTuning_MalformedCycleStaysBounded(t *testing.T) {
 	a.DependsOn = []string{b.Key()}
 	b.DependsOn = []string{a.Key()}
 
-	applyCriticalPathTuning([]*ScheduledJob{a, b})
+	applyCriticalPathTuning([]*jobmodel.ScheduledJob{a, b})
 
 	if a.CriticalPathMs < 10 || b.CriticalPathMs < 20 {
 		t.Fatalf("cycle scores = %d/%d, want at least own durations 10/20", a.CriticalPathMs, b.CriticalPathMs)
@@ -701,7 +702,7 @@ func TestSortPendingLongestFirst(t *testing.T) {
 	unknownB := statJob("/y", "build")
 	unknownA := statJob("/x", "build")
 
-	pending := []*ScheduledJob{unknownB, short, unknownA, long}
+	pending := []*jobmodel.ScheduledJob{unknownB, short, unknownA, long}
 	sortPendingLongestFirst(pending)
 
 	wantOrder := []string{long.Key(), short.Key(), unknownA.Key(), unknownB.Key()}
@@ -712,7 +713,7 @@ func TestSortPendingLongestFirst(t *testing.T) {
 	}
 }
 
-func keysOf(jobs []*ScheduledJob) []string {
+func keysOf(jobs []*jobmodel.ScheduledJob) []string {
 	keys := make([]string, 0, len(jobs))
 	for _, j := range jobs {
 		keys = append(keys, j.Key())
@@ -721,10 +722,10 @@ func keysOf(jobs []*ScheduledJob) []string {
 }
 
 // dryRunnableJob is a statJob whose command declares the dry-run flag.
-func dryRunnableJob(projectID, jobName string) *ScheduledJob {
+func dryRunnableJob(projectID, jobName string) *jobmodel.ScheduledJob {
 	job := statJob(projectID, jobName)
-	job.Extension = &extension.ExtensionDescription{Name: "@putnami/go"}
-	job.JobDef.Flags = map[string]extension.FlagDefinition{dryRunParam: {Type: "boolean"}}
+	job.Extension = &extensionmodel.ExtensionDescription{Name: "@putnami/go"}
+	job.JobDef.Flags = map[string]extensionmodel.FlagDefinition{dryRunParam: {Type: "boolean"}}
 	return job
 }
 
@@ -734,11 +735,11 @@ func TestTaskStats_ADryRunKeepsItsOwnHistory(t *testing.T) {
 	t.Parallel()
 	spectest.Proves(t, "cli/publish-dry-run-probe", "own-task-history", "a-dry-run-never-sizes-the-real-execution")
 	root := t.TempDir()
-	archives := func() *ScheduledJob { return dryRunnableJob("/go/extension", "package~archives") }
-	compile := func() *ScheduledJob { return statJob("/go/extension", "build~compile") }
-	prepare := func(commandParams map[string]any, jobs ...*ScheduledJob) *Scheduler {
+	archives := func() *jobmodel.ScheduledJob { return dryRunnableJob("/go/extension", "package~archives") }
+	compile := func() *jobmodel.ScheduledJob { return statJob("/go/extension", "build~compile") }
+	prepare := func(commandParams map[string]any, jobs ...*jobmodel.ScheduledJob) *Scheduler {
 		s := &Scheduler{
-			ws:            &workspace.Workspace{Root: root},
+			ws:            &workspacemodel.Workspace{Root: root},
 			planned:       jobs,
 			renderer:      &mockRenderer{},
 			commandParams: commandParams,
@@ -798,12 +799,12 @@ func TestTaskStats_ADryRunIsWeighedAgainstDryRuns(t *testing.T) {
 		store.entries[key] = &taskStat{CPUMs: cpu, WallMs: cpu, Samples: 1}
 	}
 	s := &Scheduler{
-		planned:       []*ScheduledJob{job},
+		planned:       []*jobmodel.ScheduledJob{job},
 		commandParams: map[string]any{dryRunParam: true},
 		taskStats:     store,
 	}
 	s.markDryRuns()
-	applyTaskTuning([]*ScheduledJob{job}, store)
+	applyTaskTuning([]*jobmodel.ScheduledJob{job}, store)
 	if job.ExpectedCPUWorkMs != 1_000 || job.LearnedCPUWeight != 0 {
 		t.Fatalf("dry run = %.0f ms at learned weight %v, want 1000 ms and no boost",
 			job.ExpectedCPUWorkMs, job.LearnedCPUWeight)
@@ -838,10 +839,10 @@ func TestApplyTaskTuning_LearnedWeightAddsNoCPUByRounding(t *testing.T) {
 		store.record(statJob(id, "test"), successResult(time.Second, time.Second))
 	}
 	busy := statJob("/busy", "test")
-	store.entries[taskStatKey(busy)] = &taskStat{CPUMs: 70_000, WallMs: 10_000, Samples: 1, MaxUnweightedConcurrency: 7, Observations: map[string]*taskResourceObservation{
+	store.entries[taskStatKey(busy)] = &taskStat{CPUMs: 70_000, WallMs: 10_000, Samples: 1, MaxUnweightedConcurrency: 7, Observations: map[string]*jobmodel.TaskResourceObservation{
 		taskObservationKey(32, 1): {CPUMs: 29_000, WallMs: 1_000, GrantedConcurrency: 32, BatchSize: 1, Samples: 1},
 	}}
-	applyTaskTuning([]*ScheduledJob{busy}, store)
+	applyTaskTuning([]*jobmodel.ScheduledJob{busy}, store)
 	got := newCPUAllocator(32, "").recommend(busy.EffectiveCPUWeight(), busy.ExpectedCPUWorkMs, float64(busy.ExpectedWallMs), busy.HistoricalCPUCeiling, 0)
 	if got.budget != 29 {
 		t.Fatalf("budget = %d with learned weight %v, want the measured 29 CPUs", got.budget, busy.LearnedCPUWeight)

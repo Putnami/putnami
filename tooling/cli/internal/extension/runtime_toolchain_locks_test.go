@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	extensionproto "go.putnami.dev/protocol/extension"
 )
 
@@ -12,8 +13,8 @@ func TestRuntimeToolchainLocksCountsEveryReferenceTheRuntimeResolves(t *testing.
 	declaration := func(lock string, optional bool) extensionproto.RuntimeToolchain {
 		return extensionproto.RuntimeToolchain{Lock: lock, Optional: optional}
 	}
-	description := func(localSource bool) *ExtensionDescription {
-		return &ExtensionDescription{
+	description := func(localSource bool) *extensionmodel.ExtensionDescription {
+		return &extensionmodel.ExtensionDescription{
 			Name:        "example",
 			LocalSource: localSource,
 			Runtime: &extensionproto.RuntimeDefinition{
@@ -28,10 +29,10 @@ func TestRuntimeToolchainLocksCountsEveryReferenceTheRuntimeResolves(t *testing.
 				RunToolchains: []string{"runner"},
 				Prepare:       &extensionproto.RuntimePrepare{Command: "{extensionRoot}/bin/prepare", Toolchains: []string{"compiler"}},
 			},
-			Tasks: map[string]TaskDefinition{
+			Tasks: map[string]extensionmodel.TaskDefinition{
 				"format": {Kind: "command", Command: "fmt", Toolchains: []string{"formatter", "undeclared"}},
 			},
-			Jobs: map[string]*JobDefinition{
+			Jobs: map[string]*extensionmodel.JobDefinition{
 				"link": {Name: "link", Toolchains: []string{"linker"}},
 				"nil":  nil,
 			},
@@ -51,7 +52,7 @@ func TestRuntimeToolchainLocksCountsEveryReferenceTheRuntimeResolves(t *testing.
 		t.Errorf("two aliases of one lock = %v, want %v", got, want)
 	}
 
-	for name, ext := range map[string]*ExtensionDescription{
+	for name, ext := range map[string]*extensionmodel.ExtensionDescription{
 		"nil extension":      nil,
 		"no runtime":         {Name: "plain"},
 		"runtime, no chains": {Name: "bare", Runtime: &extensionproto.RuntimeDefinition{Executable: "compiled/bare"}},

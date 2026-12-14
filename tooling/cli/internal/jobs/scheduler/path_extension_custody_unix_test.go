@@ -8,13 +8,14 @@ import (
 	"path/filepath"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/fixtureproc"
 	"go.putnami.dev/tooling/cli/internal/jobs/toolchain"
 	"go.putnami.dev/tooling/cli/internal/runcredential"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // A hosted run starts a path extension's code only after custody ended, and
@@ -32,13 +33,13 @@ func TestAHandoffAfterAPathExtensionRuntimeIsRefused(t *testing.T) {
 
 	// pathExtension is the path extension @acme/local of a new workspace,
 	// whose runtime executable is missing.
-	pathExtension := func(t *testing.T) (string, *extension.ExtensionDescription) {
+	pathExtension := func(t *testing.T) (string, *extensionmodel.ExtensionDescription) {
 		t.Helper()
 		wsRoot := t.TempDir()
 		rel := filepath.Join("tools", "local")
-		ext := &extension.ExtensionDescription{
+		ext := &extensionmodel.ExtensionDescription{
 			Name: "@acme/local", Version: "1.0.0", Path: filepath.Join(wsRoot, rel), RelPath: rel, LocalSource: true,
-			Runtime: &extension.RuntimeDefinition{Executable: "missing-runtime"},
+			Runtime: &extensionmodel.RuntimeDefinition{Executable: "missing-runtime"},
 		}
 		if err := os.MkdirAll(ext.Path, 0o755); err != nil {
 			t.Fatal(err)
@@ -66,7 +67,7 @@ func TestAHandoffAfterAPathExtensionRuntimeIsRefused(t *testing.T) {
 					ext.Runtime.Toolchains = map[string]extensionproto.RuntimeToolchain{"compiler": runtimeToolchainFixture("compiler")}
 					ext.Runtime.Prepare = &extensionproto.RuntimePrepare{Toolchains: []string{"compiler"}}
 					writeRuntimeToolchainLock(t, wsRoot, "compiler", "1.2.3", "integrity-a")
-					if err := toolchain.ResolveRuntimeToolchainsForPreparation(t.Context(), wsRoot, []*extension.ExtensionDescription{ext}, []string{"PATH=" + bin}, false); err != nil {
+					if err := toolchain.ResolveRuntimeToolchainsForPreparation(t.Context(), wsRoot, []*extensionmodel.ExtensionDescription{ext}, []string{"PATH=" + bin}, false); err != nil {
 						t.Fatal(err)
 					}
 					if runs := fixtureproc.Runs(t, record); len(runs) != 1 {
@@ -83,7 +84,7 @@ func TestAHandoffAfterAPathExtensionRuntimeIsRefused(t *testing.T) {
 					wsRoot, ext := pathExtension(t)
 					// The runtime is missing, so the preparation fails before any
 					// spawn; the record comes first.
-					if err := SynchronizeExtensionRuntimes(t.Context(), &workspace.Workspace{Root: wsRoot}, []*extension.ExtensionDescription{ext}, nil); err == nil {
+					if err := SynchronizeExtensionRuntimes(t.Context(), &workspacemodel.Workspace{Root: wsRoot}, []*extensionmodel.ExtensionDescription{ext}, nil); err == nil {
 						t.Fatal("preparing a missing runtime succeeded")
 					}
 				}
@@ -156,8 +157,8 @@ func TestAStoreExtensionToolchainProbeAndRuntimeKeepCustody(t *testing.T) {
 	// A command that requires the compiler makes the strict resolution probe
 	// it; the extension's own jobs are restored afterwards.
 	jobs := ext.Jobs
-	ext.Jobs = map[string]*extension.JobDefinition{"probe": {Toolchains: []string{"compiler"}}}
-	err := toolchain.ResolveRuntimeToolchainsForCommandsMode(t.Context(), wsRoot, []*extension.ExtensionDescription{ext}, map[string]bool{"probe": true}, []string{"PATH=" + bin}, toolchain.ResolveStrict)
+	ext.Jobs = map[string]*extensionmodel.JobDefinition{"probe": {Toolchains: []string{"compiler"}}}
+	err := toolchain.ResolveRuntimeToolchainsForCommandsMode(t.Context(), wsRoot, []*extensionmodel.ExtensionDescription{ext}, map[string]bool{"probe": true}, []string{"PATH=" + bin}, toolchain.ResolveStrict)
 	ext.Jobs = jobs
 	if err != nil {
 		t.Fatal(err)
@@ -165,7 +166,7 @@ func TestAStoreExtensionToolchainProbeAndRuntimeKeepCustody(t *testing.T) {
 	if runs := fixtureproc.Runs(t, probeRecord); len(runs) != 1 {
 		t.Fatalf("the toolchain probe ran %d times, want once", len(runs))
 	}
-	if err := SynchronizeExtensionRuntimes(t.Context(), &workspace.Workspace{Root: wsRoot}, []*extension.ExtensionDescription{ext}, nil); err != nil {
+	if err := SynchronizeExtensionRuntimes(t.Context(), &workspacemodel.Workspace{Root: wsRoot}, []*extensionmodel.ExtensionDescription{ext}, nil); err != nil {
 		t.Fatalf("starting the store runtime: %v", err)
 	}
 	if runs := fixtureproc.Runs(t, runtimeRecord); len(runs) == 0 {

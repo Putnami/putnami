@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	"go.putnami.dev/sdk/extension/releaseset"
 	"go.putnami.dev/tooling/cli/internal/jobs/planner"
 )
@@ -18,7 +19,7 @@ import (
 // same-session barrier — is what waits for every gate command and every
 // publication. The barrier itself, a deploy, and any protected job outside a
 // release set keep the AFTER gate.
-func PlanProcessCapabilityGates(ctx context.Context, planned []*ScheduledJob) error {
+func PlanProcessCapabilityGates(ctx context.Context, planned []*jobmodel.ScheduledJob) error {
 	capabilities := processCapabilitiesFromContext(ctx)
 	if capabilities == nil || capabilities.cloudToken == "" || capabilities.after == "" {
 		return nil
@@ -32,15 +33,15 @@ func PlanProcessCapabilityGates(ctx context.Context, planned []*ScheduledJob) er
 	for _, command := range commands {
 		required = append(required, leaves[command]...)
 	}
-	required = dedupeSorted(required)
+	required = jobmodel.DedupeSorted(required)
 	// Validate the candidate before changing the caller's graph. A gate that
 	// depends on a protected write must remain an error, never a bypass.
-	candidate := make([]*ScheduledJob, len(planned))
+	candidate := make([]*jobmodel.ScheduledJob, len(planned))
 	for index, job := range planned {
 		copy := *job
 		copy.DependsOn = append([]string(nil), job.DependsOn...)
-		if HasExternalEffects(job) && !isFinalizerJob(job) && !isReleaseSetMemberPublication(job) {
-			copy.DependsOn = dedupeSorted(append(copy.DependsOn, required...))
+		if jobmodel.HasExternalEffects(job) && !jobmodel.IsFinalizerJob(job) && !isReleaseSetMemberPublication(job) {
+			copy.DependsOn = jobmodel.DedupeSorted(append(copy.DependsOn, required...))
 		}
 		candidate[index] = &copy
 	}
@@ -64,8 +65,8 @@ func PlanProcessCapabilityGates(ctx context.Context, planned []*ScheduledJob) er
 // coordinator's typed plan counts, and only when it names this job's project
 // as a member — otherwise a repository could exempt an arbitrary publish from
 // the gate by spelling the key.
-func isReleaseSetMemberPublication(job *ScheduledJob) bool {
-	if job == nil || job.Project == nil || !PublishesToRegistry(job) {
+func isReleaseSetMemberPublication(job *jobmodel.ScheduledJob) bool {
+	if job == nil || job.Project == nil || !jobmodel.PublishesToRegistry(job) {
 		return false
 	}
 	plan, ok := job.JobDef.BoundParams[releaseset.ContextParamName].(*releaseset.Plan)
@@ -82,7 +83,7 @@ func isReleaseSetMemberPublication(job *ScheduledJob) bool {
 
 // PrepareProcessCapabilityAuthorization keeps graph preparation and independent
 // authorization in the shared jobs layer before the engine starts execution.
-func PrepareProcessCapabilityAuthorization(ctx context.Context, planned []*ScheduledJob, executesJobs bool) (*ProcessCapabilityAuthorization, error) {
+func PrepareProcessCapabilityAuthorization(ctx context.Context, planned []*jobmodel.ScheduledJob, executesJobs bool) (*ProcessCapabilityAuthorization, error) {
 	if err := PlanProcessCapabilityGates(ctx, planned); err != nil {
 		return nil, err
 	}

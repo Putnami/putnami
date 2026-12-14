@@ -7,10 +7,11 @@ import (
 	"sync"
 	"time"
 
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/jobs/toolchain"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // An unchanged run that a machine worker serves is answered from memory. The worker decides whether a request is answerable, from its
@@ -104,7 +105,7 @@ type HeldCounting interface {
 // witnessServed records the witness of the entry job's local hit read, for
 // the record a worker holds of the plan (holdRecord); outside a worker it
 // records nothing.
-func (s *Scheduler) witnessServed(job *ScheduledJob, witness store.EntryWitness) {
+func (s *Scheduler) witnessServed(job *jobmodel.ScheduledJob, witness store.EntryWitness) {
 	if s.servedEntries == nil {
 		return
 	}
@@ -195,7 +196,7 @@ func holdRecord(req RunRequest, result *SchedulerResult) any {
 	for key, ports := range result.artifacts {
 		held.artifacts[key] = maps.Clone(ports)
 	}
-	held.result.Results = make(map[string]*JobResult, len(result.Results))
+	held.result.Results = make(map[string]*jobmodel.JobResult, len(result.Results))
 	held.result.served, held.result.artifacts = nil, nil
 	held.ignored, held.ignoredRead = result.ignored, result.ignoredRead
 	held.result.ignored, held.result.ignoredRead = nil, false
@@ -210,13 +211,13 @@ func holdRecord(req RunRequest, result *SchedulerResult) any {
 		}
 		// A task that executed is answered by executing it: only a local hit,
 		// or a task that never ran, replays as it ran.
-		served := r.Reuse == ReuseLocalCache || (r.Reuse == ReuseNone && r.Status == string(TaskStatusSkipped))
+		served := r.Reuse == jobmodel.ReuseLocalCache || (r.Reuse == jobmodel.ReuseNone && r.Status == string(jobmodel.TaskStatusSkipped))
 		if !served {
 			return nil
 		}
 		// A local hit is answered only while the store holds the entry it
 		// read: with no witness of it, nothing answers it.
-		if r.Reuse == ReuseLocalCache {
+		if r.Reuse == jobmodel.ReuseLocalCache {
 			witness, ok := result.served[key]
 			if !ok || !witness.Sound() {
 				return nil
@@ -251,7 +252,7 @@ func holdable(req RunRequest) bool {
 // matches says whether planned is the plan the record holds: the same jobs,
 // in the same order, with the same dependencies, each reading the change
 // history of the same baseline.
-func (h *heldPlan) matches(planned []*ScheduledJob) bool {
+func (h *heldPlan) matches(planned []*jobmodel.ScheduledJob) bool {
 	if len(planned) != len(h.keys) || len(planned) != len(h.baselines) {
 		return false
 	}
@@ -268,7 +269,7 @@ func (h *heldPlan) matches(planned []*ScheduledJob) bool {
 // environment identity (heldWitness) differs from the one the record held,
 // or "". The plan matches the record, so job i is the job the record holds
 // at i.
-func (h *heldPlan) movedToolchain(ws *workspace.Workspace, planned []*ScheduledJob) string {
+func (h *heldPlan) movedToolchain(ws *workspacemodel.Workspace, planned []*jobmodel.ScheduledJob) string {
 	for i, job := range planned {
 		if i < len(h.toolchains) && heldWitness(ws, job) != h.toolchains[i] {
 			return job.Key()
@@ -280,7 +281,7 @@ func (h *heldPlan) movedToolchain(ws *workspace.Workspace, planned []*ScheduledJ
 // heldWitness is what a held answer compares of job beyond the worktree: its
 // toolchain field and the identity of its environment, the machine files and
 // PATH programs its catalog names included.
-func heldWitness(ws *workspace.Workspace, job *ScheduledJob) string {
+func heldWitness(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob) string {
 	identity, err := cachekey.EnvironmentIdentity(ws, job, cachekey.JobBaseEnv(ws, job))
 	if err != nil {
 		identity = "error: " + err.Error()
@@ -340,7 +341,7 @@ func answerHeld(ctx context.Context, req RunRequest, offered any) (*SchedulerRes
 	s.resetSessionJobEnds()
 	s.renderer.Start(s.planned)
 	s.emitSchedulerSummary(decision)
-	results := make(map[string]*JobResult, len(held.result.Results))
+	results := make(map[string]*jobmodel.JobResult, len(held.result.Results))
 	for _, job := range s.planned {
 		answer := *held.result.Results[job.Key()]
 		result := &answer
@@ -348,7 +349,7 @@ func answerHeld(ctx context.Context, req RunRequest, offered any) (*SchedulerRes
 		s.renderer.JobStart(job)
 		// A task that never ran said nothing; a restored one replays what its
 		// entry captured, as replayCacheEvents does.
-		if result.Reuse != ReuseNone {
+		if result.Reuse != jobmodel.ReuseNone {
 			s.replayResultEvents(job, result)
 		}
 		s.renderer.JobComplete(job, result)
@@ -370,7 +371,7 @@ func answerHeld(ctx context.Context, req RunRequest, offered any) (*SchedulerRes
 	cut := resolveSessionOutcome(ctx)
 	outcome.Aborted, outcome.AbortedBy = cut.Aborted, cut.AbortedBy
 	// Every task is projected once, after the finalizers, as finalizeRun does.
-	tasks := RunTasks(s.planned, results)
+	tasks := jobmodel.RunTasks(s.planned, results)
 	outcome.Tasks = tasks
 	s.renderer.Finish(results, outcome)
 
@@ -380,7 +381,7 @@ func answerHeld(ctx context.Context, req RunRequest, offered any) (*SchedulerRes
 	// makes this run's verdict differ from the held one: it is reduced from
 	// what it holds now, as a run that computed would be, and holds nothing.
 	if cut.Aborted || !maps.Equal(answered, results) {
-		reduced := reduceSchedulerTasks(tasks, outcome, outcome.Duration, held.result.Cache)
+		reduced := jobmodel.ReduceSchedulerTasks(tasks, outcome, outcome.Duration, held.result.Cache)
 		reduced.Executions, reduced.Environment = session.Executions, session.Environment
 		session = *reduced
 		record = nil

@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	diag "go.putnami.dev/protocol/diagnostic"
 	extproto "go.putnami.dev/protocol/extension"
 	wsproto "go.putnami.dev/protocol/workspace"
@@ -58,7 +59,7 @@ func writeFileAt(t *testing.T, path, content string) {
 
 // syncFixture builds a two-project workspace: one npm package and one Go
 // module, both declared members.
-func syncFixture(t *testing.T) *Workspace {
+func syncFixture(t *testing.T) *workspacemodel.Workspace {
 	t.Helper()
 	root := t.TempDir()
 	writeFileAt(t, filepath.Join(root, "putnami.workspace.json"), `{"includes":["web","svc"]}`)
@@ -74,7 +75,7 @@ func syncFixture(t *testing.T) *Workspace {
 	return ws
 }
 
-func syncOnce(t *testing.T, ws *Workspace, bindings []ProviderBinding) *SyncOutcome {
+func syncOnce(t *testing.T, ws *workspacemodel.Workspace, bindings []ProviderBinding) *SyncOutcome {
 	t.Helper()
 	outcome, err := Synchronize(SyncRequest{Workspace: ws, Providers: bindings, Reason: wsproto.ProbeReasonLoad})
 	if err != nil {
@@ -476,7 +477,7 @@ func TestSynchronize_TheRootPutnamiJSONResolvesARootNameConflict(t *testing.T) {
 		return ProviderBinding{Scope: scopeFor(t, name, []string{"package.json", "go.mod"}, []string{"package.json", "go.mod"}), Provider: provider}
 	}
 	providers := []ProviderBinding{rootClaim("@putnami/go", "github.com/acme/monorepo"), rootClaim("@putnami/typescript", "myorg")}
-	load := func() *Workspace {
+	load := func() *workspacemodel.Workspace {
 		InvalidateLoadCache(root)
 		ws, err := Load(root)
 		if err != nil {

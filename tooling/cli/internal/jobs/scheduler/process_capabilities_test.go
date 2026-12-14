@@ -10,13 +10,14 @@ import (
 	"sync"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	distribution "go.putnami.dev/protocol/distribution"
 	extensionproto "go.putnami.dev/protocol/extension"
 	runtimeproto "go.putnami.dev/protocol/runtime"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 func writeCapabilityCommand(t *testing.T, root, name, script string) string {
@@ -55,7 +56,7 @@ const capabilityJobTimeoutMs = -1
 // reader unable to tell a host accident from a security regression. Every
 // assertion in this file that can observe a job result prints this instead, so
 // one run is enough to classify a failure.
-func capabilityResultDetail(result *JobResult) string {
+func capabilityResultDetail(result *jobmodel.JobResult) string {
 	if result == nil {
 		return "<no result>"
 	}
@@ -73,7 +74,7 @@ func capabilityResultDetail(result *JobResult) string {
 // carries, or "" when the result is a capability verdict a test may assert on.
 // A deadline and a cancellation each keep an outcome of their own, so neither
 // can stand in for a capability leak whatever the shared "failed" status says.
-func capabilityExecutionFault(result *JobResult) string {
+func capabilityExecutionFault(result *jobmodel.JobResult) string {
 	switch {
 	case result == nil:
 		return "no result was recorded"
@@ -89,7 +90,7 @@ func capabilityExecutionFault(result *JobResult) string {
 // capabilityJobResult returns the settled result of key, failing the test
 // before any capability assertion reads it when the run produced an execution
 // fault instead of a verdict.
-func capabilityJobResult(t *testing.T, key string, result *JobResult) *JobResult {
+func capabilityJobResult(t *testing.T, key string, result *jobmodel.JobResult) *jobmodel.JobResult {
 	t.Helper()
 	if fault := capabilityExecutionFault(result); fault != "" {
 		t.Fatalf("job %s reported no capability verdict: %s: %s", key, fault, capabilityResultDetail(result))
@@ -99,7 +100,7 @@ func capabilityJobResult(t *testing.T, key string, result *JobResult) *JobResult
 
 // capabilityProbe makes each job run script (fixtureTask). A test calls it once
 // it has set the jobs' environment, and before it authorizes the plan.
-func capabilityProbe(t *testing.T, script fixtureScript, jobs ...*ScheduledJob) {
+func capabilityProbe(t *testing.T, script fixtureScript, jobs ...*jobmodel.ScheduledJob) {
 	t.Helper()
 	for _, job := range jobs {
 		fixtureTask(t, job.JobDef, script)
@@ -119,33 +120,33 @@ var (
 
 func capabilityTestJob(
 	root string,
-	project *workspace.Project,
+	project *workspacemodel.Project,
 	name string,
 	commandName string,
 	command string,
 	sideEffects string,
 	dependsOn ...string,
-) *ScheduledJob {
-	return &ScheduledJob{
+) *jobmodel.ScheduledJob {
+	return &jobmodel.ScheduledJob{
 		Project:   project,
-		Extension: &extension.ExtensionDescription{Name: "@putnami/test", Path: root},
-		JobDef: &extension.JobDefinition{
+		Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/test", Path: root},
+		JobDef: &extensionmodel.JobDefinition{
 			ExtensionName: "@putnami/test",
 			Name:          name,
 			CommandName:   commandName,
 			Kind:          "command",
 			Command:       command,
 			TimeoutMs:     capabilityJobTimeoutMs,
-			Traits:        extension.CommandTraits{SideEffects: sideEffects},
+			Traits:        extensionmodel.CommandTraits{SideEffects: sideEffects},
 		},
 		DependsOn: append([]string(nil), dependsOn...),
 	}
 }
 
-func withDeclaredCapabilityEffect(job *ScheduledJob, effect string) *ScheduledJob {
-	job.Step = &extension.PipelineStep{Task: "effect-task"}
-	job.Extension.Tasks = map[string]extension.TaskDefinition{
-		"effect-task": {Declares: &extension.TaskDeclaration{Effects: []string{effect}}},
+func withDeclaredCapabilityEffect(job *jobmodel.ScheduledJob, effect string) *jobmodel.ScheduledJob {
+	job.Step = &extensionmodel.PipelineStep{Task: "effect-task"}
+	job.Extension.Tasks = map[string]extensionmodel.TaskDefinition{
+		"effect-task": {Declares: &extensionmodel.TaskDeclaration{Effects: []string{effect}}},
 	}
 	return job
 }
@@ -163,7 +164,7 @@ func capturedCapabilityContext(t *testing.T, token, after string) context.Contex
 func TestCapabilityProbesKeepHostLoadOutOfTheSecurityVerdict(t *testing.T) {
 	job := capabilityTestJob(
 		t.TempDir(),
-		&workspace.Project{ID: "/site", Name: "site", Path: "."},
+		&workspacemodel.Project{ID: "/site", Name: "site", Path: "."},
 		"publish~push",
 		"publish",
 		"/unused",
@@ -179,14 +180,14 @@ func TestCapabilityProbesKeepHostLoadOutOfTheSecurityVerdict(t *testing.T) {
 		}
 	}
 
-	leak := &JobResult{Status: "failed", Error: &JobError{
+	leak := &jobmodel.JobResult{Status: "failed", Error: &jobmodel.JobError{
 		Message: "sensitive value detected",
 		Code:    extensionproto.FailureSensitiveLeakDetected,
 	}}
 	if fault := capabilityExecutionFault(leak); fault != "" {
 		t.Fatalf("a detected leak was classified as the execution fault %q", fault)
 	}
-	timedOut := &JobResult{Status: "failed", TimedOut: true, Error: &JobError{Message: "job timed out"}}
+	timedOut := &jobmodel.JobResult{Status: "failed", TimedOut: true, Error: &jobmodel.JobError{Message: "job timed out"}}
 	if fault := capabilityExecutionFault(timedOut); fault == "" {
 		t.Fatal("a timed-out job was accepted as a capability verdict, the exact confusion this guards against")
 	}
@@ -194,7 +195,7 @@ func TestCapabilityProbesKeepHostLoadOutOfTheSecurityVerdict(t *testing.T) {
 		!strings.Contains(detail, "job timed out") {
 		t.Fatalf("timeout detail = %q, want it to name TimedOut and the job error", detail)
 	}
-	for name, result := range map[string]*JobResult{
+	for name, result := range map[string]*jobmodel.JobResult{
 		"canceled": {Status: "canceled"},
 		"absent":   nil,
 	} {
@@ -209,8 +210,8 @@ func TestScheduler_RegistryAndCloudReceiveExactCapabilityOnlyAfterSuccessfulLeav
 	for _, sideEffects := range []string{extensionproto.SideEffectsRegistry, extensionproto.SideEffectsCloud} {
 		t.Run(sideEffects, func(t *testing.T) {
 			root := t.TempDir()
-			project := &workspace.Project{ID: "/site", Name: "site", Path: "."}
-			plan := make([]*ScheduledJob, 0, 6)
+			project := &workspacemodel.Project{ID: "/site", Name: "site", Path: "."}
+			plan := make([]*jobmodel.ScheduledJob, 0, 6)
 			gateKeys := make([]string, 0, 5)
 			for _, commandName := range strings.Split(after, ",") {
 				gate := capabilityTestJob(root, project, commandName+"~check", commandName, "", "")
@@ -239,7 +240,7 @@ func TestScheduler_RegistryAndCloudReceiveExactCapabilityOnlyAfterSuccessfulLeav
 			}
 
 			result := RunPlan(ctx, RunRequest{
-				Workspace: &workspace.Workspace{Root: root, Name: "test-ws"},
+				Workspace: &workspacemodel.Workspace{Root: root, Name: "test-ws"},
 				Plan:      plan,
 				Config: SchedulerConfig{
 					MaxParallel: 1,
@@ -263,7 +264,7 @@ func TestScheduler_RegistryAndCloudReceiveExactCapabilityOnlyAfterSuccessfulLeav
 func TestScheduler_ProcessCapabilityEchoIsRedactedFromEveryPublishingSurface(t *testing.T) {
 	const token = "adversarial-runtime-capability-bearer"
 	root := t.TempDir()
-	project := &workspace.Project{ID: "/site", Name: "site", Path: "."}
+	project := &workspacemodel.Project{ID: "/site", Name: "site", Path: "."}
 	gate := capabilityTestJob(root, project, "lint~check", "lint", "", "")
 	capabilityProbe(t, fixtureScript{{"print", `{"v":2,"type":"result","status":"success"}`}}, gate)
 	effect := capabilityTestJob(root, project, "publish~push", "publish", "", extensionproto.SideEffectsRegistry, gate.Key())
@@ -271,20 +272,20 @@ func TestScheduler_ProcessCapabilityEchoIsRedactedFromEveryPublishingSurface(t *
 		{"print-env", `{"v":2,"type":"$PUTNAMI_CLOUD_TOKEN","time":"$PUTNAMI_CLOUD_TOKEN","level":"$PUTNAMI_CLOUD_TOKEN","message":"message:$PUTNAMI_CLOUD_TOKEN","data":{"nested":["$PUTNAMI_CLOUD_TOKEN"]}}`},
 		{"print-env", `{"v":2,"type":"result","time":"$PUTNAMI_CLOUD_TOKEN","level":"$PUTNAMI_CLOUD_TOKEN","message":"result:$PUTNAMI_CLOUD_TOKEN","status":"$PUTNAMI_CLOUD_TOKEN","data":{"status":"$PUTNAMI_CLOUD_TOKEN","data":{"leak":"$PUTNAMI_CLOUD_TOKEN"},"error":{"message":"error:$PUTNAMI_CLOUD_TOKEN","code":"$PUTNAMI_CLOUD_TOKEN"}}}`},
 	}, effect)
-	plan := []*ScheduledJob{gate, effect}
+	plan := []*jobmodel.ScheduledJob{gate, effect}
 	ctx := capturedCapabilityContext(t, token, "lint")
 	authorization, err := AuthorizeProcessCapabilities(ctx, plan, true)
 	if err != nil {
 		t.Fatalf("AuthorizeProcessCapabilities: %v", err)
 	}
 	renderer := &mockRenderer{}
-	var sessions []SessionRecord
+	var sessions []jobmodel.SessionRecord
 	result := RunPlan(ctx, RunRequest{
-		Workspace: &workspace.Workspace{Root: root, Name: "test-ws"},
+		Workspace: &workspacemodel.Workspace{Root: root, Name: "test-ws"},
 		Plan:      plan,
 		Config:    SchedulerConfig{MaxParallel: 1, NoCache: true, ContinueOnError: true},
 		Renderer:  renderer,
-		SessionEvents: func(record SessionRecord) {
+		SessionEvents: func(record jobmodel.SessionRecord) {
 			sessions = append(sessions, record)
 		},
 		ProcessCapabilityAuthorization: authorization,
@@ -298,7 +299,7 @@ func TestScheduler_ProcessCapabilityEchoIsRedactedFromEveryPublishingSurface(t *
 	}
 
 	renderer.mu.Lock()
-	rendered := append([]RawJobEvent(nil), renderer.jobEvents[effect.Key()]...)
+	rendered := append([]jobmodel.RawJobEvent(nil), renderer.jobEvents[effect.Key()]...)
 	renderer.mu.Unlock()
 	surfaces := []struct {
 		name  string
@@ -323,7 +324,7 @@ func TestScheduler_ProcessCapabilityEchoIsRedactedFromEveryPublishingSurface(t *
 func TestScheduler_ProcessCapabilityInJSONKeysFailsClosedWithoutPublishingTheKey(t *testing.T) {
 	const token = "json-key-runtime-capability-bearer"
 	root := t.TempDir()
-	project := &workspace.Project{ID: "/site", Name: "site", Path: "."}
+	project := &workspacemodel.Project{ID: "/site", Name: "site", Path: "."}
 	gate := capabilityTestJob(root, project, "lint~json-key-gate", "lint", "", "")
 	capabilityProbe(t, fixtureScript{{"print", `{"v":2,"type":"result","status":"success"}`}}, gate)
 	effect := capabilityTestJob(root, project, "publish~json-key", "publish", "", extensionproto.SideEffectsRegistry, gate.Key())
@@ -331,20 +332,20 @@ func TestScheduler_ProcessCapabilityInJSONKeysFailsClosedWithoutPublishingTheKey
 		{"print-env", `{"v":2,"type":"log","data":{"$PUTNAMI_CLOUD_TOKEN":"top-level-live","nested":{"prefix-$PUTNAMI_CLOUD_TOKEN":"nested-live"}}}`},
 		{"print-env", `{"v":2,"type":"result","data":{"status":"success","data":{"$PUTNAMI_CLOUD_TOKEN":"top-level-result","nested":{"prefix-$PUTNAMI_CLOUD_TOKEN":"nested-result"}}}}`},
 	}, effect)
-	plan := []*ScheduledJob{gate, effect}
+	plan := []*jobmodel.ScheduledJob{gate, effect}
 	ctx := capturedCapabilityContext(t, token, "lint")
 	authorization, err := AuthorizeProcessCapabilities(ctx, plan, true)
 	if err != nil {
 		t.Fatalf("AuthorizeProcessCapabilities: %v", err)
 	}
 	renderer := &mockRenderer{}
-	var sessions []SessionRecord
+	var sessions []jobmodel.SessionRecord
 	result := RunPlan(ctx, RunRequest{
-		Workspace: &workspace.Workspace{Root: root, Name: "test-ws"},
+		Workspace: &workspacemodel.Workspace{Root: root, Name: "test-ws"},
 		Plan:      plan,
 		Config:    SchedulerConfig{MaxParallel: 1, NoCache: true},
 		Renderer:  renderer,
-		SessionEvents: func(record SessionRecord) {
+		SessionEvents: func(record jobmodel.SessionRecord) {
 			sessions = append(sessions, record)
 		},
 		ProcessCapabilityAuthorization: authorization,
@@ -355,7 +356,7 @@ func TestScheduler_ProcessCapabilityInJSONKeysFailsClosedWithoutPublishingTheKey
 		t.Fatalf("JSON-key capability leak result: %s, want fail-closed %s", capabilityResultDetail(effectResult), extensionproto.FailureSensitiveLeakDetected)
 	}
 	renderer.mu.Lock()
-	rendered := append([]RawJobEvent(nil), renderer.jobEvents[effect.Key()]...)
+	rendered := append([]jobmodel.RawJobEvent(nil), renderer.jobEvents[effect.Key()]...)
 	renderer.mu.Unlock()
 	for _, surface := range []struct {
 		name  string
@@ -379,19 +380,19 @@ func TestScheduler_ProcessCapabilityInJSONKeysFailsClosedWithoutPublishingTheKey
 func TestProcessCapabilityBatchAggregateResultIsRedactedWithoutLiveSink(t *testing.T) {
 	const token = "batch-aggregate-capability-bearer"
 	root := t.TempDir()
-	project := &workspace.Project{ID: "/site", Name: "site", Path: "."}
+	project := &workspacemodel.Project{ID: "/site", Name: "site", Path: "."}
 	job := capabilityTestJob(root, project, "publish~batch", "publish", "/unused", extensionproto.SideEffectsRegistry)
-	job.JobDef.Batchable = &extension.TaskBatchPolicy{Tool: "test-batcher"}
+	job.JobDef.Batchable = &extensionmodel.TaskBatchPolicy{Tool: "test-batcher"}
 	ctx := capturedCapabilityContext(t, token, "lint")
-	resultEvent, ok := parseRawEvent(fmt.Sprintf(
+	resultEvent, ok := jobmodel.ParseRawEvent(fmt.Sprintf(
 		`{"v":2,"type":"result","time":%q,"level":%q,"message":%q,"data":{"status":%q,"data":{"batchResults":[{"projectId":"/site","status":%q}]},"error":{"message":%q,"code":%q}}}`,
 		token, token, token, token, token, token, token,
 	))
 	if !ok {
 		t.Fatal("parse adversarial batch aggregate result event")
 	}
-	result := extractResult(resultEvent.Data)
-	result.Events = []RawJobEvent{resultEvent}
+	result := jobmodel.ExtractResult(resultEvent.Data)
+	result.Events = []jobmodel.RawJobEvent{resultEvent}
 
 	got := redactProcessCapabilityResult(ctx, job, result)
 	if got.Status != "failed" || got.Error == nil || got.Error.Code != extensionproto.FailureSensitiveLeakDetected {
@@ -448,7 +449,7 @@ func TestScheduler_ProcessCapabilityBatchNeverMixesProtectedAndOrdinaryMembers(t
 			for _, job := range batchJobs {
 				job.DependsOn = []string{gate.Key()}
 			}
-			plan := append([]*ScheduledJob{gate}, batchJobs...)
+			plan := append([]*jobmodel.ScheduledJob{gate}, batchJobs...)
 			ctx := capturedCapabilityContext(t, token, "lint")
 			authorization, err := AuthorizeProcessCapabilities(ctx, plan, true)
 			if err != nil {
@@ -504,7 +505,7 @@ func TestScheduler_ProcessCapabilityBatchNeverMixesProtectedAndOrdinaryMembers(t
 
 func TestRunJob_NoCapturedCapabilityKeepsExistingTokenBehavior(t *testing.T) {
 	root := t.TempDir()
-	project := &workspace.Project{ID: "/site", Name: "site", Path: "."}
+	project := &workspacemodel.Project{ID: "/site", Name: "site", Path: "."}
 	job := capabilityTestJob(root, project, "publish~probe", "publish", "", extensionproto.SideEffectsCloud)
 	job.JobDef.Env = map[string]string{
 		extensionproto.CloudTokenEnv:           "job-owned-value",
@@ -515,7 +516,7 @@ func TestRunJob_NoCapturedCapabilityKeepsExistingTokenBehavior(t *testing.T) {
 		"unset:" + extensionproto.CloudCapabilityAfterEnv}}, job)
 	t.Setenv(extensionproto.CloudTokenEnv, "")
 
-	result, err := RunJob(context.Background(), &workspace.Workspace{Root: root, Name: "test-ws"}, job, nil, nil, nil, nil)
+	result, err := RunJob(context.Background(), &workspacemodel.Workspace{Root: root, Name: "test-ws"}, job, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("RunJob: %v", err)
 	}
@@ -527,7 +528,7 @@ func TestRunJob_NoCapturedCapabilityKeepsExistingTokenBehavior(t *testing.T) {
 func TestRunJob_ProcessTokenAlonePreservesHistoricalMacBehavior(t *testing.T) {
 	const token = "historical-mac-cloud-token"
 	root := t.TempDir()
-	project := &workspace.Project{ID: "/site", Name: "site", Path: "."}
+	project := &workspacemodel.Project{ID: "/site", Name: "site", Path: "."}
 	job := capabilityTestJob(root, project, "publish~probe", "publish", "", extensionproto.SideEffectsCloud)
 	capabilityProbe(t, fixtureScript{{"verdict",
 		"equal:" + extensionproto.CloudTokenEnv + "=" + token,
@@ -544,7 +545,7 @@ func TestRunJob_ProcessTokenAlonePreservesHistoricalMacBehavior(t *testing.T) {
 	if got, present := os.LookupEnv(extensionproto.CloudTokenEnv); !present || got != token {
 		t.Fatalf("ambient token after capture = %q, present %v; want historical value preserved", got, present)
 	}
-	result, err := RunJob(ctx, &workspace.Workspace{Root: root, Name: "test-ws"}, job, nil, nil, nil, nil)
+	result, err := RunJob(ctx, &workspacemodel.Workspace{Root: root, Name: "test-ws"}, job, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("RunJob: %v", err)
 	}
@@ -600,7 +601,7 @@ func TestInternalReleaseSetProviderCapabilityRequiresExactPrivateGrant(t *testin
 	root := t.TempDir()
 	job := capabilityTestJob(
 		root,
-		&workspace.Project{ID: "/workspace", Name: "workspace", Path: "."},
+		&workspacemodel.Project{ID: "/workspace", Name: "workspace", Path: "."},
 		distribution.ProviderCommandName,
 		distribution.ProviderCommandName,
 		"/unused",
@@ -677,7 +678,7 @@ func TestInternalReleaseSetProviderCapabilityRedactsBearerWithoutManifestSideEff
 	ctx := CaptureProcessCapabilities(context.Background())
 	job := capabilityTestJob(
 		t.TempDir(),
-		&workspace.Project{ID: "/workspace", Name: "workspace", Path: "."},
+		&workspacemodel.Project{ID: "/workspace", Name: "workspace", Path: "."},
 		distribution.ProviderCommandName,
 		distribution.ProviderCommandName,
 		"/unused",
@@ -690,13 +691,13 @@ func TestInternalReleaseSetProviderCapabilityRedactsBearerWithoutManifestSideEff
 		t.Fatalf("grant exact provider job: %v", err)
 	}
 
-	event := RawJobEvent{Type: EventTypeLog, Message: "provider:" + token, Data: extension.ParamMap{"token": token}}
-	var rendered RawJobEvent
-	processCapabilityEventSink(granted, job, func(got RawJobEvent) { rendered = got })(event)
-	result := redactProcessCapabilityResult(granted, job, &JobResult{
+	event := jobmodel.RawJobEvent{Type: jobmodel.EventTypeLog, Message: "provider:" + token, Data: extensionmodel.ParamMap{"token": token}}
+	var rendered jobmodel.RawJobEvent
+	processCapabilityEventSink(granted, job, func(got jobmodel.RawJobEvent) { rendered = got })(event)
+	result := redactProcessCapabilityResult(granted, job, &jobmodel.JobResult{
 		Status: "success",
-		Data:   extension.ParamMap{"token": token},
-		Events: []RawJobEvent{event},
+		Data:   extensionmodel.ParamMap{"token": token},
+		Events: []jobmodel.RawJobEvent{event},
 	})
 	for _, surface := range []struct {
 		name  string
@@ -717,14 +718,14 @@ func TestInternalReleaseSetProviderCapabilityRedactsBearerWithoutManifestSideEff
 
 func TestRunJob_RunnerAfterWithoutBearerRejectsManifestOwnedToken(t *testing.T) {
 	root := t.TempDir()
-	project := &workspace.Project{ID: "/site", Name: "site", Path: "."}
+	project := &workspacemodel.Project{ID: "/site", Name: "site", Path: "."}
 	job := capabilityTestJob(root, project, "custom-cloud-write", "custom-cloud-write", "", extensionproto.SideEffectsCloud)
 	job.JobDef.Env = map[string]string{extensionproto.CloudTokenEnv: "manifest-owned-token-must-not-bypass-gate"}
 	capabilityProbe(t, fixtureScript{{"verdict", "unset:" + extensionproto.CloudTokenEnv}}, job)
 	t.Setenv(extensionproto.CloudTokenEnv, "")
 	t.Setenv(extensionproto.CloudCapabilityAfterEnv, "lint,test,build,validate,validate-workspace")
 
-	result, err := RunJob(context.Background(), &workspace.Workspace{Root: root, Name: "test-ws"}, job, nil, nil, nil, nil)
+	result, err := RunJob(context.Background(), &workspacemodel.Workspace{Root: root, Name: "test-ws"}, job, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("RunJob: %v", err)
 	}
@@ -735,14 +736,14 @@ func TestRunJob_RunnerAfterWithoutBearerRejectsManifestOwnedToken(t *testing.T) 
 
 func TestRunPlan_DirectAdapterCannotArmCapability(t *testing.T) {
 	root := t.TempDir()
-	project := &workspace.Project{ID: "/site", Name: "site", Path: "."}
+	project := &workspacemodel.Project{ID: "/site", Name: "site", Path: "."}
 	job := capabilityTestJob(root, project, "custom-cloud-write", "custom-cloud-write", "", extensionproto.SideEffectsCloud)
 	capabilityProbe(t, unarmedGateProbe, job)
 	ctx := capturedCapabilityContext(t, "direct-adapter-must-not-receive-token", "lint,test,build,validate,validate-workspace")
 
 	result := RunPlan(ctx, RunRequest{
-		Workspace: &workspace.Workspace{Root: root, Name: "test-ws"},
-		Plan:      []*ScheduledJob{job},
+		Workspace: &workspacemodel.Workspace{Root: root, Name: "test-ws"},
+		Plan:      []*jobmodel.ScheduledJob{job},
 		Config:    SchedulerConfig{MaxParallel: 1, NoCache: true},
 		Renderer:  &mockRenderer{},
 		// Deliberately no ProcessCapabilityAuthorization: adapters cannot derive
@@ -755,66 +756,66 @@ func TestRunPlan_DirectAdapterCannotArmCapability(t *testing.T) {
 
 func TestAuthorizeProcessCapabilities_FailsClosedOnIncompleteFunctionalGate(t *testing.T) {
 	root := t.TempDir()
-	project := &workspace.Project{ID: "/site", Name: "site", Path: "."}
+	project := &workspacemodel.Project{ID: "/site", Name: "site", Path: "."}
 	command := writeCapabilityCommand(t, root, "noop.sh", "#!/bin/sh\nexit 0\n")
 
 	tests := []struct {
 		name  string
 		after string
-		plan  func() []*ScheduledJob
+		plan  func() []*jobmodel.ScheduledJob
 		want  string
 	}{
 		{
 			name:  "missing command",
 			after: "lint,test",
-			plan: func() []*ScheduledJob {
+			plan: func() []*jobmodel.ScheduledJob {
 				lint := capabilityTestJob(root, project, "lint~check", "lint", command, "")
 				effect := capabilityTestJob(root, project, "publish~push", "publish", command, extensionproto.SideEffectsRegistry, lint.Key())
-				return []*ScheduledJob{lint, effect}
+				return []*jobmodel.ScheduledJob{lint, effect}
 			},
 			want: `no planner proof for no-op gate command "test"`,
 		},
 		{
 			name:  "missing leaf",
 			after: "lint",
-			plan: func() []*ScheduledJob {
+			plan: func() []*jobmodel.ScheduledJob {
 				one := capabilityTestJob(root, project, "lint~one", "lint", command, "")
 				two := capabilityTestJob(root, project, "lint~two", "lint", command, "")
 				effect := capabilityTestJob(root, project, "publish~push", "publish", command, extensionproto.SideEffectsRegistry, one.Key())
-				return []*ScheduledJob{one, two, effect}
+				return []*jobmodel.ScheduledJob{one, two, effect}
 			},
 			want: "is not functionally after required leaf",
 		},
 		{
 			name:  "serialize edge is not a functional gate",
 			after: "lint",
-			plan: func() []*ScheduledJob {
+			plan: func() []*jobmodel.ScheduledJob {
 				lint := capabilityTestJob(root, project, "lint~check", "lint", command, "")
 				effect := capabilityTestJob(root, project, "publish~push", "publish", command, extensionproto.SideEffectsRegistry)
 				effect.SerializeAfter = []string{lint.Key()}
-				return []*ScheduledJob{lint, effect}
+				return []*jobmodel.ScheduledJob{lint, effect}
 			},
 			want: "is not functionally after required leaf",
 		},
 		{
 			name:  "cycle",
 			after: "lint",
-			plan: func() []*ScheduledJob {
+			plan: func() []*jobmodel.ScheduledJob {
 				one := capabilityTestJob(root, project, "lint~one", "lint", command, "")
 				two := capabilityTestJob(root, project, "lint~two", "lint", command, "", one.Key())
 				one.DependsOn = []string{two.Key()}
 				effect := capabilityTestJob(root, project, "publish~push", "publish", command, extensionproto.SideEffectsCloud, two.Key())
-				return []*ScheduledJob{one, two, effect}
+				return []*jobmodel.ScheduledJob{one, two, effect}
 			},
 			want: "possible dependency cycle",
 		},
 		{
 			name:  "missing dependency",
 			after: "lint",
-			plan: func() []*ScheduledJob {
+			plan: func() []*jobmodel.ScheduledJob {
 				lint := capabilityTestJob(root, project, "lint~check", "lint", command, "", "/missing:lint~check")
 				effect := capabilityTestJob(root, project, "publish~push", "publish", command, extensionproto.SideEffectsCloud, lint.Key())
-				return []*ScheduledJob{lint, effect}
+				return []*jobmodel.ScheduledJob{lint, effect}
 			},
 			want: "unresolved job dependencies",
 		},
@@ -832,7 +833,7 @@ func TestAuthorizeProcessCapabilities_FailsClosedOnIncompleteFunctionalGate(t *t
 
 func TestAuthorizeProcessCapabilities_TaskDeclaredEffectsAreProtectedAndPlanBound(t *testing.T) {
 	root := t.TempDir()
-	project := &workspace.Project{ID: "/site", Name: "site", Path: "."}
+	project := &workspacemodel.Project{ID: "/site", Name: "site", Path: "."}
 	command := writeCapabilityCommand(t, root, "declared-effect.sh", "#!/bin/sh\nexit 0\n")
 	lint := capabilityTestJob(root, project, "lint~check", "lint", command, "")
 	effect := withDeclaredCapabilityEffect(
@@ -840,14 +841,14 @@ func TestAuthorizeProcessCapabilities_TaskDeclaredEffectsAreProtectedAndPlanBoun
 		extensionproto.EffectRegistry,
 	)
 	ctx := capturedCapabilityContext(t, "task-declared-effect-token", "lint")
-	plan := []*ScheduledJob{lint, effect}
+	plan := []*jobmodel.ScheduledJob{lint, effect}
 
 	authorization, err := AuthorizeProcessCapabilities(ctx, plan, true)
 	if err != nil || authorization == nil {
 		t.Fatalf("task-declared registry effect was not authorized through its functional gate: authorization=%v err=%v", authorization, err)
 	}
-	effect.Extension.Tasks["effect-task"] = extension.TaskDefinition{
-		Declares: &extension.TaskDeclaration{Effects: []string{extensionproto.EffectCloud}},
+	effect.Extension.Tasks["effect-task"] = extensionmodel.TaskDefinition{
+		Declares: &extensionmodel.TaskDeclaration{Effects: []string{extensionproto.EffectCloud}},
 	}
 	if runtime := newProcessCapabilityRuntime(authorization, plan); runtime != nil {
 		t.Fatal("authorization survived mutation of the task-declared external effect")
@@ -857,7 +858,7 @@ func TestAuthorizeProcessCapabilities_TaskDeclaredEffectsAreProtectedAndPlanBoun
 		capabilityTestJob(root, project, "custom~ungated", "custom", command, ""),
 		extensionproto.EffectRegistry,
 	)
-	if _, err := AuthorizeProcessCapabilities(ctx, []*ScheduledJob{lint, ungated}, true); err == nil ||
+	if _, err := AuthorizeProcessCapabilities(ctx, []*jobmodel.ScheduledJob{lint, ungated}, true); err == nil ||
 		!strings.Contains(err.Error(), "is not functionally after required leaf") {
 		t.Fatalf("ungated task-declared effect authorization error = %v", err)
 	}
@@ -865,15 +866,15 @@ func TestAuthorizeProcessCapabilities_TaskDeclaredEffectsAreProtectedAndPlanBoun
 
 func TestAuthorizeProcessCapabilities_RequiresPlannerProvenNoopGatesOnEveryProtectedJob(t *testing.T) {
 	root := t.TempDir()
-	project := &workspace.Project{ID: "/site", Name: "site", Path: "."}
+	project := &workspacemodel.Project{ID: "/site", Name: "site", Path: "."}
 	command := writeCapabilityCommand(t, root, "noop-gate.sh", "#!/bin/sh\nexit 0\n")
 	lint := capabilityTestJob(root, project, "lint~check", "lint", command, "")
 
 	t.Run("proven noop is accepted and bound to the exact plan", func(t *testing.T) {
 		effect := capabilityTestJob(root, project, "publish~push", "publish", command, extensionproto.SideEffectsRegistry, lint.Key())
 		effect.SessionPrerequisiteNoopGates = []string{"test"}
-		effect.SelectedProjects = []*workspace.Project{{ID: "/A", Name: "A", Path: "A"}}
-		plan := []*ScheduledJob{lint, effect}
+		effect.SelectedProjects = []*workspacemodel.Project{{ID: "/A", Name: "A", Path: "A"}}
+		plan := []*jobmodel.ScheduledJob{lint, effect}
 		ctx := capturedCapabilityContext(t, "resource-scoped-noop-token", "lint,test")
 
 		authorization, err := AuthorizeProcessCapabilities(ctx, plan, true)
@@ -884,7 +885,7 @@ func TestAuthorizeProcessCapabilities_RequiresPlannerProvenNoopGatesOnEveryProte
 			t.Fatal("planner-proven no-op gate did not produce a runtime authorization")
 		}
 
-		effect.SelectedProjects = append(effect.SelectedProjects, &workspace.Project{ID: "/B", Name: "B", Path: "B"})
+		effect.SelectedProjects = append(effect.SelectedProjects, &workspacemodel.Project{ID: "/B", Name: "B", Path: "B"})
 		if runtime := newProcessCapabilityRuntime(authorization, plan); runtime != nil {
 			t.Fatal("authorization survived widening the planner-proven workspace selection")
 		}
@@ -902,7 +903,7 @@ func TestAuthorizeProcessCapabilities_RequiresPlannerProvenNoopGatesOnEveryProte
 		unproven := capabilityTestJob(root, project, "publish~unproven", "publish", command, extensionproto.SideEffectsCloud, lint.Key())
 		ctx := capturedCapabilityContext(t, "resource-scoped-noop-token", "lint,test")
 
-		if _, err := AuthorizeProcessCapabilities(ctx, []*ScheduledJob{lint, proven, unproven}, true); err == nil ||
+		if _, err := AuthorizeProcessCapabilities(ctx, []*jobmodel.ScheduledJob{lint, proven, unproven}, true); err == nil ||
 			!strings.Contains(err.Error(), unproven.Key()) {
 			t.Fatalf("error = %v, want the unproven protected job to keep gate test fail-closed", err)
 		}
@@ -911,7 +912,7 @@ func TestAuthorizeProcessCapabilities_RequiresPlannerProvenNoopGatesOnEveryProte
 
 func TestAuthorizeProcessCapabilities_PropagatesNoopProofThroughEveryFunctionalBranch(t *testing.T) {
 	root := t.TempDir()
-	project := &workspace.Project{ID: "/site", Name: "site", Path: "."}
+	project := &workspacemodel.Project{ID: "/site", Name: "site", Path: "."}
 	command := writeCapabilityCommand(t, root, "noop-release.sh", "#!/bin/sh\nexit 0\n")
 	lint := capabilityTestJob(root, project, "lint~check", "lint", command, "")
 	publishImage := capabilityTestJob(
@@ -926,7 +927,7 @@ func TestAuthorizeProcessCapabilities_PropagatesNoopProofThroughEveryFunctionalB
 		root, project, "deploy~release", "deploy", command, extensionproto.SideEffectsCloud,
 		publishImage.Key(), publishConfig.Key(),
 	)
-	plan := []*ScheduledJob{lint, publishImage, publishConfig, release}
+	plan := []*jobmodel.ScheduledJob{lint, publishImage, publishConfig, release}
 	ctx := capturedCapabilityContext(t, "resource-scoped-release-token", "lint,validate")
 
 	authorization, err := AuthorizeProcessCapabilities(ctx, plan, true)
@@ -949,7 +950,7 @@ func TestAuthorizeProcessCapabilities_PropagatesNoopProofThroughEveryFunctionalB
 	)
 	serializeOnlyRelease.SerializeAfter = []string{publishImage.Key(), publishConfig.Key()}
 	if _, err := AuthorizeProcessCapabilities(
-		ctx, []*ScheduledJob{lint, publishImage, publishConfig, serializeOnlyRelease}, true,
+		ctx, []*jobmodel.ScheduledJob{lint, publishImage, publishConfig, serializeOnlyRelease}, true,
 	); err == nil || !strings.Contains(err.Error(), serializeOnlyRelease.Key()) {
 		t.Fatalf("error = %v, want serialization-only branches to keep %s fail-closed", err, serializeOnlyRelease.Key())
 	}
@@ -957,7 +958,7 @@ func TestAuthorizeProcessCapabilities_PropagatesNoopProofThroughEveryFunctionalB
 
 func TestAuthorizeProcessCapabilities_IgnoresRedundantDirectAncestorWithoutNoopProof(t *testing.T) {
 	root := t.TempDir()
-	project := &workspace.Project{ID: "/site", Name: "site", Path: "."}
+	project := &workspacemodel.Project{ID: "/site", Name: "site", Path: "."}
 	command := writeCapabilityCommand(t, root, "noop-release-ancestor.sh", "#!/bin/sh\nexit 0\n")
 	packageImage := capabilityTestJob(root, project, "package~image", "package", command, "")
 	publishImage := capabilityTestJob(
@@ -969,7 +970,7 @@ func TestAuthorizeProcessCapabilities_IgnoresRedundantDirectAncestorWithoutNoopP
 		root, project, "deploy~release", "deploy", command, extensionproto.SideEffectsCloud,
 		packageImage.Key(), publishImage.Key(),
 	)
-	plan := []*ScheduledJob{packageImage, publishImage, release}
+	plan := []*jobmodel.ScheduledJob{packageImage, publishImage, release}
 	ctx := capturedCapabilityContext(t, "resource-scoped-release-token", "validate")
 
 	authorization, err := AuthorizeProcessCapabilities(ctx, plan, true)
@@ -983,14 +984,14 @@ func TestAuthorizeProcessCapabilities_IgnoresRedundantDirectAncestorWithoutNoopP
 
 func TestAuthorizeProcessCapabilities_UsesFinalFunctionalLeaves(t *testing.T) {
 	root := t.TempDir()
-	project := &workspace.Project{ID: "/site", Name: "site", Path: "."}
+	project := &workspacemodel.Project{ID: "/site", Name: "site", Path: "."}
 	command := writeCapabilityCommand(t, root, "noop.sh", "#!/bin/sh\nexit 0\n")
 	rootGate := capabilityTestJob(root, project, "lint~prepare", "lint", command, "")
 	leafGate := capabilityTestJob(root, project, "lint~check", "lint", command, "", rootGate.Key())
 	effect := capabilityTestJob(root, project, "publish~push", "publish", command, extensionproto.SideEffectsRegistry, leafGate.Key())
 	ctx := capturedCapabilityContext(t, "resource-scoped-test-token", "lint")
 
-	authorization, err := AuthorizeProcessCapabilities(ctx, []*ScheduledJob{rootGate, leafGate, effect}, true)
+	authorization, err := AuthorizeProcessCapabilities(ctx, []*jobmodel.ScheduledJob{rootGate, leafGate, effect}, true)
 	if err != nil {
 		t.Fatalf("AuthorizeProcessCapabilities: %v", err)
 	}
@@ -1001,11 +1002,11 @@ func TestAuthorizeProcessCapabilities_UsesFinalFunctionalLeaves(t *testing.T) {
 
 func TestAuthorizeProcessCapabilities_IgnoresActiveFinalizerAsGateLeaf(t *testing.T) {
 	root := t.TempDir()
-	project := &workspace.Project{ID: "/site", Name: "site", Path: "."}
+	project := &workspacemodel.Project{ID: "/site", Name: "site", Path: "."}
 	command := writeCapabilityCommand(t, root, "noop.sh", "#!/bin/sh\nexit 0\n")
 	leaf := capabilityTestJob(root, project, "test~run", "test", command, "")
 	finalizer := capabilityTestJob(root, project, "test~teardown", "test", command, "")
-	finalizer.Step = &extension.PipelineStep{
+	finalizer.Step = &extensionmodel.PipelineStep{
 		ID:    "teardown",
 		Task:  "teardown",
 		RunOn: extensionproto.StepRunOnFinally,
@@ -1017,7 +1018,7 @@ func TestAuthorizeProcessCapabilities_IgnoresActiveFinalizerAsGateLeaf(t *testin
 	effect := capabilityTestJob(root, project, "publish~push", "publish", command, extensionproto.SideEffectsRegistry, leaf.Key())
 	ctx := capturedCapabilityContext(t, "resource-scoped-test-token", "test")
 
-	authorization, err := AuthorizeProcessCapabilities(ctx, []*ScheduledJob{leaf, finalizer, effect}, true)
+	authorization, err := AuthorizeProcessCapabilities(ctx, []*jobmodel.ScheduledJob{leaf, finalizer, effect}, true)
 	if err != nil {
 		t.Fatalf("active finalizer must not replace or block the functional gate leaf: %v", err)
 	}
@@ -1028,7 +1029,7 @@ func TestAuthorizeProcessCapabilities_IgnoresActiveFinalizerAsGateLeaf(t *testin
 
 func TestScheduler_FailedGateNeverGrantsCapabilityWithContinueOnError(t *testing.T) {
 	root := t.TempDir()
-	project := &workspace.Project{ID: "/site", Name: "site", Path: "."}
+	project := &workspacemodel.Project{ID: "/site", Name: "site", Path: "."}
 	marker := filepath.Join(root, "effect-ran")
 	gate := capabilityTestJob(root, project, "lint~check", "lint", "", "")
 	capabilityProbe(t, failProbe, gate)
@@ -1036,14 +1037,14 @@ func TestScheduler_FailedGateNeverGrantsCapabilityWithContinueOnError(t *testing
 	effect.JobDef.Env = map[string]string{"PUTNAMI_EFFECT_MARKER": marker}
 	capabilityProbe(t, markerEffect, effect)
 	ctx := capturedCapabilityContext(t, "resource-scoped-test-token", "lint")
-	authorization, err := AuthorizeProcessCapabilities(ctx, []*ScheduledJob{gate, effect}, true)
+	authorization, err := AuthorizeProcessCapabilities(ctx, []*jobmodel.ScheduledJob{gate, effect}, true)
 	if err != nil {
 		t.Fatalf("AuthorizeProcessCapabilities: %v", err)
 	}
 
 	result := RunPlan(ctx, RunRequest{
-		Workspace: &workspace.Workspace{Root: root, Name: "test-ws"},
-		Plan:      []*ScheduledJob{gate, effect},
+		Workspace: &workspacemodel.Workspace{Root: root, Name: "test-ws"},
+		Plan:      []*jobmodel.ScheduledJob{gate, effect},
 		Config: SchedulerConfig{
 			MaxParallel:     1,
 			ContinueOnError: true,
@@ -1063,9 +1064,9 @@ func TestScheduler_FailedGateNeverGrantsCapabilityWithContinueOnError(t *testing
 func TestScheduler_FailedNonGateAncestorNeverGrantsCapabilityWithContinueOnError(t *testing.T) {
 	const after = "lint,test,build,validate,validate-workspace"
 	root := t.TempDir()
-	project := &workspace.Project{ID: "/site", Name: "site", Path: "."}
+	project := &workspacemodel.Project{ID: "/site", Name: "site", Path: "."}
 	marker := filepath.Join(root, "effect-ran")
-	plan := make([]*ScheduledJob, 0, 8)
+	plan := make([]*jobmodel.ScheduledJob, 0, 8)
 	dependencies := make([]string, 0, 6)
 	for _, commandName := range strings.Split(after, ",") {
 		gate := capabilityTestJob(root, project, commandName+"~check", commandName, "", "")
@@ -1090,7 +1091,7 @@ func TestScheduler_FailedNonGateAncestorNeverGrantsCapabilityWithContinueOnError
 		t.Fatalf("AuthorizeProcessCapabilities: %v", err)
 	}
 	result := RunPlan(ctx, RunRequest{
-		Workspace: &workspace.Workspace{Root: root, Name: "test-ws"},
+		Workspace: &workspacemodel.Workspace{Root: root, Name: "test-ws"},
 		Plan:      plan,
 		Config: SchedulerConfig{
 			MaxParallel:     1,
@@ -1121,9 +1122,9 @@ func TestScheduler_FailedNonGateAncestorNeverGrantsCapabilityWithContinueOnError
 func TestScheduler_InJobSkippedNonGateAncestorStillGrantsCapability(t *testing.T) {
 	const after = "lint,test,build,validate"
 	root := t.TempDir()
-	project := &workspace.Project{ID: "/site", Name: "site", Path: "."}
+	project := &workspacemodel.Project{ID: "/site", Name: "site", Path: "."}
 	marker := filepath.Join(root, "effect-ran")
-	plan := make([]*ScheduledJob, 0, 8)
+	plan := make([]*jobmodel.ScheduledJob, 0, 8)
 	dependencies := make([]string, 0, 6)
 	for _, commandName := range strings.Split(after, ",") {
 		gate := capabilityTestJob(root, project, commandName+"~check", commandName, "", "")
@@ -1148,7 +1149,7 @@ func TestScheduler_InJobSkippedNonGateAncestorStillGrantsCapability(t *testing.T
 		t.Fatalf("AuthorizeProcessCapabilities: %v", err)
 	}
 	result := RunPlan(ctx, RunRequest{
-		Workspace: &workspace.Workspace{Root: root, Name: "test-ws"},
+		Workspace: &workspacemodel.Workspace{Root: root, Name: "test-ws"},
 		Plan:      plan,
 		Config: SchedulerConfig{
 			MaxParallel: 1,
@@ -1179,11 +1180,11 @@ func TestScheduler_InJobSkippedNonGateAncestorStillGrantsCapability(t *testing.T
 func TestProcessCapabilityRuntime_SkipWithCauseNeverGrantsCapability(t *testing.T) {
 	const after = "lint,test,build,validate"
 	root := t.TempDir()
-	project := &workspace.Project{ID: "/site", Name: "site", Path: "."}
+	project := &workspacemodel.Project{ID: "/site", Name: "site", Path: "."}
 	command := writeCapabilityCommand(t, root, "pass.sh", `#!/bin/sh
 printf '%s\n' '{"v":2,"type":"result","data":{"status":"success"}}'
 `)
-	plan := make([]*ScheduledJob, 0, 8)
+	plan := make([]*jobmodel.ScheduledJob, 0, 8)
 	dependencies := make([]string, 0, 6)
 	for _, commandName := range strings.Split(after, ",") {
 		gate := capabilityTestJob(root, project, commandName+"~check", commandName, command, "")
@@ -1206,11 +1207,11 @@ printf '%s\n' '{"v":2,"type":"result","data":{"status":"success"}}'
 	if runtime == nil {
 		t.Fatal("expected a runtime authorization for the gated plan")
 	}
-	settled := func(tidy *JobResult) map[string]*JobResult {
-		results := make(map[string]*JobResult, len(plan))
+	settled := func(tidy *jobmodel.JobResult) map[string]*jobmodel.JobResult {
+		results := make(map[string]*jobmodel.JobResult, len(plan))
 		for _, job := range plan {
 			if job.Key() != effect.Key() {
-				results[job.Key()] = &JobResult{Status: "success"}
+				results[job.Key()] = &jobmodel.JobResult{Status: "success"}
 			}
 		}
 		results[tidyJob.Key()] = tidy
@@ -1218,9 +1219,9 @@ printf '%s\n' '{"v":2,"type":"result","data":{"status":"success"}}'
 	}
 	var mu sync.Mutex
 
-	for name, tidy := range map[string]*JobResult{
-		"scheduler skip after a failed dependency": {Status: "skipped", Error: &JobError{Message: "dependency failed"}},
-		"pruned invocation resource":               {Status: "skipped", Error: &JobError{Message: "every consumer of this invocation-scoped resource was served from cache"}},
+	for name, tidy := range map[string]*jobmodel.JobResult{
+		"scheduler skip after a failed dependency": {Status: "skipped", Error: &jobmodel.JobError{Message: "dependency failed"}},
+		"pruned invocation resource":               {Status: "skipped", Error: &jobmodel.JobError{Message: "every consumer of this invocation-scoped resource was served from cache"}},
 		"failed":                                   {Status: "failed"},
 		"absent":                                   nil,
 	} {
@@ -1232,20 +1233,20 @@ printf '%s\n' '{"v":2,"type":"result","data":{"status":"success"}}'
 			t.Fatalf("%s: protected job received its grant behind ancestor result %+v", name, tidy)
 		}
 	}
-	if !runtime.authorizeReady(effect, settled(&JobResult{Status: "skipped"}), &mu, nil) {
+	if !runtime.authorizeReady(effect, settled(&jobmodel.JobResult{Status: "skipped"}), &mu, nil) {
 		t.Fatal("protected job was denied its grant behind an in-job skipped ancestor")
 	}
 	// A task marks a skip its key does not explain host-unsupported, such as a
 	// tidy check whose module proxy refused it: the task completed, so the
 	// skip satisfies the gate, and the code only keeps it out of the cache.
-	hostSkip := &JobResult{Status: "skipped", Error: &JobError{Code: extensionproto.HostUnsupportedFailureCode, Message: "module proxy unreachable"}}
+	hostSkip := &jobmodel.JobResult{Status: "skipped", Error: &jobmodel.JobError{Code: extensionproto.HostUnsupportedFailureCode, Message: "module proxy unreachable"}}
 	if !runtime.authorizeReady(effect, settled(hostSkip), &mu, nil) {
 		t.Fatal("protected job was denied its grant behind a host-unsupported in-job skip")
 	}
 	if !CapabilityAncestorSatisfied(hostSkip) {
 		t.Fatal("CapabilityAncestorSatisfied = false for a host-unsupported in-job skip")
 	}
-	if CapabilityAncestorSatisfied(&JobResult{Status: "failed", Error: &JobError{Code: extensionproto.HostUnsupportedFailureCode}}) {
+	if CapabilityAncestorSatisfied(&jobmodel.JobResult{Status: "failed", Error: &jobmodel.JobError{Code: extensionproto.HostUnsupportedFailureCode}}) {
 		t.Fatal("CapabilityAncestorSatisfied = true for a host-unsupported failure")
 	}
 }
@@ -1262,13 +1263,13 @@ func TestCapturedCloudCapabilityStaysOutOfAmbientPlanContextAndCacheKey(t *testi
 
 	ws := makeExecutorTestWorkspace(t)
 	job := cacheableJob("build~capability-probe", "/proj", "proj", "proj")
-	job.JobDef.TaskCachePolicy = &extension.TaskCachePolicy{Key: &extension.TaskCacheKey{
+	job.JobDef.TaskCachePolicy = &extensionmodel.TaskCachePolicy{Key: &extensionmodel.TaskCacheKey{
 		// Even a repository that explicitly names the transports as env inputs
 		// sees absence during key computation: injection occurs only at exec.
 		Env: []string{extensionproto.CloudTokenEnv, extensionproto.CloudCapabilityAfterEnv},
 	}}
 
-	planBytes, err := json.Marshal([]*ScheduledJob{job})
+	planBytes, err := json.Marshal([]*jobmodel.ScheduledJob{job})
 	if err != nil {
 		t.Fatalf("marshal plan: %v", err)
 	}
