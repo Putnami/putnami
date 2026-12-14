@@ -49,11 +49,12 @@ func TestEnvDoctorPublishAppliesTheProbeRules(t *testing.T) {
 	writeDoctorProject(t, root, "shop/workloads/api", map[string]any{
 		"name": "shop/workloads/api", "extensions": []string{"@putnami/go"},
 		"options": publishOptions("@putnami/cloud:publish-config", "@putnami/cloud:publish-migration"),
-	}, "shop/workloads/api/schema/config.json", "shop/workloads/api/.gen/migration-bundle/bundle.json")
+	}, "shop/workloads/api/schema/config.json", ".putnami/out/shop/workloads/api/~build/migration-bundle/bundle.json")
 	writeDoctorProject(t, root, "shop/workloads/declared", map[string]any{
 		"name": "shop/workloads/declared", "options": publishOptions("@putnami/cloud:publish-migration"),
 	})
-	writeDoctorProject(t, root, "shop/workloads/web", map[string]any{"name": "shop-web"})
+	// A bundle left in .gen is no build output: the workload ships none.
+	writeDoctorProject(t, root, "shop/workloads/web", map[string]any{"name": "shop-web"}, "shop/workloads/web/.gen/migration-bundle/bundle.json")
 	workloads := []runtimecli.EnvDoctorWorkload{
 		{Path: "shop/workloads/api", Name: "shop/workloads/api"},
 		{Path: "shop/workloads/declared", Name: "shop/workloads/declared"},
@@ -82,7 +83,7 @@ func TestEnvDoctorPublishAppliesTheProbeRules(t *testing.T) {
 func TestEnvDoctorPublishNamesEachUndeclaredNamespace(t *testing.T) {
 	root := t.TempDir()
 	writeDoctorProject(t, root, "shop/workloads/api", map[string]any{"name": "shop/workloads/api"},
-		"shop/workloads/api/.gen/config-schema.json", "shop/workloads/api/.gen/migration-bundle/bundle.json")
+		"shop/workloads/api/.gen/config-schema.json", ".putnami/out/shop/workloads/api/~build/migration-bundle/bundle.json")
 	writeDoctorProject(t, root, "shop/workloads/staged", map[string]any{"name": "shop/workloads/staged"},
 		".putnami/out/shop/workloads/staged/~build/migration-bundle/bundle.json")
 	writeDoctorProject(t, root, "shop/workloads/bad", map[string]any{

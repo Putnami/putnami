@@ -761,14 +761,14 @@ func writeReportTestAuth(t *testing.T, home string) {
 
 func writeReportLinkFile(t *testing.T, workspaceRoot string) {
 	t.Helper()
-	if err := os.MkdirAll(filepath.Join(workspaceRoot, ".putnami"), 0o755); err != nil {
-		t.Fatalf("mkdir: %v", err)
-	}
-	writeReportJSONFile(t, filepath.Join(workspaceRoot, clicore.LinkFileRelative), map[string]any{
-		"version":           1,
-		"control_plane_url": reportTestBaseURL,
-		"workspace_id":      "ws-acme",
-		"environment":       "prod",
+	writeReportJSONFile(t, filepath.Join(workspaceRoot, "putnami.workspace.json"), map[string]any{
+		"name": "test-workspace",
+		"options": map[string]any{"@putnami/cloud": map[string]any{"workspace": map[string]any{
+			"version":           1,
+			"control_plane_url": reportTestBaseURL,
+			"workspace_id":      "ws-acme",
+			"environment":       "prod",
+		}}},
 	})
 }
 

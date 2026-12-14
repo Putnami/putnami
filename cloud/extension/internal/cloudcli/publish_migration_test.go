@@ -20,7 +20,7 @@ func TestPublishMigrationDryRunBindsTheSelectedMemberFromACachedBundle(t *testin
 	root := t.TempDir()
 	app := "apps/example-api"
 	project := filepath.Join(root, filepath.FromSlash(app))
-	bundle := filepath.Join(project, ".gen", "migration-bundle")
+	bundle := filepath.Join(root, ".putnami", "out", filepath.FromSlash(app), "~build", "migration-bundle")
 	if err := os.MkdirAll(filepath.Join(bundle, "payload", "sql", "default", "core"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +133,7 @@ func TestPublishMigrationFailsWhenThePlanSelectsAMissingBundle(t *testing.T) {
 	if evalErr != nil {
 		t.Fatal(evalErr)
 	}
-	bundle := filepath.Join(resolvedRoot, filepath.FromSlash(app), ".gen", "migration-bundle", "bundle.json")
+	bundle := filepath.Join(resolvedRoot, ".putnami", "out", filepath.FromSlash(app), "~build", "migration-bundle", "bundle.json")
 	want := "release-set plan selects migration member cloud/apps-api but " + bundle +
 		" does not exist; the build produced no migration bundle for apps/api"
 	if !strings.Contains(err.Error(), want) {
@@ -174,12 +174,12 @@ func TestPublishMigrationSkipsAMissingBundleNoPlanSelects(t *testing.T) {
 }
 
 // TestPublishMigrationProjectReadsTheGenResource pins the one declaration that
-// orders the publication against the generates of its session. The bundle lives
-// in the project's .gen, and every generate of the project writes .gen: the
-// test command's generate can start while this task reads, and an executing
-// generate starts from a .gen emptied of the bundle. Reading the gen resource
-// makes the planner order this task against every .gen writer of the session,
-// so it reads the bundle its build produced.
+// orders the publication against the generates of its session. The publication
+// takes the version the build generated for the project from .gen/version.json
+// when the staged bundle carries none, and every generate of the project writes
+// .gen: the test command's generate can start while this task reads. Reading
+// the gen resource makes the planner order this task against every .gen writer
+// of the session, so it reads the version its build produced.
 func TestPublishMigrationProjectReadsTheGenResource(t *testing.T) {
 	raw, ok := readCloudManifestTasks(t)["cloud-publish-migration-project"]
 	if !ok {

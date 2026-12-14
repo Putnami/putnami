@@ -117,14 +117,10 @@ func (s *agencyStandIn) refuseWith(route string, status int, code string, detail
 func agencyHarness(t *testing.T, standIn *agencyStandIn, signedIn bool) (*harness, string) {
 	t.Helper()
 	root, env := linkedWorkspace(t)
-	link := map[string]any{"workspace_id": workspaceID, "control_plane_url": standIn.server.URL}
-	data, _ := json.Marshal(link)
-	if err := os.WriteFile(clicore.LinkPath(root), data, 0o600); err != nil {
-		t.Fatal(err)
-	}
 	if err := os.WriteFile(filepath.Join(root, "putnami.workspace.json"), []byte(`{"name":"acme"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	writeWorkspaceLink(t, root, map[string]any{"workspace_id": workspaceID, "control_plane_url": standIn.server.URL})
 	bearer := ""
 	if signedIn {
 		bearer = signIn(t, env)
@@ -497,7 +493,7 @@ func TestAgencyRefusalsKeepTheirOutcome(t *testing.T) {
 	}
 
 	root, env := linkedWorkspace(t)
-	if err := os.Remove(clicore.LinkPath(root)); err != nil {
+	if err := os.Remove(filepath.Join(root, "putnami.workspace.json")); err != nil {
 		t.Fatal(err)
 	}
 	unlinked := &harness{provider: &Provider{Env: env}, root: root}

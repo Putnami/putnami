@@ -37,7 +37,7 @@ func writeOutboxTestBundle(t *testing.T) string {
 	t.Helper()
 	root := t.TempDir()
 	appDir := filepath.Join(root, filepath.FromSlash(outboxTestApp))
-	bundleDir := filepath.Join(appDir, ".gen", "migration-bundle")
+	bundleDir := stagedBundleDir(root, outboxTestApp)
 	if err := os.MkdirAll(filepath.Join(bundleDir, "payload"), 0o755); err != nil {
 		t.Fatal(err)
 	}

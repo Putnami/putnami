@@ -42,15 +42,40 @@ func jwt(t *testing.T, workspace, nonce string) string {
 func linkedWorkspace(t *testing.T) (string, map[string]string) {
 	t.Helper()
 	root := t.TempDir()
-	link := map[string]any{"workspace_id": workspaceID, "control_plane_url": "https://control.example.test"}
-	data, _ := json.Marshal(link)
-	if err := os.MkdirAll(filepath.Dir(clicore.LinkPath(root)), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(clicore.LinkPath(root), data, 0o600); err != nil {
-		t.Fatal(err)
-	}
+	writeWorkspaceLink(t, root, map[string]any{"workspace_id": workspaceID, "control_plane_url": "https://control.example.test"})
 	return root, map[string]string{"PUTNAMI_HOME": t.TempDir(), "HOME": t.TempDir()}
+}
+
+// writeWorkspaceLink commits link as the Cloud workspace link of the manifest
+// at root, keeping whatever else the manifest already holds.
+func writeWorkspaceLink(t *testing.T, root string, link map[string]any) {
+	t.Helper()
+	file := filepath.Join(root, "putnami.workspace.json")
+	manifest := map[string]any{"name": "test-workspace"}
+	if data, err := os.ReadFile(file); err == nil {
+		manifest = map[string]any{}
+		if err := json.Unmarshal(data, &manifest); err != nil {
+			t.Fatalf("decode %s: %v", file, err)
+		}
+	}
+	options, _ := manifest["options"].(map[string]any)
+	if options == nil {
+		options = map[string]any{}
+	}
+	cloud, _ := options["@putnami/cloud"].(map[string]any)
+	if cloud == nil {
+		cloud = map[string]any{}
+	}
+	cloud["workspace"] = link
+	options["@putnami/cloud"] = cloud
+	manifest["options"] = options
+	data, err := json.Marshal(manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // signIn stores a session whose workspace access is fresh, and returns the

@@ -109,11 +109,13 @@ func jwt(t *testing.T, workspace, nonce string) string {
 func newRun(t *testing.T, s *standIn) *testRun {
 	t.Helper()
 	root := t.TempDir()
-	link, _ := json.Marshal(map[string]any{"workspace_id": workspaceID, "control_plane_url": s.server.URL})
-	if err := os.MkdirAll(filepath.Dir(clicore.LinkPath(root)), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(clicore.LinkPath(root), link, 0o600); err != nil {
+	manifest, _ := json.Marshal(map[string]any{
+		"name": "test-workspace",
+		"options": map[string]any{"@putnami/cloud": map[string]any{"workspace": map[string]any{
+			"workspace_id": workspaceID, "control_plane_url": s.server.URL,
+		}}},
+	})
+	if err := os.WriteFile(filepath.Join(root, "putnami.workspace.json"), manifest, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	env := map[string]string{"PUTNAMI_HOME": t.TempDir(), "HOME": t.TempDir()}

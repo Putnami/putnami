@@ -23,11 +23,17 @@ func prepareMigration(params map[string]any, args []string, workspaceRoot string
 	return target.Prepare(params, ioctx)
 }
 
+// stagedBundleDir is where the build leaves the migration bundle of the
+// project at app: its declared command output under the workspace root.
+func stagedBundleDir(root, app string) string {
+	return filepath.Join(root, ".putnami", "out", filepath.FromSlash(app), "~build", "migration-bundle")
+}
+
 func TestPrepareMigrationRequiresExplicitNamespaceForExistingBundle(t *testing.T) {
 	root := t.TempDir()
 	app := "apps/example-api"
 	appDir := filepath.Join(root, filepath.FromSlash(app))
-	bundleDir := filepath.Join(appDir, ".gen", "migration-bundle")
+	bundleDir := stagedBundleDir(root, app)
 	if err := os.MkdirAll(filepath.Join(bundleDir, "payload", "sql", "default", "core"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -62,14 +68,13 @@ func TestPrepareMigrationRequiresExplicitNamespaceForExistingBundle(t *testing.T
 // A plain build writes `"version": null` into the bundle manifest — only a
 // selected release fills it in — so the publisher falls back to the version the
 // build generated for the project. That fallback must not follow the bundle:
-// the staged copy the publisher now prefers sits next to a VERSION file holding
-// the WORKSPACE version ("0.0.0"), which would publish every migration under
+// the staged bundle sits next to a VERSION file holding the WORKSPACE version ("0.0.0"), which would publish every migration under
 // one meaningless version.
 func TestPrepareMigrationTakesTheProjectVersionWhenTheStagedManifestHasNone(t *testing.T) {
 	root := t.TempDir()
 	app := "apps/example-api"
 	appDir := filepath.Join(root, filepath.FromSlash(app))
-	staged := filepath.Join(root, ".putnami", "out", filepath.FromSlash(app), "~build", "migration-bundle")
+	staged := stagedBundleDir(root, app)
 	for _, dir := range []string{filepath.Join(staged, "payload", "sql", "default", "core"), filepath.Join(appDir, ".gen")} {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatal(err)
@@ -115,7 +120,7 @@ func TestMigrationTargetResolvesTheCoordinateBeforeTheBundleExists(t *testing.T)
 		t.Fatal(err)
 	}
 	if target.Application != app || target.ProjectPath != "/"+app || !target.BundleMissing() ||
-		target.BundleManifestPath() != filepath.Join(target.AppDir, ".gen", "migration-bundle", "bundle.json") {
+		target.BundleManifestPath() != filepath.Join(stagedBundleDir(root, app), "bundle.json") {
 		t.Fatalf("target=%+v manifest=%s", target, target.BundleManifestPath())
 	}
 	if coordinate, err := target.Coordinate(map[string]any{}); err != nil || coordinate != "" {
@@ -237,20 +242,15 @@ func TestPublishPreparedMigrationSanitizesRefusal(t *testing.T) {
 	}
 }
 
-func TestResolveMigrationTargetPrefersTheStagedBundleOverGen(t *testing.T) {
+func TestResolveMigrationTargetReadsTheStagedBundle(t *testing.T) {
 	root := resolvedTempDir(t)
 	appDir := filepath.Join(root, "apps", "data-api")
-	staged := filepath.Join(root, ".putnami", "out", "apps/data-api", "~build", "migration-bundle")
-	for dir, body := range map[string]string{
-		filepath.Join(appDir, ".gen", "migration-bundle"): `{"protocol":"migration-bundle.v1","appName":"stale"}`,
-		staged: `{"protocol":"migration-bundle.v1","appName":"fresh"}`,
-	} {
-		if err := os.MkdirAll(dir, 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(dir, "bundle.json"), []byte(body), 0o644); err != nil {
-			t.Fatal(err)
-		}
+	staged := stagedBundleDir(root, "apps/data-api")
+	if err := os.MkdirAll(staged, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(staged, "bundle.json"), []byte(`{"protocol":"migration-bundle.v1","appName":"fresh"}`), 0o644); err != nil {
+		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(appDir, "putnami.json"), []byte(`{"name":"apps/data-api"}`), 0o644); err != nil {
 		t.Fatal(err)
@@ -260,12 +260,12 @@ func TestResolveMigrationTargetPrefersTheStagedBundleOverGen(t *testing.T) {
 	if err != nil {
 		t.Fatalf("resolve: %v", err)
 	}
-	if target.BundleDir != staged {
-		t.Fatalf("bundle dir = %q, want the staged copy %q", target.BundleDir, staged)
+	if target.BundleDir != staged || target.BundleMissing() {
+		t.Fatalf("bundle dir = %q (missing %v), want the staged copy %q", target.BundleDir, target.BundleMissing(), staged)
 	}
 }
 
-func TestResolveMigrationTargetFallsBackToGenWhenNothingIsStaged(t *testing.T) {
+func TestResolveMigrationTargetDoesNotFindABundleLeftInGen(t *testing.T) {
 	root := resolvedTempDir(t)
 	appDir := filepath.Join(root, "apps", "data-api")
 	gen := filepath.Join(appDir, ".gen", "migration-bundle")
@@ -283,8 +283,14 @@ func TestResolveMigrationTargetFallsBackToGenWhenNothingIsStaged(t *testing.T) {
 	if err != nil {
 		t.Fatalf("resolve: %v", err)
 	}
-	if target.BundleDir != gen {
-		t.Fatalf("bundle dir = %q, want the .gen copy %q", target.BundleDir, gen)
+	if want := stagedBundleDir(root, "apps/data-api"); target.BundleDir != want {
+		t.Fatalf("bundle dir = %q, want the staged location %q", target.BundleDir, want)
+	}
+	if !target.BundleMissing() {
+		t.Fatalf("a bundle left in %s was found", gen)
+	}
+	if MigrationBundleBuilt(root, "apps/data-api") {
+		t.Fatalf("MigrationBundleBuilt found a bundle left in %s", gen)
 	}
 }
 
@@ -321,12 +327,13 @@ func resolvedTempDir(t *testing.T) string {
 	return resolved
 }
 
-// writeMigrationProject writes a project manifest named name at appDir, with an
-// authored migration namespace, and a generated bundle whose appName is
-// bundleAppName.
-func writeMigrationProject(t *testing.T, appDir, name, bundleAppName string) {
+// writeMigrationProject writes a project manifest named name at dir (relative
+// to root), with an authored migration namespace, and the bundle the build
+// staged for it, whose appName is bundleAppName.
+func writeMigrationProject(t *testing.T, root, dir, name, bundleAppName string) {
 	t.Helper()
-	bundle := filepath.Join(appDir, ".gen", "migration-bundle")
+	appDir := filepath.Join(root, filepath.FromSlash(dir))
+	bundle := resolveBundleDir(root, filepath.FromSlash(dir))
 	if err := os.MkdirAll(filepath.Join(bundle, "payload", "sql", "default", "core"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -376,7 +383,7 @@ func TestMigrationTargetPublishesUnderTheWorkspacePath(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			root := resolvedTempDir(t)
-			writeMigrationProject(t, filepath.Join(root, filepath.FromSlash(test.dir)), test.manifestName, test.manifestName)
+			writeMigrationProject(t, root, test.dir, test.manifestName, test.manifestName)
 			target, err := ResolveMigrationTarget(map[string]any{"app": test.manifestName}, nil, root)
 			if err != nil {
 				t.Fatal(err)
@@ -428,7 +435,7 @@ func TestMigrationApplicationFallsBackToTheNameWhenThePathNamesNoPackage(t *test
 // nested project's bundle that carries its path is refused before any call.
 func TestPrepareMigrationChecksANestedBundleAgainstTheManifestName(t *testing.T) {
 	root := resolvedTempDir(t)
-	writeMigrationProject(t, filepath.Join(root, "sites", "putnami.dev"), "putnami.dev", "sites/putnami.dev")
+	writeMigrationProject(t, root, "sites/putnami.dev", "putnami.dev", "sites/putnami.dev")
 	_, err := prepareMigration(map[string]any{"app": "putnami.dev"}, nil, root, clicore.IO{})
 	if err == nil || !strings.Contains(err.Error(), `appName "sites/putnami.dev", want "putnami.dev"`) {
 		t.Fatalf("err=%v, want the bundle appName checked against the manifest name", err)
@@ -465,7 +472,7 @@ func TestPublishNestedMigrationSendsThePathAndKeepsThePathMember(t *testing.T) {
 			defer server.Close()
 			root := resolvedTempDir(t)
 			writeLinkFile(t, root)
-			writeMigrationProject(t, filepath.Join(root, "sites", "putnami.dev"), "putnami.dev", "putnami.dev")
+			writeMigrationProject(t, root, "sites/putnami.dev", "putnami.dev", "putnami.dev")
 			prepared, err := prepareMigration(map[string]any{"app": "putnami.dev"}, nil, root, clicore.IO{})
 			if err != nil {
 				t.Fatal(err)
@@ -492,7 +499,7 @@ func TestPrepareMigrationNamesTheManifestFieldThatDisagrees(t *testing.T) {
 	root := t.TempDir()
 	app := "apps/auth-server"
 	appDir := filepath.Join(root, filepath.FromSlash(app))
-	bundle := filepath.Join(appDir, ".gen", "migration-bundle")
+	bundle := stagedBundleDir(root, app)
 	if err := os.MkdirAll(filepath.Join(bundle, "payload", "sql", "default", "core"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -519,7 +526,7 @@ func TestPrepareMigrationNamesTheManifestFieldThatDisagrees(t *testing.T) {
 	}
 }
 
-func TestMigrationBundleBuiltReadsBothBundleLocations(t *testing.T) {
+func TestMigrationBundleBuiltReadsTheStagedBundleOnly(t *testing.T) {
 	root := t.TempDir()
 	write := func(path string) {
 		t.Helper()
@@ -530,14 +537,14 @@ func TestMigrationBundleBuiltReadsBothBundleLocations(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	write(filepath.Join(root, ".putnami", "out", "apps", "staged-api", "~build", "migration-bundle", "bundle.json"))
+	write(filepath.Join(stagedBundleDir(root, "apps/staged-api"), "bundle.json"))
 	write(filepath.Join(root, "apps", "gen-api", ".gen", "migration-bundle", "bundle.json"))
 	if err := os.MkdirAll(filepath.Join(root, "apps", "dir-api", ".gen", "migration-bundle", "bundle.json"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	for project, want := range map[string]bool{
 		"apps/staged-api": true,
-		"apps/gen-api":    true,
+		"apps/gen-api":    false,
 		"apps/plain-api":  false,
 		"apps/dir-api":    false,
 	} {
