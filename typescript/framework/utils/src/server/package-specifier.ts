@@ -87,6 +87,22 @@ export function packageImportSpecifier(
   targetFile: string,
   lookup: PackageLookup = new PackageLookup(),
 ): string | undefined {
+  const resolved = packageImport(fromFile, targetFile, lookup);
+  return resolved && 'specifier' in resolved ? resolved.specifier : undefined;
+}
+
+/**
+ * What a package import of `targetFile` from `fromFile` resolves to: its
+ * specifier, or, for a file of a linked workspace package whose `exports` map
+ * does not expose it, the package and the file's path in it, so the generator
+ * can say why it keeps a relative import. Undefined when a relative import is
+ * the expected one.
+ */
+export function packageImport(
+  fromFile: string,
+  targetFile: string,
+  lookup: PackageLookup = new PackageLookup(),
+): { specifier: string } | { hiddenBy: string; file: string } | undefined {
   const target = withSourceExtension(targetFile);
   if (!target) return undefined;
   const owner = lookup.owner(dirname(target));
@@ -102,7 +118,7 @@ export function packageImportSpecifier(
   const subpath = owner.hasExports
     ? exportedSubpath(owner.exports, file)
     : `/${file.slice(2, file.length - extname(file).length)}`;
-  return subpath === undefined ? undefined : `${owner.name}${subpath}`;
+  return subpath === undefined ? { hiddenBy: owner.name, file } : { specifier: `${owner.name}${subpath}` };
 }
 
 /** The target with the source extension it has on disk, or undefined when none exists. */

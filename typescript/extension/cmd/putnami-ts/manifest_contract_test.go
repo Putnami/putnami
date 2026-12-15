@@ -657,9 +657,10 @@ func TestGenerateKeysHookImplementationAndPropagatesIt(t *testing.T) {
 // copies a scan root into .gen/public/, and a library may hold that root, so
 // the key reads public/ in every project of the dependency closure, the
 // generated project included, not in the generated project alone. A
-// library's other files reach the key through no input: a dependency's key
-// carries its code, not its folders, so a scan root elsewhere is refused by
-// the plugin instead (typescript/http-services#static-scan-root).
+// library's other folders reach the key through no input, its sources and
+// package.json aside (TestGenerateKeysTheSourcesAndManifestsOfTheClosure), so
+// a static scan root elsewhere is refused by the plugin instead
+// (typescript/http-services#static-scan-root).
 func TestGenerateKeysPublicAcrossTheDependencyClosure(t *testing.T) {
 	spectest.Proves(t, "typescript/typescript-project-toolchain", "task-keys", "the-generate-key-reads-public-across-the-dependency-closure")
 	m := loadExtensionManifest(t)
@@ -677,6 +678,37 @@ func TestGenerateKeysPublicAcrossTheDependencyClosure(t *testing.T) {
 	}
 	if got := proto.RequiredCLIContract(m); got > m.CLIContract {
 		t.Errorf("the manifest is stamped %d and requires %d", m.CLIContract, got)
+	}
+}
+
+// TestGenerateKeysTheSourcesAndManifestsOfTheClosure pins where the generate
+// key reads the TypeScript sources and the package.json it generates loaders
+// from. An api(), events() or pages scan root may live in a workspace library:
+// the loader imports the library's files through its package name, which its
+// package.json and exports map resolve. `putnami serve` and `putnami run` plan
+// no generate job for a library, so no key of the library reaches the
+// application's: the generate key reads the sources and the package.json of
+// every project of the dependency closure, the generated project included.
+// The e2e TestALibraryScanRootEditRunsTheAppGenerateAgain of the CLI runs it.
+func TestGenerateKeysTheSourcesAndManifestsOfTheClosure(t *testing.T) {
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "task-keys", "the-generate-key-reads-the-sources-and-manifests-of-the-closure")
+	m := loadExtensionManifest(t)
+	generate, ok := m.Tasks["build-generate"]
+	if !ok {
+		t.Fatal("manifest task \"build-generate\" is missing")
+	}
+	key := proto.DeriveTaskCacheKey(generate.Inputs)
+	for _, pattern := range []string{"src/**/*.ts", "src/**/*.tsx", "package.json"} {
+		if !slices.Contains(key.ClosureFiles, pattern) {
+			t.Errorf("generate closure key files = %v, want %q so a library's scan root moves the key of every application that mounts it", key.ClosureFiles, pattern)
+		}
+	}
+	// The project ports keep the project's own sources and package.json: a
+	// batch of generate forms only over members that hold a file of them.
+	for _, pattern := range []string{"src/**/*.ts", "package.json"} {
+		if !slices.Contains(key.Files, pattern) {
+			t.Errorf("generate key files = %v, want %q so a project with sources still batches its generate", key.Files, pattern)
+		}
 	}
 }
 

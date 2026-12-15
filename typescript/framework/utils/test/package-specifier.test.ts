@@ -1,9 +1,9 @@
-import { afterEach, describe, expect, it } from 'bun:test';
+import { afterEach, describe, expect, it, spyOn } from 'bun:test';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { GeneratorHelper } from '../src';
-import { PackageLookup, packageImportSpecifier } from '../src/server/package-specifier';
+import { PackageLookup, packageImport, packageImportSpecifier } from '../src/server/package-specifier';
 
 const roots: string[] = [];
 
@@ -165,5 +165,39 @@ describe('GeneratorHelper.importSource', () => {
     expect(lazy).toBe("() => import('@acme/shared/src/api/items/get')");
     const text = await Bun.file(generator.write()).text();
     expect(text.match(/from '@acme\/shared\/src\/api\/items\/get';/g)?.length).toBe(2);
+  });
+});
+
+describe('a file an exports map hides', () => {
+  it('names the package and the file, and the generated module warns when it is written', async () => {
+    const { library, loader } = workspace({ name: '@acme/shared', exports: { '.': './src/index.ts' } });
+    const target = join(library, 'src', 'api', 'items', 'get.ts');
+    expect(packageImport(loader, target)).toEqual({ hiddenBy: '@acme/shared', file: './src/api/items/get.ts' });
+
+    const generator = new GeneratorHelper(loader);
+    const toLibrary = relative(dirname(loader), join(library, 'src', 'api'));
+    generator.addImportModule(join(toLibrary, 'items', 'get.ts'));
+    generator.addImportModule(join(toLibrary, 'items', 'get.ts'));
+    const [warning, ...others] = generator.unexportedImportWarnings();
+    expect(others).toEqual([]);
+    expect(warning).toContain(`${loader} imports ./src/api/items/get.ts of @acme/shared by a relative path`);
+    expect(warning).toContain('TS6059');
+
+    const stderr = spyOn(process.stderr, 'write').mockImplementation(() => true);
+    try {
+      generator.write();
+      expect(stderr.mock.calls.map(([chunk]) => String(chunk))).toEqual([`warning: ${warning}\n`]);
+    } finally {
+      stderr.mockRestore();
+    }
+    expect(await Bun.file(loader).text()).toContain(`from '${toLibrary}/items/get';`);
+  });
+
+  it('warns about nothing for a file it imports by package name or that lies in its own package', () => {
+    const { app, library, loader } = workspace();
+    const generator = new GeneratorHelper(loader);
+    generator.addImportModule(relative(dirname(loader), join(library, 'src', 'api', 'items', 'get.ts')));
+    generator.addImportModule(relative(dirname(loader), join(app, 'src', 'api', 'own', 'get.ts')));
+    expect(generator.unexportedImportWarnings()).toEqual([]);
   });
 });

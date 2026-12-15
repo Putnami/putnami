@@ -3,9 +3,18 @@
  * the production entry it writes otherwise, on a real project tree.
  */
 import { afterAll, afterEach, beforeEach, describe, expect, setDefaultTimeout } from 'bun:test';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { specTest } from '@putnami/runtime/spectest';
 import { ReactClientGenerator, resolvesRefreshRuntime } from '../../src/ssr/generator/react-client.generator';
 
@@ -108,6 +117,58 @@ describe('the development entry', () => {
       const { entry } = generate(project, true);
       expect(entry).not.toContain('react-refresh');
       expect(entry).toContain('const __putnamiHot = createHotRuntime(undefined);');
+    },
+  );
+});
+
+describe('the development entry of a pages folder in a workspace library', () => {
+  specTest(
+    "keys the hot updates of a library's pages on the package specifier the entry imports them by",
+    { ...SPEC, check: 'a-library-page-is-hot-updated-by-its-package-specifier' },
+    () => {
+      // The application and a library beside it, linked into the application's
+      // node_modules under its name, as a workspace install does.
+      const project = makeProject(true);
+      const library = realpathSync(mkdtempSync(join(tmpdir(), 'putnami-web-dev-library-')));
+      roots.push(library);
+      const app = join(library, 'src', 'app');
+      mkdirSync(join(app, 'about'), { recursive: true });
+      writeFileSync(join(library, 'package.json'), JSON.stringify({ name: '@acme/shared' }));
+      writeFileSync(join(app, 'layout.tsx'), 'export default function Layout() { return null; }\n');
+      writeFileSync(join(app, 'page.tsx'), 'export default function Home() { return null; }\n');
+      writeFileSync(join(app, 'about', 'page.tsx'), 'export default function About() { return null; }\n');
+      writeFileSync(join(app, 'error.tsx'), 'export default function Failed() { return null; }\n');
+      mkdirSync(join(project, 'node_modules', '@acme'), { recursive: true });
+      symlinkSync(library, join(project, 'node_modules', '@acme', 'shared'), 'junction');
+
+      const genDir = join(project, '.gen', '@external', 'library', 'src', 'app');
+      const entryPath = join(genDir, '.react-client.gen.tsx');
+      const relativeGenDir = relative(genDir, app);
+      const generator = new ReactClientGenerator(entryPath, relativeGenDir, app, true);
+      generator.addLayout('layout.tsx', { relativeGenDir, scannedDir: app });
+      generator.addPage('page.tsx', { relativeGenDir, scannedDir: app });
+      generator.addPage('about/page.tsx', { relativeGenDir, scannedDir: app });
+      generator.addError('error.tsx', { relativeGenDir, scannedDir: app });
+      generator.write();
+      const entry = readFileSync(entryPath, 'utf8');
+
+      for (const specifier of [
+        '@acme/shared/src/app/layout',
+        '@acme/shared/src/app/page',
+        '@acme/shared/src/app/about/page',
+        '@acme/shared/src/app/error',
+      ]) {
+        const literal = JSON.stringify(specifier);
+        // The key a hot update arrives under is the specifier the module was imported by.
+        expect(entry).toContain(`import.meta.hot.accept(${literal}, (m) => __putnamiHot.update(${literal}, m));`);
+      }
+      expect(entry).toContain(
+        `import('@acme/shared/src/app/page').then((m) => { __putnamiHot.register('@acme/shared/src/app/page', m);`,
+      );
+      expect(entry).toContain(`from '@acme/shared/src/app/error';`);
+      expect(entry).toContain(`__putnamiHot.register('@acme/shared/src/app/error', `);
+      // No route module of the library is imported by a relative path.
+      expect(entry).not.toMatch(/from '\.\.\/|import\('\.\.\/|accept\("\.\.\//);
     },
   );
 });

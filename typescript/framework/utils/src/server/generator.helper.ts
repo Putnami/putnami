@@ -1,5 +1,5 @@
 import { fileExists, makeDir, readFileContent, writeFileContent } from './fs.utils';
-import { PackageLookup, packageImportSpecifier } from './package-specifier';
+import { PackageLookup, packageImport } from './package-specifier';
 import { getDirectoryName, joinPosixPath, resolvePath, toPosixPath } from './path.utils';
 
 export class GeneratorHelper {
@@ -8,6 +8,9 @@ export class GeneratorHelper {
   private buffer = [] as string[];
 
   private readonly packages = new PackageLookup();
+
+  /** The files of linked workspace packages imported by a relative path because an exports map hides them. */
+  private readonly hidden = new Map<string, Set<string>>();
 
   constructor(private fileName: string) {}
 
@@ -40,7 +43,30 @@ export class GeneratorHelper {
     const source = joinPosixPath(relativeTo, this.normalizeImport(file));
     if (!source.startsWith('../')) return source;
     const target = resolvePath(getDirectoryName(this.fileName), relativeTo, file);
-    return packageImportSpecifier(this.fileName, target, this.packages) ?? source;
+    const resolved = packageImport(this.fileName, target, this.packages);
+    if (resolved && 'specifier' in resolved) return resolved.specifier;
+    if (resolved) {
+      const files = this.hidden.get(resolved.hiddenBy) ?? new Set<string>();
+      files.add(resolved.file);
+      this.hidden.set(resolved.hiddenBy, files);
+    }
+    return source;
+  }
+
+  /**
+   * One warning per workspace package whose exports map hides a file this
+   * generated module imports: the import stays relative, and a tsconfig that
+   * sets rootDir refuses it at the type-check. Empty when there is none.
+   */
+  unexportedImportWarnings(): string[] {
+    return [...this.hidden].map(([name, files]) => {
+      const list = [...files].sort();
+      return (
+        `${this.fileName} imports ${list.join(', ')} of ${name} by a relative path: the exports map of ${name} ` +
+        'does not expose them, and a tsconfig that sets rootDir refuses such an import (TS6059). ' +
+        `Expose them in its exports, for example "./api/*": "./src/api/*.ts", or drop its exports map.`
+      );
+    });
   }
 
   getModuleName(file: string, suffix = ''): string {
@@ -90,6 +116,7 @@ export class GeneratorHelper {
     if (!fileExists(file) || readFileContent(file, 'utf8') !== data) {
       writeFileContent(file, data);
     }
+    for (const warning of this.unexportedImportWarnings()) process.stderr.write(`warning: ${warning}\n`);
 
     return this.fileName;
   }
