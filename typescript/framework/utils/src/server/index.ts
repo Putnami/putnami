@@ -61,6 +61,7 @@ export {
   normalizePath,
   relativePath,
   resolvePath,
+  scanRootGenDir,
   toPosixPath,
 } from './path.utils';
 // SSR-only stack trace utilities

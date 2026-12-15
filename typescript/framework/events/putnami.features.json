@@ -206,6 +206,15 @@
               "a-publish-outside-a-span-records-nothing"
             ]
           }
+        },
+        {
+          "id": "handler-loader-activation",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["a-handler-folder-outside-the-project-is-served-from-a-loader-under-gen"]
+          }
         }
       ]
     }

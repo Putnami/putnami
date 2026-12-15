@@ -10,6 +10,7 @@
     "typescript/event-messaging#dead-letter-or-drop",
     "typescript/event-messaging#event-trace-context",
     "typescript/event-messaging#graceful-drain",
+    "typescript/event-messaging#handler-loader-activation",
     "typescript/event-messaging#isolated-invocation",
     "typescript/event-messaging#no-silent-loss",
     "typescript/event-messaging#one-record-per-message",

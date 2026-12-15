@@ -230,7 +230,8 @@
             "checks": [
               "a-pages-folder-in-the-generation-configuration-warns",
               "react-takes-no-configuration-file-setting",
-              "the-generate-step-and-the-server-read-one-pages-folder"
+              "the-generate-step-and-the-server-read-one-pages-folder",
+              "a-pages-folder-outside-the-project-is-served-from-a-route-module-under-gen"
             ]
           }
         },

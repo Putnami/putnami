@@ -23,6 +23,7 @@ import {
   readPackageJson,
   readProjectConfigFile,
   relativePath,
+  scanRootGenDir,
 } from '@putnami/utils';
 import {
   emitArtifact,
@@ -125,7 +126,9 @@ async function runGenerate(_options: unknown, context: HookContext): Promise<Hoo
   const outputScanPath = resolvePagesFolder(projectRoot, config.scanPath);
   const outputRelatifScanDir = relativePath(projectRoot, outputScanPath);
 
-  const genScanDirAbsolute = joinPath(projectRoot, '.gen', outputRelatifScanDir);
+  // The folder ReactPlugin loads the route module from: under .gen/ at the
+  // pages folder's path, or under .gen/@external/ for a folder outside the project.
+  const genScanDirAbsolute = scanRootGenDir(projectRoot, outputScanPath);
   const resolvedGenScanDir = genScanDirAbsolute;
 
   const reactApplicationPath = joinPath(genScanDirAbsolute, '.react-application.gen.tsx');

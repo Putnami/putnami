@@ -10,6 +10,7 @@ import {
   normalizePath,
   relativePath,
   resolvePath,
+  scanRootGenDir,
   toPosixPath,
 } from '../src';
 
@@ -189,5 +190,42 @@ describe('path.utils', () => {
     it('returns false for relative paths', () => {
       expect(isAbsolutePath('relative/path')).toBe(false);
     });
+  });
+});
+
+describe('scanRootGenDir', () => {
+  const workspace = nodeResolve('/ws');
+  const projectRoot = joinPath(workspace, 'apps', 'app');
+  const gen = (...path: string[]) => joinPath(projectRoot, '.gen', ...path);
+
+  it('keeps a scan root inside the project at its path, a first folder starting with @ taking one more', () => {
+    expect(scanRootGenDir(projectRoot, joinPath(projectRoot, 'src', 'app'))).toBe(gen('src', 'app'));
+    expect(scanRootGenDir(projectRoot, 'src/events')).toBe(gen('src', 'events'));
+    expect(scanRootGenDir(projectRoot, joinPath(projectRoot, '@external', '2', 'x'))).toBe(gen('@@external', '2', 'x'));
+  });
+
+  it('puts a scan root outside the project under @external, by its count of levels up', () => {
+    expect(scanRootGenDir(projectRoot, joinPath(workspace, 'lib', 'src', 'app'))).toBe(
+      gen('@external', '2', 'lib', 'src', 'app'),
+    );
+    expect(scanRootGenDir(projectRoot, joinPath(workspace, 'apps', '@up', 'x'))).toBe(
+      gen('@external', '1', '@up', 'x'),
+    );
+    expect(scanRootGenDir(projectRoot, workspace)).toBe(gen('@external', '2'));
+  });
+
+  it('gives distinct scan roots distinct folders, all under the project .gen', () => {
+    const roots = [
+      joinPath(projectRoot, 'x'),
+      joinPath(projectRoot, '@external', '2', 'x'),
+      joinPath(projectRoot, '@@external', '2', 'x'),
+      joinPath(workspace, 'x'),
+      joinPath(workspace, 'apps', 'x'),
+      joinPath(workspace, 'apps', '@up', 'x'),
+      joinPath(workspace, 'apps', '2', 'x'),
+    ];
+    const folders = roots.map((root) => scanRootGenDir(projectRoot, root));
+    expect(new Set(folders).size).toBe(roots.length);
+    for (const folder of folders) expect(folder.startsWith(gen() + sep)).toBe(true);
   });
 });

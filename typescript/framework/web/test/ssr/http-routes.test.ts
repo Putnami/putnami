@@ -74,6 +74,18 @@ describe('web HTTP route generation', () => {
     ]);
   });
 
+  it('names no evidence for a page of a pages folder outside the project, and the inventory admits it', () => {
+    const routes = buildWebPageHttpRoutes([
+      { route: '/items', evidencePath: '../../lib/src/app/items/page.tsx', hasAction: true },
+    ]);
+
+    expect(routes.map((route) => route.provenance)).toEqual([
+      { package: '@putnami/web', sourceKind: 'file-route' },
+      { package: '@putnami/web', sourceKind: 'file-route' },
+    ]);
+    expect(committedRoutes(routes).map((route) => route.path)).toEqual(['/items', '/items']);
+  });
+
   it('expands a finite static catch-all into deterministic exact routes', () => {
     const routes = buildWebPageHttpRoutes([
       {

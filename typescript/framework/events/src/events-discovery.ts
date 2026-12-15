@@ -1,6 +1,6 @@
 import { Glob } from 'bun';
 import { useLogger } from '@putnami/runtime';
-import { GeneratorHelper, fileExists, getDirectoryName, joinPath, relativePath } from '@putnami/utils';
+import { GeneratorHelper, fileExists, getDirectoryName, joinPath, relativePath, scanRootGenDir } from '@putnami/utils';
 import { type HandlerDefinition, isHandlerDefinition } from './handler/handler';
 import {
   type Delivery,
@@ -21,11 +21,14 @@ import { clearDesignPublications, clearPublishedTopics, getPublishedTopics } fro
 /** Monotonic per-process nonce that cache-busts infra discovery imports. */
 let infraScanNonce = 0;
 
-/** Resolve the path of the generated handler loader for a scan directory. */
+/**
+ * Resolve the path of the generated handler loader for a scan directory, in the
+ * folder `scanRootGenDir` gives it under the project's `.gen/`: a handler folder
+ * outside the project, such as a workspace library's, goes under
+ * `.gen/@external/`, so the loader resolves `@putnami/events` from the project.
+ */
 export function resolveEventsLoaderPath(scanPath: string, projectRoot: string): string {
-  const relativeScanPath = relativePath(projectRoot, scanPath);
-  const genDirPath = joinPath(projectRoot, '.gen', relativeScanPath);
-  return joinPath(genDirPath, '.events-application.gen.ts');
+  return joinPath(scanRootGenDir(projectRoot, scanPath), '.events-application.gen.ts');
 }
 
 /**

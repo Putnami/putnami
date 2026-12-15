@@ -189,3 +189,49 @@ export const normalizePath = normalizeNode;
  * ```
  */
 export const isAbsolutePath = isAbsoluteNode;
+
+/** Folder under `.gen/` that holds the generated files of scan roots outside the project. */
+const EXTERNAL_SCAN_ROOTS = '@external';
+
+/**
+ * The folder under the project's `.gen/` that holds the files generated for a
+ * scan root, such as a route or handler loader: the generate step writes them
+ * there and the runtime looks them up there, so both derive it here.
+ *
+ * A scan root inside the project keeps its path under `.gen/`, but a first
+ * folder whose name starts with `@` takes one more, so no project folder lands
+ * in `@external`. A root outside the project, such as a workspace library's
+ * `src/app`, goes under `.gen/@external/<n>/`, `n` being the count of `..` of
+ * its project-relative path, followed by the rest of that path; a root on
+ * another drive, which has no relative path, under `.gen/@external/drive/`
+ * followed by its absolute path without the drive's colon. Distinct scan roots
+ * get distinct folders, and none leaves `.gen/`.
+ *
+ * @param projectRoot - The absolute project root
+ * @param scanPath - The scan root, absolute or relative to the project root
+ * @returns The absolute folder under `<projectRoot>/.gen/`
+ *
+ * @example
+ * ```typescript
+ * scanRootGenDir('/ws/apps/app', '/ws/apps/app/src/app');
+ * // '/ws/apps/app/.gen/src/app'
+ *
+ * scanRootGenDir('/ws/apps/app', '/ws/lib/src/app');
+ * // '/ws/apps/app/.gen/@external/2/lib/src/app'
+ * ```
+ */
+export function scanRootGenDir(projectRoot: string, scanPath: string): string {
+  const relative = toPosixPath(relativeNode(projectRoot, resolveNode(projectRoot, scanPath)));
+  const segments = relative.split('/').filter((segment) => segment !== '' && segment !== '.');
+  let key: string[];
+  if (isAbsoluteNode(relative)) {
+    key = [EXTERNAL_SCAN_ROOTS, 'drive', ...segments.map((segment) => segment.replace(/:$/, ''))];
+  } else if (segments[0] === '..') {
+    const ups = segments.findIndex((segment) => segment !== '..');
+    const count = ups === -1 ? segments.length : ups;
+    key = [EXTERNAL_SCAN_ROOTS, String(count), ...segments.slice(count)];
+  } else {
+    key = segments[0]?.startsWith('@') ? [`@${segments[0]}`, ...segments.slice(1)] : segments;
+  }
+  return joinNode(projectRoot, '.gen', ...key);
+}
