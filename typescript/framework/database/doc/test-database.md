@@ -73,6 +73,41 @@ binding; on CI (`require`) it starts nothing. Unit tests
 pay no database cost — the live path runs only when `DATABASE_TEST_BINDINGS` or
 `DATABASE_URL` is set.
 
+### In a library that owns tables and migrations
+
+A library that an application composes, rather than an application, gets the
+same test database. Export the module the application uses, built at module
+level, from the library's entry point (`package.json` `main`, `src/main.ts`,
+`src/app.ts` or `src/index.ts`), and depend on `@putnami/application`
+directly:
+
+```ts
+// src/index.ts of the library
+import { module } from '@putnami/application';
+export const iamModule = module('iam').use(new IamPlugin()); // IamPlugin is a MigrationContributor
+```
+
+With no Application to build, the generate step reads the `Module` values the
+entry point exports and emits, from the migration sources of their plugins,
+the migration fragment, which `putnami build` and `putnami test` commit as the
+library's `infra/requirements.json`, and the migration bundle under
+`.gen/migration-bundle/`. `putnami test` then provisions the datasources the
+library's migrations target, and `provision()` applies them.
+
+- A factory, such as `export const iam = () => module('iam')`, is not called:
+  only a module the entry point already built counts.
+- No plugin's `generate()` runs first, unlike in an application build: a
+  plugin that contributes its migration sources only once it generated, such
+  as `analytics()`, contributes none here.
+- A plugin two exported modules share contributes once. Sources that cannot be
+  bundled together, such as two exported variants that put one datasource in
+  two schemas, are a warning of the build, which then emits neither artifact.
+- The committed file is generated: do not edit it. As for every requirement a
+  library declares, each workload that depends on the library declares these
+  databases in its deployment manifest too; a workload that does not use them
+  lists them under `ignore.databases` of its `infra/overrides.json`, which
+  removes them from that manifest only: its test runs still provision them.
+
 ### Against a PostgreSQL server you already run
 
 `putnami test` starts no server when `PUTNAMI_TEST_PG_URL` names one: the

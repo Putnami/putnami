@@ -11,6 +11,12 @@
 
 import { copyFileSync, mkdirSync, readdirSync, statSync } from 'node:fs';
 import { basename } from 'node:path';
+import {
+  emitMigrationBundle,
+  emitInfraRequirements as emitMigrationInfraRequirements,
+  isMigrationContributor,
+  type MigrationSource,
+} from '@putnami/migration';
 import { emitInfraRequirements } from '@putnami/runtime';
 import {
   fileExists,
@@ -33,6 +39,7 @@ import {
 } from '@putnami/utils/hooks';
 import { activateBuildTimeConfig } from './_activate-config';
 import { type EntryPointFailure, findApplication, formatEntryPointFailures } from './_find-application';
+import type { Module } from '../src/application/module';
 import { completeHttpRoutesEvaluation, writeHttpRoutesFragment } from '../src/http-routes/generation';
 import { checkingSchemaFields } from '../src/api/route/schema-mistakes';
 import { warnMistakes } from '../src/api/route-file-mistakes';
@@ -158,7 +165,8 @@ async function generate(_options: unknown, context: HookContext): Promise<HookRe
 
   emitProgress('Finding Application', 30, 'discover');
   const discoveryFailures: EntryPointFailure[] = [];
-  const app = await findApplication(projectRoot, debug, undefined, discoveryFailures);
+  const libraryModules: Module[] = [];
+  const app = await findApplication(projectRoot, debug, undefined, discoveryFailures, libraryModules);
 
   if (app) {
     if (debug) {
@@ -295,6 +303,7 @@ async function generate(_options: unknown, context: HookContext): Promise<HookRe
   // earlier build — when the project DID have an Application — is removed before
   // the extension reconciles the committed manifest.
   emitInfraRequirements(projectRoot);
+  await emitLibraryMigrationArtifacts(libraryModules, context.projectName, projectRoot, debug);
 
   emitProgress('Generation complete', 100, 'done');
 
@@ -306,6 +315,68 @@ async function generate(_options: unknown, context: HookContext): Promise<HookRe
     assets: packageAssets,
     data: { httpRoutes: completeHttpRoutesEvaluation() },
   };
+}
+
+/**
+ * Emit the migration artifacts of a library: the migration infra fragment
+ * (`.gen/infra/migration.json`) and the migration bundle
+ * (`.gen/migration-bundle/`) of the migration sources the plugins of the
+ * modules its entry points export contribute. The build then commits the
+ * library's own `infra/requirements.json`, so `putnami test` provisions the
+ * datasources the library's migrations target, and the test provider applies
+ * the bundle.
+ *
+ * Unlike `Application.build()`, no plugin's `generate()` runs first: a plugin
+ * that contributes its sources only once it generated contributes none here.
+ * A plugin reached through two exported modules contributes once. Like the
+ * application path, it emits only with the putnami project identity, so a run
+ * outside the build-generate hook never writes the bundle. Sources that cannot
+ * be collected or bundled together, such as two exported variants that put one
+ * datasource in two schemas, are a warning: these artifacts serve the
+ * library's test database only, so the library still builds, with neither
+ * artifact. A library whose modules contribute no source writes neither and
+ * removes those an earlier run left.
+ */
+async function emitLibraryMigrationArtifacts(
+  modules: Module[],
+  projectName: string | undefined,
+  projectRoot: string,
+  debug?: boolean,
+): Promise<void> {
+  if (!projectName) return;
+  const plugins = new Set<unknown>();
+  for (const module of modules) {
+    for (const { plugin } of module.collectPlugins()) plugins.add(plugin);
+  }
+  let sources: MigrationSource[] = [];
+  try {
+    for (const plugin of plugins) {
+      if (isMigrationContributor(plugin)) sources.push(...plugin.migrationSources());
+    }
+    // The bundle first: a bundle the runner would refuse fails before any
+    // infra fragment names its schemas.
+    await emitMigrationBundle(sources, projectName, projectRoot);
+  } catch (error) {
+    const names = modules.map((module) => module.name).join(', ');
+    const detail = error instanceof Error ? error.message : String(error);
+    emitLog(
+      'warn',
+      `the migrations of the modules this library exports (${names}) were not emitted, so its tests get no ` +
+        `database from them: ${detail}`,
+    );
+    sources = [];
+    await emitMigrationBundle(sources, projectName, projectRoot);
+  }
+  const manifest = emitMigrationInfraRequirements(sources, projectRoot);
+  if (manifest?.databases?.length) {
+    emitLog(
+      'info',
+      `the modules this library exports declare the database(s) ${manifest.databases.map((db) => db.name).join(', ')}; ` +
+        'every workload that depends on the library declares them too, unless its infra/overrides.json ignores them',
+    );
+  } else if (debug && sources.length > 0) {
+    emitLog('debug', `the ${sources.length} migration source(s) of the exported modules declare no database`);
+  }
 }
 
 // Only run when executed directly, not when imported

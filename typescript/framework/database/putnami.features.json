@@ -421,6 +421,20 @@
               "a-database-url-test-binding-isolates-and-migrates-the-declared-datasources"
             ]
           }
+        },
+        {
+          "id": "library-test-database",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-library-module-declares-the-datasources-of-its-migrations",
+              "a-library-module-writes-its-migration-bundle",
+              "a-plugin-two-exported-modules-reach-contributes-once",
+              "a-library-without-a-module-declares-no-database"
+            ]
+          }
         }
       ]
     }

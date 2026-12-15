@@ -61,6 +61,10 @@
     {
       "id": "test-database-from-url",
       "text": "Outside a CLI task, with no DATABASE_TEST_BINDINGS, provision() gives each declared datasource its own migrated database on DATABASE_URL; an injected binding wins."
+    },
+    {
+      "id": "library-test-database",
+      "text": "A library's build declares the datasources and writes the bundle of the migrations of the modules its entry point exports, so putnami test provisions and migrates them."
     }
   ],
   "decisions": ["typescript/framework/database/doc/adr/migration-order-is-the-name-not-the-clock.md"]

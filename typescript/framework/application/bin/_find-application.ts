@@ -11,6 +11,7 @@
 import { fileExists, joinPath, readPackageJson } from '@putnami/utils';
 import { emitLog } from '@putnami/utils/hooks';
 import type { Application } from '../src/application/application';
+import type { Module } from '../src/application/module';
 
 /**
  * Check if an object looks like an Application instance using duck typing.
@@ -24,6 +25,40 @@ export function isApplicationLike(obj: unknown): obj is Application {
     typeof app['getPlugins'] === 'function' &&
     typeof app['start'] === 'function'
   );
+}
+
+/**
+ * Check if an object looks like a Module instance, the unit a library exports
+ * for an application to `use()`. Duck-typed for the same reason as
+ * {@link isApplicationLike}. An Application is a Module too; it is not a
+ * library module and is left out.
+ */
+export function isModuleLike(obj: unknown): obj is Module {
+  if (!obj || typeof obj !== 'object' || isApplicationLike(obj)) return false;
+  const module = obj as Record<string, unknown>;
+  return (
+    typeof module['use'] === 'function' &&
+    typeof module['collectPlugins'] === 'function' &&
+    typeof module['getRegistrations'] === 'function'
+  );
+}
+
+/**
+ * The Module instances a loaded entry point exports. A factory is not called:
+ * only a value the module already built counts. An export that throws when it
+ * is read or probed, such as a getter or a proxy, is not a module.
+ */
+export function exportedModules(mod: Record<string, unknown>): Module[] {
+  const modules: Module[] = [];
+  for (const name of Object.keys(mod)) {
+    try {
+      const value = mod[name];
+      if (isModuleLike(value)) modules.push(value);
+    } catch {
+      // Not a module: reading it threw.
+    }
+  }
+  return modules;
 }
 
 /**
@@ -113,13 +148,16 @@ export function formatEntryPointFailures(failures: EntryPointFailure[]): string 
  * surface WHY discovery came up empty — the debug log alone is invisible in
  * non-debug runs. `failures` carries the same records classified (see
  * {@link EntryPointFailure}), for callers that must distinguish "could not be
- * loaded" from the legitimate misses.
+ * loaded" from the legitimate misses. When `modules` is provided, each entry
+ * point that loads and exposes no Application adds the Module instances it
+ * exports there (see {@link exportedModules}), once each.
  */
 export async function findApplication(
   projectPath: string,
   debug?: boolean,
   diagnostics?: string[],
   failures?: EntryPointFailure[],
+  modules?: Module[],
 ): Promise<Application | null> {
   const log = debug ? (msg: string) => emitLog('debug', msg) : undefined;
 
@@ -174,6 +212,10 @@ export async function findApplication(
       const detail = 'module loaded but exposed no Application export (app()/default/Application)';
       diagnostics?.push(`${entryPoint}: ${detail}`);
       failures?.push({ entryPoint, kind: 'no-application', detail });
+      // A library: the modules it exports are what an application would use.
+      for (const exported of exportedModules(mod)) {
+        if (!modules?.includes(exported)) modules?.push(exported);
+      }
     } catch (error) {
       log?.(`Application factory threw in ${entryPoint}: ${error}`);
       // The diagnostics string stays byte-identical to the pre-split shape:
