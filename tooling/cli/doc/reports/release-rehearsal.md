@@ -48,7 +48,7 @@ PUTNAMI_NO_RELAUNCH=1 go test ./ -run TestReleaseRehearsalReportRecordsTheCurren
 | Quantity | Value |
 | --- | --- |
 | Candidate files scanned | 9222 |
-| Release series | 0.6.2 (from `tooling/CHANGELOG.md`) |
+| Release series | 0.7.0 (from `tooling/CHANGELOG.md`) |
 | Builder archive matrix | `darwin/amd64 darwin/arm64 linux/amd64 linux/arm64` |
 | Publishable artifacts | 102 across `archives=19 docker=4 go=64 npm=15 template-archives=7` |
 | Publish order | protocols → extension-sdk → go-framework → cloud-runtime → evidence-readers → typescript-framework → language-extensions → typescript-framework-extensions → cloud-extensions → cli → contributor-extensions → templates |

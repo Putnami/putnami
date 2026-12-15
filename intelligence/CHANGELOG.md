@@ -1,5 +1,11 @@
 # Changelog — intelligence
 
+## 0.7.0 — 2026-12-15
+
+### Fixes
+
+- fix(go): sync writes only the module-local replaces tidy reads (92af3fc)
+
 ## 0.6.2 — 2026-12-07
 
 No conventional commits since the previous release of intelligence.

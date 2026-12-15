@@ -1,5 +1,50 @@
 # Changelog — go
 
+## 0.7.0 — 2026-12-15
+
+### Breaking
+
+- refactor!: take the 0.7 prune verdicts that would break again in 0.8 (1972d5f)
+- refactor(typescript)!: settle the TypeScript prune verdicts for 0.7 (fc073eb)
+- refactor!: remove unread CLI flags and refuse selection flags core commands ignore (1c4623f)
+- feat(cli)!: every cached task runs in the closed environment, and putnami doctor --environment (8a83c83)
+- feat(go)!: the Go extension declares the environment its tools read (c18d480)
+- perf(sdd,stacks)!: evidence tasks are keyed on what they read (5688768)
+
+### Features
+
+- feat(cli): a closed task receives only the environment its key reads (bba853b)
+- feat(evidence): a fragment may be a proof, and the spec gate reads proofs beside the reports (34787ef)
+- feat(go): declare the go.sum-verified modules and the files tidy rewrites (0185cee)
+- feat(keyringstore): enforce the spec gate, every signing-key-rotation requirement proved (430a6e6)
+- feat(contributor): only a check carries authority, and every project keeps only checked rules (1c44302)
+
+### Fixes
+
+- fix(web,go): warn when react() drops its options, and skip the tidy check for a provided package (f01ddcb)
+- fix(cli): a local serve run warns on generated-output drift and serves (f7de4ab)
+- fix(go): a skipped database suite is never replayed, by Go's test cache, a batch member or the run marker (9a91995)
+- fix(keyringstore): scope rotation and save to the store's keyring (767f324)
+- fix(go): sync writes only the module-local replaces tidy reads (92af3fc)
+- fix(cli,go): publish --scope tooling builds on a fresh checkout and leaves the tree clean (93cd78b)
+
+### Performance
+
+- perf(cli): an edit inside a nested project reaches only the enclosing tasks that read it (7a6ff11)
+- perf(go,cli): a tidy check records the skips its key explains, and Config validation waits for build (d5bee3e)
+- perf(go): list packages without the VCS stamp, and record a cold run's programs (1593490)
+- perf(extension): a moved extension pin re-keys only the tasks that read it (5022edc)
+- perf(go): hold a cold run's go calls in a ledger, and list no package twice (4bc4736)
+- perf(go): the packaged putnami-go links no codegen (3bd56af)
+
+### Other
+
+- docs(cli): give each CLI doc fact one home and drop the unpublished duplicates (debbf57)
+- docs(specs): the job planning, toolchain and contract specs read in two minutes (d24ff74)
+- docs(specs): the Go and TypeScript framework specs read in two minutes (996340e)
+- docs(extensions): the language extension specs read faster (5939257)
+- docs: align the site and the docs with the 0.6 release (3c5c494)
+
 ## 0.6.2 — 2026-12-07
 
 No conventional commits since the previous release of go.

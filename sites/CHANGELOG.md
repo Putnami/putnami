@@ -1,5 +1,58 @@
 # Changelog — sites
 
+## 0.7.0 — 2026-12-15
+
+### Breaking
+
+- refactor(ui)!: remove Emotion from @putnami/ui and style every component with CSS Modules (146bb67)
+- refactor(dev)!: run the version pin check in @putnami/dev (6f36c50)
+- refactor(typescript)!: prune the TypeScript scope for 0.7 (a8319d9)
+- feat(sdd)!: validate refuses version pins that disagree (c386eb6)
+- feat(cli)!: every cached task runs in the closed environment, and putnami doctor --environment (8a83c83)
+- perf(sdd,stacks)!: evidence tasks are keyed on what they read (5688768)
+- feat(web)!: load a navigation's data in one request (55f467b)
+- feat(web)!: run @putnami/web on its own router and drop React Router (04eca2d)
+
+### Features
+
+- feat(stacks): a passed JUnit or TRX case proves the check it is named after (9c024ea)
+- feat(cli): budget each CLI hot path as a threshold requirement the spec gate enforces (b978727)
+- feat(application): generated routes are the default (dffc01a)
+- feat(analytics): forward accepted events to Putnami Cloud when the workload has no database (04ada4a)
+- feat(analytics): page view metrics carry the referrer host and the campaign (a17b6f1)
+- feat(context): give agents the checks that apply to the files they touch (c92eddb)
+- feat(sdd): validate warns on a review-only decision and names its ways out (80a2753)
+- feat(cli): a run of checks ends with a summary of at most ten lines in plain words (6339f86)
+- feat(sites): putnami.dev runs in dev, with a preview per pull request (72aade9)
+- feat(sdd): a native spec reads in two minutes (96e2daf)
+- feat(putnami.dev): every Journal post has its own link preview image (e2a4256)
+- feat(putnami.dev): link the benchmark post to each framework's review and docs (f9610b4)
+- feat(putnami.dev): share a Journal post on LinkedIn, X, Bluesky and Hacker News, or copy its link (7023888)
+- feat(putnami.dev): the home quotes the public bench, both frameworks on Bun (a59b8d4)
+- feat(putnami.dev): add the web benchmark post to the Journal (08f4983)
+- feat(putnami.dev): publish the Putnami Journal, with the genesis post as its first (fd723b7)
+- feat(contributor): only a check carries authority, and every project keeps only checked rules (1c44302)
+
+### Fixes
+
+- fix(web): a loader error renders the nearest not-found or error page in place of its route, as the client does (4ec535c)
+- fix(go): sync writes only the module-local replaces tidy reads (92af3fc)
+- fix(analytics): a page view counts under the path the build declared (83280aa)
+- fix(release): the promotion moves latest and stable, and checks the npmjs.org promotion target first (8d24b6e)
+- fix(putnami.dev): link the benchmark post's Astro review to Astro's support forum (8b12f64)
+
+### Performance
+
+- perf(web): serve React as one client file cached across deploys (f2afd4c)
+- perf(web): ship only the framework parts an application uses (d3ae465)
+
+### Other
+
+- docs(cli): give each CLI doc fact one home and drop the unpublished duplicates (debbf57)
+- docs(specs): the repository tooling specs read in two minutes (27d7c7e)
+- test(putnami.dev): prove prod indexable by booting the site on its published config (8b8e7bd)
+- docs: align the site and the docs with the 0.6 release (3c5c494)
+
 ## 0.6.2 — 2026-12-07
 
 No conventional commits since the previous release of sites.

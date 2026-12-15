@@ -1,5 +1,31 @@
 # Changelog — python
 
+## 0.7.0 — 2026-12-15
+
+### Breaking
+
+- feat(stacks)!: Java, .NET, Dart, Swift and Python declare the environment their tools read (202cb77)
+- perf(sdd,stacks)!: evidence tasks are keyed on what they read (5688768)
+
+### Features
+
+- feat(evidence): a fragment may be a proof, and the spec gate reads proofs beside the reports (34787ef)
+- feat(contributor): only a check carries authority, and every project keeps only checked rules (1c44302)
+
+### Fixes
+
+- fix(go): sync writes only the module-local replaces tidy reads (92af3fc)
+
+### Performance
+
+- perf(extension): a moved extension pin re-keys only the tasks that read it (5022edc)
+
+### Other
+
+- docs(cli): give each CLI doc fact one home and drop the unpublished duplicates (debbf57)
+- docs(specs): the language extension specs read in two minutes (30a17c5)
+- docs: align the site and the docs with the 0.6 release (3c5c494)
+
 ## 0.6.2 — 2026-12-07
 
 No conventional commits since the previous release of python.

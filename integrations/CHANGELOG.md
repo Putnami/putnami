@@ -1,5 +1,32 @@
 # Changelog — integrations
 
+## 0.7.0 — 2026-12-15
+
+### Breaking
+
+- feat(stacks)!: Rust, Ruby and PHP declare the environment their tools read (c0fa8ea)
+- perf(sdd,stacks)!: evidence tasks are keyed on what they read (5688768)
+
+### Features
+
+- feat(stacks): a passed JUnit or TRX case proves the check it is named after (9c024ea)
+- feat(evidence): a fragment may be a proof, and the spec gate reads proofs beside the reports (34787ef)
+- feat(contributor): only a check carries authority, and every project keeps only checked rules (1c44302)
+
+### Fixes
+
+- fix(go): sync writes only the module-local replaces tidy reads (92af3fc)
+
+### Performance
+
+- perf(cli): an edit inside a nested project reaches only the enclosing tasks that read it (7a6ff11)
+
+### Other
+
+- docs(specs): the cloud and build-system integration specs read in two minutes (fcf2d8d)
+- docs: align the site and the docs with the 0.6 release (3c5c494)
+- chore(decisions): every root decision carries a check, named by a slug (c4c1106)
+
 ## 0.6.2 — 2026-12-07
 
 No conventional commits since the previous release of integrations.

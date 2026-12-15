@@ -1,5 +1,62 @@
 # Changelog — protocols
 
+## 0.7.0 — 2026-12-15
+
+### Breaking
+
+- refactor!: take the 0.7 prune verdicts that would break again in 0.8 (1972d5f)
+- refactor(typescript)!: settle the TypeScript prune verdicts for 0.7 (fc073eb)
+- refactor(protocols)!: name the TypeScript version-1 result ResultV1 and fold the v2 event page (99ae8cb)
+- feat(cli)!: retire remote execution, --where and sessions inspect --run (fc8d5b4)
+- refactor(protocols)!: prune dead exports and name the version-1 CLI result ResultV1 (55eaf34)
+- refactor(typescript)!: prune the TypeScript scope for 0.7 (a8319d9)
+- feat(cli)!: downloads take their registry credential from the credential provider only (dea91d0)
+- feat(cli)!: every cached task runs in the closed environment, and putnami doctor --environment (8a83c83)
+- feat(stacks)!: Rust, Ruby and PHP declare the environment their tools read (c0fa8ea)
+- feat(go)!: the Go extension declares the environment its tools read (c18d480)
+- feat(evidence)!: the CLI and Delivery share one reduction of proofs and findings (ab320ab)
+- perf(sdd)!: each project checks its own decisions, keyed on the files their checks name (bc6cdb6)
+
+### Features
+
+- feat(cli): a closed task receives only the environment its key reads (bba853b)
+- feat(extension): a cached task's key reads the environment its extension's catalog names (e675060)
+- feat(evidence): a fragment may be a proof, and the spec gate reads proofs beside the reports (34787ef)
+- feat(evidence): declare and prove the proof reduction the CLI and Delivery share (8e374d7)
+- feat(extension): declare lockfile-verified dependencies, a mutation under a parameter and file rewrites (cf7688a)
+- feat(cli): budget each CLI hot path as a threshold requirement the spec gate enforces (b978727)
+- feat(analytics): forward accepted events to Putnami Cloud when the workload has no database (04ada4a)
+- feat(analytics): add the forwarded record to go.putnami.dev/protocol/analytics (9df2836)
+- feat(context): give agents the checks that apply to the files they touch (c92eddb)
+- feat(sdd): validate warns on a review-only decision and names its ways out (80a2753)
+- feat(sdd): a native spec reads in two minutes (96e2daf)
+- feat(infra): a workload declares its runtime identity (f51578b)
+- feat(contributor): only a check carries authority, and every project keeps only checked rules (1c44302)
+
+### Fixes
+
+- fix(cli): a local serve run warns on generated-output drift and serves (f7de4ab)
+- fix(cli): init and projects sync skip nested repositories (7c9225d)
+- fix(go): sync writes only the module-local replaces tidy reads (92af3fc)
+
+### Performance
+
+- perf(cli): an edit inside a nested project reaches only the enclosing tasks that read it (7a6ff11)
+- perf(go,cli): a tidy check records the skips its key explains, and Config validation waits for build (d5bee3e)
+- perf(cli,sdd): an unchanged validate is answered from memory (032551a)
+- perf(extension): a moved extension pin re-keys only the tasks that read it (5022edc)
+- perf(typescript): measure whether the size of the live heap costs CPU per request (dace553)
+
+### Other
+
+- chore(decisions): record the owner's settlement of seven reviewed decisions (0668b94)
+- docs(cli): give each CLI doc fact one home and drop the unpublished duplicates (debbf57)
+- docs(specs): the job planning, toolchain and contract specs read in two minutes (d24ff74)
+- docs(specs): the observe, evidence and telemetry specs read in two minutes (a94f2b2)
+- docs(specs): the CLI specs read in two minutes (08e8022)
+- docs(specs): the protocol contract specs read in two minutes (4386643)
+- chore(decisions): every root decision carries a check, named by a slug (c4c1106)
+
 ## 0.6.2 — 2026-12-07
 
 No conventional commits since the previous release of protocols.

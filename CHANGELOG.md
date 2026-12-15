@@ -1,5 +1,634 @@
 # Changelog
 
+## 0.7.0 — 2026-12-15
+
+Every version line moves to 0.7.0: the `putnami` CLI and its extensions, the Go,
+TypeScript and Python frameworks, the protocols, the sites, the `cloud` and
+`intelligence` lines, the integrations and the seven language stacks. The
+`intelligence` line changes only the replaces of its Go module. Each line's
+own changelog lists its commits.
+
+- **An unchanged run executes no task again.** With the machine process, it is
+  answered from memory, right after a cold run or a change too: no plan, no
+  key, no file read, no Git call. Without it, the run after a cold run keys and
+  reads nothing. An unchanged `validate` is answered from memory, and the Go
+  tidy check records the skips its key explains.
+- **A change runs only what it reaches.** After an edit, a run keys and runs
+  only the tasks the changed paths reach. Without the machine process, an edit
+  to a configuration file still keys every task, and runs only those it reaches.
+  An edit inside a nested project reaches only the enclosing tasks that read
+  it, and a moved extension pin only the tasks that read it. Evidence tasks
+  are keyed on what they read: an edit re-runs only the evidence tasks that
+  read it, except `features-validate`, still keyed on the whole repository,
+  and `specs-validate`, on every Markdown and `.feature` file. `--impacted`
+  selects the tasks a toolchain pin move re-keys. One worktree's background
+  work no longer slows another's run. With the machine process, an edit to a
+  Go or TypeScript source asks only that language's probe again, and an edit
+  to a project's `putnami.json` reads that file again alone, plans again only
+  the projects it reaches and keys only the tasks it reaches;
+  `putnami machine status` names the projects it planned again. An edit to
+  another `putnami.*` file, to a scope's `putnami.json` or a project's
+  `includes`, to `.gitignore` or to an extension's source, a project added or
+  removed, or an edit that moves a language's answer, such as a Go import of
+  another workspace module, still plans the run again. A plan computes each
+  project's dependency closure once, which shortens a cold plan of a large
+  workspace.
+- **A compiled TypeScript route pays only for what it uses.** The build
+  compiles each route into one plain TypeScript function, each line naming the
+  option that emitted it, and the server serves it by default. An option of
+  `http()` or `sql()` that is off leaves no code and no allocation on the
+  request path. Bun's route table answers HEAD, OPTIONS and 405 and keeps
+  overlapping patterns, wildcards and rewrites; input validators compile at
+  build; a request builds no dependency-injection scope when no provider is
+  request-scoped; a `get` or an equality `find` reads each row in place.
+  `platform()`'s `/livez` answers from a response built at start, a HEAD runs
+  its route's compiled HEAD, Bun's table answers a wrong method when the
+  origin guard needs only the request's headers, and an Accept that chooses
+  JSON, such as `application/json, text/plain, */*`, gets the native JSON
+  answer. `Repository.save` sends its INSERT in the turn of the call, a saved
+  entity is checked by one compiled check, and a query string that needs no
+  decoding is parsed in place. The generated routes answer as the compiled
+  routes do.
+- `@putnami/web` runs on a router of its own, without React Router, and a
+  client navigation loads all its data in one request. Pages are compressed
+  with Brotli or gzip, React is one client file cached across deploys, and a
+  hydrated page carries only the framework parts it uses.
+- `@putnami/analytics` without a database counts the referrer host and the
+  campaign of each page view, and on Putnami Cloud forwards accepted events to
+  the platform. A pre-rendered page counts under its own path.
+- A run of checks ends with a summary of at most ten lines in plain words, and
+  `putnami context pack --files <paths>` prints only the checks that apply to
+  those files.
+
+On macOS, which has no file watcher, the machine process does not settle a run
+or hold a changed tree.
+
+### Security
+
+- **A compressed page no longer exposes the CSRF token.** Every page a client
+  loaded carried the same token, which, in HTML that `@putnami/web` now
+  compresses, is the condition of a BREACH attack. A page now renders the
+  token masked anew for each response, from the page cache too.
+  `CsrfMiddleware` accepts a masked value or the raw cookie token, and answers
+  403 to a tampered mask; the cookie and its signed form do not change. The
+  `_csrf` cookie is `SameSite=Strict` by default, so the exposure concerned
+  mainly an application that sets `sameSite: 'Lax'` or `'None'`, and a
+  same-site attacker. `useCsrfToken()` returns the masked value during SSR: a
+  test that compares a rendered `_csrf` value with the cookie posts it
+  instead.
+
+- **`go.putnami.dev/keyringstore` keeps each store to its own keyring.**
+  From go/v0.2.0 through go/v0.6.2, when several keyrings share one table, a
+  store's `Save` could rewrite, and its `Rotate` retire, a key of another
+  keyring with the same `kid`. No key material was disclosed, and a
+  deployment with one keyring per table was not affected. A store now reads
+  and writes only its own keyring's rows: a `Save` that meets another
+  keyring's `kid` fails with `ErrKeyInOtherKeyring` and writes nothing.
+
+### What you have to change
+
+Run `putnami upgrade`, then `putnami install`. Upgrade the CLI and the
+extensions together, `@putnami/contributor` included: the language extensions,
+`@putnami/sdd` and `@putnami/cloud` of this release declare the environment
+their tools read at CLI contract 40, and none of them loads in an older CLI.
+
+#### Every workspace
+
+- **A cached task receives a closed environment.** A cached task, the
+  dependency fetch and install, and a producer another task binds receive the
+  machine's base variables (the user, the home, the temporary directories,
+  the terminal, `PATH`, the proxies and trust stores, `PUTNAMI_*`), the
+  machine values and locations their extension names, the settings you write,
+  `TZ=UTC` and `LANG=C.UTF-8`, whatever their extension declares. Registry
+  credentials reach only a task that reaches the network, and no closed task
+  receives `CI`. `putnami serve`, `run`, `publish` and hooks keep your shell's
+  environment. Write a setting that changes what a tool produces in
+  `options["<extension>"].environment` of `putnami.workspace.json` or a
+  project's `putnami.json`, or in the tool's own file where it has one: a run
+  whose shell sets it to another value stops and names the line to write. A
+  machine value, such as `NODE_OPTIONS` or `MAVEN_OPTS`, passes and enters the
+  key. A variable a task reads that its extension does not name goes in the
+  task's `envInputs`, keyed by value, or `capabilities`, keyed by presence.
+  `putnami doctor --environment` lists, for each project, what each catalog
+  makes of your shell's variables, with the line to write for each
+  contradicting setting. The first run after the upgrade misses the cache
+  once.
+- **The test database mode is `--infra`:** `auto` by default, `require` on CI.
+  Test code reads `PUTNAMI_TEST_DB_MODE`, not `CI`.
+- **A test run that skipped suites because their database did not answer is
+  not cached:** the next run executes it again once the database answers. The
+  Go extension's warning now carries the code `service-unavailable` instead of
+  `TEST_DATABASE_DID_NOT_ANSWER`; a script that filtered on the old code reads
+  the new one.
+- **`putnami lint` no longer checks documentation links, and refuses
+  `--docs-links`.** The one link check is `docs-links-validate` of
+  `@putnami/sdd`, which `putnami validate` runs once for the whole workspace,
+  keyed on the documents it reads. Remove `--docs-links` from scripts and CI,
+  and add `@putnami/sdd` to a workspace that has no link check left.
+  `"options": { "lint": { "docs-links": false } }` still takes a project out
+  of `docs-links-validate`. The Go, TypeScript, Python, Java, .NET, Dart, PHP,
+  Swift, Rust and Ruby extensions drop their `lint-docs` task, and the .NET,
+  Java, PHP, Ruby, Rust and Swift stack extensions drop their
+  `checks-documentation-links` requirement.
+
+- **`putnami validate` refuses version pins that disagree.** In every
+  workspace that loads a language extension, `@putnami/dev` checks that each
+  Putnami version pin names one version, in `putnami.workspace.json`,
+  `putnami.lock.json`, every `package.json`, `go.work` and the `go.mod` files
+  it uses. A pin at two versions fails with `dev.version_pins_disagree`,
+  naming each place, and a file that holds pins and does not parse with
+  `dev.version_pins_unreadable`. Move pins with `putnami upgrade`: the
+  failure names the step for each kind of pin.
+- **Remote execution is retired:** the CLI refuses `--where` and
+  `putnami sessions inspect --run`, and no longer starts an extension's
+  `runner-provider` command. Drop `--where` from every invocation, and inspect
+  a session by its id.
+- **A CLI or extension archive download takes its credential from the
+  credential provider only,** the pinned CLI's included, and otherwise goes
+  out anonymous. To download a private archive, run `putnami cloud login`,
+  then pass `--providers install` or set `PUTNAMI_PROVIDERS=install`.
+- **`putnami cloud deploy publish-v2` is renamed
+  `putnami cloud deploy publish`;** the old name stays a hidden alias through
+  0.7. Rename it in scripts, CI and runbooks.
+- **A core command refuses a selection flag it does not read.** `--all`,
+  `--impacted`, `--projects`, `--tag`, `--exclude-tag`, `--baseline` and
+  `--no-cache` fail on a command that ignored them, such as
+  `putnami telemetry on --impacted`: remove the flag, it had no effect.
+  `putnami help <command>` lists the flags each command takes.
+- **Unread CLI flags are removed.** For `putnami cloud login --workspace`, run
+  `putnami cloud setup --workspace <id>`. Drop
+  `putnami cloud config --app-version`. Drop `putnami package --binary-name`
+  and `options.package.binary-name`: the entrypoint names the binary, and
+  `options.publish.binary-name` stays. Pass `--docker-registry` to
+  `putnami publish`, not to `putnami package`.
+- **The remote cache accepts `http` only on a loopback host:**
+  `PUTNAMI_ALLOW_INSECURE_CACHE` is gone. Serve a remote cache over `https`.
+  `PUTNAMI_CACHE_TOKEN_SOURCE` is gone too: a metadata audience in
+  `.putnami/cache.json` still selects a machine identity.
+- **`@putnami/cloud` reads the link that `putnami cloud setup` writes, and
+  nothing else.** `.putnami/cloud-link.json` is no longer read or written, and
+  a `cache.json` written with `--for-cache` fails: run `putnami cloud setup`.
+  A `workspace_name` or `environment` written by hand into
+  `options["@putnami/cloud"].workspace` is ignored. A command that defaults an
+  environment uses `prod`: pass `--env` for another one. A project at the
+  workspace root is named explicitly.
+- **`putnami cloud deploy --output` writes `projects[]` for a single target
+  too:** read the target from that list.
+- **`putnami cloud packages copy` and `retag` refuse a registry that does not
+  advertise `copy/v1` or `tag-digest/v1`:** use crane or skopeo there.
+- **A migration bundle is published from `<project>/.gen/migration-bundle`
+  only,** the one the build writes.
+- **A report stream of `job:*` records at version 1 counts as malformed:** send
+  session records, `protocolVersion` 2.
+
+#### Go
+
+- **Go tools no longer read the Go settings of your shell.** Write `GOFLAGS`,
+  `CGO_*`, `CC`, `GODEBUG` and the other settings in
+  `options["@putnami/go"].environment`; `GOOS`, `GOARCH` and `CGO_ENABLED` in
+  the shell are refused, use `platforms` and `cgo`. Go runs with
+  `GOENV=off`: values written with `go env -w` no longer apply.
+- **`GO_REGISTRY_URL` is gone, and an inherited `GOPROXY` is no longer
+  repaired.** Write the module origin in `registries.go.origin`, the proxy
+  chain in `registries.go.proxy`, private module patterns in
+  `registries.go.private` and the checksum database in
+  `registries.go.sumdb`. `GOPROXY`, `GOPRIVATE`, `GONOPROXY`, `GONOSUMDB` and
+  `GOSUMDB` in the shell are refused.
+- **The build's tidy check runs offline:** run `putnami install` first on a
+  fresh machine.
+
+- **`cache.BreakEvenParams`, `DefaultBreakEven`, `WorthRemoteCaching` and
+  `EligibleForRemote` are removed.** Replace `EligibleForRemote(key, p)` with
+  `!cache.SideEffectingTask(key.Task)`, and `WorthRemoteCaching(...)` with
+  `true`.
+- **`cli.Result` is now the current result, version 2, and the version-1
+  result is `cli.ResultV1`.** The names stay, but their meaning changes, so
+  rename in this order. First the version-1 names: `cli.Result` becomes
+  `cli.ResultV1`, and `cli.ResultSchemaID` becomes `cli.ResultV1SchemaID`. Then
+  the version-2 names lose their suffix: `ResultV2`, `NewResultV2`,
+  `WriteResultV2` and `ResultV2SchemaID` become `Result`, `NewResult`,
+  `WriteResult` and `ResultSchemaID`. The wire schemas do not change.
+- **A Go workload built by a CLI that stamps no `sourceRoot` fails
+  `describe`:** build it with this CLI.
+- **`go.putnami.dev/cloud/runtime` builds its sources through `config.Load`
+  and its blank import:** `NewRemoteConfigSource` and the other hand-built
+  constructors are unexported. `NewWorkloadTokens` is removed and
+  `MetadataServerReachable` is unexported.
+- **`go.putnami.dev/protocol/runner` no longer exports
+  `ProviderCommandName`:** use the literal `"runner-provider"` where a caller
+  still needs the name. The module stays published.
+
+#### TypeScript
+
+- **`ESLINT_USE_FLAT_CONFIG` and `BABEL_ENV` go in
+  `options["@putnami/typescript"].environment`;** a different shell value
+  stops the run and names the line. Package manager layout settings in the
+  shell (`YARN_NODE_LINKER`, `npm_config_node_linker` and the others) are
+  refused: write them in `.yarnrc.yml` or `.npmrc`. `NODE_OPTIONS`,
+  `BUN_OPTIONS`, `NODE_PATH` and `BUN_INSTALL` are machine values: a
+  different value runs the tasks again and never stops a run. A task that
+  starts Bun or Node keys on the project's `bunfig.toml` and `.env` files,
+  ignored ones included. Generate and config-extract hooks run under
+  `NODE_ENV=development` without the inherited deployment variables. The web
+  client build and the analytics build run the Bun that runs them, and the
+  client formatter the installed Biome, whatever `BUN_PATH` and
+  `BIOME_BINARY` say.
+- **`@putnami/web` runs on its own router and no longer depends on
+  `react-router`.** Import `Link`, `Form`, the hooks and their types
+  (`Location`, `To`, `Params`, `RouteObject` and the rest) from
+  `@putnami/web`: a `Link` imported from `react-router` throws under the
+  framework's router. `useSubmit`, `useOutlet`, `useOutletContext`,
+  `useBlocker`, `useBeforeUnload`, `useNavigationType`, `useResolvedPath`,
+  `useFormAction`, `useLinkClickHandler` and `useRoutes` are gone; the
+  migration guide of `@putnami/web` names each replacement. A submission sends
+  form fields only: a JSON or text submission is refused, so post a `FormData`
+  and parse it in the action. `fetcher.reset()`, `viewTransition`, `flushSync`
+  and `history.state.idx` are gone. An application that imports
+  `react-router` itself declares it as its own dependency.
+- **A client navigation loads its data in one request,** a GET to the page's
+  path with the `.data` suffix (`/_root.data` for the root page), answered by
+  route id. The loader endpoints `<path>.json` and `<layout path>-layout.json`,
+  `pageLoaderHandler()` and `layoutLoaderHandler()` are gone: a client that
+  fetched an endpoint reads its route's entry of the `.data` answer. That
+  answer is `Cache-Control: private, no-store`, so a loader's HTTP cache
+  options (`maxAge`, `etag`, `cacheControl`) no longer cache a client
+  navigation; its `ttl` still caches on the server. A `Link` with `prefetch`
+  loads the route modules only. A path ending in `.data` belongs to the page
+  it names: move an application route such as `/export.data` that sits beside
+  a page `/export`.
+- **Rebuild each `@putnami/web` application, and commit its regenerated
+  `schema/http-routes.json`.** The hydration payload and the generated client
+  change, and the route inventory lists the new `/react-vendor/` prefix.
+- **A `get`, a `findOne` or an equality `find` selects the schema's columns
+  by name.** A table that lacks a column of the schema now fails such a find
+  with SQLSTATE `42703`, where it returned the entity without that field: run
+  the migration that adds a column before the code whose schema reads it. A
+  column the table has and the schema lacks is no longer read. A find with an
+  operator, `$or` or `$and`, and a `sql` query, still select `*`.
+- **`ValidateResult.errors` is a `readonly ValidationError[]`,** and so are
+  the lists that `validateEntity` and `validateFullEntity` (`@putnami/database`)
+  and `validateDocument` and `validateFullDocument` (`@putnami/document`)
+  return. A valid input shares one frozen empty array: copy it before adding
+  to it, `const errors = [...result.errors]`.
+- **`Repository` has a `sql` member,** a synchronous tag that runs on the
+  request's transaction, or else on the pool. A subclass that declares its own
+  `sql` no longer type-checks: rename that member.
+- **With `CI` set, `putnami lint` writes no TypeScript source.** `--fix`
+  defaults to `false` there, for Biome and ESLint alike: a formatting drift or
+  a fixable finding fails the task and names
+  `putnami lint --fix --projects <project>`. Run it and commit the result.
+- **`putnami build` and `putnami generate` run each plugin's `warmup()`, with
+  `owner.building` set,** to write the generated routes. A plugin of your own
+  that reaches a broker, a database or an exporter in `warmup()` leaves that
+  connection to `start()` while `owner.building` is true.
+- **A named import of a name React does not export, such as `findDOMNode`,
+  fails the build** instead of binding `undefined`.
+
+- **`react()` no longer takes the fourteen options it ignored:** `minify`,
+  `sourcemap`, `splitting`, `buildEnable`, `scriptsFolder`, `publicFolder`,
+  `assetsDir`, `port`, `skipLoading`, `scanPath`, `scanRoots`, `scanFolder`,
+  `autoScan` and `vendorChunk`. TypeScript rejects them in a `react({...})`
+  call, and `ReactIgnoredOptions` is gone. Set them under `putnami:` or
+  `putnami.react:` in a configuration file.
+- **A client credential binding no longer accepts the source
+  `forwarded-user-token`:** write `forwarded-user`.
+- **`@putnami/ui` no longer uses Emotion.** Every component is a static CSS
+  Module on the theme's CSS variables; the component and theme APIs stay.
+  `styled`, `css`, `keyframes`, `Global` and the `@emotion/*` packages are
+  gone, `Box` loses its `css` prop, and a numeric `Box` length is in px. A
+  published `@putnami/ui` imports its stylesheet: Bun and bundlers load it,
+  an unbundled import on bare Node does not. The migration is in
+  `doc/11-styling.md` of `@putnami/ui`.
+- **`putnami build` refuses `--fast`, `--release`, `--skip-package-json`,
+  `--skip-artifacts`, `--version-suffix` and `--publish-config-access`** on a
+  TypeScript project: none was read. Drop them; for a build without type
+  declarations, use `putnami build --transpile`. The first `build-generate`
+  run after the upgrade misses the cache once.
+- **A repeated form field keeps every value.** `tag=a&tag=b` used to keep
+  `b` only. Without a schema, `ctx.body()` now reads a repeated name as the
+  list of its values. A field declared `ArrayOf(String)` reads `['a', 'b']`. A
+  field declared with a single-value schema, such as `String`, answers 400 with
+  `body.tag must be a single value`. Declare a repeated field `ArrayOf`. A
+  hidden input beside a checkbox of the same name declared `Boolean` now
+  answers 400: keep the checkbox alone, declared `Optional(Boolean)`.
+- **In `@putnami/cli-protocol`, `Result` is now the current result, version 2,
+  and the version-1 result is `ResultV1`.** The names stay, but their meaning
+  changes, so rename in this order. First the version-1 names: `Result`,
+  `isResult`, `RESULT_SCHEMA_ID`, `ResultStatus` and `RESULT_STATUS` become
+  `ResultV1`, `isResultV1`, `RESULT_V1_SCHEMA_ID`, `ResultStatusV1` and
+  `RESULT_STATUS_V1`. Then the version-2 names lose their suffix: `ResultV2`,
+  `ResultStatusV2`, `RESULT_STATUS_V2`, `DiagnosticV2` and
+  `RESULT_V2_SCHEMA_ID` become `Result`, `ResultStatus`, `RESULT_STATUS`,
+  `Diagnostic` and `RESULT_SCHEMA_ID`. `ResultErrorV2` merges into
+  `ResultError`. `isResultV1` refuses a document that carries
+  `protocolVersion`, whatever its value. The wire schemas do not change.
+- **A job emitter of `@putnami/runtime` writes runtime events at version 2**
+  when `PUTNAMI_RUNTIME_EVENTS` is absent or names version 1: read version 2.
+- **`@putnami/cloud/runtime` no longer exports its internal plumbing:** import
+  its reset hooks from `@putnami/cloud/runtime/testing`.
+
+#### Python
+
+- **The lint runs a pinned Ruff 0.17.6,** installed from hash-verified wheels
+  only. Your user `uv.toml` no longer applies; the workspace `uv.toml` does.
+  A uv setting in the `[tool.uv]` table of `pyproject.toml` (`resolution`,
+  `prerelease`, a `[tool.uv.pip]` table) fails lint, test and package with
+  the line to move into `uv.toml`. `UV_PYTHON` in the shell is refused:
+  write `.python-version`.
+
+#### Java
+
+- **Maven options go in `.mvn/maven.config`:** a `MAVEN_ARGS` that differs is
+  refused. `MAVEN_OPTS`, `GRADLE_OPTS`, `JAVA_OPTS`, `JAVA_TOOL_OPTIONS`,
+  `JDK_JAVA_OPTIONS` and `_JAVA_OPTIONS` are machine values. The `mvn` script
+  no longer reads `~/.mavenrc`.
+- **Gradle runs with a workspace user home, `.putnami/gradle`,** so
+  `~/.gradle/gradle.properties` and init scripts no longer apply, and
+  Gradle's JDK auto-detection and auto-download are off: the JDK is the one
+  `JAVA_HOME` names. Put repository credentials in
+  `ORG_GRADLE_PROJECT_<name>Username` and `ORG_GRADLE_PROJECT_<name>Password`,
+  or declare the variables your `settings.xml` reads as capabilities.
+  `~/.m2/settings.xml` keys Java tasks, without its servers.
+
+#### .NET
+
+- **MSBuild no longer reads properties from your shell.** Write
+  `Configuration`, `TreatWarningsAsErrors` and the other properties in
+  `Directory.Build.props`; a shell value that differs is refused.
+  `DOTNET_ROLL_FORWARD`, `DOTNET_ENVIRONMENT` and `ASPNETCORE_ENVIRONMENT` go
+  in `options["@putnami/dotnet"].environment`.
+
+#### Rust, Ruby and PHP
+
+- **Rust build settings in the shell are refused:** write `RUSTFLAGS`,
+  `RUSTC_WRAPPER`, `CARGO_PROFILE_*`, `CARGO_TARGET_<triple>_*`, `CC`,
+  `CFLAGS` and the others in `.cargo/config.toml` (`[build]`, `[profile]`,
+  `[target]`, `[env]`). `~/.cargo/config.toml` and `~/.rustup/settings.toml`
+  key Rust tasks. Putnami owns `target/` at the stack root.
+- **Bundler settings in the shell are refused:** write `BUNDLE_WITHOUT`,
+  `BUNDLE_GEMFILE` and the others in `.bundle/config`. `RAILS_ENV`,
+  `RACK_ENV`, `RUBYLIB` and `RUBOCOP_OPTS` go in
+  `options["@putnami/ruby"].environment`; `RUBYOPT` is a machine value.
+- **Composer always installs into `vendor/` with dev dependencies.**
+  `XDEBUG_MODE` and `APP_ENV` go in `options["@putnami/php"].environment`.
+
+#### Dart and Swift
+
+- `DART_VM_OPTIONS` is a machine value. Swift build settings in the shell go
+  in `options["@putnami/swift"].environment`, and Swift keys read the host
+  platform.
+
+#### Spec-driven development (`@putnami/sdd`, experimental)
+
+- **A project's decisions are checked by its own `validate`,** in
+  `project-decisions-validate`. `validate-workspace` now fails on a decision
+  registry in a project that does not run `@putnami/sdd` with `validate`
+  enabled, and on a project decision whose glob reaches a file of a nested
+  project. Add `@putnami/sdd` to that project's extensions or move the
+  registry, and keep each glob inside its project.
+- **A native spec over 500 words fails validation** with
+  `features.spec_too_long`, counted across its outcomes, non-goals and
+  requirement texts. Shorten it, or list it in `specs.length-allowance.json`
+  at the workspace root with its current count as its ceiling.
+- **`validate` warns on each review-only decision**
+  (`sdd.review_only_decision`), and a later minor refuses them. Give each one
+  a check, a `json-value` check, an architecture declaration, a requirement a
+  test proves or a `threshold`, or delete it.
+
+#### Extension authors
+
+- **An extension declares the environment its tools read** (contract 40):
+  each name it reads is a setting, a machine value, a source, a location or a
+  credential, and its cached tasks receive only those. The cached tasks of an
+  extension without a catalog are closed too: they receive the machine base,
+  their `env` inputs, the project's `envInputs` and `capabilities`, `TZ=UTC`
+  and `LANG=C.UTF-8`, and still the project's registry entries and their
+  flags with a `ciDefault`, which their key now folds. Declare a catalog for
+  any other variable your tools read. An extension whose cached tasks run a
+  container engine classes its address, context and certificate variables
+  `machine` and its client configuration `credential`, or its tasks lose
+  them. A successful result that carries a diagnostic with the code
+  `service-unavailable` is stored in no cache (contract 40). The
+  site-content generator of `@putnami/cloud` receives the machine base and
+  the variables its project lists in `options["@putnami/cloud:build"].envInputs`
+  or `capabilities`. `@putnami/scaffold` runs a runtime the CLI prepares, and
+  no longer compiles its binary at task time. The shell extension sample
+  shows a catalog.
+- **`EvaluateRequirement` and `EvaluateSpecRequirements` move from
+  `go.putnami.dev/protocol/features` to `go.putnami.dev/protocol/evidence`,**
+  with the same signatures. Go code that calls them, such as an extension
+  that evaluates requirement observations itself, imports
+  `go.putnami.dev/protocol/evidence` instead; the types they take and return
+  stay in `features`. `evidence` also gains `FindingVerdict` and
+  `UnprovenRequirements`, the spec gate's reduction of findings and of
+  unproven requirements, and `Corpus` and `Replay`, the cases it replays.
+- **A task's `project` and `closure` file patterns stop at the root of each
+  nested project,** unless a pattern names that root. A task that reads below
+  nested roots declares `"nestedProjects": true` on that input; an input
+  selector that answers a file below an undeclared root fails the task.
+- **A task can declare what it reads and rewrites beyond its sources**
+  (contract 39). `declares.dependencies` lists the packages a task reads whose
+  content a lockfile verifies, each with its `ecosystem` (`go`, `npm`), the
+  `input` port that lists the lockfile, and the `lockfile`: a changed lockfile
+  re-keys exactly the tasks whose ports key it. `declares.mutatesSourcesUnder`
+  names the boolean `params` input, such as `fix`, under which a task that
+  mutates sources writes them. `declares.rewrites` lists the files of its
+  project a task rewrites in place, such as the `go.mod` and `go.sum` of
+  `go mod tidy`, and excludes `mutatesSources`: the CLI reuses only a result
+  that left them unchanged and serializes the project's tasks that may
+  rewrite one of them, without ordering the project's readers after them, so
+  use it for named files that other steps of the project depend on. A task
+  that declares one of the three is keyed once anew. The Go and TypeScript
+  extensions of this release declare their lockfile-verified modules and
+  packages, the files tidy rewrites, and the `fix` under which golangci-lint
+  and Biome write.
+- **A test can prove a requirement check.** An evidence fragment of kind
+  `proof`, in the `putnami-evidence.jsonl` of a task's command output, carries
+  what an observation of a verification report carries, and names the test
+  that proved as its `subject`. The spec gate reads the proofs of every
+  verification task that declares that file beside the verification reports,
+  from the cache too on a narrowed run. A check observed twice, by a report
+  and a proof or by any two sources, is a duplicate: the gate names it, and
+  it leaves the requirement missing, which fails the run in `enforce` mode.
+  The Java, .NET, PHP, Ruby, Rust, Swift and Dart extensions write a proof
+  for each check of the project's own requirements that a passed JUnit or TRX
+  case is named after, read as words: `testIssuesAnInvoice` and
+  `issues an invoice` both prove `issues-an-invoice`. A name that is a check
+  of two requirements proves neither, with a `stacks.ambiguous_check_name`
+  warning, and the test task runs again when `putnami.features.json` or
+  `features/*.json` changes. Putnami Cloud reduces proofs with the same code
+  and replays the same corpus, so the verdict of a change and the local spec
+  gate name the same unproven requirements.
+- **This CLI reads contracts 35 to 40, and still loads the extensions it
+  loaded before.** `extensionPins: "none"` (35) and `nestedProjects` (38)
+  raise no floor: an older CLI drops them and keys more. Nor do the members
+  of 39: an older CLI drops them and runs the task as before. A cached task
+  that reads the `changeHistory` runtime input needs contract 36, and a task
+  that declares `cache.recordsSkips`, which never records a skip marked
+  `host-unsupported`, needs 37: a manifest that uses either does not load in a
+  0.6 CLI. A manifest that declares an environment catalog needs 40.
+
+- **`extension.VerbSpec.LongRunning` is removed:** declare the workload
+  `"serve"` on the command instead.
+- **`putnami cloud publish-provider` is removed:** drop any call to it.
+  Publishing takes its credential from `--providers publish` or the
+  registry's native credentials.
+- **An extension manifest refuses `cache.restoreMode`:** it decided nothing.
+  Delete it from the `cache` block of each task.
+- **Dead exports of the published tooling modules are unexported.** In
+  `go.putnami.dev/sdk/extension`: write `"putnami-spectest"` for
+  `specreport.ProofFormat`, read `DATABASE_BINDINGS` for
+  `dbtestenv.EnvServeBindings`, call `dbtestenv.BindingMode` for
+  `RequiresTestDatabase`, and read `ServeResult.Databases` for
+  `ServeDatabaseName`. Call `docslinks.CheckProject` for `CheckProjectFrom`.
+  In `go.putnami.dev/protocol/oci`: build plans with `oci.NewImagePlan`, and
+  use `oci.LayerKindFiles` or `LayerKindTarball`. In
+  `go.putnami.dev/tooling/stacks`: pass `FailOnMissingToolchain` or
+  `WarnOnMissingToolchain` for `MissingToolchain`. In
+  `go.putnami.dev/tooling/observe`: call `Detection.ReadDeclared` for
+  `maven.ReadDeclaredVersions`. The other unexported names have no
+  replacement. The tooling changelog lists each pull request.
+
+### What changes for you
+
+- **Docker reaches a cached task as the machine's:** `DOCKER_HOST`,
+  `DOCKER_CONTEXT`, `DOCKER_CERT_PATH` and `DOCKER_TLS_VERIFY`, and the
+  `TESTCONTAINERS_*` variables of the stacks that run Testcontainers, pass as
+  machine values and enter the key; `DOCKER_CONFIG` reaches only a task that
+  reaches the network.
+- **A machine file keys a task by its content, not its path,** so two
+  checkouts on two machines key alike.
+- **The registry configuration of a source whose lockfile verifies no
+  bytes** (Ruby, PHP, Maven, Gradle without locking, NuGet without
+  `packages.lock.json`) is in the key of the tasks that resolve.
+- **Page HTML is compressed,** with Brotli or gzip as the request's
+  `Accept-Encoding` allows, `Vary: Accept-Encoding` and one ETag per coding.
+  `react({ compression: false })` sends pages plain.
+- **React is one client file,** `/react-vendor/react.<hash>.js`, which every
+  page that loads client JavaScript preloads and a deploy that leaves React
+  unchanged keeps cached.
+  `options["@putnami/web:generate"].react.vendorChunk: false` keeps React in
+  each bundle.
+- **A page cached for a signed-in user stays in memory,** never on disk.
+- **A built application serves the routes its build generated,**
+  `.gen/src/http/routes.gen.ts`; `http({ routes: false })` serves the compiled
+  routes instead. Endpoint input checks compile at build; with
+  `api({ aot: false })` they compile at start, as before.
+- **`platform()`'s probes answer HEAD as GET without a body, OPTIONS with 204
+  and a write with 405 and `Allow`,** where they answered 404. `platform()`
+  refuses a prefix that is not plain path segments.
+- **`app.stop()` closes its connections once nothing has been in flight for
+  40 ms,** instead of waiting up to 8 s on a kept-alive connection. A request
+  that reaches such a connection after that is closed unanswered.
+- **With no request-scoped provider, requests share one dependency-injection
+  scope:** resolving a dependency after the response succeeds instead of
+  raising `ContainerClosedError`. `Repository.count` and `Repository.save`
+  are sent at once, as a find is: a count may run before an unawaited write
+  called just before it, and a save outside a transaction is sent in the
+  order it is called.
+- **An endpoint's `.inject()` map is read once, when its handler is built:** a
+  token added to the map afterwards is not resolved.
+- **On Putnami Cloud, `@putnami/analytics` without a database forwards each
+  accepted event to the platform,** with the visitor as a daily hash and no
+  user id, properties, cookie id or referrer path.
+  `analytics({ platform: false })` turns it off.
+- **The machine process settles in the background a run it could not hold,**
+  so that the next run is answered from memory; `PUTNAMI_MACHINE_SETTLE=off`
+  turns it off. Without the machine process, a run keeps its keys in
+  `.putnami/kept-keys/`. The first run after the upgrade re-keys the tasks of
+  a project that encloses another project, so it may run them again.
+- **The first run after the upgrade runs the Go and TypeScript tasks again:**
+  their keys change once, with what the two extensions now declare. With
+  `--fix`, a Go project's `go mod tidy` and `golangci-lint` no longer run at
+  the same time, since both may write `go.mod`, and a tidy result is reused
+  only when it left `go.mod` and `go.sum` unchanged. A local run with
+  `--fix` no longer reads the whole tree again after each Go project's tidy.
+
+- **A loader error renders in place of its route, on the server as on the
+  client:** on a full page load and a pre-rendered page, a 404 renders the
+  nearest not-found page, else the nearest error page, and any other error
+  the nearest error page, inside every layout above the route. The server
+  HTML now hydrates in place.
+- **A mistyped command names its closest commands:** `putnami tset` is a
+  usage error that prints `Try: putnami test`, and under `--output=json` a
+  failure envelope whose `error.next` carries it.
+- **A Go test run that may skip a database suite runs with `-count 1`**
+  unless `--count` is set, so Go's own test cache never replays the skip, and
+  a run with a `service-unavailable` result records no successful-run marker.
+- **`RotateSpec` takes an optional scope,** `ScopeColumn` and `ScopeValue` in
+  Go, `scopeColumn` and `scopeValue` in TypeScript, which confines a rotation
+  to the rows of one keyring or tenant.
+- **`@putnami/ui` components take every color from the theme's CSS
+  variables,** in both modes and under a palette that redefines them. New:
+  `Skeleton`, `SkeletonText`, `EmptyState`, `VisuallyHidden`, `ButtonLink`
+  and `Alert` `actions`. Alerts gain a 1px tint border, and `link` buttons
+  are underlined at rest.
+
+### Also in this release
+
+- TypeScript: `cache(name).memoryOnly()`, `maskCsrfToken(token)` and
+  `appendVary` in `@putnami/application`, `compileSchema(schema)` in
+  `@putnami/utils`, and `prerenderedPath(ctx)` in `@putnami/web`. An
+  application without locales drops the locale code from its client bundle.
+  `analytics.page_views` carries `referrer_host` and `utm_campaign`.
+- `putnami cloud deploy publish --rotate-database-password <project>`
+  rotates a workload's database password, and `putnami cloud env status`
+  prints each workload's platform host and the DNS record each custom domain
+  needs. A workload declares its runtime identity, `workspace` or `dedicated`,
+  in `runtime.security.identity` of `infra/runtime.json`.
+  `options["@putnami/go"].entrypointTags` adds build tags to the entrypoint's
+  build alone.
+- A requirement listed in a `specs.baseline.json` no longer reports missing
+  evidence. A workspace that declares `options.sdd.requirementEvidence.debt`
+  fails `validate` on a requirement without evidence outside that list. A
+  `threshold` requirement that an environment measures reads `unobserved`,
+  with a warning, until that environment reports it.
+- Fixes in TypeScript: a client navigation aborts the loader fetch of the
+  navigation it replaces and drops the head tags no mounted route renders.
+  Routes that share a parameter position under different names each read it
+  under their own name, and a parameter matches only its own segment. Every
+  compiled route answers 413 to a body over `maxBodySizeBytes`. Closed request
+  scopes no longer stay in memory, and expired in-memory cache entries are
+  swept. An analytics `datasource` with no binding falls back to the one
+  `sql({ datasource })` declares. A catch-all route reads the rest of the
+  path in `params['*']` even where another route's parameter shares its
+  position. Merging an API or React application plugin into the root plugin
+  keeps the catch-all and suffixed-parameter routes of both, such as
+  `/[p].json/*`, and shares no router: a route added to one afterwards no
+  longer reaches the other.
+- Other fixes: publishing a Config member stores only the values the
+  committed files set, so a schema default no longer overrides an option given
+  in code. `--impacted` selects the tasks of an enclosing project that read a
+  file of a nested project. A machine supervisor whose socket is gone stops
+  with its workers. A run event over 8 MiB no longer stops the delivery of the
+  run's events: it is sent as an omission that names the record. A failing
+  `git` no longer drops a Go main package from coverage. On Linux, a
+  TypeScript build that removes and writes its `dist` again no longer keeps
+  the machine process from holding every later run: the unchanged run after
+  the build is held, and the one after that is answered from memory. A run
+  shorter than a millisecond keeps its critical path in the scheduler report
+  and `session.json`, and of two chains that round to the same millisecond,
+  the longer is named. `putnami projects sync` writes a module-local
+  `replace` only for a module that the `go.mod` requires or that the
+  packages, tests and tools `go mod tidy` loads import, and removes one it
+  wrote earlier once nothing reaches its module, so the architecture check no
+  longer reads it as an undeclared edge. An SSE continuation reopens on a
+  connection of its own, so a provider receives each reopening once. A run
+  that stops after it loads the workspace and before its tasks run, such as
+  one whose release-set channel the provider refuses, still records and
+  reports a session whose failed step carries what it wrote on stderr, so a
+  hosted run's verdict names the cause instead of a missing session.
+  `putnami init` and `putnami projects sync` skip a directory that holds its
+  own `.git`, such as a submodule. A bare job command on a branch of a
+  repository with no trunk branch selects every project, instead of failing.
+  A local `putnami serve` warns on a drift of a committed generated output and
+  serves; CI, hosted runs and `--fail-on-drift` still fail on it.
+- On npmjs.org, the `latest` dist-tag of the `@putnami/*` packages follows the
+  `latest` channel, and the `stable` channel moves with each release.
+
+Rollback: `putnami pin 0.6.2` in a workspace, or
+`putnami upgrade --version 0.6.2` for the machine-wide CLI.
+
 ## 0.6.2 — 2026-12-07
 
 Every version line moves to 0.6.2. Only the TypeScript line changes: two

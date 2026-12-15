@@ -1,5 +1,41 @@
 # Changelog — cloud
 
+## 0.7.0 — 2026-12-15
+
+### Breaking
+
+- refactor!: take the 0.7 prune verdicts that would break again in 0.8 (1972d5f)
+- fix(cloud)!: publish migrations from .gen and stop reading link fields setup never commits (f6ab7f0)
+- refactor(cloud)!: settle the cloud prune verdicts for 0.7 (3a07789)
+- refactor!: remove unread CLI flags and refuse selection flags core commands ignore (1c4623f)
+- refactor(cloud)!: prune the cloud scope and rename `cloud deploy publish` for 0.7 (ccb622e)
+- feat(cli)!: downloads take their registry credential from the credential provider only (dea91d0)
+- feat(cli)!: every cached task runs in the closed environment, and putnami doctor --environment (8a83c83)
+
+### Features
+
+- feat(extension): the sdd, cloud and scaffold extensions and the shell sample catalog the environment their cached tasks read (55f4595)
+- feat(cloud): env status prints platform hosts and custom domain records (28c295a)
+- feat(infra): a workload declares its runtime identity (f51578b)
+- feat(cloud): rotate a workload database password from putnami cloud deploy publish-v2 (53134ae)
+- feat(contributor): only a check carries authority, and every project keeps only checked rules (1c44302)
+
+### Fixes
+
+- fix(go): sync writes only the module-local replaces tidy reads (92af3fc)
+- fix(cloud): publish stores no schema default as a Config value (ee855fb)
+- fix(cli,go): publish --scope tooling builds on a fresh checkout and leaves the tree clean (93cd78b)
+
+### Performance
+
+- perf(go,cli): a tidy check records the skips its key explains, and Config validation waits for build (d5bee3e)
+- perf(extension): a moved extension pin re-keys only the tasks that read it (5022edc)
+- perf(cli): an unchanged run starts no cache token child (22a33f6)
+
+### Other
+
+- docs(specs): the cloud and build-system integration specs read in two minutes (fcf2d8d)
+
 ## 0.6.2 — 2026-12-07
 
 No conventional commits since the previous release of cloud.
