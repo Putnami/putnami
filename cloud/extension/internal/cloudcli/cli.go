@@ -1376,7 +1376,7 @@ func putnamiEventIO(base clicore.IO, state *eventState, eventVersion int) clicor
 			message := "Job OK"
 			payloadData := data
 			var resultErr *protocolcli.ResultError
-			if result, ok := data.(protocolcli.ResultV2); ok {
+			if result, ok := data.(protocolcli.Result); ok {
 				// v2 splits the non-success verdict into "failure" and
 				// "aborted"; the job event stream has one not-OK status, so
 				// anything that is not a success reports FAILED.

@@ -60,17 +60,17 @@ func coreStructuredCommand(mode protocolcli.OutputMode, cmd, sub string, data an
 
 	// THE MODE IS THE ONE THAT WAS SELECTED. commands.go:44-46 rewrites
 	// outputFormat to jsonl for the HANDLER, but :96/:103 pass
-	// parsed.Global.Output — the original — to WriteResultV2, so --output=json
+	// parsed.Global.Output — the original — to WriteResult, so --output=json
 	// is indented and --output=jsonl is one compact line.
 	if err != nil {
 		// writeStructuredFailure (:186-187): the envelope on stdout carries the
 		// classified error and any data attached to it; the message also goes to
 		// stderr so it is visible when stdout is being piped.
-		exit, _ := protocolcli.WriteResultV2(&out, mode, protocolcli.NewResultV2(cmdPath, data, err))
+		exit, _ := protocolcli.WriteResult(&out, mode, protocolcli.NewResult(cmdPath, data, err))
 		fmt.Fprintf(&errOut, "putnami: %v\n", err)
 		return out.String(), errOut.String(), exit
 	}
-	exit, _ := protocolcli.WriteResultV2(&out, mode, protocolcli.NewResultV2(cmdPath, data, nil))
+	exit, _ := protocolcli.WriteResult(&out, mode, protocolcli.NewResult(cmdPath, data, nil))
 	return out.String(), errOut.String(), exit
 }
 
@@ -222,7 +222,7 @@ func TestEmitWithWarnings_CarriesTheLaunchWarningsInTheEnvelope(t *testing.T) {
 				want := Envelope("features", "list", samplePayload(), err)
 				want.WorkspaceWarnings = warnings
 				var wantOut bytes.Buffer
-				if _, err := protocolcli.WriteResultV2(&wantOut, mode, want); err != nil {
+				if _, err := protocolcli.WriteResult(&wantOut, mode, want); err != nil {
 					t.Fatal(err)
 				}
 				if stdout.String() != wantOut.String() {

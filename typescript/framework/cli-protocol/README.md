@@ -27,11 +27,11 @@ hand-authored and kept in lock-step with the schema by a conformance test (the
 TypeScript analog of the Go `drift_test.go`).
 
 ```ts
-import { type ResultV1, isResultV1, RESULT_STATUS } from '@putnami/cli-protocol';
+import { type ResultV1, isResultV1, RESULT_STATUS_V1 } from '@putnami/cli-protocol';
 
 // Output an older build recorded under --output=json, before protocolVersion 2.
 const parsed: unknown = JSON.parse(await readRecordedOutput('build.json'));
-if (isResultV1(parsed) && parsed.status === RESULT_STATUS.failure) {
+if (isResultV1(parsed) && parsed.status === RESULT_STATUS_V1.failure) {
   console.error(`${parsed.command} failed (${parsed.error?.code}): ${parsed.error?.message}`);
   if (parsed.error?.next) console.error(`Next: ${parsed.error.next}`);
   process.exit(parsed.exitCode);
@@ -44,8 +44,10 @@ When present, `ResultError.next` is a suggested recovery command or documentatio
 
 | Symbol | Purpose |
 |--------|---------|
-| `ResultV1` / `ResultError` | The version-1 `--output=json` envelope types, for output recorded by older builds |
-| `ResultStatus` / `RESULT_STATUS` | `success` \| `failure` |
+| `ResultV1` | The version-1 `--output=json` envelope type, for output recorded by older builds |
+| `ResultError` | The error member of a failed result, the same in both versions |
+| `ResultStatus` / `RESULT_STATUS` | `success` \| `failure` \| `aborted`, the current `Result.status` |
+| `ResultStatusV1` / `RESULT_STATUS_V1` | `success` \| `failure`, the version-1 status |
 | `ResultErrorCode` / `RESULT_ERROR_CODE` | `usage` \| `auth` \| `api` \| `signal` \| `failure` |
 | `isResultV1` / `isResultError` | Runtime type guards; `isResultV1` refuses a document that carries `protocolVersion` |
 | `RESULT_V1_SCHEMA_ID` | `$id` of the version-1 JSON schema |
@@ -59,25 +61,25 @@ persisted session event. **A document without the field is version 1.** Both ver
 exported for readers; current machine documents use version 2.
 
 ```ts
-import { DOCUMENT_KIND, validateDocument, type ResultV2 } from '@putnami/cli-protocol';
+import { DOCUMENT_KIND, validateDocument, type Result } from '@putnami/cli-protocol';
 
 const line = await runPutnami('build', '--output=json');
 const violations = validateDocument(DOCUMENT_KIND.resultEnvelope, line);
 if (violations.length > 0) {
   throw new Error(`not a v2 result envelope: ${violations.map((v) => `${v.path}: ${v.code}`).join(', ')}`);
 }
-const result = JSON.parse(line) as ResultV2;
+const result = JSON.parse(line) as Result;
 // result.status is "success" | "failure" | "aborted" — an interrupted run is
 // reported distinctly, with exitCode 130, and still lists run.failures.
 ```
 
 | Symbol | Purpose |
 |--------|---------|
-| `ResultV2`, `SessionStreamRecord`, `BoundedSessionEndRecord`, `SessionFile`, `SessionPlanFile`, `ReportFile` | The v2 documents and opt-in bounded JSONL terminal |
+| `Result`, `SessionStreamRecord`, `BoundedSessionEndRecord`, `SessionFile`, `SessionPlanFile`, `ReportFile` | The v2 documents and opt-in bounded JSONL terminal |
 | `TaskIdentity`, `RunSummary`, `TaskRecord`, `PlanSummary` | Typed task identity, executed-run verdict, and non-executed preview plan |
 | `validateDocument`, `validateSessionStream` / `Violation` / `VIOLATION_CODE` | Per-document and whole bounded-stream validation, mirroring Go |
 | `runSucceeded` / `derivedKey` | The strict success rule and the derived identity key |
-| `RESULT_PROTOCOL_VERSION` / `RESULT_V2_SCHEMA_ID` | The version stamp and the v2 schema `$id` |
+| `RESULT_PROTOCOL_VERSION` / `RESULT_SCHEMA_ID` | The version stamp and the v2 schema `$id` |
 | `REPORT_MAX_JOBS`, `REPORT_MAX_JOB_DIAGNOSTICS`, `REPORT_MAX_MESSAGE_BYTES` | The report's bounds — contract clauses, pinned against the schema |
 | `TEST_FAILURE_DETAILS_TRUNCATED_CODE`, `BATCH_PROJECT_LOG_CONTEXT_KEY`, `BATCH_PROJECT_LOGS_CONTEXT_KEY` | Shared test-output accounting and batch-routing spellings |
 | `MACHINE_OUTPUT_BUDGETS`, `isMachineOutputLifecycle`, `isMachineOutputDebugDetail`, `sanitizeMachineOutputValue` | Fixed live-stream policy/budgets, the always-live lifecycle records and the sanitization-v1 helper |
@@ -98,7 +100,7 @@ suppresses debug task detail, verbose admits it under the larger fixed budget,
 and both name the complete sanitized session artifact. Every `test:case`
 record is debug task detail, whatever its status.
 
-For a plan-only JSON result, read `ResultV2.plan`; it is exclusive with `run`,
+For a plan-only JSON result, read `Result.plan`; it is exclusive with `run`,
 `data`, and `error` and requires `status: "success"` / `exitCode: 0`. For JSONL,
 validate the standalone `plan:end` as `DOCUMENT_KIND.sessionStreamRecord`.
 `validateSessionStream` intentionally rejects it because that function proves a

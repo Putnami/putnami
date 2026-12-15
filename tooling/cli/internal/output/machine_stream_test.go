@@ -757,7 +757,7 @@ func TestMachineV2RendererEnvelopeCarriesTheLatestWorkspaceWarnings(t *testing.T
 		renderer.JobComplete(job, result)
 		renderer.Finish(map[string]*jobmodel.JobResult{job.Key(): result}, jobmodel.SessionOutcome{})
 
-		var envelope protocolcli.ResultV2
+		var envelope protocolcli.Result
 		if err := json.Unmarshal(out.Bytes(), &envelope); err != nil {
 			t.Fatalf("%s: output is not one envelope: %v\n%s", tc.name, err, out.String())
 		}

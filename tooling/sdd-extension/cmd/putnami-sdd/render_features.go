@@ -21,7 +21,7 @@ import (
 // writes it, and none of them reads a file or reaches a verdict.
 //
 // The structured half is not here. An interactive subcommand's machine output
-// is one ResultV2 envelope written by the SDK helper (`resultv2.Emit`), which
+// is one Result envelope written by the SDK helper (`resultv2.Emit`), which
 // reproduces `App.runStructuredCommand` byte for byte — including the detail
 // that the ENVELOPE is written in the mode the user selected while the handler
 // is driven in jsonl. Splitting it that way is what lets a payload be rendered

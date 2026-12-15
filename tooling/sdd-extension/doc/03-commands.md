@@ -72,7 +72,7 @@ runs normally.
 `snapshot` emits the complete canonical declared/observed graph, coverage,
 stable findings and ratchet dispositions. `inspect` accepts only an exact
 manifest-minted domain ID and returns that domain plus its inbound, outbound,
-observed and violating relationships. Human and ResultV2 output are projections
+observed and violating relationships. Human and Result output are projections
 of the same evaluation. Relationship direction follows fact flow
 (`producer → consumer`): inbound means the selected domain consumes the facts;
 outbound means it produces facts consumed by another domain. This is not the
@@ -298,7 +298,7 @@ revision arguments fail with typed diagnostics.
 
 Snapshot and diff `data` are deliberately **provisional** until a separate
 compatibility decision freezes them. `--output=json` uses the stable CLI
-ResultV2 envelope while data carries `compatibility: "provisional"`; human
+Result envelope while data carries `compatibility: "provisional"`; human
 output also labels these views provisional and is not a parsing surface. See the
 [feature evidence and Capability Manifest v2 reference](../../../protocols/features/design.md)
 for discovery, maturity, diagnostics, determinism, containment and redaction

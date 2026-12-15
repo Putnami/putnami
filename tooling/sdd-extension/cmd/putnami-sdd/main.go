@@ -41,7 +41,7 @@
 // They differ in ONE thing, and it is the reason they are two tables: what
 // stdout means. A job's stdout is the JSONL runtime-event stream the CLI parses
 // (cli.Run writes it); an interactive subcommand's stdout is the terminal's, and
-// what it writes is the command's own output — a ResultV2 envelope under
+// what it writes is the command's own output — a Result envelope under
 // --output=json, human text otherwise. Routing an interactive subcommand
 // through cli.Run would put a meta event beside the envelope and break every
 // consumer that pipes it.

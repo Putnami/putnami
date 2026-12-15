@@ -137,11 +137,9 @@ same commit describes identically on any machine and under `-trimpath`,
 generated feature evidence; those bindings are not copied into the capability
 manifest.
 
-A complete scheduler stamp from before `sourceRoot`/`sourceBinding` existed is
-treated as a no-publication compatibility boundary: describe removes stale
-generated Go capability/evidence artifacts and succeeds without emitting v2.
-This lets a hosted runner plan with the previous CLI while compiling the newer
-framework.
+A scheduler stamp from before `sourceRoot`/`sourceBinding` existed fails
+describe: every supported CLI stamps both, so a source-unbound stamp means the
+CLI is older than the framework. Upgrade the CLI.
 
 A stamp whose packages all carry `sourceBindingUnavailable: true` with an empty
 `sourceBinding` comes from a workspace root Git does not manage. It means the

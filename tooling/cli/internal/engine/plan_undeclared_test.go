@@ -186,7 +186,7 @@ func TestRun_PrintsTheSuggestionOfAMistypedCommand(t *testing.T) {
 			WorkspaceRoot: root, Config: cfg, Commands: []string{"tset"}, ErrorOut: &stderr, Stdout: &stdout,
 			Global: GlobalFlags{Output: mode},
 		}, nil)
-		var envelope protocolcli.ResultV2
+		var envelope protocolcli.Result
 		if err := json.Unmarshal(stdout.Bytes(), &envelope); err != nil {
 			t.Fatalf("%s envelope %q: %v", mode, stdout.String(), err)
 		}

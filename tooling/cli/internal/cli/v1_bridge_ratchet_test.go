@@ -138,12 +138,12 @@ func qualifiedSelectors(fset *token.FileSet, file *ast.File, path, defaultName s
 
 // deletedV1ResultSymbols are the protocols/cli version-1 result symbols.
 // Naming one from production code is a versionless document being built or
-// read where every machine surface must speak protocolVersion 2.
+// read where every machine surface must speak protocolVersion 2. The v1
+// constructor, writer and type used to be NewResult, WriteResult and Result;
+// those names now belong to the current, version-2 result, so only ResultV1
+// remains forbidden here.
 var deletedV1ResultSymbols = map[string]string{
-	"NewResult":   "the v1 envelope constructor, deleted; build NewResultV2",
-	"WriteResult": "the v1 envelope writer, deleted; write WriteResultV2",
-	"Result":      "the v1 envelope type, renamed ResultV1; the CLI writes ResultV2",
-	"ResultV1":    "the v1 envelope type, retained in protocols/cli as a READ shape for old documents only — the CLI writes ResultV2 and reads its own recorded sessions through internal/commands' projections",
+	"ResultV1": "the v1 envelope type, retained in protocols/cli as a READ shape for old documents only — the CLI writes Result and reads its own recorded sessions through internal/commands' projections",
 }
 
 // TestV1Ratchet_NoVersionlessMachineDocument fails if production code reaches

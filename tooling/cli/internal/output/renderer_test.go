@@ -261,7 +261,7 @@ func TestMachineRenderers_BoundedStreamOmitsButAggregateCarriesCacheSummary(t *t
 	jsonRenderer := newMachineDocumentRenderer(&aggregate, "build", false)
 	jsonRenderer.Start([]*jobmodel.ScheduledJob{job})
 	jsonRenderer.Finish(map[string]*jobmodel.JobResult{job.Key(): cached}, jobmodel.SessionOutcome{Cache: cache})
-	var envelope protocolcli.ResultV2
+	var envelope protocolcli.Result
 	if err := json.Unmarshal(aggregate.Bytes(), &envelope); err != nil {
 		t.Fatal(err)
 	}
@@ -338,7 +338,7 @@ func TestMachineV2Renderer_ProjectsDockerPublicationFactsOnBothMachineSurfaces(t
 	jsonOutput.SetPublishConcurrency(100)
 	jsonOutput.Start(planned)
 	jsonOutput.Finish(results, jobmodel.SessionOutcome{})
-	var envelope protocolcli.ResultV2
+	var envelope protocolcli.Result
 	if err := json.Unmarshal(aggregate.Bytes(), &envelope); err != nil {
 		t.Fatalf("decode --output=json envelope: %v\n%s", err, aggregate.String())
 	}

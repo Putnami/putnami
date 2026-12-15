@@ -27,7 +27,7 @@ func TestWritePreviewPlan_EmptyPlanRemainsTyped(t *testing.T) {
 			kind := protocolcli.DocumentResultEnvelope
 			var plan *protocolcli.PlanSummary
 			if format == "json" {
-				var envelope protocolcli.ResultV2
+				var envelope protocolcli.Result
 				if err := json.Unmarshal(encoded, &envelope); err != nil {
 					t.Fatalf("decode JSON envelope: %v", err)
 				}

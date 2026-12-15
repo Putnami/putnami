@@ -7,7 +7,7 @@ import {
   isResultError,
   RESULT_ERROR_CODE,
   RESULT_V1_SCHEMA_ID,
-  RESULT_STATUS,
+  RESULT_STATUS_V1,
   type ResultV1,
   type ResultError,
 } from '../src/index';
@@ -57,7 +57,9 @@ describe('CLI result-envelope protocol conformance', () => {
   });
 
   it('status enum matches the schema', () => {
-    expect<unknown>(Object.values(RESULT_STATUS).sort()).toEqual([...(schema.properties['status'].enum ?? [])].sort());
+    expect<unknown>(Object.values(RESULT_STATUS_V1).sort()).toEqual(
+      [...(schema.properties['status'].enum ?? [])].sort(),
+    );
   });
 
   it('error code enum matches the schema', () => {

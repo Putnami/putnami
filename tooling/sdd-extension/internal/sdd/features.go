@@ -90,7 +90,7 @@ type featureDiagnosticCounts struct {
 }
 
 // FeatureValidationReport is the typed data carried by both successful and
-// failed validation ResultV2 envelopes.
+// failed validation Result envelopes.
 type FeatureValidationReport struct {
 	Valid       bool                    `json:"valid"`
 	Revision    featureengine.Revision  `json:"revision"`
@@ -101,7 +101,7 @@ type FeatureValidationReport struct {
 }
 
 // FeatureSnapshotReport flattens the deliberately provisional engine snapshot
-// into ResultV2.data and adds the sorted diagnostics that explain incomplete
+// into Result.data and adds the sorted diagnostics that explain incomplete
 // assessments. The anonymous pointer preserves compatibility:"provisional" at
 // the payload's top level rather than hiding it below another snapshot key.
 type FeatureSnapshotReport struct {

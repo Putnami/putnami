@@ -21,7 +21,7 @@ import (
 )
 
 // TestStructuredCommandsWriteOneResult runs read-only structured commands
-// through the dispatcher. Each writes one ResultV2 document in both structured
+// through the dispatcher. Each writes one Result document in both structured
 // modes: a list of several records is an array, one document is an object.
 func TestStructuredCommandsWriteOneResult(t *testing.T) {
 	wsRoot := structuredOutputWorkspace(t)
@@ -72,7 +72,7 @@ func TestStructuredCommandsWriteOneResult(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			var jsonResult protocolcli.ResultV2
+			var jsonResult protocolcli.Result
 			for _, format := range []string{"json", "jsonl"} {
 				args := append(append([]string{}, tt.args...), "--output="+format)
 				parsed := parseArgs(args, commandAliases{user: cfg.Aliases}, nil)
@@ -89,7 +89,7 @@ func TestStructuredCommandsWriteOneResult(t *testing.T) {
 					t.Fatalf("%s exit code = %d, want %d", format, code, ExitSuccess)
 				}
 
-				var result protocolcli.ResultV2
+				var result protocolcli.Result
 				if err := json.Unmarshal([]byte(out), &result); err != nil {
 					t.Fatalf("%s output is not one result envelope: %v\n%s", format, err, out)
 				}
@@ -117,7 +117,7 @@ func TestStructuredCommandsWriteOneResult(t *testing.T) {
 	})
 }
 
-func structuredResultsEqual(left, right protocolcli.ResultV2) bool {
+func structuredResultsEqual(left, right protocolcli.Result) bool {
 	leftData, _ := json.Marshal(left)
 	rightData, _ := json.Marshal(right)
 	return bytes.Equal(leftData, rightData)
@@ -179,7 +179,7 @@ func TestRunStructuredCommandForwardsARawContractDocument(t *testing.T) {
 	if code != ExitError {
 		t.Fatalf("missing report exit code = %d, want %d", code, ExitError)
 	}
-	var envelope protocolcli.ResultV2
+	var envelope protocolcli.Result
 	if err := json.Unmarshal([]byte(failure), &envelope); err != nil {
 		t.Fatalf("failure output is not one result envelope: %v\n%s", err, failure)
 	}
@@ -267,7 +267,7 @@ func TestWriteStructuredFailureHumanMode(t *testing.T) {
 // error.next, so an agent gets the actionable next command programmatically —
 // and the stderr Try line is suppressed to avoid duplicating the hint.
 //
-// The decode target is ResultV2 and protocolVersion is asserted: this seam emits
+// The decode target is Result and protocolVersion is asserted: this seam emits
 // every non-job command's failure, and decoding it into the v1 Result struct
 // (which has no protocolVersion member) meant the test passed identically before
 // and after B1a made the envelope versioned — the one fact a consumer switches
@@ -279,7 +279,7 @@ func TestWriteStructuredFailureEmitsEnvelope(t *testing.T) {
 
 	code := writeStructuredFailure(&out, &errBuf, protocolcli.OutputJSONL, "projects list", err, nil)
 
-	var result protocolcli.ResultV2
+	var result protocolcli.Result
 	if e := json.Unmarshal(out.Bytes(), &result); e != nil {
 		t.Fatalf("stdout is not a JSON result envelope: %v\n%s", e, out.String())
 	}
@@ -324,7 +324,7 @@ func TestWriteStructuredFailureReportsAnInterruptAsAborted(t *testing.T) {
 	code := writeStructuredFailure(&out, &errBuf, protocolcli.OutputJSONL, "deps install",
 		protocolcli.ErrSignal, nil)
 
-	var result protocolcli.ResultV2
+	var result protocolcli.Result
 	if err := json.Unmarshal(out.Bytes(), &result); err != nil {
 		t.Fatalf("stdout is not a JSON result envelope: %v\n%s", err, out.String())
 	}
@@ -571,7 +571,7 @@ func assertFailureCarriesWarnings(t *testing.T, cfg *wsproto.Config, wsRoot stri
 	if code != ExitError {
 		t.Fatalf("exit code = %d, want %d\n%s", code, ExitError, out)
 	}
-	var envelope protocolcli.ResultV2
+	var envelope protocolcli.Result
 	if err := json.Unmarshal([]byte(out), &envelope); err != nil {
 		t.Fatalf("output is not one result envelope: %v\n%s", err, out)
 	}

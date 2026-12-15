@@ -19,9 +19,9 @@ func WriteResult(outputFormat, command string, data any, warnings []protocolcli.
 
 // WriteResultTo is WriteResult on the stream w.
 func WriteResultTo(w io.Writer, outputFormat, command string, data any, warnings []protocolcli.WorkspaceWarning) error {
-	result := protocolcli.NewResultV2(command, data, nil)
+	result := protocolcli.NewResult(command, data, nil)
 	result.WorkspaceWarnings = warnings
-	_, err := protocolcli.WriteResultV2(w, protocolcli.OutputMode(outputFormat), result)
+	_, err := protocolcli.WriteResult(w, protocolcli.OutputMode(outputFormat), result)
 	return err
 }
 

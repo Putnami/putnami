@@ -22,7 +22,7 @@ import protocolcli "go.putnami.dev/protocol/cli"
 |--------|---------|
 | `ExitSuccess/Failure/Usage/Auth/API/Signal` | Exit-code taxonomy (`0/1/2/3/4/130`) |
 | `OutputMode` + `ResolveOutputMode` | `text \| json \| jsonl \| cloud-logging`; `--json` = `--output=json`; `IsStructured` is json and jsonl, `IsMachineReadable` adds cloud-logging |
-| `ResultV2` / `NewResultV2` / `WriteResultV2` / `ResultError` | The `--output=json` envelope — the one every command emits |
+| `Result` / `NewResult` / `WriteResult` / `ResultError` | The `--output=json` envelope — the one every command emits |
 | `WithResultData` / `ResultData` | Attach a payload to a failure, so its envelope reports what the command found beside the error |
 | `SessionStreamRecord`, `BoundedSessionEndRecord`, `SessionFile`, `SessionPlanFile` | The other version-2 machine documents, including JSONL `plan:end` previews and the opt-in bounded session terminal |
 | `ReportFile` + `ReportMax*` | The run's bounded synthesis document (`report.json`) and the caps that bound it |
@@ -55,14 +55,15 @@ contract: `protocolVersion` on all three machine surfaces (`--output=json`,
 rules for **unified success** (strict — a reused failure fails the run) and
 **abort precedence** (`aborted` > `failure` > `success`, with the envelope and
 the process exit code agreeing). A plan-only machine invocation reports
-`ResultV2.plan` in JSON or one `plan:end` record in JSONL; neither claims a run
+`Result.plan` in JSON or one `plan:end` record in JSONL; neither claims a run
 or persisted session. It is published as
 [schemas/result-v2.json](schemas/result-v2.json).
 
 Version 2 is now the **only** machine contract: the version-1 emitters are
 deleted, so every document the CLI writes carries `protocolVersion: 2` and a
 document without the member can only come from a build published before the
-removal. The v1 `NewResult`/`WriteResult` pair went with them, so this module
+removal. The v1 constructor and writer went with them (their names,
+`NewResult` and `WriteResult`, now build and write version 2), so this module
 can no longer WRITE a versionless document at all. The field-by-field mapping,
 the retained reader paths, and the rollback (pin an older published build —
 there is no environment variable) are in

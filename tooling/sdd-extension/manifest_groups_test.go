@@ -589,7 +589,7 @@ var reservedFlags = []string{"projects", "impacted", "all", "baseline", "tag", "
 //
 //  1. `interactive` (D6). A subcommand that lost it would be planned instead of
 //     executed directly, and the live renderer would then own stdout — so the
-//     ResultV2 envelope the binary writes would be swallowed as job chatter and
+//     Result envelope the binary writes would be swallowed as job chatter and
 //     `putnami features list --output=json` would return nothing a consumer can
 //     parse. The failure is silent, which is why it is asserted.
 //  2. The routing: it names a flat command this manifest defines, that command

@@ -346,7 +346,7 @@ func ParseCounts(t *testing.T, out string) Counts {
 	if start < 0 {
 		t.Fatalf("the run printed no JSON document:\n%s", out)
 	}
-	var document protocolcli.ResultV2
+	var document protocolcli.Result
 	if err := json.NewDecoder(strings.NewReader(out[start:])).Decode(&document); err != nil {
 		t.Fatalf("the run printed no JSON document (%v):\n%s", err, out)
 	}

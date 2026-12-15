@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/json"
 	"fmt"
 	"maps"
 	"os"
@@ -53,45 +52,6 @@ func formatDiagnostics(diags []diag.Diagnostic) string {
 		msgs = append(msgs, d.String())
 	}
 	return strings.Join(msgs, "\n  ")
-}
-
-// TestNoPackageTaskDeclaresARestoreMode pins that no packaging task carries the
-// `restoreMode` opt-in: the field is still accepted by the protocol so
-// manifests that spelled it keep loading, but it decides nothing:
-// a task earns declared capture by declaring what it owns, in every command.
-func TestNoPackageTaskDeclaresARestoreMode(t *testing.T) {
-	// Read the manifest BYTES rather than the decoded policy: the field is
-	// deprecated in the protocol type, and what this test pins is that the
-	// document does not spell it, not what a decoder makes of it.
-	assertNoTaskDeclaresARestoreMode(t, filepath.Join("..", "..", "putnami.extension.json"))
-}
-
-func assertNoTaskDeclaresARestoreMode(t *testing.T, manifestPath string) {
-	t.Helper()
-	data, err := os.ReadFile(manifestPath)
-	if err != nil {
-		t.Fatalf("read extension manifest: %v", err)
-	}
-	var document struct {
-		// `cache` is a boolean OR an object in this contract, so it is decoded
-		// as `any` and only the object form can carry the field.
-		Tasks map[string]struct {
-			Cache any `json:"cache"`
-		} `json:"tasks"`
-	}
-	if err := json.Unmarshal(data, &document); err != nil {
-		t.Fatalf("parse extension manifest: %v", err)
-	}
-	for name, task := range document.Tasks {
-		policy, isObject := task.Cache.(map[string]any)
-		if !isObject {
-			continue
-		}
-		if mode, declared := policy["restoreMode"]; declared {
-			t.Errorf("task %q declares restoreMode = %v; cache eligibility is the task's own declaration, "+
-				"in every command, and the field decides nothing", name, mode)
-		}
-	}
 }
 
 // PackageDocker copies .gen/public after compile. Declaring the same project

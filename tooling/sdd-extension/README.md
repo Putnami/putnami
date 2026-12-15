@@ -66,7 +66,7 @@ extension SDK's `sourcebinding` package.
 `internal/sdd` stops at `Build<Something>Result`: it returns the report a run
 produced and the classified error the run failed with, and it never writes a
 byte to stdout. Argument parsing, positional arity, human output and the
-ResultV2 envelope live in `cmd/putnami-sdd`.
+Result envelope live in `cmd/putnami-sdd`.
 
 The split is why the CLI and the DAG jobs cannot answer differently — they call
 one builder — and it is also why the engines take a workspace value rather than

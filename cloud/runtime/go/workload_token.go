@@ -80,12 +80,6 @@ type WorkloadTokens struct {
 
 type workloadTokenTimer interface{ Stop() bool }
 
-// NewWorkloadTokens returns an empty holder. The zero value is an empty
-// holder too.
-func NewWorkloadTokens() *WorkloadTokens {
-	return &WorkloadTokens{}
-}
-
 func (w *WorkloadTokens) clock() time.Time {
 	if w.now == nil {
 		return time.Now()
@@ -117,7 +111,7 @@ func (w *WorkloadTokens) Stop() {
 
 var (
 	defaultWorkloadTokensMu sync.Mutex
-	defaultWorkloadTokens   = NewWorkloadTokens()
+	defaultWorkloadTokens   = &WorkloadTokens{}
 )
 
 // DefaultWorkloadTokens is the process-wide holder the discovered prepared

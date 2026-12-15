@@ -346,11 +346,11 @@ func runCloudlessCLI(t *testing.T, app *cli.App, ctx context.Context, args ...st
 
 // runCloudlessJSON runs one command with --output=json and decodes its
 // standard output, which must hold the one result document and nothing else.
-func runCloudlessJSON(t *testing.T, app *cli.App, args ...string) (protocolcli.ResultV2, int) {
+func runCloudlessJSON(t *testing.T, app *cli.App, args ...string) (protocolcli.Result, int) {
 	t.Helper()
 	code := cli.ExitError
 	stdout := captureStdout(t, func() { code = app.Run(context.Background(), args) })
-	var result protocolcli.ResultV2
+	var result protocolcli.Result
 	if err := json.Unmarshal([]byte(stdout), &result); err != nil {
 		t.Fatalf("putnami %s: stdout is not one result document: %v\n%s", strings.Join(args, " "), err, stdout)
 	}

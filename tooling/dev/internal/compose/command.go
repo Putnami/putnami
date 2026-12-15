@@ -518,9 +518,9 @@ func writeStatus(w io.Writer, mode protocolcli.OutputMode, status Status, warnin
 		if !mode.IsStructured() {
 			mode = protocolcli.OutputJSONL
 		}
-		result := protocolcli.NewResultV2(CommandPath, status, nil)
+		result := protocolcli.NewResult(CommandPath, status, nil)
 		result.WorkspaceWarnings = warnings
-		_, err := protocolcli.WriteResultV2(w, mode, result)
+		_, err := protocolcli.WriteResult(w, mode, result)
 		return err
 	}
 	if status.Cleanup == nil {

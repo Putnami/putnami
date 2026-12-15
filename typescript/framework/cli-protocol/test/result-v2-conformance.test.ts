@@ -9,7 +9,7 @@ import {
   REPORT_MAX_JOBS,
   REPORT_MAX_MESSAGE_BYTES,
   RESULT_PROTOCOL_VERSION,
-  RESULT_V2_SCHEMA_ID,
+  RESULT_SCHEMA_ID,
   TEST_CASE_MAX_BYTES_PER_BATCH,
   TEST_CASE_MAX_BYTES_PER_TASK,
   TEST_CASE_MAX_OUTPUT_BYTES,
@@ -206,7 +206,7 @@ const schema = JSON.parse(readFileSync(SCHEMA_PATH, 'utf8')) as {
 
 describe('CLI result v2 schema binding', () => {
   it('agrees with the schema $id constant', () => {
-    expect(schema.$id).toBe(RESULT_V2_SCHEMA_ID);
+    expect(schema.$id).toBe(RESULT_SCHEMA_ID);
   });
 
   specTest(

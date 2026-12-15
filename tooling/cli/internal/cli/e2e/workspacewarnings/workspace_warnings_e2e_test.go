@@ -33,7 +33,7 @@ func TestMain(m *testing.M) {
 
 // run invokes the CLI in root and returns its exit code, its stdout decoded as
 // the one result envelope it must be, and its stderr.
-func run(t *testing.T, root string, args ...string) (int, protocolcli.ResultV2, string, string) {
+func run(t *testing.T, root string, args ...string) (int, protocolcli.Result, string, string) {
 	t.Helper()
 	var code int
 	stdout, stderr := clitest.CaptureStreams(t, func() {
@@ -47,7 +47,7 @@ func run(t *testing.T, root string, args ...string) (int, protocolcli.ResultV2, 
 	if violations := protocolcli.ValidateDocument(protocolcli.DocumentResultEnvelope, []byte(stdout)); len(violations) != 0 {
 		t.Fatalf("%v: the envelope violates the contract: %v\n%s", args, violations, stdout)
 	}
-	var envelope protocolcli.ResultV2
+	var envelope protocolcli.Result
 	if err := json.Unmarshal([]byte(stdout), &envelope); err != nil {
 		t.Fatalf("%v: stdout is not one result envelope: %v\n%s", args, err, stdout)
 	}
@@ -56,7 +56,7 @@ func run(t *testing.T, root string, args ...string) (int, protocolcli.ResultV2, 
 
 // assertProviderViewWarning fails unless the envelope carries exactly the
 // provider-view warning, with its stable code.
-func assertProviderViewWarning(t *testing.T, envelope protocolcli.ResultV2) {
+func assertProviderViewWarning(t *testing.T, envelope protocolcli.Result) {
 	t.Helper()
 	if len(envelope.WorkspaceWarnings) != 1 {
 		t.Fatalf("workspaceWarnings = %+v, want the one provider-view warning", envelope.WorkspaceWarnings)

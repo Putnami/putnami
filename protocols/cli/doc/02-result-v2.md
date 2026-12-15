@@ -1044,7 +1044,8 @@ Version 1 was emitted by CLI builds published before the v2 cutover. It is gone
 from every emitter; the Go type [`ResultV1`](../result.go) and
 [`schemas/result.json`](../schemas/result.json) are retained so a consumer can
 still READ documents it recorded earlier. Reading is all they support: the v1
-`NewResult` constructor and `WriteResult` writer are deleted, so no surface —
+constructor and writer are deleted (their names, `NewResult` and `WriteResult`,
+now build and write version 2), so no surface —
 first-party or not — can build a versionless document with this module.
 
 The retained shape is held still on purpose: `../testdata/prior-releases/`

@@ -41,9 +41,9 @@ var noEventPayload = eventPayload{}
 // Unlike v1 it reports the run as the typed run member instead of a free-form
 // data payload, and an interrupted run as status "aborted" with exit code 130 —
 // the process ordering, which v1's envelope deliberately inverted.
-func (r Run) Envelope(command string, durationMs int64) protocolcli.ResultV2 {
+func (r Run) Envelope(command string, durationMs int64) protocolcli.Result {
 	run := r.Summary(durationMs)
-	envelope := protocolcli.ResultV2{
+	envelope := protocolcli.Result{
 		ProtocolVersion: protocolcli.ResultProtocolVersion,
 		Command:         orUnknown(command),
 		Status:          run.Outcome,

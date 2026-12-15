@@ -263,8 +263,8 @@ func renderVNextCheck(outputFormat string, report vNextReport) error {
 	err := vnextCheckError(report)
 	if protocolcli.OutputMode(outputFormat).IsStructured() {
 		if err == nil {
-			_, _ = protocolcli.WriteResultV2(iox.Stdout(), protocolcli.OutputMode(outputFormat),
-				protocolcli.NewResultV2("migrate vnext", report, nil))
+			_, _ = protocolcli.WriteResult(iox.Stdout(), protocolcli.OutputMode(outputFormat),
+				protocolcli.NewResult("migrate vnext", report, nil))
 		}
 		return err
 	}
@@ -276,8 +276,8 @@ func renderVNextCheck(outputFormat string, report vNextReport) error {
 // a lock that needed nothing is as migrated as one that was just converted.
 func renderVNextApply(outputFormat string, report vNextReport) error {
 	if protocolcli.OutputMode(outputFormat).IsStructured() {
-		_, err := protocolcli.WriteResultV2(iox.Stdout(), protocolcli.OutputMode(outputFormat),
-			protocolcli.NewResultV2("migrate vnext", report, nil))
+		_, err := protocolcli.WriteResult(iox.Stdout(), protocolcli.OutputMode(outputFormat),
+			protocolcli.NewResult("migrate vnext", report, nil))
 		return err
 	}
 	printVNextReport(os.Stdout, report)

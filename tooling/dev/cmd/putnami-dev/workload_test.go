@@ -198,7 +198,7 @@ func TestRunDispatchesServeUpAndQualifyRun(t *testing.T) {
 				}
 				return
 			}
-			var envelope protocolcli.ResultV2
+			var envelope protocolcli.Result
 			if err := json.Unmarshal(stdout.Bytes(), &envelope); err != nil {
 				t.Fatalf("stdout %q is not one result envelope: %v", stdout.String(), err)
 			}
@@ -369,7 +369,7 @@ func TestRunWorkloadReadsTheWarningsFromTheJobContext(t *testing.T) {
 			if code := run(tc.args, &stdout, &stderr); code != tc.code {
 				t.Fatalf("exit %d, want %d; stderr %q", code, tc.code, stderr.String())
 			}
-			var envelope protocolcli.ResultV2
+			var envelope protocolcli.Result
 			if err := json.Unmarshal(stdout.Bytes(), &envelope); err != nil {
 				t.Fatalf("stdout %q is not one result envelope: %v", stdout.String(), err)
 			}

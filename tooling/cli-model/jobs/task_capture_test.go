@@ -73,9 +73,8 @@ func TestUsesDeclaredCaptureRefusesAnUndeclaredTask(t *testing.T) {
 
 	// And the eligibility does not come from a cache policy: a task that
 	// declares nothing stays ineligible however its cache block is spelled. The
-	// `package` command used to grant capture on a policy assertion instead
-	// (`restoreMode: all-or-nothing`, now a deprecated no-op); nothing in a
-	// policy can stand in for stating what the task owns.
+	// `package` command used to grant capture on a policy assertion instead;
+	// nothing in a policy can stand in for stating what the task owns.
 	job.JobDef.TaskCachePolicy = &extension.TaskCachePolicy{Deterministic: true, VersionAware: true}
 	if UsesDeclaredCapture(job) {
 		t.Fatal("a cache policy made an undeclared task eligible")

@@ -32,7 +32,7 @@ func setupCacheEnv(t *testing.T) (home, workspaceRoot string) {
 // and a hosted runner exports them to its gate.
 func clearCacheOverrides(t *testing.T) {
 	t.Helper()
-	for _, name := range []string{"PUTNAMI_CACHE_URL", "PUTNAMI_CACHE_MODE", "PUTNAMI_CACHE_READ_ONLY", "PUTNAMI_CACHE_TOKEN_SOURCE"} {
+	for _, name := range []string{"PUTNAMI_CACHE_URL", "PUTNAMI_CACHE_MODE", "PUTNAMI_CACHE_READ_ONLY"} {
 		t.Setenv(name, "")
 	}
 }

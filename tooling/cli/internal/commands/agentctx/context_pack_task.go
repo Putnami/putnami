@@ -465,8 +465,8 @@ var taskPackWarnings io.Writer = os.Stderr
 // stderr, or a success v2 envelope whose data is the report.
 func renderTaskPack(outputFormat string, report taskPackReport) error {
 	if protocolcli.OutputMode(outputFormat).IsStructured() {
-		_, err := protocolcli.WriteResultV2(iox.Stdout(), protocolcli.OutputMode(outputFormat),
-			protocolcli.NewResultV2("context pack", report, nil))
+		_, err := protocolcli.WriteResult(iox.Stdout(), protocolcli.OutputMode(outputFormat),
+			protocolcli.NewResult("context pack", report, nil))
 		return err
 	}
 	for _, warning := range report.Warnings {

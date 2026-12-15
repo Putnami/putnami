@@ -425,7 +425,7 @@ func coreStructuredOutput(t *testing.T, workloads []job.ProjectRef, mode protoco
 		data = []any{}
 	}
 	var out strings.Builder
-	if _, err := protocolcli.WriteResultV2(&out, mode, protocolcli.NewResultV2("cloud infra", data, nil)); err != nil {
+	if _, err := protocolcli.WriteResult(&out, mode, protocolcli.NewResult("cloud infra", data, nil)); err != nil {
 		t.Fatal(err)
 	}
 	return out.String()

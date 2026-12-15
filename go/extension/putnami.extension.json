@@ -2319,7 +2319,7 @@
       }
     },
     "package-docker": {
-      "description": "Assemble a local OCI image candidate from pre-built binaries or a first-class image project's spec. It never resolves an output registry or emits publication evidence; the mutually exclusive paths share this single owner of <command-output>/docker, where both record the docker channel in docker/channel.json. It needs no restoreMode opt-in: every task under `package` writes only inside its declaration and is captured the ordinary way.",
+      "description": "Assemble a local OCI image candidate from pre-built binaries or a first-class image project's spec. It never resolves an output registry or emits publication evidence; the mutually exclusive paths share this single owner of <command-output>/docker, where both record the docker channel in docker/channel.json.",
       "kind": "command",
       "command": "{extensionRuntime}",
       "args": ["package", "--docker"],

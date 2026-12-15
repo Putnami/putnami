@@ -75,9 +75,9 @@ func writeStructuredFailure(stdout, stderr io.Writer, mode protocolcli.OutputMod
 		printCommandError(stderr, err)
 		return exitCodeForError(err)
 	}
-	result := protocolcli.NewResultV2(cmdPath, protocolcli.ResultData(err), err)
+	result := protocolcli.NewResult(cmdPath, protocolcli.ResultData(err), err)
 	result.WorkspaceWarnings = warnings
-	code, _ := protocolcli.WriteResultV2(stdout, mode, result)
+	code, _ := protocolcli.WriteResult(stdout, mode, result)
 	iox.Fprintf(stderr, "putnami: %v\n", err)
 	return code
 }

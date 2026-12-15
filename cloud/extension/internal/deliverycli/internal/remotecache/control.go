@@ -81,8 +81,8 @@ func newControlClients(baseURL string, hc *http.Client) controlClients {
 		Credentials: map[string]client.CredentialBinding{
 			controlCredentialProfile: {Source: client.CredentialSourceForwardedUser},
 		},
-		// ValidateURL is the cache URL policy (https, loopback http, or the
-		// PUTNAMI_ALLOW_INSECURE_CACHE opt-in); the binding does not repeat it.
+		// ValidateURL is the cache URL policy (https, or loopback http); the
+		// binding does not repeat it.
 		AllowInsecure: true,
 		// The refusal message reaches the run log through StatusError and the
 		// redacted AuthFailure, as it did before the generated client.

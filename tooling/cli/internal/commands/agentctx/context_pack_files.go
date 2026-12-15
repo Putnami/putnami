@@ -948,8 +948,8 @@ func parseFilesFlag(args []string) (files []string, set bool, err error) {
 // structured mode, the short text otherwise.
 func renderContextFileChecks(outputFormat string, checks FileChecks) error {
 	if protocolcli.OutputMode(outputFormat).IsStructured() {
-		_, err := protocolcli.WriteResultV2(iox.Stdout(), protocolcli.OutputMode(outputFormat),
-			protocolcli.NewResultV2("context pack", checks, nil))
+		_, err := protocolcli.WriteResult(iox.Stdout(), protocolcli.OutputMode(outputFormat),
+			protocolcli.NewResult("context pack", checks, nil))
 		return err
 	}
 	return renderFileChecks(iox.Stdout(), checks)

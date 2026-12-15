@@ -49,14 +49,14 @@ buffers and emits one aggregated result.
 (`OutputMode.IsMachineReadable`), as `json` and `jsonl` are: a parser reads
 stdout, so a command writes no human progress there.
 
-For a one-result command, the single document is always a `ResultV2` envelope.
+For a one-result command, the single document is always a `Result` envelope.
 Older commands whose implementation assembled their payload as JSONL records
 preserve those records, in order, in the envelope's `data` member; they do not
 escape as unversioned documents on stdout.
 
 ## Result envelope
 
-In `--output=json`, a command emits one [`ResultV2`](../result_v2.go) object.
+In `--output=json`, a command emits one [`Result`](../result_v2.go) object.
 **Every machine document carries `protocolVersion: 2`; a document without the
 member is version 1, and no shipping surface emits one.** The full v2 contract —
 all six documents, the typed task identity, the settled verdict rules and the

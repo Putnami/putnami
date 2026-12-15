@@ -61,8 +61,8 @@ func ContextMapCommand(wsRoot string, opts ContextMapOptions) error {
 	printed := scopeWorkspaceMap(full, keep)
 
 	if protocolcli.OutputMode(opts.OutputFormat).IsStructured() {
-		_, err := protocolcli.WriteResultV2(iox.Stdout(), protocolcli.OutputMode(opts.OutputFormat),
-			protocolcli.NewResultV2("context map", printed, nil))
+		_, err := protocolcli.WriteResult(iox.Stdout(), protocolcli.OutputMode(opts.OutputFormat),
+			protocolcli.NewResult("context map", printed, nil))
 		return err
 	}
 	iox.Write(os.Stdout, mapgen.RenderMarkdown(printed))

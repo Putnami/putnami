@@ -25,9 +25,6 @@ const (
 	// pinned CI runner uses it because its intentionally untrusted service
 	// account carries cache.read but never cache.write.
 	ReadOnlyEnv = "PUTNAMI_CACHE_READ_ONLY"
-	// TokenSourceEnv selects metadata identity instead of a persisted human
-	// token recipe. It carries no credential; TokenEnv still takes precedence.
-	TokenSourceEnv = "PUTNAMI_CACHE_TOKEN_SOURCE"
 )
 
 // Config is the persisted remote-cache configuration. It carries no secret: the
@@ -61,10 +58,6 @@ type Config struct {
 	// Token describes how to obtain the per-user bearer token.
 	Token TokenSource `json:"token,omitempty"`
 
-	// metadataIdentity is an execution-local override, never persisted. The
-	// native cache provider owns identity resolution, not a runner-written file.
-	metadataIdentity bool
-
 	// machineToken is an execution-local workspace machine token, never
 	// persisted. The native cache provider sets it from PUTNAMI_CLOUD_TOKEN (see
 	// UseMachineToken); ResolveBearer sends it only while TakesMachineToken holds.
@@ -83,11 +76,10 @@ func (c *Config) UseMachineToken(token string) {
 // workspace machine token. It yields in two cases: no source is configured, or
 // the source is the canonical `putnami cloud token --for cache` recipe, which
 // needs a signed-in user. PUTNAMI_CACHE_TOKEN, a custom command, a URL source,
-// a persisted metadata audience and the PUTNAMI_CACHE_TOKEN_SOURCE=metadata
-// selector all keep precedence. Like TokenSource.Class it reads the environment
+// and a persisted metadata audience all keep precedence. Like TokenSource.Class it reads the environment
 // at call time.
 func (c *Config) TakesMachineToken() bool {
-	if c == nil || c.metadataIdentity {
+	if c == nil {
 		return false
 	}
 	switch c.Token.Class() {
@@ -101,14 +93,13 @@ func (c *Config) TakesMachineToken() bool {
 }
 
 // SendsSessionRecipe reports whether the configured token source is the
-// canonical `putnami cloud token --for cache` recipe, and no metadata identity
-// replaces it. The recipe prints the cache token of the signed-in user: a
+// canonical `putnami cloud token --for cache` recipe. The recipe prints the cache token of the signed-in user: a
 // cache.read bearer minted for a person's own session, or the access token of
 // a session delegated through a person's MCP connection. Neither writes. Like
 // TokenSource.Class it reads the environment at call time, so
 // PUTNAMI_CACHE_TOKEN keeps precedence.
 func (c *Config) SendsSessionRecipe() bool {
-	return c != nil && !c.metadataIdentity && c.Token.Class() == TokenClassCommand && isPutnamiCacheTokenCommand(c.Token.Command)
+	return c != nil && c.Token.Class() == TokenClassCommand && isPutnamiCacheTokenCommand(c.Token.Command)
 }
 
 // SendsMachineToken reports whether ResolveBearer answers the machine token:
@@ -142,11 +133,6 @@ func (c *Config) ResolveBearer(ctx context.Context) (Bearer, error) {
 		return Bearer{Token: c.machineToken, Class: TokenClassCloudEnv}, nil
 	}
 	source := c.Token
-	if c.metadataIdentity {
-		source.Command = nil
-		source.URL = ""
-		source.Audience = ""
-	}
 	if strings.TrimSpace(source.Audience) == "" {
 		source.Audience = strings.TrimRight(strings.TrimSpace(c.URL), "/")
 	}
@@ -176,14 +162,6 @@ func LoadConfig(path string) (*Config, error) {
 // is rejected rather than silently enabling writes on a runner that asked to
 // suppress them.
 func (c *Config) ApplyEnv() error {
-	switch source := strings.TrimSpace(os.Getenv(TokenSourceEnv)); source {
-	case "":
-		c.metadataIdentity = false
-	case "metadata":
-		c.metadataIdentity = true
-	default:
-		return fmt.Errorf("%s must be metadata or unset", TokenSourceEnv)
-	}
 	if v := strings.TrimSpace(os.Getenv(URLEnv)); v != "" {
 		c.URL = v
 	}

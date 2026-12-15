@@ -94,9 +94,9 @@ func wireContext(root string, projects []*wsview.Project, selection *pctx.Select
 func jsonParams() map[string]any { return map[string]any{"output": "json"} }
 
 // decodeEnvelope decodes one result envelope and its payload.
-func decodeEnvelope[T any](t *testing.T, stdout string) (protocolcli.ResultV2, T) {
+func decodeEnvelope[T any](t *testing.T, stdout string) (protocolcli.Result, T) {
 	t.Helper()
-	var envelope protocolcli.ResultV2
+	var envelope protocolcli.Result
 	if err := json.Unmarshal([]byte(stdout), &envelope); err != nil {
 		t.Fatalf("decode envelope %q: %v", stdout, err)
 	}
@@ -735,7 +735,7 @@ func TestOutputModeComesFromTheParamNotAFlag(t *testing.T) {
 		if code != protocolcli.ExitSuccess {
 			t.Fatalf("--output=%s exited %d:\n%s", mode, code, out)
 		}
-		var envelope protocolcli.ResultV2
+		var envelope protocolcli.Result
 		if err := json.Unmarshal([]byte(out), &envelope); err != nil {
 			t.Fatalf("--output=%s did not write one envelope: %v\n%s", mode, err, out)
 		}

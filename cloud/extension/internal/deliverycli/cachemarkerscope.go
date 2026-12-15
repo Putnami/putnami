@@ -14,7 +14,7 @@ import (
 // markerScopeEnvPrefixes name the variables a session's configuration and
 // credentials are read from: the PUTNAMI_CACHE_* overrides and token, the
 // machine token and the hosted ingest, and the cloud endpoints.
-var markerScopeEnvPrefixes = []string{"PUTNAMI_CACHE_", "PUTNAMI_CLOUD_", "PUTNAMI_ALLOW_INSECURE_", "PUTNAMI_AUTH_"}
+var markerScopeEnvPrefixes = []string{"PUTNAMI_CACHE_", "PUTNAMI_CLOUD_", "PUTNAMI_AUTH_"}
 
 // markerScopeEnv are the variables that locate the files of the scope, the
 // control plane the token recipe asks, and the CLI it runs.

@@ -34,7 +34,6 @@ func machineTokenSession(t *testing.T, cloudToken string) string {
 	t.Setenv("PUTNAMI_HOME", home)
 	t.Setenv(cloudTokenEnv, cloudToken)
 	t.Setenv(remotecache.TokenEnv, "")
-	t.Setenv(remotecache.TokenSourceEnv, "")
 	t.Setenv(remotecache.URLEnv, "")
 	t.Setenv(remotecache.ModeEnv, "")
 	t.Setenv(remotecache.ReadOnlyEnv, "false")
@@ -341,8 +340,6 @@ func TestCacheMachineTokenNeedsEveryCondition(t *testing.T) {
 		{name: "stored user session", token: canonical, url: "https://cache.putnami.cloud", signedIn: true},
 		{name: "cache token override", token: canonical, url: "https://cache.putnami.cloud",
 			setenv: map[string]string{remotecache.TokenEnv: "pkt_cache_override"}, readOnly: true},
-		{name: "metadata selector", token: canonical, url: "https://cache.putnami.cloud",
-			setenv: map[string]string{remotecache.TokenSourceEnv: "metadata"}},
 		{name: "custom command", token: map[string]any{"command": []string{"my-token-helper"}}, url: "https://cache.putnami.cloud"},
 		{name: "URL source", token: map[string]any{"url": "https://tokens.example/cache"}, url: "https://cache.putnami.cloud"},
 		{name: "persisted metadata audience", token: map[string]any{"audience": "https://cache.example"}, url: "https://cache.putnami.cloud"},

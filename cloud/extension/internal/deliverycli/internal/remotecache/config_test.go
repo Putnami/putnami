@@ -92,6 +92,28 @@ func TestConfig_ApplyEnvRejectsMalformedReadOnly(t *testing.T) {
 	}
 }
 
+// A persisted enabled:false is the user's choice: an environment that sets the
+// cache URL and an explicit token must not turn the cache back on, and the
+// explicit token still wins over the configured command.
+func TestConfig_ApplyEnvKeepsAPersistedDisabledCacheOff(t *testing.T) {
+	t.Setenv(TokenEnv, "explicit-credential")
+	t.Setenv(URLEnv, "https://cache.example")
+	t.Setenv(ModeEnv, "")
+	t.Setenv(ReadOnlyEnv, "")
+	disabled := false
+	cfg := &Config{Enabled: &disabled, Token: TokenSource{Command: []string{"must-not-run"}}}
+	if err := cfg.ApplyEnv(); err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Active() {
+		t.Fatal("environment overrides must not re-enable a disabled cache")
+	}
+	bearer, err := cfg.ResolveBearer(context.Background())
+	if err != nil || bearer.Token != "explicit-credential" || bearer.Class != TokenClassEnv || bearer.Class.renewable() {
+		t.Fatalf("explicit resolution: class=%q err=%v", bearer.Class, err)
+	}
+}
+
 func TestConfig_ResolveTokenDefaultsMetadataAudienceToCacheURL(t *testing.T) {
 	t.Setenv(TokenEnv, "")
 	var gotAudience string
@@ -218,8 +240,8 @@ func TestConfig_OnlyTheExactCanonicalRecipeYieldsToAMachineToken(t *testing.T) {
 }
 
 // Every explicit source keeps precedence over a machine token: the cache token
-// override, a custom command, a URL source, a persisted metadata audience and
-// the metadata selector. The check runs when the bearer is resolved, so a
+// override, a custom command, a URL source and a persisted metadata audience.
+// The check runs when the bearer is resolved, so a
 // machine token handed over earlier is never sent in their place.
 func TestConfig_ExplicitSourcesKeepPrecedenceOverAMachineToken(t *testing.T) {
 	const machine = "pkt_workspace_read"
@@ -227,7 +249,6 @@ func TestConfig_ExplicitSourcesKeepPrecedenceOverAMachineToken(t *testing.T) {
 	for _, test := range []struct {
 		name     string
 		cacheEnv string
-		selector string
 		source   TokenSource
 		token    string
 		class    TokenClass
@@ -240,13 +261,9 @@ func TestConfig_ExplicitSourcesKeepPrecedenceOverAMachineToken(t *testing.T) {
 			token: "custom-command-token", class: TokenClassCommand},
 		{name: "persisted metadata audience", source: TokenSource{Audience: "https://cache.example", metadataToken: metadata},
 			token: "metadata-id-token", class: TokenClassMetadata},
-		{name: "metadata selector over the canonical recipe", selector: "metadata",
-			source: TokenSource{Command: cacheTokenRecipe(), metadataToken: metadata},
-			token:  "metadata-id-token", class: TokenClassMetadata},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Setenv(TokenEnv, test.cacheEnv)
-			t.Setenv(TokenSourceEnv, test.selector)
 			t.Setenv(URLEnv, "")
 			t.Setenv(ModeEnv, "")
 			t.Setenv(ReadOnlyEnv, "")
@@ -276,7 +293,6 @@ func TestConfig_ExplicitSourcesKeepPrecedenceOverAMachineToken(t *testing.T) {
 // config must not yield, and the machine token must not be the bearer.
 func TestConfig_URLSourceKeepsPrecedenceOverAMachineToken(t *testing.T) {
 	t.Setenv(TokenEnv, "")
-	t.Setenv(allowInsecureCacheEnv, "")
 	c := &Config{URL: "https://cache.putnami.cloud", Token: TokenSource{URL: "http://tokens.invalid/cache"}}
 	c.UseMachineToken("pkt_workspace_read")
 	if c.TakesMachineToken() || c.SendsMachineToken() {

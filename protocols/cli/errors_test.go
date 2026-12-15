@@ -204,16 +204,16 @@ func TestExitCodeForError_Signal(t *testing.T) {
 // v1 folded a signal into "failure", v2 reports "aborted" (doc/02-result-v2.md,
 // decision 2) — while the exit code, the thing a consumer acts on, is the same
 // 130 in both.
-func TestNewResultV2_SignalCarriesExitCode130(t *testing.T) {
+func TestNewResult_SignalCarriesExitCode130(t *testing.T) {
 	spectest.Proves(t, "cli/machine-contract", "exit-codes-and-error-classification", "errors-classify-to-exit-codes")
-	r := NewResultV2("build", nil, Classify(errors.New("session interrupted by user"), ErrSignal))
+	r := NewResult("build", nil, Classify(errors.New("session interrupted by user"), ErrSignal))
 	if r.ExitCode != ExitSignal {
-		t.Errorf("ResultV2.ExitCode = %d, want %d", r.ExitCode, ExitSignal)
+		t.Errorf("Result.ExitCode = %d, want %d", r.ExitCode, ExitSignal)
 	}
 	if r.Status != StatusAborted {
-		t.Errorf("ResultV2.Status = %q, want %q", r.Status, StatusAborted)
+		t.Errorf("Result.Status = %q, want %q", r.Status, StatusAborted)
 	}
 	if r.Error == nil || r.Error.Code != "signal" {
-		t.Errorf("ResultV2.Error = %+v, want code signal", r.Error)
+		t.Errorf("Result.Error = %+v, want code signal", r.Error)
 	}
 }

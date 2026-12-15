@@ -52,7 +52,7 @@ func WriteResult(data any, params map[string]any, ioctx IO, message string) {
 		return
 	}
 	if mode.IsStructured() {
-		WriteProtocolResult(protocolcli.NewResultV2(CommandPath(params), data, nil), mode, ioctx)
+		WriteProtocolResult(protocolcli.NewResult(CommandPath(params), data, nil), mode, ioctx)
 		return
 	}
 	ioctx.Stdout(message)
@@ -69,7 +69,7 @@ func WriteErrorResult(err error, params map[string]any, ioctx IO) {
 		mode = protocolcli.OutputJSON
 	}
 	if mode.IsStructured() {
-		result := protocolcli.NewResultV2(CommandPath(params), protocolcli.ResultData(err), err)
+		result := protocolcli.NewResult(CommandPath(params), protocolcli.ResultData(err), err)
 		result.ExitCode = ExitCode(err)
 		WriteProtocolResult(result, mode, ioctx)
 	}
@@ -78,7 +78,7 @@ func WriteErrorResult(err error, params map[string]any, ioctx IO) {
 // WriteProtocolResult renders the shared protocol CLI version-2 result envelope
 // through the IO JSON hook when present, or through stdout when running as the
 // standalone extension binary.
-func WriteProtocolResult(result protocolcli.ResultV2, mode protocolcli.OutputMode, ioctx IO) {
+func WriteProtocolResult(result protocolcli.Result, mode protocolcli.OutputMode, ioctx IO) {
 	if ioctx.JSON != nil {
 		ioctx.JSON(result)
 		return
@@ -87,7 +87,7 @@ func WriteProtocolResult(result protocolcli.ResultV2, mode protocolcli.OutputMod
 		mode = protocolcli.OutputJSON
 	}
 	var b strings.Builder
-	if _, err := protocolcli.WriteResultV2(&b, mode, result); err != nil {
+	if _, err := protocolcli.WriteResult(&b, mode, result); err != nil {
 		if ioctx.Stderr != nil {
 			ioctx.Stderr(fmt.Sprintf("write result: %v", err))
 		}

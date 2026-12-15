@@ -1136,8 +1136,8 @@ func resolveWorkspaceRevision(wsRoot string) string {
 // its project's framework references when it has any.
 func renderContextPack(outputFormat string, report contextPackReport) error {
 	if protocolcli.OutputMode(outputFormat).IsStructured() {
-		_, err := protocolcli.WriteResultV2(iox.Stdout(), protocolcli.OutputMode(outputFormat),
-			protocolcli.NewResultV2("context pack", report, nil))
+		_, err := protocolcli.WriteResult(iox.Stdout(), protocolcli.OutputMode(outputFormat),
+			protocolcli.NewResult("context pack", report, nil))
 		return err
 	}
 	references := make(map[string]projectReferences, len(report.References))

@@ -236,15 +236,15 @@ func TestRunSummaryDerivations(t *testing.T) {
 	}
 }
 
-// TestResultV2SurfacesShareOneRunSummary is the structural claim behind "one
+// TestResultSurfacesShareOneRunSummary is the structural claim behind "one
 // verdict on every surface": the run summary a JSON envelope, a session:end
 // record and a session file report is the same type, so the three cannot drift
 // into three vocabularies again.
-func TestResultV2SurfacesShareOneRunSummary(t *testing.T) {
+func TestResultSurfacesShareOneRunSummary(t *testing.T) {
 	spectest.Proves(t, "cli/machine-contract", "one-run-verdict-on-every-surface", "every-surface-shares-one-run-summary")
 	want := reflect.TypeOf(RunSummary{})
 	surfaces := map[string]reflect.Type{
-		"resultEnvelope.run":      reflect.TypeOf(ResultV2{}.Run).Elem(),
+		"resultEnvelope.run":      reflect.TypeOf(Result{}.Run).Elem(),
 		"sessionStreamRecord.run": reflect.TypeOf(SessionStreamRecord{}.Run).Elem(),
 		"sessionFile.run":         reflect.TypeOf(SessionFile{}.Run),
 	}

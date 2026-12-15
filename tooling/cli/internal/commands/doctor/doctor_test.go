@@ -502,8 +502,8 @@ func TestDoctorJSONLEnvelope(t *testing.T) {
 	// The dispatcher's envelope: exit 2, the "usage" class, and the report
 	// attached as data via ResultData on the classified error.
 	buf.Reset()
-	code, err := protocolcli.WriteResultV2(&buf, protocolcli.OutputJSONL,
-		protocolcli.NewResultV2("doctor", protocolcli.ResultData(failErr), failErr))
+	code, err := protocolcli.WriteResult(&buf, protocolcli.OutputJSONL,
+		protocolcli.NewResult("doctor", protocolcli.ResultData(failErr), failErr))
 	if err != nil {
 		t.Fatalf("write failure result: %v", err)
 	}

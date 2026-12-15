@@ -8,7 +8,7 @@ import (
 
 func resultPayloadMap(t *testing.T, got any) map[string]any {
 	t.Helper()
-	if result, ok := got.(protocolcli.ResultV2); ok {
+	if result, ok := got.(protocolcli.Result); ok {
 		got = result.Data
 	}
 	m, ok := got.(map[string]any)

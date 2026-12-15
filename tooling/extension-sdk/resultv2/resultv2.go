@@ -50,8 +50,8 @@ func Path(command, subcommand string) string {
 // code, error code, message and suggested-next from the error's classification,
 // exactly as it does for a built-in command — including data, which a failure
 // may still carry (a contract-check report explaining WHY the command failed).
-func Envelope(command, subcommand string, data any, err error) protocolcli.ResultV2 {
-	return protocolcli.NewResultV2(Path(command, subcommand), data, err)
+func Envelope(command, subcommand string, data any, err error) protocolcli.Result {
+	return protocolcli.NewResult(Path(command, subcommand), data, err)
 }
 
 // Emit writes the outcome of one interactive subcommand and returns the process
@@ -95,7 +95,7 @@ func EmitWithWarnings(stdout, stderr io.Writer, mode protocolcli.OutputMode, com
 	}
 	envelope := Envelope(command, subcommand, data, err)
 	envelope.WorkspaceWarnings = warnings
-	code, _ := protocolcli.WriteResultV2(stdout, mode, envelope)
+	code, _ := protocolcli.WriteResult(stdout, mode, envelope)
 	if err != nil {
 		fmt.Fprintf(stderr, "putnami: %v\n", err)
 	}

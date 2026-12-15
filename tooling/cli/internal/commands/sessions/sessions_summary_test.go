@@ -210,7 +210,7 @@ func TestSessionsSummary_CommandFilterNeverReturnsANestedRun(t *testing.T) {
 
 // TestSessionsSummary_JSONIsAlwaysAnArray pins the shape a ledger binds to.
 //
-// The rows reach a consumer as ResultV2.data, an array at every count: never
+// The rows reach a consumer as Result.data, an array at every count: never
 // null at zero rows and never a bare object at one. One row is the ordinary
 // shape of `--command lint,test,build,validate` on a fresh worktree, so a bare
 // object would break `.data[]` on the most common case.

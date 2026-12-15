@@ -20,7 +20,7 @@ type resultSchema struct {
 	} `json:"$defs"`
 }
 
-func loadResultSchema(t *testing.T) resultSchema {
+func loadResultV1Schema(t *testing.T) resultSchema {
 	t.Helper()
 	data, err := os.ReadFile(resultSchemaPath)
 	if err != nil {
@@ -75,7 +75,7 @@ func keys(m map[string]json.RawMessage) []string {
 // lock-step.
 func TestSchemaIDMatchesConstant(t *testing.T) {
 	spectest.Proves(t, "cli/machine-contract", "the-schemas-and-the-types-agree", "the-version-1-schema-matches-its-go-type")
-	if got := loadResultSchema(t).ID; got != ResultV1SchemaID {
+	if got := loadResultV1Schema(t).ID; got != ResultV1SchemaID {
 		t.Errorf("schema $id = %q, ResultV1SchemaID = %q", got, ResultV1SchemaID)
 	}
 }
@@ -84,7 +84,7 @@ func TestSchemaIDMatchesConstant(t *testing.T) {
 // schema disagree on their field sets — the two must be edited together.
 func TestResultSchemaDrift(t *testing.T) {
 	spectest.Proves(t, "cli/machine-contract", "the-schemas-and-the-types-agree", "the-version-1-schema-matches-its-go-type")
-	s := loadResultSchema(t)
+	s := loadResultV1Schema(t)
 
 	if got, want := keys(s.Properties), jsonFieldNames(t, ResultV1{}); !reflect.DeepEqual(got, want) {
 		t.Errorf("ResultV1 fields drift:\n schema: %v\n struct: %v", got, want)

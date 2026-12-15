@@ -35,7 +35,7 @@ func (fakeTimer) Stop() bool { return true }
 
 func newFakeHolder(start time.Time) (*WorkloadTokens, *fakeTokenClock) {
 	clock := &fakeTokenClock{now: start}
-	holder := NewWorkloadTokens()
+	holder := &WorkloadTokens{}
 	holder.now = func() time.Time {
 		clock.mu.Lock()
 		defer clock.mu.Unlock()

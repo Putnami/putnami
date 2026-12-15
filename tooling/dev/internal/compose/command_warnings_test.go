@@ -24,7 +24,7 @@ func assertCarriesLaunchWarnings(t *testing.T, document string) {
 	if violations := protocolcli.ValidateDocument(protocolcli.DocumentResultEnvelope, []byte(document)); len(violations) != 0 {
 		t.Fatalf("the envelope violates the contract: %v\n%s", violations, document)
 	}
-	var envelope protocolcli.ResultV2
+	var envelope protocolcli.Result
 	if err := json.Unmarshal([]byte(document), &envelope); err != nil {
 		t.Fatalf("decode envelope: %v\n%s", err, document)
 	}

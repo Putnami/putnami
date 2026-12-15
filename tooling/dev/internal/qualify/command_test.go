@@ -272,7 +272,7 @@ func TestRun_AnInvalidInventoryIsAConfigurationError(t *testing.T) {
 		t.Fatal(err)
 	}
 	code, stdout, stderr := runCommand(t, ws, "", protocolcli.OutputJSON, "/app", "--print-contract")
-	var envelope protocolcli.ResultV2
+	var envelope protocolcli.Result
 	if err := json.Unmarshal([]byte(stdout), &envelope); err != nil || code != protocolcli.ExitUsage || envelope.Error == nil ||
 		envelope.Error.Code != "usage" || !strings.HasPrefix(stderr, "putnami: ") {
 		t.Errorf("exit %d, stdout %q, stderr %q (%v)", code, stdout, stderr, err)

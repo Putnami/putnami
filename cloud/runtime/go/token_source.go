@@ -179,10 +179,10 @@ func parseJWTExpiry(token string) time.Time {
 	return time.Unix(claims.Exp, 0)
 }
 
-// MetadataServerReachable returns true when the GCP metadata server
+// metadataServerReachable returns true when the GCP metadata server
 // answers a TCP probe within `timeout`. Used by discoverRemoteSource to
 // pick between env-var and metadata-server token paths.
-func MetadataServerReachable(timeout time.Duration) bool {
+func metadataServerReachable(timeout time.Duration) bool {
 	d := net.Dialer{Timeout: timeout}
 	conn, err := d.Dial("tcp", "metadata.google.internal:80")
 	if err != nil {

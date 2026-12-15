@@ -14,7 +14,7 @@ run `putnami deps install`.
 | Entry point | Contents |
 | --- | --- |
 | `@putnami/cloud/runtime` | `register`, the config and secrets sources, the token sources, `eventServerDestination` |
-| `@putnami/cloud/runtime/testing` | `setSyncFetchForTest` and `resetSyncFetchForTest`, which swap the HTTP transport in tests |
+| `@putnami/cloud/runtime/testing` | `setSyncFetchForTest` and `resetSyncFetchForTest`, which swap the HTTP transport in tests, and the `reset*ForTest` hooks of the config, secrets, token and workload-token caches |
 
 The testing entry point is separate so that production code cannot replace the
 transport that the config and secrets calls use.

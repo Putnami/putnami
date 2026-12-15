@@ -2308,14 +2308,6 @@
             "$ref": "#/$defs/taskOutputArtifact"
           }
         },
-        "restoreMode": {
-          "type": "string",
-          "description": "Deprecated and ignored: cache eligibility is the task's declaration itself, in every command. Accepted so manifests published before that change still load.",
-          "enum": [
-            "all-or-nothing",
-            "best-effort"
-          ]
-        },
         "atomicWrite": {
           "type": "boolean",
           "description": "Write outputs to temp location then atomic rename."

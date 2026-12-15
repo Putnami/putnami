@@ -49,7 +49,7 @@ func jobWorkspace(t *testing.T, declaresJobs bool) string {
 
 // assertJobsIgnoredWarning fails unless the envelope carries exactly the
 // ignored-jobs warning, with its stable code.
-func assertJobsIgnoredWarning(t *testing.T, envelope protocolcli.ResultV2) {
+func assertJobsIgnoredWarning(t *testing.T, envelope protocolcli.Result) {
 	t.Helper()
 	if len(envelope.WorkspaceWarnings) != 1 {
 		t.Fatalf("workspaceWarnings = %+v, want the one ignored-jobs warning", envelope.WorkspaceWarnings)

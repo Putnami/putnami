@@ -87,7 +87,7 @@ func WritePreviewPlan(w io.Writer, mode, command string, planned []*jobs.Schedul
 	)
 	switch protocolcli.OutputMode(mode) {
 	case protocolcli.OutputJSON:
-		document, err = sanitizedMachineDocument(protocolcli.ResultV2{
+		document, err = sanitizedMachineDocument(protocolcli.Result{
 			ProtocolVersion:   protocolcli.ResultProtocolVersion,
 			Command:           command,
 			Status:            protocolcli.StatusSuccess,

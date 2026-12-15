@@ -30,12 +30,12 @@ import (
 // ValidateDocument(DocumentResultEnvelope, …) accepts exactly these
 // combinations, so a document built here cannot violate the contract it claims.
 
-// NewResultV2 builds the version-2 result envelope from a command path, a
+// NewResult builds the version-2 result envelope from a command path, a
 // payload and an error. It is the v2 spelling of NewResult: nil err is a
 // success, a signal-classified err is an abort, anything else is a failure, and
 // Data is attached either way.
-func NewResultV2(command string, data any, err error) ResultV2 {
-	r := ResultV2{
+func NewResult(command string, data any, err error) Result {
+	r := Result{
 		ProtocolVersion: ResultProtocolVersion,
 		Command:         command,
 		Data:            data,
@@ -60,11 +60,11 @@ func NewResultV2(command string, data any, err error) ResultV2 {
 // here rather than compared as a literal at the branch.
 const errorCodeSignal = "signal"
 
-// WriteResultV2 renders the v2 envelope to w in the given mode and returns the
+// WriteResult renders the v2 envelope to w in the given mode and returns the
 // exit code the caller should use. Structured modes write the document (indented
 // for OutputJSON, one compact line for OutputJSONL); non-structured modes write
 // nothing — the human renderers own that output — and only return the code.
-func WriteResultV2(w io.Writer, mode OutputMode, r ResultV2) (int, error) {
+func WriteResult(w io.Writer, mode OutputMode, r Result) (int, error) {
 	if !mode.IsStructured() {
 		return r.ExitCode, nil
 	}

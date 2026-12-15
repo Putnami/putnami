@@ -812,7 +812,7 @@ func TestAppRun_VersionMachineDeclaration(t *testing.T) {
 			t.Fatalf("--version --output=json exit = %d", code)
 		}
 	})
-	var result protocolcli.ResultV2
+	var result protocolcli.Result
 	if err := json.Unmarshal([]byte(out), &result); err != nil {
 		t.Fatalf("decode version result: %v\n%s", err, out)
 	}

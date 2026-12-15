@@ -92,9 +92,9 @@ func renderProductionPreflightFailure(stdout, stderr io.Writer, outputFormat str
 	warnings []protocolcli.WorkspaceWarning,
 ) {
 	if protocolcli.OutputMode(outputFormat).IsStructured() {
-		result := protocolcli.NewResultV2("doctor", report, gateErr)
+		result := protocolcli.NewResult("doctor", report, gateErr)
 		result.WorkspaceWarnings = warnings
-		_, _ = protocolcli.WriteResultV2(stdout, protocolcli.OutputJSONL, result)
+		_, _ = protocolcli.WriteResult(stdout, protocolcli.OutputJSONL, result)
 		iox.Fprintf(stderr, "putnami: %v\n", gateErr)
 		return
 	}

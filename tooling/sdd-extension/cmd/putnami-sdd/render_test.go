@@ -274,7 +274,7 @@ func TestArchitectureFailingVerdictStillRendersItsFindings(t *testing.T) {
 
 	structured, _, _ := runSubcommand(t,
 		wireContext(root, projects, wholeWorkspace(), jsonParams()), "architecture", "validate")
-	var envelope protocolcli.ResultV2
+	var envelope protocolcli.Result
 	if err := json.Unmarshal([]byte(structured), &envelope); err != nil {
 		t.Fatalf("decode failure envelope: %v\n%s", err, structured)
 	}
@@ -391,7 +391,7 @@ func TestContractsRendersGenerateAndCheck(t *testing.T) {
 	if code != protocolcli.ExitUsage {
 		t.Fatalf("structured drift check exited %d, want %d", code, protocolcli.ExitUsage)
 	}
-	var envelope protocolcli.ResultV2
+	var envelope protocolcli.Result
 	if err := json.Unmarshal([]byte(structured), &envelope); err != nil {
 		t.Fatalf("decode drift envelope: %v\n%s", err, structured)
 	}

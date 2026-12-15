@@ -272,7 +272,7 @@ The `@putnami/sdd` extension owns these commands (see
 | `putnami features snapshot` | the current-workspace assessment |
 | `putnami features diff <base-revision> <head-revision>` | `added`, `removed`, `promoted`, `regressed`, `stale`, `contradicted` and `newlyUnclassified`, read from Git objects without checkout |
 
-`inspect` and `diff` reject project selection. Machine output is a ResultV2
+`inspect` and `diff` reject project selection. Machine output is a Result
 envelope whose snapshot and delta payloads carry `compatibility: "provisional"`
 and a `revision` (`worktree` or `git`) that selects inputs, never freshness.
 

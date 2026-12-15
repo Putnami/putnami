@@ -280,11 +280,11 @@ func (a *App) Run(ctx context.Context, args []string) int {
 			return ExitUsage
 		}
 		if mode.IsStructured() {
-			result := protocolcli.NewResultV2("version", map[string]any{
+			result := protocolcli.NewResult("version", map[string]any{
 				"version":                  Version,
 				"launchedFromWorkspacePin": launchedFromPin,
 			}, nil)
-			code, writeErr := protocolcli.WriteResultV2(os.Stdout, mode, result)
+			code, writeErr := protocolcli.WriteResult(os.Stdout, mode, result)
 			if writeErr != nil {
 				iox.Fprintf(os.Stderr, "putnami: write version result: %v\n", writeErr)
 				return ExitError

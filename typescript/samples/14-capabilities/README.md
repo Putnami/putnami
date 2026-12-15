@@ -35,9 +35,8 @@ volatile source binding.
 The workload's volatile deploy version is intentionally not emitted as a package
 version. The scheduler separately stamps resolved, stable project versions plus
 dependency manifest paths; the producer merges those manifests within the
-stamped workspace root and records complete provenance. A complete legacy
-scheduler stamp is treated as a no-publication compatibility state; malformed
-or partially source-bound stamps fail closed.
+stamped workspace root and records complete provenance. A source-unbound,
+malformed or partially source-bound scheduler stamp fails closed.
 
 Feature and design metadata remain build-only. The extension derives loader,
 config, and startup activation from a normalized capability view, so changing

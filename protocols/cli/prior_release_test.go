@@ -223,8 +223,8 @@ func TestRecordedV1DocumentsStillDecodeAgainstTheReleasedSchema(t *testing.T) {
 func TestEmittedDocumentsCarryTheCurrentProtocolVersion(t *testing.T) {
 	spectest.Proves(t, "cli/machine-contract", "version-2-is-the-only-machine-contract", "emitted-documents-carry-version-2")
 	var buffer bytes.Buffer
-	if _, err := WriteResultV2(&buffer, OutputJSON, NewResultV2("build", map[string]any{"ok": true}, nil)); err != nil {
-		t.Fatalf("WriteResultV2: %v", err)
+	if _, err := WriteResult(&buffer, OutputJSON, NewResult("build", map[string]any{"ok": true}, nil)); err != nil {
+		t.Fatalf("WriteResult: %v", err)
 	}
 	var emitted map[string]json.RawMessage
 	if err := json.Unmarshal(buffer.Bytes(), &emitted); err != nil {

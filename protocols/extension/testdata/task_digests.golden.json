@@ -10,7 +10,7 @@
   "declared-output-within.json#build-config-merge": "tc1:f0ba3365c5487a8bba1ad9f1b4138a1a1e4ae6893fb8b98e8410e23d50f3ffe7",
   "ecosystem-owner.json#publish-npm-exec": "tc1:a67b6ceecc8091a3ea9821e00e84a959ca6340084717c24ea63fa1cc245e55ac",
   "ecosystem-uses.json#publish-go-exec": "tc1:a67b6ceecc8091a3ea9821e00e84a959ca6340084717c24ea63fa1cc245e55ac",
-  "full.json#build-exec": "tc1:c19c61056aa1543bd6bb10f54e59aa756d037873e255a923b0071053172d0973",
+  "full.json#build-exec": "tc1:6e87258eae88c69b9e84d455f6cbbd4d19d5bc1114f66b18d431753a4ae317c1",
   "full.json#codegen": "tc1:442b66a6a8976dda56f46d45582e49ac699602db8c4ed737e87c67f75cea18ed",
   "full.json#test-exec": "tc1:e5c908e03ba157e90738c56bb2a81eb788802a9530b651a716538c12bedfd3e7",
   "lifecycle-v3.json#test-database-setup": "tc1:ec9d73ce2d9b6ce93434e4f58a7a7808cabb69ba680cb4c04c8289941d20684e",

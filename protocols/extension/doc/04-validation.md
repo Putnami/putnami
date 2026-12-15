@@ -9,7 +9,7 @@ Every `putnami.extension.json` must conform to the extension JSON Schema. This c
 - Missing required fields (`commands`, `run`, `task`, `kind`, `command`)
 - Invalid field types (e.g., string where boolean expected)
 - Unknown fields (the schema uses `additionalProperties: false`)
-- Invalid enum values (e.g., invalid visibility, or the deprecated, ignored `cache.restoreMode`, which is still validated against its enum so a manifest that carries it loads)
+- Invalid enum values (e.g., invalid visibility)
 
 ```bash
 putnami extensions validate [path]

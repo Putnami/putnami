@@ -133,9 +133,9 @@ func loadRunWorkspace(req *Request) (*workspacemodel.Workspace, *extension.Disco
 		// the message as "  Try: <next>", as a structured command does.
 		iox.Fprintf(req.ErrorOut, "putnami: %v\n", err)
 		if machineOutputRequested(req) {
-			result := protocolcli.NewResultV2(strings.Join(req.Commands, ","), protocolcli.ResultData(err), err)
+			result := protocolcli.NewResult(strings.Join(req.Commands, ","), protocolcli.ResultData(err), err)
 			result.WorkspaceWarnings = req.workspaceWarnings.Envelope()
-			_, _ = protocolcli.WriteResultV2(req.stdout(), protocolcli.OutputMode(req.Global.Output), result)
+			_, _ = protocolcli.WriteResult(req.stdout(), protocolcli.OutputMode(req.Global.Output), result)
 		} else if next := protocolcli.SuggestedNext(err); next != "" {
 			iox.Fprintf(req.ErrorOut, "  Try: %s\n", next)
 		}

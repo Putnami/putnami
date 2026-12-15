@@ -92,8 +92,7 @@
         },
         "outputs": [
           { "id": "bundle", "kind": "directory", "path": "dist/" }
-        ],
-        "restoreMode": "all-or-nothing"
+        ]
       }
     },
     "test-exec": {

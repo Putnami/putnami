@@ -885,18 +885,7 @@ type TaskCachePolicy struct {
 	VersionAware bool                 `json:"versionAware,omitempty"`
 	Key          *TaskCacheKey        `json:"key,omitempty"`
 	Outputs      []TaskOutputArtifact `json:"outputs,omitempty"`
-	// RestoreMode is accepted and ignored.
-	//
-	// Deprecated: it was the opt-in a `package` task had to declare to earn
-	// declared capture while the command's shared channel index had no owner.
-	// Every package output now has an owner, so the opt-in decides nothing:
-	// eligibility is the declaration itself, in every command. The field is
-	// RETAINED rather than deleted because ParseManifest rejects unknown fields,
-	// and manifests published before that change still carry it — deleting it
-	// would make a CLI one release ahead of its extensions refuse to load them.
-	// Remove it once no pinned manifest declares it.
-	RestoreMode string `json:"restoreMode,omitempty"`
-	AtomicWrite bool   `json:"atomicWrite,omitempty"`
+	AtomicWrite  bool                 `json:"atomicWrite,omitempty"`
 	// NoOutput declares that the task never writes output files — its result
 	// is pure data (a go mod tidy, a lint, a format check). Two consumers:
 	// the store path keeps successful results status-only instead of

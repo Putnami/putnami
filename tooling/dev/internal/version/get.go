@@ -35,7 +35,7 @@ func (c Command) Get(ctx context.Context, args []string) int {
 				data = records[0]
 			}
 		}
-		code, writeErr := protocolcli.WriteResultV2(c.Stdout, c.Output, protocolcli.NewResultV2(getCommand, data, err))
+		code, writeErr := protocolcli.WriteResult(c.Stdout, c.Output, protocolcli.NewResult(getCommand, data, err))
 		if err != nil {
 			fmt.Fprintln(c.Stderr, err)
 		}

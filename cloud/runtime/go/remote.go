@@ -677,5 +677,5 @@ const metadataProbeTimeout = 200 * time.Millisecond
 // hints are set). Default is a sync.Once-cached TCP probe so config +
 // secrets discovery share a single 200ms cost off-GCP.
 var metadataReachableOnce = sync.OnceValue(func() bool {
-	return MetadataServerReachable(metadataProbeTimeout)
+	return metadataServerReachable(metadataProbeTimeout)
 })

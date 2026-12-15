@@ -24,7 +24,7 @@
 export const RESULT_PROTOCOL_VERSION = 2 as const;
 
 /** The `$id` of the canonical v2 JSON schema. */
-export const RESULT_V2_SCHEMA_ID = 'https://putnami.dev/schemas/putnami-cli-result-v2.json' as const;
+export const RESULT_SCHEMA_ID = 'https://putnami.dev/schemas/putnami-cli-result-v2.json' as const;
 
 /** The v2 machine documents, one discriminator per surface. */
 export const DOCUMENT_KIND = {
@@ -74,10 +74,10 @@ export const RUN_OUTCOME = { success: 'success', failure: 'failure', aborted: 'a
 export type RunOutcome = (typeof RUN_OUTCOME)[keyof typeof RUN_OUTCOME];
 
 /** `Result.status` values in version 2. Version 1 has no `aborted`. */
-export const RESULT_STATUS_V2 = RUN_OUTCOME;
+export const RESULT_STATUS = RUN_OUTCOME;
 
 /** A v2 envelope status. */
-export type ResultStatusV2 = RunOutcome;
+export type ResultStatus = RunOutcome;
 
 /** Abort sources. */
 export const ABORTED_BY = { user: 'user', signal: 'signal' } as const;
@@ -313,7 +313,7 @@ export interface TaskIdentity {
 }
 
 /** One diagnostic attributed to a task. */
-export interface DiagnosticV2 {
+export interface Diagnostic {
   severity: 'error' | 'warning' | 'info';
   message: string;
   code?: string;
@@ -322,10 +322,29 @@ export interface DiagnosticV2 {
   column?: number;
 }
 
-/** The error member of a failed or aborted document; identical to version 1. */
-export interface ResultErrorV2 {
-  code: 'usage' | 'auth' | 'api' | 'signal' | 'failure';
+/**
+ * `ResultError.code` values — the stable error class matching the exit-code
+ * taxonomy. `signal` is the class of a run a SIGINT/SIGTERM cut short; it maps
+ * to exit code 130 and is distinct from an unclassified `failure`.
+ */
+export const RESULT_ERROR_CODE = {
+  usage: 'usage',
+  auth: 'auth',
+  api: 'api',
+  signal: 'signal',
+  failure: 'failure',
+} as const;
+
+/** The stable error class carried by a failed result. */
+export type ResultErrorCode = (typeof RESULT_ERROR_CODE)[keyof typeof RESULT_ERROR_CODE];
+
+/** The error member of a failed or aborted document; version 1 carries the same shape. */
+export interface ResultError {
+  /** Stable error class matching the exit-code taxonomy. */
+  code: ResultErrorCode;
+  /** Human-readable failure message. */
   message: string;
+  /** Optional command or documentation link that helps recover from the failure. */
   next?: string;
 }
 
@@ -387,8 +406,8 @@ export interface TaskRecord {
    * the task computed no key, waited for no lock and restored no entry.
    */
   orchestration?: TaskOrchestration;
-  error?: ResultErrorV2;
-  diagnostics?: DiagnosticV2[];
+  error?: ResultError;
+  diagnostics?: Diagnostic[];
   /**
    * How many test cases this task ran that have no `test:case` record. Absent
    * when every reported case has its record.
@@ -428,8 +447,8 @@ export interface TestCase {
 /** One failed task in a run summary, carrying the full typed identity. */
 export interface TaskFailure {
   identity: TaskIdentity;
-  error: ResultErrorV2;
-  diagnostics?: DiagnosticV2[];
+  error: ResultError;
+  diagnostics?: Diagnostic[];
 }
 
 /** The verdict histogram over EVERY selected task, reuse included. */
@@ -678,16 +697,16 @@ export interface PlanSummary {
 }
 
 /** The `--output=json` document. */
-export interface ResultV2 {
+export interface Result {
   protocolVersion: typeof RESULT_PROTOCOL_VERSION;
   command: string;
-  status: ResultStatusV2;
+  status: ResultStatus;
   exitCode: number;
   data?: unknown;
   run?: RunSummary;
   /** A successful plan-only preview; exclusive with `run`, `data`, and `error`. */
   plan?: PlanSummary;
-  error?: ResultErrorV2;
+  error?: ResultError;
   /**
    * The non-fatal warnings the command's workspace load recorded, in load
    * order, then those the plan of its run recorded. Absent when there are
@@ -1335,7 +1354,7 @@ export interface ReportJob {
   cpuMs?: number;
   coverage?: ReportCoverage;
   /** At most {@link REPORT_MAX_JOB_DIAGNOSTICS}, each message at most {@link REPORT_MAX_MESSAGE_BYTES}. */
-  diagnostics?: DiagnosticV2[];
+  diagnostics?: Diagnostic[];
   /** The producer-side portion of {@link truncatedCount}. */
   failureDetailsTruncated?: number;
   /** Producer-side omissions plus report-side drops; report drops require a full list. */

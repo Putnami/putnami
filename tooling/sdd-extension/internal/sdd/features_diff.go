@@ -9,7 +9,7 @@ import (
 	featureengine "go.putnami.dev/tooling/sdd/extension/internal/features"
 )
 
-// FeatureDiffReport flattens the provisional delta into ResultV2.data and
+// FeatureDiffReport flattens the provisional delta into Result.data and
 // keeps each revision's independently derived diagnostics alongside it.
 type FeatureDiffReport struct {
 	featureengine.Delta

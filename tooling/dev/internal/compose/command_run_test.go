@@ -369,7 +369,7 @@ func TestRun_RefusesAnInvocationBeforeAnythingStarts(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	code := Run(Request{Ctx: t.Context(), Workspace: fixture.ws, Selection: two, Args: []string{"--port", "1"}, Output: protocolcli.OutputJSON, Executable: fixture.executable, Stdout: &stdout, Stderr: &stderr})
-	var envelope protocolcli.ResultV2
+	var envelope protocolcli.Result
 	if err := json.Unmarshal(stdout.Bytes(), &envelope); err != nil || code != protocolcli.ExitUsage || envelope.Command != CommandPath ||
 		envelope.Error == nil || envelope.Error.Code != "usage" {
 		t.Errorf("json refusal: exit %d, envelope %s (%v)", code, stdout.String(), err)
@@ -391,7 +391,7 @@ func TestRun_ASelectionWithNoServeableProjectIsRefused(t *testing.T) {
 		Selection: Selection{Serveable: []string{"/app"}, Selected: []string{"/client"}},
 		Stdout:    &stdout, Stderr: &stderr,
 	})
-	var envelope protocolcli.ResultV2
+	var envelope protocolcli.Result
 	if err := json.Unmarshal(stdout.Bytes(), &envelope); err != nil || code != protocolcli.ExitFailure ||
 		!strings.Contains(stdout.String(), `"serve.nothing_to_serve"`) || !strings.Contains(stdout.String(), "not serveable: /client") {
 		t.Errorf("exit %d, envelope %s (%v)", code, stdout.String(), err)

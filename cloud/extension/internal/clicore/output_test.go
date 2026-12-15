@@ -93,9 +93,9 @@ func TestWriteResultSelectsStructuredForEverySelector(t *testing.T) {
 			Stdout: func(s string) { stdoutLines = append(stdoutLines, s) },
 			JSON: func(v any) {
 				jsonCalls++
-				result, ok := v.(protocolcli.ResultV2)
+				result, ok := v.(protocolcli.Result)
 				if !ok {
-					t.Fatalf("JSON hook got %T, want protocolcli.ResultV2", v)
+					t.Fatalf("JSON hook got %T, want protocolcli.Result", v)
 				}
 				if result.Status != protocolcli.StatusSuccess || result.ExitCode != ExitSuccess {
 					t.Fatalf("result = %+v, want success exit 0", result)

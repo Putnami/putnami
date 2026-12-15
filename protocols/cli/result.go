@@ -4,7 +4,7 @@ package cli
 // (schemas/result.json). The drift test keeps it in lock-step with ResultV1.
 const ResultV1SchemaID = "https://putnami.dev/schemas/putnami-cli-result.json"
 
-// Status values of ResultV1 and ResultV2.
+// Status values of ResultV1 and Result.
 const (
 	StatusSuccess = "success"
 	StatusFailure = "failure"
@@ -12,7 +12,7 @@ const (
 
 // ResultV1 is the version-1 envelope of a command's --output=json document. It
 // is a read-only shape: no CLI writes it, and this package builds and writes
-// only ResultV2. It decodes a document recorded by a CLI build published before
+// only Result. It decodes a document recorded by a CLI build published before
 // version 2, which carries no protocolVersion member. See doc/02-result-v2.md
 // § Migrating from version 1.
 type ResultV1 struct {
@@ -28,7 +28,7 @@ type ResultV1 struct {
 	ExitCode int `json:"exitCode"`
 }
 
-// ResultError is the error member of a failed ResultV1 or ResultV2.
+// ResultError is the error member of a failed ResultV1 or Result.
 type ResultError struct {
 	// Code is the stable error class: "usage" | "auth" | "api" | "failure".
 	Code string `json:"code"`

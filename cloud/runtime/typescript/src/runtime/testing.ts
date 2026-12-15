@@ -5,3 +5,10 @@
 // secrets resolve calls at runtime. Test code opts in explicitly.
 export { resetSyncFetchForTest, setSyncFetchForTest } from './sync-fetch';
 export type { SyncFetchRequest, SyncFetchResponse } from './sync-fetch';
+
+// Reset hooks of the module-level caches, for tests that boot the runtime more
+// than once in one process.
+export { resetRemoteConfigSourceCacheForTest } from './remote-config-source';
+export { resetRemoteSecretsSourceCacheForTest } from './remote-secrets-source';
+export { resetTokenSourceCacheForTest } from './token-source';
+export { resetWorkloadTokensForTest } from './workload-token';

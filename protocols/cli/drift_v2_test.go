@@ -29,7 +29,7 @@ type resultV2Schema struct {
 	} `json:"$defs"`
 }
 
-func loadResultV2Schema(t *testing.T) resultV2Schema {
+func loadResultSchema(t *testing.T) resultV2Schema {
 	t.Helper()
 	data, err := os.ReadFile(resultV2SchemaPath)
 	if err != nil {
@@ -42,17 +42,17 @@ func loadResultV2Schema(t *testing.T) resultV2Schema {
 	return schema
 }
 
-// TestResultV2SchemaID keeps ResultV2SchemaID and the schema's $id in lock-step.
-func TestResultV2SchemaID(t *testing.T) {
+// TestResultSchemaID keeps ResultSchemaID and the schema's $id in lock-step.
+func TestResultSchemaID(t *testing.T) {
 	spectest.Proves(t, "cli/machine-contract", "the-schemas-and-the-types-agree", "the-version-2-schema-matches-the-go-types")
-	if got := loadResultV2Schema(t).ID; got != ResultV2SchemaID {
-		t.Errorf("schema $id = %q, ResultV2SchemaID = %q", got, ResultV2SchemaID)
+	if got := loadResultSchema(t).ID; got != ResultSchemaID {
+		t.Errorf("schema $id = %q, ResultSchemaID = %q", got, ResultSchemaID)
 	}
 }
 
-// TestResultV2ProtocolVersionPinned makes a version bump deliberate: the
+// TestResultProtocolVersionPinned makes a version bump deliberate: the
 // constant, the schema's const, and every corpus fixture move together.
-func TestResultV2ProtocolVersionPinned(t *testing.T) {
+func TestResultProtocolVersionPinned(t *testing.T) {
 	spectest.Proves(t, "cli/machine-contract", "version-2-is-the-only-machine-contract", "emitted-documents-carry-version-2")
 	if ResultProtocolVersion != 2 {
 		t.Fatalf("ResultProtocolVersion = %d, want 2 (a bump must update the schema const and the corpus)", ResultProtocolVersion)
@@ -80,13 +80,13 @@ func TestResultV2ProtocolVersionPinned(t *testing.T) {
 	}
 }
 
-// TestResultV2ValidatorMatchesSchema pins the validator's member lists against
+// TestResultValidatorMatchesSchema pins the validator's member lists against
 // the schema's $defs — both the member names and which of them are required.
 // The validator is what the cross-language corpus exercises, so a schema member
 // nothing validates would be a documented promise no test keeps.
-func TestResultV2ValidatorMatchesSchema(t *testing.T) {
+func TestResultValidatorMatchesSchema(t *testing.T) {
 	spectest.Proves(t, "cli/machine-contract", "the-schemas-and-the-types-agree", "the-version-2-schema-matches-the-go-types")
-	schema := loadResultV2Schema(t)
+	schema := loadResultSchema(t)
 	for name, fields := range v2FieldSets {
 		t.Run(name, func(t *testing.T) {
 			def, ok := schema.Defs[name]
@@ -103,12 +103,12 @@ func TestResultV2ValidatorMatchesSchema(t *testing.T) {
 	}
 }
 
-// TestResultV2SchemaDefsAreValidated is the reverse direction: every object
+// TestResultSchemaDefsAreValidated is the reverse direction: every object
 // $def in the schema has a validator. Value-only $defs (enums, scalars) are
 // exempt because they declare no properties.
-func TestResultV2SchemaDefsAreValidated(t *testing.T) {
+func TestResultSchemaDefsAreValidated(t *testing.T) {
 	spectest.Proves(t, "cli/machine-contract", "the-schemas-and-the-types-agree", "the-version-2-schema-matches-the-go-types")
-	schema := loadResultV2Schema(t)
+	schema := loadResultSchema(t)
 	for name, def := range schema.Defs {
 		if len(def.Properties) == 0 {
 			continue
@@ -178,7 +178,7 @@ var v2StructDefs = map[string]any{
 	"planMetrics":              PlanMetrics{},
 	"plannedTask":              PlannedTask{},
 	"planSummary":              PlanSummary{},
-	"resultEnvelope":           ResultV2{},
+	"resultEnvelope":           Result{},
 	"workspaceWarning":         WorkspaceWarning{},
 	"sessionStreamRecord":      SessionStreamRecord{},
 	"taskCacheReference":       TaskCacheReference{},
@@ -196,12 +196,12 @@ var v2StructDefs = map[string]any{
 	"reportFile":               ReportFile{},
 }
 
-// TestResultV2StructsMatchSchema pins the Go structs producers marshal against
+// TestResultStructsMatchSchema pins the Go structs producers marshal against
 // the same $defs. Together with the validator test above, the struct, the
 // validator and the schema are one shape.
-func TestResultV2StructsMatchSchema(t *testing.T) {
+func TestResultStructsMatchSchema(t *testing.T) {
 	spectest.Proves(t, "cli/machine-contract", "the-schemas-and-the-types-agree", "the-version-2-schema-matches-the-go-types")
-	schema := loadResultV2Schema(t)
+	schema := loadResultSchema(t)
 	for name, value := range v2StructDefs {
 		t.Run(name, func(t *testing.T) {
 			def, ok := schema.Defs[name]
@@ -223,7 +223,7 @@ func TestResultV2StructsMatchSchema(t *testing.T) {
 // than naming as a $def.
 func TestSessionGitMatchesSchema(t *testing.T) {
 	spectest.Proves(t, "cli/machine-contract", "the-schemas-and-the-types-agree", "the-version-2-schema-matches-the-go-types")
-	schema := loadResultV2Schema(t)
+	schema := loadResultSchema(t)
 	def, ok := schema.Defs["sessionFile"]
 	if !ok {
 		t.Fatal("schema has no $defs/sessionFile")
@@ -248,7 +248,7 @@ func TestSessionGitMatchesSchema(t *testing.T) {
 // mode vocabulary are one shape.
 func TestSessionSelectionMatchesSchema(t *testing.T) {
 	spectest.Proves(t, "cli/machine-contract", "the-schemas-and-the-types-agree", "the-version-2-schema-matches-the-go-types")
-	schema := loadResultV2Schema(t)
+	schema := loadResultSchema(t)
 	def, ok := schema.Defs["sessionFile"]
 	if !ok {
 		t.Fatal("schema has no $defs/sessionFile")
@@ -441,7 +441,7 @@ func TestTestCaseBoundsMatchSchema(t *testing.T) {
 // producer constants and the schema conditionals non-Go consumers validate.
 func TestMachineOutputBudgetsMatchSchema(t *testing.T) {
 	spectest.Proves(t, "cli/machine-contract", "the-schemas-and-the-types-agree", "bounds-come-from-the-schema")
-	def, ok := loadResultV2Schema(t).Defs["machineOutputSummary"]
+	def, ok := loadResultSchema(t).Defs["machineOutputSummary"]
 	if !ok {
 		t.Fatal("schema has no $defs/machineOutputSummary")
 	}
@@ -501,18 +501,18 @@ func TestMachineOutputBudgetsMatchSchema(t *testing.T) {
 	if len(seen) != len(wantByMode) {
 		t.Errorf("schema budget modes = %v, want normal and verbose", seen)
 	}
-	if got := len(loadResultV2Schema(t).Defs["machineOutputElision"].OneOf); got != 2 {
+	if got := len(loadResultSchema(t).Defs["machineOutputElision"].OneOf); got != 2 {
 		t.Errorf("schema machineOutputElision oneOf branches = %d, want zero-pair and positive-pair", got)
 	}
 }
 
-// TestResultV2ErrorMatchesV1 keeps the error member identical across contract
+// TestResultErrorMatchesV1 keeps the error member identical across contract
 // versions: v2 reuses ResultError deliberately, so a v1 consumer's error
 // handling ports unchanged.
-func TestResultV2ErrorMatchesV1(t *testing.T) {
+func TestResultErrorMatchesV1(t *testing.T) {
 	spectest.Proves(t, "cli/machine-contract", "the-schemas-and-the-types-agree", "the-version-2-schema-matches-the-go-types")
-	v1 := loadResultSchema(t)
-	v2 := loadResultV2Schema(t)
+	v1 := loadResultV1Schema(t)
+	v2 := loadResultSchema(t)
 	v1Def, ok := v1.Defs["resultError"]
 	if !ok {
 		t.Fatal("v1 schema has no $defs/resultError")

@@ -35,11 +35,11 @@ package cli
 // A document without a protocolVersion field is version 1.
 const ResultProtocolVersion = 2
 
-// ResultV2SchemaID is the $id of schemas/result-v2.json, kept in lock-step with
+// ResultSchemaID is the $id of schemas/result-v2.json, kept in lock-step with
 // the types below by the drift test.
-const ResultV2SchemaID = "https://putnami.dev/schemas/putnami-cli-result-v2.json"
+const ResultSchemaID = "https://putnami.dev/schemas/putnami-cli-result-v2.json"
 
-// StatusAborted is the third ResultV2.Status value. It is v2-only: the v1
+// StatusAborted is the third Result.Status value. It is v2-only: the v1
 // envelope has two statuses and folds an interrupted run into "failure".
 const StatusAborted = "aborted"
 
@@ -902,10 +902,10 @@ type PlanSummary struct {
 	Tasks []PlannedTask `json:"tasks"`
 }
 
-// ResultV2 is the --output=json document. Status and ExitCode are the
+// Result is the --output=json document. Status and ExitCode are the
 // document's verdict and always agree with each other and with the process exit
 // code; when Run is present its Outcome and ExitCode equal them.
-type ResultV2 struct {
+type Result struct {
 	// ProtocolVersion is ResultProtocolVersion. Its absence means version 1.
 	ProtocolVersion int `json:"protocolVersion"`
 	// Command is the invoked command the document reports on.

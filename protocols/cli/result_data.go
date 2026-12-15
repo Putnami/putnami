@@ -16,7 +16,7 @@ func (e *resultDataError) Unwrap() error { return e.err }
 
 // WithResultData attaches data to err, so a command that ran and found
 // problems can fail and still report what it found: pass ResultData(err) as
-// the data of NewResultV2. The exit code and the error class stay err's own.
+// the data of NewResult. The exit code and the error class stay err's own.
 // A nil err stays nil.
 func WithResultData(err error, data any) error {
 	if err == nil {

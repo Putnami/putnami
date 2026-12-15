@@ -14,7 +14,7 @@ import (
 // The three builders below were extracted from core's ArchitectureValidate /
 // Snapshot / InspectCommand when the engines moved into this extension.
 // Core's command tests assert the same facts through captured
-// stdout and a decoded ResultV2 envelope; those stay with the command layer
+// stdout and a decoded Result envelope; those stay with the command layer
 // that owns rendering. What is pinned here is what the extraction created: the
 // report each builder returns and the error class it fails with.
 

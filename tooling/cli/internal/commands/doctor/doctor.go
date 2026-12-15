@@ -270,8 +270,8 @@ func selectDoctorProjects(ws *workspacemodel.Workspace, args []string, globalPro
 func renderDoctor(out io.Writer, outputFormat string, report doctor.Report, runErr error) error {
 	if protocolcli.OutputMode(outputFormat).IsStructured() {
 		if runErr == nil {
-			_, _ = protocolcli.WriteResultV2(out, protocolcli.OutputMode(outputFormat),
-				protocolcli.NewResultV2("doctor", report, nil))
+			_, _ = protocolcli.WriteResult(out, protocolcli.OutputMode(outputFormat),
+				protocolcli.NewResult("doctor", report, nil))
 		}
 		return runErr
 	}

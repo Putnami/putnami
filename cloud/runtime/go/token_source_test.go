@@ -235,7 +235,7 @@ func TestMetadataServerReachable_FalseOffGCP(t *testing.T) {
 	// Off-GCP runs (CI, local dev) have no metadata.google.internal in
 	// DNS, so the probe should fail fast. Guard against flake by giving
 	// it 500ms — DNS failure is typically <10ms.
-	if MetadataServerReachable(500 * time.Millisecond) {
+	if metadataServerReachable(500 * time.Millisecond) {
 		t.Skip("environment unexpectedly reaches metadata.google.internal; skipping")
 	}
 }

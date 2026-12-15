@@ -226,7 +226,7 @@ func buildPlanCache(ctx context.Context, ws *workspacemodel.Workspace, planned [
 	return ciproto.ChangePlanCache{Status: "available", Entries: entries}
 }
 
-// RenderImpactPlan writes a full ResultV2 document for extensions and CI
+// RenderImpactPlan writes a full Result document for extensions and CI
 // callers, with the ImpactPlan as its data and the workspace warnings its job
 // run reported, and a short summary for people. Structured output is a single
 // envelope, so a consumer validates Document.data with no stdout parsing.

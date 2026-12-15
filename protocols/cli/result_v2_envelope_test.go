@@ -15,9 +15,9 @@ import (
 // envelope the contract rejects, so the contract's own validator is the
 // assertion.
 
-func TestNewResultV2_SuccessCarriesNoError(t *testing.T) {
+func TestNewResult_SuccessCarriesNoError(t *testing.T) {
 	spectest.Proves(t, "cli/machine-contract", "output-modes-and-the-result-envelope", "the-envelope-maps-every-outcome")
-	r := NewResultV2("contracts check", map[string]any{"outcome": "clean"}, nil)
+	r := NewResult("contracts check", map[string]any{"outcome": "clean"}, nil)
 	if r.ProtocolVersion != ResultProtocolVersion {
 		t.Errorf("protocolVersion = %d, want %d", r.ProtocolVersion, ResultProtocolVersion)
 	}
@@ -33,11 +33,11 @@ func TestNewResultV2_SuccessCarriesNoError(t *testing.T) {
 	assertEnvelopeValid(t, r)
 }
 
-// TestNewResultV2_FailureClassesMapToTheContract walks the whole error
+// TestNewResult_FailureClassesMapToTheContract walks the whole error
 // vocabulary. The exit code and the error class are derived by the SAME
 // functions the process exit path uses, so a class whose code disagreed with
 // its verdict would fail the validator here rather than on a consumer's wire.
-func TestNewResultV2_FailureClassesMapToTheContract(t *testing.T) {
+func TestNewResult_FailureClassesMapToTheContract(t *testing.T) {
 	spectest.Proves(t, "cli/machine-contract", "output-modes-and-the-result-envelope", "the-envelope-maps-every-outcome")
 	for name, tc := range map[string]struct {
 		err      error
@@ -59,7 +59,7 @@ func TestNewResultV2_FailureClassesMapToTheContract(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			r := NewResultV2("doctor", map[string]any{"checks": 3}, tc.err)
+			r := NewResult("doctor", map[string]any{"checks": 3}, tc.err)
 			if r.Status != tc.status {
 				t.Errorf("status = %q, want %q", r.Status, tc.status)
 			}
@@ -80,28 +80,28 @@ func TestNewResultV2_FailureClassesMapToTheContract(t *testing.T) {
 	}
 }
 
-// TestNewResultV2_CarriesTheSuggestedNext keeps the recovery hint on the machine
+// TestNewResult_CarriesTheSuggestedNext keeps the recovery hint on the machine
 // surface: an agent reads error.next instead of the human "Try:" line.
-func TestNewResultV2_CarriesTheSuggestedNext(t *testing.T) {
+func TestNewResult_CarriesTheSuggestedNext(t *testing.T) {
 	spectest.Proves(t, "cli/machine-contract", "output-modes-and-the-result-envelope", "the-envelope-maps-every-outcome")
 	err := WithNext(Classify(errors.New("lock needs migration"), ErrInvalidConfig),
 		"putnami migrate vnext --apply")
-	r := NewResultV2("migrate vnext", nil, err)
+	r := NewResult("migrate vnext", nil, err)
 	if r.Error == nil || r.Error.Next != "putnami migrate vnext --apply" {
 		t.Fatalf("error.next = %+v, want the suggested command", r.Error)
 	}
 	assertEnvelopeValid(t, r)
 }
 
-func TestWriteResultV2_Modes(t *testing.T) {
+func TestWriteResult_Modes(t *testing.T) {
 	spectest.Proves(t, "cli/machine-contract", "output-modes-and-the-result-envelope", "the-envelope-maps-every-outcome")
-	r := NewResultV2("doctor", map[string]any{"verdict": "pass"}, nil)
+	r := NewResult("doctor", map[string]any{"verdict": "pass"}, nil)
 
 	t.Run("json is indented", func(t *testing.T) {
 		var buf bytes.Buffer
-		code, err := WriteResultV2(&buf, OutputJSON, r)
+		code, err := WriteResult(&buf, OutputJSON, r)
 		if err != nil || code != ExitSuccess {
-			t.Fatalf("WriteResultV2 = (%d, %v)", code, err)
+			t.Fatalf("WriteResult = (%d, %v)", code, err)
 		}
 		if !strings.Contains(buf.String(), "\n  \"protocolVersion\": 2") {
 			t.Errorf("OutputJSON is not indented:\n%s", buf.String())
@@ -111,8 +111,8 @@ func TestWriteResultV2_Modes(t *testing.T) {
 
 	t.Run("jsonl is one compact line", func(t *testing.T) {
 		var buf bytes.Buffer
-		if _, err := WriteResultV2(&buf, OutputJSONL, r); err != nil {
-			t.Fatalf("WriteResultV2: %v", err)
+		if _, err := WriteResult(&buf, OutputJSONL, r); err != nil {
+			t.Fatalf("WriteResult: %v", err)
 		}
 		if lines := strings.Count(strings.TrimSpace(buf.String()), "\n"); lines != 0 {
 			t.Errorf("OutputJSONL wrote %d extra lines:\n%s", lines, buf.String())
@@ -125,9 +125,9 @@ func TestWriteResultV2_Modes(t *testing.T) {
 
 	t.Run("text writes nothing", func(t *testing.T) {
 		var buf bytes.Buffer
-		code, err := WriteResultV2(&buf, OutputText, r)
+		code, err := WriteResult(&buf, OutputText, r)
 		if err != nil {
-			t.Fatalf("WriteResultV2: %v", err)
+			t.Fatalf("WriteResult: %v", err)
 		}
 		if code != ExitSuccess {
 			t.Errorf("exit code = %d, want %d", code, ExitSuccess)
@@ -139,9 +139,9 @@ func TestWriteResultV2_Modes(t *testing.T) {
 
 	t.Run("the failure exit code is returned", func(t *testing.T) {
 		var buf bytes.Buffer
-		code, err := WriteResultV2(&buf, OutputJSONL, NewResultV2("doctor", nil, Authf("no token")))
+		code, err := WriteResult(&buf, OutputJSONL, NewResult("doctor", nil, Authf("no token")))
 		if err != nil {
-			t.Fatalf("WriteResultV2: %v", err)
+			t.Fatalf("WriteResult: %v", err)
 		}
 		if code != ExitAuth {
 			t.Errorf("exit code = %d, want %d", code, ExitAuth)
@@ -149,10 +149,10 @@ func TestWriteResultV2_Modes(t *testing.T) {
 	})
 }
 
-func assertEnvelopeValid(t *testing.T, r ResultV2) {
+func assertEnvelopeValid(t *testing.T, r Result) {
 	t.Helper()
 	var buf bytes.Buffer
-	if _, err := WriteResultV2(&buf, OutputJSONL, r); err != nil {
+	if _, err := WriteResult(&buf, OutputJSONL, r); err != nil {
 		t.Fatalf("render envelope: %v", err)
 	}
 	assertEnvelopeBytesValid(t, buf.Bytes())
