@@ -838,6 +838,7 @@
             "kind": "acceptance",
             "checks": [
               "a-not-found-version-skips-without-host-unsupported",
+              "a-refused-package-lookup-of-a-provided-module-skips",
               "any-other-lookup-failure-fails-naming-putnami-install",
               "the-tidy-check-keys-its-sources-and-closure"
             ]

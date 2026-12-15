@@ -176,3 +176,28 @@ func TestTidyFailureFromInputs(t *testing.T) {
 		}
 	}
 }
+
+func TestTidyFailureFromInputs_APackageOfAProvidedModule(t *testing.T) {
+	spectest.Proves(t, "go/unchanged-run-keys", tidySkipRequirement, "a-refused-package-lookup-of-a-provided-module-skips")
+	// GOPROXY=off names the package it could not resolve, not its module.
+	refused := func(path string) string {
+		return "go: example.com/consumer.test imports\n\t" + path + ": module lookup disabled by GOPROXY=off\n"
+	}
+	provided := map[string]bool{"go.putnami.dev/protocol/features": true, "go.putnami.dev/logger": true}
+	for name, tc := range map[string]struct {
+		output string
+		want   bool
+	}{
+		"a package of a module go.work provides":         {refused("go.putnami.dev/protocol/features/spectest"), true},
+		"a deeper package of a module go.work provides":  {refused("go.putnami.dev/logger/logtest/internal"), true},
+		"two packages of modules go.work provides":       {refused("go.putnami.dev/protocol/features/spectest") + refused("go.putnami.dev/logger/logtest"), true},
+		"a package of a module go.work does not provide": {refused("go.putnami.dev/database/testprovider"), false},
+		"a sibling path that only shares a prefix":       {refused("go.putnami.dev/protocol/featuresx/spectest"), false},
+		"one provided and one not":                       {refused("go.putnami.dev/logger/logtest") + refused("example.com/other/pkg"), false},
+		"a versioned lookup of a nested module":          {"go: x imports\n\tgo.putnami.dev/protocol/features/spectest: go.putnami.dev/protocol/features/spectest@v0.0.1: module lookup disabled by GOPROXY=off\n", false},
+	} {
+		if got := tidyFailureFromInputs(tc.output, provided); got != tc.want {
+			t.Errorf("%s: tidyFailureFromInputs = %t, want %t", name, got, tc.want)
+		}
+	}
+}

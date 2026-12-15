@@ -458,7 +458,10 @@ the project's files, and kept until one of them changes.
    cannot resolve the module graph skips with a warning, cached under the
    check's key, when every failed lookup is for a module `go.work` uses or
    replaces, as when a `go.mod` requires a framework version only a `go.work`
-   replace provides. Any other failed lookup fails the check with a
+   replace provides. A lookup `GOPROXY=off` refuses names the package it
+   could not resolve, such as `go.putnami.dev/protocol/features/spectest`: it
+   counts as a lookup of the module `go.work` provides at the longest leading
+   path, here `go.putnami.dev/protocol/features`. Any other failed lookup fails the check with a
    diagnostic that names the module and `putnami install`. The check's key
    holds `go.work`, the module's Go sources, its dependency closure's Go
    sources, `go.mod` and `go.sum`, and the Go settings, so an import change

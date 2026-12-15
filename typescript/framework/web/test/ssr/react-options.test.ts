@@ -12,7 +12,7 @@ import { specTest } from '@putnami/runtime/spectest';
 import { MemoryLogger } from '@putnami/runtime/testing';
 import { application } from '@putnami/application';
 import { getProjectRoot } from '@putnami/utils';
-import { react, type ReactPlugin } from '../../src/ssr/react-plugin';
+import { PREBUILT_APPLICATION_WARNING, react, type ReactPlugin } from '../../src/ssr/react-plugin';
 
 const SPEC = {
   feature: 'typescript/web-application-delivery',
@@ -35,6 +35,18 @@ const warnings = () => memory.entries.filter((entry) => entry.level === 'warn').
 /** The config the plugin builds its application from. */
 const applicationConfig = (plugin: ReactPlugin) =>
   (plugin as unknown as { applicationConfig: Record<string, unknown> }).applicationConfig;
+
+/** An application built ahead, as a generated module's default export holds it. */
+const prebuiltApplication = () => {
+  const noop = () => undefined;
+  return {
+    getHttpPlugin: () => ({ routes: [] }),
+    reactLayout: noop,
+    reactPage: noop,
+    reactScript: noop,
+    setBasename: noop,
+  };
+};
 
 const PAGES_FOLDER =
   'the generate step and the server read the pages folder from scanPath or scanRoots under putnami.react: in a ' +
@@ -169,3 +181,43 @@ describe('the pages folder of the configuration files', () => {
     },
   );
 });
+
+specTest(
+  'a preloaded module that holds only a built application warns that the react() options do not reach it',
+  { ...SPEC, check: 'a-preloaded-module-without-the-factory-warns' },
+  async () => {
+    const plugin = react({ compression: false, preloadedModule: { default: prebuiltApplication() } });
+    const app = application();
+    const httpPlugin = { merge: () => undefined, mergeWithPrefix: () => undefined };
+    (app as unknown as { ensurePlugin: () => Promise<unknown> }).ensurePlugin = async () => httpPlugin;
+
+    await plugin.warmup(app);
+
+    expect(warnings()).toEqual([PREBUILT_APPLICATION_WARNING]);
+    expect(PREBUILT_APPLICATION_WARNING).toContain('createReactApplication');
+  },
+);
+
+specTest(
+  'a preloaded module with createReactApplication builds the application from the react() options, silently',
+  { ...SPEC, check: 'a-preloaded-module-without-the-factory-warns' },
+  async () => {
+    const received: unknown[] = [];
+    const createReactApplication = (config: unknown) => {
+      received.push(config);
+      return prebuiltApplication();
+    };
+    const plugin = react({
+      compression: false,
+      preloadedModule: { createReactApplication, default: prebuiltApplication() },
+    });
+    const app = application();
+    const httpPlugin = { merge: () => undefined, mergeWithPrefix: () => undefined };
+    (app as unknown as { ensurePlugin: () => Promise<unknown> }).ensurePlugin = async () => httpPlugin;
+
+    await plugin.warmup(app);
+
+    expect((received[0] as Record<string, unknown>)['compression']).toBe(false);
+    expect(warnings()).toEqual([]);
+  },
+);

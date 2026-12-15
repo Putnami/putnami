@@ -267,6 +267,7 @@
           "verification": {
             "kind": "acceptance",
             "checks": [
+              "a-preloaded-module-without-the-factory-warns",
               "a-retired-generation-key-warns",
               "a-retired-react-option-warns",
               "a-runtime-option-reaches-the-application"

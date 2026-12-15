@@ -1,5 +1,9 @@
 # Migration Guide: React v1 to v2
 
+## 0.7: a preloaded module brings `createReactApplication`
+
+The generated `.react-application.gen` module exports `createReactApplication(config)`, and `react()` builds the application from it with the options it received and the configuration it resolved. A `preloadedModule` that names only the default export, such as `{ default: reactApplication }`, serves an application built without them: `react({ compression: false })` and every other option are ignored. Pass the generated module itself (`preloadedModule: await import('./.gen/src/app/.react-application.gen')`), or at least its `createReactApplication` export. The server logs a warning naming `createReactApplication` when a module lacks it.
+
 This guide helps you migrate from React v1 to v2 in Putnami. The v2 release includes significant improvements to routing, SSR, and client-side features.
 
 ## Router API of its own (breaking)

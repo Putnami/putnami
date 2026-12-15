@@ -40,6 +40,19 @@ function isReactApplicationLike(obj: unknown): obj is ReactApplication {
 }
 
 /**
+ * Logged when the route module holds an application already built and no
+ * `createReactApplication`: such an application was built without the config
+ * `react()` resolved, so none of its options (compression, csrf, ssrTimeout, …)
+ * apply. It happens when a preloaded module names the generated default export
+ * alone, as in `{ default: reactApplication }`.
+ */
+export const PREBUILT_APPLICATION_WARNING =
+  'react(): the route module exports no createReactApplication, so the application it holds was built without ' +
+  'the options react() received and the configuration it resolved (compression, csrf, ssrTimeout, …). Pass the ' +
+  "generated module itself, such as preloadedModule: await import('./.gen/src/app/.react-application.gen'), or " +
+  'at least its createReactApplication export.';
+
+/**
  * React SSR plugin for Putnami Framework
  *
  * Generation is now handled by the command hook (bin/generate.ts).
@@ -154,6 +167,9 @@ export class ReactPlugin implements Plugin {
         typeof factory === 'function'
           ? { createReactApplication: (factory as (config: unknown) => unknown)(this.applicationConfig) }
           : routeLoaders;
+      if (typeof factory !== 'function' && Object.values(routeLoaders).some(isReactApplicationLike)) {
+        logger.warn(PREBUILT_APPLICATION_WARNING);
+      }
       for (const [key, reactApplication] of Object.entries(applications)) {
         // Use duck typing instead of instanceof to handle cross-package instances
         if (isReactApplicationLike(reactApplication)) {

@@ -48,11 +48,37 @@ func tidyFailureFromInputs(output string, provided map[string]bool) bool {
 	}
 	for _, statement := range statements {
 		match := refusedLookup.FindStringSubmatch(statementCause(statement))
-		if match == nil || !provided[match[1]] {
+		if match == nil || !providedLookup(match[1], match[2] != "", provided) {
 			return false
 		}
 	}
 	return true
+}
+
+// providedLookup reports whether go.work provides the path of a refused
+// lookup. A lookup with a version names a module, which go.work provides only
+// under that exact path. A lookup without one, as GOPROXY=off reports it, may
+// name a package: `<module>/<package dir>` is provided when go.work provides
+// the module that is the path itself or one of its leading path elements, at a
+// "/" boundary, such as go.putnami.dev/protocol/features for
+// go.putnami.dev/protocol/features/spectest.
+func providedLookup(path string, versioned bool, provided map[string]bool) bool {
+	if provided[path] {
+		return true
+	}
+	if versioned {
+		return false
+	}
+	for prefix := path; ; {
+		slash := strings.LastIndex(prefix, "/")
+		if slash <= 0 {
+			return false
+		}
+		prefix = prefix[:slash]
+		if provided[prefix] {
+			return true
+		}
+	}
 }
 
 // failedLookupModules returns the module paths whose version lookup a go
@@ -91,9 +117,10 @@ var lookupLine = regexp.MustCompile(`(?:^|\s)[^\s@:]+@\S+: `)
 
 // refusedLookup matches the cause of a lookup GOPROXY=off refused, or an
 // http(s) proxy answered with 404 or 410, and captures the module path it
-// looked up: `<module>[@<version>]: module lookup disabled by GOPROXY=off`
-// or `<module>@<version>: reading http(s)://...: 404 Not Found`.
-var refusedLookup = regexp.MustCompile(`(?:^|\s)([^\s@:]+)(?:@\S+)?: (?:module lookup disabled by GOPROXY=off|reading https?://\S+: (?:404|410))(?:\s|$)`)
+// looked up, then its version when it names one: `<module or package>[@<version>]:
+// module lookup disabled by GOPROXY=off` or `<module>@<version>: reading
+// http(s)://...: 404 Not Found`.
+var refusedLookup = regexp.MustCompile(`(?:^|\s)([^\s@:]+)(@\S+)?: (?:module lookup disabled by GOPROXY=off|reading https?://\S+: (?:404|410))(?:\s|$)`)
 
 // tidyProgressLine reports a line the go command prints while it resolves,
 // which reports no failure.
