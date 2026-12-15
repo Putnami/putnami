@@ -303,8 +303,7 @@ var jobsPackageNames = []string{"jobs", "scheduler", "publication"}
 // eventParserFile is the file whose acceptance rule is pinned. It is named
 // rather than searched for, so a move stays a REVIEWED event: the pin fails,
 // and re-keying it is the review. An earlier change moved it from internal/jobs to
-// go.putnami.dev/cli/model/jobs (where the parser is exported as ParseRawEvent
-// and internal/jobs/scheduler keeps the parseRawEvent spelling as an alias).
+// go.putnami.dev/cli/model/jobs (where the parser is exported as ParseRawEvent).
 const eventParserFile = "cli-model/jobs/events.go"
 
 // loosenedRuntimeVersionSymbols are protocols/runtime helpers whose whole

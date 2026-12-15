@@ -124,7 +124,6 @@ var jobsSplitPackages = []jobsSplitPackage{
 			"go.putnami.dev/cli/model/workspace",
 			"go.putnami.dev/protocol/job",
 			"go.putnami.dev/protocol/workspace",
-			"go.putnami.dev/tooling/cli/internal/extension",
 			"go.putnami.dev/tooling/cli/internal/fileindex",
 			"go.putnami.dev/tooling/cli/internal/jobs/cachekey",
 			"go.putnami.dev/tooling/cli/internal/jobs/toolchain",
@@ -135,6 +134,7 @@ var jobsSplitPackages = []jobsSplitPackage{
 			"go.putnami.dev/protocol/extension",
 			"go.putnami.dev/protocol/features/spectest",
 			"go.putnami.dev/sdk/extension/gittest",
+			"go.putnami.dev/tooling/cli/internal/extension",
 			"go.putnami.dev/tooling/cli/internal/store",
 		},
 		why: "the planner: it turns a selection of projects and commands into the typed plan of a " +
@@ -195,7 +195,6 @@ var jobsSplitPackages = []jobsSplitPackage{
 			"go.putnami.dev/tooling/cli/internal/jobs/cachekey",
 			"go.putnami.dev/tooling/cli/internal/runcredential",
 			"go.putnami.dev/tooling/cli/internal/store",
-			"go.putnami.dev/tooling/cli/internal/workspace",
 		},
 		testOnly: []string{
 			"go.putnami.dev/protocol/job",

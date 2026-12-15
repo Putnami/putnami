@@ -5,7 +5,7 @@ For contributors to `tooling/cli`. User behavior lives in the published pages un
 ## Two modules
 
 - `go.putnami.dev/tooling/cli` (`tooling/cli/`) is the orchestrator.
-- `go.putnami.dev/cli/model` (`tooling/cli-model/`) is the data model: `workspace`, `extension` and `jobs`, holding type declarations and pure methods. Its `go.mod` requires only `go.putnami.dev/protocol/*`, so it cannot import the CLI. Anything with an effect stays in `tooling/cli`, which imports the model packages directly; the origin packages keep no alias of a model name. See the [model README](../../cli-model/README.md).
+- `go.putnami.dev/cli/model` (`tooling/cli-model/`) is the data model: `workspace`, `extension` and `jobs`, holding type declarations and pure methods. Its `go.mod` requires only `go.putnami.dev/protocol/*`, so it cannot import the CLI. Anything with an effect stays in `tooling/cli`, which imports the model packages directly; the origin packages declare no alias of a model name, which `internal/cli/model_alias_free_test.go` holds. See the [model README](../../cli-model/README.md).
 
 `tooling/cli` is not dependency-free. Besides the in-repo `go.putnami.dev/protocol/*` modules and the model, `go.mod` requires `go.putnami.dev/sdk/extension` (`tooling/extension-sdk`), `golang.org/x/sys` and `golang.org/x/mod`. There is no CLI framework: arguments are parsed in `internal/cli/args.go`.
 

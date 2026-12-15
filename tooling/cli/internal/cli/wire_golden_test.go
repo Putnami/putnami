@@ -140,8 +140,8 @@ type wireFixtureError struct {
 	Code    string `json:"code"`
 }
 
-// wireFixtureEvent is one runtime event AFTER scheduler.parseRawEvent has folded the
-// flat top-level fields into Data. parseRawEvent is unexported, so the fixture
+// wireFixtureEvent is one runtime event AFTER jobs.ParseRawEvent of the model has folded the
+// flat top-level fields into Data. This package does not call it, so the fixture
 // reproduces its output shape (type/time/level/message are present both at the
 // top level and inside data, exactly as the parser leaves them).
 //

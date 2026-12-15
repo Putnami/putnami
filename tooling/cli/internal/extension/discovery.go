@@ -651,12 +651,6 @@ func ListSubcommands(extensions []*model.ExtensionDescription, group string) []s
 	return out
 }
 
-// installedRemediation is appended to skew warnings for extensions loaded from
-// the installed lock-pinned layout (.putnami/bin/extensions/…), where the fix
-// is usually one command away. The text lives in the model package because
-// SkippedProviderCause quotes the same remediation.
-const installedRemediation = model.InstalledRemediation
-
 // warnedOnce dedupes discovery warnings per process, keyed by manifest path +
 // reason: discovery runs from many call sites (help, completion, planning).
 var warnedOnce sync.Map
@@ -694,7 +688,7 @@ func tryLoadExtension(absPath, refName string, installed bool) (*model.Extension
 		}
 		warnArgs := []any{"path", manifestPath, "ref", refName, "error", err}
 		if installed {
-			warnArgs = append(warnArgs, "remediation", installedRemediation)
+			warnArgs = append(warnArgs, "remediation", model.InstalledRemediation)
 		}
 		warnOnce(manifestPath+"\x00"+err.Error(),
 			"extension manifest cannot be loaded; extension skipped", warnArgs...)

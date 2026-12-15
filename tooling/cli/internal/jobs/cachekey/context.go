@@ -9,7 +9,7 @@ import (
 	"sort"
 	"strings"
 
-	extensionspec "go.putnami.dev/cli/model/extension"
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
 	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey/framing"
@@ -201,7 +201,7 @@ func unkeyedCIDefaultFlags(job *jobmodel.ScheduledJob) []string {
 		keyed[name] = true
 	}
 	var names []string
-	add := func(name string, def extensionspec.FlagDefinition) {
+	add := func(name string, def extensionmodel.FlagDefinition) {
 		if def.CIDefault != nil && !keyed[name] {
 			names = append(names, name)
 		}
@@ -225,7 +225,7 @@ func unkeyedCIDefaultFlags(job *jobmodel.ScheduledJob) []string {
 // declare: the project's effective registry entry of each ecosystem and the
 // value of each flag with a ciDefault its key does not read. It is "" for any
 // other task, and for one that receives neither, which keeps its key.
-func deliveredParamsIdentity(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob, commandParams extensionspec.ParamMap) string {
+func deliveredParamsIdentity(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob, commandParams extensionmodel.ParamMap) string {
 	if !toolchain.ClosesTaskEnvironment(job) || job.Extension.Environment != nil {
 		return ""
 	}
@@ -270,9 +270,9 @@ func deliveredParamsIdentity(ws *workspacemodel.Workspace, job *jobmodel.Schedul
 // the task receives.
 func DeliveredJobParams(
 	job *jobmodel.ScheduledJob,
-	commandParams extensionspec.ParamMap,
-	configDefaults extensionspec.ParamMap,
-) extensionspec.ParamMap {
+	commandParams extensionmodel.ParamMap,
+	configDefaults extensionmodel.ParamMap,
+) extensionmodel.ParamMap {
 	params := ResolvedJobParams(job, commandParams, configDefaults)
 	// The project's effective registry endpoints, one raw entry per ecosystem,
 	// travel to the task that publishes: an extension reads its own ecosystem's
@@ -306,7 +306,7 @@ func DeliveredJobParams(
 // command and extension: options["*"], options[command], options[extension]
 // and options[extension:command], merged in that order. A workspace without a
 // config contributes nothing.
-func JobConfigDefaults(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob) extensionspec.ParamMap {
+func JobConfigDefaults(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob) extensionmodel.ParamMap {
 	if ws == nil || ws.Config == nil || job.Extension == nil {
 		return nil
 	}
@@ -317,7 +317,7 @@ func JobConfigDefaults(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob)
 // parameters. The planner uses it when a prerequisite command becomes the
 // owner of another prerequisite, and BuildJobContext uses it at dispatch, so a
 // synthetic value cannot activate a different plan than the task receives.
-func ApplyBoundParams(params extensionspec.ParamMap, bound extensionspec.ParamMap) {
+func ApplyBoundParams(params extensionmodel.ParamMap, bound extensionmodel.ParamMap) {
 	// A literal step binding is an explicit task input, not another command
 	// default. Apply it after every shared layer so a CLI/project value cannot
 	// override the same exact spelling and so the value remains local to this
@@ -333,8 +333,8 @@ func ApplyBoundParams(params extensionspec.ParamMap, bound extensionspec.ParamMa
 // always wins; when several legacy spellings collapse to the same alias, the
 // lexicographically first source wins. Sources name the exact input spelling
 // used for collision diagnostics.
-func ProjectParamAliases(params extensionspec.ParamMap) (extensionspec.ParamMap, map[string]string) {
-	projected := make(extensionspec.ParamMap, len(params))
+func ProjectParamAliases(params extensionmodel.ParamMap) (extensionmodel.ParamMap, map[string]string) {
+	projected := make(extensionmodel.ParamMap, len(params))
 	sources := make(map[string]string, len(params))
 	names := make([]string, 0, len(params))
 	for name := range params {
@@ -366,7 +366,7 @@ func ProjectParamAliases(params extensionspec.ParamMap) (extensionspec.ParamMap,
 // aliases. A higher-precedence kebab spelling therefore overrides a lower
 // camelCase default, while an exact camel spelling within the same layer still
 // wins over that layer's derived alias.
-func ApplyProjectedParamLayer(destination, layer extensionspec.ParamMap) {
+func ApplyProjectedParamLayer(destination, layer extensionmodel.ParamMap) {
 	projected, _ := ProjectParamAliases(layer)
 	for name, value := range projected {
 		destination[name] = value

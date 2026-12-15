@@ -9,9 +9,6 @@ import (
 	"go.putnami.dev/sdk/extension/procstat"
 )
 
-// OrchestrationSnapshot is the settled orchestration report of a run.
-type OrchestrationSnapshot = model.OrchestrationSnapshot
-
 // OrchestrationClock times the engine phases of one run. The engine creates
 // it when the run starts and hands it to the scheduler, which settles the
 // run's orchestration report from it (Config.Orchestration). Its methods are
@@ -80,7 +77,7 @@ func (c *OrchestrationClock) Phase(phase string, started time.Time) {
 // reported, and the CPU of the CLI process and of the children it waited for.
 // It reads the process-wide ledgers (go.putnami.dev/sdk/extension/procstat),
 // which count from the start of the CLI process.
-func (c *OrchestrationClock) Snapshot() *OrchestrationSnapshot {
+func (c *OrchestrationClock) Snapshot() *model.OrchestrationSnapshot {
 	if c == nil {
 		return nil
 	}
@@ -93,7 +90,7 @@ func (c *OrchestrationClock) Snapshot() *OrchestrationSnapshot {
 	if c.base != nil {
 		base = *c.base
 	}
-	snapshot := &OrchestrationSnapshot{
+	snapshot := &model.OrchestrationSnapshot{
 		Phases:              phases,
 		Engine:              ledgerOf(now.engine.Kinds, base.engine.Kinds, now.engine.Git, base.engine.Git),
 		Jobs:                ledgerOf(now.jobs.Kinds, base.jobs.Kinds, now.jobs.Git, base.jobs.Git),
