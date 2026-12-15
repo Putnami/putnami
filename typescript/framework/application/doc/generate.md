@@ -54,6 +54,29 @@ or the project itself when there is none. The project name stamped on each
 route is the `putnami.json` name (or `.putnamirc.json`), or the `package.json`
 name when the project has neither.
 
+## The serve entry of an application
+
+For an application whose `package.json` has no `./serve` export, the
+`@putnami/application` hook uses `src/serve.ts` when it exists, else writes
+`.gen/src/serve.ts`, which boots the app entrypoint (`main`, else
+`src/main.ts`, `src/app.ts` or `src/index.ts`). It then adds the `./serve`
+export to `package.json` and keeps the package root its importers resolved
+before: a package without `exports` gets `"."` mapped to the file Bun resolves
+the project directory to (its `main`, with or without the extension, or a
+directory's index), and a string or a conditions map becomes the `"."` entry.
+Without `main`, the root index Bun picks from the project directory prefers
+`index.ts` to `index.js`, where an importer through `node_modules` prefers
+`index.js`: declare `main` when both exist.
+
+A project whose `type` is not `application`, such as a library, gets neither
+the entry nor the export: the type of `putnami.json` (or `.putnamirc.json`),
+else of the `putnami` section of `package.json`, as the CLI reads it. Neither
+does a test app (`createTestApp`, `BuildOptions.writeServeExport: false`).
+
+A library whose `package.json` an earlier version gave a `./serve` export and
+no `"."` entry fails to resolve for its importers: remove that `exports` field
+and the `.gen/src/serve.ts` file.
+
 ## What only `putnami build` writes
 
 These need the CLI's scheduler or its packaging step, and `putnami-generate`

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-spec.json",
+  "protocolVersion": 1,
+  "feature": "typescript/serve-export",
+  "outcomes": [
+    "Adding an application's ./serve export never hides the package root its importers resolved before, and only an application's workload gets one"
+  ],
+  "nonGoals": ["Rewriting an exports map that already declares ./serve"],
+  "requirements": [
+    {
+      "id": "serve-export-keeps-package-root",
+      "text": "The ./serve export the build writes into an application's package.json keeps what importers resolved before: a package without exports gets \".\" mapped to the file its root resolved to (main with or without extension, a directory's index, else the root index), and a string or a conditions map becomes the \".\" entry."
+    },
+    {
+      "id": "serve-export-only-for-applications",
+      "text": "A test app (createTestApp) and a project whose type, in putnami.json or else in the putnami section of package.json, is not application, such as a library, get no serve entrypoint and no ./serve export."
+    }
+  ]
+}

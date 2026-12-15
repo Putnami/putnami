@@ -1867,6 +1867,43 @@
       ]
     },
     {
+      "id": "typescript/serve-export",
+      "type": "feature",
+      "name": "TypeScript application serve export",
+      "outcome": "Adding an application's ./serve export never hides the package root its importers resolved before, and only an application's workload gets one",
+      "owner": "typescript",
+      "target": "coded",
+      "requirements": [
+        {
+          "id": "serve-export-keeps-package-root",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "an-application-keeps-its-package-root-beside-its-serve-export",
+              "a-conditions-exports-map-becomes-the-root-entry",
+              "a-main-without-extension-or-naming-a-directory-keeps-its-file"
+            ]
+          }
+        },
+        {
+          "id": "serve-export-only-for-applications",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-test-app-leaves-the-package-json-of-the-project-under-test-alone",
+              "a-library-gets-no-serve-export",
+              "a-library-declared-in-package-json-gets-no-serve-export",
+              "a-null-putnami-section-is-an-application"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "id": "typescript/generated-routes-default",
       "type": "feature",
       "name": "TypeScript generated routes by default",

@@ -43,6 +43,13 @@ export interface BuildOptions {
    * its single writer.
    */
   writeRoutes?: boolean;
+  /**
+   * Write the application's serve entrypoint and its `./serve` export in
+   * `package.json`. Defaults to `true`; `createTestApp` disables it, so a
+   * test, a library's included, never rewrites the package.json of the
+   * project under test.
+   */
+  writeServeExport?: boolean;
 }
 
 export interface GenerateResult {

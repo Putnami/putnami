@@ -1,5 +1,14 @@
 import { afterEach, describe, expect, it } from 'bun:test';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { TestApp } from '../../src/testing/test-app';
@@ -270,6 +279,49 @@ describe('createTestApp', () => {
       rmSync(projectRoot, { recursive: true, force: true });
     }
   });
+
+  specTest(
+    'a test app leaves the package.json of the project under test alone',
+    {
+      feature: 'typescript/serve-export',
+      requirement: 'serve-export-only-for-applications',
+      check: 'a-test-app-leaves-the-package-json-of-the-project-under-test-alone',
+    },
+    async () => {
+      // A library's test composes its plugins into a test app: the HTTP
+      // server's generate step must not give the library a ./serve export,
+      // whose exports map would hide "main" from every importer.
+      // The resolver answers with real paths: on macOS the temp dir is behind a symlink.
+      const workspace = realpathSync(mkdtempSync(join(tmpdir(), 'putnami-test-app-library-')));
+      const projectRoot = join(workspace, 'libs', 'api');
+      const consumer = join(workspace, 'consumer');
+      const previousProjectRoot = process.env['PUTNAMI_PROJECT_ROOT'];
+      const packageJson = `${JSON.stringify({ name: '@conduit/api', main: 'src/index.ts' })}\n`;
+      try {
+        mkdirSync(join(projectRoot, 'src'), { recursive: true });
+        writeFileSync(join(projectRoot, 'src', 'index.ts'), 'export const app = () => ({});\n');
+        writeFileSync(join(projectRoot, 'package.json'), packageJson);
+        mkdirSync(join(consumer, 'node_modules', '@conduit'), { recursive: true });
+        symlinkSync(projectRoot, join(consumer, 'node_modules', '@conduit', 'api'), 'dir');
+        process.env['PUTNAMI_PROJECT_ROOT'] = projectRoot;
+
+        testApp = await createTestApp({ plugins: [platform()], configure: () => {} });
+
+        expect(readFileSync(join(projectRoot, 'package.json'), 'utf8')).toBe(packageJson);
+        expect(existsSync(join(projectRoot, '.gen', 'src', 'serve.ts'))).toBe(false);
+        expect(realpathSync(Bun.resolveSync('@conduit/api', consumer))).toBe(join(projectRoot, 'src', 'index.ts'));
+      } finally {
+        await testApp?.stop();
+        testApp = undefined;
+        if (previousProjectRoot === undefined) {
+          delete process.env.PUTNAMI_PROJECT_ROOT;
+        } else {
+          process.env['PUTNAMI_PROJECT_ROOT'] = previousProjectRoot;
+        }
+        rmSync(workspace, { recursive: true, force: true });
+      }
+    },
+  );
 
   it('assigns an ephemeral port', async () => {
     testApp = await createTestApp();

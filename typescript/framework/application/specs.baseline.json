@@ -141,6 +141,8 @@
     "typescript/scheduled-jobs#stated-per-replica-run",
     "typescript/scheduled-jobs#stop-drain",
     "typescript/scheduled-jobs#time-zone-occurrence",
+    "typescript/serve-export#serve-export-keeps-package-root",
+    "typescript/serve-export#serve-export-only-for-applications",
     "typescript/server-streams#negotiated-sse-wire",
     "typescript/server-streams#sse-admission-and-bounds",
     "typescript/service-telemetry#bounded-http-metrics",

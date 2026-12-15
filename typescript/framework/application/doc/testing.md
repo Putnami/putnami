@@ -8,7 +8,9 @@ Creates, loads, and starts an application with an ephemeral HTTP port.
 Eliminates the boilerplate of `application() → http({ port: 0 }) → load() → start()`.
 Plugin generation hooks and generated-loader imports still run, but the helper does not publish
 `.gen/schema/capabilities.json`; that manifest remains exclusively owned by the
-scheduler's generate step.
+scheduler's generate step. Nor does it write a serve entry or a `./serve` export
+into the `package.json` of the project under test, so a library's test leaves
+the library's package root as its importers resolve it.
 
 Import from `@putnami/application/testing`.
 

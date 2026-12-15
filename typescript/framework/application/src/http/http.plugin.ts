@@ -1919,10 +1919,15 @@ export class HttpPlugin implements Plugin {
     const logger = useLogger('@putnami/application');
     const debug = app.buildOptions?.debug;
     const log = debug ? (msg: string) => logger.debug(`HttpPlugin.generate: ${msg}`) : undefined;
+    const httpRoutes = this.buildGeneratedHttpRoutes();
+    // The serve entrypoint and its ./serve export belong to the application's
+    // workload, never to a test app.
+    if (app.buildOptions?.writeServeExport === false) {
+      return { httpRoutes };
+    }
 
     const { generateServeFiles } = await import('./http-serve-gen');
     const result = generateServeFiles(log);
-    const httpRoutes = this.buildGeneratedHttpRoutes();
     return { ...(result.exports ? { exports: result.exports } : {}), httpRoutes };
   }
 

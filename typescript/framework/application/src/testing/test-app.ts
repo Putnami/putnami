@@ -143,8 +143,15 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
   // test: both are outputs of the scheduler's build-generate hook, and a test
   // app composing the workload's migration sources would otherwise overwrite
   // the hook's bundle with one keyed on the npm package name.
-  // Nor does the generated routes module, for the same reason.
-  await app.build({ publishCapabilityManifest: false, publishMigrationArtifacts: false, writeRoutes: false });
+  // Nor does the generated routes module, for the same reason, nor the
+  // ./serve export, which belongs to an application's workload: a test never
+  // rewrites the package.json of the project under test.
+  await app.build({
+    publishCapabilityManifest: false,
+    publishMigrationArtifacts: false,
+    writeRoutes: false,
+    writeServeExport: false,
+  });
   await app.start();
 
   const port = app.getPlugin(HttpPlugin).getServer()?.port ?? 3000;
