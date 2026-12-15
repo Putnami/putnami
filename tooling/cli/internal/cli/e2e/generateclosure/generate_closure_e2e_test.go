@@ -37,12 +37,12 @@ var repoRoot string
 // files is a workspace of lib, a library that exports a route folder, and app,
 // an application that depends on it.
 var files = map[string]string{
-	".gitignore":             "node_modules\ndist\n.putnami\n.gen\n",
-	"package.json":           `{"name": "ws", "private": true, "packageManager": "bun@1.4.5", "workspaces": ["libs/lib", "apps/app"]}` + "\n",
-	"putnami.workspace.json": `{"name": "ws", "extensions": ["/.ext/typescript", "/.ext/dev"], "includes": ["libs/lib", "apps/app"]}` + "\n",
-	"libs/lib/putnami.json":  `{"name": "lib", "type": "library", "main": "src/index.ts", "extensions": ["@putnami/typescript"]}` + "\n",
-	"libs/lib/package.json":  `{"name": "lib", "type": "module", "main": "src/index.ts"}` + "\n",
-	"libs/lib/src/index.ts":  "export const routes = new URL('./api', import.meta.url).pathname;\n",
+	".gitignore":                    "node_modules\ndist\n.putnami\n.gen\n",
+	"package.json":                  `{"name": "ws", "private": true, "packageManager": "bun@1.4.5", "workspaces": ["libs/lib", "apps/app"]}` + "\n",
+	"putnami.workspace.json":        `{"name": "ws", "extensions": ["/.ext/typescript", "/.ext/dev"], "includes": ["libs/lib", "apps/app"]}` + "\n",
+	"libs/lib/putnami.json":         `{"name": "lib", "type": "library", "main": "src/index.ts", "extensions": ["@putnami/typescript"]}` + "\n",
+	"libs/lib/package.json":         `{"name": "lib", "type": "module", "main": "src/index.ts"}` + "\n",
+	"libs/lib/src/index.ts":         "export const routes = new URL('./api', import.meta.url).pathname;\n",
 	"libs/lib/src/api/items/get.ts": "export default (): string[] => [];\n",
 	"apps/app/putnami.json": `{"name": "app", "type": "application", "main": "src/main.ts", "extensions": ["@putnami/typescript"],` +
 		` "dependencies": ["/libs/lib"]}` + "\n",
