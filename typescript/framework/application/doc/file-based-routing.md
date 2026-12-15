@@ -304,7 +304,7 @@ When the folder belongs to a workspace package the project depends on, the loade
 files through that package's name, as the project's own imports of the library do, so `putnami build`
 type-checks it with the project's `rootDir` unchanged. A package with an `exports` map must expose
 those files, for example with `"./api/*": "./src/api/*.ts"`; otherwise the loader imports them by a
-relative path, which a `rootDir` refuses, and the generate step warns and names them.
+relative path, which a `rootDir` refuses: the generate step warns and names them, and the failing type-check names the exports entry to add.
 
 ## WebSocket Routes
 
