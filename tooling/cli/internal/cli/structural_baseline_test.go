@@ -282,8 +282,8 @@ var structuralPins = []structuralPin{
 			"folds into; the pin follows it across the module boundary rather than dropping to 0",
 	},
 	{
-		name:  "production jobs.ReduceRun call sites",
-		token: "jobs.ReduceRun(",
+		name:  "production ReduceRun call sites",
+		token: ".ReduceRun(",
 		scope: productionFiles,
 		want:  3,
 		why: "the adapters that fold a finished run into the canonical model: " +
@@ -301,7 +301,8 @@ var structuralPins = []structuralPin{
 			"internal/output/jsonl.go's finisher went with the v1 JSONL renderer, and the CLI " +
 			"shell's buildSessionStats went with the v1 session writer (both surfaces are now " +
 			"machine.Run's). Two folds fewer for the same wires is the direction this pin " +
-			"exists to protect",
+			"exists to protect. The token is qualifier-free, so a call through any import name " +
+			"of the model package (jobs, jobmodel) counts, and the declaration (func ReduceRun) does not",
 	},
 	{
 		name:        "production lines mentioning map[string]any",
