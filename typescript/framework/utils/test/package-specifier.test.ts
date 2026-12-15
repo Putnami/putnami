@@ -236,6 +236,32 @@ describe('a file an exports map hides', () => {
     }
   });
 
+  it('names each hidden file once across generated modules, with one exports entry per extension', () => {
+    const { library, loader } = workspace({ name: '@acme/shared', exports: { '.': './src/index.ts' } });
+    write(join(library, 'src', 'app', 'loader.ts'), 'export default 1;\n');
+    const toApp = relative(dirname(loader), join(library, 'src', 'app'));
+    const saved = process.env['PUTNAMI_PREBUILD_CONTEXT'];
+    delete process.env['PUTNAMI_PREBUILD_CONTEXT'];
+    const stderr = spyOn(process.stderr, 'write').mockImplementation(() => true);
+    try {
+      // The server module imports the page and its loader; the client entry, the page alone.
+      const server = new GeneratorHelper(loader);
+      server.addImportModule(join(toApp, 'page.tsx'));
+      server.addImportModule(join(toApp, 'loader.ts'));
+      server.write();
+      const client = new GeneratorHelper(join(dirname(loader), '.client.gen.tsx'));
+      client.addImportModule(join(toApp, 'page.tsx'));
+      client.write();
+      const warnings = stderr.mock.calls.map(([chunk]) => String(chunk));
+      expect(warnings).toHaveLength(1);
+      expect(warnings[0]).toContain('import ./src/app/loader.ts, ./src/app/page.tsx of @acme/shared');
+      expect(warnings[0]).toContain('"./app/*": "./src/app/*.ts", "./app/tsx/*": "./src/app/*.tsx"');
+    } finally {
+      stderr.mockRestore();
+      if (saved !== undefined) process.env['PUTNAMI_PREBUILD_CONTEXT'] = saved;
+    }
+  });
+
   it('warns about nothing for a file it imports by package name or that lies in its own package', () => {
     const { app, library, loader } = workspace();
     const generator = new GeneratorHelper(loader);
