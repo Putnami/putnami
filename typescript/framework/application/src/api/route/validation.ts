@@ -5,6 +5,7 @@ import type { HttpRequestContext } from '../../http/http-context.type';
 import { baseMediaType, type BinaryBody, type BinaryMeta, isConcreteBinaryContentType } from './binary';
 import type { BodyContentType } from './endpoint.types';
 import {
+  checkFormFields,
   checkUploadedFileTypes,
   isFormContentType,
   shapeFormInput,
@@ -97,7 +98,8 @@ export function prepareInputs(schemas: ValidationSchemas | undefined, aot?: AotV
   if (bodySchema !== undefined && schemas.bodyBinary === undefined) {
     const options = isFormContentType(schemas.bodyContentType) ? FORM_BODY_OPTIONS : BODY_OPTIONS;
     const bodyFallback = fallback(bodySchema, options) as (raw: unknown) => Record<string, unknown>;
-    prepared.body = (raw) => runValidator(bodySchema, raw, options, aot?.body, bodyFallback);
+    prepared.body = (raw) =>
+      checkFormFields(bodySchema, raw, (input) => runValidator(bodySchema, input, options, aot?.body, bodyFallback));
   }
   return prepared;
 }
@@ -164,7 +166,10 @@ export function applyInputValidation(
     const plan = cached === undefined ? planUploads(bodySchema) : cached;
     const aotBody = aot?.body;
     if (plan === null) {
-      const check = prepared?.body ?? ((raw: unknown) => runValidator(bodySchema, raw, options, aotBody));
+      const check =
+        prepared?.body ??
+        ((raw: unknown) =>
+          checkFormFields(bodySchema, raw, (input) => runValidator(bodySchema, input, options, aotBody)));
       // The request's own reader checks the body in the frame that reads it.
       if (!checkRequestBody(ctx, check)) {
         const originalBody = ctx.body;
@@ -173,8 +178,13 @@ export function applyInputValidation(
     } else {
       const originalBody = ctx.body;
       ctx.body = (async () => {
-        const input = shapeFormInput(plan, await originalBody());
-        const data = runValidator(bodySchema, input ?? {}, options, aotBody);
+        const raw = await originalBody();
+        const data = checkFormFields(
+          bodySchema,
+          raw,
+          (input) => runValidator(bodySchema, input ?? {}, options, aotBody),
+          shapeFormInput(plan, raw),
+        );
         if (plan.files.length > 0) {
           const errors = await checkUploadedFileTypes(plan.files, data);
           if (errors.length > 0) throw validationFailure(errors);

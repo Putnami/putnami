@@ -21,6 +21,10 @@
       "text": "An unparsable JSON body answers 400."
     },
     {
+      "id": "repeated-form-fields",
+      "text": "A form field sent several times keeps every value: without a schema it reads as their list, a list field reads them all, and a single-value field answers 400."
+    },
+    {
       "id": "method-fallbacks",
       "text": "HEAD, OPTIONS, unrouted methods and unknown paths get standard answers."
     },

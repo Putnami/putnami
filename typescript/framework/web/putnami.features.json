@@ -513,6 +513,7 @@
           "verification": {
             "kind": "acceptance",
             "checks": [
+              "a-document-submission-keeps-every-value-of-a-repeated-input",
               "a-document-submission-renders-the-page-with-the-action-data-and-status",
               "a-document-submission-runs-the-action-once",
               "a-document-submission-that-redirects-answers-the-redirect",

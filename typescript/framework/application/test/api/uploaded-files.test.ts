@@ -260,6 +260,14 @@ describe('uploaded files', () => {
       expect(res.status).toBe(200);
       expect(((await res.json()) as { attachments: number[] }).attachments).toEqual([]);
 
+      // A single-file field sent as an empty part beside a file reads as that file.
+      const beside = await fetch(url, {
+        method: 'POST',
+        body: form({ title: 'Beside', image: [empty, png('cat.png')] }),
+      });
+      expect(beside.status).toBe(200);
+      expect(((await beside.json()) as { image: { name: string } }).image.name).toBe('cat.png');
+
       // A web action validates its form through the same pipeline without
       // declaring a content type: its files are still checked by their bytes.
       const schema = { image: File({ type: 'image/png', maxBytes: 64 }) };

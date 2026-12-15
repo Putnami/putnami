@@ -77,6 +77,16 @@ stream read the same body under the same bound. Every read is held to the
 server's `maxBodySizeBytes`, 1 MiB by default: a body over it answers 413,
 before the action runs when its `Content-Length` announces it.
 
+A form that repeats a name, such as one `<input name="tag">` per tag, keeps
+every value. Without a schema, `ctx.body<FormBody>()`, with `FormBody` from
+`@putnami/application`, reads a name sent once as its value and a repeated one
+as the list of its values, in order: `{ tag: ['a', 'b'] }`. With
+`action().body({ tag: ArrayOf(String) })`, `tag` is always a list, `['a']` for
+one input. A field declared with a single-value schema, such as `String`,
+answers 400 when the form repeats it: a hidden input beside a checkbox of the
+same name now needs `ArrayOf`, or the checkbox alone, declared
+`Optional(Boolean)` since an unchecked box sends nothing.
+
 ### Displaying Action Results
 
 ```tsx

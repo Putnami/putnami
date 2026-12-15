@@ -295,6 +295,8 @@ export default endpoint()
 
 The `contentType` option also affects OpenAPI spec generation — the request body schema uses the specified content type instead of `application/json`.
 
+A form field sent several times, such as `tag=a&tag=b`, keeps every value, urlencoded or multipart. Declared `ArrayOf(String)`, it reads `['a', 'b']`, and one value reads `['a']`. Declared with a single-value schema, such as `String`, a repeat answers 400 with the field's path, `body.tag must be a single value`, rather than keeping one of the values. Without a body schema, `ctx.body()` reads the form as a `FormBody`: a name sent once maps to its value, a name sent several times to the list of its values, in order. A handler that read only the last value of a repeated name now reads that list: declare the field, or take its last item.
+
 #### Uploaded Files
 
 `File({ type, maxBytes })` declares an uploaded file, and `ArrayOf(File(...))` a list of them, every part sent under the same name. A body with a `File` field is parsed as `multipart/form-data` without a `contentType` option; its other fields are coerced from strings like a form-encoded body. The handler receives each file as the platform's `File`.

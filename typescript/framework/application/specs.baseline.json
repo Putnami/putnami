@@ -119,6 +119,7 @@
     "typescript/http-services#problem-details",
     "typescript/http-services#rate-limit",
     "typescript/http-services#readiness-marker",
+    "typescript/http-services#repeated-form-fields",
     "typescript/http-services#request-bounds",
     "typescript/http-services#request-log-and-trace",
     "typescript/http-services#request-rewrite",

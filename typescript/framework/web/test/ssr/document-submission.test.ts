@@ -5,7 +5,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { brotliDecompressSync } from 'node:zlib';
-import { application, HttpPlugin, json, redirect } from '@putnami/application';
+import { application, type FormBody, HttpPlugin, json, redirect } from '@putnami/application';
 import { createTestApp, type TestApp } from '@putnami/application/testing';
 import { specTest } from '@putnami/runtime/spectest';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -58,6 +58,17 @@ function TaskPage() {
   );
 }
 
+/** A form whose tags are one input each, all named `tag`. */
+function TagsPage() {
+  return React.createElement(
+    'form',
+    { method: 'post' },
+    React.createElement(CsrfInput),
+    React.createElement('input', { name: 'tag', defaultValue: 'a' }),
+    React.createElement('input', { name: 'tag', defaultValue: 'b' }),
+  );
+}
+
 beforeAll(async () => {
   const packageRoot = resolve(import.meta.dir, '..', '..');
   process.env['PUTNAMI_WORKSPACE_ROOT'] = resolve(packageRoot, '..', '..', '..');
@@ -79,6 +90,21 @@ beforeAll(async () => {
         }
         return invalid({ title, error: 'Title is required.' });
       }),
+    },
+  });
+  react.reactPage('/posts/new', {
+    page: { default: TagsPage },
+    action: {
+      // A schemaless action reads its form as sent: a repeated input, every value.
+      action: actionBuilder(async (ctx) => ({ tags: (await ctx.body<FormBody>())?.['tag'] ?? null })),
+    },
+  });
+  react.reactPage('/labels/new', {
+    page: { default: TagsPage },
+    action: {
+      action: actionBuilder()
+        .body({ tag: String })
+        .handle(async (ctx) => ({ tag: (await ctx.body()).tag })),
     },
   });
   root.merge(react.getHttpPlugin());
@@ -232,6 +258,33 @@ describe('a form submitted with the test app helper', () => {
     expect(response?.status).toBe(200);
     expect(response?.headers.get('Content-Type')).toContain('application/json');
     expect(await response?.json()).toEqual({ title: 'ok', created: 'Created.' });
+  });
+
+  specTest(
+    'an action reads every value of a repeated input, urlencoded and multipart',
+    spec('a-document-submission-keeps-every-value-of-a-repeated-input'),
+    async () => {
+      const json = { headers: { Accept: 'application/json' } };
+      const urlencoded = await testApp?.submitForm('/posts/new', { tag: ['a', 'b'] }, json);
+      expect(await urlencoded?.json()).toEqual({ tags: ['a', 'b'] });
+
+      const form = new FormData();
+      form.append('tag', 'a');
+      form.append('tag', 'b');
+      const multipart = await testApp?.submitForm('/posts/new', form, json);
+      expect(await multipart?.json()).toEqual({ tags: ['a', 'b'] });
+    },
+  );
+
+  it('refuses a repeated input on a single-value field of an action schema with 400', async () => {
+    const json = { headers: { Accept: 'application/json' } };
+    const repeated = await testApp?.submitForm('/labels/new', { tag: ['a', 'b'] }, json);
+    expect(repeated?.status).toBe(400);
+    expect(((await repeated?.json()) as { errors: unknown[] } | undefined)?.errors).toEqual([
+      { field: 'body.tag', message: 'body.tag must be a single value' },
+    ]);
+    const one = await testApp?.submitForm('/labels/new', { tag: 'a' }, json);
+    expect(await one?.json()).toEqual({ tag: 'a' });
   });
 
   it('posts a FormData as multipart', async () => {

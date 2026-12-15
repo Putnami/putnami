@@ -2,6 +2,7 @@ import {
   detectFileType,
   FILE_HEAD_BYTES,
   type FileMeta,
+  HttpException,
   isNestedSchema,
   isSchemaDescriptor,
   matchesFileType,
@@ -152,10 +153,53 @@ function isEmptyFilePart(value: unknown): boolean {
 }
 
 /**
- * Shape a parsed form for its schema. A form keeps the last value of a
- * repeated name, which is what a scalar field reads; a list field reads every
- * value of its name, and a single part is a list of one. The empty part a
- * browser sends for a file input left empty is no file at all.
+ * Check a parsed form against its schema with `validate`, refusing a repeated
+ * name on a single-value field: the form keeps every value of a repeated
+ * name, and a field that holds one value cannot tell which of them the caller
+ * meant. A list field, a single file field, which has its own rule, and a
+ * name the schema does not declare are left to `validate`. A repeat is
+ * reported together with the schema's errors on the other fields: `validate`
+ * then reads each repeated field as its first value. `input` is what
+ * `validate` reads, `raw` shaped for the schema; a body that is not a form
+ * costs one lookup.
+ */
+export function checkFormFields<T>(
+  schema: SchemaDefinition,
+  raw: unknown,
+  validate: (input: unknown) => T,
+  input: unknown = raw,
+): T {
+  if (typeof raw !== 'object' || raw === null || !(FORM_DATA in raw)) return validate(input);
+  const record = raw as Record<string, unknown>;
+  const repeated: string[] = [];
+  for (const key in record) {
+    if (!Array.isArray(record[key]) || !Object.hasOwn(schema, key)) continue;
+    const prop = schema[key];
+    if (isSchemaDescriptor(prop) && (prop.array || prop.file)) continue;
+    repeated.push(key);
+  }
+  if (repeated.length === 0) return validate(input);
+  const single: Record<string, unknown> = { ...(input as Record<string, unknown>) };
+  for (const key of repeated) single[key] = (record[key] as unknown[])[0];
+  const errors: ValidationError[] = repeated.map((key) => ({
+    field: `body.${key}`,
+    message: `body.${key} must be a single value`,
+  }));
+  try {
+    validate(single);
+  } catch (error) {
+    const others = (error instanceof HttpException ? (error.getResponse() as { errors?: unknown }) : undefined)?.errors;
+    if (!Array.isArray(others)) throw error;
+    const fields = new Set(errors.map((e) => e.field));
+    for (const other of others as ValidationError[]) if (!fields.has(other.field)) errors.push(other);
+  }
+  throw validationFailure(errors);
+}
+
+/**
+ * Shape a parsed form for its schema. A list field reads every value of its
+ * name, and a single part is a list of one. The empty part a browser sends
+ * for a file input left empty is no file at all.
  */
 export function shapeFormInput(plan: UploadPlan, raw: unknown): unknown {
   if (typeof raw !== 'object' || raw === null) return raw;
@@ -171,7 +215,12 @@ export function shapeFormInput(plan: UploadPlan, raw: unknown): unknown {
       const path = `body.${field.key}`;
       throw validationFailure([{ field: path, message: `${path} must be a single file` }]);
     }
-    const value = shaped[field.key];
+    let value = shaped[field.key];
+    if (!field.list && Array.isArray(value)) {
+      // One file beside the empty part of a file input left empty reads as that file.
+      value = value.find((part) => !isEmptyFilePart(part)) ?? value[0];
+      shaped[field.key] = value;
+    }
     if (field.list && Array.isArray(value)) {
       const parts = value.filter((part) => !isEmptyFilePart(part));
       if (parts.length > 0) shaped[field.key] = parts;

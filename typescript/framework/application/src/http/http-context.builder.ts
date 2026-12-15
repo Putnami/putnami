@@ -1842,10 +1842,17 @@ export function closeRequestScope(ctx: HttpRequestContext): Promise<void> | void
 
 /**
  * The form a parsed form body came from, kept on the parsed record without
- * being one of its fields: the record holds the last value of each name, and
- * a list field reads every value of its name from the form.
+ * being one of its fields: the record holds the value of a name sent once and
+ * the list of values of a repeated one, and a list field reads every value of
+ * its name from the form.
  */
 export const FORM_DATA = Symbol.for('putnami.request.formData');
+
+/**
+ * What `ctx.body()` reads from a form body without a schema: a name sent once
+ * maps to its value, a name sent several times to its values, in order.
+ */
+export type FormBody = Record<string, FormDataEntryValue | FormDataEntryValue[]>;
 
 /** What `check` makes of a read body, `{}` for an empty one; the body itself without a check. */
 function checkedBody<T>(body: unknown, check: ((raw: unknown) => unknown) | undefined): T | undefined {
@@ -1892,9 +1899,18 @@ const parseBody =
         if (error instanceof HttpException) throw error;
         throw new BadRequestException('Malformed form body');
       }
-      const data = {} as Record<string, string | File>;
+      const data = {} as FormBody;
       form.forEach((value, key) => {
-        data[key] = value;
+        // `__proto__` names no field: assigning it would replace the record's prototype.
+        if (key === '__proto__') return;
+        // A name sent once reads as its value; a repeated one, as every value in
+        // order. Only an own field counts as sent: `constructor` is not.
+        if (!Object.hasOwn(data, key)) data[key] = value;
+        else {
+          const held = data[key] as FormDataEntryValue | FormDataEntryValue[];
+          if (Array.isArray(held)) held.push(value);
+          else data[key] = [held, value];
+        }
       });
       Object.defineProperty(data, FORM_DATA, { value: form });
 

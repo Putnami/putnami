@@ -52,6 +52,10 @@ export type HttpRequestContext = Context & {
   params: Record<string, string>;
   statusCode?: number;
   queryParams: () => Record<string, string>;
+  /**
+   * The parsed request body: JSON as sent, and a form as a `FormBody`, where
+   * a name sent several times reads as the list of its values.
+   */
   body: <T>() => Promise<T | undefined>;
   secured: () => boolean;
   host: () => string;

@@ -1443,6 +1443,23 @@
           }
         },
         {
+          "id": "repeated-form-fields",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-list-field-reads-every-value-multipart",
+              "a-list-field-reads-every-value-urlencoded",
+              "a-repeated-single-value-field-answers-400-multipart",
+              "a-repeated-single-value-field-answers-400-urlencoded",
+              "a-schemaless-form-keeps-every-value-multipart",
+              "a-schemaless-form-keeps-every-value-urlencoded",
+              "an-undeclared-repeated-name-is-not-refused"
+            ]
+          }
+        },
+        {
           "id": "error-answers",
           "stage": "coded",
           "evidenceKinds": ["attestation"],
