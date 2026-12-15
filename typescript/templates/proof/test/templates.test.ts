@@ -110,6 +110,7 @@ const GUIDANCE_CHECKS: Record<string, string[]> = {
     'a-library-scan-root-type-checks#an-api-scan-root-in-a-library-type-checks',
     'a-library-scan-root-type-checks#a-pages-folder-in-a-library-type-checks',
     'a-library-scan-root-type-checks#a-handler-folder-in-a-library-type-checks',
+    'a-library-scan-root-type-checks#a-library-that-hides-its-scan-root-files-is-named-by-a-generate-warning',
   ],
 };
 

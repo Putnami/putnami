@@ -297,7 +297,7 @@
               "a-server-update-revalidates-the-loaders",
               "an-error-event-shows-file-and-line-and-clears",
               "the-production-entry-carries-no-hot-update-code",
-              "a-library-page-is-hot-updated-by-its-package-specifier"
+              "a-library-page-is-hot-registered-under-its-package-specifier"
             ]
           }
         },

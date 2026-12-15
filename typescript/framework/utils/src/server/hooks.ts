@@ -22,6 +22,7 @@ export {
   emitError,
   emitEvent,
   emitEventFlushed,
+  emitHookWarning,
   emitLog,
   emitProgress,
   emitSummary,

@@ -169,28 +169,71 @@ describe('GeneratorHelper.importSource', () => {
 });
 
 describe('a file an exports map hides', () => {
-  it('names the package and the file, and the generated module warns when it is written', async () => {
+  it('names the package, the files and an exports entry that exposes them, and warns once on stderr', async () => {
     const { library, loader } = workspace({ name: '@acme/shared', exports: { '.': './src/index.ts' } });
     const target = join(library, 'src', 'api', 'items', 'get.ts');
     expect(packageImport(loader, target)).toEqual({ hiddenBy: '@acme/shared', file: './src/api/items/get.ts' });
+    write(join(library, 'src', 'api', 'items', 'post.ts'), 'export default 1;\n');
 
     const generator = new GeneratorHelper(loader);
     const toLibrary = relative(dirname(loader), join(library, 'src', 'api'));
     generator.addImportModule(join(toLibrary, 'items', 'get.ts'));
+    generator.addImportModule(join(toLibrary, 'items', 'post.ts'));
     generator.addImportModule(join(toLibrary, 'items', 'get.ts'));
     const [warning, ...others] = generator.unexportedImportWarnings();
     expect(others).toEqual([]);
-    expect(warning).toContain(`${loader} imports ./src/api/items/get.ts of @acme/shared by a relative path`);
-    expect(warning).toContain('TS6059');
+    expect(warning).toBe(
+      'generated loaders import ./src/api/items/get.ts, ./src/api/items/post.ts of @acme/shared by a relative path: ' +
+        'its exports map does not expose them, and a tsconfig that sets rootDir refuses such an import (TS6059). ' +
+        'Expose them, for example with "./api/items/*": "./src/api/items/*.ts", or remove the exports map of the package.',
+    );
 
+    const saved = process.env['PUTNAMI_PREBUILD_CONTEXT'];
+    delete process.env['PUTNAMI_PREBUILD_CONTEXT'];
     const stderr = spyOn(process.stderr, 'write').mockImplementation(() => true);
     try {
       generator.write();
+      // Another generated module of the same run that imports the same files does not warn again.
+      const client = new GeneratorHelper(join(dirname(loader), '.client.gen.ts'));
+      client.addImportModule(join(toLibrary, 'items', 'get.ts'));
+      client.addImportModule(join(toLibrary, 'items', 'post.ts'));
+      client.write();
       expect(stderr.mock.calls.map(([chunk]) => String(chunk))).toEqual([`warning: ${warning}\n`]);
     } finally {
       stderr.mockRestore();
+      if (saved !== undefined) process.env['PUTNAMI_PREBUILD_CONTEXT'] = saved;
     }
     expect(await Bun.file(loader).text()).toContain(`from '${toLibrary}/items/get';`);
+  });
+
+  it('reports the warning as a warn log event inside a hook, which the hook runners forward', () => {
+    const { library, loader } = workspace({ name: '@acme/shared', exports: { '.': './src/index.ts' } });
+    const generator = new GeneratorHelper(loader);
+    generator.addImportModule(relative(dirname(loader), join(library, 'src', 'app', 'page.tsx')));
+    const saved = process.env['PUTNAMI_PREBUILD_CONTEXT'];
+    process.env['PUTNAMI_PREBUILD_CONTEXT'] = 'true';
+    const stdout = spyOn(process.stdout, 'write').mockImplementation(() => true);
+    const stderr = spyOn(process.stderr, 'write').mockImplementation(() => true);
+    try {
+      generator.write();
+      const events = stdout.mock.calls.map(([chunk]) => JSON.parse(String(chunk)));
+      expect(events).toEqual([
+        expect.objectContaining({
+          type: 'log',
+          level: 'warn',
+          message: expect.stringContaining(
+            'import ./src/app/page.tsx of @acme/shared by a relative path: its exports map does not expose them',
+          ),
+        }),
+      ]);
+      expect(events[0].message).toContain('"./app/*": "./src/app/*.tsx"');
+      expect(stderr).not.toHaveBeenCalled();
+    } finally {
+      stdout.mockRestore();
+      stderr.mockRestore();
+      if (saved === undefined) delete process.env['PUTNAMI_PREBUILD_CONTEXT'];
+      else process.env['PUTNAMI_PREBUILD_CONTEXT'] = saved;
+    }
   });
 
   it('warns about nothing for a file it imports by package name or that lies in its own package', () => {

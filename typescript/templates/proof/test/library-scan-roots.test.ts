@@ -107,15 +107,19 @@ interface Proven {
   types: StepResult;
 }
 
-let proven: Promise<Proven> | undefined;
+const proven = new Map<string, Promise<Proven>>();
 
 /**
  * Renders the application and the library into one workspace, links the
  * library into the application as a workspace dependency, runs the preBuild
- * hooks, then the type-check build~types runs. Shared by the three checks.
+ * hooks, then the type-check build~types runs. Shared by the checks of one
+ * library manifest: `exports`, when given, is the library's exports map.
  */
-function prove(): Promise<Proven> {
-  proven ??= (async () => {
+function prove(exports?: Record<string, string>): Promise<Proven> {
+  const variant = JSON.stringify(exports ?? null);
+  const cached = proven.get(variant);
+  if (cached) return cached;
+  const run = (async () => {
     const rendered = prepareProject(root, proofDir, template('typescript-web-database'));
     const { workspace, project } = rendered;
 
@@ -132,7 +136,11 @@ function prove(): Promise<Proven> {
     writeFileSync(
       join(library, 'package.json'),
       `${JSON.stringify(
-        { ...libraryPackage, dependencies: Object.fromEntries(libraryDependencies.map((name) => [name, '*'])) },
+        {
+          ...libraryPackage,
+          ...(exports ? { exports } : {}),
+          dependencies: Object.fromEntries(libraryDependencies.map((name) => [name, '*'])),
+        },
         null,
         2,
       )}\n`,
@@ -168,11 +176,12 @@ function prove(): Promise<Proven> {
     const types = await typeCheck(rendered);
     return { rendered, hooks, entry, types };
   })();
-  return proven;
+  proven.set(variant, run);
+  return run;
 }
 
 afterAll(async () => {
-  if (proven) disposeProject((await proven.catch(() => undefined))?.rendered);
+  for (const run of proven.values()) disposeProject((await run.catch(() => undefined))?.rendered);
 });
 
 /** The generated loader of a library folder, under the application's .gen/@external/. */
@@ -226,6 +235,42 @@ describe('typescript-web-database with scan roots in a workspace library', () =>
       expect(loader(result.rendered.project, 'events', '.events-application.gen.ts')).toContain(
         `from '${LIBRARY}/src/events/created.on'`,
       );
+    },
+    TIMEOUT_MS,
+  );
+
+  specTest(
+    'a library whose exports map hides its scan-root files is named by a warn log event of the generate hooks',
+    {
+      feature: FEATURE,
+      requirement: REQUIREMENT,
+      check: 'a-library-that-hides-its-scan-root-files-is-named-by-a-generate-warning',
+    },
+    async () => {
+      // The library exports its entry point alone: its route, page and handler
+      // files stay importable by a relative path only, which rootDir refuses.
+      const { hooks, types } = await prove({ '.': './src/index.ts' });
+      expect({ exitCode: hooks.exitCode, output: hooks.output.slice(-4000) }).toMatchObject({ exitCode: 0 });
+      const warnings = hooks.output
+        .split('\n')
+        .flatMap((line) => {
+          try {
+            return [JSON.parse(line) as { type?: string; level?: string; message?: string }];
+          } catch {
+            return [];
+          }
+        })
+        .filter((event) => event.type === 'log' && event.level === 'warn' && event.message?.includes(LIBRARY));
+      // The hooks forward a warn log event, never a hook's stderr: one per hidden set of files.
+      for (const file of ['./src/api/items/get.ts', './src/events/created.on.ts', './src/app/page.tsx']) {
+        expect(warnings.filter((event) => event.message?.includes(file)).length).toBe(1);
+      }
+      expect(
+        warnings.every((event) => event.message?.includes('by a relative path') && event.message.includes('TS6059')),
+      ).toBe(true);
+      // Which is what build~types then refuses.
+      expect(types.exitCode).not.toBe(0);
+      expect(types.output).toContain('TS6059');
     },
     TIMEOUT_MS,
   );

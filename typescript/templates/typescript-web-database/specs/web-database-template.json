@@ -36,7 +36,7 @@
     },
     {
       "id": "a-library-scan-root-type-checks",
-      "text": "A project rendered from typescript-web-database, its tsconfig unchanged, type-checks the way build~types does when its api() routes, its pages and its events() handlers live in a typescript-library project of the same workspace that it depends on."
+      "text": "A project rendered from typescript-web-database, its tsconfig unchanged, type-checks the way build~types does when its api() routes, its pages and its events() handlers live in a typescript-library project of the same workspace that it depends on; when the library's exports map hides those files, the generate hooks warn and name them."
     },
     {
       "id": "its-agent-guidance-starts-here",

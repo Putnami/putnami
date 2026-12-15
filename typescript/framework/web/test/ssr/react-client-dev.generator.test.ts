@@ -124,7 +124,7 @@ describe('the development entry', () => {
 describe('the development entry of a pages folder in a workspace library', () => {
   specTest(
     "keys the hot updates of a library's pages on the package specifier the entry imports them by",
-    { ...SPEC, check: 'a-library-page-is-hot-updated-by-its-package-specifier' },
+    { ...SPEC, check: 'a-library-page-is-hot-registered-under-its-package-specifier' },
     () => {
       // The application and a library beside it, linked into the application's
       // node_modules under its name, as a workspace install does.

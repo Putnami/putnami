@@ -247,6 +247,17 @@ export function emitLog(level: HookEventLevel, message: string, data?: Record<st
 }
 
 /**
+ * Report a warning where the user sees it. Inside a hook process
+ * (`runHookCommand` sets PUTNAMI_PREBUILD_CONTEXT), a `warn` log event on
+ * stdout, which the hook runners forward; a hook's stderr reaches the user only
+ * when the hook fails. Elsewhere, a `warning:` line on stderr.
+ */
+export function emitHookWarning(message: string): void {
+  if (process.env['PUTNAMI_PREBUILD_CONTEXT'] === 'true') emitLog('warn', message);
+  else process.stderr.write(`warning: ${message}\n`);
+}
+
+/**
  * Helper to emit a progress event
  */
 export function emitProgress(message: string, percent?: number, step?: string): void {
