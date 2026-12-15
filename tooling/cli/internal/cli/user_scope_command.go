@@ -7,13 +7,15 @@ import (
 	"strconv"
 	"strings"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocoljob "go.putnami.dev/protocol/job"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/engine"
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/iox"
 	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // userScopeWorkspaceName names the synthetic workspace a user-scope job runs
@@ -38,7 +40,7 @@ func (a *App) runUserScopeSubcommand(
 	ctx context.Context,
 	parsed *ParsedArgs,
 	cfg *wsproto.Config,
-	extensions []*extension.ExtensionDescription,
+	extensions []*extensionmodel.ExtensionDescription,
 	group, sub string,
 	stdin io.Reader,
 	stdout, stderr io.Writer,
@@ -97,10 +99,10 @@ func (a *App) runUserScopeSubcommand(
 		commandParams[name] = false
 	}
 
-	ws := workspace.NewWorkspace(userRoot, &wsproto.Config{Name: userScopeWorkspaceName}, nil)
+	ws := workspacemodel.NewWorkspace(userRoot, &wsproto.Config{Name: userScopeWorkspaceName}, nil)
 	if resolved.Extension.Runtime != nil && resolved.Extension.RuntimeExecutable == "" {
 		if err := scheduler.SynchronizeExtensionRuntimes(
-			ctx, ws, []*extension.ExtensionDescription{resolved.Extension}, nil); err != nil {
+			ctx, ws, []*extensionmodel.ExtensionDescription{resolved.Extension}, nil); err != nil {
 			iox.Fprintf(stderr, "putnami: prepare the %s runtime: %v\n", resolved.Extension.Name, err)
 			return ExitError
 		}
@@ -108,7 +110,7 @@ func (a *App) runUserScopeSubcommand(
 	jobDef := *resolved.JobDefinition
 	jobDef.Flags = effectiveFlags
 	jobDef.Args = append(append([]string{}, jobDef.Args...), parsed.RawJobArgs...)
-	job := &scheduler.ScheduledJob{
+	job := &jobmodel.ScheduledJob{
 		Project:   workspaceOnceProject(ws),
 		Extension: resolved.Extension,
 		JobDef:    &jobDef,

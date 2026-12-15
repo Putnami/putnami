@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
 	cache "go.putnami.dev/protocol/cache"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/store"
 )
 
@@ -20,11 +20,11 @@ func TestTaskIsSourceBoundReadsTheDeclaration(t *testing.T) {
 	if TaskIsSourceBound(nil) || TaskIsSourceBound(&jobmodel.ScheduledJob{}) {
 		t.Fatal("a job without a definition is source-bound")
 	}
-	job := &jobmodel.ScheduledJob{JobDef: &extension.JobDefinition{}}
+	job := &jobmodel.ScheduledJob{JobDef: &extensionmodel.JobDefinition{}}
 	if TaskIsSourceBound(job) {
 		t.Fatal("a job without a cache policy is source-bound")
 	}
-	job.JobDef.TaskCachePolicy = &extension.TaskCachePolicy{SourceBound: true}
+	job.JobDef.TaskCachePolicy = &extensionmodel.TaskCachePolicy{SourceBound: true}
 	if !TaskIsSourceBound(job) {
 		t.Fatal("a job whose policy declares sourceBound is not source-bound")
 	}
@@ -36,8 +36,8 @@ func TestTaskIsSourceBoundReadsTheDeclaration(t *testing.T) {
 // named no usable binding gives no key, so nothing is stored.
 func TestExecutedEntryKeyBindsTheStampedBinding(t *testing.T) {
 	key := strings.Repeat("c", 64)
-	plain := &jobmodel.ScheduledJob{JobDef: &extension.JobDefinition{TaskCachePolicy: &extension.TaskCachePolicy{Deterministic: true}}}
-	bound := &jobmodel.ScheduledJob{JobDef: &extension.JobDefinition{TaskCachePolicy: &extension.TaskCachePolicy{Deterministic: true, SourceBound: true}}}
+	plain := &jobmodel.ScheduledJob{JobDef: &extensionmodel.JobDefinition{TaskCachePolicy: &extensionmodel.TaskCachePolicy{Deterministic: true}}}
+	bound := &jobmodel.ScheduledJob{JobDef: &extensionmodel.JobDefinition{TaskCachePolicy: &extensionmodel.TaskCachePolicy{Deterministic: true, SourceBound: true}}}
 	stamped := &jobmodel.JobResult{Status: "success", SourceBinding: "source-v1:sha256:a", SourceBindingStamped: true}
 
 	for _, tc := range []struct {
@@ -129,7 +129,7 @@ func TestSourceBoundEntriesAtTwoBindingsNeverMeet(t *testing.T) {
 
 	staging := t.TempDir()
 	output := store.DeclaredEntryOutput{
-		ID: "evidence", Kind: extension.OutputKindFile, Root: extension.OutputRootProject, Path: "evidence.json",
+		ID: "evidence", Kind: extensionmodel.OutputKindFile, Root: extensionmodel.OutputRootProject, Path: "evidence.json",
 	}
 	staged := store.TaskStagingPath(staging, output)
 	if err := os.MkdirAll(filepath.Dir(staged), 0o755); err != nil {

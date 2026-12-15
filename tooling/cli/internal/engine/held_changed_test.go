@@ -8,10 +8,11 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/git"
 	"go.putnami.dev/tooling/cli/internal/jobs/planner"
-	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
 	internalworkspace "go.putnami.dev/tooling/cli/internal/workspace"
 )
 
@@ -52,7 +53,7 @@ func TestAChangedTreeReachesTheHeldPhasesOnlyThroughWhatTheyRead(t *testing.T) {
 	if err := os.Symlink(filepath.Join(root, "tools", "linked-src"), linked); err != nil {
 		t.Fatal(err)
 	}
-	reads, reason := collectPlanningReads(&plannedRun{discovered: &extension.DiscoveryResult{Extensions: []*extension.ExtensionDescription{
+	reads, reason := collectPlanningReads(&plannedRun{discovered: &extension.DiscoveryResult{Extensions: []*extensionmodel.ExtensionDescription{
 		{Name: "ext", Path: filepath.Join(root, "tools", "ext")}, {Name: "linked", Path: linked},
 	}}}, &internalworkspace.Snapshot{Providers: []internalworkspace.SnapshotProvider{{
 		Inputs: []internalworkspace.SnapshotInput{{Path: "apps/a/package.json"}, {Path: "apps/a/conf/*.yaml", Kind: "glob"}},
@@ -171,11 +172,11 @@ func TestThePlanFingerprintFollowsWhatAKeyOrAnExecutionReads(t *testing.T) {
 	if len(ws.Projects) == 0 {
 		t.Fatal("the workspace has no project")
 	}
-	ext := &extension.ExtensionDescription{Name: "@test/ext", Version: "1.0.0", RuntimeDigest: "sha256:a"}
-	plan := func() []*scheduler.ScheduledJob {
-		return []*scheduler.ScheduledJob{
-			{Project: ws.Projects[0], Extension: ext, JobDef: &extension.JobDefinition{Name: "build"}},
-			{Project: ws.Projects[0], Extension: ext, JobDef: &extension.JobDefinition{Name: "test"}, DependsOn: []string{"x"}},
+	ext := &extensionmodel.ExtensionDescription{Name: "@test/ext", Version: "1.0.0", RuntimeDigest: "sha256:a"}
+	plan := func() []*jobmodel.ScheduledJob {
+		return []*jobmodel.ScheduledJob{
+			{Project: ws.Projects[0], Extension: ext, JobDef: &extensionmodel.JobDefinition{Name: "build"}},
+			{Project: ws.Projects[0], Extension: ext, JobDef: &extensionmodel.JobDefinition{Name: "test"}, DependsOn: []string{"x"}},
 		}
 	}
 	base := planFingerprint(&plannedRun{ws: ws, planned: plan()})

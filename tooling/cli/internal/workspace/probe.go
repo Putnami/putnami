@@ -4,6 +4,7 @@ import (
 	"errors"
 	"sort"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	diag "go.putnami.dev/protocol/diagnostic"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/commandmeta"
@@ -118,7 +119,7 @@ func RefusesAUsableGraph(failure *wsproto.ProbeFailure) bool {
 // answer: a reader serves it with the refusal's findings and the merged view
 // the refused synchronization recorded, and only planning over it is refused.
 // Any other failure stays an error.
-func ReadableRefusal(ws *Workspace, err error) (*SyncOutcome, error) {
+func ReadableRefusal(ws *workspacemodel.Workspace, err error) (*SyncOutcome, error) {
 	failure := &wsproto.ProbeFailure{}
 	if errors.As(err, &failure) && RefusesAUsableGraph(failure) {
 		snapshot, _ := LoadSnapshot(ws.Root)

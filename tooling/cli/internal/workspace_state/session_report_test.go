@@ -8,29 +8,29 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	runtimeproto "go.putnami.dev/protocol/runtime"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 func TestSessionFinalizeV2WithCoverageUsesCompletedValidationRegardlessOfVerdict(t *testing.T) {
 	store := NewSessionStore(t.TempDir())
-	project := &workspace.Project{ID: "/app", Name: "app"}
+	project := &workspacemodel.Project{ID: "/app", Name: "app"}
 	job := &jobs.ScheduledJob{
 		Project:   project,
-		Extension: &extension.ExtensionDescription{Name: "@putnami/typescript"},
-		JobDef: &extension.JobDefinition{Name: "test",
-			Traits: extension.CommandTraits{Kind: extensionproto.CommandKindVerification}},
+		Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/typescript"},
+		JobDef: &extensionmodel.JobDefinition{Name: "test",
+			Traits: extensionmodel.CommandTraits{Kind: extensionproto.CommandKindVerification}},
 	}
 	results := map[string]*jobs.JobResult{
 		job.Key(): {
 			Status: string(jobs.TaskStatusSuccess),
-			Data: extension.ParamMap{"coverageSummary": extension.ParamMap{
+			Data: extensionmodel.ParamMap{"coverageSummary": extensionmodel.ParamMap{
 				"percentage":  0.0,
 				"granularity": runtimeproto.CoverageLines,
 				"covered":     0,
@@ -38,8 +38,8 @@ func TestSessionFinalizeV2WithCoverageUsesCompletedValidationRegardlessOfVerdict
 			}},
 		},
 	}
-	params := extension.ParamMap{"enforce-coverage": true, "unrelated": "kept"}
-	wantParams := extension.ParamMap{"enforce-coverage": true, "unrelated": "kept"}
+	params := extensionmodel.ParamMap{"enforce-coverage": true, "unrelated": "kept"}
+	wantParams := extensionmodel.ParamMap{"enforce-coverage": true, "unrelated": "kept"}
 
 	validation := sessionForReport(t, store, "20260806-100000-000001")
 	if err := validation.FinalizeV2WithCoverage(reportSessionFile(protocolcli.RunOutcomeSuccess), "", "", params,
@@ -76,7 +76,7 @@ func TestSessionFinalizeV2WithCoverageUsesCompletedValidationRegardlessOfVerdict
 
 	results[job.Key()] = &jobs.JobResult{
 		Status: string(jobs.TaskStatusFailed),
-		Data: extension.ParamMap{"coverageSummary": extension.ParamMap{
+		Data: extensionmodel.ParamMap{"coverageSummary": extensionmodel.ParamMap{
 			"percentage":  25.0,
 			"granularity": runtimeproto.CoverageLines,
 			"covered":     10,
@@ -303,19 +303,19 @@ func TestSessionCoverageIsRecordedAndReplayedUnderItsCommand(t *testing.T) {
 		"coverage-is-recorded-and-replayed-under-the-command-that-measured-it")
 	t.Parallel()
 	store := NewSessionStore(t.TempDir())
-	project := &workspace.Project{ID: "/app", Name: "app"}
-	provider := &extension.ExtensionDescription{Name: "@acme/check"}
+	project := &workspacemodel.Project{ID: "/app", Name: "app"}
+	provider := &extensionmodel.ExtensionDescription{Name: "@acme/check"}
 	build := &jobs.ScheduledJob{Project: project, Extension: provider,
-		JobDef: &extension.JobDefinition{Name: "build"}}
+		JobDef: &extensionmodel.JobDefinition{Name: "build"}}
 	check := &jobs.ScheduledJob{Project: project, Extension: provider,
-		JobDef: &extension.JobDefinition{Name: "check~run", CommandName: "check",
-			Traits: extension.CommandTraits{Kind: extensionproto.CommandKindVerification}}}
+		JobDef: &extensionmodel.JobDefinition{Name: "check~run", CommandName: "check",
+			Traits: extensionmodel.CommandTraits{Kind: extensionproto.CommandKindVerification}}}
 	audit := &jobs.ScheduledJob{Project: project, Extension: provider,
-		JobDef: &extension.JobDefinition{Name: "audit~run", CommandName: "audit",
-			Traits: extension.CommandTraits{Kind: extensionproto.CommandKindCriteria}}}
+		JobDef: &extensionmodel.JobDefinition{Name: "audit~run", CommandName: "audit",
+			Traits: extensionmodel.CommandTraits{Kind: extensionproto.CommandKindCriteria}}}
 	summary := func(percentage float64, covered int) *jobs.JobResult {
 		return &jobs.JobResult{Status: string(jobs.TaskStatusSuccess),
-			Data: extension.ParamMap{"coverageSummary": extension.ParamMap{
+			Data: extensionmodel.ParamMap{"coverageSummary": extensionmodel.ParamMap{
 				"percentage":  percentage,
 				"granularity": runtimeproto.CoverageLines,
 				"covered":     covered,
@@ -330,7 +330,7 @@ func TestSessionCoverageIsRecordedAndReplayedUnderItsCommand(t *testing.T) {
 	meta := reportSessionFile(protocolcli.RunOutcomeSuccess)
 	meta.Commands = []string{"build", "audit", "check"}
 	session := sessionForReport(t, store, "20260806-100000-000001")
-	if err := session.FinalizeV2WithCoverage(meta, "", "", extension.ParamMap{"enforce-coverage": true},
+	if err := session.FinalizeV2WithCoverage(meta, "", "", extensionmodel.ParamMap{"enforce-coverage": true},
 		[]*jobs.ScheduledJob{build, audit, check}, results, &jobs.SessionResult{},
 		&cachekey.JobContextVersion{Suffix: "checkrev", Branch: "main"}); err != nil {
 		t.Fatalf("FinalizeV2WithCoverage: %v", err)

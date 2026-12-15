@@ -9,8 +9,8 @@ import (
 	"sort"
 	"strings"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	agentcontext "go.putnami.dev/protocol/agentcontext"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // The framework references of a context pack: the AI.md that each @putnami
@@ -50,7 +50,7 @@ type frameworkReferenceResolver struct {
 	published map[string]string
 }
 
-func newFrameworkReferenceResolver(ws *workspace.Workspace) *frameworkReferenceResolver {
+func newFrameworkReferenceResolver(ws *workspacemodel.Workspace) *frameworkReferenceResolver {
 	resolver := &frameworkReferenceResolver{root: ws.Root, published: map[string]string{}}
 	for _, p := range ws.Projects {
 		name := readPackageManifest(filepath.Join(ws.Root, p.Path)).Name
@@ -102,7 +102,7 @@ func frameworkDependencies(manifest packageManifest) []string {
 }
 
 // references returns the framework references of project p, sorted by package.
-func (r *frameworkReferenceResolver) references(p *workspace.Project) ([]frameworkReference, error) {
+func (r *frameworkReferenceResolver) references(p *workspacemodel.Project) ([]frameworkReference, error) {
 	projDir := filepath.Join(r.root, p.Path)
 	var refs []frameworkReference
 	for _, name := range frameworkDependencies(readPackageManifest(projDir)) {

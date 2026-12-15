@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"sort"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/sdk/extension/dirlink"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/store"
 )
 
@@ -24,7 +24,7 @@ import (
 // beside the executables are equal: that tree covers the manifest.
 func PinMovement(
 	workspaceRoot string,
-	ext *extension.ExtensionDescription,
+	ext *extensionmodel.ExtensionDescription,
 	baseDir string,
 	cache *store.CacheManager,
 ) (every bool, moved []string, err error) {

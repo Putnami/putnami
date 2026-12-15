@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	jobmodel "go.putnami.dev/cli/model/jobs"
 )
 
 func TestBuildTuningReport_CPUBudgetIncludesClaimExpectation(t *testing.T) {
@@ -34,9 +36,9 @@ func TestComputeCriticalPath_LongestDurationChain(t *testing.T) {
 	jobB := makeScheduledJob("proj", "b", []string{"/proj:a"})
 	jobC := makeScheduledJob("proj", "c", []string{"/proj:b"})
 	jobD := makeScheduledJob("proj", "d", []string{"/proj:a"})
-	planned := []*ScheduledJob{jobA, jobB, jobC, jobD}
+	planned := []*jobmodel.ScheduledJob{jobA, jobB, jobC, jobD}
 
-	results := map[string]*JobResult{
+	results := map[string]*jobmodel.JobResult{
 		"/proj:a": {Duration: 100 * time.Millisecond},
 		"/proj:b": {Duration: 200 * time.Millisecond},
 		"/proj:c": {Duration: 50 * time.Millisecond},
@@ -64,9 +66,9 @@ func TestComputeCriticalPath_LongestDurationChain(t *testing.T) {
 
 func TestComputeCriticalPath_IgnoresOutOfPlanDeps(t *testing.T) {
 	job := makeScheduledJob("proj", "a", []string{"/missing:x"})
-	results := map[string]*JobResult{"/proj:a": {Duration: 100 * time.Millisecond}}
+	results := map[string]*jobmodel.JobResult{"/proj:a": {Duration: 100 * time.Millisecond}}
 
-	cp := computeCriticalPath([]*ScheduledJob{job}, results)
+	cp := computeCriticalPath([]*jobmodel.ScheduledJob{job}, results)
 	if cp == nil || cp.DurationMs != 100 {
 		t.Fatalf("critical path = %+v, want duration 100", cp)
 	}
@@ -80,12 +82,12 @@ func TestComputeCriticalPath_IncludesSerializeAfter(t *testing.T) {
 	build := makeScheduledJob("proj", "build~compile", nil)
 	build.SerializeAfter = []string{lintFix.Key()}
 
-	results := map[string]*JobResult{
+	results := map[string]*jobmodel.JobResult{
 		lintFix.Key(): {Duration: 100 * time.Millisecond},
 		build.Key():   {Duration: 75 * time.Millisecond},
 	}
 
-	cp := computeCriticalPath([]*ScheduledJob{lintFix, build}, results)
+	cp := computeCriticalPath([]*jobmodel.ScheduledJob{lintFix, build}, results)
 	if cp == nil {
 		t.Fatal("expected a critical path")
 	}
@@ -102,9 +104,9 @@ func TestComputeCriticalPath_IncludesSerializeAfter(t *testing.T) {
 // fields whatever the run's timing.
 func TestComputeCriticalPath_ASubMillisecondRunIsStillThePath(t *testing.T) {
 	job := makeScheduledJob("proj", "a", nil)
-	results := map[string]*JobResult{job.Key(): {Duration: 400 * time.Microsecond}}
+	results := map[string]*jobmodel.JobResult{job.Key(): {Duration: 400 * time.Microsecond}}
 
-	cp := computeCriticalPath([]*ScheduledJob{job}, results)
+	cp := computeCriticalPath([]*jobmodel.ScheduledJob{job}, results)
 	if cp == nil {
 		t.Fatal("a run under a millisecond lost its critical path")
 	}
@@ -119,12 +121,12 @@ func TestComputeCriticalPath_ASubMillisecondRunIsStillThePath(t *testing.T) {
 func TestComputeCriticalPath_WeighsChainsBelowTheMillisecond(t *testing.T) {
 	shorter := makeScheduledJob("proj", "a", nil)
 	longer := makeScheduledJob("proj", "b", nil)
-	results := map[string]*JobResult{
+	results := map[string]*jobmodel.JobResult{
 		shorter.Key(): {Duration: 1400 * time.Microsecond},
 		longer.Key():  {Duration: 1600 * time.Microsecond},
 	}
 
-	cp := computeCriticalPath([]*ScheduledJob{shorter, longer}, results)
+	cp := computeCriticalPath([]*jobmodel.ScheduledJob{shorter, longer}, results)
 	if cp == nil || len(cp.Chain) != 1 || cp.Chain[0].Job != longer.Key() {
 		t.Fatalf("critical path = %+v, want %s", cp, longer.Key())
 	}
@@ -134,8 +136,8 @@ func TestComputeCriticalPath_WeighsChainsBelowTheMillisecond(t *testing.T) {
 }
 
 func TestComputeCriticalPath_NoDurationsReturnsNil(t *testing.T) {
-	planned := []*ScheduledJob{makeScheduledJob("proj", "a", nil)}
-	if cp := computeCriticalPath(planned, map[string]*JobResult{}); cp != nil {
+	planned := []*jobmodel.ScheduledJob{makeScheduledJob("proj", "a", nil)}
+	if cp := computeCriticalPath(planned, map[string]*jobmodel.JobResult{}); cp != nil {
 		t.Fatalf("expected nil critical path without durations, got %+v", cp)
 	}
 	if cp := computeCriticalPath(nil, nil); cp != nil {
@@ -144,7 +146,7 @@ func TestComputeCriticalPath_NoDurationsReturnsNil(t *testing.T) {
 }
 
 func TestAggregateReadyWait_GroupsByCommandSortedByTotal(t *testing.T) {
-	planned := []*ScheduledJob{
+	planned := []*jobmodel.ScheduledJob{
 		makeScheduledJob("proj", "build~x", nil),
 		makeScheduledJob("proj", "build~y", nil),
 		makeScheduledJob("proj", "test~z", nil),
@@ -169,7 +171,7 @@ func TestAggregateReadyWait_GroupsByCommandSortedByTotal(t *testing.T) {
 }
 
 func TestAggregateReadyWait_DropsSubMillisecondAndEmpty(t *testing.T) {
-	planned := []*ScheduledJob{makeScheduledJob("proj", "build~x", nil)}
+	planned := []*jobmodel.ScheduledJob{makeScheduledJob("proj", "build~x", nil)}
 	waits := map[string]time.Duration{"/proj:build~x": 200 * time.Microsecond}
 	if out := aggregateReadyWait(planned, waits); out != nil {
 		t.Errorf("expected nil for sub-millisecond waits, got %+v", out)

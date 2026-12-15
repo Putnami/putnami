@@ -17,6 +17,7 @@ import (
 
 	"go.putnami.dev/protocol/features/spectest"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
 	"go.putnami.dev/tooling/cli/internal/cli"
 	"go.putnami.dev/tooling/cli/internal/cli/clitest"
@@ -61,8 +62,8 @@ func assertProviderViewWarning(t *testing.T, envelope protocolcli.ResultV2) {
 		t.Fatalf("workspaceWarnings = %+v, want the one provider-view warning", envelope.WorkspaceWarnings)
 	}
 	warning := envelope.WorkspaceWarnings[0]
-	if warning.Code != string(workspace.WarningCodeProviderViewUnavailable) {
-		t.Errorf("code = %q, want %q", warning.Code, workspace.WarningCodeProviderViewUnavailable)
+	if warning.Code != string(workspacemodel.WarningCodeProviderViewUnavailable) {
+		t.Errorf("code = %q, want %q", warning.Code, workspacemodel.WarningCodeProviderViewUnavailable)
 	}
 	if !strings.Contains(warning.Message, workspace.WorkspaceIndexFilename) {
 		t.Errorf("message does not name the index file: %q", warning.Message)

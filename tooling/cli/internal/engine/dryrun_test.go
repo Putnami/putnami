@@ -14,11 +14,13 @@ import (
 	"go.putnami.dev/protocol/features/spectest"
 	runtimeproto "go.putnami.dev/protocol/runtime"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/fixtureproc"
 	"go.putnami.dev/tooling/cli/internal/jobs/publication"
 	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 func TestProcessCapabilityAuthorization_PlanOnlyNeverRequiresAGateOrGrant(t *testing.T) {
@@ -41,11 +43,11 @@ func TestProcessCapabilityAuthorization_PlanOnlyNeverRequiresAGateOrGrant(t *tes
 			t.Setenv(extensionproto.CloudTokenEnv, "preview-only-runtime-capability")
 			t.Setenv(extensionproto.CloudCapabilityAfterEnv, "missing-gate")
 			ctx := scheduler.CaptureProcessCapabilities(context.Background())
-			protected := dryRunFixtureJob("publish", extension.SideEffectsRegistry, false)
+			protected := dryRunFixtureJob("publish", extensionmodel.SideEffectsRegistry, false)
 
 			req := test.req()
 			authorization, err := scheduler.AuthorizeProcessCapabilities(
-				ctx, []*scheduler.ScheduledJob{protected}, !req.Global.Plan && !req.previewsOnly(),
+				ctx, []*jobmodel.ScheduledJob{protected}, !req.Global.Plan && !req.previewsOnly(),
 			)
 			if err != nil {
 				t.Fatalf("preview capability authorization = %v, want success without validating execution gates", err)
@@ -57,15 +59,15 @@ func TestProcessCapabilityAuthorization_PlanOnlyNeverRequiresAGateOrGrant(t *tes
 	}
 }
 
-func dryRunFixtureJob(name, sideEffects string, declaresDryRun bool, deps ...string) *scheduler.ScheduledJob {
-	def := &extension.JobDefinition{Name: name, ExtensionName: "@putnami/test"}
+func dryRunFixtureJob(name, sideEffects string, declaresDryRun bool, deps ...string) *jobmodel.ScheduledJob {
+	def := &extensionmodel.JobDefinition{Name: name, ExtensionName: "@putnami/test"}
 	def.Traits.SideEffects = sideEffects
 	if declaresDryRun {
-		def.Flags = map[string]extension.FlagDefinition{"dry-run": {}}
+		def.Flags = map[string]extensionmodel.FlagDefinition{"dry-run": {}}
 	}
-	return &scheduler.ScheduledJob{
-		Project:   &workspace.Project{ID: "/p", Name: "p", Path: "p"},
-		Extension: &extension.ExtensionDescription{Name: "@putnami/test"},
+	return &jobmodel.ScheduledJob{
+		Project:   &workspacemodel.Project{ID: "/p", Name: "p", Path: "p"},
+		Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/test"},
 		JobDef:    def,
 		DependsOn: deps,
 	}
@@ -84,13 +86,13 @@ func executingDryRunRequest() *Request {
 func TestDropUndryableSideEffectJobs_ExcludesUndeclaredSideEffects(t *testing.T) {
 	t.Parallel()
 	spectest.Proves(t, "cli/job-planning-execution", "preview-no-effects", "only-declared-dry-run-simulations-survive")
-	declared := dryRunFixtureJob("publish", extension.SideEffectsRegistry, true)
-	undeclared := dryRunFixtureJob("publish-legacy", extension.SideEffectsRegistry, false)
+	declared := dryRunFixtureJob("publish", extensionmodel.SideEffectsRegistry, true)
+	undeclared := dryRunFixtureJob("publish-legacy", extensionmodel.SideEffectsRegistry, false)
 	local := dryRunFixtureJob("package", "", false)
 	dependent := dryRunFixtureJob("verify", "", false, undeclared.Key())
 
 	kept := dropUndryableSideEffectJobs(executingDryRunRequest(),
-		[]*scheduler.ScheduledJob{declared, undeclared, local, dependent})
+		[]*jobmodel.ScheduledJob{declared, undeclared, local, dependent})
 
 	names := make(map[string]bool, len(kept))
 	for _, job := range kept {
@@ -115,23 +117,23 @@ func TestDropUndryableSideEffectJobs_ExcludesUndeclaredSideEffects(t *testing.T)
 func TestDropUndryableSideEffectJobs_ReadsTheSideEffectsAManifestDeclares(t *testing.T) {
 	t.Parallel()
 	spectest.Proves(t, "cli/job-planning-execution", "preview-no-effects", "only-declared-dry-run-simulations-survive")
-	resolved := func(traits extension.CommandTraits) *scheduler.ScheduledJob {
-		ext := extension.Resolve(&extension.Manifest{Name: "@acme/release", Commands: map[string]extension.CommandDefinition{
+	resolved := func(traits extensionmodel.CommandTraits) *jobmodel.ScheduledJob {
+		ext := extensionmodel.Resolve(&extensionmodel.Manifest{Name: "@acme/release", Commands: map[string]extensionmodel.CommandDefinition{
 			"publish": {Traits: &traits},
 		}}, "/ext")
-		return &scheduler.ScheduledJob{
-			Project:   &workspace.Project{ID: "/p", Name: "p", Path: "p"},
+		return &jobmodel.ScheduledJob{
+			Project:   &workspacemodel.Project{ID: "/p", Name: "p", Path: "p"},
 			Extension: ext,
 			JobDef:    ext.Jobs["publish"],
 		}
 	}
 
-	shipping := resolved(extension.CommandTraits{InjectPublishChannels: true, SideEffects: extension.SideEffectsRegistry})
-	if kept := dropUndryableSideEffectJobs(executingDryRunRequest(), []*scheduler.ScheduledJob{shipping}); len(kept) != 0 {
+	shipping := resolved(extensionmodel.CommandTraits{InjectPublishChannels: true, SideEffects: extensionmodel.SideEffectsRegistry})
+	if kept := dropUndryableSideEffectJobs(executingDryRunRequest(), []*jobmodel.ScheduledJob{shipping}); len(kept) != 0 {
 		t.Fatalf("kept = %v, want the publish that declares registry side effects excluded from an executing dry-run", kept)
 	}
-	harmless := resolved(extension.CommandTraits{InjectPublishChannels: true})
-	if kept := dropUndryableSideEffectJobs(executingDryRunRequest(), []*scheduler.ScheduledJob{harmless}); len(kept) != 1 {
+	harmless := resolved(extensionmodel.CommandTraits{InjectPublishChannels: true})
+	if kept := dropUndryableSideEffectJobs(executingDryRunRequest(), []*jobmodel.ScheduledJob{harmless}); len(kept) != 1 {
 		t.Fatalf("kept = %v, want the publish that declares no side effect kept", kept)
 	}
 }
@@ -139,16 +141,16 @@ func TestDropUndryableSideEffectJobs_ReadsTheSideEffectsAManifestDeclares(t *tes
 func TestDropUndryableSideEffectJobs_KeepsPipelineStepsWithCommandDryRunFlag(t *testing.T) {
 	t.Parallel()
 	spectest.Proves(t, "cli/job-planning-execution", "preview-no-effects", "only-declared-dry-run-simulations-survive")
-	publisher := dryRunFixtureJob("publish~release", extension.SideEffectsRegistry, false)
+	publisher := dryRunFixtureJob("publish~release", extensionmodel.SideEffectsRegistry, false)
 	publisher.JobDef.CommandName = "publish"
-	publisher.Extension.Jobs = map[string]*extension.JobDefinition{
+	publisher.Extension.Jobs = map[string]*extensionmodel.JobDefinition{
 		"publish": {
 			Name:  "publish",
-			Flags: map[string]extension.FlagDefinition{"dry-run": {}},
+			Flags: map[string]extensionmodel.FlagDefinition{"dry-run": {}},
 		},
 	}
 
-	kept := dropUndryableSideEffectJobs(executingDryRunRequest(), []*scheduler.ScheduledJob{publisher})
+	kept := dropUndryableSideEffectJobs(executingDryRunRequest(), []*jobmodel.ScheduledJob{publisher})
 	if len(kept) != 1 || kept[0] != publisher {
 		t.Fatalf("kept = %#v, want pipeline publisher kept when its command declares --dry-run", kept)
 	}
@@ -157,12 +159,12 @@ func TestDropUndryableSideEffectJobs_KeepsPipelineStepsWithCommandDryRunFlag(t *
 func TestDropUndryableSideEffectJobs_InertOutsideExecutingDryRun(t *testing.T) {
 	t.Parallel()
 	spectest.Proves(t, "cli/job-planning-execution", "preview-no-effects", "only-declared-dry-run-simulations-survive")
-	undeclared := dryRunFixtureJob("deploy", extension.SideEffectsCloud, false)
+	undeclared := dryRunFixtureJob("deploy", extensionmodel.SideEffectsCloud, false)
 
 	// Not executing under dry-run at all (ordinary run).
 	plain := &Request{}
 	plain.Global.Quiet = true
-	if kept := dropUndryableSideEffectJobs(plain, []*scheduler.ScheduledJob{undeclared}); len(kept) != 1 {
+	if kept := dropUndryableSideEffectJobs(plain, []*jobmodel.ScheduledJob{undeclared}); len(kept) != 1 {
 		t.Fatal("an ordinary run must not be filtered")
 	}
 
@@ -170,7 +172,7 @@ func TestDropUndryableSideEffectJobs_InertOutsideExecutingDryRun(t *testing.T) {
 	// nothing to protect: the job must run.
 	unsynthesized := &Request{ExecutesUnderDryRun: true}
 	unsynthesized.Global.Quiet = true
-	if kept := dropUndryableSideEffectJobs(unsynthesized, []*scheduler.ScheduledJob{undeclared}); len(kept) != 1 {
+	if kept := dropUndryableSideEffectJobs(unsynthesized, []*jobmodel.ScheduledJob{undeclared}); len(kept) != 1 {
 		t.Fatal("an executing run without a dry-run param must not be filtered")
 	}
 
@@ -180,7 +182,7 @@ func TestDropUndryableSideEffectJobs_InertOutsideExecutingDryRun(t *testing.T) {
 	// (PlanExtension marks the alias path).
 	aliasDryRun := executingDryRunRequest()
 	aliasDryRun.PlanExtension = &PlanExtensionSelection{Name: "@putnami/test", Command: "deploy"}
-	if kept := dropUndryableSideEffectJobs(aliasDryRun, []*scheduler.ScheduledJob{undeclared}); len(kept) != 1 {
+	if kept := dropUndryableSideEffectJobs(aliasDryRun, []*jobmodel.ScheduledJob{undeclared}); len(kept) != 1 {
 		t.Fatal("an alias dry-run must not be filtered: the alias gates the param on its own flag surface")
 	}
 }
@@ -239,8 +241,8 @@ func TestExecute_DryRunPublishFailsOnAConflictProbe(t *testing.T) {
 
 	var code int
 	out := captureStdout(t, func() {
-		code = f.engine.execute(ctx, f.req, f.ws, []*workspace.Project{f.project},
-			&extension.DiscoveryResult{Extensions: []*extension.ExtensionDescription{f.ext}}, f.planned, nil, nil,
+		code = f.engine.execute(ctx, f.req, f.ws, []*workspacemodel.Project{f.project},
+			&extension.DiscoveryResult{Extensions: []*extensionmodel.ExtensionDescription{f.ext}}, f.planned, nil, nil,
 			publishFinalizers(ctx, f.req, nil, true)...).ExitCode
 	})
 

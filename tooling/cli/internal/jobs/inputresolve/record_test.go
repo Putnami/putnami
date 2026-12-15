@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/store"
 )
 
@@ -29,7 +29,7 @@ func recordingResolverUnder(t *testing.T, storeRoot, root, digest, probeDigest s
 	resolver, log := helperResolver(t, root, "list", 30*time.Second)
 	ext := selectorsExtension()
 	ext.RuntimeDigest = digest
-	resolver.records = newRecords(storeRoot, root, map[string]*extension.ExtensionDescription{ext.Name: ext},
+	resolver.records = newRecords(storeRoot, root, map[string]*extensionmodel.ExtensionDescription{ext.Name: ext},
 		func() string { return probeDigest })
 	return resolver, log
 }
@@ -121,7 +121,7 @@ func TestAChangedExtensionOrRequestAsksAgain(t *testing.T) {
 
 	// An extension with no implementation identity is never recorded.
 	none, log := helperResolver(t, root, "list", 30*time.Second)
-	none.records = newRecords(storeRoot, root, map[string]*extension.ExtensionDescription{"@test/selectors": selectorsExtension()},
+	none.records = newRecords(storeRoot, root, map[string]*extensionmodel.ExtensionDescription{"@test/selectors": selectorsExtension()},
 		func() string { return "probe-a" })
 	resolveFiles(t, none, query(app, "src/**"))
 	again, againLog := helperResolver(t, root, "list", 30*time.Second)

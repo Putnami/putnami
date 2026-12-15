@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
@@ -18,7 +19,7 @@ import (
 // with no import behind it, beside a generated client whose provider is gone.
 // One fixture therefore covers the class this command repairs and the class it
 // refuses.
-func declaredEdgeWorkspace(t *testing.T) (root string, ws *workspace.Workspace) {
+func declaredEdgeWorkspace(t *testing.T) (root string, ws *workspacemodel.Workspace) {
 	t.Helper()
 	root = t.TempDir()
 	if err := os.MkdirAll(filepath.Join(root, "tools", "cli"), 0o755); err != nil {
@@ -30,9 +31,9 @@ func declaredEdgeWorkspace(t *testing.T) (root string, ws *workspace.Workspace) 
 		t.Fatal(err)
 	}
 
-	core := &workspace.Project{ID: "/libs/core", Name: "acme/core", Path: "libs/core"}
-	kept := &workspace.Project{ID: "/libs/kept", Name: "acme/kept", Path: "libs/kept"}
-	tool := &workspace.Project{
+	core := &workspacemodel.Project{ID: "/libs/core", Name: "acme/core", Path: "libs/core"}
+	kept := &workspacemodel.Project{ID: "/libs/kept", Name: "acme/kept", Path: "libs/kept"}
+	tool := &workspacemodel.Project{
 		ID: "/tools/cli", Name: "acme/tool", Path: "tools/cli",
 		Config: &wsproto.ProjectConfig{
 			Name:         "acme/tool",
@@ -44,13 +45,13 @@ func declaredEdgeWorkspace(t *testing.T) (root string, ws *workspace.Workspace) 
 			"acme/kept": wsproto.DependencySourceGoModule,
 		},
 	}
-	orphan := &workspace.Project{
+	orphan := &workspacemodel.Project{
 		ID: "/clients/orders", Name: "acme/orders-client", Path: "clients/orders",
-		GeneratedClient: &workspace.GeneratedClientBinding{
+		GeneratedClient: &workspacemodel.GeneratedClientBinding{
 			ServiceID: "orders",
 		},
 	}
-	return root, workspace.NewWorkspace(root, nil, []*workspace.Project{core, kept, tool, orphan})
+	return root, workspacemodel.NewWorkspace(root, nil, []*workspacemodel.Project{core, kept, tool, orphan})
 }
 
 func readToolConfig(t *testing.T, root string) string {
@@ -129,7 +130,7 @@ func TestDepsPruneNarrowsToTheSelectedProject(t *testing.T) {
 // TestDepsPruneOnACleanWorkspaceSaysSo.
 func TestDepsPruneOnACleanWorkspaceSaysSo(t *testing.T) {
 	root := t.TempDir()
-	ws := workspace.NewWorkspace(root, nil, []*workspace.Project{
+	ws := workspacemodel.NewWorkspace(root, nil, []*workspacemodel.Project{
 		{ID: "/libs/core", Name: "acme/core", Path: "libs/core"},
 	})
 	var out bytes.Buffer
@@ -156,7 +157,7 @@ func TestDepsPruneNamesTheHandEditForAManifestItKeeps(t *testing.T) {
 		t.Fatal(err)
 	}
 	declared := map[string]wsproto.DependencySource{"@acme/ui": wsproto.DependencySourceDeclared}
-	ws := workspace.NewWorkspace(root, nil, []*workspace.Project{
+	ws := workspacemodel.NewWorkspace(root, nil, []*workspacemodel.Project{
 		{ID: "/libs/ui", Name: "@acme/ui", Path: "libs/ui"},
 		{ID: "/apps/web", Name: "@acme/web", Path: "apps/web", SourceFile: "apps/web/package.json",
 			Dependencies: []string{"@acme/ui"}, DependencySources: declared},
@@ -204,7 +205,7 @@ func TestDepsPruneNamesTheManifestTheProviderRead(t *testing.T) {
 		"prune-names-the-manifest-the-provider-read")
 	root := t.TempDir()
 	declared := map[string]wsproto.DependencySource{"acme-lib": wsproto.DependencySourceDeclared}
-	ws := workspace.NewWorkspace(root, nil, []*workspace.Project{
+	ws := workspacemodel.NewWorkspace(root, nil, []*workspacemodel.Project{
 		{ID: "/lib", Name: "acme-lib", Path: "lib"},
 		{ID: "/svc", Name: "acme-svc", Path: "svc", SourceFile: "svc/pyproject.toml",
 			Dependencies: []string{"acme-lib"}, DependencySources: declared},

@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	distribution "go.putnami.dev/protocol/distribution"
 	"go.putnami.dev/protocol/features/spectest"
 	protocoljob "go.putnami.dev/protocol/job"
@@ -305,7 +306,7 @@ func touchFixtureProject(t *testing.T, root, project string) {
 	}
 }
 
-func planKeys(t *testing.T, planned []*scheduler.ScheduledJob) []string {
+func planKeys(t *testing.T, planned []*jobmodel.ScheduledJob) []string {
 	t.Helper()
 	keys := make([]string, 0, len(planned))
 	for _, job := range planned {
@@ -650,7 +651,7 @@ func useUnchangedReleaseSetHead(t *testing.T, root string, req Request) {
 
 // plannedSelection reads the resolved selection the run stamped on every node,
 // which is the same block a task receives on the wire and the session records.
-func plannedSelection(t *testing.T, planned []*scheduler.ScheduledJob) *protocoljob.Selection {
+func plannedSelection(t *testing.T, planned []*jobmodel.ScheduledJob) *protocoljob.Selection {
 	t.Helper()
 	if len(planned) == 0 {
 		t.Fatal("the run planned nothing")

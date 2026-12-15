@@ -11,12 +11,13 @@ import (
 	"slices"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	extensionproto "go.putnami.dev/protocol/extension"
 	features "go.putnami.dev/protocol/features"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/fixtureproc"
-	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
 	"go.putnami.dev/tooling/cli/internal/workspace"
 	"go.putnami.dev/tooling/cli/internal/workspace_state"
 )
@@ -216,12 +217,12 @@ func TestAHeldRunWitnessesTheExtensionsItsDiscoveryRead(t *testing.T) {
 	}
 
 	outside := t.TempDir()
-	prepared := &extension.ExtensionDescription{
+	prepared := &extensionmodel.ExtensionDescription{
 		Name: "@test/outside", Path: outside, LocalSource: true,
 		Runtime: &extensionproto.RuntimeDefinition{Executable: "bin/runtime", Prepare: &extensionproto.RuntimePrepare{Command: "make"}},
 	}
 	asked := &Request{WorkspaceRoot: root, hold: &heldRun{}}
-	asked.witnessDiscovery(&extension.DiscoveryResult{Extensions: []*extension.ExtensionDescription{prepared}}, nil)
+	asked.witnessDiscovery(&extension.DiscoveryResult{Extensions: []*extensionmodel.ExtensionDescription{prepared}}, nil)
 	if asked.hold != nil {
 		t.Fatal("a run that discovered a runtime prepared from sources outside the workspace kept its hold")
 	}
@@ -234,8 +235,8 @@ func TestAHeldRunWitnessesTheExtensionsItsDiscoveryRead(t *testing.T) {
 		probes[path] = memory.Witness(path)
 	}
 	asked.witnessDiscovery(&extension.DiscoveryResult{
-		Extensions: []*extension.ExtensionDescription{&own},
-		Skipped:    []extension.SkippedExtension{{Path: outside}},
+		Extensions: []*extensionmodel.ExtensionDescription{&own},
+		Skipped:    []extensionmodel.SkippedExtension{{Path: outside}},
 	}, probes)
 	if asked.hold == nil || asked.hold.witnesses[manifest] != memory.Witness(manifest) || asked.hold.witnesses[skipped] != memory.Witness(skipped) {
 		t.Fatalf("a workspace path extension and a skipped one left the hold %+v, want both witnessed", asked.hold)
@@ -376,12 +377,12 @@ func TestAnAnsweredRunReplaysWhatTheHeldRunsFinalizersDid(t *testing.T) {
 
 	// The evidence verdict sees the results the gate's replay sanctioned.
 	var verdicts []bool
-	verdict := func(results map[string]*scheduler.JobResult) {
+	verdict := func(results map[string]*jobmodel.JobResult) {
 		_, sanctioned := results["/app:"+specGateResultTask]
 		verdicts = append(verdicts, sanctioned)
 	}
 	req := &Request{specGate: &specGateOutcome{}}
-	results := map[string]*scheduler.JobResult{"/app:test": {Status: "success"}}
+	results := map[string]*jobmodel.JobResult{"/app:test": {Status: "success"}}
 	(&heldFinalizers{gate: true, record: record}).replay(req, verdict)(results)
 	if !slices.Equal(verdicts, []bool{true}) {
 		t.Errorf("the evidence verdict ran %v, want once, after the gate's sanction", verdicts)
@@ -395,14 +396,14 @@ func TestAnAnsweredRunReplaysWhatTheHeldRunsFinalizersDid(t *testing.T) {
 		t.Errorf("results %v, want the held gate's sanction of /app", results)
 	}
 
-	failed := map[string]*scheduler.JobResult{"/app:test": {Status: "failed"}}
+	failed := map[string]*jobmodel.JobResult{"/app:test": {Status: "failed"}}
 	(&heldFinalizers{gate: true, record: record}).replay(&Request{specGate: &specGateOutcome{}}, nil)(failed)
 	if len(failed) != 1 {
 		t.Errorf("a failed run's results %v, want no sanction added", failed)
 	}
 	none := &Request{specGate: &specGateOutcome{}}
 	verdicts = nil
-	(&heldFinalizers{}).replay(none, verdict)(map[string]*scheduler.JobResult{"/app:test": {Status: "success"}})
+	(&heldFinalizers{}).replay(none, verdict)(map[string]*jobmodel.JobResult{"/app:test": {Status: "success"}})
 	if !none.finalizersReplayed || none.specGate.record != nil || !slices.Equal(verdicts, []bool{false}) {
 		t.Errorf("no gate held: replayed %v, record %+v, verdicts %v, want replayed, no record and the evidence verdict run",
 			none.finalizersReplayed, none.specGate.record, verdicts)

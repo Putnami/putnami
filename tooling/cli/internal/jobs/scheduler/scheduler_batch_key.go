@@ -11,7 +11,8 @@ import (
 	"strconv"
 	"strings"
 
-	"go.putnami.dev/tooling/cli/internal/extension"
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/jobs/toolchain"
 	"go.putnami.dev/tooling/cli/internal/store"
@@ -30,7 +31,7 @@ import (
 // The key reads the tree as it is when called: the job's input files and the
 // content of its config files. Dispatch reads it through pendingBatch, which
 // captures it when the job becomes ready.
-func (s *Scheduler) readyBatch(job *ScheduledJob) (string, int) {
+func (s *Scheduler) readyBatch(job *jobmodel.ScheduledJob) (string, int) {
 	if s.cfg.CacheVerification {
 		return "", 0
 	}
@@ -78,7 +79,7 @@ func (s *Scheduler) readyBatch(job *ScheduledJob) (string, int) {
 		own := *cfg
 		own.Options = maps.Clone(cfg.Options)
 		delete(own.Options, job.Extension.Name)
-		delete(own.Options, job.Extension.Name+":"+jobCommandName(job))
+		delete(own.Options, job.Extension.Name+":"+jobmodel.JobCommandName(job))
 		project := *job.Project
 		project.Config = &own
 		copied := *job
@@ -147,7 +148,7 @@ type readyBatchResult struct {
 // only reads it. It captures the tree at that moment: a file written afterwards
 // does not regroup a pending job. Grouping only decides which ready jobs share
 // a subprocess: each member's cache key is computed on its own.
-func (s *Scheduler) pendingBatch(job *ScheduledJob) (string, int) {
+func (s *Scheduler) pendingBatch(job *jobmodel.ScheduledJob) (string, int) {
 	s.pendingBatchMu.Lock()
 	defer s.pendingBatchMu.Unlock()
 	if result, ok := s.pendingBatches[job]; ok {
@@ -155,27 +156,27 @@ func (s *Scheduler) pendingBatch(job *ScheduledJob) (string, int) {
 	}
 	key, maxProjects := s.readyBatch(job)
 	if s.pendingBatches == nil {
-		s.pendingBatches = make(map[*ScheduledJob]readyBatchResult)
+		s.pendingBatches = make(map[*jobmodel.ScheduledJob]readyBatchResult)
 	}
 	s.pendingBatches[job] = readyBatchResult{key: key, maxProjects: maxProjects}
 	return key, maxProjects
 }
 
-func (s *Scheduler) batchConfigDigest(job *ScheduledJob) (string, bool) {
+func (s *Scheduler) batchConfigDigest(job *jobmodel.ScheduledJob) (string, bool) {
 	policy := job.JobDef.Batchable
 	if policy == nil {
 		return "", false
 	}
 
 	projRoot := filepath.Join(s.ws.Root, job.Project.Path)
-	vars := extension.BuildTemplateVars(
+	vars := extensionmodel.BuildTemplateVars(
 		s.ws.Root,
 		projRoot,
 		cachekey.JobExtensionRoot(s.ws, job),
-		cachekey.CommandOutputDir(s.ws.Root, job.Project.Path, jobCommandName(job)),
+		cachekey.CommandOutputDir(s.ws.Root, job.Project.Path, jobmodel.JobCommandName(job)),
 	)
 	for _, candidate := range policy.ConfigFiles {
-		path := extension.ExpandTemplateVars(candidate, vars)
+		path := extensionmodel.ExpandTemplateVars(candidate, vars)
 		if !filepath.IsAbs(path) {
 			path = filepath.Join(projRoot, path)
 		}
@@ -224,7 +225,7 @@ func stringMapKey(values map[string]string) string {
 // already ready, they may share one invocation. A lone batch candidate can
 // still yield to ordinary work that may unblock a peer, but a later batch must
 // never jump ahead of an earlier long pole or dependency-unblocking job.
-func (s *Scheduler) takePendingGroup(pending []*ScheduledJob) (jobGroup, []*ScheduledJob) {
+func (s *Scheduler) takePendingGroup(pending []*jobmodel.ScheduledJob) (jobGroup, []*jobmodel.ScheduledJob) {
 	if len(pending) == 0 {
 		return jobGroup{}, pending
 	}
@@ -234,10 +235,10 @@ func (s *Scheduler) takePendingGroup(pending []*ScheduledJob) (jobGroup, []*Sche
 	// cap, so the cap returned with that key is the group's cap.
 	key, maxProjects := s.pendingBatch(first)
 	if key == "" {
-		return jobGroup{jobs: []*ScheduledJob{first}}, pending[1:]
+		return jobGroup{jobs: []*jobmodel.ScheduledJob{first}}, pending[1:]
 	}
 
-	group := jobGroup{jobs: []*ScheduledJob{first}}
+	group := jobGroup{jobs: []*jobmodel.ScheduledJob{first}}
 	selected := make([]bool, len(pending))
 	selected[0] = true
 	admitsClaim := s.batchClaimAdmitter(first)
@@ -289,15 +290,15 @@ func (s *Scheduler) takePendingGroup(pending []*ScheduledJob) (jobGroup, []*Sche
 		if pending[i].CriticalPathMs < first.CriticalPathMs {
 			continue
 		}
-		return jobGroup{jobs: []*ScheduledJob{pending[i]}}, removePendingAt(pending, i)
+		return jobGroup{jobs: []*jobmodel.ScheduledJob{pending[i]}}, removePendingAt(pending, i)
 	}
 
 	// There is no idle coalescing window when only batch candidates remain.
 	return group, pending[1:]
 }
 
-func pendingWithout(pending []*ScheduledJob, selected []bool) []*ScheduledJob {
-	rest := make([]*ScheduledJob, 0, len(pending))
+func pendingWithout(pending []*jobmodel.ScheduledJob, selected []bool) []*jobmodel.ScheduledJob {
+	rest := make([]*jobmodel.ScheduledJob, 0, len(pending))
 	for i, job := range pending {
 		if i >= len(selected) || !selected[i] {
 			rest = append(rest, job)
@@ -306,8 +307,8 @@ func pendingWithout(pending []*ScheduledJob, selected []bool) []*ScheduledJob {
 	return rest
 }
 
-func removePendingAt(pending []*ScheduledJob, index int) []*ScheduledJob {
-	rest := make([]*ScheduledJob, 0, len(pending)-1)
+func removePendingAt(pending []*jobmodel.ScheduledJob, index int) []*jobmodel.ScheduledJob {
+	rest := make([]*jobmodel.ScheduledJob, 0, len(pending)-1)
 	rest = append(rest, pending[:index]...)
 	return append(rest, pending[index+1:]...)
 }
@@ -315,7 +316,7 @@ func removePendingAt(pending []*ScheduledJob, index int) []*ScheduledJob {
 // batchProjectOverlaps keeps parent/child project roots out of the same tool
 // invocation. Passing both roots would process child files twice and make
 // per-project diagnostic/cache attribution ambiguous.
-func batchProjectOverlaps(candidate *ScheduledJob, group []*ScheduledJob) bool {
+func batchProjectOverlaps(candidate *jobmodel.ScheduledJob, group []*jobmodel.ScheduledJob) bool {
 	if candidate == nil || candidate.Project == nil {
 		return true
 	}
@@ -360,7 +361,7 @@ func projectPathsOverlap(a, b string) bool {
 // time (planner.ResolveInvocationRelations), long before the locator exists: a
 // batch key computed at dispatch must not depend on whether the producer has
 // already run.
-func invocationBatchKey(job *ScheduledJob) string {
+func invocationBatchKey(job *jobmodel.ScheduledJob) string {
 	if job == nil || job.InvocationProducer == nil {
 		return ""
 	}

@@ -11,10 +11,10 @@ import (
 
 	"go.putnami.dev/protocol/features/spectest"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
 	doctor "go.putnami.dev/protocol/doctor"
 	doctorcmd "go.putnami.dev/tooling/cli/internal/commands/doctor"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // gateFixtureSchema is a committed config schema whose only field is a REQUIRED,
@@ -69,7 +69,7 @@ const gateMalformedWaiver = `{
 // no production config source. waivers, when non-empty, is written as the
 // workspace-root doctor.waivers.json. It returns the workspace root and the
 // selected project set the gate evaluates.
-func writeGatePreflightFixture(t *testing.T, waivers string) (string, []*workspace.Project) {
+func writeGatePreflightFixture(t *testing.T, waivers string) (string, []*workspacemodel.Project) {
 	t.Helper()
 	wsRoot := t.TempDir()
 	schemaDir := filepath.Join(wsRoot, "svc", "schema")
@@ -84,7 +84,7 @@ func writeGatePreflightFixture(t *testing.T, waivers string) (string, []*workspa
 			t.Fatal(err)
 		}
 	}
-	return wsRoot, []*workspace.Project{{ID: "/svc", Name: "svc", Path: "svc"}}
+	return wsRoot, []*workspacemodel.Project{{ID: "/svc", Name: "svc", Path: "svc"}}
 }
 
 // TestRunProductionPreflight_BlocksUnwaivedCritical: a production build over a
@@ -266,7 +266,7 @@ func TestRunProductionPreflight_NilGateFailsClosed(t *testing.T) {
 	t.Parallel()
 	spectest.Proves(t, "cli/diagnostics-results", "doctor-gate", "production-blocks-unwaived-and-fails-closed")
 	wsRoot := t.TempDir()
-	projects := []*workspace.Project{{ID: "/svc", Name: "svc", Path: "svc"}}
+	projects := []*workspacemodel.Project{{ID: "/svc", Name: "svc", Path: "svc"}}
 
 	req := &Request{WorkspaceRoot: wsRoot, Commands: []string{"build"}}
 	req.Global.EnvProfile = "production"
@@ -294,7 +294,7 @@ func TestRunProductionPreflight_NilGateFailsClosed(t *testing.T) {
 func TestRunProductionPreflight_NilGateIsInertOutsideProduction(t *testing.T) {
 	t.Parallel()
 	wsRoot := t.TempDir()
-	projects := []*workspace.Project{{ID: "/svc", Name: "svc", Path: "svc"}}
+	projects := []*workspacemodel.Project{{ID: "/svc", Name: "svc", Path: "svc"}}
 
 	for _, profile := range []string{"", "dev", "test"} {
 		req := &Request{WorkspaceRoot: wsRoot, Commands: []string{"build"}}

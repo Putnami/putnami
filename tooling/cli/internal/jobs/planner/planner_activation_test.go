@@ -5,9 +5,9 @@ import (
 	"slices"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/workspace"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 )
 
 func planKeySet(planned []*jobmodel.ScheduledJob) map[string]bool {
@@ -30,10 +30,10 @@ func findScheduled(planned []*jobmodel.ScheduledJob, key string) *jobmodel.Sched
 // goBuildExtension mirrors the Go extension's build pipeline shape: the
 // describe step carries the same plan-time activation gate as the real
 // manifest (drop the node when the project doesn't import the app framework).
-func goBuildExtension() *extension.ExtensionDescription {
-	return &extension.ExtensionDescription{
+func goBuildExtension() *extensionmodel.ExtensionDescription {
+	return &extensionmodel.ExtensionDescription{
 		Name: "@putnami/go",
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"build": {
 				ExtensionName:   "@putnami/go",
 				Name:            "build",
@@ -41,15 +41,15 @@ func goBuildExtension() *extension.ExtensionDescription {
 				Command:         "go",
 				Cache:           true,
 				ActivationFiles: []string{"**/*.go", "go.mod"},
-				PipelineSteps: []extension.PipelineStep{
+				PipelineSteps: []extensionmodel.PipelineStep{
 					{ID: "generate", Task: "build-generate", DependsOn: []string{"^generate"}},
 					{ID: "describe", Task: "build-describe", DependsOn: []string{"^describe", "generate"},
-						Activation: &extension.StepActivation{Contains: map[string]string{"go.mod": "go.putnami.dev/app"}}},
+						Activation: &extensionmodel.StepActivation{Contains: map[string]string{"go.mod": "go.putnami.dev/app"}}},
 					{ID: "cross-compile", Task: "build-cross-compile", DependsOn: []string{"describe"}},
 				},
 			},
 		},
-		Tasks: map[string]extension.TaskDefinition{
+		Tasks: map[string]extensionmodel.TaskDefinition{
 			"build-generate":      {Kind: "command", Command: "go"},
 			"build-describe":      {Kind: "command", Command: "go"},
 			"build-cross-compile": {Kind: "command", Command: "go"},
@@ -71,17 +71,17 @@ func TestPlan_DescribePrunedForNonAppProject(t *testing.T) {
 	writeProjectFile(t, root, "lib", "go.mod", "module example.com/lib\n\ngo 1.25\n")
 	writeProjectFile(t, root, "lib", "lib.go", "package lib\n")
 
-	projects := []*workspace.Project{
+	projects := []*workspacemodel.Project{
 		// app depends on lib so we also exercise cross-project ^describe
 		// resolution when the upstream describe node is pruned.
 		{ID: "/app", Name: "app", Path: "app", Dependencies: []string{"lib"}, Extensions: []string{"@putnami/go"}},
 		{ID: "/lib", Name: "lib", Path: "lib", Extensions: []string{"@putnami/go"}},
 	}
-	ws := workspace.NewWorkspace(root, nil, projects)
+	ws := workspacemodel.NewWorkspace(root, nil, projects)
 	ws.Name = "ws"
 	ext := goBuildExtension()
 
-	planned, err := Plan(ws, []string{"build"}, projects, []*extension.ExtensionDescription{ext}, nil, nil, nil, nil)
+	planned, err := Plan(ws, []string{"build"}, projects, []*extensionmodel.ExtensionDescription{ext}, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("Plan: %v", err)
 	}
@@ -181,7 +181,7 @@ func TestStepIsActive(t *testing.T) {
 	scope := func(project string) activationScope {
 		return activationScope{projRoot: filepath.Join(root, project), cache: cache}
 	}
-	gate := &extension.StepActivation{Contains: map[string]string{"go.mod": "go.putnami.dev/app"}}
+	gate := &extensionmodel.StepActivation{Contains: map[string]string{"go.mod": "go.putnami.dev/app"}}
 
 	if !stepIsActive(gate, scope("app")) {
 		t.Error("app should activate: go.mod requires the framework")
@@ -199,7 +199,7 @@ func TestStepIsActive(t *testing.T) {
 	}
 
 	// Files gate: active only when a matching file exists.
-	filesGate := &extension.StepActivation{Files: []string{"*.go"}}
+	filesGate := &extensionmodel.StepActivation{Files: []string{"*.go"}}
 	if !stepIsActive(filesGate, scope("withgo")) {
 		t.Error("withgo should activate: has a .go file")
 	}
@@ -221,8 +221,8 @@ func TestStepIsActive_ClosureGateFollowsTheDependencyClosure(t *testing.T) {
 	writeProjectFile(t, root, "solo", "go.mod", "module example.com/solo\n")
 
 	cache := newPlanCache(nil)
-	gate := &extension.StepActivation{ClosureFiles: []string{"infra/requirements.json"}}
-	ownGate := &extension.StepActivation{Files: []string{"infra/requirements.json"}}
+	gate := &extensionmodel.StepActivation{ClosureFiles: []string{"infra/requirements.json"}}
+	ownGate := &extensionmodel.StepActivation{Files: []string{"infra/requirements.json"}}
 
 	// app declares nothing itself; its dependency lib declares the manifest.
 	transitive := activationScope{
@@ -269,16 +269,16 @@ func TestStepActivationPredicate_ResolvesTheClosureFromTheGraphAndMemoizesIt(t *
 	writeProjectFile(t, root, "lib", "infra/requirements.json", `{"protocolVersion":2}`)
 	writeProjectFile(t, root, "app", "go.mod", "module example.com/app\n")
 
-	lib := &workspace.Project{ID: "/lib", Name: "lib", Path: "lib"}
-	app := &workspace.Project{ID: "/app", Name: "app", Path: "app", Dependencies: []string{"lib"}}
-	ws := workspace.NewWorkspace(root, nil, []*workspace.Project{lib, app})
-	ws.Graph = workspace.BuildGraph(ws.Projects)
+	lib := &workspacemodel.Project{ID: "/lib", Name: "lib", Path: "lib"}
+	app := &workspacemodel.Project{ID: "/app", Name: "app", Path: "app", Dependencies: []string{"lib"}}
+	ws := workspacemodel.NewWorkspace(root, nil, []*workspacemodel.Project{lib, app})
+	ws.Graph = workspacemodel.BuildGraph(ws.Projects)
 
 	cache := newPlanCache(nil)
 	active := pipelineExpansionOptions(ws, app, nil, false, cache).StepActive
-	gated := extension.PipelineStep{
+	gated := extensionmodel.PipelineStep{
 		ID:         "test-env",
-		Activation: &extension.StepActivation{ClosureFiles: []string{"infra/requirements.json"}},
+		Activation: &extensionmodel.StepActivation{ClosureFiles: []string{"infra/requirements.json"}},
 	}
 	if !active(gated) {
 		t.Fatal("the gate did not follow the dependency graph to lib's manifest")

@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strings"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/cmderr"
@@ -137,7 +138,7 @@ type projectEntry struct {
 
 // projectsListData is the data of the projects list result: one entry per
 // project, in the listing order.
-func projectsListData(projects []*workspace.Project) any {
+func projectsListData(projects []*workspacemodel.Project) any {
 	entries := make([]projectEntry, 0, len(projects))
 	for _, p := range projects {
 		entries = append(entries, projectEntry{
@@ -152,8 +153,8 @@ func projectsListData(projects []*workspace.Project) any {
 	return shared.RecordsData(entries)
 }
 
-func sortedProjects(projects []*workspace.Project) []*workspace.Project {
-	sorted := append([]*workspace.Project(nil), projects...)
+func sortedProjects(projects []*workspacemodel.Project) []*workspacemodel.Project {
+	sorted := append([]*workspacemodel.Project(nil), projects...)
 	sort.Slice(sorted, func(i, j int) bool {
 		return sorted[i].Path < sorted[j].Path
 	})
@@ -173,7 +174,7 @@ type projectDetail struct {
 	Publish      []string `json:"publish,omitempty"`
 }
 
-func projectDetailFor(ws *workspace.Workspace, proj *workspace.Project) projectDetail {
+func projectDetailFor(ws *workspacemodel.Workspace, proj *workspacemodel.Project) projectDetail {
 	return projectDetail{
 		ID:           proj.ID,
 		Name:         proj.Name,

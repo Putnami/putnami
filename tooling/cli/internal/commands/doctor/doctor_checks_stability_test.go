@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	doctor "go.putnami.dev/protocol/doctor"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // stabilityWorkspaceVersion is the version the seeded fixture's committed
@@ -111,7 +111,7 @@ const declaringProjectConfig = `{"name":"example/app","options":{"generate":{"sc
 func TestDoctorFlagsWorkspaceDerivedCommittedContent(t *testing.T) {
 	root := seedStabilityWorkspace(t, declaringProjectConfig)
 
-	report, err := doctorRun(root, []*workspace.Project{proj("app")}, doctor.ProfileProduction, doctorTestClock, nil)
+	report, err := doctorRun(root, []*workspacemodel.Project{proj("app")}, doctor.ProfileProduction, doctorTestClock, nil)
 	if err != nil {
 		t.Fatalf("stability findings must not block a profile: %v", err)
 	}
@@ -170,7 +170,7 @@ func TestDoctorFlagsClosureInHistoricalPackageVersions(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	report, err := doctorRun(root, []*workspace.Project{proj("app")}, doctor.ProfileProduction, doctorTestClock, nil)
+	report, err := doctorRun(root, []*workspacemodel.Project{proj("app")}, doctor.ProfileProduction, doctorTestClock, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -199,7 +199,7 @@ func TestDoctorStabilityWaiverPath(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(root, doctor.WaiverFilename), []byte(waiver), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		report, err := doctorRun(root, []*workspace.Project{proj("app")}, doctor.ProfileProduction, doctorTestClock, nil)
+		report, err := doctorRun(root, []*workspacemodel.Project{proj("app")}, doctor.ProfileProduction, doctorTestClock, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -248,7 +248,7 @@ func TestDoctorSchemaCommitRegime(t *testing.T) {
 	for name, test := range tests {
 		t.Run(name, func(t *testing.T) {
 			root := seedStabilityWorkspace(t, test.config)
-			report, err := doctorRun(root, []*workspace.Project{proj("app")}, doctor.ProfileProduction, doctorTestClock, nil)
+			report, err := doctorRun(root, []*workspacemodel.Project{proj("app")}, doctor.ProfileProduction, doctorTestClock, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -312,7 +312,7 @@ func TestDoctorStabilityIsQuietOnAStableProject(t *testing.T) {
   ]
 }`)
 
-	report, err := doctorRun(root, []*workspace.Project{proj("app")}, doctor.ProfileProduction, doctorTestClock, nil)
+	report, err := doctorRun(root, []*workspacemodel.Project{proj("app")}, doctor.ProfileProduction, doctorTestClock, nil)
 	if err != nil || len(report.Findings) != 0 {
 		t.Fatalf("stable project produced %#v (err %v)", report.Findings, err)
 	}

@@ -5,30 +5,30 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // cycleTestExtension is a stack shaped like @putnami/pants: test runs a graph
 // step after the graph step of every upstream project, then the test step.
 // delegated says whether its workspace adapter declares buildGraphEdges.
-func cycleTestExtension(name string, delegated bool) *extension.ExtensionDescription {
-	return &extension.ExtensionDescription{
+func cycleTestExtension(name string, delegated bool) *extensionmodel.ExtensionDescription {
+	return &extensionmodel.ExtensionDescription{
 		Name:      name,
-		Workspace: &extension.WorkspaceAdapter{Markers: []string{"BUILD"}, DependencySources: true, BuildGraphEdges: delegated},
-		Jobs: map[string]*extension.JobDefinition{
+		Workspace: &extensionmodel.WorkspaceAdapter{Markers: []string{"BUILD"}, DependencySources: true, BuildGraphEdges: delegated},
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"test": {
 				ExtensionName: name,
 				Name:          "test",
-				PipelineSteps: []extension.PipelineStep{
+				PipelineSteps: []extensionmodel.PipelineStep{
 					{ID: "graph", Task: "graph-run", DependsOn: []string{"^graph"}},
 					{ID: "test", Task: "test-run", DependsOn: []string{"graph"}},
 				},
 			},
 		},
-		Tasks: map[string]extension.TaskDefinition{
+		Tasks: map[string]extensionmodel.TaskDefinition{
 			"graph-run": {Kind: "command", Command: "true"},
 			"test-run":  {Kind: "command", Command: "true"},
 		},
@@ -38,15 +38,15 @@ func cycleTestExtension(name string, delegated bool) *extension.ExtensionDescrip
 // cycleWorkspace is buildbuddy's shape: /proto and /proto/api/v1 depend on
 // each other, /proto depends on /third outside the cycle, and /server depends
 // on /proto/api/v1.
-func cycleWorkspace(cycleExtensions ...string) *workspace.Workspace {
+func cycleWorkspace(cycleExtensions ...string) *workspacemodel.Workspace {
 	delegated := []string{"@fixture/delegated"}
-	projects := []*workspace.Project{
+	projects := []*workspacemodel.Project{
 		{ID: "/third", Name: "third", Path: "third", Extensions: delegated},
 		{ID: "/proto", Name: "proto", Path: "proto", Extensions: cycleExtensions, Dependencies: []string{"/proto/api/v1", "/third"}},
 		{ID: "/proto/api/v1", Name: "v1", Path: "proto/api/v1", Extensions: delegated, Dependencies: []string{"/proto"}},
 		{ID: "/server", Name: "server", Path: "server", Extensions: delegated, Dependencies: []string{"/proto/api/v1"}},
 	}
-	ws := workspace.NewWorkspace("", nil, projects)
+	ws := workspacemodel.NewWorkspace("", nil, projects)
 	ws.Name = "cycle-ws"
 	return ws
 }
@@ -76,7 +76,7 @@ func TestPlan_ADelegatedCycleRunsAsOneComponent(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", "dependency-plan", "the-scheduler-orders-the-components")
 	ws := cycleWorkspace("@fixture/delegated")
 	planned, err := Plan(ws, []string{"test"}, ws.Projects,
-		[]*extension.ExtensionDescription{cycleTestExtension("@fixture/delegated", true)}, nil, nil, nil, nil)
+		[]*extensionmodel.ExtensionDescription{cycleTestExtension("@fixture/delegated", true)}, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("Plan: %v", err)
 	}
@@ -123,8 +123,8 @@ func TestPlan_AMemberOfADelegatedCycleWaitsForTheComponentsUpstream(t *testing.T
 	t.Parallel()
 	spectest.Proves(t, "cli/job-planning-execution", "dependency-plan", "the-scheduler-orders-the-components")
 	ws := cycleWorkspace("@fixture/delegated")
-	planned, err := Plan(ws, []string{"test"}, []*workspace.Project{ws.ProjectByID("/proto/api/v1")},
-		[]*extension.ExtensionDescription{cycleTestExtension("@fixture/delegated", true)}, nil, nil, nil, nil)
+	planned, err := Plan(ws, []string{"test"}, []*workspacemodel.Project{ws.ProjectByID("/proto/api/v1")},
+		[]*extensionmodel.ExtensionDescription{cycleTestExtension("@fixture/delegated", true)}, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("Plan: %v", err)
 	}
@@ -140,7 +140,7 @@ func TestPlan_ACycleWithATaskPutnamiOrdersFails(t *testing.T) {
 	t.Parallel()
 	spectest.Proves(t, "cli/job-planning-execution", "dependency-plan", "a-task-putnami-orders-in-a-member-fails-the-plan")
 	ws := cycleWorkspace("@fixture/delegated", "@fixture/ordered")
-	_, err := Plan(ws, []string{"test"}, ws.Projects, []*extension.ExtensionDescription{
+	_, err := Plan(ws, []string{"test"}, ws.Projects, []*extensionmodel.ExtensionDescription{
 		cycleTestExtension("@fixture/delegated", true),
 		cycleTestExtension("@fixture/ordered", false),
 	}, nil, nil, nil, nil)

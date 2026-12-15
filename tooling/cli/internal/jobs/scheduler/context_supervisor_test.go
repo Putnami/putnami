@@ -5,12 +5,13 @@ import (
 	"slices"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	diag "go.putnami.dev/protocol/diagnostic"
 	"go.putnami.dev/protocol/features/spectest"
 	protocoljob "go.putnami.dev/protocol/job"
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // A supervisor's launch carries the sets it was handed, and every
@@ -19,26 +20,26 @@ import (
 func TestBuildJobContext_SupervisorLaunchAndBoundProviders(t *testing.T) {
 	t.Parallel()
 	spectest.Proves(t, "job/execution-context", "a-supervisor-launch-names-what-it-supervises", "the-cli-writes-the-supervisor-sets")
-	provider := &workspace.Project{ID: "/apps/api", Name: "api", Path: "apps/api", Config: &wsproto.ProjectConfig{Name: "api"},
+	provider := &workspacemodel.Project{ID: "/apps/api", Name: "api", Path: "apps/api", Config: &wsproto.ProjectConfig{Name: "api"},
 		ContractServiceID: "api"}
 	// A client generated from its own contract binds to nothing: the graph
 	// never binds a client to itself.
-	self := &workspace.Project{ID: "/apps/self", Name: "self", Path: "apps/self", ContractServiceID: "self",
+	self := &workspacemodel.Project{ID: "/apps/self", Name: "self", Path: "apps/self", ContractServiceID: "self",
 		Config:          &wsproto.ProjectConfig{Name: "self", GeneratedFrom: &wsproto.GeneratedFrom{Service: "self", Language: "ts"}},
-		GeneratedClient: &workspace.GeneratedClientBinding{ServiceID: "self", Language: "ts", ProviderID: "/apps/self"}}
-	bound := &workspace.Project{ID: "/clients/api", Name: "api-client", Path: "clients/api",
+		GeneratedClient: &workspacemodel.GeneratedClientBinding{ServiceID: "self", Language: "ts", ProviderID: "/apps/self"}}
+	bound := &workspacemodel.Project{ID: "/clients/api", Name: "api-client", Path: "clients/api",
 		Config:          &wsproto.ProjectConfig{Name: "api-client", GeneratedFrom: &wsproto.GeneratedFrom{Service: "api", Language: "ts"}},
-		GeneratedClient: &workspace.GeneratedClientBinding{ServiceID: "api", Language: "ts", ProviderID: "/apps/api"}}
-	unbound := &workspace.Project{ID: "/clients/billing", Name: "billing-client", Path: "clients/billing",
+		GeneratedClient: &workspacemodel.GeneratedClientBinding{ServiceID: "api", Language: "ts", ProviderID: "/apps/api"}}
+	unbound := &workspacemodel.Project{ID: "/clients/billing", Name: "billing-client", Path: "clients/billing",
 		Config:          &wsproto.ProjectConfig{Name: "billing-client", GeneratedFrom: &wsproto.GeneratedFrom{Service: "billing", Language: "ts"}},
-		GeneratedClient: &workspace.GeneratedClientBinding{ServiceID: "billing", Language: "ts", ContractSHA256: workspace.UnresolvedContractDigest}}
-	ws := workspace.NewWorkspace("/workspace", &wsproto.Config{}, []*workspace.Project{provider, self, bound, unbound})
+		GeneratedClient: &workspacemodel.GeneratedClientBinding{ServiceID: "billing", Language: "ts", ContractSHA256: workspacemodel.UnresolvedContractDigest}}
+	ws := workspacemodel.NewWorkspace("/workspace", &wsproto.Config{}, []*workspacemodel.Project{provider, self, bound, unbound})
 	ws.Name = "ws"
 	sets := &protocoljob.Supervisor{Verb: "serve", Serveable: []string{"/apps/api"}, Selected: []string{"/apps/api"}, Excluded: []string{}}
-	job := &ScheduledJob{
-		Project:    &workspace.Project{ID: "ws", Name: "ws", Path: "."},
-		Extension:  &extension.ExtensionDescription{Name: "@putnami/dev", Path: "/workspace/dev"},
-		JobDef:     &extension.JobDefinition{Name: "serve-up", ExtensionName: "@putnami/dev"},
+	job := &jobmodel.ScheduledJob{
+		Project:    &workspacemodel.Project{ID: "ws", Name: "ws", Path: "."},
+		Extension:  &extensionmodel.ExtensionDescription{Name: "@putnami/dev", Path: "/workspace/dev"},
+		JobDef:     &extensionmodel.JobDefinition{Name: "serve-up", ExtensionName: "@putnami/dev"},
 		Supervisor: sets,
 	}
 	data, err := json.Marshal(BuildJobContext(ws, job, nil, nil, nil))

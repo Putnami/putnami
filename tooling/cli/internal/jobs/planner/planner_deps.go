@@ -7,10 +7,10 @@ import (
 	"sort"
 	"strings"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
-	"go.putnami.dev/tooling/cli/internal/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // emitUpstreamJobs iteratively creates pipeline step jobs for upstream
@@ -19,10 +19,10 @@ import (
 // necessary pipeline steps (e.g., build~generate) planned.
 func emitUpstreamJobs(
 	allJobs *[]*jobmodel.ScheduledJob,
-	ws *workspace.Workspace,
-	jobMap map[string][]*extension.JobDefinition,
+	ws *workspacemodel.Workspace,
+	jobMap map[string][]*extensionmodel.JobDefinition,
 	disabledJobs, disabledExts map[string]bool,
-	extensions []*extension.ExtensionDescription,
+	extensions []*extensionmodel.ExtensionDescription,
 	commandParams map[string]any,
 	cache *planCache,
 ) error {
@@ -89,13 +89,13 @@ func emitUpstreamJobs(
 			if len(jobDefs) == 0 {
 				continue
 			}
-			if err := extension.ValidateCommandFlags(n.cmdName, jobDefs); err != nil {
+			if err := extensionmodel.ValidateCommandFlags(n.cmdName, jobDefs); err != nil {
 				return err
 			}
 			namespace := len(jobDefs) > 1
 
 			for _, jobDef := range jobDefs {
-				ext := extension.FindExtensionByName(extensions, jobDef.ExtensionName)
+				ext := extensionmodel.FindExtensionByName(extensions, jobDef.ExtensionName)
 				if ext == nil {
 					continue
 				}
@@ -158,12 +158,12 @@ func emitUpstreamJobs(
 // skipped, and nil is returned when stepID is not part of jobDef's pipeline.
 // Extracted from emitUpstreamJobs to keep that function's nesting shallow.
 func collectPipelineStepClosure(
-	jobDef *extension.JobDefinition,
+	jobDef *extensionmodel.JobDefinition,
 	cmdName, depName, stepID string,
-	ext *extension.ExtensionDescription,
+	ext *extensionmodel.ExtensionDescription,
 	namespace bool,
 	existing map[string]bool,
-) []extension.PipelineStep {
+) []extensionmodel.PipelineStep {
 	stepIndex := make(map[string]int, len(jobDef.PipelineSteps))
 	for i, step := range jobDef.PipelineSteps {
 		stepIndex[step.ID] = i
@@ -172,7 +172,7 @@ func collectPipelineStepClosure(
 		return nil
 	}
 
-	var stepsToExpand []extension.PipelineStep
+	var stepsToExpand []extensionmodel.PipelineStep
 	visited := make(map[string]bool)
 	queue := []string{stepID}
 	for len(queue) > 0 {
@@ -188,9 +188,9 @@ func collectPipelineStepClosure(
 			continue
 		}
 		step := jobDef.PipelineSteps[idx]
-		stepName := extension.StepJobName(cmdName, id)
+		stepName := extensionmodel.StepJobName(cmdName, id)
 		if namespace {
-			stepName = extension.NamespacedStepJobName(cmdName, ext.Name, id)
+			stepName = extensionmodel.NamespacedStepJobName(cmdName, ext.Name, id)
 		}
 		if existing[depName+":"+stepName] {
 			continue
@@ -199,7 +199,7 @@ func collectPipelineStepClosure(
 
 		// Enqueue intra-pipeline dependencies.
 		for _, dep := range step.DependsOn {
-			if !extension.IsExternalRef(dep) && !visited[dep] {
+			if !extensionmodel.IsExternalRef(dep) && !visited[dep] {
 				queue = append(queue, dep)
 			}
 		}
@@ -219,16 +219,16 @@ func collectPipelineStepClosure(
 // ("!build") are handled separately by emitSessionCommandDeps.
 func emitCommandDeps(
 	allJobs *[]*jobmodel.ScheduledJob,
-	ws *workspace.Workspace,
-	jobMap map[string][]*extension.JobDefinition,
+	ws *workspacemodel.Workspace,
+	jobMap map[string][]*extensionmodel.JobDefinition,
 	disabledJobs, disabledExts map[string]bool,
-	extensions []*extension.ExtensionDescription,
+	extensions []*extensionmodel.ExtensionDescription,
 	commandParams map[string]any,
 	cache *planCache,
 ) error {
 	// Collect (project, depCommand) pairs from existing jobs
 	type projCmd struct {
-		proj    *workspace.Project
+		proj    *workspacemodel.Project
 		cmdName string
 	}
 	needed := make(map[string][]projCmd) // depCommand → projects needing it
@@ -239,7 +239,7 @@ func emitCommandDeps(
 	}
 
 	queued := make(map[string]bool)
-	queue := func(proj *workspace.Project, depCmd string) {
+	queue := func(proj *workspacemodel.Project, depCmd string) {
 		if proj == nil || queued[depCmd+"\x00"+proj.ID] {
 			return
 		}
@@ -251,7 +251,7 @@ func emitCommandDeps(
 			continue
 		}
 		for _, rawDep := range job.JobDef.CommandDependsOn {
-			dep := extension.ParseCommandDependency(rawDep)
+			dep := extensionmodel.ParseCommandDependency(rawDep)
 			depCmd := dep.Command
 			if dep.Session || depCmd == "" {
 				continue
@@ -287,13 +287,13 @@ func emitCommandDeps(
 			if len(jobDefs) == 0 {
 				continue
 			}
-			if err := extension.ValidateCommandFlags(depCmd, jobDefs); err != nil {
+			if err := extensionmodel.ValidateCommandFlags(depCmd, jobDefs); err != nil {
 				return err
 			}
 			namespace := len(jobDefs) > 1
 
 			for _, jobDef := range jobDefs {
-				ext := extension.FindExtensionByName(extensions, jobDef.ExtensionName)
+				ext := extensionmodel.FindExtensionByName(extensions, jobDef.ExtensionName)
 				if ext == nil {
 					continue
 				}
@@ -323,18 +323,18 @@ func emitCommandDeps(
 // whole session gate instead of only their own project.
 func emitSessionCommandDeps(
 	allJobs *[]*jobmodel.ScheduledJob,
-	ws *workspace.Workspace,
-	projects []*workspace.Project,
-	jobMap map[string][]*extension.JobDefinition,
+	ws *workspacemodel.Workspace,
+	projects []*workspacemodel.Project,
+	jobMap map[string][]*extensionmodel.JobDefinition,
 	disabledJobs, disabledExts map[string]bool,
-	extensions []*extension.ExtensionDescription,
+	extensions []*extensionmodel.ExtensionDescription,
 	commandParams map[string]any,
 	cache *planCache,
 ) error {
 	needed := make(map[string]bool)
 	for _, job := range *allJobs {
 		for _, rawDep := range job.JobDef.CommandDependsOn {
-			dep := extension.ParseCommandDependency(rawDep)
+			dep := extensionmodel.ParseCommandDependency(rawDep)
 			if dep.Session && dep.Command != "" {
 				needed[dep.Command] = true
 			}
@@ -357,11 +357,11 @@ func emitSessionCommandDeps(
 
 	for _, depCmd := range depCmds {
 		workspaceJobs := matchWorkspaceOnceJobs(depCmd, jobMap, disabledJobs, disabledExts)
-		if err := extension.ValidateCommandFlags(depCmd, workspaceJobs); err != nil {
+		if err := extensionmodel.ValidateCommandFlags(depCmd, workspaceJobs); err != nil {
 			return err
 		}
 		for _, jobDef := range workspaceJobs {
-			ext := extension.FindExtensionByName(extensions, jobDef.ExtensionName)
+			ext := extensionmodel.FindExtensionByName(extensions, jobDef.ExtensionName)
 			if ext == nil {
 				continue
 			}
@@ -384,13 +384,13 @@ func emitSessionCommandDeps(
 			if len(jobDefs) == 0 {
 				continue
 			}
-			if err := extension.ValidateCommandFlags(depCmd, jobDefs); err != nil {
+			if err := extensionmodel.ValidateCommandFlags(depCmd, jobDefs); err != nil {
 				return err
 			}
 
 			namespace := len(jobDefs) > 1
 			for _, jobDef := range jobDefs {
-				ext := extension.FindExtensionByName(extensions, jobDef.ExtensionName)
+				ext := extensionmodel.FindExtensionByName(extensions, jobDef.ExtensionName)
 				if ext == nil {
 					continue
 				}
@@ -417,9 +417,9 @@ func emitSessionCommandDeps(
 // Params are invocation-local overrides for the prerequisite command only.
 type sessionPrerequisiteRelation struct {
 	owner           *jobmodel.ScheduledJob
-	definition      extension.SessionPrerequisiteDefinition
-	projects        []*workspace.Project
-	paramsByProject map[string]extension.ParamMap
+	definition      extensionmodel.SessionPrerequisiteDefinition
+	projects        []*workspacemodel.Project
+	paramsByProject map[string]extensionmodel.ParamMap
 }
 
 type sessionPrerequisiteResolution struct {
@@ -427,16 +427,16 @@ type sessionPrerequisiteResolution struct {
 	relation                 sessionPrerequisiteRelation
 	selectionIDs             []string
 	projectIf                map[string]bool
-	canonicalParamsByProject map[string]extension.ParamMap
+	canonicalParamsByProject map[string]extensionmodel.ParamMap
 }
 
 // resolveSessionPrerequisiteForOwner evaluates every observable part of one
 // command-level relation for one functional root. activeSessionPrerequisites
 // compares these values across all roots before it de-duplicates the relation.
 func resolveSessionPrerequisiteForOwner(
-	ws *workspace.Workspace,
-	fallbackProjects []*workspace.Project,
-	commandParams extension.ParamMap,
+	ws *workspacemodel.Workspace,
+	fallbackProjects []*workspacemodel.Project,
+	commandParams extensionmodel.ParamMap,
 	owner *jobmodel.ScheduledJob,
 	index int,
 ) (sessionPrerequisiteResolution, error) {
@@ -456,21 +456,21 @@ func resolveSessionPrerequisiteForOwner(
 			return sessionPrerequisiteResolution{}, fmt.Errorf("%s session prerequisite %q has cyclic or empty gate %q", owner.Key(), definition.Command, gate)
 		}
 	}
-	if !extension.ValidateExpressionSyntax(definition.If) {
+	if !extensionmodel.ValidateExpressionSyntax(definition.If) {
 		return sessionPrerequisiteResolution{}, fmt.Errorf("%s session prerequisite %q has invalid if expression %q", owner.Key(), definition.Command, definition.If)
 	}
-	if !extension.ValidateExpressionSyntax(definition.ProjectIf) {
+	if !extensionmodel.ValidateExpressionSyntax(definition.ProjectIf) {
 		return sessionPrerequisiteResolution{}, fmt.Errorf("%s session prerequisite %q has invalid projectIf expression %q", owner.Key(), definition.Command, definition.ProjectIf)
 	}
 	resolved := sessionPrerequisiteResolution{
-		active: extension.EvaluateExpression(definition.If, &extension.WhenContext{Params: ownerParams}),
+		active: extensionmodel.EvaluateExpression(definition.If, &extensionmodel.WhenContext{Params: ownerParams}),
 		relation: sessionPrerequisiteRelation{
 			owner:           owner,
 			definition:      definition,
-			paramsByProject: make(map[string]extension.ParamMap),
+			paramsByProject: make(map[string]extensionmodel.ParamMap),
 		},
 		projectIf:                make(map[string]bool),
-		canonicalParamsByProject: make(map[string]extension.ParamMap),
+		canonicalParamsByProject: make(map[string]extensionmodel.ParamMap),
 	}
 	if !resolved.active {
 		return resolved, nil
@@ -482,7 +482,7 @@ func resolveSessionPrerequisiteForOwner(
 	if len(owner.SelectedProjects) > 0 {
 		selected = owner.SelectedProjects
 	} else if owner.JobDef.Activation != workspaceOnceActivation && owner.Project != nil {
-		selected = []*workspace.Project{owner.Project}
+		selected = []*workspacemodel.Project{owner.Project}
 	}
 	if definition.ProjectsFromParam != "" {
 		raw, present := ownerParams[definition.ProjectsFromParam]
@@ -492,7 +492,7 @@ func resolveSessionPrerequisiteForOwner(
 				return sessionPrerequisiteResolution{}, fmt.Errorf("%s session prerequisite projects parameter %q must be a string", owner.Key(), definition.ProjectsFromParam)
 			}
 			if strings.TrimSpace(selector) != "" {
-				selected = workspace.ResolveTarget(ws, selector, ws.Root, ws.ScopeIndex)
+				selected = workspacemodel.ResolveTarget(ws, selector, ws.Root, ws.ScopeIndex)
 				if len(selected) == 0 {
 					return sessionPrerequisiteResolution{}, fmt.Errorf("%s session prerequisite selector %q matched no projects", owner.Key(), selector)
 				}
@@ -517,12 +517,12 @@ func resolveSessionPrerequisiteForOwner(
 		}
 		projectParams := mergeCommandParams(ws, project, owner.Extension, ownerCommand, ownerDef, commandParams)
 		cachekey.ApplyBoundParams(projectParams, owner.JobDef.BoundParams)
-		eligible := extension.EvaluateExpression(definition.ProjectIf, &extension.WhenContext{Params: projectParams})
+		eligible := extensionmodel.EvaluateExpression(definition.ProjectIf, &extensionmodel.WhenContext{Params: projectParams})
 		resolved.projectIf[project.ID] = eligible
 		if !eligible {
 			continue
 		}
-		overrides := make(extension.ParamMap)
+		overrides := make(extensionmodel.ParamMap)
 		for _, name := range paramNames {
 			binding := definition.Params[name]
 			hasValue := binding.Value != nil
@@ -538,7 +538,7 @@ func resolveSessionPrerequisiteForOwner(
 			var value any = projectParams
 			present := path != ""
 			for _, segment := range strings.Split(path, ".") {
-				object, ok := value.(extension.ParamMap)
+				object, ok := value.(extensionmodel.ParamMap)
 				if !ok {
 					present = false
 					break
@@ -569,9 +569,9 @@ func resolveSessionPrerequisiteForOwner(
 // deterministic because all of its inputs are immutable plan facts.
 func activeSessionPrerequisites(
 	jobs []*jobmodel.ScheduledJob,
-	ws *workspace.Workspace,
-	fallbackProjects []*workspace.Project,
-	commandParams extension.ParamMap,
+	ws *workspacemodel.Workspace,
+	fallbackProjects []*workspacemodel.Project,
+	commandParams extensionmodel.ParamMap,
 ) ([]sessionPrerequisiteRelation, error) {
 	seen := make(map[string]bool)
 	var relations []sessionPrerequisiteRelation
@@ -653,13 +653,13 @@ func activeSessionPrerequisites(
 // gate across the prerequisite's resolved project selection.
 func emitSessionPrerequisites(
 	allJobs *[]*jobmodel.ScheduledJob,
-	ws *workspace.Workspace,
-	projects []*workspace.Project,
+	ws *workspacemodel.Workspace,
+	projects []*workspacemodel.Project,
 	explicitCommands map[string]bool,
-	jobMap map[string][]*extension.JobDefinition,
+	jobMap map[string][]*extensionmodel.JobDefinition,
 	disabledJobs, disabledExts map[string]bool,
-	extensions []*extension.ExtensionDescription,
-	commandParams extension.ParamMap,
+	extensions []*extensionmodel.ExtensionDescription,
+	commandParams extensionmodel.ParamMap,
 	cache *planCache,
 ) (bool, error) {
 	relations, err := activeSessionPrerequisites(*allJobs, ws, projects, commandParams)
@@ -702,20 +702,20 @@ func emitSessionPrerequisites(
 // context, but only for jobs introduced by this prerequisite relation.
 func emitCommandForSelection(
 	allJobs *[]*jobmodel.ScheduledJob,
-	ws *workspace.Workspace,
+	ws *workspacemodel.Workspace,
 	command string,
-	projects []*workspace.Project,
-	jobMap map[string][]*extension.JobDefinition,
+	projects []*workspacemodel.Project,
+	jobMap map[string][]*extensionmodel.JobDefinition,
 	disabledJobs, disabledExts map[string]bool,
-	extensions []*extension.ExtensionDescription,
-	commandParams extension.ParamMap,
-	bindings map[string]extension.SessionPrerequisiteParamBinding,
-	paramsByProject map[string]extension.ParamMap,
+	extensions []*extensionmodel.ExtensionDescription,
+	commandParams extensionmodel.ParamMap,
+	bindings map[string]extensionmodel.SessionPrerequisiteParamBinding,
+	paramsByProject map[string]extensionmodel.ParamMap,
 	cache *planCache,
 ) (bool, error) {
 	changed := false
 	workspaceJobs := matchWorkspaceOnceJobs(command, jobMap, disabledJobs, disabledExts)
-	var workspaceOverrides extension.ParamMap
+	var workspaceOverrides extensionmodel.ParamMap
 	if len(workspaceJobs) > 0 && len(bindings) > 0 && len(projects) > 0 {
 		if len(projects) > 1 {
 			names := make([]string, 0, len(bindings))
@@ -736,7 +736,7 @@ func emitCommandForSelection(
 			}
 		}
 	}
-	if err := extension.ValidateCommandFlags(command, workspaceJobs); err != nil {
+	if err := extensionmodel.ValidateCommandFlags(command, workspaceJobs); err != nil {
 		return false, err
 	}
 	var workspaceCandidates []*jobmodel.ScheduledJob
@@ -745,7 +745,7 @@ func emitCommandForSelection(
 		cachekey.ApplyProjectedParamLayer(workspaceParams, workspaceOverrides)
 	}
 	for _, jobDef := range workspaceJobs {
-		ext := extension.FindExtensionByName(extensions, jobDef.ExtensionName)
+		ext := extensionmodel.FindExtensionByName(extensions, jobDef.ExtensionName)
 		if ext == nil {
 			continue
 		}
@@ -769,7 +769,7 @@ func emitCommandForSelection(
 		if len(jobDefs) == 0 {
 			continue
 		}
-		if err := extension.ValidateCommandFlags(command, jobDefs); err != nil {
+		if err := extensionmodel.ValidateCommandFlags(command, jobDefs); err != nil {
 			return false, err
 		}
 		overrides := paramsByProject[project.ID]
@@ -779,7 +779,7 @@ func emitCommandForSelection(
 		}
 		var candidates []*jobmodel.ScheduledJob
 		for _, jobDef := range jobDefs {
-			ext := extension.FindExtensionByName(extensions, jobDef.ExtensionName)
+			ext := extensionmodel.FindExtensionByName(extensions, jobDef.ExtensionName)
 			if ext == nil {
 				continue
 			}
@@ -807,8 +807,8 @@ func mergeSessionPrerequisiteCandidates(
 	allJobs *[]*jobmodel.ScheduledJob,
 	command, projectID string,
 	candidates []*jobmodel.ScheduledJob,
-	overrides extension.ParamMap,
-	selectedProjects []*workspace.Project,
+	overrides extensionmodel.ParamMap,
+	selectedProjects []*workspacemodel.Project,
 ) (bool, error) {
 	paramNames := make([]string, 0, len(overrides))
 	for name := range overrides {
@@ -820,7 +820,7 @@ func mergeSessionPrerequisiteCandidates(
 			continue
 		}
 		definition := cloneJobDefinition(candidate.JobDef)
-		definition.BoundParams = make(extension.ParamMap, len(candidate.JobDef.BoundParams)+len(overrides))
+		definition.BoundParams = make(extensionmodel.ParamMap, len(candidate.JobDef.BoundParams)+len(overrides))
 		for name, value := range candidate.JobDef.BoundParams {
 			definition.BoundParams[name] = value
 		}
@@ -874,7 +874,7 @@ func mergeExistingSessionPrerequisiteCandidates(
 	existing, candidates map[string]*jobmodel.ScheduledJob,
 	command, projectID string,
 	paramNames []string,
-	selectedProjects []*workspace.Project,
+	selectedProjects []*workspacemodel.Project,
 ) (bool, error) {
 	detail := ""
 	if len(paramNames) > 0 {
@@ -912,7 +912,7 @@ func mergeExistingSessionPrerequisiteCandidates(
 	}
 	changed := len(missing) > 0
 	for _, job := range existing {
-		byID := make(map[string]*workspace.Project)
+		byID := make(map[string]*workspacemodel.Project)
 		for _, project := range append(job.SelectedProjects, selectedProjects...) {
 			if project != nil {
 				byID[project.ID] = project
@@ -923,7 +923,7 @@ func mergeExistingSessionPrerequisiteCandidates(
 			ids = append(ids, id)
 		}
 		sort.Strings(ids)
-		next := make([]*workspace.Project, 0, len(ids))
+		next := make([]*workspacemodel.Project, 0, len(ids))
 		for _, id := range ids {
 			next = append(next, byID[id])
 		}
@@ -987,9 +987,9 @@ func ownerGateLeafFrontier(
 // leaves, and authorization fails closed.
 func resolveSessionPrerequisites(
 	jobs []*jobmodel.ScheduledJob,
-	ws *workspace.Workspace,
-	projects []*workspace.Project,
-	commandParams extension.ParamMap,
+	ws *workspacemodel.Workspace,
+	projects []*workspacemodel.Project,
+	commandParams extensionmodel.ParamMap,
 ) error {
 	relations, err := activeSessionPrerequisites(jobs, ws, projects, commandParams)
 	if err != nil {
@@ -1145,7 +1145,7 @@ func isCommandRoot(job *jobmodel.ScheduledJob) bool {
 		return false
 	}
 	for _, dependency := range job.JobDef.DependsOn {
-		if !extension.IsExternalRef(dependency) {
+		if !extensionmodel.IsExternalRef(dependency) {
 			return false
 		}
 	}
@@ -1160,7 +1160,7 @@ func isCommandRoot(job *jobmodel.ScheduledJob) bool {
 // reference that matches nothing exactly is legal and contributes no edge:
 // `^generate` simply has no upstream provider in a project
 // whose dependencies do not run that step.
-func resolveExternalDeps(jobs []*jobmodel.ScheduledJob, ws *workspace.Workspace) {
+func resolveExternalDeps(jobs []*jobmodel.ScheduledJob, ws *workspacemodel.Workspace) {
 	// Build the lookup index once: by key, by project, and by identity name
 	// (the last drives the "*" wildcard branch below without rescanning jobs).
 	idx := buildPlannedIndex(jobs)
@@ -1184,7 +1184,7 @@ func resolveExternalDeps(jobs []*jobmodel.ScheduledJob, ws *workspace.Workspace)
 
 		resolved := append([]string(nil), job.DependsOn...)
 		for _, dep := range job.JobDef.DependsOn {
-			if !extension.IsExternalRef(dep) {
+			if !extensionmodel.IsExternalRef(dep) {
 				// Intra-pipeline: qualify with project ID
 				resolved = append(resolved, job.Project.ID+":"+dep)
 				continue
@@ -1257,7 +1257,7 @@ func resolveExternalDeps(jobs []*jobmodel.ScheduledJob, ws *workspace.Workspace)
 // The writer's ancestors, the jobs that already run before it, are read once
 // per writer. An edge that makes a job outside them wait for the writer leaves
 // them unchanged, so one read decides every edge to that writer.
-func orderDependentReaders(jobs []*jobmodel.ScheduledJob, ws *workspace.Workspace) {
+func orderDependentReaders(jobs []*jobmodel.ScheduledJob, ws *workspacemodel.Workspace) {
 	graph := ws.Graph
 	if graph == nil {
 		return
@@ -1288,7 +1288,7 @@ func orderDependentReaders(jobs []*jobmodel.ScheduledJob, ws *workspace.Workspac
 			return false
 		}
 		for _, output := range declaration.Outputs {
-			if output.ReadByDependents && output.EffectiveRoot() == extension.OutputRootProject {
+			if output.ReadByDependents && output.EffectiveRoot() == extensionmodel.OutputRootProject {
 				return true
 			}
 		}
@@ -1394,7 +1394,7 @@ func computeCommandLeaves(jobs []*jobmodel.ScheduledJob) map[string][]string {
 		dependedOn := make(map[string]bool)
 		for _, j := range groupJobs {
 			for _, dep := range j.JobDef.DependsOn {
-				if !extension.IsExternalRef(dep) {
+				if !extensionmodel.IsExternalRef(dep) {
 					dependedOn[dep] = true
 				}
 			}
@@ -1420,7 +1420,7 @@ func computeCommandLeaves(jobs []*jobmodel.ScheduledJob) map[string][]string {
 // memo keeps each project's closure for the plan, whose graph does not move
 // while it is planned: a `^command` asks for it once per job and per round of
 // the emitters. The closure is shared: callers only read it.
-func dependencyClosureOf(ws *workspace.Workspace, memo map[string][]string, projectID string) []string {
+func dependencyClosureOf(ws *workspacemodel.Workspace, memo map[string][]string, projectID string) []string {
 	if ws == nil || ws.Graph == nil {
 		return nil
 	}
@@ -1448,7 +1448,7 @@ func dependencyClosureOf(ws *workspace.Workspace, memo map[string][]string, proj
 // does not depend on, by an order-only edge (SerializeAfter), so it runs where
 // a dependency on the whole command runs it. That edge keeps a leaf's files
 // only when the dependent's key reads a file the leaf writes.
-func resolveCommandDeps(jobs []*jobmodel.ScheduledJob, leaves map[string][]string, ws *workspace.Workspace) {
+func resolveCommandDeps(jobs []*jobmodel.ScheduledJob, leaves map[string][]string, ws *workspacemodel.Workspace) {
 	closures := map[string][]string{}
 	var stepJobs func(projectID, command, step string) []string
 	for _, job := range jobs {
@@ -1459,7 +1459,7 @@ func resolveCommandDeps(jobs []*jobmodel.ScheduledJob, leaves map[string][]strin
 		// Only apply to root steps (no intra-pipeline deps)
 		hasIntraDeps := false
 		for _, dep := range job.JobDef.DependsOn {
-			if !extension.IsExternalRef(dep) {
+			if !extensionmodel.IsExternalRef(dep) {
 				hasIntraDeps = true
 				break
 			}
@@ -1470,7 +1470,7 @@ func resolveCommandDeps(jobs []*jobmodel.ScheduledJob, leaves map[string][]strin
 
 		var orderedLeaves []string
 		for _, rawDep := range job.JobDef.CommandDependsOn {
-			dep := extension.ParseCommandDependency(rawDep)
+			dep := extensionmodel.ParseCommandDependency(rawDep)
 			if dep.Session || dep.Command == "" {
 				continue
 			}
@@ -1512,7 +1512,7 @@ func resolveCommandDeps(jobs []*jobmodel.ScheduledJob, leaves map[string][]strin
 // computeCommandLeaves leaves it out: no dependent waits for a cleanup.
 func commandStepJobs(jobs []*jobmodel.ScheduledJob) func(projectID, command, step string) []string {
 	entry := func(projectID, command, step string) string {
-		return projectID + ":" + extension.StepJobName(command, step)
+		return projectID + ":" + extensionmodel.StepJobName(command, step)
 	}
 	index := make(map[string][]string)
 	for _, job := range jobs {
@@ -1550,7 +1550,7 @@ func resolveSessionCommandDeps(jobs []*jobmodel.ScheduledJob, leaves map[string]
 
 		hasIntraDeps := false
 		for _, dep := range job.JobDef.DependsOn {
-			if !extension.IsExternalRef(dep) {
+			if !extensionmodel.IsExternalRef(dep) {
 				hasIntraDeps = true
 				break
 			}
@@ -1560,7 +1560,7 @@ func resolveSessionCommandDeps(jobs []*jobmodel.ScheduledJob, leaves map[string]
 		}
 
 		for _, rawDep := range job.JobDef.CommandDependsOn {
-			dep := extension.ParseCommandDependency(rawDep)
+			dep := extensionmodel.ParseCommandDependency(rawDep)
 			if !dep.Session || dep.Command == "" {
 				continue
 			}
@@ -1641,7 +1641,7 @@ func (idx *plannedIndex) matchingKeys(projectID, cmdName, stepID string) []strin
 // still reach such a project from an extension the project does not name,
 // through activation files; the plan holds it, so the plan is where it is
 // refused.
-func validateCyclicComponents(jobs []*jobmodel.ScheduledJob, ws *workspace.Workspace) error {
+func validateCyclicComponents(jobs []*jobmodel.ScheduledJob, ws *workspacemodel.Workspace) error {
 	if ws == nil || ws.Graph == nil {
 		return nil
 	}

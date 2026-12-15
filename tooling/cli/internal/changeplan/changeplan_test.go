@@ -6,20 +6,20 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	ciproto "go.putnami.dev/protocol/ci"
 	protocolcli "go.putnami.dev/protocol/cli"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // TestBuildImpactIsCanonical holds the projection to one encoding per plan:
 // planner data that differs only in order and repetition emits the same bytes.
 func TestBuildImpactIsCanonical(t *testing.T) {
 	spectest.Proves(t, "cli/impact-plan", "one-projection", "the-projection-is-canonical")
-	app := &workspace.Project{ID: "/app", Name: "app", Path: "apps/app"}
-	lib := &workspace.Project{ID: "/lib", Name: "lib", Path: "libs/lib"}
+	app := &workspacemodel.Project{ID: "/app", Name: "app", Path: "apps/app"}
+	lib := &workspacemodel.Project{ID: "/lib", Name: "lib", Path: "libs/lib"}
 	first, err := BuildImpact(changePlanInput(app, lib, []string{"apps/app/main.go", "libs/lib/lib.go"}, ciproto.ChangePlanCache{
 		Status:  "available",
 		Entries: []ciproto.ChangePlanCacheEntry{{TaskKey: "/lib:build", Key: "key-lib"}, {TaskKey: "/app:lint", Key: "key-app"}},
@@ -51,7 +51,7 @@ func TestBuildImpactIsCanonical(t *testing.T) {
 }
 
 func TestBuildImpactDoesNotSerializeInvocationDetails(t *testing.T) {
-	app := &workspace.Project{ID: "/app", Name: "app", Path: "apps/app"}
+	app := &workspacemodel.Project{ID: "/app", Name: "app", Path: "apps/app"}
 	job := testJob(app, "lint~secret", 0)
 	job.JobDef.Command = "private-command"
 	job.JobDef.Args = []string{"--token", "super-secret-token"}
@@ -63,8 +63,8 @@ func TestBuildImpactDoesNotSerializeInvocationDetails(t *testing.T) {
 		BaseSHA:          strings.Repeat("a", 40),
 		HeadSHA:          strings.Repeat("b", 40),
 		ChangedFiles:     []string{"apps/app/main.go"},
-		DirectProjects:   []*workspace.Project{app},
-		ImpactedProjects: []*workspace.Project{app},
+		DirectProjects:   []*workspacemodel.Project{app},
+		ImpactedProjects: []*workspacemodel.Project{app},
 		Planned:          []*jobs.ScheduledJob{job},
 		Cache:            ciproto.ChangePlanCache{Status: "disabled"},
 	})
@@ -83,7 +83,7 @@ func TestBuildImpactDoesNotSerializeInvocationDetails(t *testing.T) {
 }
 
 func TestBuildImpactRejectsTaskWithoutHardDeadline(t *testing.T) {
-	app := &workspace.Project{ID: "/app", Name: "app", Path: "apps/app"}
+	app := &workspacemodel.Project{ID: "/app", Name: "app", Path: "apps/app"}
 	in := changePlanInput(app, app, []string{"apps/app/main.go"}, ciproto.ChangePlanCache{Status: "disabled"})
 	in.Planned = []*jobs.ScheduledJob{testJob(app, "lint~unbounded", -1)}
 	if _, err := BuildImpact(in); err == nil || !strings.Contains(err.Error(), "no hard deadline") {
@@ -96,8 +96,8 @@ func TestBuildImpactRejectsTaskWithoutHardDeadline(t *testing.T) {
 // from the impacted closure.
 func TestBuildImpactKeepsThePlannedCommandOrder(t *testing.T) {
 	spectest.Proves(t, "cli/impact-plan", "one-projection", "the-projection-is-canonical")
-	app := &workspace.Project{ID: "/app", Name: "app", Path: "apps/app"}
-	lib := &workspace.Project{ID: "/lib", Name: "lib", Path: "libs/lib"}
+	app := &workspacemodel.Project{ID: "/app", Name: "app", Path: "apps/app"}
+	lib := &workspacemodel.Project{ID: "/lib", Name: "lib", Path: "libs/lib"}
 	in := changePlanInput(app, lib, []string{"libs/lib/lib.go", "apps/app/main.go"}, ciproto.ChangePlanCache{Status: "disabled"})
 	impact, err := BuildImpact(in)
 	if err != nil {
@@ -119,7 +119,7 @@ func TestBuildImpactKeepsThePlannedCommandOrder(t *testing.T) {
 // is refused rather than emitted.
 func TestBuildImpactRefusesWhatTheProtocolRefuses(t *testing.T) {
 	spectest.Proves(t, "ci/ci-contract", "producers-reproduce-the-corpus", "the-cli-never-emits-a-plan-the-protocol-refuses")
-	app := &workspace.Project{ID: "/app", Name: "app", Path: "apps/app"}
+	app := &workspacemodel.Project{ID: "/app", Name: "app", Path: "apps/app"}
 	for _, commands := range [][]string{nil, {"lint", "lint"}, {"lint,test"}} {
 		in := changePlanInput(app, app, []string{"apps/app/main.go"}, ciproto.ChangePlanCache{Status: "disabled"})
 		in.Commands = commands
@@ -143,8 +143,8 @@ func TestBuildImpactRefusesWhatTheProtocolRefuses(t *testing.T) {
 // while ProjectTasks keeps the change plan's messages byte for byte.
 func TestProjectionRefusalsNameTheDocument(t *testing.T) {
 	t.Parallel()
-	app := &workspace.Project{ID: "/app", Name: "app", Path: "apps/app"}
-	conflicting := &workspace.Project{ID: "/app", Name: "other", Path: "apps/app"}
+	app := &workspacemodel.Project{ID: "/app", Name: "app", Path: "apps/app"}
+	conflicting := &workspacemodel.Project{ID: "/app", Name: "other", Path: "apps/app"}
 	slower := testJob(app, "lint", 30_000)
 	for _, tc := range []struct {
 		name    string
@@ -152,10 +152,10 @@ func TestProjectionRefusalsNameTheDocument(t *testing.T) {
 		message string
 	}{
 		{"incomplete project identity", func(in *Input) {
-			in.DirectProjects = []*workspace.Project{{ID: "/app"}}
+			in.DirectProjects = []*workspacemodel.Project{{ID: "/app"}}
 		}, "%s project identity is incomplete"},
 		{"conflicting project identities", func(in *Input) {
-			in.ImpactedProjects = []*workspace.Project{app, conflicting}
+			in.ImpactedProjects = []*workspacemodel.Project{app, conflicting}
 		}, `%s has conflicting project identities for "/app"`},
 		{"incomplete planned task", func(in *Input) {
 			in.Planned = []*jobs.ScheduledJob{{Project: app}}
@@ -186,30 +186,30 @@ func TestProjectionRefusalsNameTheDocument(t *testing.T) {
 	}
 }
 
-func changePlanInput(app, lib *workspace.Project, changed []string, cache ciproto.ChangePlanCache) Input {
+func changePlanInput(app, lib *workspacemodel.Project, changed []string, cache ciproto.ChangePlanCache) Input {
 	return Input{
 		Generator:        ciproto.ChangePlanGenerator{Name: "putnami", Version: "test"},
 		Commands:         []string{"lint", "build"},
 		BaseSHA:          strings.Repeat("a", 40),
 		HeadSHA:          strings.Repeat("b", 40),
 		ChangedFiles:     changed,
-		DirectProjects:   []*workspace.Project{app},
-		ImpactedProjects: []*workspace.Project{lib, app},
+		DirectProjects:   []*workspacemodel.Project{app},
+		ImpactedProjects: []*workspacemodel.Project{lib, app},
 		Planned:          []*jobs.ScheduledJob{testJob(lib, "build", 12_000), testJob(app, "lint", 0)},
 		Cache:            cache,
 	}
 }
 
-func testJob(project *workspace.Project, name string, timeout int) *jobs.ScheduledJob {
+func testJob(project *workspacemodel.Project, name string, timeout int) *jobs.ScheduledJob {
 	return &jobs.ScheduledJob{
 		Project:   project,
-		Extension: &extension.ExtensionDescription{Name: "@putnami/test", Version: "1.0.0"},
-		JobDef: &extension.JobDefinition{
+		Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/test", Version: "1.0.0"},
+		JobDef: &extensionmodel.JobDefinition{
 			Name:           name,
 			CommandName:    strings.Split(name, "~")[0],
 			TimeoutMs:      timeout,
 			ContractDigest: "tc1:test-contract",
-			Reads:          []extension.ResourceRef{{ID: extension.ResourceIDSources, Scope: extension.ResourceScopeProject}},
+			Reads:          []extensionmodel.ResourceRef{{ID: extensionmodel.ResourceIDSources, Scope: extensionmodel.ResourceScopeProject}},
 		},
 	}
 }

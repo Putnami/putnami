@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	protocolcli "go.putnami.dev/protocol/cli"
 	"go.putnami.dev/tooling/cli/internal/layout"
 	"go.putnami.dev/tooling/cli/internal/lockfile"
@@ -162,7 +163,7 @@ func TestNewUserScopeInstaller_UsesTheEnvironmentRegistry(t *testing.T) {
 }
 
 func TestGroupDefaultSubcommand(t *testing.T) {
-	withDefault := func(name, def string) *ExtensionDescription {
+	withDefault := func(name, def string) *extensionmodel.ExtensionDescription {
 		ext := sampleExtensionWithGroup()
 		ext.Name = name
 		group := ext.CommandGroups["cloud"]
@@ -172,16 +173,16 @@ func TestGroupDefaultSubcommand(t *testing.T) {
 	}
 	for _, tc := range []struct {
 		name string
-		exts []*ExtensionDescription
+		exts []*extensionmodel.ExtensionDescription
 		want string
 	}{
-		{"no default", []*ExtensionDescription{sampleExtensionWithGroup()}, ""},
-		{"declared default", []*ExtensionDescription{withDefault("@putnami/cloud", "status")}, "status"},
-		{"unresolvable default falls back to help", []*ExtensionDescription{withDefault("@putnami/cloud", "missing")}, ""},
-		{"first owner declaring a default wins", []*ExtensionDescription{
+		{"no default", []*extensionmodel.ExtensionDescription{sampleExtensionWithGroup()}, ""},
+		{"declared default", []*extensionmodel.ExtensionDescription{withDefault("@putnami/cloud", "status")}, "status"},
+		{"unresolvable default falls back to help", []*extensionmodel.ExtensionDescription{withDefault("@putnami/cloud", "missing")}, ""},
+		{"first owner declaring a default wins", []*extensionmodel.ExtensionDescription{
 			sampleExtensionWithGroup(), withDefault("@acme/a", "login"), withDefault("@acme/b", "status"),
 		}, "login"},
-		{"unknown group", []*ExtensionDescription{withDefault("@putnami/cloud", "status")}, ""},
+		{"unknown group", []*extensionmodel.ExtensionDescription{withDefault("@putnami/cloud", "status")}, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			group := "cloud"

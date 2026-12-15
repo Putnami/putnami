@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/protocol/features/spectest"
 )
 
@@ -16,7 +17,7 @@ import (
 // carries the nested `draft`.
 const groupInvocationFixture = "testdata/group-default-positionals"
 
-func loadGroupInvocationFixture(t *testing.T) []*ExtensionDescription {
+func loadGroupInvocationFixture(t *testing.T) []*extensionmodel.ExtensionDescription {
 	t.Helper()
 	dir, err := filepath.Abs(groupInvocationFixture)
 	if err != nil {
@@ -26,7 +27,7 @@ func loadGroupInvocationFixture(t *testing.T) []*ExtensionDescription {
 	if ext == nil {
 		t.Fatal("the group invocation fixture does not load")
 	}
-	return []*ExtensionDescription{ext}
+	return []*extensionmodel.ExtensionDescription{ext}
 }
 
 // A declared word wins; any other word runs a default that takes positionals,
@@ -72,7 +73,7 @@ func TestResolveGroupInvocation(t *testing.T) {
 func TestLoadExtension_PositionalDefaultBelowItsContractIsSkipped(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", "command-catalog",
 		"a-manifest-with-a-positional-default-requires-contract-15")
-	data, err := os.ReadFile(filepath.Join(groupInvocationFixture, ManifestFilename))
+	data, err := os.ReadFile(filepath.Join(groupInvocationFixture, extensionmodel.ManifestFilename))
 	if err != nil {
 		t.Fatal(err)
 	}

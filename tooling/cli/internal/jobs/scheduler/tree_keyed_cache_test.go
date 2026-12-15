@@ -13,6 +13,9 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
@@ -23,7 +26,6 @@ import (
 	"go.putnami.dev/tooling/cli/internal/jobs/planner"
 	"go.putnami.dev/tooling/cli/internal/repotest"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // treeKeyedSiteConfig is the site's project config: it declares two generate
@@ -172,10 +174,10 @@ func TestTreeKeyedHistoriesAreTheSameOnAForeignMachine(t *testing.T) {
 // before any key. One preparation serves both lanes, so each extension gets one
 // fixed digest here, and the comparison does not read the extension's sources,
 // which a concurrent build may rewrite.
-func treeKeyedExtensions(t *testing.T) []*extension.ExtensionDescription {
+func treeKeyedExtensions(t *testing.T) []*extensionmodel.ExtensionDescription {
 	t.Helper()
 	repoRoot := findJobsRepoRoot(t)
-	var exts []*extension.ExtensionDescription
+	var exts []*extensionmodel.ExtensionDescription
 	for _, entry := range []struct{ name, dir string }{
 		{"@putnami/go", "go/extension"},
 		{"@putnami/typescript", "typescript/extension"},
@@ -194,7 +196,7 @@ func treeKeyedExtensions(t *testing.T) []*extension.ExtensionDescription {
 // treeKeyedLane is a run over one checkout: its workspace and the versions Git
 // gives each line at the checkout's head.
 type treeKeyedLane struct {
-	ws       *workspace.Workspace
+	ws       *workspacemodel.Workspace
 	versions cachekey.RunVersions
 }
 
@@ -204,8 +206,8 @@ type treeKeyedLane struct {
 // where a feature manifest or a spec exists.
 func openTreeKeyedLane(t *testing.T, root string) *treeKeyedLane {
 	t.Helper()
-	project := func(name, projectType, language string, dependencies ...string) *workspace.Project {
-		return &workspace.Project{
+	project := func(name, projectType, language string, dependencies ...string) *workspacemodel.Project {
+		return &workspacemodel.Project{
 			ID: "/" + name, Name: name, Path: name, Type: projectType,
 			Extensions:   []string{language, "@putnami/sdd"},
 			Dependencies: dependencies,
@@ -232,11 +234,11 @@ func openTreeKeyedLane(t *testing.T, root string) *treeKeyedLane {
 // cacheable job in one pass. A fresh CacheManager stands for a new process.
 func (l *treeKeyedLane) keys(
 	t *testing.T,
-	exts []*extension.ExtensionDescription,
+	exts []*extensionmodel.ExtensionDescription,
 	commands []string,
-	params extension.ParamMap,
+	params extensionmodel.ParamMap,
 	buildTime string,
-) ([]*ScheduledJob, map[string]string) {
+) ([]*jobmodel.ScheduledJob, map[string]string) {
 	t.Helper()
 	planned, err := planner.Plan(l.ws, commands, l.ws.Projects, exts, params, nil, nil, nil)
 	if err != nil {
@@ -266,14 +268,14 @@ func sortedKeyNames(keys map[string]string) []string {
 
 // keysOnReleaseBaseline reports whether a job's key holds the releaseBaseline
 // runtime input.
-func keysOnReleaseBaseline(job *ScheduledJob) bool {
+func keysOnReleaseBaseline(job *jobmodel.ScheduledJob) bool {
 	policy := job.JobDef.TaskCachePolicy
 	return policy != nil && policy.Key != nil && slices.Contains(policy.Key.Runtime, extproto.RuntimeInputReleaseBaseline)
 }
 
 // treeKeyedBaseline reads the release baseline of a job's project in a lane,
 // the value its releaseBaseline input resolves to.
-func treeKeyedBaseline(t *testing.T, lane *treeKeyedLane, job *ScheduledJob) string {
+func treeKeyedBaseline(t *testing.T, lane *treeKeyedLane, job *jobmodel.ScheduledJob) string {
 	t.Helper()
 	dir := filepath.Join(lane.ws.Root, job.Project.Path)
 	baseline, err := putnamigit.ReadReleaseBaseline(dir, cachekey.LineTagPattern(lane.ws, job.Project.Line))
@@ -368,7 +370,7 @@ func TestTwoLanesOnOneTreeShareTheirCacheKeys(t *testing.T) {
 		if !keyed {
 			continue
 		}
-		command, _ := jobCommandAndStep(job.JobDef.Name)
+		command, _ := jobmodel.JobCommandAndStep(job.JobDef.Name)
 		keyedCommands[command]++
 		keyedProjects[job.Project.ID]++
 		if keysOnReleaseBaseline(job) {
@@ -394,7 +396,7 @@ func TestTwoLanesOnOneTreeShareTheirCacheKeys(t *testing.T) {
 	}
 
 	t.Run("a version-aware task keys on the commit", func(t *testing.T) {
-		packageParams := extension.ParamMap{"npm": true}
+		packageParams := extensionmodel.ParamMap{"npm": true}
 		packaged, atHead := pullRequest.keys(t, exts, []string{"package"}, packageParams, treeKeyedPullRequestBuildTime)
 		_, atSquash := trunk.keys(t, exts, []string{"package"}, packageParams, treeKeyedMainBuildTime)
 		versionAware := 0
@@ -523,7 +525,7 @@ func TestStampFieldsThatReachACacheKey(t *testing.T) {
 		Base: "0.3.1", Full: "0.3.1-20261003152506-4da6833", Suffix: "20261003152506-4da6833",
 		SHA: "4da6833c0ffee0123456789abcdef0123456789a", Branch: "feature/tree-keys",
 	})
-	generateVersionFilesAt(ws, []*ScheduledJob{job}, versions, treeKeyedPullRequestBuildTime, false)
+	generateVersionFilesAt(ws, []*jobmodel.ScheduledJob{job}, versions, treeKeyedPullRequestBuildTime, false)
 	base := stampKeyInput(t, ws, "proj")
 
 	original := readFileAt(t, stampPath)

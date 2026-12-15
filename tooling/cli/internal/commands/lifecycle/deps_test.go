@@ -6,22 +6,22 @@ import (
 	"strings"
 	"testing"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/protocol/features/spectest"
 	"go.putnami.dev/tooling/cli/internal/commands/shared"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
-func fakeWorkspace(projects ...*workspace.Project) *workspace.Workspace {
-	return &workspace.Workspace{Projects: projects}
+func fakeWorkspace(projects ...*workspacemodel.Project) *workspacemodel.Workspace {
+	return &workspacemodel.Workspace{Projects: projects}
 }
 
 // editableWorkspace holds api and worker, whose extension declares deps-edit,
 // and web, whose extension does not.
-func editableWorkspace() (*workspace.Workspace, map[string]string) {
+func editableWorkspace() (*workspacemodel.Workspace, map[string]string) {
 	ws := fakeWorkspace(
-		&workspace.Project{ID: "/api", Name: "api", Path: "api", Extensions: []string{"@acme/go"}},
-		&workspace.Project{ID: "/web", Name: "web", Path: "web", Extensions: []string{"@acme/web"}},
-		&workspace.Project{ID: "/worker", Name: "worker", Path: "worker", Extensions: []string{"@acme/go"}},
+		&workspacemodel.Project{ID: "/api", Name: "api", Path: "api", Extensions: []string{"@acme/go"}},
+		&workspacemodel.Project{ID: "/web", Name: "web", Path: "web", Extensions: []string{"@acme/web"}},
+		&workspacemodel.Project{ID: "/worker", Name: "worker", Path: "worker", Extensions: []string{"@acme/go"}},
 	)
 	return ws, map[string]string{"/api": "@acme/go", "/worker": "@acme/go"}
 }

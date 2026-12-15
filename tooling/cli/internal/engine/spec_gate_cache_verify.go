@@ -10,10 +10,12 @@ import (
 	"path/filepath"
 	"strings"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	features "go.putnami.dev/protocol/features"
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/inputresolve"
-	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
 	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
@@ -42,7 +44,7 @@ func VerifyCachedVerificationReport(root string, report features.VerificationRep
 		return nil, fmt.Errorf("capture native report version: %w", err)
 	}
 	req := &Request{WorkspaceRoot: ws.Root, Config: ws.Config,
-		Commands:        scheduler.CommandsOfKind(discovered.Extensions, extension.CommandKindVerification),
+		Commands:        jobmodel.CommandsOfKind(discovered.Extensions, extensionmodel.CommandKindVerification),
 		VersionSnapshot: snapshot}
 	req.inputResolver = inputresolve.New(context.Background(), ws, discovered.Extensions, nil)
 	cache := newRunCacheManager(req, ws)
@@ -55,7 +57,7 @@ func (source *cachedObservationRecovery) verifyCachedReport(report features.Veri
 	if project == nil {
 		return nil, fmt.Errorf("restored report names unknown native project %q", report.Project)
 	}
-	recovered := source.RecoverReports([]*workspace.Project{project})
+	recovered := source.RecoverReports([]*workspacemodel.Project{project})
 	for _, native := range recovered.Reports {
 		if native.Project != report.Project || native.Task != report.Task || native.Field != report.Path {
 			continue

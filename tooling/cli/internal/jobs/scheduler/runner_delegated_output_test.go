@@ -6,8 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/workspace"
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 )
 
 // A delegated step writes the tool's output on the extension's stderr, then
@@ -30,11 +31,11 @@ func TestRunJob_DelegatedStepFailureCarriesTheToolOutputTail(t *testing.T) {
 		`echo '{"v":2,"type":"result","level":"info","message":"Job FAILED","data":{"status":"FAILED"}}'`+"\n"+
 		"exit 1\n")
 
-	ws := &workspace.Workspace{Root: wsRoot, Name: "test-ws"}
-	job := &ScheduledJob{
-		Project:   &workspace.Project{ID: "/pkg", Name: "pkg", Path: "."},
-		Extension: &extension.ExtensionDescription{Name: "@putnami/pants", Path: wsRoot},
-		JobDef: &extension.JobDefinition{
+	ws := &workspacemodel.Workspace{Root: wsRoot, Name: "test-ws"}
+	job := &jobmodel.ScheduledJob{
+		Project:   &workspacemodel.Project{ID: "/pkg", Name: "pkg", Path: "."},
+		Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/pants", Path: wsRoot},
+		JobDef: &extensionmodel.JobDefinition{
 			ExtensionName: "@putnami/pants",
 			Name:          "test~test",
 			Kind:          "command",

@@ -22,11 +22,12 @@ import (
 	"strings"
 	"time"
 
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
 	extensionproto "go.putnami.dev/protocol/extension"
 	runtimeproto "go.putnami.dev/protocol/runtime"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // maxDurationDeadlineMs is the largest positive millisecond count that can be
@@ -150,10 +151,10 @@ type batchWireSummary struct {
 // member's result leaves here as an ordinary *JobResult carrying its canonical
 // TaskResult, and the lifecycle publishes it exactly as it publishes a
 // singleton's.
-func (s *Scheduler) runBatchAttempt(ctx context.Context, work []taskWork) map[string]*JobResult {
+func (s *Scheduler) runBatchAttempt(ctx context.Context, work []taskWork) map[string]*jobmodel.JobResult {
 	if s.answerOnly != nil {
 		// A settling run executes nothing (answer_only.go).
-		results := make(map[string]*JobResult, len(work))
+		results := make(map[string]*jobmodel.JobResult, len(work))
 		for _, item := range work {
 			results[item.job.Key()] = refusedExecution()
 		}
@@ -172,11 +173,11 @@ func (s *Scheduler) runBatchAttempt(ctx context.Context, work []taskWork) map[st
 	// transcript log events. The split below projects those onto the owning
 	// member once the typed wire arrives; every other batch event is projected
 	// from that wire.
-	var aggregateEvents EventHandler
+	var aggregateEvents jobmodel.EventHandler
 	if recorder, ok := s.renderer.(interface {
-		BatchJobEvent(*ScheduledJob, RawJobEvent)
+		BatchJobEvent(*jobmodel.ScheduledJob, jobmodel.RawJobEvent)
 	}); ok {
-		aggregateEvents = func(event RawJobEvent) { recorder.BatchJobEvent(leader, event) }
+		aggregateEvents = func(event jobmodel.RawJobEvent) { recorder.BatchJobEvent(leader, event) }
 	}
 	aggregate, err := runJob(
 		withBatchProcess(ctx),
@@ -216,7 +217,7 @@ func (s *Scheduler) runBatchAttempt(ctx context.Context, work []taskWork) map[st
 		}
 		for _, event := range result.Events {
 			if batchRenderer, ok := s.renderer.(interface {
-				BatchMemberJobEvent(*ScheduledJob, RawJobEvent)
+				BatchMemberJobEvent(*jobmodel.ScheduledJob, jobmodel.RawJobEvent)
 			}); ok {
 				batchRenderer.BatchMemberJobEvent(work[i].job, event)
 			} else {
@@ -237,7 +238,7 @@ func (s *Scheduler) runBatchAttempt(ctx context.Context, work []taskWork) map[st
 // largest member allowance; an unbounded member leaves the group unbounded.
 // The widened value is stored on the copied node, so singleton members and
 // retries retain their own deadlines.
-func batchLeader(work []taskWork) *ScheduledJob {
+func batchLeader(work []taskWork) *jobmodel.ScheduledJob {
 	leader := *work[0].job
 	// The copied node's stamped identity is work[0]'s PROJECT-scoped one, but
 	// this leader is about to gain SelectedProjects — the shape whose derived
@@ -245,7 +246,7 @@ func batchLeader(work []taskWork) *ScheduledJob {
 	// to the pure derivation and B2a's stamped≡derived invariant holds on the
 	// one synthesized node in the system (wave-4 integration finding F1).
 	leader.Identity = nil
-	leader.SelectedProjects = make([]*workspace.Project, 0, len(work))
+	leader.SelectedProjects = make([]*workspacemodel.Project, 0, len(work))
 	for i := range work {
 		leader.SelectedProjects = append(leader.SelectedProjects, work[i].job.Project)
 	}
@@ -265,7 +266,7 @@ func batchLeader(work []taskWork) *ScheduledJob {
 // "unknown", which no wire entry can claim (the split below rejects an empty or
 // duplicated projectId), so an unattributable member fails the group closed
 // instead of panicking.
-func batchMemberID(job *ScheduledJob) string {
+func batchMemberID(job *jobmodel.ScheduledJob) string {
 	return job.TypedIdentity().Project.ID
 }
 
@@ -275,11 +276,11 @@ func batchMemberID(job *ScheduledJob) string {
 //
 // wsRoot is the workspace root the members' reported paths are displayed
 // against (batchDisplayPath); "" disables that normalization.
-func splitBatchResult(wsRoot string, work []taskWork, aggregate *JobResult) (map[string]*JobResult, bool) {
+func splitBatchResult(wsRoot string, work []taskWork, aggregate *jobmodel.JobResult) (map[string]*jobmodel.JobResult, bool) {
 	if aggregate == nil || aggregate.Status != "success" || aggregate.Data == nil {
 		return nil, false
 	}
-	raw, ok := aggregate.Data[BatchResultsDataKey]
+	raw, ok := aggregate.Data[jobmodel.BatchResultsDataKey]
 	if !ok {
 		return nil, false
 	}
@@ -303,7 +304,7 @@ func splitBatchResult(wsRoot string, work []taskWork, aggregate *JobResult) (map
 		byProject[item.ProjectID] = item
 	}
 
-	results := make(map[string]*JobResult, len(work))
+	results := make(map[string]*jobmodel.JobResult, len(work))
 	logsByProject := batchProjectLogs(aggregate)
 	for i := range work {
 		item, ok := byProject[batchMemberID(work[i].job)]
@@ -341,25 +342,25 @@ func splitBatchResult(wsRoot string, work []taskWork, aggregate *JobResult) (map
 // canonical records instead, not before.
 func jobResultFromBatchWire(
 	wsRoot string,
-	job *ScheduledJob,
+	job *jobmodel.ScheduledJob,
 	wire batchWireResult,
-	aggregate *JobResult,
-	logs []RawJobEvent,
-) *JobResult {
-	status, valid := parseTaskStatus(wire.Status)
+	aggregate *jobmodel.JobResult,
+	logs []jobmodel.RawJobEvent,
+) *jobmodel.JobResult {
+	status, valid := jobmodel.ParseTaskStatus(wire.Status)
 	if !valid {
-		status = TaskStatusFailed
+		status = jobmodel.TaskStatusFailed
 	}
 	task := taskResultFromBatchWire(wsRoot, job, wire, status)
 	events := canonicalTaskEvents(job, task, wire.Data)
 	events = insertBatchProjectLogs(events, logs)
-	result := &JobResult{
+	result := &jobmodel.JobResult{
 		Status: string(status),
 		Data:   wire.Data,
 		// Bound AFTER the transcript is attached: the retained-event budget is
 		// what keeps a noisy member's logs out of memory, and its failure reserve
 		// keeps the verdict-bearing records regardless of transcript volume.
-		Events:             BoundedJobEvents(events),
+		Events:             jobmodel.BoundedJobEvents(events),
 		Duration:           aggregate.Duration,
 		SpawnToFirstEvent:  aggregate.SpawnToFirstEvent,
 		FirstEventObserved: aggregate.FirstEventObserved,
@@ -368,7 +369,7 @@ func jobResultFromBatchWire(
 		TimedOut:           wire.TimedOut,
 	}
 	if !valid {
-		result.Error = &JobError{Message: fmt.Sprintf(
+		result.Error = &jobmodel.JobError{Message: fmt.Sprintf(
 			"batch result for project %s returned invalid status %q",
 			wire.ProjectID,
 			wire.Status,
@@ -382,13 +383,13 @@ func jobResultFromBatchWire(
 // encode/parse/redaction amplification for an unattributed group failure. The
 // routing hints are removed from the projected events so every member stream
 // has the same shape as its corresponding solo stream.
-func batchProjectLogs(aggregate *JobResult) map[string][]RawJobEvent {
+func batchProjectLogs(aggregate *jobmodel.JobResult) map[string][]jobmodel.RawJobEvent {
 	if aggregate == nil {
 		return nil
 	}
-	logs := map[string][]RawJobEvent{}
+	logs := map[string][]jobmodel.RawJobEvent{}
 	for _, event := range aggregate.Events {
-		if event.Type != EventTypeLog || event.Data == nil {
+		if event.Type != jobmodel.EventTypeLog || event.Data == nil {
 			continue
 		}
 		contextData, ok := event.Data["context"].(map[string]any)
@@ -456,18 +457,18 @@ func batchProjectLogs(aggregate *JobResult) map[string][]RawJobEvent {
 
 // insertBatchProjectLogs places the retained transcript before the synthetic
 // phase end, matching the lifecycle order of a solo test invocation.
-func insertBatchProjectLogs(events, logs []RawJobEvent) []RawJobEvent {
+func insertBatchProjectLogs(events, logs []jobmodel.RawJobEvent) []jobmodel.RawJobEvent {
 	if len(logs) == 0 {
 		return events
 	}
 	insertAt := len(events)
 	for i, event := range events {
-		if event.Type == EventTypePhase && event.Data["action"] == "end" {
+		if event.Type == jobmodel.EventTypePhase && event.Data["action"] == "end" {
 			insertAt = i
 			break
 		}
 	}
-	out := make([]RawJobEvent, 0, len(events)+len(logs))
+	out := make([]jobmodel.RawJobEvent, 0, len(events)+len(logs))
 	out = append(out, events[:insertAt]...)
 	out = append(out, logs...)
 	out = append(out, events[insertAt:]...)
@@ -480,15 +481,15 @@ func insertBatchProjectLogs(events, logs []RawJobEvent) []RawJobEvent {
 // task and each of its records. canonicalTaskEvents renders these same records,
 // so the two representations agree by construction rather than by parallel
 // maintenance (pinned by TestBatchWire_CanonicalMatchesSyntheticEvents).
-func taskResultFromBatchWire(wsRoot string, job *ScheduledJob, wire batchWireResult, status TaskStatus) TaskResult {
-	task := TaskResult{
+func taskResultFromBatchWire(wsRoot string, job *jobmodel.ScheduledJob, wire batchWireResult, status jobmodel.TaskStatus) jobmodel.TaskResult {
+	task := jobmodel.TaskResult{
 		Status:      status,
 		Diagnostics: batchWireDiagnostics(wire),
 		Artifacts:   batchWireArtifacts(wire),
 		Metrics:     batchWireMetrics(job, wire),
 	}
 	normalizeBatchRecordPaths(wsRoot, job, &task)
-	applyTaskIdentity(&task, job)
+	jobmodel.ApplyTaskIdentity(&task, job)
 	return task
 }
 
@@ -498,7 +499,7 @@ func taskResultFromBatchWire(wsRoot string, job *ScheduledJob, wire batchWireRes
 // names its file differently depending on whether the task happened to be
 // batched — a solo diagnostic says "a/src.ts" where a batched one says
 // "src.ts" — which is exactly the solo↔batch divergence this slice removes.
-func normalizeBatchRecordPaths(wsRoot string, job *ScheduledJob, task *TaskResult) {
+func normalizeBatchRecordPaths(wsRoot string, job *jobmodel.ScheduledJob, task *jobmodel.TaskResult) {
 	if wsRoot == "" || job == nil || job.Project == nil {
 		return
 	}
@@ -540,13 +541,13 @@ func batchDisplayPath(wsRoot, projRoot, path string) string {
 	return path
 }
 
-func batchWireDiagnostics(wire batchWireResult) []TaskDiagnostic {
+func batchWireDiagnostics(wire batchWireResult) []jobmodel.TaskDiagnostic {
 	if len(wire.Diagnostics) == 0 {
 		return nil
 	}
-	diagnostics := make([]TaskDiagnostic, 0, len(wire.Diagnostics))
+	diagnostics := make([]jobmodel.TaskDiagnostic, 0, len(wire.Diagnostics))
 	for _, diagnostic := range wire.Diagnostics {
-		record := TaskDiagnostic{
+		record := jobmodel.TaskDiagnostic{
 			Severity: diagnostic.Severity,
 			Message:  diagnostic.Description,
 			Code:     diagnostic.Category,
@@ -563,13 +564,13 @@ func batchWireDiagnostics(wire batchWireResult) []TaskDiagnostic {
 	return diagnostics
 }
 
-func batchWireArtifacts(wire batchWireResult) []TaskArtifact {
+func batchWireArtifacts(wire batchWireResult) []jobmodel.TaskArtifact {
 	if len(wire.Artifacts) == 0 {
 		return nil
 	}
-	artifacts := make([]TaskArtifact, 0, len(wire.Artifacts))
+	artifacts := make([]jobmodel.TaskArtifact, 0, len(wire.Artifacts))
 	for _, artifact := range wire.Artifacts {
-		artifacts = append(artifacts, TaskArtifact{
+		artifacts = append(artifacts, jobmodel.TaskArtifact{
 			ID:   artifact.ID,
 			Name: artifact.Name,
 			Kind: artifact.Kind,
@@ -583,11 +584,11 @@ func batchWireArtifacts(wire batchWireResult) []TaskArtifact {
 // emitted, by the task's batch kind: the lint summary counters for
 // diagnostics, the test/coverage counters for verification, none without a
 // kind. The explicit metrics the extension put on the wire follow.
-func batchWireMetrics(job *ScheduledJob, wire batchWireResult) []TaskMetric {
-	var metrics []TaskMetric
+func batchWireMetrics(job *jobmodel.ScheduledJob, wire batchWireResult) []jobmodel.TaskMetric {
+	var metrics []jobmodel.TaskMetric
 	switch batchKind(job) {
 	case extensionproto.CommandKindDiagnostics:
-		for _, metric := range []TaskMetric{
+		for _, metric := range []jobmodel.TaskMetric{
 			{Name: "lint-errors", Value: float64(wire.Summary.Errors), Unit: "count"},
 			{Name: "lint-warnings", Value: float64(wire.Summary.Warnings), Unit: "count"},
 			{Name: "lint-infos", Value: float64(wire.Summary.Infos), Unit: "count"},
@@ -608,7 +609,7 @@ func batchWireMetrics(job *ScheduledJob, wire batchWireResult) []TaskMetric {
 		// this is a conversion. Should either shape grow a field, it stops
 		// compiling and the explicit mapping has to come back — which is the
 		// review the divergence deserves.
-		metrics = append(metrics, TaskMetric(metric))
+		metrics = append(metrics, jobmodel.TaskMetric(metric))
 	}
 	return metrics
 }
@@ -637,14 +638,14 @@ func batchWireMetrics(job *ScheduledJob, wire batchWireResult) []TaskMetric {
 // A synthesized stream claiming a version the same process refuses to READ
 // would contradict the "one stream, v2 only" contract. Nothing about the
 // events' shape changes with the stamp.
-func canonicalTaskEvents(job *ScheduledJob, task TaskResult, data map[string]any) []RawJobEvent {
+func canonicalTaskEvents(job *jobmodel.ScheduledJob, task jobmodel.TaskResult, data map[string]any) []jobmodel.RawJobEvent {
 	status := task.Status
 	phaseName := batchPhaseName(job)
 	kind := batchKind(job)
-	command := jobCommandName(job)
-	events := []RawJobEvent{{
+	command := jobmodel.JobCommandName(job)
+	events := []jobmodel.RawJobEvent{{
 		Version: runtimeproto.MaxKnownProtocolVersion,
-		Type:    EventTypeMeta,
+		Type:    jobmodel.EventTypeMeta,
 		Level:   "info",
 		Message: "Starting " + command,
 		Data: map[string]any{
@@ -653,9 +654,9 @@ func canonicalTaskEvents(job *ScheduledJob, task TaskResult, data map[string]any
 		},
 	}}
 	if kind == extensionproto.CommandKindDiagnostics {
-		events = append(events, RawJobEvent{
+		events = append(events, jobmodel.RawJobEvent{
 			Version: runtimeproto.MaxKnownProtocolVersion,
-			Type:    EventTypeProgress,
+			Type:    jobmodel.EventTypeProgress,
 			Message: "Formatting and linting code",
 			Data: map[string]any{
 				"current": float64(1),
@@ -663,9 +664,9 @@ func canonicalTaskEvents(job *ScheduledJob, task TaskResult, data map[string]any
 			},
 		})
 	} else if kind == extensionproto.CommandKindVerification {
-		events = append(events, RawJobEvent{
+		events = append(events, jobmodel.RawJobEvent{
 			Version: runtimeproto.MaxKnownProtocolVersion,
-			Type:    EventTypeProgress,
+			Type:    jobmodel.EventTypeProgress,
 			Message: "Running tests...",
 			Data: map[string]any{
 				"current": float64(1),
@@ -673,9 +674,9 @@ func canonicalTaskEvents(job *ScheduledJob, task TaskResult, data map[string]any
 			},
 		})
 	}
-	events = append(events, RawJobEvent{
+	events = append(events, jobmodel.RawJobEvent{
 		Version: runtimeproto.MaxKnownProtocolVersion,
-		Type:    EventTypePhase,
+		Type:    jobmodel.EventTypePhase,
 		Data: map[string]any{
 			"name":   phaseName,
 			"action": "start",
@@ -708,9 +709,9 @@ func canonicalTaskEvents(job *ScheduledJob, task TaskResult, data map[string]any
 				"column": float64(diagnostic.Column),
 			}
 		}
-		events = append(events, RawJobEvent{
+		events = append(events, jobmodel.RawJobEvent{
 			Version: runtimeproto.MaxKnownProtocolVersion,
-			Type:    EventTypeDiagnostic,
+			Type:    jobmodel.EventTypeDiagnostic,
 			Message: diagnostic.Message,
 			Data:    data,
 		})
@@ -722,52 +723,52 @@ func canonicalTaskEvents(job *ScheduledJob, task TaskResult, data map[string]any
 		events = append(events, batchMetricEvent(metric.Name, metric.Value, metric.Unit))
 	}
 	phaseStatus := "success"
-	if status == TaskStatusFailed || status == TaskStatusCanceled {
+	if status == jobmodel.TaskStatusFailed || status == jobmodel.TaskStatusCanceled {
 		phaseStatus = "failed"
-	} else if status == TaskStatusSkipped {
+	} else if status == jobmodel.TaskStatusSkipped {
 		phaseStatus = "skipped"
 	}
-	events = append(events, RawJobEvent{
+	events = append(events, jobmodel.RawJobEvent{
 		Version: runtimeproto.MaxKnownProtocolVersion,
-		Type:    EventTypePhase,
+		Type:    jobmodel.EventTypePhase,
 		Data: map[string]any{
 			"name":   phaseName,
 			"action": "end",
 			"status": phaseStatus,
 		},
 	})
-	if kind == extensionproto.CommandKindDiagnostics && status == TaskStatusSuccess {
-		events = append(events, RawJobEvent{
+	if kind == extensionproto.CommandKindDiagnostics && status == jobmodel.TaskStatusSuccess {
+		events = append(events, jobmodel.RawJobEvent{
 			Version: runtimeproto.MaxKnownProtocolVersion,
-			Type:    EventTypeLog,
+			Type:    jobmodel.EventTypeLog,
 			Level:   "info",
 			Message: "Lint completed for " + job.Project.Name,
 		})
 		if summary := lintSummaryText(task.Metrics); summary != "" {
-			events = append(events, RawJobEvent{
+			events = append(events, jobmodel.RawJobEvent{
 				Version: runtimeproto.MaxKnownProtocolVersion,
-				Type:    EventTypeSummary,
+				Type:    jobmodel.EventTypeSummary,
 				Message: summary,
 			})
 		}
 	} else if kind == extensionproto.CommandKindVerification {
-		if summary := testBatchSummary(data, status == TaskStatusFailed); summary != "" {
-			events = append(events, RawJobEvent{
+		if summary := testBatchSummary(data, status == jobmodel.TaskStatusFailed); summary != "" {
+			events = append(events, jobmodel.RawJobEvent{
 				Version: runtimeproto.MaxKnownProtocolVersion,
-				Type:    EventTypeSummary,
+				Type:    jobmodel.EventTypeSummary,
 				Message: summary,
 			})
 		}
 	}
 	resultStatus := "OK"
-	if status == TaskStatusFailed || status == TaskStatusCanceled {
+	if status == jobmodel.TaskStatusFailed || status == jobmodel.TaskStatusCanceled {
 		resultStatus = "FAILED"
-	} else if status == TaskStatusSkipped {
+	} else if status == jobmodel.TaskStatusSkipped {
 		resultStatus = "SKIP"
 	}
-	events = append(events, RawJobEvent{
+	events = append(events, jobmodel.RawJobEvent{
 		Version: runtimeproto.MaxKnownProtocolVersion,
-		Type:    EventTypeResult,
+		Type:    jobmodel.EventTypeResult,
 		Level:   "info",
 		Message: "Job " + resultStatus,
 		Data: map[string]any{
@@ -778,10 +779,10 @@ func canonicalTaskEvents(job *ScheduledJob, task TaskResult, data map[string]any
 	return events
 }
 
-func batchMetricEvent(name string, value float64, unit string) RawJobEvent {
-	return RawJobEvent{
+func batchMetricEvent(name string, value float64, unit string) jobmodel.RawJobEvent {
+	return jobmodel.RawJobEvent{
 		Version: runtimeproto.MaxKnownProtocolVersion,
-		Type:    EventTypeMetric,
+		Type:    jobmodel.EventTypeMetric,
 		Data: map[string]any{
 			"name":  name,
 			"value": value,
@@ -792,9 +793,9 @@ func batchMetricEvent(name string, value float64, unit string) RawJobEvent {
 
 // testBatchMetrics derives the canonical test/coverage metrics from a batched
 // test result's data payload, in the order a solo run emits them.
-func testBatchMetrics(data map[string]any) []TaskMetric {
-	var metrics []TaskMetric
-	summary := eventField(data, "testSummary")
+func testBatchMetrics(data map[string]any) []jobmodel.TaskMetric {
+	var metrics []jobmodel.TaskMetric
+	summary := jobmodel.EventField(data, "testSummary")
 	for _, metric := range []struct {
 		field string
 		name  string
@@ -804,11 +805,11 @@ func testBatchMetrics(data map[string]any) []TaskMetric {
 		{field: "failed", name: "tests-failed"},
 		{field: "skipped", name: "tests-skipped"},
 	} {
-		if value, ok := eventFloat(summary, metric.field); ok {
-			metrics = append(metrics, TaskMetric{Name: metric.name, Value: value, Unit: "count"})
+		if value, ok := jobmodel.EventFloat(summary, metric.field); ok {
+			metrics = append(metrics, jobmodel.TaskMetric{Name: metric.name, Value: value, Unit: "count"})
 		}
 	}
-	coverage := eventField(data, "coverageSummary")
+	coverage := jobmodel.EventField(data, "coverageSummary")
 	for _, metric := range []struct {
 		field string
 		name  string
@@ -818,8 +819,8 @@ func testBatchMetrics(data map[string]any) []TaskMetric {
 		{field: "totalStatements", name: "coverage-statements-total", unit: "count"},
 		{field: "coveredStatements", name: "coverage-statements-covered", unit: "count"},
 	} {
-		if value, ok := eventFloat(coverage, metric.field); ok {
-			metrics = append(metrics, TaskMetric{Name: metric.name, Value: value, Unit: metric.unit})
+		if value, ok := jobmodel.EventFloat(coverage, metric.field); ok {
+			metrics = append(metrics, jobmodel.TaskMetric{Name: metric.name, Value: value, Unit: metric.unit})
 		}
 	}
 	return metrics
@@ -829,11 +830,11 @@ func testBatchSummary(data map[string]any, testFailed bool) string {
 	var parts []string
 	failedCount := float64(0)
 	if summary, ok := data["testSummary"].(map[string]any); ok {
-		passed, _ := batchNumber(summary["passed"])
-		total, _ := batchNumber(summary["total"])
-		failed, _ := batchNumber(summary["failed"])
+		passed, _ := jobmodel.BatchNumber(summary["passed"])
+		total, _ := jobmodel.BatchNumber(summary["total"])
+		failed, _ := jobmodel.BatchNumber(summary["failed"])
 		failedCount = failed
-		skipped, _ := batchNumber(summary["skipped"])
+		skipped, _ := jobmodel.BatchNumber(summary["skipped"])
 		if total > 0 {
 			parts = append(parts, fmt.Sprintf("%.0f/%.0f passed", passed, total))
 		}
@@ -843,7 +844,7 @@ func testBatchSummary(data map[string]any, testFailed bool) string {
 		if skipped > 0 {
 			parts = append(parts, fmt.Sprintf("%.0f skipped", skipped))
 		}
-		if omitted, ok := batchNumber(summary["failureDetailsTruncated"]); ok && omitted > 0 {
+		if omitted, ok := jobmodel.BatchNumber(summary["failureDetailsTruncated"]); ok && omitted > 0 {
 			parts = append(parts, fmt.Sprintf("%.0f failure detail(s) omitted", omitted))
 		}
 	}
@@ -851,7 +852,7 @@ func testBatchSummary(data map[string]any, testFailed bool) string {
 		parts = append(parts, "test run failed")
 	}
 	if coverage, ok := data["coverageSummary"].(map[string]any); ok {
-		if percentage, ok := batchNumber(coverage["percentage"]); ok {
+		if percentage, ok := jobmodel.BatchNumber(coverage["percentage"]); ok {
 			parts = append(parts, fmt.Sprintf("%.1f%% coverage", percentage))
 		}
 	}
@@ -860,7 +861,7 @@ func testBatchSummary(data map[string]any, testFailed bool) string {
 
 // batchKind is the tally a batch member's task declares, one of
 // extensionproto.ValidBatchKinds, or empty.
-func batchKind(job *ScheduledJob) string {
+func batchKind(job *jobmodel.ScheduledJob) string {
 	if job == nil || job.JobDef == nil || job.JobDef.Batchable == nil {
 		return ""
 	}
@@ -871,7 +872,7 @@ func batchKind(job *ScheduledJob) string {
 // (lint-errors / lint-warnings), not from the wire summary those metrics were
 // derived from. Same numbers, one source: a counter the canonical result does
 // not carry can no longer appear in the rendered summary.
-func lintSummaryText(metrics []TaskMetric) string {
+func lintSummaryText(metrics []jobmodel.TaskMetric) string {
 	var parts []string
 	for _, item := range []struct {
 		metric string
@@ -894,7 +895,7 @@ func lintSummaryText(metrics []TaskMetric) string {
 }
 
 // taskMetricValue reads one named metric off a canonical result, or 0.
-func taskMetricValue(metrics []TaskMetric, name string) float64 {
+func taskMetricValue(metrics []jobmodel.TaskMetric, name string) float64 {
 	for _, metric := range metrics {
 		if metric.Name == name {
 			return metric.Value
@@ -905,7 +906,7 @@ func taskMetricValue(metrics []TaskMetric, name string) float64 {
 
 // batchPhaseName names a batch member's reconstructed phase: the phase its
 // task declares, else its step id, else "batch".
-func batchPhaseName(job *ScheduledJob) string {
+func batchPhaseName(job *jobmodel.ScheduledJob) string {
 	if job == nil || job.JobDef == nil {
 		return "batch"
 	}
@@ -923,19 +924,19 @@ func batchPhaseName(job *ScheduledJob) string {
 // diagnostics. A member is never silently reported green from an aggregate the
 // split could not read, and each failed member is then free to re-execute solo
 // under the runner's per-task retry policy.
-func sharedFailureResults(work []taskWork, aggregate *JobResult) map[string]*JobResult {
-	results := make(map[string]*JobResult, len(work))
+func sharedFailureResults(work []taskWork, aggregate *jobmodel.JobResult) map[string]*jobmodel.JobResult {
+	results := make(map[string]*jobmodel.JobResult, len(work))
 	for i := range work {
-		result := &JobResult{Status: "failed"}
+		result := &jobmodel.JobResult{Status: "failed"}
 		if aggregate != nil {
 			*result = *aggregate
-			result.Events = append([]RawJobEvent(nil), aggregate.Events...)
+			result.Events = append([]jobmodel.RawJobEvent(nil), aggregate.Events...)
 			if result.Status == "success" {
 				result.Status = "failed"
 			}
 		}
 		if result.Status != "canceled" && result.Error == nil {
-			result.Error = &JobError{Message: "batch subprocess did not return per-project results"}
+			result.Error = &jobmodel.JobError{Message: "batch subprocess did not return per-project results"}
 		}
 		results[work[i].job.Key()] = result
 	}

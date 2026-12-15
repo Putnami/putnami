@@ -6,9 +6,9 @@ import (
 	"slices"
 	"strings"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/engine"
-	"go.putnami.dev/tooling/cli/internal/extension"
 )
 
 // printJobCommandHelpForWorkspace prints the help of a job command for
@@ -19,7 +19,7 @@ func printJobCommandHelpForWorkspace(
 	command string,
 	wsRoot string,
 	cfg *wsproto.Config,
-	extensions []*extension.ExtensionDescription,
+	extensions []*extensionmodel.ExtensionDescription,
 ) int {
 	if wsRoot == "" {
 		return noWorkspaceFound(os.Stderr)
@@ -40,7 +40,7 @@ func printJobCommandHelpForWorkspace(
 // that none declares, an alias expansion of several commands included, has no
 // help: it returns the usage error a run of it ends with
 // (engine.UndeclaredCommandsError).
-func printDeclaredJobCommandHelp(command string, extensions []*extension.ExtensionDescription, scope *helpScope) error {
+func printDeclaredJobCommandHelp(command string, extensions []*extensionmodel.ExtensionDescription, scope *helpScope) error {
 	requested := strings.Split(command, ",")
 	var undeclared []string
 	for _, name := range requested {
@@ -49,16 +49,16 @@ func printDeclaredJobCommandHelp(command string, extensions []*extension.Extensi
 		}
 	}
 	if len(undeclared) > 0 {
-		return engine.UndeclaredCommandsError(requested, undeclared, slices.Sorted(maps.Keys(extension.BuildJobMap(extensions))))
+		return engine.UndeclaredCommandsError(requested, undeclared, slices.Sorted(maps.Keys(extensionmodel.BuildJobMap(extensions))))
 	}
 	printCommandHelp(command, jobCommandFlags(command, extensions), scope)
 	return nil
 }
 
-func jobCommandFlags(command string, extensions []*extension.ExtensionDescription) map[string]extension.FlagDefinition {
+func jobCommandFlags(command string, extensions []*extensionmodel.ExtensionDescription) map[string]extensionmodel.FlagDefinition {
 	if extensions == nil {
 		return nil
 	}
-	jobMap := extension.BuildJobMap(extensions)
-	return extension.CollectCommandFlags(jobMap[command])
+	jobMap := extensionmodel.BuildJobMap(extensions)
+	return extensionmodel.CollectCommandFlags(jobMap[command])
 }

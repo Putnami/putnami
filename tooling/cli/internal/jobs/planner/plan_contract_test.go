@@ -4,10 +4,10 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // Plan-time enforcement of the v3 task contract.
@@ -16,46 +16,46 @@ import (
 // vacuity control, and TestPlan_ContractChecksAreVacuousForV2 states it
 // explicitly.
 
-func contractWorkspace(t *testing.T, extensionName string) (*workspace.Workspace, *workspace.Project) {
+func contractWorkspace(t *testing.T, extensionName string) (*workspacemodel.Workspace, *workspacemodel.Project) {
 	t.Helper()
-	proj := &workspace.Project{ID: "/app", Name: "app", Path: "packages/app", Extensions: []string{extensionName}}
-	ws := workspace.NewWorkspace("/ws", nil, []*workspace.Project{proj})
+	proj := &workspacemodel.Project{ID: "/app", Name: "app", Path: "packages/app", Extensions: []string{extensionName}}
+	ws := workspacemodel.NewWorkspace("/ws", nil, []*workspacemodel.Project{proj})
 	ws.Name = "contract-ws"
 	return ws, proj
 }
 
 // declaringExtension builds an extension whose commands each run one step, with
 // the step's task carrying the given v3 declaration.
-func declaringExtension(name string, commands map[string]extension.TaskDefinition) *extension.ExtensionDescription {
-	ext := &extension.ExtensionDescription{
+func declaringExtension(name string, commands map[string]extensionmodel.TaskDefinition) *extensionmodel.ExtensionDescription {
+	ext := &extensionmodel.ExtensionDescription{
 		Name:  name,
-		Jobs:  map[string]*extension.JobDefinition{},
-		Tasks: map[string]extension.TaskDefinition{},
+		Jobs:  map[string]*extensionmodel.JobDefinition{},
+		Tasks: map[string]extensionmodel.TaskDefinition{},
 	}
 	for cmdName, task := range commands {
 		taskName := cmdName + "-task"
 		ext.Tasks[taskName] = task
-		ext.Jobs[cmdName] = &extension.JobDefinition{
+		ext.Jobs[cmdName] = &extensionmodel.JobDefinition{
 			ExtensionName: name,
 			Name:          cmdName,
 			Kind:          "command",
-			PipelineSteps: []extension.PipelineStep{{ID: "step", Task: taskName}},
+			PipelineSteps: []extensionmodel.PipelineStep{{ID: "step", Task: taskName}},
 		}
 	}
 	return ext
 }
 
-func declaresOutput(kind, root, path string) *extension.TaskDeclaration {
-	return &extension.TaskDeclaration{
-		Outputs: map[string]extension.DeclaredOutput{
+func declaresOutput(kind, root, path string) *extensionmodel.TaskDeclaration {
+	return &extensionmodel.TaskDeclaration{
+		Outputs: map[string]extensionmodel.DeclaredOutput{
 			"artifact": {Kind: kind, Root: root, Path: path},
 		},
 	}
 }
 
-func planCommands(t *testing.T, ws *workspace.Workspace, ext *extension.ExtensionDescription, commands ...string) error {
+func planCommands(t *testing.T, ws *workspacemodel.Workspace, ext *extensionmodel.ExtensionDescription, commands ...string) error {
 	t.Helper()
-	_, err := Plan(ws, commands, ws.Projects, []*extension.ExtensionDescription{ext}, nil, nil, nil, nil)
+	_, err := Plan(ws, commands, ws.Projects, []*extensionmodel.ExtensionDescription{ext}, nil, nil, nil, nil)
 	return err
 }
 
@@ -65,11 +65,11 @@ func planCommands(t *testing.T, ws *workspace.Workspace, ext *extension.Extensio
 func TestPlan_RejectsOverlappingDeclaredOutputs(t *testing.T) {
 	t.Parallel()
 	ws, _ := contractWorkspace(t, "@test/decl")
-	ext := declaringExtension("@test/decl", map[string]extension.TaskDefinition{
+	ext := declaringExtension("@test/decl", map[string]extensionmodel.TaskDefinition{
 		"build": {Kind: "command", Command: "true",
-			Declares: declaresOutput(extension.OutputKindDirectory, extension.OutputRootProject, ".gen")},
+			Declares: declaresOutput(extensionmodel.OutputKindDirectory, extensionmodel.OutputRootProject, ".gen")},
 		"package": {Kind: "command", Command: "true",
-			Declares: declaresOutput(extension.OutputKindFile, extension.OutputRootProject, ".gen/client.ts")},
+			Declares: declaresOutput(extensionmodel.OutputKindFile, extensionmodel.OutputRootProject, ".gen/client.ts")},
 	})
 
 	err := planCommands(t, ws, ext, "build", "package")
@@ -89,11 +89,11 @@ func TestPlan_RejectsOverlappingDeclaredOutputs(t *testing.T) {
 func TestPlan_AcceptsDisjointDeclaredOutputs(t *testing.T) {
 	t.Parallel()
 	ws, _ := contractWorkspace(t, "@test/decl")
-	ext := declaringExtension("@test/decl", map[string]extension.TaskDefinition{
+	ext := declaringExtension("@test/decl", map[string]extensionmodel.TaskDefinition{
 		"build": {Kind: "command", Command: "true",
-			Declares: declaresOutput(extension.OutputKindDirectory, extension.OutputRootProject, ".gen")},
+			Declares: declaresOutput(extensionmodel.OutputKindDirectory, extensionmodel.OutputRootProject, ".gen")},
 		"package": {Kind: "command", Command: "true",
-			Declares: declaresOutput(extension.OutputKindFile, extension.OutputRootProject, "dist/client.ts")},
+			Declares: declaresOutput(extensionmodel.OutputKindFile, extensionmodel.OutputRootProject, "dist/client.ts")},
 	})
 
 	if err := planCommands(t, ws, ext, "build", "package"); err != nil {
@@ -108,11 +108,11 @@ func TestPlan_AcceptsDisjointDeclaredOutputs(t *testing.T) {
 func TestPlan_RejectsCrossRootOutputOverlap(t *testing.T) {
 	t.Parallel()
 	ws, _ := contractWorkspace(t, "@test/decl")
-	ext := declaringExtension("@test/decl", map[string]extension.TaskDefinition{
+	ext := declaringExtension("@test/decl", map[string]extensionmodel.TaskDefinition{
 		"build": {Kind: "command", Command: "true",
-			Declares: declaresOutput(extension.OutputKindDirectory, extension.OutputRootProject, ".gen")},
+			Declares: declaresOutput(extensionmodel.OutputKindDirectory, extensionmodel.OutputRootProject, ".gen")},
 		"package": {Kind: "command", Command: "true",
-			Declares: declaresOutput(extension.OutputKindFile, extension.OutputRootWorkspace, "packages/app/.gen/client.ts")},
+			Declares: declaresOutput(extensionmodel.OutputKindFile, extensionmodel.OutputRootWorkspace, "packages/app/.gen/client.ts")},
 	})
 
 	err := planCommands(t, ws, ext, "build", "package")
@@ -125,11 +125,11 @@ func TestPlan_RejectsCrossRootOutputOverlap(t *testing.T) {
 
 	// Control: the same workspace-rooted declaration outside the project does
 	// not collide.
-	other := declaringExtension("@test/decl", map[string]extension.TaskDefinition{
+	other := declaringExtension("@test/decl", map[string]extensionmodel.TaskDefinition{
 		"build": {Kind: "command", Command: "true",
-			Declares: declaresOutput(extension.OutputKindDirectory, extension.OutputRootProject, ".gen")},
+			Declares: declaresOutput(extensionmodel.OutputKindDirectory, extensionmodel.OutputRootProject, ".gen")},
 		"package": {Kind: "command", Command: "true",
-			Declares: declaresOutput(extension.OutputKindFile, extension.OutputRootWorkspace, "packages/other/.gen/client.ts")},
+			Declares: declaresOutput(extensionmodel.OutputKindFile, extensionmodel.OutputRootWorkspace, "packages/other/.gen/client.ts")},
 	})
 	if err := planCommands(t, ws, other, "build", "package"); err != nil {
 		t.Fatalf("disjoint cross-root outputs rejected: %v", err)
@@ -145,11 +145,11 @@ func TestPlan_CommandOutputOwnershipIsScopedToTheCommand(t *testing.T) {
 	ws, _ := contractWorkspace(t, "@test/decl")
 
 	t.Run("two commands may use the same relative name", func(t *testing.T) {
-		ext := declaringExtension("@test/decl", map[string]extension.TaskDefinition{
+		ext := declaringExtension("@test/decl", map[string]extensionmodel.TaskDefinition{
 			"build": {Kind: "command", Command: "true",
-				Declares: declaresOutput(extension.OutputKindFile, extension.OutputRootCommandOutput, "report.json")},
+				Declares: declaresOutput(extensionmodel.OutputKindFile, extensionmodel.OutputRootCommandOutput, "report.json")},
 			"test": {Kind: "command", Command: "true",
-				Declares: declaresOutput(extension.OutputKindFile, extension.OutputRootCommandOutput, "report.json")},
+				Declares: declaresOutput(extensionmodel.OutputKindFile, extensionmodel.OutputRootCommandOutput, "report.json")},
 		})
 		if err := planCommands(t, ws, ext, "build", "test"); err != nil {
 			t.Fatalf("same name in two command directories rejected: %v", err)
@@ -157,24 +157,24 @@ func TestPlan_CommandOutputOwnershipIsScopedToTheCommand(t *testing.T) {
 	})
 
 	t.Run("two steps of one command may not", func(t *testing.T) {
-		ext := &extension.ExtensionDescription{
+		ext := &extensionmodel.ExtensionDescription{
 			Name: "@test/decl",
-			Jobs: map[string]*extension.JobDefinition{
+			Jobs: map[string]*extensionmodel.JobDefinition{
 				"build": {
 					ExtensionName: "@test/decl",
 					Name:          "build",
 					Kind:          "command",
-					PipelineSteps: []extension.PipelineStep{
+					PipelineSteps: []extensionmodel.PipelineStep{
 						{ID: "first", Task: "first-task"},
 						{ID: "second", Task: "second-task"},
 					},
 				},
 			},
-			Tasks: map[string]extension.TaskDefinition{
+			Tasks: map[string]extensionmodel.TaskDefinition{
 				"first-task": {Kind: "command", Command: "true",
-					Declares: declaresOutput(extension.OutputKindFile, extension.OutputRootCommandOutput, "report.json")},
+					Declares: declaresOutput(extensionmodel.OutputKindFile, extensionmodel.OutputRootCommandOutput, "report.json")},
 				"second-task": {Kind: "command", Command: "true",
-					Declares: declaresOutput(extension.OutputKindFile, extension.OutputRootCommandOutput, "report.json")},
+					Declares: declaresOutput(extensionmodel.OutputKindFile, extensionmodel.OutputRootCommandOutput, "report.json")},
 			},
 		}
 		err := planCommands(t, ws, ext, "build")
@@ -197,9 +197,9 @@ func TestPlan_CommandOutputOwnershipIsScopedToTheCommand(t *testing.T) {
 func TestPlan_RejectsExternalEffectOnCacheableTask(t *testing.T) {
 	t.Parallel()
 	ws, _ := contractWorkspace(t, "@test/decl")
-	ext := declaringExtension("@test/decl", map[string]extension.TaskDefinition{
+	ext := declaringExtension("@test/decl", map[string]extensionmodel.TaskDefinition{
 		"publish": {Kind: "command", Command: "true",
-			Declares: &extension.TaskDeclaration{Effects: []string{extension.EffectNetwork, extension.EffectRegistry}}},
+			Declares: &extensionmodel.TaskDeclaration{Effects: []string{extensionmodel.EffectNetwork, extensionmodel.EffectRegistry}}},
 	})
 
 	err := planCommands(t, ws, ext, "publish")
@@ -213,8 +213,8 @@ func TestPlan_RejectsExternalEffectOnCacheableTask(t *testing.T) {
 	}
 	// `network` is declarable on a cacheable task by design — a cache hit
 	// legitimately skips it — so the rejection must not name it.
-	if strings.Contains(err.Error(), extension.EffectNetwork) {
-		t.Errorf("error %q rejects the non-external effect %q", err, extension.EffectNetwork)
+	if strings.Contains(err.Error(), extensionmodel.EffectNetwork) {
+		t.Errorf("error %q rejects the non-external effect %q", err, extensionmodel.EffectNetwork)
 	}
 }
 
@@ -225,10 +225,10 @@ func TestPlan_AcceptsExternalEffectOnUncacheableTask(t *testing.T) {
 	t.Parallel()
 	ws, _ := contractWorkspace(t, "@test/decl")
 	disabled := false
-	ext := declaringExtension("@test/decl", map[string]extension.TaskDefinition{
+	ext := declaringExtension("@test/decl", map[string]extensionmodel.TaskDefinition{
 		"publish": {Kind: "command", Command: "true",
-			Cache:    &extension.TaskCachePolicy{Enabled: &disabled},
-			Declares: &extension.TaskDeclaration{Effects: []string{extension.EffectRegistry}}},
+			Cache:    &extensionmodel.TaskCachePolicy{Enabled: &disabled},
+			Declares: &extensionmodel.TaskDeclaration{Effects: []string{extensionmodel.EffectRegistry}}},
 	})
 
 	if err := planCommands(t, ws, ext, "publish"); err != nil {
@@ -244,7 +244,7 @@ func TestPlan_AcceptsExternalEffectOnUncacheableTask(t *testing.T) {
 func TestPlan_ContractChecksAreVacuousForV2(t *testing.T) {
 	t.Parallel()
 	ws, _ := contractWorkspace(t, "@test/decl")
-	ext := declaringExtension("@test/decl", map[string]extension.TaskDefinition{
+	ext := declaringExtension("@test/decl", map[string]extensionmodel.TaskDefinition{
 		"build":   {Kind: "command", Command: "true"},
 		"package": {Kind: "command", Command: "true"},
 		"publish": {Kind: "command", Command: "true"},
@@ -256,11 +256,11 @@ func TestPlan_ContractChecksAreVacuousForV2(t *testing.T) {
 
 	// Positive control for the vacuity claim: adding the declarations back to
 	// the SAME fixture must reject it, or "vacuous" would just mean "inert".
-	overlapping := declaringExtension("@test/decl", map[string]extension.TaskDefinition{
+	overlapping := declaringExtension("@test/decl", map[string]extensionmodel.TaskDefinition{
 		"build": {Kind: "command", Command: "true",
-			Declares: declaresOutput(extension.OutputKindDirectory, extension.OutputRootProject, ".gen")},
+			Declares: declaresOutput(extensionmodel.OutputKindDirectory, extensionmodel.OutputRootProject, ".gen")},
 		"package": {Kind: "command", Command: "true",
-			Declares: declaresOutput(extension.OutputKindFile, extension.OutputRootProject, ".gen/client.ts")},
+			Declares: declaresOutput(extensionmodel.OutputKindFile, extensionmodel.OutputRootProject, ".gen/client.ts")},
 		"publish": {Kind: "command", Command: "true"},
 	})
 	if err := planCommands(t, ws, overlapping, "build", "package", "publish"); err == nil {
@@ -274,12 +274,12 @@ func TestPlan_ContractChecksAreVacuousForV2(t *testing.T) {
 func TestPlan_ContractDiagnosticsAreDeterministic(t *testing.T) {
 	t.Parallel()
 	ws, _ := contractWorkspace(t, "@test/decl")
-	ext := declaringExtension("@test/decl", map[string]extension.TaskDefinition{
-		"build": {Kind: "command", Command: "true", Declares: &extension.TaskDeclaration{
-			Outputs: map[string]extension.DeclaredOutput{
-				"gen":      {Kind: extension.OutputKindDirectory, Root: extension.OutputRootProject, Path: ".gen"},
-				"manifest": {Kind: extension.OutputKindFile, Root: extension.OutputRootProject, Path: ".gen/manifest.json"},
-				"types":    {Kind: extension.OutputKindFile, Root: extension.OutputRootProject, Path: ".gen/types.d.ts"},
+	ext := declaringExtension("@test/decl", map[string]extensionmodel.TaskDefinition{
+		"build": {Kind: "command", Command: "true", Declares: &extensionmodel.TaskDeclaration{
+			Outputs: map[string]extensionmodel.DeclaredOutput{
+				"gen":      {Kind: extensionmodel.OutputKindDirectory, Root: extensionmodel.OutputRootProject, Path: ".gen"},
+				"manifest": {Kind: extensionmodel.OutputKindFile, Root: extensionmodel.OutputRootProject, Path: ".gen/manifest.json"},
+				"types":    {Kind: extensionmodel.OutputKindFile, Root: extensionmodel.OutputRootProject, Path: ".gen/types.d.ts"},
 			},
 		}},
 	})
@@ -307,16 +307,16 @@ func TestPlan_ContractDiagnosticsAreDeterministic(t *testing.T) {
 // rejected (the positive control below).
 func TestPlanContract_OneTaskScheduledBySeveralCommandsIsOneOwner(t *testing.T) {
 	t.Parallel()
-	proj := &workspace.Project{ID: "/app", Name: "app", Path: "app"}
-	ws := &workspace.Workspace{Root: t.TempDir(), Projects: []*workspace.Project{proj}}
-	declares := &extension.TaskDeclaration{
-		Outputs: map[string]extension.DeclaredOutput{
-			"gen": {Kind: extension.OutputKindDirectory, Path: ".gen"},
+	proj := &workspacemodel.Project{ID: "/app", Name: "app", Path: "app"}
+	ws := &workspacemodel.Workspace{Root: t.TempDir(), Projects: []*workspacemodel.Project{proj}}
+	declares := &extensionmodel.TaskDeclaration{
+		Outputs: map[string]extensionmodel.DeclaredOutput{
+			"gen": {Kind: extensionmodel.OutputKindDirectory, Path: ".gen"},
 		},
 	}
-	ext := &extension.ExtensionDescription{
+	ext := &extensionmodel.ExtensionDescription{
 		Name: "@x/ts",
-		Tasks: map[string]extension.TaskDefinition{
+		Tasks: map[string]extensionmodel.TaskDefinition{
 			"build-generate": {Kind: "command", Command: "true", Declares: declares},
 			"other-generate": {Kind: "command", Command: "true", Declares: declares},
 		},
@@ -325,8 +325,8 @@ func TestPlanContract_OneTaskScheduledBySeveralCommandsIsOneOwner(t *testing.T) 
 		return &jobmodel.ScheduledJob{
 			Project:   proj,
 			Extension: ext,
-			JobDef:    &extension.JobDefinition{Name: command + "~generate", CommandName: command, StepID: "generate"},
-			Step:      &extension.PipelineStep{ID: "generate", Task: task},
+			JobDef:    &extensionmodel.JobDefinition{Name: command + "~generate", CommandName: command, StepID: "generate"},
+			Step:      &extensionmodel.PipelineStep{ID: "generate", Task: task},
 		}
 	}
 
@@ -354,44 +354,44 @@ func TestPlanContract_OneTaskScheduledBySeveralCommandsIsOneOwner(t *testing.T) 
 // that took it — a cede moves ownership, it does not open the region up.
 func TestPlanContract_CededSubpathHasOneOwner(t *testing.T) {
 	t.Parallel()
-	proj := &workspace.Project{ID: "/app", Name: "app", Path: "app"}
-	ws := &workspace.Workspace{Root: t.TempDir(), Projects: []*workspace.Project{proj}}
+	proj := &workspacemodel.Project{ID: "/app", Name: "app", Path: "app"}
+	ws := &workspacemodel.Workspace{Root: t.TempDir(), Projects: []*workspacemodel.Project{proj}}
 
-	genOutput := func(excludes ...string) extension.DeclaredOutput {
-		return extension.DeclaredOutput{
-			Kind: extension.OutputKindDirectory, Root: extension.OutputRootProject,
+	genOutput := func(excludes ...string) extensionmodel.DeclaredOutput {
+		return extensionmodel.DeclaredOutput{
+			Kind: extensionmodel.OutputKindDirectory, Root: extensionmodel.OutputRootProject,
 			Path: ".gen", Excludes: excludes,
 		}
 	}
-	bundleOutput := extension.DeclaredOutput{
-		Kind: extension.OutputKindDirectory, Root: extension.OutputRootProject,
+	bundleOutput := extensionmodel.DeclaredOutput{
+		Kind: extensionmodel.OutputKindDirectory, Root: extensionmodel.OutputRootProject,
 		Path: ".gen/migration-bundle", OptionalEmpty: true,
 	}
-	ext := func(gen extension.DeclaredOutput) *extension.ExtensionDescription {
-		return &extension.ExtensionDescription{
+	ext := func(gen extensionmodel.DeclaredOutput) *extensionmodel.ExtensionDescription {
+		return &extensionmodel.ExtensionDescription{
 			Name: "@putnami/go-like",
-			Tasks: map[string]extension.TaskDefinition{
-				"build-generate": {Kind: "command", Command: "true", Declares: &extension.TaskDeclaration{
-					Outputs: map[string]extension.DeclaredOutput{"gen": gen},
+			Tasks: map[string]extensionmodel.TaskDefinition{
+				"build-generate": {Kind: "command", Command: "true", Declares: &extensionmodel.TaskDeclaration{
+					Outputs: map[string]extensionmodel.DeclaredOutput{"gen": gen},
 				}},
-				"build-describe": {Kind: "command", Command: "true", Declares: &extension.TaskDeclaration{
-					Outputs: map[string]extension.DeclaredOutput{"migrationBundle": bundleOutput},
+				"build-describe": {Kind: "command", Command: "true", Declares: &extensionmodel.TaskDeclaration{
+					Outputs: map[string]extensionmodel.DeclaredOutput{"migrationBundle": bundleOutput},
 				}},
-				"third-party": {Kind: "command", Command: "true", Declares: &extension.TaskDeclaration{
-					Outputs: map[string]extension.DeclaredOutput{"bundleFile": {
-						Kind: extension.OutputKindFile, Root: extension.OutputRootProject,
+				"third-party": {Kind: "command", Command: "true", Declares: &extensionmodel.TaskDeclaration{
+					Outputs: map[string]extensionmodel.DeclaredOutput{"bundleFile": {
+						Kind: extensionmodel.OutputKindFile, Root: extensionmodel.OutputRootProject,
 						Path: ".gen/migration-bundle/bundle.json",
 					}},
 				}},
 			},
 		}
 	}
-	node := func(ext *extension.ExtensionDescription, step, task string) *jobmodel.ScheduledJob {
+	node := func(ext *extensionmodel.ExtensionDescription, step, task string) *jobmodel.ScheduledJob {
 		return &jobmodel.ScheduledJob{
 			Project:   proj,
 			Extension: ext,
-			JobDef:    &extension.JobDefinition{Name: "build~" + step, CommandName: "build", StepID: step},
-			Step:      &extension.PipelineStep{ID: step, Task: task},
+			JobDef:    &extensionmodel.JobDefinition{Name: "build~" + step, CommandName: "build", StepID: step},
+			Step:      &extensionmodel.PipelineStep{ID: step, Task: task},
 		}
 	}
 
@@ -418,11 +418,11 @@ func TestPlanContract_CededSubpathHasOneOwner(t *testing.T) {
 	// Control: one task cannot cede a subpath to ITSELF. The pipeline orders two
 	// tasks, so the owning task's restore follows the ceding task's; nothing
 	// orders one task's own outputs, so the plan must keep rejecting that shape.
-	selfCeding := &extension.ExtensionDescription{
+	selfCeding := &extensionmodel.ExtensionDescription{
 		Name: "@putnami/go-like",
-		Tasks: map[string]extension.TaskDefinition{
-			"build-generate": {Kind: "command", Command: "true", Declares: &extension.TaskDeclaration{
-				Outputs: map[string]extension.DeclaredOutput{
+		Tasks: map[string]extensionmodel.TaskDefinition{
+			"build-generate": {Kind: "command", Command: "true", Declares: &extensionmodel.TaskDeclaration{
+				Outputs: map[string]extensionmodel.DeclaredOutput{
 					"gen":             genOutput(".gen/migration-bundle"),
 					"migrationBundle": bundleOutput,
 				},
@@ -454,22 +454,22 @@ func TestPlanContract_CededSubpathHasOneOwner(t *testing.T) {
 func TestPlan_ChildProjectNamedAfterAVerbOwnsDisjointCommandOutputs(t *testing.T) {
 	t.Parallel()
 	const extName = "@test/decl"
-	projects := []*workspace.Project{
+	projects := []*workspacemodel.Project{
 		{ID: "/a", Name: "a", Path: "a", Extensions: []string{extName}},
 		{ID: "/a/test", Name: "a-test", Path: "a/test", Extensions: []string{extName}},
 		{ID: "/a/build", Name: "a-build", Path: "a/build", Extensions: []string{extName}},
 		{ID: "/a/lint", Name: "a-lint", Path: "a/lint", Extensions: []string{extName}},
 	}
-	ws := workspace.NewWorkspace("/ws", nil, projects)
+	ws := workspacemodel.NewWorkspace("/ws", nil, projects)
 	ws.Name = "verb-children"
 	// The shipped manifests declare their reports under the command output at
 	// a path named after the verb (`root: command-output, path: lint`), which
 	// is exactly the directory a child named after that verb would own.
-	commandOutput := func(verb string) extension.TaskDefinition {
-		return extension.TaskDefinition{Kind: "command", Command: "true",
-			Declares: declaresOutput(extension.OutputKindDirectory, extension.OutputRootCommandOutput, verb)}
+	commandOutput := func(verb string) extensionmodel.TaskDefinition {
+		return extensionmodel.TaskDefinition{Kind: "command", Command: "true",
+			Declares: declaresOutput(extensionmodel.OutputKindDirectory, extensionmodel.OutputRootCommandOutput, verb)}
 	}
-	ext := declaringExtension(extName, map[string]extension.TaskDefinition{
+	ext := declaringExtension(extName, map[string]extensionmodel.TaskDefinition{
 		"test":  commandOutput("test"),
 		"build": commandOutput("build"),
 		"lint":  commandOutput("lint"),
@@ -489,27 +489,27 @@ func TestPlan_ChildProjectNamedAfterAVerbOwnsDisjointCommandOutputs(t *testing.T
 func TestPlan_RejectsAnInvalidSourceFixer(t *testing.T) {
 	t.Parallel()
 	spectest.Proves(t, "cli/job-planning-execution", "dependency-plan", "an-invalid-source-fixer-is-refused")
-	sources := extension.ResourceRef{ID: extension.ResourceIDSources}
-	fixes := extension.ResourceRef{ID: extension.ResourceIDSourceFixes}
+	sources := extensionmodel.ResourceRef{ID: extensionmodel.ResourceIDSources}
+	fixes := extensionmodel.ResourceRef{ID: extensionmodel.ResourceIDSourceFixes}
 	disabled := false
 	cases := []struct {
 		name string
-		task extension.TaskDefinition
+		task extensionmodel.TaskDefinition
 		want string
 	}{
-		{"without the sources", extension.TaskDefinition{Kind: "command", Command: "true",
-			Writes: []extension.ResourceRef{fixes}}, `without the project-scoped "sources"`},
-		{"read", extension.TaskDefinition{Kind: "command", Command: "true",
-			Reads: []extension.ResourceRef{fixes}}, `reads "source-fixes", which is write-only`},
-		{"with a registry effect", extension.TaskDefinition{Kind: "command", Command: "true",
-			Writes:   []extension.ResourceRef{sources, fixes},
-			Cache:    &extension.TaskCachePolicy{Enabled: &disabled},
-			Declares: &extension.TaskDeclaration{MutatesSources: true, Effects: []string{extension.EffectRegistry}}}, `declares the "registry" effect`},
+		{"without the sources", extensionmodel.TaskDefinition{Kind: "command", Command: "true",
+			Writes: []extensionmodel.ResourceRef{fixes}}, `without the project-scoped "sources"`},
+		{"read", extensionmodel.TaskDefinition{Kind: "command", Command: "true",
+			Reads: []extensionmodel.ResourceRef{fixes}}, `reads "source-fixes", which is write-only`},
+		{"with a registry effect", extensionmodel.TaskDefinition{Kind: "command", Command: "true",
+			Writes:   []extensionmodel.ResourceRef{sources, fixes},
+			Cache:    &extensionmodel.TaskCachePolicy{Enabled: &disabled},
+			Declares: &extensionmodel.TaskDeclaration{MutatesSources: true, Effects: []string{extensionmodel.EffectRegistry}}}, `declares the "registry" effect`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			ws, _ := contractWorkspace(t, "@test/decl")
-			ext := declaringExtension("@test/decl", map[string]extension.TaskDefinition{"lint": tc.task})
+			ext := declaringExtension("@test/decl", map[string]extensionmodel.TaskDefinition{"lint": tc.task})
 			err := planCommands(t, ws, ext, "lint")
 			if err == nil {
 				t.Fatal("an invalid source fixer planned cleanly")
@@ -525,10 +525,10 @@ func TestPlan_RejectsAnInvalidSourceFixer(t *testing.T) {
 	// Beside a valid fixer, a reader of source-fixes is named, not reported as
 	// a cycle.
 	ws, _ := contractWorkspace(t, "@test/decl")
-	ext := declaringExtension("@test/decl", map[string]extension.TaskDefinition{
-		"lint": {Kind: "command", Command: "true", Writes: []extension.ResourceRef{sources, fixes},
-			Declares: &extension.TaskDeclaration{MutatesSources: true}},
-		"test": {Kind: "command", Command: "true", Reads: []extension.ResourceRef{sources, fixes}},
+	ext := declaringExtension("@test/decl", map[string]extensionmodel.TaskDefinition{
+		"lint": {Kind: "command", Command: "true", Writes: []extensionmodel.ResourceRef{sources, fixes},
+			Declares: &extensionmodel.TaskDeclaration{MutatesSources: true}},
+		"test": {Kind: "command", Command: "true", Reads: []extensionmodel.ResourceRef{sources, fixes}},
 	})
 	err := planCommands(t, ws, ext, "lint", "test")
 	if err == nil || !strings.Contains(err.Error(), `/app:test~step reads "source-fixes", which is write-only`) {
@@ -536,9 +536,9 @@ func TestPlan_RejectsAnInvalidSourceFixer(t *testing.T) {
 	}
 
 	ws, _ = contractWorkspace(t, "@test/decl")
-	ext = declaringExtension("@test/decl", map[string]extension.TaskDefinition{"lint": {Kind: "command", Command: "true",
-		Writes:   []extension.ResourceRef{sources, fixes},
-		Declares: &extension.TaskDeclaration{MutatesSources: true, Effects: []string{extension.EffectNetwork}}}})
+	ext = declaringExtension("@test/decl", map[string]extensionmodel.TaskDefinition{"lint": {Kind: "command", Command: "true",
+		Writes:   []extensionmodel.ResourceRef{sources, fixes},
+		Declares: &extensionmodel.TaskDeclaration{MutatesSources: true, Effects: []string{extensionmodel.EffectNetwork}}}})
 	if err := planCommands(t, ws, ext, "lint"); err != nil {
 		t.Fatalf("a lint fix that writes its sources plans: %v", err)
 	}

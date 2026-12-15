@@ -11,12 +11,13 @@ import (
 	"testing"
 
 	model "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	registryproto "go.putnami.dev/protocol/registry"
 	"go.putnami.dev/tooling/cli/internal/jobs/toolchain"
 	"go.putnami.dev/tooling/cli/internal/lockfile"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 func TestPrepareJobInvocationResolvesToolchainBeforeBuildingEnvironment(t *testing.T) {
@@ -41,9 +42,9 @@ func TestPrepareJobInvocationResolvesToolchainBeforeBuildingEnvironment(t *testi
 		Path: "tools/compiler-{version}/root/bin/compiler",
 	}}
 	ext := runtimeToolchainExtension(requirement)
-	project := &workspace.Project{ID: "/provider", Name: "provider", Path: "."}
-	ws := workspace.NewWorkspace(workspaceRoot, nil, []*workspace.Project{project})
-	job := &ScheduledJob{
+	project := &workspacemodel.Project{ID: "/provider", Name: "provider", Path: "."}
+	ws := workspacemodel.NewWorkspace(workspaceRoot, nil, []*workspacemodel.Project{project})
+	job := &jobmodel.ScheduledJob{
 		Project:   project,
 		Extension: ext,
 		JobDef: &model.JobDefinition{
@@ -110,9 +111,9 @@ func TestPrepareJobInvocationResolvesAProvisionedToolchain(t *testing.T) {
 		{From: extensionproto.RuntimeToolchainCandidatePath, Path: "compiler"},
 		{From: extensionproto.RuntimeToolchainCandidateProvisioned},
 	}
-	project := &workspace.Project{ID: "/provider", Name: "provider", Path: "."}
-	ws := workspace.NewWorkspace(workspaceRoot, nil, []*workspace.Project{project})
-	job := &ScheduledJob{
+	project := &workspacemodel.Project{ID: "/provider", Name: "provider", Path: "."}
+	ws := workspacemodel.NewWorkspace(workspaceRoot, nil, []*workspacemodel.Project{project})
+	job := &jobmodel.ScheduledJob{
 		Project:   project,
 		Extension: runtimeToolchainExtension(requirement),
 		JobDef: &model.JobDefinition{
@@ -162,9 +163,9 @@ func TestPrepareJobInvocationResolvedToolchainPrecedesMismatchedCLISibling(t *te
 		Path: "tools/compiler-{version}/bin/" + toolName,
 	}}
 	ext := runtimeToolchainExtension(requirement)
-	project := &workspace.Project{ID: "/provider", Name: "provider", Path: "."}
-	ws := workspace.NewWorkspace(workspaceRoot, nil, []*workspace.Project{project})
-	job := &ScheduledJob{
+	project := &workspacemodel.Project{ID: "/provider", Name: "provider", Path: "."}
+	ws := workspacemodel.NewWorkspace(workspaceRoot, nil, []*workspacemodel.Project{project})
+	job := &jobmodel.ScheduledJob{
 		Project:   project,
 		Extension: ext,
 		JobDef: &model.JobDefinition{
@@ -205,9 +206,9 @@ func TestPrepareJobInvocationFailsBeforeEnvironmentForWrongRequiredPin(t *testin
 	t.Setenv("PATH", wrongBin)
 
 	ext := runtimeToolchainExtension(runtimeToolchainFixture("compiler"))
-	project := &workspace.Project{ID: "/provider", Name: "provider", Path: "."}
-	ws := workspace.NewWorkspace(workspaceRoot, nil, []*workspace.Project{project})
-	job := &ScheduledJob{
+	project := &workspacemodel.Project{ID: "/provider", Name: "provider", Path: "."}
+	ws := workspacemodel.NewWorkspace(workspaceRoot, nil, []*workspacemodel.Project{project})
+	job := &jobmodel.ScheduledJob{
 		Project:   project,
 		Extension: ext,
 		JobDef: &model.JobDefinition{

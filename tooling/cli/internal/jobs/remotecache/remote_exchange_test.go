@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/sdk/extension/filelock"
 	"go.putnami.dev/tooling/cli/internal/cacheprovider"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/store"
 )
 
@@ -199,7 +199,7 @@ func TestExchangeSweepGraceReusesStoreGraceWithFloor(t *testing.T) {
 func startProviderSession(t *testing.T, wsRoot string) *RemoteCache {
 	t.Helper()
 	ext := fakeProviderExtension(t, map[string]string{"FAKE_MARKER_SHA": "cafef00d"})
-	remote, _ := LoadRemoteCache(context.Background(), wsRoot, []*extension.ExtensionDescription{ext}, nil, store.CacheTrustAny, fakeProviderLaunch)
+	remote, _ := LoadRemoteCache(context.Background(), wsRoot, []*extensionmodel.ExtensionDescription{ext}, nil, store.CacheTrustAny, fakeProviderLaunch)
 	if remote == nil || !remote.IsProviderBacked() {
 		t.Fatalf("expected a provider-backed remote cache, got %+v", remote)
 	}
@@ -277,7 +277,7 @@ func TestProviderStartFailureLeavesNoExchangeDir(t *testing.T) {
 	stale := makeExchangeDir(t, parent, exchangeDirPrefix+"killed", staleExchangeAge, ownerDead)
 
 	ext := fakeProviderExtension(t, nil)
-	remote, _ := LoadRemoteCache(context.Background(), wsRoot, []*extension.ExtensionDescription{ext}, nil, store.CacheTrustAny, fakeProviderLaunch)
+	remote, _ := LoadRemoteCache(context.Background(), wsRoot, []*extensionmodel.ExtensionDescription{ext}, nil, store.CacheTrustAny, fakeProviderLaunch)
 	if remote == nil || !remote.IsProviderBacked() {
 		t.Fatalf("expected a provider-backed remote cache, got %+v", remote)
 	}

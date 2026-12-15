@@ -9,6 +9,8 @@ import (
 	"strings"
 
 	"go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
 	protocoljob "go.putnami.dev/protocol/job"
 	"go.putnami.dev/sdk/extension/gitread"
@@ -30,11 +32,11 @@ import (
 
 type autoProjectSelectionNote struct {
 	enabled  bool
-	mode     workspace.AutoSelectionMode
+	mode     workspacemodel.AutoSelectionMode
 	baseline string
 	branch   string
 	commands []string
-	reason   workspace.AutoSelectionReason
+	reason   workspacemodel.AutoSelectionReason
 }
 
 // selectProjects applies default, --impacted, and project filters, resolving the
@@ -44,7 +46,7 @@ type autoProjectSelectionNote struct {
 // Unexported later: selection is an engine STAGE. It mutates
 // req.Global, so a caller outside Engine.Run would be resolving selection for a
 // run that never happens — the state the run markers and planning read.
-func selectProjects(req *Request, ws *workspace.Workspace, extensions ...*extension.ExtensionDescription) ([]*workspace.Project, int) {
+func selectProjects(req *Request, ws *workspacemodel.Workspace, extensions ...*extension.ExtensionDescription) ([]*workspacemodel.Project, int) {
 	if req.stageOut == nil {
 		req.stageOut = os.Stderr
 	}
@@ -140,7 +142,7 @@ func selectProjects(req *Request, ws *workspace.Workspace, extensions ...*extens
 			// The whole trace, uncapped, for the session record and the JSONL
 			// stream: the block printed below under --verbose is its capped
 			// rendering, and a hosted run has no terminal to print it on.
-			req.selectionEvidence.openingEvents = []scheduler.SessionRecord{{
+			req.selectionEvidence.openingEvents = []jobmodel.SessionRecord{{
 				Type: workspace.ImpactTraceRecordType, Data: selection.TraceRecord().EventData(),
 			}}
 			// The per-project scope does not survive the flattening into
@@ -226,7 +228,7 @@ func selectProjects(req *Request, ws *workspace.Workspace, extensions ...*extens
 	// In this case, default exclude tags should not filter out the targeted projects.
 	directTarget := !req.Global.All && !req.Global.Impacted &&
 		req.Global.Projects != "" && req.Global.Projects != "."
-	selectedProjects := workspace.FilterProjects(ws, workspace.FilterOptions{
+	selectedProjects := workspacemodel.FilterProjects(ws, workspacemodel.FilterOptions{
 		Projects:           req.Global.Projects,
 		FilterTag:          req.Global.FilterTag,
 		ExcludeTag:         req.Global.ExcludeTag,
@@ -313,7 +315,7 @@ func selectProjects(req *Request, ws *workspace.Workspace, extensions ...*extens
 // verifies nothing and still publishes what the head requires.
 func resolveReleaseSetSelections(
 	req *Request,
-	ws *workspace.Workspace,
+	ws *workspacemodel.Workspace,
 	extensions ...*extension.ExtensionDescription,
 ) (publication.ReleaseSetOptions, *publication.ReleaseSetVerification, selectionEvidence, int) {
 	if req != nil && req.stageOut == nil {
@@ -373,7 +375,7 @@ func adoptVerificationEvidence(req *Request, preparation *publication.ReleaseSet
 // every command publishes (internalextension.CommandPublishes).
 func verificationSelection(
 	req *Request,
-	ws *workspace.Workspace,
+	ws *workspacemodel.Workspace,
 	consumesReleaseSet bool,
 	extensions ...*extension.ExtensionDescription,
 ) (*publication.ReleaseSetVerification, selectionEvidence, int) {
@@ -424,7 +426,7 @@ func verificationSelection(
 // exactly that to the shared filter.
 //
 // Nothing it computes reaches a cache key, a run marker, or task params.
-func resolveNoCacheProjects(req *Request, ws *workspace.Workspace) int {
+func resolveNoCacheProjects(req *Request, ws *workspacemodel.Workspace) int {
 	req.noCacheProjects = nil
 	selector := strings.TrimSpace(req.Global.NoCacheProjects)
 	if selector == "" {
@@ -435,7 +437,7 @@ func resolveNoCacheProjects(req *Request, ws *workspace.Workspace) int {
 	if req.Global.NoCache {
 		return ExitSuccess
 	}
-	scoped := workspace.FilterProjects(ws, workspace.FilterOptions{
+	scoped := workspacemodel.FilterProjects(ws, workspacemodel.FilterOptions{
 		Projects:     selector,
 		DirectTarget: true,
 		ScopeIndex:   ws.ScopeIndex,
@@ -481,7 +483,7 @@ func impactedFailureEndsRun(req *Request, wsRoot string, err error) bool {
 // mode and the strict deploy both read --impacted: a channel publish given a
 // baseline alone is an impacted publish, and its deploy must not fall back to
 // every project on a ref git cannot resolve.
-func applyStandaloneBaseline(req *Request, ws *workspace.Workspace) int {
+func applyStandaloneBaseline(req *Request, ws *workspacemodel.Workspace) int {
 	if req.stageOut == nil {
 		req.stageOut = os.Stderr
 	}
@@ -501,7 +503,7 @@ func applyStandaloneBaseline(req *Request, ws *workspace.Workspace) int {
 	return ExitSuccess
 }
 
-func applyBareProjectSelection(req *Request, ws *workspace.Workspace, extensions []*extension.ExtensionDescription) (autoProjectSelectionNote, int) {
+func applyBareProjectSelection(req *Request, ws *workspacemodel.Workspace, extensions []*extension.ExtensionDescription) (autoProjectSelectionNote, int) {
 	if !isBareProjectSelection(req) {
 		return autoProjectSelectionNote{}, ExitSuccess
 	}
@@ -573,11 +575,11 @@ func applyBareProjectSelection(req *Request, ws *workspace.Workspace, extensions
 		reason:   selection.Reason,
 	}
 	switch selection.Mode {
-	case workspace.AutoSelectionAll:
+	case workspacemodel.AutoSelectionAll:
 		req.Global.All = true
 		req.Global.Projects = "*"
 		req.Global.AutoSelected = true
-	case workspace.AutoSelectionImpacted:
+	case workspacemodel.AutoSelectionImpacted:
 		req.Global.Impacted = true
 		req.Global.Projects = "[impacted]"
 		req.Global.Baseline = selection.Baseline
@@ -691,7 +693,7 @@ type selectionEvidence struct {
 	// record after its opening event: the --impacted selection's complete
 	// trace (workspace.ImpactedSelection.TraceRecord), nil for any other
 	// selection.
-	openingEvents []scheduler.SessionRecord
+	openingEvents []jobmodel.SessionRecord
 	// closingNotes are printed after the run: the --impacted change's size by
 	// category and its mixed-intent warning
 	// (workspace.ImpactedSelection.ChangeShapeEvidence), "" for any other

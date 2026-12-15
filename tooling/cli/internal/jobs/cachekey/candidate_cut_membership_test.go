@@ -4,11 +4,11 @@ import (
 	"path/filepath"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/sdk/extension/gittest"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // candidateCutRepo is a repository that commits app/main.go and shared.lock,
@@ -39,12 +39,12 @@ func TestCandidateCutKeyMovesWithTheMembership(t *testing.T) {
 	t.Parallel()
 	root := candidateCutRepo(t)
 
-	ext := &extension.ExtensionDescription{Name: "@test/ext", Tasks: map[string]extension.TaskDefinition{"check": {}}}
+	ext := &extensionmodel.ExtensionDescription{Name: "@test/ext", Tasks: map[string]extensionmodel.TaskDefinition{"check": {}}}
 	// A `git:` pattern reaches the key from the workspace, the project or the
 	// closure; the membership must follow it from each.
-	key := func(ws *workspace.Workspace, from, pattern string) string {
+	key := func(ws *workspacemodel.Workspace, from, pattern string) string {
 		t.Helper()
-		taskKey := &extension.TaskCacheKey{}
+		taskKey := &extensionmodel.TaskCacheKey{}
 		switch from {
 		case "workspace":
 			taskKey.WorkspaceFiles = []string{pattern}
@@ -53,21 +53,21 @@ func TestCandidateCutKeyMovesWithTheMembership(t *testing.T) {
 		case "closure":
 			taskKey.ClosureFiles = []string{pattern}
 		}
-		def := extension.JobDefinition{
+		def := extensionmodel.JobDefinition{
 			Name: "validate~check", ExtensionName: ext.Name, Cache: true,
-			TaskCachePolicy: &extension.TaskCachePolicy{Key: taskKey},
+			TaskCachePolicy: &extensionmodel.TaskCachePolicy{Key: taskKey},
 		}
 		job := &jobmodel.ScheduledJob{Project: ws.ProjectByID("/app"), Extension: ext,
-			Step: &extension.PipelineStep{ID: "check", Task: "check"}, JobDef: &def}
+			Step: &extensionmodel.PipelineStep{ID: "check", Task: "check"}, JobDef: &def}
 		hash, err := ComputeJobCacheHash(ws, job, nil, nil, store.NewCacheManager(store.NewLocalStore(t.TempDir())), nil)
 		if err != nil {
 			t.Fatalf("key of %s over %s %s: %v", job.Key(), from, pattern, err)
 		}
 		return hash
 	}
-	app := func() *workspace.Project { return &workspace.Project{ID: "/app", Name: "app", Path: "app"} }
+	app := func() *workspacemodel.Project { return &workspacemodel.Project{ID: "/app", Name: "app", Path: "app"} }
 	before := testWorkspace(root, app())
-	after := testWorkspace(root, app(), &workspace.Project{ID: "/tool", Name: "tool", Path: "tool"})
+	after := testWorkspace(root, app(), &workspacemodel.Project{ID: "/tool", Name: "tool", Path: "tool"})
 
 	for _, from := range []string{"workspace", "project", "closure"} {
 		if key(before, from, "git:**") == key(after, from, "git:**") {
@@ -88,15 +88,15 @@ func TestCandidateCutKeyMovesWithTheMembership(t *testing.T) {
 func TestCandidateCutMembershipDigestIsDerivedOncePerRun(t *testing.T) {
 	t.Parallel()
 	root := candidateCutRepo(t)
-	ext := &extension.ExtensionDescription{Name: "@test/ext", Tasks: map[string]extension.TaskDefinition{"check": {}}}
-	def := extension.JobDefinition{
+	ext := &extensionmodel.ExtensionDescription{Name: "@test/ext", Tasks: map[string]extensionmodel.TaskDefinition{"check": {}}}
+	def := extensionmodel.JobDefinition{
 		Name: "validate~check", ExtensionName: ext.Name, Cache: true,
-		TaskCachePolicy: &extension.TaskCachePolicy{Key: &extension.TaskCacheKey{WorkspaceFiles: []string{"git:**"}}},
+		TaskCachePolicy: &extensionmodel.TaskCachePolicy{Key: &extensionmodel.TaskCacheKey{WorkspaceFiles: []string{"git:**"}}},
 	}
-	app := &workspace.Project{ID: "/app", Name: "app", Path: "app"}
+	app := &workspacemodel.Project{ID: "/app", Name: "app", Path: "app"}
 	ws := testWorkspace(root, app)
 	job := &jobmodel.ScheduledJob{Project: app, Extension: ext,
-		Step: &extension.PipelineStep{ID: "check", Task: "check"}, JobDef: &def}
+		Step: &extensionmodel.PipelineStep{ID: "check", Task: "check"}, JobDef: &def}
 	key := func(cache *store.CacheManager) string {
 		t.Helper()
 		hash, err := ComputeJobCacheHash(ws, job, nil, nil, cache, nil)
@@ -110,7 +110,7 @@ func TestCandidateCutMembershipDigestIsDerivedOncePerRun(t *testing.T) {
 	first := key(run)
 	// Only a change no task of a run makes moves the digest: a new run sees it,
 	// the running one keeps the digest it derived.
-	ws.Projects = append(ws.Projects, &workspace.Project{ID: "/tool", Name: "tool", Path: "tool"})
+	ws.Projects = append(ws.Projects, &workspacemodel.Project{ID: "/tool", Name: "tool", Path: "tool"})
 	if again := key(run); again != first {
 		t.Fatal("one run derived the membership digest twice")
 	}

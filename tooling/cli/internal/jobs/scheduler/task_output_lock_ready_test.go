@@ -7,14 +7,15 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/extension"
 )
 
 // genServe is a serve-workload step that reads proj's gen resource and the
 // sources, the way serve-app does, and declares no output.
-func genServe(name string) *ScheduledJob {
-	return readerJob("proj", name, nil, extension.ResourceRef{ID: "gen"}, extension.ResourceRef{ID: extension.ResourceIDSources})
+func genServe(name string) *jobmodel.ScheduledJob {
+	return readerJob("proj", name, nil, extensionmodel.ResourceRef{ID: "gen"}, extensionmodel.ResourceRef{ID: extensionmodel.ResourceIDSources})
 }
 
 // TestTaskOutputLockReadyKeys pins which keys a serve-workload step releases
@@ -26,30 +27,30 @@ func TestTaskOutputLockReadyKeys(t *testing.T) {
 	root := t.TempDir()
 	serving := genServe("serve~serve")
 	finite := genReader("run~run")
-	writing := readerJob("proj", "serve~serve-writing", map[string]extension.DeclaredOutput{
-		"state": dirDeclaration(extension.OutputRootProject, ".gen/serve", false),
-	}, extension.ResourceRef{ID: "gen"})
-	always := func(*ScheduledJob) bool { return true }
+	writing := readerJob("proj", "serve~serve-writing", map[string]extensionmodel.DeclaredOutput{
+		"state": dirDeclaration(extensionmodel.OutputRootProject, ".gen/serve", false),
+	}, extensionmodel.ResourceRef{ID: "gen"})
+	always := func(*jobmodel.ScheduledJob) bool { return true }
 	session := newTestOutputLocks(t, root, "session", "", nil)
 	session.serveSteps = map[string]bool{serving.Key(): true, writing.Key(): true}
 
-	project := keyNamed(t, session.keysFor([]*ScheduledJob{serving}, nil, true), "project:proj")
+	project := keyNamed(t, session.keysFor([]*jobmodel.ScheduledJob{serving}, nil, true), "project:proj")
 	if !project.ready || project.exclusive || project.preparation || project.serve {
 		t.Fatalf("serve step reader key = %+v, want a shared ready key", project)
 	}
-	if key := keyNamed(t, session.keysFor([]*ScheduledJob{finite}, nil, true), "project:proj"); key.ready {
+	if key := keyNamed(t, session.keysFor([]*jobmodel.ScheduledJob{finite}, nil, true), "project:proj"); key.ready {
 		t.Fatalf("finite reader key = %+v, want it held until the capture", key)
 	}
-	if key := keyNamed(t, session.keysFor([]*ScheduledJob{serving, finite}, nil, true), "project:proj"); key.ready {
+	if key := keyNamed(t, session.keysFor([]*jobmodel.ScheduledJob{serving, finite}, nil, true), "project:proj"); key.ready {
 		t.Fatalf("key = %+v, want it held until the capture a finite reader of the acquisition needs", key)
 	}
-	if key := keyNamed(t, session.keysFor([]*ScheduledJob{writing}, nil, true), "project:proj"); key.ready || !key.exclusive {
+	if key := keyNamed(t, session.keysFor([]*jobmodel.ScheduledJob{writing}, nil, true), "project:proj"); key.ready || !key.exclusive {
 		t.Fatalf("key = %+v, want the writer key of a serve step held exclusively until the capture", key)
 	}
-	if key := keyNamed(t, session.keysFor([]*ScheduledJob{serving}, always, true), "project:proj"); !key.ready || !key.exclusive {
+	if key := keyNamed(t, session.keysFor([]*jobmodel.ScheduledJob{serving}, always, true), "project:proj"); !key.ready || !key.exclusive {
 		t.Fatalf("key = %+v, want a preparation beside the reader held exclusively until readiness", key)
 	}
-	if key := keyNamed(t, session.keysFor([]*ScheduledJob{serving}, always, false), "project:proj"); !key.preparation || key.ready {
+	if key := keyNamed(t, session.keysFor([]*jobmodel.ScheduledJob{serving}, always, false), "project:proj"); !key.preparation || key.ready {
 		t.Fatalf("restore key = %+v, want a preparation key: a restore reads nothing", key)
 	}
 }
@@ -72,9 +73,9 @@ func TestTaskOutputLockServeStepReleasesItsReaderKeyOnceReady(t *testing.T) {
 	session := newTestOutputLocks(t, root, "20261119-160000-000001", "", nil)
 	session.serveSteps = map[string]bool{serving.Key(): true}
 	session.serveReadyGrace = time.Hour
-	project := keyNamed(t, session.keysFor([]*ScheduledJob{serving}, nil, true), "project:proj")
+	project := keyNamed(t, session.keysFor([]*jobmodel.ScheduledJob{serving}, nil, true), "project:proj")
 
-	hold, err := session.acquire(t.Context(), []*ScheduledJob{serving}, nil, true)
+	hold, err := session.acquire(t.Context(), []*jobmodel.ScheduledJob{serving}, nil, true)
 	if err != nil {
 		t.Fatalf("acquire: %v", err)
 	}
@@ -120,9 +121,9 @@ func TestTaskOutputLockServeStepReleasesItsReaderKeyAfterTheGrace(t *testing.T) 
 	session := newTestOutputLocks(t, root, "20261119-160000-000003", "", nil)
 	session.serveSteps = map[string]bool{serving.Key(): true}
 	session.serveReadyGrace = 20 * time.Millisecond
-	project := keyNamed(t, session.keysFor([]*ScheduledJob{serving}, nil, true), "project:proj")
+	project := keyNamed(t, session.keysFor([]*jobmodel.ScheduledJob{serving}, nil, true), "project:proj")
 
-	hold, err := session.acquire(t.Context(), []*ScheduledJob{serving}, nil, true)
+	hold, err := session.acquire(t.Context(), []*jobmodel.ScheduledJob{serving}, nil, true)
 	if err != nil {
 		t.Fatalf("acquire: %v", err)
 	}
@@ -147,13 +148,13 @@ func TestTaskOutputLockServeStepPreparationKeyEndsAtReadiness(t *testing.T) {
 		"a-serve-step-whose-preparation-writes-keeps-its-project-key-until-ready")
 	root := t.TempDir()
 	serving := genServe("serve~serve")
-	always := func(*ScheduledJob) bool { return true }
+	always := func(*jobmodel.ScheduledJob) bool { return true }
 	session := newTestOutputLocks(t, root, "20261119-160000-000005", "", nil)
 	session.serveSteps = map[string]bool{serving.Key(): true}
 	session.serveReadyGrace = time.Hour
-	project := keyNamed(t, session.keysFor([]*ScheduledJob{serving}, always, true), "project:proj")
+	project := keyNamed(t, session.keysFor([]*jobmodel.ScheduledJob{serving}, always, true), "project:proj")
 
-	hold, err := session.acquire(t.Context(), []*ScheduledJob{serving}, always, true)
+	hold, err := session.acquire(t.Context(), []*jobmodel.ScheduledJob{serving}, always, true)
 	if err != nil {
 		t.Fatalf("acquire: %v", err)
 	}

@@ -6,11 +6,11 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // batchCapOption is the parameter the fixtures' batch policy names, spelled as
@@ -20,43 +20,43 @@ const batchCapOption = "batch-max-projects"
 // makeGoTestBatchFixture plans four go-test-like jobs whose batch policy
 // names the cap option and carries no static cap, as the Go extension's
 // test-exec task does. Pending order is a, b, c, d: longest first.
-func makeGoTestBatchFixture(t *testing.T) (*workspace.Workspace, []*jobmodel.ScheduledJob) {
+func makeGoTestBatchFixture(t *testing.T) (*workspacemodel.Workspace, []*jobmodel.ScheduledJob) {
 	t.Helper()
 	root := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(root, "extension"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	names := []string{"a", "b", "c", "d"}
-	projects := make([]*workspace.Project, 0, len(names))
+	projects := make([]*workspacemodel.Project, 0, len(names))
 	for _, name := range names {
 		if err := os.MkdirAll(filepath.Join(root, name), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		projects = append(projects, &workspace.Project{ID: "/" + name, Name: name, Path: name})
+		projects = append(projects, &workspacemodel.Project{ID: "/" + name, Name: name, Path: name})
 	}
-	ws := workspace.NewWorkspace(root, &wsproto.Config{}, projects)
+	ws := workspacemodel.NewWorkspace(root, &wsproto.Config{}, projects)
 	ws.Name = "go-test-batch"
-	ext := &extension.ExtensionDescription{
+	ext := &extensionmodel.ExtensionDescription{
 		Name:    "@putnami/go",
 		Version: "1.0.0",
 		Path:    filepath.Join(root, "extension"),
-		Jobs: map[string]*extension.JobDefinition{
-			"test": {Flags: map[string]extension.FlagDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
+			"test": {Flags: map[string]extensionmodel.FlagDefinition{
 				"race": {Type: "boolean", Default: false},
 			}},
 		},
-		Tasks: map[string]extension.TaskDefinition{
-			"test-exec": {Declares: &extension.TaskDeclaration{}},
+		Tasks: map[string]extensionmodel.TaskDefinition{
+			"test-exec": {Declares: &extensionmodel.TaskDeclaration{}},
 		},
 	}
-	policy := &extension.TaskBatchPolicy{Tool: "go-test", MaxProjectsParam: batchCapOption}
+	policy := &extensionmodel.TaskBatchPolicy{Tool: "go-test", MaxProjectsParam: batchCapOption}
 	planned := make([]*jobmodel.ScheduledJob, 0, len(projects))
 	for _, project := range projects {
 		planned = append(planned, &jobmodel.ScheduledJob{
 			Project:   project,
 			Extension: ext,
-			Step:      &extension.PipelineStep{ID: "test", Task: "test-exec"},
-			JobDef: &extension.JobDefinition{
+			Step:      &extensionmodel.PipelineStep{ID: "test", Task: "test-exec"},
+			JobDef: &extensionmodel.JobDefinition{
 				ExtensionName: "@putnami/go",
 				Name:          "test~test",
 				CommandName:   "test",
@@ -73,12 +73,12 @@ func makeGoTestBatchFixture(t *testing.T) (*workspace.Workspace, []*jobmodel.Sch
 
 // setGoTestOptions replaces the workspace's options for the Go test command.
 // Nil clears them, which is a workspace that never set the option.
-func setGoTestOptions(ws *workspace.Workspace, options extension.ParamMap) {
+func setGoTestOptions(ws *workspacemodel.Workspace, options extensionmodel.ParamMap) {
 	if options == nil {
 		ws.Config.Options = nil
 		return
 	}
-	ws.Config.Options = map[string]extension.ParamMap{"@putnami/go:test": options}
+	ws.Config.Options = map[string]extensionmodel.ParamMap{"@putnami/go:test": options}
 }
 
 // TestBatchProjectCapNeverKeysTheTask proves the option groups jobs without
@@ -90,7 +90,7 @@ func TestBatchProjectCapNeverKeysTheTask(t *testing.T) {
 	ws, planned := makeGoTestBatchFixture(t)
 	job := planned[0]
 	cache := store.NewCacheManager(store.NewLocalStore(filepath.Join(ws.Root, ".putnami", "store")))
-	keyWith := func(options extension.ParamMap) string {
+	keyWith := func(options extensionmodel.ParamMap) string {
 		t.Helper()
 		setGoTestOptions(ws, options)
 		hash, err := ComputeJobCacheHash(ws, job, nil, nil, cache, nil)
@@ -102,11 +102,11 @@ func TestBatchProjectCapNeverKeysTheTask(t *testing.T) {
 
 	unset := keyWith(nil)
 	for _, value := range []any{2.0, 6.0, 1.0} {
-		if got := keyWith(extension.ParamMap{batchCapOption: value}); got != unset {
+		if got := keyWith(extensionmodel.ParamMap{batchCapOption: value}); got != unset {
 			t.Errorf("%s=%v moved the task cache key", batchCapOption, value)
 		}
 	}
-	if got := keyWith(extension.ParamMap{"race": true}); got == unset {
+	if got := keyWith(extensionmodel.ParamMap{"race": true}); got == unset {
 		t.Fatal("a declared flag did not move the task cache key; the comparison above proves nothing")
 	}
 }
@@ -118,39 +118,39 @@ func TestBatchProjectCapNeverKeysTheTask(t *testing.T) {
 // Anything else is an error, never a silent grouping.
 func TestBatchProjectLimitResolvesTheNamedOption(t *testing.T) {
 	t.Parallel()
-	static := &extension.TaskBatchPolicy{Tool: "suite", MaxProjects: 4}
-	named := &extension.TaskBatchPolicy{Tool: "suite", MaxProjects: 4, MaxProjectsParam: batchCapOption}
-	unbounded := &extension.TaskBatchPolicy{Tool: "suite", MaxProjectsParam: batchCapOption}
+	static := &extensionmodel.TaskBatchPolicy{Tool: "suite", MaxProjects: 4}
+	named := &extensionmodel.TaskBatchPolicy{Tool: "suite", MaxProjects: 4, MaxProjectsParam: batchCapOption}
+	unbounded := &extensionmodel.TaskBatchPolicy{Tool: "suite", MaxProjectsParam: batchCapOption}
 
 	for _, tc := range []struct {
 		name    string
-		policy  *extension.TaskBatchPolicy
-		params  extension.ParamMap
+		policy  *extensionmodel.TaskBatchPolicy
+		params  extensionmodel.ParamMap
 		limit   int
 		batches bool
 		fails   bool
 	}{
 		{name: "no policy", policy: nil},
 		{name: "a policy naming no param ignores the option", policy: static,
-			params: extension.ParamMap{batchCapOption: 2.0}, limit: 4, batches: true},
+			params: extensionmodel.ParamMap{batchCapOption: 2.0}, limit: 4, batches: true},
 		{name: "unset keeps the static cap", policy: named, limit: 4, batches: true},
 		{name: "unset keeps an unbounded policy unbounded", policy: unbounded, limit: 0, batches: true},
 		{name: "null keeps the static cap", policy: named,
-			params: extension.ParamMap{batchCapOption: nil}, limit: 4, batches: true},
+			params: extensionmodel.ParamMap{batchCapOption: nil}, limit: 4, batches: true},
 		{name: "kebab spelling", policy: named,
-			params: extension.ParamMap{batchCapOption: 6.0}, limit: 6, batches: true},
+			params: extensionmodel.ParamMap{batchCapOption: 6.0}, limit: 6, batches: true},
 		{name: "camel alias", policy: named,
-			params: extension.ParamMap{"batchMaxProjects": 6.0}, limit: 6, batches: true},
+			params: extensionmodel.ParamMap{"batchMaxProjects": 6.0}, limit: 6, batches: true},
 		{name: "go int", policy: unbounded,
-			params: extension.ParamMap{batchCapOption: 3}, limit: 3, batches: true},
+			params: extensionmodel.ParamMap{batchCapOption: 3}, limit: 3, batches: true},
 		{name: "1 runs every project alone", policy: unbounded,
-			params: extension.ParamMap{batchCapOption: 1.0}, limit: 1, batches: false},
-		{name: "zero", policy: unbounded, params: extension.ParamMap{batchCapOption: 0.0}, fails: true},
-		{name: "negative", policy: unbounded, params: extension.ParamMap{batchCapOption: -2.0}, fails: true},
-		{name: "fraction", policy: unbounded, params: extension.ParamMap{batchCapOption: 2.5}, fails: true},
-		{name: "too large", policy: unbounded, params: extension.ParamMap{batchCapOption: 1e12}, fails: true},
-		{name: "string", policy: unbounded, params: extension.ParamMap{batchCapOption: "6"}, fails: true},
-		{name: "boolean", policy: unbounded, params: extension.ParamMap{batchCapOption: true}, fails: true},
+			params: extensionmodel.ParamMap{batchCapOption: 1.0}, limit: 1, batches: false},
+		{name: "zero", policy: unbounded, params: extensionmodel.ParamMap{batchCapOption: 0.0}, fails: true},
+		{name: "negative", policy: unbounded, params: extensionmodel.ParamMap{batchCapOption: -2.0}, fails: true},
+		{name: "fraction", policy: unbounded, params: extensionmodel.ParamMap{batchCapOption: 2.5}, fails: true},
+		{name: "too large", policy: unbounded, params: extensionmodel.ParamMap{batchCapOption: 1e12}, fails: true},
+		{name: "string", policy: unbounded, params: extensionmodel.ParamMap{batchCapOption: "6"}, fails: true},
+		{name: "boolean", policy: unbounded, params: extensionmodel.ParamMap{batchCapOption: true}, fails: true},
 	} {
 		limit, batches, err := BatchProjectLimit(tc.policy, tc.params)
 		if tc.fails {
@@ -169,7 +169,7 @@ func TestBatchProjectLimitResolvesTheNamedOption(t *testing.T) {
 
 	// A quoted number is the likeliest mistake, and an undeclared command-line
 	// flag arrives the same way; the error says why "2" is refused.
-	if _, _, err := BatchProjectLimit(unbounded, extension.ParamMap{batchCapOption: "2"}); err == nil ||
+	if _, _, err := BatchProjectLimit(unbounded, extensionmodel.ParamMap{batchCapOption: "2"}); err == nil ||
 		!strings.Contains(err.Error(), "JSON number") {
 		t.Errorf("quoted number: err = %v, want an error asking for a JSON number", err)
 	}

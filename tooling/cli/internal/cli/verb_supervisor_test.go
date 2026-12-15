@@ -4,31 +4,31 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/extension"
 )
 
 // supervisedExtensions returns a vocabulary whose serve verb names serve-up,
 // and a second extension that declares a serve job and its own, later,
 // supervisor for the same verb.
-func supervisedExtensions() []*extension.ExtensionDescription {
-	dev := &extension.ExtensionDescription{
+func supervisedExtensions() []*extensionmodel.ExtensionDescription {
+	dev := &extensionmodel.ExtensionDescription{
 		Name:  "@acme/dev",
-		Verbs: []extension.VerbDefinition{{Name: "serve", Description: "Serve.", Supervisor: "serve-up"}, {Name: "build", Description: "Build."}},
-		Jobs: map[string]*extension.JobDefinition{
-			"serve-up": {Name: "serve-up", ExtensionName: "@acme/dev", Flags: map[string]extension.FlagDefinition{"ready-timeout": {Type: "string"}}},
+		Verbs: []extensionmodel.VerbDefinition{{Name: "serve", Description: "Serve.", Supervisor: "serve-up"}, {Name: "build", Description: "Build."}},
+		Jobs: map[string]*extensionmodel.JobDefinition{
+			"serve-up": {Name: "serve-up", ExtensionName: "@acme/dev", Flags: map[string]extensionmodel.FlagDefinition{"ready-timeout": {Type: "string"}}},
 		},
 	}
-	lang := &extension.ExtensionDescription{
+	lang := &extensionmodel.ExtensionDescription{
 		Name:  "@acme/lang",
-		Verbs: []extension.VerbDefinition{{Name: "serve", Description: "Lang serve.", Supervisor: "lang-up"}},
-		Jobs: map[string]*extension.JobDefinition{
-			"serve":   {Name: "serve", ExtensionName: "@acme/lang", Flags: map[string]extension.FlagDefinition{"inspect": {Type: "boolean"}}},
+		Verbs: []extensionmodel.VerbDefinition{{Name: "serve", Description: "Lang serve.", Supervisor: "lang-up"}},
+		Jobs: map[string]*extensionmodel.JobDefinition{
+			"serve":   {Name: "serve", ExtensionName: "@acme/lang", Flags: map[string]extensionmodel.FlagDefinition{"inspect": {Type: "boolean"}}},
 			"lang-up": {Name: "lang-up", ExtensionName: "@acme/lang"},
 		},
 	}
-	return []*extension.ExtensionDescription{lang, dev}
+	return []*extensionmodel.ExtensionDescription{lang, dev}
 }
 
 // Only the verb typed alone, outside a member run, a preview and a placed
@@ -95,12 +95,12 @@ func TestVerbSupervisor_FlagSurface(t *testing.T) {
 func TestRefuseSupervisedInvocation(t *testing.T) {
 	spectest.Proves(t, "cli/supervised-serve-run", "the-bare-verb-runs-its-supervisor", "refusals-come-before-the-supervisor")
 	t.Parallel()
-	plain := map[string]extension.FlagDefinition{"inspect": {Type: "boolean"}}
-	withDryRun := map[string]extension.FlagDefinition{"dry-run": {Type: "boolean"}}
+	plain := map[string]extensionmodel.FlagDefinition{"inspect": {Type: "boolean"}}
+	withDryRun := map[string]extensionmodel.FlagDefinition{"dry-run": {Type: "boolean"}}
 	for _, tc := range []struct {
 		name      string
 		global    GlobalFlags
-		flags     map[string]extension.FlagDefinition
+		flags     map[string]extensionmodel.FlagDefinition
 		inherited string
 		refused   bool
 	}{
@@ -129,7 +129,7 @@ func TestRunVerbSupervisor_DryRunReadsOnlyTheSupervisorsFlags(t *testing.T) {
 	spectest.Proves(t, "cli/supervised-serve-run", "the-bare-verb-runs-its-supervisor", "refusals-come-before-the-supervisor")
 	t.Parallel()
 	extensions := supervisedExtensions()
-	extensions[0].Jobs["serve"].Flags["dry-run"] = extension.FlagDefinition{Type: "boolean"}
+	extensions[0].Jobs["serve"].Flags["dry-run"] = extensionmodel.FlagDefinition{Type: "boolean"}
 	parsed := &ParsedArgs{Commands: []string{"serve"}, Global: GlobalFlags{DryRun: true}}
 	supervisor := supervisorOf(parsed, nil, extensions)
 	var stderr strings.Builder
@@ -146,7 +146,7 @@ func TestRunVerbSupervisor_DryRunReadsOnlyTheSupervisorsFlags(t *testing.T) {
 func TestRefuseMisplacedSelectorNamesTheProjectFirst(t *testing.T) {
 	spectest.Proves(t, "cli/supervised-serve-run", "the-bare-verb-runs-its-supervisor", "refusals-come-before-the-supervisor")
 	t.Parallel()
-	flags := map[string]extension.FlagDefinition{
+	flags := map[string]extensionmodel.FlagDefinition{
 		"kill-port":       {Type: "boolean"},
 		"reset-databases": {Type: "boolean"},
 		"race":            {Type: "boolean", Short: "r"},
@@ -182,7 +182,7 @@ func TestRefuseMisplacedSelectorNamesTheProjectFirst(t *testing.T) {
 func TestRefuseMisplacedSelectorNamesAWordForWhatItIs(t *testing.T) {
 	spectest.Proves(t, "cli/supervised-serve-run", "supervisor-params-stop-at-the-separator", "a-misplaced-word-is-named-for-what-it-is")
 	t.Parallel()
-	flags := map[string]extension.FlagDefinition{
+	flags := map[string]extensionmodel.FlagDefinition{
 		"inspect": {Type: "boolean"},
 		"race":    {Type: "boolean"},
 	}
@@ -213,7 +213,7 @@ func TestRefuseMisplacedSelectorNamesAWordForWhatItIs(t *testing.T) {
 func TestSupervisorParamsStopAtTheSeparator(t *testing.T) {
 	spectest.Proves(t, "cli/supervised-serve-run", "supervisor-params-stop-at-the-separator", "the-params-stop-at-the-separator")
 	t.Parallel()
-	flags := map[string]extension.FlagDefinition{
+	flags := map[string]extensionmodel.FlagDefinition{
 		"reset-databases": {Type: "boolean"},
 		"port":            {Type: "number"},
 	}
@@ -236,7 +236,7 @@ func TestSupervisorParamsStopAtTheSeparator(t *testing.T) {
 func TestAddSupervisorRunParams_HandsOverTheMemberRunGlobals(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", "generated-output-drift", "a-local-serve-warns-on-drift-and-serves")
 	t.Parallel()
-	params := extension.ParamMap{}
+	params := extensionmodel.ParamMap{}
 	addSupervisorRunParams(params, &GlobalFlags{})
 	if len(params) != 0 {
 		t.Fatalf("no global set, params = %v", params)

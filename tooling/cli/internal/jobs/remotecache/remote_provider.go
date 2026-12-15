@@ -14,7 +14,9 @@ import (
 	"sync/atomic"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	cache "go.putnami.dev/protocol/cache"
 	"go.putnami.dev/sdk/extension/filelock"
 	"go.putnami.dev/tooling/cli/internal/cacheprovider"
@@ -22,7 +24,6 @@ import (
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/runcredential"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 type providerRemote struct {
@@ -108,8 +109,8 @@ func newProviderRemoteCache(wsRoot string, launch cacheprovider.LaunchSpec, trus
 // Resolution is by the protocol's reserved command name only; compatibility is
 // established by the extension contract version at discovery and by
 // provider-RPC negotiation at initialize.
-func loadProviderRemoteCache(ctx context.Context, wsRoot string, exts []*extension.ExtensionDescription, discovered *extension.DiscoveryResult, trust store.CacheTrust, launcher Launcher) (*RemoteCache, string, error) {
-	provider, err := extension.ResolveReservedProvider(exts, cache.ProviderCommandName)
+func loadProviderRemoteCache(ctx context.Context, wsRoot string, exts []*extensionmodel.ExtensionDescription, discovered *extension.DiscoveryResult, trust store.CacheTrust, launcher Launcher) (*RemoteCache, string, error) {
+	provider, err := extensionmodel.ResolveReservedProvider(exts, cache.ProviderCommandName)
 	if err != nil {
 		return nil, "", err
 	}
@@ -150,12 +151,12 @@ func removedProviderNotice(discovered *extension.DiscoveryResult) string {
 // preparation a task gets, the command's templates, toolchains and
 // environment. The engine passes the runner's provider launch
 // (scheduler.PrepareProviderLaunch), so this package never imports the runner.
-type Launcher func(ctx context.Context, workspaceRoot string, ext *extension.ExtensionDescription, command string) (cacheprovider.LaunchSpec, error)
+type Launcher func(ctx context.Context, workspaceRoot string, ext *extensionmodel.ExtensionDescription, command string) (cacheprovider.LaunchSpec, error)
 
 // providerLaunchSpec resolves how to start the cache provider. The provider
 // command gets the runtime preparation a task gets (see Launcher), so an error
 // also means a runtime that cannot be prepared, or no launcher at all.
-func providerLaunchSpec(ctx context.Context, wsRoot string, exts []*extension.ExtensionDescription, provider *extension.ResolvedProvider, launcher Launcher) (cacheprovider.LaunchSpec, error) {
+func providerLaunchSpec(ctx context.Context, wsRoot string, exts []*extensionmodel.ExtensionDescription, provider *extensionmodel.ResolvedProvider, launcher Launcher) (cacheprovider.LaunchSpec, error) {
 	ext := findExtensionByName(exts, provider.ExtensionName)
 	if ext == nil {
 		return cacheprovider.LaunchSpec{}, fmt.Errorf("cache provider extension %q was not loaded", provider.ExtensionName)
@@ -177,7 +178,7 @@ func providerLaunchSpec(ctx context.Context, wsRoot string, exts []*extension.Ex
 	return launch, nil
 }
 
-func findExtensionByName(exts []*extension.ExtensionDescription, name string) *extension.ExtensionDescription {
+func findExtensionByName(exts []*extensionmodel.ExtensionDescription, name string) *extensionmodel.ExtensionDescription {
 	for _, ext := range exts {
 		if ext != nil && ext.Name == name {
 			return ext
@@ -190,7 +191,7 @@ func (r *RemoteCache) IsProviderBacked() bool {
 	return r != nil && r.provider != nil
 }
 
-func (r *RemoteCache) ensureProvider(ctx context.Context, ws *workspace.Workspace, cm *store.CacheManager) (*cacheprovider.Session, bool) {
+func (r *RemoteCache) ensureProvider(ctx context.Context, ws *workspacemodel.Workspace, cm *store.CacheManager) (*cacheprovider.Session, bool) {
 	return r.startSession(ctx, ws, cm, true)
 }
 
@@ -201,7 +202,7 @@ func (r *RemoteCache) ensureProvider(ctx context.Context, ws *workspace.Workspac
 // running is returned as it is, so a session started with servesJobs false
 // must be the run's last start: only PublishRunMarker starts one, after the
 // run's jobs.
-func (r *RemoteCache) startSession(ctx context.Context, ws *workspace.Workspace, cm *store.CacheManager, servesJobs bool) (*cacheprovider.Session, bool) {
+func (r *RemoteCache) startSession(ctx context.Context, ws *workspacemodel.Workspace, cm *store.CacheManager, servesJobs bool) (*cacheprovider.Session, bool) {
 	if !r.IsProviderBacked() {
 		return nil, false
 	}
@@ -453,7 +454,7 @@ func (p *providerRemote) holder() string {
 // (runcredential.StartHolder), or the provider is not its extension's native
 // runtime (runcredential.RequireNativeHolder). Every later call returns it
 // too, and no operation starts the provider.
-func (r *RemoteCache) StartProvider(ctx context.Context, ws *workspace.Workspace, cm *store.CacheManager) error {
+func (r *RemoteCache) StartProvider(ctx context.Context, ws *workspacemodel.Workspace, cm *store.CacheManager) error {
 	if !r.IsProviderBacked() {
 		return nil
 	}

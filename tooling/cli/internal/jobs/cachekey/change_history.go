@@ -8,10 +8,10 @@ import (
 	"strings"
 
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extproto "go.putnami.dev/protocol/extension"
 	protocoljob "go.putnami.dev/protocol/job"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // ChangeHistoryBaseline is the impacted baseline whose change history job
@@ -42,7 +42,7 @@ func ChangeHistoryBaseline(job *jobmodel.ScheduledJob) string {
 // A Git failure is the key's error, so the task runs uncached instead of
 // keying a verdict to a range nobody read. One run reads each baseline's
 // history once, for the key and the context alike.
-func changeHistoryIdentity(ws *workspace.Workspace, job *jobmodel.ScheduledJob, cache *store.CacheManager) (string, error) {
+func changeHistoryIdentity(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob, cache *store.CacheManager) (string, error) {
 	if !keysChangeHistory(job) {
 		return "", nil
 	}

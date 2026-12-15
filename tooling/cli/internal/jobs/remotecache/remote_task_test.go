@@ -8,9 +8,9 @@ import (
 	"slices"
 	"sync"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
 	cache "go.putnami.dev/protocol/cache"
-	"go.putnami.dev/tooling/cli/internal/extension"
 )
 
 // fakeCacheServer is a shared cache the fake provider sessions talk to. Unlike
@@ -223,12 +223,12 @@ func serveSharedFakeProvider(stdin io.Reader, stdout io.Writer, server *fakeCach
 // never produces. It covers all three declaration roots, both output kinds, and
 // the explicit-empty state in a single entry.
 func matrixJob() *jobmodel.ScheduledJob {
-	return declaredJob("build~emit", "emit", &extension.TaskDeclaration{
-		Outputs: map[string]extension.DeclaredOutput{
-			"lib":      dirDeclaration(extension.OutputRootCommandOutput, "lib", false),
-			"gen":      dirDeclaration(extension.OutputRootProject, ".gen", false),
-			"lock":     fileDeclaration(extension.OutputRootWorkspace, "bun.lock", false),
-			"coverage": fileDeclaration(extension.OutputRootProject, "coverage.json", true),
+	return declaredJob("build~emit", "emit", &extensionmodel.TaskDeclaration{
+		Outputs: map[string]extensionmodel.DeclaredOutput{
+			"lib":      dirDeclaration(extensionmodel.OutputRootCommandOutput, "lib", false),
+			"gen":      dirDeclaration(extensionmodel.OutputRootProject, ".gen", false),
+			"lock":     fileDeclaration(extensionmodel.OutputRootWorkspace, "bun.lock", false),
+			"coverage": fileDeclaration(extensionmodel.OutputRootProject, "coverage.json", true),
 		},
 	})
 }

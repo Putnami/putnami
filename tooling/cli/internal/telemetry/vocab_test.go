@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/protocol/telemetry/cliusage"
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/repotest"
@@ -66,12 +67,12 @@ func TestCommandVocabularyMatchesFirstPartyCommands(t *testing.T) {
 func TestSessionStartRecordsTheVerbsAFirstPartyExtensionDeclares(t *testing.T) {
 	t.Parallel()
 	verbs := []string{"deploy", "format", "generate"}
-	definitions := make([]extension.VerbDefinition, 0, len(verbs))
+	definitions := make([]extensionmodel.VerbDefinition, 0, len(verbs))
 	for _, verb := range verbs {
-		definitions = append(definitions, extension.VerbDefinition{Name: verb})
+		definitions = append(definitions, extensionmodel.VerbDefinition{Name: verb})
 	}
-	declared := func(name string) []*extension.ExtensionDescription {
-		return []*extension.ExtensionDescription{{Name: name, Verbs: definitions}}
+	declared := func(name string) []*extensionmodel.ExtensionDescription {
+		return []*extensionmodel.ExtensionDescription{{Name: name, Verbs: definitions}}
 	}
 
 	c := &Client{config: &Config{Enabled: boolPtr(true)}}
@@ -95,10 +96,10 @@ func TestSessionStartRecordsTheVerbsAFirstPartyExtensionDeclares(t *testing.T) {
 // every dot-directory, node_modules and dist, like the first-party manifest walk
 // in internal/extension, so another checkout under .claude/worktrees is never
 // read.
-func firstPartyExtensions(t *testing.T) []*extension.ExtensionDescription {
+func firstPartyExtensions(t *testing.T) []*extensionmodel.ExtensionDescription {
 	t.Helper()
 	root := repositoryRoot(t)
-	var found []*extension.ExtensionDescription
+	var found []*extensionmodel.ExtensionDescription
 	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return nil
@@ -123,7 +124,7 @@ func firstPartyExtensions(t *testing.T) []*extension.ExtensionDescription {
 		t.Fatalf("walk the repository for extension manifests: %v", err)
 	}
 	for _, name := range []string{"@putnami/go", "@putnami/typescript", "@putnami/cloud", "@putnami/clientgen", "@putnami/sdd", "@putnami/python", "@putnami/contributor", "@putnami/scaffold"} {
-		if !slices.ContainsFunc(found, func(ext *extension.ExtensionDescription) bool { return ext.Name == name }) {
+		if !slices.ContainsFunc(found, func(ext *extensionmodel.ExtensionDescription) bool { return ext.Name == name }) {
 			t.Fatalf("the manifest walk did not load %s; the vocabulary check would pass vacuously", name)
 		}
 	}

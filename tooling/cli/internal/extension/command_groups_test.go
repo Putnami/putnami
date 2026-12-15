@@ -3,51 +3,53 @@ package extension
 import (
 	"reflect"
 	"testing"
+
+	extensionmodel "go.putnami.dev/cli/model/extension"
 )
 
-func sampleExtensionWithGroup() *ExtensionDescription {
-	jobLogin := &JobDefinition{
+func sampleExtensionWithGroup() *extensionmodel.ExtensionDescription {
+	jobLogin := &extensionmodel.JobDefinition{
 		ExtensionName: "@putnami/cloud",
 		Name:          "cloud-login",
 		Kind:          "command",
 	}
-	jobStatus := &JobDefinition{
+	jobStatus := &extensionmodel.JobDefinition{
 		ExtensionName: "@putnami/cloud",
 		Name:          "cloud-status",
 		Kind:          "command",
 		// Flat command target flags — the lowest-precedence layer. "env" is
 		// overridden by the group, "region" survives untouched.
-		Flags: map[string]FlagDefinition{
+		Flags: map[string]extensionmodel.FlagDefinition{
 			"env":    {Type: "string", Default: "command"},
 			"region": {Type: "string"},
 		},
 	}
-	return &ExtensionDescription{
+	return &extensionmodel.ExtensionDescription{
 		Name: "@putnami/cloud",
 		Commands: map[string]string{
 			"cloud-login":  "Sign in",
 			"cloud-status": "Show status",
 		},
-		Jobs: map[string]*JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"cloud-login":  jobLogin,
 			"cloud-status": jobStatus,
 		},
-		CommandGroups: map[string]CommandGroupDefinition{
+		CommandGroups: map[string]extensionmodel.CommandGroupDefinition{
 			"cloud": {
 				Description: "Manage Putnami Cloud",
 				// Group-level shared flags — middle-precedence layer. "env"
 				// overrides the flat command target; "format" is new and
 				// inherited by every subcommand.
-				Flags: map[string]FlagDefinition{
+				Flags: map[string]extensionmodel.FlagDefinition{
 					"env":    {Type: "string", Default: "group"},
 					"format": {Type: "string"},
 				},
-				Subcommands: map[string]SubcommandDefinition{
+				Subcommands: map[string]extensionmodel.SubcommandDefinition{
 					"login": {Command: "cloud-login", Interactive: true},
 					// The subcommand overrides "env" — highest-precedence layer.
 					"status": {
 						Command: "cloud-status",
-						Flags: map[string]FlagDefinition{
+						Flags: map[string]extensionmodel.FlagDefinition{
 							"env": {Type: "string", Default: "sub"},
 						},
 					},
@@ -58,7 +60,7 @@ func sampleExtensionWithGroup() *ExtensionDescription {
 }
 
 func TestCommandGroupNames(t *testing.T) {
-	exts := []*ExtensionDescription{sampleExtensionWithGroup()}
+	exts := []*extensionmodel.ExtensionDescription{sampleExtensionWithGroup()}
 	names := CommandGroupNames(exts)
 	if !reflect.DeepEqual(names, map[string]bool{"cloud": true}) {
 		t.Fatalf("CommandGroupNames = %v, want {cloud:true}", names)
@@ -69,7 +71,7 @@ func TestCommandGroupNames_Empty(t *testing.T) {
 	if names := CommandGroupNames(nil); names != nil {
 		t.Errorf("CommandGroupNames(nil) = %v, want nil", names)
 	}
-	if names := CommandGroupNames([]*ExtensionDescription{{Name: "foo"}}); names != nil {
+	if names := CommandGroupNames([]*extensionmodel.ExtensionDescription{{Name: "foo"}}); names != nil {
 		t.Errorf("CommandGroupNames(no groups) = %v, want nil", names)
 	}
 }
@@ -79,18 +81,18 @@ func TestCommandGroupNames_Empty(t *testing.T) {
 func TestCommandSubcommandOwners(t *testing.T) {
 	rival := sampleExtensionWithGroup()
 	rival.Name = "@acme/cloud"
-	rival.Jobs["cloud-deploy"] = &JobDefinition{
+	rival.Jobs["cloud-deploy"] = &extensionmodel.JobDefinition{
 		ExtensionName: rival.Name,
 		Name:          "cloud-deploy",
 		Kind:          "command",
 	}
-	rival.CommandGroups["cloud"] = CommandGroupDefinition{
-		Subcommands: map[string]SubcommandDefinition{
+	rival.CommandGroups["cloud"] = extensionmodel.CommandGroupDefinition{
+		Subcommands: map[string]extensionmodel.SubcommandDefinition{
 			"deploy": {Command: "cloud-deploy"},
 		},
 	}
 
-	single := []*ExtensionDescription{sampleExtensionWithGroup()}
+	single := []*extensionmodel.ExtensionDescription{sampleExtensionWithGroup()}
 	if got := CommandSubcommandOwners(single, "cloud", "login"); !reflect.DeepEqual(got, []string{"@putnami/cloud"}) {
 		t.Errorf("CommandSubcommandOwners(single) = %v, want one owner", got)
 	}
@@ -99,7 +101,7 @@ func TestCommandSubcommandOwners(t *testing.T) {
 	}
 
 	// Different subcommands under the same group remain independently owned.
-	both := []*ExtensionDescription{sampleExtensionWithGroup(), rival}
+	both := []*extensionmodel.ExtensionDescription{sampleExtensionWithGroup(), rival}
 	if got := CommandSubcommandOwners(both, "cloud", "login"); !reflect.DeepEqual(got, []string{"@putnami/cloud"}) {
 		t.Errorf("CommandSubcommandOwners(login) = %v, want the login owner", got)
 	}
@@ -110,19 +112,19 @@ func TestCommandSubcommandOwners(t *testing.T) {
 	// Duplicate definitions are still deterministic in their diagnostic.
 	duplicate := sampleExtensionWithGroup()
 	duplicate.Name = "@acme/duplicate-cloud"
-	duplicates := []*ExtensionDescription{sampleExtensionWithGroup(), duplicate}
+	duplicates := []*extensionmodel.ExtensionDescription{sampleExtensionWithGroup(), duplicate}
 	want := []string{"@acme/duplicate-cloud", "@putnami/cloud"}
 	if got := CommandSubcommandOwners(duplicates, "cloud", "login"); !reflect.DeepEqual(got, want) {
 		t.Errorf("CommandSubcommandOwners(duplicate) = %v, want %v", got, want)
 	}
-	reversed := []*ExtensionDescription{duplicate, sampleExtensionWithGroup()}
+	reversed := []*extensionmodel.ExtensionDescription{duplicate, sampleExtensionWithGroup()}
 	if got := CommandSubcommandOwners(reversed, "cloud", "login"); !reflect.DeepEqual(got, want) {
 		t.Errorf("CommandSubcommandOwners is order-dependent: %v, want %v", got, want)
 	}
 }
 
 func TestResolveSubcommand_InteractiveLogin(t *testing.T) {
-	exts := []*ExtensionDescription{sampleExtensionWithGroup()}
+	exts := []*extensionmodel.ExtensionDescription{sampleExtensionWithGroup()}
 	res, owner := ResolveSubcommand(exts, "cloud", "login")
 	if res == nil {
 		t.Fatal("ResolveSubcommand returned nil for cloud login")
@@ -142,7 +144,7 @@ func TestResolveSubcommand_InteractiveLogin(t *testing.T) {
 }
 
 func TestResolveSubcommand_NonInteractive(t *testing.T) {
-	exts := []*ExtensionDescription{sampleExtensionWithGroup()}
+	exts := []*extensionmodel.ExtensionDescription{sampleExtensionWithGroup()}
 	res, _ := ResolveSubcommand(exts, "cloud", "status")
 	if res == nil {
 		t.Fatal("ResolveSubcommand returned nil for cloud status")
@@ -157,14 +159,14 @@ func TestResolveSubcommand_NonInteractive(t *testing.T) {
 // group definition, and EffectiveFlags() merges the three layers in
 // command < group < subcommand precedence.
 func TestResolveSubcommand_GroupFlagsAndEffectivePrecedence(t *testing.T) {
-	exts := []*ExtensionDescription{sampleExtensionWithGroup()}
+	exts := []*extensionmodel.ExtensionDescription{sampleExtensionWithGroup()}
 	res, _ := ResolveSubcommand(exts, "cloud", "status")
 	if res == nil {
 		t.Fatal("ResolveSubcommand returned nil for cloud status")
 	}
 
 	// GroupFlags carries the group's shared flags verbatim.
-	wantGroup := map[string]FlagDefinition{
+	wantGroup := map[string]extensionmodel.FlagDefinition{
 		"env":    {Type: "string", Default: "group"},
 		"format": {Type: "string"},
 	}
@@ -176,7 +178,7 @@ func TestResolveSubcommand_GroupFlagsAndEffectivePrecedence(t *testing.T) {
 	//   env    → subcommand wins ("sub")
 	//   format → only the group declares it (inherited)
 	//   region → only the flat command declares it (survives)
-	want := map[string]FlagDefinition{
+	want := map[string]extensionmodel.FlagDefinition{
 		"env":    {Type: "string", Default: "sub"},
 		"format": {Type: "string"},
 		"region": {Type: "string"},
@@ -189,7 +191,7 @@ func TestResolveSubcommand_GroupFlagsAndEffectivePrecedence(t *testing.T) {
 // TestResolveSubcommand_UnknownSubcommand returns nil resolved binding but
 // reports the owning extension so the dispatcher can produce a helpful error.
 func TestResolveSubcommand_UnknownSubcommand(t *testing.T) {
-	exts := []*ExtensionDescription{sampleExtensionWithGroup()}
+	exts := []*extensionmodel.ExtensionDescription{sampleExtensionWithGroup()}
 	res, owner := ResolveSubcommand(exts, "cloud", "bogus")
 	if res != nil {
 		t.Errorf("ResolveSubcommand should return nil binding for unknown sub, got %+v", res)
@@ -201,7 +203,7 @@ func TestResolveSubcommand_UnknownSubcommand(t *testing.T) {
 
 // TestResolveSubcommand_UnknownGroup returns nil for both binding and owner.
 func TestResolveSubcommand_UnknownGroup(t *testing.T) {
-	exts := []*ExtensionDescription{sampleExtensionWithGroup()}
+	exts := []*extensionmodel.ExtensionDescription{sampleExtensionWithGroup()}
 	res, owner := ResolveSubcommand(exts, "ghost", "anything")
 	if res != nil || owner != nil {
 		t.Errorf("unknown group should return (nil, nil), got (%v, %v)", res, owner)
@@ -209,7 +211,7 @@ func TestResolveSubcommand_UnknownGroup(t *testing.T) {
 }
 
 func TestListSubcommands(t *testing.T) {
-	exts := []*ExtensionDescription{sampleExtensionWithGroup()}
+	exts := []*extensionmodel.ExtensionDescription{sampleExtensionWithGroup()}
 	got := ListSubcommands(exts, "cloud")
 	want := []string{"login", "status"}
 	if !reflect.DeepEqual(got, want) {

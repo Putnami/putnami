@@ -10,12 +10,13 @@ import (
 	"sync"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	putnamigit "go.putnami.dev/tooling/cli/internal/git"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 func TestGenerateVersionFiles_WritesFullVersion(t *testing.T) {
@@ -26,12 +27,12 @@ func TestGenerateVersionFiles_WritesFullVersion(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	ws := &workspace.Workspace{Name: "ws", Root: wsRoot}
-	proj := &workspace.Project{Name: "auth/server", Path: projPath}
-	job := &ScheduledJob{
+	ws := &workspacemodel.Workspace{Name: "ws", Root: wsRoot}
+	proj := &workspacemodel.Project{Name: "auth/server", Path: projPath}
+	job := &jobmodel.ScheduledJob{
 		Project:   proj,
-		Extension: &extension.ExtensionDescription{Name: "ext"},
-		JobDef:    &extension.JobDefinition{Name: "publish"},
+		Extension: &extensionmodel.ExtensionDescription{Name: "ext"},
+		JobDef:    &extensionmodel.JobDefinition{Name: "publish"},
 	}
 
 	versionInfo := rootLineVersions(&cachekey.JobContextVersion{
@@ -43,7 +44,7 @@ func TestGenerateVersionFiles_WritesFullVersion(t *testing.T) {
 		IsDirty: true,
 	})
 
-	generateVersionFilesAt(ws, []*ScheduledJob{job}, versionInfo, "2026-07-20T12:00:00Z", false)
+	generateVersionFilesAt(ws, []*jobmodel.ScheduledJob{job}, versionInfo, "2026-07-20T12:00:00Z", false)
 
 	data, err := os.ReadFile(filepath.Join(wsRoot, projPath, ".gen", "version.json"))
 	if err != nil {
@@ -83,18 +84,18 @@ func TestPreserveMatchingVersionFilesKeepsCachedBuildTime(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	ws := &workspace.Workspace{Name: "ws", Root: wsRoot}
-	job := &ScheduledJob{
-		Project:   &workspace.Project{Name: "auth", Path: projPath},
-		Extension: &extension.ExtensionDescription{Name: "ext"},
-		JobDef:    &extension.JobDefinition{Name: "build"},
+	ws := &workspacemodel.Workspace{Name: "ws", Root: wsRoot}
+	job := &jobmodel.ScheduledJob{
+		Project:   &workspacemodel.Project{Name: "auth", Path: projPath},
+		Extension: &extensionmodel.ExtensionDescription{Name: "ext"},
+		JobDef:    &extensionmodel.JobDefinition{Name: "build"},
 	}
 	version := rootLineVersions(&cachekey.JobContextVersion{SHA: "b49fb6f", Branch: "main", Suffix: "b49fb6f"})
 	oldBuildTime := "2026-07-20T10:00:00Z"
 	newBuildTime := "2026-07-20T12:00:00Z"
 
-	generateVersionFilesAt(ws, []*ScheduledJob{job}, version, oldBuildTime, false)
-	preserveMatchingVersionFiles(ws, []*ScheduledJob{job}, version, newBuildTime)
+	generateVersionFilesAt(ws, []*jobmodel.ScheduledJob{job}, version, oldBuildTime, false)
+	preserveMatchingVersionFiles(ws, []*jobmodel.ScheduledJob{job}, version, newBuildTime)
 
 	path := filepath.Join(wsRoot, projPath, ".gen", "version.json")
 	data, err := os.ReadFile(path)
@@ -109,7 +110,7 @@ func TestPreserveMatchingVersionFilesKeepsCachedBuildTime(t *testing.T) {
 		t.Fatalf("BuildTime = %q, want cached artifact time %q", got.BuildTime, oldBuildTime)
 	}
 
-	generateVersionFilesAt(ws, []*ScheduledJob{job}, version, newBuildTime, false)
+	generateVersionFilesAt(ws, []*jobmodel.ScheduledJob{job}, version, newBuildTime, false)
 	data, err = os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
@@ -134,11 +135,11 @@ func TestRefreshVersionFileWritesOnlyAChangedIdentity(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(wsRoot, projPath), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	ws := &workspace.Workspace{Name: "ws", Root: wsRoot}
-	job := &ScheduledJob{
-		Project:   &workspace.Project{Name: "auth", Path: projPath},
-		Extension: &extension.ExtensionDescription{Name: "ext"},
-		JobDef:    &extension.JobDefinition{Name: "validate~features"},
+	ws := &workspacemodel.Workspace{Name: "ws", Root: wsRoot}
+	job := &jobmodel.ScheduledJob{
+		Project:   &workspacemodel.Project{Name: "auth", Path: projPath},
+		Extension: &extensionmodel.ExtensionDescription{Name: "ext"},
+		JobDef:    &extensionmodel.JobDefinition{Name: "validate~features"},
 	}
 	version := rootLineVersions(&cachekey.JobContextVersion{SHA: "b49fb6f", Branch: "main", Suffix: "b49fb6f"})
 	moved := rootLineVersions(&cachekey.JobContextVersion{SHA: "c50ac7a", Branch: "main", Suffix: "c50ac7a"})
@@ -155,7 +156,7 @@ func TestRefreshVersionFileWritesOnlyAChangedIdentity(t *testing.T) {
 		return s
 	}
 
-	generateVersionFilesAt(ws, []*ScheduledJob{job}, version, oldBuildTime, false)
+	generateVersionFilesAt(ws, []*jobmodel.ScheduledJob{job}, version, oldBuildTime, false)
 	before, err := os.Stat(path)
 	if err != nil {
 		t.Fatal(err)
@@ -201,17 +202,17 @@ func TestGenerateVersionFiles_UsesTheProjectsLineVersion(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	ws := &workspace.Workspace{Name: "ws", Root: wsRoot}
-	proj := &workspace.Project{Name: "lib", Path: projPath}
-	job := &ScheduledJob{
+	ws := &workspacemodel.Workspace{Name: "ws", Root: wsRoot}
+	proj := &workspacemodel.Project{Name: "lib", Path: projPath}
+	job := &jobmodel.ScheduledJob{
 		Project:   proj,
-		Extension: &extension.ExtensionDescription{Name: "ext"},
-		JobDef:    &extension.JobDefinition{Name: "build"},
+		Extension: &extensionmodel.ExtensionDescription{Name: "ext"},
+		JobDef:    &extensionmodel.JobDefinition{Name: "build"},
 	}
 
 	versionInfo := rootLineVersions(&cachekey.JobContextVersion{
 		Base: "1.2.3", Full: "1.2.3-abc1234", SHA: "abc1234", Suffix: "abc1234"})
-	generateVersionFilesAt(ws, []*ScheduledJob{job}, versionInfo, "2026-07-20T12:00:00Z", false)
+	generateVersionFilesAt(ws, []*jobmodel.ScheduledJob{job}, versionInfo, "2026-07-20T12:00:00Z", false)
 
 	data, err := os.ReadFile(filepath.Join(wsRoot, projPath, ".gen", "version.json"))
 	if err != nil {
@@ -234,7 +235,7 @@ func TestGenerateVersionFiles_UsesTheProjectsLineVersion(t *testing.T) {
 func TestGenerateVersionFiles_StampsTransitiveCapabilityPackageGraph(t *testing.T) {
 	t.Parallel()
 	wsRoot := t.TempDir()
-	projects := []*workspace.Project{
+	projects := []*workspacemodel.Project{
 		{Name: "workload", Path: "apps/workload", Dependencies: []string{"feature"}},
 		{Name: "feature", Path: "libs/feature", Dependencies: []string{"framework"}},
 		{Name: "framework", Path: "libs/framework"},
@@ -247,13 +248,13 @@ func TestGenerateVersionFiles_StampsTransitiveCapabilityPackageGraph(t *testing.
 			t.Fatal(err)
 		}
 	}
-	ws := &workspace.Workspace{Name: "ws", Root: wsRoot, Projects: projects}
-	job := &ScheduledJob{Project: projects[0], Extension: &extension.ExtensionDescription{Name: "ext"}, JobDef: &extension.JobDefinition{Name: "build"}}
+	ws := &workspacemodel.Workspace{Name: "ws", Root: wsRoot, Projects: projects}
+	job := &jobmodel.ScheduledJob{Project: projects[0], Extension: &extensionmodel.ExtensionDescription{Name: "ext"}, JobDef: &extensionmodel.JobDefinition{Name: "build"}}
 
 	// Every project of the closure is stamped at the tree version, whatever
 	// version Git resolved for the line.
 	versions := rootLineVersions(&cachekey.JobContextVersion{Base: "2.0.0", Full: "2.0.0-abc1234", Suffix: "abc1234"})
-	generateVersionFilesAt(ws, []*ScheduledJob{job}, versions, "2026-07-20T12:00:00Z", false)
+	generateVersionFilesAt(ws, []*jobmodel.ScheduledJob{job}, versions, "2026-07-20T12:00:00Z", false)
 	data, err := os.ReadFile(filepath.Join(wsRoot, projects[0].Path, ".gen", "version.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -297,7 +298,7 @@ func TestGenerateVersionFiles_StampsTransitiveCapabilityPackageGraph(t *testing.
 func TestGenerateVersionFiles_CapabilityStampsCoverWorkspaceProjectsOnly(t *testing.T) {
 	t.Parallel()
 	wsRoot := t.TempDir()
-	projects := []*workspace.Project{
+	projects := []*workspacemodel.Project{
 		{Name: "workload", Path: "apps/workload", Version: "2.0.0", Dependencies: []string{"go.putnami.dev/events", "feature"}},
 		{Name: "feature", Path: "libs/feature", Version: "1.4.0", Dependencies: []string{"go.putnami.dev/app"}},
 	}
@@ -309,13 +310,13 @@ func TestGenerateVersionFiles_CapabilityStampsCoverWorkspaceProjectsOnly(t *test
 			t.Fatal(err)
 		}
 	}
-	ws := &workspace.Workspace{Name: "ws", Root: wsRoot, Projects: projects}
-	job := &ScheduledJob{Project: projects[0], Extension: &extension.ExtensionDescription{Name: "ext"}, JobDef: &extension.JobDefinition{Name: "build"}}
+	ws := &workspacemodel.Workspace{Name: "ws", Root: wsRoot, Projects: projects}
+	job := &jobmodel.ScheduledJob{Project: projects[0], Extension: &extensionmodel.ExtensionDescription{Name: "ext"}, JobDef: &extensionmodel.JobDefinition{Name: "build"}}
 
 	// Every project of the closure is stamped at the tree version, whatever
 	// version Git resolved for the line.
 	versions := rootLineVersions(&cachekey.JobContextVersion{Base: "2.0.0", Full: "2.0.0-abc1234", Suffix: "abc1234"})
-	generateVersionFilesAt(ws, []*ScheduledJob{job}, versions, "2026-07-20T12:00:00Z", false)
+	generateVersionFilesAt(ws, []*jobmodel.ScheduledJob{job}, versions, "2026-07-20T12:00:00Z", false)
 	data, err := os.ReadFile(filepath.Join(wsRoot, projects[0].Path, ".gen", "version.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -344,15 +345,15 @@ func TestGenerateVersionFiles_NoGitMetadata(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	ws := &workspace.Workspace{Name: "ws", Root: wsRoot}
-	proj := &workspace.Project{Name: "pkg", Path: projPath}
-	job := &ScheduledJob{
+	ws := &workspacemodel.Workspace{Name: "ws", Root: wsRoot}
+	proj := &workspacemodel.Project{Name: "pkg", Path: projPath}
+	job := &jobmodel.ScheduledJob{
 		Project:   proj,
-		Extension: &extension.ExtensionDescription{Name: "ext"},
-		JobDef:    &extension.JobDefinition{Name: "build"},
+		Extension: &extensionmodel.ExtensionDescription{Name: "ext"},
+		JobDef:    &extensionmodel.JobDefinition{Name: "build"},
 	}
 
-	generateVersionFilesAt(ws, []*ScheduledJob{job}, nil, "2026-07-20T12:00:00Z", false)
+	generateVersionFilesAt(ws, []*jobmodel.ScheduledJob{job}, nil, "2026-07-20T12:00:00Z", false)
 
 	data, err := os.ReadFile(filepath.Join(wsRoot, projPath, ".gen", "version.json"))
 	if err != nil {
@@ -390,11 +391,11 @@ func TestCacheKeyStableAcrossVersionFileRefresh(t *testing.T) {
 	}
 
 	version := rootLineVersions(&cachekey.JobContextVersion{SHA: "b49fb6f", Branch: "main", Suffix: "b49fb6f"})
-	mkJob := func() *ScheduledJob {
-		return &ScheduledJob{
-			Project:   &workspace.Project{ID: "/proj", Name: "proj", Path: "proj"},
-			Extension: &extension.ExtensionDescription{Name: "@test/ext", Path: t.TempDir()},
-			JobDef: &extension.JobDefinition{
+	mkJob := func() *jobmodel.ScheduledJob {
+		return &jobmodel.ScheduledJob{
+			Project:   &workspacemodel.Project{ID: "/proj", Name: "proj", Path: "proj"},
+			Extension: &extensionmodel.ExtensionDescription{Name: "@test/ext", Path: t.TempDir()},
+			JobDef: &extensionmodel.JobDefinition{
 				Name:          "lint",
 				ExtensionName: "@test/ext",
 				Cache:         true,
@@ -406,7 +407,7 @@ func TestCacheKeyStableAcrossVersionFileRefresh(t *testing.T) {
 	localStore := store.NewLocalStore(filepath.Join(ws.Root, ".putnami", "store"))
 	// A fresh CacheManager per run: each real run is a new process, so a run must
 	// not inherit the previous one's memoized file hashes.
-	keyFor := func(job *ScheduledJob) string {
+	keyFor := func(job *jobmodel.ScheduledJob) string {
 		t.Helper()
 		hash, err := cachekey.ComputeJobCacheHash(ws, job, nil, version, store.NewCacheManager(localStore), nil)
 		if err != nil {
@@ -416,18 +417,18 @@ func TestCacheKeyStableAcrossVersionFileRefresh(t *testing.T) {
 	}
 
 	// An earlier run left this project's stamp behind.
-	generateVersionFilesAt(ws, []*ScheduledJob{mkJob()}, version, "2026-07-20T10:00:00Z", false)
+	generateVersionFilesAt(ws, []*jobmodel.ScheduledJob{mkJob()}, version, "2026-07-20T10:00:00Z", false)
 
 	// Run A: seed stamps, compute the key, then miss and refresh before executing.
 	// The entry is stored under keyA.
 	jobA := mkJob()
-	preserveMatchingVersionFiles(ws, []*ScheduledJob{jobA}, version, "2026-07-20T11:00:00Z")
+	preserveMatchingVersionFiles(ws, []*jobmodel.ScheduledJob{jobA}, version, "2026-07-20T11:00:00Z")
 	keyA := keyFor(jobA)
-	generateVersionFilesAt(ws, []*ScheduledJob{jobA}, version, "2026-07-20T11:00:00Z", false)
+	generateVersionFilesAt(ws, []*jobmodel.ScheduledJob{jobA}, version, "2026-07-20T11:00:00Z", false)
 
 	// Run B: same tree, later wall clock. It must look up the key run A stored.
 	jobB := mkJob()
-	preserveMatchingVersionFiles(ws, []*ScheduledJob{jobB}, version, "2026-07-20T12:00:00Z")
+	preserveMatchingVersionFiles(ws, []*jobmodel.ScheduledJob{jobB}, version, "2026-07-20T12:00:00Z")
 	keyB := keyFor(jobB)
 
 	if keyA != keyB {
@@ -438,7 +439,7 @@ func TestCacheKeyStableAcrossVersionFileRefresh(t *testing.T) {
 	// the key is the one run A stored.
 	newVersion := rootLineVersions(&cachekey.JobContextVersion{SHA: "c51ac7e", Branch: "release", Suffix: "c51ac7e"})
 	jobC := mkJob()
-	preserveMatchingVersionFiles(ws, []*ScheduledJob{jobC}, newVersion, "2026-07-20T13:00:00Z")
+	preserveMatchingVersionFiles(ws, []*jobmodel.ScheduledJob{jobC}, newVersion, "2026-07-20T13:00:00Z")
 	if stamp := readVersionStamp(t, filepath.Join(ws.Root, "proj")); stamp.SHA != "c51ac7e" {
 		t.Fatalf("stamp sha = %q, want the new commit seeded before the key is computed", stamp.SHA)
 	}
@@ -511,11 +512,11 @@ func TestGenerateVersionFiles_PreservesExtensionOwnedStampFields(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(wsRoot, projPath), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	ws := &workspace.Workspace{Name: "ws", Root: wsRoot}
-	job := &ScheduledJob{
-		Project:   &workspace.Project{Name: "web", Path: projPath},
-		Extension: &extension.ExtensionDescription{Name: "ext"},
-		JobDef:    &extension.JobDefinition{Name: "build"},
+	ws := &workspacemodel.Workspace{Name: "ws", Root: wsRoot}
+	job := &jobmodel.ScheduledJob{
+		Project:   &workspacemodel.Project{Name: "web", Path: projPath},
+		Extension: &extensionmodel.ExtensionDescription{Name: "ext"},
+		JobDef:    &extensionmodel.JobDefinition{Name: "build"},
 	}
 	stampPath := filepath.Join(wsRoot, projPath, ".gen", "version.json")
 
@@ -535,7 +536,7 @@ func TestGenerateVersionFiles_PreservesExtensionOwnedStampFields(t *testing.T) {
 	// A producing run: the scheduler stamps the identity, then the extension
 	// merges in the fields it owns.
 	first := rootLineVersions(&cachekey.JobContextVersion{Base: "0.0.0", Full: "0.0.0-aaaa111", SHA: "aaaa111", Branch: "main", Suffix: "aaaa111"})
-	generateVersionFilesAt(ws, []*ScheduledJob{job}, first, "2026-07-30T10:00:00Z", false)
+	generateVersionFilesAt(ws, []*jobmodel.ScheduledJob{job}, first, "2026-07-30T10:00:00Z", false)
 	doc := readDoc()
 	doc["contentHash"] = "sha256:cafebabe"
 	doc["publish"] = map[string]any{"version": "0.0.0-aaaa111", "channels": []any{"latest"}}
@@ -549,7 +550,7 @@ func TestGenerateVersionFiles_PreservesExtensionOwnedStampFields(t *testing.T) {
 
 	// 1. A preserve-matching seed at the SAME identity must not touch the file at
 	//    all, so the extension fields are trivially intact.
-	preserveMatchingVersionFiles(ws, []*ScheduledJob{job}, first, "2026-07-31T09:00:00Z")
+	preserveMatchingVersionFiles(ws, []*jobmodel.ScheduledJob{job}, first, "2026-07-31T09:00:00Z")
 	doc = readDoc()
 	if doc["contentHash"] != "sha256:cafebabe" {
 		t.Fatalf("preserve-matching seed dropped contentHash: %v", doc)
@@ -564,7 +565,7 @@ func TestGenerateVersionFiles_PreservesExtensionOwnedStampFields(t *testing.T) {
 	//    The new commit has no suffix, so `suffix` must VANISH rather than linger
 	//    as the previous commit's identity.
 	second := rootLineVersions(&cachekey.JobContextVersion{Base: "0.0.0", Full: "0.0.0", SHA: "bbbb222", Branch: "release"})
-	generateVersionFilesAt(ws, []*ScheduledJob{job}, second, "2026-07-31T09:00:00Z", true)
+	generateVersionFilesAt(ws, []*jobmodel.ScheduledJob{job}, second, "2026-07-31T09:00:00Z", true)
 	doc = readDoc()
 
 	if doc["contentHash"] != "sha256:cafebabe" {
@@ -589,7 +590,7 @@ func TestGenerateVersionFiles_PreservesExtensionOwnedStampFields(t *testing.T) {
 
 	// 3. A preserved unowned field must not, by itself, force a rewrite:
 	//    versionFileMatchesBuild decodes into VersionInfo and cannot see it.
-	preserveMatchingVersionFiles(ws, []*ScheduledJob{job}, second, "2026-08-01T09:00:00Z")
+	preserveMatchingVersionFiles(ws, []*jobmodel.ScheduledJob{job}, second, "2026-08-01T09:00:00Z")
 	if got := readDoc(); got["buildTime"] != "2026-07-31T09:00:00Z" {
 		t.Errorf("a carried-through field made an identical stamp look stale: buildTime = %v", got["buildTime"])
 	}
@@ -599,11 +600,11 @@ func TestSchedulerCapabilitySourceBindingsMemoizedAcrossFullyCachedRestamps(t *t
 	const projectCount = 22
 	ws := makeExecutorTestWorkspace(t)
 	runVersionsGit(t, ws.Root, "init")
-	projects := make([]*workspace.Project, 0, projectCount)
-	jobs := make([]*ScheduledJob, 0, projectCount)
+	projects := make([]*workspacemodel.Project, 0, projectCount)
+	jobs := make([]*jobmodel.ScheduledJob, 0, projectCount)
 	for i := range projectCount {
 		name := fmt.Sprintf("project-%02d", i)
-		project := &workspace.Project{ID: "/" + name, Name: name, Path: name}
+		project := &workspacemodel.Project{ID: "/" + name, Name: name, Path: name}
 		if i > 0 {
 			project.Dependencies = []string{projects[i-1].Name}
 		}
@@ -612,10 +613,10 @@ func TestSchedulerCapabilitySourceBindingsMemoizedAcrossFullyCachedRestamps(t *t
 		}
 		writeFileAt(t, filepath.Join(ws.Root, project.Path, "source.go"), "package fixture\n")
 		projects = append(projects, project)
-		jobs = append(jobs, &ScheduledJob{
+		jobs = append(jobs, &jobmodel.ScheduledJob{
 			Project:   project,
-			Extension: &extension.ExtensionDescription{Name: "@test/ext"},
-			JobDef:    &extension.JobDefinition{Name: "build~generate"},
+			Extension: &extensionmodel.ExtensionDescription{Name: "@test/ext"},
+			JobDef:    &extensionmodel.JobDefinition{Name: "build~generate"},
 		})
 	}
 	ws.Projects = projects
@@ -637,7 +638,7 @@ func TestSchedulerCapabilitySourceBindingsMemoizedAcrossFullyCachedRestamps(t *t
 	// from source-v1, so those restamps must all reuse the session memo.
 	scheduler.prepareRun()
 	entry := &store.TaskEntry{Outputs: []store.TaskEntryOutput{{
-		ID: "gen", Kind: extension.OutputKindDirectory, Root: extension.OutputRootProject,
+		ID: "gen", Kind: extensionmodel.OutputKindDirectory, Root: extensionmodel.OutputRootProject,
 		Path: ".gen", State: store.TaskOutputPresent,
 	}}}
 	for range 5 {
@@ -674,19 +675,19 @@ func TestSchedulerCapabilitySourceBindingsMemoizedAcrossFullyCachedRestamps(t *t
 func TestSchedulerCapabilitySourceBindingInvalidatedAfterTrackedSidecarWrite(t *testing.T) {
 	ws := makeExecutorTestWorkspace(t)
 	runVersionsGit(t, ws.Root, "init")
-	project := &workspace.Project{ID: "/proj", Name: "proj", Path: "proj"}
-	ws.Projects = []*workspace.Project{project}
-	describe := &ScheduledJob{
+	project := &workspacemodel.Project{ID: "/proj", Name: "proj", Path: "proj"}
+	ws.Projects = []*workspacemodel.Project{project}
+	describe := &jobmodel.ScheduledJob{
 		Project:   project,
-		Extension: &extension.ExtensionDescription{Name: "@test/ext"},
-		JobDef:    &extension.JobDefinition{Name: "build~describe"},
+		Extension: &extensionmodel.ExtensionDescription{Name: "@test/ext"},
+		JobDef:    &extensionmodel.JobDefinition{Name: "build~describe"},
 	}
 	sidecar := filepath.Join(ws.Root, project.Path, "schema", "openapi.json")
 	writeFileAt(t, sidecar, "before describe\n")
 	runVersionsGit(t, ws.Root, "add", "proj/schema/openapi.json")
 
 	scheduler := &Scheduler{
-		ws: ws, planned: []*ScheduledJob{describe}, renderer: &mockRenderer{}, versionFiles: make(map[string]bool),
+		ws: ws, planned: []*jobmodel.ScheduledJob{describe}, renderer: &mockRenderer{}, versionFiles: make(map[string]bool),
 		capabilitySourceBindings: newCapabilitySourceBindingMemo(),
 	}
 	calls := 0
@@ -707,10 +708,10 @@ func TestSchedulerCapabilitySourceBindingInvalidatedAfterTrackedSidecarWrite(t *
 	writeFileAt(t, filepath.Join(ws.Root, project.Path, "schema", "new.json"), "new untracked sidecar\n")
 	var hashesMu sync.Mutex
 	scheduler.finalizeExecutedJob(
-		t.Context(), describe, &JobResult{Status: "success"}, false, "", "", nil, &hashesMu, map[string]string{},
+		t.Context(), describe, &jobmodel.JobResult{Status: "success"}, false, "", "", nil, &hashesMu, map[string]string{},
 	)
 	entry := &store.TaskEntry{Outputs: []store.TaskEntryOutput{{
-		ID: "gen", Kind: extension.OutputKindDirectory, Root: extension.OutputRootProject,
+		ID: "gen", Kind: extensionmodel.OutputKindDirectory, Root: extensionmodel.OutputRootProject,
 		Path: ".gen", State: store.TaskOutputPresent,
 	}}}
 	scheduler.restampRestoredVersionStamp(describe, entry)
@@ -729,11 +730,11 @@ func TestSchedulerCapabilitySourceBindingInvalidatedAfterTrackedSidecarWrite(t *
 }
 
 func TestSchedulerCapabilitySourceBindingSnapshotInvalidatedAroundRestore(t *testing.T) {
-	for _, root := range []string{extension.OutputRootProject, extension.OutputRootWorkspace} {
+	for _, root := range []string{extensionmodel.OutputRootProject, extensionmodel.OutputRootWorkspace} {
 		t.Run(root, func(t *testing.T) {
 			ws := makeExecutorTestWorkspace(t)
 			runVersionsGit(t, ws.Root, "init")
-			project := &workspace.Project{ID: "/proj", Name: "proj", Path: "proj"}
+			project := &workspacemodel.Project{ID: "/proj", Name: "proj", Path: "proj"}
 			projectRoot := filepath.Join(ws.Root, project.Path)
 			writeFileAt(t, filepath.Join(projectRoot, "source.go"), "package fixture\n")
 			writeFileAt(t, filepath.Join(projectRoot, "ignored.go"), "package ignored\n")
@@ -744,9 +745,9 @@ func TestSchedulerCapabilitySourceBindingSnapshotInvalidatedAroundRestore(t *tes
 			if before.err != nil || spawned > 1 {
 				t.Fatalf("seed: %+v, processes=%d", before, spawned)
 			}
-			job := &ScheduledJob{Project: project}
+			job := &jobmodel.ScheduledJob{Project: project}
 			entry := &store.TaskEntry{Outputs: []store.TaskEntryOutput{{
-				ID: "source", Kind: extension.OutputKindDirectory, Root: root,
+				ID: "source", Kind: extensionmodel.OutputKindDirectory, Root: root,
 				Path: ".", State: store.TaskOutputPresent,
 			}}}
 			scheduler.invalidateCapabilitySourceBindingsForRestore(job, entry)
@@ -786,10 +787,10 @@ func TestSchedulerCapabilitySourceBindingSnapshotInvalidatedAroundRestore(t *tes
 
 // sourceClaimWorkspace is a workspace of three projects in one dependency
 // chain, each with one source file, at a root with no repository.
-func sourceClaimWorkspace(t *testing.T) (*workspace.Workspace, []*workspace.Project) {
+func sourceClaimWorkspace(t *testing.T) (*workspacemodel.Workspace, []*workspacemodel.Project) {
 	t.Helper()
 	ws := makeExecutorTestWorkspace(t)
-	projects := []*workspace.Project{
+	projects := []*workspacemodel.Project{
 		{ID: "/apps/workload", Name: "workload", Path: "apps/workload", Dependencies: []string{"feature"}},
 		{ID: "/libs/feature", Name: "feature", Path: "libs/feature", Dependencies: []string{"framework"}},
 		{ID: "/libs/framework", Name: "framework", Path: "libs/framework"},
@@ -931,7 +932,7 @@ func TestCapabilityPackageStamps_InsideARepositoryCarryTheSourceBinding(t *testi
 	if len(stamps) != len(projects) {
 		t.Fatalf("stamps = %+v, want one per project of the closure", stamps)
 	}
-	byName := make(map[string]*workspace.Project, len(projects))
+	byName := make(map[string]*workspacemodel.Project, len(projects))
 	for _, project := range projects {
 		byName[project.Name] = project
 	}

@@ -9,11 +9,12 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	workspacepb "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
@@ -74,7 +75,7 @@ func TestPackage_WithNoChannelOnFailsWhenNamedAndWarnsOtherwise(t *testing.T) {
 		name      string
 		apiConfig string
 		global    GlobalFlags
-		params    extension.ParamMap
+		params    extensionmodel.ParamMap
 		watch     bool
 		wantCode  int
 		wantError string
@@ -91,7 +92,7 @@ func TestPackage_WithNoChannelOnFailsWhenNamedAndWarnsOtherwise(t *testing.T) {
 			name:      "named with its flag",
 			apiConfig: `{"name":"api","extensions":["@test/pack"]}`,
 			global:    GlobalFlags{Projects: "api"},
-			params:    extension.ParamMap{"docker": true},
+			params:    extensionmodel.ParamMap{"docker": true},
 			wantCode:  ExitSuccess,
 		},
 		{
@@ -148,7 +149,7 @@ func TestPackage_WithNoChannelOnFailsWhenNamedAndWarnsOtherwise(t *testing.T) {
 			}
 			var warned []string
 			for _, warning := range result.WorkspaceWarnings {
-				if warning.Code == workspace.WarningCodePackageChannelsOff {
+				if warning.Code == workspacemodel.WarningCodePackageChannelsOff {
 					warned = append(warned, warning.Message)
 				}
 			}

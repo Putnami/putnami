@@ -18,6 +18,9 @@ import (
 
 	"go.putnami.dev/protocol/features/spectest"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	cache "go.putnami.dev/protocol/cache"
 	protocolcli "go.putnami.dev/protocol/cli"
 	extensionproto "go.putnami.dev/protocol/extension"
@@ -87,12 +90,12 @@ func taskCommand(t *testing.T, program fixtureproc.Program) string {
 type executeFixture struct {
 	wsRoot   string
 	engine   *Engine
-	ws       *workspace.Workspace
+	ws       *workspacemodel.Workspace
 	cfg      *workspacepb.Config
 	req      *Request
-	project  *workspace.Project
-	ext      *extension.ExtensionDescription
-	planned  []*scheduler.ScheduledJob
+	project  *workspacemodel.Project
+	ext      *extensionmodel.ExtensionDescription
+	planned  []*jobmodel.ScheduledJob
 	procPath string // resolved absolute path to the binary the job will run
 }
 
@@ -110,22 +113,22 @@ func newExecuteFixture(t *testing.T, opts ...func(*executeFixture)) *executeFixt
 	// binary, so it runs on every platform, where /bin/true does not exist.
 	procPath := fixtureproc.Write(t, filepath.Join(t.TempDir(), "true"), fixtureproc.Program{})
 
-	proj := &workspace.Project{
+	proj := &workspacemodel.Project{
 		ID:   "/proj",
 		Name: "proj",
 		Path: "proj",
 	}
-	ws := workspace.NewWorkspace(wsRoot, nil, []*workspace.Project{proj})
+	ws := workspacemodel.NewWorkspace(wsRoot, nil, []*workspacemodel.Project{proj})
 	ws.Name = "test-ws"
-	ext := &extension.ExtensionDescription{
+	ext := &extensionmodel.ExtensionDescription{
 		Name: "@putnami/test",
 		Path: "/ext/test",
 	}
 
-	job := &scheduler.ScheduledJob{
+	job := &jobmodel.ScheduledJob{
 		Project:   proj,
 		Extension: ext,
-		JobDef: &extension.JobDefinition{
+		JobDef: &extensionmodel.JobDefinition{
 			Name:          "build",
 			ExtensionName: "@putnami/test",
 			Command:       procPath,
@@ -141,7 +144,7 @@ func newExecuteFixture(t *testing.T, opts ...func(*executeFixture)) *executeFixt
 		req:      &Request{WorkspaceRoot: wsRoot, Config: cfg, Commands: []string{"build"}},
 		project:  proj,
 		ext:      ext,
-		planned:  []*scheduler.ScheduledJob{job},
+		planned:  []*jobmodel.ScheduledJob{job},
 		procPath: procPath,
 	}
 	for _, opt := range opts {
@@ -156,11 +159,11 @@ func TestSelectProjects_ImpactedNonStrictFallbackSelectsAll(t *testing.T) {
 	// A repository whose baseline git cannot resolve: the fallback belongs to
 	// that case, and a root with no repository is refused instead.
 	initCLISelectionGitRepo(t, wsRoot)
-	projects := []*workspace.Project{
+	projects := []*workspacemodel.Project{
 		{ID: "/app", Name: "app", Path: "app"},
 		{ID: "/lib", Name: "lib", Path: "lib"},
 	}
-	ws := workspace.NewWorkspace(wsRoot, &workspacepb.Config{}, projects)
+	ws := workspacemodel.NewWorkspace(wsRoot, &workspacepb.Config{}, projects)
 	req := &Request{Config: &workspacepb.Config{}}
 	req.Global.Impacted = true
 	req.Global.Baseline = "no-such-ref"
@@ -209,8 +212,8 @@ func TestSelectProjects_ImpactedExplainsUnownedRootFiles(t *testing.T) {
 	wsRoot := t.TempDir()
 	initCLISelectionGitRepo(t, wsRoot)
 
-	projects := []*workspace.Project{{ID: "/packages/lib", Name: "lib", Path: "packages/lib"}}
-	ws := workspace.NewWorkspace(wsRoot, &workspacepb.Config{}, projects)
+	projects := []*workspacemodel.Project{{ID: "/packages/lib", Name: "lib", Path: "packages/lib"}}
+	ws := workspacemodel.NewWorkspace(wsRoot, &workspacepb.Config{}, projects)
 	if err := os.WriteFile(filepath.Join(wsRoot, "bun.lock"), []byte("{}\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -255,11 +258,11 @@ func TestSelectProjects_ImpactedTracePrintsOnlyUnderVerbose(t *testing.T) {
 	wsRoot := t.TempDir()
 	initCLISelectionGitRepo(t, wsRoot)
 
-	projects := []*workspace.Project{
+	projects := []*workspacemodel.Project{
 		{ID: "/packages/app", Name: "app", Path: "packages/app", Dependencies: []string{"lib"}},
 		{ID: "/packages/lib", Name: "lib", Path: "packages/lib"},
 	}
-	ws := workspace.NewWorkspace(wsRoot, &workspacepb.Config{}, projects)
+	ws := workspacemodel.NewWorkspace(wsRoot, &workspacepb.Config{}, projects)
 	libFile := filepath.Join(wsRoot, "packages", "lib", "lib.go")
 	if err := os.MkdirAll(filepath.Dir(libFile), 0o755); err != nil {
 		t.Fatal(err)
@@ -318,8 +321,8 @@ func TestSelectProjects_ImpactedTracePrintsOnlyUnderVerbose(t *testing.T) {
 func TestSelectProjects_ImpactedStrictFailsOnUnresolvedBaseline(t *testing.T) {
 	t.Parallel()
 	wsRoot := t.TempDir()
-	projects := []*workspace.Project{{ID: "/app", Name: "app", Path: "app"}}
-	ws := workspace.NewWorkspace(wsRoot, &workspacepb.Config{}, projects)
+	projects := []*workspacemodel.Project{{ID: "/app", Name: "app", Path: "app"}}
+	ws := workspacemodel.NewWorkspace(wsRoot, &workspacepb.Config{}, projects)
 	req := &Request{Config: &workspacepb.Config{}}
 	req.Global.Impacted = true
 	req.Global.ImpactedStrict = true
@@ -343,12 +346,12 @@ func TestSelectProjects_BareFeatureBranchUsesTrunkImpacted(t *testing.T) {
 	runCLISelectionGit(t, wsRoot, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
 	runCLISelectionGit(t, wsRoot, "checkout", "-b", "feature")
 
-	projects := []*workspace.Project{
+	projects := []*workspacemodel.Project{
 		{ID: "/packages/app", Name: "app", Path: "packages/app", Dependencies: []string{"lib"}},
 		{ID: "/packages/lib", Name: "lib", Path: "packages/lib"},
 		{ID: "/packages/docs", Name: "docs", Path: "packages/docs"},
 	}
-	ws := workspace.NewWorkspace(wsRoot, &workspacepb.Config{}, projects)
+	ws := workspacemodel.NewWorkspace(wsRoot, &workspacepb.Config{}, projects)
 	libFile := filepath.Join(wsRoot, "packages", "lib", "lib.go")
 	if err := os.MkdirAll(filepath.Dir(libFile), 0o755); err != nil {
 		t.Fatal(err)
@@ -389,11 +392,11 @@ func TestSelectProjects_BaselineAloneSelectsImpactedAgainstIt(t *testing.T) {
 	runCLISelectionGit(t, wsRoot, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
 	runCLISelectionGit(t, wsRoot, "checkout", "-b", "feature")
 
-	projects := []*workspace.Project{
+	projects := []*workspacemodel.Project{
 		{ID: "/packages/app", Name: "app", Path: "packages/app", Dependencies: []string{"lib"}, Tags: []string{"service"}},
 		{ID: "/packages/lib", Name: "lib", Path: "packages/lib"},
 	}
-	ws := workspace.NewWorkspace(wsRoot, &workspacepb.Config{}, projects)
+	ws := workspacemodel.NewWorkspace(wsRoot, &workspacepb.Config{}, projects)
 	// lib changes on the branch against the trunk; the working tree adds no
 	// change on top of HEAD, so HEAD as a baseline impacts nothing.
 	libFile := filepath.Join(wsRoot, "packages", "lib", "lib.go")
@@ -470,11 +473,11 @@ func TestSelectProjects_BareMainIgnoresLastSHAForDifferentCommand(t *testing.T) 
 		t.Fatalf("RecordSuccessfulBuild lint: %v", err)
 	}
 
-	projects := []*workspace.Project{
+	projects := []*workspacemodel.Project{
 		{ID: "/packages/app", Name: "app", Path: "packages/app"},
 		{ID: "/packages/lib", Name: "lib", Path: "packages/lib"},
 	}
-	ws := workspace.NewWorkspace(wsRoot, &workspacepb.Config{}, projects)
+	ws := workspacemodel.NewWorkspace(wsRoot, &workspacepb.Config{}, projects)
 	req := &Request{Commands: []string{"build"}, Config: &workspacepb.Config{}}
 
 	selected, code := selectProjects(req, ws)
@@ -504,11 +507,11 @@ func TestSelectProjects_BareMainIgnoresLastSHAForDifferentParams(t *testing.T) {
 		t.Fatalf("RecordSuccessfulBuild build linux: %v", err)
 	}
 
-	projects := []*workspace.Project{
+	projects := []*workspacemodel.Project{
 		{ID: "/packages/app", Name: "app", Path: "packages/app"},
 		{ID: "/packages/lib", Name: "lib", Path: "packages/lib"},
 	}
-	ws := workspace.NewWorkspace(wsRoot, &workspacepb.Config{}, projects)
+	ws := workspacemodel.NewWorkspace(wsRoot, &workspacepb.Config{}, projects)
 	req := &Request{Commands: []string{"build"}, Config: &workspacepb.Config{}, CommandParams: map[string]any{"target": "darwin/arm64"}}
 
 	selected, code := selectProjects(req, ws)
@@ -546,7 +549,7 @@ func TestSelectProjects_BareMainPrefersLocalMarkerBeforeRemote(t *testing.T) {
 	})
 	defer srv.Close()
 
-	ws := workspace.NewWorkspace(wsRoot, &workspacepb.Config{}, selectionFixtureProjects())
+	ws := workspacemodel.NewWorkspace(wsRoot, &workspacepb.Config{}, selectionFixtureProjects())
 	req := &Request{Commands: []string{"build"}, Config: &workspacepb.Config{}}
 	selected, code := selectProjects(req, ws)
 	if code != ExitSuccess {
@@ -580,7 +583,7 @@ func TestSelectProjects_BareMainRemoteMarkerRequiresProvider(t *testing.T) {
 	})
 	defer srv.Close()
 
-	ws := workspace.NewWorkspace(wsRoot, &workspacepb.Config{}, selectionFixtureProjects())
+	ws := workspacemodel.NewWorkspace(wsRoot, &workspacepb.Config{}, selectionFixtureProjects())
 	req := &Request{Commands: []string{"build"}, Config: &workspacepb.Config{}}
 	selected, code := selectProjects(req, ws)
 	if code != ExitSuccess {
@@ -610,7 +613,7 @@ func TestSelectProjects_BareMainRemoteMarkerMissingFallsBackToAll(t *testing.T) 
 	defer srv.Close()
 
 	projects := selectionFixtureProjects()
-	ws := workspace.NewWorkspace(wsRoot, &workspacepb.Config{}, projects)
+	ws := workspacemodel.NewWorkspace(wsRoot, &workspacepb.Config{}, projects)
 	req := &Request{Commands: []string{"build"}, Config: &workspacepb.Config{}}
 	selected, code := selectProjects(req, ws)
 	if code != ExitSuccess {
@@ -636,7 +639,7 @@ func TestSelectProjects_BareMainStaleRemoteMarkerFallsBackToAll(t *testing.T) {
 	defer srv.Close()
 
 	projects := selectionFixtureProjects()
-	ws := workspace.NewWorkspace(wsRoot, &workspacepb.Config{}, projects)
+	ws := workspacemodel.NewWorkspace(wsRoot, &workspacepb.Config{}, projects)
 	req := &Request{Commands: []string{"build"}, Config: &workspacepb.Config{}}
 	selected, code := selectProjects(req, ws)
 	if code != ExitSuccess {
@@ -672,7 +675,7 @@ func TestSelectProjects_BareMainFutureRemoteMarkerFallsBackToAll(t *testing.T) {
 	defer srv.Close()
 
 	projects := selectionFixtureProjects()
-	ws := workspace.NewWorkspace(wsRoot, &workspacepb.Config{}, projects)
+	ws := workspacemodel.NewWorkspace(wsRoot, &workspacepb.Config{}, projects)
 	req := &Request{Commands: []string{"build"}, Config: &workspacepb.Config{}}
 	selected, code := selectProjects(req, ws)
 	if code != ExitSuccess {
@@ -705,7 +708,7 @@ func TestSelectProjects_BareMainRemoteMarkerIsCommandSpecific(t *testing.T) {
 	defer srv.Close()
 
 	projects := selectionFixtureProjects()
-	ws := workspace.NewWorkspace(wsRoot, &workspacepb.Config{}, projects)
+	ws := workspacemodel.NewWorkspace(wsRoot, &workspacepb.Config{}, projects)
 	req := &Request{Commands: []string{"build"}, Config: &workspacepb.Config{}}
 	selected, code := selectProjects(req, ws)
 	if code != ExitSuccess {
@@ -734,11 +737,11 @@ func TestSelectProjects_BareSelectionSuppressesNoteForStructuredOutput(t *testin
 		t.Fatal(err)
 	}
 
-	projects := []*workspace.Project{
+	projects := []*workspacemodel.Project{
 		{ID: "/packages/app", Name: "app", Path: "packages/app", Dependencies: []string{"lib"}},
 		{ID: "/packages/lib", Name: "lib", Path: "packages/lib"},
 	}
-	ws := workspace.NewWorkspace(wsRoot, &workspacepb.Config{}, projects)
+	ws := workspacemodel.NewWorkspace(wsRoot, &workspacepb.Config{}, projects)
 	req := &Request{Commands: []string{"build"}, Config: &workspacepb.Config{}, Global: GlobalFlags{Output: "jsonl"}}
 
 	out := captureStdout(t, func() {
@@ -765,7 +768,7 @@ func TestExecute_DryRunReturnsEarly(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	code := f.engine.execute(ctx, f.req, f.ws, []*workspace.Project{f.project}, &extension.DiscoveryResult{Extensions: []*extension.ExtensionDescription{f.ext}}, f.planned, nil, nil).ExitCode
+	code := f.engine.execute(ctx, f.req, f.ws, []*workspacemodel.Project{f.project}, &extension.DiscoveryResult{Extensions: []*extensionmodel.ExtensionDescription{f.ext}}, f.planned, nil, nil).ExitCode
 	if code != ExitSuccess {
 		t.Errorf("dry-run exit code = %d, want %d", code, ExitSuccess)
 	}
@@ -786,7 +789,7 @@ func TestExecute_SuccessfulRun(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	code := f.engine.execute(ctx, f.req, f.ws, []*workspace.Project{f.project}, &extension.DiscoveryResult{Extensions: []*extension.ExtensionDescription{f.ext}}, f.planned, nil, nil).ExitCode
+	code := f.engine.execute(ctx, f.req, f.ws, []*workspacemodel.Project{f.project}, &extension.DiscoveryResult{Extensions: []*extensionmodel.ExtensionDescription{f.ext}}, f.planned, nil, nil).ExitCode
 	if code != ExitSuccess {
 		t.Errorf("exit code = %d, want %d (ExitSuccess)", code, ExitSuccess)
 	}
@@ -809,10 +812,10 @@ func TestExecute_SuccessfulRun(t *testing.T) {
 func TestExecute_ResultFinalizerFailureIncludedInJSONLStream(t *testing.T) {
 	f := newExecuteFixture(t)
 	f.req.Global.Output = "jsonl"
-	finalize := func(results map[string]*scheduler.JobResult) {
-		results[unpublishedFailureKey] = &scheduler.JobResult{
+	finalize := func(results map[string]*jobmodel.JobResult) {
+		results[unpublishedFailureKey] = &jobmodel.JobResult{
 			Status: "failed",
-			Error:  &scheduler.JobError{Message: "archive publisher missing"},
+			Error:  &jobmodel.JobError{Message: "archive publisher missing"},
 		}
 	}
 
@@ -821,7 +824,7 @@ func TestExecute_ResultFinalizerFailureIncludedInJSONLStream(t *testing.T) {
 
 	var code int
 	out := captureStdout(t, func() {
-		code = f.engine.execute(ctx, f.req, f.ws, []*workspace.Project{f.project}, &extension.DiscoveryResult{Extensions: []*extension.ExtensionDescription{f.ext}}, f.planned, nil, nil, finalize).ExitCode
+		code = f.engine.execute(ctx, f.req, f.ws, []*workspacemodel.Project{f.project}, &extension.DiscoveryResult{Extensions: []*extensionmodel.ExtensionDescription{f.ext}}, f.planned, nil, nil, finalize).ExitCode
 	})
 	if code != ExitError {
 		t.Fatalf("exit code = %d, want %d", code, ExitError)
@@ -889,7 +892,7 @@ func TestExecute_SuccessfulRunRecordsLastBuildSHA(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	code := f.engine.execute(ctx, f.req, f.ws, []*workspace.Project{f.project}, &extension.DiscoveryResult{Extensions: []*extension.ExtensionDescription{f.ext}}, f.planned, nil, nil).ExitCode
+	code := f.engine.execute(ctx, f.req, f.ws, []*workspacemodel.Project{f.project}, &extension.DiscoveryResult{Extensions: []*extensionmodel.ExtensionDescription{f.ext}}, f.planned, nil, nil).ExitCode
 	if code != ExitSuccess {
 		t.Fatalf("exit code = %d, want %d", code, ExitSuccess)
 	}
@@ -920,7 +923,7 @@ func TestExecute_SuccessfulRunWithoutProviderDoesNotPublishRemoteRunMarker(t *te
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	code := f.engine.execute(ctx, f.req, f.ws, []*workspace.Project{f.project}, &extension.DiscoveryResult{Extensions: []*extension.ExtensionDescription{f.ext}}, f.planned, nil, nil).ExitCode
+	code := f.engine.execute(ctx, f.req, f.ws, []*workspacemodel.Project{f.project}, &extension.DiscoveryResult{Extensions: []*extensionmodel.ExtensionDescription{f.ext}}, f.planned, nil, nil).ExitCode
 	if code != ExitSuccess {
 		t.Fatalf("exit code = %d, want %d", code, ExitSuccess)
 	}
@@ -945,7 +948,7 @@ func TestExecute_FailedRunDoesNotPublishRemoteRunMarker(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	code := f.engine.execute(ctx, f.req, f.ws, []*workspace.Project{f.project}, &extension.DiscoveryResult{Extensions: []*extension.ExtensionDescription{f.ext}}, f.planned, nil, nil).ExitCode
+	code := f.engine.execute(ctx, f.req, f.ws, []*workspacemodel.Project{f.project}, &extension.DiscoveryResult{Extensions: []*extensionmodel.ExtensionDescription{f.ext}}, f.planned, nil, nil).ExitCode
 	if code != ExitError {
 		t.Fatalf("exit code = %d, want %d", code, ExitError)
 	}
@@ -965,7 +968,7 @@ func TestExecute_FailureReturnsJobFailedCode(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	code := f.engine.execute(ctx, f.req, f.ws, []*workspace.Project{f.project}, &extension.DiscoveryResult{Extensions: []*extension.ExtensionDescription{f.ext}}, f.planned, nil, nil).ExitCode
+	code := f.engine.execute(ctx, f.req, f.ws, []*workspacemodel.Project{f.project}, &extension.DiscoveryResult{Extensions: []*extensionmodel.ExtensionDescription{f.ext}}, f.planned, nil, nil).ExitCode
 	if code != ExitError {
 		t.Errorf("exit code = %d, want %d (ExitError)", code, ExitError)
 	}
@@ -985,7 +988,7 @@ func TestExecute_FailedRunDoesNotAdvanceLastBuildSHA(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	code := f.engine.execute(ctx, f.req, f.ws, []*workspace.Project{f.project}, &extension.DiscoveryResult{Extensions: []*extension.ExtensionDescription{f.ext}}, f.planned, nil, nil).ExitCode
+	code := f.engine.execute(ctx, f.req, f.ws, []*workspacemodel.Project{f.project}, &extension.DiscoveryResult{Extensions: []*extensionmodel.ExtensionDescription{f.ext}}, f.planned, nil, nil).ExitCode
 	if code != ExitError {
 		t.Fatalf("exit code = %d, want %d", code, ExitError)
 	}
@@ -1023,7 +1026,7 @@ func TestExecute_UnavailableServiceRunDoesNotAdvanceLastBuildSHA(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	code := f.engine.execute(ctx, f.req, f.ws, []*workspace.Project{f.project}, &extension.DiscoveryResult{Extensions: []*extension.ExtensionDescription{f.ext}}, f.planned, nil, nil).ExitCode
+	code := f.engine.execute(ctx, f.req, f.ws, []*workspacemodel.Project{f.project}, &extension.DiscoveryResult{Extensions: []*extensionmodel.ExtensionDescription{f.ext}}, f.planned, nil, nil).ExitCode
 	if code != ExitSuccess {
 		t.Fatalf("exit code = %d, want %d", code, ExitSuccess)
 	}
@@ -1071,7 +1074,7 @@ func TestExecute_NoCacheSkipsCacheManager(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	code := f.engine.execute(ctx, f.req, f.ws, []*workspace.Project{f.project}, &extension.DiscoveryResult{Extensions: []*extension.ExtensionDescription{f.ext}}, f.planned, nil, nil).ExitCode
+	code := f.engine.execute(ctx, f.req, f.ws, []*workspacemodel.Project{f.project}, &extension.DiscoveryResult{Extensions: []*extensionmodel.ExtensionDescription{f.ext}}, f.planned, nil, nil).ExitCode
 	if code != ExitSuccess {
 		t.Errorf("exit code = %d, want %d", code, ExitSuccess)
 	}
@@ -1088,7 +1091,7 @@ func TestExecute_ProfilerWritesFile(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	code := f.engine.execute(ctx, f.req, f.ws, []*workspace.Project{f.project}, &extension.DiscoveryResult{Extensions: []*extension.ExtensionDescription{f.ext}}, f.planned, nil, nil).ExitCode
+	code := f.engine.execute(ctx, f.req, f.ws, []*workspacemodel.Project{f.project}, &extension.DiscoveryResult{Extensions: []*extensionmodel.ExtensionDescription{f.ext}}, f.planned, nil, nil).ExitCode
 	if code != ExitSuccess {
 		t.Errorf("exit code = %d, want %d", code, ExitSuccess)
 	}
@@ -1103,14 +1106,14 @@ func TestRecordProfilerSessionEvent_Coalesced(t *testing.T) {
 	// Built through the canonical projection, so the trace is driven by the same
 	// typed value the scheduler hands the handler — not by a hand-written payload
 	// that could disagree with it.
-	task := scheduler.TaskResultOf(nil, &scheduler.JobResult{
+	task := jobmodel.TaskResultOf(nil, &jobmodel.JobResult{
 		Status:   "success",
-		Reuse:    scheduler.ReuseCoalesced,
+		Reuse:    jobmodel.ReuseCoalesced,
 		Duration: 125 * time.Millisecond,
 	})
-	recordProfilerSessionEvent(p, scheduler.SessionRecord{
+	recordProfilerSessionEvent(p, jobmodel.SessionRecord{
 		JobKey: "/proj:build",
-		Type:   scheduler.SessionRecordJobEnd,
+		Type:   jobmodel.SessionRecordJobEnd,
 		Data:   scheduler.JobEndPayload(&task, 0),
 		Task:   &task,
 	})
@@ -1129,7 +1132,7 @@ func TestRecordProfilerSessionEvent_Coalesced(t *testing.T) {
 	}
 	var sawOutcome, sawInstant bool
 	for _, event := range events {
-		if event.Name == "/proj:build" && event.Phase == "E" && event.Args["status"] == scheduler.JobOutcomeCoalesced {
+		if event.Name == "/proj:build" && event.Phase == "E" && event.Args["status"] == jobmodel.JobOutcomeCoalesced {
 			sawOutcome = true
 		}
 		if event.Name == "cache-coalesced" && event.Category == "cache" && event.Phase == "i" {
@@ -1198,15 +1201,15 @@ func newRunMarkerTestServer(t *testing.T, state *runMarkerServerState, lookup fu
 	return httptest.NewServer(mux)
 }
 
-func selectionFixtureProjects() []*workspace.Project {
-	return []*workspace.Project{
+func selectionFixtureProjects() []*workspacemodel.Project {
+	return []*workspacemodel.Project{
 		{ID: "/packages/app", Name: "app", Path: "packages/app", Dependencies: []string{"lib"}},
 		{ID: "/packages/lib", Name: "lib", Path: "packages/lib"},
 		{ID: "/packages/docs", Name: "docs", Path: "packages/docs"},
 	}
 }
 
-func selectedProjectIDs(projects []*workspace.Project) map[string]bool {
+func selectedProjectIDs(projects []*workspacemodel.Project) map[string]bool {
 	ids := make(map[string]bool, len(projects))
 	for _, p := range projects {
 		ids[p.ID] = true
@@ -1280,7 +1283,7 @@ func TestExecute_AbortedRunExitsSignalReceived(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
-	code := f.engine.execute(ctx, f.req, f.ws, []*workspace.Project{f.project}, &extension.DiscoveryResult{Extensions: []*extension.ExtensionDescription{f.ext}}, f.planned, nil, nil).ExitCode
+	code := f.engine.execute(ctx, f.req, f.ws, []*workspacemodel.Project{f.project}, &extension.DiscoveryResult{Extensions: []*extensionmodel.ExtensionDescription{f.ext}}, f.planned, nil, nil).ExitCode
 	if code != ExitSignalReceived {
 		t.Fatalf("exit code = %d, want %d (ExitSignalReceived)", code, ExitSignalReceived)
 	}
@@ -1311,7 +1314,7 @@ func TestExecute_AbortedRunJSONLSessionEndReportsAbort(t *testing.T) {
 
 	var code int
 	out := captureStdout(t, func() {
-		code = f.engine.execute(ctx, f.req, f.ws, []*workspace.Project{f.project}, &extension.DiscoveryResult{Extensions: []*extension.ExtensionDescription{f.ext}}, f.planned, nil, nil).ExitCode
+		code = f.engine.execute(ctx, f.req, f.ws, []*workspacemodel.Project{f.project}, &extension.DiscoveryResult{Extensions: []*extensionmodel.ExtensionDescription{f.ext}}, f.planned, nil, nil).ExitCode
 	})
 	if code != ExitSignalReceived {
 		t.Fatalf("exit code = %d, want %d", code, ExitSignalReceived)
@@ -1354,7 +1357,7 @@ func TestExecute_AbortedWatchRunExitsSignalReceived(t *testing.T) {
 
 	done := make(chan int, 1)
 	go func() {
-		done <- f.engine.execute(ctx, f.req, f.ws, []*workspace.Project{f.project}, &extension.DiscoveryResult{Extensions: []*extension.ExtensionDescription{f.ext}}, f.planned, nil, nil).ExitCode
+		done <- f.engine.execute(ctx, f.req, f.ws, []*workspacemodel.Project{f.project}, &extension.DiscoveryResult{Extensions: []*extensionmodel.ExtensionDescription{f.ext}}, f.planned, nil, nil).ExitCode
 	}()
 
 	select {
@@ -1381,7 +1384,7 @@ func TestExecute_WatchWithoutSignalKeepsOwnExitCode(t *testing.T) {
 
 	done := make(chan int, 1)
 	go func() {
-		done <- f.engine.execute(ctx, f.req, f.ws, []*workspace.Project{f.project}, &extension.DiscoveryResult{Extensions: []*extension.ExtensionDescription{f.ext}}, f.planned, nil, nil).ExitCode
+		done <- f.engine.execute(ctx, f.req, f.ws, []*workspacemodel.Project{f.project}, &extension.DiscoveryResult{Extensions: []*extensionmodel.ExtensionDescription{f.ext}}, f.planned, nil, nil).ExitCode
 	}()
 
 	select {

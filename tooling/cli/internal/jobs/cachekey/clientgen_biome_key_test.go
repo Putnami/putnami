@@ -6,12 +6,13 @@ import (
 	"slices"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/repotest"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // The TypeScript client emitter formats with the workspace's Biome
@@ -60,16 +61,16 @@ func TestClientgenTsKeyFollowsAnInstalledExtensionBiomeConfiguration(t *testing.
 	writeTestFile(t, filepath.Join(root, "clients", "catalog-ts", "package.json"), `{"name":"@example/catalog-client"}`)
 	writeTestFile(t, filepath.Join(root, "clients", "catalog-ts", "putnami.json"), `{"name":"catalog-ts"}`)
 
-	project := &workspace.Project{ID: "/clients/catalog-ts", Name: "catalog-ts", Path: "clients/catalog-ts"}
-	ws := workspace.NewWorkspace(root, &wsproto.Config{}, []*workspace.Project{project})
-	job := func(key extension.TaskCacheKey) *jobmodel.ScheduledJob {
+	project := &workspacemodel.Project{ID: "/clients/catalog-ts", Name: "catalog-ts", Path: "clients/catalog-ts"}
+	ws := workspacemodel.NewWorkspace(root, &wsproto.Config{}, []*workspacemodel.Project{project})
+	job := func(key extensionmodel.TaskCacheKey) *jobmodel.ScheduledJob {
 		return &jobmodel.ScheduledJob{
 			Project:   project,
 			Extension: clientgen,
-			Step:      &extension.PipelineStep{Task: "client-generate-ts"},
-			JobDef: &extension.JobDefinition{
+			Step:      &extensionmodel.PipelineStep{Task: "client-generate-ts"},
+			JobDef: &extensionmodel.JobDefinition{
 				Name: "client-generate-ts", CommandName: "build", ExtensionName: clientgen.Name, Cache: true,
-				TaskCachePolicy: &extension.TaskCachePolicy{Key: &key},
+				TaskCachePolicy: &extensionmodel.TaskCachePolicy{Key: &key},
 			},
 		}
 	}

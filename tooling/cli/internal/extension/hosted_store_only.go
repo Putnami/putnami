@@ -10,6 +10,7 @@ import (
 
 	"go.putnami.dev/cli/model/workspace"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	cache "go.putnami.dev/protocol/cache"
 	protocolcli "go.putnami.dev/protocol/cli"
 	distribution "go.putnami.dev/protocol/distribution"
@@ -62,7 +63,7 @@ var hostedProviderCommands = []string{
 // artifact store of workspaceRoot and outside workspaceRoot. The store holds
 // only artifacts the CLI downloaded and verified against the lock, so such an
 // extension is registry code, never repository code.
-func InArtifactStore(workspaceRoot string, ext *ExtensionDescription) bool {
+func InArtifactStore(workspaceRoot string, ext *extensionmodel.ExtensionDescription) bool {
 	path, ok := storeInstalledPath(store.ResolveArtifactStoreRoot(workspaceRoot), ext)
 	if !ok {
 		return false
@@ -78,14 +79,14 @@ func InArtifactStore(workspaceRoot string, ext *ExtensionDescription) bool {
 // inside storeRoot. Unlike InArtifactStore, it knows no workspace, so it does
 // not check that the store lies outside one; a hosted run's discovery already
 // did (keepHostedExtensions).
-func InStoreRoot(storeRoot string, ext *ExtensionDescription) bool {
+func InStoreRoot(storeRoot string, ext *extensionmodel.ExtensionDescription) bool {
 	_, ok := storeInstalledPath(storeRoot, ext)
 	return ok
 }
 
 // storeInstalledPath is the resolved manifest directory of ext when ext is
 // not a local source and that directory lies inside storeRoot.
-func storeInstalledPath(storeRoot string, ext *ExtensionDescription) (string, bool) {
+func storeInstalledPath(storeRoot string, ext *extensionmodel.ExtensionDescription) (string, bool) {
 	if ext == nil || ext.LocalSource || ext.Path == "" {
 		return "", false
 	}
@@ -108,7 +109,7 @@ func within(root, path string) bool {
 
 // WorkspacePathExtension reports whether ext is one of the workspace's own path
 // extensions (pathExtensionRefusal).
-func WorkspacePathExtension(workspaceRoot string, ext *ExtensionDescription) bool {
+func WorkspacePathExtension(workspaceRoot string, ext *extensionmodel.ExtensionDescription) bool {
 	return pathExtensionRefusal(workspaceRoot, ext) == nil
 }
 
@@ -119,7 +120,7 @@ func WorkspacePathExtension(workspaceRoot string, ext *ExtensionDescription) boo
 // runtime, and it declares a provider command (hostedProviderCommands).
 // `putnami extensions prepare`, which `./putnamiw --print-engine` runs after
 // it builds the engine, prepares exactly these runtimes.
-func PreparedBySourceBuild(workspaceRoot string, ext *ExtensionDescription) bool {
+func PreparedBySourceBuild(workspaceRoot string, ext *extensionmodel.ExtensionDescription) bool {
 	if ext == nil || ext.Runtime == nil || ext.Runtime.Prepare == nil || len(ProviderCommands(ext)) == 0 {
 		return false
 	}
@@ -132,14 +133,14 @@ func PreparedBySourceBuild(workspaceRoot string, ext *ExtensionDescription) bool
 // inputs, and never prepares it: the runner's source build is the one
 // repository step before the gate, and in a source workspace the gate's engine
 // is repository code that the same build produced.
-func FromSourceBuild(workspaceRoot string, ext *ExtensionDescription) bool {
+func FromSourceBuild(workspaceRoot string, ext *extensionmodel.ExtensionDescription) bool {
 	return runcredential.Hosted() && PreparedBySourceBuild(workspaceRoot, ext)
 }
 
 // StartsRepositoryCode reports whether starting the runtime of ext starts
 // repository code: ext is neither installed from the artifact store
 // (InArtifactStore) nor started from the source build (FromSourceBuild).
-func StartsRepositoryCode(workspaceRoot string, ext *ExtensionDescription) bool {
+func StartsRepositoryCode(workspaceRoot string, ext *extensionmodel.ExtensionDescription) bool {
 	return !InArtifactStore(workspaceRoot, ext) && !FromSourceBuild(workspaceRoot, ext)
 }
 
@@ -162,7 +163,7 @@ func sourceWorkspace(workspaceRoot string) bool {
 // ProviderCommands returns the provider commands (hostedProviderCommands) that
 // ext declares, as a command or as a job, in the order of
 // hostedProviderCommands.
-func ProviderCommands(ext *ExtensionDescription) []string {
+func ProviderCommands(ext *extensionmodel.ExtensionDescription) []string {
 	if ext == nil {
 		return nil
 	}
@@ -185,7 +186,7 @@ func ProviderCommands(ext *ExtensionDescription) []string {
 // returns the reason a hosted run skips ext: errInstalledPackage for such a
 // directory, and errNotFromTheStore for any other extension, one loaded from
 // an absolute path included.
-func pathExtensionRefusal(workspaceRoot string, ext *ExtensionDescription) error {
+func pathExtensionRefusal(workspaceRoot string, ext *extensionmodel.ExtensionDescription) error {
 	if ext == nil || !ext.LocalSource || ext.RelPath == "" || ext.Path == "" {
 		return errNotFromTheStore
 	}
@@ -245,7 +246,7 @@ func declaredByPath(ref string) bool {
 // when it is one of the workspace's own path extensions
 // (WorkspacePathExtension), and nil otherwise, for an absolute path or a path
 // outside the workspace included.
-func LoadWorkspacePathExtension(workspaceRoot, ref string) *ExtensionDescription {
+func LoadWorkspacePathExtension(workspaceRoot, ref string) *extensionmodel.ExtensionDescription {
 	if !declaredByPath(ref) {
 		return nil
 	}
@@ -306,7 +307,7 @@ func (d *DiscoveryResult) ProviderCause(command string) string {
 		}
 	}
 	slices.Sort(causes)
-	if cause := SkippedProviderCause(d.Skipped); cause != "" {
+	if cause := extensionmodel.SkippedProviderCause(d.Skipped); cause != "" {
 		causes = append(causes, cause)
 	}
 	return strings.Join(causes, "; ")
@@ -349,12 +350,12 @@ func (d *DiscoveryResult) OnlyFromPathExtensions(command string) []RemovedCapabi
 // custody ended, and every handoff of the run credential happens before. It
 // skips every other extension, with the reason pathExtensionRefusal gives. A
 // run that holds no run credential keeps every extension.
-func keepHostedExtensions(workspaceRoot string, extensions []*ExtensionDescription) ([]*ExtensionDescription, []SkippedExtension, []RemovedCapability) {
+func keepHostedExtensions(workspaceRoot string, extensions []*extensionmodel.ExtensionDescription) ([]*extensionmodel.ExtensionDescription, []extensionmodel.SkippedExtension, []RemovedCapability) {
 	if !runcredential.Hosted() {
 		return extensions, nil, nil
 	}
 	kept := extensions[:0:0]
-	var skipped []SkippedExtension
+	var skipped []extensionmodel.SkippedExtension
 	var removed []RemovedCapability
 	for _, ext := range extensions {
 		if InArtifactStore(workspaceRoot, ext) || PreparedBySourceBuild(workspaceRoot, ext) {
@@ -362,7 +363,7 @@ func keepHostedExtensions(workspaceRoot string, extensions []*ExtensionDescripti
 			continue
 		}
 		if refusal := pathExtensionRefusal(workspaceRoot, ext); refusal != nil {
-			skipped = append(skipped, SkippedExtension{
+			skipped = append(skipped, extensionmodel.SkippedExtension{
 				Ref: ext.Name, Name: ext.Name, Path: ext.Path, Version: ext.Version,
 				Reason: refusal,
 			})
@@ -378,7 +379,7 @@ func keepHostedExtensions(workspaceRoot string, extensions []*ExtensionDescripti
 // declares (hostedProviderCommands): the command, its visibility and its job.
 // It returns each capability it removed. Every other command and job of ext
 // stays.
-func withoutProviderCapabilities(ext *ExtensionDescription) []RemovedCapability {
+func withoutProviderCapabilities(ext *extensionmodel.ExtensionDescription) []RemovedCapability {
 	var removed []RemovedCapability
 	for _, command := range hostedProviderCommands {
 		_, declared := ext.Commands[command]

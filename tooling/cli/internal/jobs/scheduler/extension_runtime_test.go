@@ -13,18 +13,19 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	runtimeproto "go.putnami.dev/protocol/runtime"
 	"go.putnami.dev/sdk/extension/dirlink"
 	"go.putnami.dev/tooling/cli/internal/artifactstore"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/jobs/procdeadline"
 	"go.putnami.dev/tooling/cli/internal/jobs/toolchain"
 	"go.putnami.dev/tooling/cli/internal/repotest"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 func TestRuntimeReplacementCoveragePackageIsStagedAndDigested(t *testing.T) {
@@ -184,7 +185,7 @@ replace example.dev/sdk => ../sdk
 	return extensionRoot, sdkRoot
 }
 
-func stageRuntimeReplacementView(t *testing.T, extensionRoot string, ext *extension.ExtensionDescription) string {
+func stageRuntimeReplacementView(t *testing.T, extensionRoot string, ext *extensionmodel.ExtensionDescription) string {
 	t.Helper()
 	inputs, err := cachekey.CollectRuntimeInputs(extensionRoot, ext.Runtime.Prepare.Inputs)
 	if err != nil {
@@ -552,18 +553,18 @@ func TestRuntimeSynchronizationPrecedesTaskTimeoutAndInvocation(t *testing.T) {
 	})
 
 	ext := runtimeTestExtension(extensionRoot)
-	def := &extension.JobDefinition{
+	def := &extensionmodel.JobDefinition{
 		Name:      "test",
 		Command:   "{" + extensionproto.TemplateVarExtensionRuntime + "}",
 		TimeoutMs: 1,
 	}
-	ext.Jobs = map[string]*extension.JobDefinition{"test": def}
-	project := &workspace.Project{ID: "/project", Name: "project", Path: "."}
-	ws := workspace.NewWorkspace(workspaceRoot, nil, []*workspace.Project{project})
+	ext.Jobs = map[string]*extensionmodel.JobDefinition{"test": def}
+	project := &workspacemodel.Project{ID: "/project", Name: "project", Path: "."}
+	ws := workspacemodel.NewWorkspace(workspaceRoot, nil, []*workspacemodel.Project{project})
 
 	started := time.Now()
 	if err := synchronizeExtensionRuntimes(
-		context.Background(), []*extension.ExtensionDescription{ext}, nil, artifacts,
+		context.Background(), []*extensionmodel.ExtensionDescription{ext}, nil, artifacts,
 	); err != nil {
 		t.Fatal(err)
 	}
@@ -577,7 +578,7 @@ func TestRuntimeSynchronizationPrecedesTaskTimeoutAndInvocation(t *testing.T) {
 	// Make a second preparation impossible. Invocation must remain lookup-only:
 	// changing the declaration cannot trigger a new build under the task timer.
 	ext.Runtime.Prepare.Command = "putnami-prepare-must-not-run-during-invocation"
-	job := &ScheduledJob{Project: project, Extension: ext, JobDef: def}
+	job := &jobmodel.ScheduledJob{Project: project, Extension: ext, JobDef: def}
 	invocationCtx, cancel, inv, err := prepareJobInvocation(
 		context.Background(), ws, job, nil, nil, nil, nil,
 	)
@@ -599,13 +600,13 @@ func TestRuntimeSynchronizationPrecedesTaskTimeoutAndInvocation(t *testing.T) {
 }
 
 func TestCommandScopedRuntimeSynchronizationPreservesBootstrap(t *testing.T) {
-	ext := &extension.ExtensionDescription{
+	ext := &extensionmodel.ExtensionDescription{
 		Name: "@putnami/bootstrap",
 		Path: t.TempDir(),
-		Runtime: &extension.RuntimeDefinition{
+		Runtime: &extensionmodel.RuntimeDefinition{
 			Executable: "compiled/missing",
 		},
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"workspace-install": {
 				Name:        "workspace-install",
 				CommandName: "workspace-install",
@@ -618,10 +619,10 @@ func TestCommandScopedRuntimeSynchronizationPreservesBootstrap(t *testing.T) {
 			},
 		},
 	}
-	ws := &workspace.Workspace{Root: t.TempDir()}
+	ws := &workspacemodel.Workspace{Root: t.TempDir()}
 
 	if err := SynchronizeExtensionRuntimesForCommands(
-		context.Background(), ws, []*extension.ExtensionDescription{ext}, []string{"workspace-install"}, nil,
+		context.Background(), ws, []*extensionmodel.ExtensionDescription{ext}, []string{"workspace-install"}, nil,
 	); err != nil {
 		t.Fatalf("runtime-free bootstrap command synchronized an unavailable runtime: %v", err)
 	}
@@ -630,7 +631,7 @@ func TestCommandScopedRuntimeSynchronizationPreservesBootstrap(t *testing.T) {
 	}
 
 	err := SynchronizeExtensionRuntimesForCommands(
-		context.Background(), ws, []*extension.ExtensionDescription{ext}, []string{"build"}, nil,
+		context.Background(), ws, []*extensionmodel.ExtensionDescription{ext}, []string{"build"}, nil,
 	)
 	var runtimeErr *extensionRuntimeError
 	if !errors.As(err, &runtimeErr) || runtimeErr.code != extensionproto.FailureRuntimeExecutableMissing {
@@ -639,13 +640,13 @@ func TestCommandScopedRuntimeSynchronizationPreservesBootstrap(t *testing.T) {
 }
 
 func TestCommandScopedRuntimeSynchronizationIncludesCommandDependencies(t *testing.T) {
-	ext := &extension.ExtensionDescription{
+	ext := &extensionmodel.ExtensionDescription{
 		Name: "@putnami/dependency",
 		Path: t.TempDir(),
-		Runtime: &extension.RuntimeDefinition{
+		Runtime: &extensionmodel.RuntimeDefinition{
 			Executable: "compiled/missing",
 		},
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"publish": {
 				Name:             "publish",
 				CommandName:      "publish",
@@ -660,8 +661,8 @@ func TestCommandScopedRuntimeSynchronizationIncludesCommandDependencies(t *testi
 		},
 	}
 	err := SynchronizeExtensionRuntimesForCommands(
-		context.Background(), &workspace.Workspace{Root: t.TempDir()},
-		[]*extension.ExtensionDescription{ext}, []string{"publish"}, nil,
+		context.Background(), &workspacemodel.Workspace{Root: t.TempDir()},
+		[]*extensionmodel.ExtensionDescription{ext}, []string{"publish"}, nil,
 	)
 	var runtimeErr *extensionRuntimeError
 	if !errors.As(err, &runtimeErr) || runtimeErr.code != extensionproto.FailureRuntimeExecutableMissing {
@@ -670,27 +671,27 @@ func TestCommandScopedRuntimeSynchronizationIncludesCommandDependencies(t *testi
 }
 
 func TestCommandScopedRuntimeSynchronizationIncludesSessionPrerequisiteClosure(t *testing.T) {
-	orchestrator := &extension.ExtensionDescription{
+	orchestrator := &extensionmodel.ExtensionDescription{
 		Name: "@putnami/orchestrator",
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"deploy": {
 				Name:        "deploy",
 				CommandName: "deploy",
 				Command:     "/bin/true",
-				SessionPrerequisites: []extension.SessionPrerequisiteDefinition{{
+				SessionPrerequisites: []extensionmodel.SessionPrerequisiteDefinition{{
 					Command:   "publish",
 					DependsOn: []string{"lint", "test", "build", "validate", "validate-workspace"},
 				}},
 			},
 		},
 	}
-	runtimeExtension := &extension.ExtensionDescription{
+	runtimeExtension := &extensionmodel.ExtensionDescription{
 		Name: "@putnami/runtime",
 		Path: t.TempDir(),
-		Runtime: &extension.RuntimeDefinition{
+		Runtime: &extensionmodel.RuntimeDefinition{
 			Executable: "compiled/missing",
 		},
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"lint": {
 				Name:        "lint",
 				CommandName: "lint",
@@ -699,7 +700,7 @@ func TestCommandScopedRuntimeSynchronizationIncludesSessionPrerequisiteClosure(t
 		},
 	}
 	active := toolchain.CommandDependencyClosure(
-		[]*extension.ExtensionDescription{orchestrator, runtimeExtension}, []string{"deploy"},
+		[]*extensionmodel.ExtensionDescription{orchestrator, runtimeExtension}, []string{"deploy"},
 	)
 	for _, command := range []string{"deploy", "publish", "lint", "test", "build", "validate", "validate-workspace"} {
 		if !active[command] {
@@ -708,8 +709,8 @@ func TestCommandScopedRuntimeSynchronizationIncludesSessionPrerequisiteClosure(t
 	}
 
 	err := SynchronizeExtensionRuntimesForCommands(
-		context.Background(), &workspace.Workspace{Root: t.TempDir()},
-		[]*extension.ExtensionDescription{orchestrator, runtimeExtension}, []string{"deploy"}, nil,
+		context.Background(), &workspacemodel.Workspace{Root: t.TempDir()},
+		[]*extensionmodel.ExtensionDescription{orchestrator, runtimeExtension}, []string{"deploy"}, nil,
 	)
 	var runtimeErr *extensionRuntimeError
 	if !errors.As(err, &runtimeErr) || runtimeErr.code != extensionproto.FailureRuntimeExecutableMissing {
@@ -726,7 +727,7 @@ func TestSynchronizeExtensionRuntimesScansEveryHookField(t *testing.T) {
 	for _, hookName := range hookNames {
 		for _, field := range fields {
 			t.Run(hookName+"/"+field, func(t *testing.T) {
-				hook := &extension.HookDefinition{Command: "/bin/true"}
+				hook := &extensionmodel.HookDefinition{Command: "/bin/true"}
 				switch field {
 				case "command":
 					hook.Command = "{extensionRuntime}"
@@ -737,21 +738,21 @@ func TestSynchronizeExtensionRuntimesScansEveryHookField(t *testing.T) {
 				case "env":
 					hook.Env = map[string]string{"RUNTIME": "{extensionRuntime}"}
 				}
-				hooks := &extension.ManifestHooks{}
+				hooks := &extensionmodel.ManifestHooks{}
 				switch hookName {
 				case "preBuild":
 					hooks.PreBuild = hook
 				case "onInstall":
 					hooks.OnInstall = hook
 				}
-				ext := &extension.ExtensionDescription{
+				ext := &extensionmodel.ExtensionDescription{
 					Name:  "@putnami/no-runtime",
 					Hooks: hooks,
 				}
 
 				err := SynchronizeExtensionRuntimes(
-					context.Background(), &workspace.Workspace{Root: t.TempDir()},
-					[]*extension.ExtensionDescription{ext}, nil,
+					context.Background(), &workspacemodel.Workspace{Root: t.TempDir()},
+					[]*extensionmodel.ExtensionDescription{ext}, nil,
 				)
 				var runtimeErr *extensionRuntimeError
 				if !errors.As(err, &runtimeErr) || runtimeErr.code != extensionproto.FailureRuntimeNotDeclared {
@@ -775,9 +776,9 @@ func TestSynchronizeExtensionRuntimesScansEveryHookField(t *testing.T) {
 func TestSynchronizeExtensionRuntimesScansCacheCommands(t *testing.T) {
 	for _, command := range extensionproto.ReservedCacheCommands {
 		t.Run(command, func(t *testing.T) {
-			ext := &extension.ExtensionDescription{
+			ext := &extensionmodel.ExtensionDescription{
 				Name: "@putnami/no-runtime",
-				Jobs: map[string]*extension.JobDefinition{
+				Jobs: map[string]*extensionmodel.JobDefinition{
 					command: {
 						Name:        command,
 						CommandName: command,
@@ -787,8 +788,8 @@ func TestSynchronizeExtensionRuntimesScansCacheCommands(t *testing.T) {
 				},
 			}
 			err := SynchronizeExtensionRuntimes(
-				context.Background(), &workspace.Workspace{Root: t.TempDir()},
-				[]*extension.ExtensionDescription{ext}, nil,
+				context.Background(), &workspacemodel.Workspace{Root: t.TempDir()},
+				[]*extensionmodel.ExtensionDescription{ext}, nil,
 			)
 			var runtimeErr *extensionRuntimeError
 			if !errors.As(err, &runtimeErr) || runtimeErr.code != extensionproto.FailureRuntimeNotDeclared {
@@ -822,18 +823,18 @@ func TestSynchronizeFirstPartyRuntimesFromCleanArtifactStore(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			extensionRoot := filepath.Join(repoRoot, tc.rel)
-			manifest, err := extension.LoadManifest(filepath.Join(extensionRoot, extension.ManifestFilename))
+			manifest, err := extensionmodel.LoadManifest(filepath.Join(extensionRoot, extensionmodel.ManifestFilename))
 			if err != nil {
 				t.Fatal(err)
 			}
-			ext := extension.Resolve(manifest, extensionRoot)
+			ext := extensionmodel.Resolve(manifest, extensionRoot)
 			ext.Name = tc.name
 			ext.LocalSource = true
 			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 			defer cancel()
 			artifacts := artifactstore.New(t.TempDir())
 			if err := synchronizeExtensionRuntimes(
-				ctx, []*extension.ExtensionDescription{ext}, nil, artifacts,
+				ctx, []*extensionmodel.ExtensionDescription{ext}, nil, artifacts,
 			); err != nil {
 				t.Fatalf("clean runtime synchronization: %v", err)
 			}
@@ -862,37 +863,37 @@ func TestPreparedAndPackagedRuntimeBehavioralParity(t *testing.T) {
 	writeRuntimeFixture(t, sourceRoot, "@putnami/test", "1.2.3")
 
 	prepared := runtimeTestExtension(sourceRoot)
-	ws := workspace.NewWorkspace(workspaceRoot, nil, []*workspace.Project{
+	ws := workspacemodel.NewWorkspace(workspaceRoot, nil, []*workspacemodel.Project{
 		{ID: "/project", Name: "project", Path: "project"},
 	})
 	artifacts := artifactstore.New(t.TempDir())
 	if err := synchronizeExtensionRuntimes(
-		context.Background(), []*extension.ExtensionDescription{prepared}, nil, artifacts,
+		context.Background(), []*extensionmodel.ExtensionDescription{prepared}, nil, artifacts,
 	); err != nil {
 		t.Fatal(err)
 	}
 
 	packagedPath := filepath.Join(packageRoot, filepath.FromSlash(prepared.Runtime.Executable))
 	mustCopyRuntimeFile(t, prepared.RuntimeExecutable, packagedPath)
-	packaged := &extension.ExtensionDescription{
+	packaged := &extensionmodel.ExtensionDescription{
 		Name:    prepared.Name,
 		Version: prepared.Version,
 		Path:    packageRoot,
-		Runtime: &extension.RuntimeDefinition{Executable: prepared.Runtime.Executable},
+		Runtime: &extensionmodel.RuntimeDefinition{Executable: prepared.Runtime.Executable},
 	}
 	if err := synchronizeExtensionRuntimes(
-		context.Background(), []*extension.ExtensionDescription{packaged}, nil, artifacts,
+		context.Background(), []*extensionmodel.ExtensionDescription{packaged}, nil, artifacts,
 	); err != nil {
 		t.Fatal(err)
 	}
 
-	run := func(t *testing.T, ext *extension.ExtensionDescription, subcommand string, cancelOnFirstEvent bool) *JobResult {
+	run := func(t *testing.T, ext *extensionmodel.ExtensionDescription, subcommand string, cancelOnFirstEvent bool) *jobmodel.JobResult {
 		t.Helper()
 		project := ws.Projects[0]
-		job := &ScheduledJob{
+		job := &jobmodel.ScheduledJob{
 			Project:   project,
 			Extension: ext,
-			JobDef: &extension.JobDefinition{
+			JobDef: &extensionmodel.JobDefinition{
 				Name:      "parity",
 				Command:   "{extensionRuntime}",
 				Args:      []string{subcommand},
@@ -903,7 +904,7 @@ func TestPreparedAndPackagedRuntimeBehavioralParity(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 		var once sync.Once
-		result, err := RunJob(ctx, ws, job, nil, nil, nil, func(RawJobEvent) {
+		result, err := RunJob(ctx, ws, job, nil, nil, nil, func(jobmodel.RawJobEvent) {
 			if cancelOnFirstEvent {
 				once.Do(cancel)
 			}
@@ -923,7 +924,7 @@ func TestPreparedAndPackagedRuntimeBehavioralParity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for label, result := range map[string]*JobResult{"prepared": preparedResult, "packaged": packagedResult} {
+	for label, result := range map[string]*jobmodel.JobResult{"prepared": preparedResult, "packaged": packagedResult} {
 		if result.Data["cwd"] != physicalProjectRoot || result.Data["structured"] != true {
 			t.Errorf("%s result data = %#v, want cwd and structured payload", label, result.Data)
 		}
@@ -1014,7 +1015,7 @@ func TestResolveExtensionRuntimeConcurrentStress(t *testing.T) {
 	// and one freshly-created executable per digest) stays at 3.
 	const runtimes = 3
 	const waiters = 8
-	exts := make([]*extension.ExtensionDescription, runtimes)
+	exts := make([]*extensionmodel.ExtensionDescription, runtimes)
 	for i := range exts {
 		root := t.TempDir()
 		writeRuntimeFixtureWithControls(t, root, "@putnami/test", "1.2.3", runtimeFixtureControls{
@@ -1090,7 +1091,7 @@ func TestRuntimeHandshakeRetriesTransientTextFileBusy(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("ETXTBSY exec semantics are Linux-specific")
 	}
-	ext := &extension.ExtensionDescription{Name: "@putnami/test", Version: "1.2.3"}
+	ext := &extensionmodel.ExtensionDescription{Name: "@putnami/test", Version: "1.2.3"}
 	answer := fmt.Sprintf(
 		`{"extension":%q,"version":%q,"platform":%q,"cliContract":%d,"runtimeProtocol":%d,"runtimeABI":%d}`,
 		ext.Name, ext.Version, runtime.GOOS+"/"+runtime.GOARCH, protocolcli.CurrentContract,
@@ -1164,7 +1165,7 @@ func TestRuntimeHandshakeFailureIsSelfDiagnosing(t *testing.T) {
 	executable := filepath.Join(root, "runtime")
 	mustWriteRuntimeFile(t, executable,
 		"#!/bin/sh\nprintf '%s\\n' 'dying' >&2\nkill -s SEGV $$\n", 0o755)
-	ext := &extension.ExtensionDescription{Name: "@putnami/test", Version: "1.2.3"}
+	ext := &extensionmodel.ExtensionDescription{Name: "@putnami/test", Version: "1.2.3"}
 
 	err := validateRuntimeHandshake(context.Background(), executable, ext, nil)
 	var runtimeErr *extensionRuntimeError
@@ -1206,7 +1207,7 @@ func TestRuntimeHandshakeFailsClosed(t *testing.T) {
 	root := t.TempDir()
 	executable := filepath.Join(root, "runtime")
 	mustWriteRuntimeFile(t, executable, "#!/bin/sh\nprintf '%s\\n' '{\"extension\":\"wrong\"}'\n", 0o755)
-	ext := &extension.ExtensionDescription{Name: "@putnami/test", Version: "1.2.3"}
+	ext := &extensionmodel.ExtensionDescription{Name: "@putnami/test", Version: "1.2.3"}
 	err := validateRuntimeHandshake(context.Background(), executable, ext, nil)
 	var runtimeErr *extensionRuntimeError
 	if !errors.As(err, &runtimeErr) || runtimeErr.code != extensionproto.FailureRuntimeIdentityMismatch {
@@ -1300,7 +1301,7 @@ func TestRuntimeHandshakeTimeoutIsItsOwnVerdict(t *testing.T) {
 		t.Fatalf("runtimeHandshakeDeadline = %s; the value is settled: moving it moves the load at which a healthy runtime is refused",
 			runtimeHandshakeDeadline)
 	}
-	ext := &extension.ExtensionDescription{Name: "@putnami/test", Version: "1.2.3"}
+	ext := &extensionmodel.ExtensionDescription{Name: "@putnami/test", Version: "1.2.3"}
 	answer := fmt.Sprintf(
 		`{"extension":%q,"version":%q,"platform":%q,"cliContract":%d,"runtimeProtocol":%d,"runtimeABI":%d}`,
 		ext.Name, ext.Version, runtime.GOOS+"/"+runtime.GOARCH, protocolcli.CurrentContract,
@@ -1453,7 +1454,7 @@ func TestRuntimeHandshakeTimeoutIsItsOwnVerdict(t *testing.T) {
 // time it ran.
 func TestRuntimeHandshakeTimeoutStatesTheWaitForACPU(t *testing.T) {
 	t.Parallel()
-	ext := &extension.ExtensionDescription{Name: "@putnami/test", Version: "1.2.3"}
+	ext := &extensionmodel.ExtensionDescription{Name: "@putnami/test", Version: "1.2.3"}
 	executable := filepath.Join(t.TempDir(), "runtime")
 	cases := []struct {
 		name   string
@@ -1551,15 +1552,15 @@ func TestExtensionRuntimeInterruptionAndAbsentToolchain(t *testing.T) {
 	}
 }
 
-func runtimeTestExtension(root string) *extension.ExtensionDescription {
-	return &extension.ExtensionDescription{
+func runtimeTestExtension(root string) *extensionmodel.ExtensionDescription {
+	return &extensionmodel.ExtensionDescription{
 		Name:        "@putnami/test",
 		Version:     "1.2.3",
 		Path:        root,
 		LocalSource: true,
-		Runtime: &extension.RuntimeDefinition{
+		Runtime: &extensionmodel.RuntimeDefinition{
 			Executable: "bin/runtime",
-			Prepare: &extension.RuntimePrepare{
+			Prepare: &extensionmodel.RuntimePrepare{
 				Command: "{extensionRoot}/bin/prepare",
 				Args:    []string{"--output", "{runtimeOutput}"},
 				Inputs:  []string{"bin/**", "cmd/**"},

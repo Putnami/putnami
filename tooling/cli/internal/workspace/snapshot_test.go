@@ -9,11 +9,12 @@ import (
 	"testing"
 	"time"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	wsproto "go.putnami.dev/protocol/workspace"
 )
 
 // snapshotWorkspace lays out a two-project workspace on disk and loads it.
-func snapshotWorkspace(t *testing.T) *Workspace {
+func snapshotWorkspace(t *testing.T) *workspacemodel.Workspace {
 	t.Helper()
 	root := t.TempDir()
 

@@ -113,7 +113,7 @@ func TestALinkedWorkspaceRootResolvesOwnersAndImpact(t *testing.T) {
 	libFile := filepath.Join("packages", "lib", "lib.go")
 	writeFile(t, filepath.Join(realRoot, libFile), "package lib\n")
 	for _, spelling := range []string{physical, link} {
-		owners := ProjectOwnersForPath(ws, filepath.Join(spelling, libFile))
+		owners := model.ProjectOwnersForPath(ws, filepath.Join(spelling, libFile))
 		if len(owners) != 1 || owners[0].Name != "lib" {
 			t.Errorf("ProjectOwnersForPath(%s) = %v, want lib", filepath.Join(spelling, libFile), impactNameSet(owners))
 		}

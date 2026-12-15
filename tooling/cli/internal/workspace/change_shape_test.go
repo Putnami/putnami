@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
 )
@@ -84,7 +85,7 @@ func TestClassifyChangedFile(t *testing.T) {
 
 // changeShapeWorkspace is a git workspace with three projects: app depends on
 // lib, tool depends on nothing. Its main branch is also origin/main.
-func changeShapeWorkspace(t *testing.T, config *wsproto.Config) *Workspace {
+func changeShapeWorkspace(t *testing.T, config *wsproto.Config) *workspacemodel.Workspace {
 	t.Helper()
 	tmp := t.TempDir()
 	gitInitWithBaseline(t, tmp)
@@ -101,15 +102,15 @@ func changeShapeWorkspace(t *testing.T, config *wsproto.Config) *Workspace {
 	runGitForImpact(t, tmp, "commit", "-m", "projects")
 	runGitForImpact(t, tmp, "update-ref", "refs/remotes/origin/main", "HEAD")
 	runGitForImpact(t, tmp, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
-	projects := []*Project{
+	projects := []*workspacemodel.Project{
 		{ID: "/app", Name: "app", Path: "app", Dependencies: []string{"/lib"}},
 		{ID: "/lib", Name: "lib", Path: "lib"},
 		{ID: "/tool", Name: "tool", Path: "tool"},
 	}
-	return &Workspace{Root: tmp, Config: config, Projects: projects, Graph: BuildGraph(projects)}
+	return &workspacemodel.Workspace{Root: tmp, Config: config, Projects: projects, Graph: workspacemodel.BuildGraph(projects)}
 }
 
-func writeChange(t *testing.T, ws *Workspace, rel, content string) {
+func writeChange(t *testing.T, ws *workspacemodel.Workspace, rel, content string) {
 	t.Helper()
 	path := filepath.Join(ws.Root, rel)
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -120,7 +121,7 @@ func writeChange(t *testing.T, ws *Workspace, rel, content string) {
 	}
 }
 
-func measureChange(t *testing.T, ws *Workspace) ChangeShape {
+func measureChange(t *testing.T, ws *workspacemodel.Workspace) ChangeShape {
 	t.Helper()
 	selection, err := ImpactedSelectionForBaseline(ws, "")
 	if err != nil {
@@ -262,7 +263,7 @@ func TestChangeShapeNotes(t *testing.T) {
 
 func TestOwningProject_IsTheNearestProjectDirectory(t *testing.T) {
 	t.Parallel()
-	dirs := projectDirs(&Workspace{Projects: []*Project{
+	dirs := projectDirs(&workspacemodel.Workspace{Projects: []*workspacemodel.Project{
 		{ID: "/", Path: ""}, {ID: "/app", Path: "app"}, {ID: "/nested", Path: "app/sub"}, {ID: "/cli", Path: "tooling/cli"},
 	}})
 	// Where a file lives decides: a site that declares the CLI's script as an
@@ -280,7 +281,7 @@ func TestOwningProject_IsTheNearestProjectDirectory(t *testing.T) {
 			t.Errorf("owningProject(%q) = %q, want %q", file, got, want)
 		}
 	}
-	if got := owningProject(projectDirs(&Workspace{Projects: []*Project{{ID: "/app", Path: "app"}}}), "tool/x.go"); got != "" {
+	if got := owningProject(projectDirs(&workspacemodel.Workspace{Projects: []*workspacemodel.Project{{ID: "/app", Path: "app"}}}), "tool/x.go"); got != "" {
 		t.Errorf("a file no project holds has no owner, got %q", got)
 	}
 }

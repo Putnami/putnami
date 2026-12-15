@@ -9,28 +9,28 @@ import (
 	"sync/atomic"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	protocoljob "go.putnami.dev/protocol/job"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	putnamigit "go.putnami.dev/tooling/cli/internal/git"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // cutJob is a job of project whose task keys key and declares the runtime
 // inputs of key.Runtime.
-func cutJob(project *workspace.Project, key extension.TaskCacheKey) *jobmodel.ScheduledJob {
-	ext := &extension.ExtensionDescription{Name: "@test/ext", Tasks: map[string]extension.TaskDefinition{"check": {}}}
-	def := extension.JobDefinition{Name: "lint~check", ExtensionName: ext.Name, Cache: true,
-		TaskCachePolicy: &extension.TaskCachePolicy{Key: &key}}
+func cutJob(project *workspacemodel.Project, key extensionmodel.TaskCacheKey) *jobmodel.ScheduledJob {
+	ext := &extensionmodel.ExtensionDescription{Name: "@test/ext", Tasks: map[string]extensionmodel.TaskDefinition{"check": {}}}
+	def := extensionmodel.JobDefinition{Name: "lint~check", ExtensionName: ext.Name, Cache: true,
+		TaskCachePolicy: &extensionmodel.TaskCachePolicy{Key: &key}}
 	return &jobmodel.ScheduledJob{Project: project, Extension: ext,
-		Step: &extension.PipelineStep{ID: "check", Task: "check"}, JobDef: &def}
+		Step: &extensionmodel.PipelineStep{ID: "check", Task: "check"}, JobDef: &def}
 }
 
 // candidateIdentity is the candidateFiles pair of the job's key, and the
 // pair the digest of what the job's context carries would make.
-func candidateIdentity(t *testing.T, ws *workspace.Workspace, job *jobmodel.ScheduledJob, facts *TreeFacts) (keyed, carried string) {
+func candidateIdentity(t *testing.T, ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob, facts *TreeFacts) (keyed, carried string) {
 	t.Helper()
 	identity, err := treeFactIdentity(ws, job, nil, facts)
 	if err != nil {
@@ -55,11 +55,11 @@ func candidateIdentity(t *testing.T, ws *workspace.Workspace, job *jobmodel.Sche
 func TestTheKeyHoldsTheCutTheContextCarries(t *testing.T) {
 	spectest.Proves(t, treeFactsFeature, "tree-keyed-task-cache", "a-candidate-cut-is-keyed-and-carried")
 	root := treeFactsRepo(t)
-	lib := &workspace.Project{ID: "/lib", Name: "lib", Path: "lib"}
-	app := &workspace.Project{ID: "/app", Name: "app", Path: "app", Dependencies: []string{"lib"}}
-	ws := testWorkspace(root, lib, app, &workspace.Project{ID: "/other", Name: "other", Path: "other"})
-	ws.Graph = workspace.BuildGraph(ws.Projects)
-	job := cutJob(app, extension.TaskCacheKey{Files: []string{"main.go"}, ClosureFiles: []string{"git:**/*"},
+	lib := &workspacemodel.Project{ID: "/lib", Name: "lib", Path: "lib"}
+	app := &workspacemodel.Project{ID: "/app", Name: "app", Path: "app", Dependencies: []string{"lib"}}
+	ws := testWorkspace(root, lib, app, &workspacemodel.Project{ID: "/other", Name: "other", Path: "other"})
+	ws.Graph = workspacemodel.BuildGraph(ws.Projects)
+	job := cutJob(app, extensionmodel.TaskCacheKey{Files: []string{"main.go"}, ClosureFiles: []string{"git:**/*"},
 		Runtime: []string{extproto.RuntimeInputCandidateFiles}})
 
 	fresh := func() *TreeFacts { return NewTreeFacts(root) }
@@ -123,7 +123,7 @@ func TestAWriteOfTheRunReadsTheCutAgain(t *testing.T) {
 	saved := candidateFiles
 	candidateFiles = func(dir string) ([]protocoljob.CandidateFile, []string, error) { reads.Add(1); return saved(dir) }
 	t.Cleanup(func() { candidateFiles = saved })
-	job := cutJob(ws.ProjectByID("/app"), extension.TaskCacheKey{Files: []string{"main.go"},
+	job := cutJob(ws.ProjectByID("/app"), extensionmodel.TaskCacheKey{Files: []string{"main.go"},
 		Runtime: []string{extproto.RuntimeInputCandidateFiles}})
 	facts := NewTreeFacts(root)
 	facts.Prime([]*jobmodel.ScheduledJob{job})
@@ -148,7 +148,7 @@ func TestAWriteOfTheRunReadsTheCutAgain(t *testing.T) {
 	}
 	// A job whose key took no read, such as an uncached one, carries the
 	// current read.
-	uncached := cutJob(ws.ProjectByID("/app"), extension.TaskCacheKey{Runtime: []string{extproto.RuntimeInputCandidateFiles}})
+	uncached := cutJob(ws.ProjectByID("/app"), extensionmodel.TaskCacheKey{Runtime: []string{extproto.RuntimeInputCandidateFiles}})
 	uncached.JobDef.Cache = false
 	uncached.JobDef.Name = "package~stage"
 	files, _, err := facts.CandidatesUnder(uncached.Key(), []string{"app"})
@@ -195,7 +195,7 @@ func TestAWriteReadsTheCutAgainOnlyForTheKeysItReaches(t *testing.T) {
 		return savedIgnores(root, rels)
 	}
 	t.Cleanup(func() { candidateFiles, ignoresDirectories = savedFiles, savedIgnores })
-	key := extension.TaskCacheKey{Files: []string{"main.go"}, Runtime: []string{extproto.RuntimeInputCandidateFiles}}
+	key := extensionmodel.TaskCacheKey{Files: []string{"main.go"}, Runtime: []string{extproto.RuntimeInputCandidateFiles}}
 	app, lib := cutJob(ws.ProjectByID("/app"), key), cutJob(ws.ProjectByID("/lib"), key)
 	facts := NewTreeFacts(root)
 	facts.Prime([]*jobmodel.ScheduledJob{app, lib})
@@ -253,7 +253,7 @@ func TestAKeptReadIsTheCutAFreshReadGives(t *testing.T) {
 		t.Fatal(err)
 	}
 	ws := treeFactsWorkspace(root)
-	key := extension.TaskCacheKey{Files: []string{"lib.go"}, Runtime: []string{extproto.RuntimeInputCandidateFiles}}
+	key := extensionmodel.TaskCacheKey{Files: []string{"lib.go"}, Runtime: []string{extproto.RuntimeInputCandidateFiles}}
 	lib := cutJob(ws.ProjectByID("/lib"), key)
 	facts := NewTreeFacts(root)
 	facts.Prime([]*jobmodel.ScheduledJob{lib})

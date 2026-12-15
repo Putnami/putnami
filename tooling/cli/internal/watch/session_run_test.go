@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/cli/model/jobs"
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/workspace"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 )
 
 // syncBuffer is an io.Writer safe for concurrent writes (from the renderer)
@@ -169,8 +169,8 @@ func TestWatchRenderer_DelegatesToBase(t *testing.T) {
 	fake := &fakeRenderer{}
 	r := newWatchRenderer(fake, io.Discard, false)
 	job := &jobs.ScheduledJob{
-		Project: &workspace.Project{ID: "/p", Name: "p"},
-		JobDef:  &extension.JobDefinition{Name: "build"},
+		Project: &workspacemodel.Project{ID: "/p", Name: "p"},
+		JobDef:  &extensionmodel.JobDefinition{Name: "build"},
 	}
 
 	r.Start([]*jobs.ScheduledJob{job})
@@ -185,10 +185,10 @@ func TestWatchRenderer_DelegatesToBase(t *testing.T) {
 
 func TestRunWatch_NonServe_StopsOnCancel(t *testing.T) {
 	tmp := t.TempDir()
-	projects := []*workspace.Project{
+	projects := []*workspacemodel.Project{
 		{ID: "/packages/app", Name: "app", Path: "packages/app"},
 	}
-	ws := workspace.NewWorkspace(tmp, nil, projects)
+	ws := workspacemodel.NewWorkspace(tmp, nil, projects)
 	ws.Name = "ws"
 	runner := &recordingRunner{}
 

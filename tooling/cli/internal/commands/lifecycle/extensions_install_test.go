@@ -11,13 +11,13 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	protocolcli "go.putnami.dev/protocol/cli"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
 	sdkagentartifact "go.putnami.dev/sdk/extension/agentartifact"
 	"go.putnami.dev/tooling/cli/internal/agentartifacts"
 	"go.putnami.dev/tooling/cli/internal/commands/sharedtest"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/lockfile"
 )
 
@@ -78,7 +78,7 @@ func declaredExtensionNames(t *testing.T, root string) []string {
 func packagePlainExtension(t *testing.T) *sdkagentartifact.ExtensionPackage {
 	t.Helper()
 	manifest := `{"name":"` + plainExtensionName + `","version":"1.0.0","commands":{}}`
-	archive := buildManifestArchive(t, extension.ManifestFilename, manifest)
+	archive := buildManifestArchive(t, extensionmodel.ManifestFilename, manifest)
 	return &sdkagentartifact.ExtensionPackage{
 		Name: plainExtensionName, Version: "1.0.0", Manifest: []byte(manifest),
 		Archive: archive, ArchiveSHA256: sha256Hex(archive),

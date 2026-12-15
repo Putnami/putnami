@@ -4,17 +4,17 @@ import (
 	"testing"
 
 	jobmodel "go.putnami.dev/cli/model/jobs"
-	"go.putnami.dev/tooling/cli/internal/workspace"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 )
 
 // workspaceOnceReader is a step of a workspace-once command, such as the
 // feature validation of validate-workspace: it runs under the synthetic
 // workspace project and carries the projects the run selected.
-func workspaceOnceReader(name string, deps []string, selected ...*workspace.Project) *jobmodel.ScheduledJob {
+func workspaceOnceReader(name string, deps []string, selected ...*workspacemodel.Project) *jobmodel.ScheduledJob {
 	job := resourceJob("putnami", name, deps, nil, proj("sources"))
-	job.Project = &workspace.Project{ID: "putnami", Name: "putnami", Path: "."}
+	job.Project = &workspacemodel.Project{ID: "putnami", Name: "putnami", Path: "."}
 	if len(selected) == 0 {
-		selected = []*workspace.Project{{ID: "/a", Name: "a", Path: "a"}}
+		selected = []*workspacemodel.Project{{ID: "/a", Name: "a", Path: "a"}}
 	}
 	job.SelectedProjects = selected
 	return job
@@ -29,7 +29,7 @@ func workspaceOnceReader(name string, deps []string, selected ...*workspace.Proj
 // project's own reader would.
 func TestSerializeWriteResources_AWorkspaceReadIsOrderedAgainstEveryProjectsWriters(t *testing.T) {
 	t.Parallel()
-	analytics := &workspace.Project{ID: "/typescript/framework/analytics", Name: "analytics", Path: "typescript/framework/analytics"}
+	analytics := &workspacemodel.Project{ID: "/typescript/framework/analytics", Name: "analytics", Path: "typescript/framework/analytics"}
 	format := resourceJob(analytics.ID, "lint~format", nil, proj("sources", "source-fixes"), nil)
 	check := resourceJob(analytics.ID, "lint~check", nil, proj("sources", "source-fixes"), nil)
 	otherFormat := resourceJob("/go/framework/errors", "lint~format", nil, proj("sources", "source-fixes"), nil)

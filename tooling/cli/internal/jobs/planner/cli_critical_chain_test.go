@@ -4,12 +4,13 @@ import (
 	"path/filepath"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/repotest"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // TestCLIValidationLintStaysOffTheTestCriticalChain plans the real CLI project
@@ -34,21 +35,21 @@ func TestCLIValidationLintStaysOffTheTestCriticalChain(t *testing.T) {
 	if findCLIPlanJob(defaultPlan, "lint~golangci-lint") != nil {
 		t.Fatal("default CLI validation plan selected the mutating golangci task; want the read-only task")
 	}
-	if hasResource(checkJob.JobDef.Writes, extension.ResourceIDSources) {
+	if hasResource(checkJob.JobDef.Writes, extensionmodel.ResourceIDSources) {
 		t.Fatalf("default CLI lint writes project sources: %v", checkJob.JobDef.Writes)
 	}
 	assertNoOrderingEdge(t, testJob, checkJob)
 	assertNoOrderingEdge(t, testJob, staticcheckJob)
 	assertNoOrderingEdge(t, checkJob, staticcheckJob)
 
-	fixPlan := planCLIValidationCadence(t, extension.ParamMap{"fix": true})
+	fixPlan := planCLIValidationCadence(t, extensionmodel.ParamMap{"fix": true})
 	fixTestJob := requireCLIPlanJob(t, fixPlan, "test~test")
 	fixJob := requireCLIPlanJob(t, fixPlan, "lint~golangci-lint")
 
 	if findCLIPlanJob(fixPlan, "lint~golangci-lint-check-only") != nil {
 		t.Fatal("explicit --fix plan retained the read-only golangci task; want the mutating task")
 	}
-	if !hasResource(fixJob.JobDef.Writes, extension.ResourceIDSources) {
+	if !hasResource(fixJob.JobDef.Writes, extensionmodel.ResourceIDSources) {
 		t.Fatalf("explicit --fix task does not declare its project source write: %v", fixJob.JobDef.Writes)
 	}
 	if !containsStr(fixTestJob.SerializeAfter, fixJob.Key()) {
@@ -80,7 +81,7 @@ func assertCLIValidationPolicy(t *testing.T) {
 	}
 }
 
-func planCLIValidationCadence(t *testing.T, commandParams extension.ParamMap) []*jobmodel.ScheduledJob {
+func planCLIValidationCadence(t *testing.T, commandParams extensionmodel.ParamMap) []*jobmodel.ScheduledJob {
 	t.Helper()
 	repoRoot := findJobsRepoRoot(t)
 	projectRoot := filepath.Join(repoRoot, "tooling", "cli")
@@ -112,7 +113,7 @@ func planCLIValidationCadence(t *testing.T, commandParams extension.ParamMap) []
 		job.ExtensionPath = goExtension.RelPath
 	}
 
-	cliProject := &workspace.Project{
+	cliProject := &workspacemodel.Project{
 		ID:           "/tooling/cli",
 		Name:         projectConfig.Name,
 		Type:         projectConfig.Type,
@@ -123,12 +124,12 @@ func planCLIValidationCadence(t *testing.T, commandParams extension.ParamMap) []
 		Extensions:   append([]string(nil), projectConfig.Extensions...),
 		Config:       projectConfig,
 	}
-	ws := workspace.NewWorkspace(repoRoot, &wsproto.Config{}, []*workspace.Project{cliProject})
+	ws := workspacemodel.NewWorkspace(repoRoot, &wsproto.Config{}, []*workspacemodel.Project{cliProject})
 	planned, err := Plan(
 		ws,
 		[]string{"lint", "test", "build"},
-		[]*workspace.Project{cliProject},
-		[]*extension.ExtensionDescription{goExtension},
+		[]*workspacemodel.Project{cliProject},
+		[]*extensionmodel.ExtensionDescription{goExtension},
 		commandParams,
 		nil,
 		nil,
@@ -158,7 +159,7 @@ func findCLIPlanJob(planned []*jobmodel.ScheduledJob, name string) *jobmodel.Sch
 	return nil
 }
 
-func hasResource(refs []extension.ResourceRef, id string) bool {
+func hasResource(refs []extensionmodel.ResourceRef, id string) bool {
 	for _, ref := range refs {
 		if ref.ID == id {
 			return true

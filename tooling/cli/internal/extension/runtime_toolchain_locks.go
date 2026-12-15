@@ -1,6 +1,10 @@
 package extension
 
-import "sort"
+import (
+	"sort"
+
+	extensionmodel "go.putnami.dev/cli/model/extension"
+)
 
 // RuntimeToolchainLocks returns the sorted workspace-lock identities the
 // runtime of ext resolves: the toolchains of every task and job, the runtime's
@@ -11,7 +15,7 @@ import "sort"
 //
 // The result is a superset of every identity a command of ext can resolve, so
 // a lock refresh that keeps these pins never breaks the next command.
-func RuntimeToolchainLocks(ext *ExtensionDescription) []string {
+func RuntimeToolchainLocks(ext *extensionmodel.ExtensionDescription) []string {
 	if ext == nil || ext.Runtime == nil || len(ext.Runtime.Toolchains) == 0 {
 		return nil
 	}

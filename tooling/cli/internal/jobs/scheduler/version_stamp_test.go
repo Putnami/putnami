@@ -25,11 +25,12 @@ import (
 	"testing"
 	"time"
 
-	"go.putnami.dev/tooling/cli/internal/extension"
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/jobs/remotecache"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // ---------------------------------------------------------------------------
@@ -57,12 +58,12 @@ func stampCommitB() cachekey.RunVersions {
 // the project-rooted .gen subtree — the tree that carries the build stamp — and
 // keys on project sources only, exactly as the Go and TypeScript manifests
 // declare (inputs: sources/modules/config; nothing under .gen).
-func genStampJob() *ScheduledJob {
-	job := declaredJob("build~generate", "generate", &extension.TaskDeclaration{
-		Outputs: map[string]extension.DeclaredOutput{
-			"gen": dirDeclaration(extension.OutputRootProject, ".gen", false),
+func genStampJob() *jobmodel.ScheduledJob {
+	job := declaredJob("build~generate", "generate", &extensionmodel.TaskDeclaration{
+		Outputs: map[string]extensionmodel.DeclaredOutput{
+			"gen": dirDeclaration(extensionmodel.OutputRootProject, ".gen", false),
 		},
-	}, extension.ResourceRef{ID: cachekey.GenResourceID})
+	}, extensionmodel.ResourceRef{ID: cachekey.GenResourceID})
 	job.JobDef.FilePatterns = []string{"src.txt"}
 	// A declared base version, so the stamp's `version` is the deployable
 	// "<base>-<suffix>" identity a release consumer reads rather than the 0.0.0
@@ -131,7 +132,7 @@ func assertStampCarries(t *testing.T, leg, projectRoot, key string, want any) {
 // way a task whose globs reach it (TypeScript lint's **/*.json) contributes it.
 // A FRESH CacheManager each call defeats the per-session memo, so this really
 // re-reads the file rather than replaying an earlier answer.
-func stampKeyInput(t *testing.T, ws *workspace.Workspace, projectPath string) string {
+func stampKeyInput(t *testing.T, ws *workspacemodel.Workspace, projectPath string) string {
 	t.Helper()
 	cm := store.NewCacheManager(store.NewLocalStore(filepath.Join(ws.Root, ".putnami", "store")))
 	digest, err := cm.HashFiles(filepath.Join(ws.Root, projectPath), []string{versionStampRelPath}, nil, store.ProjectConfigScope{})
@@ -153,7 +154,7 @@ const producedContentHash = "sha256:c0ffee0011223344"
 func primeGenerationEntry(
 	t *testing.T,
 	f *captureFixture,
-	job *ScheduledJob,
+	job *jobmodel.ScheduledJob,
 	at cachekey.RunVersions,
 	buildTime string,
 ) string {
@@ -162,7 +163,7 @@ func primeGenerationEntry(
 	writeFileAt(t, filepath.Join(projectRoot, "src.txt"), "stable\n")
 	// A producing run refreshes its own stamp before executing (refreshVersionFile)
 	// and the generator then merges its own field into the same document.
-	generateVersionFilesAt(f.ws, []*ScheduledJob{job}, at, buildTime, false)
+	generateVersionFilesAt(f.ws, []*jobmodel.ScheduledJob{job}, at, buildTime, false)
 	mergeStampField(t, projectRoot, "contentHash", producedContentHash)
 	writeFileAt(t, filepath.Join(projectRoot, ".gen", "openapi.json"), `{"openapi":"3.1.0"}`)
 	assertStampReports(t, "producer", projectRoot, at)
@@ -171,7 +172,7 @@ func primeGenerationEntry(
 	if err != nil {
 		t.Fatalf("compute generation key: %v", err)
 	}
-	if !f.sched.storeDeclaredCapture(job, &JobResult{Status: "success", Duration: 2 * time.Second}, hash) {
+	if !f.sched.storeDeclaredCapture(job, &jobmodel.JobResult{Status: "success", Duration: 2 * time.Second}, hash) {
 		t.Fatal("the producing run published no generation entry")
 	}
 	return hash
@@ -193,45 +194,45 @@ func primeGenerationEntry(
 // leak the revision into keys that never declared it.
 func TestPrecomputeKeys_UnchangedLeafSurvivesASiblingLeafChange(t *testing.T) {
 	ws := makeExecutorTestWorkspace(t)
-	ext := &extension.ExtensionDescription{
+	ext := &extensionmodel.ExtensionDescription{
 		Name: "@test/ext",
 		Path: t.TempDir(),
-		Tasks: map[string]extension.TaskDefinition{
-			"generate": {Declares: &extension.TaskDeclaration{Outputs: map[string]extension.DeclaredOutput{
-				"gen": dirDeclaration(extension.OutputRootProject, ".gen", false),
+		Tasks: map[string]extensionmodel.TaskDefinition{
+			"generate": {Declares: &extensionmodel.TaskDeclaration{Outputs: map[string]extensionmodel.DeclaredOutput{
+				"gen": dirDeclaration(extensionmodel.OutputRootProject, ".gen", false),
 			}}},
-			"compile":  {Declares: &extension.TaskDeclaration{}},
-			"test":     {Declares: &extension.TaskDeclaration{}},
-			"describe": {Declares: &extension.TaskDeclaration{}},
+			"compile":  {Declares: &extensionmodel.TaskDeclaration{}},
+			"test":     {Declares: &extensionmodel.TaskDeclaration{}},
+			"describe": {Declares: &extensionmodel.TaskDeclaration{}},
 		},
 	}
 
 	// projectJobs builds one project's generate + the three tasks that hang off
 	// it, plus the extra upstream keys an app inherits from its dependencies.
-	projectJobs := func(name string, upstream []string) (map[string]*ScheduledJob, []*ScheduledJob) {
-		project := &workspace.Project{ID: "/" + name, Name: name, Path: name}
+	projectJobs := func(name string, upstream []string) (map[string]*jobmodel.ScheduledJob, []*jobmodel.ScheduledJob) {
+		project := &workspacemodel.Project{ID: "/" + name, Name: name, Path: name}
 		writeFileAt(t, filepath.Join(ws.Root, name, "src.txt"), "v1 of "+name+"\n")
 
-		generate := &ScheduledJob{
+		generate := &jobmodel.ScheduledJob{
 			Project: project, Extension: ext,
-			JobDef: &extension.JobDefinition{
+			JobDef: &extensionmodel.JobDefinition{
 				Name: "build~generate", ExtensionName: "@test/ext", Cache: true,
 				FilePatterns: []string{"src.txt"},
-				Writes:       []extension.ResourceRef{{ID: cachekey.GenResourceID}},
+				Writes:       []extensionmodel.ResourceRef{{ID: cachekey.GenResourceID}},
 			},
-			Step:      &extension.PipelineStep{Task: "generate"},
+			Step:      &extensionmodel.PipelineStep{Task: "generate"},
 			DependsOn: upstream,
 		}
-		byTask := map[string]*ScheduledJob{"generate": generate}
-		all := []*ScheduledJob{generate}
+		byTask := map[string]*jobmodel.ScheduledJob{"generate": generate}
+		all := []*jobmodel.ScheduledJob{generate}
 		for _, task := range []string{"compile", "test", "describe"} {
-			job := &ScheduledJob{
+			job := &jobmodel.ScheduledJob{
 				Project: project, Extension: ext,
-				JobDef: &extension.JobDefinition{
+				JobDef: &extensionmodel.JobDefinition{
 					Name: "build~" + task, ExtensionName: "@test/ext", Cache: true,
 					FilePatterns: []string{"src.txt"},
 				},
-				Step:      &extension.PipelineStep{Task: task},
+				Step:      &extensionmodel.PipelineStep{Task: task},
 				DependsOn: []string{generate.Key()},
 			}
 			byTask[task] = job
@@ -243,7 +244,7 @@ func TestPrecomputeKeys_UnchangedLeafSurvivesASiblingLeafChange(t *testing.T) {
 	leafA, jobsA := projectJobs("leaf-a", nil)
 	leafB, jobsB := projectJobs("leaf-b", nil)
 	app, jobsApp := projectJobs("app", []string{leafA["generate"].Key(), leafB["generate"].Key()})
-	planned := append(append(append([]*ScheduledJob{}, jobsA...), jobsB...), jobsApp...)
+	planned := append(append(append([]*jobmodel.ScheduledJob{}, jobsA...), jobsB...), jobsApp...)
 
 	// A fresh CacheManager per invocation: lookupFileHash memoizes per process,
 	// and the second gate run really is a second CLI invocation.
@@ -362,7 +363,7 @@ func TestSchedulerGenerationLocalHitLeavesTheStampKeyInputUnchanged(t *testing.T
 	producedInput := stampKeyInput(t, f.ws, captureTestProject)
 
 	// What prepareRun does: seed the current identity, then key on it.
-	preserveMatchingVersionFiles(f.ws, []*ScheduledJob{job}, current, "2026-07-31T09:00:00Z")
+	preserveMatchingVersionFiles(f.ws, []*jobmodel.ScheduledJob{job}, current, "2026-07-31T09:00:00Z")
 	assertStampReports(t, "seed", projectRoot, current)
 	keyedInput := stampKeyInput(t, f.ws, captureTestProject)
 	if keyedInput != producedInput {
@@ -439,13 +440,13 @@ func TestRemoteGenerationHitStampsTheCurrentRevision(t *testing.T) {
 	writeFileAt(t, filepath.Join(consumerRoot, "src.txt"), "stable\n")
 	consumer.sched.versionBuildTime = "2026-07-31T09:00:00Z"
 	// prepareRun's seed, before any key is computed.
-	preserveMatchingVersionFiles(consumer.ws, []*ScheduledJob{consumerJob}, current, consumer.sched.versionBuildTime)
+	preserveMatchingVersionFiles(consumer.ws, []*jobmodel.ScheduledJob{consumerJob}, current, consumer.sched.versionBuildTime)
 
 	if entry, err := consumer.cache.LookupTaskEntry(hash); err != nil || entry != nil {
 		t.Fatalf("the consuming machine must start from an empty store, got %+v (err=%v)", entry, err)
 	}
 	result := consumer.runDeclaredLookup(t, consumerJob, hash)
-	if result == nil || result.Reuse != ReuseRemoteCache {
+	if result == nil || result.Reuse != jobmodel.ReuseRemoteCache {
 		t.Fatalf("consumer leg = %+v, want a remote-cache hit at the newer commit", result)
 	}
 	if content := readFileAt(t, filepath.Join(consumerRoot, ".gen", "openapi.json")); content != `{"openapi":"3.1.0"}` {
@@ -468,7 +469,7 @@ func genStampRemoteFixture(t *testing.T, server *fakeCacheServer, version cachek
 	f := newCaptureFixture(t, genStampJob())
 	f.sched.cfg.VersionInfo = version
 	remote, notice := remotecache.LoadRemoteCache(context.Background(), f.ws.Root,
-		[]*extension.ExtensionDescription{fakeProviderExtension(t, nil)}, nil, store.CacheTrustAny, fakeProviderLaunch)
+		[]*extensionmodel.ExtensionDescription{fakeProviderExtension(t, nil)}, nil, store.CacheTrustAny, fakeProviderLaunch)
 	if remote == nil || !remote.IsProviderBacked() {
 		t.Fatalf("expected a provider-backed remote cache, got %+v (notice %q)", remote, notice)
 	}
@@ -487,12 +488,12 @@ func TestRestoreReplacesVersionStamp(t *testing.T) {
 	}
 	dirOut := func(root, path, state string) store.TaskEntryOutput {
 		return store.TaskEntryOutput{
-			ID: "out", Kind: extension.OutputKindDirectory, Root: root, Path: path, State: state,
+			ID: "out", Kind: extensionmodel.OutputKindDirectory, Root: root, Path: path, State: state,
 		}
 	}
 	fileOut := func(root, path, state string) store.TaskEntryOutput {
 		return store.TaskEntryOutput{
-			ID: "out", Kind: extension.OutputKindFile, Root: root, Path: path, State: state,
+			ID: "out", Kind: extensionmodel.OutputKindFile, Root: root, Path: path, State: state,
 		}
 	}
 
@@ -502,28 +503,28 @@ func TestRestoreReplacesVersionStamp(t *testing.T) {
 		want  bool
 	}{
 		{"nil entry", nil, false},
-		{"project .gen", entry(dirOut(extension.OutputRootProject, ".gen", store.TaskOutputPresent)), true},
-		{"whole project root", entry(dirOut(extension.OutputRootProject, ".", store.TaskOutputPresent)), true},
+		{"project .gen", entry(dirOut(extensionmodel.OutputRootProject, ".gen", store.TaskOutputPresent)), true},
+		{"whole project root", entry(dirOut(extensionmodel.OutputRootProject, ".", store.TaskOutputPresent)), true},
 		{"empty .gen leaves the destination alone",
-			entry(dirOut(extension.OutputRootProject, ".gen", store.TaskOutputEmpty)), false},
-		{"a sibling generated tree", entry(dirOut(extension.OutputRootProject, ".generated", store.TaskOutputPresent)), false},
-		{"a subtree inside .gen", entry(dirOut(extension.OutputRootProject, ".gen/clientgen", store.TaskOutputPresent)), false},
-		{"a project client directory", entry(dirOut(extension.OutputRootProject, "internal/api-client", store.TaskOutputPresent)), false},
-		{"another root's .gen", entry(dirOut(extension.OutputRootWorkspace, ".gen", store.TaskOutputPresent)), false},
+			entry(dirOut(extensionmodel.OutputRootProject, ".gen", store.TaskOutputEmpty)), false},
+		{"a sibling generated tree", entry(dirOut(extensionmodel.OutputRootProject, ".generated", store.TaskOutputPresent)), false},
+		{"a subtree inside .gen", entry(dirOut(extensionmodel.OutputRootProject, ".gen/clientgen", store.TaskOutputPresent)), false},
+		{"a project client directory", entry(dirOut(extensionmodel.OutputRootProject, "internal/api-client", store.TaskOutputPresent)), false},
+		{"another root's .gen", entry(dirOut(extensionmodel.OutputRootWorkspace, ".gen", store.TaskOutputPresent)), false},
 		{"a file output elsewhere in the project", entry(fileOut(
-			extension.OutputRootProject, "coverage.json", store.TaskOutputPresent)), false},
+			extensionmodel.OutputRootProject, "coverage.json", store.TaskOutputPresent)), false},
 		// A declaration that names the stamp directly overwrites exactly the bytes
 		// a .gen tree swap would, so it has to be re-stamped for the same reason.
 		// Nothing in the manifest forbids it; only this predicate stands between
 		// such a declaration and a silent return of the stale stamp.
 		{"a file output recorded AT the stamp", entry(fileOut(
-			extension.OutputRootProject, versionStampRelPath, store.TaskOutputPresent)), true},
+			extensionmodel.OutputRootProject, versionStampRelPath, store.TaskOutputPresent)), true},
 		{"the stamp path in unnormalized form", entry(fileOut(
-			extension.OutputRootProject, "./.gen/version.json", store.TaskOutputPresent)), true},
+			extensionmodel.OutputRootProject, "./.gen/version.json", store.TaskOutputPresent)), true},
 		{"an absent stamp file leaves the destination alone", entry(fileOut(
-			extension.OutputRootProject, versionStampRelPath, store.TaskOutputEmpty)), false},
+			extensionmodel.OutputRootProject, versionStampRelPath, store.TaskOutputEmpty)), false},
 		{"another root's stamp file", entry(fileOut(
-			extension.OutputRootWorkspace, versionStampRelPath, store.TaskOutputPresent)), false},
+			extensionmodel.OutputRootWorkspace, versionStampRelPath, store.TaskOutputPresent)), false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

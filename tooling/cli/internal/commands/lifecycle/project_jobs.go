@@ -11,6 +11,8 @@ import (
 	"sort"
 	"strings"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/commands/shared"
 	"go.putnami.dev/tooling/cli/internal/extension"
@@ -139,7 +141,7 @@ func pinnedLocks(pins toolchainpins.Result, locks []string) []string {
 
 // projectAtPath is the project of ws whose directory is the workspace-relative
 // path, or nil.
-func projectAtPath(ws *workspace.Workspace, path string) *workspace.Project {
+func projectAtPath(ws *workspacemodel.Workspace, path string) *workspacemodel.Project {
 	for _, project := range ws.Projects {
 		if filepath.ToSlash(project.Path) == path {
 			return project
@@ -152,7 +154,7 @@ func projectAtPath(ws *workspace.Workspace, path string) *workspace.Project {
 // whose job runs for it, as the planner matches it: an extension the project
 // lists in its dependencies or extensions, by name or by path ID. Of several,
 // the first by name wins. A project absent from the map has none.
-func projectJobProviders(ctx context.Context, wsRoot string, ws *workspace.Workspace, job string) (map[string]string, error) {
+func projectJobProviders(ctx context.Context, wsRoot string, ws *workspacemodel.Workspace, job string) (map[string]string, error) {
 	providers, err := discoverJobProviders(ctx, wsRoot, ws, job)
 	if err != nil {
 		return nil, err
@@ -166,7 +168,7 @@ func projectJobProviders(ctx context.Context, wsRoot string, ws *workspace.Works
 
 // projectJobExtension is the extension whose job runs for project
 // (projectJobProviders), or nil when none does.
-func projectJobExtension(ctx context.Context, wsRoot string, ws *workspace.Workspace, project *workspace.Project, job string) (*extension.ExtensionDescription, error) {
+func projectJobExtension(ctx context.Context, wsRoot string, ws *workspacemodel.Workspace, project *workspacemodel.Project, job string) (*extensionmodel.ExtensionDescription, error) {
 	providers, err := discoverJobProviders(ctx, wsRoot, ws, job)
 	if err != nil {
 		return nil, err
@@ -177,7 +179,7 @@ func projectJobExtension(ctx context.Context, wsRoot string, ws *workspace.Works
 // discoverJobProviders maps the ID of each project of ws to the description
 // of the extension whose job runs for it (projectJobProviders). Discovery
 // builds fresh descriptions, so a resolution recorded on one reaches no run.
-func discoverJobProviders(ctx context.Context, wsRoot string, ws *workspace.Workspace, job string) (map[string]*extension.ExtensionDescription, error) {
+func discoverJobProviders(ctx context.Context, wsRoot string, ws *workspacemodel.Workspace, job string) (map[string]*extensionmodel.ExtensionDescription, error) {
 	cfg := wsproto.Load(wsRoot)
 	// A fresh worktree has not materialized the lock-pinned extensions yet,
 	// and discovery would miss them (runWorkspaceJob).
@@ -190,14 +192,14 @@ func discoverJobProviders(ctx context.Context, wsRoot string, ws *workspace.Work
 	if err != nil {
 		return nil, fmt.Errorf("discover extensions: %w", err)
 	}
-	byName := make(map[string]*extension.ExtensionDescription, len(discovered))
+	byName := make(map[string]*extensionmodel.ExtensionDescription, len(discovered))
 	for _, ext := range discovered {
 		if ext != nil {
 			byName[ext.Name] = ext
 		}
 	}
-	definitions := extension.BuildJobMap(discovered)[job]
-	providers := map[string]*extension.ExtensionDescription{}
+	definitions := extensionmodel.BuildJobMap(discovered)[job]
+	providers := map[string]*extensionmodel.ExtensionDescription{}
 	for _, project := range ws.Projects {
 		for _, definition := range definitions {
 			ext := byName[definition.ExtensionName]
@@ -214,7 +216,7 @@ func discoverJobProviders(ctx context.Context, wsRoot string, ws *workspace.Work
 
 // listsExtension reports whether project lists the extension of definition in
 // its dependencies or its extensions, by name or by path ID.
-func listsExtension(project *workspace.Project, definition *extension.JobDefinition) bool {
+func listsExtension(project *workspacemodel.Project, definition *extensionmodel.JobDefinition) bool {
 	id := ""
 	if definition.ExtensionPath != "" {
 		id = wsproto.ProjectIDFromPath(definition.ExtensionPath)
@@ -229,7 +231,7 @@ func listsExtension(project *workspace.Project, definition *extension.JobDefinit
 
 // depsEdit is the edit a deps-edit job makes to the manifest of one project.
 type depsEdit struct {
-	project *workspace.Project
+	project *workspacemodel.Project
 	// modules are dependency specs (add), dependency names (remove) or the
 	// workspace-relative directories of the projects whose dependency is
 	// dropped (prune).
@@ -288,7 +290,7 @@ func runDepsEdit(ctx context.Context, wsRoot, editor, action string, edits []dep
 }
 
 // projectExtensionsText names the extensions project lists, for a refusal.
-func projectExtensionsText(project *workspace.Project) string {
+func projectExtensionsText(project *workspacemodel.Project) string {
 	if len(project.Extensions) == 0 {
 		return "it lists no extension"
 	}

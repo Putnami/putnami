@@ -5,15 +5,16 @@ import (
 	"reflect"
 	"testing"
 
-	"go.putnami.dev/tooling/cli/internal/workspace"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 )
 
 // TestScheduler_ProjectsEveryTaskOnceAfterTheFinalizers pins the end of a run:
 // the tasks are projected once, after the finalizers amended the rows, and the
 // renderer's Finish, the reduction and the result all read that projection.
 func TestScheduler_ProjectsEveryTaskOnceAfterTheFinalizers(t *testing.T) {
-	ws := &workspace.Workspace{Name: "test-ws", Root: t.TempDir(), Graph: workspace.BuildGraph(nil)}
-	planned := []*ScheduledJob{makeScheduledJob("a", "build", nil), makeScheduledJob("b", "build", nil)}
+	ws := &workspacemodel.Workspace{Name: "test-ws", Root: t.TempDir(), Graph: workspacemodel.BuildGraph(nil)}
+	planned := []*jobmodel.ScheduledJob{makeScheduledJob("a", "build", nil), makeScheduledJob("b", "build", nil)}
 	renderer := &mockRenderer{}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
@@ -23,14 +24,14 @@ func TestScheduler_ProjectsEveryTaskOnceAfterTheFinalizers(t *testing.T) {
 		Config: SchedulerConfig{
 			MaxParallel: 1,
 			NoCache:     true,
-			FinalizeResults: func(results map[string]*JobResult) {
-				results["/b:build"] = &JobResult{Status: "failed", Error: &JobError{Message: "amended by a finalizer"}}
+			FinalizeResults: func(results map[string]*jobmodel.JobResult) {
+				results["/b:build"] = &jobmodel.JobResult{Status: "failed", Error: &jobmodel.JobError{Message: "amended by a finalizer"}}
 			},
 		},
 		Renderer: renderer,
 	})
 
-	if want := RunTasks(planned, result.Results); !reflect.DeepEqual(result.Tasks, want) || len(want) != 2 {
+	if want := jobmodel.RunTasks(planned, result.Results); !reflect.DeepEqual(result.Tasks, want) || len(want) != 2 {
 		t.Fatalf("result tasks = %+v, want the projection of the final rows %+v", result.Tasks, want)
 	}
 	if amended := result.Tasks[1].Task; amended.Error == nil || amended.Error.Message != "amended by a finalizer" {

@@ -18,6 +18,7 @@
 package scheduler
 
 import (
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/store"
 )
@@ -25,7 +26,7 @@ import (
 // cachedEntryPresent reports whether the local store already holds the job's
 // entry at hash, using the same address the execution path would look it up at.
 // A source-bound task's entry counts absent here (cachekey.CacheEntryPresent).
-func cachedEntryPresent(cache *store.CacheManager, job *ScheduledJob, hash string) bool {
+func cachedEntryPresent(cache *store.CacheManager, job *jobmodel.ScheduledJob, hash string) bool {
 	present, err := cachekey.CacheEntryPresent(cache, job, hash)
 	return err == nil && present
 }

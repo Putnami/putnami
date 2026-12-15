@@ -49,7 +49,7 @@ func TestFirstPartyUVRuntimeResolvesTheInstallUnderThePutnamiHome(t *testing.T) 
 	putnamiHome := filepath.Join(home, ".putnami")
 	base := []string{"PATH=" + onPath, "HOME=" + home, "USERPROFILE=" + home, "PUTNAMI_HOME=" + putnamiHome}
 
-	resolve := func(version string) (*extension.ExtensionDescription, model.RuntimeToolchainResolution, error) {
+	resolve := func(version string) (*model.ExtensionDescription, model.RuntimeToolchainResolution, error) {
 		t.Helper()
 		root := t.TempDir()
 		writeArchivedToolchainLock(t, root, "uv", version, WithExecutableSuffix(runtime.GOOS, "uv"))
@@ -92,8 +92,8 @@ func TestFirstPartyUVRuntimeResolvesTheInstallUnderThePutnamiHome(t *testing.T) 
 			t.Errorf("task %q runs uv but does not require the uv toolchain: %v", name, task.Toolchains)
 			continue
 		}
-		key := CacheToolchainVersion(&jobs.ScheduledJob{Extension: ext, JobDef: &extension.JobDefinition{Toolchains: task.Toolchains}})
-		nextKey := CacheToolchainVersion(&jobs.ScheduledJob{Extension: nextExt, JobDef: &extension.JobDefinition{Toolchains: task.Toolchains}})
+		key := CacheToolchainVersion(&jobs.ScheduledJob{Extension: ext, JobDef: &model.JobDefinition{Toolchains: task.Toolchains}})
+		nextKey := CacheToolchainVersion(&jobs.ScheduledJob{Extension: nextExt, JobDef: &model.JobDefinition{Toolchains: task.Toolchains}})
 		if key == runtime.Version() || key == nextKey {
 			t.Errorf("task %q cache key %q does not follow the pinned uv (uv %s keys it %q)", name, key, next, nextKey)
 		}

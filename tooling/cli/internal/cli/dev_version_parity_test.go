@@ -15,11 +15,11 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	protocolcli "go.putnami.dev/protocol/cli"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/sdk/extension/gittest"
 	"go.putnami.dev/sdk/extension/pkgmeta"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/repotest"
 )
 
@@ -374,15 +374,15 @@ func devVersionRuntime(t *testing.T) string {
 
 // devVersionExtensions resolves the shipped @putnami/dev manifest with its
 // runtime pointed at the built executable.
-func devVersionExtensions(t *testing.T, root, runtimePath string) []*extension.ExtensionDescription {
+func devVersionExtensions(t *testing.T, root, runtimePath string) []*extensionmodel.ExtensionDescription {
 	t.Helper()
-	manifest, err := extension.LoadManifest(filepath.Join("..", "..", "..", "dev", "putnami.extension.json"))
+	manifest, err := extensionmodel.LoadManifest(filepath.Join("..", "..", "..", "dev", "putnami.extension.json"))
 	if err != nil {
 		t.Fatalf("the shipped manifest did not load: %v", err)
 	}
-	description := extension.Resolve(manifest, filepath.Join(root, ".dev-extension"))
+	description := extensionmodel.Resolve(manifest, filepath.Join(root, ".dev-extension"))
 	description.RuntimeExecutable = runtimePath
-	return []*extension.ExtensionDescription{description}
+	return []*extensionmodel.ExtensionDescription{description}
 }
 
 // --- the fixture ------------------------------------------------------------

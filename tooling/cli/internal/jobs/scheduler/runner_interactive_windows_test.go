@@ -16,9 +16,10 @@ import (
 
 	"golang.org/x/sys/windows"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // interactiveTreeHelperEnv names the directory where one level of the helper
@@ -66,11 +67,11 @@ func TestInteractiveTreeHelperProcess(t *testing.T) {
 // (proctree's Close).
 func TestRunJobInteractive_CancelEndsTheWholeTree(t *testing.T) {
 	dir := t.TempDir()
-	ws := &workspace.Workspace{Root: dir, Name: "test-ws"}
-	job := &ScheduledJob{
-		Project:   &workspace.Project{ID: "test-ws", Name: "test-ws", Path: "."},
-		Extension: &extension.ExtensionDescription{Name: "@putnami/test", Path: dir},
-		JobDef: &extension.JobDefinition{
+	ws := &workspacemodel.Workspace{Root: dir, Name: "test-ws"}
+	job := &jobmodel.ScheduledJob{
+		Project:   &workspacemodel.Project{ID: "test-ws", Name: "test-ws", Path: "."},
+		Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/test", Path: dir},
+		JobDef: &extensionmodel.JobDefinition{
 			ExtensionName: "@putnami/test",
 			Name:          "demo-tree",
 			Kind:          "command",
@@ -86,7 +87,7 @@ func TestRunJobInteractive_CancelEndsTheWholeTree(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	type outcome struct {
-		result *JobResult
+		result *jobmodel.JobResult
 		err    error
 	}
 	done := make(chan outcome, 1)

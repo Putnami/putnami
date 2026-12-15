@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+
+	extensionmodel "go.putnami.dev/cli/model/extension"
 )
 
 // The CLI's half of extension task-contract v3 is RECOGNITION, not behavior: a
@@ -98,11 +100,11 @@ func writeManifest(t *testing.T, body string) string {
 }
 
 func TestLoadManifest_RecognizesTaskContractV3(t *testing.T) {
-	m, err := LoadManifest(writeManifest(t, v3Manifest))
+	m, err := extensionmodel.LoadManifest(writeManifest(t, v3Manifest))
 	if err != nil {
 		t.Fatalf("LoadManifest: %v", err)
 	}
-	if got := ManifestProtocolVersion(m); got != 3 {
+	if got := extensionmodel.ManifestProtocolVersion(m); got != 3 {
 		t.Fatalf("ManifestProtocolVersion = %d, want 3", got)
 	}
 
@@ -111,11 +113,11 @@ func TestLoadManifest_RecognizesTaskContractV3(t *testing.T) {
 		t.Fatal("build-generate lost its declaration")
 	}
 	gen := declares.Outputs["gen"]
-	if gen.Kind != OutputKindDirectory || gen.Path != ".gen" || gen.EffectiveRoot() != OutputRootProject {
+	if gen.Kind != extensionmodel.OutputKindDirectory || gen.Path != ".gen" || gen.EffectiveRoot() != extensionmodel.OutputRootProject {
 		t.Errorf("gen output = %+v, want a project-rooted .gen directory", gen)
 	}
 	coverage := declares.Outputs["coverage"]
-	if coverage.Kind != OutputKindFile || coverage.EffectiveRoot() != OutputRootCommandOutput || !coverage.OptionalEmpty {
+	if coverage.Kind != extensionmodel.OutputKindFile || coverage.EffectiveRoot() != extensionmodel.OutputRootCommandOutput || !coverage.OptionalEmpty {
 		t.Errorf("coverage output = %+v, want an optional-empty command-output file", coverage)
 	}
 	if !reflect.DeepEqual(declares.Effects, []string{"toolchain-cache"}) {
@@ -139,20 +141,20 @@ func TestLoadManifest_RecognizesTaskContractV3(t *testing.T) {
 // stays identical. Execution behavior remains inert until B4 consumes the
 // declarations.
 func TestResolve_V3DeclarationsAreInertToday(t *testing.T) {
-	v3, err := LoadManifest(writeManifest(t, v3Manifest))
+	v3, err := extensionmodel.LoadManifest(writeManifest(t, v3Manifest))
 	if err != nil {
 		t.Fatalf("LoadManifest v3: %v", err)
 	}
-	v2, err := LoadManifest(writeManifest(t, v2Manifest))
+	v2, err := extensionmodel.LoadManifest(writeManifest(t, v2Manifest))
 	if err != nil {
 		t.Fatalf("LoadManifest v2: %v", err)
 	}
 
-	v3Desc := Resolve(v3, "/ext")
-	v2Desc := Resolve(v2, "/ext")
+	v3Desc := extensionmodel.Resolve(v3, "/ext")
+	v2Desc := extensionmodel.Resolve(v2, "/ext")
 
-	neutralizeDigests := func(jobs map[string]*JobDefinition) map[string]*JobDefinition {
-		out := make(map[string]*JobDefinition, len(jobs))
+	neutralizeDigests := func(jobs map[string]*extensionmodel.JobDefinition) map[string]*extensionmodel.JobDefinition {
+		out := make(map[string]*extensionmodel.JobDefinition, len(jobs))
 		for name, job := range jobs {
 			copied := *job
 			copied.ContractDigest = ""
@@ -194,12 +196,12 @@ func TestResolve_V3DeclarationsAreInertToday(t *testing.T) {
 // TestOutputsOverlap_ReExported pins that the CLI names the protocol's
 // ownership predicate rather than growing a second definition of "same output".
 func TestOutputsOverlap_ReExported(t *testing.T) {
-	subtree := OutputRef{Root: OutputRootProject, Path: ".gen"}
-	nested := OutputRef{Root: OutputRootProject, Path: ".gen/api/openapi.json"}
-	if !OutputsOverlap(subtree, nested) {
+	subtree := extensionmodel.OutputRef{Root: extensionmodel.OutputRootProject, Path: ".gen"}
+	nested := extensionmodel.OutputRef{Root: extensionmodel.OutputRootProject, Path: ".gen/api/openapi.json"}
+	if !extensionmodel.OutputsOverlap(subtree, nested) {
 		t.Error("a file inside a declared subtree must overlap it")
 	}
-	if OutputsOverlap(subtree, OutputRef{Root: OutputRootWorkspace, Path: ".gen"}) {
+	if extensionmodel.OutputsOverlap(subtree, extensionmodel.OutputRef{Root: extensionmodel.OutputRootWorkspace, Path: ".gen"}) {
 		t.Error("root-relative paths under different roots are not comparable")
 	}
 }

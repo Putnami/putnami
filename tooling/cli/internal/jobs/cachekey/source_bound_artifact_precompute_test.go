@@ -4,9 +4,9 @@ import (
 	"path/filepath"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/store"
 )
 
@@ -22,7 +22,7 @@ func TestArtifactInput_APrecomputedKeyReadsASourceBoundProducerAtItsBinding(t *t
 	ws := makeExecutorTestWorkspace(t)
 	cache := store.NewCacheManager(store.NewLocalStore(filepath.Join(ws.Root, ".putnami", "store")))
 	producer := emitProducer()
-	producer.JobDef.TaskCachePolicy = &extension.TaskCachePolicy{SourceBound: true}
+	producer.JobDef.TaskCachePolicy = &extensionmodel.TaskCachePolicy{SourceBound: true}
 	if !TaskIsSourceBound(producer) {
 		t.Fatal("the producer is not source-bound")
 	}
@@ -50,7 +50,7 @@ func TestArtifactInput_APrecomputedKeyReadsASourceBoundProducerAtItsBinding(t *t
 
 	const binding = "source-v1:sha256:current"
 	cold := precompute(at(binding, true))
-	spec := store.DeclaredEntryOutput{ID: "manifest", Kind: extension.OutputKindFile, Root: extension.OutputRootProject, Path: "out/manifest.json"}
+	spec := store.DeclaredEntryOutput{ID: "manifest", Kind: extensionmodel.OutputKindFile, Root: extensionmodel.OutputRootProject, Path: "out/manifest.json"}
 	entry := ingestArtifactEntry(t, cache, SourceBoundEntryKey(cold[emitKey], binding), []store.DeclaredEntryOutput{spec},
 		map[string]string{"project/out/manifest.json": `{"files":1}`})
 	digest, ok := ArtifactDigestFromEntry(entry, "manifest")

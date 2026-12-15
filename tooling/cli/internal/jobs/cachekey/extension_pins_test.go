@@ -6,12 +6,12 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // TestAJobThatReadsNoPinKeysTheWorkspaceFilesWithoutPins: the job key of a
@@ -38,30 +38,30 @@ func TestAJobThatReadsNoPinKeysTheWorkspaceFilesWithoutPins(t *testing.T) {
 	write("putnami.lock.json", lock)
 	write("app/src/main.txt", "hello\n")
 
-	project := &workspace.Project{ID: "/app", Name: "app", Path: "app", Type: "library"}
-	other := &workspace.Project{ID: "/other", Name: "other", Path: "other", Type: "library"}
-	ws := workspace.NewWorkspace(root, &wsproto.Config{Name: "probe"}, []*workspace.Project{project, other})
+	project := &workspacemodel.Project{ID: "/app", Name: "app", Path: "app", Type: "library"}
+	other := &workspacemodel.Project{ID: "/other", Name: "other", Path: "other", Type: "library"}
+	ws := workspacemodel.NewWorkspace(root, &wsproto.Config{Name: "probe"}, []*workspacemodel.Project{project, other})
 	job := func(pins string) *jobmodel.ScheduledJob {
 		return &jobmodel.ScheduledJob{
 			Project: project,
-			Extension: &extension.ExtensionDescription{
+			Extension: &extensionmodel.ExtensionDescription{
 				Name:    "@putnami/sdd",
 				Version: "0.6.3-a",
-				Tasks: map[string]extension.TaskDefinition{
+				Tasks: map[string]extensionmodel.TaskDefinition{
 					"check": {ExtensionPins: pins},
 				},
 			},
-			JobDef: &extension.JobDefinition{
+			JobDef: &extensionmodel.JobDefinition{
 				Name:          "validate~check",
 				CommandName:   "validate",
 				ExtensionName: "@putnami/sdd",
 				Cache:         true,
-				TaskCachePolicy: &extension.TaskCachePolicy{Key: &extension.TaskCacheKey{
+				TaskCachePolicy: &extensionmodel.TaskCachePolicy{Key: &extensionmodel.TaskCacheKey{
 					Files:          []string{"src/*.txt"},
 					WorkspaceFiles: []string{"putnami.workspace.json", "putnami.lock.json"},
 				}},
 			},
-			Step: &extension.PipelineStep{Task: "check"},
+			Step: &extensionmodel.PipelineStep{Task: "check"},
 		}
 	}
 	if scope := JobConfigScope(ws, job("none")); scope.UnpinnedRoot != root {

@@ -10,12 +10,12 @@ import (
 	"syscall"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	diag "go.putnami.dev/protocol/diagnostic"
 	extproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 const hostRPCWorkspaceProbe = "host-rpc-methods"
@@ -36,7 +36,7 @@ func writeProbeExecutable(t *testing.T, path, content string) {
 // probeFixtureExtension is a user-scope extension whose workspace probe is a
 // shell script: it marks every directory that holds marker, and its probe
 // prints answer whatever it is asked. An empty answer makes the probe exit 3.
-func probeFixtureExtension(t *testing.T, name, marker, answer string) *extension.ExtensionDescription {
+func probeFixtureExtension(t *testing.T, name, marker, answer string) *extensionmodel.ExtensionDescription {
 	t.Helper()
 	script := "#!/bin/sh\ncat >/dev/null\n"
 	if answer == "" {
@@ -46,7 +46,7 @@ func probeFixtureExtension(t *testing.T, name, marker, answer string) *extension
 	}
 	executable := filepath.Join(t.TempDir(), "probe")
 	writeProbeExecutable(t, executable, script)
-	return &extension.ExtensionDescription{
+	return &extensionmodel.ExtensionDescription{
 		Name:              name,
 		Path:              filepath.Dir(executable),
 		Workspace:         &extproto.WorkspaceAdapter{Markers: []string{marker}, Inputs: []string{marker}},
@@ -87,9 +87,9 @@ func treeState(t *testing.T, dir string) []string {
 	return entries
 }
 
-func userScopeProbeBinding(t *testing.T, callerDir string, extensions ...*extension.ExtensionDescription) hostRPCBinding {
+func userScopeProbeBinding(t *testing.T, callerDir string, extensions ...*extensionmodel.ExtensionDescription) hostRPCBinding {
 	t.Helper()
-	userScope := workspace.NewWorkspace(t.TempDir(), &wsproto.Config{Name: userScopeWorkspaceName}, nil)
+	userScope := workspacemodel.NewWorkspace(t.TempDir(), &wsproto.Config{Name: userScopeWorkspaceName}, nil)
 	return hostRPCBinding{extensions: extensions, callerDir: callerDir, userScope: userScope}
 }
 

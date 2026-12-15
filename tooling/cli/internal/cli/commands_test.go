@@ -13,6 +13,7 @@ import (
 
 	"go.putnami.dev/protocol/features/spectest"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/cmderr"
@@ -545,8 +546,8 @@ func TestWarningWriter(t *testing.T) {
 // failed. It swaps the handler of impact-plan, so it runs inside a serial test.
 func assertFailureCarriesWarnings(t *testing.T, cfg *wsproto.Config, wsRoot string) {
 	t.Helper()
-	reported := []workspace.Warning{{Code: workspace.WarningCodeJobsIgnored, Message: "reported by the engine run"}}
-	want := []protocolcli.WorkspaceWarning{{Code: string(workspace.WarningCodeJobsIgnored), Message: "reported by the engine run"}}
+	reported := []workspacemodel.Warning{{Code: workspacemodel.WarningCodeJobsIgnored, Message: "reported by the engine run"}}
+	want := []protocolcli.WorkspaceWarning{{Code: string(workspacemodel.WarningCodeJobsIgnored), Message: "reported by the engine run"}}
 
 	command, ok := lookupCommand("impact-plan")
 	if !ok {
@@ -555,7 +556,7 @@ func assertFailureCarriesWarnings(t *testing.T, cfg *wsproto.Config, wsRoot stri
 	original := command.run
 	t.Cleanup(func() { command.run = original })
 	command.run = func(env *commandEnv) error {
-		env.WorkspaceWarnings().Report(&workspace.Workspace{Warnings: reported})
+		env.WorkspaceWarnings().Report(&workspacemodel.Workspace{Warnings: reported})
 		return errors.New("plan failed")
 	}
 

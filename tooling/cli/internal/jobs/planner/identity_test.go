@@ -5,10 +5,10 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // TestTypedIdentity_KeyIsTheDerivedView pins B2a's central promise: the string
@@ -18,7 +18,7 @@ import (
 func TestTypedIdentity_KeyIsTheDerivedView(t *testing.T) {
 	t.Parallel()
 	ws, ext := makeIntegrationWorkspace(t)
-	planned, err := Plan(ws, []string{"build"}, ws.Projects, []*extension.ExtensionDescription{ext}, nil, nil, nil, nil)
+	planned, err := Plan(ws, []string{"build"}, ws.Projects, []*extensionmodel.ExtensionDescription{ext}, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("Plan: %v", err)
 	}
@@ -46,7 +46,7 @@ func TestTypedIdentity_KeyIsTheDerivedView(t *testing.T) {
 func TestTypedIdentity_StampedEqualsDerived(t *testing.T) {
 	t.Parallel()
 	ws, ext := makeIntegrationWorkspace(t)
-	planned, err := Plan(ws, []string{"build"}, ws.Projects, []*extension.ExtensionDescription{ext}, nil, nil, nil, nil)
+	planned, err := Plan(ws, []string{"build"}, ws.Projects, []*extensionmodel.ExtensionDescription{ext}, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("Plan: %v", err)
 	}
@@ -65,12 +65,12 @@ func TestTypedIdentity_StampedEqualsDerived(t *testing.T) {
 // other test in this package planning successfully.
 func TestPlan_RejectsAmbiguousProviders(t *testing.T) {
 	t.Parallel()
-	proj := &workspace.Project{ID: "/app", Name: "app"}
+	proj := &workspacemodel.Project{ID: "/app", Name: "app"}
 	mk := func(extName string) *jobmodel.ScheduledJob {
 		return &jobmodel.ScheduledJob{
 			Project:   proj,
-			Extension: &extension.ExtensionDescription{Name: extName},
-			JobDef:    &extension.JobDefinition{Name: "build"},
+			Extension: &extensionmodel.ExtensionDescription{Name: extName},
+			JobDef:    &extensionmodel.JobDefinition{Name: "build"},
 		}
 	}
 	err := ValidatePlanDAG([]*jobmodel.ScheduledJob{mk("@a/ext"), mk("@b/ext")})
@@ -92,7 +92,7 @@ func TestPlan_DeterministicIdentitySnapshot(t *testing.T) {
 	t.Parallel()
 	ws, ext := makeIntegrationWorkspace(t)
 	snapshot := func() string {
-		planned, err := Plan(ws, []string{"build"}, ws.Projects, []*extension.ExtensionDescription{ext}, nil, nil, nil, nil)
+		planned, err := Plan(ws, []string{"build"}, ws.Projects, []*extensionmodel.ExtensionDescription{ext}, nil, nil, nil, nil)
 		if err != nil {
 			t.Fatalf("Plan: %v", err)
 		}

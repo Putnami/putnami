@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	diag "go.putnami.dev/protocol/diagnostic"
 	wsproto "go.putnami.dev/protocol/workspace"
 )
@@ -41,7 +42,7 @@ func probeAnswer(extension string, projects ...wsproto.ProbeProject) wsproto.Pro
 }
 
 // recordProviderView persists an index whose sole provider answered result.
-func recordProviderView(t *testing.T, ws *Workspace, result wsproto.ProbeResult) {
+func recordProviderView(t *testing.T, ws *workspacemodel.Workspace, result wsproto.ProbeResult) {
 	t.Helper()
 	snapshot := NewSnapshotWithProviders(ws, ws.ProbeDigest(), []SnapshotProvider{{
 		Extension: result.Extension,
@@ -102,7 +103,7 @@ func TestLoad_RecordedViewThatCannotBeAdoptedDegradesInsteadOfWedging(t *testing
 			if !strings.Contains(warning, WorkspaceIndexFilename) {
 				t.Errorf("warnings do not name the file to rebuild or delete:\n%s", warning)
 			}
-			if !reloaded.HasWarningCode(WarningCodeProviderViewUnavailable) {
+			if !reloaded.HasWarningCode(workspacemodel.WarningCodeProviderViewUnavailable) {
 				t.Error("rejected provider view omitted its stable warning code")
 			}
 
@@ -313,7 +314,7 @@ func TestLoad_WarnsWhenMembersHaveNoProviderView(t *testing.T) {
 	if !strings.Contains(warning, "web") && !strings.Contains(warning, "svc") {
 		t.Errorf("the warning does not name any of the affected projects:\n%s", warning)
 	}
-	if !ws.HasWarningCode(WarningCodeProviderViewUnavailable) {
+	if !ws.HasWarningCode(workspacemodel.WarningCodeProviderViewUnavailable) {
 		t.Error("missing provider view omitted its stable warning code")
 	}
 
@@ -328,7 +329,7 @@ func TestLoad_WarnsWhenMembersHaveNoProviderView(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if core.HasWarningCode(WarningCodeProviderViewUnavailable) {
+	if core.HasWarningCode(workspacemodel.WarningCodeProviderViewUnavailable) {
 		t.Error("fully authored workspace received a false provider-view warning code")
 	}
 	for _, w := range core.Warnings {

@@ -6,9 +6,9 @@ import (
 
 	"go.putnami.dev/protocol/features/spectest"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/cli/model/jobs"
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/workspace"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 )
 
 // makeExitCodeJob builds a job with a distinct key, so each fixture task has its
@@ -16,9 +16,9 @@ import (
 func makeExitCodeJob(index int) *jobs.ScheduledJob {
 	id := "/p" + strconv.Itoa(index)
 	return &jobs.ScheduledJob{
-		Project:   &workspace.Project{ID: id, Name: "@acme" + id},
-		Extension: &extension.ExtensionDescription{Name: "go"},
-		JobDef:    &extension.JobDefinition{Name: "build"},
+		Project:   &workspacemodel.Project{ID: id, Name: "@acme" + id},
+		Extension: &extensionmodel.ExtensionDescription{Name: "go"},
+		JobDef:    &extensionmodel.JobDefinition{Name: "build"},
 	}
 }
 

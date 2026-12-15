@@ -6,17 +6,17 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // webExtension is a loaded extension that declares one project job.
-func webExtension(command string) *extension.ExtensionDescription {
-	return &extension.ExtensionDescription{
+func webExtension(command string) *extensionmodel.ExtensionDescription {
+	return &extensionmodel.ExtensionDescription{
 		Name: "@putnami/web",
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			command: {Name: command, ExtensionName: "@putnami/web"},
 		},
 	}
@@ -57,7 +57,7 @@ func TestAnEmptyPlanNamesTheExtensionItsProjectsDoNotUse(t *testing.T) {
 			req.Global.Output = mode
 			code := ExitSuccess
 			stderr := captureStderr(t, func() {
-				_, code = buildPlan(req, ws, ws.Projects, []*extension.ExtensionDescription{webExtension("web-i18n-sync")}, nil)
+				_, code = buildPlan(req, ws, ws.Projects, []*extensionmodel.ExtensionDescription{webExtension("web-i18n-sync")}, nil)
 			})
 			if code != ExitUsage {
 				t.Fatalf("exit code = %d, want %d", code, ExitUsage)

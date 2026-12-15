@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+
+	jobmodel "go.putnami.dev/cli/model/jobs"
 )
 
 // Named resource budgets are the scheduler's SECOND admission dimension.
@@ -43,7 +45,7 @@ import (
 // none. Non-positive units are dropped: the manifest validator already rejects
 // them, and a zero-unit claim that survived would occupy a name in the ledger
 // while gating nothing.
-func jobResourceClaims(job *ScheduledJob) map[string]int {
+func jobResourceClaims(job *jobmodel.ScheduledJob) map[string]int {
 	if job == nil || job.JobDef == nil || len(job.JobDef.Resources) == 0 {
 		return nil
 	}
@@ -71,7 +73,7 @@ func jobResourceClaims(job *ScheduledJob) map[string]int {
 //
 // Group FORMATION is what keeps the sum inside the budget — see
 // batchClaimAdmitter, which refuses a peer that would push the group past it.
-func groupResourceClaims(jobs []*ScheduledJob) map[string]int {
+func groupResourceClaims(jobs []*jobmodel.ScheduledJob) map[string]int {
 	var claims map[string]int
 	for _, job := range jobs {
 		for name, units := range jobResourceClaims(job) {
@@ -97,9 +99,9 @@ func groupResourceClaims(jobs []*ScheduledJob) map[string]int {
 // The returned closure carries the group's running total, so it is stateful and
 // must be called at most once per accepted candidate — which is why it sits
 // last in takePendingGroup's short-circuiting condition.
-func (s *Scheduler) batchClaimAdmitter(first *ScheduledJob) func(*ScheduledJob) bool {
+func (s *Scheduler) batchClaimAdmitter(first *jobmodel.ScheduledJob) func(*jobmodel.ScheduledJob) bool {
 	claims := jobResourceClaims(first)
-	return func(candidate *ScheduledJob) bool {
+	return func(candidate *jobmodel.ScheduledJob) bool {
 		peer := jobResourceClaims(candidate)
 		if len(peer) == 0 {
 			return true
@@ -130,7 +132,7 @@ func (s *Scheduler) batchClaimAdmitter(first *ScheduledJob) func(*ScheduledJob) 
 // dispatch-time grouping the planner cannot predict, and batchClaimAdmitter
 // already keeps a forming group inside the budget. Together the two mean every
 // dispatch the coordinator ever offers the pool is one it can eventually admit.
-func ValidateResourceBudgets(planned []*ScheduledJob, budgets map[string]int) error {
+func ValidateResourceBudgets(planned []*jobmodel.ScheduledJob, budgets map[string]int) error {
 	if len(budgets) == 0 {
 		return nil
 	}

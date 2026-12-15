@@ -5,9 +5,10 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	extproto "go.putnami.dev/protocol/extension"
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/repotest"
 )
@@ -21,7 +22,7 @@ import (
 // `git:` input is so kept reads the cut of its own project and closure members
 // only, and a workspace `git:` input that names one file, such as the
 // membership port `git:putnami.workspace.json`, reads that file only.
-func keysOnTheWorkspaceCut(job *ScheduledJob) bool {
+func keysOnTheWorkspaceCut(job *jobmodel.ScheduledJob) bool {
 	if !cachekey.KeysOnCandidateCut(job) {
 		return false
 	}
@@ -70,7 +71,7 @@ func TestKeysOnTheWorkspaceCutClassifiesEachGitInput(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			key := tc.key
-			job := &ScheduledJob{JobDef: &extension.JobDefinition{TaskCachePolicy: &extension.TaskCachePolicy{Key: &key}}}
+			job := &jobmodel.ScheduledJob{JobDef: &extensionmodel.JobDefinition{TaskCachePolicy: &extensionmodel.TaskCachePolicy{Key: &key}}}
 			if got := keysOnTheWorkspaceCut(job); got != tc.want {
 				t.Errorf("keysOnTheWorkspaceCut(%+v) = %v, want %v", tc.key, got, tc.want)
 			}
@@ -96,8 +97,8 @@ func TestTheShippedEmitAndSpecsTasksReadTheirCuts(t *testing.T) {
 			if !ok {
 				t.Fatalf("%s declares no %s task", ext.Name, name)
 			}
-			key := extension.DeriveTaskCacheKey(task.Inputs)
-			job := &ScheduledJob{JobDef: &extension.JobDefinition{TaskCachePolicy: &extension.TaskCachePolicy{Key: &key}}}
+			key := extensionmodel.DeriveTaskCacheKey(task.Inputs)
+			job := &jobmodel.ScheduledJob{JobDef: &extensionmodel.JobDefinition{TaskCachePolicy: &extensionmodel.TaskCachePolicy{Key: &key}}}
 			if got := keysOnTheWorkspaceCut(job); got != want {
 				t.Errorf("%s of %s keys on the workspace's cut = %v, want %v (key %s)", name, ext.Name, got, want, strings.Join(slices.Concat(key.Files, key.ClosureFiles, key.WorkspaceFiles), " "))
 			}

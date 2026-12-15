@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	protocolcli "go.putnami.dev/protocol/cli"
 	extensionproto "go.putnami.dev/protocol/extension"
 	wsproto "go.putnami.dev/protocol/workspace"
@@ -45,10 +46,10 @@ func TestDiscovery_AManifestDeclaringAProvisionedCandidateRequiresContract13(t *
 	if len(result.Skipped) != 1 || !strings.Contains(result.Skipped[0].Reason.Error(), "requires 13 for its provisioned toolchain candidate") {
 		t.Fatalf("skipped = %v, want the contract-12 manifest refused for its provisioned candidate", result.Skipped)
 	}
-	if FindExtensionByName(result.Extensions, "@acme/below") != nil {
+	if extensionmodel.FindExtensionByName(result.Extensions, "@acme/below") != nil {
 		t.Fatal("the contract-12 manifest loaded")
 	}
-	loaded := FindExtensionByName(result.Extensions, "@acme/at")
+	loaded := extensionmodel.FindExtensionByName(result.Extensions, "@acme/at")
 	if loaded == nil {
 		t.Fatalf("loaded %d extensions, want the contract-13 one", len(result.Extensions))
 	}

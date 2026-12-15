@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/engine"
@@ -238,8 +239,8 @@ func TestNilObserver_RecordsNothing(t *testing.T) {
 
 // dryRunCommands declares, under names the core gives no meaning, a command
 // that publishes to a registry (ship) and one that publishes nothing (publish).
-var dryRunCommands = []*extension.ExtensionDescription{{Name: "@acme/release", Jobs: map[string]*extension.JobDefinition{
-	"ship":    {Name: "ship", Traits: extension.CommandTraits{SideEffects: extension.SideEffectsRegistry}},
+var dryRunCommands = []*extensionmodel.ExtensionDescription{{Name: "@acme/release", Jobs: map[string]*extensionmodel.JobDefinition{
+	"ship":    {Name: "ship", Traits: extensionmodel.CommandTraits{SideEffects: extensionmodel.SideEffectsRegistry}},
 	"publish": {Name: "publish"},
 }}}
 
@@ -248,20 +249,20 @@ var dryRunCommands = []*extension.ExtensionDescription{{Name: "@acme/release", J
 // traits ask for, by subcommand or through the group's default.
 func TestAncestryCommandsReadAGroupThroughItsFlatCommand(t *testing.T) {
 	t.Parallel()
-	extensions := []*extension.ExtensionDescription{{
+	extensions := []*extensionmodel.ExtensionDescription{{
 		Name: "@acme/release",
-		Jobs: map[string]*extension.JobDefinition{
-			"ship": {Name: "ship", Traits: extension.CommandTraits{SideEffects: extension.SideEffectsRegistry}},
+		Jobs: map[string]*extensionmodel.JobDefinition{
+			"ship": {Name: "ship", Traits: extensionmodel.CommandTraits{SideEffects: extensionmodel.SideEffectsRegistry}},
 		},
-		CommandGroups: map[string]extension.CommandGroupDefinition{
+		CommandGroups: map[string]extensionmodel.CommandGroupDefinition{
 			"release": {
 				Default:     "now",
-				Subcommands: map[string]extension.SubcommandDefinition{"now": {Command: "ship"}},
+				Subcommands: map[string]extensionmodel.SubcommandDefinition{"now": {Command: "ship"}},
 			},
 			"publish": {
 				Default: "to",
-				Subcommands: map[string]extension.SubcommandDefinition{
-					"to": {Command: "ship", Positionals: []extension.PositionalDefinition{{Name: "project", Required: true}}},
+				Subcommands: map[string]extensionmodel.SubcommandDefinition{
+					"to": {Command: "ship", Positionals: []extensionmodel.PositionalDefinition{{Name: "project", Required: true}}},
 				},
 			},
 		},

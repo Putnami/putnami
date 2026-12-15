@@ -4,10 +4,10 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	protocolcli "go.putnami.dev/protocol/cli"
 	"go.putnami.dev/protocol/features/spectest"
 	"go.putnami.dev/tooling/cli/internal/commandmeta"
-	"go.putnami.dev/tooling/cli/internal/extension"
 )
 
 // TestRefuseRemovedCoreRootRefusesOnlyWhatNoExtensionDeclares holds the
@@ -16,10 +16,10 @@ import (
 func TestRefuseRemovedCoreRootRefusesOnlyWhatNoExtensionDeclares(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", "command-catalog", "a-root-that-left-the-core-is-refused-unless-an-extension-declares-it")
 	t.Parallel()
-	jobs := func(name string) []*extension.ExtensionDescription {
-		return []*extension.ExtensionDescription{{
+	jobs := func(name string) []*extensionmodel.ExtensionDescription {
+		return []*extensionmodel.ExtensionDescription{{
 			Name: "@example/delivery",
-			Jobs: map[string]*extension.JobDefinition{name: {Name: name, ExtensionName: "@example/delivery"}},
+			Jobs: map[string]*extensionmodel.JobDefinition{name: {Name: name, ExtensionName: "@example/delivery"}},
 		}}
 	}
 	for _, root := range removedCoreRoots {

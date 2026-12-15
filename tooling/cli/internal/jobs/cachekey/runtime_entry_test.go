@@ -5,18 +5,18 @@ import (
 	"path/filepath"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // entryRuntime is a synchronized workspace-local runtime whose prepare builds
 // a main executable and a codegen entry from cmd/**, which it declares
 // compiled, and reads config/** at run time.
 type entryRuntime struct {
-	ws      *workspace.Workspace
+	ws      *workspacemodel.Workspace
 	extRoot string
 	runtime string // the prepared runtime root
 }
@@ -41,10 +41,10 @@ func (r *entryRuntime) install(t *testing.T, rel, content string) {
 // job is a task of the extension that names entry, "" for the main
 // executable, with compiled inputs declared or not.
 func (r *entryRuntime) job(entry string, compiled bool) *jobmodel.ScheduledJob {
-	definition := &extension.RuntimeDefinition{
+	definition := &extensionmodel.RuntimeDefinition{
 		Executable: "compiled/putnami-go",
-		Entries:    map[string]extension.RuntimeEntry{"codegen": {Executable: "compiled/putnami-go-codegen"}},
-		Prepare: &extension.RuntimePrepare{
+		Entries:    map[string]extensionmodel.RuntimeEntry{"codegen": {Executable: "compiled/putnami-go-codegen"}},
+		Prepare: &extensionmodel.RuntimePrepare{
 			Command: "{extensionRoot}/bin/prepare",
 			Args:    []string{"--output", "{runtimeOutput}"},
 			Inputs:  []string{"bin/prepare", "cmd/**", "config/**"},
@@ -54,15 +54,15 @@ func (r *entryRuntime) job(entry string, compiled bool) *jobmodel.ScheduledJob {
 		definition.CompiledInputs = []string{"cmd/**"}
 	}
 	return &jobmodel.ScheduledJob{
-		Project: &workspace.Project{ID: "/proj", Name: "proj", Path: "proj"},
-		Extension: &extension.ExtensionDescription{
+		Project: &workspacemodel.Project{ID: "/proj", Name: "proj", Path: "proj"},
+		Extension: &extensionmodel.ExtensionDescription{
 			Name: "@putnami/go", Version: "1.0.0", Path: r.extRoot, RelPath: "go/extension",
 			LocalSource:       true,
 			Runtime:           definition,
 			RuntimeExecutable: filepath.Join(r.runtime, "compiled", "putnami-go"),
 			RuntimeDigest:     "synchronized",
 		},
-		JobDef: &extension.JobDefinition{
+		JobDef: &extensionmodel.JobDefinition{
 			Name: "build", ExtensionName: "@putnami/go", Cache: true,
 			Command: "{extensionRuntime}", Args: []string{"build"}, RuntimeEntry: entry,
 		},
@@ -142,7 +142,7 @@ func TestRuntimeEntry_AHookThatRunsTheRuntimeKeysEveryEntryOnIt(t *testing.T) {
 		"a-changed-entry-executable-re-keys-its-tasks")
 	r := newEntryRuntime(t)
 	job := r.job("codegen", true)
-	job.Extension.Hooks = &extension.ManifestHooks{PreBuild: &extension.HookDefinition{Command: "{extensionRuntime}", Args: []string{"hook"}}}
+	job.Extension.Hooks = &extensionmodel.ManifestHooks{PreBuild: &extensionmodel.HookDefinition{Command: "{extensionRuntime}", Args: []string{"hook"}}}
 	digest := func() string {
 		cache := store.NewCacheManager(store.NewLocalStore(t.TempDir()))
 		got, err := ExtensionImplementationDigest(r.ws, job, cache)
@@ -198,11 +198,11 @@ func TestRuntimeEntry_AMissingEntryExecutableFailsTheKey(t *testing.T) {
 func TestRuntimeEntry_AnEntryTakesTheMainExecutablesSuffix(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", "tree-keyed-task-cache",
 		"a-task-runs-its-runtime-entry")
-	ext := &extension.ExtensionDescription{
+	ext := &extensionmodel.ExtensionDescription{
 		Name: "@putnami/go",
-		Runtime: &extension.RuntimeDefinition{
+		Runtime: &extensionmodel.RuntimeDefinition{
 			Executable: "compiled/putnami-go",
-			Entries:    map[string]extension.RuntimeEntry{"codegen": {Executable: "compiled/putnami-go-codegen"}},
+			Entries:    map[string]extensionmodel.RuntimeEntry{"codegen": {Executable: "compiled/putnami-go-codegen"}},
 		},
 		RuntimeExecutable: filepath.Join("store", "runtime", "compiled", "putnami-go.exe"),
 	}

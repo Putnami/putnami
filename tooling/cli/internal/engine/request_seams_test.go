@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/machine"
 )
@@ -22,10 +23,10 @@ import (
 // resolution that legitimately yields no extension cannot silently widen.
 func TestRequest_PlanExtensions(t *testing.T) {
 	t.Parallel()
-	discovered := &extension.DiscoveryResult{Extensions: []*extension.ExtensionDescription{
+	discovered := &extension.DiscoveryResult{Extensions: []*extensionmodel.ExtensionDescription{
 		{Name: "@putnami/a"}, {Name: "@putnami/b"},
 	}}
-	narrowed := []*extension.ExtensionDescription{{Name: "@putnami/only"}}
+	narrowed := []*extensionmodel.ExtensionDescription{{Name: "@putnami/only"}}
 
 	cases := []struct {
 		name string
@@ -34,7 +35,7 @@ func TestRequest_PlanExtensions(t *testing.T) {
 	}{
 		{"nil plans against the discovered set", Request{}, []string{"@putnami/a", "@putnami/b"}},
 		{"a narrowed set replaces it", Request{PlanExtensions: narrowed}, []string{"@putnami/only"}},
-		{"an empty set is not a fallback", Request{PlanExtensions: []*extension.ExtensionDescription{}}, nil},
+		{"an empty set is not a fallback", Request{PlanExtensions: []*extensionmodel.ExtensionDescription{}}, nil},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -51,27 +52,27 @@ func TestRequest_PlanExtensions(t *testing.T) {
 
 func TestRequest_PlanExtensionRebindsFreshDiscovery(t *testing.T) {
 	t.Parallel()
-	freshJob := &extension.JobDefinition{
+	freshJob := &extensionmodel.JobDefinition{
 		Name: "deploy",
-		Flags: map[string]extension.FlagDefinition{
+		Flags: map[string]extensionmodel.FlagDefinition{
 			"region": {Type: "string", Default: "fresh-default"},
 			"base":   {Type: "boolean", Default: true},
 		},
 	}
-	fresh := &extension.ExtensionDescription{
+	fresh := &extensionmodel.ExtensionDescription{
 		Name:    "@putnami/cloud",
 		Version: "2.0.0",
 		Path:    "/fresh/extension",
-		Jobs:    map[string]*extension.JobDefinition{"deploy": freshJob},
+		Jobs:    map[string]*extensionmodel.JobDefinition{"deploy": freshJob},
 	}
-	discovered := &extension.DiscoveryResult{Extensions: []*extension.ExtensionDescription{
+	discovered := &extension.DiscoveryResult{Extensions: []*extensionmodel.ExtensionDescription{
 		{Name: "@putnami/other"},
 		fresh,
 	}}
 	req := Request{PlanExtension: &PlanExtensionSelection{
 		Name:    "@putnami/cloud",
 		Command: "deploy",
-		InheritedFlags: map[string]extension.FlagDefinition{
+		InheritedFlags: map[string]extensionmodel.FlagDefinition{
 			"region":  {Type: "string", Default: "alias-default"},
 			"dry-run": {Type: "boolean", Default: false},
 		},

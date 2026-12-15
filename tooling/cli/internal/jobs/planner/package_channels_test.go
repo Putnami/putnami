@@ -5,14 +5,15 @@ import (
 	"reflect"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/repotest"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
-func loadRealPlannerExtension(t *testing.T, dir, name string) *extension.ExtensionDescription {
+func loadRealPlannerExtension(t *testing.T, dir, name string) *extensionmodel.ExtensionDescription {
 	t.Helper()
 	ext := extension.LoadExtensionFromDir(filepath.Join(findJobsRepoRoot(t), dir, "extension"), name)
 	if ext == nil {
@@ -60,14 +61,14 @@ func TestInactiveChannels_NamesAProjectWithEveryChannelOff(t *testing.T) {
 		name    string
 		options string
 		publish []string
-		flags   extension.ParamMap
+		flags   extensionmodel.ParamMap
 		gap     bool
 	}{
 		{name: "no channel", gap: true},
 		{name: "a channel turned off", options: `{"options":{"package":{"docker":false}}}`, gap: true},
 		{name: "options.package", options: `{"options":{"package":{"docker":true}}}`},
 		{name: "the extension's options", options: `{"options":{"@putnami/go":{"archives":true}}}`},
-		{name: "the run's flag", flags: extension.ParamMap{"docker": true}},
+		{name: "the run's flag", flags: extensionmodel.ParamMap{"docker": true}},
 		{name: "the publish list", publish: []string{"go"}},
 		{name: "an image project's undeclared image parameter", options: `{"options":{"package":{"image":true}}}`},
 	}
@@ -80,14 +81,14 @@ func TestInactiveChannels_NamesAProjectWithEveryChannelOff(t *testing.T) {
 			if tc.options != "" {
 				writeProjectFile(t, root, "api", wsproto.ConfigFilename, tc.options)
 			}
-			project := &workspace.Project{
+			project := &workspacemodel.Project{
 				ID: "/api", Name: "api", Path: "api", Type: "application",
 				Extensions: []string{"@putnami/go"}, Publish: tc.publish,
 				Config: wsproto.LoadProjectConfig(filepath.Join(root, "api")),
 			}
 			ws := testWorkspace(root, project)
-			gaps := InactiveChannels(ws, []string{"package"}, []*workspace.Project{project},
-				[]*extension.ExtensionDescription{ext}, tc.flags, nil, nil)
+			gaps := InactiveChannels(ws, []string{"package"}, []*workspacemodel.Project{project},
+				[]*extensionmodel.ExtensionDescription{ext}, tc.flags, nil, nil)
 			if !tc.gap {
 				if len(gaps) != 0 {
 					t.Fatalf("gaps = %+v, want none", gaps)
@@ -110,13 +111,13 @@ func TestInactiveChannels_IgnoresOtherCommandsAndUnmatchedProjects(t *testing.T)
 	ext := loadGoPlannerExtension(t)
 	root := t.TempDir()
 	writeProjectFile(t, root, "api", "go.mod", "module example.com/api\n\ngo 1.25\n")
-	project := &workspace.Project{ID: "/api", Name: "api", Path: "api", Type: "application", Extensions: []string{"@putnami/go"}}
-	other := &workspace.Project{ID: "/docs", Name: "docs", Path: "docs", Type: "library"}
+	project := &workspacemodel.Project{ID: "/api", Name: "api", Path: "api", Type: "application", Extensions: []string{"@putnami/go"}}
+	other := &workspacemodel.Project{ID: "/docs", Name: "docs", Path: "docs", Type: "library"}
 	ws := testWorkspace(root, project, other)
-	if gaps := InactiveChannels(ws, []string{"build", "publish"}, []*workspace.Project{project}, []*extension.ExtensionDescription{ext}, nil, nil, nil); len(gaps) != 0 {
+	if gaps := InactiveChannels(ws, []string{"build", "publish"}, []*workspacemodel.Project{project}, []*extensionmodel.ExtensionDescription{ext}, nil, nil, nil); len(gaps) != 0 {
 		t.Fatalf("build, publish gaps = %+v, want none", gaps)
 	}
-	if gaps := InactiveChannels(ws, []string{"package"}, []*workspace.Project{other}, []*extension.ExtensionDescription{ext}, nil, nil, nil); len(gaps) != 0 {
+	if gaps := InactiveChannels(ws, []string{"package"}, []*workspacemodel.Project{other}, []*extensionmodel.ExtensionDescription{ext}, nil, nil, nil); len(gaps) != 0 {
 		t.Fatalf("unmatched project gaps = %+v, want none", gaps)
 	}
 }
@@ -129,25 +130,25 @@ func TestInactiveChannels_AJobWithNoChannelAlwaysPackages(t *testing.T) {
 	t.Parallel()
 	spectest.Proves(t, "cli/job-planning-execution", "publish-channels", "a-project-with-every-channel-off")
 	goExt := loadGoPlannerExtension(t)
-	member := &extension.ExtensionDescription{
+	member := &extensionmodel.ExtensionDescription{
 		Name:  "@test/member",
-		Tasks: map[string]extension.TaskDefinition{"write": {Kind: "command", Command: "true"}},
-		Jobs: map[string]*extension.JobDefinition{"package": {
+		Tasks: map[string]extensionmodel.TaskDefinition{"write": {Kind: "command", Command: "true"}},
+		Jobs: map[string]*extensionmodel.JobDefinition{"package": {
 			Name: "package", ExtensionName: "@test/member",
-			Traits:        extension.CommandTraits{InjectPublishChannels: true},
-			PipelineSteps: []extension.PipelineStep{{ID: "member", Task: "write"}},
+			Traits:        extensionmodel.CommandTraits{InjectPublishChannels: true},
+			PipelineSteps: []extensionmodel.PipelineStep{{ID: "member", Task: "write"}},
 		}},
 	}
 	root := t.TempDir()
 	writeProjectFile(t, root, "api", "go.mod", "module example.com/api\n\ngo 1.25\n")
 	writeProjectFile(t, root, "api", "main.go", "package main\n\nfunc main() {}\n")
-	project := &workspace.Project{
+	project := &workspacemodel.Project{
 		ID: "/api", Name: "api", Path: "api", Type: "application",
 		Extensions: []string{"@putnami/go", "@test/member"},
 	}
 	ws := testWorkspace(root, project)
-	if gaps := InactiveChannels(ws, []string{"package"}, []*workspace.Project{project},
-		[]*extension.ExtensionDescription{goExt, member}, nil, nil, nil); len(gaps) != 0 {
+	if gaps := InactiveChannels(ws, []string{"package"}, []*workspacemodel.Project{project},
+		[]*extensionmodel.ExtensionDescription{goExt, member}, nil, nil, nil); len(gaps) != 0 {
 		t.Fatalf("gaps = %+v, want none", gaps)
 	}
 }
@@ -157,8 +158,8 @@ func TestInactiveChannels_AJobWithNoChannelAlwaysPackages(t *testing.T) {
 func TestNamedProjects_NamesOnlyAProjectAnEntrySpells(t *testing.T) {
 	t.Parallel()
 	spectest.Proves(t, "cli/job-planning-execution", "publish-channels", "fail-when-named-warn-otherwise")
-	api := &workspace.Project{ID: "/services/api", Name: "api", Path: "services/api"}
-	web := &workspace.Project{ID: "/services/web", Name: "web", Path: "services/web"}
+	api := &workspacemodel.Project{ID: "/services/api", Name: "api", Path: "services/api"}
+	web := &workspacemodel.Project{ID: "/services/web", Name: "web", Path: "services/web"}
 	ws := testWorkspace(t.TempDir(), api, web)
 	cases := map[string][]string{
 		"api":                {"/services/api"},
@@ -172,7 +173,7 @@ func TestNamedProjects_NamesOnlyAProjectAnEntrySpells(t *testing.T) {
 	for selector, want := range cases {
 		named := NamedProjects(ws, selector)
 		var got []string
-		for _, project := range []*workspace.Project{api, web} {
+		for _, project := range []*workspacemodel.Project{api, web} {
 			if named[project.ID] {
 				got = append(got, project.ID)
 			}

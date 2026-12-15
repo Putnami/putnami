@@ -8,11 +8,12 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	"go.putnami.dev/cli/model/workspace"
 	proto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	"go.putnami.dev/sdk/extension/gitread"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/jobs/remotecache"
 	"go.putnami.dev/tooling/cli/internal/store"
@@ -22,27 +23,27 @@ const driftRequirement = "generated-output-drift"
 
 // driftJob is a generator task whose `client` output carries a drift policy:
 // a literal directory when path is set, a pathFrom directory otherwise.
-func driftJob(policy, path, port string) *ScheduledJob {
-	output := extension.DeclaredOutput{Kind: extension.OutputKindDirectory, OptionalEmpty: true, Drift: policy}
+func driftJob(policy, path, port string) *jobmodel.ScheduledJob {
+	output := extensionmodel.DeclaredOutput{Kind: extensionmodel.OutputKindDirectory, OptionalEmpty: true, Drift: policy}
 	if path != "" {
 		output.Path = path
 	} else {
 		output.PathFrom = port
 	}
-	return declaredJob("build~generate", "generate", &extension.TaskDeclaration{
-		Outputs: map[string]extension.DeclaredOutput{"client": output},
-	}, extension.ResourceRef{ID: remotecache.ClientsResourceID, Scope: extension.ResourceScopeProject})
+	return declaredJob("build~generate", "generate", &extensionmodel.TaskDeclaration{
+		Outputs: map[string]extensionmodel.DeclaredOutput{"client": output},
+	}, extensionmodel.ResourceRef{ID: remotecache.ClientsResourceID, Scope: extensionmodel.ResourceScopeProject})
 }
 
 // portResult is a successful result whose data reports one pathFrom port.
-func portResult(port, value string) *JobResult {
+func portResult(port, value string) *jobmodel.JobResult {
 	return capturedResult(map[string]any{port: value})
 }
 
-func driftDiagnostics(result *JobResult) []RawJobEvent {
-	var events []RawJobEvent
+func driftDiagnostics(result *jobmodel.JobResult) []jobmodel.RawJobEvent {
+	var events []jobmodel.RawJobEvent
 	for _, event := range result.Events {
-		if event.Type == EventTypeDiagnostic && event.Data["code"] == extension.OutputDriftDiagnosticCode {
+		if event.Type == jobmodel.EventTypeDiagnostic && event.Data["code"] == extensionmodel.OutputDriftDiagnosticCode {
 			events = append(events, event)
 		}
 	}
@@ -54,7 +55,7 @@ func driftDiagnostics(result *JobResult) []RawJobEvent {
 // verdict is the difference with what the task wrote.
 func TestExecutedDriftFailsOnStaleBytesAndPassesOnEqualBytes(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", driftRequirement, "an-executed-task-fails-on-stale-bytes-and-passes-on-equal-bytes")
-	job := driftJob(extension.OutputDriftFail, "clients/go", "")
+	job := driftJob(extensionmodel.OutputDriftFail, "clients/go", "")
 	f := newCaptureFixture(t, job)
 	clientDir := filepath.Join(f.ws.Root, captureTestProject, "clients", "go")
 	generated := filepath.Join(clientDir, "client.gen.go")
@@ -70,7 +71,7 @@ func TestExecutedDriftFailsOnStaleBytesAndPassesOnEqualBytes(t *testing.T) {
 	writeFileAt(t, filepath.Join(clientDir, "types.gen.go"), "package client\n")
 
 	result := f.sched.judgeExecutedDrift(job, capturedResult(nil), reference)
-	if result.Status != "failed" || result.Error == nil || result.Error.Code != extension.OutputDriftDiagnosticCode {
+	if result.Status != "failed" || result.Error == nil || result.Error.Code != extensionmodel.OutputDriftDiagnosticCode {
 		t.Fatalf("stale committed bytes did not fail the task: status=%s error=%+v", result.Status, result.Error)
 	}
 	events := driftDiagnostics(result)
@@ -122,10 +123,10 @@ func TestDriftOnAFirstGenerationWarnsLocallyAndFailsInCI(t *testing.T) {
 		wantReads   bool
 	}{
 		{"local in a tracked project", false, true, "", captureTestProject, "success", "warning", true},
-		{"local, a workspace output in a tracked workspace", false, true, extension.OutputRootWorkspace, captureTestProject, "success", "warning", true},
+		{"local, a workspace output in a tracked workspace", false, true, extensionmodel.OutputRootWorkspace, captureTestProject, "success", "warning", true},
 		{"hosted", true, false, "", captureTestProject, "failed", "error", false},
 		{"ci in a tracked project", true, true, "", captureTestProject, "failed", "error", true},
-		{"ci, a workspace output in a tracked workspace", true, true, extension.OutputRootWorkspace, captureTestProject, "failed", "error", true},
+		{"ci, a workspace output in a tracked workspace", true, true, extensionmodel.OutputRootWorkspace, captureTestProject, "failed", "error", true},
 		{"ci, a project at the workspace root in a tracked workspace", true, true, "", "", "failed", "error", true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -142,7 +143,7 @@ func TestDriftOnAFirstGenerationWarnsLocallyAndFailsInCI(t *testing.T) {
 		})
 	}
 	t.Run("a pathFrom output absent from the project reference", func(t *testing.T) {
-		job := driftJob(extension.OutputDriftFail, "", "clientOutput")
+		job := driftJob(extensionmodel.OutputDriftFail, "", "clientOutput")
 		f := newCaptureFixture(t, job)
 		reference := f.sched.snapshotExecutedDrift(job)
 		writeFileAt(t, filepath.Join(f.ws.Root, captureTestProject, "src", "clients", "api.ts"), "export const api = 1\n")
@@ -152,7 +153,7 @@ func TestDriftOnAFirstGenerationWarnsLocallyAndFailsInCI(t *testing.T) {
 		}
 	})
 	t.Run("the warn policy warns in a hosted run", func(t *testing.T) {
-		job := driftJob(extension.OutputDriftWarn, "schema", "")
+		job := driftJob(extensionmodel.OutputDriftWarn, "schema", "")
 		f := newCaptureFixture(t, job)
 		f.sched.cfg.FirstGenerationFails = true
 		reference := f.sched.snapshotExecutedDrift(job)
@@ -163,7 +164,7 @@ func TestDriftOnAFirstGenerationWarnsLocallyAndFailsInCI(t *testing.T) {
 		}
 	})
 	t.Run("a sibling of a committed file still drifts", func(t *testing.T) {
-		job := driftJob(extension.OutputDriftFail, "schema", "")
+		job := driftJob(extensionmodel.OutputDriftFail, "schema", "")
 		f := newCaptureFixture(t, job)
 		schema := filepath.Join(f.ws.Root, captureTestProject, "schema")
 		writeFileAt(t, filepath.Join(schema, "openapi.json"), `{"v":1}`)
@@ -227,7 +228,7 @@ func TestDriftOnAFirstGenerationInAnUntrackedRootReportsNothing(t *testing.T) {
 			{"an empty index", "", captureTestProject, nil},
 			{"another project tracked", "", captureTestProject, []string{"api/go.mod"}},
 			{"a sibling sharing the prefix", "", captureTestProject, []string{captureTestProject + "2/go.mod", captureTestProject + ".md"}},
-			{"a workspace output in an empty index", extension.OutputRootWorkspace, captureTestProject, nil},
+			{"a workspace output in an empty index", extensionmodel.OutputRootWorkspace, captureTestProject, nil},
 			{"a project at the workspace root in an empty index", "", "", nil},
 		} {
 			t.Run(context.name+", "+test.name, func(t *testing.T) {
@@ -242,7 +243,7 @@ func TestDriftOnAFirstGenerationInAnUntrackedRootReportsNothing(t *testing.T) {
 	}
 	t.Run("the warn policy", func(t *testing.T) {
 		stubTrackedPaths(t, nil, nil)
-		job := driftJob(extension.OutputDriftWarn, "schema", "")
+		job := driftJob(extensionmodel.OutputDriftWarn, "schema", "")
 		f := newCaptureFixture(t, job)
 		f.sched.cfg.FirstGenerationFails, f.sched.cfg.FirstGenerationTrackedOnly = FirstGenerationPolicy(false, false)
 		reference := f.sched.snapshotExecutedDrift(job)
@@ -361,8 +362,8 @@ func TestDriftOnAFirstGenerationKeepsFailingOnAnUnreadableIndex(t *testing.T) {
 // firstGenerationJob is a generator task of the project at the workspace path
 // project whose schema output, under the `fail` policy, lies under root: the
 // project directory when root is empty.
-func firstGenerationJob(root, project string) *ScheduledJob {
-	job := driftJob(extension.OutputDriftFail, "schema", "")
+func firstGenerationJob(root, project string) *jobmodel.ScheduledJob {
+	job := driftJob(extensionmodel.OutputDriftFail, "schema", "")
 	job.Project.Path = project
 	declaration := job.Extension.Tasks["generate"].Declares
 	output := declaration.Outputs["client"]
@@ -377,10 +378,10 @@ func firstGenerationJob(root, project string) *ScheduledJob {
 // the diagnostic severity wanted, and the diagnostic asks for the commit. An
 // empty wantLevel wants no diagnostic. It returns the executed diagnostic's
 // message, empty without one.
-func assertFirstGenerationVerdict(t *testing.T, f *captureFixture, job *ScheduledJob, root, wantStatus, wantLevel string) string {
+func assertFirstGenerationVerdict(t *testing.T, f *captureFixture, job *jobmodel.ScheduledJob, root, wantStatus, wantLevel string) string {
 	t.Helper()
 	base := filepath.Join(f.ws.Root, filepath.FromSlash(job.Project.Path))
-	if root == extension.OutputRootWorkspace {
+	if root == extensionmodel.OutputRootWorkspace {
 		base = f.ws.Root
 	}
 	spec := filepath.Join(base, "schema", "http-routes.json")
@@ -444,7 +445,7 @@ func stubTrackedPaths(t *testing.T, paths []string, err error) *int {
 // diagnostic is emitted at warning severity and the task keeps its status.
 func TestExecutedDriftWarnReportsWithoutFailing(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", driftRequirement, "warn-reports-without-failing")
-	job := driftJob(extension.OutputDriftWarn, "schema", "")
+	job := driftJob(extensionmodel.OutputDriftWarn, "schema", "")
 	f := newCaptureFixture(t, job)
 	spec := filepath.Join(f.ws.Root, captureTestProject, "schema", "openapi.json")
 	writeFileAt(t, spec, `{"v":1}`)
@@ -468,7 +469,7 @@ func TestExecutedDriftWarnReportsWithoutFailing(t *testing.T) {
 // not report it.
 func TestExecutedDriftJudgesAPathFromOutputInsideTheProjectReference(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", driftRequirement, "a-path-from-output-is-judged-inside-the-project-reference")
-	job := driftJob(extension.OutputDriftFail, "", "clientOutput")
+	job := driftJob(extensionmodel.OutputDriftFail, "", "clientOutput")
 	f := newCaptureFixture(t, job)
 	project := filepath.Join(f.ws.Root, captureTestProject)
 	writeFileAt(t, filepath.Join(project, "src", "clients", "api.ts"), "export const api = 1\n")
@@ -516,7 +517,7 @@ func TestExecutedDriftJudgesAPathFromOutputInsideTheProjectReference(t *testing.
 // bytes passes, so a warm and a cold run agree.
 func TestRestoredDriftIsJudgedAgainstTheCheckoutItLandsIn(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", driftRequirement, "a-restored-entry-is-judged-against-the-checkout-it-lands-in")
-	job := driftJob(extension.OutputDriftFail, "clients/go", "")
+	job := driftJob(extensionmodel.OutputDriftFail, "clients/go", "")
 	f := newCaptureFixture(t, job)
 	generated := filepath.Join(f.ws.Root, captureTestProject, "clients", "go", "client.gen.go")
 	writeFileAt(t, generated, "package client // fresh\n")
@@ -528,7 +529,7 @@ func TestRestoredDriftIsJudgedAgainstTheCheckoutItLandsIn(t *testing.T) {
 	// says so.
 	writeFileAt(t, generated, "package client // stale\n")
 	result := f.hitOrFail(t, job, captureHashA)
-	if result.Status != "failed" || result.Error == nil || result.Error.Code != extension.OutputDriftDiagnosticCode {
+	if result.Status != "failed" || result.Error == nil || result.Error.Code != extensionmodel.OutputDriftDiagnosticCode {
 		t.Fatalf("a restore over stale bytes did not fail: status=%s error=%+v", result.Status, result.Error)
 	}
 	if !result.ReuseKind().CacheHit() {
@@ -553,7 +554,7 @@ func TestRestoredDriftIsJudgedAgainstTheCheckoutItLandsIn(t *testing.T) {
 	// against an empty tree: committed bytes at a path the producing run wrote
 	// nothing to are stale, exactly as the same generator executed cold would
 	// report after removing them. The remedy on this path is a deletion.
-	empty := driftJob(extension.OutputDriftFail, "clients/ts", "")
+	empty := driftJob(extensionmodel.OutputDriftFail, "clients/ts", "")
 	g := newCaptureFixture(t, empty)
 	if !g.sched.storeDeclaredCapture(empty, capturedResult(nil), captureHashB) {
 		t.Fatal("an optional output the task did not produce must still cache its status")
@@ -580,7 +581,7 @@ func TestRestoredDriftIsJudgedAgainstTheCheckoutItLandsIn(t *testing.T) {
 // path declines it too — one declaration, one behavior, on a warm and a cold
 // run alike.
 func TestDriftDeclinesAPathFromOutputUnderASkippedSegmentOnBothPaths(t *testing.T) {
-	job := driftJob(extension.OutputDriftFail, "", "clientOutput")
+	job := driftJob(extensionmodel.OutputDriftFail, "", "clientOutput")
 	f := newCaptureFixture(t, job)
 	generated := filepath.Join(f.ws.Root, captureTestProject, "dist", "client", "api.ts")
 	writeFileAt(t, generated, "export const api = 1\n")
@@ -610,16 +611,16 @@ func TestDriftReferenceIsNeverACacheKeyInput(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", driftRequirement, "the-reference-and-the-verdict-never-reach-the-cache-key-or-the-failure-cache")
 	ws := makeExecutorTestWorkspace(t)
 	cache := store.NewCacheManager(store.NewLocalStore(filepath.Join(ws.Root, ".putnami", "store")))
-	newJob := func(policy string) *ScheduledJob {
-		job := &ScheduledJob{
+	newJob := func(policy string) *jobmodel.ScheduledJob {
+		job := &jobmodel.ScheduledJob{
 			Project:   &workspace.Project{ID: "/proj", Name: "proj", Path: "proj"},
-			Extension: &extension.ExtensionDescription{Name: "@test/ext", Path: t.TempDir()},
-			JobDef:    &extension.JobDefinition{Name: "build", CommandName: "build", ExtensionName: "@test/ext", Cache: true},
+			Extension: &extensionmodel.ExtensionDescription{Name: "@test/ext", Path: t.TempDir()},
+			JobDef:    &extensionmodel.JobDefinition{Name: "build", CommandName: "build", ExtensionName: "@test/ext", Cache: true},
 		}
 		declareCacheTestTask(job, "generate")
-		task := extension.TaskDefinition{Declares: &extension.TaskDeclaration{
-			Outputs: map[string]extension.DeclaredOutput{
-				"client": {Kind: extension.OutputKindDirectory, Path: "clients/go", Drift: policy},
+		task := extensionmodel.TaskDefinition{Declares: &extensionmodel.TaskDeclaration{
+			Outputs: map[string]extensionmodel.DeclaredOutput{
+				"client": {Kind: extensionmodel.OutputKindDirectory, Path: "clients/go", Drift: policy},
 			},
 		}}
 		job.Extension.Tasks["generate"] = task
@@ -639,22 +640,22 @@ func TestDriftReferenceIsNeverACacheKeyInput(t *testing.T) {
 
 	generated := filepath.Join(ws.Root, "proj", "clients", "go", "client.gen.go")
 	writeFileAt(t, generated, "package client // stale\n")
-	stale := hash(extension.OutputDriftFail)
+	stale := hash(extensionmodel.OutputDriftFail)
 	writeFileAt(t, generated, "package client // fresh\n")
 	writeFileAt(t, filepath.Join(ws.Root, "proj", "clients", "go", "extra.gen.go"), "package client\n")
-	if fresh := hash(extension.OutputDriftFail); fresh != stale {
+	if fresh := hash(extensionmodel.OutputDriftFail); fresh != stale {
 		t.Errorf("the bytes at a policed output moved the task cache key: the drift reference reached the key")
 	}
 	if hash("") == stale {
 		t.Errorf("declaring a drift policy did not move the task cache key: the field is not in the task contract")
 	}
 
-	failed := &JobResult{
+	failed := &jobmodel.JobResult{
 		Status:      "failed",
 		EmittedMeta: true,
-		Error:       &JobError{Code: extension.OutputDriftDiagnosticCode, Message: "drift"},
+		Error:       &jobmodel.JobError{Code: extensionmodel.OutputDriftDiagnosticCode, Message: "drift"},
 	}
-	if recordableFailure(newJob(extension.OutputDriftFail), failed) {
+	if recordableFailure(newJob(extensionmodel.OutputDriftFail), failed) {
 		t.Error("a drift failure is recordable for replay: the next run would replay a verdict about a worktree it did not read")
 	}
 }
@@ -711,12 +712,12 @@ func TestDriftDiagnosticIsDeterministicAndBounded(t *testing.T) {
 // entry holds the generated bytes only, a restore leaves the install exactly
 // as it finds it, and drift judges neither side of it.
 func TestPreservedInstallTreeNeverReachesTheCapture(t *testing.T) {
-	job := declaredJob("build~generate", "generate", &extension.TaskDeclaration{
-		Outputs: map[string]extension.DeclaredOutput{"client": {
-			Kind: extension.OutputKindDirectory, PathFrom: "clientOutput", OptionalEmpty: true,
-			Drift: extension.OutputDriftFail, Preserves: []string{"node_modules", "putnami.json"},
+	job := declaredJob("build~generate", "generate", &extensionmodel.TaskDeclaration{
+		Outputs: map[string]extensionmodel.DeclaredOutput{"client": {
+			Kind: extensionmodel.OutputKindDirectory, PathFrom: "clientOutput", OptionalEmpty: true,
+			Drift: extensionmodel.OutputDriftFail, Preserves: []string{"node_modules", "putnami.json"},
 		}},
-	}, extension.ResourceRef{ID: remotecache.ClientsResourceID, Scope: extension.ResourceScopeProject})
+	}, extensionmodel.ResourceRef{ID: remotecache.ClientsResourceID, Scope: extensionmodel.ResourceScopeProject})
 
 	f := newCaptureFixture(t, job)
 	dir := filepath.Join(f.ws.Root, captureTestProject, "clients", "ts")
@@ -793,12 +794,12 @@ func TestDriftWalkHonorsCededSubpaths(t *testing.T) {
 // capture leaves them out of the entry, a restore neither replaces nor deletes
 // them, and neither the executed nor the restored verdict names them.
 func TestPreservedSubpathsAreNeitherCapturedRestoredNorJudged(t *testing.T) {
-	job := declaredJob("build~generate", "generate", &extension.TaskDeclaration{
-		Outputs: map[string]extension.DeclaredOutput{"client": {
-			Kind: extension.OutputKindDirectory, PathFrom: "clientOutput", OptionalEmpty: true,
-			Drift: extension.OutputDriftFail, Preserves: []string{"putnami.json", "go.sum"},
+	job := declaredJob("build~generate", "generate", &extensionmodel.TaskDeclaration{
+		Outputs: map[string]extensionmodel.DeclaredOutput{"client": {
+			Kind: extensionmodel.OutputKindDirectory, PathFrom: "clientOutput", OptionalEmpty: true,
+			Drift: extensionmodel.OutputDriftFail, Preserves: []string{"putnami.json", "go.sum"},
 		}},
-	}, extension.ResourceRef{ID: remotecache.ClientsResourceID, Scope: extension.ResourceScopeProject})
+	}, extensionmodel.ResourceRef{ID: remotecache.ClientsResourceID, Scope: extensionmodel.ResourceScopeProject})
 
 	f := newCaptureFixture(t, job)
 	dir := filepath.Join(f.ws.Root, captureTestProject, "clients", "go")
@@ -876,7 +877,7 @@ func TestDriftWarnsInALocalServeRun(t *testing.T) {
 		})
 	}
 
-	job := driftJob(extension.OutputDriftFail, "schema", "")
+	job := driftJob(extensionmodel.OutputDriftFail, "schema", "")
 	f := newCaptureFixture(t, job)
 	f.sched.cfg.DriftWarns = true
 	routes := filepath.Join(f.ws.Root, captureTestProject, "schema", "http-routes.json")

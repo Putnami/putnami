@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	diag "go.putnami.dev/protocol/diagnostic"
 	supportproto "go.putnami.dev/protocol/support"
 	"go.putnami.dev/tooling/cli/internal/repotest"
@@ -190,7 +191,7 @@ func checkedInRoot() string {
 	return filepath.Clean(filepath.Join("..", "..", "..", ".."))
 }
 
-func loadCheckedInWorkspace(t *testing.T) *Workspace {
+func loadCheckedInWorkspace(t *testing.T) *workspacemodel.Workspace {
 	t.Helper()
 	repotest.Reads(t)
 	root := checkedInRoot()
@@ -234,7 +235,7 @@ func isProtocolPath(path string) bool {
 	return ok && name != "" && !strings.Contains(name, "/")
 }
 
-func requiredSupportSubject(project *Project) supportSubject {
+func requiredSupportSubject(project *workspacemodel.Project) supportSubject {
 	kind, id := SupportSubjectOf(project)
 	return supportSubject{kind: kind, id: id}
 }
@@ -247,7 +248,7 @@ func requiredSupportSubject(project *Project) supportSubject {
 // silently excuse the whole TypeScript framework family.
 var consumableSupportPublishChannels = []string{"npm", "archives"}
 
-func declaresConsumablePublish(project *Project) bool {
+func declaresConsumablePublish(project *workspacemodel.Project) bool {
 	if len(project.Publish) > 0 {
 		return true
 	}
@@ -266,7 +267,7 @@ func declaresConsumablePublish(project *Project) bool {
 	return false
 }
 
-func projectPublishesNPM(project *Project) bool {
+func projectPublishesNPM(project *workspacemodel.Project) bool {
 	if project == nil || project.Config == nil {
 		return false
 	}
@@ -281,8 +282,8 @@ func projectPublishesNPM(project *Project) bool {
 // package, so a classified subject must stay assessable even when its own
 // putnami.json declares no channel — putnami-extension-sdk is `stable` in the
 // catalog and declares none.
-func assessedSupportSubjects(ws *Workspace, classified map[supportSubject]bool) []*Project {
-	assessed := make([]*Project, 0, len(ws.Projects))
+func assessedSupportSubjects(ws *workspacemodel.Workspace, classified map[supportSubject]bool) []*workspacemodel.Project {
+	assessed := make([]*workspacemodel.Project, 0, len(ws.Projects))
 	for _, project := range ws.Projects {
 		if project == nil {
 			continue

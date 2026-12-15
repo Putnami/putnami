@@ -29,6 +29,8 @@ import (
 	"strings"
 	"sync"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/fileindex"
@@ -76,8 +78,8 @@ type kept struct {
 // prepared on its first call when the run has not prepared it, as a workspace
 // probe's provider is, and preparation lands in report, which may be nil. ctx
 // scopes the preparation and every call.
-func New(ctx context.Context, ws *workspace.Workspace, extensions []*extension.ExtensionDescription, report *scheduler.PreparationReport) *Resolver {
-	byName := make(map[string]*extension.ExtensionDescription, len(extensions))
+func New(ctx context.Context, ws *workspacemodel.Workspace, extensions []*extensionmodel.ExtensionDescription, report *scheduler.PreparationReport) *Resolver {
+	byName := make(map[string]*extensionmodel.ExtensionDescription, len(extensions))
 	for _, ext := range extensions {
 		if ext != nil && byName[ext.Name] == nil {
 			byName[ext.Name] = ext
@@ -99,7 +101,7 @@ func New(ctx context.Context, ws *workspace.Workspace, extensions []*extension.E
 
 // newResolver is New with the provider of each extension built by
 // newProvider.
-func newResolver(root string, extensions []*extension.ExtensionDescription, newProvider func(string) provider) *Resolver {
+func newResolver(root string, extensions []*extensionmodel.ExtensionDescription, newProvider func(string) provider) *Resolver {
 	listed := make(map[string][]string, len(extensions))
 	for _, ext := range extensions {
 		if ext == nil {
@@ -128,11 +130,11 @@ func newResolver(root string, extensions []*extension.ExtensionDescription, newP
 // executable it recorded. A preparation that failed fails every later call
 // with its error, so one broken runtime is prepared once per resolver. The
 // calls to one extension run one at a time, so the closure needs no lock.
-func runtimeResolver(ctx context.Context, ws *workspace.Workspace, ext *extension.ExtensionDescription, report *scheduler.PreparationReport) func() (string, error) {
+func runtimeResolver(ctx context.Context, ws *workspacemodel.Workspace, ext *extensionmodel.ExtensionDescription, report *scheduler.PreparationReport) func() (string, error) {
 	var failed error
 	return func() (string, error) {
 		if ext.RuntimeExecutable == "" && failed == nil {
-			failed = scheduler.SynchronizeExtensionRuntimes(ctx, ws, []*extension.ExtensionDescription{ext}, report)
+			failed = scheduler.SynchronizeExtensionRuntimes(ctx, ws, []*extensionmodel.ExtensionDescription{ext}, report)
 		}
 		if failed != nil {
 			return "", failed

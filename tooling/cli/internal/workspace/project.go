@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	wsproto "go.putnami.dev/protocol/workspace"
 )
 
@@ -38,23 +39,23 @@ import (
 // mistake.
 // A directory that is not yet a member becomes one through `projects sync`,
 // which walks the tree with the markers extensions declare.
-func discoverProjects(root string, cfg *wsproto.Config) []*Project {
-	projects := make([]*Project, 0, len(cfg.Includes))
+func discoverProjects(root string, cfg *wsproto.Config) []*workspacemodel.Project {
+	projects := make([]*workspacemodel.Project, 0, len(cfg.Includes))
 	seen := make(map[string]bool) // keyed by relative path to dedup
 
 	// An include can be either an autonomous scope with its own projects, or a
 	// direct project path.
-	for _, path := range ScopePaths(root, cfg) {
+	for _, path := range workspacemodel.ScopePaths(root, cfg) {
 		projects = appendScopeProjects(root, path, seen, projects)
 	}
-	for _, path := range RootProjectPaths(root, cfg) {
+	for _, path := range workspacemodel.RootProjectPaths(root, cfg) {
 		projects = appendDirectProject(root, path, seen, projects)
 	}
 
 	return projects
 }
 
-func appendScopeProjects(root, scopePath string, seen map[string]bool, projects []*Project) []*Project {
+func appendScopeProjects(root, scopePath string, seen map[string]bool, projects []*workspacemodel.Project) []*workspacemodel.Project {
 	scopeDir := filepath.Join(root, filepath.FromSlash(scopePath))
 	sc := wsproto.ReadScopeConfig(scopeDir)
 	scopeIncludes := sc.IncludePaths()
@@ -65,7 +66,7 @@ func appendScopeProjects(root, scopePath string, seen map[string]bool, projects 
 	// The scope's putnami.json doubles as a project config — name, tags,
 	// extensions, options apply to the scope-self project the same way they
 	// would for a leaf.
-	var scopeSelf *Project
+	var scopeSelf *workspacemodel.Project
 	if sc.Activate && !seen[scopePath] && fileExists(scopeDir) {
 		if proj := discoverProject(root, scopePath); proj != nil {
 			proj.ActivatedScope = true
@@ -98,7 +99,7 @@ func appendScopeProjects(root, scopePath string, seen map[string]bool, projects 
 	return projects
 }
 
-func appendDirectProject(root, path string, seen map[string]bool, projects []*Project) []*Project {
+func appendDirectProject(root, path string, seen map[string]bool, projects []*workspacemodel.Project) []*workspacemodel.Project {
 	if path == "" || seen[path] {
 		return projects
 	}
@@ -122,9 +123,9 @@ func appendDirectProject(root, path string, seen map[string]bool, projects []*Pr
 // provider claims keeps exactly what is resolved here, which is why the
 // directory-basename fallback lives in the identity resolution rather than
 // here.
-func discoverProject(workspaceRoot, relPath string) *Project {
+func discoverProject(workspaceRoot, relPath string) *workspacemodel.Project {
 	absPath := filepath.Join(workspaceRoot, relPath)
-	proj := &Project{Path: relPath}
+	proj := &workspacemodel.Project{Path: relPath}
 
 	projConfig, diags := wsproto.LoadProjectConfigWithDiagnostics(absPath)
 	if projConfig != nil {
@@ -135,7 +136,7 @@ func discoverProject(workspaceRoot, relPath string) *Project {
 	proj.ConfigDiagnostics = diags
 
 	if bc, sources := wsproto.LoadScopeChainWithSources(workspaceRoot, absPath); bc != nil {
-		proj.Scope = ScopeContribution{
+		proj.Scope = workspacemodel.ScopeContribution{
 			Name:         bc.ResolveNamePattern(filepath.Base(relPath)),
 			Tags:         bc.Tags,
 			Extensions:   bc.Extensions,
@@ -146,7 +147,7 @@ func discoverProject(workspaceRoot, relPath string) *Project {
 	proj.Line = nearestAncestorLine(workspaceRoot, absPath)
 
 	proj.ID = wsproto.ProjectIDFromPath(proj.Path)
-	resolveProjectIdentity(proj, nil)
+	workspacemodel.ResolveProjectIdentity(proj, nil)
 	return proj
 }
 

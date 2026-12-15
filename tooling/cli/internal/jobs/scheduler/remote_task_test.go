@@ -14,9 +14,10 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	cache "go.putnami.dev/protocol/cache"
 	"go.putnami.dev/tooling/cli/internal/cacheprovider"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/jobs/remotecache"
 	"go.putnami.dev/tooling/cli/internal/store"
@@ -353,9 +354,9 @@ func serveSharedFakeProvider(stdin io.Reader, stdout io.Writer, server *fakeCach
 // and matrixFixture pins that it is identical in every workspace — a key that
 // varied with the checkout path could not address a machine-global store, let
 // alone a shared remote cache.
-func matrixKey(t *testing.T, f *captureFixture, job *ScheduledJob) string {
+func matrixKey(t *testing.T, f *captureFixture, job *jobmodel.ScheduledJob) string {
 	t.Helper()
-	keys, err := cachekey.PrecomputeKeys(f.ws, []*ScheduledJob{job}, nil, nil, f.cache, cachekey.CacheBypass{})
+	keys, err := cachekey.PrecomputeKeys(f.ws, []*jobmodel.ScheduledJob{job}, nil, nil, f.cache, cachekey.CacheBypass{})
 	if err != nil {
 		t.Fatalf("precompute keys: %v", err)
 	}
@@ -376,20 +377,20 @@ const volatileStampPath = "version.json"
 // directory, one workspace file, and one optional output the task legitimately
 // never produces. It covers all three declaration roots, both output kinds, and
 // the explicit-empty state in a single entry.
-func matrixJob() *ScheduledJob {
-	return declaredJob("build~emit", "emit", &extension.TaskDeclaration{
-		Outputs: map[string]extension.DeclaredOutput{
-			"lib":      dirDeclaration(extension.OutputRootCommandOutput, "lib", false),
-			"gen":      dirDeclaration(extension.OutputRootProject, ".gen", false),
-			"lock":     fileDeclaration(extension.OutputRootWorkspace, "bun.lock", false),
-			"coverage": fileDeclaration(extension.OutputRootProject, "coverage.json", true),
+func matrixJob() *jobmodel.ScheduledJob {
+	return declaredJob("build~emit", "emit", &extensionmodel.TaskDeclaration{
+		Outputs: map[string]extensionmodel.DeclaredOutput{
+			"lib":      dirDeclaration(extensionmodel.OutputRootCommandOutput, "lib", false),
+			"gen":      dirDeclaration(extensionmodel.OutputRootProject, ".gen", false),
+			"lock":     fileDeclaration(extensionmodel.OutputRootWorkspace, "bun.lock", false),
+			"coverage": fileDeclaration(extensionmodel.OutputRootProject, "coverage.json", true),
 		},
 	})
 }
 
 // matrixResult is the fixture task's execution result.
-func matrixResult() *JobResult {
-	return &JobResult{Status: "success", Duration: 2 * time.Second}
+func matrixResult() *jobmodel.JobResult {
+	return &jobmodel.JobResult{Status: "success", Duration: 2 * time.Second}
 }
 
 // matrixOutputs are the fixture's declared outputs, resolved to their real
@@ -485,7 +486,7 @@ func matrixFixture(t *testing.T, server *fakeCacheServer) (*captureFixture, *rem
 	job := matrixJob()
 	f := newCaptureFixture(t, job)
 	remote, notice := remotecache.LoadRemoteCache(context.Background(), f.ws.Root,
-		[]*extension.ExtensionDescription{fakeProviderExtension(t, nil)}, nil, store.CacheTrustAny, fakeProviderLaunch)
+		[]*extensionmodel.ExtensionDescription{fakeProviderExtension(t, nil)}, nil, store.CacheTrustAny, fakeProviderLaunch)
 	if remote == nil || !remote.IsProviderBacked() {
 		t.Fatalf("expected a provider-backed remote cache, got %+v (notice %q)", remote, notice)
 	}
@@ -498,7 +499,7 @@ func matrixFixture(t *testing.T, server *fakeCacheServer) (*captureFixture, *rem
 // claim-or-wait — the same entry point executeJob uses. It returns the key the
 // read side derived alongside the result, and never calls t.Fatal, so the
 // coalesced leg can run it on another goroutine.
-func (f *captureFixture) declaredLookup(ctx context.Context, job *ScheduledJob) (string, *JobResult) {
+func (f *captureFixture) declaredLookup(ctx context.Context, job *jobmodel.ScheduledJob) (string, *jobmodel.JobResult) {
 	var mu sync.Mutex
 	hashes := map[string]string{}
 	hash, result, release := f.sched.lookupDeclaredEntry(ctx, job, nil, &mu, hashes, nil, lazyMiss{})
@@ -559,13 +560,13 @@ func (c *waitSignalCoalescer) wait(ctx context.Context, hash string, timeout tim
 	return c.inner.wait(ctx, hash, timeout)
 }
 
-func (c *waitSignalCoalescer) restore(ctx context.Context, hash string) *JobResult {
+func (c *waitSignalCoalescer) restore(ctx context.Context, hash string) *jobmodel.JobResult {
 	return c.inner.restore(ctx, hash)
 }
 
 // runDeclaredLookup is declaredLookup with the key pinned, so no leg can
 // silently address a different entry than the one under test.
-func (f *captureFixture) runDeclaredLookup(t *testing.T, job *ScheduledJob, want string) *JobResult {
+func (f *captureFixture) runDeclaredLookup(t *testing.T, job *jobmodel.ScheduledJob, want string) *jobmodel.JobResult {
 	t.Helper()
 	hash, result := f.declaredLookup(t.Context(), job)
 	if hash != want {
@@ -595,7 +596,7 @@ func TestDeclaredOutputsByteEquivalenceMatrix(t *testing.T) {
 	// --- leg 1: cold. Executes, publishes locally, shares remotely. -------
 	cold, coldRemote := matrixFixture(t, server)
 	coldJob := matrixJob()
-	if !usesDeclaredCapture(coldJob) {
+	if !jobmodel.UsesDeclaredCapture(coldJob) {
 		t.Fatal("the fixture task must take the declared-capture path")
 	}
 	hash := matrixKey(t, cold, coldJob)
@@ -625,7 +626,7 @@ func TestDeclaredOutputsByteEquivalenceMatrix(t *testing.T) {
 	// --- leg 2: local hit. Same workspace, mutated outputs, local entry. ---
 	mutateDeclaredOutputs(t, cold)
 	localResult := cold.runDeclaredLookup(t, coldJob, hash)
-	if localResult == nil || localResult.Reuse != ReuseLocalCache {
+	if localResult == nil || localResult.Reuse != jobmodel.ReuseLocalCache {
 		t.Fatalf("local leg = %+v, want a local-cache hit", localResult)
 	}
 	assertSameTree(t, "local-hit", want, declaredTree(t, cold))
@@ -640,7 +641,7 @@ func TestDeclaredOutputsByteEquivalenceMatrix(t *testing.T) {
 		t.Fatalf("the remote leg must start from an empty store, got %+v (err=%v)", entry, err)
 	}
 	remoteResult := remoteWS.runDeclaredLookup(t, remoteJob, hash)
-	if remoteResult == nil || remoteResult.Reuse != ReuseRemoteCache {
+	if remoteResult == nil || remoteResult.Reuse != jobmodel.ReuseRemoteCache {
 		t.Fatalf("remote leg = %+v, want a remote-cache hit", remoteResult)
 	}
 	assertSameTree(t, "remote-hit", want, declaredTree(t, remoteWS))
@@ -660,7 +661,7 @@ func TestDeclaredOutputsByteEquivalenceMatrix(t *testing.T) {
 	warmCASWith(t, mixedWS, "generated\n")
 	server.drop(shared)
 	mixedResult := mixedWS.runDeclaredLookup(t, mixedJob, hash)
-	if mixedResult == nil || mixedResult.Reuse != ReuseRemoteCache {
+	if mixedResult == nil || mixedResult.Reuse != jobmodel.ReuseRemoteCache {
 		t.Fatalf("mixed leg = %+v, want a remote-cache hit served partly from local CAS", mixedResult)
 	}
 	assertSameTree(t, "mixed", want, declaredTree(t, mixedWS))
@@ -680,7 +681,7 @@ func TestDeclaredOutputsByteEquivalenceMatrix(t *testing.T) {
 	releaseLease := func() { releaseOnce.Do(release) }
 	type lookupOutcome struct {
 		hash   string
-		result *JobResult
+		result *jobmodel.JobResult
 	}
 	waiterDone := make(chan lookupOutcome, 1)
 	waiterGate := newLeaseWaitGate()
@@ -712,7 +713,7 @@ func TestDeclaredOutputsByteEquivalenceMatrix(t *testing.T) {
 		if got.hash != hash {
 			t.Fatalf("the coalesced waiter derived key %q, want %q", got.hash, hash)
 		}
-		if got.result == nil || got.result.Reuse != ReuseCoalesced {
+		if got.result == nil || got.result.Reuse != jobmodel.ReuseCoalesced {
 			t.Fatalf("coalesced leg = %+v, want a coalesced result", got.result)
 		}
 	case <-time.After(30 * time.Second):
@@ -775,7 +776,7 @@ func payloadDigestFor(t *testing.T, server *fakeCacheServer, key, path string) s
 func warmCASWith(t *testing.T, f *captureFixture, content string) {
 	t.Helper()
 	staging := t.TempDir()
-	out := store.DeclaredEntryOutput{ID: "warm", Kind: extension.OutputKindFile, Root: extension.OutputRootProject, Path: "warm.txt"}
+	out := store.DeclaredEntryOutput{ID: "warm", Kind: extensionmodel.OutputKindFile, Root: extensionmodel.OutputRootProject, Path: "warm.txt"}
 	path := store.TaskStagingPath(staging, out)
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		t.Fatal(err)
@@ -866,7 +867,7 @@ func TestRestoreTaskEntry_RejectsALegacyRemotePayload(t *testing.T) {
 	server.mu.Unlock()
 
 	consumer, consumerRemote := matrixFixture(t, server)
-	if got, reuse := consumerRemote.RestoreTaskEntry(t.Context(), hash, matrixJob(), consumer.cache); got != nil || reuse != ReuseNone {
+	if got, reuse := consumerRemote.RestoreTaskEntry(t.Context(), hash, matrixJob(), consumer.cache); got != nil || reuse != jobmodel.ReuseNone {
 		t.Fatalf("a descriptor-less remote payload was accepted: %+v (%s)", got, reuse)
 	}
 	if entry, err := consumer.cache.LookupTaskEntry(hash); err != nil || entry != nil {
@@ -882,7 +883,7 @@ func TestRestoreTaskEntry_RejectsALegacyRemotePayload(t *testing.T) {
 	server.entries[remoteKey] = entry
 	server.mu.Unlock()
 	control, controlRemote := matrixFixture(t, server)
-	if got, reuse := controlRemote.RestoreTaskEntry(t.Context(), hash, matrixJob(), control.cache); got == nil || reuse != ReuseRemoteCache {
+	if got, reuse := controlRemote.RestoreTaskEntry(t.Context(), hash, matrixJob(), control.cache); got == nil || reuse != jobmodel.ReuseRemoteCache {
 		t.Fatalf("the same hit with its descriptor must be accepted, got %+v (%s)", got, reuse)
 	}
 }
@@ -896,7 +897,7 @@ func TestNegotiateAsksForTheTaskOwnedAddress(t *testing.T) {
 	f, remote := matrixFixture(t, server)
 	job := matrixJob()
 
-	keys, err := cachekey.PrecomputeKeys(f.ws, []*ScheduledJob{job}, nil, nil, f.cache, cachekey.CacheBypass{})
+	keys, err := cachekey.PrecomputeKeys(f.ws, []*jobmodel.ScheduledJob{job}, nil, nil, f.cache, cachekey.CacheBypass{})
 	if err != nil {
 		t.Fatalf("precompute keys: %v", err)
 	}
@@ -905,7 +906,7 @@ func TestNegotiateAsksForTheTaskOwnedAddress(t *testing.T) {
 		t.Fatal("no cache key precomputed for the declared job")
 	}
 
-	remote.Negotiate(t.Context(), f.ws, []*ScheduledJob{job}, nil, nil, f.cache, cachekey.CacheBypass{})
+	remote.Negotiate(t.Context(), f.ws, []*jobmodel.ScheduledJob{job}, nil, nil, f.cache, cachekey.CacheBypass{})
 	want := []string{store.RemoteTaskEntryKey(hash)}
 	if got := server.prefetched(); len(got) != 1 || got[0] != want[0] {
 		t.Fatalf("negotiated keys = %v, want %v (the raw key %s must never be asked for)", got, want, hash)
@@ -926,7 +927,7 @@ func TestNegotiateAsksForTheTaskOwnedAddress(t *testing.T) {
 		t.Fatal("warm workspace published no entry")
 	}
 	before := len(server.prefetched())
-	warmRemote.Negotiate(t.Context(), warm.ws, []*ScheduledJob{job}, nil, nil, warm.cache, cachekey.CacheBypass{})
+	warmRemote.Negotiate(t.Context(), warm.ws, []*jobmodel.ScheduledJob{job}, nil, nil, warm.cache, cachekey.CacheBypass{})
 	if got := server.prefetched(); len(got) != before {
 		t.Fatalf("a locally-published entry was negotiated anyway: %v", got)
 	}
@@ -943,32 +944,32 @@ func TestNegotiateAsksForTheTaskOwnedAddress(t *testing.T) {
 // Local hits, remote hits, and coalesced waiters all converge on
 // restoreDeclaredCacheHit, so pinning rejection here covers all three legs.
 func TestDeclaredSourceRewriterRejectsMutatingStatusEntry(t *testing.T) {
-	sources := extension.ResourceRef{ID: sourcesResourceID, Scope: extension.ResourceScopeProject}
+	sources := extensionmodel.ResourceRef{ID: sourcesResourceID, Scope: extensionmodel.ResourceScopeProject}
 	cases := []struct {
 		name        string
-		declaration *extension.TaskDeclaration
-		writes      []extension.ResourceRef
+		declaration *extensionmodel.TaskDeclaration
+		writes      []extensionmodel.ResourceRef
 	}{
 		{
 			name:        "sources write resource without mutatesSources",
-			declaration: &extension.TaskDeclaration{},
-			writes:      []extension.ResourceRef{sources},
+			declaration: &extensionmodel.TaskDeclaration{},
+			writes:      []extensionmodel.ResourceRef{sources},
 		},
 		{
 			name:        "mutatesSources with the sources write resource",
-			declaration: &extension.TaskDeclaration{MutatesSources: true},
-			writes:      []extension.ResourceRef{sources},
+			declaration: &extensionmodel.TaskDeclaration{MutatesSources: true},
+			writes:      []extensionmodel.ResourceRef{sources},
 		},
 		{
 			name:        "mutatesSources without the sources write resource",
-			declaration: &extension.TaskDeclaration{MutatesSources: true},
+			declaration: &extensionmodel.TaskDeclaration{MutatesSources: true},
 		},
 	}
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			job := declaredJob("lint~fix", "fix", tc.declaration, tc.writes...)
-			job.JobDef.TaskCachePolicy = &extension.TaskCachePolicy{NoOutput: true}
+			job.JobDef.TaskCachePolicy = &extensionmodel.TaskCachePolicy{NoOutput: true}
 
 			if !cachekey.IsCacheEnabled(job, cachekey.CacheBypass{}) {
 				t.Fatal("a declared source rewriter did not reach clean-only caching")
@@ -1001,7 +1002,7 @@ func TestDeclaredSourceRewriterRejectsMutatingStatusEntry(t *testing.T) {
 	// A v2 sibling also stays outside the cache boundary: it can run, but it
 	// cannot reach a raw restore or publish path without an output contract.
 	v2 := declaredJob("lint~fix", "fix", nil, sources)
-	v2.JobDef.TaskCachePolicy = &extension.TaskCachePolicy{NoOutput: true}
+	v2.JobDef.TaskCachePolicy = &extensionmodel.TaskCachePolicy{NoOutput: true}
 	if cachekey.IsCacheEnabled(v2, cachekey.CacheBypass{}) {
 		t.Fatal("the v2 sibling reached a cache path without a declaration")
 	}
@@ -1015,9 +1016,9 @@ func TestDeclaredSourceRewriterRejectsMutatingStatusEntry(t *testing.T) {
 // shared, a status-only entry is always shared, and the wire manifest always
 // carries the descriptor.
 func TestPrepareTaskUpload_AppliesTheSameGatesAsTheLegacyPath(t *testing.T) {
-	job := declaredJob("build~emit", "emit", &extension.TaskDeclaration{
-		Outputs: map[string]extension.DeclaredOutput{
-			"coverage": fileDeclaration(extension.OutputRootProject, "coverage.json", true),
+	job := declaredJob("build~emit", "emit", &extensionmodel.TaskDeclaration{
+		Outputs: map[string]extensionmodel.DeclaredOutput{
+			"coverage": fileDeclaration(extensionmodel.OutputRootProject, "coverage.json", true),
 		},
 	})
 	f := newCaptureFixture(t, job)
@@ -1037,12 +1038,12 @@ func TestPrepareTaskUpload_AppliesTheSameGatesAsTheLegacyPath(t *testing.T) {
 		t.Fatalf("wire manifest = %+v, want exactly the descriptor", in.Manifest)
 	}
 
-	publish := declaredJob("publish", "publish", &extension.TaskDeclaration{
-		Outputs: map[string]extension.DeclaredOutput{
-			"coverage": fileDeclaration(extension.OutputRootProject, "coverage.json", true),
+	publish := declaredJob("publish", "publish", &extensionmodel.TaskDeclaration{
+		Outputs: map[string]extensionmodel.DeclaredOutput{
+			"coverage": fileDeclaration(extensionmodel.OutputRootProject, "coverage.json", true),
 		},
 	})
-	publish.JobDef.Traits.SideEffects = extension.SideEffectsRegistry
+	publish.JobDef.Traits.SideEffects = extensionmodel.SideEffectsRegistry
 	if _, ok := r.PrepareTaskUpload(captureHashA, publish, f.cache); ok {
 		t.Fatal("a side-effecting task must never be shared with the provider")
 	}
@@ -1057,7 +1058,7 @@ func TestPrepareTaskUpload_SharesACheapEntryWithItsBytes(t *testing.T) {
 	job := matrixJob()
 	f := newCaptureFixture(t, job)
 	executeMatrixTask(t, f, "stamp\n")
-	if !f.sched.storeDeclaredCapture(job, &JobResult{Status: "success", Duration: 5 * time.Millisecond}, captureHashA) {
+	if !f.sched.storeDeclaredCapture(job, &jobmodel.JobResult{Status: "success", Duration: 5 * time.Millisecond}, captureHashA) {
 		t.Fatal("declared capture published no entry")
 	}
 
@@ -1082,7 +1083,7 @@ func TestPrepareTaskUpload_SharesACheapEntryWithItsBytes(t *testing.T) {
 
 	publish := matrixJob()
 	publish.JobDef.Name = "publish~emit"
-	publish.JobDef.Traits.SideEffects = extension.SideEffectsRegistry
+	publish.JobDef.Traits.SideEffects = extensionmodel.SideEffectsRegistry
 	if _, ok := r.PrepareTaskUpload(captureHashA, publish, f.cache); ok {
 		t.Fatal("a side-effecting task must never be shared with the provider")
 	}
@@ -1113,7 +1114,7 @@ func TestDeclaredCoalescerServesTheWinnersEntry(t *testing.T) {
 	var releaseOnce sync.Once
 	releaseLease := func() { releaseOnce.Do(release) }
 	type outcome struct {
-		result *JobResult
+		result *jobmodel.JobResult
 	}
 	done := make(chan outcome, 1)
 	waiterGate := newLeaseWaitGate()
@@ -1153,7 +1154,7 @@ func TestDeclaredCoalescerServesTheWinnersEntry(t *testing.T) {
 
 	select {
 	case got := <-done:
-		if got.result == nil || got.result.Reuse != ReuseCoalesced {
+		if got.result == nil || got.result.Reuse != jobmodel.ReuseCoalesced {
 			t.Fatalf("local coalesced leg = %+v, want a coalesced result", got.result)
 		}
 	case <-time.After(30 * time.Second):

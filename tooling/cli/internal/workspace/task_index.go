@@ -7,8 +7,8 @@ import (
 	"strings"
 	"sync"
 
-	"go.putnami.dev/tooling/cli/internal/extension"
-
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extproto "go.putnami.dev/protocol/extension"
 	wsproto "go.putnami.dev/protocol/workspace"
 )
@@ -78,7 +78,7 @@ type InputSelectorMatcher interface {
 
 // taskIndex answers the task-level impact questions for one loaded workspace.
 type taskIndex struct {
-	ws *Workspace
+	ws *workspacemodel.Workspace
 	// inputs expands the input selectors tasks name; nil selects every path
 	// but a file wsproto.IsNamedOnlyInput reports for each of them.
 	inputs InputSelectorMatcher
@@ -100,7 +100,7 @@ type taskIndex struct {
 	// reachedVia maps a task scope to the dependent task scopes that name it
 	// through a `^` step reference or a `^command` dependency, each with the
 	// commands that declare the reference (TasksReachedIn).
-	reachedVia map[string]map[string][]*extension.JobDefinition
+	reachedVia map[string]map[string][]*extensionmodel.JobDefinition
 	// travelsOn holds the task scopes of a command another names through a
 	// `^command` dependency. Such a prerequisite runs across the whole
 	// dependency closure of the project that plans the dependent command, so
@@ -123,11 +123,11 @@ type taskIndex struct {
 	extensionProjects map[string][]string
 	// declaring maps an extension's name and its workspace-relative path to
 	// the commands that declare each of its task scopes.
-	declaring map[string]map[string][]*extension.JobDefinition
+	declaring map[string]map[string][]*extensionmodel.JobDefinition
 	// extensionCommands maps a task scope qualified by an in-workspace
 	// extension project's ID, as extensionProjects spells it, to the commands
 	// of that extension that declare it (TasksPlannedIn).
-	extensionCommands map[string][]*extension.JobDefinition
+	extensionCommands map[string][]*extensionmodel.JobDefinition
 	// assets maps a project ID to its cross-project generate asset sources,
 	// workspace-relative and slash-separated.
 	assets map[string][]string
@@ -167,7 +167,7 @@ type plannedMemo struct {
 
 // plannedKey is one command of one extension in one project.
 type plannedKey struct {
-	job     *extension.JobDefinition
+	job     *extensionmodel.JobDefinition
 	project string
 }
 
@@ -178,7 +178,7 @@ type indexedTask struct {
 	command string
 	// jobs are the commands that declare the task, each once
 	// (TasksBuildingRuntime).
-	jobs []*extension.JobDefinition
+	jobs []*extensionmodel.JobDefinition
 	// files are the project-relative patterns the task's inputs select, in the
 	// exact flattened, sorted form DeriveTaskCacheKey hands the cache hasher.
 	// A `closure` port's patterns are here too, for the reason
@@ -211,7 +211,7 @@ type indexedTask struct {
 // indexedPatterns is the file patterns one command's step declares for a task
 // scope, with that command.
 type indexedPatterns struct {
-	job            *extension.JobDefinition
+	job            *extensionmodel.JobDefinition
 	files          []string
 	closureFiles   []string
 	workspaceFiles []string
@@ -228,7 +228,7 @@ const workspaceOnceActivation = "workspace-once"
 // the command whose step runs the task.
 type indexedSelector struct {
 	extension string
-	job       *extension.JobDefinition
+	job       *extensionmodel.JobDefinition
 	input     extproto.SelectorInput
 	// nested says the task reads below the roots of the projects nested in
 	// its project; otherwise its query stops there (StopAtNestedRoots).
@@ -243,7 +243,7 @@ type indexedSelector struct {
 // pointer inside one: a caller that could not load the extensions must keep the
 // project-level behavior, and an index that answers "no task reads this" for
 // every path would select nothing at all.
-func NewTaskIndex(ws *Workspace, extensions []*extension.ExtensionDescription, inputs InputSelectorMatcher) TaskImpactIndex {
+func NewTaskIndex(ws *workspacemodel.Workspace, extensions []*extensionmodel.ExtensionDescription, inputs InputSelectorMatcher) workspacemodel.TaskImpactIndex {
 	if ws == nil || len(extensions) == 0 {
 		return nil
 	}
@@ -253,14 +253,14 @@ func NewTaskIndex(ws *Workspace, extensions []*extension.ExtensionDescription, i
 		tasks:             make(map[string]*indexedTask),
 		closure:           make(map[string][]string),
 		reachedBy:         make(map[string][]string),
-		reachedVia:        make(map[string]map[string][]*extension.JobDefinition),
+		reachedVia:        make(map[string]map[string][]*extensionmodel.JobDefinition),
 		travelsOn:         make(map[string]bool),
 		projectReachedVia: make(map[string]map[string]map[string]bool),
 		byCommand:         make(map[string][]string),
 		byExtension:       make(map[string][]string),
 		extensionProjects: make(map[string][]string),
-		declaring:         make(map[string]map[string][]*extension.JobDefinition),
-		extensionCommands: make(map[string][]*extension.JobDefinition),
+		declaring:         make(map[string]map[string][]*extensionmodel.JobDefinition),
+		extensionCommands: make(map[string][]*extensionmodel.JobDefinition),
 		runtimeInputs:     make(map[string][]string),
 		ownManifests:      make(map[string]bool),
 		runtimeEntries:    make(map[string]map[string]string),
@@ -273,7 +273,7 @@ func NewTaskIndex(ws *Workspace, extensions []*extension.ExtensionDescription, i
 	// commandDeps collects command-level prerequisites, resolved once every
 	// manifest is folded in: a command another extension contributes steps to
 	// must be complete before its steps can be linked.
-	commandDeps := make(map[string]map[string][]*extension.JobDefinition)
+	commandDeps := make(map[string]map[string][]*extensionmodel.JobDefinition)
 	for _, ext := range extensions {
 		idx.addExtension(ext, successors, commandDeps)
 	}
@@ -286,7 +286,7 @@ func NewTaskIndex(ws *Workspace, extensions []*extension.ExtensionDescription, i
 	idx.linkProjectCommandDeps(projectLinks)
 	idx.buildClosure(successors)
 	idx.bindExtensionProjects(extensions)
-	idx.assets = CollectProjectAssetPaths(ws)
+	idx.assets = workspacemodel.CollectProjectAssetPaths(ws)
 	return idx
 }
 
@@ -317,9 +317,9 @@ func (idx *taskIndex) attributes() bool {
 
 // addExtension folds one manifest's commands into the index.
 func (idx *taskIndex) addExtension(
-	ext *extension.ExtensionDescription,
+	ext *extensionmodel.ExtensionDescription,
 	successors map[string]map[string]bool,
-	commandDeps map[string]map[string][]*extension.JobDefinition,
+	commandDeps map[string]map[string][]*extensionmodel.JobDefinition,
 ) {
 	if ext == nil {
 		return
@@ -347,7 +347,7 @@ func (idx *taskIndex) addExtension(
 		// closure ("^cmd") reads the command in other projects, so it is
 		// linked across projects (linkCommandDeps).
 		for _, rawPrerequisite := range job.CommandDependsOn {
-			prerequisite := extension.ParseCommandDependency(rawPrerequisite)
+			prerequisite := extensionmodel.ParseCommandDependency(rawPrerequisite)
 			if prerequisite.Session || prerequisite.Command == "" {
 				continue
 			}
@@ -356,7 +356,7 @@ func (idx *taskIndex) addExtension(
 				key = dependencyClosureKey + command
 			}
 			if commandDeps[key] == nil {
-				commandDeps[key] = make(map[string][]*extension.JobDefinition)
+				commandDeps[key] = make(map[string][]*extensionmodel.JobDefinition)
 			}
 			if !slices.Contains(commandDeps[key][prerequisite.Command], job) {
 				commandDeps[key][prerequisite.Command] = append(commandDeps[key][prerequisite.Command], job)
@@ -375,7 +375,7 @@ type projectCommandLink struct {
 // projects name under commands.<command>.dependsOn of their putnami.json, which link a command's tasks after the prerequisite's in every
 // project, as an intra-project link does, and returns the `^command` ones,
 // which linkProjectCommandDeps links for the projects that name them alone.
-func addProjectCommandDeps(ws *Workspace, commandDeps map[string]map[string][]*extension.JobDefinition) []projectCommandLink {
+func addProjectCommandDeps(ws *workspacemodel.Workspace, commandDeps map[string]map[string][]*extensionmodel.JobDefinition) []projectCommandLink {
 	if ws == nil {
 		return nil
 	}
@@ -386,7 +386,7 @@ func addProjectCommandDeps(ws *Workspace, commandDeps map[string]map[string][]*e
 		}
 		for command, declared := range project.Config.Commands {
 			for _, rawPrerequisite := range declared.DependsOn {
-				prerequisite := extension.ParseCommandDependency(rawPrerequisite)
+				prerequisite := extensionmodel.ParseCommandDependency(rawPrerequisite)
 				if prerequisite.Session || prerequisite.Command == "" {
 					continue
 				}
@@ -395,7 +395,7 @@ func addProjectCommandDeps(ws *Workspace, commandDeps map[string]map[string][]*e
 					continue
 				}
 				if commandDeps[command] == nil {
-					commandDeps[command] = make(map[string][]*extension.JobDefinition)
+					commandDeps[command] = make(map[string][]*extensionmodel.JobDefinition)
 				}
 				if _, ok := commandDeps[command][prerequisite.Command]; !ok {
 					commandDeps[command][prerequisite.Command] = nil
@@ -437,7 +437,7 @@ func (idx *taskIndex) linkProjectCommandDeps(links []projectCommandLink) {
 // workspace-relative path where the job leaves it empty, and job itself when
 // it names both or the manifest has neither. The planner's job is left as it
 // is.
-func withDeclaringExtension(job *extension.JobDefinition, ext *extension.ExtensionDescription) *extension.JobDefinition {
+func withDeclaringExtension(job *extensionmodel.JobDefinition, ext *extensionmodel.ExtensionDescription) *extensionmodel.JobDefinition {
 	fillName := job.ExtensionName == "" && ext.Name != ""
 	fillPath := job.ExtensionPath == "" && ext.RelPath != ""
 	if !fillName && !fillPath {
@@ -471,7 +471,7 @@ const dependencyClosureKey = "^"
 // in a dependent project only where a command that declares the dependency
 // may be planned (reachedVia); the prerequisite's own scopes travel on
 // whatever the dependent plans (travelsOn).
-func (idx *taskIndex) linkCommandDeps(successors map[string]map[string]bool, commandDeps map[string]map[string][]*extension.JobDefinition) {
+func (idx *taskIndex) linkCommandDeps(successors map[string]map[string]bool, commandDeps map[string]map[string][]*extensionmodel.JobDefinition) {
 	for command, prerequisites := range commandDeps {
 		if dependent, closure := strings.CutPrefix(command, dependencyClosureKey); closure {
 			for prerequisite, declaring := range prerequisites {
@@ -501,9 +501,9 @@ func (idx *taskIndex) linkCommandDeps(successors map[string]map[string]bool, com
 // addCommand folds one command's steps in and returns the task scopes it
 // declares.
 func (idx *taskIndex) addCommand(
-	ext *extension.ExtensionDescription,
+	ext *extensionmodel.ExtensionDescription,
 	command string,
-	job *extension.JobDefinition,
+	job *extensionmodel.JobDefinition,
 	successors map[string]map[string]bool,
 ) []string {
 	if len(job.PipelineSteps) == 0 {
@@ -556,13 +556,13 @@ func (idx *taskIndex) addCommand(
 // selects is also read by every dependent that runs the task. nested reports
 // whether those patterns read below the roots of the projects nested in the
 // project they read (TaskInputPort.NestedProjects).
-func stepKeyPatterns(ext *extension.ExtensionDescription, taskName string) (files, closureFiles, workspaceFiles []string, nested bool) {
+func stepKeyPatterns(ext *extensionmodel.ExtensionDescription, taskName string) (files, closureFiles, workspaceFiles []string, nested bool) {
 	task, ok := ext.Tasks[taskName]
 	if !ok {
 		return nil, nil, nil, false
 	}
 	if len(task.Inputs) > 0 {
-		key := extension.DeriveTaskCacheKey(task.Inputs)
+		key := extensionmodel.DeriveTaskCacheKey(task.Inputs)
 		return append(append([]string(nil), key.Files...), key.ClosureFiles...),
 			append([]string(nil), key.ClosureFiles...), key.WorkspaceFiles, key.NestedProjects
 	}
@@ -576,13 +576,13 @@ func stepKeyPatterns(ext *extension.ExtensionDescription, taskName string) (file
 // stepSelectors lists the input selectors a step's task names in its project
 // inputs, each with the extension that declares the task and the command job
 // whose step runs it.
-func stepSelectors(ext *extension.ExtensionDescription, job *extension.JobDefinition, taskName string) []indexedSelector {
+func stepSelectors(ext *extensionmodel.ExtensionDescription, job *extensionmodel.JobDefinition, taskName string) []indexedSelector {
 	task, ok := ext.Tasks[taskName]
 	if !ok {
 		return nil
 	}
 	var selectors []indexedSelector
-	nested := len(task.Inputs) > 0 && extension.DeriveTaskCacheKey(task.Inputs).NestedProjects ||
+	nested := len(task.Inputs) > 0 && extensionmodel.DeriveTaskCacheKey(task.Inputs).NestedProjects ||
 		len(task.Inputs) == 0 && task.Cache != nil && task.Cache.Key != nil && task.Cache.Key.NestedProjects
 	for _, input := range extproto.TaskSelectorInputs(task) {
 		selectors = append(selectors, indexedSelector{extension: ext.Name, job: job, input: input, nested: nested})
@@ -594,7 +594,7 @@ func stepSelectors(ext *extension.ExtensionDescription, job *extension.JobDefini
 // join the scope's union and are kept with the command that declares them.
 func (idx *taskIndex) mergeTask(
 	scope, command string,
-	job *extension.JobDefinition,
+	job *extensionmodel.JobDefinition,
 	files, closureFiles, workspaceFiles []string,
 	selectors []indexedSelector,
 	nested bool,
@@ -679,7 +679,7 @@ func (idx *taskIndex) buildClosure(successors map[string]map[string]bool) {
 // project to the tasks the pinned build declares, and the project then has no
 // own manifest: the file in its directory is not what its consumers run
 // (TasksOfManifestChange).
-func (idx *taskIndex) bindExtensionProjects(extensions []*extension.ExtensionDescription) {
+func (idx *taskIndex) bindExtensionProjects(extensions []*extensionmodel.ExtensionDescription) {
 	byPath := make(map[string]string, len(idx.ws.Projects))
 	for _, p := range idx.ws.Projects {
 		byPath[wsproto.CleanWorkspacePath(p.Path)] = p.ID
@@ -807,7 +807,7 @@ func (idx *taskIndex) TasksReadingPath(projectID, path string) []string {
 	// every task, the wider answer.
 	nestedRoot, belowNested := "", false
 	if inProject {
-		nestedRoot, belowNested = UnderNestedRoot(NestedProjectRoots(idx.ws, project), rel)
+		nestedRoot, belowNested = workspacemodel.UnderNestedRoot(workspacemodel.NestedProjectRoots(idx.ws, project), rel)
 	}
 	var layerPatterns []string
 	for _, patterns := range layers {
@@ -817,7 +817,7 @@ func (idx *taskIndex) TasksReadingPath(projectID, path string) []string {
 		if !belowNested || nested {
 			return false
 		}
-		return len(NestedProjectStops([]string{nestedRoot}, append(slices.Clip(patterns), layerPatterns...))) > 0
+		return len(workspacemodel.NestedProjectStops([]string{nestedRoot}, append(slices.Clip(patterns), layerPatterns...))) > 0
 	}
 	for _, scope := range idx.every {
 		task := idx.tasks[scope]
@@ -869,7 +869,7 @@ func (idx *taskIndex) TasksReadingPath(projectID, path string) []string {
 // project runs none of its own steps after a step it does not run, so a
 // carried task claims itself alone, and a dependent takes it through
 // TasksReachedIn.
-func (idx *taskIndex) credit(scope string, job *extension.JobDefinition, project *Project, reading, carried map[string]bool) {
+func (idx *taskIndex) credit(scope string, job *extensionmodel.JobDefinition, project *workspacemodel.Project, reading, carried map[string]bool) {
 	switch {
 	case idx.mayPlan(job, project):
 		reading[scope] = true
@@ -884,7 +884,7 @@ func (idx *taskIndex) credit(scope string, job *extension.JobDefinition, project
 // Without a matcher each other selector reads every path but a file
 // wsproto.IsNamedOnlyInput reports, which a selector reads only when its
 // extension lists the file: a task wrongly left out is a gate that never ran.
-func (idx *taskIndex) selectorsRead(task *indexedTask, project *Project, dir, rel string) bool {
+func (idx *taskIndex) selectorsRead(task *indexedTask, project *workspacemodel.Project, dir, rel string) bool {
 	for _, selector := range task.selectors {
 		if !answersForProjects(selector.job) || !idx.mayPlan(selector.job, project) {
 			continue
@@ -906,14 +906,14 @@ func (idx *taskIndex) selectorsRead(task *indexedTask, project *Project, dir, re
 // changed path to a project: every command but one the workspace-once
 // activation plans, which the engine plans on every impacted run whatever the
 // selection. A declaration with no command answers.
-func answersForProjects(job *extension.JobDefinition) bool {
+func answersForProjects(job *extensionmodel.JobDefinition) bool {
 	return job == nil || job.Activation != workspaceOnceActivation
 }
 
 // mayPlan reports mayPlanJob for job in project, once per pair. A declaration
 // with no command job, or whose command names no extension, takes part in
 // every project: the index cannot tell where it runs, and errs wide.
-func (idx *taskIndex) mayPlan(job *extension.JobDefinition, project *Project) bool {
+func (idx *taskIndex) mayPlan(job *extensionmodel.JobDefinition, project *workspacemodel.Project) bool {
 	if job == nil || (job.ExtensionName == "" && job.ExtensionPath == "") {
 		return true
 	}
@@ -947,7 +947,7 @@ func (idx *taskIndex) mayPlan(job *extension.JobDefinition, project *Project) bo
 // readsWhere reports whether a port of scope, which job declares, is read in
 // project: where the planner may run job there, or, for a step a dependent's
 // step names through `^`, where it may run in a project that depends on it.
-func (idx *taskIndex) readsWhere(scope string, job *extension.JobDefinition, project *Project) bool {
+func (idx *taskIndex) readsWhere(scope string, job *extensionmodel.JobDefinition, project *workspacemodel.Project) bool {
 	if idx.mayPlan(job, project) {
 		return true
 	}
@@ -957,7 +957,7 @@ func (idx *taskIndex) readsWhere(scope string, job *extension.JobDefinition, pro
 // mayPlanInClosureOf reports whether job may be planned in project or in a
 // project that depends on it, transitively: the projects whose `closure` ports
 // and `^` steps read project's files. Without a graph it answers true.
-func (idx *taskIndex) mayPlanInClosureOf(job *extension.JobDefinition, project *Project) bool {
+func (idx *taskIndex) mayPlanInClosureOf(job *extensionmodel.JobDefinition, project *workspacemodel.Project) bool {
 	if idx.mayPlan(job, project) {
 		return true
 	}
@@ -980,13 +980,13 @@ func (idx *taskIndex) PrimeChangedPaths(paths []string) {
 	if idx.inputs == nil {
 		return
 	}
-	projects := make(map[string]*Project)
+	projects := make(map[string]*workspacemodel.Project)
 	for _, path := range paths {
 		lookup := filepath.ToSlash(filepath.Clean(path))
-		for _, project := range ProjectOwnersForPath(idx.ws, lookup) {
+		for _, project := range workspacemodel.ProjectOwnersForPath(idx.ws, lookup) {
 			projects[project.ID] = project
 		}
-		for _, project := range EnclosingProjectsOfPath(idx.ws, lookup) {
+		for _, project := range workspacemodel.EnclosingProjectsOfPath(idx.ws, lookup) {
 			projects[project.ID] = project
 		}
 	}
@@ -1009,16 +1009,16 @@ func (idx *taskIndex) PrimeChangedPaths(paths []string) {
 // selectorQuery is the query the key sends for selector in project, whose
 // directory is dir: its patterns stop at the project's nested roots as
 // cachekey.JobInputQueries stops them (StopAtNestedRoots).
-func (idx *taskIndex) selectorQuery(selector indexedSelector, project *Project, dir string) InputSelectorQuery {
+func (idx *taskIndex) selectorQuery(selector indexedSelector, project *workspacemodel.Project, dir string) InputSelectorQuery {
 	return InputSelectorQuery{
 		Extension: selector.extension,
 		Dir:       dir,
 		Selector:  selector.input.Selector,
-		Patterns:  StopAtNestedRoots(idx.ws, project, selector.input.Patterns, selector.nested),
+		Patterns:  workspacemodel.StopAtNestedRoots(idx.ws, project, selector.input.Patterns, selector.nested),
 	}
 }
 
-func sortedProjectIDs(projects map[string]*Project) []string {
+func sortedProjectIDs(projects map[string]*workspacemodel.Project) []string {
 	ids := make([]string, 0, len(projects))
 	for id := range projects {
 		ids = append(ids, id)
@@ -1127,7 +1127,7 @@ func (idx *taskIndex) TasksReachedIn(projectID string, tasks []string) []string 
 
 // closurePlannedIn reports whether a command that declares a closure port of
 // scope answers for projects and may be planned in project.
-func (idx *taskIndex) closurePlannedIn(scope string, project *Project) bool {
+func (idx *taskIndex) closurePlannedIn(scope string, project *workspacemodel.Project) bool {
 	task := idx.tasks[scope]
 	if task == nil {
 		return false
@@ -1142,10 +1142,10 @@ func (idx *taskIndex) closurePlannedIn(scope string, project *Project) bool {
 
 // registerReachedVia records that job's step of scope names upstream through
 // a `^` reference.
-func (idx *taskIndex) registerReachedVia(upstream, scope string, job *extension.JobDefinition) {
+func (idx *taskIndex) registerReachedVia(upstream, scope string, job *extensionmodel.JobDefinition) {
 	via := idx.reachedVia[upstream]
 	if via == nil {
-		via = make(map[string][]*extension.JobDefinition)
+		via = make(map[string][]*extensionmodel.JobDefinition)
 		idx.reachedVia[upstream] = via
 	}
 	if !slices.Contains(via[scope], job) {
@@ -1155,7 +1155,7 @@ func (idx *taskIndex) registerReachedVia(upstream, scope string, job *extension.
 
 // anyPlanned reports whether one of jobs answers for projects and may be
 // planned in project.
-func (idx *taskIndex) anyPlanned(jobs []*extension.JobDefinition, project *Project) bool {
+func (idx *taskIndex) anyPlanned(jobs []*extensionmodel.JobDefinition, project *workspacemodel.Project) bool {
 	for _, job := range jobs {
 		if answersForProjects(job) && idx.mayPlan(job, project) {
 			return true
@@ -1224,9 +1224,9 @@ func (idx *taskIndex) TasksOfExtension(extensionProjectID string) []string {
 
 // registerDeclaring records that job, a command of the extension key names,
 // declares scope.
-func (idx *taskIndex) registerDeclaring(key, scope string, job *extension.JobDefinition) {
+func (idx *taskIndex) registerDeclaring(key, scope string, job *extensionmodel.JobDefinition) {
 	if idx.declaring[key] == nil {
-		idx.declaring[key] = make(map[string][]*extension.JobDefinition)
+		idx.declaring[key] = make(map[string][]*extensionmodel.JobDefinition)
 	}
 	if !slices.Contains(idx.declaring[key][scope], job) {
 		idx.declaring[key][scope] = append(idx.declaring[key][scope], job)
@@ -1294,7 +1294,7 @@ func (idx *taskIndex) layerTasks(layer string) []string {
 // plannedFor reports whether a command that declares the task scope may be
 // planned in project: an option layer is read only by a task the project runs,
 // as a task's own ports are (readsWhere).
-func (idx *taskIndex) plannedFor(scope string, project *Project) bool {
+func (idx *taskIndex) plannedFor(scope string, project *workspacemodel.Project) bool {
 	task := idx.tasks[scope]
 	return task == nil || idx.anyPlanned(task.jobs, project)
 }
@@ -1332,7 +1332,7 @@ func (idx *taskIndex) extensionRefTasks(ref string) []string {
 // A file wsproto.IsNamedOnlyInput reports under an asset directory is not
 // folded in (store.ExtraKeyFiles): only an asset that names the file itself
 // reads it.
-func (idx *taskIndex) readsAsGenerateAsset(project *Project, path string) bool {
+func (idx *taskIndex) readsAsGenerateAsset(project *workspacemodel.Project, path string) bool {
 	for _, source := range idx.assets[project.ID] {
 		source = filepath.ToSlash(filepath.Clean(source))
 		if path == source || (strings.HasPrefix(path, source+"/") && !wsproto.IsNamedOnlyInput(path)) {
@@ -1368,7 +1368,7 @@ func register(into map[string][]string, key, scope string) {
 // pattern set, the way the model's declared-input index does: a real key groups
 // the layers that apply to one job, so evaluating each alone applies strictly
 // weaker exclusions and can never select less than the key reads.
-func declaredLayerPatterns(p *Project) map[string][]string {
+func declaredLayerPatterns(p *workspacemodel.Project) map[string][]string {
 	if p == nil || p.Config == nil || len(p.Config.Options) == 0 {
 		return nil
 	}
@@ -1418,7 +1418,7 @@ func taskScope(command, step string) string {
 	if step == "" {
 		return command
 	}
-	return command + extension.StepSeparator + step
+	return command + extensionmodel.StepSeparator + step
 }
 
 // projectRelative makes a workspace-relative path relative to a project, in the
@@ -1426,7 +1426,7 @@ func taskScope(command, step string) string {
 // "../" prefix, which is the form a declared pattern such as
 // "../../**/putnami.json" is written against. It reports false only when no
 // relative form exists.
-func projectRelative(p *Project, path string) (string, bool) {
+func projectRelative(p *workspacemodel.Project, path string) (string, bool) {
 	base := wsproto.CleanWorkspacePath(p.Path)
 	if base == "" || base == "." {
 		return path, true

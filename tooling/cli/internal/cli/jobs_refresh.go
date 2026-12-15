@@ -7,13 +7,14 @@ import (
 	"sort"
 	"strings"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/tooling/cli/internal/engine"
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
-	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
 	"go.putnami.dev/tooling/cli/internal/runcredential"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // A run that stops only on generated-output drift runs again outside CI.
@@ -53,9 +54,9 @@ func refreshesOnDrift(global *GlobalFlags, ci bool) bool {
 // none streams a workload (serve, a once workload), whose run is the
 // workload's, and none has side effects outside the workspace (publish,
 // deploy), which a second run would repeat on a contract no commit holds.
-func runsAgainCommands(extensions []*extension.ExtensionDescription, commands []string) bool {
+func runsAgainCommands(extensions []*extensionmodel.ExtensionDescription, commands []string) bool {
 	for _, command := range commands {
-		if scheduler.CommandWorkload(extensions, command) != "" || len(extension.CommandSideEffects(extensions, command)) > 0 {
+		if jobmodel.CommandWorkload(extensions, command) != "" || len(extension.CommandSideEffects(extensions, command)) > 0 {
 			return false
 		}
 	}
@@ -77,25 +78,25 @@ func driftOnlyFailure(result engine.SessionResult) *driftRefresh {
 		if job == nil || job.JobDef == nil {
 			continue
 		}
-		if job.JobDef.Traits.SideEffects != extensionproto.SideEffectsNone || scheduler.HasExternalEffects(job) {
+		if job.JobDef.Traits.SideEffects != extensionproto.SideEffectsNone || jobmodel.HasExternalEffects(job) {
 			return nil
 		}
 	}
 	refresh := &driftRefresh{}
 	failed := 0
 	for _, job := range result.Results {
-		if job == nil || job.Status != string(scheduler.TaskStatusFailed) {
+		if job == nil || job.Status != string(jobmodel.TaskStatusFailed) {
 			continue
 		}
 		failed++
-		if job.Error == nil || job.Error.Code != extension.OutputDriftDiagnosticCode {
+		if job.Error == nil || job.Error.Code != extensionmodel.OutputDriftDiagnosticCode {
 			return nil
 		}
 		for _, event := range job.Events {
-			if event.Type != scheduler.EventTypeDiagnostic || event.Data == nil {
+			if event.Type != jobmodel.EventTypeDiagnostic || event.Data == nil {
 				continue
 			}
-			if code, _ := event.Data["code"].(string); code != extension.OutputDriftDiagnosticCode {
+			if code, _ := event.Data["code"].(string); code != extensionmodel.OutputDriftDiagnosticCode {
 				continue
 			}
 			if file, _ := event.Data["file"].(string); file != "" && !slices.Contains(refresh.outputs, file) {
@@ -114,7 +115,7 @@ func driftOnlyFailure(result engine.SessionResult) *driftRefresh {
 // them to a provider whose committed contract is one of outputs, among the
 // projects the run planned: the second run plans the same selection, so a
 // client outside it is not regenerated and is not named.
-func boundClients(ws *workspace.Workspace, outputs []string, planned []*scheduler.ScheduledJob) []string {
+func boundClients(ws *workspacemodel.Workspace, outputs []string, planned []*jobmodel.ScheduledJob) []string {
 	if ws == nil {
 		return nil
 	}

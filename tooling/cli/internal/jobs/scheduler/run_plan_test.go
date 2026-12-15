@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"testing"
 
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	"go.putnami.dev/tooling/cli/internal/jobs/remotecache"
 	"go.putnami.dev/tooling/cli/internal/store"
 )
@@ -77,7 +78,7 @@ func TestRunRequest_WiresTheRemoteCacheAndSessionSeams(t *testing.T) {
 	ws := testWorkspace(t.TempDir())
 	cache := store.NewCacheManager(store.NewLocalStore(t.TempDir()))
 	remote := &remotecache.RemoteCache{}
-	handler := func(SessionRecord) {}
+	handler := func(jobmodel.SessionRecord) {}
 
 	wired := RunRequest{Workspace: ws, Cache: cache, Remote: remote, SessionEvents: handler, Renderer: &mockRenderer{}}.scheduler()
 	if wired.remote != remote {

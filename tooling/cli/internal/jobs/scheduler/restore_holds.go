@@ -7,10 +7,11 @@ import (
 	"os"
 	"path/filepath"
 
-	"go.putnami.dev/tooling/cli/internal/extension"
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // TreeForecast answers, for a reader that runs no scheduler, what a run's
@@ -20,7 +21,7 @@ import (
 // (restoreDeclaredCacheHit). It reads, writes nothing and starts no task; it
 // reads each project's build stamp once. It is for one goroutine.
 type TreeForecast struct {
-	ws       *workspace.Workspace
+	ws       *workspacemodel.Workspace
 	cache    *store.CacheManager
 	versions cachekey.RunVersions
 	bindings *capabilitySourceBindingMemo
@@ -31,13 +32,13 @@ type TreeForecast struct {
 
 // NewTreeForecast returns the forecast of a run over ws, keyed with versions,
 // whose store cache reads.
-func NewTreeForecast(ws *workspace.Workspace, cache *store.CacheManager, versions cachekey.RunVersions) *TreeForecast {
+func NewTreeForecast(ws *workspacemodel.Workspace, cache *store.CacheManager, versions cachekey.RunVersions) *TreeForecast {
 	return &TreeForecast{ws: ws, cache: cache, versions: versions, bindings: newCapabilitySourceBindingMemo(), stamps: map[string]bool{}}
 }
 
 // stampHolds reports whether project's build stamp already matches this build,
 // so neither prepareRun nor a restore's restamp writes it.
-func (f *TreeForecast) stampHolds(project *workspace.Project) bool {
+func (f *TreeForecast) stampHolds(project *workspacemodel.Project) bool {
 	held, read := f.stamps[project.ID]
 	if !read {
 		var spawned int
@@ -56,7 +57,7 @@ func (f *TreeForecast) stampHolds(project *workspace.Project) bool {
 // not a JSON object, or the document the run writes differs from it in
 // another field. all holds every rewritten stamp, which a generate asset reads
 // with its commit fields.
-func (f *TreeForecast) RewrittenStamps(planned []*ScheduledJob) (moved, all []string) {
+func (f *TreeForecast) RewrittenStamps(planned []*jobmodel.ScheduledJob) (moved, all []string) {
 	if f == nil || f.ws == nil {
 		return nil, nil
 	}
@@ -109,7 +110,7 @@ func (f *TreeForecast) RewrittenStamps(planned []*ScheduledJob) (moved, all []st
 // (store.CacheManager.OutputHeld). A hit that holds the tree writes no path a
 // later key reads, so that key is the one computed before the run. Whenever it
 // cannot tell, it answers false.
-func (f *TreeForecast) RestoreHolds(job *ScheduledJob, entry *store.TaskEntry) bool {
+func (f *TreeForecast) RestoreHolds(job *jobmodel.ScheduledJob, entry *store.TaskEntry) bool {
 	if f == nil || f.ws == nil || f.cache == nil || job == nil || job.Project == nil || entry == nil {
 		return false
 	}
@@ -123,8 +124,8 @@ func (f *TreeForecast) RestoreHolds(job *ScheduledJob, entry *store.TaskEntry) b
 	emptied := emptiedByRestore(job, entry)
 	for _, output := range entry.Outputs {
 		declared, empties := emptied[output.ID]
-		if output.Root == extension.OutputRootCommandOutput && (output.Present() || empties) {
-			info, err := os.Lstat(cachekey.CommandOutputDir(f.ws.Root, job.Project.Path, jobCommandName(job)))
+		if output.Root == extensionmodel.OutputRootCommandOutput && (output.Present() || empties) {
+			info, err := os.Lstat(cachekey.CommandOutputDir(f.ws.Root, job.Project.Path, jobmodel.JobCommandName(job)))
 			if err != nil || !info.IsDir() {
 				return false
 			}

@@ -6,9 +6,10 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extensionproto "go.putnami.dev/protocol/extension"
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // A job that packs into an outbox is denied the loopback registry route of
@@ -38,15 +39,15 @@ func TestOutboxJobIsDeniedEveryRegistryRoute(t *testing.T) {
 
 // outboxTestJob is a publish job of project id, the shape of a job that packs
 // into an outbox.
-func outboxTestJob(t *testing.T, id string) *ScheduledJob {
+func outboxTestJob(t *testing.T, id string) *jobmodel.ScheduledJob {
 	t.Helper()
 	return capabilityTestJob(
 		t.TempDir(),
-		&workspace.Project{ID: "/" + id, Name: id, Path: id},
+		&workspacemodel.Project{ID: "/" + id, Name: id, Path: id},
 		"publish",
 		"publish",
 		"/unused",
-		extension.SideEffectsRegistry,
+		extensionmodel.SideEffectsRegistry,
 	)
 }
 

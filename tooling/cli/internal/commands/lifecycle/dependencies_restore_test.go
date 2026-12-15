@@ -13,6 +13,7 @@ import (
 	"sync"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/extension"
@@ -47,7 +48,7 @@ func dependencyGraphWorkspace(t *testing.T) (string, *wsproto.Config, *dependenc
 	}
 	archives := map[string][]byte{}
 	for name, manifest := range manifests {
-		archives[name] = buildManifestArchive(t, extension.ManifestFilename, manifest)
+		archives[name] = buildManifestArchive(t, extensionmodel.ManifestFilename, manifest)
 	}
 	registry := &dependencyGraphRegistry{downloads: map[string]int{}}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
@@ -100,7 +101,7 @@ func checkDependencyRestore(t *testing.T, ws string, registry *dependencyGraphRe
 	if got := registry.count("@acme/dev"); got != 1 {
 		t.Errorf("@acme/dev downloads = %d, want its locked build restored once", got)
 	}
-	if _, err := os.Stat(filepath.Join(layout.StableDir(ws, layout.Extensions, "@acme/dev"), extension.ManifestFilename)); err != nil {
+	if _, err := os.Stat(filepath.Join(layout.StableDir(ws, layout.Extensions, "@acme/dev"), extensionmodel.ManifestFilename)); err != nil {
 		t.Errorf("the locked dependency is not linked: %v", err)
 	}
 	if got := registry.count("@acme/tool"); got != 0 {

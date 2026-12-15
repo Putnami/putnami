@@ -9,15 +9,15 @@ import (
 	"sync"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	protocoljob "go.putnami.dev/protocol/job"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	putnamigit "go.putnami.dev/tooling/cli/internal/git"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 const treeFactsFeature = "cli/job-planning-execution"
@@ -40,21 +40,21 @@ func treeFactsRepo(t *testing.T) string {
 
 // treeFactsJob is a job of project whose task reads main.go and declares the
 // runtime inputs.
-func treeFactsJob(project *workspace.Project, inputs ...string) *jobmodel.ScheduledJob {
-	ext := &extension.ExtensionDescription{Name: "@test/ext", Tasks: map[string]extension.TaskDefinition{"check": {}}}
-	def := extension.JobDefinition{
+func treeFactsJob(project *workspacemodel.Project, inputs ...string) *jobmodel.ScheduledJob {
+	ext := &extensionmodel.ExtensionDescription{Name: "@test/ext", Tasks: map[string]extensionmodel.TaskDefinition{"check": {}}}
+	def := extensionmodel.JobDefinition{
 		Name: "lint~check", ExtensionName: ext.Name, Cache: true,
-		TaskCachePolicy: &extension.TaskCachePolicy{Key: &extension.TaskCacheKey{Files: []string{"main.go"}, Runtime: inputs}},
+		TaskCachePolicy: &extensionmodel.TaskCachePolicy{Key: &extensionmodel.TaskCacheKey{Files: []string{"main.go"}, Runtime: inputs}},
 	}
 	return &jobmodel.ScheduledJob{Project: project, Extension: ext,
-		Step: &extension.PipelineStep{ID: "check", Task: "check"}, JobDef: &def}
+		Step: &extensionmodel.PipelineStep{ID: "check", Task: "check"}, JobDef: &def}
 }
 
-func treeFactsWorkspace(root string) *workspace.Workspace {
+func treeFactsWorkspace(root string) *workspacemodel.Workspace {
 	return testWorkspace(root,
-		&workspace.Project{ID: "/app", Name: "app", Path: "app"},
-		&workspace.Project{ID: "/lib", Name: "lib", Path: "lib"},
-		&workspace.Project{ID: "/other", Name: "other", Path: "other"})
+		&workspacemodel.Project{ID: "/app", Name: "app", Path: "app"},
+		&workspacemodel.Project{ID: "/lib", Name: "lib", Path: "lib"},
+		&workspacemodel.Project{ID: "/other", Name: "other", Path: "other"})
 }
 
 func newTreeFactsCache(t *testing.T) *store.CacheManager {
@@ -62,7 +62,7 @@ func newTreeFactsCache(t *testing.T) *store.CacheManager {
 	return store.NewCacheManager(store.NewLocalStore(t.TempDir()))
 }
 
-func treeFactKeyOf(t *testing.T, ws *workspace.Workspace, job *jobmodel.ScheduledJob, cache *store.CacheManager) string {
+func treeFactKeyOf(t *testing.T, ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob, cache *store.CacheManager) string {
 	t.Helper()
 	hash, err := cachekey.ComputeJobCacheHash(ws, job, nil, nil, cache, nil)
 	if err != nil {

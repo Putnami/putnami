@@ -5,32 +5,32 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // contractBuildExtension is a two-step build pipeline whose first step carries
 // the cross-project `^generate` reference every language extension declares.
-func contractBuildExtension() *extension.ExtensionDescription {
-	return &extension.ExtensionDescription{
+func contractBuildExtension() *extensionmodel.ExtensionDescription {
+	return &extensionmodel.ExtensionDescription{
 		Name: "@putnami/ts",
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"build": {
 				ExtensionName: "@putnami/ts",
 				Name:          "build",
 				Kind:          "command",
 				Command:       "bun",
 				Cache:         true,
-				PipelineSteps: []extension.PipelineStep{
+				PipelineSteps: []extensionmodel.PipelineStep{
 					{ID: "generate", Task: "build-generate", DependsOn: []string{"^generate"}},
 					{ID: "transpile", Task: "build-transpile", DependsOn: []string{"generate"}},
 				},
 			},
 		},
-		Tasks: map[string]extension.TaskDefinition{
+		Tasks: map[string]extensionmodel.TaskDefinition{
 			"build-generate":  {Kind: "command", Command: "bun"},
 			"build-transpile": {Kind: "command", Command: "bun"},
 		},
@@ -43,28 +43,28 @@ func contractPlan(t *testing.T, providerDependsOnClient bool) []*jobmodel.Schedu
 	t.Helper()
 	root := t.TempDir()
 
-	provider := &workspace.Project{
+	provider := &workspacemodel.Project{
 		ID: "/services/catalog", Name: "catalog", Path: "services/catalog",
 		Extensions: []string{"@putnami/ts"}, ContractServiceID: "catalog.items",
 	}
 	if providerDependsOnClient {
 		provider.Dependencies = []string{"catalog-client"}
 	}
-	client := &workspace.Project{
+	client := &workspacemodel.Project{
 		ID: "/clients/catalog", Name: "catalog-client", Path: "clients/catalog",
 		Extensions: []string{"@putnami/ts"},
-		GeneratedClient: &workspace.GeneratedClientBinding{
+		GeneratedClient: &workspacemodel.GeneratedClientBinding{
 			ServiceID:      "catalog.items",
 			ContractSHA256: "1111111111111111111111111111111111111111111111111111111111111111",
 			Language:       "ts",
 		},
 	}
-	projects := []*workspace.Project{provider, client}
-	ws := workspace.NewWorkspace(root, nil, projects)
+	projects := []*workspacemodel.Project{provider, client}
+	ws := workspacemodel.NewWorkspace(root, nil, projects)
 	ws.Name = "ws"
 
 	planned, err := Plan(ws, []string{"build"}, projects,
-		[]*extension.ExtensionDescription{contractBuildExtension()}, nil, nil, nil, nil)
+		[]*extensionmodel.ExtensionDescription{contractBuildExtension()}, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("Plan: %v", err)
 	}

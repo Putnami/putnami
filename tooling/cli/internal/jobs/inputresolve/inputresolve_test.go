@@ -14,9 +14,10 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/store"
 	"go.putnami.dev/tooling/cli/internal/workspace"
 )
@@ -120,10 +121,10 @@ func listText(dir string) []string {
 }
 
 // selectorsExtension is the @test/selectors extension, which lists sel:build.
-func selectorsExtension() *extension.ExtensionDescription {
-	return &extension.ExtensionDescription{
+func selectorsExtension() *extensionmodel.ExtensionDescription {
+	return &extensionmodel.ExtensionDescription{
 		Name:    "@test/selectors",
-		Runtime: &extension.RuntimeDefinition{InputSelectors: []string{"sel:build"}},
+		Runtime: &extensionmodel.RuntimeDefinition{InputSelectors: []string{"sel:build"}},
 	}
 }
 
@@ -132,7 +133,7 @@ func selectorsExtension() *extension.ExtensionDescription {
 func helperResolver(t *testing.T, root, mode string, timeout time.Duration) (*Resolver, string) {
 	t.Helper()
 	log := filepath.Join(t.TempDir(), "requests")
-	return newResolver(root, []*extension.ExtensionDescription{selectorsExtension()}, func(name string) provider {
+	return newResolver(root, []*extensionmodel.ExtensionDescription{selectorsExtension()}, func(name string) provider {
 		return &workspace.ExecProbeProvider{
 			Extension:  name,
 			Executable: os.Args[0],
@@ -488,8 +489,8 @@ func TestNewAsksThePreparedRuntime(t *testing.T) {
 	prepared.RuntimeExecutable = os.Args[0]
 	unprepared := selectorsExtension()
 	unprepared.Runtime = nil
-	ws := workspace.NewWorkspace(root, nil, nil)
-	resolver := New(context.Background(), ws, []*extension.ExtensionDescription{nil, prepared, unprepared}, nil)
+	ws := workspacemodel.NewWorkspace(root, nil, nil)
+	resolver := New(context.Background(), ws, []*extensionmodel.ExtensionDescription{nil, prepared, unprepared}, nil)
 	got, err := resolver.ResolveInput(query(app))
 	if err != nil || !slices.Equal(got.Files, []string{"a.txt", "sub/b.txt"}) {
 		t.Fatalf("answer = %+v, %v", got, err)

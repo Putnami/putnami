@@ -4,7 +4,7 @@ import (
 	"slices"
 	"sort"
 
-	"go.putnami.dev/tooling/cli/internal/extension"
+	extensionmodel "go.putnami.dev/cli/model/extension"
 )
 
 // recordRuntimeEntries records the runtime entry each task scope of one
@@ -12,7 +12,7 @@ import (
 // command with no pipeline. "" names the main executable. It records the
 // runtime toolchain aliases each one declares too, its task's and the
 // runtime's runToolchains, as the job the planner keys on names them.
-func (idx *taskIndex) recordRuntimeEntries(ext *extension.ExtensionDescription, command string, job *extension.JobDefinition) {
+func (idx *taskIndex) recordRuntimeEntries(ext *extensionmodel.ExtensionDescription, command string, job *extensionmodel.JobDefinition) {
 	entries := idx.runtimeEntries[ext.Name]
 	if entries == nil {
 		entries = make(map[string]string)
@@ -37,7 +37,7 @@ func (idx *taskIndex) recordRuntimeEntries(ext *extension.ExtensionDescription, 
 
 // declaredToolchains is the sorted union of a task's toolchain aliases and
 // its runtime's runToolchains: the aliases the key of a job running it holds.
-func declaredToolchains(ext *extension.ExtensionDescription, task []string) []string {
+func declaredToolchains(ext *extensionmodel.ExtensionDescription, task []string) []string {
 	refs := append([]string(nil), task...)
 	if ext.Runtime != nil {
 		refs = append(refs, ext.Runtime.RunToolchains...)

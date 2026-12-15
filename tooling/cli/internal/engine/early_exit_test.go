@@ -8,6 +8,9 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	cache "go.putnami.dev/protocol/cache"
 	distribution "go.putnami.dev/protocol/distribution"
 	"go.putnami.dev/protocol/features/spectest"
@@ -15,12 +18,11 @@ import (
 	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
 	"go.putnami.dev/tooling/cli/internal/runcredential"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // stoppedStep returns the one result the session of an early stop holds,
 // failing unless the run recorded a session whose only step is key.
-func stoppedStep(t *testing.T, result SessionResult, key string) *scheduler.JobResult {
+func stoppedStep(t *testing.T, result SessionResult, key string) *jobmodel.JobResult {
 	t.Helper()
 	if result.Session == nil {
 		t.Fatalf("the stopped run recorded no session")
@@ -153,7 +155,7 @@ func TestRun_ATextRunWithoutAReporterRecordsNoSessionWhenItStops(t *testing.T) {
 
 // stopMessage runs req with machine output and returns the step its stop
 // session holds, the run's stderr and its exit code.
-func stopMessage(t *testing.T, req Request, key string) (*scheduler.JobResult, string, int) {
+func stopMessage(t *testing.T, req Request, key string) (*jobmodel.JobResult, string, int) {
 	t.Helper()
 	var result SessionResult
 	stderr := captureStderr(t, func() { result, _ = New().Run(context.Background(), req, discardEvents{}) })
@@ -207,16 +209,16 @@ func TestExecute_AHostedRemoteCacheFailureReportsAFailedPlanStep(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	discovered := &extension.DiscoveryResult{Extensions: []*extension.ExtensionDescription{{
+	discovered := &extension.DiscoveryResult{Extensions: []*extensionmodel.ExtensionDescription{{
 		Name:     custodyProviderName,
 		Version:  "0.1.0",
 		Path:     t.TempDir(),
 		Commands: map[string]string{cache.ProviderCommandName: "serve"},
-		Jobs: map[string]*extension.JobDefinition{cache.ProviderCommandName: {
+		Jobs: map[string]*extensionmodel.JobDefinition{cache.ProviderCommandName: {
 			ExtensionName: custodyProviderName, Name: cache.ProviderCommandName, Command: executable,
 		}},
 	}}}
-	ws := workspace.NewWorkspace(wsRoot, nil, nil)
+	ws := workspacemodel.NewWorkspace(wsRoot, nil, nil)
 	cm := scheduler.NewRunCacheManager(store.ResolveStoreRoot(wsRoot), "")
 	t.Cleanup(runcredential.SetForTest("prc_engine_early_exit"))
 	runcredential.MarkRepositoryCodeStarted("hook hooks.commands.build.before")

@@ -8,13 +8,14 @@ import (
 	"sort"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/repotest"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // Shared executions over the build and test pipelines.
@@ -24,81 +25,81 @@ import (
 // config merge, and neither producer declares a write. Describe and the
 // compile and test steps follow generate and read the gen tree it writes.
 
-func pipelineProbeExtension() *extension.ExtensionDescription {
+func pipelineProbeExtension() *extensionmodel.ExtensionDescription {
 	enabled := true
-	deterministic := func() *extension.TaskCachePolicy {
-		return &extension.TaskCachePolicy{Enabled: &enabled, Deterministic: true}
+	deterministic := func() *extensionmodel.TaskCachePolicy {
+		return &extensionmodel.TaskCachePolicy{Enabled: &enabled, Deterministic: true}
 	}
-	inputs := func(params ...string) map[string]extension.TaskInputPort {
-		ports := map[string]extension.TaskInputPort{
+	inputs := func(params ...string) map[string]extensionmodel.TaskInputPort {
+		ports := map[string]extensionmodel.TaskInputPort{
 			"sources": {From: "project", Files: []string{"**/*.go", "!**/*_test.go"}},
 		}
 		for _, param := range params {
-			ports[param] = extension.TaskInputPort{From: "params"}
+			ports[param] = extensionmodel.TaskInputPort{From: "params"}
 		}
 		return ports
 	}
-	configMerge := func(file string) extension.TaskDefinition {
-		return extension.TaskDefinition{
+	configMerge := func(file string) extensionmodel.TaskDefinition {
+		return extensionmodel.TaskDefinition{
 			Kind: "command", Command: "probe", Args: []string{"config-merge", file}, Cwd: "{projectRoot}",
-			Inputs: map[string]extension.TaskInputPort{"config": {From: "project", Files: []string{"putnami.json"}}},
+			Inputs: map[string]extensionmodel.TaskInputPort{"config": {From: "project", Files: []string{"putnami.json"}}},
 			Cache:  deterministic(),
-			Declares: &extension.TaskDeclaration{Outputs: map[string]extension.DeclaredOutput{
+			Declares: &extensionmodel.TaskDeclaration{Outputs: map[string]extensionmodel.DeclaredOutput{
 				"env": {
-					Kind: extension.OutputKindFile, Root: extension.OutputRootProject,
+					Kind: extensionmodel.OutputKindFile, Root: extensionmodel.OutputRootProject,
 					Path: ".gen/conf/" + file, OptionalEmpty: true,
 				},
 			}},
 		}
 	}
-	task := func(args string, writes, reads []string, declares *extension.TaskDeclaration, params ...string) extension.TaskDefinition {
-		def := extension.TaskDefinition{
+	task := func(args string, writes, reads []string, declares *extensionmodel.TaskDeclaration, params ...string) extensionmodel.TaskDefinition {
+		def := extensionmodel.TaskDefinition{
 			Kind: "command", Command: "probe", Args: []string{args}, Cwd: "{projectRoot}",
 			Inputs:   inputs(params...),
 			Cache:    deterministic(),
 			Declares: declares,
 		}
 		for _, id := range writes {
-			def.Writes = append(def.Writes, extension.ResourceRef{ID: id})
+			def.Writes = append(def.Writes, extensionmodel.ResourceRef{ID: id})
 		}
 		for _, id := range reads {
-			def.Reads = append(def.Reads, extension.ResourceRef{ID: id})
+			def.Reads = append(def.Reads, extensionmodel.ResourceRef{ID: id})
 		}
 		return def
 	}
-	tidy := extension.TaskDefinition{
+	tidy := extensionmodel.TaskDefinition{
 		Kind: "command", Command: "probe", Args: []string{"tidy"}, Cwd: "{projectRoot}",
-		Inputs: map[string]extension.TaskInputPort{"modules": {From: "project", Files: []string{"go.mod"}}},
-		Cache:  &extension.TaskCachePolicy{Enabled: &enabled, NoOutput: true},
+		Inputs: map[string]extensionmodel.TaskInputPort{"modules": {From: "project", Files: []string{"go.mod"}}},
+		Cache:  &extensionmodel.TaskCachePolicy{Enabled: &enabled, NoOutput: true},
 	}
 	testTask := task("test", nil, []string{cachekey.GenResourceID}, nil)
-	testTask.Inputs["tests"] = extension.TaskInputPort{From: "project", Files: []string{"**/*_test.go"}}
+	testTask.Inputs["tests"] = extensionmodel.TaskInputPort{From: "project", Files: []string{"**/*_test.go"}}
 
-	command := func(name string, steps ...extension.PipelineStep) *extension.JobDefinition {
-		return &extension.JobDefinition{
+	command := func(name string, steps ...extensionmodel.PipelineStep) *extensionmodel.JobDefinition {
+		return &extensionmodel.JobDefinition{
 			ExtensionName: "@test/pipeline", Name: name, Kind: "command", Command: "probe", Cache: true,
 			PipelineSteps: steps,
 		}
 	}
-	return &extension.ExtensionDescription{
+	return &extensionmodel.ExtensionDescription{
 		Name:    "@test/pipeline",
 		Version: "1.0.0",
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"build": command("build",
-				extension.PipelineStep{ID: "config-merge", Task: "probe-config-merge", DependsOn: []string{"^config-merge"}},
-				extension.PipelineStep{ID: "tidy", Task: "probe-tidy", DependsOn: []string{"^tidy", "config-merge"}},
-				extension.PipelineStep{ID: "generate", Task: "probe-generate", DependsOn: []string{"^generate", "tidy"}},
-				extension.PipelineStep{ID: "describe", Task: "probe-describe", DependsOn: []string{"^describe", "generate"}},
-				extension.PipelineStep{ID: "compile", Task: "probe-compile", DependsOn: []string{"describe"}},
+				extensionmodel.PipelineStep{ID: "config-merge", Task: "probe-config-merge", DependsOn: []string{"^config-merge"}},
+				extensionmodel.PipelineStep{ID: "tidy", Task: "probe-tidy", DependsOn: []string{"^tidy", "config-merge"}},
+				extensionmodel.PipelineStep{ID: "generate", Task: "probe-generate", DependsOn: []string{"^generate", "tidy"}},
+				extensionmodel.PipelineStep{ID: "describe", Task: "probe-describe", DependsOn: []string{"^describe", "generate"}},
+				extensionmodel.PipelineStep{ID: "compile", Task: "probe-compile", DependsOn: []string{"describe"}},
 			),
 			"test": command("test",
-				extension.PipelineStep{ID: "config-merge", Task: "probe-config-merge-test", DependsOn: []string{"^config-merge"}},
-				extension.PipelineStep{ID: "generate", Task: "probe-generate", DependsOn: []string{"^generate", "config-merge"}},
-				extension.PipelineStep{ID: "describe", Task: "probe-describe", DependsOn: []string{"^describe", "generate"}},
-				extension.PipelineStep{ID: "test", Task: "probe-test", DependsOn: []string{"describe"}},
+				extensionmodel.PipelineStep{ID: "config-merge", Task: "probe-config-merge-test", DependsOn: []string{"^config-merge"}},
+				extensionmodel.PipelineStep{ID: "generate", Task: "probe-generate", DependsOn: []string{"^generate", "config-merge"}},
+				extensionmodel.PipelineStep{ID: "describe", Task: "probe-describe", DependsOn: []string{"^describe", "generate"}},
+				extensionmodel.PipelineStep{ID: "test", Task: "probe-test", DependsOn: []string{"describe"}},
 			),
 		},
-		Tasks: map[string]extension.TaskDefinition{
+		Tasks: map[string]extensionmodel.TaskDefinition{
 			"probe-config-merge":      configMerge(".env.yaml"),
 			"probe-config-merge-test": configMerge(".env.test.yaml"),
 			"probe-tidy":              tidy,
@@ -115,8 +116,8 @@ func pipelineProbeExtension() *extension.ExtensionDescription {
 
 // pipelineProbeProjects is an app that depends on a library, so the
 // cross-project `^` references are part of every case.
-func pipelineProbeProjects() []*workspace.Project {
-	return []*workspace.Project{
+func pipelineProbeProjects() []*workspacemodel.Project {
+	return []*workspacemodel.Project{
 		{ID: "/lib", Name: "lib", Path: "lib", Extensions: []string{"@test/pipeline"}},
 		{ID: "/app", Name: "app", Path: "app", Dependencies: []string{"lib"}, Extensions: []string{"@test/pipeline"}},
 	}
@@ -125,12 +126,12 @@ func pipelineProbeProjects() []*workspace.Project {
 func planPipelineProbe(
 	t *testing.T,
 	commands []string,
-	ext *extension.ExtensionDescription,
-	projects []*workspace.Project,
+	ext *extensionmodel.ExtensionDescription,
+	projects []*workspacemodel.Project,
 ) []*jobmodel.ScheduledJob {
 	t.Helper()
 	ws := testWorkspace(t.TempDir(), projects...)
-	planned, err := Plan(ws, commands, projects, []*extension.ExtensionDescription{ext}, nil, nil, nil, nil)
+	planned, err := Plan(ws, commands, projects, []*extensionmodel.ExtensionDescription{ext}, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("Plan %v: %v", commands, err)
 	}
@@ -139,22 +140,22 @@ func planPipelineProbe(
 
 // probeDirectoryOutput declares one project-rooted directory output that cedes
 // the excluded subpaths.
-func probeDirectoryOutput(path string, excludes ...string) *extension.TaskDeclaration {
-	return &extension.TaskDeclaration{Outputs: map[string]extension.DeclaredOutput{
-		"out": {Kind: extension.OutputKindDirectory, Root: extension.OutputRootProject, Path: path, Excludes: excludes},
+func probeDirectoryOutput(path string, excludes ...string) *extensionmodel.TaskDeclaration {
+	return &extensionmodel.TaskDeclaration{Outputs: map[string]extensionmodel.DeclaredOutput{
+		"out": {Kind: extensionmodel.OutputKindDirectory, Root: extensionmodel.OutputRootProject, Path: path, Excludes: excludes},
 	}}
 }
 
 // setStepBinding binds one input of one pipeline step without mutating the
 // fixture's other commands.
-func setStepBinding(ext *extension.ExtensionDescription, command, step, port string, binding extension.InputBinding) {
+func setStepBinding(ext *extensionmodel.ExtensionDescription, command, step, port string, binding extensionmodel.InputBinding) {
 	def := *ext.Jobs[command]
-	def.PipelineSteps = append([]extension.PipelineStep(nil), def.PipelineSteps...)
+	def.PipelineSteps = append([]extensionmodel.PipelineStep(nil), def.PipelineSteps...)
 	for i := range def.PipelineSteps {
 		if def.PipelineSteps[i].ID != step {
 			continue
 		}
-		with := map[string]extension.InputBinding{port: binding}
+		with := map[string]extensionmodel.InputBinding{port: binding}
 		for name, existing := range def.PipelineSteps[i].With {
 			with[name] = existing
 		}
@@ -337,13 +338,13 @@ func TestSharedExecutions_KeysMatchEachCommandAlone(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name   string
-		mutate func(projects []*workspace.Project)
+		mutate func(projects []*workspacemodel.Project)
 	}{
 		{name: "every pair shared"},
 		{
 			name: "a describe that stays separate",
-			mutate: func(projects []*workspace.Project) {
-				projects[1].Config = &wsproto.ProjectConfig{Options: map[string]extension.ParamMap{"test": {"race": true}}}
+			mutate: func(projects []*workspacemodel.Project) {
+				projects[1].Config = &wsproto.ProjectConfig{Options: map[string]extensionmodel.ParamMap{"test": {"race": true}}}
 			},
 		},
 	} {
@@ -364,7 +365,7 @@ func TestSharedExecutions_KeysMatchEachCommandAlone(t *testing.T) {
 			ws := testWorkspace(root, projects...)
 			cache := store.NewCacheManager(store.NewLocalStore(filepath.Join(root, ".putnami", "store")))
 			plan := func(commands ...string) ([]*jobmodel.ScheduledJob, map[string]string) {
-				planned, err := Plan(ws, commands, projects, []*extension.ExtensionDescription{ext}, nil, nil, nil, nil)
+				planned, err := Plan(ws, commands, projects, []*extensionmodel.ExtensionDescription{ext}, nil, nil, nil, nil)
 				if err != nil {
 					t.Fatalf("Plan %v: %v", commands, err)
 				}
@@ -420,7 +421,7 @@ func TestSharedExecutions_KeepDifferentWorkApart(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name   string
-		mutate func(ext *extension.ExtensionDescription, projects []*workspace.Project)
+		mutate func(ext *extensionmodel.ExtensionDescription, projects []*workspacemodel.Project)
 		// separate are the test nodes that must not share.
 		separate []string
 		// shared are the test nodes that must still share with build's.
@@ -428,40 +429,40 @@ func TestSharedExecutions_KeepDifferentWorkApart(t *testing.T) {
 	}{
 		{
 			name: "a literal binding on the test generate",
-			mutate: func(ext *extension.ExtensionDescription, _ []*workspace.Project) {
-				setStepBinding(ext, "test", "generate", "mode", extension.InputBinding{Value: "test", HasValue: true})
+			mutate: func(ext *extensionmodel.ExtensionDescription, _ []*workspacemodel.Project) {
+				setStepBinding(ext, "test", "generate", "mode", extensionmodel.InputBinding{Value: "test", HasValue: true})
 			},
 			separate: []string{"/lib:test~generate", "/lib:test~describe", "/app:test~generate", "/app:test~describe"},
 		},
 		{
 			name: "a race setting only the test command has",
-			mutate: func(_ *extension.ExtensionDescription, projects []*workspace.Project) {
-				projects[1].Config = &wsproto.ProjectConfig{Options: map[string]extension.ParamMap{"test": {"race": true}}}
+			mutate: func(_ *extensionmodel.ExtensionDescription, projects []*workspacemodel.Project) {
+				projects[1].Config = &wsproto.ProjectConfig{Options: map[string]extensionmodel.ParamMap{"test": {"race": true}}}
 			},
 			separate: []string{"/app:test~describe"},
 			shared:   []string{"/lib:test~generate", "/lib:test~describe", "/app:test~generate"},
 		},
 		{
 			name: "an upstream generate that stays separate",
-			mutate: func(_ *extension.ExtensionDescription, projects []*workspace.Project) {
-				projects[0].Config = &wsproto.ProjectConfig{Options: map[string]extension.ParamMap{"test": {"mode": "test"}}}
+			mutate: func(_ *extensionmodel.ExtensionDescription, projects []*workspacemodel.Project) {
+				projects[0].Config = &wsproto.ProjectConfig{Options: map[string]extensionmodel.ParamMap{"test": {"mode": "test"}}}
 			},
 			separate: []string{"/lib:test~generate", "/lib:test~describe", "/app:test~generate", "/app:test~describe"},
 		},
 		{
 			name: "a producer that declares a write",
-			mutate: func(ext *extension.ExtensionDescription, _ []*workspace.Project) {
+			mutate: func(ext *extensionmodel.ExtensionDescription, _ []*workspacemodel.Project) {
 				merge := ext.Tasks["probe-config-merge-test"]
-				merge.Writes = []extension.ResourceRef{{ID: "conf"}}
+				merge.Writes = []extensionmodel.ResourceRef{{ID: "conf"}}
 				ext.Tasks["probe-config-merge-test"] = merge
 			},
 			separate: []string{"/lib:test~generate", "/lib:test~describe", "/app:test~generate", "/app:test~describe"},
 		},
 		{
 			name: "a nondeterministic task",
-			mutate: func(ext *extension.ExtensionDescription, _ []*workspace.Project) {
+			mutate: func(ext *extensionmodel.ExtensionDescription, _ []*workspacemodel.Project) {
 				describe := ext.Tasks["probe-describe"]
-				describe.Cache = &extension.TaskCachePolicy{Enabled: describe.Cache.Enabled}
+				describe.Cache = &extensionmodel.TaskCachePolicy{Enabled: describe.Cache.Enabled}
 				ext.Tasks["probe-describe"] = describe
 			},
 			separate: []string{"/lib:test~describe", "/app:test~describe"},
@@ -469,7 +470,7 @@ func TestSharedExecutions_KeepDifferentWorkApart(t *testing.T) {
 		},
 		{
 			name: "a task without a declared write",
-			mutate: func(ext *extension.ExtensionDescription, _ []*workspace.Project) {
+			mutate: func(ext *extensionmodel.ExtensionDescription, _ []*workspacemodel.Project) {
 				describe := ext.Tasks["probe-describe"]
 				describe.Writes = nil
 				ext.Tasks["probe-describe"] = describe
@@ -526,8 +527,8 @@ func TestSharedExecutions_DependentsWaitForAnotherCommandsGenerator(t *testing.T
 	goExtension := goWithoutClosureDependencies(loadGoPlannerExtension(t))
 	for _, commands := range [][]string{{"client-generate", "lint", "test", "build"}, {"lint", "test", "build", "validate"}} {
 		ws, selected := dependentsWorkspace(t)
-		plan := func(clientgen *extension.ExtensionDescription) []*jobmodel.ScheduledJob {
-			planned, err := Plan(ws, commands, selected, []*extension.ExtensionDescription{goExtension, clientgen}, nil, nil, nil, nil)
+		plan := func(clientgen *extensionmodel.ExtensionDescription) []*jobmodel.ScheduledJob {
+			planned, err := Plan(ws, commands, selected, []*extensionmodel.ExtensionDescription{goExtension, clientgen}, nil, nil, nil, nil)
 			if err != nil {
 				t.Fatalf("plan %v: %v", commands, err)
 			}
@@ -579,20 +580,20 @@ func TestSharedExecutions_DependentsWaitForAnotherCommandsGenerator(t *testing.T
 // the later gen writer, waits for it, while infra precedes it among the
 // clients writers: the shared plan has a cycle the plan without sharing does
 // not.
-func pipelineProbeWithInfra() (*extension.ExtensionDescription, []*workspace.Project) {
+func pipelineProbeWithInfra() (*extensionmodel.ExtensionDescription, []*workspacemodel.Project) {
 	ext := pipelineProbeExtension()
 	def := *ext.Jobs["build"]
-	def.PipelineSteps = append(append([]extension.PipelineStep(nil), def.PipelineSteps...),
-		extension.PipelineStep{ID: "infra", Task: "probe-infra", DependsOn: []string{"compile"}})
+	def.PipelineSteps = append(append([]extensionmodel.PipelineStep(nil), def.PipelineSteps...),
+		extensionmodel.PipelineStep{ID: "infra", Task: "probe-infra", DependsOn: []string{"compile"}})
 	ext.Jobs["build"] = &def
 	infra := ext.Tasks["probe-describe"]
 	infra.Args = []string{"infra"}
-	infra.Writes = []extension.ResourceRef{{ID: cachekey.GenResourceID}, {ID: "clients"}}
+	infra.Writes = []extensionmodel.ResourceRef{{ID: cachekey.GenResourceID}, {ID: "clients"}}
 	infra.Reads = nil
 	infra.Declares = probeDirectoryOutput("infra")
 	ext.Tasks["probe-infra"] = infra
 	projects := pipelineProbeProjects()[:1]
-	projects[0].Config = &wsproto.ProjectConfig{Options: map[string]extension.ParamMap{"test": {"race": true}}}
+	projects[0].Config = &wsproto.ProjectConfig{Options: map[string]extensionmodel.ParamMap{"test": {"race": true}}}
 	return ext, projects
 }
 
@@ -603,16 +604,16 @@ func pipelineProbeWithInfra() (*extension.ExtensionDescription, []*workspace.Pro
 func TestSharedExecutions_DroppedWhenTheirPlanCannotBeScheduled(t *testing.T) {
 	t.Parallel()
 	ext, projects := pipelineProbeWithInfra()
-	plan := func() ([]*jobmodel.ScheduledJob, *workspace.Workspace) {
+	plan := func() ([]*jobmodel.ScheduledJob, *workspacemodel.Workspace) {
 		ws := testWorkspace(t.TempDir(), projects...)
-		planned, err := Plan(ws, []string{"build", "test"}, projects, []*extension.ExtensionDescription{ext}, nil, nil, nil, nil)
+		planned, err := Plan(ws, []string{"build", "test"}, projects, []*extensionmodel.ExtensionDescription{ext}, nil, nil, nil, nil)
 		if err != nil {
 			t.Fatalf("Plan: %v", err)
 		}
 		return planned, ws
 	}
 	planned, ws := plan()
-	if len(ws.Warnings) != 1 || ws.Warnings[0].Code != workspace.WarningCodeSharedExecutionsDropped {
+	if len(ws.Warnings) != 1 || ws.Warnings[0].Code != workspacemodel.WarningCodeSharedExecutionsDropped {
 		t.Errorf("warnings = %+v, want the one shared-executions-dropped warning", ws.Warnings)
 	}
 	byKey := JobsByPlanKey(planned)
@@ -629,7 +630,7 @@ func TestSharedExecutions_DroppedWhenTheirPlanCannotBeScheduled(t *testing.T) {
 	// Without infra's clients write the shared plan schedules, and sharing
 	// stays.
 	infra := ext.Tasks["probe-infra"]
-	infra.Writes = []extension.ResourceRef{{ID: cachekey.GenResourceID}}
+	infra.Writes = []extensionmodel.ResourceRef{{ID: cachekey.GenResourceID}}
 	ext.Tasks["probe-infra"] = infra
 	planned, ws = plan()
 	requireShared(t, JobsByPlanKey(planned), "/lib:build~generate", "/lib:test~generate")
@@ -640,7 +641,7 @@ func TestSharedExecutions_DroppedWhenTheirPlanCannotBeScheduled(t *testing.T) {
 
 // planRealGoProjects plans the CLI and an app sample against the real Go
 // extension manifest.
-func planRealGoProjects(t *testing.T, commands []string, params ...extension.ParamMap) []*jobmodel.ScheduledJob {
+func planRealGoProjects(t *testing.T, commands []string, params ...extensionmodel.ParamMap) []*jobmodel.ScheduledJob {
 	t.Helper()
 	repoRoot := findJobsRepoRoot(t)
 	goExtension := extension.LoadExtensionFromDir(filepath.Join(repoRoot, "go", "extension"), "/go/extension")
@@ -651,25 +652,25 @@ func planRealGoProjects(t *testing.T, commands []string, params ...extension.Par
 	for _, job := range goExtension.Jobs {
 		job.ExtensionPath = goExtension.RelPath
 	}
-	var projects []*workspace.Project
+	var projects []*workspacemodel.Project
 	for _, rel := range []string{"tooling/cli", "go/samples/simple-api"} {
 		config := wsproto.LoadProjectConfig(filepath.Join(repoRoot, filepath.FromSlash(rel)))
 		if config == nil {
 			t.Fatalf("%s/putnami.json did not load", rel)
 		}
-		projects = append(projects, &workspace.Project{
+		projects = append(projects, &workspacemodel.Project{
 			ID: "/" + rel, Name: config.Name, Type: config.Type, Path: rel,
 			Tags:       append([]string(nil), config.Tags...),
 			Extensions: append([]string(nil), config.Extensions...),
 			Config:     config,
 		})
 	}
-	ws := workspace.NewWorkspace(repoRoot, &wsproto.Config{}, projects)
-	var commandParams extension.ParamMap
+	ws := workspacemodel.NewWorkspace(repoRoot, &wsproto.Config{}, projects)
+	var commandParams extensionmodel.ParamMap
 	if len(params) > 0 {
 		commandParams = params[0]
 	}
-	planned, err := Plan(ws, commands, projects, []*extension.ExtensionDescription{goExtension}, commandParams, nil, nil, nil)
+	planned, err := Plan(ws, commands, projects, []*extensionmodel.ExtensionDescription{goExtension}, commandParams, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("Plan %v: %v", commands, err)
 	}
@@ -686,7 +687,7 @@ func planRealGoProjects(t *testing.T, commands []string, params ...extension.Par
 func TestSharedExecutions_RealGoManifest(t *testing.T) {
 	repotest.Require(t)
 	t.Parallel()
-	for _, params := range []extension.ParamMap{nil, {"skip-deps": true}} {
+	for _, params := range []extensionmodel.ParamMap{nil, {"skip-deps": true}} {
 		byKey := JobsByPlanKey(planRealGoProjects(t, []string{"lint", "test", "build"}, params))
 		for _, project := range []string{"/tooling/cli", "/go/samples/simple-api"} {
 			requireShared(t, byKey, project+":build~generate", project+":test~generate")
@@ -703,7 +704,7 @@ func TestSharedExecutions_RealGoManifest(t *testing.T) {
 	// The same step planned by each command alone is the same work.
 	testAlone := JobsByPlanKey(planRealGoProjects(t, []string{"test"}))
 	buildAlone := JobsByPlanKey(planRealGoProjects(t, []string{"build"}))
-	ws := workspace.NewWorkspace(findJobsRepoRoot(t), &wsproto.Config{}, nil)
+	ws := workspacemodel.NewWorkspace(findJobsRepoRoot(t), &wsproto.Config{}, nil)
 	for _, key := range []string{
 		"/tooling/cli:%s~generate",
 		"/go/samples/simple-api:%s~generate",
@@ -731,7 +732,7 @@ func TestSharedExecutions_RealGoManifest(t *testing.T) {
 func TestSharedExecutions_RealGoManifestWithPackage(t *testing.T) {
 	repotest.Require(t)
 	t.Parallel()
-	planned := planRealGoApplication(t, []string{"test", "build", "package"}, extension.ParamMap{"deployment": true})
+	planned := planRealGoApplication(t, []string{"test", "build", "package"}, extensionmodel.ParamMap{"deployment": true})
 	byKey := JobsByPlanKey(planned)
 	requireShared(t, byKey, "/subject:build~generate", "/subject:test~generate")
 	requireShared(t, byKey, "/subject:build~generate", "/subject:package~generate")
@@ -739,8 +740,8 @@ func TestSharedExecutions_RealGoManifestWithPackage(t *testing.T) {
 	deployment := requirePlanKey(t, byKey, "/subject:package~deployment")
 	accessors := 0
 	for _, job := range planned {
-		refs := append(append([]extension.ResourceRef(nil), job.JobDef.Writes...), job.JobDef.Reads...)
-		if job == deployment || !slices.ContainsFunc(refs, func(ref extension.ResourceRef) bool { return ref.ID == cachekey.GenResourceID }) {
+		refs := append(append([]extensionmodel.ResourceRef(nil), job.JobDef.Writes...), job.JobDef.Reads...)
+		if job == deployment || !slices.ContainsFunc(refs, func(ref extensionmodel.ResourceRef) bool { return ref.ID == cachekey.GenResourceID }) {
 			continue
 		}
 		accessors++
@@ -755,7 +756,7 @@ func TestSharedExecutions_RealGoManifestWithPackage(t *testing.T) {
 
 // planRealGoApplication plans one Go application against the real Go
 // extension manifest.
-func planRealGoApplication(t *testing.T, commands []string, params extension.ParamMap) []*jobmodel.ScheduledJob {
+func planRealGoApplication(t *testing.T, commands []string, params extensionmodel.ParamMap) []*jobmodel.ScheduledJob {
 	t.Helper()
 	goExtension := loadGoPlannerExtension(t)
 	root := t.TempDir()
@@ -763,13 +764,13 @@ func planRealGoApplication(t *testing.T, commands []string, params extension.Par
 		"module example.com/subject\n\ngo 1.25\n\nrequire go.putnami.dev/app v0.0.0\n")
 	writeProjectFile(t, root, "subject", "subject.go", "package main\n\nfunc main() {}\n")
 	writeProjectFile(t, root, "subject", wsproto.ConfigFilename, `{}`)
-	project := &workspace.Project{
+	project := &workspacemodel.Project{
 		ID: "/subject", Name: "subject", Path: "subject", Type: "application",
 		Extensions: []string{"@putnami/go"},
 		Config:     wsproto.LoadProjectConfig(filepath.Join(root, "subject")),
 	}
-	planned, err := Plan(testWorkspace(root, project), commands, []*workspace.Project{project},
-		[]*extension.ExtensionDescription{goExtension}, params, nil, nil, nil)
+	planned, err := Plan(testWorkspace(root, project), commands, []*workspacemodel.Project{project},
+		[]*extensionmodel.ExtensionDescription{goExtension}, params, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("Plan %v: %v", commands, err)
 	}
@@ -785,7 +786,7 @@ func planRealGoApplication(t *testing.T, commands []string, params extension.Par
 func TestSharedExecutions_RealGoManifestLeavesNoConflictUnordered(t *testing.T) {
 	repotest.Require(t)
 	t.Parallel()
-	for _, params := range []extension.ParamMap{{"archives": true}, {"deployment": true}} {
+	for _, params := range []extensionmodel.ParamMap{{"archives": true}, {"deployment": true}} {
 		planned := planRealGoApplication(t, []string{"build", "test", "package"}, params)
 		byKey := JobsByPlanKey(planned)
 		requireShared(t, byKey, "/subject:build~generate", "/subject:package~generate")
@@ -830,7 +831,7 @@ func TestSharedExecutions_RealGoManifestLeavesNoConflictUnordered(t *testing.T) 
 		genWriters := 0
 		for key, list := range accesses {
 			for i, a := range list {
-				if a.write && key == ResourceConflictKey("/subject", extension.ResourceRef{ID: cachekey.GenResourceID}) {
+				if a.write && key == ResourceConflictKey("/subject", extensionmodel.ResourceRef{ID: cachekey.GenResourceID}) {
 					genWriters++
 				}
 				for _, b := range list[i+1:] {
@@ -859,7 +860,7 @@ func TestSharedExecutions_AnOrderingStepPassesItsProducersThrough(t *testing.T) 
 	t.Setenv("CI", "true")
 	ws, selected := dependentsWorkspace(t)
 	planned, err := Plan(ws, []string{"lint", "test", "build"}, selected,
-		[]*extension.ExtensionDescription{goWithoutClosureDependencies(loadGoPlannerExtension(t)), loadClientgenExtension(t)},
+		[]*extensionmodel.ExtensionDescription{goWithoutClosureDependencies(loadGoPlannerExtension(t)), loadClientgenExtension(t)},
 		nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("plan: %v", err)

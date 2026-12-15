@@ -5,10 +5,11 @@ import (
 	"path/filepath"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // --no-cache-projects, exercised through the REAL scheduler, REAL subprocesses
@@ -18,7 +19,7 @@ import (
 // scopedBypassFixture plans one cacheable task per project over two projects:
 // `/lib` has no dependency, `/app` depends on it. Every invocation appends a
 // line to its own log, so a test counts spawns instead of trusting a status.
-func scopedBypassFixture(t *testing.T) (*workspace.Workspace, []*ScheduledJob, string, string) {
+func scopedBypassFixture(t *testing.T) (*workspacemodel.Workspace, []*jobmodel.ScheduledJob, string, string) {
 	t.Helper()
 	root := t.TempDir()
 	logs := t.TempDir()
@@ -38,26 +39,26 @@ func scopedBypassFixture(t *testing.T) (*workspace.Workspace, []*ScheduledJob, s
 		return path
 	}
 
-	lib := &workspace.Project{ID: "/lib", Name: "lib", Path: "lib"}
-	app := &workspace.Project{ID: "/app", Name: "app", Path: "app"}
-	ws := workspace.NewWorkspace(root, nil, []*workspace.Project{lib, app})
+	lib := &workspacemodel.Project{ID: "/lib", Name: "lib", Path: "lib"}
+	app := &workspacemodel.Project{ID: "/app", Name: "app", Path: "app"}
+	ws := workspacemodel.NewWorkspace(root, nil, []*workspacemodel.Project{lib, app})
 	ws.Name = "scoped-bypass-ws"
 
-	ext := &extension.ExtensionDescription{
+	ext := &extensionmodel.ExtensionDescription{
 		Name:    "@test/scoped",
 		Version: "1.0.0",
 		Path:    filepath.Join(root, "ext"),
-		Tasks: map[string]extension.TaskDefinition{
-			"compile": {Declares: &extension.TaskDeclaration{}},
+		Tasks: map[string]extensionmodel.TaskDefinition{
+			"compile": {Declares: &extensionmodel.TaskDeclaration{}},
 		},
 	}
-	newJob := func(project *workspace.Project, command string) *ScheduledJob {
-		commandName, step := jobCommandAndStep("build~compile")
-		return &ScheduledJob{
+	newJob := func(project *workspacemodel.Project, command string) *jobmodel.ScheduledJob {
+		commandName, step := jobmodel.JobCommandAndStep("build~compile")
+		return &jobmodel.ScheduledJob{
 			Project:   project,
 			Extension: ext,
-			Step:      &extension.PipelineStep{ID: step, Task: "compile"},
-			JobDef: &extension.JobDefinition{
+			Step:      &extensionmodel.PipelineStep{ID: step, Task: "compile"},
+			JobDef: &extensionmodel.JobDefinition{
 				ExtensionName:   "@test/scoped",
 				Name:            "build~compile",
 				CommandName:     commandName,
@@ -66,11 +67,11 @@ func scopedBypassFixture(t *testing.T) (*workspace.Workspace, []*ScheduledJob, s
 				Cwd:             "{projectRoot}",
 				Cache:           true,
 				FilePatterns:    []string{"main.go"},
-				TaskCachePolicy: &extension.TaskCachePolicy{NoOutput: true},
+				TaskCachePolicy: &extensionmodel.TaskCachePolicy{NoOutput: true},
 			},
 		}
 	}
-	planned := []*ScheduledJob{
+	planned := []*jobmodel.ScheduledJob{
 		newJob(lib, script("lib", libLog)),
 		newJob(app, script("app", appLog)),
 	}

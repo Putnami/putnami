@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"sort"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/tooling/cli/internal/lockfile"
 )
 
@@ -129,8 +130,8 @@ func DiscoverUserScopeExtensions(ctx context.Context, userRoot string, installer
 	return result, nil
 }
 
-func userScopeSkip(name, version string, reason error) SkippedExtension {
-	return SkippedExtension{
+func userScopeSkip(name, version string, reason error) extensionmodel.SkippedExtension {
+	return extensionmodel.SkippedExtension{
 		Ref:     name,
 		Name:    name,
 		Version: version,

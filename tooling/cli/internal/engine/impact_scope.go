@@ -8,10 +8,8 @@ import (
 
 	modelext "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extensionproto "go.putnami.dev/protocol/extension"
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // extensionScopeSeparator joins an extension project id to a task scope inside
@@ -67,11 +65,11 @@ const closureScopePrefix = "closure:"
 // kinded holds the commands whose resolved traits declare a kind in a loaded
 // extension (commandsWithAKind). A nil set means the caller resolved none, and
 // every criteria job is then kept.
-func narrowToTaskScopes(ws *workspace.Workspace, planned []*scheduler.ScheduledJob, scopes map[string][]string, kinded map[string]bool) []*scheduler.ScheduledJob {
+func narrowToTaskScopes(ws *workspacemodel.Workspace, planned []*jobmodel.ScheduledJob, scopes map[string][]string, kinded map[string]bool) []*jobmodel.ScheduledJob {
 	if len(scopes) == 0 {
 		return planned
 	}
-	byKey := make(map[string]*scheduler.ScheduledJob, len(planned))
+	byKey := make(map[string]*jobmodel.ScheduledJob, len(planned))
 	for _, job := range planned {
 		if job != nil && job.Project != nil && job.JobDef != nil {
 			byKey[job.Key()] = job
@@ -82,7 +80,7 @@ func narrowToTaskScopes(ws *workspace.Workspace, planned []*scheduler.ScheduledJ
 	for projectID, scope := range scopes {
 		reachesAResult[projectID] = scopeReachesAResult(scope, kinded)
 	}
-	var frontier []*scheduler.ScheduledJob
+	var frontier []*jobmodel.ScheduledJob
 	for _, job := range planned {
 		if job == nil || job.Project == nil || job.JobDef == nil {
 			continue
@@ -138,7 +136,7 @@ func narrowToTaskScopes(ws *workspace.Workspace, planned []*scheduler.ScheduledJ
 		return found
 	}
 	dropped := func(key string) bool { return !kept[key] }
-	narrowed := make([]*scheduler.ScheduledJob, 0, len(kept))
+	narrowed := make([]*jobmodel.ScheduledJob, 0, len(kept))
 	for _, job := range planned {
 		if job == nil || job.Project == nil || job.JobDef == nil {
 			narrowed = append(narrowed, job)
@@ -173,7 +171,7 @@ func narrowToTaskScopes(ws *workspace.Workspace, planned []*scheduler.ScheduledJ
 // in any of the extensions: the commands that record a result a criteria
 // command may judge. Discovery resolved the traits, from the manifest or from
 // the verb's vocabulary, so no command name decides.
-func commandsWithAKind(extensions []*extension.ExtensionDescription) map[string]bool {
+func commandsWithAKind(extensions []*modelext.ExtensionDescription) map[string]bool {
 	kinded := make(map[string]bool)
 	for _, ext := range extensions {
 		if ext == nil {
@@ -235,7 +233,7 @@ func scopeReachesAResult(scope []string, kinded map[string]bool) bool {
 // the scope a selection computed without a task index produces
 // (ImpactTrace.Scopes). Matching it is what keeps such a selection narrowing
 // what it always narrowed.
-func jobInScope(ws *workspace.Workspace, job *scheduler.ScheduledJob, scope []string) bool {
+func jobInScope(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob, scope []string) bool {
 	task := jobTaskScope(job)
 	for _, entry := range scope {
 		extensionID, taskEntry, qualified := strings.Cut(entry, extensionScopeSeparator)
@@ -260,7 +258,7 @@ func jobInScope(ws *workspace.Workspace, job *scheduler.ScheduledJob, scope []st
 
 // jobTaskScope is a planned job's task scope: `<command>~<step>`, or the
 // command alone for a job that is not an expanded pipeline step.
-func jobTaskScope(job *scheduler.ScheduledJob) string {
+func jobTaskScope(job *jobmodel.ScheduledJob) string {
 	command := job.CommandName()
 	step := job.StepID()
 	if step == "" {
@@ -275,7 +273,7 @@ func jobTaskScope(job *scheduler.ScheduledJob) string {
 // (internal/extension discovery), and a pinned build names the project whose
 // manifest it replaces; names are not compared, because a registry-installed
 // extension can share a name with a project.
-func extensionProjectIs(ws *workspace.Workspace, job *scheduler.ScheduledJob, projectID string) bool {
+func extensionProjectIs(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob, projectID string) bool {
 	if job.Extension == nil {
 		return false
 	}

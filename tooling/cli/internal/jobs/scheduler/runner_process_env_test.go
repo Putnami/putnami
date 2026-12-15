@@ -8,12 +8,13 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // serveEnvRun is one run of a serve pipeline's two steps on one project: the
@@ -24,10 +25,10 @@ import (
 // workspace, so a run leaves the project's inputs as they were.
 type serveEnvRun struct {
 	out             string
-	generate, serve *ScheduledJob
+	generate, serve *jobmodel.ScheduledJob
 	renderer        *mockRenderer
 	params          map[string]any
-	ws              *workspace.Workspace
+	ws              *workspacemodel.Workspace
 	cache           *store.CacheManager
 	serveSteps      map[string]bool
 	serveProcessEnv []string
@@ -43,26 +44,26 @@ const (
 func newServeEnvRun(t *testing.T) *serveEnvRun {
 	t.Helper()
 	root, out := t.TempDir(), t.TempDir()
-	project := &workspace.Project{ID: "/app", Name: "app", Path: "."}
-	ext := &extension.ExtensionDescription{Name: "@putnami/widget", Path: root}
-	step := func(name string, cache bool, dependsOn ...string) *ScheduledJob {
-		return &ScheduledJob{
+	project := &workspacemodel.Project{ID: "/app", Name: "app", Path: "."}
+	ext := &extensionmodel.ExtensionDescription{Name: "@putnami/widget", Path: root}
+	step := func(name string, cache bool, dependsOn ...string) *jobmodel.ScheduledJob {
+		return &jobmodel.ScheduledJob{
 			Project:   project,
 			Extension: ext,
-			JobDef: &extension.JobDefinition{
+			JobDef: &extensionmodel.JobDefinition{
 				ExtensionName: "@putnami/widget",
 				Name:          name,
 				Kind:          "command",
 				Cache:         cache,
 				TimeoutMs:     unboundedJobTimeoutMs,
-				Traits:        extension.CommandTraits{Workload: extension.WorkloadServe},
+				Traits:        extensionmodel.CommandTraits{Workload: extensionmodel.WorkloadServe},
 			},
 			DependsOn: dependsOn,
 		}
 	}
 	generate := step("serve~generate", true)
 	serve := step("serve~serve", false, generate.Key())
-	for _, job := range []*ScheduledJob{generate, serve} {
+	for _, job := range []*jobmodel.ScheduledJob{generate, serve} {
 		name := strings.TrimPrefix(job.JobDef.Name, "serve~")
 		fixtureTask(t, job.JobDef, fixtureScript{
 			{"write-env", serveEnvName, filepath.Join(out, name+".env")},
@@ -93,7 +94,7 @@ func newServeEnvRun(t *testing.T) *serveEnvRun {
 func (r *serveEnvRun) keys(t *testing.T) map[string]string {
 	t.Helper()
 	keys := map[string]string{}
-	for _, job := range []*ScheduledJob{r.generate, r.serve} {
+	for _, job := range []*jobmodel.ScheduledJob{r.generate, r.serve} {
 		key, err := cachekey.ComputeJobCacheHash(r.ws, job, r.params, nil, r.cache, nil)
 		if err != nil {
 			t.Fatalf("compute the cache key of %s: %v", job.Key(), err)
@@ -107,7 +108,7 @@ func (r *serveEnvRun) run(t *testing.T) {
 	t.Helper()
 	result := RunPlan(context.Background(), RunRequest{
 		Workspace:     r.ws,
-		Plan:          []*ScheduledJob{r.generate, r.serve},
+		Plan:          []*jobmodel.ScheduledJob{r.generate, r.serve},
 		CommandParams: r.params,
 		Config: SchedulerConfig{
 			MaxParallel:     1,
@@ -119,7 +120,7 @@ func (r *serveEnvRun) run(t *testing.T) {
 		},
 		Renderer: r.renderer,
 	})
-	for _, job := range []*ScheduledJob{r.generate, r.serve} {
+	for _, job := range []*jobmodel.ScheduledJob{r.generate, r.serve} {
 		if got := result.Results[job.Key()]; got == nil || got.Status != "success" {
 			t.Fatalf("%s result = %+v, want success", job.Key(), got)
 		}
@@ -188,10 +189,10 @@ func TestRunPlan_AServeStepNamesItsProcessGroupFirst(t *testing.T) {
 	run.run(t)
 
 	events := run.renderer.jobEvents[run.serve.Key()]
-	if len(events) == 0 || events[0].Type != EventTypeProcess {
+	if len(events) == 0 || events[0].Type != jobmodel.EventTypeProcess {
 		t.Fatalf("serve step events = %+v, want the process event first", events)
 	}
-	if got := run.renderer.eventsOfType(run.serve.Key(), EventTypeProcess); len(got) != 1 {
+	if got := run.renderer.eventsOfType(run.serve.Key(), jobmodel.EventTypeProcess); len(got) != 1 {
 		t.Fatalf("serve step process events = %+v, want exactly the runner's one", got)
 	}
 	group, _ := events[0].Data["group"].(int)
@@ -204,7 +205,7 @@ func TestRunPlan_AServeStepNamesItsProcessGroupFirst(t *testing.T) {
 	if events[0].Version != 2 || events[0].Time == "" {
 		t.Errorf("process event = %+v, want a v2 event with its time", events[0])
 	}
-	if got := run.renderer.eventsOfType(run.generate.Key(), EventTypeProcess); len(got) != 0 {
+	if got := run.renderer.eventsOfType(run.generate.Key(), jobmodel.EventTypeProcess); len(got) != 0 {
 		t.Errorf("the finite generate step announced %+v, want no process event", got)
 	}
 }

@@ -11,11 +11,12 @@ import (
 	"strings"
 	"sync"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	distribution "go.putnami.dev/protocol/distribution"
 	extensionproto "go.putnami.dev/protocol/extension"
 	runtimeproto "go.putnami.dev/protocol/runtime"
 	"go.putnami.dev/sdk/extension/envkeys"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/planner"
 )
 
@@ -208,7 +209,7 @@ func ValidateReleaseSetProviderResolution(
 
 // GrantReleaseSetProviderJob mints the one direct-execution grant after App has
 // built the exact interactive job from the validated resolved provider.
-func GrantReleaseSetProviderJob(ctx context.Context, job *ScheduledJob) (context.Context, error) {
+func GrantReleaseSetProviderJob(ctx context.Context, job *jobmodel.ScheduledJob) (context.Context, error) {
 	capabilities := processCapabilitiesFromContext(ctx)
 	if capabilities == nil || capabilities.releaseSetProvider == nil {
 		return ctx, nil
@@ -248,7 +249,7 @@ type ProcessCapabilityAuthorization struct {
 // authorization object.
 func AuthorizeProcessCapabilities(
 	ctx context.Context,
-	planned []*ScheduledJob,
+	planned []*jobmodel.ScheduledJob,
 	executesJobs bool,
 ) (*ProcessCapabilityAuthorization, error) {
 	if !executesJobs {
@@ -259,14 +260,14 @@ func AuthorizeProcessCapabilities(
 		return nil, nil
 	}
 
-	protected := make([]*ScheduledJob, 0)
+	protected := make([]*jobmodel.ScheduledJob, 0)
 	// gated is the subset the AFTER leaves must dominate. A release-set member
 	// publication is protected (the scheduler still delivers its capability only
 	// once its own functional ancestors succeeded) but not gated: the release-set
 	// stamp waits for the gate commands on its behalf.
-	gated := make([]*ScheduledJob, 0)
+	gated := make([]*jobmodel.ScheduledJob, 0)
 	for _, job := range planned {
-		if HasExternalEffects(job) {
+		if jobmodel.HasExternalEffects(job) {
 			protected = append(protected, job)
 			if !isReleaseSetMemberPublication(job) {
 				gated = append(gated, job)
@@ -304,20 +305,20 @@ func AuthorizeProcessCapabilities(
 			continue
 		}
 		for _, leaf := range leaves {
-			if isFinalizerJob(jobsByKey[leaf]) {
+			if jobmodel.IsFinalizerJob(jobsByKey[leaf]) {
 				return nil, fmt.Errorf("capability gate command %q has a non-schedulable finalizer leaf", command)
 			}
 		}
 		requiredLeaves = append(requiredLeaves, leaves...)
 	}
-	requiredLeaves = dedupeSorted(requiredLeaves)
+	requiredLeaves = jobmodel.DedupeSorted(requiredLeaves)
 
 	authorization := &ProcessCapabilityAuthorization{
 		planShape:              capabilityPlanShape(planned),
 		requiredSuccessesByJob: make(map[string][]string, len(protected)),
 	}
 	for _, job := range protected {
-		if isFinalizerJob(job) {
+		if jobmodel.IsFinalizerJob(job) {
 			return nil, fmt.Errorf("capability job %s is a finalizer and cannot be functionally gated", job.Key())
 		}
 		ancestors := functionalAncestors(job, jobsByKey)
@@ -350,9 +351,9 @@ func AuthorizeProcessCapabilities(
 // fail-closed. SerializeAfter is intentionally excluded: ordering alone is not
 // functional dominance.
 func hasPlannerNoopGateProof(
-	job *ScheduledJob,
+	job *jobmodel.ScheduledJob,
 	command string,
-	jobsByKey map[string]*ScheduledJob,
+	jobsByKey map[string]*jobmodel.ScheduledJob,
 	proofByJob map[string]bool,
 	resolvedProof map[string]bool,
 ) bool {
@@ -402,7 +403,7 @@ func hasPlannerNoopGateProof(
 	return true
 }
 
-func capabilityPlanShape(planned []*ScheduledJob) [sha256.Size]byte {
+func capabilityPlanShape(planned []*jobmodel.ScheduledJob) [sha256.Size]byte {
 	rows := make([]string, 0, len(planned))
 	for _, job := range planned {
 		dependsOn := append([]string(nil), job.DependsOn...)
@@ -417,12 +418,12 @@ func capabilityPlanShape(planned []*ScheduledJob) [sha256.Size]byte {
 		sort.Strings(dependsOn)
 		sort.Strings(serializeAfter)
 		sort.Strings(noopGates)
-		selectedProjectIDs = dedupeSorted(selectedProjectIDs)
+		selectedProjectIDs = jobmodel.DedupeSorted(selectedProjectIDs)
 		rows = append(rows, strings.Join([]string{
 			job.Key(),
 			job.CommandName(),
 			job.JobDef.Traits.SideEffects,
-			strings.Join(declaredExternalEffects(job), "\x00"),
+			strings.Join(jobmodel.DeclaredExternalEffects(job), "\x00"),
 			strings.Join(dependsOn, "\x00"),
 			strings.Join(serializeAfter, "\x00"),
 			strings.Join(noopGates, "\x00"),
@@ -451,16 +452,16 @@ func parseCapabilityAfter(value string) ([]string, error) {
 	return commands, nil
 }
 
-func capabilityLeavesByCommand(planned []*ScheduledJob) map[string][]string {
+func capabilityLeavesByCommand(planned []*jobmodel.ScheduledJob) map[string][]string {
 	type groupKey struct {
 		project string
 		command string
 	}
-	groups := make(map[groupKey][]*ScheduledJob)
+	groups := make(map[groupKey][]*jobmodel.ScheduledJob)
 	for _, job := range planned {
 		// Finalizers are invocation-coordinator work, not functional DAG nodes.
 		// They can neither prove a gate nor replace the last ordinary leaf.
-		if isFinalizerJob(job) {
+		if jobmodel.IsFinalizerJob(job) {
 			continue
 		}
 		key := groupKey{project: job.Project.ID, command: job.CommandName()}
@@ -488,12 +489,12 @@ func capabilityLeavesByCommand(planned []*ScheduledJob) map[string][]string {
 		}
 	}
 	for command, leaves := range out {
-		out[command] = dedupeSorted(leaves)
+		out[command] = jobmodel.DedupeSorted(leaves)
 	}
 	return out
 }
 
-func functionalAncestors(job *ScheduledJob, jobsByKey map[string]*ScheduledJob) map[string]struct{} {
+func functionalAncestors(job *jobmodel.ScheduledJob, jobsByKey map[string]*jobmodel.ScheduledJob) map[string]struct{} {
 	ancestors := make(map[string]struct{})
 	pending := append([]string(nil), job.DependsOn...)
 	for len(pending) > 0 {
@@ -523,7 +524,7 @@ type processCapabilityRuntime struct {
 
 func newProcessCapabilityRuntime(
 	authorization *ProcessCapabilityAuthorization,
-	planned []*ScheduledJob,
+	planned []*jobmodel.ScheduledJob,
 ) *processCapabilityRuntime {
 	if authorization == nil || authorization.planShape != capabilityPlanShape(planned) {
 		return nil
@@ -538,8 +539,8 @@ func newProcessCapabilityRuntime(
 // producer (invocationRuntime.parkedProducer). Its consumers are ancestors too
 // and are still required, and they run only after it succeeded.
 func (runtime *processCapabilityRuntime) authorizeReady(
-	job *ScheduledJob,
-	results map[string]*JobResult,
+	job *jobmodel.ScheduledJob,
+	results map[string]*jobmodel.JobResult,
 	resultsMu *sync.Mutex,
 	waived func(key string) bool,
 ) bool {
@@ -583,7 +584,7 @@ func (runtime *processCapabilityRuntime) authorizeReady(
 // a tidy check that could not reach a module proxy: the task was consulted and
 // completed, so that skip satisfies the gate as any other in-job skip does
 // (inJobSkip). The code only keeps the skip out of the cache.
-func CapabilityAncestorSatisfied(result *JobResult) bool {
+func CapabilityAncestorSatisfied(result *jobmodel.JobResult) bool {
 	if result == nil {
 		return false
 	}
@@ -597,7 +598,7 @@ func CapabilityAncestorSatisfied(result *JobResult) bool {
 	}
 }
 
-func (runtime *processCapabilityRuntime) contextForJob(ctx context.Context, job *ScheduledJob) context.Context {
+func (runtime *processCapabilityRuntime) contextForJob(ctx context.Context, job *jobmodel.ScheduledJob) context.Context {
 	if runtime == nil || job == nil {
 		return ctx
 	}
@@ -613,7 +614,7 @@ func (runtime *processCapabilityRuntime) contextForJob(ctx context.Context, job 
 // scopeProcessCapabilities applies the captured token at the final exec seam,
 // after planning, context construction, cache lookup, and runtime gate checks.
 // Direct RunJob calls have no private grant and therefore never receive it.
-func scopeProcessCapabilities(ctx context.Context, env []string, job *ScheduledJob) []string {
+func scopeProcessCapabilities(ctx context.Context, env []string, job *jobmodel.ScheduledJob) []string {
 	// AFTER and the internal provider marker are orchestrator control data, never
 	// job input. Strip even manifest-owned attempts to declare either one.
 	env = removeEnvKey(env, extensionproto.CloudCapabilityAfterEnv)
@@ -651,7 +652,7 @@ func scopeProcessCapabilities(ctx context.Context, env []string, job *ScheduledJ
 	if capabilities.cloudToken == "" {
 		return env
 	}
-	if !HasExternalEffects(job) {
+	if !jobmodel.HasExternalEffects(job) {
 		return env
 	}
 	grantedJob, _ := ctx.Value(processCapabilityGrantContextKey{}).(string)
@@ -661,7 +662,7 @@ func scopeProcessCapabilities(ctx context.Context, env []string, job *ScheduledJ
 	return append(env, extensionproto.CloudTokenEnv+"="+capabilities.cloudToken)
 }
 
-func releaseSetProviderGrantMatches(ctx context.Context, capabilities *processCapabilities, job *ScheduledJob) bool {
+func releaseSetProviderGrantMatches(ctx context.Context, capabilities *processCapabilities, job *jobmodel.ScheduledJob) bool {
 	if capabilities == nil || capabilities.releaseSetProvider == nil || job == nil || job.Extension == nil {
 		return false
 	}
@@ -672,11 +673,11 @@ func releaseSetProviderGrantMatches(ctx context.Context, capabilities *processCa
 		job.CommandName() == grant.identity.Command
 }
 
-func processCapabilityOutputNeedsRedaction(ctx context.Context, capabilities *processCapabilities, job *ScheduledJob) bool {
+func processCapabilityOutputNeedsRedaction(ctx context.Context, capabilities *processCapabilities, job *jobmodel.ScheduledJob) bool {
 	if capabilities != nil && capabilities.releaseSetProvider != nil {
 		return releaseSetProviderGrantMatches(ctx, capabilities, job)
 	}
-	return HasExternalEffects(job)
+	return jobmodel.HasExternalEffects(job)
 }
 
 // ReleaseSetProviderProcessEnv binds every coordinator call to the nested
@@ -684,7 +685,7 @@ func processCapabilityOutputNeedsRedaction(ctx context.Context, capabilities *pr
 // captured resource-qualified bearer; on a local Mac it transports the
 // historical ambient token without changing that token's behavior for the
 // parent publish/upgrade jobs. AFTER remains parent control data.
-func ReleaseSetProviderProcessEnv(ctx context.Context, provider *extension.ResolvedProvider) []string {
+func ReleaseSetProviderProcessEnv(ctx context.Context, provider *extensionmodel.ResolvedProvider) []string {
 	capabilities := processCapabilitiesFromContext(ctx)
 	if provider == nil || provider.ExtensionName == "" || provider.Command != distribution.ProviderCommandName {
 		return nil
@@ -717,14 +718,14 @@ func ReleaseSetProviderProcessEnv(ctx context.Context, provider *extension.Resol
 // processCapabilityEventSink scrubs the in-memory bearer before an event can
 // reach a live renderer. The token is read only from the private runtime
 // context; it is never added to a persistent secret registry or job model.
-func processCapabilityEventSink(ctx context.Context, job *ScheduledJob, handler EventHandler) EventHandler {
+func processCapabilityEventSink(ctx context.Context, job *jobmodel.ScheduledJob, handler jobmodel.EventHandler) jobmodel.EventHandler {
 	capabilities := processCapabilitiesFromContext(ctx)
 	if handler == nil || capabilities == nil || capabilities.cloudToken == "" ||
 		!processCapabilityOutputNeedsRedaction(ctx, capabilities, job) {
 		return handler
 	}
 	needles := []string{capabilities.cloudToken}
-	return func(event RawJobEvent) {
+	return func(event jobmodel.RawJobEvent) {
 		// RawJobEvent is passed by value but Data is a reference tree. Redacting
 		// that tree in place would rewrite the parser's copy before it extracts a
 		// result status, turning a capability echo into a seemingly benign marker.
@@ -736,7 +737,7 @@ func processCapabilityEventSink(ctx context.Context, job *ScheduledJob, handler 
 	}
 }
 
-func cloneProcessCapabilityEvent(event RawJobEvent) RawJobEvent {
+func cloneProcessCapabilityEvent(event jobmodel.RawJobEvent) jobmodel.RawJobEvent {
 	payload, err := json.Marshal(event)
 	if err != nil {
 		// Runtime event payloads originate in JSON and should always marshal. If
@@ -745,7 +746,7 @@ func cloneProcessCapabilityEvent(event RawJobEvent) RawJobEvent {
 		event.Data = nil
 		return event
 	}
-	cloned := RawJobEvent{Timestamp: event.Timestamp}
+	cloned := jobmodel.RawJobEvent{Timestamp: event.Timestamp}
 	if err := json.Unmarshal(payload, &cloned); err != nil {
 		event.Data = nil
 		return event
@@ -753,7 +754,7 @@ func cloneProcessCapabilityEvent(event RawJobEvent) RawJobEvent {
 	return cloned
 }
 
-func redactProcessCapabilityEvent(event *RawJobEvent, needles []string) bool {
+func redactProcessCapabilityEvent(event *jobmodel.RawJobEvent, needles []string) bool {
 	if event == nil {
 		return false
 	}
@@ -772,12 +773,12 @@ func redactProcessCapabilityEvent(event *RawJobEvent, needles []string) bool {
 // key carries the bearer. It reports key leaks separately because, unlike a
 // redacted value, a removed key changes the JSON shape and must fail the result
 // closed before it can be cached or persisted.
-func redactProcessCapabilityData(data extension.ParamMap, needles []string) bool {
+func redactProcessCapabilityData(data extensionmodel.ParamMap, needles []string) bool {
 	_, keyLeaked := redactProcessCapabilityMap(data, needles)
 	return keyLeaked
 }
 
-func redactProcessCapabilityMap(data extension.ParamMap, needles []string) (bool, bool) {
+func redactProcessCapabilityMap(data extensionmodel.ParamMap, needles []string) (bool, bool) {
 	valueLeaked := false
 	keyLeaked := false
 	for key, value := range data {
@@ -801,7 +802,7 @@ func redactProcessCapabilityValue(value any, needles []string) (any, bool, bool)
 	case string:
 		scrubbed, hit := redactSensitive(typed, needles)
 		return scrubbed, hit, false
-	case extension.ParamMap:
+	case extensionmodel.ParamMap:
 		valueLeaked, keyLeaked := redactProcessCapabilityMap(typed, needles)
 		return typed, valueLeaked, keyLeaked
 	case []any:
@@ -825,7 +826,7 @@ func redactProcessCapabilityValue(value any, needles []string) (any, bool, bool)
 // JobResult feeds completion renderers, session projection, and local/remote
 // cache conversion. Scrubbing it here makes those downstream surfaces safe by
 // construction, including subprocess stderr promoted to JobError.
-func redactProcessCapabilityResult(ctx context.Context, job *ScheduledJob, result *JobResult) *JobResult {
+func redactProcessCapabilityResult(ctx context.Context, job *jobmodel.ScheduledJob, result *jobmodel.JobResult) *jobmodel.JobResult {
 	capabilities := processCapabilitiesFromContext(ctx)
 	if result == nil || capabilities == nil || capabilities.cloudToken == "" ||
 		!processCapabilityOutputNeedsRedaction(ctx, capabilities, job) {
@@ -850,7 +851,7 @@ func redactProcessCapabilityResult(ctx context.Context, job *ScheduledJob, resul
 		result.Error.Code, _ = redactSensitive(result.Error.Code, needles)
 	}
 	if statusLeaked || keyLeaked {
-		result.Error = &JobError{
+		result.Error = &jobmodel.JobError{
 			Code:    extensionproto.FailureSensitiveLeakDetected,
 			Message: "task emitted a protected process capability in a control field; the value was withheld and the task failed",
 		}

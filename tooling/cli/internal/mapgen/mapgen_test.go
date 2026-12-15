@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // RenderJSON encodes the map as two-space indented JSON with a trailing
@@ -66,7 +66,7 @@ More prose that must not be the summary.
 // and returns the loaded workspace plus the two projects (api, lib). api carries
 // all four inputs; lib carries none, so the "typed absence" path is exercised in
 // every test that uses it.
-func fixtureWorkspace(t *testing.T) (*workspace.Workspace, *workspace.Project, *workspace.Project) {
+func fixtureWorkspace(t *testing.T) (*workspacemodel.Workspace, *workspacemodel.Project, *workspacemodel.Project) {
 	t.Helper()
 	root := t.TempDir()
 
@@ -76,7 +76,7 @@ func fixtureWorkspace(t *testing.T) (*workspace.Workspace, *workspace.Project, *
 	writeFile(t, root, "svc/api/putnami.json", `{"name":"example/api","description":"Task API service"}`)
 	writeFile(t, root, "svc/lib/putnami.json", `{"name":"example/lib"}`)
 
-	api := &workspace.Project{
+	api := &workspacemodel.Project{
 		ID:           "/svc/api",
 		Name:         "example/api",
 		Path:         "svc/api",
@@ -86,13 +86,13 @@ func fixtureWorkspace(t *testing.T) (*workspace.Workspace, *workspace.Project, *
 		Dependencies: []string{"example/lib", "third-party/not-a-project"},
 		Config:       &wsproto.ProjectConfig{Description: "Task API service"},
 	}
-	lib := &workspace.Project{
+	lib := &workspacemodel.Project{
 		ID:   "/svc/lib",
 		Name: "example/lib",
 		Path: "svc/lib",
 		Type: "library",
 	}
-	ws := workspace.NewWorkspace(root, &wsproto.Config{Name: "example"}, []*workspace.Project{api, lib})
+	ws := workspacemodel.NewWorkspace(root, &wsproto.Config{Name: "example"}, []*workspacemodel.Project{api, lib})
 	return ws, api, lib
 }
 
@@ -216,7 +216,7 @@ func TestFragment_CarriesTheProjectClassification(t *testing.T) {
 	ws, api, lib := fixtureWorkspace(t)
 
 	fragments := map[string]*Fragment{}
-	for _, p := range []*workspace.Project{api, lib} {
+	for _, p := range []*workspacemodel.Project{api, lib} {
 		f, err := buildFragment(ws.Root, p)
 		if err != nil {
 			t.Fatalf("buildFragment(%s): %v", p.ID, err)
@@ -293,7 +293,7 @@ func TestReduce_ResolvesEdgesAndSortsByPath(t *testing.T) {
 	ws, api, lib := fixtureWorkspace(t)
 
 	fragments := map[string]*Fragment{}
-	for _, p := range []*workspace.Project{api, lib} {
+	for _, p := range []*workspacemodel.Project{api, lib} {
 		f, err := buildFragment(ws.Root, p)
 		if err != nil {
 			t.Fatalf("buildFragment(%s): %v", p.ID, err)
@@ -323,7 +323,7 @@ func TestReduce_ResolvesEdgesAndSortsByPath(t *testing.T) {
 
 	// A project the live set no longer contains contributes nothing — deletions
 	// are structural, with no diffing.
-	shrunk := workspace.NewWorkspace(ws.Root, &wsproto.Config{Name: "example"}, []*workspace.Project{api})
+	shrunk := workspacemodel.NewWorkspace(ws.Root, &wsproto.Config{Name: "example"}, []*workspacemodel.Project{api})
 	repoMap, err = Reduce(shrunk, fragments)
 	if err != nil {
 		t.Fatalf("Reduce(shrunk): %v", err)
@@ -346,7 +346,7 @@ func TestReduce_CarriesSchemasAndIndexesNonProjectDocs(t *testing.T) {
 	writeFile(t, ws.Root, "svc/README.md", "# Services\n\nThe service scope.\n")
 
 	fragments := map[string]*Fragment{}
-	for _, p := range []*workspace.Project{api, lib} {
+	for _, p := range []*workspacemodel.Project{api, lib} {
 		f, err := buildFragment(ws.Root, p)
 		if err != nil {
 			t.Fatalf("buildFragment(%s): %v", p.ID, err)
@@ -445,7 +445,7 @@ func TestIndexDocs_IndexesNonProjectReadmesOnly(t *testing.T) {
 func TestRenderJSON_OmitsAmbientValues(t *testing.T) {
 	ws, api, lib := fixtureWorkspace(t)
 	fragments := map[string]*Fragment{}
-	for _, p := range []*workspace.Project{api, lib} {
+	for _, p := range []*workspacemodel.Project{api, lib} {
 		f, err := buildFragment(ws.Root, p)
 		if err != nil {
 			t.Fatalf("buildFragment: %v", err)

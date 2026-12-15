@@ -9,7 +9,7 @@ import (
 	"sort"
 
 	jobmodel "go.putnami.dev/cli/model/jobs"
-	"go.putnami.dev/tooling/cli/internal/workspace"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 )
 
 // VerificationOutput is one task declaration resolved to a concrete root and
@@ -36,7 +36,7 @@ type VerificationContract struct {
 // VerificationContractOf projects the exact cache/key/output declarations the
 // scheduler used for job. Dynamic pathFrom outputs are resolved from result.
 func VerificationContractOf(
-	ws *workspace.Workspace,
+	ws *workspacemodel.Workspace,
 	job *jobmodel.ScheduledJob,
 	result *jobmodel.JobResult,
 ) (VerificationContract, error) {
@@ -71,7 +71,7 @@ func VerificationContractOf(
 
 type VerificationTreeSnapshot map[string]string
 
-func SnapshotJobWorkspaceTree(ws *workspace.Workspace, job *jobmodel.ScheduledJob) (VerificationTreeSnapshot, error) {
+func SnapshotJobWorkspaceTree(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob) (VerificationTreeSnapshot, error) {
 	if ws == nil || job == nil || job.Project == nil {
 		return nil, fmt.Errorf("cache verify: task has no project root")
 	}

@@ -9,12 +9,13 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/runcredential"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // The failure cache, exercised through the REAL scheduler, REAL subprocesses
@@ -28,7 +29,7 @@ import (
 // whose outcome is a function of its keyed source file, and `build~consume`,
 // which depends on it. Every invocation of either script appends a line to
 // logPath, so a test can count subprocesses instead of trusting a status.
-func failureReplayFixture(t *testing.T, logPath string) (*workspace.Workspace, []*ScheduledJob) {
+func failureReplayFixture(t *testing.T, logPath string) (*workspacemodel.Workspace, []*jobmodel.ScheduledJob) {
 	t.Helper()
 	root := t.TempDir()
 	writeTestFile(t, filepath.Join(root, "app", "main.go"), "package main // BROKEN\n")
@@ -56,27 +57,27 @@ func failureReplayFixture(t *testing.T, logPath string) (*workspace.Workspace, [
 			"printf '%s\\n' '{\"v\":2,\"type\":\"meta\",\"data\":{\"protocol\":2}}'\n"+
 			"exit 0\n")
 
-	project := &workspace.Project{ID: "/app", Name: "app", Path: "app"}
-	ws := workspace.NewWorkspace(root, nil, []*workspace.Project{project})
+	project := &workspacemodel.Project{ID: "/app", Name: "app", Path: "app"}
+	ws := workspacemodel.NewWorkspace(root, nil, []*workspacemodel.Project{project})
 	ws.Name = "failure-replay-ws"
 
-	ext := &extension.ExtensionDescription{
+	ext := &extensionmodel.ExtensionDescription{
 		Name:    "@test/probe",
 		Version: "1.0.0",
 		Path:    filepath.Join(root, "ext"),
-		Tasks: map[string]extension.TaskDefinition{
-			"probe-task":   {Declares: &extension.TaskDeclaration{}},
-			"consume-task": {Declares: &extension.TaskDeclaration{}},
+		Tasks: map[string]extensionmodel.TaskDefinition{
+			"probe-task":   {Declares: &extensionmodel.TaskDeclaration{}},
+			"consume-task": {Declares: &extensionmodel.TaskDeclaration{}},
 		},
 	}
 
-	newJob := func(name, task, command string) *ScheduledJob {
-		commandName, step := jobCommandAndStep(name)
-		return &ScheduledJob{
+	newJob := func(name, task, command string) *jobmodel.ScheduledJob {
+		commandName, step := jobmodel.JobCommandAndStep(name)
+		return &jobmodel.ScheduledJob{
 			Project:   project,
 			Extension: ext,
-			Step:      &extension.PipelineStep{ID: step, Task: task},
-			JobDef: &extension.JobDefinition{
+			Step:      &extensionmodel.PipelineStep{ID: step, Task: task},
+			JobDef: &extensionmodel.JobDefinition{
 				ExtensionName: "@test/probe",
 				Name:          name,
 				CommandName:   commandName,
@@ -87,11 +88,11 @@ func failureReplayFixture(t *testing.T, logPath string) (*workspace.Workspace, [
 				FilePatterns:  []string{"main.go"},
 				// Deliberately NOT declaring cache.deterministic: the failure
 				// cache must work for an ordinary task, or it would be inert.
-				TaskCachePolicy: &extension.TaskCachePolicy{NoOutput: true},
+				TaskCachePolicy: &extensionmodel.TaskCachePolicy{NoOutput: true},
 			},
 		}
 	}
-	planned := []*ScheduledJob{
+	planned := []*jobmodel.ScheduledJob{
 		newJob("build~probe", "probe-task", probe),
 		newJob("build~consume", "consume-task", consume),
 	}
@@ -111,7 +112,7 @@ func subprocessRuns(t *testing.T, logPath string) int {
 	return len(strings.Fields(string(data)))
 }
 
-func resultOf(t *testing.T, run *SchedulerResult, planned []*ScheduledJob, index int) *JobResult {
+func resultOf(t *testing.T, run *SchedulerResult, planned []*jobmodel.ScheduledJob, index int) *jobmodel.JobResult {
 	t.Helper()
 	result := run.Results[planned[index].Key()]
 	if result == nil {
@@ -190,10 +191,10 @@ func TestFailureReplay_UnchangedInputsReplayWithoutExecuting(t *testing.T) {
 		t.Errorf("replayed exit code = %d, want the original 3", replayed.ExitCode)
 	}
 	// Point 5: a replayed failure is not quieter than a fresh one.
-	if !hasEvent(replayed.Events, EventTypeDiagnostic, "main.go is broken") {
+	if !hasEvent(replayed.Events, jobmodel.EventTypeDiagnostic, "main.go is broken") {
 		t.Errorf("the replay lost the original diagnostics: %+v", replayed.Events)
 	}
-	if !hasEvent(replayed.Events, EventTypeLog, "probe failed on main.go") {
+	if !hasEvent(replayed.Events, jobmodel.EventTypeLog, "probe failed on main.go") {
 		t.Errorf("the replay lost the original error logs the failure detail is built from: %+v", replayed.Events)
 	}
 	// Point 6: a replayed failure stops downstream work EXACTLY as a fresh one
@@ -246,7 +247,7 @@ func TestFailureReplay_UnchangedInputsReplayWithoutExecuting(t *testing.T) {
 	}
 }
 
-func hasEvent(events []RawJobEvent, eventType, message string) bool {
+func hasEvent(events []jobmodel.RawJobEvent, eventType, message string) bool {
 	for _, event := range events {
 		if event.Type != eventType {
 			continue
@@ -263,17 +264,17 @@ func hasEvent(events []RawJobEvent, eventType, message string) bool {
 
 // --- carve-outs -------------------------------------------------------------
 
-func failureFixtureJob() *ScheduledJob {
-	return declaredJob("build~probe", "probe-task", &extension.TaskDeclaration{})
+func failureFixtureJob() *jobmodel.ScheduledJob {
+	return declaredJob("build~probe", "probe-task", &extensionmodel.TaskDeclaration{})
 }
 
-func metaEvent() RawJobEvent {
-	return RawJobEvent{Version: 2, Type: EventTypeMeta}
+func metaEvent() jobmodel.RawJobEvent {
+	return jobmodel.RawJobEvent{Version: 2, Type: jobmodel.EventTypeMeta}
 }
 
 // recordThrough runs the executed-task write side exactly as the scheduler does
 // and returns whatever is recorded for the key afterwards.
-func recordThrough(t *testing.T, f *captureFixture, result *JobResult, cacheEnabled bool, hash string) *store.TaskFailure {
+func recordThrough(t *testing.T, f *captureFixture, result *jobmodel.JobResult, cacheEnabled bool, hash string) *store.TaskFailure {
 	t.Helper()
 	var mu sync.Mutex
 	f.sched.finalizeExecutedJob(context.Background(), failureFixtureJob(), result,
@@ -291,13 +292,13 @@ func TestFailureCacheRefusesVerdictsItsKeyCannotExplain(t *testing.T) {
 
 	cases := []struct {
 		name         string
-		result       *JobResult
+		result       *jobmodel.JobResult
 		cacheEnabled bool
 		hash         string
 	}{
 		{
 			name:         "a timeout depends on host load, not on the key",
-			result:       &JobResult{Status: "failed", TimedOut: true, Events: []RawJobEvent{metaEvent()}},
+			result:       &jobmodel.JobResult{Status: "failed", TimedOut: true, Events: []jobmodel.RawJobEvent{metaEvent()}},
 			cacheEnabled: true, hash: captureHashA,
 		},
 		{
@@ -309,15 +310,15 @@ func TestFailureCacheRefusesVerdictsItsKeyCannotExplain(t *testing.T) {
 			name: "a timeout the extension marks on a batch member",
 			result: jobResultFromBatchWire("", failureFixtureJob(),
 				batchWireResult{ProjectID: "/" + captureTestProject, Status: "FAILED", TimedOut: true},
-				&JobResult{}, nil),
+				&jobmodel.JobResult{}, nil),
 			cacheEnabled: true, hash: captureHashA,
 		},
 		{
 			name: "a sensitive-leak verdict rests on values the key does not describe",
-			result: &JobResult{
+			result: &jobmodel.JobResult{
 				Status: "failed",
-				Error:  &JobError{Code: extensionproto.FailureSensitiveLeakDetected},
-				Events: []RawJobEvent{metaEvent()},
+				Error:  &jobmodel.JobError{Code: extensionproto.FailureSensitiveLeakDetected},
+				Events: []jobmodel.RawJobEvent{metaEvent()},
 			},
 			cacheEnabled: true, hash: captureHashA,
 		},
@@ -328,27 +329,27 @@ func TestFailureCacheRefusesVerdictsItsKeyCannotExplain(t *testing.T) {
 		},
 		{
 			name:         "a wrapper bail-out never reached the job's own logic",
-			result:       &JobResult{Status: "failed"},
+			result:       &jobmodel.JobResult{Status: "failed"},
 			cacheEnabled: true, hash: captureHashA,
 		},
 		{
 			name:         "a canceled task says nothing about its inputs",
-			result:       &JobResult{Status: "canceled", Events: []RawJobEvent{metaEvent()}},
+			result:       &jobmodel.JobResult{Status: "canceled", Events: []jobmodel.RawJobEvent{metaEvent()}},
 			cacheEnabled: true, hash: captureHashA,
 		},
 		{
 			name:         "a skipped task has its own caching rule",
-			result:       &JobResult{Status: "skipped", Events: []RawJobEvent{metaEvent()}},
+			result:       &jobmodel.JobResult{Status: "skipped", Events: []jobmodel.RawJobEvent{metaEvent()}},
 			cacheEnabled: true, hash: captureHashA,
 		},
 		{
 			name:         "--no-cache records nothing",
-			result:       &JobResult{Status: "failed", Events: []RawJobEvent{metaEvent()}},
+			result:       &jobmodel.JobResult{Status: "failed", Events: []jobmodel.RawJobEvent{metaEvent()}},
 			cacheEnabled: false, hash: captureHashA,
 		},
 		{
 			name:         "a task with no cache key records nothing",
-			result:       &JobResult{Status: "failed", Events: []RawJobEvent{metaEvent()}},
+			result:       &jobmodel.JobResult{Status: "failed", Events: []jobmodel.RawJobEvent{metaEvent()}},
 			cacheEnabled: true, hash: "",
 		},
 	}
@@ -369,11 +370,11 @@ func TestFailureCacheRefusesVerdictsItsKeyCannotExplain(t *testing.T) {
 func TestFailureCacheRecordsAFailureItsKeyExplains(t *testing.T) {
 	t.Parallel()
 	f := newCaptureFixture(t)
-	result := &JobResult{
+	result := &jobmodel.JobResult{
 		Status:   "failed",
 		ExitCode: 3,
-		Error:    &JobError{Message: "assertion failed"},
-		Events:   []RawJobEvent{metaEvent()},
+		Error:    &jobmodel.JobError{Message: "assertion failed"},
+		Events:   []jobmodel.RawJobEvent{metaEvent()},
 	}
 	record := recordThrough(t, f, result, true, captureHashA)
 	if record == nil {
@@ -387,14 +388,14 @@ func TestFailureCacheRecordsAFailureItsKeyExplains(t *testing.T) {
 // resultFromWire reads a failed job's result the way the runner reads an
 // extension's stdout: it parses a result event line carrying data and extracts
 // its JobResult, behind the meta event a recordable failure needs.
-func resultFromWire(t *testing.T, data string) *JobResult {
+func resultFromWire(t *testing.T, data string) *jobmodel.JobResult {
 	t.Helper()
-	event, ok := parseRawEvent(`{"v":2,"type":"result","data":` + data + `}`)
+	event, ok := jobmodel.ParseRawEvent(`{"v":2,"type":"result","data":` + data + `}`)
 	if !ok {
 		t.Fatalf("parse a result event carrying %s", data)
 	}
-	result := extractResult(event.Data)
-	result.Events = []RawJobEvent{metaEvent()}
+	result := jobmodel.ExtractResult(event.Data)
+	result.Events = []jobmodel.RawJobEvent{metaEvent()}
 	return result
 }
 
@@ -405,9 +406,9 @@ func TestFailureCacheRecordsAnExtensionFailureWithoutTheTimeoutMark(t *testing.T
 	t.Parallel()
 	event := resultFromWire(t, `{"status":"FAILED","error":{"message":"assertion failed"}}`)
 	member := jobResultFromBatchWire("", failureFixtureJob(),
-		batchWireResult{ProjectID: "/" + captureTestProject, Status: "FAILED"}, &JobResult{}, nil)
+		batchWireResult{ProjectID: "/" + captureTestProject, Status: "FAILED"}, &jobmodel.JobResult{}, nil)
 
-	for name, result := range map[string]*JobResult{"result event": event, "batch member": member} {
+	for name, result := range map[string]*jobmodel.JobResult{"result event": event, "batch member": member} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			if result.TimedOut {
@@ -428,11 +429,11 @@ func TestSuccessAtTheSameKeyForgetsTheRecordedFailure(t *testing.T) {
 		"a-success-clears-the-recorded-failure")
 	f := newCaptureFixture(t)
 
-	failed := &JobResult{Status: "failed", Events: []RawJobEvent{metaEvent()}}
+	failed := &jobmodel.JobResult{Status: "failed", Events: []jobmodel.RawJobEvent{metaEvent()}}
 	if recordThrough(t, f, failed, true, captureHashA) == nil {
 		t.Fatal("the failure under test was not recorded")
 	}
-	success := &JobResult{Status: "success", Events: []RawJobEvent{metaEvent()}}
+	success := &jobmodel.JobResult{Status: "success", Events: []jobmodel.RawJobEvent{metaEvent()}}
 	if got := recordThrough(t, f, success, true, captureHashA); got != nil {
 		t.Fatalf("a success at the same key left the failure behind: %+v", got)
 	}
@@ -445,8 +446,8 @@ func TestOneRunCountsOneAttemptPerKey(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", "failure-replay-cache",
 		"one-run-counts-one-observation-per-key")
 	f := newCaptureFixture(t)
-	failed := func() *JobResult {
-		return &JobResult{Status: "failed", Events: []RawJobEvent{metaEvent()}}
+	failed := func() *jobmodel.JobResult {
+		return &jobmodel.JobResult{Status: "failed", Events: []jobmodel.RawJobEvent{metaEvent()}}
 	}
 	recordThrough(t, f, failed(), true, captureHashA)
 	record := recordThrough(t, f, failed(), true, captureHashA)
@@ -466,10 +467,10 @@ func TestOneRunReplaysOneObservationPerKey(t *testing.T) {
 		"one-run-counts-one-observation-per-key")
 	f := newCaptureFixture(t)
 	job := failureFixtureJob()
-	if recordThrough(t, f, &JobResult{
+	if recordThrough(t, f, &jobmodel.JobResult{
 		Status: "failed",
 		Data:   map[string]any{"testSummary": "1 failing"},
-		Events: []RawJobEvent{metaEvent()},
+		Events: []jobmodel.RawJobEvent{metaEvent()},
 	}, true, captureHashA) == nil {
 		t.Fatal("the failure under test was not recorded")
 	}
@@ -477,7 +478,7 @@ func TestOneRunReplaysOneObservationPerKey(t *testing.T) {
 	// Three members of one shared node, arriving concurrently as they do.
 	const members = 3
 	var wg sync.WaitGroup
-	replayed := make([]*JobResult, members)
+	replayed := make([]*jobmodel.JobResult, members)
 	for i := range members {
 		wg.Go(func() { replayed[i] = f.sched.replayFailedEntry(job, captureHashA) })
 	}
@@ -511,7 +512,7 @@ func TestReplayIsRefusedUnderRetryFailedAndNoCache(t *testing.T) {
 	t.Parallel()
 	f := newCaptureFixture(t)
 	job := failureFixtureJob()
-	if recordThrough(t, f, &JobResult{Status: "failed", Events: []RawJobEvent{metaEvent()}},
+	if recordThrough(t, f, &jobmodel.JobResult{Status: "failed", Events: []jobmodel.RawJobEvent{metaEvent()}},
 		true, captureHashA) == nil {
 		t.Fatal("the failure under test was not recorded")
 	}
@@ -538,14 +539,14 @@ func TestReplayIsRefusedUnderRetryFailedAndNoCache(t *testing.T) {
 func TestRecordedFailureKeepsOnlyTheEventsAReplayNeeds(t *testing.T) {
 	t.Parallel()
 	f := newCaptureFixture(t)
-	result := &JobResult{
+	result := &jobmodel.JobResult{
 		Status: "failed",
-		Events: []RawJobEvent{
+		Events: []jobmodel.RawJobEvent{
 			metaEvent(),
-			{Version: 2, Type: EventTypeLog, Level: "info", Message: "starting"},
-			{Version: 2, Type: EventTypeLog, Level: "error", Message: "boom"},
-			{Version: 2, Type: EventTypeProgress, Message: "50%"},
-			{Version: 2, Type: EventTypeDiagnostic, Message: "bad code"},
+			{Version: 2, Type: jobmodel.EventTypeLog, Level: "info", Message: "starting"},
+			{Version: 2, Type: jobmodel.EventTypeLog, Level: "error", Message: "boom"},
+			{Version: 2, Type: jobmodel.EventTypeProgress, Message: "50%"},
+			{Version: 2, Type: jobmodel.EventTypeDiagnostic, Message: "bad code"},
 		},
 	}
 	record := recordThrough(t, f, result, true, captureHashA)
@@ -556,16 +557,16 @@ func TestRecordedFailureKeepsOnlyTheEventsAReplayNeeds(t *testing.T) {
 	for _, event := range record.Result.Events {
 		kept[event.Type] += event.Message
 	}
-	if !strings.Contains(kept[EventTypeLog], "boom") {
+	if !strings.Contains(kept[jobmodel.EventTypeLog], "boom") {
 		t.Errorf("the error log was dropped, so a replayed failure would be quieter: %+v", record.Result.Events)
 	}
-	if strings.Contains(kept[EventTypeLog], "starting") {
+	if strings.Contains(kept[jobmodel.EventTypeLog], "starting") {
 		t.Errorf("an info log was persisted: %+v", record.Result.Events)
 	}
-	if _, ok := kept[EventTypeProgress]; ok {
+	if _, ok := kept[jobmodel.EventTypeProgress]; ok {
 		t.Errorf("progress narration was persisted: %+v", record.Result.Events)
 	}
-	if _, ok := kept[EventTypeDiagnostic]; !ok {
+	if _, ok := kept[jobmodel.EventTypeDiagnostic]; !ok {
 		t.Errorf("diagnostics were dropped: %+v", record.Result.Events)
 	}
 }
@@ -578,7 +579,7 @@ func TestReplayedFailureIsNeverPublishedRemotely(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", "failure-replay-cache",
 		"a-recorded-failure-stays-local")
 	f := newCaptureFixture(t)
-	if recordThrough(t, f, &JobResult{Status: "failed", Events: []RawJobEvent{metaEvent()}},
+	if recordThrough(t, f, &jobmodel.JobResult{Status: "failed", Events: []jobmodel.RawJobEvent{metaEvent()}},
 		true, captureHashA) == nil {
 		t.Fatal("the failure under test was not recorded")
 	}
@@ -599,8 +600,8 @@ func TestReplayedFailureIsNeverPublishedRemotely(t *testing.T) {
 // marker, or the failure cache would pin a host-load verdict for each of them.
 func TestBatchMembersInheritTheAggregateDeadline(t *testing.T) {
 	t.Parallel()
-	work := []taskWork{{job: declaredJob("build~a", "task-a", &extension.TaskDeclaration{})}}
-	aggregate := &JobResult{Status: "failed", TimedOut: true, Events: []RawJobEvent{metaEvent()}}
+	work := []taskWork{{job: declaredJob("build~a", "task-a", &extensionmodel.TaskDeclaration{})}}
+	aggregate := &jobmodel.JobResult{Status: "failed", TimedOut: true, Events: []jobmodel.RawJobEvent{metaEvent()}}
 
 	for key, result := range sharedFailureResults(work, aggregate) {
 		if !result.TimedOut {
@@ -615,7 +616,7 @@ func TestBatchMembersInheritTheAggregateDeadline(t *testing.T) {
 // resultProbeFixture plans ONE cacheable task whose script logs its invocation
 // to logPath, emits meta and a result event with resultData, and exits 1, the
 // way an extension reports a failed job.
-func resultProbeFixture(t *testing.T, logPath, resultData string) (*workspace.Workspace, []*ScheduledJob) {
+func resultProbeFixture(t *testing.T, logPath, resultData string) (*workspacemodel.Workspace, []*jobmodel.ScheduledJob) {
 	t.Helper()
 	ws, planned := flakeFixture(t, logPath, filepath.Join(t.TempDir(), "unused-verdict"))
 	probe := filepath.Join(ws.Root, "result-probe.sh")
@@ -737,7 +738,7 @@ func TestFailureReplay_ABatchMemberReportedTimeoutRunsAgain(t *testing.T) {
 func TestReplayedFailureAgeSurvivesAReRecord(t *testing.T) {
 	t.Parallel()
 	f := newCaptureFixture(t)
-	if recordThrough(t, f, &JobResult{Status: "failed", Events: []RawJobEvent{metaEvent()}},
+	if recordThrough(t, f, &jobmodel.JobResult{Status: "failed", Events: []jobmodel.RawJobEvent{metaEvent()}},
 		true, captureHashA) == nil {
 		t.Fatal("the failure under test was not recorded")
 	}
@@ -746,7 +747,7 @@ func TestReplayedFailureAgeSurvivesAReRecord(t *testing.T) {
 		t.Fatalf("first failure time %s is not this run's", first)
 	}
 	f.sched.failureRecords = nil // a second run re-records at the same key
-	if recordThrough(t, f, &JobResult{Status: "failed", Events: []RawJobEvent{metaEvent()}},
+	if recordThrough(t, f, &jobmodel.JobResult{Status: "failed", Events: []jobmodel.RawJobEvent{metaEvent()}},
 		true, captureHashA) == nil {
 		t.Fatal("the re-record did not happen")
 	}
@@ -765,7 +766,7 @@ func TestReplayedFailureAgeSurvivesAReRecord(t *testing.T) {
 // then the record is simply unreachable. Reproducing a flake needs the other
 // case — same key, new verdict — which is exactly the case the failure cache
 // exists to make loud, and therefore the one whose escape must work.
-func flakeFixture(t *testing.T, logPath, verdictPath string) (*workspace.Workspace, []*ScheduledJob) {
+func flakeFixture(t *testing.T, logPath, verdictPath string) (*workspacemodel.Workspace, []*jobmodel.ScheduledJob) {
 	t.Helper()
 	root := t.TempDir()
 	writeTestFile(t, filepath.Join(root, "app", "main.go"), "package main\n")
@@ -782,24 +783,24 @@ func flakeFixture(t *testing.T, logPath, verdictPath string) (*workspace.Workspa
 			"printf '%s\\n' '{\"v\":2,\"type\":\"result\",\"data\":{\"status\":\"OK\"}}'\n"+
 			"exit 0\n")
 
-	project := &workspace.Project{ID: "/app", Name: "app", Path: "app"}
-	ws := workspace.NewWorkspace(root, nil, []*workspace.Project{project})
+	project := &workspacemodel.Project{ID: "/app", Name: "app", Path: "app"}
+	ws := workspacemodel.NewWorkspace(root, nil, []*workspacemodel.Project{project})
 	ws.Name = "flake-replay-ws"
 
-	ext := &extension.ExtensionDescription{
+	ext := &extensionmodel.ExtensionDescription{
 		Name:    "@test/probe",
 		Version: "1.0.0",
 		Path:    filepath.Join(root, "ext"),
-		Tasks: map[string]extension.TaskDefinition{
-			"probe-task": {Declares: &extension.TaskDeclaration{}},
+		Tasks: map[string]extensionmodel.TaskDefinition{
+			"probe-task": {Declares: &extensionmodel.TaskDeclaration{}},
 		},
 	}
-	commandName, step := jobCommandAndStep("build~probe")
-	job := &ScheduledJob{
+	commandName, step := jobmodel.JobCommandAndStep("build~probe")
+	job := &jobmodel.ScheduledJob{
 		Project:   project,
 		Extension: ext,
-		Step:      &extension.PipelineStep{ID: step, Task: "probe-task"},
-		JobDef: &extension.JobDefinition{
+		Step:      &extensionmodel.PipelineStep{ID: step, Task: "probe-task"},
+		JobDef: &extensionmodel.JobDefinition{
 			ExtensionName:   "@test/probe",
 			Name:            "build~probe",
 			CommandName:     commandName,
@@ -808,10 +809,10 @@ func flakeFixture(t *testing.T, logPath, verdictPath string) (*workspace.Workspa
 			Cwd:             "{projectRoot}",
 			Cache:           true,
 			FilePatterns:    []string{"main.go"},
-			TaskCachePolicy: &extension.TaskCachePolicy{NoOutput: true},
+			TaskCachePolicy: &extensionmodel.TaskCachePolicy{NoOutput: true},
 		},
 	}
-	return ws, []*ScheduledJob{job}
+	return ws, []*jobmodel.ScheduledJob{job}
 }
 
 // TestSuccessUnderACacheBypassClearsTheRecordedFailure exercises this end to end and
@@ -924,19 +925,19 @@ func TestBypassedSuccessForgetsWhileBypassedFailureRecordsNothing(t *testing.T) 
 		"a-success-clears-the-recorded-failure-under-a-cache-bypass")
 	f := newCaptureFixture(t)
 
-	failed := &JobResult{Status: "failed", Events: []RawJobEvent{metaEvent()}}
+	failed := &jobmodel.JobResult{Status: "failed", Events: []jobmodel.RawJobEvent{metaEvent()}}
 	if recordThrough(t, f, failed, true, captureHashA) == nil {
 		t.Fatal("the failure under test was not recorded")
 	}
 	// A bypassed failure leaves the record exactly as it found it: no new
 	// observation, no reset of the first-failure time.
-	bypassedFailure := &JobResult{Status: "failed", Events: []RawJobEvent{metaEvent()}}
+	bypassedFailure := &jobmodel.JobResult{Status: "failed", Events: []jobmodel.RawJobEvent{metaEvent()}}
 	f.sched.failureRecords = nil
 	if got := recordThrough(t, f, bypassedFailure, false, captureHashA); got == nil || got.Attempts != 1 {
 		t.Fatalf("a bypassed failure rewrote the record: %+v", got)
 	}
 	// A bypassed success deletes it.
-	success := &JobResult{Status: "success", Events: []RawJobEvent{metaEvent()}}
+	success := &jobmodel.JobResult{Status: "success", Events: []jobmodel.RawJobEvent{metaEvent()}}
 	if got := recordThrough(t, f, success, false, captureHashA); got != nil {
 		t.Fatalf("a bypassed success left the failure behind: %+v", got)
 	}
@@ -956,12 +957,12 @@ func TestBypassedSuccessForgetsWhileBypassedFailureRecordsNothing(t *testing.T) 
 // ended because job control stopped it out of the failure cache: it depends on
 // the run's terminal, which the key does not describe.
 func TestAJobEndedByJobControlRecordsNoFailure(t *testing.T) {
-	job := declaredJob("build~a", "task-a", &extension.TaskDeclaration{})
-	failed := &JobResult{Status: "failed", Events: []RawJobEvent{metaEvent()}}
+	job := declaredJob("build~a", "task-a", &extensionmodel.TaskDeclaration{})
+	failed := &jobmodel.JobResult{Status: "failed", Events: []jobmodel.RawJobEvent{metaEvent()}}
 	if !recordableFailure(job, failed) {
 		t.Fatal("the failure under test is not recordable")
 	}
-	failed.Error = &JobError{Code: jobControlStopCode, Message: "stopped"}
+	failed.Error = &jobmodel.JobError{Code: jobControlStopCode, Message: "stopped"}
 	if recordableFailure(job, failed) {
 		t.Error("a job ended by job control would record its failure for replay")
 	}
@@ -971,8 +972,8 @@ func TestAJobEndedByJobControlRecordsNoFailure(t *testing.T) {
 // failure cache: the run installs offline, which the key of a task that does
 // not declare the offline signal does not describe.
 func TestAHostedRunRecordsNoFailure(t *testing.T) {
-	job := declaredJob("build~a", "task-a", &extension.TaskDeclaration{})
-	failed := &JobResult{Status: "failed", Events: []RawJobEvent{metaEvent()}}
+	job := declaredJob("build~a", "task-a", &extensionmodel.TaskDeclaration{})
+	failed := &jobmodel.JobResult{Status: "failed", Events: []jobmodel.RawJobEvent{metaEvent()}}
 	if !recordableFailure(job, failed) {
 		t.Fatal("the failure under test is not recordable on a local run")
 	}

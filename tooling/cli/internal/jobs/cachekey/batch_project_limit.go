@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"go.putnami.dev/tooling/cli/internal/extension"
+	extensionmodel "go.putnami.dev/cli/model/extension"
 )
 
 // BatchProjectLimit resolves how many projects one shared invocation of a
@@ -23,7 +23,7 @@ import (
 //
 // The lookup follows the rest of the CLI: the exact spelling first, then the
 // camelCase alias the parameter layers derive from a kebab-case name.
-func BatchProjectLimit(policy *extension.TaskBatchPolicy, params extension.ParamMap) (int, bool, error) {
+func BatchProjectLimit(policy *extensionmodel.TaskBatchPolicy, params extensionmodel.ParamMap) (int, bool, error) {
 	if policy == nil {
 		return 0, false, nil
 	}

@@ -3,7 +3,7 @@ package toolchain
 import (
 	"strings"
 
-	"go.putnami.dev/tooling/cli/internal/extension"
+	extensionmodel "go.putnami.dev/cli/model/extension"
 )
 
 // CommandDependencyClosure returns the commands a run of commands can reach:
@@ -11,7 +11,7 @@ import (
 // of each session prerequisite, transitively across extensions. A dependency
 // on one step ("build~describe") reaches the whole command it names.
 func CommandDependencyClosure(
-	extensions []*extension.ExtensionDescription,
+	extensions []*extensionmodel.ExtensionDescription,
 	commands []string,
 ) map[string]bool {
 	return CommandDependencyClosureWith(extensions, commands, nil)
@@ -21,7 +21,7 @@ func CommandDependencyClosure(
 // projectDeps, the commands some project's putnami.json names under
 // commands.<command>.dependsOn, by the command that names them.
 func CommandDependencyClosureWith(
-	extensions []*extension.ExtensionDescription,
+	extensions []*extensionmodel.ExtensionDescription,
 	commands []string,
 	projectDeps map[string][]string,
 ) map[string]bool {
@@ -33,7 +33,7 @@ func CommandDependencyClosureWith(
 	for changed {
 		changed = false
 		addDependency := func(rawDependency string) {
-			dependency := extension.ParseCommandDependency(strings.TrimSpace(rawDependency)).Command
+			dependency := extensionmodel.ParseCommandDependency(strings.TrimSpace(rawDependency)).Command
 			if dependency != "" && !active[dependency] {
 				active[dependency] = true
 				changed = true

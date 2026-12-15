@@ -11,8 +11,9 @@ import (
 	"syscall"
 	"testing"
 
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/workspace"
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 )
 
 // TestRunJobInteractive_SharesParentProcessGroup is the regression test:
@@ -40,12 +41,12 @@ func TestRunJobInteractive_SharesParentProcessGroup(t *testing.T) {
 	script := "#!/bin/sh\nps -o pgid= -p $$ > " + pgidFile + "\n"
 	writeExecutable(t, scriptPath, script)
 
-	ws := &workspace.Workspace{Root: wsRoot, Name: "test-ws"}
-	ext := &extension.ExtensionDescription{Name: "@putnami/test", Path: wsRoot}
-	job := &ScheduledJob{
-		Project:   &workspace.Project{ID: "test-ws", Name: "test-ws", Path: "."},
+	ws := &workspacemodel.Workspace{Root: wsRoot, Name: "test-ws"}
+	ext := &extensionmodel.ExtensionDescription{Name: "@putnami/test", Path: wsRoot}
+	job := &jobmodel.ScheduledJob{
+		Project:   &workspacemodel.Project{ID: "test-ws", Name: "test-ws", Path: "."},
 		Extension: ext,
-		JobDef: &extension.JobDefinition{
+		JobDef: &extensionmodel.JobDefinition{
 			ExtensionName: "@putnami/test",
 			Name:          "demo-pgid",
 			Kind:          "command",
@@ -99,12 +100,12 @@ func TestRunJobInteractive_ChildEndedBySIGINTIsCanceled(t *testing.T) {
 	scriptPath := filepath.Join(wsRoot, "interrupt.sh")
 	writeExecutable(t, scriptPath, "#!/bin/sh\nkill -INT $$\n")
 
-	ws := &workspace.Workspace{Root: wsRoot, Name: "test-ws"}
-	ext := &extension.ExtensionDescription{Name: "@putnami/test", Path: wsRoot}
-	job := &ScheduledJob{
-		Project:   &workspace.Project{ID: "test-ws", Name: "test-ws", Path: "."},
+	ws := &workspacemodel.Workspace{Root: wsRoot, Name: "test-ws"}
+	ext := &extensionmodel.ExtensionDescription{Name: "@putnami/test", Path: wsRoot}
+	job := &jobmodel.ScheduledJob{
+		Project:   &workspacemodel.Project{ID: "test-ws", Name: "test-ws", Path: "."},
 		Extension: ext,
-		JobDef: &extension.JobDefinition{
+		JobDef: &extensionmodel.JobDefinition{
 			ExtensionName: "@putnami/test",
 			Name:          "demo-interrupt",
 			Kind:          "command",

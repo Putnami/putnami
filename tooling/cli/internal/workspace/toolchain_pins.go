@@ -6,9 +6,9 @@ import (
 	"sort"
 	"strings"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	model "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/sdk/extension/gitread"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	putnamigit "go.putnami.dev/tooling/cli/internal/git"
 	"go.putnami.dev/tooling/cli/internal/lockfile"
 )
@@ -18,7 +18,7 @@ import (
 // lock head, a nil lock pinning nothing. With foreign, the run executes on
 // another platform. The toolchain resolution owns it
 // (toolchain.MovedRuntimeToolchains).
-type toolchainMovementFunc func(ext *extension.ExtensionDescription, base, head *lockfile.LockFile, foreign bool) []string
+type toolchainMovementFunc func(ext *extensionmodel.ExtensionDescription, base, head *lockfile.LockFile, foreign bool) []string
 
 // ToolchainComparison is the answer CompareToolchains gives for one loaded
 // extension some of whose runtime toolchains moved.
@@ -47,8 +47,8 @@ type ToolchainComparison struct {
 // two locks and the loaded declarations alone, so a run with and without the
 // machine process answers the same.
 func CompareToolchainPins(
-	ws *Workspace,
-	extensions []*extension.ExtensionDescription,
+	ws *model.Workspace,
+	extensions []*extensionmodel.ExtensionDescription,
 	diffBase string,
 	foreign bool,
 	movement toolchainMovementFunc,
@@ -123,7 +123,7 @@ func recordsNoLock(root, diffBase string) bool {
 // extension that prepares its runtime, unless its path relative to the
 // workspace leaves it, one loaded by an absolute path included, as the cache
 // key derivation reads it (cachekey.extensionImplementationDigest).
-func keysOnPrepareToolchains(ext *extension.ExtensionDescription) bool {
+func keysOnPrepareToolchains(ext *extensionmodel.ExtensionDescription) bool {
 	if !ext.LocalSource || ext.Runtime == nil || ext.Runtime.Prepare == nil {
 		return false
 	}
@@ -137,7 +137,7 @@ func keysOnPrepareToolchains(ext *extension.ExtensionDescription) bool {
 // toolchainSeeds resolves the answers of CompareToolchains onto the projects
 // that may run the tasks they re-key. Without an index that names an
 // extension's tasks, a moved toolchain seeds every project whole.
-func toolchainSeeds(ws *Workspace, index TaskImpactIndex, comparisons []ToolchainComparison) []model.PinSeed {
+func toolchainSeeds(ws *model.Workspace, index model.TaskImpactIndex, comparisons []ToolchainComparison) []model.PinSeed {
 	var seeds []model.PinSeed
 	tasks, _ := index.(toolchainTasksIndex)
 	for _, comparison := range comparisons {

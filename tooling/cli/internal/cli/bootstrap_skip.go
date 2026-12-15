@@ -1,6 +1,7 @@
 package cli
 
 import (
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/tooling/cli/internal/extension"
 )
 
@@ -12,7 +13,7 @@ import (
 // subcommand word. A collaboration word, a help request, a subcommand two
 // extensions claim and every other command answer false, so the bootstrap
 // runs as before.
-func readsNoWorkspaceState(parsed *ParsedArgs, wsRoot string, extensions []*extension.ExtensionDescription, extensionGroups map[string]bool) bool {
+func readsNoWorkspaceState(parsed *ParsedArgs, wsRoot string, extensions []*extensionmodel.ExtensionDescription, extensionGroups map[string]bool) bool {
 	if parsed == nil || len(parsed.Commands) != 1 || !extensionGroups[parsed.Commands[0]] {
 		return false
 	}

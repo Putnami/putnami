@@ -8,10 +8,10 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	"go.putnami.dev/sdk/extension/gitread"
 	"go.putnami.dev/sdk/extension/gittest"
-	"go.putnami.dev/tooling/cli/internal/extension"
 )
 
 // An output that declares emptied owns its path whole, so the engine never
@@ -33,10 +33,10 @@ func newTrackedEmptiedFixture(t *testing.T, git bool) (*emptyingFixture, string)
 	isolateTreeKeyedGit(t)
 	f := newEmptyingFixture(t, false)
 	t.Setenv("GIT_CEILING_DIRECTORIES", filepath.Dir(f.ws.Root))
-	f.planned[0].Extension.Tasks[emptyingTask] = extension.TaskDefinition{Declares: &extension.TaskDeclaration{
-		Outputs: map[string]extension.DeclaredOutput{
+	f.planned[0].Extension.Tasks[emptyingTask] = extensionmodel.TaskDefinition{Declares: &extensionmodel.TaskDeclaration{
+		Outputs: map[string]extensionmodel.DeclaredOutput{
 			"clientgen": {
-				Kind: extension.OutputKindDirectory, Root: extension.OutputRootProject, Path: ".gen/clientgen",
+				Kind: extensionmodel.OutputKindDirectory, Root: extensionmodel.OutputRootProject, Path: ".gen/clientgen",
 				OptionalEmpty: true, Emptied: true, Preserves: []string{"kept"},
 			},
 		},
@@ -241,8 +241,8 @@ func TestARunReadsTheIndexOnceForItsEmptiedOutputs(t *testing.T) {
 	spectest.Proves(t, emptyingFeature, "executed-directory-output-starts-empty", "an-emptied-output-that-holds-a-tracked-file-is-never-emptied")
 	f, clientgen := newTrackedEmptiedFixture(t, true)
 	task := f.planned[0].Extension.Tasks[emptyingTask]
-	task.Declares.Outputs["schema"] = extension.DeclaredOutput{
-		Kind: extension.OutputKindDirectory, Root: extension.OutputRootProject, Path: ".gen/schema",
+	task.Declares.Outputs["schema"] = extensionmodel.DeclaredOutput{
+		Kind: extensionmodel.OutputKindDirectory, Root: extensionmodel.OutputRootProject, Path: ".gen/schema",
 		OptionalEmpty: true, Emptied: true,
 	}
 	f.planned[0].Extension.Tasks[emptyingTask] = task
@@ -288,8 +288,8 @@ func TestAFileStagedAfterTheRunReadTheIndexIsNeverEmptied(t *testing.T) {
 	spectest.Proves(t, emptyingFeature, "executed-directory-output-starts-empty", "an-emptied-output-that-holds-a-tracked-file-is-never-emptied")
 	f, _ := newTrackedEmptiedFixture(t, true)
 	task := f.planned[0].Extension.Tasks[emptyingTask]
-	task.Declares.Outputs["schema"] = extension.DeclaredOutput{
-		Kind: extension.OutputKindDirectory, Root: extension.OutputRootProject, Path: ".gen/schema",
+	task.Declares.Outputs["schema"] = extensionmodel.DeclaredOutput{
+		Kind: extensionmodel.OutputKindDirectory, Root: extensionmodel.OutputRootProject, Path: ".gen/schema",
 		OptionalEmpty: true, Emptied: true,
 	}
 	f.planned[0].Extension.Tasks[emptyingTask] = task

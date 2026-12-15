@@ -8,13 +8,15 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extensionproto "go.putnami.dev/protocol/extension"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/repotest"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // A run computes every cache key before any task starts, and each task
@@ -258,24 +260,24 @@ func TestKeyOutputGuardReadsKeysTheWayTheKeyCodeDoes(t *testing.T) {
 // pins the remedy the failure message gives: dropping the pattern is advised
 // only for an output whose writer is cached and empties or rewrites it whole.
 func TestKeyOutputGuardAdvisesDroppingAPatternOnlyWhenTheWriterFixesTheBytes(t *testing.T) {
-	directory := func(optional, emptied bool) extension.DeclaredOutput {
-		return extension.DeclaredOutput{Kind: extension.OutputKindDirectory, Path: ".gen/tree", OptionalEmpty: optional, Emptied: emptied}
+	directory := func(optional, emptied bool) extensionmodel.DeclaredOutput {
+		return extensionmodel.DeclaredOutput{Kind: extensionmodel.OutputKindDirectory, Path: ".gen/tree", OptionalEmpty: optional, Emptied: emptied}
 	}
 	for _, tc := range []struct {
 		name   string
 		keyed  bool
-		output extension.DeclaredOutput
+		output extensionmodel.DeclaredOutput
 		drop   bool
 	}{
 		{"a required directory of a cached writer", true, directory(false, false), true},
-		{"a required file of a cached writer", true, extension.DeclaredOutput{Kind: extension.OutputKindFile, Path: "schema/contract.json"}, true},
+		{"a required file of a cached writer", true, extensionmodel.DeclaredOutput{Kind: extensionmodel.OutputKindFile, Path: "schema/contract.json"}, true},
 		{"an emptied optional directory of a cached writer", true, directory(true, true), true},
 		{"an optional directory that is not emptied", true, directory(true, false), false},
-		{"an optional file", true, extension.DeclaredOutput{Kind: extension.OutputKindFile, Path: "schema/contract.json", OptionalEmpty: true}, false},
+		{"an optional file", true, extensionmodel.DeclaredOutput{Kind: extensionmodel.OutputKindFile, Path: "schema/contract.json", OptionalEmpty: true}, false},
 		{"a required directory of a writer that caches nothing", false, directory(false, false), false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			outputs := literalProjectOutputs(t, []guardTask{{id: "writer", keyed: tc.keyed, outputs: map[string]extension.DeclaredOutput{"out": tc.output}}})
+			outputs := literalProjectOutputs(t, []guardTask{{id: "writer", keyed: tc.keyed, outputs: map[string]extensionmodel.DeclaredOutput{"out": tc.output}}})
 			if len(outputs) != 1 {
 				t.Fatalf("outputs = %+v, want one", outputs)
 			}
@@ -297,7 +299,7 @@ type guardTask struct {
 	id       string
 	keyed    bool
 	patterns []string
-	outputs  map[string]extension.DeclaredOutput
+	outputs  map[string]extensionmodel.DeclaredOutput
 }
 
 // literalOutput is a durable declared output at a literal project-relative
@@ -413,7 +415,7 @@ func repositoryTasks(t *testing.T) []guardTask {
 
 // taskCacheReachable reports whether any step can run the task with its cache
 // on, so that the run computes its key.
-func taskCacheReachable(ext *extension.ExtensionDescription, name string, definition extension.TaskDefinition) bool {
+func taskCacheReachable(ext *extensionmodel.ExtensionDescription, name string, definition extensionmodel.TaskDefinition) bool {
 	if definition.Cache.IsEnabled() {
 		return true
 	}
@@ -431,21 +433,21 @@ func taskCacheReachable(ext *extension.ExtensionDescription, name string, defini
 // It derives the step's cache policy the way pipeline expansion does — declared
 // inputs win over cache.key — and lets cachekey.KeyFilePatterns assemble the
 // list, so the guard follows the key code when either changes.
-func taskKeyFilePatterns(ext *extension.ExtensionDescription, name string, definition extension.TaskDefinition) []string {
+func taskKeyFilePatterns(ext *extensionmodel.ExtensionDescription, name string, definition extensionmodel.TaskDefinition) []string {
 	policy := definition.Cache
 	var filePatterns []string
 	if len(definition.Inputs) > 0 {
-		key := extension.DeriveTaskCacheKey(definition.Inputs)
-		policy = &extension.TaskCachePolicy{Key: &key}
+		key := extensionmodel.DeriveTaskCacheKey(definition.Inputs)
+		policy = &extensionmodel.TaskCachePolicy{Key: &key}
 		filePatterns = key.Files
 	} else if definition.Cache != nil && definition.Cache.Key != nil {
 		filePatterns = definition.Cache.Key.Files
 	}
-	job := &ScheduledJob{
-		Project:   &workspace.Project{ID: "/guard", Name: "guard", Path: "guard"},
+	job := &jobmodel.ScheduledJob{
+		Project:   &workspacemodel.Project{ID: "/guard", Name: "guard", Path: "guard"},
 		Extension: ext,
-		Step:      &extension.PipelineStep{Task: name},
-		JobDef: &extension.JobDefinition{
+		Step:      &extensionmodel.PipelineStep{Task: name},
+		JobDef: &extensionmodel.JobDefinition{
 			Name: name, ExtensionName: ext.Name, Cache: true,
 			FilePatterns: filePatterns, TaskCachePolicy: policy,
 		},
@@ -468,19 +470,19 @@ func literalProjectOutputs(t *testing.T, tasks []guardTask) []literalOutput {
 		for _, id := range ids {
 			declared := task.outputs[id]
 			if declared.Path == "" || declared.PathFrom != "" || declared.IsInvocationScoped() ||
-				declared.EffectiveRoot() != extension.OutputRootProject {
+				declared.EffectiveRoot() != extensionmodel.OutputRootProject {
 				continue
 			}
-			normalized, err := extension.NormalizeOutputPath(declared.Path)
+			normalized, err := extensionmodel.NormalizeOutputPath(declared.Path)
 			if err != nil {
 				t.Fatalf("%s output %s: %v", task.id, id, err)
 			}
 			output := literalOutput{
-				writer: task.id, path: normalized, directory: declared.Kind == extension.OutputKindDirectory,
+				writer: task.id, path: normalized, directory: declared.Kind == extensionmodel.OutputKindDirectory,
 				cached: task.keyed, fixed: task.keyed && (!declared.OptionalEmpty || declared.Emptied),
 			}
 			for _, ceded := range declared.Excludes {
-				cededPath, err := extension.NormalizeOutputPath(ceded)
+				cededPath, err := extensionmodel.NormalizeOutputPath(ceded)
 				if err != nil {
 					t.Fatalf("%s output %s cedes %s: %v", task.id, id, ceded, err)
 				}

@@ -11,10 +11,11 @@ import (
 	protocolcli "go.putnami.dev/protocol/cli"
 	wsproto "go.putnami.dev/protocol/workspace"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/tooling/cli/internal/commandmeta"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // commandSurfacePath is the CLI's committed command surface, relative to this
@@ -114,12 +115,12 @@ func TestTheCLIDeliversTheWinningCommandSurfaceUnderTheCamelCaseKey(t *testing.T
 		if len(diagnostics) > 0 {
 			t.Fatalf("%s: %v", testCase.name, diagnostics)
 		}
-		job := &scheduler.ScheduledJob{
-			Project:   &workspace.Project{Name: "lib", Path: "lib", Config: config},
-			Extension: &extension.ExtensionDescription{Name: "@putnami/go", Path: "go/extension"},
-			JobDef:    &extension.JobDefinition{Name: "validate", ExtensionName: "@putnami/go"},
+		job := &jobmodel.ScheduledJob{
+			Project:   &workspacemodel.Project{Name: "lib", Path: "lib", Config: config},
+			Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/go", Path: "go/extension"},
+			JobDef:    &extensionmodel.JobDefinition{Name: "validate", ExtensionName: "@putnami/go"},
 		}
-		ctx := scheduler.BuildJobContext(&workspace.Workspace{Name: "ws", Root: "/ws"}, job, nil, nil, nil)
+		ctx := scheduler.BuildJobContext(&workspacemodel.Workspace{Name: "ws", Root: "/ws"}, job, nil, nil, nil)
 		if got := ctx.Params["commandSurface"]; got != "b.json" {
 			t.Errorf("%s: commandSurface = %v, want b.json", testCase.name, got)
 		}

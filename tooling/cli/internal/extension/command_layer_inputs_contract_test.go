@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	protocolcli "go.putnami.dev/protocol/cli"
 	"go.putnami.dev/protocol/features/spectest"
 )
@@ -43,7 +44,7 @@ func TestLoadExtension_CommandLayerInputsRequiresItsContract(t *testing.T) {
 	if len(steps) != 2 || steps[0].ReadsCommandLayer() || !steps[1].ReadsCommandLayer() {
 		t.Fatalf("loaded steps = %+v, want generate to read no command layer and test to read it", steps)
 	}
-	expanded, err := ExpandPipeline("test", ext.Jobs["test"], steps, ext, nil)
+	expanded, err := extensionmodel.ExpandPipeline("test", ext.Jobs["test"], steps, ext, nil)
 	if err != nil || len(expanded) != 2 {
 		t.Fatalf("expand test: %d steps, err %v", len(expanded), err)
 	}

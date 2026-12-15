@@ -4,18 +4,20 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	jobmodel "go.putnami.dev/cli/model/jobs"
 )
 
-func workspacePathEventMapper(workspaceRoot, projectRoot, cwd string) eventMapper {
-	return func(event RawJobEvent) RawJobEvent {
+func workspacePathEventMapper(workspaceRoot, projectRoot, cwd string) jobmodel.EventMapper {
+	return func(event jobmodel.RawJobEvent) jobmodel.RawJobEvent {
 		if event.Data == nil {
 			return event
 		}
 
-		if event.Type == EventTypeDiagnostic {
+		if event.Type == jobmodel.EventTypeDiagnostic {
 			normalizeDiagnosticEventPaths(event.Data, workspaceRoot, projectRoot, cwd)
 		}
-		if event.Type == EventTypeArtifact {
+		if event.Type == jobmodel.EventTypeArtifact {
 			normalizeStringPathField(event.Data, "path", workspaceRoot, projectRoot, cwd)
 		}
 

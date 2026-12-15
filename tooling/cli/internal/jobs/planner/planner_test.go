@@ -11,21 +11,21 @@ import (
 	jobmodel "go.putnami.dev/cli/model/jobs"
 	"go.putnami.dev/protocol/features/spectest"
 
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/workspace"
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 )
 
-func makeTestExtension() *extension.ExtensionDescription {
-	return &extension.ExtensionDescription{
+func makeTestExtension() *extensionmodel.ExtensionDescription {
+	return &extensionmodel.ExtensionDescription{
 		Name: "@test/ts",
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"build": {
 				ExtensionName: "@test/ts",
 				Name:          "build",
 				Kind:          "command",
 				Command:       "bun",
 				Cache:         true,
-				PipelineSteps: []extension.PipelineStep{
+				PipelineSteps: []extensionmodel.PipelineStep{
 					{ID: "generate", Task: "build-generate", DependsOn: []string{"^generate"}},
 					{ID: "transpile", Task: "build-transpile", DependsOn: []string{"generate"}},
 				},
@@ -38,24 +38,24 @@ func makeTestExtension() *extension.ExtensionDescription {
 				Cache:         true,
 			},
 		},
-		Tasks: map[string]extension.TaskDefinition{
+		Tasks: map[string]extensionmodel.TaskDefinition{
 			"build-generate":  {Kind: "command", Command: "bun"},
 			"build-transpile": {Kind: "command", Command: "bun"},
 		},
 	}
 }
 
-func makeTestWorkspace() *workspace.Workspace {
-	projects := []*workspace.Project{
+func makeTestWorkspace() *workspacemodel.Workspace {
+	projects := []*workspacemodel.Project{
 		{ID: "/packages/utils", Name: "utils", Path: "packages/utils", Extensions: []string{"@test/ts"}},
 		{ID: "/packages/app", Name: "app", Path: "packages/app", Dependencies: []string{"utils"}, Extensions: []string{"@test/ts"}},
 	}
-	ws := workspace.NewWorkspace("/workspace", nil, projects)
+	ws := workspacemodel.NewWorkspace("/workspace", nil, projects)
 	ws.Name = "test-ws"
 	return ws
 }
 
-func firstMatch(cmdName string, proj *workspace.Project, jobMap map[string][]*extension.JobDefinition) *extension.JobDefinition {
+func firstMatch(cmdName string, proj *workspacemodel.Project, jobMap map[string][]*extensionmodel.JobDefinition) *extensionmodel.JobDefinition {
 	matches := matchJobs(cmdName, proj, jobMap, nil, nil, "", nil)
 	if len(matches) == 0 {
 		return nil
@@ -68,7 +68,7 @@ func TestPlan_BasicPipeline(t *testing.T) {
 	ws := makeTestWorkspace()
 	ext := makeTestExtension()
 
-	planned, err := Plan(ws, []string{"build"}, ws.Projects, []*extension.ExtensionDescription{ext}, nil, nil, nil, nil)
+	planned, err := Plan(ws, []string{"build"}, ws.Projects, []*extensionmodel.ExtensionDescription{ext}, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("Plan: %v", err)
 	}
@@ -89,7 +89,7 @@ func TestPlan_CrossProjectDeps(t *testing.T) {
 	ws := makeTestWorkspace()
 	ext := makeTestExtension()
 
-	planned, err := Plan(ws, []string{"build"}, ws.Projects, []*extension.ExtensionDescription{ext}, nil, nil, nil, nil)
+	planned, err := Plan(ws, []string{"build"}, ws.Projects, []*extensionmodel.ExtensionDescription{ext}, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("Plan: %v", err)
 	}
@@ -126,7 +126,7 @@ func TestPlan_IntraPipelineDeps(t *testing.T) {
 	ws := makeTestWorkspace()
 	ext := makeTestExtension()
 
-	planned, err := Plan(ws, []string{"build"}, ws.Projects, []*extension.ExtensionDescription{ext}, nil, nil, nil, nil)
+	planned, err := Plan(ws, []string{"build"}, ws.Projects, []*extensionmodel.ExtensionDescription{ext}, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("Plan: %v", err)
 	}
@@ -161,7 +161,7 @@ func TestPlan_DisabledJobs(t *testing.T) {
 	ws := makeTestWorkspace()
 	ext := makeTestExtension()
 
-	planned, err := Plan(ws, []string{"build"}, ws.Projects, []*extension.ExtensionDescription{ext}, nil, []string{"build"}, nil, nil)
+	planned, err := Plan(ws, []string{"build"}, ws.Projects, []*extensionmodel.ExtensionDescription{ext}, nil, []string{"build"}, nil, nil)
 	if err != nil {
 		t.Fatalf("Plan: %v", err)
 	}
@@ -176,7 +176,7 @@ func TestPlan_DisabledExtension(t *testing.T) {
 	ws := makeTestWorkspace()
 	ext := makeTestExtension()
 
-	planned, err := Plan(ws, []string{"build"}, ws.Projects, []*extension.ExtensionDescription{ext}, nil, nil, []string{"@test/ts"}, nil)
+	planned, err := Plan(ws, []string{"build"}, ws.Projects, []*extensionmodel.ExtensionDescription{ext}, nil, nil, []string{"@test/ts"}, nil)
 	if err != nil {
 		t.Fatalf("Plan: %v", err)
 	}
@@ -193,7 +193,7 @@ func TestPlan_MultiCommand(t *testing.T) {
 	ext := makeTestExtension()
 
 	// Only utils has test activation files (we don't check files in test, so both will match)
-	planned, err := Plan(ws, []string{"build", "test"}, ws.Projects, []*extension.ExtensionDescription{ext}, nil, nil, nil, nil)
+	planned, err := Plan(ws, []string{"build", "test"}, ws.Projects, []*extensionmodel.ExtensionDescription{ext}, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("Plan: %v", err)
 	}
@@ -211,9 +211,9 @@ func TestPlan_MultiCommand(t *testing.T) {
 func TestPlan_AlsoRunsPlansTheCompanionCommand(t *testing.T) {
 	t.Parallel()
 	ws := makeTestWorkspace()
-	ext := &extension.ExtensionDescription{
+	ext := &extensionmodel.ExtensionDescription{
 		Name: "@test/sdd",
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"validate": {
 				ExtensionName: "@test/sdd",
 				Name:          "validate",
@@ -240,7 +240,7 @@ func TestPlan_AlsoRunsPlansTheCompanionCommand(t *testing.T) {
 		proj.Extensions = append(proj.Extensions, "@test/sdd")
 	}
 
-	planned, err := Plan(ws, []string{"validate"}, ws.Projects, []*extension.ExtensionDescription{ext}, nil, nil, nil, nil)
+	planned, err := Plan(ws, []string{"validate"}, ws.Projects, []*extensionmodel.ExtensionDescription{ext}, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("Plan: %v", err)
 	}
@@ -260,7 +260,7 @@ func TestPlan_AlsoRunsPlansTheCompanionCommand(t *testing.T) {
 
 	// Requesting both explicitly stays a single plan of each: expansion
 	// dedupes against the visited set instead of double-planning.
-	both, err := Plan(ws, []string{"validate", "validate-workspace"}, ws.Projects, []*extension.ExtensionDescription{ext}, nil, nil, nil, nil)
+	both, err := Plan(ws, []string{"validate", "validate-workspace"}, ws.Projects, []*extensionmodel.ExtensionDescription{ext}, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("Plan(both): %v", err)
 	}
@@ -278,8 +278,8 @@ func TestPlan_AlsoRunsPlansTheCompanionCommand(t *testing.T) {
 func TestScheduledJob_Key(t *testing.T) {
 	t.Parallel()
 	j := &jobmodel.ScheduledJob{
-		Project: &workspace.Project{ID: "@putnami/utils", Name: "@putnami/utils"},
-		JobDef:  &extension.JobDefinition{Name: "build~transpile"},
+		Project: &workspacemodel.Project{ID: "@putnami/utils", Name: "@putnami/utils"},
+		JobDef:  &extensionmodel.JobDefinition{Name: "build~transpile"},
 	}
 	if got := j.Key(); got != "@putnami/utils:build~transpile" {
 		t.Errorf("Key() = %q, want %q", got, "@putnami/utils:build~transpile")
@@ -288,14 +288,14 @@ func TestScheduledJob_Key(t *testing.T) {
 
 func TestMatchJob_Priority(t *testing.T) {
 	t.Parallel()
-	high := &extension.JobDefinition{ExtensionName: "ext-a", Name: "build", Priority: 10}
-	low := &extension.JobDefinition{ExtensionName: "ext-b", Name: "build", Priority: 1}
+	high := &extensionmodel.JobDefinition{ExtensionName: "ext-a", Name: "build", Priority: 10}
+	low := &extensionmodel.JobDefinition{ExtensionName: "ext-b", Name: "build", Priority: 1}
 
-	jobMap := map[string][]*extension.JobDefinition{
+	jobMap := map[string][]*extensionmodel.JobDefinition{
 		"build": {low, high},
 	}
 
-	proj := &workspace.Project{Name: "test", Extensions: []string{"ext-a", "ext-b"}}
+	proj := &workspacemodel.Project{Name: "test", Extensions: []string{"ext-a", "ext-b"}}
 	result := firstMatch("build", proj, jobMap)
 	if result != high {
 		t.Errorf("expected high priority extension, got %s", result.ExtensionName)
@@ -305,15 +305,15 @@ func TestMatchJob_Priority(t *testing.T) {
 func TestMatchJob_PrefersProjectExtension(t *testing.T) {
 	t.Parallel()
 	// Two extensions provide "serve" with the same priority and no activation files
-	tsServe := &extension.JobDefinition{ExtensionName: "@putnami/typescript", Name: "serve"}
-	pyServe := &extension.JobDefinition{ExtensionName: "@putnami/python", Name: "serve"}
+	tsServe := &extensionmodel.JobDefinition{ExtensionName: "@putnami/typescript", Name: "serve"}
+	pyServe := &extensionmodel.JobDefinition{ExtensionName: "@putnami/python", Name: "serve"}
 
-	jobMap := map[string][]*extension.JobDefinition{
+	jobMap := map[string][]*extensionmodel.JobDefinition{
 		"serve": {pyServe, tsServe},
 	}
 
 	// Project lists @putnami/typescript as an extension
-	proj := &workspace.Project{
+	proj := &workspacemodel.Project{
 		Name:       "my-app",
 		Extensions: []string{"@putnami/typescript"},
 	}
@@ -327,14 +327,14 @@ func TestMatchJob_PrefersProjectExtension(t *testing.T) {
 func TestMatchJob_NoExtensionsReturnsNil(t *testing.T) {
 	t.Parallel()
 	// Without project extensions, no match should be found (matches TS SDK behavior)
-	tsServe := &extension.JobDefinition{ExtensionName: "@putnami/typescript", Name: "serve"}
-	pyServe := &extension.JobDefinition{ExtensionName: "@putnami/python", Name: "serve"}
+	tsServe := &extensionmodel.JobDefinition{ExtensionName: "@putnami/typescript", Name: "serve"}
+	pyServe := &extensionmodel.JobDefinition{ExtensionName: "@putnami/python", Name: "serve"}
 
-	jobMap := map[string][]*extension.JobDefinition{
+	jobMap := map[string][]*extensionmodel.JobDefinition{
 		"serve": {pyServe, tsServe},
 	}
 
-	proj := &workspace.Project{Name: "my-app"}
+	proj := &workspacemodel.Project{Name: "my-app"}
 	result := firstMatch("serve", proj, jobMap)
 	if result != nil {
 		t.Errorf("expected nil for project with no extensions, got %s", result.ExtensionName)
@@ -343,15 +343,15 @@ func TestMatchJob_NoExtensionsReturnsNil(t *testing.T) {
 
 func TestMatchJob_GroupedExtensionPathUsesLogicalID(t *testing.T) {
 	t.Parallel()
-	groupedExtension := &extension.JobDefinition{
+	groupedExtension := &extensionmodel.JobDefinition{
 		ExtensionName: "@putnami/typescript",
 		ExtensionPath: "typescript/(extensions)/typescript",
 		Name:          "build",
 	}
-	jobMap := map[string][]*extension.JobDefinition{
+	jobMap := map[string][]*extensionmodel.JobDefinition{
 		"build": {groupedExtension},
 	}
-	proj := &workspace.Project{
+	proj := &workspacemodel.Project{
 		Name:       "my-app",
 		Extensions: []string{"/typescript/typescript"},
 	}
@@ -365,13 +365,13 @@ func TestMatchJob_GroupedExtensionPathUsesLogicalID(t *testing.T) {
 // path: a consumer that names the project by path runs the pinned build.
 func TestMatchJob_PathEntryMatchesThePinnedBuildOfThatProject(t *testing.T) {
 	t.Parallel()
-	pinned := &extension.JobDefinition{
+	pinned := &extensionmodel.JobDefinition{
 		ExtensionName: "@acme/tool",
 		ExtensionPath: "tools/acme",
 		Name:          "build",
 	}
-	jobMap := map[string][]*extension.JobDefinition{"build": {pinned}}
-	proj := &workspace.Project{Name: "my-app", Extensions: []string{"/tools/acme"}}
+	jobMap := map[string][]*extensionmodel.JobDefinition{"build": {pinned}}
+	proj := &workspacemodel.Project{Name: "my-app", Extensions: []string{"/tools/acme"}}
 
 	if got := firstMatch("build", proj, jobMap); got != pinned {
 		t.Fatalf("a path entry did not match the pinned build: got %#v", got)
@@ -382,17 +382,17 @@ func TestMatchJob_SelfPublish(t *testing.T) {
 	t.Parallel()
 	// An extension project runs its own extension's commands that receive
 	// publish channels without declaring the extension as a dependency.
-	channels := extension.CommandTraits{InjectPublishChannels: true}
-	extPublish := &extension.JobDefinition{ExtensionName: "@putnami/python", Name: "publish", Traits: channels}
-	tsPublish := &extension.JobDefinition{ExtensionName: "@putnami/typescript", Name: "publish", Traits: channels}
-	extLint := &extension.JobDefinition{ExtensionName: "@putnami/python", Name: "lint"}
+	channels := extensionmodel.CommandTraits{InjectPublishChannels: true}
+	extPublish := &extensionmodel.JobDefinition{ExtensionName: "@putnami/python", Name: "publish", Traits: channels}
+	tsPublish := &extensionmodel.JobDefinition{ExtensionName: "@putnami/typescript", Name: "publish", Traits: channels}
+	extLint := &extensionmodel.JobDefinition{ExtensionName: "@putnami/python", Name: "lint"}
 
-	jobMap := map[string][]*extension.JobDefinition{
+	jobMap := map[string][]*extensionmodel.JobDefinition{
 		"publish": {tsPublish, extPublish},
 		"lint":    {extLint},
 	}
 
-	proj := &workspace.Project{Name: "@putnami/python"}
+	proj := &workspacemodel.Project{Name: "@putnami/python"}
 	result := firstMatch("publish", proj, jobMap)
 	if result == nil {
 		t.Fatal("expected a match for self-publish, got nil")
@@ -407,29 +407,29 @@ func TestMatchJob_SelfPublish(t *testing.T) {
 
 func TestResolveExternalDeps_UpstreamCaret(t *testing.T) {
 	t.Parallel()
-	projects := []*workspace.Project{
+	projects := []*workspacemodel.Project{
 		{ID: "/utils", Name: "utils", Path: "utils"},
 		{ID: "/app", Name: "app", Path: "app", Dependencies: []string{"utils"}},
 	}
-	ws := workspace.NewWorkspace("", nil, projects)
+	ws := workspacemodel.NewWorkspace("", nil, projects)
 	ws.Name = "test"
 
 	jobs := []*jobmodel.ScheduledJob{
 		{
 			Project: projects[0], // utils
-			JobDef:  &extension.JobDefinition{Name: "build~generate"},
+			JobDef:  &extensionmodel.JobDefinition{Name: "build~generate"},
 		},
 		{
 			Project: projects[0], // utils
-			JobDef:  &extension.JobDefinition{Name: "build~transpile", DependsOn: []string{"build~generate"}},
+			JobDef:  &extensionmodel.JobDefinition{Name: "build~transpile", DependsOn: []string{"build~generate"}},
 		},
 		{
 			Project: projects[1], // app
-			JobDef:  &extension.JobDefinition{Name: "build~generate", DependsOn: []string{"^generate"}},
+			JobDef:  &extensionmodel.JobDefinition{Name: "build~generate", DependsOn: []string{"^generate"}},
 		},
 		{
 			Project: projects[1], // app
-			JobDef:  &extension.JobDefinition{Name: "build~transpile", DependsOn: []string{"build~generate"}},
+			JobDef:  &extensionmodel.JobDefinition{Name: "build~transpile", DependsOn: []string{"build~generate"}},
 		},
 	}
 
@@ -456,8 +456,8 @@ func TestPlan_SingleProjectEmitsUpstreamDeps(t *testing.T) {
 
 	// Plan only "app" (which depends on "utils").
 	// The planner should emit utils:build~generate as an upstream dep.
-	appOnly := []*workspace.Project{ws.Projects[1]} // app
-	planned, err := Plan(ws, []string{"build"}, appOnly, []*extension.ExtensionDescription{ext}, nil, nil, nil, nil)
+	appOnly := []*workspacemodel.Project{ws.Projects[1]} // app
+	planned, err := Plan(ws, []string{"build"}, appOnly, []*extensionmodel.ExtensionDescription{ext}, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("Plan: %v", err)
 	}
@@ -502,17 +502,17 @@ func TestPlan_SingleProjectEmitsUpstreamDeps(t *testing.T) {
 func TestPlan_TransitiveUpstreamDeps(t *testing.T) {
 	t.Parallel()
 	// A → B → C (C has no deps, B depends on C, A depends on B)
-	projects := []*workspace.Project{
+	projects := []*workspacemodel.Project{
 		{ID: "/packages/c", Name: "C", Path: "packages/c", Extensions: []string{"@test/ts"}},
 		{ID: "/packages/b", Name: "B", Path: "packages/b", Dependencies: []string{"C"}, Extensions: []string{"@test/ts"}},
 		{ID: "/packages/a", Name: "A", Path: "packages/a", Dependencies: []string{"B"}, Extensions: []string{"@test/ts"}},
 	}
-	ws := workspace.NewWorkspace("/workspace", nil, projects)
+	ws := workspacemodel.NewWorkspace("/workspace", nil, projects)
 	ws.Name = "test-ws"
 	ext := makeTestExtension()
 
 	// Plan only "A" — should emit B:build~generate and C:build~generate
-	planned, err := Plan(ws, []string{"build"}, []*workspace.Project{projects[2]}, []*extension.ExtensionDescription{ext}, nil, nil, nil, nil)
+	planned, err := Plan(ws, []string{"build"}, []*workspacemodel.Project{projects[2]}, []*extensionmodel.ExtensionDescription{ext}, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("Plan: %v", err)
 	}
@@ -594,15 +594,15 @@ func TestHasActivationFiles_DoubleStarGlob(t *testing.T) {
 
 func TestMatchJob_LibrarySkipsServe(t *testing.T) {
 	t.Parallel()
-	serveJob := &extension.JobDefinition{ExtensionName: "@putnami/typescript", Name: "serve", Traits: extension.CommandTraits{RequiresRunnable: true}}
-	buildJob := &extension.JobDefinition{ExtensionName: "@putnami/typescript", Name: "build"}
+	serveJob := &extensionmodel.JobDefinition{ExtensionName: "@putnami/typescript", Name: "serve", Traits: extensionmodel.CommandTraits{RequiresRunnable: true}}
+	buildJob := &extensionmodel.JobDefinition{ExtensionName: "@putnami/typescript", Name: "build"}
 
-	jobMap := map[string][]*extension.JobDefinition{
+	jobMap := map[string][]*extensionmodel.JobDefinition{
 		"serve": {serveJob},
 		"build": {buildJob},
 	}
 
-	lib := &workspace.Project{
+	lib := &workspacemodel.Project{
 		Name:       "my-lib",
 		Type:       "library",
 		Extensions: []string{"@putnami/typescript"},
@@ -621,7 +621,7 @@ func TestMatchJob_LibrarySkipsServe(t *testing.T) {
 	}
 
 	// Application projects should still match serve
-	app := &workspace.Project{
+	app := &workspacemodel.Project{
 		Name:       "my-app",
 		Type:       "application",
 		Extensions: []string{"@putnami/typescript"},
@@ -632,7 +632,7 @@ func TestMatchJob_LibrarySkipsServe(t *testing.T) {
 	}
 
 	// Projects with no type (default) should still match serve
-	noType := &workspace.Project{
+	noType := &workspacemodel.Project{
 		Name:       "my-project",
 		Extensions: []string{"@putnami/typescript"},
 	}
@@ -644,10 +644,10 @@ func TestMatchJob_LibrarySkipsServe(t *testing.T) {
 
 func TestMatchJob_LibrarySkipsRun(t *testing.T) {
 	t.Parallel()
-	runJob := &extension.JobDefinition{ExtensionName: "@putnami/go", Name: "run", Traits: extension.CommandTraits{RequiresRunnable: true}}
-	jobMap := map[string][]*extension.JobDefinition{"run": {runJob}}
+	runJob := &extensionmodel.JobDefinition{ExtensionName: "@putnami/go", Name: "run", Traits: extensionmodel.CommandTraits{RequiresRunnable: true}}
+	jobMap := map[string][]*extensionmodel.JobDefinition{"run": {runJob}}
 
-	lib := &workspace.Project{
+	lib := &workspacemodel.Project{
 		Name:       "my-lib",
 		Type:       "library",
 		Extensions: []string{"@putnami/go"},
@@ -656,7 +656,7 @@ func TestMatchJob_LibrarySkipsRun(t *testing.T) {
 		t.Errorf("expected nil for library project run, got %s", result.ExtensionName)
 	}
 
-	app := &workspace.Project{
+	app := &workspacemodel.Project{
 		Name:       "my-app",
 		Type:       "application",
 		Extensions: []string{"@putnami/go"},
@@ -668,19 +668,19 @@ func TestMatchJob_LibrarySkipsRun(t *testing.T) {
 
 func TestResolveExternalDeps_Star(t *testing.T) {
 	t.Parallel()
-	projects := []*workspace.Project{
+	projects := []*workspacemodel.Project{
 		{ID: "/A", Name: "A", Path: "A", Extensions: []string{"@test/ts"}},
 		{ID: "/B", Name: "B", Path: "B", Extensions: []string{"@test/ts"}},
 		{ID: "/C", Name: "C", Path: "C", Extensions: []string{"@test/ts"}},
 	}
-	ws := workspace.NewWorkspace("", nil, projects)
+	ws := workspacemodel.NewWorkspace("", nil, projects)
 	ws.Name = "test"
 
 	jobs := []*jobmodel.ScheduledJob{
-		{Project: projects[0], JobDef: &extension.JobDefinition{Name: "build~compile"}},
-		{Project: projects[1], JobDef: &extension.JobDefinition{Name: "build~compile"}},
-		{Project: projects[2], JobDef: &extension.JobDefinition{Name: "build~compile"}},
-		{Project: projects[0], JobDef: &extension.JobDefinition{Name: "deploy", DependsOn: []string{"*compile"}}},
+		{Project: projects[0], JobDef: &extensionmodel.JobDefinition{Name: "build~compile"}},
+		{Project: projects[1], JobDef: &extensionmodel.JobDefinition{Name: "build~compile"}},
+		{Project: projects[2], JobDef: &extensionmodel.JobDefinition{Name: "build~compile"}},
+		{Project: projects[0], JobDef: &extensionmodel.JobDefinition{Name: "deploy", DependsOn: []string{"*compile"}}},
 	}
 
 	resolveExternalDeps(jobs, ws)
@@ -701,17 +701,17 @@ func TestResolveExternalDeps_Star(t *testing.T) {
 
 func TestResolveExternalDeps_StarPrefixMatch(t *testing.T) {
 	t.Parallel()
-	projects := []*workspace.Project{
+	projects := []*workspacemodel.Project{
 		{ID: "/A", Name: "A", Path: "A"},
 		{ID: "/B", Name: "B", Path: "B"},
 	}
-	ws := workspace.NewWorkspace("", nil, projects)
+	ws := workspacemodel.NewWorkspace("", nil, projects)
 	ws.Name = "test"
 
 	jobs := []*jobmodel.ScheduledJob{
-		{Project: projects[0], JobDef: &extension.JobDefinition{Name: "package~template"}},
-		{Project: projects[1], JobDef: &extension.JobDefinition{Name: "package~template"}},
-		{Project: projects[0], JobDef: &extension.JobDefinition{Name: "publish~npm", DependsOn: []string{"*package"}}},
+		{Project: projects[0], JobDef: &extensionmodel.JobDefinition{Name: "package~template"}},
+		{Project: projects[1], JobDef: &extensionmodel.JobDefinition{Name: "package~template"}},
+		{Project: projects[0], JobDef: &extensionmodel.JobDefinition{Name: "publish~npm", DependsOn: []string{"*package"}}},
 	}
 
 	resolveExternalDeps(jobs, ws)
@@ -736,22 +736,22 @@ func TestEmitCommandDeps_AutoPlansPrerequisites(t *testing.T) {
 	os.MkdirAll(projBDir, 0o755)
 	os.WriteFile(filepath.Join(projBDir, "putnami.template.json"), []byte("{}"), 0o644)
 
-	projects := []*workspace.Project{
+	projects := []*workspacemodel.Project{
 		{ID: "/A", Name: "A", Path: "A"},
 		{ID: "/B", Name: "B", Path: "B", Extensions: []string{"@putnami/ci"}},
 	}
-	ws := workspace.NewWorkspace(dir, nil, projects)
+	ws := workspacemodel.NewWorkspace(dir, nil, projects)
 	ws.Name = "test"
 
-	ciExt := &extension.ExtensionDescription{
+	ciExt := &extensionmodel.ExtensionDescription{
 		Name: "@putnami/ci",
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"publish": {
 				ExtensionName:    "@putnami/ci",
 				Name:             "publish",
 				Activation:       "workspace",
 				CommandDependsOn: []string{"package"},
-				PipelineSteps: []extension.PipelineStep{
+				PipelineSteps: []extensionmodel.PipelineStep{
 					{ID: "npm", Task: "publish-npm"},
 				},
 			},
@@ -759,19 +759,19 @@ func TestEmitCommandDeps_AutoPlansPrerequisites(t *testing.T) {
 				ExtensionName:   "@putnami/ci",
 				Name:            "package",
 				ActivationFiles: []string{"putnami.template.json"},
-				PipelineSteps: []extension.PipelineStep{
+				PipelineSteps: []extensionmodel.PipelineStep{
 					{ID: "template", Task: "package-template"},
 				},
 			},
 		},
-		Tasks: map[string]extension.TaskDefinition{
+		Tasks: map[string]extensionmodel.TaskDefinition{
 			"publish-npm":      {Kind: "command", Command: "ci-run"},
 			"package-template": {Kind: "command", Command: "ci-run"},
 		},
 	}
 
 	// Plan only "publish" — emitCommandDeps should auto-plan "package" for B
-	planned, err := Plan(ws, []string{"publish"}, ws.Projects, []*extension.ExtensionDescription{ciExt}, nil, nil, nil, nil)
+	planned, err := Plan(ws, []string{"publish"}, ws.Projects, []*extensionmodel.ExtensionDescription{ciExt}, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("Plan: %v", err)
 	}
@@ -815,16 +815,16 @@ func TestEmitCommandDeps_AutoPlansPrerequisites(t *testing.T) {
 
 func TestPlan_SessionCommandDepAutoPlansAndGatesSelectedScope(t *testing.T) {
 	t.Parallel()
-	projects := []*workspace.Project{
+	projects := []*workspacemodel.Project{
 		{ID: "/A", Name: "A", Path: "A", Extensions: []string{"@putnami/ci"}},
 		{ID: "/B", Name: "B", Path: "B", Extensions: []string{"@putnami/ci"}},
 	}
-	ws := workspace.NewWorkspace("", nil, projects)
+	ws := workspacemodel.NewWorkspace("", nil, projects)
 	ws.Name = "test"
 
 	ciExt := releaseGateExtension(false)
 
-	planned, err := Plan(ws, []string{"publish"}, ws.Projects, []*extension.ExtensionDescription{ciExt}, nil, nil, nil, nil)
+	planned, err := Plan(ws, []string{"publish"}, ws.Projects, []*extensionmodel.ExtensionDescription{ciExt}, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("Plan: %v", err)
 	}
@@ -866,16 +866,16 @@ func TestPlan_SessionCommandDepAutoPlansAndGatesSelectedScope(t *testing.T) {
 
 func TestPlan_SessionCommandDepChainsThroughAutoPlannedCommands(t *testing.T) {
 	t.Parallel()
-	projects := []*workspace.Project{
+	projects := []*workspacemodel.Project{
 		{ID: "/A", Name: "A", Path: "A", Extensions: []string{"@putnami/ci"}},
 		{ID: "/B", Name: "B", Path: "B", Extensions: []string{"@putnami/ci"}},
 	}
-	ws := workspace.NewWorkspace("", nil, projects)
+	ws := workspacemodel.NewWorkspace("", nil, projects)
 	ws.Name = "test-workspace"
 
 	ciExt := releaseGateExtension(true)
 
-	planned, err := Plan(ws, []string{"deploy"}, ws.Projects, []*extension.ExtensionDescription{ciExt}, nil, nil, nil, nil)
+	planned, err := Plan(ws, []string{"deploy"}, ws.Projects, []*extensionmodel.ExtensionDescription{ciExt}, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("Plan: %v", err)
 	}
@@ -922,19 +922,19 @@ func TestPlan_SessionCommandDepChainsThroughAutoPlannedCommands(t *testing.T) {
 
 func TestResolveExternalDeps_PreservesCommandDepsWhenResolvingStepDeps(t *testing.T) {
 	t.Parallel()
-	projects := []*workspace.Project{
+	projects := []*workspacemodel.Project{
 		{ID: "/A", Name: "A", Path: "A"},
 		{ID: "/B", Name: "B", Path: "B"},
 	}
-	ws := workspace.NewWorkspace("", nil, projects)
+	ws := workspacemodel.NewWorkspace("", nil, projects)
 	ws.Name = "test"
 
 	jobs := []*jobmodel.ScheduledJob{
-		{Project: projects[0], JobDef: &extension.JobDefinition{Name: "build~compile"}},
-		{Project: projects[1], JobDef: &extension.JobDefinition{Name: "package~archive"}},
+		{Project: projects[0], JobDef: &extensionmodel.JobDefinition{Name: "build~compile"}},
+		{Project: projects[1], JobDef: &extensionmodel.JobDefinition{Name: "package~archive"}},
 		{
 			Project: projects[0],
-			JobDef: &extension.JobDefinition{
+			JobDef: &extensionmodel.JobDefinition{
 				Name:             "publish~push",
 				DependsOn:        []string{"*package"},
 				CommandDependsOn: []string{"build"},
@@ -957,15 +957,15 @@ func TestResolveExternalDeps_PreservesCommandDepsWhenResolvingStepDeps(t *testin
 func TestPlan_PublishSerializesPackageGenerationAfterBuild(t *testing.T) {
 	t.Parallel()
 	spectest.Proves(t, "cli/job-planning-execution", "dependency-plan", "write-serialization-stays-separate-from-functional-deps")
-	projects := []*workspace.Project{
+	projects := []*workspacemodel.Project{
 		{ID: "/auth/server", Name: "auth/server", Path: "auth/server", Extensions: []string{"@putnami/typescript", "@putnami/ci"}},
 	}
-	ws := workspace.NewWorkspace("", nil, projects)
+	ws := workspacemodel.NewWorkspace("", nil, projects)
 	ws.Name = "test"
 
 	tsExt := publishGraphLanguageExtension("@putnami/typescript")
 	ciExt := publishGraphCIExtension()
-	planned, err := Plan(ws, []string{"publish"}, ws.Projects, []*extension.ExtensionDescription{tsExt, ciExt}, map[string]any{
+	planned, err := Plan(ws, []string{"publish"}, ws.Projects, []*extensionmodel.ExtensionDescription{tsExt, ciExt}, map[string]any{
 		"docker":   true,
 		"config":   true,
 		"no-cache": true,
@@ -1009,15 +1009,15 @@ func TestPlan_PublishSerializesPackageGenerationAfterBuild(t *testing.T) {
 func TestPlan_GoPublishSerializesPackageGenerationAfterBuild(t *testing.T) {
 	t.Parallel()
 	spectest.Proves(t, "cli/job-planning-execution", "dependency-plan", "write-serialization-stays-separate-from-functional-deps")
-	projects := []*workspace.Project{
+	projects := []*workspacemodel.Project{
 		{ID: "/go/app", Name: "go/app", Path: "go/app", Extensions: []string{"@putnami/go", "@putnami/ci"}},
 	}
-	ws := workspace.NewWorkspace("", nil, projects)
+	ws := workspacemodel.NewWorkspace("", nil, projects)
 	ws.Name = "test"
 
 	goExt := publishGraphGoExtension()
 	ciExt := publishGraphCIExtension()
-	planned, err := Plan(ws, []string{"publish"}, ws.Projects, []*extension.ExtensionDescription{goExt, ciExt}, map[string]any{
+	planned, err := Plan(ws, []string{"publish"}, ws.Projects, []*extensionmodel.ExtensionDescription{goExt, ciExt}, map[string]any{
 		"docker": true,
 	}, nil, nil, nil)
 	if err != nil {
@@ -1049,27 +1049,27 @@ func TestPlan_ConfigExtractActivatesForGoProjectWithoutExplicitExtension(t *test
 		t.Fatal(err)
 	}
 
-	project := &workspace.Project{ID: "/app", Name: "app", Path: "app"}
-	ws := workspace.NewWorkspace(dir, nil, []*workspace.Project{project})
+	project := &workspacemodel.Project{ID: "/app", Name: "app", Path: "app"}
+	ws := workspacemodel.NewWorkspace(dir, nil, []*workspacemodel.Project{project})
 	ws.Name = "test"
-	goExt := &extension.ExtensionDescription{
+	goExt := &extensionmodel.ExtensionDescription{
 		Name: "@putnami/go",
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"config-extract": {
 				ExtensionName:   "@putnami/go",
 				Name:            "config-extract",
 				ActivationFiles: []string{"**/*.go", "go.mod"},
-				PipelineSteps: []extension.PipelineStep{
+				PipelineSteps: []extensionmodel.PipelineStep{
 					{ID: "extract", Task: "config-extract-exec"},
 				},
 			},
 		},
-		Tasks: map[string]extension.TaskDefinition{
+		Tasks: map[string]extensionmodel.TaskDefinition{
 			"config-extract-exec": {Kind: "command", Command: "run"},
 		},
 	}
 
-	planned, err := Plan(ws, []string{"config-extract"}, ws.Projects, []*extension.ExtensionDescription{goExt}, nil, nil, nil, nil)
+	planned, err := Plan(ws, []string{"config-extract"}, ws.Projects, []*extensionmodel.ExtensionDescription{goExt}, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("Plan: %v", err)
 	}
@@ -1102,12 +1102,12 @@ func TestPlan_ConfigExtractRecursiveActivationStaysInOwningProject(t *testing.T)
 		t.Run(tt.name, func(t *testing.T) {
 			root := t.TempDir()
 			writeTestFile(t, filepath.Join(root, tt.filePath), "package example\n")
-			parent := &workspace.Project{ID: "/app", Name: "app", Path: "app"}
-			child := &workspace.Project{ID: "/" + tt.childPath, Name: "child", Path: tt.childPath}
+			parent := &workspacemodel.Project{ID: "/app", Name: "app", Path: "app"}
+			child := &workspacemodel.Project{ID: "/" + tt.childPath, Name: "child", Path: tt.childPath}
 			ws := testWorkspace(root, parent, child)
 			goExt := configExtractTestExtension("@putnami/go", tt.pattern)
 
-			planned, err := Plan(ws, []string{"config-extract"}, []*workspace.Project{parent}, []*extension.ExtensionDescription{goExt}, nil, nil, nil, nil)
+			planned, err := Plan(ws, []string{"config-extract"}, []*workspacemodel.Project{parent}, []*extensionmodel.ExtensionDescription{goExt}, nil, nil, nil, nil)
 			if err != nil {
 				t.Fatalf("Plan: %v", err)
 			}
@@ -1124,21 +1124,21 @@ func TestPlan_ConfigExtractKeepsChildAndMixedLanguageActivation(t *testing.T) {
 	root := t.TempDir()
 	writeTestFile(t, filepath.Join(root, "app", "package.json"), "{}")
 	writeTestFile(t, filepath.Join(root, "app", "clients", "go", "client.go"), "package client\n")
-	parent := &workspace.Project{ID: "/app", Name: "app", Path: "app"}
-	child := &workspace.Project{ID: "/app/clients/go", Name: "client", Path: "app/clients/go"}
+	parent := &workspacemodel.Project{ID: "/app", Name: "app", Path: "app"}
+	child := &workspacemodel.Project{ID: "/app/clients/go", Name: "client", Path: "app/clients/go"}
 	ws := testWorkspace(root, parent, child)
-	exts := []*extension.ExtensionDescription{
+	exts := []*extensionmodel.ExtensionDescription{
 		configExtractTestExtension("@putnami/go", "**/*.go", "go.mod"),
 		configExtractTestExtension("@putnami/typescript", "package.json"),
 	}
 
 	for _, tt := range []struct {
 		name     string
-		selected []*workspace.Project
+		selected []*workspacemodel.Project
 		want     []string
 	}{
-		{"parent only", []*workspace.Project{parent}, []string{"/app @putnami/typescript"}},
-		{"child only", []*workspace.Project{child}, []string{"/app/clients/go @putnami/go"}},
+		{"parent only", []*workspacemodel.Project{parent}, []string{"/app @putnami/typescript"}},
+		{"child only", []*workspacemodel.Project{child}, []string{"/app/clients/go @putnami/go"}},
 		{"parent and child", ws.Projects, []string{"/app @putnami/typescript", "/app/clients/go @putnami/go"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -1158,7 +1158,7 @@ func TestPlan_ConfigExtractKeepsChildAndMixedLanguageActivation(t *testing.T) {
 	}
 
 	writeTestFile(t, filepath.Join(root, "app", "src", "main.go"), "package app\n")
-	planned, err := Plan(ws, []string{"config-extract"}, []*workspace.Project{parent}, exts, nil, nil, nil, nil)
+	planned, err := Plan(ws, []string{"config-extract"}, []*workspacemodel.Project{parent}, exts, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("Plan for mixed-language parent: %v", err)
 	}
@@ -1173,18 +1173,18 @@ func TestPlan_ConfigExtractKeepsChildAndMixedLanguageActivation(t *testing.T) {
 	}
 }
 
-func configExtractTestExtension(name string, activationFiles ...string) *extension.ExtensionDescription {
-	return &extension.ExtensionDescription{
+func configExtractTestExtension(name string, activationFiles ...string) *extensionmodel.ExtensionDescription {
+	return &extensionmodel.ExtensionDescription{
 		Name: name,
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"config-extract": {
 				ExtensionName:   name,
 				Name:            "config-extract",
 				ActivationFiles: activationFiles,
-				PipelineSteps:   []extension.PipelineStep{{ID: "extract", Task: "config-extract-exec"}},
+				PipelineSteps:   []extensionmodel.PipelineStep{{ID: "extract", Task: "config-extract-exec"}},
 			},
 		},
-		Tasks: map[string]extension.TaskDefinition{
+		Tasks: map[string]extensionmodel.TaskDefinition{
 			"config-extract-exec": {Kind: "command", Command: "run"},
 		},
 	}
@@ -1201,27 +1201,27 @@ func TestPlan_CloudPublishConfigActivatesFromGeneratedSchema(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	project := &workspace.Project{ID: "/app", Name: "app", Path: "app", Extensions: []string{"@putnami/cloud"}}
-	ws := workspace.NewWorkspace(dir, nil, []*workspace.Project{project})
+	project := &workspacemodel.Project{ID: "/app", Name: "app", Path: "app", Extensions: []string{"@putnami/cloud"}}
+	ws := workspacemodel.NewWorkspace(dir, nil, []*workspacemodel.Project{project})
 	ws.Name = "test"
-	cloud := &extension.ExtensionDescription{
+	cloud := &extensionmodel.ExtensionDescription{
 		Name: "@putnami/cloud",
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"publish": {
 				ExtensionName:   "@putnami/cloud",
 				Name:            "publish",
 				ActivationFiles: []string{"schema/config.json", ".gen/config-schema.json"},
-				PipelineSteps: []extension.PipelineStep{
+				PipelineSteps: []extensionmodel.PipelineStep{
 					{ID: "cloud-publish-config", Task: "publish-config"},
 				},
 			},
 		},
-		Tasks: map[string]extension.TaskDefinition{
+		Tasks: map[string]extensionmodel.TaskDefinition{
 			"publish-config": {Kind: "command", Command: "run"},
 		},
 	}
 
-	planned, err := Plan(ws, []string{"publish"}, ws.Projects, []*extension.ExtensionDescription{cloud}, nil, nil, nil, nil)
+	planned, err := Plan(ws, []string{"publish"}, ws.Projects, []*extensionmodel.ExtensionDescription{cloud}, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("Plan: %v", err)
 	}
@@ -1234,31 +1234,31 @@ func TestPlan_CloudPublishConfigActivatesFromGeneratedSchema(t *testing.T) {
 
 func TestPlanWorkspaceOnceCommandRunsOnce(t *testing.T) {
 	t.Parallel()
-	projects := []*workspace.Project{
+	projects := []*workspacemodel.Project{
 		{ID: "/A", Name: "A", Path: "A"},
 		{ID: "/B", Name: "B", Path: "B"},
 	}
-	ws := workspace.NewWorkspace("", nil, projects)
+	ws := workspacemodel.NewWorkspace("", nil, projects)
 	ws.Name = "test-workspace"
 
-	ciExt := &extension.ExtensionDescription{
+	ciExt := &extensionmodel.ExtensionDescription{
 		Name: "@putnami/ci",
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"deploy": {
 				ExtensionName: "@putnami/ci",
 				Name:          "deploy",
 				Activation:    "workspace-once",
-				PipelineSteps: []extension.PipelineStep{
+				PipelineSteps: []extensionmodel.PipelineStep{
 					{ID: "apply", Task: "deploy-apply"},
 				},
 			},
 		},
-		Tasks: map[string]extension.TaskDefinition{
+		Tasks: map[string]extensionmodel.TaskDefinition{
 			"deploy-apply": {Kind: "command", Command: "ci-run"},
 		},
 	}
 
-	planned, err := Plan(ws, []string{"deploy"}, ws.Projects, []*extension.ExtensionDescription{ciExt}, nil, nil, nil, nil)
+	planned, err := Plan(ws, []string{"deploy"}, ws.Projects, []*extensionmodel.ExtensionDescription{ciExt}, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("Plan: %v", err)
 	}
@@ -1273,31 +1273,31 @@ func TestPlanWorkspaceOnceCommandRunsOnce(t *testing.T) {
 func TestPlanWorkspaceOnceCommandCarriesSelectedProjects(t *testing.T) {
 	t.Parallel()
 	spectest.Proves(t, "cli/job-planning-execution", "selection-before-plan", "one-selection-applies-to-every-command")
-	projects := []*workspace.Project{
+	projects := []*workspacemodel.Project{
 		{ID: "/A", Name: "A", Path: "A"},
 		{ID: "/B", Name: "B", Path: "B"},
 	}
-	ws := workspace.NewWorkspace("", nil, projects)
+	ws := workspacemodel.NewWorkspace("", nil, projects)
 	ws.Name = "test-workspace"
 
-	ciExt := &extension.ExtensionDescription{
+	ciExt := &extensionmodel.ExtensionDescription{
 		Name: "@putnami/ci",
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"deploy": {
 				ExtensionName: "@putnami/ci",
 				Name:          "deploy",
 				Activation:    "workspace-once",
-				PipelineSteps: []extension.PipelineStep{
+				PipelineSteps: []extensionmodel.PipelineStep{
 					{ID: "apply", Task: "deploy-apply"},
 				},
 			},
 		},
-		Tasks: map[string]extension.TaskDefinition{
+		Tasks: map[string]extensionmodel.TaskDefinition{
 			"deploy-apply": {Kind: "command", Command: "ci-run"},
 		},
 	}
 
-	planned, err := Plan(ws, []string{"deploy"}, projects[:1], []*extension.ExtensionDescription{ciExt}, nil, nil, nil, nil)
+	planned, err := Plan(ws, []string{"deploy"}, projects[:1], []*extensionmodel.ExtensionDescription{ciExt}, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("Plan: %v", err)
 	}
@@ -1314,21 +1314,21 @@ func TestPlanWorkspaceOnceCommandCarriesSelectedProjects(t *testing.T) {
 
 func TestPlanWorkspaceOnceCommandCanDependOnAllPublishJobs(t *testing.T) {
 	t.Parallel()
-	projects := []*workspace.Project{
+	projects := []*workspacemodel.Project{
 		{ID: "/A", Name: "A", Path: "A"},
 		{ID: "/B", Name: "B", Path: "B"},
 	}
-	ws := workspace.NewWorkspace("", nil, projects)
+	ws := workspacemodel.NewWorkspace("", nil, projects)
 	ws.Name = "test-workspace"
 
-	ciExt := &extension.ExtensionDescription{
+	ciExt := &extensionmodel.ExtensionDescription{
 		Name: "@putnami/ci",
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"publish": {
 				ExtensionName: "@putnami/ci",
 				Name:          "publish",
 				Activation:    "workspace",
-				PipelineSteps: []extension.PipelineStep{
+				PipelineSteps: []extensionmodel.PipelineStep{
 					{ID: "npm", Task: "publish-npm"},
 				},
 			},
@@ -1336,18 +1336,18 @@ func TestPlanWorkspaceOnceCommandCanDependOnAllPublishJobs(t *testing.T) {
 				ExtensionName: "@putnami/ci",
 				Name:          "deploy",
 				Activation:    "workspace-once",
-				PipelineSteps: []extension.PipelineStep{
+				PipelineSteps: []extensionmodel.PipelineStep{
 					{ID: "apply", Task: "deploy-apply", DependsOn: []string{"*publish"}},
 				},
 			},
 		},
-		Tasks: map[string]extension.TaskDefinition{
+		Tasks: map[string]extensionmodel.TaskDefinition{
 			"publish-npm":  {Kind: "command", Command: "ci-run"},
 			"deploy-apply": {Kind: "command", Command: "ci-run"},
 		},
 	}
 
-	planned, err := Plan(ws, []string{"publish", "deploy"}, ws.Projects, []*extension.ExtensionDescription{ciExt}, nil, nil, nil, nil)
+	planned, err := Plan(ws, []string{"publish", "deploy"}, ws.Projects, []*extensionmodel.ExtensionDescription{ciExt}, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("Plan: %v", err)
 	}
@@ -1372,37 +1372,37 @@ func TestPlanWorkspaceOnceCommandCanDependOnAllPublishJobs(t *testing.T) {
 
 func TestPlanSessionDependencyWorkspaceOnceCarriesSelectedProjects(t *testing.T) {
 	t.Parallel()
-	projects := []*workspace.Project{
+	projects := []*workspacemodel.Project{
 		{ID: "/A", Name: "A", Path: "A"},
 		{ID: "/B", Name: "B", Path: "B"},
 	}
-	ws := workspace.NewWorkspace("", nil, projects)
+	ws := workspacemodel.NewWorkspace("", nil, projects)
 	ws.Name = "test-workspace"
 
-	ciExt := &extension.ExtensionDescription{
+	ciExt := &extensionmodel.ExtensionDescription{
 		Name: "@putnami/ci",
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"release": {
 				ExtensionName:    "@putnami/ci",
 				Name:             "release",
 				Activation:       "workspace",
 				CommandDependsOn: []string{"!deploy"},
-				PipelineSteps:    []extension.PipelineStep{{ID: "tag", Task: "release-tag"}},
+				PipelineSteps:    []extensionmodel.PipelineStep{{ID: "tag", Task: "release-tag"}},
 			},
 			"deploy": {
 				ExtensionName: "@putnami/ci",
 				Name:          "deploy",
 				Activation:    "workspace-once",
-				PipelineSteps: []extension.PipelineStep{{ID: "apply", Task: "deploy-apply"}},
+				PipelineSteps: []extensionmodel.PipelineStep{{ID: "apply", Task: "deploy-apply"}},
 			},
 		},
-		Tasks: map[string]extension.TaskDefinition{
+		Tasks: map[string]extensionmodel.TaskDefinition{
 			"release-tag":  {Kind: "command", Command: "ci-run"},
 			"deploy-apply": {Kind: "command", Command: "ci-run"},
 		},
 	}
 
-	planned, err := Plan(ws, []string{"release"}, projects[:1], []*extension.ExtensionDescription{ciExt}, nil, nil, nil, nil)
+	planned, err := Plan(ws, []string{"release"}, projects[:1], []*extensionmodel.ExtensionDescription{ciExt}, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("Plan: %v", err)
 	}
@@ -1437,18 +1437,18 @@ func TestPlan_ComposesRootCommandContributions(t *testing.T) {
 		}
 	}
 
-	project := &workspace.Project{
+	project := &workspacemodel.Project{
 		ID:         "/app",
 		Name:       "app",
 		Path:       "app",
 		Extensions: []string{"@putnami/cloud", "@putnami/pulumi"},
 	}
-	ws := workspace.NewWorkspace(dir, nil, []*workspace.Project{project})
+	ws := workspacemodel.NewWorkspace(dir, nil, []*workspacemodel.Project{project})
 	ws.Name = "test"
 	cloud := deployExtension("@putnami/cloud", "cloud.deploy.json")
 	pulumi := deployExtension("@putnami/pulumi", "Pulumi.yaml")
 
-	planned, err := Plan(ws, []string{"deploy"}, ws.Projects, []*extension.ExtensionDescription{cloud, pulumi}, nil, nil, nil, nil)
+	planned, err := Plan(ws, []string{"deploy"}, ws.Projects, []*extensionmodel.ExtensionDescription{cloud, pulumi}, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("Plan: %v", err)
 	}
@@ -1479,18 +1479,18 @@ func TestPlan_DeployActivatesFromCommittedInfraMarkersWithoutGen(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	project := &workspace.Project{
+	project := &workspacemodel.Project{
 		ID:         "/app",
 		Name:       "app",
 		Path:       "app",
 		Extensions: []string{"@putnami/cloud"},
 	}
-	ws := workspace.NewWorkspace(dir, nil, []*workspace.Project{project})
+	ws := workspacemodel.NewWorkspace(dir, nil, []*workspacemodel.Project{project})
 	ws.Name = "test"
 	cloud := deployExtension("@putnami/cloud", "")
 	cloud.Jobs["deploy"].ActivationFiles = []string{"infra/runtime.json", "infra/requirements.json"}
 
-	planned, err := Plan(ws, []string{"deploy"}, ws.Projects, []*extension.ExtensionDescription{cloud}, nil, nil, nil, nil)
+	planned, err := Plan(ws, []string{"deploy"}, ws.Projects, []*extensionmodel.ExtensionDescription{cloud}, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("Plan: %v", err)
 	}
@@ -1519,15 +1519,15 @@ func TestPlan_ComposedRootCommandResolvesUpstreamStepRefs(t *testing.T) {
 		}
 	}
 
-	lib := &workspace.Project{ID: "/lib", Name: "lib", Path: "lib", Extensions: []string{"@putnami/cloud", "@putnami/pulumi"}}
-	app := &workspace.Project{ID: "/app", Name: "app", Path: "app", Dependencies: []string{"lib"}, Extensions: []string{"@putnami/cloud", "@putnami/pulumi"}}
-	projects := []*workspace.Project{lib, app}
-	ws := workspace.NewWorkspace(dir, nil, projects)
+	lib := &workspacemodel.Project{ID: "/lib", Name: "lib", Path: "lib", Extensions: []string{"@putnami/cloud", "@putnami/pulumi"}}
+	app := &workspacemodel.Project{ID: "/app", Name: "app", Path: "app", Dependencies: []string{"lib"}, Extensions: []string{"@putnami/cloud", "@putnami/pulumi"}}
+	projects := []*workspacemodel.Project{lib, app}
+	ws := workspacemodel.NewWorkspace(dir, nil, projects)
 	ws.Name = "test"
 	cloud := deployExtension("@putnami/cloud", "cloud.deploy.json")
 	pulumi := deployExtension("@putnami/pulumi", "Pulumi.yaml")
 
-	planned, err := Plan(ws, []string{"deploy"}, []*workspace.Project{app}, []*extension.ExtensionDescription{cloud, pulumi}, nil, nil, nil, nil)
+	planned, err := Plan(ws, []string{"deploy"}, []*workspacemodel.Project{app}, []*extensionmodel.ExtensionDescription{cloud, pulumi}, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("Plan: %v", err)
 	}
@@ -1559,24 +1559,24 @@ func TestPlan_ComposedRootCommandResolvesUpstreamStepRefs(t *testing.T) {
 
 func TestPlan_ConflictingCommandFlagsFailValidation(t *testing.T) {
 	t.Parallel()
-	project := &workspace.Project{
+	project := &workspacemodel.Project{
 		ID:         "/app",
 		Name:       "app",
 		Path:       "app",
 		Extensions: []string{"@putnami/cloud", "@putnami/pulumi"},
 	}
-	ws := workspace.NewWorkspace("", nil, []*workspace.Project{project})
+	ws := workspacemodel.NewWorkspace("", nil, []*workspacemodel.Project{project})
 	ws.Name = "test"
 	cloud := deployExtension("@putnami/cloud", "")
-	cloud.Jobs["deploy"].Flags = map[string]extension.FlagDefinition{
+	cloud.Jobs["deploy"].Flags = map[string]extensionmodel.FlagDefinition{
 		"target": {Type: "string", Description: "Cloud target"},
 	}
 	pulumi := deployExtension("@putnami/pulumi", "")
-	pulumi.Jobs["deploy"].Flags = map[string]extension.FlagDefinition{
+	pulumi.Jobs["deploy"].Flags = map[string]extensionmodel.FlagDefinition{
 		"target": {Type: "boolean", Description: "Target all stacks"},
 	}
 
-	_, err := Plan(ws, []string{"deploy"}, ws.Projects, []*extension.ExtensionDescription{cloud, pulumi}, nil, nil, nil, nil)
+	_, err := Plan(ws, []string{"deploy"}, ws.Projects, []*extensionmodel.ExtensionDescription{cloud, pulumi}, nil, nil, nil, nil)
 	if err == nil {
 		t.Fatal("expected flag conflict")
 	}
@@ -1595,7 +1595,7 @@ func TestPlan_PipelineExpansionErrorWrapsProjectAndCommand(t *testing.T) {
 	// `expand pipeline for %s/%s` wrap in Plan that no other test reaches.
 	ext.Jobs["build"].PipelineSteps[0].Task = "build-missing"
 
-	_, err := Plan(ws, []string{"build"}, ws.Projects, []*extension.ExtensionDescription{ext}, nil, nil, nil, nil)
+	_, err := Plan(ws, []string{"build"}, ws.Projects, []*extensionmodel.ExtensionDescription{ext}, nil, nil, nil, nil)
 	if err == nil {
 		t.Fatal("expected pipeline expansion error")
 	}
@@ -1617,9 +1617,9 @@ func TestPlan_UpstreamPipelineExpansionErrorWrapsStepAndProject(t *testing.T) {
 	// via the `^generate` ref) which references a task absent from utils's
 	// extension, failing on the upstream path with the
 	// `expand upstream step %s for %s` wrap (planner_deps.go:134).
-	utilsProj := &workspace.Project{ID: "/packages/utils", Name: "utils", Path: "packages/utils", Extensions: []string{"@test/ts-broken"}}
-	appProj := &workspace.Project{ID: "/packages/app", Name: "app", Path: "packages/app", Dependencies: []string{"utils"}, Extensions: []string{"@test/ts-good"}}
-	ws := workspace.NewWorkspace("/workspace", nil, []*workspace.Project{utilsProj, appProj})
+	utilsProj := &workspacemodel.Project{ID: "/packages/utils", Name: "utils", Path: "packages/utils", Extensions: []string{"@test/ts-broken"}}
+	appProj := &workspacemodel.Project{ID: "/packages/app", Name: "app", Path: "packages/app", Dependencies: []string{"utils"}, Extensions: []string{"@test/ts-good"}}
+	ws := workspacemodel.NewWorkspace("/workspace", nil, []*workspacemodel.Project{utilsProj, appProj})
 	ws.Name = "test-ws"
 
 	// app's extension expands cleanly.
@@ -1636,8 +1636,8 @@ func TestPlan_UpstreamPipelineExpansionErrorWrapsStepAndProject(t *testing.T) {
 	brokenExt.Jobs["test"].ExtensionName = "@test/ts-broken"
 	brokenExt.Jobs["build"].PipelineSteps[0].Task = "build-missing"
 
-	appOnly := []*workspace.Project{appProj}
-	_, err := Plan(ws, []string{"build"}, appOnly, []*extension.ExtensionDescription{goodExt, brokenExt}, nil, nil, nil, nil)
+	appOnly := []*workspacemodel.Project{appProj}
+	_, err := Plan(ws, []string{"build"}, appOnly, []*extensionmodel.ExtensionDescription{goodExt, brokenExt}, nil, nil, nil, nil)
 	if err == nil {
 		t.Fatal("expected upstream pipeline expansion error")
 	}
@@ -1652,37 +1652,37 @@ func TestPlan_UpstreamPipelineExpansionErrorWrapsStepAndProject(t *testing.T) {
 	}
 }
 
-func deployExtension(name, activationFile string) *extension.ExtensionDescription {
-	job := &extension.JobDefinition{
+func deployExtension(name, activationFile string) *extensionmodel.ExtensionDescription {
+	job := &extensionmodel.JobDefinition{
 		ExtensionName: name,
 		Name:          "deploy",
 		Activation:    "",
-		PipelineSteps: []extension.PipelineStep{
+		PipelineSteps: []extensionmodel.PipelineStep{
 			{ID: "deploy", Task: "deploy-task", DependsOn: []string{"^deploy"}},
 		},
 	}
 	if activationFile != "" {
 		job.ActivationFiles = []string{activationFile}
 	}
-	return &extension.ExtensionDescription{
+	return &extensionmodel.ExtensionDescription{
 		Name: name,
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"deploy": job,
 		},
-		Tasks: map[string]extension.TaskDefinition{
+		Tasks: map[string]extensionmodel.TaskDefinition{
 			"deploy-task": {Kind: "command", Command: "deploy"},
 		},
 	}
 }
 
-func publishGraphLanguageExtension(name string) *extension.ExtensionDescription {
-	return &extension.ExtensionDescription{
+func publishGraphLanguageExtension(name string) *extensionmodel.ExtensionDescription {
+	return &extensionmodel.ExtensionDescription{
 		Name: name,
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"build": {
 				ExtensionName: name,
 				Name:          "build",
-				PipelineSteps: []extension.PipelineStep{
+				PipelineSteps: []extensionmodel.PipelineStep{
 					{ID: "generate", Task: "build-generate", DependsOn: []string{"^generate"}},
 					{ID: "transpile", Task: "build-transpile", DependsOn: []string{"generate"}},
 					{ID: "types", Task: "build-types", DependsOn: []string{"generate", "transpile"}},
@@ -1692,7 +1692,7 @@ func publishGraphLanguageExtension(name string) *extension.ExtensionDescription 
 			"package": {
 				ExtensionName: name,
 				Name:          "package",
-				PipelineSteps: []extension.PipelineStep{
+				PipelineSteps: []extensionmodel.PipelineStep{
 					{ID: "generate", Task: "build-generate", DependsOn: []string{"^generate"}},
 					{ID: "transpile", Task: "build-transpile", DependsOn: []string{"generate"}},
 					{ID: "types", Task: "build-types", DependsOn: []string{"generate", "transpile"}},
@@ -1701,77 +1701,77 @@ func publishGraphLanguageExtension(name string) *extension.ExtensionDescription 
 				},
 			},
 		},
-		Tasks: map[string]extension.TaskDefinition{
-			"build-generate":  {Kind: "command", Command: "run", Writes: []extension.ResourceRef{{ID: "gen"}}},
-			"build-transpile": {Kind: "command", Command: "run", Reads: []extension.ResourceRef{{ID: "gen"}}},
-			"build-types":     {Kind: "command", Command: "run", Reads: []extension.ResourceRef{{ID: "gen"}}},
-			"build-compile":   {Kind: "command", Command: "run", Reads: []extension.ResourceRef{{ID: "gen"}}},
+		Tasks: map[string]extensionmodel.TaskDefinition{
+			"build-generate":  {Kind: "command", Command: "run", Writes: []extensionmodel.ResourceRef{{ID: "gen"}}},
+			"build-transpile": {Kind: "command", Command: "run", Reads: []extensionmodel.ResourceRef{{ID: "gen"}}},
+			"build-types":     {Kind: "command", Command: "run", Reads: []extensionmodel.ResourceRef{{ID: "gen"}}},
+			"build-compile":   {Kind: "command", Command: "run", Reads: []extensionmodel.ResourceRef{{ID: "gen"}}},
 			"package-docker":  {Kind: "command", Command: "run"},
 		},
 	}
 }
 
-func publishGraphCIExtension() *extension.ExtensionDescription {
-	return &extension.ExtensionDescription{
+func publishGraphCIExtension() *extensionmodel.ExtensionDescription {
+	return &extensionmodel.ExtensionDescription{
 		Name: "@putnami/ci",
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"publish": {
 				ExtensionName:    "@putnami/ci",
 				Name:             "publish",
 				Activation:       "workspace",
 				CommandDependsOn: []string{"build", "package"},
-				PipelineSteps: []extension.PipelineStep{
+				PipelineSteps: []extensionmodel.PipelineStep{
 					{ID: "docker", Task: "publish-docker", If: "params.docker"},
 					{ID: "config", Task: "publish-config", If: "params.config"},
 				},
 			},
 		},
-		Tasks: map[string]extension.TaskDefinition{
+		Tasks: map[string]extensionmodel.TaskDefinition{
 			"publish-docker": {Kind: "command", Command: "run"},
 			"publish-config": {Kind: "command", Command: "run"},
 		},
 	}
 }
 
-func releaseGateExtension(includeDeploy bool) *extension.ExtensionDescription {
-	jobs := map[string]*extension.JobDefinition{
+func releaseGateExtension(includeDeploy bool) *extensionmodel.ExtensionDescription {
+	jobs := map[string]*extensionmodel.JobDefinition{
 		"build": {
 			ExtensionName: "@putnami/ci",
 			Name:          "build",
-			PipelineSteps: []extension.PipelineStep{{ID: "compile", Task: "build-compile"}},
+			PipelineSteps: []extensionmodel.PipelineStep{{ID: "compile", Task: "build-compile"}},
 		},
 		"lint": {
 			ExtensionName: "@putnami/ci",
 			Name:          "lint",
-			PipelineSteps: []extension.PipelineStep{{ID: "lint", Task: "lint-run"}},
+			PipelineSteps: []extensionmodel.PipelineStep{{ID: "lint", Task: "lint-run"}},
 		},
 		"test": {
 			ExtensionName: "@putnami/ci",
 			Name:          "test",
-			PipelineSteps: []extension.PipelineStep{{ID: "test", Task: "test-run"}},
+			PipelineSteps: []extensionmodel.PipelineStep{{ID: "test", Task: "test-run"}},
 		},
 		"publish": {
 			ExtensionName:    "@putnami/ci",
 			Name:             "publish",
 			Activation:       "workspace",
 			CommandDependsOn: []string{"!lint", "!test", "!build"},
-			PipelineSteps:    []extension.PipelineStep{{ID: "push", Task: "publish-push"}},
+			PipelineSteps:    []extensionmodel.PipelineStep{{ID: "push", Task: "publish-push"}},
 		},
 	}
 	if includeDeploy {
-		jobs["deploy"] = &extension.JobDefinition{
+		jobs["deploy"] = &extensionmodel.JobDefinition{
 			ExtensionName:    "@putnami/ci",
 			Name:             "deploy",
 			Activation:       "workspace-once",
 			CommandDependsOn: []string{"!publish"},
-			PipelineSteps:    []extension.PipelineStep{{ID: "apply", Task: "deploy-apply"}},
+			PipelineSteps:    []extensionmodel.PipelineStep{{ID: "apply", Task: "deploy-apply"}},
 		}
 	}
 
-	return &extension.ExtensionDescription{
+	return &extensionmodel.ExtensionDescription{
 		Name: "@putnami/ci",
 		Jobs: jobs,
-		Tasks: map[string]extension.TaskDefinition{
+		Tasks: map[string]extensionmodel.TaskDefinition{
 			"build-compile": {Kind: "command", Command: "run"},
 			"lint-run":      {Kind: "command", Command: "run"},
 			"test-run":      {Kind: "command", Command: "run"},
@@ -1781,14 +1781,14 @@ func releaseGateExtension(includeDeploy bool) *extension.ExtensionDescription {
 	}
 }
 
-func publishGraphGoExtension() *extension.ExtensionDescription {
-	return &extension.ExtensionDescription{
+func publishGraphGoExtension() *extensionmodel.ExtensionDescription {
+	return &extensionmodel.ExtensionDescription{
 		Name: "@putnami/go",
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"build": {
 				ExtensionName: "@putnami/go",
 				Name:          "build",
-				PipelineSteps: []extension.PipelineStep{
+				PipelineSteps: []extensionmodel.PipelineStep{
 					{ID: "tidy", Task: "build-tidy", DependsOn: []string{"^tidy"}},
 					{ID: "generate", Task: "build-generate", DependsOn: []string{"^generate", "tidy"}},
 					{ID: "describe", Task: "build-describe", DependsOn: []string{"^describe", "generate"}},
@@ -1798,7 +1798,7 @@ func publishGraphGoExtension() *extension.ExtensionDescription {
 			"package": {
 				ExtensionName: "@putnami/go",
 				Name:          "package",
-				PipelineSteps: []extension.PipelineStep{
+				PipelineSteps: []extensionmodel.PipelineStep{
 					{ID: "tidy", Task: "build-tidy", DependsOn: []string{"^tidy"}},
 					{ID: "generate", Task: "build-generate", DependsOn: []string{"^generate", "tidy"}},
 					{ID: "describe", Task: "build-describe", DependsOn: []string{"^describe", "generate"}},
@@ -1807,11 +1807,11 @@ func publishGraphGoExtension() *extension.ExtensionDescription {
 				},
 			},
 		},
-		Tasks: map[string]extension.TaskDefinition{
+		Tasks: map[string]extensionmodel.TaskDefinition{
 			"build-tidy":          {Kind: "command", Command: "run"},
-			"build-generate":      {Kind: "command", Command: "run", Writes: []extension.ResourceRef{{ID: "gen"}}},
-			"build-describe":      {Kind: "command", Command: "run", Reads: []extension.ResourceRef{{ID: "gen"}}},
-			"build-cross-compile": {Kind: "command", Command: "run", Reads: []extension.ResourceRef{{ID: "gen"}}},
+			"build-generate":      {Kind: "command", Command: "run", Writes: []extensionmodel.ResourceRef{{ID: "gen"}}},
+			"build-describe":      {Kind: "command", Command: "run", Reads: []extensionmodel.ResourceRef{{ID: "gen"}}},
+			"build-cross-compile": {Kind: "command", Command: "run", Reads: []extensionmodel.ResourceRef{{ID: "gen"}}},
 			"package-docker":      {Kind: "command", Command: "run"},
 		},
 	}

@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/commands/shared"
@@ -67,10 +68,10 @@ func ScopesList(wsRoot string, cfg *wsproto.Config, outputFormat string, warning
 }
 
 // collectScopeInfos gathers scope information from all configured scopes.
-func collectScopeInfos(wsRoot string, cfg *wsproto.Config, ws *workspace.Workspace) []scopeInfo {
+func collectScopeInfos(wsRoot string, cfg *wsproto.Config, ws *workspacemodel.Workspace) []scopeInfo {
 	var scopes []scopeInfo
 
-	for _, scopePath := range workspace.ScopePaths(wsRoot, cfg) {
+	for _, scopePath := range workspacemodel.ScopePaths(wsRoot, cfg) {
 		scopeDir := filepath.Join(wsRoot, scopePath)
 		sc := wsproto.ReadScopeConfig(scopeDir)
 

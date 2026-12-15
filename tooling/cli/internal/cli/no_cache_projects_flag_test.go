@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	"go.putnami.dev/tooling/cli/internal/commandmeta"
-	"go.putnami.dev/tooling/cli/internal/extension"
 )
 
 // TestNoCacheProjectsIsAnExecutionPolicyFlag pins --no-cache-projects on all
@@ -101,7 +101,7 @@ func TestNoCacheProjectsIsNotReadAsANegatedBooleanFlag(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", "failure-replay-cache",
 		"no-cache-projects-is-execution-policy-only")
 
-	declared := map[string]extension.FlagDefinition{
+	declared := map[string]extensionmodel.FlagDefinition{
 		"cache-projects": {Type: "boolean"},
 		"cache":          {Type: "boolean"},
 		"color":          {Type: "boolean"},

@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/tooling/cli/internal/git"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // pkgJSONWithOverrides is the exact package.json shape that triggers a false
@@ -50,7 +50,7 @@ func mustCaptureVersionSnapshot(t *testing.T, dir string) *git.VersionInfo {
 
 // mustBuildVersionInfo is BuildVersionInfo for a test that sets no
 // PUTNAMI_SOURCE_REVISION, where it cannot fail.
-func mustBuildVersionInfo(t *testing.T, ws *workspace.Workspace) cachekey.RunVersions {
+func mustBuildVersionInfo(t *testing.T, ws *workspacemodel.Workspace) cachekey.RunVersions {
 	t.Helper()
 	versions, _, err := BuildVersionInfo(ws)
 	if err != nil {
@@ -61,9 +61,9 @@ func mustBuildVersionInfo(t *testing.T, ws *workspace.Workspace) cachekey.RunVer
 
 // snapshotWorkspace is the one-line workspace these tests stamp: version comes
 // from git, so the workspace only has to name the line and its projects.
-func snapshotWorkspace(t *testing.T, dir string) *workspace.Workspace {
+func snapshotWorkspace(t *testing.T, dir string) *workspacemodel.Workspace {
 	t.Helper()
-	ws := workspace.NewWorkspace(dir, nil, []*workspace.Project{{ID: "/app", Name: "app", Path: "."}})
+	ws := workspacemodel.NewWorkspace(dir, nil, []*workspacemodel.Project{{ID: "/app", Name: "app", Path: "."}})
 	ws.Lines = map[string]string{"": "v{version}"}
 	return ws
 }
@@ -339,7 +339,7 @@ func TestReleaseSetOptionsCarryTheBaselineChannelFlag(t *testing.T) {
 // Not parallel: it redirects the process's stderr.
 func TestRunVersionsDebugNamesEachDegradedLine(t *testing.T) {
 	dir := t.TempDir() // outside any git repository: every line degrades
-	ws := workspace.NewWorkspace(dir, nil, []*workspace.Project{
+	ws := workspacemodel.NewWorkspace(dir, nil, []*workspacemodel.Project{
 		{ID: "/go/api", Name: "api", Path: "go/api", Line: "go"},
 		{ID: "/typescript/web", Name: "web", Path: "typescript/web", Line: "typescript"},
 	})

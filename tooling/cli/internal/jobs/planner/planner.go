@@ -8,11 +8,11 @@ import (
 	"fmt"
 	"sort"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocoljob "go.putnami.dev/protocol/job"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // Plan computes the full execution plan for the given commands and projects.
@@ -24,10 +24,10 @@ import (
 // reads the ones each project owns, so the same diff plans and keys the same
 // steps wherever it is planned.
 func Plan(
-	ws *workspace.Workspace,
+	ws *workspacemodel.Workspace,
 	commands []string,
-	projects []*workspace.Project,
-	extensions []*extension.ExtensionDescription,
+	projects []*workspacemodel.Project,
+	extensions []*extensionmodel.ExtensionDescription,
 	commandParams map[string]any,
 	disabledJobs []string,
 	disabledExtensions []string,
@@ -46,11 +46,11 @@ func Plan(
 // they read changed since held was computed (Units).
 func PlanWithUnits(
 	held *Units,
-	ws *workspace.Workspace,
+	ws *workspacemodel.Workspace,
 	commands []string,
-	projects []*workspace.Project,
-	extensions []*extension.ExtensionDescription,
-	commandParams extension.ParamMap,
+	projects []*workspacemodel.Project,
+	extensions []*extensionmodel.ExtensionDescription,
+	commandParams extensionmodel.ParamMap,
 	disabledJobs []string,
 	disabledExtensions []string,
 	changedFiles []string,
@@ -61,18 +61,18 @@ func PlanWithUnits(
 func plan(
 	held *Units,
 	keepUnits bool,
-	ws *workspace.Workspace,
+	ws *workspacemodel.Workspace,
 	commands []string,
-	projects []*workspace.Project,
-	extensions []*extension.ExtensionDescription,
-	commandParams extension.ParamMap,
+	projects []*workspacemodel.Project,
+	extensions []*extensionmodel.ExtensionDescription,
+	commandParams extensionmodel.ParamMap,
 	disabledJobs []string,
 	disabledExtensions []string,
 	changedFiles []string,
 ) ([]*jobmodel.ScheduledJob, *Units, error) {
 	plansComputed.Add(1)
-	jobMap := extension.BuildJobMap(extensions)
-	commands = extension.ExpandAlsoRunCommands(commands, jobMap)
+	jobMap := extensionmodel.BuildJobMap(extensions)
+	commands = extensionmodel.ExpandAlsoRunCommands(commands, jobMap)
 	explicitCommands := toSet(commands)
 	disabledJobSet := toSet(disabledJobs)
 	disabledExtSet := toSet(disabledExtensions)
@@ -81,7 +81,7 @@ func plan(
 	// so activation-file probes for the same (extension, project) pair are
 	// computed once per Plan invocation.
 	cache := newPlanCache(ws)
-	cache.ownedChangedFiles = workspace.OwnedChangedFiles(ws, changedFiles)
+	cache.ownedChangedFiles = workspacemodel.OwnedChangedFiles(ws, changedFiles)
 	if keepUnits {
 		cache.units = newUnitMemo(held, ws, extensions, commandParams, disabledJobs, disabledExtensions, cache.rootsDigest)
 	}
@@ -96,13 +96,13 @@ func plan(
 // of the fixpoint's emitters, in the cold order, and orders, joins and numbers
 // what they planned.
 func assemble(
-	ws *workspace.Workspace,
+	ws *workspacemodel.Workspace,
 	commands []string,
 	explicitCommands map[string]bool,
-	projects []*workspace.Project,
-	extensions []*extension.ExtensionDescription,
-	jobMap map[string][]*extension.JobDefinition,
-	commandParams extension.ParamMap,
+	projects []*workspacemodel.Project,
+	extensions []*extensionmodel.ExtensionDescription,
+	jobMap map[string][]*extensionmodel.JobDefinition,
+	commandParams extensionmodel.ParamMap,
 	disabledJobSet, disabledExtSet map[string]bool,
 	cache *planCache,
 ) ([]*jobmodel.ScheduledJob, error) {
@@ -116,11 +116,11 @@ func assemble(
 
 	for _, cmdName := range commands {
 		workspaceJobs := matchWorkspaceOnceJobs(cmdName, jobMap, disabledJobSet, disabledExtSet)
-		if err := extension.ValidateCommandFlags(cmdName, workspaceJobs); err != nil {
+		if err := extensionmodel.ValidateCommandFlags(cmdName, workspaceJobs); err != nil {
 			return nil, err
 		}
 		for _, jobDef := range workspaceJobs {
-			ext := extension.FindExtensionByName(extensions, jobDef.ExtensionName)
+			ext := extensionmodel.FindExtensionByName(extensions, jobDef.ExtensionName)
 			if ext == nil {
 				continue
 			}
@@ -140,13 +140,13 @@ func assemble(
 			if len(jobDefs) == 0 {
 				continue
 			}
-			if err := extension.ValidateCommandFlags(cmdName, jobDefs); err != nil {
+			if err := extensionmodel.ValidateCommandFlags(cmdName, jobDefs); err != nil {
 				return nil, err
 			}
 
 			namespace := len(jobDefs) > 1
 			for _, jobDef := range jobDefs {
-				ext := extension.FindExtensionByName(extensions, jobDef.ExtensionName)
+				ext := extensionmodel.FindExtensionByName(extensions, jobDef.ExtensionName)
 				if ext == nil {
 					continue
 				}
@@ -228,11 +228,11 @@ func assemble(
 	return allJobs, nil
 }
 
-func attachSelectedProjects(planned []*jobmodel.ScheduledJob, projects []*workspace.Project) {
+func attachSelectedProjects(planned []*jobmodel.ScheduledJob, projects []*workspacemodel.Project) {
 	if len(planned) == 0 || len(projects) == 0 {
 		return
 	}
-	selected := append([]*workspace.Project(nil), projects...)
+	selected := append([]*workspacemodel.Project(nil), projects...)
 	for _, job := range planned {
 		job.SelectedProjects = selected
 	}
@@ -250,7 +250,7 @@ func attachSelectedProjects(planned []*jobmodel.ScheduledJob, projects []*worksp
 // would be the second definition of "narrowed".
 func ResolvedRunSelection(
 	mode, baseline, baselineSource string,
-	projects []*workspace.Project,
+	projects []*workspacemodel.Project,
 ) *protocoljob.Selection {
 	ids := make([]string, 0, len(projects))
 	for _, project := range projects {
@@ -297,29 +297,29 @@ func AttachRunSelection(planned []*jobmodel.ScheduledJob, selection *protocoljob
 // project and provider: a disabled or unmatched job, another provider's job
 // and an unlisted project are not evidence.
 func primeEffectiveCommands(
-	ws *workspace.Workspace,
+	ws *workspacemodel.Workspace,
 	commands []string,
-	projects []*workspace.Project,
-	extensions []*extension.ExtensionDescription,
-	jobMap map[string][]*extension.JobDefinition,
+	projects []*workspacemodel.Project,
+	extensions []*extensionmodel.ExtensionDescription,
+	jobMap map[string][]*extensionmodel.JobDefinition,
 	disabledJobSet, disabledExtSet map[string]bool,
-	commandParams extension.ParamMap,
+	commandParams extensionmodel.ParamMap,
 	cache *planCache,
 ) {
-	record := func(key, command string, params extension.ParamMap) {
+	record := func(key, command string, params extensionmodel.ParamMap) {
 		if cache.effectiveCommands[key] == nil {
 			cache.effectiveCommands[key] = make(map[string]bool)
 		}
 		cache.effectiveCommands[key][command] = true
 		if cache.effectiveCommandParams[key] == nil {
-			cache.effectiveCommandParams[key] = make(map[string]extension.ParamMap)
+			cache.effectiveCommandParams[key] = make(map[string]extensionmodel.ParamMap)
 		}
 		cache.effectiveCommandParams[key][command] = params
 	}
 	workspaceProject := WorkspaceOnceProject(ws)
 	for _, cmdName := range commands {
 		for _, jobDef := range matchWorkspaceOnceJobs(cmdName, jobMap, disabledJobSet, disabledExtSet) {
-			ext := extension.FindExtensionByName(extensions, jobDef.ExtensionName)
+			ext := extensionmodel.FindExtensionByName(extensions, jobDef.ExtensionName)
 			if ext == nil {
 				continue
 			}
@@ -328,7 +328,7 @@ func primeEffectiveCommands(
 		}
 		for _, proj := range projects {
 			for _, jobDef := range excludeWorkspaceOnceJobs(matchJobs(cmdName, proj, jobMap, disabledJobSet, disabledExtSet, ws.Root, cache)) {
-				ext := extension.FindExtensionByName(extensions, jobDef.ExtensionName)
+				ext := extensionmodel.FindExtensionByName(extensions, jobDef.ExtensionName)
 				if ext == nil {
 					continue
 				}
@@ -340,12 +340,12 @@ func primeEffectiveCommands(
 }
 
 func expandJob(
-	ws *workspace.Workspace,
-	proj *workspace.Project,
-	ext *extension.ExtensionDescription,
+	ws *workspacemodel.Workspace,
+	proj *workspacemodel.Project,
+	ext *extensionmodel.ExtensionDescription,
 	cmdName string,
-	jobDef *extension.JobDefinition,
-	commandParams extension.ParamMap,
+	jobDef *extensionmodel.JobDefinition,
+	commandParams extensionmodel.ParamMap,
 	namespace bool,
 	cache *planCache,
 ) ([]*jobmodel.ScheduledJob, error) {
@@ -353,7 +353,7 @@ func expandJob(
 		plannedDef := jobDef
 		if namespace {
 			plannedDef = cloneJobDefinition(jobDef)
-			plannedDef.InternalName = extension.NamespacedCommandJobName(cmdName, ext.Name)
+			plannedDef.InternalName = extensionmodel.NamespacedCommandJobName(cmdName, ext.Name)
 			plannedDef.CommandName = cmdName
 		}
 		return []*jobmodel.ScheduledJob{{
@@ -392,17 +392,17 @@ func expandJob(
 // (cachekey.ProjectParamAliases); a subset, which an upstream reference
 // emits, answers under its names alone.
 func expandSteps(
-	ws *workspace.Workspace,
-	proj *workspace.Project,
-	ext *extension.ExtensionDescription,
+	ws *workspacemodel.Workspace,
+	proj *workspacemodel.Project,
+	ext *extensionmodel.ExtensionDescription,
 	cmdName string,
-	jobDef *extension.JobDefinition,
-	steps []extension.PipelineStep,
-	commandParams extension.ParamMap,
+	jobDef *extensionmodel.JobDefinition,
+	steps []extensionmodel.PipelineStep,
+	commandParams extensionmodel.ParamMap,
 	namespace bool,
 	cache *planCache,
-) ([]extension.ExpandedStep, error) {
-	compute := func() ([]extension.ExpandedStep, error) {
+) ([]extensionmodel.ExpandedStep, error) {
+	compute := func() ([]extensionmodel.ExpandedStep, error) {
 		mergedParams := mergeCommandParams(ws, proj, ext, cmdName, jobDef, commandParams)
 		expandSteps := steps
 		if steps == nil {
@@ -410,7 +410,7 @@ func expandSteps(
 			expandSteps = jobDef.PipelineSteps
 		}
 		opts := pipelineExpansionOptions(ws, proj, ext, namespace, cache)
-		return extension.ExpandPipelineWithOptions(cmdName, jobDef, expandSteps, ext, mergedParams, opts)
+		return extensionmodel.ExpandPipelineWithOptions(cmdName, jobDef, expandSteps, ext, mergedParams, opts)
 	}
 	if cache == nil || cache.units == nil {
 		return compute()
@@ -418,11 +418,11 @@ func expandSteps(
 	return cache.units.expanded(cache, proj, ext, cmdName, jobDef, steps, commandParams, namespace, compute)
 }
 
-func excludeWorkspaceOnceJobs(jobDefs []*extension.JobDefinition) []*extension.JobDefinition {
+func excludeWorkspaceOnceJobs(jobDefs []*extensionmodel.JobDefinition) []*extensionmodel.JobDefinition {
 	if len(jobDefs) == 0 {
 		return nil
 	}
-	out := make([]*extension.JobDefinition, 0, len(jobDefs))
+	out := make([]*extensionmodel.JobDefinition, 0, len(jobDefs))
 	for _, jobDef := range jobDefs {
 		if jobDef.Activation == workspaceOnceActivation {
 			continue
@@ -432,7 +432,7 @@ func excludeWorkspaceOnceJobs(jobDefs []*extension.JobDefinition) []*extension.J
 	return out
 }
 
-func cloneJobDefinition(jobDef *extension.JobDefinition) *extension.JobDefinition {
+func cloneJobDefinition(jobDef *extensionmodel.JobDefinition) *extensionmodel.JobDefinition {
 	if jobDef == nil {
 		return nil
 	}
@@ -442,12 +442,12 @@ func cloneJobDefinition(jobDef *extension.JobDefinition) *extension.JobDefinitio
 
 // WorkspaceOnceProject is the synthetic project a workspace-once job runs
 // under: the workspace itself, rooted at ".".
-func WorkspaceOnceProject(ws *workspace.Workspace) *workspace.Project {
+func WorkspaceOnceProject(ws *workspacemodel.Workspace) *workspacemodel.Project {
 	name := ws.Name
 	if name == "" {
 		name = "workspace"
 	}
-	return &workspace.Project{
+	return &workspacemodel.Project{
 		ID:   name,
 		Name: name,
 		Path: ".",

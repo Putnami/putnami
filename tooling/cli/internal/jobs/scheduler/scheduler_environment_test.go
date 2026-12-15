@@ -5,8 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/tooling/cli/internal/jobs/machineprobe"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // fixtureRunner writes one runner's procfs/sysfs surface under a temp root.
@@ -31,7 +31,7 @@ func fixtureRunner(t *testing.T, files map[string]string) string {
 // fields belong to machineprobe.
 func TestPrepareScheduling_ClampsAllocatorToCapturedCgroupQuota(t *testing.T) {
 	t.Parallel()
-	scheduler := &Scheduler{ws: &workspace.Workspace{Root: t.TempDir()}}
+	scheduler := &Scheduler{ws: &workspacemodel.Workspace{Root: t.TempDir()}}
 	scheduler.environmentBegin = machineprobe.CaptureEnvironmentSample(fixtureRunner(t, map[string]string{
 		"proc/meminfo":                    "MemTotal:        8388608 kB\n",
 		"proc/self/cgroup":                "0::/runner\n",

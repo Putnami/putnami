@@ -4,11 +4,11 @@ import (
 	"reflect"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 const (
@@ -25,45 +25,45 @@ const (
 // workspace directory that declare emptied, which are emptied, and the shapes
 // that are not.
 func emptyingShapesJob() *jobmodel.ScheduledJob {
-	return declaredJob("build~emit", "emit", &extension.TaskDeclaration{
-		Outputs: map[string]extension.DeclaredOutput{
-			"lib": dirDeclaration(extension.OutputRootCommandOutput, "lib", false),
+	return declaredJob("build~emit", "emit", &extensionmodel.TaskDeclaration{
+		Outputs: map[string]extensionmodel.DeclaredOutput{
+			"lib": dirDeclaration(extensionmodel.OutputRootCommandOutput, "lib", false),
 			"gen": {
-				Kind: extension.OutputKindDirectory, Root: extension.OutputRootProject, Path: ".gen",
+				Kind: extensionmodel.OutputKindDirectory, Root: extensionmodel.OutputRootProject, Path: ".gen",
 				Excludes: []string{".gen/migration-bundle"}, Preserves: []string{"handwritten"},
 			},
-			"shared":  dirDeclaration(extension.OutputRootWorkspace, "dist/shared", false),
-			"default": {Kind: extension.OutputKindDirectory, Path: "generated"},
+			"shared":  dirDeclaration(extensionmodel.OutputRootWorkspace, "dist/shared", false),
+			"default": {Kind: extensionmodel.OutputKindDirectory, Path: "generated"},
 			"archives": {
-				Kind: extension.OutputKindDirectory, Root: extension.OutputRootCommandOutput, Path: "archives",
+				Kind: extensionmodel.OutputKindDirectory, Root: extensionmodel.OutputRootCommandOutput, Path: "archives",
 				OptionalEmpty: true, Excludes: []string{"archives/ceded"}, Preserves: []string{"kept"},
 			},
-			"optional":       dirDeclaration(extension.OutputRootProject, "described", true),
-			"optionalShared": dirDeclaration(extension.OutputRootWorkspace, "dist/optional", true),
+			"optional":       dirDeclaration(extensionmodel.OutputRootProject, "described", true),
+			"optionalShared": dirDeclaration(extensionmodel.OutputRootWorkspace, "dist/optional", true),
 			"emptiedOptional": {
-				Kind: extension.OutputKindDirectory, Root: extension.OutputRootProject, Path: "contract",
+				Kind: extensionmodel.OutputKindDirectory, Root: extensionmodel.OutputRootProject, Path: "contract",
 				OptionalEmpty: true, Emptied: true, Excludes: []string{"contract/ceded"}, Preserves: []string{"kept"},
 			},
 			"emptiedShared": {
-				Kind: extension.OutputKindDirectory, Root: extension.OutputRootWorkspace, Path: "dist/contracts",
+				Kind: extensionmodel.OutputKindDirectory, Root: extensionmodel.OutputRootWorkspace, Path: "dist/contracts",
 				OptionalEmpty: true, Emptied: true,
 			},
 			"emptiedFile": {
-				Kind: extension.OutputKindFile, Root: extension.OutputRootProject, Path: ".gen/requirements.json",
+				Kind: extensionmodel.OutputKindFile, Root: extensionmodel.OutputRootProject, Path: ".gen/requirements.json",
 				OptionalEmpty: true, Emptied: true,
 			},
 			// A file the protocol refuses the flag on is never removed, should
 			// a declaration skip validation: a required one, and one under the
 			// command-output root.
-			"requiredFile": {Kind: extension.OutputKindFile, Root: extension.OutputRootProject, Path: "dist/app.js", Emptied: true},
-			"commandFile":  {Kind: extension.OutputKindFile, Root: extension.OutputRootCommandOutput, Path: "bin/flagged", OptionalEmpty: true, Emptied: true},
-			"tool":         fileDeclaration(extension.OutputRootCommandOutput, "bin/tool", true),
-			"client":       {Kind: extension.OutputKindDirectory, PathFrom: "clientOutput", OptionalEmpty: true},
-			"scratch":      {Kind: extension.OutputKindDirectory, Scope: extensionproto.OutputScopeInvocation, Path: "scratch", OptionalEmpty: true},
+			"requiredFile": {Kind: extensionmodel.OutputKindFile, Root: extensionmodel.OutputRootProject, Path: "dist/app.js", Emptied: true},
+			"commandFile":  {Kind: extensionmodel.OutputKindFile, Root: extensionmodel.OutputRootCommandOutput, Path: "bin/flagged", OptionalEmpty: true, Emptied: true},
+			"tool":         fileDeclaration(extensionmodel.OutputRootCommandOutput, "bin/tool", true),
+			"client":       {Kind: extensionmodel.OutputKindDirectory, PathFrom: "clientOutput", OptionalEmpty: true},
+			"scratch":      {Kind: extensionmodel.OutputKindDirectory, Scope: extensionproto.OutputScopeInvocation, Path: "scratch", OptionalEmpty: true},
 			"socket":       {Kind: extensionproto.OutputKindRuntimeFile, Scope: extensionproto.OutputScopeInvocation, Path: "socket", OptionalEmpty: true},
-			"escape":       {Kind: extension.OutputKindDirectory, Root: extension.OutputRootProject, Path: "../outside", OptionalEmpty: true},
-			"root":         {Kind: extension.OutputKindDirectory, Root: extension.OutputRootProject, Path: ".", OptionalEmpty: true},
-			"unknown":      {Kind: extension.OutputKindDirectory, Root: "elsewhere", Path: "out", OptionalEmpty: true},
+			"escape":       {Kind: extensionmodel.OutputKindDirectory, Root: extensionmodel.OutputRootProject, Path: "../outside", OptionalEmpty: true},
+			"root":         {Kind: extensionmodel.OutputKindDirectory, Root: extensionmodel.OutputRootProject, Path: ".", OptionalEmpty: true},
+			"unknown":      {Kind: extensionmodel.OutputKindDirectory, Root: "elsewhere", Path: "out", OptionalEmpty: true},
 		},
 	})
 }
@@ -102,9 +102,9 @@ func TestEmptiedOutputsAreRequiredCommandOutputOrFlaggedDirectoriesWithAStatedPa
 	}
 
 	undeclared := &jobmodel.ScheduledJob{
-		Project:   &workspace.Project{ID: "/p", Name: "p", Path: "p"},
-		Extension: &extension.ExtensionDescription{Name: "@test/ext"},
-		JobDef:    &extension.JobDefinition{Name: "lint"},
+		Project:   &workspacemodel.Project{ID: "/p", Name: "p", Path: "p"},
+		Extension: &extensionmodel.ExtensionDescription{Name: "@test/ext"},
+		JobDef:    &extensionmodel.JobDefinition{Name: "lint"},
 	}
 	if got := EmptiedOutputIDs(undeclared); got != nil {
 		t.Fatalf("a task with no declaration empties %v", got)

@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	diag "go.putnami.dev/protocol/diagnostic"
 	proto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/tooling/cli/internal/repotest"
@@ -29,7 +30,7 @@ func TestFirstPartyLongLivedServeTasksAreUncacheableProcesses(t *testing.T) {
 	for _, fixture := range fixtures {
 		t.Run(fixture.name, func(t *testing.T) {
 			path := filepath.Join(repoRoot, fixture.path)
-			manifest, err := LoadManifest(path)
+			manifest, err := extensionmodel.LoadManifest(path)
 			if err != nil {
 				t.Fatalf("LoadManifest(%s): %v", fixture.path, err)
 			}
@@ -37,12 +38,12 @@ func TestFirstPartyLongLivedServeTasksAreUncacheableProcesses(t *testing.T) {
 				t.Fatalf("%s is not schema-valid: %v", fixture.path, diags)
 			}
 
-			resolved := Resolve(manifest, filepath.Dir(path))
+			resolved := extensionmodel.Resolve(manifest, filepath.Dir(path))
 			command, ok := resolved.Jobs["serve"]
 			if !ok {
 				t.Fatalf("%s has no serve command", fixture.path)
 			}
-			expanded, err := ExpandPipeline("serve", command, command.PipelineSteps, resolved, nil)
+			expanded, err := extensionmodel.ExpandPipeline("serve", command, command.PipelineSteps, resolved, nil)
 			if err != nil {
 				t.Fatalf("ExpandPipeline(%s serve): %v", fixture.name, err)
 			}
@@ -86,7 +87,7 @@ func hasTaskEffect(effects []string, want string) bool {
 	return false
 }
 
-func taskEffects(task TaskDefinition) []string {
+func taskEffects(task extensionmodel.TaskDefinition) []string {
 	if task.Declares == nil {
 		return nil
 	}

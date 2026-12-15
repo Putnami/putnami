@@ -8,7 +8,6 @@ import (
 	model "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/cli/model/jobs"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/extension"
 )
 
 func TestBoundedBufferKeepsAConstantAmountOfMemory(t *testing.T) {
@@ -48,10 +47,10 @@ func TestBoundedBufferKeepsShortOutputWhole(t *testing.T) {
 func TestCacheToolchainVersionIncludesResolvedRuntimeRequirements(t *testing.T) {
 	t.Parallel()
 
-	ext := &extension.ExtensionDescription{RuntimeToolchains: map[string]model.RuntimeToolchainResolution{
+	ext := &model.ExtensionDescription{RuntimeToolchains: map[string]model.RuntimeToolchainResolution{
 		"compiler": {Available: true, Identity: "lock-a"},
 	}}
-	job := &jobs.ScheduledJob{Extension: ext, JobDef: &extension.JobDefinition{Toolchains: []string{"compiler"}}}
+	job := &jobs.ScheduledJob{Extension: ext, JobDef: &model.JobDefinition{Toolchains: []string{"compiler"}}}
 	first := CacheToolchainVersion(job)
 	ext.RuntimeToolchains["compiler"] = model.RuntimeToolchainResolution{Available: true, Identity: "lock-b"}
 	second := CacheToolchainVersion(job)
@@ -69,7 +68,7 @@ func TestCacheToolchainVersionIncludesResolvedRuntimeRequirements(t *testing.T) 
 func TestCacheToolchainVersionLeavesTasksWithoutRequirementsStable(t *testing.T) {
 	t.Parallel()
 
-	job := &jobs.ScheduledJob{Extension: &extension.ExtensionDescription{Name: "example"}, JobDef: &extension.JobDefinition{}}
+	job := &jobs.ScheduledJob{Extension: &model.ExtensionDescription{Name: "example"}, JobDef: &model.JobDefinition{}}
 	if got := CacheToolchainVersion(job); got != runtime.Version() {
 		t.Fatalf("task toolchain cache key = %q, want %q", got, runtime.Version())
 	}

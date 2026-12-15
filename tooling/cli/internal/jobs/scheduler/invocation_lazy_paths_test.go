@@ -6,10 +6,11 @@ import (
 	"testing"
 
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/planner"
 	"go.putnami.dev/tooling/cli/internal/store"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	extensionproto "go.putnami.dev/protocol/extension"
 )
 
@@ -44,7 +45,7 @@ func TestLazySetup_AChainedConsumerThatMissesStartsTheSetup(t *testing.T) {
 	step.ID, step.DependsOn = "race", []string{"run"}
 	race.Step = &step
 	def := *p.consumer.JobDef
-	def.Name, def.StepID = extension.StepJobName("test", "race"), "race"
+	def.Name, def.StepID = extensionmodel.StepJobName("test", "race"), "race"
 	raced := filepath.Join(f.ws.Root, "a-race-consumed")
 	def.Args = []string{"{invocationArtifactRoot}/database/dsn.env", raced}
 	race.JobDef = &def
@@ -112,9 +113,9 @@ func TestLazySetup_ARequestedSetupTearsDownOnceWhenTheRunStops(t *testing.T) {
 		task := p.producer.Extension.Tasks["provision"]
 		task.Command = p.producer.JobDef.Command
 		p.producer.Extension.Tasks["provision"] = task
-		failing := &extension.JobDefinition{Name: extension.StepJobName("test", "boom"), ExtensionName: p.producer.Extension.Name, CommandName: "test", StepID: "boom", TimeoutMs: unboundedJobTimeoutMs}
+		failing := &extensionmodel.JobDefinition{Name: extensionmodel.StepJobName("test", "boom"), ExtensionName: p.producer.Extension.Name, CommandName: "test", StepID: "boom", TimeoutMs: unboundedJobTimeoutMs}
 		fixtureTask(t, failing, fixtureScript{{"sleep", "0.5"}, {"exit", "7"}})
-		f.planned = append(f.planned, &ScheduledJob{Project: p.producer.Project, Extension: p.producer.Extension, Step: &extension.PipelineStep{ID: "boom", Task: "teardown"}, JobDef: failing})
+		f.planned = append(f.planned, &jobmodel.ScheduledJob{Project: p.producer.Project, Extension: p.producer.Extension, Step: &extensionmodel.PipelineStep{ID: "boom", Task: "teardown"}, JobDef: failing})
 		cm := store.NewCacheManager(store.NewLocalStore(t.TempDir()))
 		f.runWith(context.Background(), cm, SchedulerConfig{MaxParallel: 3, ContinueOnError: continueOnError}, nil, nil)
 		if got := countLines(t, p.teardowns); got != 1 {

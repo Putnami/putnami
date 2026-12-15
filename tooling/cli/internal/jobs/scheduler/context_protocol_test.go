@@ -5,13 +5,14 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	diag "go.putnami.dev/protocol/diagnostic"
 	"go.putnami.dev/protocol/features/spectest"
 	protocoljob "go.putnami.dev/protocol/job"
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // TestBuildJobContext_ConformsToProtocol round-trips a produced job
@@ -22,14 +23,14 @@ import (
 func TestBuildJobContext_ConformsToProtocol(t *testing.T) {
 	spectest.Proves(t, "job/execution-context", "the-cli-produces-a-conforming-context", "the-cli-context-passes-the-strict-reader-as-version-2")
 	t.Parallel()
-	ws := &workspace.Workspace{
+	ws := &workspacemodel.Workspace{
 		Name: "test-workspace",
 		Root: "/workspace",
 		Config: &wsproto.Config{Options: map[string]map[string]any{
 			"sdd": {"verification": map[string]any{"architecture": "report"}},
 		}},
 	}
-	proj := &workspace.Project{
+	proj := &workspacemodel.Project{
 		ID:      "/packages/my-app",
 		Name:    "my-app",
 		Path:    "packages/my-app",
@@ -40,14 +41,14 @@ func TestBuildJobContext_ConformsToProtocol(t *testing.T) {
 			},
 		},
 	}
-	ext := &extension.ExtensionDescription{
+	ext := &extensionmodel.ExtensionDescription{
 		Name: "@putnami/typescript",
 		Path: "/workspace/node_modules/@putnami/typescript",
 	}
-	job := &ScheduledJob{
+	job := &jobmodel.ScheduledJob{
 		Project:   proj,
 		Extension: ext,
-		JobDef: &extension.JobDefinition{
+		JobDef: &extensionmodel.JobDefinition{
 			Name:          "build~transpile",
 			ExtensionName: "@putnami/typescript",
 			Defaults:      map[string]string{"target": "es2022"},
@@ -166,10 +167,10 @@ func TestBuildJobContext_ConformsToProtocol(t *testing.T) {
 func TestBuildJobContext_CarriesTheResolvedGenerationBinding(t *testing.T) {
 	spectest.Proves(t, "job/execution-context", "the-cli-produces-a-conforming-context", "the-cli-context-passes-the-strict-reader-as-version-2")
 	t.Parallel()
-	ws := &workspace.Workspace{Name: "w", Root: "/workspace"}
-	client := func(binding *workspace.GeneratedClientBinding) *ScheduledJob {
-		return &ScheduledJob{
-			Project: &workspace.Project{
+	ws := &workspacemodel.Workspace{Name: "w", Root: "/workspace"}
+	client := func(binding *workspacemodel.GeneratedClientBinding) *jobmodel.ScheduledJob {
+		return &jobmodel.ScheduledJob{
+			Project: &workspacemodel.Project{
 				ID: "/clients/items", Name: "items-client", Path: "clients/items",
 				Config: &wsproto.ProjectConfig{GeneratedFrom: &wsproto.GeneratedFrom{
 					Service: "items", Language: wsproto.GeneratedLanguageGo,
@@ -177,11 +178,11 @@ func TestBuildJobContext_CarriesTheResolvedGenerationBinding(t *testing.T) {
 				}},
 				GeneratedClient: binding,
 			},
-			Extension: &extension.ExtensionDescription{Name: "@putnami/clientgen", Path: "/workspace/tooling/clientgen-extension"},
-			JobDef:    &extension.JobDefinition{Name: "client-generate~go", ExtensionName: "@putnami/clientgen"},
+			Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/clientgen", Path: "/workspace/tooling/clientgen-extension"},
+			JobDef:    &extensionmodel.JobDefinition{Name: "client-generate~go", ExtensionName: "@putnami/clientgen"},
 		}
 	}
-	parse := func(t *testing.T, job *ScheduledJob) *protocoljob.Context {
+	parse := func(t *testing.T, job *jobmodel.ScheduledJob) *protocoljob.Context {
 		t.Helper()
 		data, err := json.Marshal(BuildJobContext(ws, job, nil, nil, nil))
 		if err != nil {
@@ -194,7 +195,7 @@ func TestBuildJobContext_CarriesTheResolvedGenerationBinding(t *testing.T) {
 		return parsed
 	}
 
-	resolved := parse(t, client(&workspace.GeneratedClientBinding{
+	resolved := parse(t, client(&workspacemodel.GeneratedClientBinding{
 		ServiceID: "items", Language: "go", ProviderID: "/services/items",
 		ContractPath: "services/items/schema/openapi.json", ContractSHA256: strings.Repeat("ab", 32),
 	}))
@@ -209,8 +210,8 @@ func TestBuildJobContext_CarriesTheResolvedGenerationBinding(t *testing.T) {
 		t.Fatalf("project.generatedFrom = %+v, want %+v", got, want)
 	}
 
-	unresolved := parse(t, client(&workspace.GeneratedClientBinding{
-		ServiceID: "items", Language: "go", ContractSHA256: workspace.UnresolvedContractDigest,
+	unresolved := parse(t, client(&workspacemodel.GeneratedClientBinding{
+		ServiceID: "items", Language: "go", ContractSHA256: workspacemodel.UnresolvedContractDigest,
 	}))
 	if got := unresolved.Project.GeneratedFrom; got == nil || got.ContractPath != "" || got.ContractSHA256 != "" || got.Service != "items" {
 		t.Fatalf("unresolved project.generatedFrom = %+v, want the service with no contract path", got)

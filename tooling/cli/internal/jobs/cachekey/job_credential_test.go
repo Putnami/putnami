@@ -4,11 +4,11 @@ import (
 	"path/filepath"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extensionproto "go.putnami.dev/protocol/extension"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // A hosted run declares itself offline in its own environment
@@ -19,11 +19,11 @@ func TestOfflineSignalKeysADeclaringTaskApart(t *testing.T) {
 	ws := makeExecutorTestWorkspace(t)
 	newJob := func(env ...string) *jobmodel.ScheduledJob {
 		job := &jobmodel.ScheduledJob{
-			Project:   &workspace.Project{ID: "/proj", Name: "proj", Path: "proj"},
-			Extension: &extension.ExtensionDescription{Name: "@test/ext", Path: t.TempDir()},
-			JobDef: &extension.JobDefinition{
+			Project:   &workspacemodel.Project{ID: "/proj", Name: "proj", Path: "proj"},
+			Extension: &extensionmodel.ExtensionDescription{Name: "@test/ext", Path: t.TempDir()},
+			JobDef: &extensionmodel.JobDefinition{
 				Name: "build~tidy", CommandName: "build", ExtensionName: "@test/ext", Cache: true,
-				TaskCachePolicy: &extension.TaskCachePolicy{Key: &extension.TaskCacheKey{Env: env}},
+				TaskCachePolicy: &extensionmodel.TaskCachePolicy{Key: &extensionmodel.TaskCacheKey{Env: env}},
 			},
 		}
 		return declareCacheTestTask(job, "tidy")

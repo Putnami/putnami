@@ -8,7 +8,8 @@ import (
 	"slices"
 	"strings"
 
-	"go.putnami.dev/tooling/cli/internal/extension"
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/tooling/cli/internal/fileindex"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/workspace"
@@ -45,12 +46,12 @@ type activationScope struct {
 // projRoot is computed once here so each step probe reuses it; filesystem
 // results and the resolved closure are memoized in the shared *planCache.
 func pipelineExpansionOptions(
-	ws *workspace.Workspace,
-	proj *workspace.Project,
-	ext *extension.ExtensionDescription,
+	ws *workspacemodel.Workspace,
+	proj *workspacemodel.Project,
+	ext *extensionmodel.ExtensionDescription,
 	namespace bool,
 	cache *planCache,
-) extension.PipelineExpansionOptions {
+) extensionmodel.PipelineExpansionOptions {
 	scope := activationScope{cache: cache}
 	if ws != nil && ws.Root != "" {
 		scope.wsRoot = ws.Root
@@ -81,8 +82,8 @@ func pipelineExpansionOptions(
 	if cache != nil && proj != nil {
 		scope.changedFiles = cache.ownedChangedFiles[proj.ID]
 	}
-	opts := extension.PipelineExpansionOptions{
-		StepActive: func(step extension.PipelineStep) bool {
+	opts := extensionmodel.PipelineExpansionOptions{
+		StepActive: func(step extensionmodel.PipelineStep) bool {
 			return stepIsActive(step.Activation, scope)
 		},
 		// A project that owns no changed file binds none: the task receives
@@ -97,7 +98,7 @@ func pipelineExpansionOptions(
 		}
 		commands := cache.effectiveCommands[contextKey]
 		commandParams := cache.effectiveCommandParams[contextKey]
-		opts.PlanContext = &extension.WhenContext{
+		opts.PlanContext = &extensionmodel.WhenContext{
 			Commands:      commands,
 			CommandParams: commandParams,
 			ProjectType:   &projectType,
@@ -116,7 +117,7 @@ func pipelineExpansionOptions(
 // project, and kept between runs with the witnesses of what it read: while
 // every recorded stat holds, the next run answers it with a stat
 // per path instead of a walk and a read per file.
-func stepIsActive(act *extension.StepActivation, scope activationScope) bool {
+func stepIsActive(act *extensionmodel.StepActivation, scope activationScope) bool {
 	if act == nil {
 		return true
 	}
@@ -124,7 +125,7 @@ func stepIsActive(act *extension.StepActivation, scope activationScope) bool {
 	// and holds before the fallback below: a step that does work only for a
 	// change is planned only where the project owns a matching changed file,
 	// and never on a run that measured no diff.
-	if len(act.ChangedFiles) > 0 && !extension.SelectsChangedFile(scope.changedFiles, act.ChangedFiles) {
+	if len(act.ChangedFiles) > 0 && !extensionmodel.SelectsChangedFile(scope.changedFiles, act.ChangedFiles) {
 		return false
 	}
 	// Without a resolvable project root we cannot probe files; keep the step so
@@ -166,7 +167,7 @@ func stepIsActive(act *extension.StepActivation, scope activationScope) bool {
 // roots). witnessed is false when the plan named no project roots or no
 // workspace root, or when the gate reads the diff below its top level, which
 // no witness answers for.
-func activationKey(act *extension.StepActivation, scope activationScope) (string, bool) {
+func activationKey(act *extensionmodel.StepActivation, scope activationScope) (string, bool) {
 	gate := *act
 	gate.ChangedFiles = nil
 	encoded, err := json.Marshal(gate)
@@ -184,8 +185,8 @@ func activationKey(act *extension.StepActivation, scope activationScope) (string
 	// reads reports whether g or one of its alternatives, at any depth, has
 	// the condition that has selects. With alternativesOnly, g's own
 	// conditions do not count.
-	var reads func(g *extension.StepActivation, alternativesOnly bool, has func(*extension.StepActivation) bool) bool
-	reads = func(g *extension.StepActivation, alternativesOnly bool, has func(*extension.StepActivation) bool) bool {
+	var reads func(g *extensionmodel.StepActivation, alternativesOnly bool, has func(*extensionmodel.StepActivation) bool) bool
+	reads = func(g *extensionmodel.StepActivation, alternativesOnly bool, has func(*extensionmodel.StepActivation) bool) bool {
 		if !alternativesOnly && has(g) {
 			return true
 		}
@@ -196,11 +197,11 @@ func activationKey(act *extension.StepActivation, scope activationScope) (string
 		}
 		return false
 	}
-	if reads(act, false, func(g *extension.StepActivation) bool { return len(g.ProjectTypes) > 0 }) {
+	if reads(act, false, func(g *extensionmodel.StepActivation) bool { return len(g.ProjectTypes) > 0 }) {
 		b.WriteString("\x00type=")
 		b.WriteString(scope.projectType)
 	}
-	if reads(act, false, func(g *extension.StepActivation) bool { return len(g.ClosureFiles) > 0 }) && scope.closureRoots != nil {
+	if reads(act, false, func(g *extensionmodel.StepActivation) bool { return len(g.ClosureFiles) > 0 }) && scope.closureRoots != nil {
 		b.WriteString("\x00closure=")
 		for _, root := range scope.closureRoots() {
 			if r, err := filepath.Rel(scope.wsRoot, root); err == nil {
@@ -220,7 +221,7 @@ func activationKey(act *extension.StepActivation, scope activationScope) (string
 	// for; the manifest loader refuses one, and this keeps a synthesized gate
 	// from being kept.
 	witnessed := scope.wsRoot != "" && scope.cache != nil && scope.cache.rootsDigest != "" &&
-		!reads(act, true, func(g *extension.StepActivation) bool { return len(g.ChangedFiles) > 0 })
+		!reads(act, true, func(g *extensionmodel.StepActivation) bool { return len(g.ChangedFiles) > 0 })
 	return b.String(), witnessed
 }
 
@@ -228,7 +229,7 @@ func activationKey(act *extension.StepActivation, scope activationScope) (string
 // condition, recording what it reads into probe, which may be nil. Conditions
 // are read in a fixed order, and an alternative's first holding member ends
 // the read, so one tree gives one witness.
-func treeGateHolds(act *extension.StepActivation, scope activationScope, probe *workspace.ActivationProbe) bool {
+func treeGateHolds(act *extensionmodel.StepActivation, scope activationScope, probe *workspace.ActivationProbe) bool {
 	if len(act.ProjectTypes) > 0 && !slices.Contains(act.ProjectTypes, scope.projectType) {
 		return false
 	}
@@ -278,7 +279,7 @@ func treeGateHolds(act *extension.StepActivation, scope activationScope, probe *
 	if len(act.AnyOf) > 0 {
 		for i := range act.AnyOf {
 			alt := &act.AnyOf[i]
-			if len(alt.ChangedFiles) > 0 && !extension.SelectsChangedFile(scope.changedFiles, alt.ChangedFiles) {
+			if len(alt.ChangedFiles) > 0 && !extensionmodel.SelectsChangedFile(scope.changedFiles, alt.ChangedFiles) {
 				continue
 			}
 			if treeGateHolds(alt, scope, probe) {

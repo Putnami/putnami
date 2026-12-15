@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/extension"
 )
 
 // batchCapOption is the parameter the fixtures' batch policy names, spelled as
@@ -17,20 +17,20 @@ const batchCapOption = "batch-max-projects"
 // starts, while a valid or absent value plans normally.
 func TestPlanRefusesAnInvalidBatchProjectCap(t *testing.T) {
 	t.Parallel()
-	plan := func(options extension.ParamMap) error {
+	plan := func(options extensionmodel.ParamMap) error {
 		t.Helper()
 		ws := makeTestWorkspace()
 		ext := makeTestExtension()
-		ext.Jobs["test"].Batchable = &extension.TaskBatchPolicy{Tool: "suite", MaxProjectsParam: batchCapOption}
+		ext.Jobs["test"].Batchable = &extensionmodel.TaskBatchPolicy{Tool: "suite", MaxProjectsParam: batchCapOption}
 		ws.Config = &wsproto.Config{}
 		if options != nil {
-			ws.Config.Options = map[string]extension.ParamMap{"test": options}
+			ws.Config.Options = map[string]extensionmodel.ParamMap{"test": options}
 		}
-		_, err := Plan(ws, []string{"test"}, ws.Projects, []*extension.ExtensionDescription{ext}, nil, nil, nil, nil)
+		_, err := Plan(ws, []string{"test"}, ws.Projects, []*extensionmodel.ExtensionDescription{ext}, nil, nil, nil, nil)
 		return err
 	}
 
-	for name, options := range map[string]extension.ParamMap{
+	for name, options := range map[string]extensionmodel.ParamMap{
 		"unset": nil,
 		"cap 2": {batchCapOption: 2.0},
 		"cap 1": {batchCapOption: 1.0},
@@ -39,7 +39,7 @@ func TestPlanRefusesAnInvalidBatchProjectCap(t *testing.T) {
 			t.Errorf("%s: Plan = %v, want success", name, err)
 		}
 	}
-	for name, options := range map[string]extension.ParamMap{
+	for name, options := range map[string]extensionmodel.ParamMap{
 		"zero":   {batchCapOption: 0.0},
 		"string": {batchCapOption: "six"},
 		"camel":  {"batchMaxProjects": -1.0},

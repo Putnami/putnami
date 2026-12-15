@@ -11,29 +11,30 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/planner"
 	"go.putnami.dev/tooling/cli/internal/repotest"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // registryTraits are the resolved traits of a registry publication.
-var registryTraits = extension.CommandTraits{SideEffects: extension.SideEffectsRegistry}
+var registryTraits = extensionmodel.CommandTraits{SideEffects: extensionmodel.SideEffectsRegistry}
 
 // channelPublisher is a planned publish job of a project whose task declares
 // the given publish channels, the way a publishing extension's own job does.
 // Its dependency is the project's own package step, as in a real plan. With
 // no channel, its task declares none, as Cloud's configuration upload does.
 func channelPublisher(projID string, channels ...string) *jobs.ScheduledJob {
-	declaration := &extension.TaskDeclaration{Effects: []string{extension.EffectRegistry}, PublishChannels: channels}
+	declaration := &extensionmodel.TaskDeclaration{Effects: []string{extensionmodel.EffectRegistry}, PublishChannels: channels}
 	return &jobs.ScheduledJob{
-		Project:   &workspace.Project{ID: projID},
-		JobDef:    &extension.JobDefinition{Name: "publish~upload", CommandName: "publish", Traits: registryTraits},
-		Step:      &extension.PipelineStep{ID: "upload", Task: "upload"},
-		Extension: &extension.ExtensionDescription{Tasks: map[string]extension.TaskDefinition{"upload": {Declares: declaration}}},
+		Project:   &workspacemodel.Project{ID: projID},
+		JobDef:    &extensionmodel.JobDefinition{Name: "publish~upload", CommandName: "publish", Traits: registryTraits},
+		Step:      &extensionmodel.PipelineStep{ID: "upload", Task: "upload"},
+		Extension: &extensionmodel.ExtensionDescription{Tasks: map[string]extensionmodel.TaskDefinition{"upload": {Declares: declaration}}},
 		DependsOn: []string{projID + ":package~bundle"},
 	}
 }
@@ -47,8 +48,8 @@ func publisherOf(ownerID, servedID string, channels ...string) *jobs.ScheduledJo
 	return job
 }
 
-func publishingProject(id, name string, channels ...string) *workspace.Project {
-	return &workspace.Project{ID: id, Name: name, Publish: channels}
+func publishingProject(id, name string, channels ...string) *workspacemodel.Project {
+	return &workspacemodel.Project{ID: id, Name: name, Publish: channels}
 }
 
 func unservedNames(unserved []unservedProject) []string {
@@ -63,9 +64,9 @@ func unservedNames(unserved []unservedProject) []string {
 // unserved channels the guard reports, as "<name>:<channel>,<channel>".
 type guardCase struct {
 	name      string
-	project   *workspace.Project
+	project   *workspacemodel.Project
 	publishes bool
-	params    extension.ParamMap
+	params    extensionmodel.ParamMap
 	planned   []*jobs.ScheduledJob
 	want      []string
 }
@@ -74,7 +75,7 @@ func runGuardCases(t *testing.T, tests []guardCase) {
 	t.Helper()
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, unannounced := unpublishedProjects(tt.publishes, tt.params, []*workspace.Project{tt.project}, tt.planned, nil)
+			got, unannounced := unpublishedProjects(tt.publishes, tt.params, []*workspacemodel.Project{tt.project}, tt.planned, nil)
 			if names := unservedNames(got); !reflect.DeepEqual(names, tt.want) {
 				t.Errorf("got %v, want %v", names, tt.want)
 			}
@@ -95,7 +96,7 @@ func TestUnpublishedProjects(t *testing.T) {
 	cli := publishingProject(guardID, guardName, "archives")
 	multi := publishingProject(guardID, guardName, "archives", "npm")
 	plain := publishingProject(guardID, guardName)
-	optionOnly := &workspace.Project{ID: guardID, Name: guardName, Config: &wsproto.ProjectConfig{
+	optionOnly := &workspacemodel.Project{ID: guardID, Name: guardName, Config: &wsproto.ProjectConfig{
 		Options: map[string]map[string]any{"publish": {"archives": true}},
 	}}
 
@@ -107,18 +108,18 @@ func TestUnpublishedProjects(t *testing.T) {
 		{name: "a job of an unrelated project does not serve it", project: cli, publishes: true,
 			planned: []*jobs.ScheduledJob{channelPublisher("/other", "archives")}, want: []string{guardName + ":archives"}},
 		{name: "every declared channel is named", project: multi, publishes: true, want: []string{guardName + ":archives,npm"}},
-		{name: "--<channel>=false opts the channel out", project: cli, publishes: true, params: extension.ParamMap{"archives": "false"}},
-		{name: "--no-<channel> opts the channel out", project: cli, publishes: true, params: extension.ParamMap{"archives": false}},
+		{name: "--<channel>=false opts the channel out", project: cli, publishes: true, params: extensionmodel.ParamMap{"archives": "false"}},
+		{name: "--no-<channel> opts the channel out", project: cli, publishes: true, params: extensionmodel.ParamMap{"archives": false}},
 		{name: "a malformed opt-out does not weaken the guard", project: cli, publishes: true,
-			params: extension.ParamMap{"archives": "FALSE"}, want: []string{guardName + ":archives"}},
+			params: extensionmodel.ParamMap{"archives": "FALSE"}, want: []string{guardName + ":archives"}},
 		{name: "a true flag is not an opt-out", project: cli, publishes: true,
-			params: extension.ParamMap{"archives": true}, want: []string{guardName + ":archives"}},
+			params: extensionmodel.ParamMap{"archives": true}, want: []string{guardName + ":archives"}},
 		{name: "an opt-out of one channel leaves the other checked", project: multi, publishes: true,
-			params: extension.ParamMap{"archives": false}, want: []string{guardName + ":npm"}},
+			params: extensionmodel.ParamMap{"archives": false}, want: []string{guardName + ":npm"}},
 		{name: "an opt-out of every declared channel skips the project", project: multi, publishes: true,
-			params: extension.ParamMap{"archives": false, "npm": "false"}},
+			params: extensionmodel.ParamMap{"archives": false, "npm": "false"}},
 		{name: "an opt-out names the parameter of a declared channel only", project: cli, publishes: true,
-			params: extension.ParamMap{"npm": false}, want: []string{guardName + ":archives"}},
+			params: extensionmodel.ParamMap{"npm": false}, want: []string{guardName + ":archives"}},
 		{name: "a project that declares no channel is never checked", project: plain, publishes: true},
 		{name: "options.publish.archives without a declared channel is not read", project: optionOnly, publishes: true},
 	})
@@ -134,7 +135,7 @@ func TestUnpublishedProjects_AJobServesOnlyTheChannelsItsTaskDeclares(t *testing
 	cli := publishingProject(guardID, guardName, "archives")
 	mixed := publishingProject(guardID, guardName, "archives", "docker")
 	untraced := channelPublisher(guardID, "archives")
-	untraced.JobDef.Name, untraced.JobDef.CommandName, untraced.JobDef.Traits = "ship~upload", "ship", extension.CommandTraits{}
+	untraced.JobDef.Name, untraced.JobDef.CommandName, untraced.JobDef.Traits = "ship~upload", "ship", extensionmodel.CommandTraits{}
 	undeclared := channelPublisher(guardID, "archives")
 	undeclared.Step = nil
 
@@ -152,7 +153,7 @@ func TestUnpublishedProjects_AJobServesOnlyTheChannelsItsTaskDeclares(t *testing
 		{name: "a job of another command without the registry trait serves the channels its task declares",
 			project: cli, publishes: true, planned: []*jobs.ScheduledJob{untraced}},
 		{name: "a served channel and an opted-out channel leave nothing to report", project: mixed, publishes: true,
-			params: extension.ParamMap{"archives": false}, planned: []*jobs.ScheduledJob{channelPublisher(guardID, "docker")}},
+			params: extensionmodel.ParamMap{"archives": false}, planned: []*jobs.ScheduledJob{channelPublisher(guardID, "docker")}},
 	})
 }
 
@@ -183,14 +184,14 @@ func TestUnpublishedProjects_ADependentJobServesTheChannelsItsTaskDeclares(t *te
 // loaded from this repository, planned by the engine's planner with the
 // project's declared channels injected. Without Cloud the workspace holds no
 // extension that publishes.
-func cloudPublishPlan(t *testing.T, withCloud bool, channels ...string) (*workspace.Project, []*jobs.ScheduledJob) {
+func cloudPublishPlan(t *testing.T, withCloud bool, channels ...string) (*workspacemodel.Project, []*jobs.ScheduledJob) {
 	t.Helper()
-	cli := &workspace.Project{ID: guardID, Name: guardName, Path: "tooling/cli", Publish: channels, Config: &wsproto.ProjectConfig{}}
+	cli := &workspacemodel.Project{ID: guardID, Name: guardName, Path: "tooling/cli", Publish: channels, Config: &wsproto.ProjectConfig{}}
 	repotest.Reads(t)
 	root := filepath.Join(engineModuleRoot(t), "..", "..")
-	ws := workspace.NewWorkspace(root, &wsproto.Config{Name: "putnami"}, []*workspace.Project{cli})
-	ws.Graph = workspace.BuildGraph(ws.Projects)
-	var exts []*extension.ExtensionDescription
+	ws := workspacemodel.NewWorkspace(root, &wsproto.Config{Name: "putnami"}, []*workspacemodel.Project{cli})
+	ws.Graph = workspacemodel.BuildGraph(ws.Projects)
+	var exts []*extensionmodel.ExtensionDescription
 	if withCloud {
 		exts = append(exts, extension.LoadExtensionFromDir(filepath.Join(root, "cloud", "extension"), "@putnami/cloud"))
 	}
@@ -233,18 +234,18 @@ func TestUnpublishedProjects_CloudArchivePublishIsTheProjectsOwnJob(t *testing.T
 	if others == 0 {
 		t.Fatalf("plan holds no other Cloud publish job, got %v", sortedJobKeys(planned))
 	}
-	if got, _ := unpublishedProjects(true, nil, []*workspace.Project{cli}, planned, nil); got != nil {
+	if got, _ := unpublishedProjects(true, nil, []*workspacemodel.Project{cli}, planned, nil); got != nil {
 		t.Errorf("Cloud active: got %v, want the project served", unservedNames(got))
 	}
 
 	cli, planned = cloudPublishPlan(t, true, "archives", "docker")
-	got, _ := unpublishedProjects(true, nil, []*workspace.Project{cli}, planned, nil)
+	got, _ := unpublishedProjects(true, nil, []*workspacemodel.Project{cli}, planned, nil)
 	if want := []string{guardName + ":docker"}; !reflect.DeepEqual(unservedNames(got), want) {
 		t.Errorf("Cloud active, docker declared: got %v, want %v", unservedNames(got), want)
 	}
 
 	cli, planned = cloudPublishPlan(t, false, "archives")
-	got, _ = unpublishedProjects(true, nil, []*workspace.Project{cli}, planned, nil)
+	got, _ = unpublishedProjects(true, nil, []*workspacemodel.Project{cli}, planned, nil)
 	if want := []string{guardName + ":archives"}; !reflect.DeepEqual(unservedNames(got), want) {
 		t.Errorf("Cloud absent: got %v, want %v", unservedNames(got), want)
 	}
@@ -262,11 +263,11 @@ func TestUnpublishedProjects_NoImpactReleaseSetIsHealthy(t *testing.T) {
 	tmpl := publishingProject("/go/templates/go-server", "go-server", "template-archives")
 	members := map[string]struct{}{cli.ID: {}, tmpl.ID: {}}
 	verificationOnly := []*jobs.ScheduledJob{{
-		Project: &workspace.Project{ID: cli.ID},
-		JobDef:  &extension.JobDefinition{Name: "test~test", CommandName: "test"},
+		Project: &workspacemodel.Project{ID: cli.ID},
+		JobDef:  &extensionmodel.JobDefinition{Name: "test~test", CommandName: "test"},
 	}}
 
-	got, unannounced := unpublishedProjects(true, nil, []*workspace.Project{cli, tmpl}, verificationOnly, members)
+	got, unannounced := unpublishedProjects(true, nil, []*workspacemodel.Project{cli, tmpl}, verificationOnly, members)
 	if got != nil || unannounced != nil {
 		t.Fatalf("no-impact release set must not report unpublished channels, got %v / %v", unservedNames(got), unannounced)
 	}
@@ -282,7 +283,7 @@ func TestUnpublishedProjects_ReleaseSetNonMemberStillChecked(t *testing.T) {
 	outsider := publishingProject("/tooling/other-cli", "other-cli", "archives")
 	members := map[string]struct{}{member.ID: {}}
 
-	got, unannounced := unpublishedProjects(true, nil, []*workspace.Project{member, outsider}, nil, members)
+	got, unannounced := unpublishedProjects(true, nil, []*workspacemodel.Project{member, outsider}, nil, members)
 	if want := []string{"other-cli:archives"}; !reflect.DeepEqual(unservedNames(got), want) {
 		t.Fatalf("got %v, want %v", unservedNames(got), want)
 	}
@@ -307,7 +308,7 @@ func TestUnpublishedProjects_ReleaseSetScopingDropIsReported(t *testing.T) {
 	planned := []*jobs.ScheduledJob{channelPublisher(cli.ID, "archives")}
 
 	got, unannounced := unpublishedProjects(
-		true, nil, []*workspace.Project{cli, agent}, planned, members)
+		true, nil, []*workspacemodel.Project{cli, agent}, planned, members)
 
 	want := []string{"@putnami/agent-workflows"}
 	if names := unservedNames(got); !reflect.DeepEqual(names, []string{"@putnami/agent-workflows:archives"}) {
@@ -330,7 +331,7 @@ func TestUnpublishedProjects_ReleaseSetMemberOwnerIsNotReported(t *testing.T) {
 	planned := []*jobs.ScheduledJob{channelPublisher(cli.ID, "archives")}
 
 	got, unannounced := unpublishedProjects(
-		true, nil, []*workspace.Project{cli, agent}, planned, members)
+		true, nil, []*workspacemodel.Project{cli, agent}, planned, members)
 	if got != nil || unannounced != nil {
 		t.Fatalf("a release-set member owner is the coordinator's business, got %v / %v", unservedNames(got), unannounced)
 	}
@@ -346,8 +347,8 @@ func TestUnpublishedProjects_ReleaseSetScopingDropRespectsOptOut(t *testing.T) {
 
 	for _, optOut := range []any{false, "false"} {
 		got, unannounced := unpublishedProjects(
-			true, extension.ParamMap{"archives": optOut},
-			[]*workspace.Project{cli, agent}, nil, members)
+			true, extensionmodel.ParamMap{"archives": optOut},
+			[]*workspacemodel.Project{cli, agent}, nil, members)
 		if got != nil || unannounced != nil {
 			t.Fatalf("archives=%v opt-out must silence the guard, got %v / %v", optOut, unservedNames(got), unannounced)
 		}
@@ -397,7 +398,7 @@ func TestUnpublishedFailureAddsResult(t *testing.T) {
 // generic remedy.
 func TestUnpublishedFailureCitesSkippedExtension(t *testing.T) {
 	t.Parallel()
-	skipped := []extension.SkippedExtension{{
+	skipped := []extensionmodel.SkippedExtension{{
 		Ref:    "@putnami/cloud",
 		Name:   "@putnami/cloud",
 		Reason: errors.New("extension manifest x requires a newer putnami (contract 2 > 1)"),

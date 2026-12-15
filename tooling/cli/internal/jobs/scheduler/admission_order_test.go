@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	"go.putnami.dev/protocol/features/spectest"
 	"go.putnami.dev/tooling/cli/internal/store"
 )
@@ -58,7 +59,7 @@ func TestScheduler_ATaskWaitingForCPUHoldsNoLeaseAndNoLock(t *testing.T) {
 			nestedJob := f.job(f.noopScript(t), tc.cacheable)
 			nested := f.scheduler(nestedJob, "20260925-192013-000001", nestedCache)
 			waits := make(chan string, 2)
-			nested.onCacheLeaseWait = func(*ScheduledJob) { waits <- "the cache lease" }
+			nested.onCacheLeaseWait = func(*jobmodel.ScheduledJob) { waits <- "the cache lease" }
 			nested.onOutputLockWait = func(message string) { waits <- message }
 			second := runAsync(ctx, nested)
 			select {
@@ -91,12 +92,12 @@ func TestAFollowerHoldsNoCPUWhileItsLeaderRuns(t *testing.T) {
 	leader := &sharedExecutionSlot{done: make(chan struct{})}
 	s.sharedSlots = map[string]*sharedExecutionSlot{job.SharedExecutionID: leader}
 	held := make(chan int, 1)
-	s.onSharedFollowerWait = func(*ScheduledJob) {
+	s.onSharedFollowerWait = func(*jobmodel.ScheduledJob) {
 		s.resources.mu.Lock()
 		held <- s.resources.cpuUsedMilli
 		s.resources.mu.Unlock()
 	}
-	admission := newGroupAdmission(s, []*ScheduledJob{job})
+	admission := newGroupAdmission(s, []*jobmodel.ScheduledJob{job})
 	type opened struct {
 		item *taskWork
 	}
@@ -114,7 +115,7 @@ func TestAFollowerHoldsNoCPUWhileItsLeaderRuns(t *testing.T) {
 	case <-time.After(answerWaitBudget):
 		t.Fatal("the follower never waited for its leader")
 	}
-	leader.result = &JobResult{Status: "success"}
+	leader.result = &jobmodel.JobResult{Status: "success"}
 	close(leader.done)
 	got := <-done
 	if got.item == nil || got.item.sharedResult == nil {

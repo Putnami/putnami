@@ -14,13 +14,14 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/protocol/features/spectest"
 	"go.putnami.dev/tooling/cli/internal/abort"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/fixtureproc"
 	"go.putnami.dev/tooling/cli/internal/jobs/planner"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // mockRenderer is a thread-safe test renderer that records calls.
@@ -30,9 +31,9 @@ type mockRenderer struct {
 	finished  bool
 	jobStarts []string
 	jobEnds   []string
-	jobEvents map[string][]RawJobEvent
-	results   map[string]*JobResult
-	outcome   SessionOutcome
+	jobEvents map[string][]jobmodel.RawJobEvent
+	results   map[string]*jobmodel.JobResult
+	outcome   jobmodel.SessionOutcome
 }
 
 // schedulerLeaseTestCoalescer exercises the generic lease loop against the
@@ -49,37 +50,37 @@ func (c schedulerLeaseTestCoalescer) wait(ctx context.Context, hash string, time
 	return c.cache.WaitForTaskEntry(ctx, hash, timeout)
 }
 
-func (schedulerLeaseTestCoalescer) restore(context.Context, string) *JobResult {
+func (schedulerLeaseTestCoalescer) restore(context.Context, string) *jobmodel.JobResult {
 	return nil
 }
 
-func (m *mockRenderer) Start(planned []*ScheduledJob) {
+func (m *mockRenderer) Start(planned []*jobmodel.ScheduledJob) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.started = true
 }
 
-func (m *mockRenderer) JobStart(job *ScheduledJob) {
+func (m *mockRenderer) JobStart(job *jobmodel.ScheduledJob) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.jobStarts = append(m.jobStarts, job.Key())
 }
 
-func (m *mockRenderer) JobEvent(job *ScheduledJob, event RawJobEvent) {
+func (m *mockRenderer) JobEvent(job *jobmodel.ScheduledJob, event jobmodel.RawJobEvent) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.jobEvents == nil {
-		m.jobEvents = map[string][]RawJobEvent{}
+		m.jobEvents = map[string][]jobmodel.RawJobEvent{}
 	}
 	m.jobEvents[job.Key()] = append(m.jobEvents[job.Key()], event)
 }
 
 // eventsOfType returns the recorded job:event records of a given type for a job
 // key, in emission order.
-func (m *mockRenderer) eventsOfType(jobKey, eventType string) []RawJobEvent {
+func (m *mockRenderer) eventsOfType(jobKey, eventType string) []jobmodel.RawJobEvent {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	var out []RawJobEvent
+	var out []jobmodel.RawJobEvent
 	for _, ev := range m.jobEvents[jobKey] {
 		if ev.Type == eventType {
 			out = append(out, ev)
@@ -88,13 +89,13 @@ func (m *mockRenderer) eventsOfType(jobKey, eventType string) []RawJobEvent {
 	return out
 }
 
-func (m *mockRenderer) JobComplete(job *ScheduledJob, result *JobResult) {
+func (m *mockRenderer) JobComplete(job *jobmodel.ScheduledJob, result *jobmodel.JobResult) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.jobEnds = append(m.jobEnds, job.Key())
 }
 
-func (m *mockRenderer) Finish(results map[string]*JobResult, outcome SessionOutcome) {
+func (m *mockRenderer) Finish(results map[string]*jobmodel.JobResult, outcome jobmodel.SessionOutcome) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.finished = true
@@ -102,18 +103,18 @@ func (m *mockRenderer) Finish(results map[string]*JobResult, outcome SessionOutc
 	m.outcome = outcome
 }
 
-func makeScheduledJob(projName, jobName string, deps []string) *ScheduledJob {
-	return &ScheduledJob{
-		Project: &workspace.Project{
+func makeScheduledJob(projName, jobName string, deps []string) *jobmodel.ScheduledJob {
+	return &jobmodel.ScheduledJob{
+		Project: &workspacemodel.Project{
 			ID:   "/" + projName,
 			Name: projName,
 			Path: projName,
 		},
-		Extension: &extension.ExtensionDescription{
+		Extension: &extensionmodel.ExtensionDescription{
 			Name: "@putnami/test",
 			Path: "/ext/test",
 		},
-		JobDef: &extension.JobDefinition{
+		JobDef: &extensionmodel.JobDefinition{
 			Name:          jobName,
 			ExtensionName: "@putnami/test",
 			Command:       "echo",
@@ -134,16 +135,16 @@ func TestReplayCacheEvents_SynthesizesResultForLegacyEntry(t *testing.T) {
 	s := &Scheduler{renderer: mock}
 	job := makeScheduledJob("app", "test~test", nil)
 
-	result := &JobResult{
+	result := &jobmodel.JobResult{
 		Status: "success",
-		Reuse:  ReuseLocalCache,
+		Reuse:  jobmodel.ReuseLocalCache,
 		Data:   map[string]any{"testSummary": map[string]any{"passed": float64(7)}},
 		// The pre-fix allow-list captured metrics/diagnostics but not the result.
-		Events: []RawJobEvent{{Version: 1, Type: EventTypeMetric, Data: map[string]any{"name": "coverage", "value": float64(88)}}},
+		Events: []jobmodel.RawJobEvent{{Version: 1, Type: jobmodel.EventTypeMetric, Data: map[string]any{"name": "coverage", "value": float64(88)}}},
 	}
 	s.replayCacheEvents(job, result)
 
-	got := mock.eventsOfType(job.Key(), EventTypeResult)
+	got := mock.eventsOfType(job.Key(), jobmodel.EventTypeResult)
 	if len(got) != 1 {
 		t.Fatalf("expected one synthesized result event, got %d", len(got))
 	}
@@ -152,11 +153,11 @@ func TestReplayCacheEvents_SynthesizesResultForLegacyEntry(t *testing.T) {
 	if ts == nil || ts["passed"] != float64(7) {
 		t.Fatalf("synthesized result event lost testSummary: %#v", got[0])
 	}
-	if len(mock.eventsOfType(job.Key(), EventTypeMetric)) != 1 {
+	if len(mock.eventsOfType(job.Key(), jobmodel.EventTypeMetric)) != 1 {
 		t.Fatal("captured metric event must still replay alongside the synthesized result")
 	}
 	all := mock.jobEvents[job.Key()]
-	if all[len(all)-1].Type != EventTypeResult {
+	if all[len(all)-1].Type != jobmodel.EventTypeResult {
 		t.Errorf("result event must be replayed last, order = %v", all)
 	}
 }
@@ -168,17 +169,17 @@ func TestReplayCacheEvents_NoSynthesisWhenResultCaptured(t *testing.T) {
 	s := &Scheduler{renderer: mock}
 	job := makeScheduledJob("app", "test~test", nil)
 
-	result := &JobResult{
+	result := &jobmodel.JobResult{
 		Status: "success",
 		Data:   map[string]any{"testSummary": map[string]any{"passed": float64(7)}},
-		Events: []RawJobEvent{{Version: 1, Type: EventTypeResult, Data: map[string]any{
+		Events: []jobmodel.RawJobEvent{{Version: 1, Type: jobmodel.EventTypeResult, Data: map[string]any{
 			"status": "success",
 			"data":   map[string]any{"testSummary": map[string]any{"passed": float64(7)}},
 		}}},
 	}
 	s.replayCacheEvents(job, result)
 
-	if got := mock.eventsOfType(job.Key(), EventTypeResult); len(got) != 1 {
+	if got := mock.eventsOfType(job.Key(), jobmodel.EventTypeResult); len(got) != 1 {
 		t.Fatalf("captured result event must replay exactly once (no synthesized dup), got %d", len(got))
 	}
 }
@@ -190,9 +191,9 @@ func TestReplayCacheEvents_NoSynthesisForDatalessJob(t *testing.T) {
 	s := &Scheduler{renderer: mock}
 	job := makeScheduledJob("app", "build~cross-compile", nil)
 
-	s.replayCacheEvents(job, &JobResult{Status: "success", Reuse: ReuseLocalCache})
+	s.replayCacheEvents(job, &jobmodel.JobResult{Status: "success", Reuse: jobmodel.ReuseLocalCache})
 
-	if got := mock.eventsOfType(job.Key(), EventTypeResult); len(got) != 0 {
+	if got := mock.eventsOfType(job.Key(), jobmodel.EventTypeResult); len(got) != 0 {
 		t.Fatalf("data-less job must not synthesize a result event, got %d", len(got))
 	}
 	if len(mock.jobStarts) != 1 {
@@ -206,7 +207,7 @@ func TestDAGState_Ready(t *testing.T) {
 	jobB := makeScheduledJob("proj", "b", []string{"/proj:a"})
 	jobC := makeScheduledJob("proj", "c", []string{"/proj:b"})
 
-	state := planner.NewDAGState([]*ScheduledJob{jobA, jobB, jobC})
+	state := planner.NewDAGState([]*jobmodel.ScheduledJob{jobA, jobB, jobC})
 
 	ready := state.Ready()
 	if len(ready) != 1 {
@@ -222,7 +223,7 @@ func TestDAGState_CompleteUnlocksDependents(t *testing.T) {
 	jobB := makeScheduledJob("proj", "b", []string{"/proj:a"})
 	jobC := makeScheduledJob("proj", "c", []string{"/proj:a"})
 
-	state := planner.NewDAGState([]*ScheduledJob{jobA, jobB, jobC})
+	state := planner.NewDAGState([]*jobmodel.ScheduledJob{jobA, jobB, jobC})
 
 	// Complete A should unlock B and C
 	newReady := state.Complete("/proj:a")
@@ -250,7 +251,7 @@ func TestDAGState_DiamondDependency(t *testing.T) {
 	jobC := makeScheduledJob("proj", "c", []string{"/proj:a"})
 	jobD := makeScheduledJob("proj", "d", []string{"/proj:b", "/proj:c"})
 
-	state := planner.NewDAGState([]*ScheduledJob{jobA, jobB, jobC, jobD})
+	state := planner.NewDAGState([]*jobmodel.ScheduledJob{jobA, jobB, jobC, jobD})
 
 	// Initially only A is ready
 	ready := state.Ready()
@@ -283,7 +284,7 @@ func TestDAGState_ParallelReady(t *testing.T) {
 	jobB := makeScheduledJob("p2", "build", nil)
 	jobC := makeScheduledJob("p3", "build", nil)
 
-	state := planner.NewDAGState([]*ScheduledJob{jobA, jobB, jobC})
+	state := planner.NewDAGState([]*jobmodel.ScheduledJob{jobA, jobB, jobC})
 
 	ready := state.Ready()
 	if len(ready) != 3 {
@@ -317,7 +318,7 @@ func TestScheduler_CoalescesConcurrentColdMissAcrossWorktrees(t *testing.T) {
 	counterPath := filepath.Join(sharedRoot, "executions")
 	releasePath := filepath.Join(sharedRoot, "release")
 	leaseWaitEntered := make(chan struct{}, 1)
-	notifyLeaseWait := func(*ScheduledJob) {
+	notifyLeaseWait := func(*jobmodel.ScheduledJob) {
 		select {
 		case leaseWaitEntered <- struct{}{}:
 		default:
@@ -344,33 +345,33 @@ func TestScheduler_CoalescesConcurrentColdMissAcrossWorktrees(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		project := &workspace.Project{ID: "/proj", Name: "proj", Path: "proj"}
-		ws := workspace.NewWorkspace(root, nil, []*workspace.Project{project})
+		project := &workspacemodel.Project{ID: "/proj", Name: "proj", Path: "proj"}
+		ws := workspacemodel.NewWorkspace(root, nil, []*workspacemodel.Project{project})
 		ws.Name = "lease-integration"
 		const task = "lint-cold"
-		job := &ScheduledJob{
+		job := &jobmodel.ScheduledJob{
 			Project: project,
-			Extension: &extension.ExtensionDescription{
+			Extension: &extensionmodel.ExtensionDescription{
 				Name: "@putnami/test", Path: extDir,
-				Tasks: map[string]extension.TaskDefinition{
-					task: {Declares: &extension.TaskDeclaration{}},
+				Tasks: map[string]extensionmodel.TaskDefinition{
+					task: {Declares: &extensionmodel.TaskDeclaration{}},
 				},
 			},
-			Step: &extension.PipelineStep{Task: task},
-			JobDef: &extension.JobDefinition{
+			Step: &extensionmodel.PipelineStep{Task: task},
+			JobDef: &extensionmodel.JobDefinition{
 				Name:          "lint~cold",
 				ExtensionName: "@putnami/test",
 				Command:       scriptPath,
 				TimeoutMs:     unboundedJobTimeoutMs,
 				Cache:         true,
 				FilePatterns:  []string{"input.txt"},
-				TaskCachePolicy: &extension.TaskCachePolicy{
+				TaskCachePolicy: &extensionmodel.TaskCachePolicy{
 					NoOutput: true,
 				},
 			},
 		}
 		cache := store.NewCacheManager(store.NewLocalStore(storeRoot))
-		scheduler := newScheduler(ws, []*ScheduledJob{job}, nil, SchedulerConfig{MaxParallel: 1}, &mockRenderer{}, cache)
+		scheduler := newScheduler(ws, []*jobmodel.ScheduledJob{job}, nil, SchedulerConfig{MaxParallel: 1}, &mockRenderer{}, cache)
 		scheduler.onCacheLeaseWait = notifyLeaseWait
 		return schedulerRun{
 			scheduler: scheduler,
@@ -407,7 +408,7 @@ func TestScheduler_CoalescesConcurrentColdMissAcrossWorktrees(t *testing.T) {
 		if jobResult.ReuseKind().CacheHit() {
 			cacheHits++
 		}
-		if jobResult.ReuseKind() == ReuseCoalesced {
+		if jobResult.ReuseKind() == jobmodel.ReuseCoalesced {
 			coalesced++
 		}
 	}
@@ -440,7 +441,7 @@ func TestScheduler_CoalescedSourceFixReexecutesInEveryWorktree(t *testing.T) {
 	counterPath := filepath.Join(sharedRoot, "executions")
 	releasePath := filepath.Join(sharedRoot, "release")
 	leaseWaitEntered := make(chan struct{}, 1)
-	notifyLeaseWait := func(*ScheduledJob) {
+	notifyLeaseWait := func(*jobmodel.ScheduledJob) {
 		select {
 		case leaseWaitEntered <- struct{}{}:
 		default:
@@ -470,36 +471,36 @@ func TestScheduler_CoalescedSourceFixReexecutesInEveryWorktree(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		project := &workspace.Project{ID: "/proj", Name: "proj", Path: "proj"}
-		ws := workspace.NewWorkspace(root, nil, []*workspace.Project{project})
+		project := &workspacemodel.Project{ID: "/proj", Name: "proj", Path: "proj"}
+		ws := workspacemodel.NewWorkspace(root, nil, []*workspacemodel.Project{project})
 		ws.Name = "source-fix-integration"
 		const taskName = "source-fix"
-		job := &ScheduledJob{
+		job := &jobmodel.ScheduledJob{
 			Project: project,
-			Extension: &extension.ExtensionDescription{
+			Extension: &extensionmodel.ExtensionDescription{
 				Name: "@putnami/test",
 				Path: extDir,
-				Tasks: map[string]extension.TaskDefinition{
-					taskName: {Declares: &extension.TaskDeclaration{MutatesSources: true}},
+				Tasks: map[string]extensionmodel.TaskDefinition{
+					taskName: {Declares: &extensionmodel.TaskDeclaration{MutatesSources: true}},
 				},
 			},
-			Step: &extension.PipelineStep{Task: taskName},
-			JobDef: &extension.JobDefinition{
+			Step: &extensionmodel.PipelineStep{Task: taskName},
+			JobDef: &extensionmodel.JobDefinition{
 				Name:          "lint~format",
 				ExtensionName: "@putnami/test",
 				Command:       scriptPath,
 				TimeoutMs:     unboundedJobTimeoutMs,
 				Cache:         true,
 				FilePatterns:  []string{"input.txt"},
-				Writes: []extension.ResourceRef{{
-					ID: sourcesResourceID, Scope: extension.ResourceScopeProject,
+				Writes: []extensionmodel.ResourceRef{{
+					ID: sourcesResourceID, Scope: extensionmodel.ResourceScopeProject,
 				}},
-				TaskCachePolicy: &extension.TaskCachePolicy{
+				TaskCachePolicy: &extensionmodel.TaskCachePolicy{
 					NoOutput: true,
 				},
 			},
 		}
-		scheduler := newScheduler(ws, []*ScheduledJob{job}, nil, SchedulerConfig{MaxParallel: 1}, &mockRenderer{}, store.NewCacheManager(store.NewLocalStore(storeRoot)))
+		scheduler := newScheduler(ws, []*jobmodel.ScheduledJob{job}, nil, SchedulerConfig{MaxParallel: 1}, &mockRenderer{}, store.NewCacheManager(store.NewLocalStore(storeRoot)))
 		scheduler.onCacheLeaseWait = notifyLeaseWait
 		return schedulerRun{
 			scheduler: scheduler,
@@ -718,7 +719,7 @@ func TestScheduler_CoalescedWaiterReclaimsAbandonedLease(t *testing.T) {
 	t.Cleanup(abandon)
 
 	scheduler := &Scheduler{cache: waiter, cfg: SchedulerConfig{}}
-	job := &ScheduledJob{ExpectedWallMs: 1000, JobDef: &extension.JobDefinition{TimeoutMs: 2000}}
+	job := &jobmodel.ScheduledJob{ExpectedWallMs: 1000, JobDef: &extensionmodel.JobDefinition{TimeoutMs: 2000}}
 	go func() {
 		time.Sleep(50 * time.Millisecond)
 		abandon()
@@ -751,7 +752,7 @@ func TestScheduler_CoalescedWaiterFallsBackAfterJobTimeout(t *testing.T) {
 	defer releaseOwner()
 
 	scheduler := &Scheduler{cache: waiter, cfg: SchedulerConfig{}}
-	job := &ScheduledJob{ExpectedWallMs: 1000, JobDef: &extension.JobDefinition{TimeoutMs: 40}}
+	job := &jobmodel.ScheduledJob{ExpectedWallMs: 1000, JobDef: &extensionmodel.JobDefinition{TimeoutMs: 40}}
 	started := time.Now()
 	result, release := scheduler.coalesceMiss(context.Background(), job, hash, schedulerLeaseTestCoalescer{cache: waiter}, nil)
 	defer release()
@@ -776,9 +777,9 @@ func TestScheduler_CoalescingHonorsCoalescingFloor(t *testing.T) {
 	defer releaseOwner()
 
 	scheduler := &Scheduler{cache: cheap, cfg: SchedulerConfig{}}
-	job := &ScheduledJob{
+	job := &jobmodel.ScheduledJob{
 		ExpectedWallMs: store.CoalescingFloor.Milliseconds() - 1,
-		JobDef:         &extension.JobDefinition{TimeoutMs: 2000},
+		JobDef:         &extensionmodel.JobDefinition{TimeoutMs: 2000},
 	}
 	started := time.Now()
 	result, release := scheduler.coalesceMiss(context.Background(), job, hash, schedulerLeaseTestCoalescer{cache: cheap}, nil)
@@ -794,21 +795,21 @@ func TestScheduler_CoalescingHonorsCoalescingFloor(t *testing.T) {
 func TestScheduler_EmitsEventlessReuseSessionOutcomeOnce(t *testing.T) {
 	tests := []struct {
 		name      string
-		result    *JobResult
+		result    *jobmodel.JobResult
 		outcome   string
 		cache     bool
 		coalesced bool
 	}{
 		{
 			name:    "cached",
-			result:  &JobResult{Status: "success", Reuse: ReuseLocalCache, TaskWall: 80 * time.Millisecond},
-			outcome: JobOutcomeCached,
+			result:  &jobmodel.JobResult{Status: "success", Reuse: jobmodel.ReuseLocalCache, TaskWall: 80 * time.Millisecond},
+			outcome: jobmodel.JobOutcomeCached,
 			cache:   true,
 		},
 		{
 			name:      "coalesced",
-			result:    &JobResult{Status: "success", Reuse: ReuseCoalesced, TaskWall: 80 * time.Millisecond},
-			outcome:   JobOutcomeCoalesced,
+			result:    &jobmodel.JobResult{Status: "success", Reuse: jobmodel.ReuseCoalesced, TaskWall: 80 * time.Millisecond},
+			outcome:   jobmodel.JobOutcomeCoalesced,
 			coalesced: true,
 		},
 	}
@@ -817,18 +818,18 @@ func TestScheduler_EmitsEventlessReuseSessionOutcomeOnce(t *testing.T) {
 			var eventCount int
 			var eventType string
 			var data map[string]any
-			var task *TaskResult
-			scheduler := &Scheduler{onSessionEvent: func(record SessionRecord) {
+			var task *jobmodel.TaskResult
+			scheduler := &Scheduler{onSessionEvent: func(record jobmodel.SessionRecord) {
 				eventCount++
 				eventType = record.Type
 				data = record.Data
 				task = record.Task
 			}}
-			job := &ScheduledJob{
-				Project:   &workspace.Project{ID: "/app", Name: "app"},
-				Extension: &extension.ExtensionDescription{Name: "@putnami/test"},
-				JobDef:    &extension.JobDefinition{Name: "build~generate"},
-				Step:      &extension.PipelineStep{Task: "build-generate"},
+			job := &jobmodel.ScheduledJob{
+				Project:   &workspacemodel.Project{ID: "/app", Name: "app"},
+				Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/test"},
+				JobDef:    &extensionmodel.JobDefinition{Name: "build~generate"},
+				Step:      &extensionmodel.PipelineStep{Task: "build-generate"},
 			}
 			scheduler.emitSessionJobEnd(job, tt.result)
 			scheduler.emitSessionJobEnd(job, tt.result)
@@ -849,7 +850,7 @@ func TestScheduler_EmitsEventlessReuseSessionOutcomeOnce(t *testing.T) {
 			// untyped half encodes as two booleans, or the profiler and the
 			// recorded session would disagree about what this task was.
 			if task == nil || task.Reuse.CacheHit() != tt.cache ||
-				(task.Reuse == ReuseCoalesced) != tt.coalesced {
+				(task.Reuse == jobmodel.ReuseCoalesced) != tt.coalesced {
 				t.Fatalf("typed task reuse = %+v, payload cache=%t coalesced=%t", task, tt.cache, tt.coalesced)
 			}
 		})
@@ -858,7 +859,7 @@ func TestScheduler_EmitsEventlessReuseSessionOutcomeOnce(t *testing.T) {
 
 func TestSchedulerResult_SuccessWhenAllSucceed(t *testing.T) {
 	result := &SchedulerResult{
-		Results: map[string]*JobResult{
+		Results: map[string]*jobmodel.JobResult{
 			"a:build": {Status: "success"},
 			"b:build": {Status: "success"},
 		},
@@ -872,7 +873,7 @@ func TestSchedulerResult_SuccessWhenAllSucceed(t *testing.T) {
 
 func TestSchedulerResult_FailureWhenAnyFails(t *testing.T) {
 	result := &SchedulerResult{
-		Results: map[string]*JobResult{
+		Results: map[string]*jobmodel.JobResult{
 			"a:build": {Status: "success"},
 			"b:build": {Status: "failed"},
 		},
@@ -884,13 +885,13 @@ func TestSchedulerResult_FailureWhenAnyFails(t *testing.T) {
 }
 
 func TestScheduler_SessionEventHandler(t *testing.T) {
-	ws := &workspace.Workspace{
+	ws := &workspacemodel.Workspace{
 		Name:  "test-ws",
 		Root:  t.TempDir(),
-		Graph: workspace.BuildGraph(nil),
+		Graph: workspacemodel.BuildGraph(nil),
 	}
 
-	planned := []*ScheduledJob{
+	planned := []*jobmodel.ScheduledJob{
 		makeScheduledJob("proj", "a", nil),
 	}
 
@@ -902,7 +903,7 @@ func TestScheduler_SessionEventHandler(t *testing.T) {
 	}, renderer, nil)
 
 	var eventCount atomic.Int32
-	scheduler.setSessionEventHandler(func(SessionRecord) {
+	scheduler.setSessionEventHandler(func(jobmodel.SessionRecord) {
 		eventCount.Add(1)
 	})
 
@@ -935,13 +936,13 @@ func TestScheduler_SessionEventHandler(t *testing.T) {
 
 func TestScheduler_EmitsParallelSummaryAndTuning(t *testing.T) {
 	spectest.Proves(t, "cli/diagnostics-results", "opening-session-identity", "sessionless-scheduler-events-omit-session-identity")
-	ws := &workspace.Workspace{
+	ws := &workspacemodel.Workspace{
 		Name:  "test-ws",
 		Root:  t.TempDir(),
-		Graph: workspace.BuildGraph(nil),
+		Graph: workspacemodel.BuildGraph(nil),
 	}
 
-	planned := []*ScheduledJob{
+	planned := []*jobmodel.ScheduledJob{
 		makeScheduledJob("p1", "build", nil),
 		makeScheduledJob("p2", "build", nil),
 	}
@@ -954,7 +955,7 @@ func TestScheduler_EmitsParallelSummaryAndTuning(t *testing.T) {
 	var mu sync.Mutex
 	eventTypes := map[string]int{}
 	var parallelData map[string]any
-	scheduler.setSessionEventHandler(func(record SessionRecord) {
+	scheduler.setSessionEventHandler(func(record jobmodel.SessionRecord) {
 		mu.Lock()
 		defer mu.Unlock()
 		eventTypes[record.Type]++
@@ -1003,10 +1004,10 @@ func TestScheduler_EmitsParallelSummaryAndTuning(t *testing.T) {
 }
 
 func TestScheduler_SkipDependencyFailed(t *testing.T) {
-	ws := &workspace.Workspace{
+	ws := &workspacemodel.Workspace{
 		Name:  "test-ws",
 		Root:  t.TempDir(),
-		Graph: workspace.BuildGraph(nil),
+		Graph: workspacemodel.BuildGraph(nil),
 	}
 
 	jobA := makeScheduledJob("proj", "a", nil)
@@ -1014,13 +1015,13 @@ func TestScheduler_SkipDependencyFailed(t *testing.T) {
 
 	renderer := &mockRenderer{}
 
-	scheduler := newScheduler(ws, []*ScheduledJob{jobA, jobB}, nil, SchedulerConfig{
+	scheduler := newScheduler(ws, []*jobmodel.ScheduledJob{jobA, jobB}, nil, SchedulerConfig{
 		MaxParallel: 1,
 		NoCache:     true,
 	}, renderer, nil)
 	terminalEvents := map[string]int{}
-	scheduler.setSessionEventHandler(func(record SessionRecord) {
-		if record.Type == SessionRecordJobEnd {
+	scheduler.setSessionEventHandler(func(record jobmodel.SessionRecord) {
+		if record.Type == jobmodel.SessionRecordJobEnd {
 			terminalEvents[record.JobKey]++
 		}
 	})
@@ -1039,7 +1040,7 @@ func TestScheduler_SkipDependencyFailed(t *testing.T) {
 	if rB == nil || rB.Status != "canceled" {
 		t.Errorf("expected B to be canceled, got %v", rB)
 	}
-	for _, job := range []*ScheduledJob{jobA, jobB} {
+	for _, job := range []*jobmodel.ScheduledJob{jobA, jobB} {
 		if terminalEvents[job.Key()] != 1 {
 			t.Errorf("%s terminal events = %d, want exactly one", job.Key(), terminalEvents[job.Key()])
 		}
@@ -1047,23 +1048,23 @@ func TestScheduler_SkipDependencyFailed(t *testing.T) {
 }
 
 func TestScheduler_StuckDAGFailsWithDependencyMessage(t *testing.T) {
-	ws := &workspace.Workspace{
+	ws := &workspacemodel.Workspace{
 		Name:  "test-ws",
 		Root:  t.TempDir(),
-		Graph: workspace.BuildGraph(nil),
+		Graph: workspacemodel.BuildGraph(nil),
 	}
 
 	job := makeScheduledJob("proj", "build", []string{"/missing:build"})
 	sibling := makeScheduledJob("zother", "test", []string{"/missing:test"})
 	renderer := &mockRenderer{}
 
-	scheduler := newScheduler(ws, []*ScheduledJob{job, sibling}, nil, SchedulerConfig{
+	scheduler := newScheduler(ws, []*jobmodel.ScheduledJob{job, sibling}, nil, SchedulerConfig{
 		MaxParallel: 1,
 		NoCache:     true,
 	}, renderer, nil)
 	terminalEvents := map[string]int{}
-	scheduler.setSessionEventHandler(func(record SessionRecord) {
-		if record.Type == SessionRecordJobEnd {
+	scheduler.setSessionEventHandler(func(record jobmodel.SessionRecord) {
+		if record.Type == jobmodel.SessionRecordJobEnd {
 			terminalEvents[record.JobKey]++
 		}
 	})
@@ -1085,7 +1086,7 @@ func TestScheduler_StuckDAGFailsWithDependencyMessage(t *testing.T) {
 	if got := result.Results[sibling.Key()]; got == nil || got.Status != "canceled" {
 		t.Fatalf("stuck sibling result = %+v, want canceled", got)
 	}
-	for _, planned := range []*ScheduledJob{job, sibling} {
+	for _, planned := range []*jobmodel.ScheduledJob{job, sibling} {
 		if terminalEvents[planned.Key()] != 1 {
 			t.Errorf("%s terminal events = %d, want exactly one", planned.Key(), terminalEvents[planned.Key()])
 		}
@@ -1098,13 +1099,13 @@ func TestScheduler_FailureDrainEmitsEveryTerminalEventOnce(t *testing.T) {
 	// so both jobs failed at once there and either one could be the failure.
 	failCommand := fixtureproc.Write(t, filepath.Join(wsRoot, "fail"), fixtureproc.Program{Sleep: 50 * time.Millisecond, Exit: 7})
 	slowCommand := fixtureproc.Write(t, filepath.Join(wsRoot, "slow"), fixtureproc.Program{Sleep: 5 * time.Second})
-	project := &workspace.Project{ID: "/proj", Name: "proj", Path: "."}
-	ext := &extension.ExtensionDescription{Name: "@putnami/test", Path: wsRoot}
-	commandJob := func(name, command string) *ScheduledJob {
-		return &ScheduledJob{
+	project := &workspacemodel.Project{ID: "/proj", Name: "proj", Path: "."}
+	ext := &extensionmodel.ExtensionDescription{Name: "@putnami/test", Path: wsRoot}
+	commandJob := func(name, command string) *jobmodel.ScheduledJob {
+		return &jobmodel.ScheduledJob{
 			Project:   project,
 			Extension: ext,
-			JobDef: &extension.JobDefinition{
+			JobDef: &extensionmodel.JobDefinition{
 				Name:          name,
 				ExtensionName: ext.Name,
 				Command:       command,
@@ -1114,20 +1115,20 @@ func TestScheduler_FailureDrainEmitsEveryTerminalEventOnce(t *testing.T) {
 	}
 	failedJob := commandJob("build~fail", failCommand)
 	drainedJob := commandJob("build~slow", slowCommand)
-	ws := workspace.NewWorkspace(wsRoot, nil, []*workspace.Project{project})
+	ws := workspacemodel.NewWorkspace(wsRoot, nil, []*workspacemodel.Project{project})
 	ws.Name = "test-ws"
 
 	scheduler := newScheduler(
 		ws,
-		[]*ScheduledJob{failedJob, drainedJob},
+		[]*jobmodel.ScheduledJob{failedJob, drainedJob},
 		nil,
 		SchedulerConfig{MaxParallel: 2, NoCache: true},
 		&mockRenderer{},
 		nil,
 	)
 	terminalEvents := map[string]int{}
-	scheduler.setSessionEventHandler(func(record SessionRecord) {
-		if record.Type == SessionRecordJobEnd {
+	scheduler.setSessionEventHandler(func(record jobmodel.SessionRecord) {
+		if record.Type == jobmodel.SessionRecordJobEnd {
 			terminalEvents[record.JobKey]++
 		}
 	})
@@ -1139,7 +1140,7 @@ func TestScheduler_FailureDrainEmitsEveryTerminalEventOnce(t *testing.T) {
 	if got := result.Results[drainedJob.Key()]; got == nil || got.Status != "canceled" {
 		t.Fatalf("drained result = %+v, want canceled", got)
 	}
-	for _, job := range []*ScheduledJob{failedJob, drainedJob} {
+	for _, job := range []*jobmodel.ScheduledJob{failedJob, drainedJob} {
 		if terminalEvents[job.Key()] != 1 {
 			t.Errorf("%s terminal events = %d, want exactly one", job.Key(), terminalEvents[job.Key()])
 		}
@@ -1149,13 +1150,13 @@ func TestScheduler_FailureDrainEmitsEveryTerminalEventOnce(t *testing.T) {
 func TestScheduler_RetryPreservesFirstStartupSampleAndMeasuresTaskWall(t *testing.T) {
 	wsRoot := t.TempDir()
 	attemptMarker := filepath.Join(wsRoot, "attempted")
-	project := &workspace.Project{ID: "/proj", Name: "proj", Path: "."}
-	ws := workspace.NewWorkspace(wsRoot, nil, []*workspace.Project{project})
+	project := &workspacemodel.Project{ID: "/proj", Name: "proj", Path: "."}
+	ws := workspacemodel.NewWorkspace(wsRoot, nil, []*workspacemodel.Project{project})
 	ws.Name = "test-ws"
-	job := &ScheduledJob{
+	job := &jobmodel.ScheduledJob{
 		Project:   project,
-		Extension: &extension.ExtensionDescription{Name: "@putnami/test", Path: wsRoot},
-		JobDef: &extension.JobDefinition{
+		Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/test", Path: wsRoot},
+		JobDef: &extensionmodel.JobDefinition{
 			Name:          "test~retry",
 			ExtensionName: "@putnami/test",
 			TimeoutMs:     unboundedJobTimeoutMs,
@@ -1169,14 +1170,14 @@ func TestScheduler_RetryPreservesFirstStartupSampleAndMeasuresTaskWall(t *testin
 	var terminalData map[string]any
 	scheduler := newScheduler(
 		ws,
-		[]*ScheduledJob{job},
+		[]*jobmodel.ScheduledJob{job},
 		nil,
 		SchedulerConfig{MaxParallel: 1, Retry: 1, NoCache: true},
 		&mockRenderer{},
 		nil,
 	)
-	scheduler.setSessionEventHandler(func(record SessionRecord) {
-		if record.Type == SessionRecordJobEnd {
+	scheduler.setSessionEventHandler(func(record jobmodel.SessionRecord) {
+		if record.Type == jobmodel.SessionRecordJobEnd {
 			terminalData = record.Data
 		}
 	})
@@ -1201,10 +1202,10 @@ func TestScheduler_RetryPreservesFirstStartupSampleAndMeasuresTaskWall(t *testin
 }
 
 func TestScheduler_ContinueOnError(t *testing.T) {
-	ws := &workspace.Workspace{
+	ws := &workspacemodel.Workspace{
 		Name:  "test-ws",
 		Root:  t.TempDir(),
-		Graph: workspace.BuildGraph(nil),
+		Graph: workspacemodel.BuildGraph(nil),
 	}
 
 	// Two independent jobs
@@ -1213,7 +1214,7 @@ func TestScheduler_ContinueOnError(t *testing.T) {
 
 	renderer := &mockRenderer{}
 
-	scheduler := newScheduler(ws, []*ScheduledJob{jobA, jobB}, nil, SchedulerConfig{
+	scheduler := newScheduler(ws, []*jobmodel.ScheduledJob{jobA, jobB}, nil, SchedulerConfig{
 		MaxParallel:     1,
 		ContinueOnError: true,
 		NoCache:         true,
@@ -1235,8 +1236,8 @@ func TestScheduler_PublishSubtaskNonZeroExitFailsSession(t *testing.T) {
 	}
 
 	wsRoot := t.TempDir()
-	project := &workspace.Project{ID: "/auth/server", Name: "auth/server", Path: "."}
-	ws := workspace.NewWorkspace(wsRoot, nil, []*workspace.Project{project})
+	project := &workspacemodel.Project{ID: "/auth/server", Name: "auth/server", Path: "."}
+	ws := workspacemodel.NewWorkspace(wsRoot, nil, []*workspacemodel.Project{project})
 	ws.Name = "test-ws"
 
 	failScript := filepath.Join(wsRoot, "fake-cloud-publish-config.sh")
@@ -1246,12 +1247,12 @@ func TestScheduler_PublishSubtaskNonZeroExitFailsSession(t *testing.T) {
 		"exit 7\n"
 	writeExecutable(t, failScript, script)
 
-	ext := &extension.ExtensionDescription{Name: "@putnami/cloud", Path: wsRoot}
-	publishJob := func(name, command string, deps []string) *ScheduledJob {
-		return &ScheduledJob{
+	ext := &extensionmodel.ExtensionDescription{Name: "@putnami/cloud", Path: wsRoot}
+	publishJob := func(name, command string, deps []string) *jobmodel.ScheduledJob {
+		return &jobmodel.ScheduledJob{
 			Project:   project,
 			Extension: ext,
-			JobDef: &extension.JobDefinition{
+			JobDef: &extensionmodel.JobDefinition{
 				Name:          name,
 				ExtensionName: "@putnami/cloud",
 				Command:       command,
@@ -1264,7 +1265,7 @@ func TestScheduler_PublishSubtaskNonZeroExitFailsSession(t *testing.T) {
 	config := publishJob("publish~config", "/bin/true", []string{cloudConfig.Key()})
 
 	renderer := &mockRenderer{}
-	scheduler := newScheduler(ws, []*ScheduledJob{cloudConfig, config}, nil, SchedulerConfig{
+	scheduler := newScheduler(ws, []*jobmodel.ScheduledJob{cloudConfig, config}, nil, SchedulerConfig{
 		MaxParallel: 1,
 		NoCache:     true,
 	}, renderer, nil)
@@ -1304,10 +1305,10 @@ func TestScheduler_PublishSubtaskNonZeroExitFailsSession(t *testing.T) {
 // for all four in the correct partial order. Run under `-race` this also
 // catches data races on the shared results map and worker mutex.
 func TestScheduler_DiamondDAGParallel(t *testing.T) {
-	ws := &workspace.Workspace{
+	ws := &workspacemodel.Workspace{
 		Name:  "test-ws",
 		Root:  t.TempDir(),
-		Graph: workspace.BuildGraph(nil),
+		Graph: workspacemodel.BuildGraph(nil),
 	}
 
 	jobA := makeScheduledJob("proj", "a", nil)
@@ -1316,7 +1317,7 @@ func TestScheduler_DiamondDAGParallel(t *testing.T) {
 	jobD := makeScheduledJob("proj", "d", []string{"/proj:b", "/proj:c"})
 
 	renderer := &mockRenderer{}
-	scheduler := newScheduler(ws, []*ScheduledJob{jobA, jobB, jobC, jobD}, nil, SchedulerConfig{
+	scheduler := newScheduler(ws, []*jobmodel.ScheduledJob{jobA, jobB, jobC, jobD}, nil, SchedulerConfig{
 		MaxParallel:     4,
 		ContinueOnError: true,
 		NoCache:         true,
@@ -1361,8 +1362,8 @@ func TestScheduler_SerializeAfterPreventsConcurrentWriters(t *testing.T) {
 	}
 
 	wsRoot := t.TempDir()
-	project := &workspace.Project{ID: "/proj", Name: "proj", Path: "."}
-	ws := workspace.NewWorkspace(wsRoot, nil, []*workspace.Project{project})
+	project := &workspacemodel.Project{ID: "/proj", Name: "proj", Path: "."}
+	ws := workspacemodel.NewWorkspace(wsRoot, nil, []*workspacemodel.Project{project})
 	ws.Name = "test-ws"
 
 	lockDir := filepath.Join(wsRoot, "writer.lock")
@@ -1376,16 +1377,16 @@ func TestScheduler_SerializeAfterPreventsConcurrentWriters(t *testing.T) {
 		"exit 17\n"
 	writeExecutable(t, script, body)
 
-	ext := &extension.ExtensionDescription{Name: "@putnami/test", Path: wsRoot}
-	writer := func(name string) *ScheduledJob {
-		return &ScheduledJob{
+	ext := &extensionmodel.ExtensionDescription{Name: "@putnami/test", Path: wsRoot}
+	writer := func(name string) *jobmodel.ScheduledJob {
+		return &jobmodel.ScheduledJob{
 			Project:   project,
 			Extension: ext,
 			// No wall-clock budget: in the full gate this package shares 10
 			// cores with race+coverage suites and 5s of spawn delay fired a
 			// budget spuriously; 60s only moved that load point. The
 			// proof is the mkdir lock and the completion order, not the wall.
-			JobDef: &extension.JobDefinition{Name: name, ExtensionName: "@putnami/test", Command: script, TimeoutMs: unboundedJobTimeoutMs},
+			JobDef: &extensionmodel.JobDefinition{Name: name, ExtensionName: "@putnami/test", Command: script, TimeoutMs: unboundedJobTimeoutMs},
 		}
 	}
 	a := writer("build~generate")
@@ -1393,7 +1394,7 @@ func TestScheduler_SerializeAfterPreventsConcurrentWriters(t *testing.T) {
 	b.SerializeAfter = []string{a.Key()} // shared .gen resource conflict
 
 	renderer := &mockRenderer{}
-	scheduler := newScheduler(ws, []*ScheduledJob{a, b}, nil, SchedulerConfig{
+	scheduler := newScheduler(ws, []*jobmodel.ScheduledJob{a, b}, nil, SchedulerConfig{
 		MaxParallel: 2,
 		NoCache:     true,
 	}, renderer, nil)
@@ -1402,7 +1403,7 @@ func TestScheduler_SerializeAfterPreventsConcurrentWriters(t *testing.T) {
 	defer cancel()
 	result := scheduler.Run(ctx)
 
-	for _, job := range []*ScheduledJob{a, b} {
+	for _, job := range []*jobmodel.ScheduledJob{a, b} {
 		r := result.Results[job.Key()]
 		if r == nil || r.Status != "success" {
 			t.Fatalf("%s = %+v, want success (a non-zero exit means the writers overlapped)", job.Key(), r)
@@ -1421,14 +1422,14 @@ func TestScheduler_SerializeAfterPreventsConcurrentWriters(t *testing.T) {
 // is none across independent jobs) but to give the race detector real
 // concurrent dispatch to inspect under `-race`.
 func TestScheduler_ManyParallelJobsNoRace(t *testing.T) {
-	ws := &workspace.Workspace{
+	ws := &workspacemodel.Workspace{
 		Name:  "test-ws",
 		Root:  t.TempDir(),
-		Graph: workspace.BuildGraph(nil),
+		Graph: workspacemodel.BuildGraph(nil),
 	}
 
 	const n = 24
-	planned := make([]*ScheduledJob, 0, n)
+	planned := make([]*jobmodel.ScheduledJob, 0, n)
 	for i := range n {
 		planned = append(planned, makeScheduledJob("p"+string(rune('a'+i)), "build", nil))
 	}
@@ -1449,14 +1450,14 @@ func TestScheduler_ManyParallelJobsNoRace(t *testing.T) {
 }
 
 func TestScheduler_ContextCancellation(t *testing.T) {
-	ws := &workspace.Workspace{
+	ws := &workspacemodel.Workspace{
 		Name:  "test-ws",
 		Root:  t.TempDir(),
-		Graph: workspace.BuildGraph(nil),
+		Graph: workspacemodel.BuildGraph(nil),
 	}
 
 	// Create many jobs to ensure some don't run
-	var jobs []*ScheduledJob
+	var jobs []*jobmodel.ScheduledJob
 	for i := 0; i < 10; i++ {
 		jobs = append(jobs, makeScheduledJob("p"+string(rune('0'+i)), "build", nil))
 	}
@@ -1485,12 +1486,12 @@ func TestScheduler_ContextCancellation(t *testing.T) {
 // green-light a killed build and would publish a successful-build marker for a
 // plan that never ran.
 func TestScheduler_AbortedRunIsNotSuccess(t *testing.T) {
-	ws := &workspace.Workspace{
+	ws := &workspacemodel.Workspace{
 		Name:  "test-ws",
 		Root:  t.TempDir(),
-		Graph: workspace.BuildGraph(nil),
+		Graph: workspacemodel.BuildGraph(nil),
 	}
-	planned := []*ScheduledJob{makeScheduledJob("proj", "build", nil)}
+	planned := []*jobmodel.ScheduledJob{makeScheduledJob("proj", "build", nil)}
 	renderer := &mockRenderer{}
 	scheduler := newScheduler(ws, planned, nil, SchedulerConfig{
 		MaxParallel: 1,
@@ -1511,16 +1512,16 @@ func TestScheduler_AbortedRunIsNotSuccess(t *testing.T) {
 	if !result.Outcome.Aborted {
 		t.Error("Outcome.Aborted = false after the parent context was canceled")
 	}
-	if result.Outcome.AbortedBy != AbortUser {
-		t.Errorf("Outcome.AbortedBy = %q, want %q", result.Outcome.AbortedBy, AbortUser)
+	if result.Outcome.AbortedBy != jobmodel.AbortUser {
+		t.Errorf("Outcome.AbortedBy = %q, want %q", result.Outcome.AbortedBy, jobmodel.AbortUser)
 	}
 	// The renderer must be told, or its summary reports the killed work as an
 	// ordinary skip and prints "Session completed".
 	renderer.mu.Lock()
 	got := renderer.outcome
 	renderer.mu.Unlock()
-	if !got.Aborted || got.AbortedBy != AbortUser {
-		t.Errorf("renderer received outcome %+v, want aborted by %q", got, AbortUser)
+	if !got.Aborted || got.AbortedBy != jobmodel.AbortUser {
+		t.Errorf("renderer received outcome %+v, want aborted by %q", got, jobmodel.AbortUser)
 	}
 }
 
@@ -1528,12 +1529,12 @@ func TestScheduler_AbortedRunIsNotSuccess(t *testing.T) {
 // server that way. With no signal on record that is a normal end, not an abort;
 // classifying it otherwise reported every serve restart as a stopped session.
 func TestScheduler_CancelWithoutSignalIsNotAnAbort(t *testing.T) {
-	ws := &workspace.Workspace{
+	ws := &workspacemodel.Workspace{
 		Name:  "test-ws",
 		Root:  t.TempDir(),
-		Graph: workspace.BuildGraph(nil),
+		Graph: workspacemodel.BuildGraph(nil),
 	}
-	planned := []*ScheduledJob{makeScheduledJob("proj", "build", nil)}
+	planned := []*jobmodel.ScheduledJob{makeScheduledJob("proj", "build", nil)}
 	scheduler := newScheduler(ws, planned, nil, SchedulerConfig{
 		MaxParallel: 1,
 		NoCache:     true,
@@ -1563,14 +1564,14 @@ func TestScheduler_CancelWithoutSignalIsNotAnAbort(t *testing.T) {
 // A job failure cancels the scheduler's own child context. That must not be
 // mistaken for an abort: the run reached a verdict, and it is "failed".
 func TestScheduler_JobFailureIsNotAnAbort(t *testing.T) {
-	ws := &workspace.Workspace{
+	ws := &workspacemodel.Workspace{
 		Name:  "test-ws",
 		Root:  t.TempDir(),
-		Graph: workspace.BuildGraph(nil),
+		Graph: workspacemodel.BuildGraph(nil),
 	}
 	failing := makeScheduledJob("proj", "build", nil)
 	failing.JobDef.Command = "definitely-not-a-real-binary-xyz"
-	planned := []*ScheduledJob{failing}
+	planned := []*jobmodel.ScheduledJob{failing}
 	scheduler := newScheduler(ws, planned, nil, SchedulerConfig{
 		MaxParallel: 1,
 		NoCache:     true,
@@ -1597,15 +1598,15 @@ func TestScheduler_JobFailureIsNotAnAbort(t *testing.T) {
 // ordering; a hook does.
 type finishHookRenderer struct {
 	*mockRenderer
-	onFinish func(results map[string]*JobResult, outcome SessionOutcome)
+	onFinish func(results map[string]*jobmodel.JobResult, outcome jobmodel.SessionOutcome)
 }
 
-func (r *finishHookRenderer) Finish(results map[string]*JobResult, outcome SessionOutcome) {
+func (r *finishHookRenderer) Finish(results map[string]*jobmodel.JobResult, outcome jobmodel.SessionOutcome) {
 	r.onFinish(results, outcome)
 	r.mockRenderer.Finish(results, outcome)
 }
 
-func statusOfJob(results map[string]*JobResult, key string) string {
+func statusOfJob(results map[string]*jobmodel.JobResult, key string) string {
 	if r := results[key]; r != nil {
 		return r.Status
 	}
@@ -1637,27 +1638,27 @@ func TestFinalizeRun_TerminalPhaseOrder(t *testing.T) {
 
 	renderer := &finishHookRenderer{
 		mockRenderer: &mockRenderer{},
-		onFinish: func(results map[string]*JobResult, _ SessionOutcome) {
+		onFinish: func(results map[string]*jobmodel.JobResult, _ jobmodel.SessionOutcome) {
 			order = append(order, "renderer.Finish")
 			finishSaw = statusOfJob(results, neverRan.Key())
 		},
 	}
 
 	s := &Scheduler{
-		planned:  []*ScheduledJob{ran, neverRan},
+		planned:  []*jobmodel.ScheduledJob{ran, neverRan},
 		renderer: renderer,
 		metrics:  newSchedulerMetrics(),
 		cpuAlloc: newCPUAllocator(1, ""),
-		cfg: SchedulerConfig{FinalizeResults: func(results map[string]*JobResult) {
+		cfg: SchedulerConfig{FinalizeResults: func(results map[string]*jobmodel.JobResult) {
 			order = append(order, "cfg.FinalizeResults")
 			finalizeSaw = statusOfJob(results, neverRan.Key())
 			// Amend the synthesized row. Everything after this must report the
 			// amendment, not the synthesized value.
-			results[neverRan.Key()] = &JobResult{Status: "skipped"}
+			results[neverRan.Key()] = &jobmodel.JobResult{Status: "skipped"}
 		}},
 	}
 
-	results := map[string]*JobResult{ran.Key(): {Status: "success"}}
+	results := map[string]*jobmodel.JobResult{ran.Key(): {Status: "success"}}
 	var mu sync.Mutex
 	got := s.finalizeRun(context.Background(), ParallelDecision{Workers: 1}, time.Now(), results, &mu)
 
@@ -1697,10 +1698,10 @@ func TestFinalizeRun_TerminalPhaseOrder(t *testing.T) {
 // what it unblocked). Neither owns a channel or a goroutine, which is why they
 // could leave the loop at all — and this test exercises them without one.
 func TestCoordinatorStateTransitions_CompletionThenDispatch(t *testing.T) {
-	newFixture := func(continueOnError bool) (*Scheduler, *planner.DAGState, []*ScheduledJob) {
+	newFixture := func(continueOnError bool) (*Scheduler, *planner.DAGState, []*jobmodel.ScheduledJob) {
 		producer := makeScheduledJob("producer", "build", nil)
 		consumer := makeScheduledJob("consumer", "build", []string{producer.Key()})
-		jobs := []*ScheduledJob{producer, consumer}
+		jobs := []*jobmodel.ScheduledJob{producer, consumer}
 		s := &Scheduler{
 			planned:  jobs,
 			renderer: &mockRenderer{},
@@ -1713,11 +1714,11 @@ func TestCoordinatorStateTransitions_CompletionThenDispatch(t *testing.T) {
 	t.Run("a failed group is recorded and releases its dependents", func(t *testing.T) {
 		s, state, jobs := newFixture(false)
 		producer, consumer := jobs[0], jobs[1]
-		results := map[string]*JobResult{}
+		results := map[string]*jobmodel.JobResult{}
 		var mu sync.Mutex
 		totalCompleted := 0
 
-		failed := &JobResult{Status: "failed"}
+		failed := &jobmodel.JobResult{Status: "failed"}
 		groupFailed, newlyReady, _ := s.recordCompletedGroup(
 			jobGroupDone{jobs: []jobDone{{job: producer, result: failed}}},
 			state, results, &mu, &totalCompleted)
@@ -1739,11 +1740,11 @@ func TestCoordinatorStateTransitions_CompletionThenDispatch(t *testing.T) {
 	t.Run("a dependent of a failed producer is skipped, not queued", func(t *testing.T) {
 		s, state, jobs := newFixture(false)
 		producer, consumer := jobs[0], jobs[1]
-		results := map[string]*JobResult{producer.Key(): {Status: "failed"}}
+		results := map[string]*jobmodel.JobResult{producer.Key(): {Status: "failed"}}
 		var mu sync.Mutex
 		totalCompleted := 1
 
-		pending := s.queueReady(nil, []*ScheduledJob{consumer}, state, results, &mu, &totalCompleted)
+		pending := s.queueReady(nil, []*jobmodel.ScheduledJob{consumer}, state, results, &mu, &totalCompleted)
 
 		if len(pending) != 0 {
 			t.Errorf("pending = %v, want empty — a dependent of a failed producer must not dispatch", pending)
@@ -1761,11 +1762,11 @@ func TestCoordinatorStateTransitions_CompletionThenDispatch(t *testing.T) {
 	t.Run("--continue-on-error queues the dependent instead", func(t *testing.T) {
 		s, state, jobs := newFixture(true)
 		producer, consumer := jobs[0], jobs[1]
-		results := map[string]*JobResult{producer.Key(): {Status: "failed"}}
+		results := map[string]*jobmodel.JobResult{producer.Key(): {Status: "failed"}}
 		var mu sync.Mutex
 		totalCompleted := 1
 
-		pending := s.queueReady(nil, []*ScheduledJob{consumer}, state, results, &mu, &totalCompleted)
+		pending := s.queueReady(nil, []*jobmodel.ScheduledJob{consumer}, state, results, &mu, &totalCompleted)
 
 		if len(pending) != 1 || pending[0] != consumer {
 			t.Errorf("pending = %v, want the dependent queued under --continue-on-error", pending)

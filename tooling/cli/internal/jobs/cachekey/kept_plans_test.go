@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
-	"go.putnami.dev/tooling/cli/internal/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/tooling/cli/internal/fileindex"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // Each plan is kept in a file of its own, which a run of the plan replaces;
@@ -92,8 +92,8 @@ func TestAKeptRunOpensWhatTheRunBeforeKept(t *testing.T) {
 	}
 	job := func(name string, deps ...string) *jobmodel.ScheduledJob {
 		return &jobmodel.ScheduledJob{
-			Project:   &workspace.Project{ID: "/app", Name: "app", Path: "app"},
-			JobDef:    &extension.JobDefinition{Name: name},
+			Project:   &workspacemodel.Project{ID: "/app", Name: "app", Path: "app"},
+			JobDef:    &extensionmodel.JobDefinition{Name: name},
 			DependsOn: deps,
 		}
 	}

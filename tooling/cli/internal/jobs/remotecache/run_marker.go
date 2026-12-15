@@ -7,16 +7,16 @@ import (
 	"log/slog"
 	"strings"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	cache "go.putnami.dev/protocol/cache"
 	"go.putnami.dev/tooling/cli/internal/cacheprovider"
 	"go.putnami.dev/tooling/cli/internal/git"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // RunMarkerWorkspaceID returns an opaque, stable identity for remote run
 // markers. Origin URL is preferred because it survives fresh CI checkouts; the
 // raw URL is never sent to the cache server.
-func RunMarkerWorkspaceID(ws *workspace.Workspace) string {
+func RunMarkerWorkspaceID(ws *workspacemodel.Workspace) string {
 	if ws == nil {
 		return ""
 	}

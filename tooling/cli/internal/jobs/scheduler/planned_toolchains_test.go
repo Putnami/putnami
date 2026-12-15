@@ -9,10 +9,11 @@ import (
 	"testing"
 
 	model "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	"go.putnami.dev/tooling/cli/internal/jobs/toolchain"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // TestRuntimeToolchainUnsatisfiedByTheLockFailsOnlyAPlannedJob pins that a
@@ -45,10 +46,10 @@ func TestRuntimeToolchainUnsatisfiedByTheLockFailsOnlyAPlannedJob(t *testing.T) 
 		t.Run(tc.name, func(t *testing.T) {
 			root := t.TempDir()
 			tc.lock(t, root)
-			project := &workspace.Project{ID: "/app", Name: "app", Path: "app"}
-			ws := workspace.NewWorkspace(root, nil, []*workspace.Project{project})
-			job := func(ext *model.ExtensionDescription, name string) *ScheduledJob {
-				return &ScheduledJob{Project: project, Extension: ext, JobDef: &model.JobDefinition{Name: name, Toolchains: []string{"compiler"}}}
+			project := &workspacemodel.Project{ID: "/app", Name: "app", Path: "app"}
+			ws := workspacemodel.NewWorkspace(root, nil, []*workspacemodel.Project{project})
+			job := func(ext *model.ExtensionDescription, name string) *jobmodel.ScheduledJob {
+				return &jobmodel.ScheduledJob{Project: project, Extension: ext, JobDef: &model.JobDefinition{Name: name, Toolchains: []string{"compiler"}}}
 			}
 			synchronized := func() *model.ExtensionDescription {
 				t.Helper()
@@ -66,14 +67,14 @@ func TestRuntimeToolchainUnsatisfiedByTheLockFailsOnlyAPlannedJob(t *testing.T) 
 
 			synchronized()
 			other := &model.ExtensionDescription{Name: "other"}
-			if err := RequirePlannedRuntimeToolchains(ws, []*ScheduledJob{nil, {Project: project, Extension: other, JobDef: &model.JobDefinition{Name: "build~compile"}}}); err != nil {
+			if err := RequirePlannedRuntimeToolchains(ws, []*jobmodel.ScheduledJob{nil, {Project: project, Extension: other, JobDef: &model.JobDefinition{Name: "build~compile"}}}); err != nil {
 				t.Fatalf("a plan with no job of the extension: %v", err)
 			}
 
 			// The build job is checked first, so the alias it shares with the
 			// provisioning job resolves strictly.
 			ext := synchronized()
-			err := RequirePlannedRuntimeToolchains(ws, []*ScheduledJob{
+			err := RequirePlannedRuntimeToolchains(ws, []*jobmodel.ScheduledJob{
 				job(ext, toolchain.ToolchainProvisioningCommand+"~install"), job(ext, "build~compile"),
 			})
 			var runtimeErr *extensionRuntimeError
@@ -83,7 +84,7 @@ func TestRuntimeToolchainUnsatisfiedByTheLockFailsOnlyAPlannedJob(t *testing.T) 
 			}
 
 			ext = synchronized()
-			if err := RequirePlannedRuntimeToolchains(ws, []*ScheduledJob{job(ext, toolchain.ToolchainProvisioningCommand+"~install")}); err != nil {
+			if err := RequirePlannedRuntimeToolchains(ws, []*jobmodel.ScheduledJob{job(ext, toolchain.ToolchainProvisioningCommand+"~install")}); err != nil {
 				t.Fatalf("a plan of only %s: %v", toolchain.ToolchainProvisioningCommand, err)
 			}
 			if resolved, ok := ext.RuntimeToolchains["compiler"]; !ok || resolved.Available {

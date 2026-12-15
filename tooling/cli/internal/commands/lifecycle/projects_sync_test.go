@@ -9,8 +9,9 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
@@ -417,9 +418,9 @@ func TestNameCollidingMembers_WritesTheProviderNameAndOtherwiseThePath(t *testin
 
 func TestSyncRuntimeResolver_AnswersForAWorkspaceWhoseMembersCollide(t *testing.T) {
 	ws := collidingWorkspace(t)
-	ext := &extension.ExtensionDescription{Name: "@test/names"}
+	ext := &extensionmodel.ExtensionDescription{Name: "@test/names"}
 	_, err := syncRuntimeResolver(context.Background(), ws, ext)()
-	var duplicates *workspace.DuplicateNamesError
+	var duplicates *workspacemodel.DuplicateNamesError
 	if errors.As(err, &duplicates) {
 		t.Fatalf("the resolver stops on the names it is called to settle: %v", err)
 	}

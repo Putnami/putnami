@@ -13,12 +13,12 @@ import (
 	"sync"
 
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extproto "go.putnami.dev/protocol/extension"
 	protocoljob "go.putnami.dev/protocol/job"
 	wsproto "go.putnami.dev/protocol/workspace"
 	putnamigit "go.putnami.dev/tooling/cli/internal/git"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // TreeFacts is a run's one read of the tree facts a task can declare
@@ -950,7 +950,7 @@ func (t *TreeFacts) releaseReader() *putnamigit.ReleaseBaselineReader {
 // SetPlanned records, for each version line, the directories of the planned
 // projects that declare releaseBaseline and releaseBaselineFiles, which one
 // extraction of the line's last tag holds.
-func (t *TreeFacts) SetPlanned(ws *workspace.Workspace, planned []*jobmodel.ScheduledJob) {
+func (t *TreeFacts) SetPlanned(ws *workspacemodel.Workspace, planned []*jobmodel.ScheduledJob) {
 	lines := map[string][]string{}
 	for _, job := range planned {
 		if job == nil || job.Project == nil || !DeclaresRuntimeInput(job, extproto.RuntimeInputReleaseBaseline) ||
@@ -1152,7 +1152,7 @@ var TreeFactInputs = []string{
 // covers, relative to the workspace root in slash form, sorted and unique:
 // its own directory (TreeDirectory), and each member of its project's
 // dependency closure when a closure input holds a `git:` pattern.
-func CandidateDirectories(ws *workspace.Workspace, job *jobmodel.ScheduledJob) []string {
+func CandidateDirectories(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob) []string {
 	directories := []string{TreeDirectory(job)}
 	if ws != nil && job != nil && job.Project != nil && slices.ContainsFunc(closureKeyPatterns(job), func(pattern string) bool {
 		_, ok := wsproto.GitFilePattern(pattern)
@@ -1231,7 +1231,7 @@ func (t *TreeFacts) TrackedUnder(directory string) ([]string, error) {
 // the digest of its paths, the repository by its state. A Git failure is the
 // key's error, so the task runs uncached.
 // facts is the run's read, or nil for the one RunTreeFacts gives cache.
-func treeFactIdentity(ws *workspace.Workspace, job *jobmodel.ScheduledJob, cache *store.CacheManager, facts *TreeFacts) ([]string, error) {
+func treeFactIdentity(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob, cache *store.CacheManager, facts *TreeFacts) ([]string, error) {
 	var identity []string
 	directory := TreeDirectory(job)
 	for _, name := range TreeFactInputs {

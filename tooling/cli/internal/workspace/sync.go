@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	diag "go.putnami.dev/protocol/diagnostic"
 	extproto "go.putnami.dev/protocol/extension"
 	wsproto "go.putnami.dev/protocol/workspace"
@@ -69,7 +70,7 @@ type SyncRequest struct {
 	OnLockWait func(string)
 	// Workspace is the loaded workspace. Its resolved projects are the
 	// candidate directories providers are asked about.
-	Workspace *Workspace
+	Workspace *workspacemodel.Workspace
 	// Providers are the bound adapters. An empty set is a no-op that still
 	// reports the snapshot state, so a workspace with no adapter-declaring
 	// extension never pays for this phase.
@@ -815,7 +816,7 @@ func resultFor(results []wsproto.ProbeResult, extension string) (wsproto.ProbeRe
 // the run that first saw it and never again, while staying degraded and renamed
 // to its directory basename on every later run. engine/workspace.go still
 // promises that warning by name.
-func adoptRecordedView(ws *Workspace, snapshot *Snapshot, outcome *SyncOutcome) map[string]wsproto.MergedProject {
+func adoptRecordedView(ws *workspacemodel.Workspace, snapshot *Snapshot, outcome *SyncOutcome) map[string]wsproto.MergedProject {
 	outcome.Diagnostics = append(outcome.Diagnostics, replayRecordedDiagnostics(snapshot)...)
 	merged := mergeRecordedResults(snapshot, ws)
 	if len(merged) == 0 {
@@ -871,7 +872,7 @@ func snapshotProviderNames(snapshot *Snapshot) []string {
 // zero-process load produces the SAME view a probing load would. Without it,
 // "the snapshot is fresh" would mean "the provider view is missing", and a
 // consumer's behavior would depend on whether a probe happened to run.
-func mergeRecordedResults(snapshot *Snapshot, ws *Workspace) map[string]wsproto.MergedProject {
+func mergeRecordedResults(snapshot *Snapshot, ws *workspacemodel.Workspace) map[string]wsproto.MergedProject {
 	if snapshot == nil || len(snapshot.Providers) == 0 {
 		return map[string]wsproto.MergedProject{}
 	}
@@ -885,7 +886,7 @@ func mergeRecordedResults(snapshot *Snapshot, ws *Workspace) map[string]wsproto.
 
 // aggregateProbeDigest folds core's own view together with every provider's, so
 // the recorded digest describes the whole answer rather than core's half.
-func aggregateProbeDigest(ws *Workspace, results []wsproto.ProbeResult) string {
+func aggregateProbeDigest(ws *workspacemodel.Workspace, results []wsproto.ProbeResult) string {
 	all := make([]wsproto.ProbeResult, 0, len(results)+1)
 	all = append(all, ws.ProbeResultView())
 	all = append(all, results...)
@@ -896,11 +897,11 @@ func aggregateProbeDigest(ws *Workspace, results []wsproto.ProbeResult) string {
 // about: the workspace root plus every resolved project directory. Discovering
 // a directory that is not yet a member is `projects sync`'s job — it is the
 // command that walks the tree — so an ordinary load never pays for a scan.
-func workspaceCandidatePaths(ws *Workspace) []string {
+func workspaceCandidatePaths(ws *workspacemodel.Workspace) []string {
 	paths := make([]string, 0, len(ws.Projects)+1)
 	paths = append(paths, wsproto.ProbeRootPath)
 	for _, project := range ws.Projects {
-		paths = append(paths, probePathOf(project.Path))
+		paths = append(paths, workspacemodel.ProbePathOf(project.Path))
 	}
 	sort.Strings(paths)
 	return slices.Compact(paths)
@@ -913,13 +914,13 @@ func workspaceCandidatePaths(ws *Workspace) []string {
 // load-bearing here: feeding core's already-resolved name back in as "explicit"
 // would make every probe answer agree with core by construction, and the
 // divergence this slice exists to detect would be invisible.
-func explicitProjects(ws *Workspace) map[string]wsproto.ExplicitProject {
+func explicitProjects(ws *workspacemodel.Workspace) map[string]wsproto.ExplicitProject {
 	explicit := make(map[string]wsproto.ExplicitProject, len(ws.Projects))
 	for _, project := range ws.Projects {
 		if project.Config == nil {
 			continue
 		}
-		explicit[probePathOf(project.Path)] = wsproto.ExplicitProject{
+		explicit[workspacemodel.ProbePathOf(project.Path)] = wsproto.ExplicitProject{
 			Name:         project.Config.Name,
 			Type:         project.Config.Type,
 			Tags:         project.Config.Tags,

@@ -63,6 +63,7 @@ import (
 	"log/slog"
 	"sync"
 
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/store"
 )
@@ -72,13 +73,13 @@ import (
 // a source rewriter's recorded edits must reach this worktree, so they need
 // the full restore or an execution.
 func (s *Scheduler) serveStatusOnlyHit(
-	job *ScheduledJob,
+	job *jobmodel.ScheduledJob,
 	hash string,
 	recorded *store.ResultOnlyTaskEntry,
-	reuse ReuseKind,
+	reuse jobmodel.ReuseKind,
 	mu *sync.Mutex,
 	hashes map[string]string,
-) *JobResult {
+) *jobmodel.JobResult {
 	if recorded == nil || recorded.Result == nil {
 		return nil
 	}

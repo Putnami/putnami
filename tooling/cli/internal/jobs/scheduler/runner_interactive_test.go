@@ -9,16 +9,17 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	"go.putnami.dev/tooling/cli/internal/abort"
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // runJobInteractive runs a job as an interactive subprocess that inherits the
 // test process's stdin, stdout and stderr, with no params, defaults or versions.
-func runJobInteractive(ctx context.Context, ws *workspace.Workspace, job *ScheduledJob) (*JobResult, error) {
+func runJobInteractive(ctx context.Context, ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob) (*jobmodel.JobResult, error) {
 	return RunJobInteractiveWithStreams(ctx, ws, job, nil, nil, nil, os.Stdin, os.Stdout, os.Stderr)
 }
 
@@ -39,11 +40,11 @@ func TestRunJobInteractiveWithStreams_UsesExplicitStreams(t *testing.T) {
 		t.Fatalf("write fixture: %v", err)
 	}
 
-	ws := &workspace.Workspace{Root: wsRoot, Name: "test-ws"}
-	job := &ScheduledJob{
-		Project:   &workspace.Project{ID: "test-ws", Name: "test-ws", Path: "."},
-		Extension: &extension.ExtensionDescription{Name: "@putnami/test", Path: wsRoot},
-		JobDef: &extension.JobDefinition{
+	ws := &workspacemodel.Workspace{Root: wsRoot, Name: "test-ws"}
+	job := &jobmodel.ScheduledJob{
+		Project:   &workspacemodel.Project{ID: "test-ws", Name: "test-ws", Path: "."},
+		Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/test", Path: wsRoot},
+		JobDef: &extensionmodel.JobDefinition{
 			ExtensionName: "@putnami/test",
 			Name:          "demo-streams",
 			Kind:          "command",
@@ -77,16 +78,16 @@ func TestRunJobInteractive_DirectAdapterCannotReceiveCloudCapability(t *testing.
 	t.Setenv(extensionproto.CloudTokenEnv, "interactive-adapter-must-not-receive-token")
 	t.Setenv(extensionproto.CloudCapabilityAfterEnv, "lint,test,build,validate,validate-workspace")
 
-	ws := &workspace.Workspace{Root: wsRoot, Name: "test-ws"}
-	job := &ScheduledJob{
-		Project:   &workspace.Project{ID: "test-ws", Name: "test-ws", Path: "."},
-		Extension: &extension.ExtensionDescription{Name: "@putnami/test", Path: wsRoot},
-		JobDef: &extension.JobDefinition{
+	ws := &workspacemodel.Workspace{Root: wsRoot, Name: "test-ws"}
+	job := &jobmodel.ScheduledJob{
+		Project:   &workspacemodel.Project{ID: "test-ws", Name: "test-ws", Path: "."},
+		Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/test", Path: wsRoot},
+		JobDef: &extensionmodel.JobDefinition{
 			ExtensionName: "@putnami/test",
 			Name:          "custom-cloud-login",
 			Kind:          "command",
 			TimeoutMs:     unboundedJobTimeoutMs,
-			Traits:        extension.CommandTraits{SideEffects: extensionproto.SideEffectsCloud},
+			Traits:        extensionmodel.CommandTraits{SideEffects: extensionproto.SideEffectsCloud},
 		},
 	}
 	fixtureTask(t, job.JobDef, fixtureScript{
@@ -137,16 +138,16 @@ exit 0
 		t.Fatalf("write fixture script: %v", err)
 	}
 
-	ws := &workspace.Workspace{
+	ws := &workspacemodel.Workspace{
 		Root: wsRoot,
 		Name: "test-ws",
 	}
 
-	ext := &extension.ExtensionDescription{
+	ext := &extensionmodel.ExtensionDescription{
 		Name: "@putnami/test",
 		Path: wsRoot,
 	}
-	jobDef := &extension.JobDefinition{
+	jobDef := &extensionmodel.JobDefinition{
 		ExtensionName: "@putnami/test",
 		Name:          "demo-login",
 		Kind:          "command",
@@ -155,8 +156,8 @@ exit 0
 		TimeoutMs:     unboundedJobTimeoutMs,
 	}
 
-	job := &ScheduledJob{
-		Project: &workspace.Project{
+	job := &jobmodel.ScheduledJob{
+		Project: &workspacemodel.Project{
 			ID:   "test-ws",
 			Name: "test-ws",
 			Path: ".",
@@ -188,12 +189,12 @@ func TestRunJobInteractive_PropagatesNonZeroExit(t *testing.T) {
 		t.Fatalf("write fixture: %v", err)
 	}
 
-	ws := &workspace.Workspace{Root: wsRoot, Name: "test-ws"}
-	ext := &extension.ExtensionDescription{Name: "@putnami/test", Path: wsRoot}
-	job := &ScheduledJob{
-		Project:   &workspace.Project{ID: "test-ws", Name: "test-ws", Path: "."},
+	ws := &workspacemodel.Workspace{Root: wsRoot, Name: "test-ws"}
+	ext := &extensionmodel.ExtensionDescription{Name: "@putnami/test", Path: wsRoot}
+	job := &jobmodel.ScheduledJob{
+		Project:   &workspacemodel.Project{ID: "test-ws", Name: "test-ws", Path: "."},
 		Extension: ext,
-		JobDef: &extension.JobDefinition{
+		JobDef: &extensionmodel.JobDefinition{
 			ExtensionName: "@putnami/test",
 			Name:          "demo-fail",
 			Kind:          "command",

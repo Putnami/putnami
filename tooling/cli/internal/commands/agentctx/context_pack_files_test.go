@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/protocol/features/spectest"
 	"go.putnami.dev/tooling/cli/internal/workspace"
 )
@@ -74,7 +75,7 @@ func writeFileChecksFixture(t *testing.T) string {
 	return root
 }
 
-func loadFileChecksFixture(t *testing.T) *workspace.Workspace {
+func loadFileChecksFixture(t *testing.T) *workspacemodel.Workspace {
 	t.Helper()
 	ws, err := workspace.Load(writeFileChecksFixture(t))
 	if err != nil {

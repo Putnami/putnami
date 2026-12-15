@@ -27,9 +27,9 @@ import (
 	"sort"
 	"strings"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/workspace"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 )
 
 // producerStepKey is the identity a `with` binding names once resolved against
@@ -116,7 +116,7 @@ func producerGap(job *jobmodel.ScheduledJob, port string, present map[string]boo
 	case binding.FromStep == "":
 		// A literal value or a context binding is a source; no job produces it.
 		return "", false
-	case extension.IsExternalRef(binding.FromStep):
+	case extensionmodel.IsExternalRef(binding.FromStep):
 		// Cross-project producers are resolved and validated by the DAG check,
 		// except an artifact input's, which needs one direct dependency that
 		// runs its step.
@@ -152,7 +152,7 @@ func producerGap(job *jobmodel.ScheduledJob, port string, present map[string]boo
 // does not declare the bound output as an artifact (extension.ArtifactOutputFor).
 // A required port without a producer is validatePlanProducers' to report.
 // Diagnostics follow plan order, then port.
-func resolveArtifactInputs(jobs []*jobmodel.ScheduledJob, ws *workspace.Workspace) error {
+func resolveArtifactInputs(jobs []*jobmodel.ScheduledJob, ws *workspacemodel.Workspace) error {
 	idx := buildPlannedIndex(jobs)
 	outputs := make(map[string]map[string]bool)
 	var problems []string
@@ -164,7 +164,7 @@ func resolveArtifactInputs(jobs []*jobmodel.ScheduledJob, ws *workspace.Workspac
 		if !ok {
 			continue
 		}
-		bindings := extension.StepArtifactBindings(*job.Step, task)
+		bindings := extensionmodel.StepArtifactBindings(*job.Step, task)
 		if len(bindings) == 0 {
 			continue
 		}
@@ -182,9 +182,9 @@ func resolveArtifactInputs(jobs []*jobmodel.ScheduledJob, ws *workspace.Workspac
 				if !declared {
 					continue
 				}
-				if _, _, err := extension.ArtifactOutputFor(producerTask, binding.Output); err != nil {
+				if _, _, err := extensionmodel.ArtifactOutputFor(producerTask, binding.Output); err != nil {
 					reason := err.Error()
-					var typed *extension.ArtifactOutputError
+					var typed *extensionmodel.ArtifactOutputError
 					if errors.As(err, &typed) {
 						reason = typed.Message + " (" + typed.Code + ")"
 					}
@@ -232,7 +232,7 @@ func resolveArtifactInputs(jobs []*jobmodel.ScheduledJob, ws *workspace.Workspac
 // artifactProducerKeys returns the planned pipeline-step jobs one artifact
 // binding of job names, sorted: steps of job's own extension, since the
 // binding names a step of the manifest that declares it.
-func artifactProducerKeys(job *jobmodel.ScheduledJob, binding extension.ArtifactBinding, idx *plannedIndex, ws *workspace.Workspace) []string {
+func artifactProducerKeys(job *jobmodel.ScheduledJob, binding extensionmodel.ArtifactBinding, idx *plannedIndex, ws *workspacemodel.Workspace) []string {
 	command := job.CommandName()
 	var keys []string
 	if binding.Upstream {

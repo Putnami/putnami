@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/sdk/extension/dirlink"
@@ -294,7 +296,7 @@ func splitArtifactArg(arg string) (string, string) {
 	return arg, ""
 }
 
-func resolveLocalExtensionRef(wsRoot, ref string) (*extension.ExtensionDescription, error) {
+func resolveLocalExtensionRef(wsRoot, ref string) (*extensionmodel.ExtensionDescription, error) {
 	if !isLocalExtensionRef(ref) {
 		return nil, nil
 	}
@@ -365,7 +367,7 @@ func dedupePaths(paths []string) []string {
 	return deduped
 }
 
-func printLocalExtension(w io.Writer, ref string, ext *extension.ExtensionDescription) {
+func printLocalExtension(w io.Writer, ref string, ext *extensionmodel.ExtensionDescription) {
 	if ext.Name != "" && ext.Name != ref {
 		iox.Fprintf(w, "  ✓ %s (local: %s)\n", ref, ext.Name)
 		return
@@ -401,7 +403,7 @@ func runExtensionInstallHooks(ctx context.Context, wsRoot string, cfg *wsproto.C
 	extensions := discovered.Extensions
 
 	specificHookExt := withInstallHookDependencies(extensionInstallHookTarget(wsRoot, args), extensions, discovered.Dependencies)
-	hookExtensions := make([]*extension.ExtensionDescription, 0, len(extensions))
+	hookExtensions := make([]*extensionmodel.ExtensionDescription, 0, len(extensions))
 	for _, ext := range extensions {
 		if specificHookExt != nil && !specificHookExt(ext) {
 			continue
@@ -416,7 +418,7 @@ func runExtensionInstallHooks(ctx context.Context, wsRoot string, cfg *wsproto.C
 
 	ws, err := workspace.Load(wsRoot)
 	if err != nil {
-		ws = workspace.NewWorkspace(wsRoot, hookCfg, nil)
+		ws = workspacemodel.NewWorkspace(wsRoot, hookCfg, nil)
 	}
 	if err := scheduler.SynchronizeExtensionRuntimes(ctx, ws, hookExtensions, nil); err != nil {
 		return fmt.Errorf("synchronize extension runtimes: %w", err)
@@ -472,7 +474,7 @@ func configWithExtensionInstallArgs(cfg *wsproto.Config, args []string) *wsproto
 	return &next
 }
 
-func extensionInstallHookTarget(wsRoot string, args []string) func(*extension.ExtensionDescription) bool {
+func extensionInstallHookTarget(wsRoot string, args []string) func(*extensionmodel.ExtensionDescription) bool {
 	for _, arg := range args {
 		if strings.HasPrefix(arg, "-") {
 			continue
@@ -484,7 +486,7 @@ func extensionInstallHookTarget(wsRoot string, args []string) func(*extension.Ex
 
 		relPath, hasRelPath := normalizeInstallHookWorkspaceRef(name)
 		candidates := localExtensionCandidateDirs(wsRoot, name)
-		return func(ext *extension.ExtensionDescription) bool {
+		return func(ext *extensionmodel.ExtensionDescription) bool {
 			if ext == nil {
 				return false
 			}
@@ -510,8 +512,8 @@ func extensionInstallHookTarget(wsRoot string, args []string) func(*extension.Ex
 // extension installs its dependencies, so their onInstall hooks run too. A
 // dependency is reached when one of its dependents (GraphDependency.RequiredBy)
 // is. A nil target, which runs every hook, stays nil.
-func withInstallHookDependencies(target func(*extension.ExtensionDescription) bool, extensions []*extension.ExtensionDescription,
-	deps []extension.GraphDependency) func(*extension.ExtensionDescription) bool {
+func withInstallHookDependencies(target func(*extensionmodel.ExtensionDescription) bool, extensions []*extensionmodel.ExtensionDescription,
+	deps []extension.GraphDependency) func(*extensionmodel.ExtensionDescription) bool {
 	if target == nil || len(deps) == 0 {
 		return target
 	}
@@ -531,7 +533,7 @@ func withInstallHookDependencies(target func(*extension.ExtensionDescription) bo
 			}
 		}
 	}
-	return func(ext *extension.ExtensionDescription) bool {
+	return func(ext *extensionmodel.ExtensionDescription) bool {
 		return target(ext) || (ext != nil && reached[ext.Name])
 	}
 }

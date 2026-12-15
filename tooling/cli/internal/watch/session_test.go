@@ -8,19 +8,19 @@ import (
 	"time"
 
 	"go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
 	"go.putnami.dev/protocol/features/spectest"
 	runtimeproto "go.putnami.dev/protocol/runtime"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
-func makeTestWorkspace() *workspace.Workspace {
-	projects := []*workspace.Project{
+func makeTestWorkspace() *workspacemodel.Workspace {
+	projects := []*workspacemodel.Project{
 		{ID: "/packages/app", Name: "app", Path: "packages/app", Dependencies: []string{"lib"}},
 		{ID: "/packages/lib", Name: "lib", Path: "packages/lib"},
 		{ID: "/packages/utils", Name: "utils", Path: "packages/utils"},
 	}
-	ws := workspace.NewWorkspace("/workspace", nil, projects)
+	ws := workspacemodel.NewWorkspace("/workspace", nil, projects)
 	ws.Name = "test-ws"
 	return ws
 }
@@ -33,7 +33,7 @@ type recordingRunner struct {
 	outcome IterationResult
 }
 
-func (r *recordingRunner) run(_ context.Context, projects []*workspace.Project, _ jobs.Renderer) IterationResult {
+func (r *recordingRunner) run(_ context.Context, projects []*workspacemodel.Project, _ jobs.Renderer) IterationResult {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	names := make([]string, len(projects))

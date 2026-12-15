@@ -21,8 +21,8 @@ import (
 // DiscoveryResult is the full outcome of extension discovery: the loaded
 // extensions plus the records of genuinely-unloadable ones.
 type DiscoveryResult struct {
-	Extensions []*ExtensionDescription
-	Skipped    []SkippedExtension
+	Extensions []*model.ExtensionDescription
+	Skipped    []model.SkippedExtension
 	// RemovedCapabilities are the provider capabilities discovery removed
 	// from extensions that loaded and stay in Extensions
 	// (withoutProviderCapabilities): a hosted run's path extensions, and every
@@ -55,7 +55,7 @@ func (d *DiscoveryResult) MissingDependencies() []string {
 // DiscoverExtensions scans extension paths and builds an extension registry.
 // It is the summary API over DiscoverExtensionsDetailed for call sites that do
 // not consume skip records.
-func DiscoverExtensions(workspaceRoot string, cfg *wsproto.Config, projectPaths []string) ([]*ExtensionDescription, error) {
+func DiscoverExtensions(workspaceRoot string, cfg *wsproto.Config, projectPaths []string) ([]*model.ExtensionDescription, error) {
 	result, err := DiscoverExtensionsDetailed(workspaceRoot, cfg, projectPaths)
 	if err != nil {
 		return nil, err
@@ -99,12 +99,12 @@ func DiscoverExtensions(workspaceRoot string, cfg *wsproto.Config, projectPaths 
 // RemovedCapabilities: no repository code can receive a credential, and the
 // engine starts a path extension only after custody ended.
 func DiscoverExtensionsDetailed(workspaceRoot string, cfg *wsproto.Config, projectPaths []string) (*DiscoveryResult, error) {
-	var extensions []*ExtensionDescription
-	var skipped []SkippedExtension
+	var extensions []*model.ExtensionDescription
+	var skipped []model.SkippedExtension
 	hosted := runcredential.Hosted()
 	seen := make(map[string]bool)
 	seenSkip := make(map[string]bool)
-	recordSkips := func(skips []SkippedExtension) {
+	recordSkips := func(skips []model.SkippedExtension) {
 		for _, s := range skips {
 			key := s.Path + "\x00" + s.Reason.Error()
 			if seenSkip[key] {
@@ -135,7 +135,7 @@ func DiscoverExtensionsDetailed(workspaceRoot string, cfg *wsproto.Config, proje
 	recordSkips(projectSkips)
 	graph := &dependencyDiscovery{
 		workspaceRoot: workspaceRoot, cfg: cfg, lockFile: lockFile, hosted: hosted,
-		installed: make(map[*ExtensionDescription]bool), projects: make(map[*ExtensionDescription]bool),
+		installed: make(map[*model.ExtensionDescription]bool), projects: make(map[*model.ExtensionDescription]bool),
 	}
 	for _, ext := range projectExts {
 		seen[ext.Name] = true
@@ -148,11 +148,11 @@ func DiscoverExtensionsDetailed(workspaceRoot string, cfg *wsproto.Config, proje
 		if seen[extRef] {
 			continue
 		}
-		var ext *ExtensionDescription
+		var ext *model.ExtensionDescription
 		// Skips from earlier probe locations only count when no later probe
 		// loads the ref — an extension that loaded is not skipped.
-		var refSkips []SkippedExtension
-		collect := func(skip *SkippedExtension) {
+		var refSkips []model.SkippedExtension
+		collect := func(skip *model.SkippedExtension) {
 			if skip != nil {
 				refSkips = append(refSkips, *skip)
 			}
@@ -162,7 +162,7 @@ func DiscoverExtensionsDetailed(workspaceRoot string, cfg *wsproto.Config, proje
 		// "/go/extension", so preserve the absolute-path behavior before
 		// applying the workspace-relative fallback below.
 		if filepath.IsAbs(extRef) {
-			var skip *SkippedExtension
+			var skip *model.SkippedExtension
 			ext, skip = tryLoadExtension(extRef, extRef, false)
 			collect(skip)
 			if ext != nil && !seen[ext.Name] {
@@ -177,10 +177,10 @@ func DiscoverExtensionsDetailed(workspaceRoot string, cfg *wsproto.Config, proje
 		// workspace or the install layout it names nothing.
 		if volume := filepath.VolumeName(extRef); volume != "" {
 			if ext == nil && len(refSkips) == 0 {
-				refSkips = append(refSkips, SkippedExtension{
+				refSkips = append(refSkips, model.SkippedExtension{
 					Ref: extRef, Name: extRef, Path: extRef,
 					Reason: fmt.Errorf("extension reference %q names volume %s; it loads only as an absolute path that holds %s",
-						extRef, volume, ManifestFilename),
+						extRef, volume, model.ManifestFilename),
 				})
 			}
 			recordSkips(refSkips)
@@ -192,7 +192,7 @@ func DiscoverExtensionsDetailed(workspaceRoot string, cfg *wsproto.Config, proje
 		// that name.
 		if relPath, ok := workspace.NormalizeWorkspaceExtensionPath(extRef); ok && (!hosted || declaredByPath(extRef)) {
 			absPath := filepath.Join(workspaceRoot, relPath)
-			var skip *SkippedExtension
+			var skip *model.SkippedExtension
 			ext, skip = tryLoadExtension(absPath, extRef, false)
 			collect(skip)
 			if ext != nil && !seen[ext.Name] {
@@ -204,7 +204,7 @@ func DiscoverExtensionsDetailed(workspaceRoot string, cfg *wsproto.Config, proje
 			}
 		}
 		// Try as an installed extension via stable symlink or artifact directory
-		var skip *SkippedExtension
+		var skip *model.SkippedExtension
 		ext, skip = tryLoadInstalledExtension(workspaceRoot, extRef, lockFile)
 		collect(skip)
 		if ext != nil && !seen[ext.Name] {
@@ -251,7 +251,7 @@ func DiscoverExtensionsDetailed(workspaceRoot string, cfg *wsproto.Config, proje
 // manifest whose name the workspace config pins by name is returned apart, in
 // pinned, for settlePinnedProjects; every other name is loaded once, by the
 // first project that declares it.
-func scanProjectExtensions(workspaceRoot string, cfg *wsproto.Config, projectPaths []string) (loaded, pinned []*ExtensionDescription, skipped []SkippedExtension) {
+func scanProjectExtensions(workspaceRoot string, cfg *wsproto.Config, projectPaths []string) (loaded, pinned []*model.ExtensionDescription, skipped []model.SkippedExtension) {
 	names := make(map[string]bool)
 	for _, projPath := range projectPaths {
 		relPath, ok := workspace.NormalizeWorkspaceExtensionPath(projPath)
@@ -283,11 +283,11 @@ func scanProjectExtensions(workspaceRoot string, cfg *wsproto.Config, projectPat
 // running the extension. Otherwise the project manifest loads, with a warning
 // that the pin is not installed; on a hosted run it does not, and the project
 // is returned in skipped, with errPinnedBuildMissing.
-func settlePinnedProjects(workspaceRoot string, extensions, pinned []*ExtensionDescription, seen map[string]bool, hosted bool) ([]*ExtensionDescription, []SkippedExtension) {
-	var skipped []SkippedExtension
+func settlePinnedProjects(workspaceRoot string, extensions, pinned []*model.ExtensionDescription, seen map[string]bool, hosted bool) ([]*model.ExtensionDescription, []model.SkippedExtension) {
+	var skipped []model.SkippedExtension
 	for _, local := range pinned {
 		if seen[local.Name] {
-			if ext := FindExtensionByName(extensions, local.Name); ext != nil && !ext.LocalSource {
+			if ext := model.FindExtensionByName(extensions, local.Name); ext != nil && !ext.LocalSource {
 				ext.PinnedOver = local.RelPath
 				for _, job := range ext.Jobs {
 					if job.ExtensionPath == "" {
@@ -298,7 +298,7 @@ func settlePinnedProjects(workspaceRoot string, extensions, pinned []*ExtensionD
 			continue
 		}
 		if hosted {
-			skipped = append(skipped, SkippedExtension{
+			skipped = append(skipped, model.SkippedExtension{
 				Ref: local.Name, Name: local.Name, Path: local.Path, Version: local.Version,
 				Reason: fmt.Errorf("the workspace config pins %s, and its build is not installed: %w", local.Name, errPinnedBuildMissing),
 			})
@@ -336,7 +336,7 @@ func pinnedByName(cfg *wsproto.Config, name, projectRelPath string) bool {
 // tryLoadInstalledExtension attempts to load an extension from the symlink-based
 // layout: .putnami/bin/extensions/{name} (stable symlink) or
 // .putnami/bin/artifacts/extensions/{name}@{version}/ (direct artifact).
-func tryLoadInstalledExtension(workspaceRoot, name string, lockFile *lockfile.LockFile) (*ExtensionDescription, *SkippedExtension) {
+func tryLoadInstalledExtension(workspaceRoot, name string, lockFile *lockfile.LockFile) (*model.ExtensionDescription, *model.SkippedExtension) {
 	// Try stable symlink path
 	stableDir := layout.StableDir(workspaceRoot, layout.Extensions, name)
 	ext, skip := tryLoadExtension(stableDir, name, true)
@@ -366,7 +366,7 @@ func tryLoadInstalledExtension(workspaceRoot, name string, lockFile *lockfile.Lo
 
 // LoadExtensionFromDir loads an extension manifest from a directory and resolves
 // the same canonical metadata used by discovery.
-func LoadExtensionFromDir(absPath, refName string) *ExtensionDescription {
+func LoadExtensionFromDir(absPath, refName string) *model.ExtensionDescription {
 	ext, _ := tryLoadExtension(absPath, refName, false)
 	if ext != nil {
 		ext.LocalSource = true
@@ -378,11 +378,11 @@ func LoadExtensionFromDir(absPath, refName string) *ExtensionDescription {
 // read surface was already selected from the workspace lock. A non-empty root
 // is loaded as an installed extension; an empty root means exact preparation
 // failed and the ref is removed. Unrelated local extensions remain untouched.
-func SelectPreparedExtensions(discovered []*ExtensionDescription, prepared map[string]string) []*ExtensionDescription {
+func SelectPreparedExtensions(discovered []*model.ExtensionDescription, prepared map[string]string) []*model.ExtensionDescription {
 	if len(prepared) == 0 {
 		return discovered
 	}
-	selected := make([]*ExtensionDescription, 0, len(discovered)+len(prepared))
+	selected := make([]*model.ExtensionDescription, 0, len(discovered)+len(prepared))
 	for _, ext := range discovered {
 		if ext == nil {
 			continue
@@ -414,33 +414,33 @@ func SelectPreparedExtensions(discovered []*ExtensionDescription, prepared map[s
 // ResolvedSubcommand binds an extension's structured subcommand to the
 // extension and flat command it routes to.
 type ResolvedSubcommand struct {
-	Extension     *ExtensionDescription
+	Extension     *model.ExtensionDescription
 	Group         string
 	Subcommand    string
 	Description   string
 	GroupDesc     string
-	CommandName   string                    // flat command name within Extension.Jobs
-	JobDefinition *JobDefinition            // resolved flat command
-	GroupFlags    map[string]FlagDefinition // group-level shared flags inherited by every subcommand
-	Subdef        SubcommandDefinition      // raw subcommand definition (interactive flag, etc.)
+	CommandName   string                          // flat command name within Extension.Jobs
+	JobDefinition *model.JobDefinition            // resolved flat command
+	GroupFlags    map[string]model.FlagDefinition // group-level shared flags inherited by every subcommand
+	Subdef        model.SubcommandDefinition      // raw subcommand definition (interactive flag, etc.)
 }
 
 // EffectiveFlags returns the subcommand's effective flag surface, merging three
 // layers in increasing precedence: the flat command target's flags, the group's
 // shared flags, then the subcommand's own flags. A subcommand always overrides
 // the group on a name collision, and the group overrides the flat command target.
-func (r *ResolvedSubcommand) EffectiveFlags() map[string]FlagDefinition {
-	var jobFlags map[string]FlagDefinition
+func (r *ResolvedSubcommand) EffectiveFlags() map[string]model.FlagDefinition {
+	var jobFlags map[string]model.FlagDefinition
 	if r.JobDefinition != nil {
 		jobFlags = r.JobDefinition.Flags
 	}
-	return MergeFlagLayers(jobFlags, r.GroupFlags, r.Subdef.Flags)
+	return model.MergeFlagLayers(jobFlags, r.GroupFlags, r.Subdef.Flags)
 }
 
 // CommandGroupNames returns the set of structured command-group names exposed
 // by the given extensions. The result is nil when no extensions declare
 // command groups.
-func CommandGroupNames(extensions []*ExtensionDescription) map[string]bool {
+func CommandGroupNames(extensions []*model.ExtensionDescription) map[string]bool {
 	var names map[string]bool
 	for _, ext := range extensions {
 		for groupName := range ext.CommandGroups {
@@ -457,10 +457,10 @@ func CommandGroupNames(extensions []*ExtensionDescription) map[string]bool {
 // route to, nested subcommands included. A user types such a command as a
 // subcommand of its group; typed directly, it fails. Help and completion both
 // leave it out of their lists of top-level commands.
-func GroupCarriedCommands(groups map[string]CommandGroupDefinition) map[string]bool {
+func GroupCarriedCommands(groups map[string]model.CommandGroupDefinition) map[string]bool {
 	carried := map[string]bool{}
-	var walk func(map[string]SubcommandDefinition)
-	walk = func(subcommands map[string]SubcommandDefinition) {
+	var walk func(map[string]model.SubcommandDefinition)
+	walk = func(subcommands map[string]model.SubcommandDefinition) {
 		for _, subcommand := range subcommands {
 			if subcommand.Command != "" {
 				carried[subcommand.Command] = true
@@ -479,7 +479,7 @@ func GroupCarriedCommands(groups map[string]CommandGroupDefinition) map[string]b
 // owners make dispatch first-match-wins across independently released
 // manifests, while extensions contributing different subcommands remain
 // composable.
-func CommandSubcommandOwners(extensions []*ExtensionDescription, group, sub string) []string {
+func CommandSubcommandOwners(extensions []*model.ExtensionDescription, group, sub string) []string {
 	var owners []string
 	for _, ext := range extensions {
 		groupDef, ok := ext.CommandGroups[group]
@@ -500,11 +500,11 @@ func CommandSubcommandOwners(extensions []*ExtensionDescription, group, sub stri
 // It searches all extensions and returns the first match. When the group exists
 // but the subcommand does not, the second return reports the group with empty
 // Subdef so callers can produce a "did you mean" style error.
-func ResolveSubcommand(extensions []*ExtensionDescription, group, sub string) (*ResolvedSubcommand, *ExtensionDescription) {
+func ResolveSubcommand(extensions []*model.ExtensionDescription, group, sub string) (*ResolvedSubcommand, *model.ExtensionDescription) {
 	if group == "" {
 		return nil, nil
 	}
-	var groupOwner *ExtensionDescription
+	var groupOwner *model.ExtensionDescription
 	for _, ext := range extensions {
 		groupDef, ok := ext.CommandGroups[group]
 		if !ok {
@@ -544,7 +544,7 @@ func ResolveSubcommand(extensions []*ExtensionDescription, group, sub string) (*
 // not require the target flat command to exist, so it can render help for a
 // subcommand whose implementation is missing or which is only a nested-
 // subcommand parent. ok is false when the group or subcommand is unknown.
-func LookupSubcommand(extensions []*ExtensionDescription, group, sub string) (*ExtensionDescription, SubcommandDefinition, bool) {
+func LookupSubcommand(extensions []*model.ExtensionDescription, group, sub string) (*model.ExtensionDescription, model.SubcommandDefinition, bool) {
 	for _, ext := range extensions {
 		groupDef, ok := ext.CommandGroups[group]
 		if !ok {
@@ -556,7 +556,7 @@ func LookupSubcommand(extensions []*ExtensionDescription, group, sub string) (*E
 		}
 		return ext, subdef, true
 	}
-	return nil, SubcommandDefinition{}, false
+	return nil, model.SubcommandDefinition{}, false
 }
 
 // GroupDefaultSubcommand returns the subcommand `putnami <group>` runs when no
@@ -565,7 +565,7 @@ func LookupSubcommand(extensions []*ExtensionDescription, group, sub string) (*E
 // uses. It returns "" when no owner declares a default or the declared default
 // does not resolve to an executable subcommand, so the caller prints the group
 // help as it does for a group without a default.
-func GroupDefaultSubcommand(extensions []*ExtensionDescription, group string) string {
+func GroupDefaultSubcommand(extensions []*model.ExtensionDescription, group string) string {
 	for _, ext := range extensions {
 		groupDef, ok := ext.CommandGroups[group]
 		if !ok || groupDef.Default == "" {
@@ -587,7 +587,7 @@ func GroupDefaultSubcommand(extensions []*ExtensionDescription, group string) st
 // default when the default declares positionals, and positional reports that
 // the word is the default's first argument rather than a subcommand. Otherwise
 // it returns the word unchanged, so the caller reports an unknown subcommand.
-func ResolveGroupInvocation(extensions []*ExtensionDescription, group, word string) (sub string, positional bool) {
+func ResolveGroupInvocation(extensions []*model.ExtensionDescription, group, word string) (sub string, positional bool) {
 	if word == "" {
 		return GroupDefaultSubcommand(extensions, group), false
 	}
@@ -603,7 +603,7 @@ func ResolveGroupInvocation(extensions []*ExtensionDescription, group, word stri
 // GroupPositionalDefault returns the group default (GroupDefaultSubcommand)
 // when it declares positionals, the subcommand that `putnami <group> <word>`
 // runs for a word that names no subcommand of the group, and nil otherwise.
-func GroupPositionalDefault(extensions []*ExtensionDescription, group string) *ResolvedSubcommand {
+func GroupPositionalDefault(extensions []*model.ExtensionDescription, group string) *ResolvedSubcommand {
 	def := GroupDefaultSubcommand(extensions, group)
 	if def == "" {
 		return nil
@@ -619,7 +619,7 @@ func GroupPositionalDefault(extensions []*ExtensionDescription, group string) *R
 // runs (ResolveGroupInvocation), or "" when the invocation resolves to no
 // executable subcommand. Its traits are the run's: whether it reads its
 // ancestry, and whether it watches by default and owns --no-watch.
-func GroupInvocationCommand(extensions []*ExtensionDescription, group, word string) string {
+func GroupInvocationCommand(extensions []*model.ExtensionDescription, group, word string) string {
 	sub, _ := ResolveGroupInvocation(extensions, group, word)
 	if resolved, _ := ResolveSubcommand(extensions, group, sub); resolved != nil {
 		return resolved.CommandName
@@ -629,7 +629,7 @@ func GroupInvocationCommand(extensions []*ExtensionDescription, group, word stri
 
 // ListSubcommands returns the sorted subcommand names a group exposes across
 // all extensions (de-duplicated). Useful for help and error messages.
-func ListSubcommands(extensions []*ExtensionDescription, group string) []string {
+func ListSubcommands(extensions []*model.ExtensionDescription, group string) []string {
 	seen := make(map[string]struct{})
 	for _, ext := range extensions {
 		groupDef, ok := ext.CommandGroups[group]
@@ -651,12 +651,6 @@ func ListSubcommands(extensions []*ExtensionDescription, group string) []string 
 	return out
 }
 
-// installedRemediation is appended to skew warnings for extensions loaded from
-// the installed lock-pinned layout (.putnami/bin/extensions/…), where the fix
-// is usually one command away. The text lives in the model package because
-// SkippedProviderCause quotes the same remediation.
-const installedRemediation = model.InstalledRemediation
-
 // warnedOnce dedupes discovery warnings per process, keyed by manifest path +
 // reason: discovery runs from many call sites (help, completion, planning).
 var warnedOnce sync.Map
@@ -671,13 +665,13 @@ func warnOnce(key, msg string, args ...any) {
 // applyVocabularyTraits runs the vocabulary pass over the loaded extensions
 // and warns, once per process, about each declaration the merge set aside: a
 // verb two vocabularies declare.
-func applyVocabularyTraits(extensions []*ExtensionDescription) {
-	for _, warning := range ApplyVocabularyTraits(extensions) {
+func applyVocabularyTraits(extensions []*model.ExtensionDescription) {
+	for _, warning := range model.ApplyVocabularyTraits(extensions) {
 		warnOnce("vocabulary\x00"+warning, "verb vocabulary declaration set aside", "reason", warning)
 	}
 }
 
-func tryLoadExtension(absPath, refName string, installed bool) (*ExtensionDescription, *SkippedExtension) {
+func tryLoadExtension(absPath, refName string, installed bool) (*model.ExtensionDescription, *model.SkippedExtension) {
 	probing(absPath)
 	manifestPath := filepath.Join(absPath, "putnami.extension.json")
 	// A missing manifest is normal (the dir is not an extension); a manifest
@@ -685,16 +679,16 @@ func tryLoadExtension(absPath, refName string, installed bool) (*ExtensionDescri
 	if _, statErr := os.Stat(manifestPath); os.IsNotExist(statErr) {
 		return nil, nil
 	}
-	manifest, err := LoadManifest(manifestPath)
+	manifest, err := model.LoadManifest(manifestPath)
 	if err != nil {
-		skip := &SkippedExtension{Ref: refName, Path: absPath, Reason: err}
+		skip := &model.SkippedExtension{Ref: refName, Path: absPath, Reason: err}
 		skip.Name = readPutnamiRCName(absPath)
 		if skip.Name == "" {
 			skip.Name = refName
 		}
 		warnArgs := []any{"path", manifestPath, "ref", refName, "error", err}
 		if installed {
-			warnArgs = append(warnArgs, "remediation", installedRemediation)
+			warnArgs = append(warnArgs, "remediation", model.InstalledRemediation)
 		}
 		warnOnce(manifestPath+"\x00"+err.Error(),
 			"extension manifest cannot be loaded; extension skipped", warnArgs...)
@@ -704,7 +698,7 @@ func tryLoadExtension(absPath, refName string, installed bool) (*ExtensionDescri
 	// No adaptation branch: since CLI contract 3 a manifest that predates the
 	// contract does not load at all (LoadManifest), so a loaded manifest is
 	// exactly what its author wrote.
-	ext := Resolve(manifest, absPath)
+	ext := model.Resolve(manifest, absPath)
 
 	// Determine canonical name. Priority:
 	// 1. Manifest name field

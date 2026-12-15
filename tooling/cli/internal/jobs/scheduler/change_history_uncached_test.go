@@ -3,9 +3,9 @@ package scheduler
 import (
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	extproto "go.putnami.dev/protocol/extension"
 	protocoljob "go.putnami.dev/protocol/job"
-	"go.putnami.dev/tooling/cli/internal/extension"
 )
 
 // A cached task that reads the change history of a run whose history the CLI
@@ -15,8 +15,8 @@ import (
 func TestAnUnreadableHistoryLeavesTheTaskUncached(t *testing.T) {
 	f := newEmptyingFixture(t, false)
 	for _, job := range f.planned {
-		job.JobDef.TaskCachePolicy = &extension.TaskCachePolicy{Deterministic: true,
-			Key: &extension.TaskCacheKey{Runtime: []string{extproto.RuntimeInputChangeHistory}}}
+		job.JobDef.TaskCachePolicy = &extensionmodel.TaskCachePolicy{Deterministic: true,
+			Key: &extensionmodel.TaskCacheKey{Runtime: []string{extproto.RuntimeInputChangeHistory}}}
 		job.Selection = &protocoljob.Selection{Mode: protocoljob.SelectionModeImpacted, Baseline: "main"}
 	}
 	f.setPages(t, "index")

@@ -5,15 +5,15 @@ import (
 	"slices"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	cache "go.putnami.dev/protocol/cache"
 	features "go.putnami.dev/protocol/features"
 	"go.putnami.dev/protocol/features/spectest"
 	protocoljob "go.putnami.dev/protocol/job"
 	"go.putnami.dev/tooling/cli/internal/cacheprovider"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // initializedSession returns a session that completed initialize against the
@@ -86,18 +86,18 @@ func TestTaskFilesNeeded(t *testing.T) {
 		{"toplevel mode, no selection", resultOnlyRemote(t, cache.ModeToplevel, true), matrixJob(), true},
 		{"toplevel mode, workspace-once job", resultOnlyRemote(t, cache.ModeToplevel, true), func() *jobmodel.ScheduledJob {
 			job := selectedJob("/other")
-			job.SelectedProjects = []*workspace.Project{{ID: "/other"}}
+			job.SelectedProjects = []*workspacemodel.Project{{ID: "/other"}}
 			return job
 		}(), true},
 		{"minimal mode, post-run report", resultOnlyRemote(t, cache.ModeMinimal, true), declaredJob("test~verify", "verify",
-			&extension.TaskDeclaration{Outputs: map[string]extension.DeclaredOutput{
-				"report": fileDeclaration(extension.OutputRootCommandOutput, features.VerificationReportFilename, true),
+			&extensionmodel.TaskDeclaration{Outputs: map[string]extensionmodel.DeclaredOutput{
+				"report": fileDeclaration(extensionmodel.OutputRootCommandOutput, features.VerificationReportFilename, true),
 			}}), true},
 		{"minimal mode, policed drift", resultOnlyRemote(t, cache.ModeMinimal, true), func() *jobmodel.ScheduledJob {
-			output := dirDeclaration(extension.OutputRootProject, "client", false)
-			output.Drift = extension.OutputDriftFail
+			output := dirDeclaration(extensionmodel.OutputRootProject, "client", false)
+			output.Drift = extensionmodel.OutputDriftFail
 			return declaredJob("generate~client", "client",
-				&extension.TaskDeclaration{Outputs: map[string]extension.DeclaredOutput{"client": output}})
+				&extensionmodel.TaskDeclaration{Outputs: map[string]extensionmodel.DeclaredOutput{"client": output}})
 		}(), true},
 	}
 	for _, tc := range cases {
@@ -110,25 +110,25 @@ func TestTaskFilesNeeded(t *testing.T) {
 }
 
 func TestDeclaresPostRunReport(t *testing.T) {
-	commandOutputFile := func(path string) extension.DeclaredOutput {
-		return fileDeclaration(extension.OutputRootCommandOutput, path, true)
+	commandOutputFile := func(path string) extensionmodel.DeclaredOutput {
+		return fileDeclaration(extensionmodel.OutputRootCommandOutput, path, true)
 	}
-	runTimeFile := extension.DeclaredOutput{Kind: extension.OutputKindFile, Root: extension.OutputRootCommandOutput, PathFrom: "report"}
+	runTimeFile := extensionmodel.DeclaredOutput{Kind: extensionmodel.OutputKindFile, Root: extensionmodel.OutputRootCommandOutput, PathFrom: "report"}
 	cases := map[string]struct {
-		output extension.DeclaredOutput
+		output extensionmodel.DeclaredOutput
 		want   bool
 	}{
 		"verification report":          {commandOutputFile(features.VerificationReportFilename), true},
 		"criteria projection":          {commandOutputFile(features.SpecCriteriaProjectionFilename), true},
 		"command-output run-time file": {runTimeFile, true},
-		"command-output directory":     {dirDeclaration(extension.OutputRootCommandOutput, "bin", false), false},
+		"command-output directory":     {dirDeclaration(extensionmodel.OutputRootCommandOutput, "bin", false), false},
 		"other command-output file":    {commandOutputFile("package.tgz"), false},
-		"report name in the project":   {fileDeclaration(extension.OutputRootProject, features.VerificationReportFilename, true), false},
+		"report name in the project":   {fileDeclaration(extensionmodel.OutputRootProject, features.VerificationReportFilename, true), false},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			job := declaredJob("test~task", "task", &extension.TaskDeclaration{
-				Outputs: map[string]extension.DeclaredOutput{"out": tc.output},
+			job := declaredJob("test~task", "task", &extensionmodel.TaskDeclaration{
+				Outputs: map[string]extensionmodel.DeclaredOutput{"out": tc.output},
 			})
 			if got := declaresPostRunReport(job); got != tc.want {
 				t.Fatalf("declaresPostRunReport = %v, want %v", got, tc.want)
@@ -146,7 +146,7 @@ func TestDeclaresPostRunReport(t *testing.T) {
 func TestNegotiateNamesAKeyResultOnlyOnlyWhenNoJobSharingItReadsTheFiles(t *testing.T) {
 	remote := resultOnlyRemote(t, cache.ModeMinimal, true, "/proj:reader")
 	leaf := matrixJob()
-	waited := declaredJob("reader", "reader", &extension.TaskDeclaration{})
+	waited := declaredJob("reader", "reader", &extensionmodel.TaskDeclaration{})
 	declared := map[string][]*jobmodel.ScheduledJob{
 		"k-leaf":   {leaf},
 		"k-shared": {leaf, waited},
@@ -165,7 +165,7 @@ func TestNegotiateNamesAKeyResultOnlyOnlyWhenNoJobSharingItReadsTheFiles(t *test
 // or it is not planned. Without key movement every serialization edge counts.
 func TestDependedOnJobsCountsOnlyTheEdgesThatReadFiles(t *testing.T) {
 	waiterNamed := func(name string) *jobmodel.ScheduledJob {
-		return declaredJob(name, name, &extension.TaskDeclaration{})
+		return declaredJob(name, name, &extensionmodel.TaskDeclaration{})
 	}
 	cases := []struct {
 		name     string
@@ -242,7 +242,7 @@ func TestAStepDependencyLeavesTheCompileResultOnly(t *testing.T) {
 		return out
 	}
 	step := func(name string, dependsOn, after []*jobmodel.ScheduledJob) *jobmodel.ScheduledJob {
-		job := declaredJob(name, name, &extension.TaskDeclaration{})
+		job := declaredJob(name, name, &extensionmodel.TaskDeclaration{})
 		job.DependsOn = keys(dependsOn)
 		if len(after) > 0 {
 			job.SerializeAfter = keys(after)

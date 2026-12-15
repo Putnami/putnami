@@ -3,6 +3,8 @@ package workspace
 import (
 	"sort"
 	"strings"
+
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 )
 
 // LinePathspecs are the paths whose commits advance a version line: the line's
@@ -11,7 +13,7 @@ import (
 // no generated code, so a commit that changes only its provider's contract is
 // the change that moves the client. The root line covers the
 // whole tree and has no pathspec.
-func LinePathspecs(ws *Workspace, line string) []string {
+func LinePathspecs(ws *workspacemodel.Workspace, line string) []string {
 	if line == "" {
 		return nil
 	}

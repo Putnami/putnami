@@ -12,11 +12,11 @@ import (
 	"strings"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
-	"go.putnami.dev/tooling/cli/internal/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/tooling/cli/internal/fileindex"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // A run without the machine process keeps the keys it computed for the next
@@ -110,9 +110,9 @@ func (r *KeptRun) Keep(keys map[string]KeptKey, stamps map[string]KeptStamp) err
 // (ComputeJobContextKey), which is always keyed.
 func KeyKeptOrComputed(
 	kept map[string]KeptKey,
-	ws *workspace.Workspace,
+	ws *workspacemodel.Workspace,
 	job *jobmodel.ScheduledJob,
-	commandParams extension.ParamMap,
+	commandParams extensionmodel.ParamMap,
 	versions RunVersions,
 	cache *store.CacheManager,
 	hashes map[string]string,

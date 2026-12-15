@@ -5,14 +5,15 @@ import (
 	"testing"
 
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/planner"
 	"go.putnami.dev/tooling/cli/internal/store"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	extensionproto "go.putnami.dev/protocol/extension"
 )
 
-func protectedAfterLazySetup(t *testing.T, f *lazyFixture, after string, deps ...string) (*ScheduledJob, func(*Scheduler)) {
+func protectedAfterLazySetup(t *testing.T, f *lazyFixture, after string, deps ...string) (*jobmodel.ScheduledJob, func(*Scheduler)) {
 	t.Helper()
 	p := f.projects["a"]
 	command := writeCapabilityCommand(t, f.ws.Root, "pass.sh", `#!/bin/sh
@@ -89,7 +90,7 @@ func grantWithASiblingRequest(t *testing.T, eager bool) {
 	step.ID = "race"
 	race.Step = &step
 	def := *p.consumer.JobDef
-	def.Name, def.StepID = extension.StepJobName("test", "race"), "race"
+	def.Name, def.StepID = extensionmodel.StepJobName("test", "race"), "race"
 	def.Args = []string{"{invocationArtifactRoot}/database/dsn.env", filepath.Join(f.ws.Root, "a-race-consumed")}
 	race.JobDef = &def
 	race.DependsOn = []string{p.producer.Key()}

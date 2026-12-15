@@ -8,6 +8,7 @@ import (
 
 	"go.putnami.dev/protocol/features/spectest"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	diag "go.putnami.dev/protocol/diagnostic"
 	wsproto "go.putnami.dev/protocol/workspace"
 )
@@ -15,7 +16,7 @@ import (
 // declaredEdgeFixture is one workspace carrying every class of declaration a
 // phantom edge can live in, plus the two shapes that must NOT be reported: an
 // edge a real import backs, and a contract edge.
-func declaredEdgeFixture(t *testing.T) *Workspace {
+func declaredEdgeFixture(t *testing.T) *workspacemodel.Workspace {
 	t.Helper()
 	root := t.TempDir()
 	for _, module := range []string{"libs/core", "apps/api", "apps/worker", "services/catalog"} {
@@ -25,58 +26,58 @@ func declaredEdgeFixture(t *testing.T) *Workspace {
 		writeFileAt(t, filepath.Join(root, filepath.FromSlash(pkg), "package.json"), `{"name":"@acme/x"}`)
 	}
 
-	core := &Project{ID: "/libs/core", Name: "acme/core", Path: "libs/core"}
-	kit := &Project{ID: "/web/kit", Name: "@acme/kit", Path: "web/kit"}
-	catalog := &Project{ID: "/services/catalog", Name: "acme/catalog", Path: "services/catalog",
+	core := &workspacemodel.Project{ID: "/libs/core", Name: "acme/core", Path: "libs/core"}
+	kit := &workspacemodel.Project{ID: "/web/kit", Name: "@acme/kit", Path: "web/kit"}
+	catalog := &workspacemodel.Project{ID: "/services/catalog", Name: "acme/catalog", Path: "services/catalog",
 		ContractServiceID: "catalog"}
 
 	// Class 2: a go.mod require of a workspace module no Go file imports.
-	api := &Project{ID: "/apps/api", Name: "acme/api", Path: "apps/api",
+	api := &workspacemodel.Project{ID: "/apps/api", Name: "acme/api", Path: "apps/api",
 		Dependencies:      []string{"acme/core"},
 		DependencySources: map[string]wsproto.DependencySource{"acme/core": wsproto.DependencySourceDeclared}}
 	// The control: the same edge, backed by an import.
-	worker := &Project{ID: "/apps/worker", Name: "acme/worker", Path: "apps/worker",
+	worker := &workspacemodel.Project{ID: "/apps/worker", Name: "acme/worker", Path: "apps/worker",
 		Dependencies:      []string{"acme/core"},
 		DependencySources: map[string]wsproto.DependencySource{"acme/core": wsproto.DependencySourceGoModule}}
 	// Class 3: a package.json workspace dependency no source file imports.
-	ui := &Project{ID: "/web/ui", Name: "@acme/ui", Path: "web/ui",
+	ui := &workspacemodel.Project{ID: "/web/ui", Name: "@acme/ui", Path: "web/ui",
 		Dependencies:      []string{"@acme/kit"},
 		DependencySources: map[string]wsproto.DependencySource{"@acme/kit": wsproto.DependencySourceDeclared}}
 	// Class 1: a putnami.json entry nothing imports. The provider DID answer
 	// about the edge — it attributed no import — so the attribution is known.
-	tool := &Project{ID: "/tools/cli", Name: "acme/tool", Path: "tools/cli",
+	tool := &workspacemodel.Project{ID: "/tools/cli", Name: "acme/tool", Path: "tools/cli",
 		Config:            &wsproto.ProjectConfig{Name: "acme/tool", Dependencies: []string{"acme/core"}},
 		Dependencies:      []string{"acme/core"},
 		DependencySources: map[string]wsproto.DependencySource{"acme/core": wsproto.DependencySourceDeclared}}
 	// The same declaration, backed by a file input that reads inside the
 	// dependency: the build hashes those bytes, so the edge is real.
-	reader := &Project{ID: "/tools/reader", Name: "acme/reader", Path: "tools/reader",
+	reader := &workspacemodel.Project{ID: "/tools/reader", Name: "acme/reader", Path: "tools/reader",
 		Config: &wsproto.ProjectConfig{Name: "acme/reader", Dependencies: []string{"acme/core"},
 			Options: map[string]map[string]any{"test": {"filePatterns": []any{"../../libs/core/**"}}}},
 		Dependencies:      []string{"acme/core"},
 		DependencySources: map[string]wsproto.DependencySource{"acme/core": wsproto.DependencySourceDeclared}}
 	// A delegated stack's package: the putnami.json entry its sync wrote is an
 	// edge the build tool's own graph states, which backs it.
-	delegated := &Project{ID: "/py/api", Name: "py/api", Path: "py/api",
+	delegated := &workspacemodel.Project{ID: "/py/api", Name: "py/api", Path: "py/api",
 		Config:            &wsproto.ProjectConfig{Name: "py/api", Dependencies: []string{"/libs/core"}},
 		Dependencies:      []string{"/libs/core", "acme/core"},
 		DependencySources: map[string]wsproto.DependencySource{"acme/core": wsproto.DependencySourceBuildGraph}}
 	// No provider said anything about this project's edges at all.
-	unattributed := &Project{ID: "/python/app", Name: "acme/py-app", Path: "python/app",
+	unattributed := &workspacemodel.Project{ID: "/python/app", Name: "acme/py-app", Path: "python/app",
 		Config:       &wsproto.ProjectConfig{Name: "acme/py-app", Dependencies: []string{"acme/core"}},
 		Dependencies: []string{"acme/core"}}
 	// Class 1, contract-backed: the declaration is redundant AND harmful, and
 	// the contract edge survives its removal.
-	client := &Project{ID: "/clients/catalog-go", Name: "acme/catalog-client", Path: "clients/catalog-go",
+	client := &workspacemodel.Project{ID: "/clients/catalog-go", Name: "acme/catalog-client", Path: "clients/catalog-go",
 		Config:            &wsproto.ProjectConfig{Name: "acme/catalog-client", Dependencies: []string{"acme/catalog"}},
 		Dependencies:      []string{"acme/catalog"},
 		DependencySources: map[string]wsproto.DependencySource{"acme/catalog": wsproto.DependencySourceDeclared},
-		GeneratedClient:   &GeneratedClientBinding{ServiceID: "catalog"}}
+		GeneratedClient:   &workspacemodel.GeneratedClientBinding{ServiceID: "catalog"}}
 	// Class 4: a generatedFrom no provider answers to.
-	orphan := &Project{ID: "/clients/orders-go", Name: "acme/orders-client", Path: "clients/orders-go",
-		GeneratedClient: &GeneratedClientBinding{ServiceID: "orders"}}
+	orphan := &workspacemodel.Project{ID: "/clients/orders-go", Name: "acme/orders-client", Path: "clients/orders-go",
+		GeneratedClient: &workspacemodel.GeneratedClientBinding{ServiceID: "orders"}}
 
-	return NewWorkspace(root, nil, []*Project{
+	return workspacemodel.NewWorkspace(root, nil, []*workspacemodel.Project{
 		core, kit, catalog, api, worker, ui, tool, reader, delegated, unattributed, client, orphan})
 }
 
@@ -277,7 +278,7 @@ func TestUnknownAttributionIsReportedOnceAndNeverAsAViolation(t *testing.T) {
 //
 // The provider answers apps/b and apps/c with an empty dependencySources map:
 // their go.mod requires no workspace module.
-func zeroEdgeFixture(t *testing.T) (*Workspace, *countingProvider, []ProviderBinding) {
+func zeroEdgeFixture(t *testing.T) (*workspacemodel.Workspace, *countingProvider, []ProviderBinding) {
 	t.Helper()
 	root := t.TempDir()
 	writeFileAt(t, filepath.Join(root, "putnami.workspace.json"),
@@ -362,10 +363,10 @@ func TestAnEntryNamingNoWorkspaceProjectRaisesNoAttributionNotice(t *testing.T) 
 	spectest.Proves(t, "cli/workspace-discovery-selection", "declared-edge-check",
 		"an-entry-naming-no-workspace-project-raises-no-attribution-notice")
 	ws := declaredEdgeFixture(t)
-	external := &Project{ID: "/docs/site", Name: "docs/site", Path: "docs/site",
+	external := &workspacemodel.Project{ID: "/docs/site", Name: "docs/site", Path: "docs/site",
 		Config:       &wsproto.ProjectConfig{Name: "docs/site", Dependencies: []string{"example.com/x/log"}},
 		Dependencies: []string{"example.com/x/log"}}
-	ws = NewWorkspace(ws.Root, nil, append(ws.Projects, external))
+	ws = workspacemodel.NewWorkspace(ws.Root, nil, append(ws.Projects, external))
 	if unattributed := unattributedProjects(ws); len(unattributed) != 1 || unattributed[0] != "acme/py-app" {
 		t.Fatalf("unattributed = %v, want only the project whose entry names a workspace project", unattributed)
 	}

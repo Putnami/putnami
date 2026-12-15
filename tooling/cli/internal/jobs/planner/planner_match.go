@@ -5,7 +5,8 @@ import (
 	"slices"
 	"sort"
 
-	"go.putnami.dev/tooling/cli/internal/extension"
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
@@ -16,28 +17,28 @@ const workspaceOnceActivation = "workspace-once"
 // ones when its key holds (unitMemo.matched).
 func matchJobs(
 	cmdName string,
-	proj *workspace.Project,
-	jobMap map[string][]*extension.JobDefinition,
+	proj *workspacemodel.Project,
+	jobMap map[string][]*extensionmodel.JobDefinition,
 	disabledJobs, disabledExts map[string]bool,
 	workspaceRoot string,
 	cache *planCache,
-) []*extension.JobDefinition {
+) []*extensionmodel.JobDefinition {
 	if cache == nil || cache.units == nil || len(jobMap[cmdName]) == 0 {
 		return matchProjectJobs(cmdName, proj, jobMap, disabledJobs, disabledExts, workspaceRoot, cache)
 	}
-	return cache.units.matched(cmdName, proj, func() []*extension.JobDefinition {
+	return cache.units.matched(cmdName, proj, func() []*extensionmodel.JobDefinition {
 		return matchProjectJobs(cmdName, proj, jobMap, disabledJobs, disabledExts, workspaceRoot, cache)
 	})
 }
 
 func matchProjectJobs(
 	cmdName string,
-	proj *workspace.Project,
-	jobMap map[string][]*extension.JobDefinition,
+	proj *workspacemodel.Project,
+	jobMap map[string][]*extensionmodel.JobDefinition,
 	disabledJobs, disabledExts map[string]bool,
 	workspaceRoot string,
 	cache *planCache,
-) []*extension.JobDefinition {
+) []*extensionmodel.JobDefinition {
 	candidates := jobMap[cmdName]
 	if len(candidates) == 0 {
 		return nil
@@ -66,7 +67,7 @@ func matchProjectJobs(
 	publishSet := toSet(proj.Publish)
 
 	// Filter and sort by priority
-	var valid []*extension.JobDefinition
+	var valid []*extensionmodel.JobDefinition
 	for _, job := range candidates {
 		// Check workspace-level disabled
 		if disabledJobs[cmdName] || disabledJobs[job.ExtensionName+":"+cmdName] {
@@ -173,7 +174,7 @@ func matchProjectJobs(
 // commands the project's putnami.json names under commands.<command>.dependsOn. A definition is copied, never edited, since every project
 // shares the manifest's; without such entries the definitions are returned as
 // they are.
-func withProjectCommandDeps(defs []*extension.JobDefinition, proj *workspace.Project, cmdName string) []*extension.JobDefinition {
+func withProjectCommandDeps(defs []*extensionmodel.JobDefinition, proj *workspacemodel.Project, cmdName string) []*extensionmodel.JobDefinition {
 	if proj == nil || proj.Config == nil {
 		return defs
 	}
@@ -181,7 +182,7 @@ func withProjectCommandDeps(defs []*extension.JobDefinition, proj *workspace.Pro
 	if len(declared) == 0 {
 		return defs
 	}
-	out := make([]*extension.JobDefinition, len(defs))
+	out := make([]*extensionmodel.JobDefinition, len(defs))
 	for i, def := range defs {
 		deps := slices.Clone(def.CommandDependsOn)
 		for _, dep := range declared {
@@ -198,15 +199,15 @@ func withProjectCommandDeps(defs []*extension.JobDefinition, proj *workspace.Pro
 
 func matchWorkspaceOnceJobs(
 	cmdName string,
-	jobMap map[string][]*extension.JobDefinition,
+	jobMap map[string][]*extensionmodel.JobDefinition,
 	disabledJobs, disabledExts map[string]bool,
-) []*extension.JobDefinition {
+) []*extensionmodel.JobDefinition {
 	candidates := jobMap[cmdName]
 	if len(candidates) == 0 {
 		return nil
 	}
 
-	var valid []*extension.JobDefinition
+	var valid []*extensionmodel.JobDefinition
 	for _, job := range candidates {
 		if job.Activation != workspaceOnceActivation {
 			continue
@@ -240,7 +241,7 @@ func matchWorkspaceOnceJobs(
 // with activation files that match the given project directory. The cache
 // (if non-nil) collapses repeated probes for the same (extension, project)
 // pair across all matchJob calls within a single Plan.
-func extensionActivatesForProject(extName, projRoot string, jobMap map[string][]*extension.JobDefinition, cache *planCache) bool {
+func extensionActivatesForProject(extName, projRoot string, jobMap map[string][]*extensionmodel.JobDefinition, cache *planCache) bool {
 	if cache != nil {
 		key := extName + "\x00" + projRoot
 		if v, ok := cache.extActivates[key]; ok {
@@ -253,7 +254,7 @@ func extensionActivatesForProject(extName, projRoot string, jobMap map[string][]
 	return extensionActivatesForProjectUncached(extName, projRoot, jobMap, cache)
 }
 
-func extensionActivatesForProjectUncached(extName, projRoot string, jobMap map[string][]*extension.JobDefinition, cache *planCache) bool {
+func extensionActivatesForProjectUncached(extName, projRoot string, jobMap map[string][]*extensionmodel.JobDefinition, cache *planCache) bool {
 	for _, jobs := range jobMap {
 		for _, job := range jobs {
 			if job.ExtensionName != extName {
@@ -272,14 +273,14 @@ func extensionActivatesForProjectUncached(extName, projRoot string, jobMap map[s
 type UnusedExtension struct {
 	Name     string
 	Commands []string
-	Projects []*workspace.Project
+	Projects []*workspacemodel.Project
 }
 
 // ServesWorkspaceOnce reports whether a workspace-once job of extensions serves
 // one of commands. Such a job matches the workspace whatever its projects, so a
 // plan that holds none of its steps planned it and found every step inactive.
-func ServesWorkspaceOnce(commands []string, extensions []*extension.ExtensionDescription, disabledJobs, disabledExtensions []string) bool {
-	jobMap := extension.BuildJobMap(extensions)
+func ServesWorkspaceOnce(commands []string, extensions []*extensionmodel.ExtensionDescription, disabledJobs, disabledExtensions []string) bool {
+	jobMap := extensionmodel.BuildJobMap(extensions)
 	disabledJobSet, disabledExtSet := toSet(disabledJobs), toSet(disabledExtensions)
 	for _, command := range commands {
 		if len(matchWorkspaceOnceJobs(command, jobMap, disabledJobSet, disabledExtSet)) > 0 {
@@ -301,8 +302,8 @@ func ServesWorkspaceOnce(commands []string, extensions []*extension.ExtensionDes
 // already uses an extension serving a command is never named for it: its plan
 // is empty for another reason, such as an activation file or a library that
 // cannot serve, and no extension to add would fix it.
-func UnusedExtensions(commands []string, projects []*workspace.Project, extensions []*extension.ExtensionDescription, disabledJobs, disabledExtensions []string) []UnusedExtension {
-	jobMap := extension.BuildJobMap(extensions)
+func UnusedExtensions(commands []string, projects []*workspacemodel.Project, extensions []*extensionmodel.ExtensionDescription, disabledJobs, disabledExtensions []string) []UnusedExtension {
+	jobMap := extensionmodel.BuildJobMap(extensions)
 	disabledJobSet, disabledExtSet := toSet(disabledJobs), toSet(disabledExtensions)
 	byName := map[string]*UnusedExtension{}
 	for _, command := range commands {
@@ -314,7 +315,7 @@ func UnusedExtensions(commands []string, projects []*workspace.Project, extensio
 			if project.Config != nil && project.Config.Disable != nil {
 				projectDisabled = toSet(project.Config.Disable.Jobs)
 			}
-			var serving []*extension.JobDefinition
+			var serving []*extensionmodel.JobDefinition
 			used := false
 			for _, job := range jobMap[command] {
 				if job == nil || job.ExtensionName == "" || disabledExtSet[job.ExtensionName] ||
@@ -370,28 +371,28 @@ func UnusedExtensions(commands []string, projects []*workspace.Project, extensio
 // workspace's default tag exclusions select what a run serves, not what can
 // be served.
 func ProjectsPlanning(
-	ws *workspace.Workspace,
+	ws *workspacemodel.Workspace,
 	command string,
-	projects []*workspace.Project,
-	extensions []*extension.ExtensionDescription,
-	commandParams extension.ParamMap,
+	projects []*workspacemodel.Project,
+	extensions []*extensionmodel.ExtensionDescription,
+	commandParams extensionmodel.ParamMap,
 	disabledJobs []string,
 	disabledExtensions []string,
-) ([]*workspace.Project, error) {
-	jobMap := extension.BuildJobMap(extensions)
+) ([]*workspacemodel.Project, error) {
+	jobMap := extensionmodel.BuildJobMap(extensions)
 	disabledJobSet, disabledExtSet := toSet(disabledJobs), toSet(disabledExtensions)
 	cache := newPlanCache(ws)
 	// A pipeline condition reads which commands a project runs and with what
 	// params, as Plan primes them: the command and the commands it also runs,
 	// for the workspace and each project. The facts are keyed by project, so
 	// priming every project at once answers each as if it were named alone.
-	primeEffectiveCommands(ws, extension.ExpandAlsoRunCommands([]string{command}, jobMap), projects,
+	primeEffectiveCommands(ws, extensionmodel.ExpandAlsoRunCommands([]string{command}, jobMap), projects,
 		extensions, jobMap, disabledJobSet, disabledExtSet, commandParams, cache)
-	var planning []*workspace.Project
+	var planning []*workspacemodel.Project
 	for _, proj := range projects {
 		jobDefs := excludeWorkspaceOnceJobs(matchJobs(command, proj, jobMap, disabledJobSet, disabledExtSet, ws.Root, cache))
 		for _, jobDef := range jobDefs {
-			ext := extension.FindExtensionByName(extensions, jobDef.ExtensionName)
+			ext := extensionmodel.FindExtensionByName(extensions, jobDef.ExtensionName)
 			if ext == nil {
 				continue
 			}

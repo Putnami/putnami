@@ -12,12 +12,13 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // An executing task starts from an empty owned directory. The cases
@@ -42,8 +43,8 @@ const (
 // .gen/handwritten for the workspace. Its tool writes one page per line of
 // pages.txt under .gen/public/static.
 type emptyingFixture struct {
-	ws        *workspace.Workspace
-	planned   []*ScheduledJob
+	ws        *workspacemodel.Workspace
+	planned   []*jobmodel.ScheduledJob
 	logPath   string
 	storeRoot string
 	gen       string
@@ -93,19 +94,19 @@ func newEmptyingFixture(t *testing.T, failOnce bool, jobNames ...string) *emptyi
 	writeExecutable(t, command, generatorScript(f.logPath, marker))
 	writeTestFile(t, filepath.Join(root, emptyingProject, "pages.txt"), "")
 
-	project := &workspace.Project{ID: "/" + emptyingProject, Name: emptyingProject, Path: emptyingProject, Version: "1.0.0"}
-	f.ws = workspace.NewWorkspace(root, nil, []*workspace.Project{project})
+	project := &workspacemodel.Project{ID: "/" + emptyingProject, Name: emptyingProject, Path: emptyingProject, Version: "1.0.0"}
+	f.ws = workspacemodel.NewWorkspace(root, nil, []*workspacemodel.Project{project})
 	f.ws.Name = "emptying-ws"
-	ext := &extension.ExtensionDescription{
+	ext := &extensionmodel.ExtensionDescription{
 		Name:    "@test/generator",
 		Version: "1.0.0",
 		Path:    filepath.Join(root, "extension"),
-		Tasks: map[string]extension.TaskDefinition{
-			emptyingTask: {Declares: &extension.TaskDeclaration{
-				Outputs: map[string]extension.DeclaredOutput{
+		Tasks: map[string]extensionmodel.TaskDefinition{
+			emptyingTask: {Declares: &extensionmodel.TaskDeclaration{
+				Outputs: map[string]extensionmodel.DeclaredOutput{
 					"gen": {
-						Kind:      extension.OutputKindDirectory,
-						Root:      extension.OutputRootProject,
+						Kind:      extensionmodel.OutputKindDirectory,
+						Root:      extensionmodel.OutputRootProject,
 						Path:      ".gen",
 						Excludes:  []string{".gen/migration-bundle"},
 						Preserves: []string{"handwritten"},
@@ -118,12 +119,12 @@ func newEmptyingFixture(t *testing.T, failOnce bool, jobNames ...string) *emptyi
 		jobNames = []string{"build~generate"}
 	}
 	for _, name := range jobNames {
-		commandName, step := jobCommandAndStep(name)
-		job := &ScheduledJob{
+		commandName, step := jobmodel.JobCommandAndStep(name)
+		job := &jobmodel.ScheduledJob{
 			Project:   project,
 			Extension: ext,
-			Step:      &extension.PipelineStep{ID: step, Task: emptyingTask},
-			JobDef: &extension.JobDefinition{
+			Step:      &extensionmodel.PipelineStep{ID: step, Task: emptyingTask},
+			JobDef: &extensionmodel.JobDefinition{
 				ExtensionName:   ext.Name,
 				Name:            name,
 				CommandName:     commandName,
@@ -132,7 +133,7 @@ func newEmptyingFixture(t *testing.T, failOnce bool, jobNames ...string) *emptyi
 				Cwd:             "{projectRoot}",
 				Cache:           true,
 				FilePatterns:    []string{"pages.txt"},
-				TaskCachePolicy: &extension.TaskCachePolicy{Deterministic: true},
+				TaskCachePolicy: &extensionmodel.TaskCachePolicy{Deterministic: true},
 			},
 		}
 		if n := len(f.planned); n > 0 {
@@ -169,7 +170,7 @@ func (f *emptyingFixture) run(t *testing.T, cfg SchedulerConfig) *SchedulerResul
 
 // executed fails unless every node of the session ran its subprocess and
 // succeeded, and returns the rows in plan order.
-func (f *emptyingFixture) executed(t *testing.T, leg string, result *SchedulerResult) []*JobResult {
+func (f *emptyingFixture) executed(t *testing.T, leg string, result *SchedulerResult) []*jobmodel.JobResult {
 	t.Helper()
 	rows := f.rows(t, leg, result)
 	for i, row := range rows {
@@ -182,7 +183,7 @@ func (f *emptyingFixture) executed(t *testing.T, leg string, result *SchedulerRe
 }
 
 // hit fails unless every node of the session was served from the store.
-func (f *emptyingFixture) hit(t *testing.T, leg string, result *SchedulerResult) []*JobResult {
+func (f *emptyingFixture) hit(t *testing.T, leg string, result *SchedulerResult) []*jobmodel.JobResult {
 	t.Helper()
 	rows := f.rows(t, leg, result)
 	for i, row := range rows {
@@ -194,9 +195,9 @@ func (f *emptyingFixture) hit(t *testing.T, leg string, result *SchedulerResult)
 	return rows
 }
 
-func (f *emptyingFixture) rows(t *testing.T, leg string, result *SchedulerResult) []*JobResult {
+func (f *emptyingFixture) rows(t *testing.T, leg string, result *SchedulerResult) []*jobmodel.JobResult {
 	t.Helper()
-	rows := make([]*JobResult, 0, len(f.planned))
+	rows := make([]*jobmodel.JobResult, 0, len(f.planned))
 	for _, job := range f.planned {
 		row := result.Results[job.Key()]
 		if row == nil {
@@ -292,7 +293,7 @@ func engineWithoutEmptying(t *testing.T) (restore func()) {
 	t.Helper()
 	savedEmpty, savedIDs := emptyTaskOutput, cachekey.EmptiedOutputIDs
 	emptyTaskOutput = func(string, string, ...string) error { return nil }
-	cachekey.EmptiedOutputIDs = func(*ScheduledJob) []string { return nil }
+	cachekey.EmptiedOutputIDs = func(*jobmodel.ScheduledJob) []string { return nil }
 	restore = func() { emptyTaskOutput, cachekey.EmptiedOutputIDs = savedEmpty, savedIDs }
 	t.Cleanup(restore)
 	return restore
@@ -421,9 +422,9 @@ func TestAdoptedResultEmptiesNothing(t *testing.T) {
 			"printf 'run:%s\\n' \"$PUTNAMI_JOB_NAME\" >> "+shellQuote(logPath)+"\n"+
 			"printf '%s\\n' '{\"v\":2,\"type\":\"result\",\"data\":{\"status\":\"success\"}}'\n")
 	for _, job := range planned {
-		job.JobDef.TaskCachePolicy = &extension.TaskCachePolicy{Deterministic: true}
-		job.Extension.Tasks["probe-describe"] = extension.TaskDefinition{Declares: &extension.TaskDeclaration{
-			Outputs: map[string]extension.DeclaredOutput{"bundle": dirDeclaration(extension.OutputRootProject, ".gen", false)},
+		job.JobDef.TaskCachePolicy = &extensionmodel.TaskCachePolicy{Deterministic: true}
+		job.Extension.Tasks["probe-describe"] = extensionmodel.TaskDefinition{Declares: &extensionmodel.TaskDeclaration{
+			Outputs: map[string]extensionmodel.DeclaredOutput{"bundle": dirDeclaration(extensionmodel.OutputRootProject, ".gen", false)},
 		}}
 	}
 	writeFileAt(t, filepath.Join(gen, "leftover.sql"), "from an earlier run\n")
@@ -438,7 +439,7 @@ func TestAdoptedResultEmptiesNothing(t *testing.T) {
 		t.Fatalf("shared run failed: %+v", cold.Results)
 	}
 	leader, follower := cold.Results[planned[0].Key()], cold.Results[planned[1].Key()]
-	if leader.ReuseKind() != ReuseNone || follower.ReuseKind() != ReuseCoalesced {
+	if leader.ReuseKind() != jobmodel.ReuseNone || follower.ReuseKind() != jobmodel.ReuseCoalesced {
 		t.Fatalf("reuse = %q/%q, want a leader that executed and a follower that adopted", leader.ReuseKind(), follower.ReuseKind())
 	}
 	if got := invocationLog(t, logPath); len(got) != 1 {
@@ -455,7 +456,7 @@ func TestAdoptedResultEmptiesNothing(t *testing.T) {
 	}
 	warm := runSharedScheduler(ctx, ws, planned, SchedulerConfig{MaxParallel: 2}, newCache())
 	for _, job := range planned {
-		if row := warm.Results[job.Key()]; row == nil || row.ReuseKind() != ReuseLocalCache {
+		if row := warm.Results[job.Key()]; row == nil || row.ReuseKind() != jobmodel.ReuseLocalCache {
 			t.Fatalf("warm %s = %+v, want a restore from its own entry", job.Key(), row)
 		}
 	}
@@ -618,9 +619,9 @@ func TestEntryStoredWithoutEmptyingIsNeverServed(t *testing.T) {
 func TestOptionalOutputKeepsAFileThroughAnExecutionThatWritesNothing(t *testing.T) {
 	spectest.Proves(t, emptyingFeature, emptyingRequirement, "an-optional-project-or-workspace-output-is-left-as-it-stands")
 	f := newEmptyingFixture(t, false)
-	f.planned[0].Extension.Tasks[emptyingTask] = extension.TaskDefinition{Declares: &extension.TaskDeclaration{
-		Outputs: map[string]extension.DeclaredOutput{
-			"clientgen": dirDeclaration(extension.OutputRootProject, ".gen/clientgen", true),
+	f.planned[0].Extension.Tasks[emptyingTask] = extensionmodel.TaskDefinition{Declares: &extensionmodel.TaskDeclaration{
+		Outputs: map[string]extensionmodel.DeclaredOutput{
+			"clientgen": dirDeclaration(extensionmodel.OutputRootProject, ".gen/clientgen", true),
 		},
 	}}
 	emptyings := recordEmptyings(t)
@@ -676,10 +677,10 @@ func TestEmptiedOptionalOutputIsEmptiedOnExecutionAndOnAnEmptyRestore(t *testing
 	spectest.Proves(t, emptyingFeature, emptyingRequirement, "an-emptied-optional-project-or-workspace-output-is-emptied")
 	spectest.Proves(t, emptyingFeature, emptyingRequirement, "ceded-and-preserved-paths-and-the-stamp-stay-untouched")
 	f := newEmptyingFixture(t, false)
-	f.planned[0].Extension.Tasks[emptyingTask] = extension.TaskDefinition{Declares: &extension.TaskDeclaration{
-		Outputs: map[string]extension.DeclaredOutput{
+	f.planned[0].Extension.Tasks[emptyingTask] = extensionmodel.TaskDefinition{Declares: &extensionmodel.TaskDeclaration{
+		Outputs: map[string]extensionmodel.DeclaredOutput{
 			"clientgen": {
-				Kind: extension.OutputKindDirectory, Root: extension.OutputRootProject, Path: ".gen/clientgen",
+				Kind: extensionmodel.OutputKindDirectory, Root: extensionmodel.OutputRootProject, Path: ".gen/clientgen",
 				OptionalEmpty: true, Emptied: true, Excludes: []string{".gen/clientgen/ceded"}, Preserves: []string{"kept"},
 			},
 		},
@@ -730,10 +731,10 @@ func TestEmptiedOptionalOutputIsEmptiedOnExecutionAndOnAnEmptyRestore(t *testing
 func newBinFixture(t *testing.T) (*emptyingFixture, string) {
 	t.Helper()
 	f := newEmptyingFixture(t, false)
-	f.planned[0].Extension.Tasks[emptyingTask] = extension.TaskDefinition{Declares: &extension.TaskDeclaration{
-		Outputs: map[string]extension.DeclaredOutput{
+	f.planned[0].Extension.Tasks[emptyingTask] = extensionmodel.TaskDefinition{Declares: &extensionmodel.TaskDeclaration{
+		Outputs: map[string]extensionmodel.DeclaredOutput{
 			"bin": {
-				Kind: extension.OutputKindDirectory, Root: extension.OutputRootCommandOutput, Path: "bin",
+				Kind: extensionmodel.OutputKindDirectory, Root: extensionmodel.OutputRootCommandOutput, Path: "bin",
 				OptionalEmpty: true, Excludes: []string{"bin/ceded"}, Preserves: []string{"kept"},
 			},
 		},
@@ -871,13 +872,13 @@ func TestRestoreOfAnEmptyCommandOutputRecordEmptiesIt(t *testing.T) {
 	// present. The restore empties the directory and replaces the file.
 	t.Run("an empty directory beside a required file", func(t *testing.T) {
 		f, archives := newBinFixture(t)
-		f.planned[0].Extension.Tasks[emptyingTask] = extension.TaskDefinition{Declares: &extension.TaskDeclaration{
-			Outputs: map[string]extension.DeclaredOutput{
+		f.planned[0].Extension.Tasks[emptyingTask] = extensionmodel.TaskDefinition{Declares: &extensionmodel.TaskDeclaration{
+			Outputs: map[string]extensionmodel.DeclaredOutput{
 				"archives": {
-					Kind: extension.OutputKindDirectory, Root: extension.OutputRootCommandOutput, Path: "bin",
+					Kind: extensionmodel.OutputKindDirectory, Root: extensionmodel.OutputRootCommandOutput, Path: "bin",
 					OptionalEmpty: true,
 				},
-				"metadata": fileDeclaration(extension.OutputRootCommandOutput, "metadata.json", false),
+				"metadata": fileDeclaration(extensionmodel.OutputRootCommandOutput, "metadata.json", false),
 			},
 		}}
 		writeExecutable(t, filepath.Join(f.ws.Root, "generate.sh"), "#!/bin/sh\n"+
@@ -950,7 +951,7 @@ func TestFailureToEmptyOnRestoreExecutesTheTask(t *testing.T) {
 	t.Run("a second restore serves the entry", func(t *testing.T) {
 		f, bin, calls := prepare(t, func(call int) bool { return call == 1 })
 		row := f.executed(t, "first restore cannot empty", f.run(t, SchedulerConfig{}))[0]
-		if row.ReuseKind() != ReuseCoalesced {
+		if row.ReuseKind() != jobmodel.ReuseCoalesced {
 			t.Fatalf("reuse = %q, want the published entry restored by the claim-or-wait path", row.ReuseKind())
 		}
 		if *calls != 2 {
@@ -965,7 +966,7 @@ func TestFailureToEmptyOnRestoreExecutesTheTask(t *testing.T) {
 	t.Run("a restore that keeps failing executes the task", func(t *testing.T) {
 		f, bin, calls := prepare(t, func(call int) bool { return call <= 2 })
 		row := f.executed(t, "no restore can empty", f.run(t, SchedulerConfig{}))[0]
-		if row.ReuseKind() != ReuseNone {
+		if row.ReuseKind() != jobmodel.ReuseNone {
 			t.Fatalf("reuse = %q, want an execution", row.ReuseKind())
 		}
 		if *calls != 3 {
@@ -1030,46 +1031,46 @@ func TestBinaryEntryStoredWithoutEmptyingIsNeverServed(t *testing.T) {
 // directory under the command-output root, and an optional project and
 // workspace directory that declare emptied, which are emptied, and the shapes
 // that are not.
-func emptyingShapesJob() *ScheduledJob {
-	return declaredJob("build~emit", "emit", &extension.TaskDeclaration{
-		Outputs: map[string]extension.DeclaredOutput{
-			"lib": dirDeclaration(extension.OutputRootCommandOutput, "lib", false),
+func emptyingShapesJob() *jobmodel.ScheduledJob {
+	return declaredJob("build~emit", "emit", &extensionmodel.TaskDeclaration{
+		Outputs: map[string]extensionmodel.DeclaredOutput{
+			"lib": dirDeclaration(extensionmodel.OutputRootCommandOutput, "lib", false),
 			"gen": {
-				Kind: extension.OutputKindDirectory, Root: extension.OutputRootProject, Path: ".gen",
+				Kind: extensionmodel.OutputKindDirectory, Root: extensionmodel.OutputRootProject, Path: ".gen",
 				Excludes: []string{".gen/migration-bundle"}, Preserves: []string{"handwritten"},
 			},
-			"shared":  dirDeclaration(extension.OutputRootWorkspace, "dist/shared", false),
-			"default": {Kind: extension.OutputKindDirectory, Path: "generated"},
+			"shared":  dirDeclaration(extensionmodel.OutputRootWorkspace, "dist/shared", false),
+			"default": {Kind: extensionmodel.OutputKindDirectory, Path: "generated"},
 			"archives": {
-				Kind: extension.OutputKindDirectory, Root: extension.OutputRootCommandOutput, Path: "archives",
+				Kind: extensionmodel.OutputKindDirectory, Root: extensionmodel.OutputRootCommandOutput, Path: "archives",
 				OptionalEmpty: true, Excludes: []string{"archives/ceded"}, Preserves: []string{"kept"},
 			},
-			"optional":       dirDeclaration(extension.OutputRootProject, "described", true),
-			"optionalShared": dirDeclaration(extension.OutputRootWorkspace, "dist/optional", true),
+			"optional":       dirDeclaration(extensionmodel.OutputRootProject, "described", true),
+			"optionalShared": dirDeclaration(extensionmodel.OutputRootWorkspace, "dist/optional", true),
 			"emptiedOptional": {
-				Kind: extension.OutputKindDirectory, Root: extension.OutputRootProject, Path: "contract",
+				Kind: extensionmodel.OutputKindDirectory, Root: extensionmodel.OutputRootProject, Path: "contract",
 				OptionalEmpty: true, Emptied: true, Excludes: []string{"contract/ceded"}, Preserves: []string{"kept"},
 			},
 			"emptiedShared": {
-				Kind: extension.OutputKindDirectory, Root: extension.OutputRootWorkspace, Path: "dist/contracts",
+				Kind: extensionmodel.OutputKindDirectory, Root: extensionmodel.OutputRootWorkspace, Path: "dist/contracts",
 				OptionalEmpty: true, Emptied: true,
 			},
 			"emptiedFile": {
-				Kind: extension.OutputKindFile, Root: extension.OutputRootProject, Path: "manifest/requirements.json",
+				Kind: extensionmodel.OutputKindFile, Root: extensionmodel.OutputRootProject, Path: "manifest/requirements.json",
 				OptionalEmpty: true, Emptied: true,
 			},
 			// Files the protocol refuses the flag on are never removed, should
 			// a declaration skip validation: a required one, and one under the
 			// command-output root.
-			"requiredFile": {Kind: extension.OutputKindFile, Root: extension.OutputRootProject, Path: "dist/app.js", Emptied: true},
-			"commandFile":  {Kind: extension.OutputKindFile, Root: extension.OutputRootCommandOutput, Path: "bin/flagged", OptionalEmpty: true, Emptied: true},
-			"tool":         fileDeclaration(extension.OutputRootCommandOutput, "bin/tool", true),
-			"client":       {Kind: extension.OutputKindDirectory, PathFrom: "clientOutput", OptionalEmpty: true},
-			"scratch":      {Kind: extension.OutputKindDirectory, Scope: extensionproto.OutputScopeInvocation, Path: "scratch", OptionalEmpty: true},
+			"requiredFile": {Kind: extensionmodel.OutputKindFile, Root: extensionmodel.OutputRootProject, Path: "dist/app.js", Emptied: true},
+			"commandFile":  {Kind: extensionmodel.OutputKindFile, Root: extensionmodel.OutputRootCommandOutput, Path: "bin/flagged", OptionalEmpty: true, Emptied: true},
+			"tool":         fileDeclaration(extensionmodel.OutputRootCommandOutput, "bin/tool", true),
+			"client":       {Kind: extensionmodel.OutputKindDirectory, PathFrom: "clientOutput", OptionalEmpty: true},
+			"scratch":      {Kind: extensionmodel.OutputKindDirectory, Scope: extensionproto.OutputScopeInvocation, Path: "scratch", OptionalEmpty: true},
 			"socket":       {Kind: extensionproto.OutputKindRuntimeFile, Scope: extensionproto.OutputScopeInvocation, Path: "socket", OptionalEmpty: true},
-			"escape":       {Kind: extension.OutputKindDirectory, Root: extension.OutputRootProject, Path: "../outside", OptionalEmpty: true},
-			"root":         {Kind: extension.OutputKindDirectory, Root: extension.OutputRootProject, Path: ".", OptionalEmpty: true},
-			"unknown":      {Kind: extension.OutputKindDirectory, Root: "elsewhere", Path: "out", OptionalEmpty: true},
+			"escape":       {Kind: extensionmodel.OutputKindDirectory, Root: extensionmodel.OutputRootProject, Path: "../outside", OptionalEmpty: true},
+			"root":         {Kind: extensionmodel.OutputKindDirectory, Root: extensionmodel.OutputRootProject, Path: ".", OptionalEmpty: true},
+			"unknown":      {Kind: extensionmodel.OutputKindDirectory, Root: "elsewhere", Path: "out", OptionalEmpty: true},
 		},
 	})
 }
@@ -1082,15 +1083,15 @@ func TestVersionStampWithin(t *testing.T) {
 		want      string
 		held      bool
 	}{
-		{extension.OutputRootProject, ".gen", "version.json", true},
-		{extension.OutputRootProject, ".GEN", "version.json", true},
-		{extension.OutputRootProject, ".gen/version.json", "", false},
-		{extension.OutputRootProject, ".gen/public", "", false},
-		{extension.OutputRootProject, ".ge", "", false},
-		{extension.OutputRootProject, ".generated", "", false},
-		{extension.OutputRootProject, "dist", "", false},
-		{extension.OutputRootWorkspace, ".gen", "", false},
-		{extension.OutputRootCommandOutput, ".gen", "", false},
+		{extensionmodel.OutputRootProject, ".gen", "version.json", true},
+		{extensionmodel.OutputRootProject, ".GEN", "version.json", true},
+		{extensionmodel.OutputRootProject, ".gen/version.json", "", false},
+		{extensionmodel.OutputRootProject, ".gen/public", "", false},
+		{extensionmodel.OutputRootProject, ".ge", "", false},
+		{extensionmodel.OutputRootProject, ".generated", "", false},
+		{extensionmodel.OutputRootProject, "dist", "", false},
+		{extensionmodel.OutputRootWorkspace, ".gen", "", false},
+		{extensionmodel.OutputRootCommandOutput, ".gen", "", false},
 	} {
 		got, held := versionStampWithin(tc.root, tc.rel)
 		if got != tc.want || held != tc.held {
@@ -1211,7 +1212,7 @@ func TestEmptyOwnedOutputsRefusesWithoutAWorkspaceRoot(t *testing.T) {
 		t.Fatalf("emptyOwnedOutputs without a workspace = %v, want a refusal", err)
 	}
 	// A task with nothing to empty needs no root.
-	if err := (&Scheduler{}).emptyOwnedOutputs(declaredJob("lint", "lint", &extension.TaskDeclaration{})); err != nil {
+	if err := (&Scheduler{}).emptyOwnedOutputs(declaredJob("lint", "lint", &extensionmodel.TaskDeclaration{})); err != nil {
 		t.Fatalf("emptyOwnedOutputs of a task with no output = %v", err)
 	}
 }
@@ -1230,47 +1231,47 @@ func TestEmptiedOutputsMoveOnlyTheKeysOfTasksThatOwnOne(t *testing.T) {
 	spectest.Proves(t, emptyingFeature, emptyingRequirement, "an-optional-project-or-workspace-output-is-left-as-it-stands")
 	spectest.Proves(t, emptyingFeature, emptyingRequirement, "an-optional-command-output-directory-is-emptied")
 	for name, tc := range map[string]struct {
-		outputs map[string]extension.DeclaredOutput
+		outputs map[string]extensionmodel.DeclaredOutput
 		moves   bool
 	}{
 		"required directory": {
-			outputs: map[string]extension.DeclaredOutput{"gen": dirDeclaration(extension.OutputRootProject, ".gen", false)},
+			outputs: map[string]extensionmodel.DeclaredOutput{"gen": dirDeclaration(extensionmodel.OutputRootProject, ".gen", false)},
 			moves:   true,
 		},
 		"required and optional directories": {
-			outputs: map[string]extension.DeclaredOutput{
-				"gen":       dirDeclaration(extension.OutputRootProject, ".gen", false),
-				"clientgen": dirDeclaration(extension.OutputRootProject, "clientgen", true),
+			outputs: map[string]extensionmodel.DeclaredOutput{
+				"gen":       dirDeclaration(extensionmodel.OutputRootProject, ".gen", false),
+				"clientgen": dirDeclaration(extensionmodel.OutputRootProject, "clientgen", true),
 			},
 			moves: true,
 		},
 		"optional directory": {
-			outputs: map[string]extension.DeclaredOutput{"clientgen": dirDeclaration(extension.OutputRootProject, ".gen/clientgen", true)},
+			outputs: map[string]extensionmodel.DeclaredOutput{"clientgen": dirDeclaration(extensionmodel.OutputRootProject, ".gen/clientgen", true)},
 		},
 		"optional workspace directory": {
-			outputs: map[string]extension.DeclaredOutput{"shared": dirDeclaration(extension.OutputRootWorkspace, "dist/shared", true)},
+			outputs: map[string]extensionmodel.DeclaredOutput{"shared": dirDeclaration(extensionmodel.OutputRootWorkspace, "dist/shared", true)},
 		},
 		"emptied optional project directory": {
-			outputs: map[string]extension.DeclaredOutput{"clientgen": {
-				Kind: extension.OutputKindDirectory, Root: extension.OutputRootProject, Path: ".gen/clientgen",
+			outputs: map[string]extensionmodel.DeclaredOutput{"clientgen": {
+				Kind: extensionmodel.OutputKindDirectory, Root: extensionmodel.OutputRootProject, Path: ".gen/clientgen",
 				OptionalEmpty: true, Emptied: true,
 			}},
 			moves: true,
 		},
 		"optional command-output directory": {
-			outputs: map[string]extension.DeclaredOutput{"bin": dirDeclaration(extension.OutputRootCommandOutput, "bin", true)},
+			outputs: map[string]extensionmodel.DeclaredOutput{"bin": dirDeclaration(extensionmodel.OutputRootCommandOutput, "bin", true)},
 			moves:   true,
 		},
 		"no output": {outputs: nil},
 		"file": {
-			outputs: map[string]extension.DeclaredOutput{"tool": fileDeclaration(extension.OutputRootCommandOutput, "bin/tool", false)},
+			outputs: map[string]extensionmodel.DeclaredOutput{"tool": fileDeclaration(extensionmodel.OutputRootCommandOutput, "bin/tool", false)},
 		},
 		"pathFrom": {
-			outputs: map[string]extension.DeclaredOutput{"client": {Kind: extension.OutputKindDirectory, PathFrom: "clientOutput", OptionalEmpty: true}},
+			outputs: map[string]extensionmodel.DeclaredOutput{"client": {Kind: extensionmodel.OutputKindDirectory, PathFrom: "clientOutput", OptionalEmpty: true}},
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			job := declaredJob("build~emit", "emit", &extension.TaskDeclaration{Outputs: tc.outputs})
+			job := declaredJob("build~emit", "emit", &extensionmodel.TaskDeclaration{Outputs: tc.outputs})
 			job.JobDef.FilePatterns = []string{"src.txt"}
 			f := newCaptureFixture(t, job)
 			writeFileAt(t, filepath.Join(f.ws.Root, captureTestProject, "src.txt"), "stable\n")
@@ -1310,10 +1311,10 @@ func TestEmptiedOutputsMoveOnlyTheKeysOfTasksThatOwnOne(t *testing.T) {
 func TestAHitOfAnEmptiedOptionalOutputRestoresWhatTheTaskWrote(t *testing.T) {
 	spectest.Proves(t, emptyingFeature, emptyingRequirement, "a-hit-of-a-present-output-and-an-adopted-result-empty-nothing")
 	f := newEmptyingFixture(t, false)
-	f.planned[0].Extension.Tasks[emptyingTask] = extension.TaskDefinition{Declares: &extension.TaskDeclaration{
-		Outputs: map[string]extension.DeclaredOutput{
+	f.planned[0].Extension.Tasks[emptyingTask] = extensionmodel.TaskDefinition{Declares: &extensionmodel.TaskDeclaration{
+		Outputs: map[string]extensionmodel.DeclaredOutput{
 			"client": {
-				Kind: extension.OutputKindDirectory, Root: extension.OutputRootProject, Path: ".gen/public",
+				Kind: extensionmodel.OutputKindDirectory, Root: extensionmodel.OutputRootProject, Path: ".gen/public",
 				OptionalEmpty: true, Emptied: true,
 			},
 		},

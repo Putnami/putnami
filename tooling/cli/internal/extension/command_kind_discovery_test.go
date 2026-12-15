@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	protocolcli "go.putnami.dev/protocol/cli"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
@@ -57,7 +58,7 @@ func TestDiscovery_AManifestDeclaringACommandKindRequiresContract11(t *testing.T
 			if len(result.Skipped) != 1 || !strings.Contains(result.Skipped[0].Reason.Error(), "requires 11 for its command kinds") {
 				t.Fatalf("skipped = %v, want the contract-10 manifest refused for its command kinds", result.Skipped)
 			}
-			if FindExtensionByName(result.Extensions, "@acme/lang") != nil || FindExtensionByName(result.Extensions, "@acme/kinds") == nil {
+			if extensionmodel.FindExtensionByName(result.Extensions, "@acme/lang") != nil || extensionmodel.FindExtensionByName(result.Extensions, "@acme/kinds") == nil {
 				t.Fatalf("loaded %d extensions, want only the contract-11 one", len(result.Extensions))
 			}
 		})
@@ -69,7 +70,7 @@ func TestDiscovery_AManifestDeclaringACommandKindRequiresContract11(t *testing.T
 		writeExtensionManifest(t, filepath.Join(dir, "lang"),
 			commandKindManifest(protocolcli.CurrentContract, `{"heavy": true}`, `{"tool": "echo", "maxProjects": 4}`))
 		result, err := DiscoverExtensionsDetailed(dir, &wsproto.Config{}, []string{"lang"})
-		if err != nil || len(result.Skipped) != 0 || FindExtensionByName(result.Extensions, "@acme/lang") == nil {
+		if err != nil || len(result.Skipped) != 0 || extensionmodel.FindExtensionByName(result.Extensions, "@acme/lang") == nil {
 			t.Fatalf("a contract-4 manifest without the fields did not load: %+v, %v", result.Skipped, err)
 		}
 	})

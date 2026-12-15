@@ -11,10 +11,10 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	collab "go.putnami.dev/protocol/collaboration"
 	proto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/extension"
 )
 
 func writeCollabWorkspace(t *testing.T, document string) string {
@@ -177,15 +177,15 @@ func collabProvidersAt(t *testing.T, contract string, version int, extra ...stri
 	return map[string]proto.ProviderDeclaration{contract: declaration}
 }
 
-func provider(name string, providers map[string]proto.ProviderDeclaration) *extension.ExtensionDescription {
-	return &extension.ExtensionDescription{Name: name, Version: "1.0.0", Path: "/ext/" + name, Providers: providers}
+func provider(name string, providers map[string]proto.ProviderDeclaration) *extensionmodel.ExtensionDescription {
+	return &extensionmodel.ExtensionDescription{Name: name, Version: "1.0.0", Path: "/ext/" + name, Providers: providers}
 }
 
 func TestResolve_BindsOnlyTheNamedAvailableProvider(t *testing.T) {
 	read := readCollabFixture(t, `{"options":{"collaboration":{"tasks":{"provider":"@a/one","version":1}}}}`)
 	one := provider("@a/one", collabProviders(t, "tasks", "claim"))
 	two := provider("@a/two", collabProviders(t, "tasks"))
-	resolution := resolveCollab(read, "tasks", []*extension.ExtensionDescription{two, one, nil}, nil)
+	resolution := resolveCollab(read, "tasks", []*extensionmodel.ExtensionDescription{two, one, nil}, nil)
 	if resolution.Status != collab.BindingStatusBound || resolution.Provider != one {
 		t.Fatalf("resolution %+v", resolution)
 	}
@@ -197,16 +197,16 @@ func TestResolve_BindsOnlyTheNamedAvailableProvider(t *testing.T) {
 		t.Errorf("capabilities %+v", capabilities)
 	}
 
-	duplicate := resolveCollab(read, "tasks", []*extension.ExtensionDescription{one, provider("@a/one", nil)}, nil)
+	duplicate := resolveCollab(read, "tasks", []*extensionmodel.ExtensionDescription{one, provider("@a/one", nil)}, nil)
 	if duplicate.Status != collab.BindingStatusInvalid || duplicate.Issues[0].Reason != collab.ReasonBindingAmbiguous {
 		t.Errorf("two extensions carrying the bound name: %+v", duplicate)
 	}
-	disabled := resolveCollab(read, "tasks", []*extension.ExtensionDescription{one}, map[string]bool{"@a/one": true})
+	disabled := resolveCollab(read, "tasks", []*extensionmodel.ExtensionDescription{one}, map[string]bool{"@a/one": true})
 	if disabled.Status != collab.BindingStatusInvalid || disabled.Issues[0].Reason != collab.ReasonBindingProviderMissing {
 		t.Errorf("a disabled provider: %+v", disabled)
 	}
 	versions := provider("@a/one", collabProviders(t, "memory"))
-	wrong := resolveCollab(read, "tasks", []*extension.ExtensionDescription{versions}, nil)
+	wrong := resolveCollab(read, "tasks", []*extensionmodel.ExtensionDescription{versions}, nil)
 	if wrong.Status != collab.BindingStatusInvalid || !strings.Contains(wrong.Issues[0].Message, "does not implement the tasks contract") {
 		t.Errorf("a provider without the contract: %+v", wrong)
 	}
@@ -222,7 +222,7 @@ func collabBoundCall(t *testing.T, contract, operation, arguments string) *provi
 func collabBoundCallAt(t *testing.T, contract string, declared, bound int, operation, arguments string) *providerCall {
 	t.Helper()
 	read := readCollabFixture(t, `{"name":"w","options":{"collaboration":{"`+contract+`":{"provider":"@a/one","version":`+strconv.Itoa(bound)+`}}}}`)
-	resolution := resolveCollab(read, contract, []*extension.ExtensionDescription{provider("@a/one", collabProvidersAt(t, contract, declared, "automerge", "claim", "comments", "merge", "screenshots", "search", "assign", "link", "status"))}, nil)
+	resolution := resolveCollab(read, contract, []*extensionmodel.ExtensionDescription{provider("@a/one", collabProvidersAt(t, contract, declared, "automerge", "claim", "comments", "merge", "screenshots", "search", "assign", "link", "status"))}, nil)
 	call, answer := prepareCall(read, resolution, operation, json.RawMessage(arguments))
 	if answer != nil {
 		t.Fatalf("prepareCall refused: %+v", answer.Error)
@@ -605,7 +605,7 @@ func TestInterpret_MissionsStatusPageBound(t *testing.T) {
 func TestPrepare_RefusesMissionsStatusAProviderDoesNotOffer(t *testing.T) {
 	spectest.Proves(t, "collaboration/provider-contract", "missions-status", "the-cli-answers-unsupported-for-a-provider-without-missions-status")
 	read := readCollabFixture(t, `{"name":"w","options":{"collaboration":{"missions":{"provider":"@a/one","version":1}}}}`)
-	resolution := resolveCollab(read, collab.ContractMissions, []*extension.ExtensionDescription{provider("@a/one", collabProviders(t, collab.ContractMissions))}, nil)
+	resolution := resolveCollab(read, collab.ContractMissions, []*extensionmodel.ExtensionDescription{provider("@a/one", collabProviders(t, collab.ContractMissions))}, nil)
 	call, envelope := prepareCall(read, resolution, collab.OperationStatus, json.RawMessage(`{"mission":{"repository":"putnami/putnami","key":"issue-596"}}`))
 	if call != nil || envelope == nil {
 		t.Fatalf("prepareCall started a call for an operation the provider lacks")
@@ -661,12 +661,12 @@ func TestPrepare_CallsAV2ProviderWithTheBoundVersion(t *testing.T) {
 		t.Errorf("a start is called as version %d", call.providerMember().Version)
 	}
 	read := readCollabFixture(t, `{"name":"w","options":{"collaboration":{"missions":{"provider":"@a/one","version":1}}}}`)
-	resolution := resolveCollab(read, collab.ContractMissions, []*extension.ExtensionDescription{provider("@a/one", collabProvidersAt(t, collab.ContractMissions, 2))}, nil)
+	resolution := resolveCollab(read, collab.ContractMissions, []*extensionmodel.ExtensionDescription{provider("@a/one", collabProvidersAt(t, collab.ContractMissions, 2))}, nil)
 	if call, envelope := prepareCall(read, resolution, collab.OperationStart, json.RawMessage(start)); call != nil || envelope.Outcome != collab.OutcomeInvalid {
 		t.Fatalf("a start in a workspace bound to v1 was prepared")
 	}
 	v1Only := resolveCollab(readCollabFixture(t, `{"name":"w","options":{"collaboration":{"missions":{"provider":"@a/one","version":2}}}}`),
-		collab.ContractMissions, []*extension.ExtensionDescription{provider("@a/one", collabProviders(t, collab.ContractMissions))}, nil)
+		collab.ContractMissions, []*extensionmodel.ExtensionDescription{provider("@a/one", collabProviders(t, collab.ContractMissions))}, nil)
 	if v1Only.Status != collab.BindingStatusInvalid {
 		t.Fatalf("a v1 provider bound as v2: %+v", v1Only)
 	}
@@ -1020,7 +1020,7 @@ func TestCapabilities_ReportTheDeclaredMembers(t *testing.T) {
 	get := providers["tasks"].Operations[collab.OperationGet]
 	get.Members = []string{collab.TaskMemberBlockedBy, collab.TaskMemberComments}
 	providers["tasks"].Operations[collab.OperationGet] = get
-	resolution := resolveCollab(read, "tasks", []*extension.ExtensionDescription{provider("@a/one", providers)}, nil)
+	resolution := resolveCollab(read, "tasks", []*extensionmodel.ExtensionDescription{provider("@a/one", providers)}, nil)
 	if resolution.Status != collab.BindingStatusBound {
 		t.Fatalf("resolution %+v", resolution)
 	}
@@ -1085,7 +1085,7 @@ func routeSync(t *testing.T, sync string, members ...string) *providerCall {
 	operation := providers[collab.ContractMissions].Operations[collab.OperationSync]
 	operation.Members = members
 	providers[collab.ContractMissions].Operations[collab.OperationSync] = operation
-	resolution := resolveCollab(read, collab.ContractMissions, []*extension.ExtensionDescription{provider("@a/one", providers)}, nil)
+	resolution := resolveCollab(read, collab.ContractMissions, []*extensionmodel.ExtensionDescription{provider("@a/one", providers)}, nil)
 	call, envelope := prepareCall(read, resolution, collab.OperationSync, json.RawMessage(sync))
 	if envelope != nil {
 		t.Fatalf("prepareCall refused the sync: %s %+v", envelope.Outcome, envelope.Error)

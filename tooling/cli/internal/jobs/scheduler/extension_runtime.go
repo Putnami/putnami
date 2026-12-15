@@ -18,6 +18,9 @@ import (
 	"syscall"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
 	extensionproto "go.putnami.dev/protocol/extension"
 	runtimeproto "go.putnami.dev/protocol/runtime"
@@ -51,14 +54,14 @@ func runtimeFailure(code, format string, args ...any) error {
 	return &extensionRuntimeError{code: code, err: fmt.Errorf(format, args...)}
 }
 
-func jobReferencesExtensionRuntime(job *ScheduledJob) bool {
+func jobReferencesExtensionRuntime(job *jobmodel.ScheduledJob) bool {
 	if job == nil || job.JobDef == nil {
 		return false
 	}
 	return definitionReferencesExtensionRuntime(job.JobDef)
 }
 
-func definitionReferencesExtensionRuntime(def *extension.JobDefinition) bool {
+func definitionReferencesExtensionRuntime(def *extensionmodel.JobDefinition) bool {
 	if def == nil {
 		return false
 	}
@@ -66,8 +69,8 @@ func definitionReferencesExtensionRuntime(def *extension.JobDefinition) bool {
 }
 
 func jobRuntimeUse(
-	ext *extension.ExtensionDescription,
-	def *extension.JobDefinition,
+	ext *extensionmodel.ExtensionDescription,
+	def *extensionmodel.JobDefinition,
 ) *extensionRuntimeUse {
 	if def == nil {
 		return nil
@@ -89,7 +92,7 @@ func jobRuntimeUse(
 	return nil
 }
 
-func hookReferencesExtensionRuntime(def *extension.HookDefinition) bool {
+func hookReferencesExtensionRuntime(def *extensionmodel.HookDefinition) bool {
 	if def == nil {
 		return false
 	}
@@ -152,8 +155,8 @@ type extensionRuntimeUse struct {
 // blames the wrong extension costs more than the seconds it saves.
 func SynchronizeExtensionRuntimes(
 	ctx context.Context,
-	ws *workspace.Workspace,
-	extensions []*extension.ExtensionDescription,
+	ws *workspacemodel.Workspace,
+	extensions []*extensionmodel.ExtensionDescription,
 	report *PreparationReport,
 ) error {
 	return synchronizeExtensionRuntimesResolving(ctx, workspaceRootOf(ws), extensions, report, false)
@@ -161,7 +164,7 @@ func SynchronizeExtensionRuntimes(
 
 // workspaceRootOf is the root the runtime stage resolves the artifact store
 // and toolchain lock from, or "" without a workspace.
-func workspaceRootOf(ws *workspace.Workspace) string {
+func workspaceRootOf(ws *workspacemodel.Workspace) string {
 	if ws == nil {
 		return ""
 	}
@@ -177,13 +180,13 @@ func workspaceRootOf(ws *workspace.Workspace) string {
 func synchronizeExtensionRuntimesResolving(
 	ctx context.Context,
 	workspaceRoot string,
-	extensions []*extension.ExtensionDescription,
+	extensions []*extensionmodel.ExtensionDescription,
 	report *PreparationReport,
 	provisioning bool,
 ) error {
 	artifacts := artifactstore.New(store.ResolveArtifactStoreRoot(workspaceRoot))
-	var built []*extension.ExtensionDescription
-	prepared := make([]*extension.ExtensionDescription, 0, len(extensions))
+	var built []*extensionmodel.ExtensionDescription
+	prepared := make([]*extensionmodel.ExtensionDescription, 0, len(extensions))
 	for _, ext := range extensions {
 		if extension.FromSourceBuild(workspaceRoot, ext) {
 			built = append(built, ext)
@@ -207,7 +210,7 @@ func synchronizeExtensionRuntimesResolving(
 func loadSourceBuiltRuntimes(
 	ctx context.Context,
 	workspaceRoot string,
-	built []*extension.ExtensionDescription,
+	built []*extensionmodel.ExtensionDescription,
 	report *PreparationReport,
 	artifacts *artifactstore.Store,
 ) error {
@@ -238,13 +241,13 @@ func loadSourceBuiltRuntimes(
 func loadSourceBuiltRuntime(
 	ctx context.Context,
 	workspaceRoot string,
-	ext *extension.ExtensionDescription,
+	ext *extensionmodel.ExtensionDescription,
 	spans *preparationSpans,
 	artifacts *artifactstore.Store,
 ) error {
 	resolving := time.Now()
 	digest, err := sourceBuiltRuntimeDigest(workspaceRoot, ext)
-	spans.since(PreparationResolution, resolving)
+	spans.since(jobmodel.PreparationResolution, resolving)
 	if err != nil {
 		return runtimeFailure(extensionproto.FailureRuntimePrepareFailed,
 			"digest extension %q runtime inputs: %v", ext.Name, err)
@@ -258,11 +261,11 @@ func loadSourceBuiltRuntime(
 	executable := runtimeExecutablePath(filepath.Join(artifacts.Path(digest), "runtime"), ext.Runtime.Executable, runtime.GOOS)
 	verifying := time.Now()
 	if err := validateRuntimeExecutable(executable); err != nil {
-		spans.since(PreparationVerification, verifying)
+		spans.since(jobmodel.PreparationVerification, verifying)
 		return runtimeFailure(extensionproto.FailureRuntimeExecutableMissing,
 			"extension %q runtime prepared by the source build is unavailable: %v", ext.Name, err)
 	}
-	spans.since(PreparationVerification, verifying)
+	spans.since(jobmodel.PreparationVerification, verifying)
 	if err := verifyRuntimeHandshake(ctx, artifacts, executable, ext, spans); err != nil {
 		return err
 	}
@@ -275,7 +278,7 @@ func loadSourceBuiltRuntime(
 // extensions prepare` admitted the runtime of ext. The identity of its prepare
 // toolchains comes from the workspace lock
 // (toolchain.LockedRuntimeToolchainIdentityForRefs), not from a probe.
-func sourceBuiltRuntimeDigest(workspaceRoot string, ext *extension.ExtensionDescription) (string, error) {
+func sourceBuiltRuntimeDigest(workspaceRoot string, ext *extensionmodel.ExtensionDescription) (string, error) {
 	identity, err := toolchain.LockedRuntimeToolchainIdentityForRefs(workspaceRoot, ext, ext.Runtime.Prepare.Toolchains)
 	if err != nil {
 		return "", err
@@ -286,7 +289,7 @@ func sourceBuiltRuntimeDigest(workspaceRoot string, ext *extension.ExtensionDesc
 // runtimeInputDigest is the runtime input digest of ext, whose runtime
 // runtime.prepare builds from local source, as synchronization computes it
 // in this run.
-func runtimeInputDigest(workspaceRoot string, ext *extension.ExtensionDescription) (string, error) {
+func runtimeInputDigest(workspaceRoot string, ext *extensionmodel.ExtensionDescription) (string, error) {
 	if extension.FromSourceBuild(workspaceRoot, ext) {
 		return sourceBuiltRuntimeDigest(workspaceRoot, ext)
 	}
@@ -302,10 +305,10 @@ func runtimeInputDigest(workspaceRoot string, ext *extension.ExtensionDescriptio
 // credential. The runtime must sit under the digest the hosted run computes
 // from the workspace lock (sourceBuiltRuntimeDigest), not only under the one
 // this run's probes gave.
-func PrepareSourceBuiltRuntimes(ctx context.Context, ws *workspace.Workspace, built []*extension.ExtensionDescription) error {
+func PrepareSourceBuiltRuntimes(ctx context.Context, ws *workspacemodel.Workspace, built []*extensionmodel.ExtensionDescription) error {
 	for _, ext := range built {
 		for _, command := range extension.ProviderCommands(ext) {
-			active := toolchain.CommandDependencyClosure([]*extension.ExtensionDescription{ext}, []string{command})
+			active := toolchain.CommandDependencyClosure([]*extensionmodel.ExtensionDescription{ext}, []string{command})
 			if refs := toolchain.CommandRuntimeToolchainRefs(ext, active); len(refs) > 0 {
 				return fmt.Errorf("extension %q: provider command %q resolves the runtime toolchains %s, and a hosted run probes no toolchain before it hands the run credential to a provider",
 					ext.Name, command, strings.Join(refs, ", "))
@@ -335,7 +338,7 @@ func PrepareSourceBuiltRuntimes(ctx context.Context, ws *workspace.Workspace, bu
 // which also makes independent runtime chains safe to exercise concurrently.
 func synchronizeExtensionRuntimes(
 	ctx context.Context,
-	extensions []*extension.ExtensionDescription,
+	extensions []*extensionmodel.ExtensionDescription,
 	report *PreparationReport,
 	artifacts *artifactstore.Store,
 ) error {
@@ -344,7 +347,7 @@ func synchronizeExtensionRuntimes(
 
 func synchronizeExtensionRuntimesWithEnv(
 	ctx context.Context,
-	extensions []*extension.ExtensionDescription,
+	extensions []*extensionmodel.ExtensionDescription,
 	report *PreparationReport,
 	artifacts *artifactstore.Store,
 	prepareEnv []string,
@@ -414,10 +417,10 @@ func synchronizeExtensionRuntimesWithEnv(
 // content digest stay two nodes and converge in the store, which is the
 // content-addressed reuse working rather than a case to special-case here.
 func planExtensionRuntimeSync(
-	extensions []*extension.ExtensionDescription,
-) ([]*extension.ExtensionDescription, error) {
-	nodes := make([]*extension.ExtensionDescription, 0, len(extensions))
-	seen := make(map[*extension.ExtensionDescription]bool, len(extensions))
+	extensions []*extensionmodel.ExtensionDescription,
+) ([]*extensionmodel.ExtensionDescription, error) {
+	nodes := make([]*extensionmodel.ExtensionDescription, 0, len(extensions))
+	seen := make(map[*extensionmodel.ExtensionDescription]bool, len(extensions))
 	for _, ext := range extensions {
 		if ext == nil || seen[ext] {
 			continue
@@ -464,8 +467,8 @@ func preparationWorkers(nodes, logicalCPU int, totalMemoryBytes uint64) int {
 // RequirePlannedRuntimeToolchains on the plan before any job runs.
 func SynchronizeExtensionRuntimesForCommands(
 	ctx context.Context,
-	ws *workspace.Workspace,
-	extensions []*extension.ExtensionDescription,
+	ws *workspacemodel.Workspace,
+	extensions []*extensionmodel.ExtensionDescription,
 	commands []string,
 	report *PreparationReport,
 ) error {
@@ -482,13 +485,13 @@ func SynchronizeExtensionRuntimesForCommands(
 func synchronizeExtensionRuntimesForCommands(
 	ctx context.Context,
 	workspaceRoot string,
-	extensions []*extension.ExtensionDescription,
+	extensions []*extensionmodel.ExtensionDescription,
 	commands []string,
 	report *PreparationReport,
 	mode toolchain.ToolchainResolutionMode,
 ) error {
 	activeCommands := toolchain.CommandDependencyClosure(extensions, commands)
-	demanded := make([]*extension.ExtensionDescription, 0, len(extensions))
+	demanded := make([]*extensionmodel.ExtensionDescription, 0, len(extensions))
 	for _, ext := range extensions {
 		if ext == nil {
 			continue
@@ -520,7 +523,7 @@ func synchronizeExtensionRuntimesForCommands(
 func resolveCommandRuntimeToolchains(
 	ctx context.Context,
 	workspaceRoot string,
-	extensions []*extension.ExtensionDescription,
+	extensions []*extensionmodel.ExtensionDescription,
 	activeCommands map[string]bool,
 	mode toolchain.ToolchainResolutionMode,
 ) error {
@@ -532,7 +535,7 @@ func resolveCommandRuntimeToolchains(
 }
 
 func commandRuntimeUse(
-	ext *extension.ExtensionDescription,
+	ext *extensionmodel.ExtensionDescription,
 	activeCommands map[string]bool,
 ) *extensionRuntimeUse {
 	contributes := false
@@ -551,13 +554,13 @@ func commandRuntimeUse(
 	return nil
 }
 
-func firstHookRuntimeUse(ext *extension.ExtensionDescription, all bool) *extensionRuntimeUse {
+func firstHookRuntimeUse(ext *extensionmodel.ExtensionDescription, all bool) *extensionRuntimeUse {
 	if ext == nil || ext.Hooks == nil {
 		return nil
 	}
 	type hookRuntimeDefinition struct {
 		name string
-		def  *extension.HookDefinition
+		def  *extensionmodel.HookDefinition
 	}
 	hooks := []hookRuntimeDefinition{
 		{name: "preBuild", def: ext.Hooks.PreBuild},
@@ -580,7 +583,7 @@ func firstHookRuntimeUse(ext *extension.ExtensionDescription, all bool) *extensi
 }
 
 func firstExtensionRuntimeUse(
-	ext *extension.ExtensionDescription,
+	ext *extensionmodel.ExtensionDescription,
 	allHooks bool,
 ) *extensionRuntimeUse {
 	for _, def := range ext.Jobs {
@@ -592,7 +595,7 @@ func firstExtensionRuntimeUse(
 }
 
 func runtimeNotDeclared(
-	ext *extension.ExtensionDescription,
+	ext *extensionmodel.ExtensionDescription,
 	use *extensionRuntimeUse,
 ) error {
 	return runtimeFailure(extensionproto.FailureRuntimeNotDeclared,
@@ -602,7 +605,7 @@ func runtimeNotDeclared(
 
 func synchronizeDeclaredExtensionRuntimeWithEnv(
 	ctx context.Context,
-	ext *extension.ExtensionDescription,
+	ext *extensionmodel.ExtensionDescription,
 	spans *preparationSpans,
 	artifacts *artifactstore.Store,
 	prepareEnv []string,
@@ -612,7 +615,7 @@ func synchronizeDeclaredExtensionRuntimeWithEnv(
 		var err error
 		resolving := time.Now()
 		digest, err = cachekey.ExtensionRuntimeDigestIn(ctx, ext)
-		spans.since(PreparationResolution, resolving)
+		spans.since(jobmodel.PreparationResolution, resolving)
 		if err != nil {
 			return runtimeFailure(extensionproto.FailureRuntimePrepareFailed,
 				"digest extension %q runtime inputs: %v", ext.Name, err)
@@ -639,7 +642,7 @@ func synchronizeDeclaredExtensionRuntimeWithEnv(
 // carries once loaded. Otherwise it is the digest of
 // its inputs with the toolchains resolved so far, which synchronization may
 // change once it resolves them.
-func ExtensionImplementationIdentity(workspaceRoot string, ext *extension.ExtensionDescription) string {
+func ExtensionImplementationIdentity(workspaceRoot string, ext *extensionmodel.ExtensionDescription) string {
 	if ext == nil {
 		return ""
 	}
@@ -659,7 +662,7 @@ func ExtensionImplementationIdentity(workspaceRoot string, ext *extension.Extens
 	return digest
 }
 
-func resolvedExtensionRuntime(job *ScheduledJob) (string, error) {
+func resolvedExtensionRuntime(job *jobmodel.ScheduledJob) (string, error) {
 	if !jobReferencesExtensionRuntime(job) {
 		return "", nil
 	}
@@ -689,7 +692,7 @@ func resolvedExtensionRuntime(job *ScheduledJob) (string, error) {
 	return executable, nil
 }
 
-func extensionName(job *ScheduledJob) string {
+func extensionName(job *jobmodel.ScheduledJob) string {
 	if job != nil && job.Extension != nil {
 		return job.Extension.Name
 	}
@@ -699,7 +702,7 @@ func extensionName(job *ScheduledJob) string {
 func prepareOrLoadExtensionRuntime(
 	ctx context.Context,
 	artifacts *artifactstore.Store,
-	ext *extension.ExtensionDescription,
+	ext *extensionmodel.ExtensionDescription,
 ) (string, error) {
 	return prepareOrLoadExtensionRuntimeWithDigestAndEnv(ctx, artifacts, ext, "", nil, os.Environ())
 }
@@ -707,7 +710,7 @@ func prepareOrLoadExtensionRuntime(
 func prepareOrLoadExtensionRuntimeWithDigestAndEnv(
 	ctx context.Context,
 	artifacts *artifactstore.Store,
-	ext *extension.ExtensionDescription,
+	ext *extensionmodel.ExtensionDescription,
 	digest string,
 	spans *preparationSpans,
 	prepareEnv []string,
@@ -715,7 +718,7 @@ func prepareOrLoadExtensionRuntimeWithDigestAndEnv(
 	def := ext.Runtime
 	root := filepath.Clean(ext.Path)
 	if root == "." || root == "" {
-		root = filepath.Clean(cachekey.JobExtensionRoot(nil, &ScheduledJob{Extension: ext}))
+		root = filepath.Clean(cachekey.JobExtensionRoot(nil, &jobmodel.ScheduledJob{Extension: ext}))
 	}
 	// Both branches below start the extension's code: its prepare command and
 	// its runtime-info handshake. An extension installed from the artifact
@@ -729,12 +732,12 @@ func prepareOrLoadExtensionRuntimeWithDigestAndEnv(
 		executable := runtimeExecutablePath(root, def.Executable, runtime.GOOS)
 		verifying := time.Now()
 		if err := validateRuntimeExecutable(executable); err != nil {
-			spans.since(PreparationVerification, verifying)
+			spans.since(jobmodel.PreparationVerification, verifying)
 			return "", runtimeFailure(extensionproto.FailureRuntimeExecutableMissing,
 				"extension %q runtime %q is unavailable: %v%s", ext.Name, def.Executable, err,
 				unsuffixedRuntimeHint(root, def.Executable, runtime.GOOS))
 		}
-		spans.since(PreparationVerification, verifying)
+		spans.since(jobmodel.PreparationVerification, verifying)
 		if err := verifyRuntimeHandshake(ctx, artifacts, executable, ext, spans); err != nil {
 			return "", err
 		}
@@ -745,7 +748,7 @@ func prepareOrLoadExtensionRuntimeWithDigestAndEnv(
 		var err error
 		resolving := time.Now()
 		digest, err = cachekey.ExtensionRuntimeDigest(ext)
-		spans.since(PreparationResolution, resolving)
+		spans.since(jobmodel.PreparationResolution, resolving)
 		if err != nil {
 			return "", runtimeFailure(extensionproto.FailureRuntimePrepareFailed,
 				"digest extension %q runtime inputs: %v", ext.Name, err)
@@ -766,27 +769,27 @@ func prepareOrLoadExtensionRuntimeWithDigestAndEnv(
 		outputRoot := filepath.Join(stageDir, "runtime")
 		staging := time.Now()
 		if err := os.MkdirAll(sourceView, 0o755); err != nil {
-			spans.since(PreparationMutation, staging)
+			spans.since(jobmodel.PreparationMutation, staging)
 			return runtimeFailure(extensionproto.FailureRuntimePrepareFailed,
 				"create isolated source view: %v", err)
 		}
 		if err := os.MkdirAll(outputRoot, 0o755); err != nil {
-			spans.since(PreparationMutation, staging)
+			spans.since(jobmodel.PreparationMutation, staging)
 			return runtimeFailure(extensionproto.FailureRuntimePrepareFailed,
 				"create runtime output: %v", err)
 		}
-		spans.since(PreparationMutation, staging)
+		spans.since(jobmodel.PreparationMutation, staging)
 
 		resolving := time.Now()
 		inputs, collectErr := cachekey.CollectRuntimeInputs(root, def.Prepare.Inputs)
-		spans.since(PreparationResolution, resolving)
+		spans.since(jobmodel.PreparationResolution, resolving)
 		if collectErr != nil {
 			return runtimeFailure(extensionproto.FailureRuntimePrepareFailed,
 				"collect extension %q runtime inputs: %v", ext.Name, collectErr)
 		}
 		staging = time.Now()
 		sourceRoot, copyErr := stageRuntimeSourceView(root, sourceView, inputs)
-		spans.since(PreparationMutation, staging)
+		spans.since(jobmodel.PreparationMutation, staging)
 		if copyErr != nil {
 			return runtimeFailure(extensionproto.FailureRuntimePrepareFailed,
 				"stage extension %q runtime inputs: %v", ext.Name, copyErr)
@@ -796,10 +799,10 @@ func prepareOrLoadExtensionRuntimeWithDigestAndEnv(
 			"extensionRoot":                         sourceRoot,
 			extensionproto.TemplateVarRuntimeOutput: outputRoot,
 		}
-		command := extension.ExpandTemplateVars(def.Prepare.Command, vars)
+		command := extensionmodel.ExpandTemplateVars(def.Prepare.Command, vars)
 		args := make([]string, len(def.Prepare.Args))
 		for i, arg := range def.Prepare.Args {
-			args[i] = extension.ExpandTemplateVars(arg, vars)
+			args[i] = extensionmodel.ExpandTemplateVars(arg, vars)
 		}
 		env := toolchain.ApplyRuntimeToolchains(toolchain.RuntimePrepareEnvironment(prepareEnv), ext, def.Prepare.Toolchains)
 		env = setEnv(env, "GOWORK", "off")
@@ -807,7 +810,7 @@ func prepareOrLoadExtensionRuntimeWithDigestAndEnv(
 		env = setEnv(env, "PWD", sourceRoot)
 		generating := time.Now()
 		out, processState, runErr := runRuntimePrepareCommand(ctx, command, args, sourceRoot, env)
-		spans.add(PreparationGeneration, time.Since(generating), spawnCPU(processState))
+		spans.add(jobmodel.PreparationGeneration, time.Since(generating), spawnCPU(processState))
 		if runErr != nil {
 			return runtimeFailure(extensionproto.FailureRuntimePrepareFailed,
 				"prepare extension %q runtime with %q: %v: %s",
@@ -816,7 +819,7 @@ func prepareOrLoadExtensionRuntimeWithDigestAndEnv(
 		executable := runtimeExecutablePath(outputRoot, def.Executable, runtime.GOOS)
 		verifying := time.Now()
 		if err := validateRuntimeExecutable(executable); err != nil {
-			spans.since(PreparationVerification, verifying)
+			spans.since(jobmodel.PreparationVerification, verifying)
 			return runtimeFailure(extensionproto.FailureRuntimePrepareOutputMissing,
 				"extension %q prepare did not produce executable %q: %v%s",
 				ext.Name, def.Executable, err, unsuffixedRuntimeHint(outputRoot, def.Executable, runtime.GOOS))
@@ -825,7 +828,7 @@ func prepareOrLoadExtensionRuntimeWithDigestAndEnv(
 		// already decided, and this run only proves the source did not move under
 		// the preparation that claims to implement it.
 		after, digestErr := cachekey.ExtensionRuntimeDigest(ext)
-		spans.since(PreparationVerification, verifying)
+		spans.since(jobmodel.PreparationVerification, verifying)
 		if digestErr != nil {
 			return runtimeFailure(extensionproto.FailureRuntimePrepareFailed,
 				"re-hash extension %q runtime inputs: %v", ext.Name, digestErr)
@@ -839,14 +842,14 @@ func prepareOrLoadExtensionRuntimeWithDigestAndEnv(
 		}
 		reclaiming := time.Now()
 		removeErr := os.RemoveAll(sourceView)
-		spans.since(PreparationMutation, reclaiming)
+		spans.since(jobmodel.PreparationMutation, reclaiming)
 		if removeErr != nil {
 			return runtimeFailure(extensionproto.FailureRuntimePrepareFailed,
 				"remove isolated source view: %v", removeErr)
 		}
 		return nil
 	})
-	spans.add(PreparationMutation, time.Since(admitting)-(spans.elapsed()-accountedBefore), 0)
+	spans.add(jobmodel.PreparationMutation, time.Since(admitting)-(spans.elapsed()-accountedBefore), 0)
 	if err != nil {
 		if ctx.Err() != nil {
 			return "", runtimeFailure(extensionproto.FailureRuntimePrepareFailed,
@@ -857,11 +860,11 @@ func prepareOrLoadExtensionRuntimeWithDigestAndEnv(
 	executable := runtimeExecutablePath(filepath.Join(dir, "runtime"), def.Executable, runtime.GOOS)
 	verifying := time.Now()
 	if err := validateRuntimeExecutable(executable); err != nil {
-		spans.since(PreparationVerification, verifying)
+		spans.since(jobmodel.PreparationVerification, verifying)
 		return "", runtimeFailure(extensionproto.FailureRuntimeExecutableMissing,
 			"prepared extension %q runtime disappeared: %v", ext.Name, err)
 	}
-	spans.since(PreparationVerification, verifying)
+	spans.since(jobmodel.PreparationVerification, verifying)
 	if err := verifyRuntimeHandshake(ctx, artifacts, executable, ext, spans); err != nil {
 		return "", err
 	}
@@ -1226,7 +1229,7 @@ func hostHandshakeDeadline(process *os.Process) *procdeadline.ProcessWatch {
 func validateRuntimeHandshake(
 	ctx context.Context,
 	executable string,
-	ext *extension.ExtensionDescription,
+	ext *extensionmodel.ExtensionDescription,
 	spans *preparationSpans,
 ) error {
 	_, err := runRuntimeHandshake(ctx, executable, ext, spans, hostHandshakeDeadline)
@@ -1246,7 +1249,7 @@ func verifyRuntimeHandshake(
 	ctx context.Context,
 	artifacts *artifactstore.Store,
 	executable string,
-	ext *extension.ExtensionDescription,
+	ext *extensionmodel.ExtensionDescription,
 	spans *preparationSpans,
 ) error {
 	var key artifactstore.RuntimeInfoKey
@@ -1315,14 +1318,14 @@ func startRuntimeHandshake(ctx context.Context, executable string, stdout, stder
 func runRuntimeHandshake(
 	ctx context.Context,
 	executable string,
-	ext *extension.ExtensionDescription,
+	ext *extensionmodel.ExtensionDescription,
 	spans *preparationSpans,
 	clock runtimeHandshakeClock,
 ) ([]byte, error) {
 	started := time.Now()
 	var stdout, stderr bytes.Buffer
 	cmd, err := startRuntimeHandshake(ctx, executable, &stdout, &stderr)
-	defer func() { spans.add(PreparationVerification, time.Since(started), spawnCPU(cmd.ProcessState)) }()
+	defer func() { spans.add(jobmodel.PreparationVerification, time.Since(started), spawnCPU(cmd.ProcessState)) }()
 	if err != nil {
 		return nil, runtimeFailure(extensionproto.FailureRuntimeHandshakeFailed,
 			"extension %q runtime-info failed: %v: stderr=%q: %s",
@@ -1377,7 +1380,7 @@ func runRuntimeHandshake(
 // is one JSON document of the runtime protocol that states the identity ext
 // expects: its name and version, this host's platform, this CLI's contract,
 // runtime protocol and ABI.
-func checkRuntimeInfo(answer []byte, executable string, ext *extension.ExtensionDescription) error {
+func checkRuntimeInfo(answer []byte, executable string, ext *extensionmodel.ExtensionDescription) error {
 	decoder := json.NewDecoder(bytes.NewReader(answer))
 	decoder.DisallowUnknownFields()
 	var info runtimeproto.Info
@@ -1410,7 +1413,7 @@ func checkRuntimeInfo(answer []byte, executable string, ext *extension.Extension
 // first instruction, and the time the runtime waited for a CPU, which the
 // deadline does not count, and the time the runtime ran, which it does.
 func runtimeHandshakeTimeout(
-	ext *extension.ExtensionDescription,
+	ext *extensionmodel.ExtensionDescription,
 	executable string,
 	starting time.Duration,
 	timing procdeadline.ProcessTiming,

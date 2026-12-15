@@ -3,6 +3,8 @@ package extension
 import (
 	"reflect"
 	"testing"
+
+	extensionmodel "go.putnami.dev/cli/model/extension"
 )
 
 // PublicDeclarers names, per requested command, every loaded extension that
@@ -11,7 +13,7 @@ import (
 // declaration, also in an extension that declares no command.
 func TestPublicDeclarersNamesEveryPublicDeclarerOnce(t *testing.T) {
 	t.Parallel()
-	extensions := []*ExtensionDescription{
+	extensions := []*extensionmodel.ExtensionDescription{
 		{
 			Name:              "@putnami/go",
 			Commands:          map[string]string{"build": "", "workspace-sync": ""},
@@ -20,7 +22,7 @@ func TestPublicDeclarersNamesEveryPublicDeclarerOnce(t *testing.T) {
 		nil,
 		{
 			Name:  "@putnami/dev",
-			Verbs: []VerbDefinition{{Name: "build"}, {Name: "deploy"}, {Name: "format"}},
+			Verbs: []extensionmodel.VerbDefinition{{Name: "build"}, {Name: "deploy"}, {Name: "format"}},
 		},
 		{
 			Name:              "@acme/rust",

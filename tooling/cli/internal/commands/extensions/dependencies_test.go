@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/commands/shared"
@@ -187,7 +188,7 @@ func (r *graphRegistry) install(_ context.Context, name, constraint string, lock
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return nil, err
 	}
-	if err := os.WriteFile(filepath.Join(dir, extension.ManifestFilename), []byte(registryManifest(name, version, release)), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, extensionmodel.ManifestFilename), []byte(registryManifest(name, version, release)), 0o644); err != nil {
 		return nil, err
 	}
 	link := layout.StableDir(r.ws, layout.Extensions, name)
@@ -410,7 +411,7 @@ func TestASatisfiedDependencyInstallsNothing(t *testing.T) {
 	if err := os.MkdirAll(local, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(local, extension.ManifestFilename), []byte(registryManifest("@acme/local", "0.0.1", graphRelease{})), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(local, extensionmodel.ManifestFilename), []byte(registryManifest("@acme/local", "0.0.1", graphRelease{})), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	cfg, _ := r.declare(map[string]string{"@acme/app": "", "@acme/dev": "1.1.0", "/tools/local": ""})

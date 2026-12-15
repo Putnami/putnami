@@ -7,10 +7,10 @@ import (
 	"sort"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
-	"go.putnami.dev/tooling/cli/internal/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/tooling/cli/internal/repotest"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // The inferred-capture path is gone. This ratchet derives every first-party
@@ -84,11 +84,11 @@ func firstPartyScheduledJobs(t *testing.T) []*jobmodel.ScheduledJob {
 	var jobs []*jobmodel.ScheduledJob
 	for _, entry := range firstPartyExtensionManifests {
 		path := filepath.Join(root, entry.path)
-		manifest, err := extension.LoadManifest(path)
+		manifest, err := extensionmodel.LoadManifest(path)
 		if err != nil {
 			t.Fatalf("LoadManifest(%s): %v", entry.path, err)
 		}
-		desc := extension.Resolve(manifest, filepath.Dir(path))
+		desc := extensionmodel.Resolve(manifest, filepath.Dir(path))
 		desc.Name = entry.name
 
 		commands := make([]string, 0, len(manifest.Commands))
@@ -111,12 +111,12 @@ func firstPartyScheduledJobs(t *testing.T) []*jobmodel.ScheduledJob {
 }
 
 func firstPartyScheduledJob(
-	desc *extension.ExtensionDescription,
+	desc *extensionmodel.ExtensionDescription,
 	cmdName string,
-	step extension.PipelineStep,
-	task extension.TaskDefinition,
+	step extensionmodel.PipelineStep,
+	task extensionmodel.TaskDefinition,
 ) *jobmodel.ScheduledJob {
-	policy := &extension.TaskCachePolicy{}
+	policy := &extensionmodel.TaskCachePolicy{}
 	if task.Cache != nil {
 		policy.Enabled = task.Cache.Enabled
 		policy.Deterministic = task.Cache.Deterministic
@@ -125,14 +125,14 @@ func firstPartyScheduledJob(
 	}
 	stepCopy := step
 	return &jobmodel.ScheduledJob{
-		Project: &workspace.Project{ID: "/inventory", Name: "inventory", Path: "inventory"},
-		Extension: &extension.ExtensionDescription{
+		Project: &workspacemodel.Project{ID: "/inventory", Name: "inventory", Path: "inventory"},
+		Extension: &extensionmodel.ExtensionDescription{
 			Name:  desc.Name,
 			Tasks: desc.Tasks,
 		},
-		JobDef: &extension.JobDefinition{
+		JobDef: &extensionmodel.JobDefinition{
 			ExtensionName:   desc.Name,
-			Name:            extension.StepJobName(cmdName, step.ID),
+			Name:            extensionmodel.StepJobName(cmdName, step.ID),
 			CommandName:     cmdName,
 			StepID:          step.ID,
 			Cache:           task.Cache.IsEnabled(),

@@ -5,11 +5,11 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
 	cache "go.putnami.dev/protocol/cache"
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/store"
 )
@@ -40,8 +40,8 @@ func TestPrepareTaskUpload_SkipsAJobWithExternalEffectsByTrait(t *testing.T) {
 	registry := cacheableJob("ship", "/proj", "proj", "proj")
 	registry.JobDef.Traits.SideEffects = extensionproto.SideEffectsRegistry
 	declared := cacheableJob("ship", "/proj", "proj", "proj")
-	declared.Extension.Tasks["cacheable"] = extension.TaskDefinition{
-		Declares: &extension.TaskDeclaration{Effects: []string{extensionproto.EffectCloud}},
+	declared.Extension.Tasks["cacheable"] = extensionmodel.TaskDefinition{
+		Declares: &extensionmodel.TaskDeclaration{Effects: []string{extensionproto.EffectCloud}},
 	}
 	// The command name decides nothing: a publish job with no declared effect
 	// is an ordinary cacheable job.

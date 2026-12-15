@@ -6,25 +6,25 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	protocoljob "go.putnami.dev/protocol/job"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // candidatesJob is a job of project whose task keys the inputs and declares
 // the runtime inputs; cached says whether its cache is enabled.
-func candidatesJob(project *workspace.Project, key extension.TaskCacheKey, cached bool) *jobmodel.ScheduledJob {
-	ext := &extension.ExtensionDescription{Name: "@test/ext", Tasks: map[string]extension.TaskDefinition{"check": {}}}
-	def := extension.JobDefinition{
+func candidatesJob(project *workspacemodel.Project, key extensionmodel.TaskCacheKey, cached bool) *jobmodel.ScheduledJob {
+	ext := &extensionmodel.ExtensionDescription{Name: "@test/ext", Tasks: map[string]extensionmodel.TaskDefinition{"check": {}}}
+	def := extensionmodel.JobDefinition{
 		Name: "validate~check", ExtensionName: ext.Name, Cache: cached,
-		TaskCachePolicy: &extension.TaskCachePolicy{Key: &key},
+		TaskCachePolicy: &extensionmodel.TaskCachePolicy{Key: &key},
 	}
 	return &jobmodel.ScheduledJob{Project: project, Extension: ext,
-		Step: &extension.PipelineStep{ID: "check", Task: "check"}, JobDef: &def}
+		Step: &extensionmodel.PipelineStep{ID: "check", Task: "check"}, JobDef: &def}
 }
 
 func candidatePaths(files []protocoljob.CandidateFile) []string {
@@ -52,9 +52,9 @@ func TestACandidateCutIsKeyedAndCarried(t *testing.T) {
 	writeFileAt(t, filepath.Join(root, "app", "debug.log"), "secret\n")
 	ws := treeFactsWorkspace(root)
 	app := ws.ProjectByID("/app")
-	declaring := candidatesJob(app, extension.TaskCacheKey{Files: []string{"main.go"},
+	declaring := candidatesJob(app, extensionmodel.TaskCacheKey{Files: []string{"main.go"},
 		Runtime: []string{extproto.RuntimeInputCandidateFiles}}, true)
-	silent := candidatesJob(app, extension.TaskCacheKey{Files: []string{"main.go"}}, true)
+	silent := candidatesJob(app, extensionmodel.TaskCacheKey{Files: []string{"main.go"}}, true)
 
 	tree := jobTree(cachekey.RunTreeFacts(newTreeFactsCache(t), root), ws, declaring, nil)
 	if tree == nil || !slices.Equal(tree.CandidateDirectories, []string{"app"}) {
@@ -89,13 +89,13 @@ func TestACandidateCutIsKeyedAndCarried(t *testing.T) {
 func TestACandidateCutCoversTheKeyedClosure(t *testing.T) {
 	spectest.Proves(t, treeFactsFeature, "tree-keyed-task-cache", "a-candidate-cut-is-keyed-and-carried")
 	root := treeFactsRepo(t)
-	lib := &workspace.Project{ID: "/lib", Name: "lib", Path: "lib"}
-	app := &workspace.Project{ID: "/app", Name: "app", Path: "app", Dependencies: []string{"lib"}}
-	other := &workspace.Project{ID: "/other", Name: "other", Path: "other"}
+	lib := &workspacemodel.Project{ID: "/lib", Name: "lib", Path: "lib"}
+	app := &workspacemodel.Project{ID: "/app", Name: "app", Path: "app", Dependencies: []string{"lib"}}
+	other := &workspacemodel.Project{ID: "/other", Name: "other", Path: "other"}
 	ws := testWorkspace(root, lib, app, other)
-	ws.Graph = workspace.BuildGraph(ws.Projects)
+	ws.Graph = workspacemodel.BuildGraph(ws.Projects)
 
-	closure := candidatesJob(app, extension.TaskCacheKey{Files: []string{"git:**/*"}, ClosureFiles: []string{"git:**/*"},
+	closure := candidatesJob(app, extensionmodel.TaskCacheKey{Files: []string{"git:**/*"}, ClosureFiles: []string{"git:**/*"},
 		Runtime: []string{extproto.RuntimeInputCandidateFiles}}, true)
 	tree := jobTree(cachekey.RunTreeFacts(newTreeFactsCache(t), root), ws, closure, nil)
 	if tree == nil || !slices.Equal(tree.CandidateDirectories, []string{"app", "lib"}) {
@@ -110,9 +110,9 @@ func TestACandidateCutCoversTheKeyedClosure(t *testing.T) {
 		t.Error("a new candidate in a closure member kept the key")
 	}
 
-	workspaceTask := candidatesJob(app, extension.TaskCacheKey{Files: []string{"git:**"},
+	workspaceTask := candidatesJob(app, extensionmodel.TaskCacheKey{Files: []string{"git:**"},
 		Runtime: []string{extproto.RuntimeInputCandidateFiles}}, true)
-	workspaceTask.SelectedProjects = []*workspace.Project{app}
+	workspaceTask.SelectedProjects = []*workspacemodel.Project{app}
 	if tree := jobTree(cachekey.RunTreeFacts(newTreeFactsCache(t), root), ws, workspaceTask, nil); tree == nil ||
 		!slices.Equal(tree.CandidateDirectories, []string{"."}) || len(tree.CandidateFiles) != 5 {
 		t.Fatalf("workspace task tree = %+v, want the whole cut", tree)
@@ -126,7 +126,7 @@ func TestTheWorkspaceCutIsOneFileOfTheRun(t *testing.T) {
 	spectest.Proves(t, treeFactsFeature, "tree-keyed-task-cache", "the-workspace-cut-is-one-file-of-the-run")
 	root := treeFactsRepo(t)
 	ws := treeFactsWorkspace(root)
-	key := extension.TaskCacheKey{WorkspaceFiles: []string{"git:**"}, Runtime: []string{extproto.RuntimeInputWorkspaceCandidateFiles}}
+	key := extensionmodel.TaskCacheKey{WorkspaceFiles: []string{"git:**"}, Runtime: []string{extproto.RuntimeInputWorkspaceCandidateFiles}}
 	app := candidatesJob(ws.ProjectByID("/app"), key, true)
 	lib := candidatesJob(ws.ProjectByID("/lib"), key, true)
 
@@ -170,7 +170,7 @@ func TestChangeHistoryReachesAJobWhoseKeyHoldsIt(t *testing.T) {
 	writeFileAt(t, filepath.Join(root, "app", "main.go"), "package main // changed\n")
 	treeKeyedGit(t, root, "commit", "-q", "-am", "feat(app)!: drop the old flag\n\nBREAKING CHANGE: the flag is gone")
 	ws := treeFactsWorkspace(root)
-	key := extension.TaskCacheKey{Runtime: []string{extproto.RuntimeInputChangeHistory}}
+	key := extensionmodel.TaskCacheKey{Runtime: []string{extproto.RuntimeInputChangeHistory}}
 	impacted := &protocoljob.Selection{Mode: protocoljob.SelectionModeImpacted, Baseline: "main"}
 	job := func(cached bool, selection *protocoljob.Selection) *jobmodel.ScheduledJob {
 		j := candidatesJob(ws.ProjectByID("/app"), key, cached)
@@ -197,7 +197,7 @@ func TestChangeHistoryReachesAJobWhoseKeyHoldsIt(t *testing.T) {
 		t.Errorf("a run without an impacted baseline got %+v", got)
 	}
 
-	silent := candidatesJob(ws.ProjectByID("/app"), extension.TaskCacheKey{}, false)
+	silent := candidatesJob(ws.ProjectByID("/app"), extensionmodel.TaskCacheKey{}, false)
 	silent.Selection = impacted
 	if treeFactKeyOf(t, ws, uncached, newTreeFactsCache(t)) != treeFactKeyOf(t, ws, silent, newTreeFactsCache(t)) {
 		t.Error("the change history moved an uncached job's key")
@@ -233,7 +233,7 @@ func TestANestedRepositoryIsACleanCandidate(t *testing.T) {
 	writeFileAt(t, filepath.Join(root, "app", "nested", "x.go"), "package x\n")
 	treeKeyedGit(t, filepath.Join(root, "app", "nested"), "init", "-q")
 	ws := treeFactsWorkspace(root)
-	job := candidatesJob(ws.ProjectByID("/app"), extension.TaskCacheKey{Files: []string{"main.go"},
+	job := candidatesJob(ws.ProjectByID("/app"), extensionmodel.TaskCacheKey{Files: []string{"main.go"},
 		Runtime: []string{extproto.RuntimeInputCandidateFiles}}, true)
 	tree := jobTree(cachekey.RunTreeFacts(newTreeFactsCache(t), root), ws, job, nil)
 	if tree == nil {
@@ -257,8 +257,8 @@ func TestAWorkspaceCutDeclarationMovesTheKeyWithTheCut(t *testing.T) {
 	root := treeFactsRepo(t)
 	ws := treeFactsWorkspace(root)
 	app := ws.ProjectByID("/app")
-	plain := candidatesJob(app, extension.TaskCacheKey{Files: []string{"README.md"}, WorkspaceFiles: []string{"git:**"}}, true)
-	declaring := candidatesJob(app, extension.TaskCacheKey{Files: []string{"README.md"}, WorkspaceFiles: []string{"git:**"},
+	plain := candidatesJob(app, extensionmodel.TaskCacheKey{Files: []string{"README.md"}, WorkspaceFiles: []string{"git:**"}}, true)
+	declaring := candidatesJob(app, extensionmodel.TaskCacheKey{Files: []string{"README.md"}, WorkspaceFiles: []string{"git:**"},
 		Runtime: []string{extproto.RuntimeInputWorkspaceCandidateFiles}}, true)
 	keys := func() (string, string) {
 		return treeFactKeyOf(t, ws, plain, newTreeFactsCache(t)), treeFactKeyOf(t, ws, declaring, newTreeFactsCache(t))

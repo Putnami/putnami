@@ -1270,7 +1270,7 @@ func useReleaseSetE2EProvider(t *testing.T, ledger *releaseSetE2ELedger) *int {
 	t.Helper()
 	previousFactory := newReleaseSetProvider
 	factoryCalls := 0
-	newReleaseSetProvider = func(context.Context, *extension.ResolvedProvider) (releaseSetProvider, error) {
+	newReleaseSetProvider = func(context.Context, *modelextension.ResolvedProvider) (releaseSetProvider, error) {
 		factoryCalls++
 		return ledger, nil
 	}

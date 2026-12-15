@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
@@ -26,7 +27,7 @@ type languageProvider struct {
 // provider's claims. recordedLanguage overrides the Language the index records
 // for a provider, so a test can make the record disagree with the manifest.
 // It returns the loaded workspace.
-func writeLanguagesWorkspace(t *testing.T, providers []languageProvider, recordedLanguage map[string]string) *workspace.Workspace {
+func writeLanguagesWorkspace(t *testing.T, providers []languageProvider, recordedLanguage map[string]string) *workspacemodel.Workspace {
 	t.Helper()
 	root := t.TempDir()
 	extensions := make([]string, 0, len(providers))
@@ -74,7 +75,7 @@ func writeLanguagesWorkspace(t *testing.T, providers []languageProvider, recorde
 
 // documentLanguages builds the document of the project at path and returns the
 // languages it reports, resolved the way the command resolves them.
-func documentLanguages(t *testing.T, ws *workspace.Workspace, path string) []string {
+func documentLanguages(t *testing.T, ws *workspacemodel.Workspace, path string) []string {
 	t.Helper()
 	languages, err := declaredProjectLanguages(ws)
 	if err != nil {

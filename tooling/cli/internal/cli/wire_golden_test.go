@@ -14,10 +14,11 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	runtimeproto "go.putnami.dev/protocol/runtime"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 	"go.putnami.dev/tooling/cli/internal/workspace_state"
 )
 
@@ -99,8 +100,8 @@ type wireFixture struct {
 	Scheduler *scheduler.TuningReport `json:"scheduler"`
 	// Cache is the remote-cache snapshot embedded in session.json. Nil models a
 	// local-only run, where the writer must omit the key entirely.
-	Cache *scheduler.CacheStatsSnapshot `json:"cache"`
-	Tasks []wireFixtureTask             `json:"tasks"`
+	Cache *jobmodel.CacheStatsSnapshot `json:"cache"`
+	Tasks []wireFixtureTask            `json:"tasks"`
 }
 
 type wireFixtureOutcome struct {
@@ -122,16 +123,16 @@ type wireFixtureTask struct {
 	// ever being announced to the renderer — the case output/json.go handles in
 	// appendMissingResultEntries, and which the jsonl stream reports only in its
 	// session:end counts.
-	ReportedToRenderer  bool                `json:"reportedToRenderer"`
-	Status              string              `json:"status"`
-	DurationMs          int64               `json:"durationMs"`
-	TaskWallMs          int64               `json:"taskWallMs"`
-	CPUTimeMs           int64               `json:"cpuTimeMs"`
-	SpawnToFirstEventMs int64               `json:"spawnToFirstEventMs"`
-	FirstEventObserved  bool                `json:"firstEventObserved"`
-	Reuse               scheduler.ReuseKind `json:"reuse"`
-	Error               *wireFixtureError   `json:"error"`
-	Events              []wireFixtureEvent  `json:"events"`
+	ReportedToRenderer  bool               `json:"reportedToRenderer"`
+	Status              string             `json:"status"`
+	DurationMs          int64              `json:"durationMs"`
+	TaskWallMs          int64              `json:"taskWallMs"`
+	CPUTimeMs           int64              `json:"cpuTimeMs"`
+	SpawnToFirstEventMs int64              `json:"spawnToFirstEventMs"`
+	FirstEventObserved  bool               `json:"firstEventObserved"`
+	Reuse               jobmodel.ReuseKind `json:"reuse"`
+	Error               *wireFixtureError  `json:"error"`
+	Events              []wireFixtureEvent `json:"events"`
 }
 
 type wireFixtureError struct {
@@ -139,8 +140,8 @@ type wireFixtureError struct {
 	Code    string `json:"code"`
 }
 
-// wireFixtureEvent is one runtime event AFTER scheduler.parseRawEvent has folded the
-// flat top-level fields into Data. parseRawEvent is unexported, so the fixture
+// wireFixtureEvent is one runtime event AFTER jobs.ParseRawEvent of the model has folded the
+// flat top-level fields into Data. This package does not call it, so the fixture
 // reproduces its output shape (type/time/level/message are present both at the
 // top level and inside data, exactly as the parser leaves them).
 //
@@ -164,11 +165,11 @@ type wireFixtureEvent struct {
 // the renderers and the session writer.
 type wireRun struct {
 	fixture   wireFixture
-	planned   []*scheduler.ScheduledJob
-	results   map[string]*scheduler.JobResult
-	outcome   scheduler.SessionOutcome
+	planned   []*jobmodel.ScheduledJob
+	results   map[string]*jobmodel.JobResult
+	outcome   jobmodel.SessionOutcome
 	startTime time.Time
-	events    map[string][]scheduler.RawJobEvent
+	events    map[string][]jobmodel.RawJobEvent
 }
 
 func loadWireRun(t *testing.T, name string) *wireRun {
@@ -193,18 +194,18 @@ func loadWireRun(t *testing.T, name string) *wireRun {
 
 	run := &wireRun{
 		fixture:   fixture,
-		results:   make(map[string]*scheduler.JobResult, len(fixture.Tasks)),
-		outcome:   scheduler.SessionOutcome{Aborted: fixture.Outcome.Aborted, AbortedBy: fixture.Outcome.AbortedBy},
+		results:   make(map[string]*jobmodel.JobResult, len(fixture.Tasks)),
+		outcome:   jobmodel.SessionOutcome{Aborted: fixture.Outcome.Aborted, AbortedBy: fixture.Outcome.AbortedBy},
 		startTime: startTime,
-		events:    make(map[string][]scheduler.RawJobEvent, len(fixture.Tasks)),
+		events:    make(map[string][]jobmodel.RawJobEvent, len(fixture.Tasks)),
 	}
 
 	for i := range fixture.Tasks {
 		task := fixture.Tasks[i]
-		job := &scheduler.ScheduledJob{
-			Project:   &workspace.Project{ID: task.ProjectID, Name: task.ProjectName},
-			Extension: &extension.ExtensionDescription{Name: task.Extension},
-			JobDef: &extension.JobDefinition{
+		job := &jobmodel.ScheduledJob{
+			Project:   &workspacemodel.Project{ID: task.ProjectID, Name: task.ProjectName},
+			Extension: &extensionmodel.ExtensionDescription{Name: task.Extension},
+			JobDef: &extensionmodel.JobDefinition{
 				Name:         task.Job,
 				InternalName: task.InternalName,
 				Cache:        task.Cacheable,
@@ -222,7 +223,7 @@ func loadWireRun(t *testing.T, name string) *wireRun {
 			t.Fatalf("fixture task %d: duplicate key %q", i, task.Key)
 		}
 
-		result := &scheduler.JobResult{
+		result := &jobmodel.JobResult{
 			Status:             task.Status,
 			Duration:           time.Duration(task.DurationMs) * time.Millisecond,
 			TaskWall:           time.Duration(task.TaskWallMs) * time.Millisecond,
@@ -232,7 +233,7 @@ func loadWireRun(t *testing.T, name string) *wireRun {
 			Reuse:              task.Reuse,
 		}
 		if task.Error != nil {
-			result.Error = &scheduler.JobError{Message: task.Error.Message, Code: task.Error.Code}
+			result.Error = &jobmodel.JobError{Message: task.Error.Message, Code: task.Error.Code}
 		}
 		// The events go on the RESULT, not only into the replay: production
 		// results carry the stream the subprocess already parsed, and every
@@ -253,12 +254,12 @@ func loadWireRun(t *testing.T, name string) *wireRun {
 	return run
 }
 
-func decodeFixtureEvents(t *testing.T, task wireFixtureTask) []scheduler.RawJobEvent {
+func decodeFixtureEvents(t *testing.T, task wireFixtureTask) []jobmodel.RawJobEvent {
 	t.Helper()
 	if len(task.Events) == 0 {
 		return nil
 	}
-	decoded := make([]scheduler.RawJobEvent, 0, len(task.Events))
+	decoded := make([]jobmodel.RawJobEvent, 0, len(task.Events))
 	for i, event := range task.Events {
 		// A fixture event models parseRawEvent's OUTPUT, and the parser drops
 		// anything that is not the one version it knows, so a fixture event
@@ -268,7 +269,7 @@ func decodeFixtureEvents(t *testing.T, task wireFixtureTask) []scheduler.RawJobE
 				"this event could not have reached a result",
 				task.Key, i, event.Version, runtimeproto.MaxKnownProtocolVersion)
 		}
-		raw := scheduler.RawJobEvent{
+		raw := jobmodel.RawJobEvent{
 			Version: event.Version,
 			Type:    event.Type,
 			Time:    event.Time,
@@ -288,7 +289,7 @@ func decodeFixtureEvents(t *testing.T, task wireFixtureTask) []scheduler.RawJobE
 // drive replays the run through a renderer in the same order scheduler.Scheduler
 // does: Start once, then per task JobStart → JobEvent* → JobComplete, then one
 // Finish with the whole result map and the session outcome.
-func (r *wireRun) drive(renderer scheduler.Renderer) {
+func (r *wireRun) drive(renderer jobmodel.Renderer) {
 	renderer.Start(r.planned)
 	for i, job := range r.planned {
 		if !r.fixture.Tasks[i].ReportedToRenderer {
@@ -334,19 +335,19 @@ func TestWireGoldenFixtureCoverage(t *testing.T) {
 	for _, task := range run.fixture.Tasks {
 		projects[task.ProjectName] = true
 		switch {
-		case task.Reuse == scheduler.ReuseLocalCache:
+		case task.Reuse == jobmodel.ReuseLocalCache:
 			required["local cache hit"] = true
-		case task.Reuse == scheduler.ReuseRemoteCache:
+		case task.Reuse == jobmodel.ReuseRemoteCache:
 			required["remote cache hit"] = true
-		case task.Reuse == scheduler.ReuseCoalesced:
+		case task.Reuse == jobmodel.ReuseCoalesced:
 			required["coalesced"] = true
-		case task.Status == string(scheduler.TaskStatusSuccess):
+		case task.Status == string(jobmodel.TaskStatusSuccess):
 			required["fresh success"] = true
-		case task.Status == string(scheduler.TaskStatusFailed):
+		case task.Status == string(jobmodel.TaskStatusFailed):
 			required["fresh failure"] = true
-		case task.Status == string(scheduler.TaskStatusSkipped):
+		case task.Status == string(jobmodel.TaskStatusSkipped):
 			required["skipped"] = true
-		case task.Status == string(scheduler.TaskStatusCanceled):
+		case task.Status == string(jobmodel.TaskStatusCanceled):
 			required["canceled"] = true
 		}
 		if task.Error != nil && task.Error.Message != "" {
@@ -381,7 +382,7 @@ func TestWireGoldenFixtureCoverage(t *testing.T) {
 	// surviving goldens are comparable to.
 	fresh := 0
 	for _, task := range run.fixture.Tasks {
-		if task.Status == string(scheduler.TaskStatusFailed) && task.Reuse == scheduler.ReuseNone {
+		if task.Status == string(jobmodel.TaskStatusFailed) && task.Reuse == jobmodel.ReuseNone {
 			fresh++
 		}
 	}
@@ -397,7 +398,7 @@ func TestWireGoldenFixtureCoverage(t *testing.T) {
 	// one field an agent reads a failed run for. That is exactly the state B1r
 	// found the corpus in.
 	for _, task := range run.fixture.Tasks {
-		if task.Status != string(scheduler.TaskStatusFailed) {
+		if task.Status != string(jobmodel.TaskStatusFailed) {
 			continue
 		}
 		diagnostics := 0

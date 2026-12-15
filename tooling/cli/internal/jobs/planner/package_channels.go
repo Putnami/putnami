@@ -7,14 +7,14 @@ import (
 	"sort"
 	"strings"
 
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/workspace"
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 )
 
 // ChannelGap is a selected project that a packaging command packages nothing
 // for: every channel the command offers it is off.
 type ChannelGap struct {
-	Project *workspace.Project
+	Project *workspacemodel.Project
 	Command string
 	// Channels are the channels the command offers the project, sorted: the
 	// keys to turn on under options.package, or the flags to pass.
@@ -28,8 +28,8 @@ var stepParamReference = regexp.MustCompile(`(^|[^!A-Za-z0-9_.-])params\.([A-Za-
 // isPackagingJob reports whether job packages: it declares the
 // injectPublishChannels trait and no registry side effect, so `publish` is
 // not one.
-func isPackagingJob(job *extension.JobDefinition) bool {
-	return job != nil && job.Traits.InjectPublishChannels && job.Traits.SideEffects != extension.SideEffectsRegistry
+func isPackagingJob(job *extensionmodel.JobDefinition) bool {
+	return job != nil && job.Traits.InjectPublishChannels && job.Traits.SideEffects != extensionmodel.SideEffectsRegistry
 }
 
 // gatingParams returns the parameters a step condition reads without
@@ -38,7 +38,7 @@ func isPackagingJob(job *extension.JobDefinition) bool {
 // not declare, such as image, which an image project sets in its options. A
 // declared flag of another type, such as a compiler choice, gates a build
 // step, not a channel.
-func gatingParams(job *extension.JobDefinition, condition string) []string {
+func gatingParams(job *extensionmodel.JobDefinition, condition string) []string {
 	var names []string
 	for _, match := range stepParamReference.FindAllStringSubmatch(condition, -1) {
 		name := match[2]
@@ -56,7 +56,7 @@ func gatingParams(job *extension.JobDefinition, condition string) []string {
 // no condition reads, such as dry-run, and a negated one are not channels. It
 // returns nil for any other job, and for a packaging job that offers no
 // channel, which packages whatever its steps make.
-func PackageChannels(job *extension.JobDefinition) []string {
+func PackageChannels(job *extensionmodel.JobDefinition) []string {
 	if !isPackagingJob(job) {
 		return nil
 	}
@@ -84,14 +84,14 @@ func PackageChannels(job *extension.JobDefinition) []string {
 // always writes its member, or that no packaging job matches, is never
 // returned.
 func InactiveChannels(
-	ws *workspace.Workspace,
+	ws *workspacemodel.Workspace,
 	commands []string,
-	projects []*workspace.Project,
-	extensions []*extension.ExtensionDescription,
-	commandParams extension.ParamMap,
+	projects []*workspacemodel.Project,
+	extensions []*extensionmodel.ExtensionDescription,
+	commandParams extensionmodel.ParamMap,
 	disabledJobs, disabledExtensions []string,
 ) []ChannelGap {
-	jobMap := extension.BuildJobMap(extensions)
+	jobMap := extensionmodel.BuildJobMap(extensions)
 	disabledJobSet, disabledExtSet := toSet(disabledJobs), toSet(disabledExtensions)
 	// The gap check matches jobs as the planner does, with the same project
 	// roots, and reads the activation answers the plan kept.
@@ -115,14 +115,14 @@ func InactiveChannels(
 					on = true
 					continue
 				}
-				ext := extension.FindExtensionByName(extensions, job.ExtensionName)
+				ext := extensionmodel.FindExtensionByName(extensions, job.ExtensionName)
 				if ext == nil {
 					continue
 				}
 				params := mergeCommandParams(ws, project, ext, command, job, commandParams)
-				when := &extension.WhenContext{Params: params}
+				when := &extensionmodel.WhenContext{Params: params}
 				for _, step := range job.PipelineSteps {
-					if len(gatingParams(job, step.If)) > 0 && extension.EvaluateExpression(step.If, when) {
+					if len(gatingParams(job, step.If)) > 0 && extensionmodel.EvaluateExpression(step.If, when) {
 						on = true
 					}
 				}
@@ -148,14 +148,14 @@ func InactiveChannels(
 // is "." inside it. A glob, an alias, a group or a directory entry names no
 // project, even one that resolves to a single project, and neither does a
 // subtraction.
-func NamedProjects(ws *workspace.Workspace, selector string) map[string]bool {
+func NamedProjects(ws *workspacemodel.Workspace, selector string) map[string]bool {
 	var named map[string]bool
 	for _, entry := range strings.Split(selector, ",") {
 		entry = strings.TrimSuffix(strings.TrimPrefix(strings.TrimSpace(entry), "./"), "/")
 		if entry == "" || strings.HasPrefix(entry, "-") {
 			continue
 		}
-		resolved := workspace.FilterProjects(ws, workspace.FilterOptions{
+		resolved := workspacemodel.FilterProjects(ws, workspacemodel.FilterOptions{
 			Projects: entry, DirectTarget: true, ScopeIndex: ws.ScopeIndex,
 		})
 		if len(resolved) != 1 {
@@ -182,7 +182,7 @@ func NamedProjects(ws *workspace.Workspace, selector string) map[string]bool {
 func ChannelGapMessages(gaps []ChannelGap, named map[string]bool) (refusals, warnings []string) {
 	type group struct {
 		command, channels string
-		refused, warned   []*workspace.Project
+		refused, warned   []*workspacemodel.Project
 	}
 	var groups []*group
 	for _, gap := range gaps {
@@ -198,7 +198,7 @@ func ChannelGapMessages(gaps []ChannelGap, named map[string]bool) (refusals, war
 			groups[index].warned = append(groups[index].warned, gap.Project)
 		}
 	}
-	message := func(command string, channels []string, projects []*workspace.Project) string {
+	message := func(command string, channels []string, projects []*workspacemodel.Project) string {
 		ids := make([]string, 0, len(projects))
 		for _, project := range projects {
 			if len(ids) == 10 {

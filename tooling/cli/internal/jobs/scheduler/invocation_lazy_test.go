@@ -9,12 +9,13 @@ import (
 	"time"
 
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/jobs/planner"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extensionproto "go.putnami.dev/protocol/extension"
 )
 
@@ -27,15 +28,15 @@ const (
 // database test environment shape, setup, a cacheable test that reads it, and
 // a teardown with runOn: finally.
 type lazyProject struct {
-	producer, consumer, finalizer *ScheduledJob
+	producer, consumer, finalizer *jobmodel.ScheduledJob
 	resource, teardowns, consumed string
 }
 
 // lazyFixture is a workspace whose projects each hold one relation, as the Go
 // and TypeScript extensions plan one per project with a test database.
 type lazyFixture struct {
-	ws       *workspace.Workspace
-	planned  []*ScheduledJob
+	ws       *workspacemodel.Workspace
+	planned  []*jobmodel.ScheduledJob
 	projects map[string]*lazyProject
 }
 
@@ -43,23 +44,23 @@ func newLazyFixture(t *testing.T, names ...string) *lazyFixture {
 	t.Helper()
 	root := t.TempDir()
 	f := &lazyFixture{projects: map[string]*lazyProject{}}
-	var projects []*workspace.Project
+	var projects []*workspacemodel.Project
 	for _, name := range names {
 		dir := filepath.Join(root, name)
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatal(err)
 		}
-		project := &workspace.Project{ID: "/" + name, Name: name, Path: name}
+		project := &workspacemodel.Project{ID: "/" + name, Name: name, Path: name}
 		projects = append(projects, project)
 		p := &lazyProject{
 			resource:  filepath.Join(root, name+"-resource"),
 			teardowns: filepath.Join(root, name+"-teardowns"),
 			consumed:  filepath.Join(root, name+"-consumed"),
 		}
-		ext := &extension.ExtensionDescription{
+		ext := &extensionmodel.ExtensionDescription{
 			Name: "@acme/" + name,
 			Path: t.TempDir(),
-			Tasks: map[string]extension.TaskDefinition{
+			Tasks: map[string]extensionmodel.TaskDefinition{
 				"provision": {
 					Kind: "command",
 					Declares: &extensionproto.TaskDeclaration{
@@ -85,14 +86,14 @@ func newLazyFixture(t *testing.T, names ...string) *lazyFixture {
 				"teardown": {Kind: "command"},
 			},
 		}
-		node := func(step extension.PipelineStep, script fixtureScript, args, deps []string, cache bool) *ScheduledJob {
+		node := func(step extensionmodel.PipelineStep, script fixtureScript, args, deps []string, cache bool) *jobmodel.ScheduledJob {
 			local := step
-			job := &ScheduledJob{
+			job := &jobmodel.ScheduledJob{
 				Project:   project,
 				Extension: ext,
 				Step:      &local,
-				JobDef: &extension.JobDefinition{
-					Name:          extension.StepJobName("test", step.ID),
+				JobDef: &extensionmodel.JobDefinition{
+					Name:          extensionmodel.StepJobName("test", step.ID),
 					ExtensionName: ext.Name,
 					CommandName:   "test",
 					StepID:        step.ID,
@@ -109,11 +110,11 @@ func newLazyFixture(t *testing.T, names ...string) *lazyFixture {
 			return job
 		}
 		artifact := "{invocationArtifactRoot}/database/dsn.env"
-		p.producer = node(extension.PipelineStep{ID: "setup", Task: "provision"}, provisionBody,
+		p.producer = node(extensionmodel.PipelineStep{ID: "setup", Task: "provision"}, provisionBody,
 			[]string{artifact, "{invocationArtifactRoot}", p.resource, filepath.Join(root, name+"-observed")}, nil, false)
-		p.consumer = node(extension.PipelineStep{ID: "run", Task: "consume", DependsOn: []string{"setup"}}, consumeBody,
+		p.consumer = node(extensionmodel.PipelineStep{ID: "run", Task: "consume", DependsOn: []string{"setup"}}, consumeBody,
 			[]string{artifact, p.consumed}, []string{p.producer.Key()}, true)
-		p.finalizer = node(extension.PipelineStep{
+		p.finalizer = node(extensionmodel.PipelineStep{
 			ID:        "teardown",
 			Task:      "teardown",
 			RunOn:     extensionproto.StepRunOnFinally,
@@ -122,7 +123,7 @@ func newLazyFixture(t *testing.T, names ...string) *lazyFixture {
 		f.planned = append(f.planned, p.producer, p.consumer, p.finalizer)
 		f.projects[name] = p
 	}
-	f.ws = workspace.NewWorkspace(root, nil, projects)
+	f.ws = workspacemodel.NewWorkspace(root, nil, projects)
 	f.ws.Name = "test-ws"
 	planner.ResolveInvocationRelations(f.planned)
 	return f
@@ -152,14 +153,14 @@ func (f *lazyFixture) cacheConsumers(t *testing.T, cm *store.CacheManager, names
 	}
 }
 
-func (f *lazyFixture) run(t *testing.T, cm *store.CacheManager, maxParallel int, params extension.ParamMap) *SchedulerResult {
+func (f *lazyFixture) run(t *testing.T, cm *store.CacheManager, maxParallel int, params extensionmodel.ParamMap) *SchedulerResult {
 	t.Helper()
 	return f.runWith(context.Background(), cm, SchedulerConfig{MaxParallel: maxParallel}, params, nil)
 }
 
 // runWith runs the plan with cfg, after prepare sets what a case needs on the
 // scheduler; the fixture's one construction site.
-func (f *lazyFixture) runWith(ctx context.Context, cm *store.CacheManager, cfg SchedulerConfig, params extension.ParamMap, prepare func(*Scheduler)) *SchedulerResult {
+func (f *lazyFixture) runWith(ctx context.Context, cm *store.CacheManager, cfg SchedulerConfig, params extensionmodel.ParamMap, prepare func(*Scheduler)) *SchedulerResult {
 	ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
 	defer cancel()
 	s := newScheduler(f.ws, f.planned, params, cfg, &mockRenderer{}, cm)
@@ -348,7 +349,7 @@ func TestLazySetup_AFalsePruneIfKeepsTheSetupEager(t *testing.T) {
 			f := newLazyFixture(t, "a")
 			p := f.projects["a"]
 			p.finalizer.Step.Finalizes.PruneIf = "!params.infra-down"
-			params := extension.ParamMap{"infra-down": infraDown}
+			params := extensionmodel.ParamMap{"infra-down": infraDown}
 			cm := store.NewCacheManager(store.NewLocalStore(t.TempDir()))
 			keys, err := cachekey.PrecomputeKeys(f.ws, f.planned, params, nil, cm, cachekey.CacheBypass{})
 			if err != nil {
@@ -386,17 +387,17 @@ func TestLazySetup_AJobOutsideTheFrontierKeepsTheSetupEager(t *testing.T) {
 	f := newLazyFixture(t, "a")
 	p := f.projects["a"]
 	outsider := *p.finalizer
-	outsider.Step = &extension.PipelineStep{ID: "report", Task: "teardown", DependsOn: []string{"setup"}}
-	outsider.JobDef = &extension.JobDefinition{Name: extension.StepJobName("test", "report"), CommandName: "test", StepID: "report"}
+	outsider.Step = &extensionmodel.PipelineStep{ID: "report", Task: "teardown", DependsOn: []string{"setup"}}
+	outsider.JobDef = &extensionmodel.JobDefinition{Name: extensionmodel.StepJobName("test", "report"), CommandName: "test", StepID: "report"}
 	outsider.DependsOn = []string{p.producer.Key()}
-	planned := append(append([]*ScheduledJob(nil), f.planned...), &outsider)
+	planned := append(append([]*jobmodel.ScheduledJob(nil), f.planned...), &outsider)
 	rt := newInvocationRuntime(f.ws, planned)
-	rt.decideLazy(planned, func(*ScheduledJob) extension.ParamMap { return nil })
+	rt.decideLazy(planned, func(*jobmodel.ScheduledJob) extensionmodel.ParamMap { return nil })
 	if rt.relations[0].lazy {
 		t.Fatal("a setup another job waits for was made lazy")
 	}
 	rt = newInvocationRuntime(f.ws, f.planned)
-	rt.decideLazy(f.planned, func(*ScheduledJob) extension.ParamMap { return nil })
+	rt.decideLazy(f.planned, func(*jobmodel.ScheduledJob) extensionmodel.ParamMap { return nil })
 	if !rt.relations[0].lazy {
 		t.Fatal("a setup only its consumers wait for was kept eager")
 	}
@@ -425,9 +426,9 @@ func TestLazySetup_PruneIfReadsTheProducersDefaults(t *testing.T) {
 			if declared {
 				// The flag is the command's: a pipeline step's own job
 				// definition carries none.
-				p.producer.Extension.Jobs = map[string]*extension.JobDefinition{"test": {
+				p.producer.Extension.Jobs = map[string]*extensionmodel.JobDefinition{"test": {
 					Name: "test",
-					Flags: map[string]extension.FlagDefinition{
+					Flags: map[string]extensionmodel.FlagDefinition{
 						"infra-down": {Type: "boolean", Default: false},
 					},
 				}}
@@ -460,11 +461,11 @@ func TestLazySetup_ACommandLineValueWinsOverTheFlagDefault(t *testing.T) {
 			f := newLazyFixture(t, "a")
 			p := f.projects["a"]
 			p.finalizer.Step.Finalizes.PruneIf = pruneIf
-			p.producer.Extension.Jobs = map[string]*extension.JobDefinition{"test": {
+			p.producer.Extension.Jobs = map[string]*extensionmodel.JobDefinition{"test": {
 				Name:  "test",
-				Flags: map[string]extension.FlagDefinition{"infra-down": {Type: "boolean", Default: false}},
+				Flags: map[string]extensionmodel.FlagDefinition{"infra-down": {Type: "boolean", Default: false}},
 			}}
-			params := extension.ParamMap{"infra-down": true}
+			params := extensionmodel.ParamMap{"infra-down": true}
 			cm := store.NewCacheManager(store.NewLocalStore(t.TempDir()))
 			keys, err := cachekey.PrecomputeKeys(f.ws, f.planned, params, nil, cm, cachekey.CacheBypass{})
 			if err != nil {

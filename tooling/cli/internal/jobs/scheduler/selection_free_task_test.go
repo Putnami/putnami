@@ -5,14 +5,15 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	protocoljob "go.putnami.dev/protocol/job"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // selectionRun is one run's selection as the planner hands it to a
@@ -20,32 +21,32 @@ import (
 // resolved selection AttachRunSelection stamps.
 type selectionRun struct {
 	name      string
-	projects  []*workspace.Project
+	projects  []*workspacemodel.Project
 	selection *protocoljob.Selection
 }
 
 func selectionRuns() []selectionRun {
-	billing := &workspace.Project{ID: "/billing", Name: "billing", Path: "billing"}
-	ledger := &workspace.Project{ID: "/ledger", Name: "ledger", Path: "ledger"}
-	orders := &workspace.Project{ID: "/orders", Name: "orders", Path: "orders"}
+	billing := &workspacemodel.Project{ID: "/billing", Name: "billing", Path: "billing"}
+	ledger := &workspacemodel.Project{ID: "/ledger", Name: "ledger", Path: "ledger"}
+	orders := &workspacemodel.Project{ID: "/orders", Name: "orders", Path: "orders"}
 	return []selectionRun{
-		{"--all", []*workspace.Project{billing, ledger, orders},
+		{"--all", []*workspacemodel.Project{billing, ledger, orders},
 			&protocoljob.Selection{Mode: protocoljob.SelectionModeAll, ProjectIDs: []string{"/billing", "/ledger", "/orders"}}},
-		{"--impacted", []*workspace.Project{billing, ledger},
+		{"--impacted", []*workspacemodel.Project{billing, ledger},
 			&protocoljob.Selection{Mode: protocoljob.SelectionModeImpacted, Scoped: true, Baseline: "origin/main", BaselineSource: "trunk", ProjectIDs: []string{"/billing", "/ledger"}}},
-		{"--projects", []*workspace.Project{ledger},
+		{"--projects", []*workspacemodel.Project{ledger},
 			&protocoljob.Selection{Mode: protocoljob.SelectionModeProjects, Scoped: true, ProjectIDs: []string{"/ledger"}}},
 	}
 }
 
 // workspaceOnceJob is the features step of validate-workspace planned for run,
 // its task declaring selection.
-func workspaceOnceJob(t *testing.T, run selectionRun, selection string) *ScheduledJob {
+func workspaceOnceJob(t *testing.T, run selectionRun, selection string) *jobmodel.ScheduledJob {
 	t.Helper()
-	job := declareCacheTestTask(&ScheduledJob{
-		Project:   &workspace.Project{ID: "putnami", Name: "putnami", Path: "."},
-		Extension: &extension.ExtensionDescription{Name: "@test/sdd", Path: t.TempDir()},
-		JobDef: &extension.JobDefinition{
+	job := declareCacheTestTask(&jobmodel.ScheduledJob{
+		Project:   &workspacemodel.Project{ID: "putnami", Name: "putnami", Path: "."},
+		Extension: &extensionmodel.ExtensionDescription{Name: "@test/sdd", Path: t.TempDir()},
+		JobDef: &extensionmodel.JobDefinition{
 			Name: "validate-workspace~features", CommandName: "validate-workspace", ExtensionName: "@test/sdd", Cache: true,
 		},
 		SelectedProjects: run.projects,

@@ -7,18 +7,19 @@ import (
 	"sync"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/sdk/extension/filelock"
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 func TestJobInvocationSharesScratchLeaseAndCancelsConcurrently(t *testing.T) {
 	root := t.TempDir()
-	ws := &workspace.Workspace{Root: root, Name: "scratch"}
-	job := &ScheduledJob{
-		Project:   &workspace.Project{ID: "/p", Name: "p", Path: "."},
-		Extension: &extension.ExtensionDescription{Name: "scratch", Path: root},
-		JobDef:    &extension.JobDefinition{Name: "build", Command: "/bin/true"},
+	ws := &workspacemodel.Workspace{Root: root, Name: "scratch"}
+	job := &jobmodel.ScheduledJob{
+		Project:   &workspacemodel.Project{ID: "/p", Name: "p", Path: "."},
+		Extension: &extensionmodel.ExtensionDescription{Name: "scratch", Path: root},
+		JobDef:    &extensionmodel.JobDefinition{Name: "build", Command: "/bin/true"},
 	}
 	ctx, cancel, inv, err := prepareJobInvocation(context.Background(), ws, job, nil, nil, nil, nil)
 	if err != nil {

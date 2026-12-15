@@ -7,6 +7,7 @@ import (
 	"os"
 	"strings"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
 	extensionproto "go.putnami.dev/protocol/extension"
 	wsproto "go.putnami.dev/protocol/workspace"
@@ -379,7 +380,7 @@ func editDeps(ctx context.Context, wsRoot, action string, modules []string, proj
 // --projects selector names it, by name or ID, and a project whose extensions
 // declare no deps-edit job (editors) is refused. Without a selector, the sole
 // project with an editor is used, and several are an error that lists them.
-func depsEditTarget(ws *workspace.Workspace, editors map[string]string, action, selector string) (*workspace.Project, error) {
+func depsEditTarget(ws *workspacemodel.Workspace, editors map[string]string, action, selector string) (*workspacemodel.Project, error) {
 	selector = strings.TrimSpace(selector)
 	switch selector {
 	case "", "*", ".", "[impacted]":
@@ -402,7 +403,7 @@ func depsEditTarget(ws *workspace.Workspace, editors map[string]string, action, 
 		return nil, fmt.Errorf("project %q not found in the workspace", selector)
 	}
 
-	var editable []*workspace.Project
+	var editable []*workspacemodel.Project
 	for _, project := range ws.Projects {
 		if editors[project.ID] != "" {
 			editable = append(editable, project)

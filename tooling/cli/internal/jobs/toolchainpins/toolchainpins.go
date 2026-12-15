@@ -20,6 +20,7 @@ import (
 	"sort"
 	"strings"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	protocolcli "go.putnami.dev/protocol/cli"
 	diag "go.putnami.dev/protocol/diagnostic"
 	extensionproto "go.putnami.dev/protocol/extension"
@@ -102,7 +103,7 @@ type pinsProvider interface {
 // each identity's message and remedy, classified as invalid configuration.
 // Nothing is written on failure.
 func Resolve(ctx context.Context, workspaceRoot string, opts Options) (Result, error) {
-	return resolve(ctx, workspaceRoot, opts, func(ext *extension.ExtensionDescription) pinsProvider {
+	return resolve(ctx, workspaceRoot, opts, func(ext *extensionmodel.ExtensionDescription) pinsProvider {
 		return &workspace.ExecProbeProvider{
 			Extension:         ext.Name,
 			Dir:               workspaceRoot,
@@ -118,7 +119,7 @@ func Resolve(ctx context.Context, workspaceRoot string, opts Options) (Result, e
 // a local extension resolve as a provisioning run's do
 // (toolchain.ResolveRuntimeToolchainsForPreparation): the phase is what pins
 // them, so a missing pin must not stop the extension that answers for it.
-func runtimeResolver(ctx context.Context, root string, ext *extension.ExtensionDescription) func() (string, error) {
+func runtimeResolver(ctx context.Context, root string, ext *extensionmodel.ExtensionDescription) func() (string, error) {
 	return func() (string, error) {
 		if ext.RuntimeExecutable != "" {
 			return ext.RuntimeExecutable, nil
@@ -127,7 +128,7 @@ func runtimeResolver(ctx context.Context, root string, ext *extension.ExtensionD
 		if err != nil {
 			return "", err
 		}
-		exts := []*extension.ExtensionDescription{ext}
+		exts := []*extensionmodel.ExtensionDescription{ext}
 		if !extension.FromSourceBuild(root, ext) {
 			if err := toolchain.ResolveRuntimeToolchainsForPreparation(ctx, root, exts, os.Environ(), true); err != nil {
 				return "", err
@@ -142,7 +143,7 @@ func runtimeResolver(ctx context.Context, root string, ext *extension.ExtensionD
 
 // answered is one extension's pin for one identity.
 type answered struct {
-	extension *extension.ExtensionDescription
+	extension *extensionmodel.ExtensionDescription
 	pin       wsproto.LockToolchainEntry
 }
 
@@ -154,7 +155,7 @@ type problem struct {
 	remedy   string
 }
 
-func resolve(ctx context.Context, root string, opts Options, provider func(*extension.ExtensionDescription) pinsProvider) (Result, error) {
+func resolve(ctx context.Context, root string, opts Options, provider func(*extensionmodel.ExtensionDescription) pinsProvider) (Result, error) {
 	exts, err := resolvingExtensions(root)
 	if err != nil {
 		return Result{}, protocolcli.WithNext(fmt.Errorf("toolchain pins: %w", err), installNext)
@@ -256,7 +257,7 @@ func resolve(ctx context.Context, root string, opts Options, provider func(*exte
 // resolves at least one lock identity, sorted by name. Extensions are
 // discovered as a job run discovers them: from the workspace projects, the
 // workspace `extensions` list and the root package declarations.
-func resolvingExtensions(root string) ([]*extension.ExtensionDescription, error) {
+func resolvingExtensions(root string) ([]*extensionmodel.ExtensionDescription, error) {
 	ws, err := workspace.Load(root)
 	if err != nil {
 		return nil, fmt.Errorf("load workspace: %w", err)
@@ -269,7 +270,7 @@ func resolvingExtensions(root string) ([]*extension.ExtensionDescription, error)
 	if err != nil {
 		return nil, fmt.Errorf("discover extensions: %w", err)
 	}
-	var exts []*extension.ExtensionDescription
+	var exts []*extensionmodel.ExtensionDescription
 	for _, ext := range discovered {
 		if ext != nil && ext.Runtime != nil && len(ext.Runtime.Resolves) > 0 {
 			exts = append(exts, ext)
@@ -281,7 +282,7 @@ func resolvingExtensions(root string) ([]*extension.ExtensionDescription, error)
 
 // requestFor is the one request ext receives: its identities, the committed
 // entries for them as committed, the host platform and offline.
-func requestFor(ext *extension.ExtensionDescription, committed map[string]lockfile.LockEntry, platform string, offline bool) wsproto.ToolchainResolveRequest {
+func requestFor(ext *extensionmodel.ExtensionDescription, committed map[string]lockfile.LockEntry, platform string, offline bool) wsproto.ToolchainResolveRequest {
 	identities := slices.Clone(ext.Runtime.Resolves)
 	sort.Strings(identities)
 	identities = slices.Compact(identities)
@@ -339,7 +340,7 @@ func canonicalPin(pin wsproto.LockToolchainEntry) []byte {
 }
 
 // answerOf is the Answer of ext for identity.
-func answerOf(ext *extension.ExtensionDescription, identity string) Answer {
+func answerOf(ext *extensionmodel.ExtensionDescription, identity string) Answer {
 	answer := Answer{Extension: ext.Name}
 	for _, alias := range sortedKeys(ext.Runtime.Toolchains) {
 		declared := ext.Runtime.Toolchains[alias]

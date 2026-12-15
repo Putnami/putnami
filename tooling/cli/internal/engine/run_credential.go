@@ -10,6 +10,8 @@ import (
 	"sync"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	ciproto "go.putnami.dev/protocol/ci"
 	protocolcli "go.putnami.dev/protocol/cli"
 	distribution "go.putnami.dev/protocol/distribution"
@@ -37,7 +39,7 @@ func remoteCacheOptions() []remotecache.RemoteCacheOption {
 // launchCacheProvider starts the cache provider the way the CLI starts every
 // provider it owns (scheduler.PrepareProviderLaunch). The engine hands it to the
 // remote cache loader, so the remote cache client never imports the runner.
-func launchCacheProvider(ctx context.Context, workspaceRoot string, ext *extension.ExtensionDescription, command string) (cacheprovider.LaunchSpec, error) {
+func launchCacheProvider(ctx context.Context, workspaceRoot string, ext *extensionmodel.ExtensionDescription, command string) (cacheprovider.LaunchSpec, error) {
 	launch, err := scheduler.PrepareProviderLaunch(ctx, workspaceRoot, ext, command)
 	return cacheprovider.LaunchSpec(launch), err
 }
@@ -177,7 +179,7 @@ func startHostedRemoteCache(ctx context.Context, req *Request) (*remotecache.Rem
 // (remotecache.RemoteCache.StartProvider): the run fails and never builds locally in
 // its place. It returns nil without a run credential, under --no-cache, and
 // when cache is nil.
-func hostedRunRemoteCache(ctx context.Context, req *Request, ws *workspace.Workspace, discovered *extension.DiscoveryResult, cache *store.CacheManager) (*remotecache.RemoteCache, error) {
+func hostedRunRemoteCache(ctx context.Context, req *Request, ws *workspacemodel.Workspace, discovered *extension.DiscoveryResult, cache *store.CacheManager) (*remotecache.RemoteCache, error) {
 	if !runcredential.Hosted() || req.Global.NoCache || cache == nil {
 		return nil, nil
 	}

@@ -23,7 +23,8 @@ import (
 	"sync"
 	"time"
 
-	"go.putnami.dev/tooling/cli/internal/extension"
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	"go.putnami.dev/tooling/cli/internal/jobs/planner"
 )
 
@@ -45,7 +46,7 @@ const notNeededMessage = "not needed: every consumer of this invocation-scoped r
 //     that job would wait for a producer no consumer requests.
 //
 // It runs once, before the first task, and computes no key.
-func (rt *invocationRuntime) decideLazy(planned []*ScheduledJob, params func(job *ScheduledJob) extension.ParamMap) {
+func (rt *invocationRuntime) decideLazy(planned []*jobmodel.ScheduledJob, params func(job *jobmodel.ScheduledJob) extensionmodel.ParamMap) {
 	if rt == nil {
 		return
 	}
@@ -64,7 +65,7 @@ func (rt *invocationRuntime) decideLazy(planned []*ScheduledJob, params func(job
 			continue
 		}
 		if expression := strings.TrimSpace(rel.Finalizer.Step.Finalizes.PruneIf); expression != "" {
-			lazy, valid := extension.EvaluateExpressionChecked(expression, &extension.WhenContext{Params: params(rel.Producer)})
+			lazy, valid := extensionmodel.EvaluateExpressionChecked(expression, &extensionmodel.WhenContext{Params: params(rel.Producer)})
 			if !valid || !lazy {
 				continue
 			}
@@ -78,7 +79,7 @@ func (rt *invocationRuntime) decideLazy(planned []*ScheduledJob, params func(job
 // park parks job when it is the producer of a lazy relation, and reports
 // whether it did. The coordinator then completes it in the DAG instead of
 // dispatching it.
-func (rt *invocationRuntime) park(job *ScheduledJob) bool {
+func (rt *invocationRuntime) park(job *jobmodel.ScheduledJob) bool {
 	if rt == nil || job == nil {
 		return false
 	}
@@ -107,7 +108,7 @@ type lazyMiss struct {
 // lazyOpen answers the lazyMiss of job, decided once as the job opens: a
 // consumer of a parked relation whose producer has not finished defers on a
 // miss. A worker calls it.
-func (rt *invocationRuntime) lazyOpen(job *ScheduledJob) lazyMiss {
+func (rt *invocationRuntime) lazyOpen(job *jobmodel.ScheduledJob) lazyMiss {
 	if rt == nil || job == nil {
 		return lazyMiss{}
 	}
@@ -123,7 +124,7 @@ func (rt *invocationRuntime) lazyOpen(job *ScheduledJob) lazyMiss {
 // recordMiss records the key at which a deferred consumer missed, so its
 // second opening, once the producer finished, claims that key without asking
 // the stores again, and the run counts one miss for it.
-func (rt *invocationRuntime) recordMiss(job *ScheduledJob, hash string) {
+func (rt *invocationRuntime) recordMiss(job *jobmodel.ScheduledJob, hash string) {
 	rel := rt.byConsumer[job.Key()]
 	if rel == nil || hash == "" {
 		return
@@ -159,7 +160,7 @@ func (rt *invocationRuntime) parkedProducer(key string) bool {
 // returns the consumers that deferred to it, to be queued again. A parked
 // producer was completed in the DAG when it was parked, so the caller must not
 // complete it again: parked reports that.
-func (rt *invocationRuntime) finishParked(job *ScheduledJob) (waiting []*ScheduledJob, parked bool) {
+func (rt *invocationRuntime) finishParked(job *jobmodel.ScheduledJob) (waiting []*jobmodel.ScheduledJob, parked bool) {
 	if rt == nil || job == nil {
 		return nil, false
 	}
@@ -183,7 +184,7 @@ func (rt *invocationRuntime) finishParked(job *ScheduledJob) (waiting []*Schedul
 // finished. It returns the producer when this is the first request, so the
 // coordinator queues it, and the consumer itself when the producer has
 // finished meanwhile, so the coordinator queues it again at once.
-func (rt *invocationRuntime) requestProducer(consumer *ScheduledJob) (producer, again *ScheduledJob) {
+func (rt *invocationRuntime) requestProducer(consumer *jobmodel.ScheduledJob) (producer, again *jobmodel.ScheduledJob) {
 	rel := rt.byConsumer[consumer.Key()]
 	if rel == nil {
 		return nil, consumer
@@ -204,7 +205,7 @@ func (rt *invocationRuntime) requestProducer(consumer *ScheduledJob) (producer, 
 // parkReady parks every lazy producer among ready and completes it in the
 // DAG. It returns the jobs left to queue and the dependents the parked
 // producers released, which the caller admits through queueReady.
-func (s *Scheduler) parkReady(ready []*ScheduledJob, state *planner.DAGState) (queue, released []*ScheduledJob) {
+func (s *Scheduler) parkReady(ready []*jobmodel.ScheduledJob, state *planner.DAGState) (queue, released []*jobmodel.ScheduledJob) {
 	queue = ready[:0:0]
 	for _, job := range ready {
 		if s.invocations.park(job) {
@@ -220,7 +221,7 @@ func (s *Scheduler) parkReady(ready []*ScheduledJob, state *planner.DAGState) (q
 // deferToProducers takes the consumers that missed the cache before their
 // producer finished: it queues each producer on its first request and returns
 // the consumers whose producer finished meanwhile, to be queued again.
-func (s *Scheduler) deferToProducers(pending, deferred []*ScheduledJob) (queued, again []*ScheduledJob) {
+func (s *Scheduler) deferToProducers(pending, deferred []*jobmodel.ScheduledJob) (queued, again []*jobmodel.ScheduledJob) {
 	queued = pending
 	grew := false
 	for _, consumer := range deferred {
@@ -246,7 +247,7 @@ func (s *Scheduler) deferToProducers(pending, deferred []*ScheduledJob) (queued,
 // requested once its whole frontier is terminal: a skipped row, and no
 // process. Its finalizer was never armed, so closeInvocations settles it
 // skipped as well.
-func (s *Scheduler) settleUnneededProducers(results map[string]*JobResult, mu *sync.Mutex, totalCompleted *int) {
+func (s *Scheduler) settleUnneededProducers(results map[string]*jobmodel.JobResult, mu *sync.Mutex, totalCompleted *int) {
 	if s.invocations == nil {
 		return
 	}
@@ -266,7 +267,7 @@ func (s *Scheduler) settleUnneededProducers(results map[string]*JobResult, mu *s
 		rel.mu.Lock()
 		rel.notNeeded = true
 		rel.mu.Unlock()
-		skipped := &JobResult{Status: "skipped", Error: &JobError{Message: notNeededMessage}, TaskWall: time.Duration(0)}
+		skipped := &jobmodel.JobResult{Status: "skipped", Error: &jobmodel.JobError{Message: notNeededMessage}, TaskWall: time.Duration(0)}
 		mu.Lock()
 		results[rel.Producer.Key()] = skipped
 		mu.Unlock()

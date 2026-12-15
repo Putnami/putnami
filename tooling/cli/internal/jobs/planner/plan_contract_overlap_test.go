@@ -7,16 +7,16 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
-	"go.putnami.dev/tooling/cli/internal/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // pairwiseOverlapLines is the scan overlappingOutputLines replaced: every pair
 // of a root group, later against each earlier one. It is the oracle the
 // indexed scan must reproduce line for line.
-func pairwiseOverlapLines(planned []*jobmodel.ScheduledJob, ws *workspace.Workspace, limit int) []string {
+func pairwiseOverlapLines(planned []*jobmodel.ScheduledJob, ws *workspacemodel.Workspace, limit int) []string {
 	owners := cachekey.DeclaredOutputOwners(planned, ws)
 	if len(owners) < 2 {
 		return nil
@@ -46,7 +46,7 @@ func pairwiseOverlapLines(planned []*jobmodel.ScheduledJob, ws *workspace.Worksp
 				if sameManifestTask(later.Job, earlier.Job) {
 					laterRef, earlierRef = laterRef.WithoutCarveOuts(), earlierRef.WithoutCarveOuts()
 				}
-				if !extension.OutputsOverlap(laterRef, earlierRef) {
+				if !extensionmodel.OutputsOverlap(laterRef, earlierRef) {
 					continue
 				}
 				total++
@@ -68,16 +68,16 @@ func pairwiseOverlapLines(planned []*jobmodel.ScheduledJob, ws *workspace.Worksp
 // drawn from a small vocabulary of nested, differently cased and ported paths,
 // some of them ceding a subpath, so equal paths, ancestors, ports and
 // carve-outs all occur, inside one task and across tasks.
-func randomOverlapPlan(random *rand.Rand) ([]*jobmodel.ScheduledJob, *workspace.Workspace) {
-	projects := []*workspace.Project{
+func randomOverlapPlan(random *rand.Rand) ([]*jobmodel.ScheduledJob, *workspacemodel.Workspace) {
+	projects := []*workspacemodel.Project{
 		{ID: "/app", Name: "app", Path: "app"},
 		{ID: "/app/lib", Name: "lib", Path: "app/lib"},
 	}
-	ws := &workspace.Workspace{Root: "/ws", Projects: projects}
+	ws := &workspacemodel.Workspace{Root: "/ws", Projects: projects}
 	paths := []string{".gen", ".GEN/client", ".gen/client/a.ts", ".gen/clients", "dist", "dist/x", "Dist/X/y", "lib", "lib/.gen", "out/a/b/c"}
-	roots := []string{extension.OutputRootProject, extension.OutputRootWorkspace}
-	declared := func() extension.DeclaredOutput {
-		output := extension.DeclaredOutput{Kind: extension.OutputKindDirectory, Root: roots[random.Intn(len(roots))]}
+	roots := []string{extensionmodel.OutputRootProject, extensionmodel.OutputRootWorkspace}
+	declared := func() extensionmodel.DeclaredOutput {
+		output := extensionmodel.DeclaredOutput{Kind: extensionmodel.OutputKindDirectory, Root: roots[random.Intn(len(roots))]}
 		if random.Intn(6) == 0 {
 			output.PathFrom = "port"
 			return output
@@ -91,13 +91,13 @@ func randomOverlapPlan(random *rand.Rand) ([]*jobmodel.ScheduledJob, *workspace.
 	var planned []*jobmodel.ScheduledJob
 	tasks := 2 + random.Intn(6)
 	for task := 0; task < tasks; task++ {
-		outputs := map[string]extension.DeclaredOutput{}
+		outputs := map[string]extensionmodel.DeclaredOutput{}
 		for count := 1 + random.Intn(3); count > 0; count-- {
 			outputs[fmt.Sprintf("out%d", random.Intn(3))] = declared()
 		}
 		taskName := fmt.Sprintf("task-%d", task)
-		ext := &extension.ExtensionDescription{Name: "@test/random", Tasks: map[string]extension.TaskDefinition{
-			taskName: {Kind: "command", Command: "true", Declares: &extension.TaskDeclaration{Outputs: outputs}},
+		ext := &extensionmodel.ExtensionDescription{Name: "@test/random", Tasks: map[string]extensionmodel.TaskDefinition{
+			taskName: {Kind: "command", Command: "true", Declares: &extensionmodel.TaskDeclaration{Outputs: outputs}},
 		}}
 		project := projects[random.Intn(len(projects))]
 		// One manifest task is sometimes scheduled under two commands: one owner.
@@ -106,8 +106,8 @@ func randomOverlapPlan(random *rand.Rand) ([]*jobmodel.ScheduledJob, *workspace.
 			planned = append(planned, &jobmodel.ScheduledJob{
 				Project:   project,
 				Extension: ext,
-				JobDef:    &extension.JobDefinition{Name: command + "~" + step, CommandName: command, StepID: step},
-				Step:      &extension.PipelineStep{ID: step, Task: taskName},
+				JobDef:    &extensionmodel.JobDefinition{Name: command + "~" + step, CommandName: command, StepID: step},
+				Step:      &extensionmodel.PipelineStep{ID: step, Task: taskName},
 			})
 		}
 	}

@@ -4,6 +4,7 @@ import (
 	"slices"
 	"sync"
 
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 )
 
@@ -26,7 +27,7 @@ import (
 // The caller takes it after its task-output locks, and its holder waits for no
 // task-output lock and no other source-bound lock, so the wait ends when the
 // holder's group ends. A group takes each of its projects once, in path order.
-func (s *Scheduler) lockSourceBoundProjects(jobs []*ScheduledJob) func() {
+func (s *Scheduler) lockSourceBoundProjects(jobs []*jobmodel.ScheduledJob) func() {
 	var paths []string
 	for _, job := range jobs {
 		if job != nil && job.Project != nil && cachekey.TaskIsSourceBound(job) {

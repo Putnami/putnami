@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/repotest"
@@ -34,8 +35,8 @@ func contractDigest(body string) string {
 }
 
 // clientProject is a project whose putnami.json declares `generatedFrom`.
-func clientProject(id, path string, from wsproto.GeneratedFrom) *Project {
-	return &Project{ID: id, Name: filepath.Base(path), Path: path, Config: &wsproto.ProjectConfig{GeneratedFrom: &from}}
+func clientProject(id, path string, from wsproto.GeneratedFrom) *workspacemodel.Project {
+	return &workspacemodel.Project{ID: id, Name: filepath.Base(path), Path: path, Config: &wsproto.ProjectConfig{GeneratedFrom: &from}}
 }
 
 // TestResolveContractBindings_ReadsGeneratedFrom pins both ends of the
@@ -48,12 +49,12 @@ func TestResolveContractBindings_ReadsGeneratedFrom(t *testing.T) {
 	body := contractBody("catalog.items")
 	writeContractFile(t, root, "services/catalog/schema/openapi.json", body)
 
-	provider := &Project{ID: "/services/catalog", Name: "catalog", Path: "services/catalog"}
+	provider := &workspacemodel.Project{ID: "/services/catalog", Name: "catalog", Path: "services/catalog"}
 	client := clientProject("/clients/go", "clients/go", wsproto.GeneratedFrom{
 		Service: "catalog.items", Language: "go", PackageName: "itemsclient", ClientName: "ItemsClient",
 		OmitOperations: []string{"b", "a", "b"},
 	})
-	projects := []*Project{provider, client}
+	projects := []*workspacemodel.Project{provider, client}
 
 	resolveContractBindings(root, projects)
 
@@ -63,7 +64,7 @@ func TestResolveContractBindings_ReadsGeneratedFrom(t *testing.T) {
 		t.Errorf("provider contract = %q at %q sha256 %q, want catalog.items at services/catalog/schema/openapi.json",
 			provider.ContractServiceID, provider.ContractPath, provider.ContractSHA256)
 	}
-	want := GeneratedClientBinding{
+	want := workspacemodel.GeneratedClientBinding{
 		ServiceID:      "catalog.items",
 		Language:       "go",
 		Options:        `{"packageName":"itemsclient","clientName":"ItemsClient","omitOperations":["a","b"]}`,
@@ -78,7 +79,7 @@ func TestResolveContractBindings_ReadsGeneratedFrom(t *testing.T) {
 		t.Errorf("provider took a binding it does not declare: %+v", provider.GeneratedClient)
 	}
 
-	ws := NewWorkspace(root, nil, projects)
+	ws := workspacemodel.NewWorkspace(root, nil, projects)
 	if got := ws.Graph.ContractProviderOf("/clients/go"); got != "/services/catalog" {
 		t.Errorf("ContractProviderOf = %q, want /services/catalog", got)
 	}
@@ -96,7 +97,7 @@ func TestResolveContractBindings_AnUnresolvedServiceFoldsAFixedMarker(t *testing
 
 	missing := clientProject("/clients/missing", "clients/missing", wsproto.GeneratedFrom{Service: "nobody", Language: "ts"})
 	ambiguous := clientProject("/clients/shared", "clients/shared", wsproto.GeneratedFrom{Service: "shared", Language: "ts"})
-	projects := []*Project{
+	projects := []*workspacemodel.Project{
 		{ID: "/services/a", Name: "a", Path: "services/a"},
 		{ID: "/services/b", Name: "b", Path: "services/b"},
 		missing, ambiguous,
@@ -104,12 +105,12 @@ func TestResolveContractBindings_AnUnresolvedServiceFoldsAFixedMarker(t *testing
 
 	resolveContractBindings(root, projects)
 
-	for _, client := range []*Project{missing, ambiguous} {
+	for _, client := range []*workspacemodel.Project{missing, ambiguous} {
 		binding := client.GeneratedClient
 		if binding == nil {
 			t.Fatalf("%s: no binding", client.ID)
 		}
-		if binding.ContractSHA256 != UnresolvedContractDigest || binding.ProviderID != "" || binding.ContractPath != "" {
+		if binding.ContractSHA256 != workspacemodel.UnresolvedContractDigest || binding.ProviderID != "" || binding.ContractPath != "" {
 			t.Errorf("%s: binding = %+v, want the unresolved marker and no provider", client.ID, binding)
 		}
 	}
@@ -123,9 +124,9 @@ func TestResolveContractBindings_IgnoresTheBuiltTree(t *testing.T) {
 	root := t.TempDir()
 	writeContractFile(t, root, "services/catalog/.gen/schema/openapi.json", contractBody("catalog.items"))
 
-	provider := &Project{ID: "/services/catalog", Name: "catalog", Path: "services/catalog"}
+	provider := &workspacemodel.Project{ID: "/services/catalog", Name: "catalog", Path: "services/catalog"}
 	client := clientProject("/clients/ts", "clients/ts", wsproto.GeneratedFrom{Service: "catalog.items", Language: "ts"})
-	projects := []*Project{provider, client}
+	projects := []*workspacemodel.Project{provider, client}
 
 	resolveContractBindings(root, projects)
 
@@ -133,7 +134,7 @@ func TestResolveContractBindings_IgnoresTheBuiltTree(t *testing.T) {
 		t.Errorf("provider resolved service %q at %q (sha256 %q) from a built contract",
 			provider.ContractServiceID, provider.ContractPath, provider.ContractSHA256)
 	}
-	ws := NewWorkspace(root, nil, projects)
+	ws := workspacemodel.NewWorkspace(root, nil, projects)
 	if got := ws.Graph.ContractProviderOf("/clients/ts"); got != "" {
 		t.Errorf("ContractProviderOf = %q, want no edge from a built-only contract", got)
 	}
@@ -191,8 +192,8 @@ func TestResolveContractBindings_SkipsProviderScanWithoutAClient(t *testing.T) {
 	root := t.TempDir()
 	writeContractFile(t, root, "services/catalog/schema/openapi.json", contractBody("catalog.items"))
 
-	provider := &Project{ID: "/services/catalog", Name: "catalog", Path: "services/catalog"}
-	resolveContractBindings(root, []*Project{provider})
+	provider := &workspacemodel.Project{ID: "/services/catalog", Name: "catalog", Path: "services/catalog"}
+	resolveContractBindings(root, []*workspacemodel.Project{provider})
 
 	if provider.ContractServiceID != "" || provider.ContractPath != "" || provider.ContractSHA256 != "" {
 		t.Errorf("contract = %q at %q (sha256 %q), want unresolved when no client asks",
@@ -208,9 +209,9 @@ func TestResolveContractBindings_AContractWithoutAServiceIsNoContract(t *testing
 	root := t.TempDir()
 	writeContractFile(t, root, "services/catalog/schema/openapi.json", `{"openapi":"3.1.0","paths":{}}`)
 
-	provider := &Project{ID: "/services/catalog", Name: "catalog", Path: "services/catalog"}
+	provider := &workspacemodel.Project{ID: "/services/catalog", Name: "catalog", Path: "services/catalog"}
 	client := clientProject("/clients/ts", "clients/ts", wsproto.GeneratedFrom{Service: "catalog.items", Language: "ts"})
-	resolveContractBindings(root, []*Project{provider, client})
+	resolveContractBindings(root, []*workspacemodel.Project{provider, client})
 
 	if provider.ContractServiceID != "" || provider.ContractPath != "" || provider.ContractSHA256 != "" {
 		t.Errorf("contract = %q at %q (sha256 %q), want none for an unmarked document",
@@ -220,7 +221,7 @@ func TestResolveContractBindings_AContractWithoutAServiceIsNoContract(t *testing
 
 // loadClientWorkspace writes a provider that commits a contract and source, a
 // client of it with the given generatedFrom members, and loads the workspace.
-func loadClientWorkspace(t *testing.T, root, contract, source, generatedFrom string) *Workspace {
+func loadClientWorkspace(t *testing.T, root, contract, source, generatedFrom string) *workspacemodel.Workspace {
 	t.Helper()
 	writeFileAt(t, filepath.Join(root, "putnami.workspace.json"), `{"includes":["services/catalog","clients/ts"]}`)
 	writeFileAt(t, filepath.Join(root, "services", "catalog", "putnami.json"), `{"name":"catalog"}`)
@@ -247,7 +248,7 @@ func TestMetadataDigest_TheClientFoldsItsProvidersLoadTimeContract(t *testing.T)
 	spectest.Proves(t, "cli/workspace-discovery-selection", "a-client-binds-from-generated-from",
 		"an-implementation-change-keeps-every-client-key")
 	const from = `"service":"catalog.items","language":"ts"`
-	clientDigest := func(ws *Workspace) string {
+	clientDigest := func(ws *workspacemodel.Workspace) string {
 		t.Helper()
 		client := ws.ProjectByID("/clients/ts")
 		if client == nil || client.GeneratedClient == nil {

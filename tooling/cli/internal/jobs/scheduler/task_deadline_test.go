@@ -9,21 +9,22 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extensionproto "go.putnami.dev/protocol/extension"
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
-func deadlineTestJob(manifestTimeoutMs int, tuning map[string]wsproto.ProjectTaskTuning) *ScheduledJob {
-	project := &workspace.Project{ID: "/proj", Name: "proj", Path: "proj"}
+func deadlineTestJob(manifestTimeoutMs int, tuning map[string]wsproto.ProjectTaskTuning) *jobmodel.ScheduledJob {
+	project := &workspacemodel.Project{ID: "/proj", Name: "proj", Path: "proj"}
 	if tuning != nil {
 		project.Config = &wsproto.ProjectConfig{Name: "proj", Tasks: tuning}
 	}
-	return &ScheduledJob{
+	return &jobmodel.ScheduledJob{
 		Project:   project,
-		Extension: &extension.ExtensionDescription{Name: "@putnami/go"},
-		JobDef: &extension.JobDefinition{
+		Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/go"},
+		JobDef: &extensionmodel.JobDefinition{
 			Name:          "lint~golangci-lint",
 			CommandName:   "lint",
 			ExtensionName: "@putnami/go",
@@ -38,7 +39,7 @@ func TestEffectiveTimeoutMsResolvesProjectTaskTuning(t *testing.T) {
 	weight := 4.0
 	for _, tc := range []struct {
 		name string
-		job  *ScheduledJob
+		job  *jobmodel.ScheduledJob
 		want int
 	}{
 		{
@@ -73,7 +74,7 @@ func TestEffectiveTimeoutMsResolvesProjectTaskTuning(t *testing.T) {
 		},
 		{
 			name: "batch node override wins over project tuning",
-			job: func() *ScheduledJob {
+			job: func() *jobmodel.ScheduledJob {
 				job := deadlineTestJob(600_000, map[string]wsproto.ProjectTaskTuning{
 					"lint": {TimeoutMs: deadlinePtr(900_000)},
 				})
@@ -90,7 +91,7 @@ func TestEffectiveTimeoutMsResolvesProjectTaskTuning(t *testing.T) {
 		})
 	}
 
-	var nilJob *ScheduledJob
+	var nilJob *jobmodel.ScheduledJob
 	if got := nilJob.EffectiveTimeoutMs(); got != 0 {
 		t.Fatalf("nil job deadline = %d, want 0", got)
 	}
@@ -104,7 +105,7 @@ func TestTunedDeadlineReachesEverySchedulerConsumer(t *testing.T) {
 
 	t.Run("runner context", func(t *testing.T) {
 		root := t.TempDir()
-		ws := &workspace.Workspace{Root: root, Name: "test"}
+		ws := &workspacemodel.Workspace{Root: root, Name: "test"}
 		job := deadlineTestJob(5_000, tuning)
 		job.Project.Path = "."
 		job.Extension.Path = root
@@ -182,11 +183,11 @@ func TestBatchGroupTimeoutMsUsesLargestMemberDeadline(t *testing.T) {
 }
 
 func TestBatchLeaderDeadlineDoesNotMutateMembers(t *testing.T) {
-	shared := &extension.JobDefinition{
+	shared := &extensionmodel.JobDefinition{
 		Name: "lint~golangci-lint", CommandName: "lint", ExtensionName: "@putnami/go", TimeoutMs: 600_000,
 	}
 	work := make([]taskWork, 0, 3)
-	members := make([]*ScheduledJob, 0, 3)
+	members := make([]*jobmodel.ScheduledJob, 0, 3)
 	for i := 0; i < 3; i++ {
 		job := deadlineTestJob(600_000, map[string]wsproto.ProjectTaskTuning{
 			"lint": {TimeoutMs: deadlinePtr(700_000)},
@@ -234,7 +235,7 @@ func TestApplyTaskDeadline(t *testing.T) {
 		t.Fatalf("default deadline = %q (present=%t), want %d", got, ok, DefaultTimeoutMs)
 	}
 
-	for name, job := range map[string]*ScheduledJob{
+	for name, job := range map[string]*jobmodel.ScheduledJob{
 		"unbounded job": deadlineTestJob(-1, nil),
 		"nil job":       nil,
 		"unbounded batch": batchLeader([]taskWork{

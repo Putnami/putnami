@@ -5,6 +5,7 @@ import (
 	"os"
 	"strings"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/env"
 	"go.putnami.dev/tooling/cli/internal/extension"
@@ -20,7 +21,7 @@ const cacheTrustOption = "cache-trust"
 // developer hint gate a release; "none" remains stricter and stays disabled.
 // extensions are the loaded extensions whose declared traits decide which
 // command is a release (releaseCacheTrustRequired).
-func resolveCacheTrust(g *GlobalFlags, cfg *wsproto.Config, extensions []*extension.ExtensionDescription, commands []string) error {
+func resolveCacheTrust(g *GlobalFlags, cfg *wsproto.Config, extensions []*extensionmodel.ExtensionDescription, commands []string) error {
 	if g == nil {
 		return nil
 	}
@@ -114,7 +115,7 @@ func stricterCacheTrust(left, right store.CacheTrust) bool {
 // whose jobs declare registry side effects (extension.CommandSideEffects), as
 // the publish of @putnami/dev does. A cloud side effect alone, such as
 // deploy's, does not raise the trust.
-func releaseCacheTrustRequired(extensions []*extension.ExtensionDescription, commands []string) bool {
+func releaseCacheTrustRequired(extensions []*extensionmodel.ExtensionDescription, commands []string) bool {
 	for _, command := range commands {
 		if extension.CommandPublishes(extensions, command) {
 			return true

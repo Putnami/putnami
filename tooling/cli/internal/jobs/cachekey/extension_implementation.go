@@ -20,14 +20,14 @@ import (
 	"time"
 	"unicode/utf8"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/sdk/extension/dirlink"
 	"go.putnami.dev/tooling/cli/internal/artifactstore"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey/framing"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // installedTreeDigestSchema tags the installed-tree digest preimage. Changing
@@ -72,7 +72,7 @@ const implementationRecordLockWait = 2 * time.Second
 //     task's entries, and a build whose executable, configuration or any other
 //     file differs does not.
 func ExtensionImplementationDigest(
-	ws *workspace.Workspace,
+	ws *workspacemodel.Workspace,
 	job *jobmodel.ScheduledJob,
 	cache *store.CacheManager,
 ) (string, error) {
@@ -140,7 +140,7 @@ func installedEntryDigest(
 // installedEntryDigestOf is the implementation digest of a task of ext that
 // runs entry ("" for the main executable), derived from tree, the installed
 // digests of an archive whose runtime ext declares (installedEntryDigest).
-func installedEntryDigestOf(tree *installedDigests, ext *extension.ExtensionDescription, entry string) string {
+func installedEntryDigestOf(tree *installedDigests, ext *extensionmodel.ExtensionDescription, entry string) string {
 	h := sha256.New()
 	framing.HashField(h, "schema", []byte(installedEntryDigestSchema))
 	framing.HashField(h, "tree", []byte(tree.Tree))
@@ -181,7 +181,7 @@ func installedEntryDigestOf(tree *installedDigests, ext *extension.ExtensionDesc
 // tree, of the executable ext's runtime runs for entry: the main executable
 // for an empty entry, the entry's executable otherwise, each with the
 // executable suffix of the platform the CLI runs on.
-func installedExecutablePath(ext *extension.ExtensionDescription, entry string) (string, bool) {
+func installedExecutablePath(ext *extensionmodel.ExtensionDescription, entry string) (string, bool) {
 	if ext.Runtime == nil || ext.Runtime.Executable == "" {
 		return "", false
 	}
@@ -207,7 +207,7 @@ func installedExecutablePath(ext *extension.ExtensionDescription, entry string) 
 
 // installedExecutablePaths returns the slash paths of every executable ext's
 // runtime declares: the main executable and each entry's.
-func installedExecutablePaths(ext *extension.ExtensionDescription) map[string]bool {
+func installedExecutablePaths(ext *extensionmodel.ExtensionDescription) map[string]bool {
 	paths := map[string]bool{}
 	if ext.Runtime == nil {
 		return paths
@@ -243,7 +243,7 @@ type installedDigests struct {
 // at its root and without reading any record there.
 func installedExtensionDigests(
 	workspaceRoot string,
-	ext *extension.ExtensionDescription,
+	ext *extensionmodel.ExtensionDescription,
 	cache *store.CacheManager,
 ) (*installedDigests, error) {
 	if ext.Path == "" {
@@ -475,9 +475,9 @@ func digestInstalledTree(root string, storeEntry bool, executables map[string]bo
 // content.
 func versionMetadata(root string) map[string][][]string {
 	files := map[string][][]string{
-		extension.ManifestFilename: {{"version"}, {"agentContent", "manifestSha256"}},
+		extensionmodel.ManifestFilename: {{"version"}, {"agentContent", "manifestSha256"}},
 	}
-	data, err := os.ReadFile(filepath.Join(root, extension.ManifestFilename))
+	data, err := os.ReadFile(filepath.Join(root, extensionmodel.ManifestFilename))
 	if err != nil {
 		return files
 	}

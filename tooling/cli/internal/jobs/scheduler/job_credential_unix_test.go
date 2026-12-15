@@ -11,21 +11,22 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	registryproto "go.putnami.dev/protocol/registry"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/toolchain"
 	"go.putnami.dev/tooling/cli/internal/runcredential"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // jobCredentialFixture is a job of command that this test binary runs as its
 // extension's runtime, doing script.
-func jobCredentialFixture(t *testing.T, name, command string, script fixtureScript) (*workspace.Workspace, *ScheduledJob) {
+func jobCredentialFixture(t *testing.T, name, command string, script fixtureScript) (*workspacemodel.Workspace, *jobmodel.ScheduledJob) {
 	t.Helper()
 	root := t.TempDir()
-	def := &extension.JobDefinition{
+	def := &extensionmodel.JobDefinition{
 		ExtensionName: "@putnami/test",
 		Name:          name,
 		CommandName:   command,
@@ -35,15 +36,15 @@ func jobCredentialFixture(t *testing.T, name, command string, script fixtureScri
 	fixtureTask(t, def, script)
 	executable := def.Command
 	def.Command = runtimeCommand
-	ext := &extension.ExtensionDescription{
+	ext := &extensionmodel.ExtensionDescription{
 		Name:              "@putnami/test",
 		Path:              root,
-		Runtime:           &extension.RuntimeDefinition{},
+		Runtime:           &extensionmodel.RuntimeDefinition{},
 		RuntimeExecutable: executable,
 	}
-	project := &workspace.Project{ID: "/proj", Name: "proj", Path: "."}
-	return &workspace.Workspace{Root: root, Name: "test-ws"},
-		&ScheduledJob{Project: project, Extension: ext, JobDef: def}
+	project := &workspacemodel.Project{ID: "/proj", Name: "proj", Path: "."}
+	return &workspacemodel.Workspace{Root: root, Name: "test-ws"},
+		&jobmodel.ScheduledJob{Project: project, Extension: ext, JobDef: def}
 }
 
 // hostedJobTest makes the test a hosted run whose own temporary directory is
@@ -235,37 +236,37 @@ func TestHostedFetchTemporaryDirectoryIsRemovedHoweverTheJobEnds(t *testing.T) {
 	cases := []struct {
 		name  string
 		then  fixtureScript
-		run   func(ws *workspace.Workspace, job *ScheduledJob) (*JobResult, error)
-		check func(result *JobResult) bool
+		run   func(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob) (*jobmodel.JobResult, error)
+		check func(result *jobmodel.JobResult) bool
 	}{
 		{name: "success", then: fixtureScript{{"exit", "0"}},
-			check: func(r *JobResult) bool { return r.Status == "success" }},
+			check: func(r *jobmodel.JobResult) bool { return r.Status == "success" }},
 		{name: "failure", then: fixtureScript{{"exit", "3"}},
-			check: func(r *JobResult) bool { return r.Status == "failed" && r.ExitCode == 3 }},
+			check: func(r *jobmodel.JobResult) bool { return r.Status == "failed" && r.ExitCode == 3 }},
 		{name: "SIGKILL", then: fixtureScript{{"kill-self"}},
-			check: func(r *JobResult) bool { return r.Status == "failed" && !r.TimedOut }},
+			check: func(r *jobmodel.JobResult) bool { return r.Status == "failed" && !r.TimedOut }},
 		{name: "cancellation", then: fixtureScript{{"log", "holding"}, {"sleep", "60"}},
-			run: func(ws *workspace.Workspace, job *ScheduledJob) (*JobResult, error) {
+			run: func(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob) (*jobmodel.JobResult, error) {
 				ctx, cancel := context.WithCancel(t.Context())
 				defer cancel()
-				return RunJob(WithDependencyFetch(ctx), ws, job, nil, nil, nil, func(event RawJobEvent) {
+				return RunJob(WithDependencyFetch(ctx), ws, job, nil, nil, nil, func(event jobmodel.RawJobEvent) {
 					if event.Message == "holding" {
 						cancel()
 					}
 				})
 			},
-			check: func(r *JobResult) bool { return r.Status == "canceled" }},
+			check: func(r *jobmodel.JobResult) bool { return r.Status == "canceled" }},
 		{name: "timeout", then: fixtureScript{{"log", "holding"}, {"sleep", "60"}},
-			run: func(ws *workspace.Workspace, job *ScheduledJob) (*JobResult, error) {
+			run: func(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob) (*jobmodel.JobResult, error) {
 				ctx := newExpiringContext()
 				defer ctx.expire()
-				return RunJob(WithDependencyFetch(ctx), ws, job, nil, nil, nil, func(event RawJobEvent) {
+				return RunJob(WithDependencyFetch(ctx), ws, job, nil, nil, nil, func(event jobmodel.RawJobEvent) {
 					if event.Message == "holding" {
 						ctx.expire()
 					}
 				})
 			},
-			check: func(r *JobResult) bool { return r.Status == "failed" && r.TimedOut }},
+			check: func(r *jobmodel.JobResult) bool { return r.Status == "failed" && r.TimedOut }},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -275,7 +276,7 @@ func TestHostedFetchTemporaryDirectoryIsRemovedHoweverTheJobEnds(t *testing.T) {
 			job.JobDef.Env["TMPDIR_REPORT"] = report
 			run := tc.run
 			if run == nil {
-				run = func(ws *workspace.Workspace, job *ScheduledJob) (*JobResult, error) {
+				run = func(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob) (*jobmodel.JobResult, error) {
 					return RunJob(WithDependencyFetch(t.Context()), ws, job, nil, nil, nil, nil)
 				}
 			}

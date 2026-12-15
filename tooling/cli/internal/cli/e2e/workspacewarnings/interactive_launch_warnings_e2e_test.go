@@ -7,12 +7,12 @@ import (
 	"strings"
 	"testing"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	diag "go.putnami.dev/protocol/diagnostic"
 	"go.putnami.dev/protocol/features/spectest"
 	protocoljob "go.putnami.dev/protocol/job"
 	"go.putnami.dev/tooling/cli/internal/cli"
 	"go.putnami.dev/tooling/cli/internal/cli/clitest"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // launchManifest declares a "demo" group whose one subcommand, "login", is
@@ -113,7 +113,7 @@ func TestInteractiveLaunchHandsTheWarningsOfItsLoadToTheSubcommand(t *testing.T)
 			if code != cli.ExitSuccess {
 				t.Fatalf("exit code = %d\nstderr:\n%s", code, stderr)
 			}
-			if len(launched.WorkspaceWarnings) != 1 || launched.WorkspaceWarnings[0].Code != string(workspace.WarningCodeJobsIgnored) {
+			if len(launched.WorkspaceWarnings) != 1 || launched.WorkspaceWarnings[0].Code != string(workspacemodel.WarningCodeJobsIgnored) {
 				t.Fatalf("workspaceWarnings = %+v, want the one ignored-jobs warning", launched.WorkspaceWarnings)
 			}
 			want := 1

@@ -5,7 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"go.putnami.dev/tooling/cli/internal/workspace"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 )
 
 // Shared fixtures for the package's plan-shaped tests.
@@ -17,8 +18,8 @@ import (
 // (go.putnami.dev/sdk/extension/dbtestenv, infraagg), reached through the job
 // context's project.dependencyClosure.
 
-func testWorkspace(root string, projects ...*workspace.Project) *workspace.Workspace {
-	ws := workspace.NewWorkspace(root, nil, projects)
+func testWorkspace(root string, projects ...*workspacemodel.Project) *workspacemodel.Workspace {
+	ws := workspacemodel.NewWorkspace(root, nil, projects)
 	ws.Name = "ws"
 	return ws
 }
@@ -47,7 +48,7 @@ func TestJobCommandAndStep(t *testing.T) {
 		{"build", "build", ""},
 		{"build~infra", "build", "infra"},
 	} {
-		command, step := jobCommandAndStep(tc.name)
+		command, step := jobmodel.JobCommandAndStep(tc.name)
 		if command != tc.command || step != tc.step {
 			t.Errorf("jobCommandAndStep(%q) = (%q, %q), want (%q, %q)",
 				tc.name, command, step, tc.command, tc.step)

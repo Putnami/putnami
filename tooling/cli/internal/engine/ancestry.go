@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/git"
 )
@@ -146,7 +147,7 @@ type ancestryContextKey struct{}
 // install runs repository code. Engine.Run then reuses the snapshot for the
 // same workspace instead of reading one after them. An invocation that cannot
 // publish reads nothing and returns ctx unchanged.
-func CaptureAncestry(ctx context.Context, root string, commands []string, extensions ...*extension.ExtensionDescription) context.Context {
+func CaptureAncestry(ctx context.Context, root string, commands []string, extensions ...*extensionmodel.ExtensionDescription) context.Context {
 	if root == "" || !mayPublish(commands, extensions) {
 		return ctx
 	}
@@ -184,7 +185,7 @@ func runAncestry(ctx context.Context, req *Request) *ancestrySnapshot {
 // (extension.CommandPublishes) or consume the release set
 // (extension.CommandConsumesReleaseSet), which a dependent publication can
 // join.
-func mayPublish(commands []string, extensions []*extension.ExtensionDescription) bool {
+func mayPublish(commands []string, extensions []*extensionmodel.ExtensionDescription) bool {
 	return slices.ContainsFunc(commands, func(command string) bool {
 		return extension.CommandPublishes(extensions, command) || extension.CommandConsumesReleaseSet(extensions, command)
 	})

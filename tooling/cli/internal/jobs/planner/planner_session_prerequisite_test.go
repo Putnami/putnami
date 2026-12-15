@@ -6,11 +6,11 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extensionproto "go.putnami.dev/protocol/extension"
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 func TestPlan_SessionPrerequisitePolicy(t *testing.T) {
@@ -19,8 +19,8 @@ func TestPlan_SessionPrerequisitePolicy(t *testing.T) {
 
 	t.Run("preview suppresses the entire prerequisite subtree", func(t *testing.T) {
 		planned, err := Plan(ws, []string{"deploy"}, ws.Projects[:1],
-			[]*extension.ExtensionDescription{cloud, publisher},
-			extension.ParamMap{"preview": true, "apps": "/B"}, nil, nil, nil)
+			[]*extensionmodel.ExtensionDescription{cloud, publisher},
+			extensionmodel.ParamMap{"preview": true, "apps": "/B"}, nil, nil, nil)
 		if err != nil {
 			t.Fatalf("Plan: %v", err)
 		}
@@ -34,8 +34,8 @@ func TestPlan_SessionPrerequisitePolicy(t *testing.T) {
 		// with B/C/D. B remains eligible, C has deploy.enabled=false, and D has
 		// deployPrerequisite=false.
 		planned, err := Plan(ws, []string{"deploy"}, ws.Projects[:1],
-			[]*extension.ExtensionDescription{cloud, publisher},
-			extension.ParamMap{"apps": "/B,/C,/D"}, nil, nil, nil)
+			[]*extensionmodel.ExtensionDescription{cloud, publisher},
+			extensionmodel.ParamMap{"apps": "/B,/C,/D"}, nil, nil, nil)
 		if err != nil {
 			t.Fatalf("Plan: %v", err)
 		}
@@ -88,7 +88,7 @@ func TestPlan_SessionPrerequisitePolicy(t *testing.T) {
 
 	t.Run("prerequisite params do not change an explicit publish", func(t *testing.T) {
 		planned, err := Plan(ws, []string{"publish"}, ws.Projects[1:2],
-			[]*extension.ExtensionDescription{cloud, publisher}, nil, nil, nil, nil)
+			[]*extensionmodel.ExtensionDescription{cloud, publisher}, nil, nil, nil, nil)
 		if err != nil {
 			t.Fatalf("Plan: %v", err)
 		}
@@ -102,8 +102,8 @@ func TestPlan_SessionPrerequisitePolicy(t *testing.T) {
 
 	t.Run("explicit prerequisite cannot collide with local prerequisite params", func(t *testing.T) {
 		_, err := Plan(ws, []string{"publish", "deploy"}, ws.Projects[1:2],
-			[]*extension.ExtensionDescription{cloud, publisher},
-			extension.ParamMap{"apps": "/B"}, nil, nil, nil)
+			[]*extensionmodel.ExtensionDescription{cloud, publisher},
+			extensionmodel.ParamMap{"apps": "/B"}, nil, nil, nil)
 		if err == nil {
 			t.Fatal("Plan accepted one publish identity with explicit and prerequisite-local params")
 		}
@@ -116,8 +116,8 @@ func TestPlan_SessionPrerequisitePolicy(t *testing.T) {
 
 	t.Run("empty selection override falls back to the current selection", func(t *testing.T) {
 		planned, err := Plan(ws, []string{"deploy"}, ws.Projects[:2],
-			[]*extension.ExtensionDescription{cloud, publisher},
-			extension.ParamMap{"apps": ""}, nil, nil, nil)
+			[]*extensionmodel.ExtensionDescription{cloud, publisher},
+			extensionmodel.ParamMap{"apps": ""}, nil, nil, nil)
 		if err != nil {
 			t.Fatalf("Plan: %v", err)
 		}
@@ -144,19 +144,19 @@ func TestPlan_SessionPrerequisiteInvocationCollisions(t *testing.T) {
 		} {
 			t.Run(test.name, func(t *testing.T) {
 				ws, cloud, publisher := sessionPrerequisiteFixture()
-				cloud.Jobs["deploy"].PipelineSteps = []extension.PipelineStep{
-					{ID: "first", Task: "deploy-apply", With: map[string]extension.InputBinding{
+				cloud.Jobs["deploy"].PipelineSteps = []extensionmodel.PipelineStep{
+					{ID: "first", Task: "deploy-apply", With: map[string]extensionmodel.InputBinding{
 						"preview": {Value: test.first, HasValue: true},
 					}},
-					{ID: "second", Task: "deploy-check", With: map[string]extension.InputBinding{
+					{ID: "second", Task: "deploy-check", With: map[string]extensionmodel.InputBinding{
 						"preview": {Value: !test.first, HasValue: true},
 					}},
 				}
-				cloud.Tasks["deploy-check"] = extension.TaskDefinition{Kind: "command", Command: "run"}
+				cloud.Tasks["deploy-check"] = extensionmodel.TaskDefinition{Kind: "command", Command: "run"}
 
 				_, err := Plan(ws, []string{"deploy"}, ws.Projects[:1],
-					[]*extension.ExtensionDescription{cloud, publisher},
-					extension.ParamMap{"apps": "/B"}, nil, nil, nil)
+					[]*extensionmodel.ExtensionDescription{cloud, publisher},
+					extensionmodel.ParamMap{"apps": "/B"}, nil, nil, nil)
 				assertSessionPrerequisiteError(t, err, "deploy", "session prerequisite", "command roots", "preview")
 			})
 		}
@@ -164,20 +164,20 @@ func TestPlan_SessionPrerequisiteInvocationCollisions(t *testing.T) {
 
 	t.Run("command roots may differ on params the relation does not observe", func(t *testing.T) {
 		ws, cloud, publisher := sessionPrerequisiteFixture()
-		cloud.Jobs["deploy"].Flags["worker"] = extension.FlagDefinition{Type: "string"}
-		cloud.Jobs["deploy"].PipelineSteps = []extension.PipelineStep{
-			{ID: "first", Task: "deploy-apply", With: map[string]extension.InputBinding{
+		cloud.Jobs["deploy"].Flags["worker"] = extensionmodel.FlagDefinition{Type: "string"}
+		cloud.Jobs["deploy"].PipelineSteps = []extensionmodel.PipelineStep{
+			{ID: "first", Task: "deploy-apply", With: map[string]extensionmodel.InputBinding{
 				"worker": {Value: "alpha", HasValue: true},
 			}},
-			{ID: "second", Task: "deploy-check", With: map[string]extension.InputBinding{
+			{ID: "second", Task: "deploy-check", With: map[string]extensionmodel.InputBinding{
 				"worker": {Value: "beta", HasValue: true},
 			}},
 		}
-		cloud.Tasks["deploy-check"] = extension.TaskDefinition{Kind: "command", Command: "run"}
+		cloud.Tasks["deploy-check"] = extensionmodel.TaskDefinition{Kind: "command", Command: "run"}
 
 		planned, err := Plan(ws, []string{"deploy"}, ws.Projects[:1],
-			[]*extension.ExtensionDescription{cloud, publisher},
-			extension.ParamMap{"apps": "/B"}, nil, nil, nil)
+			[]*extensionmodel.ExtensionDescription{cloud, publisher},
+			extensionmodel.ParamMap{"apps": "/B"}, nil, nil, nil)
 		if err != nil {
 			t.Fatalf("Plan rejected unrelated task-local parameters: %v", err)
 		}
@@ -190,19 +190,19 @@ func TestPlan_SessionPrerequisiteInvocationCollisions(t *testing.T) {
 		ws, cloud, publisher := sessionPrerequisiteFixture()
 		promote := cloneJobDefinition(cloud.Jobs["deploy"])
 		promote.Name = "promote"
-		promote.PipelineSteps = []extension.PipelineStep{{ID: "apply", Task: "deploy-apply"}}
-		promote.SessionPrerequisites = []extension.SessionPrerequisiteDefinition{{
+		promote.PipelineSteps = []extensionmodel.PipelineStep{{ID: "apply", Task: "deploy-apply"}}
+		promote.SessionPrerequisites = []extensionmodel.SessionPrerequisiteDefinition{{
 			Command: "publish", ProjectsFromParam: "apps",
 			ProjectIf: "params.deploy.enabled != false && params.deployPrerequisite != false",
-			Params: map[string]extension.SessionPrerequisiteParamBinding{
+			Params: map[string]extensionmodel.SessionPrerequisiteParamBinding{
 				"docker": {Value: false},
 			},
 		}}
 		cloud.Jobs["promote"] = promote
 
 		_, err := Plan(ws, []string{"deploy", "promote"}, ws.Projects[1:2],
-			[]*extension.ExtensionDescription{cloud, publisher},
-			extension.ParamMap{"apps": "/B"}, nil, nil, nil)
+			[]*extensionmodel.ExtensionDescription{cloud, publisher},
+			extensionmodel.ParamMap{"apps": "/B"}, nil, nil, nil)
 		assertSessionPrerequisiteError(t, err, "publish", "incompatible", "docker")
 	})
 
@@ -211,76 +211,76 @@ func TestPlan_SessionPrerequisiteInvocationCollisions(t *testing.T) {
 		cloud.Jobs["deploy"].CommandDependsOn = []string{"!publish"}
 
 		_, err := Plan(ws, []string{"deploy"}, ws.Projects[1:2],
-			[]*extension.ExtensionDescription{cloud, publisher},
-			extension.ParamMap{"apps": "/B"}, nil, nil, nil)
+			[]*extensionmodel.ExtensionDescription{cloud, publisher},
+			extensionmodel.ParamMap{"apps": "/B"}, nil, nil, nil)
 		assertSessionPrerequisiteError(t, err, "publish", "already planned", "local parameter")
 	})
 
 	t.Run("prerequisite params cannot overwrite literal step params", func(t *testing.T) {
 		ws, cloud, publisher := sessionPrerequisiteFixture()
-		publisher.Jobs["publish"].PipelineSteps[0].With = map[string]extension.InputBinding{
+		publisher.Jobs["publish"].PipelineSteps[0].With = map[string]extensionmodel.InputBinding{
 			"docker": {Value: false, HasValue: true},
 		}
 
 		_, err := Plan(ws, []string{"deploy"}, ws.Projects[1:2],
-			[]*extension.ExtensionDescription{cloud, publisher},
-			extension.ParamMap{"apps": "/B"}, nil, nil, nil)
+			[]*extensionmodel.ExtensionDescription{cloud, publisher},
+			extensionmodel.ParamMap{"apps": "/B"}, nil, nil, nil)
 		assertSessionPrerequisiteError(t, err, "docker", "literal", "local parameter")
 	})
 
 	t.Run("prerequisite params cannot overwrite a literal camel-case alias", func(t *testing.T) {
 		ws, cloud, publisher := sessionPrerequisiteFixture()
-		cloud.Jobs["publish"].PipelineSteps[1].With = map[string]extension.InputBinding{
+		cloud.Jobs["publish"].PipelineSteps[1].With = map[string]extensionmodel.InputBinding{
 			"publish-config": {Value: true, HasValue: true},
 		}
 
 		_, err := Plan(ws, []string{"deploy"}, ws.Projects[1:2],
-			[]*extension.ExtensionDescription{cloud, publisher},
-			extension.ParamMap{"apps": "/B"}, nil, nil, nil)
+			[]*extensionmodel.ExtensionDescription{cloud, publisher},
+			extensionmodel.ParamMap{"apps": "/B"}, nil, nil, nil)
 		assertSessionPrerequisiteError(t, err, "publishConfig", "publish-config", "literal", "local parameter")
 	})
 
 	t.Run("missing fromProjectParam fails closed", func(t *testing.T) {
 		ws, cloud, publisher := sessionPrerequisiteFixture()
-		ws.Projects[1].Config.Options["@test/cloud:deploy"]["deploy"] = extension.ParamMap{}
+		ws.Projects[1].Config.Options["@test/cloud:deploy"]["deploy"] = extensionmodel.ParamMap{}
 
 		_, err := Plan(ws, []string{"deploy"}, ws.Projects[1:2],
-			[]*extension.ExtensionDescription{cloud, publisher},
-			extension.ParamMap{"apps": "/B"}, nil, nil, nil)
+			[]*extensionmodel.ExtensionDescription{cloud, publisher},
+			extensionmodel.ParamMap{"apps": "/B"}, nil, nil, nil)
 		assertSessionPrerequisiteError(t, err, "publishConfig", "not found", "/B")
 	})
 }
 
 func TestPlan_SessionPrerequisiteCompletesADependencyNarrowedCommand(t *testing.T) {
 	t.Parallel()
-	projects := []*workspace.Project{
+	projects := []*workspacemodel.Project{
 		{ID: "/lib", Name: "lib", Path: "lib", Extensions: []string{"@test/go"}},
 		{ID: "/app", Name: "app", Path: "app", Dependencies: []string{"lib"}, Extensions: []string{"@test/go"}},
 	}
-	ws := workspace.NewWorkspace("/workspace", nil, projects)
+	ws := workspacemodel.NewWorkspace("/workspace", nil, projects)
 	ws.Name = "test-workspace"
-	ext := func(buildParams map[string]extension.SessionPrerequisiteParamBinding) *extension.ExtensionDescription {
-		return &extension.ExtensionDescription{
+	ext := func(buildParams map[string]extensionmodel.SessionPrerequisiteParamBinding) *extensionmodel.ExtensionDescription {
+		return &extensionmodel.ExtensionDescription{
 			Name: "@test/go",
-			Jobs: map[string]*extension.JobDefinition{
+			Jobs: map[string]*extensionmodel.JobDefinition{
 				"build": {
 					ExtensionName: "@test/go", Name: "build", Activation: "workspace",
-					Flags: map[string]extension.FlagDefinition{"docker": {Type: "boolean", Default: false}},
-					PipelineSteps: []extension.PipelineStep{
+					Flags: map[string]extensionmodel.FlagDefinition{"docker": {Type: "boolean", Default: false}},
+					PipelineSteps: []extensionmodel.PipelineStep{
 						{ID: "generate", Task: "build-generate", DependsOn: []string{"^generate"}},
 						{ID: "compile", Task: "build-compile", DependsOn: []string{"generate"}},
 					},
 				},
 				"deploy": {
 					ExtensionName: "@test/go", Name: "deploy", Activation: "workspace",
-					Flags: map[string]extension.FlagDefinition{"apps": {Type: "string", Default: ""}},
-					SessionPrerequisites: []extension.SessionPrerequisiteDefinition{{
+					Flags: map[string]extensionmodel.FlagDefinition{"apps": {Type: "string", Default: ""}},
+					SessionPrerequisites: []extensionmodel.SessionPrerequisiteDefinition{{
 						Command: "build", ProjectsFromParam: "apps", Params: buildParams,
 					}},
-					PipelineSteps: []extension.PipelineStep{{ID: "apply", Task: "deploy-apply"}},
+					PipelineSteps: []extensionmodel.PipelineStep{{ID: "apply", Task: "deploy-apply"}},
 				},
 			},
-			Tasks: map[string]extension.TaskDefinition{
+			Tasks: map[string]extensionmodel.TaskDefinition{
 				"build-generate": {Kind: "command", Command: "run"},
 				"build-compile":  {Kind: "command", Command: "run"},
 				"deploy-apply":   {Kind: "command", Command: "run"},
@@ -290,8 +290,8 @@ func TestPlan_SessionPrerequisiteCompletesADependencyNarrowedCommand(t *testing.
 
 	t.Run("the missing contributors join the planned subset", func(t *testing.T) {
 		planned, err := Plan(ws, []string{"build", "deploy"}, projects[1:],
-			[]*extension.ExtensionDescription{ext(nil)},
-			extension.ParamMap{"apps": "/lib"}, nil, nil, nil)
+			[]*extensionmodel.ExtensionDescription{ext(nil)},
+			extensionmodel.ParamMap{"apps": "/lib"}, nil, nil, nil)
 		if err != nil {
 			t.Fatalf("Plan rejected a subset of the prerequisite's contributors: %v", err)
 		}
@@ -301,10 +301,10 @@ func TestPlan_SessionPrerequisiteCompletesADependencyNarrowedCommand(t *testing.
 	})
 
 	t.Run("other local params on the subset fail closed", func(t *testing.T) {
-		params := map[string]extension.SessionPrerequisiteParamBinding{"docker": {Value: true}}
+		params := map[string]extensionmodel.SessionPrerequisiteParamBinding{"docker": {Value: true}}
 		_, err := Plan(ws, []string{"deploy", "build"}, projects[1:],
-			[]*extension.ExtensionDescription{ext(params)},
-			extension.ParamMap{"apps": "/lib"}, nil, nil, nil)
+			[]*extensionmodel.ExtensionDescription{ext(params)},
+			extensionmodel.ParamMap{"apps": "/lib"}, nil, nil, nil)
 		assertSessionPrerequisiteError(t, err, "build")
 	})
 }
@@ -315,8 +315,8 @@ func TestPlan_SessionPrerequisiteWorkspaceOnceReuse(t *testing.T) {
 
 	t.Run("compatible constants merge two resolved selections", func(t *testing.T) {
 		planned, err := Plan(ws, []string{"deploy"}, ws.Projects,
-			[]*extension.ExtensionDescription{orchestrator, publisher},
-			extension.ParamMap{"appsA": "/A", "appsB": "/B"}, nil, nil, nil)
+			[]*extensionmodel.ExtensionDescription{orchestrator, publisher},
+			extensionmodel.ParamMap{"appsA": "/A", "appsB": "/B"}, nil, nil, nil)
 		if err != nil {
 			t.Fatalf("Plan: %v", err)
 		}
@@ -337,15 +337,15 @@ func TestPlan_SessionPrerequisiteWorkspaceOnceReuse(t *testing.T) {
 	})
 
 	t.Run("multi-project fromProjectParam is ambiguous", func(t *testing.T) {
-		orchestrator.Jobs["deploy"].SessionPrerequisites = []extension.SessionPrerequisiteDefinition{{
+		orchestrator.Jobs["deploy"].SessionPrerequisites = []extensionmodel.SessionPrerequisiteDefinition{{
 			Command: "publish", ProjectsFromParam: "appsA",
-			Params: map[string]extension.SessionPrerequisiteParamBinding{
+			Params: map[string]extensionmodel.SessionPrerequisiteParamBinding{
 				"channel": {FromProjectParam: "release.channel"},
 			},
 		}}
 		_, err := Plan(ws, []string{"deploy"}, ws.Projects,
-			[]*extension.ExtensionDescription{orchestrator, publisher},
-			extension.ParamMap{"appsA": "/A,/B"}, nil, nil, nil)
+			[]*extensionmodel.ExtensionDescription{orchestrator, publisher},
+			extensionmodel.ParamMap{"appsA": "/A,/B"}, nil, nil, nil)
 		assertSessionPrerequisiteError(t, err, "workspace-once", "fromProjectParam", "multiple projects")
 	})
 
@@ -353,38 +353,38 @@ func TestPlan_SessionPrerequisiteWorkspaceOnceReuse(t *testing.T) {
 		ws, orchestrator, publisher := workspaceOnceSessionPrerequisiteFixture()
 		orchestrator.Jobs["deploy"].SessionPrerequisites[0].DependsOn = []string{"lint"}
 		orchestrator.Jobs["lint"] = sessionPrerequisiteJob("@test/orchestrator", "lint", "check", "lint", "")
-		orchestrator.Jobs["lint"].Flags = map[string]extension.FlagDefinition{
+		orchestrator.Jobs["lint"].Flags = map[string]extensionmodel.FlagDefinition{
 			"enabled": {Type: "boolean", Default: false},
 		}
 		orchestrator.Jobs["lint"].PipelineSteps[0].If = "params.enabled"
-		orchestrator.Tasks["lint"] = extension.TaskDefinition{Kind: "command", Command: "run"}
-		ws.Projects[0].Config.Options["@test/orchestrator:lint"] = extension.ParamMap{"enabled": false}
-		ws.Projects[1].Config.Options["@test/orchestrator:lint"] = extension.ParamMap{"enabled": true}
+		orchestrator.Tasks["lint"] = extensionmodel.TaskDefinition{Kind: "command", Command: "run"}
+		ws.Projects[0].Config.Options["@test/orchestrator:lint"] = extensionmodel.ParamMap{"enabled": false}
+		ws.Projects[1].Config.Options["@test/orchestrator:lint"] = extensionmodel.ParamMap{"enabled": true}
 
 		_, err := Plan(ws, []string{"deploy"}, ws.Projects,
-			[]*extension.ExtensionDescription{orchestrator, publisher},
-			extension.ParamMap{"appsA": "/A", "appsB": "/B"}, nil, nil, nil)
+			[]*extensionmodel.ExtensionDescription{orchestrator, publisher},
+			extensionmodel.ParamMap{"appsA": "/A", "appsB": "/B"}, nil, nil, nil)
 		assertSessionPrerequisiteError(t, err, "workspace-once", "publish", "gate policy")
 	})
 
 	t.Run("explicit selection cannot escape prerequisite gate provenance", func(t *testing.T) {
 		for _, commands := range [][]string{{"publish", "deploy"}, {"deploy", "publish"}} {
 			ws, orchestrator, publisher := workspaceOnceSessionPrerequisiteFixture()
-			orchestrator.Jobs["deploy"].SessionPrerequisites = []extension.SessionPrerequisiteDefinition{{
+			orchestrator.Jobs["deploy"].SessionPrerequisites = []extensionmodel.SessionPrerequisiteDefinition{{
 				Command: "publish", ProjectsFromParam: "appsB", DependsOn: []string{"lint"},
 			}}
 			orchestrator.Jobs["lint"] = sessionPrerequisiteJob("@test/orchestrator", "lint", "check", "lint", "")
-			orchestrator.Jobs["lint"].Flags = map[string]extension.FlagDefinition{
+			orchestrator.Jobs["lint"].Flags = map[string]extensionmodel.FlagDefinition{
 				"enabled": {Type: "boolean", Default: false},
 			}
 			orchestrator.Jobs["lint"].PipelineSteps[0].If = "params.enabled"
-			orchestrator.Tasks["lint"] = extension.TaskDefinition{Kind: "command", Command: "run"}
-			ws.Projects[0].Config.Options["@test/orchestrator:lint"] = extension.ParamMap{"enabled": true}
-			ws.Projects[1].Config.Options["@test/orchestrator:lint"] = extension.ParamMap{"enabled": false}
+			orchestrator.Tasks["lint"] = extensionmodel.TaskDefinition{Kind: "command", Command: "run"}
+			ws.Projects[0].Config.Options["@test/orchestrator:lint"] = extensionmodel.ParamMap{"enabled": true}
+			ws.Projects[1].Config.Options["@test/orchestrator:lint"] = extensionmodel.ParamMap{"enabled": false}
 
 			_, err := Plan(ws, commands, ws.Projects[:1],
-				[]*extension.ExtensionDescription{orchestrator, publisher},
-				extension.ParamMap{"appsB": "/B"}, nil, nil, nil)
+				[]*extensionmodel.ExtensionDescription{orchestrator, publisher},
+				extensionmodel.ParamMap{"appsB": "/B"}, nil, nil, nil)
 			assertSessionPrerequisiteError(t, err, "workspace-once", "publish", "/A", "gate policy provenance")
 		}
 	})
@@ -393,23 +393,23 @@ func TestPlan_SessionPrerequisiteWorkspaceOnceReuse(t *testing.T) {
 func TestPlan_SessionPrerequisiteIndirectCycleRejected(t *testing.T) {
 	t.Parallel()
 	ws, cloud, _ := sessionPrerequisiteFixture()
-	cloud.Jobs["deploy"].SessionPrerequisites = []extension.SessionPrerequisiteDefinition{{Command: "publish"}}
-	cloud.Jobs["publish"].SessionPrerequisites = []extension.SessionPrerequisiteDefinition{{Command: "release"}}
-	cloud.Jobs["release"] = &extension.JobDefinition{
+	cloud.Jobs["deploy"].SessionPrerequisites = []extensionmodel.SessionPrerequisiteDefinition{{Command: "publish"}}
+	cloud.Jobs["publish"].SessionPrerequisites = []extensionmodel.SessionPrerequisiteDefinition{{Command: "release"}}
+	cloud.Jobs["release"] = &extensionmodel.JobDefinition{
 		ExtensionName: "@test/cloud", Name: "release", Activation: "workspace",
-		SessionPrerequisites: []extension.SessionPrerequisiteDefinition{{Command: "deploy"}},
-		PipelineSteps:        []extension.PipelineStep{{ID: "release", Task: "publish-migration"}},
+		SessionPrerequisites: []extensionmodel.SessionPrerequisiteDefinition{{Command: "deploy"}},
+		PipelineSteps:        []extensionmodel.PipelineStep{{ID: "release", Task: "publish-migration"}},
 	}
 
 	_, err := Plan(ws, []string{"deploy"}, ws.Projects[:1],
-		[]*extension.ExtensionDescription{cloud}, nil, nil, nil, nil)
+		[]*extensionmodel.ExtensionDescription{cloud}, nil, nil, nil, nil)
 	assertSessionPrerequisiteError(t, err, "cycle")
 }
 
 func TestPlan_SessionPrerequisiteFinalizersStayOutsideFunctionalDAG(t *testing.T) {
 	t.Parallel()
 	ws, cloud, publisher := sessionPrerequisiteFixture()
-	cloud.Jobs["test"].PipelineSteps = []extension.PipelineStep{
+	cloud.Jobs["test"].PipelineSteps = []extensionmodel.PipelineStep{
 		{ID: "setup", Task: "test-setup"},
 		{ID: "run", Task: "test-run", DependsOn: []string{"setup"}},
 		{
@@ -417,12 +417,12 @@ func TestPlan_SessionPrerequisiteFinalizersStayOutsideFunctionalDAG(t *testing.T
 			Finalizes: &extensionproto.FinalizesRelation{Producer: "setup", Consumers: []string{"run"}},
 		},
 	}
-	cloud.Tasks["test-setup"] = extension.TaskDefinition{Kind: "command", Command: "run"}
-	cloud.Tasks["test-teardown"] = extension.TaskDefinition{Kind: "command", Command: "run"}
+	cloud.Tasks["test-setup"] = extensionmodel.TaskDefinition{Kind: "command", Command: "run"}
+	cloud.Tasks["test-teardown"] = extensionmodel.TaskDefinition{Kind: "command", Command: "run"}
 
 	planned, err := Plan(ws, []string{"deploy"}, ws.Projects[:1],
-		[]*extension.ExtensionDescription{cloud, publisher},
-		extension.ParamMap{"apps": "/B"}, nil, nil, nil)
+		[]*extensionmodel.ExtensionDescription{cloud, publisher},
+		extensionmodel.ParamMap{"apps": "/B"}, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("Plan: %v", err)
 	}
@@ -451,21 +451,21 @@ func TestPlan_SessionPrerequisiteEmptyGateFacts(t *testing.T) {
 		cloud.Jobs["deploy"].SessionPrerequisites[0].DependsOn = []string{"lnti"}
 
 		_, err := Plan(ws, []string{"deploy"}, ws.Projects[:1],
-			[]*extension.ExtensionDescription{cloud, publisher},
-			extension.ParamMap{"apps": "/B"}, nil, nil, nil)
+			[]*extensionmodel.ExtensionDescription{cloud, publisher},
+			extensionmodel.ParamMap{"apps": "/B"}, nil, nil, nil)
 		assertSessionPrerequisiteError(t, err, `unknown gate "lnti"`)
 	})
 
 	t.Run("declared gate with zero contributors is an explicit no-op", func(t *testing.T) {
 		ws, cloud, publisher := sessionPrerequisiteFixture()
-		cloud.Jobs["lint"].Flags = map[string]extension.FlagDefinition{
+		cloud.Jobs["lint"].Flags = map[string]extensionmodel.FlagDefinition{
 			"enabled": {Type: "boolean", Default: false},
 		}
 		cloud.Jobs["lint"].PipelineSteps[0].If = "params.enabled"
 
 		planned, err := Plan(ws, []string{"deploy"}, ws.Projects[:1],
-			[]*extension.ExtensionDescription{cloud, publisher},
-			extension.ParamMap{"apps": "/B"}, nil, nil, nil)
+			[]*extensionmodel.ExtensionDescription{cloud, publisher},
+			extensionmodel.ParamMap{"apps": "/B"}, nil, nil, nil)
 		if err != nil {
 			t.Fatalf("Plan: %v", err)
 		}
@@ -487,20 +487,20 @@ func TestPlan_SessionPrerequisiteEmptyGateFacts(t *testing.T) {
 
 	t.Run("a partial contributor remains a real functional leaf", func(t *testing.T) {
 		ws, cloud, publisher := sessionPrerequisiteFixture()
-		ws.Projects[2].Config.Options["@test/cloud:deploy"] = extension.ParamMap{
+		ws.Projects[2].Config.Options["@test/cloud:deploy"] = extensionmodel.ParamMap{
 			"deployPrerequisite": true,
-			"deploy":             extension.ParamMap{"enabled": true, "publishConfig": true},
+			"deploy":             extensionmodel.ParamMap{"enabled": true, "publishConfig": true},
 		}
-		ws.Projects[1].Config.Options["@test/cloud:lint"] = extension.ParamMap{"enabled": true}
-		ws.Projects[2].Config.Options["@test/cloud:lint"] = extension.ParamMap{"enabled": false}
-		cloud.Jobs["lint"].Flags = map[string]extension.FlagDefinition{
+		ws.Projects[1].Config.Options["@test/cloud:lint"] = extensionmodel.ParamMap{"enabled": true}
+		ws.Projects[2].Config.Options["@test/cloud:lint"] = extensionmodel.ParamMap{"enabled": false}
+		cloud.Jobs["lint"].Flags = map[string]extensionmodel.FlagDefinition{
 			"enabled": {Type: "boolean", Default: false},
 		}
 		cloud.Jobs["lint"].PipelineSteps[0].If = "params.enabled"
 
 		planned, err := Plan(ws, []string{"deploy"}, ws.Projects[:1],
-			[]*extension.ExtensionDescription{cloud, publisher},
-			extension.ParamMap{"apps": "/B,/C"}, nil, nil, nil)
+			[]*extensionmodel.ExtensionDescription{cloud, publisher},
+			extensionmodel.ParamMap{"apps": "/B,/C"}, nil, nil, nil)
 		if err != nil {
 			t.Fatalf("Plan: %v", err)
 		}
@@ -527,8 +527,8 @@ func TestPlan_SessionPrerequisiteEmptyGateFacts(t *testing.T) {
 		definition.DependsOn = []string{"test", "build", "validate", "validate-workspace"}
 
 		planned, err := Plan(ws, []string{"deploy"}, ws.Projects[:1],
-			[]*extension.ExtensionDescription{cloud, publisher},
-			extension.ParamMap{"apps": "/B"}, nil, nil, nil)
+			[]*extensionmodel.ExtensionDescription{cloud, publisher},
+			extensionmodel.ParamMap{"apps": "/B"}, nil, nil, nil)
 		if err != nil {
 			t.Fatalf("Plan: %v", err)
 		}
@@ -543,13 +543,13 @@ func TestPlan_SessionPrerequisiteEmptyGateFacts(t *testing.T) {
 func TestPlan_SessionPrerequisiteTransitiveSelectionUsesOwner(t *testing.T) {
 	t.Parallel()
 	ws, cloud, publisher := sessionPrerequisiteFixture()
-	cloud.Jobs["publish"].SessionPrerequisites = []extension.SessionPrerequisiteDefinition{{Command: "release"}}
+	cloud.Jobs["publish"].SessionPrerequisites = []extensionmodel.SessionPrerequisiteDefinition{{Command: "release"}}
 	cloud.Jobs["release"] = sessionPrerequisiteJob("@test/cloud", "release", "emit", "release", "")
-	cloud.Tasks["release"] = extension.TaskDefinition{Kind: "command", Command: "run"}
+	cloud.Tasks["release"] = extensionmodel.TaskDefinition{Kind: "command", Command: "run"}
 
 	planned, err := Plan(ws, []string{"deploy"}, ws.Projects[:1],
-		[]*extension.ExtensionDescription{cloud, publisher},
-		extension.ParamMap{"apps": "/B"}, nil, nil, nil)
+		[]*extensionmodel.ExtensionDescription{cloud, publisher},
+		extensionmodel.ParamMap{"apps": "/B"}, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("Plan: %v", err)
 	}
@@ -565,17 +565,17 @@ func TestPlan_SessionPrerequisiteTransitiveParamsAndFixpoint(t *testing.T) {
 	t.Parallel()
 	t.Run("synthetic params activate the next prerequisite", func(t *testing.T) {
 		ws, cloud, publisher := sessionPrerequisiteFixture()
-		cloud.Jobs["deploy"].SessionPrerequisites[0].Params["mode"] = extension.SessionPrerequisiteParamBinding{Value: "canary"}
-		cloud.Jobs["publish"].Flags["mode"] = extension.FlagDefinition{Type: "string", Default: "stable"}
-		cloud.Jobs["publish"].SessionPrerequisites = []extension.SessionPrerequisiteDefinition{{
+		cloud.Jobs["deploy"].SessionPrerequisites[0].Params["mode"] = extensionmodel.SessionPrerequisiteParamBinding{Value: "canary"}
+		cloud.Jobs["publish"].Flags["mode"] = extensionmodel.FlagDefinition{Type: "string", Default: "stable"}
+		cloud.Jobs["publish"].SessionPrerequisites = []extensionmodel.SessionPrerequisiteDefinition{{
 			Command: "release", If: "params.mode == 'canary'",
 		}}
 		cloud.Jobs["release"] = sessionPrerequisiteJob("@test/cloud", "release", "emit", "release", "")
-		cloud.Tasks["release"] = extension.TaskDefinition{Kind: "command", Command: "run"}
+		cloud.Tasks["release"] = extensionmodel.TaskDefinition{Kind: "command", Command: "run"}
 
 		planned, err := Plan(ws, []string{"deploy"}, ws.Projects[:1],
-			[]*extension.ExtensionDescription{cloud, publisher},
-			extension.ParamMap{"apps": "/B"}, nil, nil, nil)
+			[]*extensionmodel.ExtensionDescription{cloud, publisher},
+			extensionmodel.ParamMap{"apps": "/B"}, nil, nil, nil)
 		if err != nil {
 			t.Fatalf("Plan: %v", err)
 		}
@@ -586,24 +586,24 @@ func TestPlan_SessionPrerequisiteTransitiveParamsAndFixpoint(t *testing.T) {
 
 	t.Run("workspace-once selection mutation advances the fixpoint", func(t *testing.T) {
 		ws, orchestrator, publisher := workspaceOnceSessionPrerequisiteFixture()
-		orchestrator.Jobs["deploy"].SessionPrerequisites = []extension.SessionPrerequisiteDefinition{{
+		orchestrator.Jobs["deploy"].SessionPrerequisites = []extensionmodel.SessionPrerequisiteDefinition{{
 			Command: "publish", ProjectsFromParam: "appsB",
 		}}
-		publisher.Jobs["publish"].SessionPrerequisites = []extension.SessionPrerequisiteDefinition{{
+		publisher.Jobs["publish"].SessionPrerequisites = []extensionmodel.SessionPrerequisiteDefinition{{
 			Command: "release", ProjectIf: "params.release.enabled",
 		}}
 		publisher.Jobs["release"] = sessionPrerequisiteJob("@test/workspace-publisher", "release", "emit", "release", "")
-		publisher.Tasks["release"] = extension.TaskDefinition{Kind: "command", Command: "run"}
-		ws.Projects[0].Config.Options["@test/workspace-publisher:publish"] = extension.ParamMap{
-			"release": extension.ParamMap{"enabled": false},
+		publisher.Tasks["release"] = extensionmodel.TaskDefinition{Kind: "command", Command: "run"}
+		ws.Projects[0].Config.Options["@test/workspace-publisher:publish"] = extensionmodel.ParamMap{
+			"release": extensionmodel.ParamMap{"enabled": false},
 		}
-		ws.Projects[1].Config.Options["@test/workspace-publisher:publish"] = extension.ParamMap{
-			"release": extension.ParamMap{"enabled": true},
+		ws.Projects[1].Config.Options["@test/workspace-publisher:publish"] = extensionmodel.ParamMap{
+			"release": extensionmodel.ParamMap{"enabled": true},
 		}
 
 		planned, err := Plan(ws, []string{"publish", "deploy"}, ws.Projects[:1],
-			[]*extension.ExtensionDescription{orchestrator, publisher},
-			extension.ParamMap{"appsB": "/B"}, nil, nil, nil)
+			[]*extensionmodel.ExtensionDescription{orchestrator, publisher},
+			extensionmodel.ParamMap{"appsB": "/B"}, nil, nil, nil)
 		if err != nil {
 			t.Fatalf("Plan: %v", err)
 		}
@@ -616,15 +616,15 @@ func TestPlan_SessionPrerequisiteTransitiveParamsAndFixpoint(t *testing.T) {
 func TestPlan_SessionPrerequisiteKebabOverrideActivatesCamelCondition(t *testing.T) {
 	t.Parallel()
 	ws, cloud, publisher := sessionPrerequisiteFixture()
-	cloud.Jobs["deploy"].SessionPrerequisites[0].Params["foo-bar"] = extension.SessionPrerequisiteParamBinding{Value: true}
-	publisher.Jobs["publish"].Flags["fooBar"] = extension.FlagDefinition{Type: "boolean", Default: false}
+	cloud.Jobs["deploy"].SessionPrerequisites[0].Params["foo-bar"] = extensionmodel.SessionPrerequisiteParamBinding{Value: true}
+	publisher.Jobs["publish"].Flags["fooBar"] = extensionmodel.FlagDefinition{Type: "boolean", Default: false}
 	publisher.Jobs["publish"].PipelineSteps = append(publisher.Jobs["publish"].PipelineSteps,
-		extension.PipelineStep{ID: "alias", Task: "publish-alias", If: "params.fooBar"})
-	publisher.Tasks["publish-alias"] = extension.TaskDefinition{Kind: "command", Command: "run"}
+		extensionmodel.PipelineStep{ID: "alias", Task: "publish-alias", If: "params.fooBar"})
+	publisher.Tasks["publish-alias"] = extensionmodel.TaskDefinition{Kind: "command", Command: "run"}
 
 	planned, err := Plan(ws, []string{"deploy"}, ws.Projects[:1],
-		[]*extension.ExtensionDescription{cloud, publisher},
-		extension.ParamMap{"apps": "/B"}, nil, nil, nil)
+		[]*extensionmodel.ExtensionDescription{cloud, publisher},
+		extensionmodel.ParamMap{"apps": "/B"}, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("Plan: %v", err)
 	}
@@ -643,7 +643,7 @@ func TestPlan_SessionPrerequisiteInvalidExpressionsFailClosed(t *testing.T) {
 		ws, cloud, publisher := sessionPrerequisiteFixture()
 		cloud.Jobs["deploy"].SessionPrerequisites[0].If = "!params.preview &&"
 		_, err := Plan(ws, []string{"deploy"}, ws.Projects[:1],
-			[]*extension.ExtensionDescription{cloud, publisher}, nil, nil, nil, nil)
+			[]*extensionmodel.ExtensionDescription{cloud, publisher}, nil, nil, nil, nil)
 		assertSessionPrerequisiteError(t, err, "session prerequisite", "if", "invalid", "!params.preview &&")
 	})
 
@@ -651,7 +651,7 @@ func TestPlan_SessionPrerequisiteInvalidExpressionsFailClosed(t *testing.T) {
 		ws, cloud, publisher := sessionPrerequisiteFixture()
 		cloud.Jobs["deploy"].SessionPrerequisites[0].ProjectIf = "param.deploy.enabled != false"
 		_, err := Plan(ws, []string{"deploy"}, ws.Projects[:1],
-			[]*extension.ExtensionDescription{cloud, publisher}, nil, nil, nil, nil)
+			[]*extensionmodel.ExtensionDescription{cloud, publisher}, nil, nil, nil, nil)
 		assertSessionPrerequisiteError(t, err, "session prerequisite", "projectIf", "invalid", "param.deploy.enabled != false")
 	})
 }
@@ -669,33 +669,33 @@ func TestPlan_SessionPrerequisiteInvalidExpressionsFailClosed(t *testing.T) {
 func TestPlan_SessionPrerequisiteSharedOwnerGateFrontier(t *testing.T) {
 	ws, cloud, publisher := sessionPrerequisiteFixture()
 
-	dependencyBase := &workspace.Project{
+	dependencyBase := &workspacemodel.Project{
 		ID: "/E", Name: "E", Path: "E", Extensions: []string{"@test/cloud", "@test/go"},
-		Config: &wsproto.ProjectConfig{Options: map[string]extension.ParamMap{
-			"@test/cloud:deploy": {"deployPrerequisite": true, "deploy": extension.ParamMap{
+		Config: &wsproto.ProjectConfig{Options: map[string]extensionmodel.ParamMap{
+			"@test/cloud:deploy": {"deployPrerequisite": true, "deploy": extensionmodel.ParamMap{
 				"enabled": false, "packageAsDependency": true,
 			}},
 		}},
 	}
-	ws = workspace.NewWorkspace("/workspace", nil, append(append([]*workspace.Project(nil), ws.Projects...), dependencyBase))
+	ws = workspacemodel.NewWorkspace("/workspace", nil, append(append([]*workspacemodel.Project(nil), ws.Projects...), dependencyBase))
 	ws.Name = "test-workspace"
 
 	gates := []string{"lint", "test", "build", "validate", "validate-workspace"}
 	cloud.Jobs["deploy"].SessionPrerequisites = append(cloud.Jobs["deploy"].SessionPrerequisites,
-		extension.SessionPrerequisiteDefinition{
+		extensionmodel.SessionPrerequisiteDefinition{
 			Command: "package", If: "!params.preview", ProjectsFromParam: "apps",
 			ProjectIf: "params.deploy.enabled == false && params.deploy.packageAsDependency == true",
 			DependsOn: gates,
 		})
-	cloud.Jobs["package"] = &extension.JobDefinition{
+	cloud.Jobs["package"] = &extensionmodel.JobDefinition{
 		ExtensionName: "@test/cloud", Name: "package", Activation: "workspace",
-		PipelineSteps: []extension.PipelineStep{{ID: "image", Task: "package-image"}},
+		PipelineSteps: []extensionmodel.PipelineStep{{ID: "image", Task: "package-image"}},
 	}
-	cloud.Tasks["package-image"] = extension.TaskDefinition{Kind: "command", Command: "run"}
+	cloud.Tasks["package-image"] = extensionmodel.TaskDefinition{Kind: "command", Command: "run"}
 
 	planned, err := Plan(ws, []string{"deploy"}, ws.Projects[:1],
-		[]*extension.ExtensionDescription{cloud, publisher},
-		extension.ParamMap{"apps": "/B,/E"}, nil, nil, nil)
+		[]*extensionmodel.ExtensionDescription{cloud, publisher},
+		extensionmodel.ParamMap{"apps": "/B,/E"}, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("Plan: %v", err)
 	}
@@ -735,48 +735,48 @@ func TestPlan_SessionPrerequisiteSharedOwnerGateFrontier(t *testing.T) {
 	}
 }
 
-func sessionPrerequisiteFixture() (*workspace.Workspace, *extension.ExtensionDescription, *extension.ExtensionDescription) {
-	project := func(id string, cloudOptions extension.ParamMap) *workspace.Project {
-		return &workspace.Project{
+func sessionPrerequisiteFixture() (*workspacemodel.Workspace, *extensionmodel.ExtensionDescription, *extensionmodel.ExtensionDescription) {
+	project := func(id string, cloudOptions extensionmodel.ParamMap) *workspacemodel.Project {
+		return &workspacemodel.Project{
 			ID: id, Name: id[1:], Path: id[1:], Extensions: []string{"@test/cloud", "@test/go"},
-			Config: &wsproto.ProjectConfig{Options: map[string]extension.ParamMap{"@test/cloud:deploy": cloudOptions}},
+			Config: &wsproto.ProjectConfig{Options: map[string]extensionmodel.ParamMap{"@test/cloud:deploy": cloudOptions}},
 		}
 	}
-	projects := []*workspace.Project{
-		project("/A", extension.ParamMap{"deployPrerequisite": true, "deploy": extension.ParamMap{"publishConfig": true}}),
-		project("/B", extension.ParamMap{"deployPrerequisite": true, "deploy": extension.ParamMap{"publishConfig": false}}),
-		project("/C", extension.ParamMap{"deployPrerequisite": true, "deploy": extension.ParamMap{"enabled": false}}),
-		project("/D", extension.ParamMap{"deployPrerequisite": false}),
+	projects := []*workspacemodel.Project{
+		project("/A", extensionmodel.ParamMap{"deployPrerequisite": true, "deploy": extensionmodel.ParamMap{"publishConfig": true}}),
+		project("/B", extensionmodel.ParamMap{"deployPrerequisite": true, "deploy": extensionmodel.ParamMap{"publishConfig": false}}),
+		project("/C", extensionmodel.ParamMap{"deployPrerequisite": true, "deploy": extensionmodel.ParamMap{"enabled": false}}),
+		project("/D", extensionmodel.ParamMap{"deployPrerequisite": false}),
 	}
-	ws := workspace.NewWorkspace("/workspace", nil, projects)
+	ws := workspacemodel.NewWorkspace("/workspace", nil, projects)
 	ws.Name = "test-workspace"
 
-	cloud := &extension.ExtensionDescription{
+	cloud := &extensionmodel.ExtensionDescription{
 		Name: "@test/cloud",
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"deploy": {
 				ExtensionName: "@test/cloud", Name: "deploy", Activation: "workspace-once",
-				Flags: map[string]extension.FlagDefinition{
+				Flags: map[string]extensionmodel.FlagDefinition{
 					"preview": {Type: "boolean", Default: false},
 					"apps":    {Type: "string", Default: ""},
 				},
-				SessionPrerequisites: []extension.SessionPrerequisiteDefinition{{
+				SessionPrerequisites: []extensionmodel.SessionPrerequisiteDefinition{{
 					Command: "publish", If: "!params.preview", ProjectsFromParam: "apps",
 					ProjectIf: "params.deploy.enabled != false && params.deployPrerequisite != false",
 					DependsOn: []string{"lint", "test", "build", "validate", "validate-workspace"},
-					Params: map[string]extension.SessionPrerequisiteParamBinding{
+					Params: map[string]extensionmodel.SessionPrerequisiteParamBinding{
 						"docker":        {Value: true},
 						"publishConfig": {FromProjectParam: "deploy.publishConfig"},
 					},
 				}},
-				PipelineSteps: []extension.PipelineStep{{ID: "apply", Task: "deploy-apply"}},
+				PipelineSteps: []extensionmodel.PipelineStep{{ID: "apply", Task: "deploy-apply"}},
 			},
 			"publish": {
 				ExtensionName: "@test/cloud", Name: "publish", Activation: "workspace",
-				Flags: map[string]extension.FlagDefinition{
+				Flags: map[string]extensionmodel.FlagDefinition{
 					"publishConfig": {Type: "boolean", Default: true},
 				},
-				PipelineSteps: []extension.PipelineStep{
+				PipelineSteps: []extensionmodel.PipelineStep{
 					{ID: "config", Task: "publish-config", If: "params.publishConfig != false"},
 					{ID: "migration", Task: "publish-migration"},
 				},
@@ -787,7 +787,7 @@ func sessionPrerequisiteFixture() (*workspace.Workspace, *extension.ExtensionDes
 			"validate":           sessionPrerequisiteJob("@test/cloud", "validate", "features", "validate-features", ""),
 			"validate-workspace": sessionPrerequisiteJob("@test/cloud", "validate-workspace", "architecture", "validate-architecture", "workspace-once"),
 		},
-		Tasks: map[string]extension.TaskDefinition{
+		Tasks: map[string]extensionmodel.TaskDefinition{
 			"deploy-apply":          {Kind: "command", Command: "run"},
 			"publish-config":        {Kind: "command", Command: "run"},
 			"publish-migration":     {Kind: "command", Command: "run"},
@@ -798,64 +798,64 @@ func sessionPrerequisiteFixture() (*workspace.Workspace, *extension.ExtensionDes
 			"validate-architecture": {Kind: "command", Command: "run"},
 		},
 	}
-	publisher := &extension.ExtensionDescription{
+	publisher := &extensionmodel.ExtensionDescription{
 		Name: "@test/go",
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"publish": {
 				ExtensionName: "@test/go", Name: "publish", Activation: "workspace",
-				Flags: map[string]extension.FlagDefinition{
+				Flags: map[string]extensionmodel.FlagDefinition{
 					"docker": {Type: "boolean", Default: false},
 				},
-				PipelineSteps: []extension.PipelineStep{{ID: "docker", Task: "publish-docker", If: "params.docker"}},
+				PipelineSteps: []extensionmodel.PipelineStep{{ID: "docker", Task: "publish-docker", If: "params.docker"}},
 			},
 		},
-		Tasks: map[string]extension.TaskDefinition{
+		Tasks: map[string]extensionmodel.TaskDefinition{
 			"publish-docker": {Kind: "command", Command: "run"},
 		},
 	}
 	return ws, cloud, publisher
 }
 
-func workspaceOnceSessionPrerequisiteFixture() (*workspace.Workspace, *extension.ExtensionDescription, *extension.ExtensionDescription) {
-	project := func(id, channel string) *workspace.Project {
-		return &workspace.Project{
+func workspaceOnceSessionPrerequisiteFixture() (*workspacemodel.Workspace, *extensionmodel.ExtensionDescription, *extensionmodel.ExtensionDescription) {
+	project := func(id, channel string) *workspacemodel.Project {
+		return &workspacemodel.Project{
 			ID: id, Name: id[1:], Path: id[1:], Extensions: []string{"@test/orchestrator", "@test/workspace-publisher"},
-			Config: &wsproto.ProjectConfig{Options: map[string]extension.ParamMap{
-				"@test/orchestrator:deploy": {"release": extension.ParamMap{"channel": channel}},
+			Config: &wsproto.ProjectConfig{Options: map[string]extensionmodel.ParamMap{
+				"@test/orchestrator:deploy": {"release": extensionmodel.ParamMap{"channel": channel}},
 			}},
 		}
 	}
-	ws := workspace.NewWorkspace("/workspace", nil, []*workspace.Project{
+	ws := workspacemodel.NewWorkspace("/workspace", nil, []*workspacemodel.Project{
 		project("/A", "stable"), project("/B", "canary"),
 	})
 	ws.Name = "test-workspace"
-	orchestrator := &extension.ExtensionDescription{
+	orchestrator := &extensionmodel.ExtensionDescription{
 		Name: "@test/orchestrator",
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"deploy": {
 				ExtensionName: "@test/orchestrator", Name: "deploy", Activation: "workspace-once",
-				Flags: map[string]extension.FlagDefinition{
+				Flags: map[string]extensionmodel.FlagDefinition{
 					"appsA": {Type: "string"}, "appsB": {Type: "string"},
 				},
-				SessionPrerequisites: []extension.SessionPrerequisiteDefinition{
-					{Command: "publish", ProjectsFromParam: "appsA", Params: map[string]extension.SessionPrerequisiteParamBinding{"channel": {Value: "canary"}}},
-					{Command: "publish", ProjectsFromParam: "appsB", Params: map[string]extension.SessionPrerequisiteParamBinding{"channel": {Value: "canary"}}},
+				SessionPrerequisites: []extensionmodel.SessionPrerequisiteDefinition{
+					{Command: "publish", ProjectsFromParam: "appsA", Params: map[string]extensionmodel.SessionPrerequisiteParamBinding{"channel": {Value: "canary"}}},
+					{Command: "publish", ProjectsFromParam: "appsB", Params: map[string]extensionmodel.SessionPrerequisiteParamBinding{"channel": {Value: "canary"}}},
 				},
-				PipelineSteps: []extension.PipelineStep{{ID: "apply", Task: "deploy"}},
+				PipelineSteps: []extensionmodel.PipelineStep{{ID: "apply", Task: "deploy"}},
 			},
 		},
-		Tasks: map[string]extension.TaskDefinition{"deploy": {Kind: "command", Command: "run"}},
+		Tasks: map[string]extensionmodel.TaskDefinition{"deploy": {Kind: "command", Command: "run"}},
 	}
-	publisher := &extension.ExtensionDescription{
+	publisher := &extensionmodel.ExtensionDescription{
 		Name: "@test/workspace-publisher",
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"publish": {
 				ExtensionName: "@test/workspace-publisher", Name: "publish", Activation: "workspace-once",
-				Flags:         map[string]extension.FlagDefinition{"channel": {Type: "string", Default: "stable"}},
-				PipelineSteps: []extension.PipelineStep{{ID: "emit", Task: "publish"}},
+				Flags:         map[string]extensionmodel.FlagDefinition{"channel": {Type: "string", Default: "stable"}},
+				PipelineSteps: []extensionmodel.PipelineStep{{ID: "emit", Task: "publish"}},
 			},
 		},
-		Tasks: map[string]extension.TaskDefinition{"publish": {Kind: "command", Command: "run"}},
+		Tasks: map[string]extensionmodel.TaskDefinition{"publish": {Kind: "command", Command: "run"}},
 	}
 	return ws, orchestrator, publisher
 }
@@ -872,10 +872,10 @@ func assertSessionPrerequisiteError(t *testing.T, err error, fragments ...string
 	}
 }
 
-func sessionPrerequisiteJob(extensionName, command, step, task, activation string) *extension.JobDefinition {
-	return &extension.JobDefinition{
+func sessionPrerequisiteJob(extensionName, command, step, task, activation string) *extensionmodel.JobDefinition {
+	return &extensionmodel.JobDefinition{
 		ExtensionName: extensionName, Name: command, Activation: activation,
-		PipelineSteps: []extension.PipelineStep{{ID: step, Task: task}},
+		PipelineSteps: []extensionmodel.PipelineStep{{ID: step, Task: task}},
 	}
 }
 

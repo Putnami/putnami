@@ -11,7 +11,8 @@ import (
 // A2–A4 lifted the pure workspace, job and extension data model out of
 // tooling/cli into go.putnami.dev/cli/model, leaving an alias layer
 // (model_alias.go) behind in each internal origin package. A5 flipped the
-// consumers that need only the model onto it. This test keeps them there.
+// consumers that need only the model onto it, and the 0.7 prune deleted the
+// alias layers. This test keeps those consumers off the origins.
 //
 // # Why a ratchet, and why on IMPORTS
 //
@@ -20,9 +21,10 @@ import (
 // `workspace.Project` read identically whichever module supplies them — which is
 // what made A5 an import-line swap with no body changes, and is exactly why a
 // later branch can re-import the internal origin without anything looking wrong
-// at review. The alias layers make the regression compile and keep every
-// behavioral test green, so nothing but the import line ever shows that a
-// renderer has just re-coupled itself to the scheduler.
+// at review. Without the alias layers, a model name no longer resolves through
+// an origin, but a renderer that imports one for anything else still compiles
+// and keeps every behavioral test green, so nothing but the import line ever
+// shows that it has just re-coupled itself to the scheduler.
 //
 // The predicate is therefore the production import itself, not a symbol set: the
 // packages below consume the pure model and nothing else from the
@@ -46,7 +48,7 @@ import (
 
 // internalWorkspaceImportPath and internalExtensionImportPath are the two other
 // origin packages the model was lifted out of. The third, internal/jobs, was
-// split: the scheduler, which now holds its alias layer, is already spelled by
+// split: the scheduler, which held its alias layer, is already spelled by
 // engine_boundary_test.go as schedulerImportPath and is reused here rather than
 // written twice, and internalPublicationImportPath is the release-set and
 // publication code, which left internal/jobs last.
@@ -196,9 +198,8 @@ func TestStructuralBaseline_ModelConsumersStayDecoupled(t *testing.T) {
 			t.Errorf("%s imports %s — %s consumes the pure model "+
 				"(go.putnami.dev/cli/model/%s) and must not reach back into the origin package, "+
 				"which still owns %s.\n"+
-				"  Both packages spell their symbols identically, so this import line is "+
-				"the ONLY place the coupling is visible: the origin's alias layer keeps the code "+
-				"compiling and every behavioral test green.\n"+
+				"  Both packages share a name, so this import line is the ONLY place the "+
+				"coupling is visible: the code keeps compiling and every behavioral test green.\n"+
 				"  If the symbol you need is genuinely part of the execution/loading half, add a "+
 				"modelDecouplingException naming it and why. If it is pure, move it to the model "+
 				"package instead — that is the direction this ratchet exists to keep.",

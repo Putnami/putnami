@@ -7,8 +7,9 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/toolchain"
 	"go.putnami.dev/tooling/cli/internal/lockfile"
 )
@@ -158,7 +159,7 @@ func selectToolchainMove(t *testing.T, base, head string, foreign bool) Impacted
 	runGitForImpact(t, root, "commit", "-m", "fixture")
 	writeFile(t, filepath.Join(root, "putnami.lock.json"), head)
 
-	ws := NewWorkspace(root, nil, []*Project{
+	ws := workspacemodel.NewWorkspace(root, nil, []*workspacemodel.Project{
 		{ID: "/apps/lib", Name: "lib", Path: "apps/lib", Extensions: []string{"@fixture/go"}},
 		{ID: "/apps/svc", Name: "svc", Path: "apps/svc", Dependencies: []string{"lib"}, Extensions: []string{"@fixture/go"}},
 		{ID: "/apps/web", Name: "web", Path: "apps/web", Extensions: []string{"@fixture/typescript"}},
@@ -168,7 +169,7 @@ func selectToolchainMove(t *testing.T, base, head string, foreign bool) Impacted
 	})
 	ext := installedFixture(t, toolchainExtManifest)
 	ext.Path, ext.RelPath, ext.LocalSource = filepath.Join(root, "tools", "ext"), "tools/ext", true
-	extensions := []*extension.ExtensionDescription{
+	extensions := []*extensionmodel.ExtensionDescription{
 		installedFixture(t, toolchainGoManifest), installedFixture(t, toolchainTSManifest), ext,
 	}
 	selection, err := ImpactedSelectionWithOptions(ws, "main", ImpactedSelectionOptions{
@@ -331,19 +332,19 @@ func TestCompareToolchainPins_AnswersNothingWithoutAMovement(t *testing.T) {
 	if got := CompareToolchainPins(nil, nil, "main", false, toolchain.MovedRuntimeToolchains); got != nil {
 		t.Errorf("no workspace: %+v", got)
 	}
-	ws := NewWorkspace(t.TempDir(), nil, nil)
-	if got := CompareToolchainPins(ws, []*extension.ExtensionDescription{installedFixture(t, toolchainGoManifest)}, "main", false, nil); got != nil {
+	ws := workspacemodel.NewWorkspace(t.TempDir(), nil, nil)
+	if got := CompareToolchainPins(ws, []*extensionmodel.ExtensionDescription{installedFixture(t, toolchainGoManifest)}, "main", false, nil); got != nil {
 		t.Errorf("no movement: %+v", got)
 	}
 	if got := toolchainSeeds(ws, nil, []ToolchainComparison{{Extension: "@fixture/go", Moved: []string{"go"}}}); len(got) != 0 {
 		t.Errorf("no project: %+v", got)
 	}
-	ws = NewWorkspace(t.TempDir(), nil, []*Project{{ID: "/a", Name: "a", Path: "a"}})
+	ws = workspacemodel.NewWorkspace(t.TempDir(), nil, []*workspacemodel.Project{{ID: "/a", Name: "a", Path: "a"}})
 	got := toolchainSeeds(ws, nil, []ToolchainComparison{{Extension: "@fixture/go", Moved: []string{"go"}}})
 	if len(got) != 1 || len(got[0].Tasks) != 0 || !got[0].Toolchain {
 		t.Errorf("without an index a moved toolchain seeds every project whole: %+v", got)
 	}
-	if !slices.Equal(declaredToolchains(&extension.ExtensionDescription{}, []string{"b", "a", "b"}), []string{"a", "b"}) {
+	if !slices.Equal(declaredToolchains(&extensionmodel.ExtensionDescription{}, []string{"b", "a", "b"}), []string{"a", "b"}) {
 		t.Error("declaredToolchains does not sort and compact")
 	}
 }
@@ -356,8 +357,8 @@ func TestCompareToolchainPins_ABaseGitCannotReadCountsEveryAliasAsMoved(t *testi
 	root := t.TempDir()
 	gitInitWithBaseline(t, root)
 	writeFile(t, filepath.Join(root, "putnami.lock.json"), toolchainLock(t, map[string]toolchainPin{"go": go1261}))
-	ws := NewWorkspace(root, nil, nil)
-	extensions := []*extension.ExtensionDescription{installedFixture(t, toolchainGoManifest)}
+	ws := workspacemodel.NewWorkspace(root, nil, nil)
+	extensions := []*extensionmodel.ExtensionDescription{installedFixture(t, toolchainGoManifest)}
 	got := CompareToolchainPins(ws, extensions, strings.Repeat("0", 40), false, toolchain.MovedRuntimeToolchains)
 	if len(got) != 1 || !slices.Equal(got[0].Moved, []string{"go"}) || got[0].Reason != "the base lock cannot be read" {
 		t.Fatalf("an unreadable base answered %+v, want every alias moved with the reason", got)
@@ -384,7 +385,7 @@ func TestKeysOnPrepareToolchains_OnlyAnExtensionInsideTheWorkspace(t *testing.T)
 			t.Errorf("RelPath %q: %v, want %v", relPath, got, want)
 		}
 	}
-	ext.Runtime = &extension.RuntimeDefinition{Executable: "bin/ext"}
+	ext.Runtime = &extensionmodel.RuntimeDefinition{Executable: "bin/ext"}
 	ext.RelPath = "tools/ext"
 	if keysOnPrepareToolchains(ext) {
 		t.Error("an extension that prepares no runtime keys on prepare toolchains")

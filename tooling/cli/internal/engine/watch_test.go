@@ -7,7 +7,9 @@ import (
 	"sync/atomic"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
 	extproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
@@ -25,8 +27,8 @@ import (
 // it (A4 and A5a both learned this), so these tests pin what one watch iteration
 // is and is not allowed to do.
 
-func watchTestProjects() []*workspace.Project {
-	return []*workspace.Project{
+func watchTestProjects() []*workspacemodel.Project {
+	return []*workspacemodel.Project{
 		{ID: "/packages/app", Name: "app", Path: "packages/app"},
 		{ID: "/packages/lib", Name: "lib", Path: "packages/lib"},
 	}
@@ -217,7 +219,7 @@ func TestWatchIterationRequest_ForwardsTheRunsIdentity(t *testing.T) {
 	outer.Global.ServeEnv = "-"
 	outer.ServeProcessEnv = []string{"PORT=0"}
 	outer.latestWarnings = &atomic.Pointer[workspace.WarningReport]{}
-	planExtensions := []*extension.ExtensionDescription{{Name: "@putnami/one"}}
+	planExtensions := []*extensionmodel.ExtensionDescription{{Name: "@putnami/one"}}
 
 	iteration := watchIterationRequest(outer, planExtensions, watchTestProjects(), false)
 
@@ -314,16 +316,16 @@ func TestWatchIterationResult_ExitCodeMapping(t *testing.T) {
 
 func TestWorkspaceScopedInputPatterns(t *testing.T) {
 	t.Parallel()
-	extensions := []*extension.ExtensionDescription{
+	extensions := []*extensionmodel.ExtensionDescription{
 		nil,
 		{
 			Name: "@putnami/typescript",
-			Tasks: map[string]extension.TaskDefinition{
-				"build-transpile": {Inputs: map[string]extension.TaskInputPort{
+			Tasks: map[string]extensionmodel.TaskDefinition{
+				"build-transpile": {Inputs: map[string]extensionmodel.TaskInputPort{
 					"sources":   {From: "project", Files: []string{"**/*.ts"}},
 					"workspace": {From: "workspace", Files: []string{"tsconfig.base.json", "bun.lock"}},
 				}},
-				"test-exec": {Inputs: map[string]extension.TaskInputPort{
+				"test-exec": {Inputs: map[string]extensionmodel.TaskInputPort{
 					"lock": {From: "workspace", Files: []string{"bun.lock", ""}},
 				}},
 			},
@@ -346,11 +348,11 @@ func TestWorkspaceScopedInputPatterns(t *testing.T) {
 // workspace resolved from a stale index until the next command outside the loop.
 func TestWorkspaceScopedInputPatterns_IncludesWorkspaceAdapterInputs(t *testing.T) {
 	t.Parallel()
-	extensions := []*extension.ExtensionDescription{
+	extensions := []*extensionmodel.ExtensionDescription{
 		{
 			Name: "@putnami/typescript",
-			Tasks: map[string]extension.TaskDefinition{
-				"test-exec": {Inputs: map[string]extension.TaskInputPort{
+			Tasks: map[string]extensionmodel.TaskDefinition{
+				"test-exec": {Inputs: map[string]extensionmodel.TaskInputPort{
 					"lock": {From: "workspace", Files: []string{"bun.lock"}},
 				}},
 			},
@@ -382,12 +384,12 @@ func TestWorkspaceScopedInputPatterns_IncludesWorkspaceAdapterInputs(t *testing.
 func TestWorkloadModes_FollowTheDeclaredWorkloadNotTheName(t *testing.T) {
 	t.Parallel()
 	spectest.Proves(t, "cli/job-planning-execution", "workload-lifecycle", "a-serve-workload-command-of-any-name-streams-until-interrupted")
-	command := func(name, workload string) *extension.JobDefinition {
-		return &extension.JobDefinition{Name: name, Kind: "command", Traits: extension.CommandTraits{Workload: workload}}
+	command := func(name, workload string) *extensionmodel.JobDefinition {
+		return &extensionmodel.JobDefinition{Name: name, Kind: "command", Traits: extensionmodel.CommandTraits{Workload: workload}}
 	}
-	extensions := []*extension.ExtensionDescription{{Name: "@acme/lang", Jobs: map[string]*extension.JobDefinition{
-		"daemon":  command("daemon", extension.WorkloadServe),
-		"migrate": command("migrate", extension.WorkloadOnce),
+	extensions := []*extensionmodel.ExtensionDescription{{Name: "@acme/lang", Jobs: map[string]*extensionmodel.JobDefinition{
+		"daemon":  command("daemon", extensionmodel.WorkloadServe),
+		"migrate": command("migrate", extensionmodel.WorkloadOnce),
 		"serve":   command("serve", ""),
 		"run":     command("run", ""),
 	}}}

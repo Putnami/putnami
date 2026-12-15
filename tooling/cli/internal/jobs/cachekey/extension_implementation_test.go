@@ -12,11 +12,10 @@ import (
 
 	model "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/protocol/features/spectest"
 	"go.putnami.dev/tooling/cli/internal/artifactstore"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 const (
@@ -177,19 +176,19 @@ func TestInstalledTreeDigestHashesAnUnreadableManifestRaw(t *testing.T) {
 
 func installedExtensionJob(extRoot, version string) *jobmodel.ScheduledJob {
 	return &jobmodel.ScheduledJob{
-		Project: &workspace.Project{ID: "/proj", Name: "proj", Path: "proj"},
-		Extension: &extension.ExtensionDescription{
+		Project: &workspacemodel.Project{ID: "/proj", Name: "proj", Path: "proj"},
+		Extension: &model.ExtensionDescription{
 			Name: "@putnami/go", Version: version, Path: extRoot,
-			Runtime: &extension.RuntimeDefinition{Executable: "compiled/putnami-go"},
+			Runtime: &model.RuntimeDefinition{Executable: "compiled/putnami-go"},
 		},
-		JobDef: &extension.JobDefinition{
+		JobDef: &model.JobDefinition{
 			Name: "build", ExtensionName: "@putnami/go", Cache: true,
 			Command: "{extensionRuntime}", Args: []string{"build"},
 		},
 	}
 }
 
-func installedJobKey(t *testing.T, ws *workspace.Workspace, job *jobmodel.ScheduledJob) string {
+func installedJobKey(t *testing.T, ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob) string {
 	t.Helper()
 	cache := store.NewCacheManager(store.NewLocalStore(filepath.Join(ws.Root, ".putnami", "store")))
 	hash, err := ComputeJobCacheHash(ws, job, nil, nil, cache, nil)
@@ -245,9 +244,9 @@ func TestLocalExtensionImplementationDigestIsTheRuntimeDigest(t *testing.T) {
 	job := installedExtensionJob(filepath.Join(ws.Root, "go", "extension"), canaryVersion)
 	job.Extension.LocalSource = true
 	job.Extension.RelPath = "go/extension"
-	job.Extension.Runtime = &extension.RuntimeDefinition{
+	job.Extension.Runtime = &model.RuntimeDefinition{
 		Executable: "compiled/putnami-go",
-		Prepare:    &extension.RuntimePrepare{Command: "{extensionRoot}/bin/prepare"},
+		Prepare:    &model.RuntimePrepare{Command: "{extensionRoot}/bin/prepare"},
 	}
 	job.Extension.RuntimeDigest = "synchronized"
 	if digest, err := ExtensionImplementationDigest(ws, job, nil); err != nil || digest != "synchronized" {
@@ -445,7 +444,7 @@ func writeInstalledCodegenEntry(t *testing.T, root, bytes string) {
 // codegen entry, for a task that runs entry ("" for the main executable).
 func installedEntryJob(extRoot, version, entry string) *jobmodel.ScheduledJob {
 	job := installedExtensionJob(extRoot, version)
-	job.Extension.Runtime.Entries = map[string]extension.RuntimeEntry{
+	job.Extension.Runtime.Entries = map[string]model.RuntimeEntry{
 		"codegen": {Executable: "compiled/putnami-go-codegen"},
 	}
 	job.Extension.Runtime.CompiledInputs = []string{"cmd/**"}
@@ -519,7 +518,7 @@ func TestInstalledTaskKeysOnTheEntryItRuns(t *testing.T) {
 
 	// A hook that runs the main executable can affect every task.
 	hooked := installedEntryJob(root, canaryVersion, "codegen")
-	hooked.Extension.Hooks = &extension.ManifestHooks{PreBuild: &extension.HookDefinition{Command: "{extensionRuntime}"}}
+	hooked.Extension.Hooks = &model.ManifestHooks{PreBuild: &model.HookDefinition{Command: "{extensionRuntime}"}}
 	before := installedJobKey(t, ws, hooked)
 	writeTestFile(t, filepath.Join(root, "compiled", "putnami-go"), "third runtime bytes")
 	if installedJobKey(t, ws, hooked) == before {

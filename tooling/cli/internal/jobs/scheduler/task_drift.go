@@ -71,9 +71,10 @@ import (
 	"sort"
 	"strings"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	runtimeproto "go.putnami.dev/protocol/runtime"
 	"go.putnami.dev/sdk/extension/gitread"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	putnamigit "go.putnami.dev/tooling/cli/internal/git"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/store"
@@ -97,7 +98,7 @@ type driftReference struct {
 }
 
 type driftReferenceEntry struct {
-	output extension.DeclaredOutput
+	output extensionmodel.DeclaredOutput
 	// base is the absolute directory the snapshot was walked from: the output
 	// path itself for a literal output, the project root for a pathFrom one.
 	base string
@@ -112,12 +113,12 @@ type driftReferenceEntry struct {
 // returns nil when the task polices nothing. The root is resolved exactly as
 // declared capture resolves it (cachekey.WorkspaceRoots.OutputRoot), so the snapshot
 // and the capture agree about where the output lives.
-func (s *Scheduler) snapshotExecutedDrift(job *ScheduledJob) *driftReference {
+func (s *Scheduler) snapshotExecutedDrift(job *jobmodel.ScheduledJob) *driftReference {
 	ids := cachekey.PolicedOutputs(job)
 	if len(ids) == 0 {
 		return nil
 	}
-	declaration := taskDeclarationOf(job)
+	declaration := jobmodel.TaskDeclarationOf(job)
 	roots := s.outputRoots()
 	reference := &driftReference{entries: make(map[string]driftReferenceEntry, len(ids))}
 	for _, id := range ids {
@@ -133,7 +134,7 @@ func (s *Scheduler) snapshotExecutedDrift(job *ScheduledJob) *driftReference {
 			entry.baseIsRoot = true
 			entry.tree, entry.err = walkDriftTree(base, nil)
 		} else {
-			rel, err := extension.NormalizeOutputPath(output.Path)
+			rel, err := extensionmodel.NormalizeOutputPath(output.Path)
 			if err != nil {
 				entry.err = err
 			} else {
@@ -150,8 +151,8 @@ func (s *Scheduler) snapshotExecutedDrift(job *ScheduledJob) *driftReference {
 // reference openTask took, and applies the declared policy to the result. It
 // runs AFTER finalizeExecutedJob published the entry and recorded the outcome,
 // so nothing it adds reaches the cache.
-func (s *Scheduler) judgeExecutedDrift(job *ScheduledJob, result *JobResult, reference *driftReference) *JobResult {
-	if reference == nil || result == nil || result.Status != string(TaskStatusSuccess) {
+func (s *Scheduler) judgeExecutedDrift(job *jobmodel.ScheduledJob, result *jobmodel.JobResult, reference *driftReference) *jobmodel.JobResult {
+	if reference == nil || result == nil || result.Status != string(jobmodel.TaskStatusSuccess) {
 		return result
 	}
 	plans, err := cachekey.ResolveDeclaredOutputs(s.outputRoots(), job, result.Data)
@@ -185,7 +186,7 @@ func (s *Scheduler) judgeExecutedDrift(job *ScheduledJob, result *JobResult, ref
 	// after the stream closed, so hand them over now. A failed task's are
 	// rendered with its failure details, and a restored task's are replayed
 	// with its entry's events, so neither is repeated here.
-	if result.Status == string(TaskStatusSuccess) && s.renderer != nil {
+	if result.Status == string(jobmodel.TaskStatusSuccess) && s.renderer != nil {
 		for _, event := range result.Events[appendedFrom:] {
 			s.renderer.JobEvent(job, event)
 		}
@@ -197,12 +198,12 @@ func (s *Scheduler) judgeExecutedDrift(job *ScheduledJob, result *JobResult, ref
 // materialized: the destination of every recorded output whose current
 // declaration polices drift, before the swap. The recorded path is known, so
 // no root-wide walk is needed on this path.
-func (s *Scheduler) snapshotRestoredDrift(job *ScheduledJob, entry *store.TaskEntry) *driftReference {
+func (s *Scheduler) snapshotRestoredDrift(job *jobmodel.ScheduledJob, entry *store.TaskEntry) *driftReference {
 	ids := cachekey.PolicedOutputs(job)
 	if len(ids) == 0 || entry == nil {
 		return nil
 	}
-	declaration := taskDeclarationOf(job)
+	declaration := jobmodel.TaskDeclarationOf(job)
 	roots := s.outputRoots()
 	reference := &driftReference{entries: make(map[string]driftReferenceEntry, len(ids))}
 	for _, output := range entry.Outputs {
@@ -243,7 +244,7 @@ func (s *Scheduler) snapshotRestoredDrift(job *ScheduledJob, entry *store.TaskEn
 // not to commit — and the message says so. Without this arm a warm hit passed
 // a stale committed client that the same generator, executed cold, removes and
 // fails on.
-func (s *Scheduler) judgeRestoredDrift(job *ScheduledJob, entry *store.TaskEntry, result *JobResult, reference *driftReference) *JobResult {
+func (s *Scheduler) judgeRestoredDrift(job *jobmodel.ScheduledJob, entry *store.TaskEntry, result *jobmodel.JobResult, reference *driftReference) *jobmodel.JobResult {
 	if reference == nil || result == nil || entry == nil {
 		return result
 	}
@@ -452,18 +453,18 @@ func compareDriftTrees(before, after driftTree) driftDiff {
 // takes the verdict firstGenerationVerdict gives: none, a warning, or a
 // failure under `fail`. A run with DriftWarns warns where `fail` would fail.
 func (s *Scheduler) applyDriftVerdict(
-	job *ScheduledJob,
-	result *JobResult,
-	output extension.DeclaredOutput,
+	job *jobmodel.ScheduledJob,
+	result *jobmodel.JobResult,
+	output extensionmodel.DeclaredOutput,
 	id, root, rel string,
 	diff driftDiff,
-) *JobResult {
+) *jobmodel.JobResult {
 	if diff.empty() {
 		return result
 	}
 	location := driftOutputLocation(job, root, rel)
 	message := driftMessage(id, location, diff)
-	fails := output.Drift == extension.OutputDriftFail
+	fails := output.Drift == extensionmodel.OutputDriftFail
 	if diff.first {
 		report, firstFails, unread := s.firstGenerationVerdict(job, root, fails)
 		if !report {
@@ -483,18 +484,18 @@ func (s *Scheduler) applyDriftVerdict(
 	}
 	result.Events = append(result.Events, driftDiagnosticEvent(severity, message, location, id, diff))
 	if result.Canonical != nil {
-		result.Canonical.Diagnostics = append(result.Canonical.Diagnostics, TaskDiagnostic{
-			Severity: string(severity), Code: extension.OutputDriftDiagnosticCode, Message: message, File: location,
+		result.Canonical.Diagnostics = append(result.Canonical.Diagnostics, jobmodel.TaskDiagnostic{
+			Severity: string(severity), Code: extensionmodel.OutputDriftDiagnosticCode, Message: message, File: location,
 		})
 	}
 	if !fails {
 		return result
 	}
-	result.Status = string(TaskStatusFailed)
+	result.Status = string(jobmodel.TaskStatusFailed)
 	result.SourceMutated = false
-	result.Error = &JobError{Code: extension.OutputDriftDiagnosticCode, Message: message}
+	result.Error = &jobmodel.JobError{Code: extensionmodel.OutputDriftDiagnosticCode, Message: message}
 	if result.Canonical != nil {
-		result.Canonical.Status = TaskStatusFailed
+		result.Canonical.Status = jobmodel.TaskStatusFailed
 		result.Canonical.Error = result.Error
 	}
 	if s.cfg.Debug {
@@ -534,7 +535,7 @@ func FirstGenerationPolicy(inCI, hosted bool) (fails, trackedOnly bool) {
 // reports it and fails it under `fail` in CI. A read error proves nothing:
 // the first generation is reported, and fails under `fail` in CI with the
 // error returned so the diagnostic names it.
-func (s *Scheduler) firstGenerationVerdict(job *ScheduledJob, root string, policyFails bool) (report, fails bool, unread error) {
+func (s *Scheduler) firstGenerationVerdict(job *jobmodel.ScheduledJob, root string, policyFails bool) (report, fails bool, unread error) {
 	fails = policyFails && s.cfg.FirstGenerationFails
 	if !s.cfg.FirstGenerationTrackedOnly {
 		return true, fails, nil
@@ -559,7 +560,7 @@ func (s *Scheduler) firstGenerationVerdict(job *ScheduledJob, root string, polic
 // workspace root that Git calls no repository, such as a gitfile naming a
 // missing directory, is a broken checkout, not an absent one: it and any other
 // error of the read are returned.
-func (s *Scheduler) outputRootTracked(job *ScheduledJob, root string) (bool, error) {
+func (s *Scheduler) outputRootTracked(job *jobmodel.ScheduledJob, root string) (bool, error) {
 	workspaceRoot := s.outputRoots().Root
 	if workspaceRoot == "" {
 		return false, nil
@@ -575,7 +576,7 @@ func (s *Scheduler) outputRootTracked(job *ScheduledJob, root string) (bool, err
 		return false, err
 	}
 	rel := "."
-	if root != extension.OutputRootWorkspace {
+	if root != extensionmodel.OutputRootWorkspace {
 		rel = cachekey.ProjectRelPath(job)
 	}
 	if rel == "." {
@@ -604,9 +605,9 @@ func driftReadCause(err error) string {
 
 // driftOutputLocation is the workspace-relative path of the output in slash
 // form — the `file` a diagnostic renders and a reader can open.
-func driftOutputLocation(job *ScheduledJob, root, rel string) string {
+func driftOutputLocation(job *jobmodel.ScheduledJob, root, rel string) string {
 	switch root {
-	case extension.OutputRootProject:
+	case extensionmodel.OutputRootProject:
 		return path.Join(filepath.ToSlash(cachekey.ProjectRelPath(job)), rel)
 	default:
 		return rel
@@ -662,20 +663,20 @@ func driftMessage(id, location string, diff driftDiff) string {
 // the same shape a subprocess diagnostic has, so every consumer — the terminal,
 // --output=json, the session record — reads it through the ordinary path. The
 // full lists travel in Data for machine readers; the message is bounded.
-func driftDiagnosticEvent(severity runtimeproto.DiagnosticSeverity, message, location, id string, diff driftDiff) RawJobEvent {
+func driftDiagnosticEvent(severity runtimeproto.DiagnosticSeverity, message, location, id string, diff driftDiff) jobmodel.RawJobEvent {
 	data := map[string]any{
 		"severity": string(severity),
 		"message":  message,
-		"code":     extension.OutputDriftDiagnosticCode,
+		"code":     extensionmodel.OutputDriftDiagnosticCode,
 		"file":     location,
 		"output":   id,
 		"added":    driftPathList(diff.added),
 		"removed":  driftPathList(diff.removed),
 		"changed":  driftPathList(diff.changed),
 	}
-	return RawJobEvent{
+	return jobmodel.RawJobEvent{
 		Version: runtimeproto.MaxKnownProtocolVersion,
-		Type:    EventTypeDiagnostic,
+		Type:    jobmodel.EventTypeDiagnostic,
 		Message: message,
 		Data:    data,
 	}

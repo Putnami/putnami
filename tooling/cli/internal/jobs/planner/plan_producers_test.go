@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/workspace"
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 )
 
 // Plan-time enforcement of typed producer requirements. These fixtures
@@ -13,21 +13,21 @@ import (
 // core parsing a workload's Go imports and stat-ing its infra markers is now a
 // declaration the consuming task makes and the planner checks.
 
-func producerWorkspace(t *testing.T, extensionName string) *workspace.Workspace {
+func producerWorkspace(t *testing.T, extensionName string) *workspacemodel.Workspace {
 	t.Helper()
-	proj := &workspace.Project{ID: "/app", Name: "app", Path: "packages/app", Extensions: []string{extensionName}}
-	ws := workspace.NewWorkspace("/ws", nil, []*workspace.Project{proj})
+	proj := &workspacemodel.Project{ID: "/app", Name: "app", Path: "packages/app", Extensions: []string{extensionName}}
+	ws := workspacemodel.NewWorkspace("/ws", nil, []*workspacemodel.Project{proj})
 	ws.Name = "producer-ws"
 	return ws
 }
 
 // producerPipeline builds a one-command extension whose pipeline is the given
 // steps, with the given tasks.
-func producerPipeline(name, command string, steps []extension.PipelineStep, tasks map[string]extension.TaskDefinition) *extension.ExtensionDescription {
-	return &extension.ExtensionDescription{
+func producerPipeline(name, command string, steps []extensionmodel.PipelineStep, tasks map[string]extensionmodel.TaskDefinition) *extensionmodel.ExtensionDescription {
+	return &extensionmodel.ExtensionDescription{
 		Name:  name,
 		Tasks: tasks,
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			command: {
 				ExtensionName: name,
 				Name:          command,
@@ -38,9 +38,9 @@ func producerPipeline(name, command string, steps []extension.PipelineStep, task
 	}
 }
 
-func planProducerCommands(t *testing.T, ws *workspace.Workspace, ext *extension.ExtensionDescription, commands ...string) error {
+func planProducerCommands(t *testing.T, ws *workspacemodel.Workspace, ext *extensionmodel.ExtensionDescription, commands ...string) error {
 	t.Helper()
-	_, err := Plan(ws, commands, ws.Projects, []*extension.ExtensionDescription{ext}, nil, nil, nil, nil)
+	_, err := Plan(ws, commands, ws.Projects, []*extensionmodel.ExtensionDescription{ext}, nil, nil, nil, nil)
 	return err
 }
 
@@ -52,13 +52,13 @@ func TestPlan_RejectsUnboundRequiredTaskInput(t *testing.T) {
 	t.Parallel()
 	ws := producerWorkspace(t, "@test/deploy")
 	ext := producerPipeline("@test/deploy", "deploy",
-		[]extension.PipelineStep{{ID: "release", Task: "release-exec"}},
-		map[string]extension.TaskDefinition{
+		[]extensionmodel.PipelineStep{{ID: "release", Task: "release-exec"}},
+		map[string]extensionmodel.TaskDefinition{
 			"release-exec": {
 				Kind:    "command",
 				Command: "true",
-				Inputs: map[string]extension.TaskInputPort{
-					"schema": {From: extension.TaskInputFromTask},
+				Inputs: map[string]extensionmodel.TaskInputPort{
+					"schema": {From: extensionmodel.TaskInputFromTask},
 				},
 			},
 		})
@@ -87,28 +87,28 @@ func TestPlan_AcceptsBoundRequiredTaskInput(t *testing.T) {
 	t.Parallel()
 	ws := producerWorkspace(t, "@test/deploy")
 	ext := producerPipeline("@test/deploy", "deploy",
-		[]extension.PipelineStep{
+		[]extensionmodel.PipelineStep{
 			{ID: "extract", Task: "extract-exec"},
 			{
 				ID:        "release",
 				Task:      "release-exec",
 				DependsOn: []string{"extract"},
-				With: map[string]extension.InputBinding{
+				With: map[string]extensionmodel.InputBinding{
 					"schema": {FromStep: "extract", Output: "schema"},
 				},
 			},
 		},
-		map[string]extension.TaskDefinition{
+		map[string]extensionmodel.TaskDefinition{
 			"extract-exec": {
 				Kind:    "command",
 				Command: "true",
-				Outputs: map[string]extension.TaskOutputPort{"schema": {Kind: "file", Path: "schema/config.json"}},
+				Outputs: map[string]extensionmodel.TaskOutputPort{"schema": {Kind: "file", Path: "schema/config.json"}},
 			},
 			"release-exec": {
 				Kind:    "command",
 				Command: "true",
-				Inputs: map[string]extension.TaskInputPort{
-					"schema": {From: extension.TaskInputFromTask},
+				Inputs: map[string]extensionmodel.TaskInputPort{
+					"schema": {From: extensionmodel.TaskInputFromTask},
 				},
 			},
 		})
@@ -126,27 +126,27 @@ func TestPlan_RejectsRequiredInputWhoseProducerWasPruned(t *testing.T) {
 	t.Parallel()
 	ws := producerWorkspace(t, "@test/deploy")
 	ext := producerPipeline("@test/deploy", "deploy",
-		[]extension.PipelineStep{
+		[]extensionmodel.PipelineStep{
 			{ID: "extract", Task: "extract-exec", If: "params.extract"},
 			{
 				ID:   "release",
 				Task: "release-exec",
-				With: map[string]extension.InputBinding{
+				With: map[string]extensionmodel.InputBinding{
 					"schema": {FromStep: "extract", Output: "schema"},
 				},
 			},
 		},
-		map[string]extension.TaskDefinition{
+		map[string]extensionmodel.TaskDefinition{
 			"extract-exec": {
 				Kind:    "command",
 				Command: "true",
-				Outputs: map[string]extension.TaskOutputPort{"schema": {Kind: "file", Path: "schema/config.json"}},
+				Outputs: map[string]extensionmodel.TaskOutputPort{"schema": {Kind: "file", Path: "schema/config.json"}},
 			},
 			"release-exec": {
 				Kind:    "command",
 				Command: "true",
-				Inputs: map[string]extension.TaskInputPort{
-					"schema": {From: extension.TaskInputFromTask},
+				Inputs: map[string]extensionmodel.TaskInputPort{
+					"schema": {From: extensionmodel.TaskInputFromTask},
 				},
 			},
 		})
@@ -170,13 +170,13 @@ func TestPlan_OptionalTaskInputNeedsNoProducer(t *testing.T) {
 	t.Parallel()
 	ws := producerWorkspace(t, "@test/cloud")
 	ext := producerPipeline("@test/cloud", "publish",
-		[]extension.PipelineStep{{ID: "publish-config", Task: "cloud-publish-config"}},
-		map[string]extension.TaskDefinition{
+		[]extensionmodel.PipelineStep{{ID: "publish-config", Task: "cloud-publish-config"}},
+		map[string]extensionmodel.TaskDefinition{
 			"cloud-publish-config": {
 				Kind:    "command",
 				Command: "true",
-				Inputs: map[string]extension.TaskInputPort{
-					"schema": {From: extension.TaskInputFromTask, Optional: true},
+				Inputs: map[string]extensionmodel.TaskInputPort{
+					"schema": {From: extensionmodel.TaskInputFromTask, Optional: true},
 				},
 			},
 		})
@@ -193,17 +193,17 @@ func TestPlan_NonTaskInputsAreNotProducerEdges(t *testing.T) {
 	t.Parallel()
 	ws := producerWorkspace(t, "@test/lang")
 	ext := producerPipeline("@test/lang", "build",
-		[]extension.PipelineStep{{ID: "compile", Task: "compile-exec"}},
-		map[string]extension.TaskDefinition{
+		[]extensionmodel.PipelineStep{{ID: "compile", Task: "compile-exec"}},
+		map[string]extensionmodel.TaskDefinition{
 			"compile-exec": {
 				Kind:    "command",
 				Command: "true",
-				Inputs: map[string]extension.TaskInputPort{
-					"sources":  {From: extension.TaskInputFromProject, Files: []string{"**/*.go"}},
-					"lock":     {From: extension.TaskInputFromWorkspace, Files: []string{"go.work.sum"}},
-					"target":   {From: extension.TaskInputFromParams},
-					"toolPath": {From: extension.TaskInputFromEnv},
-					"platform": {From: extension.TaskInputFromRuntime},
+				Inputs: map[string]extensionmodel.TaskInputPort{
+					"sources":  {From: extensionmodel.TaskInputFromProject, Files: []string{"**/*.go"}},
+					"lock":     {From: extensionmodel.TaskInputFromWorkspace, Files: []string{"go.work.sum"}},
+					"target":   {From: extensionmodel.TaskInputFromParams},
+					"toolPath": {From: extensionmodel.TaskInputFromEnv},
+					"platform": {From: extensionmodel.TaskInputFromRuntime},
 				},
 			},
 		})
@@ -218,23 +218,23 @@ func TestPlan_NonTaskInputsAreNotProducerEdges(t *testing.T) {
 // literal value or a context binding supplies the port with no producer job.
 func TestPlan_LiteralBindingSatisfiesRequiredInput(t *testing.T) {
 	t.Parallel()
-	for name, binding := range map[string]extension.InputBinding{
+	for name, binding := range map[string]extensionmodel.InputBinding{
 		"literal value":   {Value: "schema/config.json", HasValue: true},
 		"context binding": {From: "project", Path: "path"},
 	} {
 		ws := producerWorkspace(t, "@test/deploy")
 		ext := producerPipeline("@test/deploy", "deploy",
-			[]extension.PipelineStep{{
+			[]extensionmodel.PipelineStep{{
 				ID:   "release",
 				Task: "release-exec",
-				With: map[string]extension.InputBinding{"schema": binding},
+				With: map[string]extensionmodel.InputBinding{"schema": binding},
 			}},
-			map[string]extension.TaskDefinition{
+			map[string]extensionmodel.TaskDefinition{
 				"release-exec": {
 					Kind:    "command",
 					Command: "true",
-					Inputs: map[string]extension.TaskInputPort{
-						"schema": {From: extension.TaskInputFromTask},
+					Inputs: map[string]extensionmodel.TaskInputPort{
+						"schema": {From: extensionmodel.TaskInputFromTask},
 					},
 				},
 			})
@@ -253,19 +253,19 @@ func TestPlan_ExternalProducerRefIsDeferredToTheDAG(t *testing.T) {
 	t.Parallel()
 	ws := producerWorkspace(t, "@test/deploy")
 	ext := producerPipeline("@test/deploy", "deploy",
-		[]extension.PipelineStep{{
+		[]extensionmodel.PipelineStep{{
 			ID:   "release",
 			Task: "release-exec",
-			With: map[string]extension.InputBinding{
+			With: map[string]extensionmodel.InputBinding{
 				"schema": {FromStep: "^deploy~release", Output: "schema"},
 			},
 		}},
-		map[string]extension.TaskDefinition{
+		map[string]extensionmodel.TaskDefinition{
 			"release-exec": {
 				Kind:    "command",
 				Command: "true",
-				Inputs: map[string]extension.TaskInputPort{
-					"schema": {From: extension.TaskInputFromTask},
+				Inputs: map[string]extensionmodel.TaskInputPort{
+					"schema": {From: extensionmodel.TaskInputFromTask},
 				},
 			},
 		})
@@ -282,15 +282,15 @@ func TestPlan_ProducerDiagnosticsAreDeterministic(t *testing.T) {
 	build := func() error {
 		ws := producerWorkspace(t, "@test/deploy")
 		ext := producerPipeline("@test/deploy", "deploy",
-			[]extension.PipelineStep{{ID: "release", Task: "release-exec"}},
-			map[string]extension.TaskDefinition{
+			[]extensionmodel.PipelineStep{{ID: "release", Task: "release-exec"}},
+			map[string]extensionmodel.TaskDefinition{
 				"release-exec": {
 					Kind:    "command",
 					Command: "true",
-					Inputs: map[string]extension.TaskInputPort{
-						"zeta":     {From: extension.TaskInputFromTask},
-						"alpha":    {From: extension.TaskInputFromTask},
-						"midpoint": {From: extension.TaskInputFromTask},
+					Inputs: map[string]extensionmodel.TaskInputPort{
+						"zeta":     {From: extensionmodel.TaskInputFromTask},
+						"alpha":    {From: extensionmodel.TaskInputFromTask},
+						"midpoint": {From: extensionmodel.TaskInputFromTask},
 					},
 				},
 			})

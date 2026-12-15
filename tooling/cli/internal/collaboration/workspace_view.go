@@ -8,9 +8,9 @@ import (
 	"sort"
 	"strings"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	collab "go.putnami.dev/protocol/collaboration"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // The workspace view a provider operation that declares workspaceSelection
@@ -55,8 +55,8 @@ type selectionArgs struct {
 // to through resolve, and the complete resolved membership. Every entry path
 // that calls such an operation attaches its view through this one function.
 func AttachWorkspaceView(
-	ws *workspace.Workspace, request *collab.ProviderRequest, args json.RawMessage,
-	resolve func(*workspace.Workspace, ProjectSelection) (*collab.Selection, error),
+	ws *workspacemodel.Workspace, request *collab.ProviderRequest, args json.RawMessage,
+	resolve func(*workspacemodel.Workspace, ProjectSelection) (*collab.Selection, error),
 ) error {
 	var parsed selectionArgs
 	if len(args) > 0 {
@@ -99,7 +99,7 @@ func providerOperationName(request *collab.ProviderRequest) string {
 // what was asked for — neither of which an extension can enforce, because it
 // has no workspace to resolve a selector against.
 func catalogSelectionIn(
-	ws *workspace.Workspace, projects []string, impacted bool, baseline string,
+	ws *workspacemodel.Workspace, projects []string, impacted bool, baseline string,
 ) (ProjectSelection, error) {
 	selection := ProjectSelection{Impacted: impacted, Baseline: baseline}
 	if impacted && len(projects) > 0 {
@@ -125,7 +125,7 @@ func catalogSelectionIn(
 }
 
 // resolveProject looks up a project by canonical id first, then by name.
-func resolveProject(ws *workspace.Workspace, selector string) *workspace.Project {
+func resolveProject(ws *workspacemodel.Workspace, selector string) *workspacemodel.Project {
 	if p := ws.ProjectByID(selector); p != nil {
 		return p
 	}
@@ -153,11 +153,11 @@ func resolveProject(ws *workspace.Workspace, selector string) *workspace.Project
 // project's type empty and a consumer applies the workspace default. A job acts
 // on the membership, so its wire always names the type and an absent one means
 // an older producer the job must decline.
-func providerWorkspaceProjects(ws *workspace.Workspace) []collab.ProjectRef {
+func providerWorkspaceProjects(ws *workspacemodel.Workspace) []collab.ProjectRef {
 	if ws == nil {
 		return nil
 	}
-	members := make([]*workspace.Project, 0, len(ws.Projects))
+	members := make([]*workspacemodel.Project, 0, len(ws.Projects))
 	for _, project := range ws.Projects {
 		if project != nil {
 			members = append(members, project)
@@ -194,7 +194,7 @@ func providerWorkspaceProjects(ws *workspace.Workspace) []collab.ProjectRef {
 // a provider reads out of it are optional refinements (`bin`,
 // `featureAuthority`, `options`), and failing a whole provider call over one
 // project's config would turn a slightly poorer answer into no answer at all.
-func encodedProjectConfig(project *workspace.Project) json.RawMessage {
+func encodedProjectConfig(project *workspacemodel.Project) json.RawMessage {
 	if project == nil || project.Config == nil {
 		return nil
 	}

@@ -8,11 +8,11 @@ import (
 	"strconv"
 	"strings"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
-	"go.putnami.dev/tooling/cli/internal/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/jobs/toolchain"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // Plan-level SHARED EXECUTIONS: one physical run serving several commands.
@@ -76,7 +76,7 @@ const sharedExecutionPrefix = "shared-"
 // rewrites no dependency: every cache key and every artifact owner are exactly
 // what they were without it.
 func attachSharedExecutions(
-	ws *workspace.Workspace,
+	ws *workspacemodel.Workspace,
 	jobs []*jobmodel.ScheduledJob,
 	commandParams map[string]any,
 ) [][]*jobmodel.ScheduledJob {
@@ -143,7 +143,7 @@ func attachSharedExecutions(
 // scheduling. The plan then records a plan.shared_executions_dropped warning
 // on the workspace, which the run reports with the warnings of its load: the
 // results are the same, and the run repeats the work sharing would have saved.
-func serializeWithSharedExecutions(ws *workspace.Workspace, jobs []*jobmodel.ScheduledJob, groups [][]*jobmodel.ScheduledJob) {
+func serializeWithSharedExecutions(ws *workspacemodel.Workspace, jobs []*jobmodel.ScheduledJob, groups [][]*jobmodel.ScheduledJob) {
 	saved := make([][]string, len(jobs))
 	ordered := make(map[string][]string)
 	for i, job := range jobs {
@@ -167,10 +167,10 @@ func serializeWithSharedExecutions(ws *workspace.Workspace, jobs []*jobmodel.Sch
 	// A plan that cannot be scheduled without sharing either has a cycle of its
 	// own, which Plan reports as an error, so only a plan that sharing broke
 	// warns.
-	if ValidatePlanDAG(jobs) != nil || ws.HasWarningCode(workspace.WarningCodeSharedExecutionsDropped) {
+	if ValidatePlanDAG(jobs) != nil || ws.HasWarningCode(workspacemodel.WarningCodeSharedExecutionsDropped) {
 		return
 	}
-	ws.AddWarning(workspace.WarningCodeSharedExecutionsDropped, fmt.Sprintf(
+	ws.AddWarning(workspacemodel.WarningCodeSharedExecutionsDropped, fmt.Sprintf(
 		"the plan found %d groups of tasks that several commands could run once, could not order them, and runs each task on its own: the results are the same, and the run repeats that work",
 		len(groups)))
 }
@@ -228,7 +228,7 @@ func orderSharedExecutions(jobs []*jobmodel.ScheduledJob, groups [][]*jobmodel.S
 // nodes disagree about and the only reason the cache cannot serve one from the
 // other. It is not a cache key and never becomes one: each node keeps its own.
 func sharedExecutionIdentity(
-	ws *workspace.Workspace,
+	ws *workspacemodel.Workspace,
 	job *jobmodel.ScheduledJob,
 	commandParams map[string]any,
 	producers *sharedProducerIdentityResolver,
@@ -257,13 +257,13 @@ func sharedExecutionIdentity(
 // and `envInputs`: they widen every key of one command and reach no task
 // process, so two commands' nodes over one tree in one run do the same work.
 func executionIdentityParts(
-	ws *workspace.Workspace,
+	ws *workspacemodel.Workspace,
 	job *jobmodel.ScheduledJob,
 	commandParams map[string]any,
 ) []string {
 	// Non-nil for directly shareable/comparable tasks. Keep the local guard so
 	// this helper remains fail-safe when exercised by hand-built test plans.
-	key := &extension.TaskCacheKey{}
+	key := &extensionmodel.TaskCacheKey{}
 	if job.JobDef.TaskCachePolicy != nil && job.JobDef.TaskCachePolicy.Key != nil {
 		key = job.JobDef.TaskCachePolicy.Key
 	}
@@ -307,7 +307,7 @@ func sharedIdentityDigest(parts []string) string {
 // producers with different literal bindings can execute the same manifest task
 // under superficially identical downstream nodes.
 type sharedProducerIdentityResolver struct {
-	ws            *workspace.Workspace
+	ws            *workspacemodel.Workspace
 	commandParams map[string]any
 	jobsByKey     map[string]*jobmodel.ScheduledJob
 	memo          map[string]string
@@ -315,7 +315,7 @@ type sharedProducerIdentityResolver struct {
 }
 
 func newSharedProducerIdentityResolver(
-	ws *workspace.Workspace,
+	ws *workspacemodel.Workspace,
 	jobs []*jobmodel.ScheduledJob,
 	commandParams map[string]any,
 ) *sharedProducerIdentityResolver {
@@ -522,7 +522,7 @@ func DeclaresCommandOutput(job *jobmodel.ScheduledJob) bool {
 		return false
 	}
 	for _, output := range declaration.Outputs {
-		if output.EffectiveRoot() == extension.OutputRootCommandOutput {
+		if output.EffectiveRoot() == extensionmodel.OutputRootCommandOutput {
 			return true
 		}
 	}
@@ -542,7 +542,7 @@ func DeclaresCommandOutput(job *jobmodel.ScheduledJob) bool {
 // complete v3 contract can only read what it declared or what its step binds,
 // which is the same premise the contract digest in every cache key rests on.
 func canonicalDeclaredParams(
-	ws *workspace.Workspace,
+	ws *workspacemodel.Workspace,
 	job *jobmodel.ScheduledJob,
 	commandParams map[string]any,
 ) string {
@@ -599,7 +599,7 @@ func canonicalStrings(values []string) string {
 // canonicalResourceRefs renders declared resource accesses by the conflict key
 // the planner serializes them on, so two nodes agree on identity only when they
 // contend for exactly the same resources.
-func canonicalResourceRefs(projectID string, refs []extension.ResourceRef) string {
+func canonicalResourceRefs(projectID string, refs []extensionmodel.ResourceRef) string {
 	if len(refs) == 0 {
 		return ""
 	}

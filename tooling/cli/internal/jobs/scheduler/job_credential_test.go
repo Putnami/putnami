@@ -16,14 +16,15 @@ import (
 	"sync/atomic"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	registryproto "go.putnami.dev/protocol/registry"
 	"go.putnami.dev/sdk/extension/registrycred"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/toolchain"
 	"go.putnami.dev/tooling/cli/internal/runcredential"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // testJobBearer is the read credential's bearer in these tests. No
@@ -76,11 +77,11 @@ func jobCredentialReport(args []string) string {
 
 // jobCredentialTestJob is a job of command, named name, whose program is
 // command.
-func jobCredentialTestJob(name, commandName, command string) *ScheduledJob {
-	return &ScheduledJob{
-		Project:   &workspace.Project{ID: "/proj", Name: "proj", Path: "proj"},
-		Extension: &extension.ExtensionDescription{Name: "@test/ext", Runtime: &extension.RuntimeDefinition{}},
-		JobDef: &extension.JobDefinition{
+func jobCredentialTestJob(name, commandName, command string) *jobmodel.ScheduledJob {
+	return &jobmodel.ScheduledJob{
+		Project:   &workspacemodel.Project{ID: "/proj", Name: "proj", Path: "proj"},
+		Extension: &extensionmodel.ExtensionDescription{Name: "@test/ext", Runtime: &extensionmodel.RuntimeDefinition{}},
+		JobDef: &extensionmodel.JobDefinition{
 			Name: name, CommandName: commandName, ExtensionName: "@test/ext", Command: command,
 		},
 	}
@@ -88,7 +89,7 @@ func jobCredentialTestJob(name, commandName, command string) *ScheduledJob {
 
 // localSourceJob marks the extension of job as a local source: repository
 // code.
-func localSourceJob(job *ScheduledJob) *ScheduledJob {
+func localSourceJob(job *jobmodel.ScheduledJob) *jobmodel.ScheduledJob {
 	job.Extension.LocalSource = true
 	return job
 }
@@ -107,7 +108,7 @@ func TestReceivesJobCredential(t *testing.T) {
 	fetch := extensionproto.WorkspaceFetchCommand
 	cases := []struct {
 		name     string
-		job      *ScheduledJob
+		job      *jobmodel.ScheduledJob
 		runtime  string
 		fetches  bool
 		receives bool
@@ -121,7 +122,7 @@ func TestReceivesJobCredential(t *testing.T) {
 		{"a build", jobCredentialTestJob("build~compile", "build", runtimeCommand), "/ext/runtime", false, false},
 		{"a command that only starts like the fetch", jobCredentialTestJob(fetch+"er", fetch+"er", runtimeCommand), "/ext/runtime", false, false},
 		{"no job", nil, "/ext/runtime", false, false},
-		{"no definition", &ScheduledJob{}, "/ext/runtime", false, false},
+		{"no definition", &jobmodel.ScheduledJob{}, "/ext/runtime", false, false},
 	}
 	for _, tc := range cases {
 		if got := fetchesDependencies(tc.job); got != tc.fetches {
@@ -196,7 +197,7 @@ func TestAttachJobCredentialLeavesOtherSpawnsAlone(t *testing.T) {
 		name   string
 		bearer string
 		ctx    context.Context
-		job    *ScheduledJob
+		job    *jobmodel.ScheduledJob
 	}{
 		{"a local run's fetch", "", WithDependencyFetch(context.Background()), jobCredentialTestJob(fetch, fetch, runtimeCommand)},
 		{"a hosted run's install", "run-bearer", context.Background(), jobCredentialTestJob(toolchain.ToolchainProvisioningCommand, toolchain.ToolchainProvisioningCommand, runtimeCommand)},
@@ -307,7 +308,7 @@ func TestAttachJobCredentialRefusesAnotherJobInTheDependencyFetch(t *testing.T) 
 	t.Cleanup(restore)
 	calls := installCountingJobReadCredential(t, testJobCredential(), nil)
 	fetch := extensionproto.WorkspaceFetchCommand
-	for _, job := range []*ScheduledJob{
+	for _, job := range []*jobmodel.ScheduledJob{
 		jobCredentialTestJob(fetch, fetch, "/bin/fetch"),
 		jobCredentialTestJob("build~compile", "build", runtimeCommand),
 	} {
@@ -458,7 +459,7 @@ func readAll(file *os.File) ([]byte, error) {
 }
 
 // jobEnvironment is the environment buildJobInvocation gives job.
-func jobEnvironment(t *testing.T, job *ScheduledJob, runtime string) []string {
+func jobEnvironment(t *testing.T, job *jobmodel.ScheduledJob, runtime string) []string {
 	t.Helper()
 	ws := makeExecutorTestWorkspace(t)
 	return buildJobInvocation(ws, job, &JobCommandContext{
@@ -481,7 +482,7 @@ func TestJobEnvironmentOfALocalRun(t *testing.T) {
 	t.Setenv(extensionproto.OfflineDependenciesEnv, "inherited")
 	t.Setenv(extensionproto.JobCredentialFDEnv, "9")
 
-	for _, job := range []*ScheduledJob{
+	for _, job := range []*jobmodel.ScheduledJob{
 		jobCredentialTestJob("build", "build", "true"),
 		jobCredentialTestJob(extensionproto.WorkspaceFetchCommand, extensionproto.WorkspaceFetchCommand, runtimeCommand),
 	} {
@@ -514,7 +515,7 @@ func TestJobEnvironmentOfAHostedRun(t *testing.T) {
 	fetch := extensionproto.WorkspaceFetchCommand
 	cases := []struct {
 		name    string
-		job     *ScheduledJob
+		job     *jobmodel.ScheduledJob
 		offline []string
 	}{
 		{"a build", jobCredentialTestJob("build~compile", "build", "true"), []string{"1"}},

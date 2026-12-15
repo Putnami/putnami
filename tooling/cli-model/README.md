@@ -25,11 +25,11 @@ status and feature maturity are separate declarations.
 | `extension` | `ExtensionDescription`, `JobDefinition`, manifest and contract types, pipeline expansion, the expression evaluator, flag declarations, reserved-provider rules. |
 | `jobs`      | `ScheduledJob`, `JobResult`, `Execution`, the plan contract, the canonical result reducer, the runtime-event parser, invocation and identity types, task resource profiles, the job-context shape. |
 
-Package names match the internal `tooling/cli` packages they were extracted from,
-so call sites read the same before and after the move (`workspace.Project`,
-`jobs.JobResult`). Each origin package in `tooling/cli` keeps a `model_alias.go`
-of `type X = model.X` aliases, so a consumer moves onto the model one import line
-at a time.
+Package names match the internal `tooling/cli` packages they were extracted from
+(`workspace.Project`, `jobs.JobResult`). `tooling/cli` imports these packages
+directly, as `workspacemodel`, `extensionmodel` and `jobmodel` where a file also
+needs the origin package: the origin packages declare no alias of a model name,
+which a test of `internal/cli` holds, so each concept has one import path.
 
 ## Dependencies
 

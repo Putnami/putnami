@@ -14,6 +14,7 @@ import (
 	"sync"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/sdk/extension/gitread"
@@ -351,7 +352,7 @@ func parityHumanCases() [][]string {
 func runParityExtension(
 	t *testing.T,
 	root string,
-	extensions []*extension.ExtensionDescription,
+	extensions []*extensionmodel.ExtensionDescription,
 	args []string,
 ) (stdout, stderr string, code int) {
 	t.Helper()
@@ -465,19 +466,19 @@ func limitParityConcurrency(t *testing.T) {
 // flags and the task arguments a user's workspace would load — because a parity
 // test against a hand-written manifest would prove the binary right and the
 // declaration unchecked.
-func parityExtensions(t *testing.T, root, runtimePath string) []*extension.ExtensionDescription {
+func parityExtensions(t *testing.T, root, runtimePath string) []*extensionmodel.ExtensionDescription {
 	t.Helper()
 	manifestPath := filepath.Join("..", "..", "..", "sdd-extension", "putnami.extension.json")
-	manifest, err := extension.LoadManifest(manifestPath)
+	manifest, err := extensionmodel.LoadManifest(manifestPath)
 	if err != nil {
 		t.Fatalf("the shipped manifest did not load: %v", err)
 	}
-	description := extension.Resolve(manifest, filepath.Join(root, ".sdd-extension"))
+	description := extensionmodel.Resolve(manifest, filepath.Join(root, ".sdd-extension"))
 	// The runtime is normally prepared by the CLI into the artifact store. Here
 	// it is already built, so the resolved executable is stated directly; every
 	// task's {extensionRuntime} expands to it.
 	description.RuntimeExecutable = runtimePath
-	return []*extension.ExtensionDescription{description}
+	return []*extensionmodel.ExtensionDescription{description}
 }
 
 // --- the fixture ------------------------------------------------------------

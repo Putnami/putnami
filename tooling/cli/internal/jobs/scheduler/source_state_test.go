@@ -8,11 +8,12 @@ import (
 	"strings"
 	"testing"
 
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // keyAsSourceState makes every key this package builds carry state, the source
@@ -78,11 +79,11 @@ func TestTheKeyAndTheStampReadOneAnswer(t *testing.T) {
 				if err := os.WriteFile(filepath.Join(root, "library", "index.ts"), []byte("export const a = 1\n"), 0o644); err != nil {
 					t.Fatal(err)
 				}
-				project := &workspace.Project{ID: "/library", Name: "library", Path: "library"}
-				ws := workspace.NewWorkspace(root, &wsproto.Config{Name: "putnami"}, []*workspace.Project{project})
+				project := &workspacemodel.Project{ID: "/library", Name: "library", Path: "library"}
+				ws := workspacemodel.NewWorkspace(root, &wsproto.Config{Name: "putnami"}, []*workspacemodel.Project{project})
 				build := cacheableJob("build", project.ID, project.Name, project.Path)
 				build.Project = project
-				planned := []*ScheduledJob{build}
+				planned := []*jobmodel.ScheduledJob{build}
 				newCache := func() *store.CacheManager {
 					return store.NewCacheManager(store.NewLocalStore(filepath.Join(root, ".putnami", "store")))
 				}

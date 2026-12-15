@@ -12,12 +12,13 @@ import (
 	"sync"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extensionproto "go.putnami.dev/protocol/extension"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/iox"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // A run on a tree changed since the run a machine worker holds is answered
@@ -101,7 +102,7 @@ func (r *ReloadedPlan) accounts(path string) bool {
 // partialAnswer is the held result of a task the change does not reach, with
 // the witness of the entry it was served from.
 type partialAnswer struct {
-	result    JobResult
+	result    jobmodel.JobResult
 	witness   store.EntryWitness
 	artifacts map[string]string
 }
@@ -215,7 +216,7 @@ func (s *Scheduler) unreached(offer *changedTreeOffer) (map[string]partialAnswer
 		key := job.Key()
 		h, found := at[i]
 		heldResult, witness := held.result.Results[key], witnesses[key]
-		if !found || reached[key] || heldResult == nil || heldResult.Reuse != ReuseLocalCache || !witness.Sound() ||
+		if !found || reached[key] || heldResult == nil || heldResult.Reuse != jobmodel.ReuseLocalCache || !witness.Sound() ||
 			!s.answerable(job, touched) || heldWitness(s.ws, job) != held.toolchains[h] {
 			continue
 		}
@@ -240,7 +241,7 @@ func (s *Scheduler) unreached(offer *changedTreeOffer) (map[string]partialAnswer
 // is the held one when the record holds its key with the same dependencies,
 // baseline and definition (jobDefinition), and its project's units were not
 // computed again; any other job is computed.
-func (h *heldPlan) positions(planned []*ScheduledJob, reloaded *ReloadedPlan) map[int]int {
+func (h *heldPlan) positions(planned []*jobmodel.ScheduledJob, reloaded *ReloadedPlan) map[int]int {
 	at := make(map[int]int, len(planned))
 	if reloaded == nil {
 		for i := range planned {
@@ -379,7 +380,7 @@ func (s *Scheduler) computeDependents(answers map[string]partialAnswer, reach *c
 // directory, and one that may write anywhere it reads (a source rewriter, or
 // a job that declares no output) when it is ordered before the job. The
 // binding moves only with a write in the project.
-func (s *Scheduler) projectWriters(ancestors func(string) []string) func(bound *ScheduledJob) []string {
+func (s *Scheduler) projectWriters(ancestors func(string) []string) func(bound *jobmodel.ScheduledJob) []string {
 	roots := s.outputRoots()
 	type writes struct {
 		key      string
@@ -393,13 +394,13 @@ func (s *Scheduler) projectWriters(ancestors func(string) []string) func(bound *
 		}
 		all = append(all, writes{
 			key:      writer.Key(),
-			anywhere: !usesDeclaredCapture(writer) || cachekey.RewritesSourcesAnywhere(writer),
-			paths: append(cachekey.DeclaredOutputPaths(roots, writer, &JobResult{}),
+			anywhere: !jobmodel.UsesDeclaredCapture(writer) || cachekey.RewritesSourcesAnywhere(writer),
+			paths: append(cachekey.DeclaredOutputPaths(roots, writer, &jobmodel.JobResult{}),
 				cachekey.RewrittenFilePaths(s.ws.Root, writer)...),
 		})
 	}
 	byProject := map[string][]string{}
-	return func(bound *ScheduledJob) []string {
+	return func(bound *jobmodel.ScheduledJob) []string {
 		root := filepath.Join(s.ws.Root, bound.Project.Path) + string(filepath.Separator)
 		declared, ok := byProject[root]
 		if !ok {
@@ -431,7 +432,7 @@ func (s *Scheduler) projectWriters(ancestors func(string) []string) func(bound *
 // orderedAncestors returns, for a job of planned, the jobs that end before it
 // starts in every run: those that precede it through dependencies and
 // serialization edges, sorted.
-func orderedAncestors(planned []*ScheduledJob) func(key string) []string {
+func orderedAncestors(planned []*jobmodel.ScheduledJob) func(key string) []string {
 	edges := make(map[string][]string, len(planned))
 	for _, job := range planned {
 		if job != nil {
@@ -466,7 +467,7 @@ func orderedAncestors(planned []*ScheduledJob) func(key string) []string {
 // change, its candidate files on one under the
 // directories they cover, its tracked files or ignored directories on one
 // under its own directory.
-func (s *Scheduler) treeFactReached(job *ScheduledJob, paths []string) bool {
+func (s *Scheduler) treeFactReached(job *jobmodel.ScheduledJob, paths []string) bool {
 	under := func(directories ...string) bool {
 		for _, directory := range directories {
 			dir := filepath.Join(s.ws.Root, filepath.FromSlash(directory))
@@ -504,7 +505,7 @@ func (s *Scheduler) treeFactReached(job *ScheduledJob, paths []string) bool {
 
 // assetsRead reports whether a generate asset job's key reads, or the key of
 // a producer of an invocation it consumes, is one of paths or holds one.
-func (s *Scheduler) assetsRead(job *ScheduledJob, paths []string) bool {
+func (s *Scheduler) assetsRead(job *jobmodel.ScheduledJob, paths []string) bool {
 	for owner := job; owner != nil; owner = owner.InvocationProducer {
 		for _, asset := range cachekey.GenerateAssetFiles(s.ws, owner) {
 			for _, path := range paths {
@@ -563,7 +564,7 @@ func (s *Scheduler) heldIgnored() ([]string, bool) {
 // not source-bound in a project changed touches. A consumer of an artifact
 // folds its producer's digest: it is answered only with its producer, which
 // publishes the held digest again (computeDependents).
-func (s *Scheduler) answerable(job *ScheduledJob, changed []string) bool {
+func (s *Scheduler) answerable(job *jobmodel.ScheduledJob, changed []string) bool {
 	if job == nil || job.JobDef == nil || job.Project == nil || !cachekey.IsCacheEnabled(job, s.bypass) ||
 		job.InvocationProducer != nil || len(job.SelectedProjects) > 0 {
 		return false
@@ -596,7 +597,7 @@ func planningFile(path string) bool {
 // workspaceIdentity is the workspace's identity digest and, when a job of
 // planned keys on the Git candidate cut, the digest of its membership; ok is
 // false when that digest cannot be computed.
-func workspaceIdentity(ws *workspace.Workspace, planned []*ScheduledJob) (identity, membership string, ok bool) {
+func workspaceIdentity(ws *workspacemodel.Workspace, planned []*jobmodel.ScheduledJob) (identity, membership string, ok bool) {
 	if ws == nil {
 		return "", "", false
 	}
@@ -613,7 +614,7 @@ func workspaceIdentity(ws *workspace.Workspace, planned []*ScheduledJob) (identi
 // jobDefinition is the digest of what job's key folds of its plan besides
 // its dependencies' keys: its definition, its step and its artifact inputs.
 // "" when it cannot be encoded, which no record holds.
-func jobDefinition(job *ScheduledJob) string {
+func jobDefinition(job *jobmodel.ScheduledJob) string {
 	encoded, err := json.Marshal(struct {
 		Def, Step, Inputs any
 	}{job.JobDef, job.Step, job.ArtifactInputs})
@@ -628,7 +629,7 @@ func jobDefinition(job *ScheduledJob) string {
 // project it depends on, transitively, by ID, path and metadata digest. A
 // task's context names its closure, and its key reads the closure's files,
 // so a task whose closure moved is computed. memo keeps it by project ID.
-func closureIdentity(ws *workspace.Workspace, job *ScheduledJob, memo map[string]string) string {
+func closureIdentity(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob, memo map[string]string) string {
 	if ws == nil || job.Project == nil || ws.Graph == nil {
 		return ""
 	}
@@ -654,7 +655,7 @@ func closureIdentity(ws *workspace.Workspace, job *ScheduledJob, memo map[string
 // its extension's identity and implementation digest, which reads the
 // extension's sources wherever they lie. ok is false when the digest cannot
 // be read.
-func jobIdentity(ws *workspace.Workspace, job *ScheduledJob, commandParams extension.ParamMap, versions cachekey.RunVersions, cache *store.CacheManager) (string, bool) {
+func jobIdentity(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob, commandParams extensionmodel.ParamMap, versions cachekey.RunVersions, cache *store.CacheManager) (string, bool) {
 	if ws == nil || job == nil || job.Project == nil || job.Extension == nil {
 		return "", false
 	}
@@ -670,7 +671,7 @@ func jobIdentity(ws *workspace.Workspace, job *ScheduledJob, commandParams exten
 
 // splitAnswered moves from pending to released each job the run answers from
 // its held result, which queueReady then completes in line.
-func (s *Scheduler) splitAnswered(pending, released []*ScheduledJob) ([]*ScheduledJob, []*ScheduledJob) {
+func (s *Scheduler) splitAnswered(pending, released []*jobmodel.ScheduledJob) ([]*jobmodel.ScheduledJob, []*jobmodel.ScheduledJob) {
 	if len(s.partial) == 0 {
 		return pending, released
 	}
@@ -689,7 +690,7 @@ func (s *Scheduler) splitAnswered(pending, released []*ScheduledJob) ([]*Schedul
 // held result, as a hit completes once a worker returned it: its row, its
 // result and its job end. Every dependency its key folds was answered before
 // it, so none failed.
-func (s *Scheduler) completeAnswered(job *ScheduledJob, results map[string]*JobResult, mu *sync.Mutex, totalCompleted *int) bool {
+func (s *Scheduler) completeAnswered(job *jobmodel.ScheduledJob, results map[string]*jobmodel.JobResult, mu *sync.Mutex, totalCompleted *int) bool {
 	result := s.answerPartial(job, time.Now(), mu, s.partialHashes)
 	if result == nil {
 		return false
@@ -706,7 +707,7 @@ func (s *Scheduler) completeAnswered(job *ScheduledJob, results map[string]*JobR
 // answerPartial answers job from its held result when the change does not
 // reach it: it publishes the held key for its dependents and replays the
 // result as a local hit does. It returns nil for any other job.
-func (s *Scheduler) answerPartial(job *ScheduledJob, started time.Time, mu *sync.Mutex, hashes map[string]string) *JobResult {
+func (s *Scheduler) answerPartial(job *jobmodel.ScheduledJob, started time.Time, mu *sync.Mutex, hashes map[string]string) *jobmodel.JobResult {
 	answer, ok := s.partial[job.Key()]
 	if !ok {
 		return nil

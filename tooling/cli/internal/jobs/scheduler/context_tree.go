@@ -5,10 +5,11 @@ import (
 	"path/filepath"
 	"strings"
 
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extproto "go.putnami.dev/protocol/extension"
 	protocoljob "go.putnami.dev/protocol/job"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // jobTree returns the tree facts job's task declares, each the value its key
@@ -17,7 +18,7 @@ import (
 // the task's key failed on it, so the task runs uncached, and the job asks Git
 // itself. selection is the job's resolved selection: the change history is the
 // one of its impacted baseline.
-func jobTree(facts *cachekey.TreeFacts, ws *workspace.Workspace, job *ScheduledJob, selection *protocoljob.Selection) *protocoljob.Tree {
+func jobTree(facts *cachekey.TreeFacts, ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob, selection *protocoljob.Selection) *protocoljob.Tree {
 	if facts == nil {
 		return nil
 	}

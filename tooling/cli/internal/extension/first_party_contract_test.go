@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	protocolcli "go.putnami.dev/protocol/cli"
 	diag "go.putnami.dev/protocol/diagnostic"
 	proto "go.putnami.dev/protocol/extension"
@@ -59,7 +60,7 @@ func discoverFirstPartyManifests(t *testing.T, repoRoot string) []string {
 			}
 			return nil
 		}
-		if d.Name() != ManifestFilename {
+		if d.Name() != extensionmodel.ManifestFilename {
 			return nil
 		}
 		rel, relErr := filepath.Rel(repoRoot, path)
@@ -79,12 +80,12 @@ func discoverFirstPartyManifests(t *testing.T, repoRoot string) []string {
 // surface from. They are named so the walk above cannot silently stop finding
 // them — a suite that discovers nothing passes forever.
 var firstPartyExtensionManifests = []string{
-	filepath.Join("go", "extension", ManifestFilename),
-	filepath.Join("typescript", "extension", ManifestFilename),
-	filepath.Join("python", "extension", ManifestFilename),
-	filepath.Join("tooling", "scaffold", ManifestFilename),
-	filepath.Join("tooling", "clientgen-extension", ManifestFilename),
-	filepath.Join("tooling", "samples", "shell-extension", ManifestFilename),
+	filepath.Join("go", "extension", extensionmodel.ManifestFilename),
+	filepath.Join("typescript", "extension", extensionmodel.ManifestFilename),
+	filepath.Join("python", "extension", extensionmodel.ManifestFilename),
+	filepath.Join("tooling", "scaffold", extensionmodel.ManifestFilename),
+	filepath.Join("tooling", "clientgen-extension", extensionmodel.ManifestFilename),
+	filepath.Join("tooling", "samples", "shell-extension", extensionmodel.ManifestFilename),
 }
 
 // TestFirstPartyManifestsLoadUnderTheCurrentContract is the load half: every
@@ -113,7 +114,7 @@ func TestFirstPartyManifestsLoadUnderTheCurrentContract(t *testing.T) {
 	surfaces, hookOnly := 0, 0
 	for _, rel := range manifests {
 		t.Run(rel, func(t *testing.T) {
-			manifest, err := LoadManifest(filepath.Join(repoRoot, rel))
+			manifest, err := extensionmodel.LoadManifest(filepath.Join(repoRoot, rel))
 			if err != nil {
 				t.Fatalf("%s does not load under CLI contract %d: %v", rel, protocolcli.CurrentContract, err)
 			}
@@ -192,7 +193,7 @@ func TestFirstPartyDeclaredTasksConform(t *testing.T) {
 	declaring := 0
 	for _, rel := range firstPartyExtensionManifests {
 		t.Run(rel, func(t *testing.T) {
-			manifest, err := LoadManifest(filepath.Join(repoRoot, rel))
+			manifest, err := extensionmodel.LoadManifest(filepath.Join(repoRoot, rel))
 			if err != nil {
 				t.Fatalf("LoadManifest(%s): %v", rel, err)
 			}

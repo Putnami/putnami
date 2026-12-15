@@ -13,9 +13,9 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/extension"
 )
 
 // hostileNames are workspace names that a shell reads as code, or as several
@@ -60,9 +60,9 @@ func writeHostileWorkspace(t *testing.T) hostileWorkspace {
 	projectAliases := map[string]string{}
 	groups := map[string]string{}
 	includes := []string{"flow"}
-	flags := map[string]extension.FlagDefinition{}
+	flags := map[string]extensionmodel.FlagDefinition{}
 	for i, name := range hostileNames {
-		flags["f"+name] = extension.FlagDefinition{Type: "boolean", Description: name + `\`}
+		flags["f"+name] = extensionmodel.FlagDefinition{Type: "boolean", Description: name + `\`}
 		ws.flags = append(ws.flags, "--f"+name)
 		ws.cfg.Aliases["j"+name] = "lint-docs"
 		ws.cfg.Aliases["k"+name] = "projects"

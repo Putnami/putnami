@@ -5,11 +5,11 @@ import (
 	"path/filepath"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocoljob "go.putnami.dev/protocol/job"
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // --- toSet ---
@@ -161,7 +161,7 @@ func TestExtensionActivatesForProject_CacheReusesResult(t *testing.T) {
 	cache := newPlanCache(nil)
 	cache.extActivates["@x/ts\x00/tmp/proj"] = true
 
-	got := extensionActivatesForProject("@x/ts", "/tmp/proj", map[string][]*extension.JobDefinition{}, cache)
+	got := extensionActivatesForProject("@x/ts", "/tmp/proj", map[string][]*extensionmodel.JobDefinition{}, cache)
 	if !got {
 		t.Error("cached extActivates result should be returned")
 	}
@@ -244,8 +244,8 @@ func TestDoubleStarActivationPattern(t *testing.T) {
 
 // --- mergeCommandParams ---
 
-func makeMinimalWorkspace() *workspace.Workspace {
-	ws := workspace.NewWorkspace("/ws", &wsproto.Config{
+func makeMinimalWorkspace() *workspacemodel.Workspace {
+	ws := workspacemodel.NewWorkspace("/ws", &wsproto.Config{
 		Options: map[string]map[string]any{},
 	}, nil)
 	ws.Name = "test-ws"
@@ -257,7 +257,7 @@ func TestMergeCommandParams_CLIFlagsHighestPriority(t *testing.T) {
 	ws := makeMinimalWorkspace()
 	ws.Config.Options["build"] = map[string]any{"target": "default"}
 
-	proj := &workspace.Project{
+	proj := &workspacemodel.Project{
 		Name: "my-app",
 		Config: &wsproto.ProjectConfig{
 			Options: map[string]map[string]any{
@@ -265,10 +265,10 @@ func TestMergeCommandParams_CLIFlagsHighestPriority(t *testing.T) {
 			},
 		},
 	}
-	ext := &extension.ExtensionDescription{Name: "@test/go"}
-	jobDef := &extension.JobDefinition{
+	ext := &extensionmodel.ExtensionDescription{Name: "@test/go"}
+	jobDef := &extensionmodel.JobDefinition{
 		Name: "build",
-		Flags: map[string]extension.FlagDefinition{
+		Flags: map[string]extensionmodel.FlagDefinition{
 			"target": {Default: "manifest-default"},
 		},
 	}
@@ -283,11 +283,11 @@ func TestMergeCommandParams_CLIFlagsHighestPriority(t *testing.T) {
 func TestMergeCommandParams_ManifestDefaults(t *testing.T) {
 	t.Parallel()
 	ws := makeMinimalWorkspace()
-	proj := &workspace.Project{Name: "my-app"}
-	ext := &extension.ExtensionDescription{Name: "@test/go"}
-	jobDef := &extension.JobDefinition{
+	proj := &workspacemodel.Project{Name: "my-app"}
+	ext := &extensionmodel.ExtensionDescription{Name: "@test/go"}
+	jobDef := &extensionmodel.JobDefinition{
 		Name: "build",
-		Flags: map[string]extension.FlagDefinition{
+		Flags: map[string]extensionmodel.FlagDefinition{
 			"verbose": {Default: false},
 			"target":  {Default: "linux/amd64"},
 		},
@@ -305,7 +305,7 @@ func TestMergeCommandParams_ManifestDefaults(t *testing.T) {
 func TestMergeCommandParams_ProjectOptionsOverrideManifest(t *testing.T) {
 	t.Parallel()
 	ws := makeMinimalWorkspace()
-	proj := &workspace.Project{
+	proj := &workspacemodel.Project{
 		Name: "my-app",
 		Config: &wsproto.ProjectConfig{
 			Options: map[string]map[string]any{
@@ -313,10 +313,10 @@ func TestMergeCommandParams_ProjectOptionsOverrideManifest(t *testing.T) {
 			},
 		},
 	}
-	ext := &extension.ExtensionDescription{Name: "@test/go"}
-	jobDef := &extension.JobDefinition{
+	ext := &extensionmodel.ExtensionDescription{Name: "@test/go"}
+	jobDef := &extensionmodel.JobDefinition{
 		Name: "build",
-		Flags: map[string]extension.FlagDefinition{
+		Flags: map[string]extensionmodel.FlagDefinition{
 			"target": {Default: "linux/amd64"},
 		},
 	}
@@ -330,9 +330,9 @@ func TestMergeCommandParams_ProjectOptionsOverrideManifest(t *testing.T) {
 func TestMergeCommandParams_NilProjectConfig(t *testing.T) {
 	t.Parallel()
 	ws := makeMinimalWorkspace()
-	proj := &workspace.Project{Name: "my-app", Config: nil}
-	ext := &extension.ExtensionDescription{Name: "@test/go"}
-	jobDef := &extension.JobDefinition{Name: "build"}
+	proj := &workspacemodel.Project{Name: "my-app", Config: nil}
+	ext := &extensionmodel.ExtensionDescription{Name: "@test/go"}
+	jobDef := &extensionmodel.JobDefinition{Name: "build"}
 
 	// Should not panic
 	params := mergeCommandParams(ws, proj, ext, "build", jobDef, map[string]any{"key": "val"})
@@ -344,16 +344,16 @@ func TestMergeCommandParams_NilProjectConfig(t *testing.T) {
 func TestMergeCommandParams_PublishChannelsOverrideManifestDefaults(t *testing.T) {
 	t.Parallel()
 	ws := makeMinimalWorkspace()
-	proj := &workspace.Project{
+	proj := &workspacemodel.Project{
 		Name:    "go.putnami.dev/app",
 		Publish: []string{"go"},
 		Config:  &wsproto.ProjectConfig{},
 	}
-	ext := &extension.ExtensionDescription{Name: "@putnami/go"}
-	jobDef := &extension.JobDefinition{
+	ext := &extensionmodel.ExtensionDescription{Name: "@putnami/go"}
+	jobDef := &extensionmodel.JobDefinition{
 		Name:   "package",
-		Traits: extension.CommandTraits{InjectPublishChannels: true},
-		Flags: map[string]extension.FlagDefinition{
+		Traits: extensionmodel.CommandTraits{InjectPublishChannels: true},
+		Flags: map[string]extensionmodel.FlagDefinition{
 			"go":       {Default: false},
 			"archives": {Default: false},
 			"docker":   {Default: false},
@@ -372,7 +372,7 @@ func TestMergeCommandParams_PublishChannelsOverrideManifestDefaults(t *testing.T
 func TestMergeCommandParams_ExtensionColonCommand(t *testing.T) {
 	t.Parallel()
 	ws := makeMinimalWorkspace()
-	proj := &workspace.Project{
+	proj := &workspacemodel.Project{
 		Name: "my-app",
 		Config: &wsproto.ProjectConfig{
 			Options: map[string]map[string]any{
@@ -380,8 +380,8 @@ func TestMergeCommandParams_ExtensionColonCommand(t *testing.T) {
 			},
 		},
 	}
-	ext := &extension.ExtensionDescription{Name: "@test/go"}
-	jobDef := &extension.JobDefinition{Name: "build"}
+	ext := &extensionmodel.ExtensionDescription{Name: "@test/go"}
+	jobDef := &extensionmodel.JobDefinition{Name: "build"}
 
 	params := mergeCommandParams(ws, proj, ext, "build", jobDef, nil)
 	if params["workers"] != 4 {
@@ -395,7 +395,7 @@ func TestMergeCommandParams_ExtensionColonCommand(t *testing.T) {
 // run. It sorts, derives `scoped`, and passes the resolution evidence through.
 func TestResolvedRunSelection(t *testing.T) {
 	t.Parallel()
-	projects := []*workspace.Project{
+	projects := []*workspacemodel.Project{
 		{ID: "/libs/widget"},
 		nil,
 		{ID: "/apps/console"},
@@ -439,9 +439,9 @@ func TestAttachRunSelection_StampsEveryPlannedNode(t *testing.T) {
 		Mode: protocoljob.SelectionModeProjects, Scoped: true, ProjectIDs: []string{"/a"},
 	}
 	planned := []*jobmodel.ScheduledJob{
-		{JobDef: &extension.JobDefinition{Name: "build"}},
+		{JobDef: &extensionmodel.JobDefinition{Name: "build"}},
 		nil,
-		{JobDef: &extension.JobDefinition{Name: "validate"}},
+		{JobDef: &extensionmodel.JobDefinition{Name: "validate"}},
 	}
 	AttachRunSelection(planned, selection)
 	for i, job := range planned {
@@ -455,7 +455,7 @@ func TestAttachRunSelection_StampsEveryPlannedNode(t *testing.T) {
 
 	// A run that resolved nothing stamps nothing: an absent member is the honest
 	// answer, and a consumer must not receive an invented selection.
-	unstamped := []*jobmodel.ScheduledJob{{JobDef: &extension.JobDefinition{Name: "build"}}}
+	unstamped := []*jobmodel.ScheduledJob{{JobDef: &extensionmodel.JobDefinition{Name: "build"}}}
 	AttachRunSelection(unstamped, nil)
 	if unstamped[0].Selection != nil {
 		t.Errorf("Selection = %+v, want nil when the run resolved none", unstamped[0].Selection)

@@ -7,12 +7,12 @@ import (
 	"path/filepath"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extensionproto "go.putnami.dev/protocol/extension"
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/fixtureproc"
 	"go.putnami.dev/tooling/cli/internal/runcredential"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // On a hosted run every hook, and every cache command of an extension,
@@ -38,21 +38,21 @@ func TestEveryHookRecordsRepositoryCodeOnAHostedRun(t *testing.T) {
 		{"hook @putnami/cloud/onInstall", func(t *testing.T) error {
 			dir := t.TempDir()
 			script := fixtureproc.Write(t, filepath.Join(dir, "on-install"), fixtureproc.Program{})
-			ext := &extension.ExtensionDescription{
+			ext := &extensionmodel.ExtensionDescription{
 				Name:  "@putnami/cloud",
 				Path:  filepath.Join(dir, "ext"),
-				Hooks: &extension.ManifestHooks{OnInstall: &extension.HookDefinition{Kind: "command", Command: script, Cwd: "{workspaceRoot}"}},
+				Hooks: &extensionmodel.ManifestHooks{OnInstall: &extensionmodel.HookDefinition{Kind: "command", Command: script, Cwd: "{workspaceRoot}"}},
 			}
-			return RunOnInstallHookWithWriters(ctx, workspace.NewWorkspace(dir, &wsproto.Config{Name: "test-ws"}, nil), ext, false, os.Stdout, os.Stderr)
+			return RunOnInstallHookWithWriters(ctx, workspacemodel.NewWorkspace(dir, &wsproto.Config{Name: "test-ws"}, nil), ext, false, os.Stdout, os.Stderr)
 		}},
 		{"job @test/custody cache-clean", func(t *testing.T) error {
 			ext := cacheCommandExtension(t, "@test/custody", summary)
-			_, err := RunCacheCommand(ctx, &workspace.Workspace{Root: t.TempDir()}, ext, extensionproto.CommandCacheClean, false)
+			_, err := RunCacheCommand(ctx, &workspacemodel.Workspace{Root: t.TempDir()}, ext, extensionproto.CommandCacheClean, false)
 			return err
 		}},
 		{"job @test/custody cache-gc", func(t *testing.T) error {
 			ext := cacheCommandExtension(t, "@test/custody", summary)
-			if !StartDetachedCacheGC(&workspace.Workspace{Root: t.TempDir()}, ext) {
+			if !StartDetachedCacheGC(&workspacemodel.Workspace{Root: t.TempDir()}, ext) {
 				return errors.New("the collector did not start")
 			}
 			return nil

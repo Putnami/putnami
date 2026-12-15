@@ -8,11 +8,12 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	"go.putnami.dev/sdk/extension/releaseset"
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // decodedManifestLiteral returns what a manifest's session-prerequisite param
@@ -30,8 +31,8 @@ func decodedManifestLiteral(t *testing.T, document string) any {
 
 // asReleaseSetMember binds a plan the way attachReleaseSetContext does, so the
 // job reads as a release-set member publication.
-func asReleaseSetMember(job *ScheduledJob) *ScheduledJob {
-	job.JobDef.BoundParams = extension.ParamMap{releaseset.ContextParamName: &releaseset.Plan{
+func asReleaseSetMember(job *jobmodel.ScheduledJob) *jobmodel.ScheduledJob {
+	job.JobDef.BoundParams = extensionmodel.ParamMap{releaseset.ContextParamName: &releaseset.Plan{
 		Members: []releaseset.PlannedMember{{ProjectID: job.Project.ID}},
 	}}
 	return job
@@ -43,7 +44,7 @@ func asReleaseSetMember(job *ScheduledJob) *ScheduledJob {
 // the AFTER gate.
 func TestPlanProcessCapabilityGatesIgnoreAManifestSpelledReleaseSetKey(t *testing.T) {
 	root := t.TempDir()
-	app := &workspace.Project{ID: "/app", Name: "app", Path: "."}
+	app := &workspacemodel.Project{ID: "/app", Name: "app", Path: "."}
 	for _, testCase := range []struct {
 		name  string
 		bound any
@@ -56,9 +57,9 @@ func TestPlanProcessCapabilityGatesIgnoreAManifestSpelledReleaseSetKey(t *testin
 		t.Run(name, func(t *testing.T) {
 			lint := capabilityTestJob(root, app, "lint~check", "lint", "", "")
 			publish := capabilityTestJob(root, app, "publish~push", "publish", "", extensionproto.SideEffectsRegistry)
-			publish.JobDef.BoundParams = extension.ParamMap{releaseset.ContextParamName: bound}
+			publish.JobDef.BoundParams = extensionmodel.ParamMap{releaseset.ContextParamName: bound}
 			ctx := capturedCapabilityContext(t, "test-local-capability", "lint")
-			planned := []*ScheduledJob{lint, publish}
+			planned := []*jobmodel.ScheduledJob{lint, publish}
 			if err := PlanProcessCapabilityGates(ctx, planned); err != nil {
 				t.Fatal(err)
 			}
@@ -76,15 +77,15 @@ func TestPlanProcessCapabilityGatesIgnoreAManifestSpelledReleaseSetKey(t *testin
 func TestPlanProcessCapabilityGatesLeaveMemberPublicationToTheReleaseSetStamp(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", "dependency-plan", "runner-publication-functional-gates")
 	root := t.TempDir()
-	app := &workspace.Project{ID: "/app", Name: "app", Path: "."}
-	lib := &workspace.Project{ID: "/lib", Name: "lib", Path: "."}
+	app := &workspacemodel.Project{ID: "/app", Name: "app", Path: "."}
+	lib := &workspacemodel.Project{ID: "/lib", Name: "lib", Path: "."}
 	libTest := capabilityTestJob(root, lib, "test~run", "test", "", "")
 	lint := capabilityTestJob(root, app, "lint~check", "lint", "", "")
 	build := capabilityTestJob(root, app, "build~compile", "build", "", "")
 	pkg := capabilityTestJob(root, app, "package~docker", "package", "", "", build.Key())
 	publish := asReleaseSetMember(capabilityTestJob(root, app, "publish~docker", "publish", "", extensionproto.SideEffectsRegistry, pkg.Key()))
 	barrier := capabilityTestJob(root, app, "publish~release-set", "publish", "", extensionproto.SideEffectsCloud, publish.Key())
-	planned := []*ScheduledJob{libTest, lint, build, pkg, publish, barrier}
+	planned := []*jobmodel.ScheduledJob{libTest, lint, build, pkg, publish, barrier}
 
 	ctx := capturedCapabilityContext(t, "test-local-capability", "lint,test,build")
 	if err := PlanProcessCapabilityGates(ctx, planned); err != nil {
@@ -93,23 +94,23 @@ func TestPlanProcessCapabilityGatesLeaveMemberPublicationToTheReleaseSetStamp(t 
 	if want := []string{pkg.Key()}; !reflect.DeepEqual(publish.DependsOn, want) {
 		t.Fatalf("member publish dependencies = %v, want only its package chain %v", publish.DependsOn, want)
 	}
-	if want := dedupeSorted([]string{publish.Key(), libTest.Key(), lint.Key(), build.Key()}); !reflect.DeepEqual(barrier.DependsOn, want) {
+	if want := jobmodel.DedupeSorted([]string{publish.Key(), libTest.Key(), lint.Key(), build.Key()}); !reflect.DeepEqual(barrier.DependsOn, want) {
 		t.Fatalf("release-set stamp dependencies = %v, want every gate leaf %v", barrier.DependsOn, want)
 	}
 	authorization, err := AuthorizeProcessCapabilities(ctx, planned, true)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := authorization.requiredSuccessesByJob[publish.Key()]; !reflect.DeepEqual(got, dedupeSorted([]string{pkg.Key(), build.Key()})) {
+	if got := authorization.requiredSuccessesByJob[publish.Key()]; !reflect.DeepEqual(got, jobmodel.DedupeSorted([]string{pkg.Key(), build.Key()})) {
 		t.Fatalf("member publish required successes = %v, want its own ancestors only", got)
 	}
-	if got, want := authorization.requiredSuccessesByJob[barrier.Key()], dedupeSorted([]string{build.Key(), lint.Key(), pkg.Key(), publish.Key(), libTest.Key()}); !reflect.DeepEqual(got, want) {
+	if got, want := authorization.requiredSuccessesByJob[barrier.Key()], jobmodel.DedupeSorted([]string{build.Key(), lint.Key(), pkg.Key(), publish.Key(), libTest.Key()}); !reflect.DeepEqual(got, want) {
 		t.Fatalf("release-set stamp required successes = %v, want every planned ancestor %v", got, want)
 	}
 
 	// A publish outside any release set keeps the AFTER gate.
 	outside := capabilityTestJob(root, lib, "publish~push", "publish", "", extensionproto.SideEffectsRegistry)
-	if _, err := AuthorizeProcessCapabilities(ctx, []*ScheduledJob{libTest, lint, build, outside}, true); err == nil || !strings.Contains(err.Error(), "is not functionally after required leaf") {
+	if _, err := AuthorizeProcessCapabilities(ctx, []*jobmodel.ScheduledJob{libTest, lint, build, outside}, true); err == nil || !strings.Contains(err.Error(), "is not functionally after required leaf") {
 		t.Fatalf("publish outside a release set was not gated: %v", err)
 	}
 }
@@ -122,8 +123,8 @@ func TestPlanProcessCapabilityGatesLeaveMemberPublicationToTheReleaseSetStamp(t 
 func TestScheduler_MemberPublicationRunsWhileAnotherProjectFails(t *testing.T) {
 	const after = "lint,test,build"
 	root := t.TempDir()
-	app := &workspace.Project{ID: "/app", Name: "app", Path: "."}
-	lib := &workspace.Project{ID: "/lib", Name: "lib", Path: "."}
+	app := &workspacemodel.Project{ID: "/app", Name: "app", Path: "."}
+	lib := &workspacemodel.Project{ID: "/lib", Name: "lib", Path: "."}
 	marker := filepath.Join(root, "published")
 	libTest := capabilityTestJob(root, lib, "test~run", "test", "", "")
 	capabilityProbe(t, failProbe, libTest)
@@ -136,7 +137,7 @@ func TestScheduler_MemberPublicationRunsWhileAnotherProjectFails(t *testing.T) {
 	// The member marks its publication only when it holds its exact capability.
 	exact := "same:" + extensionproto.CloudTokenEnv + "=PUTNAMI_EXPECTED_CLOUD_TOKEN"
 	capabilityProbe(t, fixtureScript{{"verdict", exact}, {"exit-unless", "0", exact}, {"append-env", "", "$PUTNAMI_EFFECT_MARKER"}}, publish)
-	plan := []*ScheduledJob{libTest, lint, build, pkg, publish}
+	plan := []*jobmodel.ScheduledJob{libTest, lint, build, pkg, publish}
 
 	ctx := capturedCapabilityContext(t, "exact-member-capability", after)
 	authorization, err := AuthorizeProcessCapabilities(ctx, plan, true)
@@ -144,7 +145,7 @@ func TestScheduler_MemberPublicationRunsWhileAnotherProjectFails(t *testing.T) {
 		t.Fatalf("AuthorizeProcessCapabilities: %v", err)
 	}
 	result := RunPlan(ctx, RunRequest{
-		Workspace: &workspace.Workspace{Root: root, Name: "test-ws"},
+		Workspace: &workspacemodel.Workspace{Root: root, Name: "test-ws"},
 		Plan:      plan,
 		Config: SchedulerConfig{
 			MaxParallel:     1,
@@ -170,7 +171,7 @@ func TestScheduler_MemberPublicationRunsWhileAnotherProjectFails(t *testing.T) {
 // --continue-on-error it is skipped and never receives the capability.
 func TestScheduler_MemberPublicationWithAFailedPackageIsRefused(t *testing.T) {
 	root := t.TempDir()
-	app := &workspace.Project{ID: "/app", Name: "app", Path: "."}
+	app := &workspacemodel.Project{ID: "/app", Name: "app", Path: "."}
 	marker := filepath.Join(root, "published")
 	lint := capabilityTestJob(root, app, "lint~check", "lint", "", "")
 	build := capabilityTestJob(root, app, "build~compile", "build", "", "")
@@ -180,7 +181,7 @@ func TestScheduler_MemberPublicationWithAFailedPackageIsRefused(t *testing.T) {
 	publish := asReleaseSetMember(capabilityTestJob(root, app, "publish~docker", "publish", "", extensionproto.SideEffectsRegistry, pkg.Key()))
 	publish.JobDef.Env = map[string]string{"PUTNAMI_EFFECT_MARKER": marker}
 	capabilityProbe(t, markerEffect, publish)
-	plan := []*ScheduledJob{lint, build, pkg, publish}
+	plan := []*jobmodel.ScheduledJob{lint, build, pkg, publish}
 
 	ctx := capturedCapabilityContext(t, "exact-member-capability", "lint,build")
 	authorization, err := AuthorizeProcessCapabilities(ctx, plan, true)
@@ -188,7 +189,7 @@ func TestScheduler_MemberPublicationWithAFailedPackageIsRefused(t *testing.T) {
 		t.Fatalf("AuthorizeProcessCapabilities: %v", err)
 	}
 	result := RunPlan(ctx, RunRequest{
-		Workspace: &workspace.Workspace{Root: root, Name: "test-ws"},
+		Workspace: &workspacemodel.Workspace{Root: root, Name: "test-ws"},
 		Plan:      plan,
 		Config: SchedulerConfig{
 			MaxParallel:     1,

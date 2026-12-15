@@ -8,21 +8,22 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/repotest"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // nestedFixture is a service project with a client project nested in it, and
 // an app that depends on the service.
 type nestedFixture struct {
-	ws               *workspace.Workspace
-	svc, client, app *workspace.Project
+	ws               *workspacemodel.Workspace
+	svc, client, app *workspacemodel.Project
 	// edits counts the edits moves made, so no two write the same bytes.
 	edits int
 }
@@ -30,11 +31,11 @@ type nestedFixture struct {
 func newNestedFixture(t *testing.T) *nestedFixture {
 	t.Helper()
 	root := t.TempDir()
-	svc := &workspace.Project{ID: "/svc", Name: "svc", Path: "svc"}
-	client := &workspace.Project{ID: "/svc/client", Name: "client", Path: "svc/client"}
-	app := &workspace.Project{ID: "/app", Name: "app", Path: "app", Dependencies: []string{"svc"}}
-	ws := workspace.NewWorkspace(root, &wsproto.Config{}, []*workspace.Project{svc, client, app})
-	ws.Graph = workspace.BuildGraph(ws.Projects)
+	svc := &workspacemodel.Project{ID: "/svc", Name: "svc", Path: "svc"}
+	client := &workspacemodel.Project{ID: "/svc/client", Name: "client", Path: "svc/client"}
+	app := &workspacemodel.Project{ID: "/app", Name: "app", Path: "app", Dependencies: []string{"svc"}}
+	ws := workspacemodel.NewWorkspace(root, &wsproto.Config{}, []*workspacemodel.Project{svc, client, app})
+	ws.Graph = workspacemodel.BuildGraph(ws.Projects)
 	writeProjectFile(t, root, "svc", "main.go", "package main\n")
 	writeProjectFile(t, root, "svc", "conf/app.yaml", "a: 1\n")
 	writeProjectFile(t, root, "svc", "client/go.mod", "module example.com/client\n")
@@ -46,20 +47,20 @@ func newNestedFixture(t *testing.T) *nestedFixture {
 
 // nestedJob is the job of a one-task extension whose task reads inputs, in
 // project.
-func nestedJob(project *workspace.Project, inputs map[string]extension.TaskInputPort) *jobmodel.ScheduledJob {
-	ext := &extension.ExtensionDescription{
+func nestedJob(project *workspacemodel.Project, inputs map[string]extensionmodel.TaskInputPort) *jobmodel.ScheduledJob {
+	ext := &extensionmodel.ExtensionDescription{
 		Name:    "@test/nested",
-		Tasks:   map[string]extension.TaskDefinition{"check": {Inputs: inputs}},
-		Runtime: &extension.RuntimeDefinition{InputSelectors: []string{"sel:build"}},
+		Tasks:   map[string]extensionmodel.TaskDefinition{"check": {Inputs: inputs}},
+		Runtime: &extensionmodel.RuntimeDefinition{InputSelectors: []string{"sel:build"}},
 	}
-	derived := extension.DeriveTaskCacheKey(inputs)
+	derived := extensionmodel.DeriveTaskCacheKey(inputs)
 	return &jobmodel.ScheduledJob{
 		Project:   project,
 		Extension: ext,
-		Step:      &extension.PipelineStep{Task: "check"},
-		JobDef: &extension.JobDefinition{
+		Step:      &extensionmodel.PipelineStep{Task: "check"},
+		JobDef: &extensionmodel.JobDefinition{
 			Name: "lint~check", CommandName: "lint", ExtensionName: ext.Name, Cache: true,
-			TaskCachePolicy: &extension.TaskCachePolicy{Key: &derived},
+			TaskCachePolicy: &extensionmodel.TaskCachePolicy{Key: &derived},
 		},
 	}
 }
@@ -95,8 +96,8 @@ func (f *nestedFixture) moves(t *testing.T, job *jobmodel.ScheduledJob, rel stri
 func TestAProjectPatternStopsAtANestedProjectRoot(t *testing.T) {
 	spectest.Proves(t, "cli/workspace-discovery-selection", "nested-project-inputs", "a-project-pattern-stops-at-a-nested-project-root")
 	f := newNestedFixture(t)
-	job := nestedJob(f.svc, map[string]extension.TaskInputPort{
-		"sources": {From: extension.TaskInputFromProject, Files: []string{"**/*.go", "**/*.yaml"}},
+	job := nestedJob(f.svc, map[string]extensionmodel.TaskInputPort{
+		"sources": {From: extensionmodel.TaskInputFromProject, Files: []string{"**/*.go", "**/*.yaml"}},
 	})
 	if f.moves(t, job, "svc/client/client.go") {
 		t.Error("an edit inside the nested project moved the enclosing key")
@@ -112,8 +113,8 @@ func TestAProjectPatternStopsAtANestedProjectRoot(t *testing.T) {
 		t.Errorf("KeyFilePatterns = %v, want the stop !client/**", files)
 	}
 	// The nested project keys its own files as before.
-	nested := nestedJob(f.client, map[string]extension.TaskInputPort{
-		"sources": {From: extension.TaskInputFromProject, Files: []string{"**/*.go"}},
+	nested := nestedJob(f.client, map[string]extensionmodel.TaskInputPort{
+		"sources": {From: extensionmodel.TaskInputFromProject, Files: []string{"**/*.go"}},
 	})
 	if !f.moves(t, nested, "svc/client/client.go") {
 		t.Error("an edit of the nested project left its own key")
@@ -123,8 +124,8 @@ func TestAProjectPatternStopsAtANestedProjectRoot(t *testing.T) {
 func TestAPatternThatNamesANestedRootReadsIt(t *testing.T) {
 	spectest.Proves(t, "cli/workspace-discovery-selection", "nested-project-inputs", "a-pattern-that-names-a-nested-root-reads-it")
 	f := newNestedFixture(t)
-	job := nestedJob(f.svc, map[string]extension.TaskInputPort{
-		"sources": {From: extension.TaskInputFromProject, Files: []string{"**/*.go", "client/**/*.go"}},
+	job := nestedJob(f.svc, map[string]extensionmodel.TaskInputPort{
+		"sources": {From: extensionmodel.TaskInputFromProject, Files: []string{"**/*.go", "client/**/*.go"}},
 	})
 	if !f.moves(t, job, "svc/client/client.go") {
 		t.Error("an edit below the root the pattern names left the key")
@@ -134,8 +135,8 @@ func TestAPatternThatNamesANestedRootReadsIt(t *testing.T) {
 func TestAPortThatDeclaresNestedProjectsReadsBelowThem(t *testing.T) {
 	spectest.Proves(t, "cli/workspace-discovery-selection", "nested-project-inputs", "a-port-that-declares-nested-projects-reads-below-them")
 	f := newNestedFixture(t)
-	job := nestedJob(f.svc, map[string]extension.TaskInputPort{
-		"sources": {From: extension.TaskInputFromProject, Files: []string{"**/*.go"}, NestedProjects: true},
+	job := nestedJob(f.svc, map[string]extensionmodel.TaskInputPort{
+		"sources": {From: extensionmodel.TaskInputFromProject, Files: []string{"**/*.go"}, NestedProjects: true},
 	})
 	if !f.moves(t, job, "svc/client/client.go") {
 		t.Error("an edit below a nested root a port declares left the key")
@@ -145,7 +146,7 @@ func TestAPortThatDeclaresNestedProjectsReadsBelowThem(t *testing.T) {
 func TestAClosureMemberStopsAtItsOwnNestedRoots(t *testing.T) {
 	spectest.Proves(t, "cli/workspace-discovery-selection", "nested-project-inputs", "a-closure-member-stops-at-its-own-nested-roots")
 	f := newNestedFixture(t)
-	job := nestedJob(f.app, map[string]extension.TaskInputPort{
+	job := nestedJob(f.app, map[string]extensionmodel.TaskInputPort{
 		"config": {From: extproto.TaskInputFromClosure, Files: []string{"**/*.yaml"}},
 	})
 	if f.moves(t, job, "svc/client/conf/app.yaml") {
@@ -154,7 +155,7 @@ func TestAClosureMemberStopsAtItsOwnNestedRoots(t *testing.T) {
 	if !f.moves(t, job, "svc/conf/app.yaml") {
 		t.Error("an edit of the closure member's own file left the dependent's key")
 	}
-	declared := nestedJob(f.app, map[string]extension.TaskInputPort{
+	declared := nestedJob(f.app, map[string]extensionmodel.TaskInputPort{
 		"config": {From: extproto.TaskInputFromClosure, Files: []string{"**/*.yaml"}, NestedProjects: true},
 	})
 	if !f.moves(t, declared, "svc/client/conf/app.yaml") {
@@ -166,8 +167,8 @@ func TestASelectorAnswerBelowAnUndeclaredNestedRootFailsTheTask(t *testing.T) {
 	spectest.Proves(t, "cli/workspace-discovery-selection", "nested-project-inputs", "a-selector-answer-below-an-undeclared-nested-root-fails-the-task")
 	f := newNestedFixture(t)
 	listed := map[string][]string{"svc": {"main.go", "client/client.go"}}
-	job := nestedJob(f.svc, map[string]extension.TaskInputPort{
-		"decisions": {From: extension.TaskInputFromProject, Files: []string{"sel:build"}},
+	job := nestedJob(f.svc, map[string]extensionmodel.TaskInputPort{
+		"decisions": {From: extensionmodel.TaskInputFromProject, Files: []string{"sel:build"}},
 	})
 	_, err := f.keyErr(job, listed)
 	if err == nil || !errors.Is(err, store.ErrInputSelector) ||
@@ -177,8 +178,8 @@ func TestASelectorAnswerBelowAnUndeclaredNestedRootFailsTheTask(t *testing.T) {
 	if _, err := f.keyErr(job, map[string][]string{"svc": {"main.go"}}); err != nil {
 		t.Fatalf("an answer above every nested root failed: %v", err)
 	}
-	declared := nestedJob(f.svc, map[string]extension.TaskInputPort{
-		"decisions": {From: extension.TaskInputFromProject, Files: []string{"sel:build"}, NestedProjects: true},
+	declared := nestedJob(f.svc, map[string]extensionmodel.TaskInputPort{
+		"decisions": {From: extensionmodel.TaskInputFromProject, Files: []string{"sel:build"}, NestedProjects: true},
 	})
 	before, err := f.keyErr(declared, listed)
 	if err != nil {
@@ -208,14 +209,14 @@ func TestAProjectPatternStopsAtANestedGoModuleProject(t *testing.T) {
 		t.Run(taskName, func(t *testing.T) {
 			f := newNestedFixture(t)
 			writeProjectFile(t, f.ws.Root, "svc", "go.mod", "module example.com/svc\n")
-			derived := extension.DeriveTaskCacheKey(goExtension.Tasks[taskName].Inputs)
+			derived := extensionmodel.DeriveTaskCacheKey(goExtension.Tasks[taskName].Inputs)
 			job := &jobmodel.ScheduledJob{
 				Project:   f.svc,
 				Extension: goExtension,
-				Step:      &extension.PipelineStep{Task: taskName},
-				JobDef: &extension.JobDefinition{
+				Step:      &extensionmodel.PipelineStep{Task: taskName},
+				JobDef: &extensionmodel.JobDefinition{
 					Name: "lint~" + taskName, CommandName: "lint", ExtensionName: goExtension.Name, Cache: true,
-					TaskCachePolicy: &extension.TaskCachePolicy{Key: &derived},
+					TaskCachePolicy: &extensionmodel.TaskCachePolicy{Key: &derived},
 				},
 			}
 			if f.moves(t, job, "svc/client/client.go") {
@@ -233,8 +234,8 @@ func TestAProjectPatternStopsAtANestedGoModuleProject(t *testing.T) {
 func TestASelectorAnswerBelowANamedNestedRootKeepsTheTask(t *testing.T) {
 	spectest.Proves(t, "cli/workspace-discovery-selection", "nested-project-inputs", "a-pattern-that-names-a-nested-root-reads-it")
 	f := newNestedFixture(t)
-	job := nestedJob(f.svc, map[string]extension.TaskInputPort{
-		"embeds": {From: extension.TaskInputFromProject, Files: []string{"sel:build", "client/**"}},
+	job := nestedJob(f.svc, map[string]extensionmodel.TaskInputPort{
+		"embeds": {From: extensionmodel.TaskInputFromProject, Files: []string{"sel:build", "client/**"}},
 	})
 	if _, err := f.keyErr(job, map[string][]string{"svc": {"client/client.go"}}); err != nil {
 		t.Fatalf("a selector answer below a named nested root failed: %v", err)
@@ -246,7 +247,7 @@ func TestASelectorAnswerBelowANamedNestedRootKeepsTheTask(t *testing.T) {
 func TestClosureReadersStopWhereTheKeyStops(t *testing.T) {
 	spectest.Proves(t, "cli/workspace-discovery-selection", "nested-project-inputs", "a-closure-member-stops-at-its-own-nested-roots")
 	f := newNestedFixture(t)
-	job := nestedJob(f.app, map[string]extension.TaskInputPort{
+	job := nestedJob(f.app, map[string]extensionmodel.TaskInputPort{
 		"sources": {From: extproto.TaskInputFromClosure, Files: []string{"**/*.go"}},
 	})
 	inputs := KeyInputs{Workspace: f.ws, Resolver: listingResolver(nil)}
@@ -263,8 +264,8 @@ func TestClosureReadersStopWhereTheKeyStops(t *testing.T) {
 // of the selection: a write in the project still reaches it.
 func TestAnExclusionAboveTheProjectRemovesNoDirectory(t *testing.T) {
 	f := newNestedFixture(t)
-	job := nestedJob(f.svc, map[string]extension.TaskInputPort{
-		"sources": {From: extension.TaskInputFromProject, Files: []string{"**/*.go", "!../**"}},
+	job := nestedJob(f.svc, map[string]extensionmodel.TaskInputPort{
+		"sources": {From: extensionmodel.TaskInputFromProject, Files: []string{"**/*.go", "!../**"}},
 	})
 	inputs := KeyInputs{Workspace: f.ws, Resolver: listingResolver(nil)}
 	if !inputs.ReadsAny(job, []string{filepath.Join(f.ws.Root, "svc", "main.go")}) {
@@ -283,8 +284,8 @@ func TestADeclaringTaskWithAProjectExclusionOfANestedRootKeys(t *testing.T) {
 	if err := json.Unmarshal([]byte(`{"options":{"lint":{"filePatterns":["!client/**"]}}}`), &f.svc.Config); err != nil {
 		t.Fatal(err)
 	}
-	job := nestedJob(f.svc, map[string]extension.TaskInputPort{
-		"sources": {From: extension.TaskInputFromProject, Files: []string{"sel:build"}, NestedProjects: true},
+	job := nestedJob(f.svc, map[string]extensionmodel.TaskInputPort{
+		"sources": {From: extensionmodel.TaskInputFromProject, Files: []string{"sel:build"}, NestedProjects: true},
 	})
 	if _, err := f.keyErr(job, map[string][]string{"svc": {"client/client.go"}}); err != nil {
 		t.Fatalf("a declaring task failed the nested-root check: %v", err)

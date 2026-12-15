@@ -24,16 +24,16 @@ import (
 	"sort"
 	"strings"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
-	"go.putnami.dev/tooling/cli/internal/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // validatePlanContract rejects a plan that contradicts the v3 task contract.
 // Ordering is plan order, then sorted output id, so the diagnostics of two runs
 // over one workspace are byte-identical.
-func validatePlanContract(planned []*jobmodel.ScheduledJob, ws *workspace.Workspace) error {
+func validatePlanContract(planned []*jobmodel.ScheduledJob, ws *workspacemodel.Workspace) error {
 	if len(planned) == 0 {
 		return nil
 	}
@@ -52,26 +52,26 @@ func validatePlanContract(planned []*jobmodel.ScheduledJob, ws *workspace.Worksp
 	var fixes []string
 	for _, job := range planned {
 		for _, ref := range job.JobDef.Reads {
-			if ref.ID == extension.ResourceIDSourceFixes {
-				fixes = append(fixes, fmt.Sprintf("  %s reads %q, which is write-only: a task that reads the fixed sources reads %q", job.Key(), extension.ResourceIDSourceFixes, extension.ResourceIDSources))
+			if ref.ID == extensionmodel.ResourceIDSourceFixes {
+				fixes = append(fixes, fmt.Sprintf("  %s reads %q, which is write-only: a task that reads the fixed sources reads %q", job.Key(), extensionmodel.ResourceIDSourceFixes, extensionmodel.ResourceIDSources))
 				break
 			}
 		}
 		var fixesSources, writesSources bool
 		for _, ref := range job.JobDef.Writes {
-			fixesSources = fixesSources || ref.ID == extension.ResourceIDSourceFixes
-			writesSources = writesSources || (ref.ID == extension.ResourceIDSources && ref.EffectiveScope() != extension.ResourceScopeWorkspace)
+			fixesSources = fixesSources || ref.ID == extensionmodel.ResourceIDSourceFixes
+			writesSources = writesSources || (ref.ID == extensionmodel.ResourceIDSources && ref.EffectiveScope() != extensionmodel.ResourceScopeWorkspace)
 		}
 		if !fixesSources {
 			continue
 		}
 		if !writesSources {
-			fixes = append(fixes, fmt.Sprintf("  %s writes %q without the project-scoped %q it fixes", job.Key(), extension.ResourceIDSourceFixes, extension.ResourceIDSources))
+			fixes = append(fixes, fmt.Sprintf("  %s writes %q without the project-scoped %q it fixes", job.Key(), extensionmodel.ResourceIDSourceFixes, extensionmodel.ResourceIDSources))
 		}
 		if declaration := jobmodel.TaskDeclarationOf(job); declaration != nil {
 			for _, effect := range sortedEffects(declaration.Effects) {
-				if effect == extension.EffectCloud || effect == extension.EffectRegistry {
-					fixes = append(fixes, fmt.Sprintf("  %s writes %q and declares the %q effect; a task that fixes sources in place reaches nothing outside the workspace", job.Key(), extension.ResourceIDSourceFixes, effect))
+				if effect == extensionmodel.EffectCloud || effect == extensionmodel.EffectRegistry {
+					fixes = append(fixes, fmt.Sprintf("  %s writes %q and declares the %q effect; a task that fixes sources in place reaches nothing outside the workspace", job.Key(), extensionmodel.ResourceIDSourceFixes, effect))
 				}
 			}
 		}
@@ -87,7 +87,7 @@ func validatePlanContract(planned []*jobmodel.ScheduledJob, ws *workspace.Worksp
 // share a resolved root are compared, and within a root only the pairs that
 // can overlap at all (extension.OverlapCandidates), so the scan is
 // proportional to the outputs and their collisions, not to every pair of them.
-func overlappingOutputLines(planned []*jobmodel.ScheduledJob, ws *workspace.Workspace, limit int) []string {
+func overlappingOutputLines(planned []*jobmodel.ScheduledJob, ws *workspacemodel.Workspace, limit int) []string {
 	owners := cachekey.DeclaredOutputOwners(planned, ws)
 	if len(owners) < 2 {
 		return nil
@@ -106,11 +106,11 @@ func overlappingOutputLines(planned []*jobmodel.ScheduledJob, ws *workspace.Work
 	total := 0
 	for _, root := range order {
 		group := byRoot[root]
-		refs := make([]extension.OutputRef, len(group))
+		refs := make([]extensionmodel.OutputRef, len(group))
 		for index, owner := range group {
 			refs[index] = owner.Ref
 		}
-		for _, pair := range extension.OverlapCandidates(refs) {
+		for _, pair := range extensionmodel.OverlapCandidates(refs) {
 			later, earlier := group[pair[0]], group[pair[1]]
 			if later.Job == earlier.Job && later.ID == earlier.ID {
 				continue
@@ -134,7 +134,7 @@ func overlappingOutputLines(planned []*jobmodel.ScheduledJob, ws *workspace.Work
 			if sameManifestTask(later.Job, earlier.Job) {
 				laterRef, earlierRef = laterRef.WithoutCarveOuts(), earlierRef.WithoutCarveOuts()
 			}
-			if !extension.OutputsOverlap(laterRef, earlierRef) {
+			if !extensionmodel.OutputsOverlap(laterRef, earlierRef) {
 				continue
 			}
 			total++
@@ -181,7 +181,7 @@ func manifestTaskName(job *jobmodel.ScheduledJob) string {
 	return ""
 }
 
-func describeOutputRef(ref extension.OutputRef) string {
+func describeOutputRef(ref extensionmodel.OutputRef) string {
 	if ref.FromPort != "" {
 		return "port " + ref.FromPort + " under " + ref.Root
 	}
@@ -205,7 +205,7 @@ func conflictingEffectLines(planned []*jobmodel.ScheduledJob, limit int) []strin
 			continue
 		}
 		for _, effect := range sortedEffects(declaration.Effects) {
-			if !extension.IsExternalTaskEffect(effect) {
+			if !extensionmodel.IsExternalTaskEffect(effect) {
 				continue
 			}
 			total++

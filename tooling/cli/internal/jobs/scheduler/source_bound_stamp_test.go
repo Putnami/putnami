@@ -10,12 +10,13 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/repotest"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // sourceBoundStampRequirement is the requirement the stamp and turn-taking
@@ -100,7 +101,7 @@ func TestPreparationOfASourceBoundTaskTakesItsProjectKey(t *testing.T) {
 	t.Parallel()
 	s := &Scheduler{versionFiles: map[string]bool{"proj": true}}
 	bound := outputLockJob("proj", "build~describe", nil)
-	bound.JobDef.TaskCachePolicy = &extension.TaskCachePolicy{Deterministic: true, SourceBound: true}
+	bound.JobDef.TaskCachePolicy = &extensionmodel.TaskCachePolicy{Deterministic: true, SourceBound: true}
 	if !s.preparationWritesProjectTree(bound) {
 		t.Fatal("a source-bound task does not lock its project for the stamp its preparation rewrites")
 	}
@@ -108,7 +109,7 @@ func TestPreparationOfASourceBoundTaskTakesItsProjectKey(t *testing.T) {
 		t.Fatalf("a source-bound task holds %v until its capture, want its project key for the stamp its subprocess reads", got)
 	}
 	plain := outputLockJob("proj", "build~compile", nil)
-	plain.JobDef.TaskCachePolicy = &extension.TaskCachePolicy{Deterministic: true}
+	plain.JobDef.TaskCachePolicy = &extensionmodel.TaskCachePolicy{Deterministic: true}
 	if s.preparationWritesProjectTree(plain) {
 		t.Fatal("a task that is not source-bound locks its project although the session already stamped it")
 	}
@@ -139,14 +140,14 @@ func sourceBoundTurnScript(t *testing.T, running, log string) string {
 // secondSourceBoundDescribe returns a source-bound describe of the same
 // project as describeJob, under another command, the way a test --race plans
 // a describe beside a build's.
-func secondSourceBoundDescribe(describeJob *ScheduledJob, command string) *ScheduledJob {
-	commandName, step := jobCommandAndStep("test~describe")
+func secondSourceBoundDescribe(describeJob *jobmodel.ScheduledJob, command string) *jobmodel.ScheduledJob {
+	commandName, step := jobmodel.JobCommandAndStep("test~describe")
 	def := *describeJob.JobDef
 	def.Name, def.CommandName, def.StepID, def.Command = "test~describe", commandName, step, command
-	return &ScheduledJob{
+	return &jobmodel.ScheduledJob{
 		Project:   describeJob.Project,
 		Extension: describeJob.Extension,
-		Step:      &extension.PipelineStep{ID: step, Task: describeJob.Step.Task},
+		Step:      &extensionmodel.PipelineStep{ID: step, Task: describeJob.Step.Task},
 		JobDef:    &def,
 	}
 }
@@ -163,7 +164,7 @@ func TestSourceBoundTasksOfOneProjectTakeTurns(t *testing.T) {
 	ws, planned := sourceBoundRunFixture(t, filepath.Join(logs, "describe"), filepath.Join(logs, "compile"))
 	running, turns := filepath.Join(logs, "running"), filepath.Join(logs, "turns")
 	planned[0].JobDef.Command = sourceBoundTurnScript(t, running, turns)
-	planned = []*ScheduledJob{planned[0], secondSourceBoundDescribe(planned[0], sourceBoundTurnScript(t, running, turns))}
+	planned = []*jobmodel.ScheduledJob{planned[0], secondSourceBoundDescribe(planned[0], sourceBoundTurnScript(t, running, turns))}
 	cache := sharedRuntimeCache(t)
 
 	result := runSharedScheduler(t.Context(), ws, planned, SchedulerConfig{MaxParallel: 2}, cache)
@@ -204,19 +205,19 @@ func TestRestoreOfPathsTheBindingExcludesKeepsTheBinding(t *testing.T) {
 	spectest.Proves(t, sourceBoundFeature, sourceBoundStampRequirement, "a-restore-of-paths-the-binding-excludes-keeps-the-binding")
 	ws := makeExecutorTestWorkspace(t)
 	runVersionsGit(t, ws.Root, "init")
-	project := &workspace.Project{ID: "/app", Name: "app", Path: "app"}
-	ws.Projects = []*workspace.Project{project}
+	project := &workspacemodel.Project{ID: "/app", Name: "app", Path: "app"}
+	ws.Projects = []*workspacemodel.Project{project}
 	projectRoot := filepath.Join(ws.Root, project.Path)
 	writeFileAt(t, filepath.Join(projectRoot, "main.go"), "package main\n")
 	s := &Scheduler{ws: ws, capabilitySourceBindings: newCapabilitySourceBindingMemo()}
 	calls := countSourceBindings(s)
-	job := &ScheduledJob{Project: project}
+	job := &jobmodel.ScheduledJob{Project: project}
 	output := func(id, kind, path string) store.TaskEntryOutput {
-		return store.TaskEntryOutput{ID: id, Kind: kind, Root: extension.OutputRootProject, Path: path, State: store.TaskOutputPresent}
+		return store.TaskEntryOutput{ID: id, Kind: kind, Root: extensionmodel.OutputRootProject, Path: path, State: store.TaskOutputPresent}
 	}
 	describeHit := &store.TaskEntry{Outputs: []store.TaskEntryOutput{
-		output("schema", extension.OutputKindDirectory, ".gen/schema"),
-		output("featureEvidence", extension.OutputKindFile, committedFeatureEvidence),
+		output("schema", extensionmodel.OutputKindDirectory, ".gen/schema"),
+		output("featureEvidence", extensionmodel.OutputKindFile, committedFeatureEvidence),
 	}}
 
 	binding := func() string {
@@ -235,7 +236,7 @@ func TestRestoreOfPathsTheBindingExcludesKeepsTheBinding(t *testing.T) {
 		t.Fatalf("after a restore of excluded paths: binding %q (seeded %q), computed %d times, want the memoized binding computed once", got, seeded, calls[projectRoot])
 	}
 
-	covered := &store.TaskEntry{Outputs: []store.TaskEntryOutput{output("openapi", extension.OutputKindFile, "schema/openapi.json")}}
+	covered := &store.TaskEntry{Outputs: []store.TaskEntryOutput{output("openapi", extensionmodel.OutputKindFile, "schema/openapi.json")}}
 	s.invalidateCapabilitySourceBindingsForRestore(job, covered)
 	writeFileAt(t, filepath.Join(projectRoot, "schema", "openapi.json"), "{}\n")
 	s.invalidateCapabilitySourceBindingsForRestore(job, covered)

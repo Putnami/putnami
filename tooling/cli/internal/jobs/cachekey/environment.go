@@ -10,12 +10,12 @@ import (
 	"sort"
 	"strings"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extensionproto "go.putnami.dev/protocol/extension"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey/framing"
 	"go.putnami.dev/tooling/cli/internal/jobs/toolchain"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // What a cached task's key reads of the environment, beyond the `env` inputs
@@ -46,7 +46,7 @@ const absentValue = "\x00absent"
 // an environment value from, so the key and the process agree. A literal
 // value that names a template variable depends on the job context; the task
 // contract digest holds it.
-func JobBaseEnv(ws *workspace.Workspace, job *jobmodel.ScheduledJob) []string {
+func JobBaseEnv(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob) []string {
 	env := InheritedJobEnv(ws, job, os.Environ())
 	if job == nil || job.JobDef == nil {
 		return env
@@ -74,7 +74,7 @@ func JobBaseEnv(ws *workspace.Workspace, job *jobmodel.ScheduledJob) []string {
 // InheritedJobEnv returns what job receives of inherited: all of it, or,
 // for a closed task, the closed environment with the settings the
 // task reads.
-func InheritedJobEnv(ws *workspace.Workspace, job *jobmodel.ScheduledJob, inherited []string) []string {
+func InheritedJobEnv(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob, inherited []string) []string {
 	if !toolchain.ClosesTaskEnvironment(job) {
 		return inherited
 	}
@@ -104,7 +104,7 @@ func InheritedJobEnv(ws *workspace.Workspace, job *jobmodel.ScheduledJob, inheri
 // the task reads no setting, no registry entry and no capability, so such a
 // task keeps its key. env is JobBaseEnv(ws, job). An option that names a setting
 // the catalog does not let the workspace configure is an error.
-func EnvironmentIdentity(ws *workspace.Workspace, job *jobmodel.ScheduledJob, env []string) (string, error) {
+func EnvironmentIdentity(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob, env []string) (string, error) {
 	if job == nil || job.JobDef == nil || job.Extension == nil {
 		return "", nil
 	}
@@ -169,7 +169,7 @@ func EnvironmentIdentity(ws *workspace.Workspace, job *jobmodel.ScheduledJob, en
 // readsMachineEnvironment reports whether ext's catalog names machine
 // values: machine variables, machine files or PATH programs, which a key
 // reads from the machine rather than from the revision.
-func readsMachineEnvironment(ext *extension.ExtensionDescription) bool {
+func readsMachineEnvironment(ext *extensionmodel.ExtensionDescription) bool {
 	if ext == nil || ext.Environment == nil {
 		return false
 	}
@@ -184,12 +184,12 @@ func readsMachineEnvironment(ext *extension.ExtensionDescription) bool {
 // catalog does not declare as a setting the workspace configures is an
 // error that names the catalog, and for a setting held in a native file,
 // the file and the entry to write instead.
-func ConfiguredSettings(ws *workspace.Workspace, job *jobmodel.ScheduledJob) (map[string]string, error) {
+func ConfiguredSettings(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob) (map[string]string, error) {
 	if job == nil || job.Extension == nil {
 		return nil, nil
 	}
 	layers := extensionOptionLayers(ws, job)
-	var sources []extension.ParamMap
+	var sources []extensionmodel.ParamMap
 	if ws != nil && ws.Config != nil {
 		for _, layer := range layers {
 			sources = append(sources, ws.Config.Options[layer])
@@ -216,7 +216,7 @@ func ConfiguredSettings(ws *workspace.Workspace, job *jobmodel.ScheduledJob) (ma
 		if !ok || raw == nil {
 			continue
 		}
-		table, ok := raw.(extension.ParamMap)
+		table, ok := raw.(extensionmodel.ParamMap)
 		if !ok {
 			return nil, fmt.Errorf("options[%q].%s must be an object of setting names to strings", job.Extension.Name, environmentOptionKey)
 		}
@@ -257,7 +257,7 @@ func checkConfigurableSetting(extensionName string, catalog *extensionproto.Envi
 
 // extensionOptionLayers are the option layers an extension owns in a
 // project: its name and the path reference the project declares it by.
-func extensionOptionLayers(ws *workspace.Workspace, job *jobmodel.ScheduledJob) []string {
+func extensionOptionLayers(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob) []string {
 	layers := []string{job.Extension.Name}
 	if ws == nil || job.Project == nil || job.Project.Config == nil {
 		return layers
@@ -272,14 +272,14 @@ func extensionOptionLayers(ws *workspace.Workspace, job *jobmodel.ScheduledJob) 
 
 // optionLayerStrings returns the strings a list member of job's option
 // layers holds, in the workspace and in the project, sorted and deduplicated.
-func optionLayerStrings(ws *workspace.Workspace, job *jobmodel.ScheduledJob, key string) []string {
+func optionLayerStrings(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob, key string) []string {
 	if job == nil || job.JobDef == nil || job.Extension == nil || job.Project == nil || job.Project.Config == nil {
 		return nil
 	}
 	layers := projectOptionLayers(ws, job)
 	seen := map[string]bool{}
 	var values []string
-	add := func(options extension.ParamMap) {
+	add := func(options extensionmodel.ParamMap) {
 		for _, value := range ParamStrings(options, key) {
 			if value != "" && !seen[value] {
 				seen[value] = true

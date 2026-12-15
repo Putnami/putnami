@@ -3,10 +3,10 @@ package cachekey
 import (
 	"context"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
-	"go.putnami.dev/tooling/cli/internal/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // RemoteCache is the remote build cache a scheduler run negotiates with,
@@ -20,7 +20,7 @@ import (
 // not a nil interface, so the caller passes a nil interface instead.
 type RemoteCache interface {
 	// Negotiate hands the build's key set to the provider before any job runs.
-	Negotiate(ctx context.Context, ws *workspace.Workspace, planned []*jobmodel.ScheduledJob, commandParams extension.ParamMap, versions RunVersions, cm *store.CacheManager, bypass CacheBypass)
+	Negotiate(ctx context.Context, ws *workspacemodel.Workspace, planned []*jobmodel.ScheduledJob, commandParams extensionmodel.ParamMap, versions RunVersions, cm *store.CacheManager, bypass CacheBypass)
 	// Prefetch is the scheduler's pre-execution hook.
 	Prefetch(ctx context.Context, planned []*jobmodel.ScheduledJob, cm *store.CacheManager)
 	// TaskFilesNeeded reports whether this run reads the files of job's cache

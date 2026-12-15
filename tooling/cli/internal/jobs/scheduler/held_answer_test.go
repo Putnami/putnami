@@ -14,15 +14,15 @@ import (
 	"time"
 
 	toolchainmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	extproto "go.putnami.dev/protocol/extension"
 	protocoljob "go.putnami.dev/protocol/job"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/store"
 )
 
 // heldTestPlan is a two-job plan, b after a, built afresh as each run plans.
-func heldTestPlan() []*ScheduledJob {
-	return []*ScheduledJob{
+func heldTestPlan() []*jobmodel.ScheduledJob {
+	return []*jobmodel.ScheduledJob{
 		makeScheduledJob("app", "build", nil),
 		makeScheduledJob("app", "test", []string{"/app:build"}),
 	}
@@ -108,7 +108,7 @@ func heldTestLastUse(t *testing.T, root, jobKey string) time.Time {
 
 // heldTestRequest is a request a machine worker may hold and answer, on the
 // store at root.
-func heldTestRequest(t *testing.T, root string, planned []*ScheduledJob, renderer Renderer, events SessionEventHandler) RunRequest {
+func heldTestRequest(t *testing.T, root string, planned []*jobmodel.ScheduledJob, renderer jobmodel.Renderer, events jobmodel.SessionEventHandler) RunRequest {
 	t.Helper()
 	return RunRequest{
 		Workspace:     testWorkspace(t.TempDir()),
@@ -123,9 +123,9 @@ func heldTestRequest(t *testing.T, root string, planned []*ScheduledJob, rendere
 // servedResult is the result of a run of planned whose every task was served
 // from the local cache of the store at root, each with the events its entry
 // captured and the witness of the entry its lookup read.
-func servedResult(t *testing.T, root string, planned []*ScheduledJob) *SchedulerResult {
+func servedResult(t *testing.T, root string, planned []*jobmodel.ScheduledJob) *SchedulerResult {
 	t.Helper()
-	results := map[string]*JobResult{}
+	results := map[string]*jobmodel.JobResult{}
 	served := map[string]store.EntryWitness{}
 	for _, job := range planned {
 		entry, err := store.NewCacheManager(store.NewLocalStore(root)).LookupTaskEntry(heldTestKey(job.Key()))
@@ -133,18 +133,18 @@ func servedResult(t *testing.T, root string, planned []*ScheduledJob) *Scheduler
 			t.Fatalf("lookup of the entry of %s = %v, %v", job.Key(), entry, err)
 		}
 		served[job.Key()] = entry.Witness
-		results[job.Key()] = &JobResult{
+		results[job.Key()] = &jobmodel.JobResult{
 			Status:   "success",
-			Reuse:    ReuseLocalCache,
+			Reuse:    jobmodel.ReuseLocalCache,
 			CacheKey: heldTestKey(job.Key()),
-			Events: []RawJobEvent{
-				{Type: EventTypeLog, Message: "captured " + job.Key()},
-				{Type: EventTypeResult, Message: "result of " + job.Key()},
+			Events: []jobmodel.RawJobEvent{
+				{Type: jobmodel.EventTypeLog, Message: "captured " + job.Key()},
+				{Type: jobmodel.EventTypeResult, Message: "result of " + job.Key()},
 			},
 		}
 	}
-	outcome := SessionOutcome{Duration: 3 * time.Second}
-	session := reduceSchedulerTasks(RunTasks(planned, results), outcome, outcome.Duration, nil)
+	outcome := jobmodel.SessionOutcome{Duration: 3 * time.Second}
+	session := jobmodel.ReduceSchedulerTasks(jobmodel.RunTasks(planned, results), outcome, outcome.Duration, nil)
 	return &SchedulerResult{
 		Results:  results,
 		Success:  session.Success(),
@@ -159,10 +159,10 @@ func servedResult(t *testing.T, root string, planned []*ScheduledJob) *Scheduler
 // sessionRecorder records the session records a run emits.
 type sessionRecorder struct {
 	mu      sync.Mutex
-	records []SessionRecord
+	records []jobmodel.SessionRecord
 }
 
-func (r *sessionRecorder) record(record SessionRecord) {
+func (r *sessionRecorder) record(record jobmodel.SessionRecord) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.records = append(r.records, record)
@@ -205,7 +205,7 @@ func TestAHeldPlanIsAnsweredAsALocalHitIsRendered(t *testing.T) {
 	}
 	for _, key := range want {
 		events := renderer.jobEvents[key]
-		if len(events) != 2 || events[0].Message != "captured "+key || events[1].Type != EventTypeResult || events[1].Message != "result of "+key {
+		if len(events) != 2 || events[0].Message != "captured "+key || events[1].Type != jobmodel.EventTypeResult || events[1].Message != "result of "+key {
 			t.Errorf("%s replayed %+v, want its captured log and result events", key, events)
 		}
 	}
@@ -214,7 +214,7 @@ func TestAHeldPlanIsAnsweredAsALocalHitIsRendered(t *testing.T) {
 		t.Fatalf("session records %+v, want this session's opening record with the held decision, then one job:end per task", sessions.records)
 	}
 	for i, key := range want {
-		if r := sessions.records[i+1]; r.Type != SessionRecordJobEnd || r.JobKey != key || r.Task == nil || r.Task.InputDigest == "" {
+		if r := sessions.records[i+1]; r.Type != jobmodel.SessionRecordJobEnd || r.JobKey != key || r.Task == nil || r.Task.InputDigest == "" {
 			t.Errorf("session record %d = %+v, want the job:end of %s with its input digest", i+1, r, key)
 		}
 	}
@@ -231,7 +231,7 @@ func TestAHeldPlanIsAnsweredAsALocalHitIsRendered(t *testing.T) {
 		if got == kept {
 			t.Errorf("%s: the answer hands out the held result itself; a caller's change would reach the next answer", key)
 		}
-		if got.Status != kept.Status || got.Reuse != ReuseLocalCache || got.CacheKey != kept.CacheKey {
+		if got.Status != kept.Status || got.Reuse != jobmodel.ReuseLocalCache || got.CacheKey != kept.CacheKey {
 			t.Errorf("%s answered %+v, want the held %+v", key, got, kept)
 		}
 	}
@@ -247,10 +247,10 @@ func TestOnlyAPlanThatExecutedNothingIsHeld(t *testing.T) {
 	root := heldTestStore(t)
 	cases := map[string]func(req *RunRequest, result *SchedulerResult){
 		"a task executed": func(_ *RunRequest, result *SchedulerResult) {
-			result.Results["/app:test"].Reuse = ReuseNone
+			result.Results["/app:test"].Reuse = jobmodel.ReuseNone
 		},
 		"a task reused a remote entry": func(_ *RunRequest, result *SchedulerResult) {
-			result.Results["/app:test"].Reuse = ReuseRemoteCache
+			result.Results["/app:test"].Reuse = jobmodel.ReuseRemoteCache
 		},
 		"a task is missing": func(_ *RunRequest, result *SchedulerResult) {
 			delete(result.Results, "/app:test")
@@ -291,7 +291,7 @@ func TestOnlyAPlanThatExecutedNothingIsHeld(t *testing.T) {
 
 	planned := heldTestPlan()
 	result := servedResult(t, root, planned)
-	result.Results["/app:test"] = &JobResult{Status: "skipped", Error: &JobError{Message: "every consumer was served from cache"}}
+	result.Results["/app:test"] = &jobmodel.JobResult{Status: "skipped", Error: &jobmodel.JobError{Message: "every consumer was served from cache"}}
 	delete(result.served, "/app:test")
 	if holdRecord(heldTestRequest(t, root, planned, &mockRenderer{}, nil), result) == nil {
 		t.Error("a plan with a skipped task and a local hit left no record")
@@ -309,7 +309,7 @@ func TestAPlanThatDiffersFromTheHeldOneRuns(t *testing.T) {
 	if held == nil {
 		t.Fatal("a plan served from the local cache left no record to hold")
 	}
-	plans := map[string][]*ScheduledJob{
+	plans := map[string][]*jobmodel.ScheduledJob{
 		"another job": {makeScheduledJob("app", "build", nil), makeScheduledJob("app", "lint", []string{"/app:build"})},
 		"another order": {
 			makeScheduledJob("app", "test", []string{"/app:build"}), makeScheduledJob("app", "build", nil),
@@ -338,11 +338,11 @@ func TestAPlanThatDiffersFromTheHeldOneRuns(t *testing.T) {
 
 // historyPlan is heldTestPlan with each task cached and reading the change
 // history since baseline, the impacted baseline of the run's selection.
-func historyPlan(baseline string) []*ScheduledJob {
+func historyPlan(baseline string) []*jobmodel.ScheduledJob {
 	plan := heldTestPlan()
 	for _, job := range plan {
 		job.JobDef.Cache = true
-		job.JobDef.TaskCachePolicy = &extension.TaskCachePolicy{Key: &extension.TaskCacheKey{Runtime: []string{extproto.RuntimeInputChangeHistory}}}
+		job.JobDef.TaskCachePolicy = &toolchainmodel.TaskCachePolicy{Key: &toolchainmodel.TaskCacheKey{Runtime: []string{extproto.RuntimeInputChangeHistory}}}
 		job.Selection = &protocoljob.Selection{Mode: protocoljob.SelectionModeImpacted, Baseline: baseline}
 	}
 	return plan
@@ -386,8 +386,8 @@ func TestAFinalizerThatAmendsAnAnsweredRunDecidesItsVerdict(t *testing.T) {
 	kept := heldTestPlan()
 	held := holdRecord(heldTestRequest(t, root, kept, &mockRenderer{}, nil), servedResult(t, root, kept))
 	req := heldTestRequest(t, root, heldTestPlan(), &mockRenderer{}, nil)
-	req.Config.FinalizeResults = func(results map[string]*JobResult) {
-		results["/app:spec-gate"] = &JobResult{Status: "failed", Error: &JobError{Message: "unproven requirement"}}
+	req.Config.FinalizeResults = func(results map[string]*jobmodel.JobResult) {
+		results["/app:spec-gate"] = &jobmodel.JobResult{Status: "failed", Error: &jobmodel.JobError{Message: "unproven requirement"}}
 	}
 	result, record, _ := answerHeld(context.Background(), req, held)
 	if result == nil {
@@ -413,9 +413,9 @@ func TestAnAnsweredPlanReplaysTheHeldFinalizers(t *testing.T) {
 	for name, replays := range map[string]bool{"held finalizers": true, "none held": false} {
 		var ran, replayed int
 		req := heldTestRequest(t, root, heldTestPlan(), &mockRenderer{}, nil)
-		req.Config.FinalizeResults = func(map[string]*JobResult) { ran++ }
+		req.Config.FinalizeResults = func(map[string]*jobmodel.JobResult) { ran++ }
 		if replays {
-			req.Config.FinalizeAnswered = func(map[string]*JobResult) { replayed++ }
+			req.Config.FinalizeAnswered = func(map[string]*jobmodel.JobResult) { replayed++ }
 		}
 		result, record, _ := answerHeld(context.Background(), req, held)
 		if result == nil || record == nil || !result.Success {
@@ -607,7 +607,7 @@ func TestAWorkersRunWitnessesTheEntriesItsHitsRead(t *testing.T) {
 	req := request()
 	warm := worker(req)
 	for _, job := range planned {
-		if r := warm.Results[job.Key()]; r == nil || r.Reuse != ReuseLocalCache || !warm.served[job.Key()].Sound() {
+		if r := warm.Results[job.Key()]; r == nil || r.Reuse != jobmodel.ReuseLocalCache || !warm.served[job.Key()].Sound() {
 			t.Fatalf("%s: result %+v, witness %+v; want a local hit with the witness of its entry", job.Key(), r, warm.served[job.Key()])
 		}
 	}
@@ -639,11 +639,11 @@ func init() { stampLastUse = func(stamp func()) { stamp() } }
 func TestAHeldPlanIsRefusedWhenAToolchainsSettingsMoved(t *testing.T) {
 	t.Parallel()
 	root := heldTestStore(t)
-	ext := &extension.ExtensionDescription{Name: "@putnami/test", Path: "/ext/test",
+	ext := &toolchainmodel.ExtensionDescription{Name: "@putnami/test", Path: "/ext/test",
 		RuntimeToolchains: map[string]toolchainmodel.RuntimeToolchainResolution{
 			"compiler": {Available: true, Identity: "lock-a", Settings: "settings-a"},
 		}}
-	plan := func() []*ScheduledJob {
+	plan := func() []*jobmodel.ScheduledJob {
 		planned := heldTestPlan()
 		for _, job := range planned {
 			job.Extension = ext

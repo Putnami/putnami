@@ -4,11 +4,11 @@ import (
 	"slices"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // A command that depends on one step of another command
@@ -22,14 +22,14 @@ import (
 // stepDependencyGoBuild is a Go-like build. Its describe step runs only for a
 // project that is not a library. The condition stands in for the Go
 // extension's activation gate, which reads the project's go.mod.
-func stepDependencyGoBuild(name string) *extension.ExtensionDescription {
-	return &extension.ExtensionDescription{
+func stepDependencyGoBuild(name string) *extensionmodel.ExtensionDescription {
+	return &extensionmodel.ExtensionDescription{
 		Name: name,
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"build": {
 				ExtensionName: name,
 				Name:          "build",
-				PipelineSteps: []extension.PipelineStep{
+				PipelineSteps: []extensionmodel.PipelineStep{
 					{ID: "generate", Task: "build-generate", DependsOn: []string{"^generate"}},
 					{ID: "describe", Task: "build-describe", DependsOn: []string{"^describe", "generate"}, If: "project.type != 'library'"},
 					{ID: "compile", Task: "build-compile", DependsOn: []string{"describe"}},
@@ -37,7 +37,7 @@ func stepDependencyGoBuild(name string) *extension.ExtensionDescription {
 				},
 			},
 		},
-		Tasks: map[string]extension.TaskDefinition{
+		Tasks: map[string]extensionmodel.TaskDefinition{
 			"build-generate": {Kind: "command", Command: "run"},
 			"build-describe": {Kind: "command", Command: "run"},
 			"build-compile":  {Kind: "command", Command: "run"},
@@ -47,21 +47,21 @@ func stepDependencyGoBuild(name string) *extension.ExtensionDescription {
 }
 
 // stepDependencyTypeScriptBuild is a TypeScript-like build: no describe step.
-func stepDependencyTypeScriptBuild() *extension.ExtensionDescription {
-	return &extension.ExtensionDescription{
+func stepDependencyTypeScriptBuild() *extensionmodel.ExtensionDescription {
+	return &extensionmodel.ExtensionDescription{
 		Name: "@putnami/typescript",
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"build": {
 				ExtensionName: "@putnami/typescript",
 				Name:          "build",
-				PipelineSteps: []extension.PipelineStep{
+				PipelineSteps: []extensionmodel.PipelineStep{
 					{ID: "generate", Task: "ts-generate", DependsOn: []string{"^generate"}},
 					{ID: "transpile", Task: "ts-transpile", DependsOn: []string{"generate"}},
 					{ID: "infra", Task: "ts-infra", DependsOn: []string{"generate", "transpile"}},
 				},
 			},
 		},
-		Tasks: map[string]extension.TaskDefinition{
+		Tasks: map[string]extensionmodel.TaskDefinition{
 			"ts-generate":  {Kind: "command", Command: "run"},
 			"ts-transpile": {Kind: "command", Command: "run"},
 			"ts-infra":     {Kind: "command", Command: "run"},
@@ -71,21 +71,21 @@ func stepDependencyTypeScriptBuild() *extension.ExtensionDescription {
 
 // stepDependencyClientgen is a clientgen-like command with two root steps
 // that depends on dependsOn.
-func stepDependencyClientgen(dependsOn ...string) *extension.ExtensionDescription {
-	return &extension.ExtensionDescription{
+func stepDependencyClientgen(dependsOn ...string) *extensionmodel.ExtensionDescription {
+	return &extensionmodel.ExtensionDescription{
 		Name: "@putnami/clientgen",
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"clientgen": {
 				ExtensionName:    "@putnami/clientgen",
 				Name:             "clientgen",
 				CommandDependsOn: dependsOn,
-				PipelineSteps: []extension.PipelineStep{
+				PipelineSteps: []extensionmodel.PipelineStep{
 					{ID: "generate-go", Task: "clientgen-go"},
 					{ID: "generate-ts", Task: "clientgen-ts"},
 				},
 			},
 		},
-		Tasks: map[string]extension.TaskDefinition{
+		Tasks: map[string]extensionmodel.TaskDefinition{
 			"clientgen-go": {Kind: "command", Command: "run"},
 			"clientgen-ts": {Kind: "command", Command: "run"},
 		},
@@ -94,17 +94,17 @@ func stepDependencyClientgen(dependsOn ...string) *extension.ExtensionDescriptio
 
 // planClientgen plans clientgen for a Go app, a Go library and a TypeScript
 // app, each a clientgen provider.
-func planClientgen(t *testing.T, extensions []*extension.ExtensionDescription, goExtensions ...string) []*jobmodel.ScheduledJob {
+func planClientgen(t *testing.T, extensions []*extensionmodel.ExtensionDescription, goExtensions ...string) []*jobmodel.ScheduledJob {
 	t.Helper()
 	if len(goExtensions) == 0 {
 		goExtensions = []string{"@putnami/go"}
 	}
-	projects := []*workspace.Project{
+	projects := []*workspacemodel.Project{
 		{ID: "/go/app", Name: "go/app", Path: "go/app", Type: "app", Extensions: append(append([]string(nil), goExtensions...), "@putnami/clientgen")},
 		{ID: "/go/lib", Name: "go/lib", Path: "go/lib", Type: "library", Extensions: append(append([]string(nil), goExtensions...), "@putnami/clientgen")},
 		{ID: "/ts/app", Name: "ts/app", Path: "ts/app", Type: "app", Extensions: []string{"@putnami/typescript", "@putnami/clientgen"}},
 	}
-	ws := workspace.NewWorkspace("", nil, projects)
+	ws := workspacemodel.NewWorkspace("", nil, projects)
 	ws.Name = "step-dependency"
 	planned, err := Plan(ws, []string{"clientgen"}, projects, extensions, nil, nil, nil, nil)
 	if err != nil {
@@ -140,7 +140,7 @@ func assertClientgenWaitsFor(t *testing.T, planned []*jobmodel.ScheduledJob, pro
 func TestPlan_StepDependencyReadsOneStepAndRunsAfterTheCommand(t *testing.T) {
 	t.Parallel()
 	spectest.Proves(t, "cli/job-planning-execution", "dependency-plan", "a-step-dependency-reads-one-step-and-runs-after-the-command")
-	steps := planClientgen(t, []*extension.ExtensionDescription{
+	steps := planClientgen(t, []*extensionmodel.ExtensionDescription{
 		stepDependencyGoBuild("@putnami/go"), stepDependencyTypeScriptBuild(),
 		stepDependencyClientgen("build~generate", "build~describe"),
 	})
@@ -159,7 +159,7 @@ func TestPlan_StepDependencyReadsOneStepAndRunsAfterTheCommand(t *testing.T) {
 		}
 	}
 
-	whole := planClientgen(t, []*extension.ExtensionDescription{
+	whole := planClientgen(t, []*extensionmodel.ExtensionDescription{
 		stepDependencyGoBuild("@putnami/go"), stepDependencyTypeScriptBuild(),
 		stepDependencyClientgen("build"),
 	})
@@ -180,7 +180,7 @@ func TestPlan_StepDependencyReadsOneStepAndRunsAfterTheCommand(t *testing.T) {
 // build has none.
 func TestPlan_StepDependencyOnAStepThePlanDoesNotHoldKeepsTheOrder(t *testing.T) {
 	t.Parallel()
-	planned := planClientgen(t, []*extension.ExtensionDescription{
+	planned := planClientgen(t, []*extensionmodel.ExtensionDescription{
 		stepDependencyGoBuild("@putnami/go"), stepDependencyTypeScriptBuild(),
 		stepDependencyClientgen("build~describe"),
 	})
@@ -200,7 +200,7 @@ func TestPlan_StepDependencyOnAStepThePlanDoesNotHoldKeepsTheOrder(t *testing.T)
 // named step of every extension that runs it.
 func TestPlan_StepDependencyMatchesEachExtensionThatRunsTheStep(t *testing.T) {
 	t.Parallel()
-	planned := planClientgen(t, []*extension.ExtensionDescription{
+	planned := planClientgen(t, []*extensionmodel.ExtensionDescription{
 		stepDependencyGoBuild("@putnami/go"), stepDependencyGoBuild("@acme/go"), stepDependencyTypeScriptBuild(),
 		stepDependencyClientgen("build~describe"),
 	}, "@putnami/go", "@acme/go")
@@ -224,22 +224,22 @@ func TestPlan_StepDependencyMatchesEachExtensionThatRunsTheStep(t *testing.T) {
 // the step already depends on gets no order-only edge.
 func TestResolveCommandDeps_StepDependency(t *testing.T) {
 	t.Parallel()
-	app := &workspace.Project{ID: "/app", Name: "app", Path: "app"}
-	other := &workspace.Project{ID: "/other", Name: "other", Path: "other"}
-	dependent := &jobmodel.ScheduledJob{Project: app, JobDef: &extension.JobDefinition{
+	app := &workspacemodel.Project{ID: "/app", Name: "app", Path: "app"}
+	other := &workspacemodel.Project{ID: "/other", Name: "other", Path: "other"}
+	dependent := &jobmodel.ScheduledJob{Project: app, JobDef: &extensionmodel.JobDefinition{
 		Name: "clientgen~generate-go", CommandName: "clientgen", StepID: "generate-go",
 		CommandDependsOn: []string{"build~describe"},
 	}}
-	leafReader := &jobmodel.ScheduledJob{Project: app, JobDef: &extension.JobDefinition{
+	leafReader := &jobmodel.ScheduledJob{Project: app, JobDef: &extensionmodel.JobDefinition{
 		Name: "publish~upload", CommandName: "publish", StepID: "upload",
 		CommandDependsOn: []string{"build~compile"},
 	}}
 	jobs := []*jobmodel.ScheduledJob{
-		{Project: app, JobDef: &extension.JobDefinition{Name: "build~describe", CommandName: "build", StepID: "describe"}},
-		{Project: app, JobDef: &extension.JobDefinition{Name: "build~compile", CommandName: "build", StepID: "compile", DependsOn: []string{"build~describe"}}},
-		{Project: app, JobDef: &extension.JobDefinition{Name: "package~describe", CommandName: "package", StepID: "describe"}},
-		{Project: other, JobDef: &extension.JobDefinition{Name: "build~describe", CommandName: "build", StepID: "describe"}},
-		{Project: other, JobDef: &extension.JobDefinition{Name: "build~compile", CommandName: "build", StepID: "compile", DependsOn: []string{"build~describe"}}},
+		{Project: app, JobDef: &extensionmodel.JobDefinition{Name: "build~describe", CommandName: "build", StepID: "describe"}},
+		{Project: app, JobDef: &extensionmodel.JobDefinition{Name: "build~compile", CommandName: "build", StepID: "compile", DependsOn: []string{"build~describe"}}},
+		{Project: app, JobDef: &extensionmodel.JobDefinition{Name: "package~describe", CommandName: "package", StepID: "describe"}},
+		{Project: other, JobDef: &extensionmodel.JobDefinition{Name: "build~describe", CommandName: "build", StepID: "describe"}},
+		{Project: other, JobDef: &extensionmodel.JobDefinition{Name: "build~compile", CommandName: "build", StepID: "compile", DependsOn: []string{"build~describe"}}},
 		dependent, leafReader,
 	}
 	resolveCommandDeps(jobs, computeCommandLeaves(jobs), nil)
@@ -261,15 +261,15 @@ func TestResolveCommandDeps_StepDependency(t *testing.T) {
 // never waits for one.
 func TestResolveCommandDeps_StepDependencySkipsAFinalizer(t *testing.T) {
 	t.Parallel()
-	app := &workspace.Project{ID: "/app", Name: "app", Path: "app"}
-	dependent := &jobmodel.ScheduledJob{Project: app, JobDef: &extension.JobDefinition{
+	app := &workspacemodel.Project{ID: "/app", Name: "app", Path: "app"}
+	dependent := &jobmodel.ScheduledJob{Project: app, JobDef: &extensionmodel.JobDefinition{
 		Name: "clientgen~generate-go", CommandName: "clientgen", StepID: "generate-go",
 		CommandDependsOn: []string{"build~teardown"},
 	}}
 	teardown := &jobmodel.ScheduledJob{
 		Project: app,
-		JobDef:  &extension.JobDefinition{Name: "build~teardown", CommandName: "build", StepID: "teardown"},
-		Step: &extension.PipelineStep{
+		JobDef:  &extensionmodel.JobDefinition{Name: "build~teardown", CommandName: "build", StepID: "teardown"},
+		Step: &extensionmodel.PipelineStep{
 			ID: "teardown", Task: "teardown", RunOn: extensionproto.StepRunOnFinally,
 			Finalizes: &extensionproto.FinalizesRelation{Producer: "setup", Consumers: []string{"compile"}},
 		},

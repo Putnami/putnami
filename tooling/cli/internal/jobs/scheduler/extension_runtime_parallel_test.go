@@ -13,12 +13,13 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/tooling/cli/internal/artifactstore"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/jobs/machineprobe"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // The dependency-preparation stage as a DAG: what runs together, what stays
@@ -60,7 +61,7 @@ func TestIndependentRuntimeSyncsRunConcurrently(t *testing.T) {
 	barrier := filepath.Join(t.TempDir(), "cohort")
 	artifacts := artifactstore.New(t.TempDir())
 
-	exts := make([]*extension.ExtensionDescription, runtimes)
+	exts := make([]*extensionmodel.ExtensionDescription, runtimes)
 	for i := range exts {
 		root := t.TempDir()
 		name := fmt.Sprintf("@putnami/test-%d", i)
@@ -115,7 +116,7 @@ func TestRuntimeSyncABAReuseRebuildsNothing(t *testing.T) {
 		t.Helper()
 		ext := runtimeTestExtension(root)
 		if err := synchronizeExtensionRuntimes(
-			context.Background(), []*extension.ExtensionDescription{ext}, nil, artifacts,
+			context.Background(), []*extensionmodel.ExtensionDescription{ext}, nil, artifacts,
 		); err != nil {
 			t.Fatalf("%s: %v", label, err)
 		}
@@ -199,7 +200,7 @@ func TestRuntimeSyncCancellationLeavesNoTornState(t *testing.T) {
 	interrupted := make(chan error, 1)
 	go func() {
 		interrupted <- synchronizeExtensionRuntimes(
-			ctx, []*extension.ExtensionDescription{ext}, nil, artifacts,
+			ctx, []*extensionmodel.ExtensionDescription{ext}, nil, artifacts,
 		)
 	}()
 	// Cancel once the prepare subprocess is demonstrably running, so the
@@ -228,7 +229,7 @@ func TestRuntimeSyncCancellationLeavesNoTornState(t *testing.T) {
 	mustWriteRuntimeFile(t, releasePath, "release\n", 0o644)
 	recovered := runtimeTestExtension(root)
 	if err := synchronizeExtensionRuntimes(
-		context.Background(), []*extension.ExtensionDescription{recovered}, nil, artifacts,
+		context.Background(), []*extensionmodel.ExtensionDescription{recovered}, nil, artifacts,
 	); err != nil {
 		t.Fatalf("recovery after cancellation: %v", err)
 	}
@@ -309,9 +310,9 @@ func TestRuntimeSyncHelperProcess(t *testing.T) {
 		return
 	}
 	ext := runtimeTestExtension(os.Getenv("RUNTIME_SYNC_HELPER_ROOT"))
-	ws := &workspace.Workspace{Root: os.Getenv("RUNTIME_SYNC_HELPER_WORKSPACE")}
+	ws := &workspacemodel.Workspace{Root: os.Getenv("RUNTIME_SYNC_HELPER_WORKSPACE")}
 	if err := SynchronizeExtensionRuntimes(
-		context.Background(), ws, []*extension.ExtensionDescription{ext}, nil,
+		context.Background(), ws, []*extensionmodel.ExtensionDescription{ext}, nil,
 	); err != nil {
 		t.Fatalf("helper synchronize: %v", err)
 	}
@@ -356,13 +357,13 @@ func TestPreparationAttributionDecomposesTheStage(t *testing.T) {
 
 	cold := &PreparationReport{}
 	if err := synchronizeExtensionRuntimes(
-		context.Background(), []*extension.ExtensionDescription{runtimeTestExtension(root)}, cold, artifacts,
+		context.Background(), []*extensionmodel.ExtensionDescription{runtimeTestExtension(root)}, cold, artifacts,
 	); err != nil {
 		t.Fatal(err)
 	}
 	coldPhases := phaseIndex(t, cold)
-	for _, phase := range []PreparationPhase{
-		PreparationResolution, PreparationVerification, PreparationGeneration, PreparationMutation,
+	for _, phase := range []jobmodel.PreparationPhase{
+		jobmodel.PreparationResolution, jobmodel.PreparationVerification, jobmodel.PreparationGeneration, jobmodel.PreparationMutation,
 	} {
 		entry, entered := coldPhases[phase]
 		if !entered {
@@ -374,31 +375,31 @@ func TestPreparationAttributionDecomposesTheStage(t *testing.T) {
 	}
 	// Generation and verification spawn subprocesses, so they carry MEASURED
 	// child CPU; the in-process classes carry none rather than a derived figure.
-	if coldPhases[PreparationGeneration].CPU <= 0 {
+	if coldPhases[jobmodel.PreparationGeneration].CPU <= 0 {
 		t.Error("generation reported no child CPU for a subprocess it waited on")
 	}
-	if coldPhases[PreparationResolution].CPU != 0 || coldPhases[PreparationMutation].CPU != 0 {
+	if coldPhases[jobmodel.PreparationResolution].CPU != 0 || coldPhases[jobmodel.PreparationMutation].CPU != 0 {
 		t.Errorf("in-process phases invented child CPU: %+v", coldPhases)
 	}
 	// The stage never talks to a remote: installed binaries are materialized by
 	// the lock-driven ensure pass, and a prepare command's own downloads happen
 	// inside the subprocess counted under generation.
-	if _, entered := coldPhases[PreparationNetwork]; entered {
+	if _, entered := coldPhases[jobmodel.PreparationNetwork]; entered {
 		t.Error("runtime synchronization claimed network time it does not spend")
 	}
 
 	warm := &PreparationReport{}
 	if err := synchronizeExtensionRuntimes(
-		context.Background(), []*extension.ExtensionDescription{runtimeTestExtension(root)}, warm, artifacts,
+		context.Background(), []*extensionmodel.ExtensionDescription{runtimeTestExtension(root)}, warm, artifacts,
 	); err != nil {
 		t.Fatal(err)
 	}
 	warmPhases := phaseIndex(t, warm)
-	if entry, entered := warmPhases[PreparationGeneration]; entered {
+	if entry, entered := warmPhases[jobmodel.PreparationGeneration]; entered {
 		t.Errorf("warm stage reported generation %+v; reuse builds nothing and says nothing", entry)
 	}
-	for _, phase := range []PreparationPhase{
-		PreparationResolution, PreparationVerification, PreparationMutation,
+	for _, phase := range []jobmodel.PreparationPhase{
+		jobmodel.PreparationResolution, jobmodel.PreparationVerification, jobmodel.PreparationMutation,
 	} {
 		if _, entered := warmPhases[phase]; !entered {
 			t.Errorf("warm stage did not enter %s: %+v", phase, warmPhases)
@@ -425,7 +426,7 @@ func TestPreparationPhasesFitTheStageWallWhenSerial(t *testing.T) {
 
 	report := &PreparationReport{}
 	if err := synchronizeExtensionRuntimes(
-		context.Background(), []*extension.ExtensionDescription{runtimeTestExtension(root)}, report, artifacts,
+		context.Background(), []*extensionmodel.ExtensionDescription{runtimeTestExtension(root)}, report, artifacts,
 	); err != nil {
 		t.Fatal(err)
 	}
@@ -486,7 +487,7 @@ func TestPreparationWorkersPolicy(t *testing.T) {
 // build errors rather than racing them.
 func TestRuntimeSyncPlanDeduplicatesAndFailsClosed(t *testing.T) {
 	ext := runtimeTestExtension(t.TempDir())
-	nodes, err := planExtensionRuntimeSync([]*extension.ExtensionDescription{ext, nil, ext, ext})
+	nodes, err := planExtensionRuntimeSync([]*extensionmodel.ExtensionDescription{ext, nil, ext, ext})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -494,13 +495,13 @@ func TestRuntimeSyncPlanDeduplicatesAndFailsClosed(t *testing.T) {
 		t.Fatalf("plan = %d node(s), want the one description exactly once", len(nodes))
 	}
 
-	undeclared := &extension.ExtensionDescription{
+	undeclared := &extensionmodel.ExtensionDescription{
 		Name: "@putnami/no-runtime",
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"build": {Name: "build", CommandName: "build", Command: "{extensionRuntime}"},
 		},
 	}
-	for _, order := range [][]*extension.ExtensionDescription{
+	for _, order := range [][]*extensionmodel.ExtensionDescription{
 		{undeclared, ext},
 		{ext, undeclared},
 	} {
@@ -552,7 +553,7 @@ func assertNoLeftoverStaging(t *testing.T, artifactDir string) {
 	}
 }
 
-func phaseIndex(t *testing.T, report *PreparationReport) map[PreparationPhase]PreparationPhaseTotals {
+func phaseIndex(t *testing.T, report *PreparationReport) map[jobmodel.PreparationPhase]jobmodel.PreparationPhaseTotals {
 	t.Helper()
 	summary := report.Snapshot()
 	if summary == nil {
@@ -561,7 +562,7 @@ func phaseIndex(t *testing.T, report *PreparationReport) map[PreparationPhase]Pr
 	if summary.Wall <= 0 {
 		t.Errorf("stage wall = %s, want a positive measurement", summary.Wall)
 	}
-	index := make(map[PreparationPhase]PreparationPhaseTotals, len(summary.Phases))
+	index := make(map[jobmodel.PreparationPhase]jobmodel.PreparationPhaseTotals, len(summary.Phases))
 	for _, phase := range summary.Phases {
 		index[phase.Phase] = phase
 	}

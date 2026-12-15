@@ -7,12 +7,13 @@ import (
 	"sort"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/repotest"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // TestPlan_GoLibraryCompileUsesInvocationAndProjectFacts exercises the real
@@ -159,7 +160,7 @@ func TestPlan_PlannerConditionCommandSetIsOrderIndependent(t *testing.T) {
 	}
 }
 
-func loadGoPlannerExtension(t *testing.T) *extension.ExtensionDescription {
+func loadGoPlannerExtension(t *testing.T) *extensionmodel.ExtensionDescription {
 	t.Helper()
 	root := findJobsRepoRoot(t)
 	ext := extension.LoadExtensionFromDir(filepath.Join(root, "go", "extension"), "@putnami/go")
@@ -171,7 +172,7 @@ func loadGoPlannerExtension(t *testing.T) *extension.ExtensionDescription {
 
 func planGoProject(
 	t *testing.T,
-	ext *extension.ExtensionDescription,
+	ext *extensionmodel.ExtensionDescription,
 	projectType string,
 	commands []string,
 	options string,
@@ -184,11 +185,11 @@ func planGoProject(
 // planGoProjectIn is planGoProject that also returns the workspace it planned.
 func planGoProjectIn(
 	t *testing.T,
-	ext *extension.ExtensionDescription,
+	ext *extensionmodel.ExtensionDescription,
 	projectType string,
 	commands []string,
 	options string,
-) (*workspace.Workspace, []*jobmodel.ScheduledJob) {
+) (*workspacemodel.Workspace, []*jobmodel.ScheduledJob) {
 	t.Helper()
 	root := t.TempDir()
 	writeProjectFile(t, root, "subject", "go.mod", "module example.com/subject\n\ngo 1.25\n")
@@ -201,7 +202,7 @@ func planGoProjectIn(
 		writeProjectFile(t, root, "subject", wsproto.ConfigFilename, options)
 	}
 
-	project := &workspace.Project{
+	project := &workspacemodel.Project{
 		ID:         "/subject",
 		Name:       "subject",
 		Path:       "subject",
@@ -210,8 +211,8 @@ func planGoProjectIn(
 		Config:     wsproto.LoadProjectConfig(filepath.Join(root, "subject")),
 	}
 	ws := testWorkspace(root, project)
-	planned, err := Plan(ws, commands, []*workspace.Project{project},
-		[]*extension.ExtensionDescription{ext}, nil, nil, nil, nil)
+	planned, err := Plan(ws, commands, []*workspacemodel.Project{project},
+		[]*extensionmodel.ExtensionDescription{ext}, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("Plan(%v, type=%s, options=%s): %v", commands, projectType, options, err)
 	}
@@ -224,25 +225,25 @@ func planGoProjectIn(
 // packager does, so the planner refuses any plan that keeps both.
 const routedImagePackagerName = "@test/oci"
 
-func routedImagePackager() *extension.ExtensionDescription {
-	directory := func(path string) extension.DeclaredOutput {
-		return extension.DeclaredOutput{
-			Kind: extension.OutputKindDirectory, Root: extension.OutputRootCommandOutput,
+func routedImagePackager() *extensionmodel.ExtensionDescription {
+	directory := func(path string) extensionmodel.DeclaredOutput {
+		return extensionmodel.DeclaredOutput{
+			Kind: extensionmodel.OutputKindDirectory, Root: extensionmodel.OutputRootCommandOutput,
 			Path: path, OptionalEmpty: true,
 		}
 	}
-	return &extension.ExtensionDescription{
+	return &extensionmodel.ExtensionDescription{
 		Name: routedImagePackagerName,
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"package": {
 				ExtensionName: routedImagePackagerName, Name: "package", Kind: "command",
-				Traits:        extension.CommandTraits{InjectPublishChannels: true},
-				PipelineSteps: []extension.PipelineStep{{ID: "oci-image", Task: "oci-image", If: "params.docker"}},
+				Traits:        extensionmodel.CommandTraits{InjectPublishChannels: true},
+				PipelineSteps: []extensionmodel.PipelineStep{{ID: "oci-image", Task: "oci-image", If: "params.docker"}},
 			},
 		},
-		Tasks: map[string]extension.TaskDefinition{
-			"oci-image": {Kind: "command", Command: "true", Declares: &extension.TaskDeclaration{
-				Outputs: map[string]extension.DeclaredOutput{"bin": directory("bin"), "docker": directory("docker")},
+		Tasks: map[string]extensionmodel.TaskDefinition{
+			"oci-image": {Kind: "command", Command: "true", Declares: &extensionmodel.TaskDeclaration{
+				Outputs: map[string]extensionmodel.DeclaredOutput{"bin": directory("bin"), "docker": directory("docker")},
 			}},
 		},
 	}
@@ -254,7 +255,7 @@ func planGoWorkload(
 	t *testing.T,
 	config string,
 	commands []string,
-	extensions ...*extension.ExtensionDescription,
+	extensions ...*extensionmodel.ExtensionDescription,
 ) ([]*jobmodel.ScheduledJob, error) {
 	t.Helper()
 	root := t.TempDir()
@@ -265,13 +266,13 @@ func planGoWorkload(
 	for _, ext := range extensions {
 		names = append(names, ext.Name)
 	}
-	project := &workspace.Project{
+	project := &workspacemodel.Project{
 		ID: "/subject", Name: "subject", Path: "subject", Type: "application",
 		Extensions: names, Config: wsproto.LoadProjectConfig(filepath.Join(root, "subject")),
 	}
 	project.Publish = project.Config.Publish
 	ws := testWorkspace(root, project)
-	return Plan(ws, commands, []*workspace.Project{project}, extensions, nil, nil, nil, nil)
+	return Plan(ws, commands, []*workspacemodel.Project{project}, extensions, nil, nil, nil, nil)
 }
 
 // plannedSteps lists the step ids one extension planned for one command.

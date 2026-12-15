@@ -5,15 +5,16 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 func TestMissingRegistryExtensions(t *testing.T) {
 	t.Parallel()
-	loaded := []*extension.ExtensionDescription{
+	loaded := []*extensionmodel.ExtensionDescription{
 		{Name: "@putnami/go"},
 		{Name: "@putnami/typescript"},
 	}
@@ -21,7 +22,7 @@ func TestMissingRegistryExtensions(t *testing.T) {
 	tests := []struct {
 		name string
 		cfg  *wsproto.Config
-		ext  []*extension.ExtensionDescription
+		ext  []*extensionmodel.ExtensionDescription
 		want []string
 	}{
 		{name: "nil config", cfg: nil, want: nil},
@@ -91,7 +92,7 @@ func TestMissingRegistryExtensionsIncludesDependencies(t *testing.T) {
 		Extensions: wsproto.ExtensionsConfig{List: map[string]string{"@acme/app": "", "@acme/tool": ""}},
 		Disable:    &wsproto.DisableConfig{Extensions: []string{"@acme/off"}},
 	}
-	loaded := []*extension.ExtensionDescription{{Name: "@acme/app"}, {Name: "@acme/base"}}
+	loaded := []*extensionmodel.ExtensionDescription{{Name: "@acme/app"}, {Name: "@acme/base"}}
 	got := missingRegistryExtensions(cfg, loaded, "@acme/dev", "@acme/off", "@acme/base", "@acme/tool")
 	if want := "@acme/dev,@acme/tool"; strings.Join(got, ",") != want {
 		t.Fatalf("missingRegistryExtensions = %v, want %s", got, want)
@@ -102,34 +103,34 @@ func TestSelectedCommandsWithoutJobs(t *testing.T) {
 	t.Parallel()
 	// A loaded extension declaring "build" and "test" (but no project-matched
 	// jobs in `planned` unless we put them there).
-	goExt := &extension.ExtensionDescription{
+	goExt := &extensionmodel.ExtensionDescription{
 		Name: "@putnami/go",
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"build": {Name: "build", ExtensionName: "@putnami/go"},
 			"test":  {Name: "test", ExtensionName: "@putnami/go"},
 		},
 	}
-	buildJob := &jobs.ScheduledJob{JobDef: &extension.JobDefinition{CommandName: "build"}}
+	buildJob := &jobs.ScheduledJob{JobDef: &extensionmodel.JobDefinition{CommandName: "build"}}
 
 	tests := []struct {
 		name     string
 		commands []string
 		planned  []*jobs.ScheduledJob
-		ext      []*extension.ExtensionDescription
+		ext      []*extensionmodel.ExtensionDescription
 		want     []string
 	}{
 		{
 			name:     "selected command with no provider and no jobs is starved",
 			commands: []string{"build", "deploy"},
 			planned:  []*jobs.ScheduledJob{buildJob},
-			ext:      []*extension.ExtensionDescription{goExt},
+			ext:      []*extensionmodel.ExtensionDescription{goExt},
 			want:     []string{"deploy"},
 		},
 		{
 			name:     "all selected commands produced jobs",
 			commands: []string{"build"},
 			planned:  []*jobs.ScheduledJob{buildJob},
-			ext:      []*extension.ExtensionDescription{goExt},
+			ext:      []*extensionmodel.ExtensionDescription{goExt},
 			want:     nil,
 		},
 		{
@@ -139,21 +140,21 @@ func TestSelectedCommandsWithoutJobs(t *testing.T) {
 			// not a missing provider, so it must not be flagged.
 			commands: []string{"test"},
 			planned:  []*jobs.ScheduledJob{buildJob},
-			ext:      []*extension.ExtensionDescription{goExt},
+			ext:      []*extensionmodel.ExtensionDescription{goExt},
 			want:     nil,
 		},
 		{
 			name:     "unselected missing-provider command is ignored",
 			commands: []string{"build"},
 			planned:  []*jobs.ScheduledJob{buildJob},
-			ext:      []*extension.ExtensionDescription{goExt},
+			ext:      []*extensionmodel.ExtensionDescription{goExt},
 			want:     nil,
 		},
 		{
 			name:     "multiple starved commands are sorted and deduped",
 			commands: []string{"deploy", "package", "deploy"},
 			planned:  []*jobs.ScheduledJob{buildJob},
-			ext:      []*extension.ExtensionDescription{goExt},
+			ext:      []*extensionmodel.ExtensionDescription{goExt},
 			want:     []string{"deploy", "package"},
 		},
 		{
@@ -162,7 +163,7 @@ func TestSelectedCommandsWithoutJobs(t *testing.T) {
 			// CommandName(), so build is considered served even without a loaded
 			// extension declaring it.
 			commands: []string{"build"},
-			planned:  []*jobs.ScheduledJob{{JobDef: &extension.JobDefinition{Name: "build~transpile"}}},
+			planned:  []*jobs.ScheduledJob{{JobDef: &extensionmodel.JobDefinition{Name: "build~transpile"}}},
 			ext:      nil,
 			want:     nil,
 		},
@@ -191,26 +192,26 @@ func TestSelectedCommandsWithoutJobs(t *testing.T) {
 //
 // skipped, when given, is discovery's skip-record set — what the guard reads to
 // tell "not installed" from "installed but not loadable".
-func buildPlanGuardFixture(t *testing.T, commands []string, cfg *wsproto.Config, skipped ...extension.SkippedExtension) ([]*jobs.ScheduledJob, int) {
+func buildPlanGuardFixture(t *testing.T, commands []string, cfg *wsproto.Config, skipped ...extensionmodel.SkippedExtension) ([]*jobs.ScheduledJob, int) {
 	t.Helper()
 	wsRoot := t.TempDir()
-	proj := &workspace.Project{
+	proj := &workspacemodel.Project{
 		ID:         "/proj",
 		Name:       "proj",
 		Path:       "proj",
 		Extensions: []string{"@putnami/go"},
 	}
-	ws := workspace.NewWorkspace(wsRoot, nil, []*workspace.Project{proj})
-	goExt := &extension.ExtensionDescription{
+	ws := workspacemodel.NewWorkspace(wsRoot, nil, []*workspacemodel.Project{proj})
+	goExt := &extensionmodel.ExtensionDescription{
 		Name: "@putnami/go",
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"build": {Name: "build", ExtensionName: "@putnami/go", Command: "/bin/true"},
 		},
 	}
 	req := &Request{WorkspaceRoot: wsRoot, Config: cfg, Commands: commands}
-	return buildPlan(req, ws, []*workspace.Project{proj},
-		[]*extension.ExtensionDescription{goExt},
-		&extension.DiscoveryResult{Extensions: []*extension.ExtensionDescription{goExt}, Skipped: skipped})
+	return buildPlan(req, ws, []*workspacemodel.Project{proj},
+		[]*extensionmodel.ExtensionDescription{goExt},
+		&extension.DiscoveryResult{Extensions: []*extensionmodel.ExtensionDescription{goExt}, Skipped: skipped})
 }
 
 // TestBuildPlan_PartialPlanMissingSelectedCommandExtensionErrors is the core
@@ -236,8 +237,8 @@ func TestBuildPlan_PartialPlanMissingSelectedCommandExtensionErrors(t *testing.T
 // that is installed but stamped below the current CLI contract — the shape the
 // require-v3 flip made common. Its Reason already names the
 // remedy; the guard's job is to let the user see it.
-func belowContractSkip(name string) extension.SkippedExtension {
-	return extension.SkippedExtension{
+func belowContractSkip(name string) extensionmodel.SkippedExtension {
+	return extensionmodel.SkippedExtension{
 		Ref:  name,
 		Name: name,
 		Path: "/ws/.putnami/extensions/" + name,
@@ -388,36 +389,36 @@ func TestBuildPlan_PartialPlanMissingLocalRefSucceeds(t *testing.T) {
 // plans nothing on purpose must not fail the run.
 func TestBuildPlan_NarrowedPlanningScopeIsNotAMissingExtension(t *testing.T) {
 	wsRoot := t.TempDir()
-	proj := &workspace.Project{
+	proj := &workspacemodel.Project{
 		ID:         "/proj",
 		Name:       "proj",
 		Path:       "proj",
 		Extensions: []string{"@putnami/go"},
 	}
-	ws := workspace.NewWorkspace(wsRoot, nil, []*workspace.Project{proj})
-	goExt := &extension.ExtensionDescription{
+	ws := workspacemodel.NewWorkspace(wsRoot, nil, []*workspacemodel.Project{proj})
+	goExt := &extensionmodel.ExtensionDescription{
 		Name: "@putnami/go",
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"build":   {Name: "build", ExtensionName: "@putnami/go", Command: "/bin/true"},
 			"publish": {Name: "publish", ExtensionName: "@putnami/go", Command: "/bin/true"},
 		},
 	}
-	commandless := &extension.ExtensionDescription{Name: "@putnami/contributor"}
+	commandless := &extensionmodel.ExtensionDescription{Name: "@putnami/contributor"}
 	// The planning scope of a publish that changes no member: go keeps build
 	// and loses publish, and the command-less extension is gone.
 	verifier := *goExt
-	verifier.Jobs = map[string]*extension.JobDefinition{"build": goExt.Jobs["build"]}
+	verifier.Jobs = map[string]*extensionmodel.JobDefinition{"build": goExt.Jobs["build"]}
 	cfg := &wsproto.Config{Extensions: wsproto.ExtensionsConfig{List: map[string]string{
 		"@putnami/go":          "",
 		"@putnami/contributor": "",
 	}}}
-	plan := func(loaded ...*extension.ExtensionDescription) ([]*jobs.ScheduledJob, int, string) {
+	plan := func(loaded ...*extensionmodel.ExtensionDescription) ([]*jobs.ScheduledJob, int, string) {
 		req := &Request{WorkspaceRoot: wsRoot, Config: cfg, Commands: []string{"build", "publish"}}
 		var planned []*jobs.ScheduledJob
 		var code int
 		stderr := captureStderr(t, func() {
-			planned, code = buildPlan(req, ws, []*workspace.Project{proj},
-				[]*extension.ExtensionDescription{&verifier},
+			planned, code = buildPlan(req, ws, []*workspacemodel.Project{proj},
+				[]*extensionmodel.ExtensionDescription{&verifier},
 				&extension.DiscoveryResult{Extensions: loaded})
 		})
 		return planned, code, stderr
@@ -454,14 +455,14 @@ func TestReportMissingExtensions_HeadlineTellsTheTwoFailuresApart(t *testing.T) 
 	tests := []struct {
 		name        string
 		missing     []string
-		skipped     []extension.SkippedExtension
+		skipped     []extensionmodel.SkippedExtension
 		wantHeadl   string
 		wantInstall bool
 	}{
 		{
 			name:        "all explained",
 			missing:     []string{"@putnami/cloud"},
-			skipped:     []extension.SkippedExtension{belowContractSkip("@putnami/cloud")},
+			skipped:     []extensionmodel.SkippedExtension{belowContractSkip("@putnami/cloud")},
 			wantHeadl:   "required extensions did not load",
 			wantInstall: false,
 		},
@@ -474,7 +475,7 @@ func TestReportMissingExtensions_HeadlineTellsTheTwoFailuresApart(t *testing.T) 
 		{
 			name:        "mixed",
 			missing:     []string{"@putnami/cloud", "@putnami/other"},
-			skipped:     []extension.SkippedExtension{belowContractSkip("@putnami/cloud")},
+			skipped:     []extensionmodel.SkippedExtension{belowContractSkip("@putnami/cloud")},
 			wantHeadl:   "required extensions are not installed",
 			wantInstall: true,
 		},

@@ -5,6 +5,7 @@ import (
 	"io"
 	"strings"
 
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	protocolcli "go.putnami.dev/protocol/cli"
 	"go.putnami.dev/tooling/cli/internal/git"
 	"go.putnami.dev/tooling/cli/internal/iox"
@@ -19,18 +20,18 @@ import (
 // instant marker expose the distinct outcome for direct counting.
 //
 // It reads the record's TYPED task.
-func recordProfilerSessionEvent(prof *profiler.Profiler, record scheduler.SessionRecord) {
-	if record.Type != scheduler.SessionRecordJobEnd || record.Task == nil {
+func recordProfilerSessionEvent(prof *profiler.Profiler, record jobmodel.SessionRecord) {
+	if record.Type != jobmodel.SessionRecordJobEnd || record.Task == nil {
 		return
 	}
 	task := record.Task
 	traceStatus := string(task.Status)
-	if task.Reuse == scheduler.ReuseCoalesced {
-		traceStatus = scheduler.JobOutcomeCoalesced
+	if task.Reuse == jobmodel.ReuseCoalesced {
+		traceStatus = jobmodel.JobOutcomeCoalesced
 	}
 	prof.JobEnd(record.JobKey, traceStatus, task.Timing.Duration)
 	switch {
-	case task.Reuse == scheduler.ReuseCoalesced:
+	case task.Reuse == jobmodel.ReuseCoalesced:
 		prof.Instant(record.JobKey, "cache-coalesced", "cache", nil)
 	case task.Reuse.CacheHit():
 		prof.Instant(record.JobKey, "cache-hit", "cache", nil)
@@ -172,7 +173,7 @@ func reportOrchestration(w io.Writer, g *GlobalFlags, result *scheduler.Schedule
 // in-process and child-process work that otherwise sits between near-zero task
 // spans. When a remote provider participated, its economics follow on a
 // separate line. Quiet suppresses everything.
-func reportCacheSummary(w io.Writer, g *GlobalFlags, c *scheduler.CacheStatsSnapshot) {
+func reportCacheSummary(w io.Writer, g *GlobalFlags, c *jobmodel.CacheStatsSnapshot) {
 	if c == nil || g.Quiet || !c.HasActivity() {
 		return
 	}
@@ -266,7 +267,7 @@ func writeRunReport(
 	run machine.Run,
 	req *Request,
 	tuning *scheduler.TuningReport,
-	cache *scheduler.CacheStatsSnapshot,
+	cache *jobmodel.CacheStatsSnapshot,
 ) error {
 	if session == nil || req == nil {
 		return nil

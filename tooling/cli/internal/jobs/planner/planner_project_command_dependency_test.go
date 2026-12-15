@@ -4,9 +4,10 @@ import (
 	"slices"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/toolchain"
 	"go.putnami.dev/tooling/cli/internal/workspace"
 )
@@ -14,21 +15,21 @@ import (
 // delegatedStack is a stack whose test and build each run a graph step, which
 // waits for the graph step upstream, then the task, as a delegated stack's
 // commands do: no manifest dependency orders test after build.
-func delegatedStack() *extension.ExtensionDescription {
-	command := func(name string) *extension.JobDefinition {
-		return &extension.JobDefinition{
+func delegatedStack() *extensionmodel.ExtensionDescription {
+	command := func(name string) *extensionmodel.JobDefinition {
+		return &extensionmodel.JobDefinition{
 			ExtensionName: "@putnami/tool",
 			Name:          name,
-			PipelineSteps: []extension.PipelineStep{
+			PipelineSteps: []extensionmodel.PipelineStep{
 				{ID: "graph", Task: "graph-run", DependsOn: []string{"^graph"}},
 				{ID: name, Task: name + "-run", DependsOn: []string{"graph"}},
 			},
 		}
 	}
-	return &extension.ExtensionDescription{
+	return &extensionmodel.ExtensionDescription{
 		Name: "@putnami/tool",
-		Jobs: map[string]*extension.JobDefinition{"test": command("test"), "build": command("build")},
-		Tasks: map[string]extension.TaskDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{"test": command("test"), "build": command("build")},
+		Tasks: map[string]extensionmodel.TaskDefinition{
 			"graph-run": {Kind: "command", Command: "run"},
 			"test-run":  {Kind: "command", Command: "run"},
 			"build-run": {Kind: "command", Command: "run"},
@@ -49,15 +50,15 @@ func TestPlan_ProjectCommandDependencyPlansAndOrdersThePrerequisite(t *testing.T
 	t.Parallel()
 	spectest.Proves(t, "cli/job-planning-execution", "dependency-plan", "a-project-command-dependency-plans-and-orders-the-prerequisite")
 	tool := []string{"@putnami/tool"}
-	projects := []*workspace.Project{
+	projects := []*workspacemodel.Project{
 		{ID: "/app", Name: "app", Path: "app", Extensions: tool, Dependencies: []string{"/lib"}, Config: waitsFor("build", "^build")},
 		{ID: "/lib", Name: "lib", Path: "lib", Extensions: tool, Dependencies: []string{"/base"}},
 		{ID: "/base", Name: "base", Path: "base", Extensions: tool, Config: &wsproto.ProjectConfig{Disable: &wsproto.ProjectDisableConfig{Jobs: []string{"build"}}}},
 		{ID: "/plain", Name: "plain", Path: "plain", Extensions: tool, Dependencies: []string{"/lib"}},
 	}
-	ws := workspace.NewWorkspace("", nil, projects)
+	ws := workspacemodel.NewWorkspace("", nil, projects)
 	ws.Name = "project-command-dependency"
-	exts := []*extension.ExtensionDescription{delegatedStack()}
+	exts := []*extensionmodel.ExtensionDescription{delegatedStack()}
 
 	planned, err := Plan(ws, []string{"test"}, projects[:1], exts, nil, nil, nil, nil)
 	if err != nil {

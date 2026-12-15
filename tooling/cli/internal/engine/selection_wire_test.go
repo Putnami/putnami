@@ -8,10 +8,10 @@ import (
 
 	"go.putnami.dev/protocol/features/spectest"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	diag "go.putnami.dev/protocol/diagnostic"
 	protocoljob "go.putnami.dev/protocol/job"
 	workspacepb "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // The resolved-selection wire block. These tests pin WHAT THE RUN
@@ -19,8 +19,8 @@ import (
 // the run was narrowed validates a subset, and a task told it was not claims a
 // verdict for the whole workspace.
 
-func wireProjects() []*workspace.Project {
-	return []*workspace.Project{
+func wireProjects() []*workspacemodel.Project {
+	return []*workspacemodel.Project{
 		{ID: "/app", Name: "app", Path: "app", Tags: []string{"deploy"}},
 		{ID: "/lib", Name: "lib", Path: "lib"},
 	}
@@ -28,7 +28,7 @@ func wireProjects() []*workspace.Project {
 
 func TestSelectProjects_WireSelectionReportsTheUnscopedDefault(t *testing.T) {
 	t.Parallel()
-	ws := workspace.NewWorkspace(t.TempDir(), &workspacepb.Config{}, wireProjects())
+	ws := workspacemodel.NewWorkspace(t.TempDir(), &workspacepb.Config{}, wireProjects())
 	req := &Request{Config: &workspacepb.Config{}}
 	req.Global.All = true
 	req.Global.Projects = "*"
@@ -48,7 +48,7 @@ func TestSelectProjects_WireSelectionReportsTheUnscopedDefault(t *testing.T) {
 func TestSelectProjects_WireSelectionTreatsBareAndAllAlike(t *testing.T) {
 	t.Parallel()
 	spectest.Proves(t, "cli/workspace-discovery-selection", "target-selection", "flag-and-wire-selection-share-one-resolver")
-	ws := workspace.NewWorkspace(t.TempDir(), &workspacepb.Config{}, wireProjects())
+	ws := workspacemodel.NewWorkspace(t.TempDir(), &workspacepb.Config{}, wireProjects())
 	req := &Request{Config: &workspacepb.Config{}}
 	req.Global.Projects = "*"
 
@@ -62,7 +62,7 @@ func TestSelectProjects_WireSelectionTreatsBareAndAllAlike(t *testing.T) {
 
 func TestSelectProjects_WorkspaceTargetIncludesDefaultExcludedProjects(t *testing.T) {
 	t.Parallel()
-	ws := workspace.NewWorkspace(t.TempDir(), &workspacepb.Config{}, wireProjects())
+	ws := workspacemodel.NewWorkspace(t.TempDir(), &workspacepb.Config{}, wireProjects())
 	req := &Request{Config: &workspacepb.Config{Disable: &workspacepb.DisableConfig{Tags: []string{"deploy"}}}}
 	// Release-set planning rewrites --all to this explicit workspace target so
 	// the coordinator can key every member, including a publishable project
@@ -81,7 +81,7 @@ func TestSelectProjects_WorkspaceTargetIncludesDefaultExcludedProjects(t *testin
 func TestSelectProjects_WireSelectionReportsAnExplicitSelector(t *testing.T) {
 	t.Parallel()
 	spectest.Proves(t, "cli/workspace-discovery-selection", "target-selection", "flag-and-wire-selection-share-one-resolver")
-	ws := workspace.NewWorkspace(t.TempDir(), &workspacepb.Config{}, wireProjects())
+	ws := workspacemodel.NewWorkspace(t.TempDir(), &workspacepb.Config{}, wireProjects())
 	req := &Request{Config: &workspacepb.Config{}}
 	req.Global.Projects = "/lib"
 
@@ -100,7 +100,7 @@ func TestSelectProjects_WireSelectionReportsAnExplicitSelector(t *testing.T) {
 func TestSelectProjects_WireSelectionReportsAFilterAsScoped(t *testing.T) {
 	t.Parallel()
 	spectest.Proves(t, "cli/workspace-discovery-selection", "target-selection", "flag-and-wire-selection-share-one-resolver")
-	ws := workspace.NewWorkspace(t.TempDir(), &workspacepb.Config{}, wireProjects())
+	ws := workspacemodel.NewWorkspace(t.TempDir(), &workspacepb.Config{}, wireProjects())
 	req := &Request{Config: &workspacepb.Config{}}
 	req.Global.All = true
 	req.Global.Projects = "*"
@@ -131,7 +131,7 @@ func TestSelectProjects_WireSelectionReportsTheImpactedFallbackAsAll(t *testing.
 	// under test. A root with no repository is refused instead.
 	wsRoot := t.TempDir()
 	initCLISelectionGitRepo(t, wsRoot)
-	ws := workspace.NewWorkspace(wsRoot, &workspacepb.Config{}, wireProjects())
+	ws := workspacemodel.NewWorkspace(wsRoot, &workspacepb.Config{}, wireProjects())
 	req := &Request{Config: &workspacepb.Config{}}
 	req.Global.Impacted = true
 	req.Global.Baseline = "no-such-ref"
@@ -164,11 +164,11 @@ func TestSelectProjects_WireSelectionCarriesTheImpactedBaselineAndTier(t *testin
 	runCLISelectionGit(t, wsRoot, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
 	runCLISelectionGit(t, wsRoot, "checkout", "-b", "feature")
 
-	projects := []*workspace.Project{
+	projects := []*workspacemodel.Project{
 		{ID: "/packages/app", Name: "app", Path: "packages/app"},
 		{ID: "/packages/lib", Name: "lib", Path: "packages/lib"},
 	}
-	ws := workspace.NewWorkspace(wsRoot, &workspacepb.Config{}, projects)
+	ws := workspacemodel.NewWorkspace(wsRoot, &workspacepb.Config{}, projects)
 	libFile := filepath.Join(wsRoot, "packages", "lib", "lib.go")
 	if err := os.MkdirAll(filepath.Dir(libFile), 0o755); err != nil {
 		t.Fatal(err)
@@ -205,8 +205,8 @@ func TestSelectProjects_WireSelectionCarriesTheBaselineOfAnEmptyImpact(t *testin
 	runCLISelectionGit(t, wsRoot, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
 	runCLISelectionGit(t, wsRoot, "checkout", "-b", "feature")
 
-	projects := []*workspace.Project{{ID: "/packages/lib", Name: "lib", Path: "packages/lib"}}
-	ws := workspace.NewWorkspace(wsRoot, &workspacepb.Config{}, projects)
+	projects := []*workspacemodel.Project{{ID: "/packages/lib", Name: "lib", Path: "packages/lib"}}
+	ws := workspacemodel.NewWorkspace(wsRoot, &workspacepb.Config{}, projects)
 	if err := os.WriteFile(filepath.Join(wsRoot, "AGENTS.md"), []byte("# Agents\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	protocolcli "go.putnami.dev/protocol/cli"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
@@ -40,10 +41,10 @@ func TestDiscovery_AManifestDeclaringPublishChannelsRequiresContract12(t *testin
 	if len(result.Skipped) != 1 || !strings.Contains(result.Skipped[0].Reason.Error(), "requires 12 for its publish channels") {
 		t.Fatalf("skipped = %v, want the contract-11 manifest refused for its publish channels", result.Skipped)
 	}
-	if FindExtensionByName(result.Extensions, "@acme/below") != nil {
+	if extensionmodel.FindExtensionByName(result.Extensions, "@acme/below") != nil {
 		t.Fatal("the contract-11 manifest loaded")
 	}
-	loaded := FindExtensionByName(result.Extensions, "@acme/at")
+	loaded := extensionmodel.FindExtensionByName(result.Extensions, "@acme/at")
 	if loaded == nil {
 		t.Fatalf("loaded %d extensions, want the contract-12 one", len(result.Extensions))
 	}

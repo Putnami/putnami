@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/cli/model/jobs"
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/workspace"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 )
 
 // The package's shared renderer-test helpers. They lived in jsonl_test.go until
@@ -18,8 +18,8 @@ import (
 // makeTestJob builds the minimal scheduled job a renderer needs to name a task.
 func makeTestJob(projectName, jobName string) *jobs.ScheduledJob {
 	return &jobs.ScheduledJob{
-		Project: &workspace.Project{Name: projectName},
-		JobDef:  &extension.JobDefinition{Name: jobName},
+		Project: &workspacemodel.Project{Name: projectName},
+		JobDef:  &extensionmodel.JobDefinition{Name: jobName},
 	}
 }
 

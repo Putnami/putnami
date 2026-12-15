@@ -69,13 +69,14 @@ exception list for the three that still need one symbol each.
 
 ## Naming
 
-Packages are named after the internal `tooling/cli` packages they were extracted from,
-so selectors at call sites are unchanged: `workspace.Project` stays `workspace.Project`,
-`jobs.JobResult` stays `jobs.JobResult`. Moving a symbol here is an import-line change
-for its consumers, never a rewrite. Each origin package keeps a `model_alias.go` of
-`type X = model.X` aliases so consumers can be flipped one at a time.
+Packages are named after the internal `tooling/cli` packages they were extracted from:
+`workspace.Project`, `extension.ExtensionDescription`, `jobs.JobResult`. The origin
+packages declare no alias of a model name, which a test of `internal/cli` holds: a
+consumer imports the model package itself, as `workspacemodel`, `extensionmodel` or
+`jobmodel` where it also needs the origin package. Moving a symbol here changes the
+import and the qualifier of each of its consumers.
 
-That convenience has a cost worth knowing about: because the two spellings are
-identical, a package re-coupling itself to the origin is invisible at every call
-site. The import line is the only evidence, which is exactly what the ratchet
+Sharing a name has a cost worth knowing about: a package that imports only the origin
+reads like one that imports only the model at every call site that names a package
+of the same name. The import line is the evidence, which is exactly what the ratchet
 above asserts on.

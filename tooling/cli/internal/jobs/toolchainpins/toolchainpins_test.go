@@ -14,9 +14,9 @@ import (
 	"sync"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	protocolcli "go.putnami.dev/protocol/cli"
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/lockfile"
 	"go.putnami.dev/tooling/cli/internal/workspace"
 )
@@ -111,7 +111,7 @@ type fakeProviders struct {
 	asked    []wsproto.ToolchainResolveRequest
 }
 
-func (f *fakeProviders) provider(ext *extension.ExtensionDescription) pinsProvider {
+func (f *fakeProviders) provider(ext *extensionmodel.ExtensionDescription) pinsProvider {
 	return fakeProvider{f: f, name: ext.Name}
 }
 

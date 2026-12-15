@@ -14,9 +14,9 @@ import (
 	"time"
 
 	"go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/protocol/features/spectest"
 	runtimeproto "go.putnami.dev/protocol/runtime"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // This file is the REPLACEMENT PROOF for serve readiness. Serve readiness used
@@ -314,7 +314,7 @@ type servingRunner struct {
 	event  jobs.RawJobEvent
 }
 
-func (r *servingRunner) run(ctx context.Context, _ []*workspace.Project, sink jobs.Renderer) IterationResult {
+func (r *servingRunner) run(ctx context.Context, _ []*workspacemodel.Project, sink jobs.Renderer) IterationResult {
 	r.mu.Lock()
 	r.starts++
 	r.mu.Unlock()
@@ -434,7 +434,7 @@ func TestServeLoop_ArmsWatcherOnTypedReadinessAcrossRestart(t *testing.T) {
 // serve iteration does once the loop cancels it: a success, not an abort.
 type stoppedRunner struct{ servingRunner }
 
-func (r *stoppedRunner) run(ctx context.Context, projects []*workspace.Project, sink jobs.Renderer) IterationResult {
+func (r *stoppedRunner) run(ctx context.Context, projects []*workspacemodel.Project, sink jobs.Renderer) IterationResult {
 	r.servingRunner.run(ctx, projects, sink)
 	return IterationResult{}
 }

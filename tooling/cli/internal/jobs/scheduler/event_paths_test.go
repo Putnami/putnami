@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	"go.putnami.dev/protocol/features/spectest"
 )
 
@@ -90,15 +91,15 @@ func TestReadJSONLEvents_NormalizesDiagnosticPathsBeforeStoringAndForwarding(t *
 	}
 
 	line := `{"v":2,"type":"diagnostic","severity":"error","message":"bad","location":{"file":"./src/main.ts","line":3}}`
-	var forwarded []RawJobEvent
-	events, _ := readJSONLEvents(strings.NewReader(line), func(event RawJobEvent) {
+	var forwarded []jobmodel.RawJobEvent
+	events, _ := jobmodel.ReadJSONLEvents(strings.NewReader(line), func(event jobmodel.RawJobEvent) {
 		forwarded = append(forwarded, event)
 	}, workspacePathEventMapper(wsRoot, projectRoot, projectRoot))
 
 	if len(events) != 1 || len(forwarded) != 1 {
 		t.Fatalf("events=%d forwarded=%d, want 1 each", len(events), len(forwarded))
 	}
-	for _, event := range []RawJobEvent{events[0], forwarded[0]} {
+	for _, event := range []jobmodel.RawJobEvent{events[0], forwarded[0]} {
 		loc := event.Data["location"].(map[string]any)
 		if got, want := loc["file"], filepath.ToSlash(filepath.Join(projectRel, "src", "main.ts")); got != want {
 			t.Fatalf("location.file = %v, want %q", got, want)

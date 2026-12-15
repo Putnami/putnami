@@ -5,21 +5,22 @@ import (
 	"slices"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	diag "go.putnami.dev/protocol/diagnostic"
 	"go.putnami.dev/protocol/features/spectest"
 	protocoljob "go.putnami.dev/protocol/job"
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // moduleGraphMembership returns a Go service that imports core, keeps an
 // `// indirect` require of client that only its module graph needs, and
 // declares shared in an entry no provider attributed.
-func moduleGraphMembership() *workspace.Workspace {
-	project := func(id, name string) *workspace.Project {
-		p := &workspace.Project{ID: id, Path: id[1:], Config: &wsproto.ProjectConfig{Name: name}}
-		workspace.ResolveProjectIdentity(p, nil)
+func moduleGraphMembership() *workspacemodel.Workspace {
+	project := func(id, name string) *workspacemodel.Project {
+		p := &workspacemodel.Project{ID: id, Path: id[1:], Config: &wsproto.ProjectConfig{Name: name}}
+		workspacemodel.ResolveProjectIdentity(p, nil)
 		return p
 	}
 	svc := project("/go/svc", "svc")
@@ -28,7 +29,7 @@ func moduleGraphMembership() *workspace.Workspace {
 		"/go/client": wsproto.DependencySourceModuleGraph,
 		"/go/core":   wsproto.DependencySourceGoModule,
 	}
-	ws := workspace.NewWorkspace("/workspace", &wsproto.Config{}, []*workspace.Project{
+	ws := workspacemodel.NewWorkspace("/workspace", &wsproto.Config{}, []*workspacemodel.Project{
 		svc, project("/go/client", "client"), project("/go/core", "core"), project("/go/shared", "shared"),
 	})
 	ws.Name = "ws"
@@ -45,11 +46,11 @@ func TestBuildJobContext_WorkspaceProjectsNameTheirModuleGraphDependencies(t *te
 	spectest.Proves(t, "cli/job-planning-execution", "job-context-names-member-types", "each-workspace-member-names-its-module-graph-dependencies")
 	ws := moduleGraphMembership()
 	svc := ws.ProjectByID("/go/svc")
-	ctx := BuildJobContext(ws, &ScheduledJob{
+	ctx := BuildJobContext(ws, &jobmodel.ScheduledJob{
 		Project:          svc,
-		SelectedProjects: []*workspace.Project{svc},
-		Extension:        &extension.ExtensionDescription{Name: "@putnami/sdd", Path: "/workspace/sdd"},
-		JobDef:           &extension.JobDefinition{Name: "validate-architecture", ExtensionName: "@putnami/sdd"},
+		SelectedProjects: []*workspacemodel.Project{svc},
+		Extension:        &extensionmodel.ExtensionDescription{Name: "@putnami/sdd", Path: "/workspace/sdd"},
+		JobDef:           &extensionmodel.JobDefinition{Name: "validate-architecture", ExtensionName: "@putnami/sdd"},
 	}, nil, nil, nil)
 
 	data, err := json.Marshal(ctx)

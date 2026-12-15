@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
@@ -102,7 +103,7 @@ func TestEvalInstall_AMarkerThePreviousCodeWroteStaysReadable(t *testing.T) {
 type readOrderWorkspace struct {
 	t        *testing.T
 	root     string
-	ws       *workspace.Workspace
+	ws       *workspacemodel.Workspace
 	provider *fixtureProbeProvider
 	// installInputs is what the provider's adapter declares now.
 	installInputs []string

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"testing"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	diag "go.putnami.dev/protocol/diagnostic"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/commandmeta"
@@ -12,12 +13,12 @@ import (
 
 // --- identity digest --------------------------------------------------------
 
-func identityWorkspace() *Workspace {
-	lib := &Project{ID: "/lib", Name: "lib", Path: "lib", SourceName: "example.com/lib",
+func identityWorkspace() *workspacemodel.Workspace {
+	lib := &workspacemodel.Project{ID: "/lib", Name: "lib", Path: "lib", SourceName: "example.com/lib",
 		Type: "library", Tags: []string{"go"}}
-	app := &Project{ID: "/app", Name: "app", Path: "app", SourceName: "example.com/app",
+	app := &workspacemodel.Project{ID: "/app", Name: "app", Path: "app", SourceName: "example.com/app",
 		Type: "application", Dependencies: []string{"lib"}}
-	return NewWorkspace("/ws", nil, []*Project{app, lib})
+	return workspacemodel.NewWorkspace("/ws", nil, []*workspacemodel.Project{app, lib})
 }
 
 func TestProbeViewOf_KeysDependenciesOnPaths(t *testing.T) {
@@ -38,14 +39,14 @@ func TestProbeViewOf_KeysDependenciesOnPaths(t *testing.T) {
 	if view.Version != "" {
 		t.Errorf("version = %q, want empty", view.Version)
 	}
-	if ProbeViewOf(nil, nil).Path != "" {
+	if workspacemodel.ProbeViewOf(nil, nil).Path != "" {
 		t.Error("a nil project must project to the zero view")
 	}
 }
 
 func TestProbeViewOf_WorkspaceRootUsesProtocolSpelling(t *testing.T) {
-	root := &Project{ID: "/", Name: "root", Path: ""}
-	ws := NewWorkspace("/ws", nil, []*Project{root})
+	root := &workspacemodel.Project{ID: "/", Name: "root", Path: ""}
+	ws := workspacemodel.NewWorkspace("/ws", nil, []*workspacemodel.Project{root})
 	if got := ws.ProbeView(root).Path; got != wsproto.ProbeRootPath {
 		t.Errorf("root path = %q, want %q", got, wsproto.ProbeRootPath)
 	}
@@ -61,8 +62,8 @@ func TestProbeViewOf_UnresolvableDependencyIsNotAPath(t *testing.T) {
 		t.Fatalf("dependencies = %v — an unresolvable name must not be recorded as a path", view.Dependencies)
 	}
 	// ...but it must still key: the raw names are folded in beside the view.
-	withExternal := ProjectMetadataDigest(view, app.Dependencies, nil, nil)
-	withoutExternal := ProjectMetadataDigest(view, []string{"lib"}, nil, nil)
+	withExternal := workspacemodel.ProjectMetadataDigest(view, app.Dependencies, nil, nil)
+	withoutExternal := workspacemodel.ProjectMetadataDigest(view, []string{"lib"}, nil, nil)
 	if withExternal == withoutExternal {
 		t.Error("an unresolvable dependency vanished from the metadata digest")
 	}
@@ -71,14 +72,14 @@ func TestProbeViewOf_UnresolvableDependencyIsNotAPath(t *testing.T) {
 // The digest must move for every metadata member that can change what a task
 // does or what its output contains, and must not move for anything else.
 func TestMetadataDigestFor_MovesWithMetadataAndEdges(t *testing.T) {
-	mutations := map[string]func(*Project){
-		"type":       func(p *Project) { p.Type = "library" },
-		"tags":       func(p *Project) { p.Tags = []string{"e2e"} },
-		"publish":    func(p *Project) { p.Publish = []string{"npm"} },
-		"runsWith":   func(p *Project) { p.RunsWith = []string{"postgres"} },
-		"extensions": func(p *Project) { p.Extensions = []string{"/go/extension"} },
-		"sourceName": func(p *Project) { p.SourceName = "example.com/renamed" },
-		"dependency": func(p *Project) { p.Dependencies = nil },
+	mutations := map[string]func(*workspacemodel.Project){
+		"type":       func(p *workspacemodel.Project) { p.Type = "library" },
+		"tags":       func(p *workspacemodel.Project) { p.Tags = []string{"e2e"} },
+		"publish":    func(p *workspacemodel.Project) { p.Publish = []string{"npm"} },
+		"runsWith":   func(p *workspacemodel.Project) { p.RunsWith = []string{"postgres"} },
+		"extensions": func(p *workspacemodel.Project) { p.Extensions = []string{"/go/extension"} },
+		"sourceName": func(p *workspacemodel.Project) { p.SourceName = "example.com/renamed" },
+		"dependency": func(p *workspacemodel.Project) { p.Dependencies = nil },
 	}
 	for name, mutate := range mutations {
 		t.Run(name, func(t *testing.T) {
@@ -160,11 +161,11 @@ func TestWorkspaceIdentityDigest_FoldsProbeAndName(t *testing.T) {
 }
 
 func TestWorkspaceProbeDigest_IndependentOfProjectOrder(t *testing.T) {
-	lib := &Project{ID: "/lib", Name: "lib", Path: "lib"}
-	app := &Project{ID: "/app", Name: "app", Path: "app", Dependencies: []string{"lib"}}
+	lib := &workspacemodel.Project{ID: "/lib", Name: "lib", Path: "lib"}
+	app := &workspacemodel.Project{ID: "/app", Name: "app", Path: "app", Dependencies: []string{"lib"}}
 
-	forward := NewWorkspace("/ws", nil, []*Project{app, lib}).ProbeDigest()
-	reverse := NewWorkspace("/ws", nil, []*Project{lib, app}).ProbeDigest()
+	forward := workspacemodel.NewWorkspace("/ws", nil, []*workspacemodel.Project{app, lib}).ProbeDigest()
+	reverse := workspacemodel.NewWorkspace("/ws", nil, []*workspacemodel.Project{lib, app}).ProbeDigest()
 	if forward != reverse {
 		t.Fatalf("probe digest depends on discovery order: %s vs %s", forward, reverse)
 	}
@@ -174,9 +175,9 @@ func TestWorkspaceProbeDigest_IndependentOfProjectOrder(t *testing.T) {
 // Nothing derived from the workspace root may enter the digest.
 func TestWorkspaceProbeDigest_IndependentOfCheckoutLocation(t *testing.T) {
 	build := func(root string) string {
-		lib := &Project{ID: "/lib", Name: "lib", Path: "lib"}
-		app := &Project{ID: "/app", Name: "app", Path: "app", Dependencies: []string{"lib"}}
-		return NewWorkspace(root, nil, []*Project{app, lib}).ProbeDigest()
+		lib := &workspacemodel.Project{ID: "/lib", Name: "lib", Path: "lib"}
+		app := &workspacemodel.Project{ID: "/app", Name: "app", Path: "app", Dependencies: []string{"lib"}}
+		return workspacemodel.NewWorkspace(root, nil, []*workspacemodel.Project{app, lib}).ProbeDigest()
 	}
 	if build("/home/a/repo") != build("/var/tmp/other/checkout") {
 		t.Fatal("the probe digest depends on the checkout location")

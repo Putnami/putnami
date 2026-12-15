@@ -4,13 +4,14 @@ import (
 	"testing"
 	"time"
 
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	"go.putnami.dev/protocol/features/spectest"
 	"go.putnami.dev/tooling/cli/internal/store"
 )
 
 // batchAdmission is a scheduler with a 4-CPU pool and a two-member batch
 // whose members are charged cpu0 and cpu1.
-func batchAdmission(cpu0, cpu1 int) (*Scheduler, *groupAdmission, *ScheduledJob, *ScheduledJob) {
+func batchAdmission(cpu0, cpu1 int) (*Scheduler, *groupAdmission, *jobmodel.ScheduledJob, *jobmodel.ScheduledJob) {
 	m0 := statJob("/a", "test")
 	m1 := statJob("/b", "test")
 	s := &Scheduler{
@@ -20,7 +21,7 @@ func batchAdmission(cpu0, cpu1 int) (*Scheduler, *groupAdmission, *ScheduledJob,
 			m1.Key(): {ceiling: cpu1, chargeMilli: cpu1 * milliCPU},
 		},
 	}
-	return s, newGroupAdmission(s, []*ScheduledJob{m0, m1}), m0, m1
+	return s, newGroupAdmission(s, []*jobmodel.ScheduledJob{m0, m1}), m0, m1
 }
 
 // TestABatchReservesAMemberThatRunsWithoutALease: a first member that
@@ -116,10 +117,10 @@ func TestALeaseLoserGivesItsCPUBackWhileItWaits(t *testing.T) {
 		resourcePlanByJob: map[string]scheduledResourcePlan{job.Key(): {ceiling: 1, chargeMilli: 1 * milliCPU}},
 	}
 	waiting := make(chan struct{}, 1)
-	scheduler.onCacheLeaseWait = func(*ScheduledJob) { waiting <- struct{}{} }
-	admission := newGroupAdmission(scheduler, []*ScheduledJob{job})
+	scheduler.onCacheLeaseWait = func(*jobmodel.ScheduledJob) { waiting <- struct{}{} }
+	admission := newGroupAdmission(scheduler, []*jobmodel.ScheduledJob{job})
 	type outcome struct {
-		result  *JobResult
+		result  *jobmodel.JobResult
 		release func()
 	}
 	done := make(chan outcome, 1)
@@ -230,7 +231,7 @@ func TestResizeRaisesOnlyWhatFitsAtOnce(t *testing.T) {
 func TestABatchTakesTheMemoryItsExecutingMemberNeeds(t *testing.T) {
 	t.Parallel()
 	spectest.Proves(t, "cli/job-planning-execution", "executed-directory-output-starts-empty", "admission-charges-the-measured-occupancy")
-	profile := taskResourceProfile{Observations: []taskResourceObservation{
+	profile := jobmodel.TaskResourceProfile{Observations: []jobmodel.TaskResourceObservation{
 		{CPUMs: 1000, WallMs: 1000, MaxRSSBytes: int64(2000 * testMiB), GrantedConcurrency: 1, BatchSize: 1, Samples: 4, Confidence: 1},
 		{CPUMs: 1000, WallMs: 1000, MaxRSSBytes: int64(1000 * testMiB), GrantedConcurrency: 1, BatchSize: 2, Samples: 4, Confidence: 1},
 	}}
@@ -244,11 +245,11 @@ func TestABatchTakesTheMemoryItsExecutingMemberNeeds(t *testing.T) {
 			m1.Key(): {ceiling: 1, chargeMilli: 1 * milliCPU, memoryFallback: 512 * testMiB},
 		},
 	}
-	alone := s.groupResourceRequest([]*ScheduledJob{m0}).memoryBytes
-	if pair := s.groupResourceRequest([]*ScheduledJob{m0, m1}).memoryBytes; alone <= pair {
+	alone := s.groupResourceRequest([]*jobmodel.ScheduledJob{m0}).memoryBytes
+	if pair := s.groupResourceRequest([]*jobmodel.ScheduledJob{m0, m1}).memoryBytes; alone <= pair {
 		t.Fatalf("fixture: alone %d MiB, pair %d MiB, want alone above the pair", alone/testMiB, pair/testMiB)
 	}
-	admission := newGroupAdmission(s, []*ScheduledJob{m0, m1})
+	admission := newGroupAdmission(s, []*jobmodel.ScheduledJob{m0, m1})
 	if !admission.acquire(t.Context()) {
 		t.Fatal("the batch was not admitted")
 	}

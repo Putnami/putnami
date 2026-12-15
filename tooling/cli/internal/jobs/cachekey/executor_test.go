@@ -9,7 +9,9 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	protocoljob "go.putnami.dev/protocol/job"
@@ -18,7 +20,6 @@ import (
 	"go.putnami.dev/tooling/cli/internal/jobs/machineprobe"
 	"go.putnami.dev/tooling/cli/internal/repotest"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // declareCacheTestTask gives a cache-key fixture the same task-owned contract
@@ -26,17 +27,17 @@ import (
 // job, because the scheduler deliberately never looks up entries for one.
 func declareCacheTestTask(job *jobmodel.ScheduledJob, task string) *jobmodel.ScheduledJob {
 	if job.Extension.Tasks == nil {
-		job.Extension.Tasks = make(map[string]extension.TaskDefinition)
+		job.Extension.Tasks = make(map[string]extensionmodel.TaskDefinition)
 	}
-	job.Extension.Tasks[task] = extension.TaskDefinition{Declares: &extension.TaskDeclaration{}}
-	job.Step = &extension.PipelineStep{Task: task}
+	job.Extension.Tasks[task] = extensionmodel.TaskDefinition{Declares: &extensionmodel.TaskDeclaration{}}
+	job.Step = &extensionmodel.PipelineStep{Task: task}
 	return job
 }
 
 func TestIsCacheEnabled(t *testing.T) {
 	falseVal := false
 	trueVal := true
-	declared := &extension.TaskDeclaration{}
+	declared := &extensionmodel.TaskDeclaration{}
 
 	tests := []struct {
 		name     string
@@ -52,17 +53,17 @@ func TestIsCacheEnabled(t *testing.T) {
 		{name: "declared package step can be cached", job: declaredJob("package~owned", "owned", declared), expected: true},
 		{name: "task cache policy disabled", job: func() *jobmodel.ScheduledJob {
 			job := declaredJob("build~test", "test", declared)
-			job.JobDef.TaskCachePolicy = &extension.TaskCachePolicy{Enabled: &falseVal}
+			job.JobDef.TaskCachePolicy = &extensionmodel.TaskCachePolicy{Enabled: &falseVal}
 			return job
 		}(), expected: false},
 		{name: "step cache override disabled", job: func() *jobmodel.ScheduledJob {
 			job := declaredJob("build~test", "test", declared)
-			job.Step.Cache = &extension.StepCacheOverride{Enabled: &falseVal}
+			job.Step.Cache = &extensionmodel.StepCacheOverride{Enabled: &falseVal}
 			return job
 		}(), expected: false},
 		{name: "step cache override enabled", job: func() *jobmodel.ScheduledJob {
 			job := declaredJob("build~test", "test", declared)
-			job.Step.Cache = &extension.StepCacheOverride{Enabled: &trueVal}
+			job.Step.Cache = &extensionmodel.StepCacheOverride{Enabled: &trueVal}
 			return job
 		}(), expected: true},
 	}
@@ -78,9 +79,9 @@ func TestIsCacheEnabled(t *testing.T) {
 
 func TestTaskReadsVersionVar(t *testing.T) {
 	mk := func(params []string, withKey bool) *jobmodel.ScheduledJob {
-		jd := &extension.JobDefinition{}
+		jd := &extensionmodel.JobDefinition{}
 		if withKey {
-			jd.TaskCachePolicy = &extension.TaskCachePolicy{Key: &extension.TaskCacheKey{Params: params}}
+			jd.TaskCachePolicy = &extensionmodel.TaskCachePolicy{Key: &extensionmodel.TaskCacheKey{Params: params}}
 		}
 		return &jobmodel.ScheduledJob{JobDef: jd}
 	}
@@ -108,17 +109,17 @@ func TestCacheKeyHashesOnlyDeclaredTaskParams(t *testing.T) {
 	ws := makeExecutorTestWorkspace(t)
 	cache := store.NewCacheManager(store.NewLocalStore(filepath.Join(ws.Root, ".putnami", "store")))
 	job := &jobmodel.ScheduledJob{
-		Project: &workspace.Project{ID: "/proj", Name: "proj", Path: "proj"},
-		Extension: &extension.ExtensionDescription{
+		Project: &workspacemodel.Project{ID: "/proj", Name: "proj", Path: "proj"},
+		Extension: &extensionmodel.ExtensionDescription{
 			Name: "@test/ext",
 			Path: t.TempDir(),
 		},
-		JobDef: &extension.JobDefinition{
+		JobDef: &extensionmodel.JobDefinition{
 			Name:          "build~cross-compile",
 			CommandName:   "build",
 			ExtensionName: "@test/ext",
 			Cache:         true,
-			TaskCachePolicy: &extension.TaskCachePolicy{Key: &extension.TaskCacheKey{
+			TaskCachePolicy: &extensionmodel.TaskCachePolicy{Key: &extensionmodel.TaskCacheKey{
 				Params: []string{"target"},
 			}},
 		},
@@ -148,19 +149,19 @@ func TestCacheKeyHashesLiteralStepBindings(t *testing.T) {
 	ws := makeExecutorTestWorkspace(t)
 	cache := store.NewCacheManager(store.NewLocalStore(filepath.Join(ws.Root, ".putnami", "store")))
 	job := &jobmodel.ScheduledJob{
-		Project: &workspace.Project{ID: "/proj", Name: "proj", Path: "proj"},
-		Extension: &extension.ExtensionDescription{
+		Project: &workspacemodel.Project{ID: "/proj", Name: "proj", Path: "proj"},
+		Extension: &extensionmodel.ExtensionDescription{
 			Name: "@test/ext",
 			Path: t.TempDir(),
 		},
-		JobDef: &extension.JobDefinition{
+		JobDef: &extensionmodel.JobDefinition{
 			Name:          "test~generate",
 			CommandName:   "test",
 			ExtensionName: "@test/ext",
 			Cache:         true,
 			// Empty Params models a `from: task` or legacy input. The literal
 			// binding itself still has to become cache-key material.
-			TaskCachePolicy: &extension.TaskCachePolicy{Key: &extension.TaskCacheKey{}},
+			TaskCachePolicy: &extensionmodel.TaskCachePolicy{Key: &extensionmodel.TaskCacheKey{}},
 			BoundParams:     map[string]any{"mode": "test", "nullable": nil, "foo-bar": "kebab", "fooBar": "camel"},
 		},
 	}
@@ -201,21 +202,21 @@ func TestCacheKeyHashesOwningCommandFlagsWhenTaskContractIsIncomplete(t *testing
 	ws := makeExecutorTestWorkspace(t)
 	cache := store.NewCacheManager(store.NewLocalStore(filepath.Join(ws.Root, ".putnami", "store")))
 	job := &jobmodel.ScheduledJob{
-		Project: &workspace.Project{ID: "/proj", Name: "proj", Path: "proj"},
-		Extension: &extension.ExtensionDescription{
+		Project: &workspacemodel.Project{ID: "/proj", Name: "proj", Path: "proj"},
+		Extension: &extensionmodel.ExtensionDescription{
 			Name: "@test/ext",
 			Path: t.TempDir(),
-			Jobs: map[string]*extension.JobDefinition{
-				"test": {Flags: map[string]extension.FlagDefinition{"race": {Type: "boolean"}}},
+			Jobs: map[string]*extensionmodel.JobDefinition{
+				"test": {Flags: map[string]extensionmodel.FlagDefinition{"race": {Type: "boolean"}}},
 			},
 		},
-		JobDef: &extension.JobDefinition{
+		JobDef: &extensionmodel.JobDefinition{
 			Name:          "test~test",
 			CommandName:   "test",
 			ExtensionName: "@test/ext",
 			Cache:         true,
 			// Models an older task contract that omitted a runtime-consumed flag.
-			TaskCachePolicy: &extension.TaskCachePolicy{Key: &extension.TaskCacheKey{
+			TaskCachePolicy: &extensionmodel.TaskCachePolicy{Key: &extensionmodel.TaskCacheKey{
 				Params: []string{"entrypoint"},
 			}},
 		},
@@ -248,12 +249,12 @@ func TestCacheKeyHashesOwningCommandFlagsWhenTaskContractIsIncomplete(t *testing
 }
 
 func TestCacheTaskNameUsesManifestTaskName(t *testing.T) {
-	job := &jobmodel.ScheduledJob{JobDef: &extension.JobDefinition{Name: "lint-format"}}
+	job := &jobmodel.ScheduledJob{JobDef: &extensionmodel.JobDefinition{Name: "lint-format"}}
 	if got := CacheTaskName(job); got != "lint-format" {
 		t.Fatalf("cache task name = %q, want lint-format", got)
 	}
 	sourceRewriter := declaredJob(
-		"lint-format", "fix", &extension.TaskDeclaration{MutatesSources: true})
+		"lint-format", "fix", &extensionmodel.TaskDeclaration{MutatesSources: true})
 	if got := CacheTaskName(sourceRewriter); got != "lint-format@source-clean-v2" {
 		t.Fatalf("source-rewriter cache task name = %q, want versioned clean-only identity", got)
 	}
@@ -277,11 +278,11 @@ func TestGoWorkspaceModuleFilesMoveRealTaskCacheKey(t *testing.T) {
 	if !ok {
 		t.Fatal("real Go manifest has no test-exec task")
 	}
-	derived := extension.DeriveTaskCacheKey(task.Inputs)
+	derived := extensionmodel.DeriveTaskCacheKey(task.Inputs)
 
 	fixture := makeExecutorTestWorkspace(t)
-	project := &workspace.Project{ID: "/proj", Name: "proj", Path: "proj"}
-	ws := workspace.NewWorkspace(fixture.Root, &wsproto.Config{}, []*workspace.Project{project})
+	project := &workspacemodel.Project{ID: "/proj", Name: "proj", Path: "proj"}
+	ws := workspacemodel.NewWorkspace(fixture.Root, &wsproto.Config{}, []*workspacemodel.Project{project})
 	writeTestFile(t, filepath.Join(ws.Root, "proj", "go.mod"), "module example.com/proj\n\ngo 1.26\n")
 	writeTestFile(t, filepath.Join(ws.Root, "proj", "main.go"), "package main\nfunc main() {}\n")
 	workPath := filepath.Join(ws.Root, "go.work")
@@ -292,10 +293,10 @@ func TestGoWorkspaceModuleFilesMoveRealTaskCacheKey(t *testing.T) {
 	job := &jobmodel.ScheduledJob{
 		Project:   project,
 		Extension: goExtension,
-		Step:      &extension.PipelineStep{Task: "test-exec"},
-		JobDef: &extension.JobDefinition{
+		Step:      &extensionmodel.PipelineStep{Task: "test-exec"},
+		JobDef: &extensionmodel.JobDefinition{
 			Name: "test~test", CommandName: "test", ExtensionName: goExtension.Name, Cache: true,
-			TaskCachePolicy: &extension.TaskCachePolicy{Key: &derived},
+			TaskCachePolicy: &extensionmodel.TaskCachePolicy{Key: &derived},
 		},
 	}
 	hashFor := func() string {
@@ -352,21 +353,21 @@ func TestCacheKeyVariesWithDeclaredPlatformSelection(t *testing.T) {
 		twoDeclared = `{"options":{"@putnami/go":{"platforms":["linux/amd64","darwin/arm64"]}}}`
 		oneDeclared = `{"options":{"@putnami/go":{"platforms":["linux/amd64"]}}}`
 	)
-	projectWith := func(configJSON string) *workspace.Project {
+	projectWith := func(configJSON string) *workspacemodel.Project {
 		t.Helper()
 		config := &wsproto.ProjectConfig{}
 		if err := json.Unmarshal([]byte(configJSON), config); err != nil {
 			t.Fatalf("decode project config fixture: %v", err)
 		}
-		return &workspace.Project{ID: "/proj", Name: "proj", Path: "proj", Config: config}
+		return &workspacemodel.Project{ID: "/proj", Name: "proj", Path: "proj", Config: config}
 	}
-	mkJob := func(project *workspace.Project, task string, params []string) *jobmodel.ScheduledJob {
+	mkJob := func(project *workspacemodel.Project, task string, params []string) *jobmodel.ScheduledJob {
 		job := &jobmodel.ScheduledJob{
 			Project:   project,
-			Extension: &extension.ExtensionDescription{Name: "@putnami/go", Path: t.TempDir()},
-			JobDef: &extension.JobDefinition{
+			Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/go", Path: t.TempDir()},
+			JobDef: &extensionmodel.JobDefinition{
 				Name: "build~compile", CommandName: "build", ExtensionName: "@putnami/go", Cache: true,
-				TaskCachePolicy: &extension.TaskCachePolicy{Key: &extension.TaskCacheKey{Params: params}},
+				TaskCachePolicy: &extensionmodel.TaskCachePolicy{Key: &extensionmodel.TaskCacheKey{Params: params}},
 			},
 		}
 		return declareCacheTestTask(job, task)
@@ -427,12 +428,12 @@ func TestDeclaredHostPlatformReachesTheCacheKey(t *testing.T) {
 
 	mkJob := func(runtimeInputs []string) *jobmodel.ScheduledJob {
 		job := &jobmodel.ScheduledJob{
-			Project:   &workspace.Project{ID: "/proj", Name: "proj", Path: "proj"},
-			Extension: &extension.ExtensionDescription{Name: "@putnami/go", Path: t.TempDir()},
-			JobDef: &extension.JobDefinition{
+			Project:   &workspacemodel.Project{ID: "/proj", Name: "proj", Path: "proj"},
+			Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/go", Path: t.TempDir()},
+			JobDef: &extensionmodel.JobDefinition{
 				Name: "build~compile", CommandName: "build", ExtensionName: "@putnami/go", Cache: true,
-				TaskCachePolicy: &extension.TaskCachePolicy{
-					Key: &extension.TaskCacheKey{Runtime: runtimeInputs},
+				TaskCachePolicy: &extensionmodel.TaskCachePolicy{
+					Key: &extensionmodel.TaskCacheKey{Runtime: runtimeInputs},
 				},
 			},
 		}
@@ -483,7 +484,7 @@ func TestCacheKeyVersionAwareForVersionVarProjectUnderNonBuildCommand(t *testing
 	ws := makeExecutorTestWorkspace(t)
 	cm := store.NewCacheManager(store.NewLocalStore(filepath.Join(ws.Root, ".putnami", "store")))
 
-	versionVarProject := &workspace.Project{
+	versionVarProject := &workspacemodel.Project{
 		ID: "/proj", Name: "proj", Path: "proj",
 		Config: &wsproto.ProjectConfig{
 			Options: map[string]map[string]any{
@@ -496,10 +497,10 @@ func TestCacheKeyVersionAwareForVersionVarProjectUnderNonBuildCommand(t *testing
 	mkJob := func(name string, params []string) *jobmodel.ScheduledJob {
 		job := &jobmodel.ScheduledJob{
 			Project:   versionVarProject,
-			Extension: &extension.ExtensionDescription{Name: "@putnami/go", Path: t.TempDir()},
-			JobDef: &extension.JobDefinition{
+			Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/go", Path: t.TempDir()},
+			JobDef: &extensionmodel.JobDefinition{
 				Name: name, ExtensionName: "@putnami/go", Cache: true,
-				TaskCachePolicy: &extension.TaskCachePolicy{Key: &extension.TaskCacheKey{Params: params}},
+				TaskCachePolicy: &extensionmodel.TaskCachePolicy{Key: &extensionmodel.TaskCacheKey{Params: params}},
 			},
 		}
 		return declareCacheTestTask(job, name)
@@ -544,21 +545,21 @@ func TestCacheKeyIncludesLocalRuntimeImplementationDigest(t *testing.T) {
 	writeTestFile(t, mainPath, "package main\n\nfunc main() {}\n")
 
 	job := &jobmodel.ScheduledJob{
-		Project: &workspace.Project{ID: "/proj", Name: "proj", Path: "proj"},
-		Extension: &extension.ExtensionDescription{
+		Project: &workspacemodel.Project{ID: "/proj", Name: "proj", Path: "proj"},
+		Extension: &extensionmodel.ExtensionDescription{
 			Name: "@putnami/go", Version: "0.1.0-dev", Path: extRoot, RelPath: "go/extension", LocalSource: true,
-			Runtime: &extension.RuntimeDefinition{
+			Runtime: &extensionmodel.RuntimeDefinition{
 				Executable: "compiled/putnami-go",
-				Prepare: &extension.RuntimePrepare{
+				Prepare: &extensionmodel.RuntimePrepare{
 					Command: "{extensionRoot}/bin/prepare",
 					Inputs:  []string{"go.mod", "cmd/**"},
 				},
 			},
-			Hooks: &extension.ManifestHooks{
-				PreBuild: &extension.HookDefinition{Command: "{extensionRuntime}"},
+			Hooks: &extensionmodel.ManifestHooks{
+				PreBuild: &extensionmodel.HookDefinition{Command: "{extensionRuntime}"},
 			},
 		},
-		JobDef: &extension.JobDefinition{
+		JobDef: &extensionmodel.JobDefinition{
 			Name:          "build",
 			ExtensionName: "@putnami/go",
 			Cache:         true,
@@ -595,18 +596,18 @@ func TestCacheKeyIncludesAbsoluteLocalRuntimeImplementationDigest(t *testing.T) 
 	writeTestFile(t, mainPath, "package main\n\nfunc main() {}\n")
 
 	job := &jobmodel.ScheduledJob{
-		Project: &workspace.Project{ID: "/proj", Name: "proj", Path: "proj"},
-		Extension: &extension.ExtensionDescription{
+		Project: &workspacemodel.Project{ID: "/proj", Name: "proj", Path: "proj"},
+		Extension: &extensionmodel.ExtensionDescription{
 			Name: "@putnami/go", Version: "0.1.0-dev", Path: extRoot, LocalSource: true,
-			Runtime: &extension.RuntimeDefinition{
+			Runtime: &extensionmodel.RuntimeDefinition{
 				Executable: "compiled/putnami-go",
-				Prepare: &extension.RuntimePrepare{
+				Prepare: &extensionmodel.RuntimePrepare{
 					Command: "{extensionRoot}/bin/prepare",
 					Inputs:  []string{"go.mod", "cmd/**"},
 				},
 			},
 		},
-		JobDef: &extension.JobDefinition{
+		JobDef: &extensionmodel.JobDefinition{
 			Name: "build", ExtensionName: "@putnami/go", Cache: true,
 			Command: "{extensionRuntime}",
 			Args:    []string{"build"},
@@ -664,23 +665,23 @@ func TestCacheKeyLeavesNonRuntimeExtensionSourcesOut(t *testing.T) {
 			mainPath := filepath.Join(extRoot, "cmd", "putnami-go", "main.go")
 			writeTestFile(t, mainPath, "package main\n\nfunc main() {}\n")
 
-			var runtimeDefinition *extension.RuntimeDefinition
+			var runtimeDefinition *extensionmodel.RuntimeDefinition
 			if tc.runtime {
-				runtimeDefinition = &extension.RuntimeDefinition{
+				runtimeDefinition = &extensionmodel.RuntimeDefinition{
 					Executable: "compiled/putnami-go",
-					Prepare: &extension.RuntimePrepare{
+					Prepare: &extensionmodel.RuntimePrepare{
 						Command: "{extensionRoot}/bin/prepare",
 						Inputs:  []string{"go.mod", "cmd/**"},
 					},
 				}
 			}
 			job := &jobmodel.ScheduledJob{
-				Project: &workspace.Project{ID: "/proj", Name: "proj", Path: "proj"},
-				Extension: &extension.ExtensionDescription{
+				Project: &workspacemodel.Project{ID: "/proj", Name: "proj", Path: "proj"},
+				Extension: &extensionmodel.ExtensionDescription{
 					Name: "@putnami/go", Version: "0.1.0-dev", Path: extRoot, RelPath: relPath, LocalSource: tc.localSource,
 					Runtime: runtimeDefinition,
 				},
-				JobDef: &extension.JobDefinition{
+				JobDef: &extensionmodel.JobDefinition{
 					Name: "build", ExtensionName: "@putnami/go", Cache: true,
 					Command: tc.command, Args: tc.args,
 				},
@@ -710,16 +711,16 @@ func TestIsCacheableResult(t *testing.T) {
 	logEvent := jobmodel.RawJobEvent{Version: 1, Type: jobmodel.EventTypeLog}
 
 	deterministic := &jobmodel.ScheduledJob{
-		JobDef: &extension.JobDefinition{
-			TaskCachePolicy: &extension.TaskCachePolicy{Deterministic: true},
+		JobDef: &extensionmodel.JobDefinition{
+			TaskCachePolicy: &extensionmodel.TaskCachePolicy{Deterministic: true},
 		},
 	}
 	nonDeterministic := &jobmodel.ScheduledJob{
-		JobDef: &extension.JobDefinition{
-			TaskCachePolicy: &extension.TaskCachePolicy{Deterministic: false},
+		JobDef: &extensionmodel.JobDefinition{
+			TaskCachePolicy: &extensionmodel.TaskCachePolicy{Deterministic: false},
 		},
 	}
-	noPolicy := &jobmodel.ScheduledJob{JobDef: &extension.JobDefinition{}}
+	noPolicy := &jobmodel.ScheduledJob{JobDef: &extensionmodel.JobDefinition{}}
 
 	tests := []struct {
 		name     string
@@ -795,7 +796,7 @@ func TestAHostUnsupportedSkipIsNotRecorded(t *testing.T) {
 	spectest.Proves(t, "runtime/event-stream", "a-host-unsupported-result-is-never-recorded",
 		"a-host-unsupported-skip-is-not-recorded")
 	deterministic := &jobmodel.ScheduledJob{
-		JobDef: &extension.JobDefinition{TaskCachePolicy: &extension.TaskCachePolicy{Deterministic: true}},
+		JobDef: &extensionmodel.JobDefinition{TaskCachePolicy: &extensionmodel.TaskCachePolicy{Deterministic: true}},
 	}
 	events := []jobmodel.RawJobEvent{{Version: 1, Type: jobmodel.EventTypeMeta}}
 	marked := &jobmodel.JobResult{Status: "skipped", Events: events,
@@ -844,16 +845,16 @@ func TestTaskCacheKey_VersionSuffixVariesHash_WhenVersionVarSet(t *testing.T) {
 	cache := store.NewCacheManager(store.NewLocalStore(filepath.Join(ws.Root, ".putnami", "store")))
 
 	job := &jobmodel.ScheduledJob{
-		Project: &workspace.Project{ID: "/proj", Name: "proj", Path: "proj"},
-		Extension: &extension.ExtensionDescription{
+		Project: &workspacemodel.Project{ID: "/proj", Name: "proj", Path: "proj"},
+		Extension: &extensionmodel.ExtensionDescription{
 			Name: "@test/ext",
 			Path: t.TempDir(),
 		},
-		JobDef: &extension.JobDefinition{
+		JobDef: &extensionmodel.JobDefinition{
 			Name:          "build~cross-compile",
 			ExtensionName: "@test/ext",
 			Cache:         true,
-			TaskCachePolicy: &extension.TaskCachePolicy{Key: &extension.TaskCacheKey{
+			TaskCachePolicy: &extensionmodel.TaskCachePolicy{Key: &extensionmodel.TaskCacheKey{
 				Params: []string{"version-var"},
 			}},
 		},
@@ -879,12 +880,12 @@ func TestTaskCacheKey_VersionSuffixIgnored_WhenVersionVarAbsent(t *testing.T) {
 	cache := store.NewCacheManager(store.NewLocalStore(filepath.Join(ws.Root, ".putnami", "store")))
 
 	job := &jobmodel.ScheduledJob{
-		Project: &workspace.Project{ID: "/proj", Name: "proj", Path: "proj"},
-		Extension: &extension.ExtensionDescription{
+		Project: &workspacemodel.Project{ID: "/proj", Name: "proj", Path: "proj"},
+		Extension: &extensionmodel.ExtensionDescription{
 			Name: "@test/ext",
 			Path: t.TempDir(),
 		},
-		JobDef: &extension.JobDefinition{
+		JobDef: &extensionmodel.JobDefinition{
 			Name:          "test~unit",
 			ExtensionName: "@test/ext",
 			Cache:         true,
@@ -914,20 +915,20 @@ func TestTaskIsVersionAware(t *testing.T) {
 	}{
 		{
 			name: "nil policy",
-			job:  &jobmodel.ScheduledJob{JobDef: &extension.JobDefinition{}},
+			job:  &jobmodel.ScheduledJob{JobDef: &extensionmodel.JobDefinition{}},
 			want: false,
 		},
 		{
 			name: "policy without versionAware",
-			job: &jobmodel.ScheduledJob{JobDef: &extension.JobDefinition{
-				TaskCachePolicy: &extension.TaskCachePolicy{},
+			job: &jobmodel.ScheduledJob{JobDef: &extensionmodel.JobDefinition{
+				TaskCachePolicy: &extensionmodel.TaskCachePolicy{},
 			}},
 			want: false,
 		},
 		{
 			name: "policy with versionAware",
-			job: &jobmodel.ScheduledJob{JobDef: &extension.JobDefinition{
-				TaskCachePolicy: &extension.TaskCachePolicy{VersionAware: true},
+			job: &jobmodel.ScheduledJob{JobDef: &extensionmodel.JobDefinition{
+				TaskCachePolicy: &extensionmodel.TaskCachePolicy{VersionAware: true},
 			}},
 			want: true,
 		},
@@ -951,16 +952,16 @@ func TestTaskCacheKey_VersionSuffixVariesHash_WhenVersionAware(t *testing.T) {
 	cache := store.NewCacheManager(store.NewLocalStore(filepath.Join(ws.Root, ".putnami", "store")))
 
 	job := &jobmodel.ScheduledJob{
-		Project: &workspace.Project{ID: "/proj", Name: "proj", Path: "proj"},
-		Extension: &extension.ExtensionDescription{
+		Project: &workspacemodel.Project{ID: "/proj", Name: "proj", Path: "proj"},
+		Extension: &extensionmodel.ExtensionDescription{
 			Name: "@test/ext",
 			Path: t.TempDir(),
 		},
-		JobDef: &extension.JobDefinition{
+		JobDef: &extensionmodel.JobDefinition{
 			Name:            "build~npm",
 			ExtensionName:   "@test/ext",
 			Cache:           true,
-			TaskCachePolicy: &extension.TaskCachePolicy{VersionAware: true},
+			TaskCachePolicy: &extensionmodel.TaskCachePolicy{VersionAware: true},
 		},
 	}
 	declareCacheTestTask(job, "npm")
@@ -986,16 +987,16 @@ func TestTaskCacheKey_VersionAware_SameVersionSameHash(t *testing.T) {
 	cache := store.NewCacheManager(store.NewLocalStore(filepath.Join(ws.Root, ".putnami", "store")))
 
 	job := &jobmodel.ScheduledJob{
-		Project: &workspace.Project{ID: "/proj", Name: "proj", Path: "proj"},
-		Extension: &extension.ExtensionDescription{
+		Project: &workspacemodel.Project{ID: "/proj", Name: "proj", Path: "proj"},
+		Extension: &extensionmodel.ExtensionDescription{
 			Name: "@test/ext",
 			Path: t.TempDir(),
 		},
-		JobDef: &extension.JobDefinition{
+		JobDef: &extensionmodel.JobDefinition{
 			Name:            "build~go",
 			ExtensionName:   "@test/ext",
 			Cache:           true,
-			TaskCachePolicy: &extension.TaskCachePolicy{VersionAware: true},
+			TaskCachePolicy: &extensionmodel.TaskCachePolicy{VersionAware: true},
 		},
 	}
 	declareCacheTestTask(job, "go")
@@ -1022,16 +1023,16 @@ func TestTaskCacheKey_VersionSuffixIgnored_WhenNotVersionAware(t *testing.T) {
 	cache := store.NewCacheManager(store.NewLocalStore(filepath.Join(ws.Root, ".putnami", "store")))
 
 	job := &jobmodel.ScheduledJob{
-		Project: &workspace.Project{ID: "/proj", Name: "proj", Path: "proj"},
-		Extension: &extension.ExtensionDescription{
+		Project: &workspacemodel.Project{ID: "/proj", Name: "proj", Path: "proj"},
+		Extension: &extensionmodel.ExtensionDescription{
 			Name: "@test/ext",
 			Path: t.TempDir(),
 		},
-		JobDef: &extension.JobDefinition{
+		JobDef: &extensionmodel.JobDefinition{
 			Name:            "build~transpile",
 			ExtensionName:   "@test/ext",
 			Cache:           true,
-			TaskCachePolicy: &extension.TaskCachePolicy{Deterministic: true},
+			TaskCachePolicy: &extensionmodel.TaskCachePolicy{Deterministic: true},
 		},
 	}
 	declareCacheTestTask(job, "transpile")
@@ -1051,14 +1052,14 @@ func TestTaskCacheKey_VersionSuffixIgnored_WhenNotVersionAware(t *testing.T) {
 
 // makeExecutorTestWorkspace creates a temp workspace with required .putnami subdirectories
 // and a project directory for test jobs.
-func makeExecutorTestWorkspace(t *testing.T) *workspace.Workspace {
+func makeExecutorTestWorkspace(t *testing.T) *workspacemodel.Workspace {
 	t.Helper()
 	root := t.TempDir()
 	os.MkdirAll(filepath.Join(root, ".putnami", "store"), 0o755)
 	os.MkdirAll(filepath.Join(root, ".putnami", "out"), 0o755)
 	os.MkdirAll(filepath.Join(root, "test-proj"), 0o755)
 	os.MkdirAll(filepath.Join(root, "proj"), 0o755)
-	return &workspace.Workspace{Root: root}
+	return &workspacemodel.Workspace{Root: root}
 }
 
 func TestCacheKeyIncludesProjectDeclaredFilePatterns(t *testing.T) {
@@ -1078,7 +1079,7 @@ func TestCacheKeyIncludesProjectDeclaredFilePatterns(t *testing.T) {
 	// the mismatch that silently dropped the declaration.
 	extPath := filepath.Join(ws.Root, "typescript", "extension")
 	mkJob := func(optionsKey string) *jobmodel.ScheduledJob {
-		proj := &workspace.Project{
+		proj := &workspacemodel.Project{
 			ID: "/proj", Name: "proj", Path: "proj",
 			Config: &wsproto.ProjectConfig{Extensions: []string{"/typescript/extension"}},
 		}
@@ -1089,8 +1090,8 @@ func TestCacheKeyIncludesProjectDeclaredFilePatterns(t *testing.T) {
 		}
 		return &jobmodel.ScheduledJob{
 			Project:   proj,
-			Extension: &extension.ExtensionDescription{Name: "@putnami/typescript", Path: extPath},
-			JobDef: &extension.JobDefinition{
+			Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/typescript", Path: extPath},
+			JobDef: &extensionmodel.JobDefinition{
 				Name: "build-generate", ExtensionName: "@putnami/typescript", Cache: true,
 				// Baseline task patterns, like the real generate task: without
 				// them policy.Files is empty and the hasher falls back to the
@@ -1154,7 +1155,7 @@ func TestCacheKeyIncludesProjectDeclaredEnvInputs(t *testing.T) {
 	// { "options": { "test": { "envInputs": [...] } } }. envInputs=nil models a
 	// project with no declaration at all.
 	mkJob := func(envInputs []any) *jobmodel.ScheduledJob {
-		proj := &workspace.Project{ID: "/proj", Name: "proj", Path: "proj", Config: &wsproto.ProjectConfig{}}
+		proj := &workspacemodel.Project{ID: "/proj", Name: "proj", Path: "proj", Config: &wsproto.ProjectConfig{}}
 		if envInputs != nil {
 			proj.Config.Options = map[string]map[string]any{
 				"test": {"envInputs": envInputs},
@@ -1162,8 +1163,8 @@ func TestCacheKeyIncludesProjectDeclaredEnvInputs(t *testing.T) {
 		}
 		return &jobmodel.ScheduledJob{
 			Project:   proj,
-			Extension: &extension.ExtensionDescription{Name: "@putnami/typescript", Path: t.TempDir()},
-			JobDef:    &extension.JobDefinition{Name: "test", ExtensionName: "@putnami/typescript", Cache: true},
+			Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/typescript", Path: t.TempDir()},
+			JobDef:    &extensionmodel.JobDefinition{Name: "test", ExtensionName: "@putnami/typescript", Cache: true},
 		}
 	}
 
@@ -1267,12 +1268,12 @@ func TestCacheKeyLeavesTheCommandLayersOutOfAStepThatDeclaresSo(t *testing.T) {
 	}`), config); err != nil {
 		t.Fatal(err)
 	}
-	project := &workspace.Project{ID: "/proj", Name: "proj", Path: "proj", Config: config}
+	project := &workspacemodel.Project{ID: "/proj", Name: "proj", Path: "proj", Config: config}
 	mkJob := func(name string, leaves bool) *jobmodel.ScheduledJob {
 		return &jobmodel.ScheduledJob{
 			Project:   project,
-			Extension: &extension.ExtensionDescription{Name: "@putnami/typescript", Path: extPath},
-			JobDef: &extension.JobDefinition{
+			Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/typescript", Path: extPath},
+			JobDef: &extensionmodel.JobDefinition{
 				Name: name, ExtensionName: "@putnami/typescript", Cache: true,
 				FilePatterns: []string{"src/**/*"}, NoCommandLayerInputs: leaves,
 			},
@@ -1353,12 +1354,12 @@ func TestCacheKeyIgnoresTheRunSelection(t *testing.T) {
 	cache := store.NewCacheManager(store.NewLocalStore(filepath.Join(ws.Root, ".putnami", "store")))
 	newJob := func(selection *protocoljob.Selection) *jobmodel.ScheduledJob {
 		job := &jobmodel.ScheduledJob{
-			Project: &workspace.Project{ID: "/proj", Name: "proj", Path: "proj"},
-			Extension: &extension.ExtensionDescription{
+			Project: &workspacemodel.Project{ID: "/proj", Name: "proj", Path: "proj"},
+			Extension: &extensionmodel.ExtensionDescription{
 				Name: "@test/ext",
 				Path: t.TempDir(),
 			},
-			JobDef: &extension.JobDefinition{
+			JobDef: &extensionmodel.JobDefinition{
 				Name:          "validate",
 				CommandName:   "validate",
 				ExtensionName: "@test/ext",

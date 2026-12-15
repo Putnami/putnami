@@ -5,6 +5,7 @@ import (
 	"sort"
 	"strings"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
 	protocoljob "go.putnami.dev/protocol/job"
 	wsproto "go.putnami.dev/protocol/workspace"
@@ -112,11 +113,11 @@ type ResolvedSelection struct {
 	// and nothing changed. It is a success, not a "no projects matched" error.
 	EmptyImpact bool `json:"emptyImpact,omitempty"`
 
-	projects []*workspace.Project
+	projects []*workspacemodel.Project
 }
 
 // Projects returns the selected projects, ordered by id.
-func (resolved ResolvedSelection) Projects() []*workspace.Project {
+func (resolved ResolvedSelection) Projects() []*workspacemodel.Project {
 	return resolved.projects
 }
 
@@ -125,7 +126,7 @@ func (resolved ResolvedSelection) Projects() []*workspace.Project {
 // first-party read-only command reads.
 //
 // The two types are declared separately because protocols/job cannot import
-// this one: ResolvedSelection carries resolved *workspace.Project values, and a
+// this one: ResolvedSelection carries resolved *workspacemodel.Project values, and a
 // protocol package that took them on would take on the CLI's workspace loader.
 // The equality is pinned by TestResolvedSelectionMarshalsLikeTheWireContract
 // instead — the same arrangement protocols/job uses for the staging roots it
@@ -145,7 +146,7 @@ func (resolved ResolvedSelection) Wire() protocoljob.Selection {
 }
 
 // ResolveProjectSelection turns parsed global flags into one selected project
-// set, reusing the canonical filter (`workspace.FilterProjects`) and the
+// set, reusing the canonical filter (`workspacemodel.FilterProjects`) and the
 // canonical impact resolver (`workspace.ImpactedSelectionForBaseline`) rather
 // than reimplementing either.
 //
@@ -156,7 +157,7 @@ func (resolved ResolvedSelection) Wire() protocoljob.Selection {
 //     Nothing changed, so nothing is in scope, and that is an answer.
 //   - an explicit selector that matches no project is a not-found error. The
 //     caller named something; silence would be a wrong answer.
-func ResolveProjectSelection(ws *workspace.Workspace, selection ProjectSelection) (ResolvedSelection, error) {
+func ResolveProjectSelection(ws *workspacemodel.Workspace, selection ProjectSelection) (ResolvedSelection, error) {
 	if ws == nil {
 		return ResolvedSelection{}, cmderr.InvalidConfigf("workspace is required to resolve a project selection")
 	}
@@ -191,7 +192,7 @@ func ResolveProjectSelection(ws *workspace.Workspace, selection ProjectSelection
 		if len(impacted.Projects) == 0 {
 			resolved.EmptyImpact = true
 			resolved.ProjectIDs = []string{}
-			resolved.projects = []*workspace.Project{}
+			resolved.projects = []*workspacemodel.Project{}
 			return resolved, nil
 		}
 		ids := make([]string, 0, len(impacted.Projects))
@@ -208,7 +209,7 @@ func ResolveProjectSelection(ws *workspace.Workspace, selection ProjectSelection
 	// here; a feature or spec inventory that silently omitted them would answer
 	// "this project has no features" when the truth is "this run did not look".
 	// Tag narrowing on this surface happens only when the caller asks for it.
-	selected := workspace.FilterProjects(ws, workspace.FilterOptions{
+	selected := workspacemodel.FilterProjects(ws, workspacemodel.FilterOptions{
 		Projects:     target,
 		FilterTag:    selection.FilterTag,
 		ExcludeTag:   selection.ExcludeTag,
@@ -223,7 +224,7 @@ func ResolveProjectSelection(ws *workspace.Workspace, selection ProjectSelection
 			// "what changed, minus these", and the answer is nothing.
 			resolved.EmptyImpact = true
 			resolved.ProjectIDs = []string{}
-			resolved.projects = []*workspace.Project{}
+			resolved.projects = []*workspacemodel.Project{}
 			return resolved, nil
 		}
 		return ResolvedSelection{}, cmderr.NotFoundf("no projects matched: %s", describeSelection(selection))
@@ -233,7 +234,7 @@ func ResolveProjectSelection(ws *workspace.Workspace, selection ProjectSelection
 	return resolved, nil
 }
 
-func scopeIndexOf(ws *workspace.Workspace) *wsproto.ScopeIndex {
+func scopeIndexOf(ws *workspacemodel.Workspace) *wsproto.ScopeIndex {
 	if ws == nil {
 		return nil
 	}
@@ -262,8 +263,8 @@ func describeSelection(selection ProjectSelection) string {
 	return strings.Join(parts, " ")
 }
 
-func sortProjectsByID(projects []*workspace.Project) []*workspace.Project {
-	out := make([]*workspace.Project, 0, len(projects))
+func sortProjectsByID(projects []*workspacemodel.Project) []*workspacemodel.Project {
+	out := make([]*workspacemodel.Project, 0, len(projects))
 	for _, project := range projects {
 		if project != nil {
 			out = append(out, project)
@@ -273,7 +274,7 @@ func sortProjectsByID(projects []*workspace.Project) []*workspace.Project {
 	return out
 }
 
-func sortedProjectIDs(projects []*workspace.Project) []string {
+func sortedProjectIDs(projects []*workspacemodel.Project) []string {
 	ids := make([]string, 0, len(projects))
 	for _, project := range projects {
 		if project != nil {

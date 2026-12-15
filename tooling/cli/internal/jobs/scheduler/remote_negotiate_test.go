@@ -4,8 +4,9 @@ import (
 	"context"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	cache "go.putnami.dev/protocol/cache"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/jobs/remotecache"
 	"go.putnami.dev/tooling/cli/internal/store"
@@ -13,8 +14,8 @@ import (
 
 // uncachedProbe is a job with no cache key: it executes here on every run,
 // so a negotiation starts the provider for it whatever the keys are.
-func uncachedProbe() *ScheduledJob {
-	job := declaredJob("package~probe", "probe", &extension.TaskDeclaration{})
+func uncachedProbe() *jobmodel.ScheduledJob {
+	job := declaredJob("package~probe", "probe", &extensionmodel.TaskDeclaration{})
 	job.JobDef.Cache = false
 	return job
 }
@@ -25,7 +26,7 @@ func uncachedProbe() *ScheduledJob {
 type negotiateFixture struct {
 	server  *fakeCacheServer
 	f       *captureFixture
-	planned []*ScheduledJob
+	planned []*jobmodel.ScheduledJob
 }
 
 func newNegotiateFixture(t *testing.T, notReady bool) *negotiateFixture {
@@ -33,7 +34,7 @@ func newNegotiateFixture(t *testing.T, notReady bool) *negotiateFixture {
 	server := newFakeCacheServer()
 	server.notReady = notReady
 	useSharedFakeProvider(t, server)
-	planned := []*ScheduledJob{uncachedProbe(), layersProducer(), layersCheck()}
+	planned := []*jobmodel.ScheduledJob{uncachedProbe(), layersProducer(), layersCheck()}
 	f := newCaptureFixture(t, planned...)
 	writeFileAt(t, layerPath(f), "layer\n")
 	return &negotiateFixture{server: server, f: f, planned: planned}
@@ -42,7 +43,7 @@ func newNegotiateFixture(t *testing.T, notReady bool) *negotiateFixture {
 func (n *negotiateFixture) remote(t *testing.T) *remotecache.RemoteCache {
 	t.Helper()
 	remote, notice := remotecache.LoadRemoteCache(context.Background(), n.f.ws.Root,
-		[]*extension.ExtensionDescription{fakeProviderExtension(t, nil)}, nil, store.CacheTrustAny, fakeProviderLaunch)
+		[]*extensionmodel.ExtensionDescription{fakeProviderExtension(t, nil)}, nil, store.CacheTrustAny, fakeProviderLaunch)
 	if remote == nil || !remote.IsProviderBacked() {
 		t.Fatalf("expected a provider-backed remote cache, got %+v (notice %q)", remote, notice)
 	}

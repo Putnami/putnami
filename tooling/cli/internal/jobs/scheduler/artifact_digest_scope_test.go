@@ -8,8 +8,9 @@ import (
 	"sync"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 )
 
@@ -56,7 +57,7 @@ func TestArtifactDigests_AnExcludedSubpathMovesNoDigest(t *testing.T) {
 	root := t.TempDir()
 	s, job := artifactProducer(root)
 	task := job.Extension.Tasks["generate"]
-	task.Outputs["gen"] = extension.TaskOutputPort{ArtifactExcludes: []string{"feature-evidence"}}
+	task.Outputs["gen"] = extensionmodel.TaskOutputPort{ArtifactExcludes: []string{"feature-evidence"}}
 	job.Extension.Tasks["generate"] = task
 	gen := filepath.Join(root, "app", ".gen")
 	evidence := filepath.Join(gen, "feature-evidence", "go-framework.json")
@@ -95,12 +96,12 @@ func TestArtifactDigests_AnExcludedSubpathMovesNoDigest(t *testing.T) {
 // deterministic stores no entry for the skip and publishes no key, so no later
 // run replays what it wrote (Go's unresolved test identity).
 func TestArtifactDigests_AnUncachedSkipPublishesItsDigestAndStoresNothing(t *testing.T) {
-	declaration := &extension.TaskDeclaration{Outputs: map[string]extension.DeclaredOutput{
-		"manifest": {Kind: extension.OutputKindFile, Root: extension.OutputRootProject, Path: "out/identity.json", OptionalEmpty: true},
+	declaration := &extensionmodel.TaskDeclaration{Outputs: map[string]extensionmodel.DeclaredOutput{
+		"manifest": {Kind: extensionmodel.OutputKindFile, Root: extensionmodel.OutputRootProject, Path: "out/identity.json", OptionalEmpty: true},
 	}}
 	job := declaredJob("test~test-identity", "identity", declaration)
 	task := job.Extension.Tasks["identity"]
-	task.Outputs = map[string]extension.TaskOutputPort{"manifest": {}}
+	task.Outputs = map[string]extensionmodel.TaskOutputPort{"manifest": {}}
 	job.Extension.Tasks["identity"] = task
 	job.ArtifactOutputs = []string{"manifest"}
 	f := newCaptureFixture(t, job)
@@ -109,7 +110,7 @@ func TestArtifactDigests_AnUncachedSkipPublishesItsDigestAndStoresNothing(t *tes
 
 	var mu sync.Mutex
 	hashes := map[string]string{}
-	f.sched.finalizeExecutedJob(t.Context(), job, &JobResult{Status: "skipped"}, true, "identity-key", "", nil, &mu, hashes)
+	f.sched.finalizeExecutedJob(t.Context(), job, &jobmodel.JobResult{Status: "skipped"}, true, "identity-key", "", nil, &mu, hashes)
 
 	sum := sha256.Sum256([]byte(content))
 	want := "artifact-v1:file:sha256:" + hex.EncodeToString(sum[:])
@@ -125,7 +126,7 @@ func TestArtifactDigests_AnUncachedSkipPublishesItsDigestAndStoresNothing(t *tes
 
 	// A skip the scheduler synthesized carries its cause and publishes nothing.
 	synthesized := map[string]string{}
-	f.sched.finalizeExecutedJob(t.Context(), job, &JobResult{Status: "skipped", Error: &JobError{Message: "not needed"}},
+	f.sched.finalizeExecutedJob(t.Context(), job, &jobmodel.JobResult{Status: "skipped", Error: &jobmodel.JobError{Message: "not needed"}},
 		true, "identity-key", "", nil, &mu, synthesized)
 	if len(synthesized) != 0 {
 		t.Fatalf("a synthesized skip published %v", synthesized)
@@ -137,13 +138,13 @@ func TestArtifactDigests_AnUncachedSkipPublishesItsDigestAndStoresNothing(t *tes
 // is, the key bound to its project's current binding, the empty one in a
 // workspace Git does not manage.
 func TestSourceBoundEntryKeysResolveAsTheLookupDoes(t *testing.T) {
-	plain := declaredJob("test~generate", "generate", &extension.TaskDeclaration{})
-	bound := declaredJob("test~describe", "describe", &extension.TaskDeclaration{})
-	bound.JobDef.TaskCachePolicy = &extension.TaskCachePolicy{SourceBound: true}
+	plain := declaredJob("test~generate", "generate", &extensionmodel.TaskDeclaration{})
+	bound := declaredJob("test~describe", "describe", &extensionmodel.TaskDeclaration{})
+	bound.JobDef.TaskCachePolicy = &extensionmodel.TaskCachePolicy{SourceBound: true}
 	f := newCaptureFixture(t, plain, bound)
 	resolve := SourceBoundEntryKeys(f.ws)
 	const key = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
-	for _, job := range []*ScheduledJob{plain, bound} {
+	for _, job := range []*jobmodel.ScheduledJob{plain, bound} {
 		got, ok := resolve(job, key)
 		want, wantOK := f.sched.lookupEntryKey(job, key)
 		if got != want || ok != wantOK {

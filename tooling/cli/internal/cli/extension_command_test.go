@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	distribution "go.putnami.dev/protocol/distribution"
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
@@ -319,43 +321,43 @@ func TestInteractiveExitCode(t *testing.T) {
 	const deadlineLine = "putnami: `change finalize` stopped: it passed its 1m30s deadline\n"
 	tests := []struct {
 		name       string
-		result     scheduler.JobResult
+		result     jobmodel.JobResult
 		wantCode   int
 		wantStderr string
 	}{
-		{"success", scheduler.JobResult{Status: "success"}, ExitSuccess, ""},
-		{"canceled", scheduler.JobResult{Status: "canceled", ExitCode: -1}, ExitSignalReceived, ""},
+		{"success", jobmodel.JobResult{Status: "success"}, ExitSuccess, ""},
+		{"canceled", jobmodel.JobResult{Status: "canceled", ExitCode: -1}, ExitSignalReceived, ""},
 		{
 			"positive code stays silent",
-			scheduler.JobResult{Status: "failed", ExitCode: 7, Error: &scheduler.JobError{Message: "exit status 7"}},
+			jobmodel.JobResult{Status: "failed", ExitCode: 7, Error: &jobmodel.JobError{Message: "exit status 7"}},
 			7, "",
 		},
 		{
 			"signal outside a deadline",
-			scheduler.JobResult{Status: "failed", ExitCode: -1, Error: &scheduler.JobError{Message: "signal: killed"}},
+			jobmodel.JobResult{Status: "failed", ExitCode: -1, Error: &jobmodel.JobError{Message: "signal: killed"}},
 			ExitError, "putnami: signal: killed\n",
 		},
 		{
 			"deadline with code 1",
-			scheduler.JobResult{Status: "failed", ExitCode: 1, TimedOut: true, Error: &scheduler.JobError{Message: "job timed out"}},
+			jobmodel.JobResult{Status: "failed", ExitCode: 1, TimedOut: true, Error: &jobmodel.JobError{Message: "job timed out"}},
 			ExitError, deadlineLine,
 		},
 		{
 			"deadline, child exits 0",
-			scheduler.JobResult{Status: "failed", ExitCode: 0, TimedOut: true, Error: &scheduler.JobError{Message: "job timed out"}},
+			jobmodel.JobResult{Status: "failed", ExitCode: 0, TimedOut: true, Error: &jobmodel.JobError{Message: "job timed out"}},
 			ExitError, deadlineLine,
 		},
 		{
 			"deadline with code -1",
-			scheduler.JobResult{Status: "failed", ExitCode: -1, TimedOut: true, Error: &scheduler.JobError{Message: "job timed out"}},
+			jobmodel.JobResult{Status: "failed", ExitCode: -1, TimedOut: true, Error: &jobmodel.JobError{Message: "job timed out"}},
 			ExitError, deadlineLine,
 		},
 		{
 			"error without a code",
-			scheduler.JobResult{Status: "failed", Error: &scheduler.JobError{Message: "start job: no such file"}},
+			jobmodel.JobResult{Status: "failed", Error: &jobmodel.JobError{Message: "start job: no such file"}},
 			ExitError, "putnami: start job: no such file\n",
 		},
-		{"failure without a code or an error", scheduler.JobResult{Status: "failed"}, ExitError, ""},
+		{"failure without a code or an error", jobmodel.JobResult{Status: "failed"}, ExitError, ""},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -986,14 +988,14 @@ func TestBuildExtensionCommandParams_DryRunRequiresDeclaredFlag(t *testing.T) {
 	t.Parallel()
 	parsed := &ParsedArgs{Global: GlobalFlags{DryRun: true}}
 
-	withFlag := buildExtensionCommandParams(parsed, map[string]extension.FlagDefinition{
+	withFlag := buildExtensionCommandParams(parsed, map[string]extensionmodel.FlagDefinition{
 		"dry-run": {Type: "boolean"},
 	})
 	if withFlag["dry-run"] != true {
 		t.Fatalf("dry-run param missing for command that declares the flag: %v", withFlag)
 	}
 
-	withoutFlag := buildExtensionCommandParams(parsed, map[string]extension.FlagDefinition{})
+	withoutFlag := buildExtensionCommandParams(parsed, map[string]extensionmodel.FlagDefinition{})
 	if _, ok := withoutFlag["dry-run"]; ok {
 		t.Fatalf("dry-run param leaked into command without dry-run flag: %v", withoutFlag)
 	}
@@ -1001,9 +1003,9 @@ func TestBuildExtensionCommandParams_DryRunRequiresDeclaredFlag(t *testing.T) {
 	// A dry-run flag inherited only from the group (not the flat command) must
 	// still forward the param — the effective flag surface, not just the job,
 	// gates forwarding.
-	fromGroup := buildExtensionCommandParams(parsed, extension.MergeFlagLayers(
+	fromGroup := buildExtensionCommandParams(parsed, extensionmodel.MergeFlagLayers(
 		nil,
-		map[string]extension.FlagDefinition{"dry-run": {Type: "boolean"}},
+		map[string]extensionmodel.FlagDefinition{"dry-run": {Type: "boolean"}},
 		nil,
 	))
 	if fromGroup["dry-run"] != true {
@@ -1036,7 +1038,7 @@ func TestBuildExtensionCommandParams_ForwardsResolvedOutputMode(t *testing.T) {
 			parsed := &ParsedArgs{Global: GlobalFlags{Output: c.resolved}}
 			// Empty flag surface = the adapted-manifest case: gating on a
 			// declared `output` flag (like dry-run) would forward nothing here.
-			params := buildExtensionCommandParams(parsed, map[string]extension.FlagDefinition{})
+			params := buildExtensionCommandParams(parsed, map[string]extensionmodel.FlagDefinition{})
 			got, ok := params["output"]
 			if c.forward {
 				if !ok || got != c.want {
@@ -1197,24 +1199,24 @@ exit 9
 // engine. The freshly discovered flat command supplies the base layer later.
 func TestExtensionAliasPlanSelection_CarriesIdentityAndInheritedFlags(t *testing.T) {
 	t.Parallel()
-	job := &extension.JobDefinition{
+	job := &extensionmodel.JobDefinition{
 		Name: "cloud-status",
-		Flags: map[string]extension.FlagDefinition{
+		Flags: map[string]extensionmodel.FlagDefinition{
 			"token":     {Type: "string"},
 			"base-only": {Type: "boolean"},
 		},
 	}
-	ext := &extension.ExtensionDescription{
+	ext := &extensionmodel.ExtensionDescription{
 		Name: "@putnami/cloud",
-		Jobs: map[string]*extension.JobDefinition{"cloud-status": job},
+		Jobs: map[string]*extensionmodel.JobDefinition{"cloud-status": job},
 	}
 	resolved := &extension.ResolvedSubcommand{
 		Extension:     ext,
 		CommandName:   "cloud-status",
 		JobDefinition: job,
-		GroupFlags:    map[string]extension.FlagDefinition{"env": {Type: "string", Default: "prod"}},
-		Subdef: extension.SubcommandDefinition{
-			Flags: map[string]extension.FlagDefinition{"token": {Type: "string", Default: "override"}},
+		GroupFlags:    map[string]extensionmodel.FlagDefinition{"env": {Type: "string", Default: "prod"}},
+		Subdef: extensionmodel.SubcommandDefinition{
+			Flags: map[string]extensionmodel.FlagDefinition{"token": {Type: "string", Default: "override"}},
 		},
 	}
 
@@ -1237,10 +1239,10 @@ func TestExtensionAliasPlanSelection_CarriesIdentityAndInheritedFlags(t *testing
 
 func TestExtensionAliasPlanSelection_NoInheritance(t *testing.T) {
 	t.Parallel()
-	job := &extension.JobDefinition{Name: "cloud-status"}
-	ext := &extension.ExtensionDescription{
+	job := &extensionmodel.JobDefinition{Name: "cloud-status"}
+	ext := &extensionmodel.ExtensionDescription{
 		Name: "@putnami/cloud",
-		Jobs: map[string]*extension.JobDefinition{"cloud-status": job},
+		Jobs: map[string]*extensionmodel.JobDefinition{"cloud-status": job},
 	}
 	resolved := &extension.ResolvedSubcommand{
 		Extension:     ext,

@@ -4,45 +4,45 @@ import (
 	"slices"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // closureLint is a lint command that reads the generated clients of its
 // project's dependencies: it depends on client-generate across the dependency
 // closure.
-func closureLint() *extension.ExtensionDescription {
-	return &extension.ExtensionDescription{
+func closureLint() *extensionmodel.ExtensionDescription {
+	return &extensionmodel.ExtensionDescription{
 		Name: "@putnami/go",
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"lint": {
 				ExtensionName:    "@putnami/go",
 				Name:             "lint",
 				CommandDependsOn: []string{"^client-generate"},
-				PipelineSteps:    []extension.PipelineStep{{ID: "check", Task: "lint-check"}},
+				PipelineSteps:    []extensionmodel.PipelineStep{{ID: "check", Task: "lint-check"}},
 			},
 		},
-		Tasks: map[string]extension.TaskDefinition{"lint-check": {Kind: "command", Command: "run"}},
+		Tasks: map[string]extensionmodel.TaskDefinition{"lint-check": {Kind: "command", Command: "run"}},
 	}
 }
 
 // closureClientgen is a client-generate command with two leaf steps.
-func closureClientgen() *extension.ExtensionDescription {
-	return &extension.ExtensionDescription{
+func closureClientgen() *extensionmodel.ExtensionDescription {
+	return &extensionmodel.ExtensionDescription{
 		Name: "@putnami/clientgen",
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"client-generate": {
 				ExtensionName: "@putnami/clientgen",
 				Name:          "client-generate",
-				PipelineSteps: []extension.PipelineStep{
+				PipelineSteps: []extensionmodel.PipelineStep{
 					{ID: "go", Task: "client-go"},
 					{ID: "ts", Task: "client-ts"},
 				},
 			},
 		},
-		Tasks: map[string]extension.TaskDefinition{
+		Tasks: map[string]extensionmodel.TaskDefinition{
 			"client-go": {Kind: "command", Command: "run"},
 			"client-ts": {Kind: "command", Command: "run"},
 		},
@@ -58,17 +58,17 @@ func TestPlan_ClosureDependencyPlansTheCommandAcrossTheDependencyClosure(t *test
 	spectest.Proves(t, "cli/job-planning-execution", "dependency-plan", "a-closure-dependency-plans-the-command-across-the-dependency-closure")
 	goOnly := []string{"@putnami/go"}
 	client := []string{"@putnami/go", "@putnami/clientgen"}
-	projects := []*workspace.Project{
+	projects := []*workspacemodel.Project{
 		{ID: "/app", Name: "app", Path: "app", Extensions: client, Dependencies: []string{"/lib", "/direct"}},
 		{ID: "/lib", Name: "lib", Path: "lib", Extensions: goOnly, Dependencies: []string{"/deep"}},
 		{ID: "/direct", Name: "direct", Path: "direct", Extensions: client},
 		{ID: "/deep", Name: "deep", Path: "deep", Extensions: client},
 		{ID: "/stranger", Name: "stranger", Path: "stranger", Extensions: client},
 	}
-	ws := workspace.NewWorkspace("", nil, projects)
+	ws := workspacemodel.NewWorkspace("", nil, projects)
 	ws.Name = "closure-dependency"
 	planned, err := Plan(ws, []string{"lint"}, projects[:1],
-		[]*extension.ExtensionDescription{closureLint(), closureClientgen()}, nil, nil, nil, nil)
+		[]*extensionmodel.ExtensionDescription{closureLint(), closureClientgen()}, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("Plan: %v", err)
 	}
@@ -94,16 +94,16 @@ func TestPlan_ClosureDependencyPlansTheCommandAcrossTheDependencyClosure(t *test
 // command keeps its own project's leaves alone.
 func TestResolveCommandDeps_ClosureDependency(t *testing.T) {
 	t.Parallel()
-	dep := &workspace.Project{ID: "/dep", Name: "dep", Path: "dep"}
-	app := &workspace.Project{ID: "/app", Name: "app", Path: "app", Dependencies: []string{"/dep"}}
-	ws := workspace.NewWorkspace("", nil, []*workspace.Project{app, dep})
+	dep := &workspacemodel.Project{ID: "/dep", Name: "dep", Path: "dep"}
+	app := &workspacemodel.Project{ID: "/app", Name: "app", Path: "app", Dependencies: []string{"/dep"}}
+	ws := workspacemodel.NewWorkspace("", nil, []*workspacemodel.Project{app, dep})
 	jobs := func(dependsOn ...string) (*jobmodel.ScheduledJob, []*jobmodel.ScheduledJob) {
-		dependent := &jobmodel.ScheduledJob{Project: app, JobDef: &extension.JobDefinition{
+		dependent := &jobmodel.ScheduledJob{Project: app, JobDef: &extensionmodel.JobDefinition{
 			Name: "lint~check", CommandName: "lint", StepID: "check", CommandDependsOn: dependsOn,
 		}}
 		return dependent, []*jobmodel.ScheduledJob{
-			{Project: app, JobDef: &extension.JobDefinition{Name: "client-generate~go", CommandName: "client-generate", StepID: "go"}},
-			{Project: dep, JobDef: &extension.JobDefinition{Name: "client-generate~go", CommandName: "client-generate", StepID: "go"}},
+			{Project: app, JobDef: &extensionmodel.JobDefinition{Name: "client-generate~go", CommandName: "client-generate", StepID: "go"}},
+			{Project: dep, JobDef: &extensionmodel.JobDefinition{Name: "client-generate~go", CommandName: "client-generate", StepID: "go"}},
 			dependent,
 		}
 	}

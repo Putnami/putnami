@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/sdk/extension/gittest"
 	"go.putnami.dev/tooling/cli/internal/cmderr"
 	"go.putnami.dev/tooling/cli/internal/workspace"
@@ -15,7 +16,7 @@ import (
 // selectionWorkspace builds a workspace with the whole selection vocabulary in
 // play: an alias, a group, a path scope, and tags that overlap the groups so a
 // filter and a selector can disagree.
-func selectionWorkspace(t *testing.T) *workspace.Workspace {
+func selectionWorkspace(t *testing.T) *workspacemodel.Workspace {
 	t.Helper()
 	root := t.TempDir()
 	writeSelectionFile(t, root, "putnami.workspace.json", `{
@@ -281,7 +282,7 @@ func TestResolveProjectSelectionReportsTheImpactedSetAndItsBaseline(t *testing.T
 
 // gitSelectionWorkspace is selectionWorkspace inside a real git repository, so
 // `--impacted` runs the canonical resolver rather than a stub.
-func gitSelectionWorkspace(t *testing.T) *workspace.Workspace {
+func gitSelectionWorkspace(t *testing.T) *workspacemodel.Workspace {
 	t.Helper()
 	ws := selectionWorkspace(t)
 	run := func(args ...string) {

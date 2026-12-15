@@ -20,9 +20,9 @@ import (
 	"sync"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
 	extensionproto "go.putnami.dev/protocol/extension"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
 	"go.putnami.dev/tooling/cli/internal/repotest"
 )
@@ -163,7 +163,7 @@ func (s fixtureScript) then(more fixtureScript) fixtureScript {
 }
 
 // fixtureTask makes def run this test binary as a task that does s.
-func fixtureTask(t *testing.T, def *extension.JobDefinition, s fixtureScript) {
+func fixtureTask(t *testing.T, def *extensionmodel.JobDefinition, s fixtureScript) {
 	t.Helper()
 	command, env := fixtureCommand(t, s)
 	def.Command = command

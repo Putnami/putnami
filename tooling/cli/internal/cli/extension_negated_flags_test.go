@@ -6,9 +6,9 @@ import (
 	"path/filepath"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/commands/lifecycle"
-	"go.putnami.dev/tooling/cli/internal/extension"
 )
 
 // A `--no-<flag>` token the HOST owns must still reach an extension that
@@ -25,13 +25,13 @@ import (
 
 func TestNegatedGlobalFlagNames(t *testing.T) {
 	t.Parallel()
-	boolean := map[string]extension.FlagDefinition{
+	boolean := map[string]extensionmodel.FlagDefinition{
 		"cache": {Type: "boolean", Default: true},
 	}
 	cases := []struct {
 		name  string
 		args  []string
-		flags map[string]extension.FlagDefinition
+		flags map[string]extensionmodel.FlagDefinition
 		want  []string
 	}{
 		{
@@ -43,7 +43,7 @@ func TestNegatedGlobalFlagNames(t *testing.T) {
 		{
 			name:  "an undeclared flag receives nothing",
 			args:  []string{"cloud", "ci", "retry", "--no-cache"},
-			flags: map[string]extension.FlagDefinition{"force": {Type: "boolean"}},
+			flags: map[string]extensionmodel.FlagDefinition{"force": {Type: "boolean"}},
 			want:  nil,
 		},
 		{
@@ -51,13 +51,13 @@ func TestNegatedGlobalFlagNames(t *testing.T) {
 			// manifests spell one.
 			name:  "an untyped flag counts as boolean",
 			args:  []string{"cloud", "ci", "retry", "--no-cache"},
-			flags: map[string]extension.FlagDefinition{"cache": {}},
+			flags: map[string]extensionmodel.FlagDefinition{"cache": {}},
 			want:  []string{"cache"},
 		},
 		{
 			name:  "a declared non-boolean is never negated",
 			args:  []string{"cloud", "ci", "retry", "--no-cache"},
-			flags: map[string]extension.FlagDefinition{"cache": {Type: "string"}},
+			flags: map[string]extensionmodel.FlagDefinition{"cache": {Type: "string"}},
 			want:  nil,
 		},
 		{
@@ -66,7 +66,7 @@ func TestNegatedGlobalFlagNames(t *testing.T) {
 			// here too would be a second convention for one fact.
 			name:  "a negation the host does not own is left to buildCommandParams",
 			args:  []string{"cloud", "ci", "retry", "--no-force"},
-			flags: map[string]extension.FlagDefinition{"force": {Type: "boolean"}},
+			flags: map[string]extensionmodel.FlagDefinition{"force": {Type: "boolean"}},
 			want:  nil,
 		},
 		{
@@ -86,7 +86,7 @@ func TestNegatedGlobalFlagNames(t *testing.T) {
 			// `cache`; a manifest may not declare `color`, so nothing is forwarded.
 			name:  "every negating global is covered by the same rule",
 			args:  []string{"cloud", "ci", "retry", "--no-color"},
-			flags: map[string]extension.FlagDefinition{"color": {Type: "boolean"}},
+			flags: map[string]extensionmodel.FlagDefinition{"color": {Type: "boolean"}},
 			want:  []string{"color"},
 		},
 		{

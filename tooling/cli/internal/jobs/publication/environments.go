@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
 	"go.putnami.dev/cli/model/workspace"
 	ciproto "go.putnami.dev/protocol/ci"
@@ -334,7 +335,7 @@ func prepareDeployTargets(
 // one, exists only through a provider (A13), so without one there is no set to
 // synchronize on.
 func requireReleaseSetProvider(discovered *extension.DiscoveryResult, name string) error {
-	provider, err := extension.ResolveReservedProvider(discovered.Extensions, distribution.ProviderCommandName)
+	provider, err := extensionmodel.ResolveReservedProvider(discovered.Extensions, distribution.ProviderCommandName)
 	if err != nil {
 		return fmt.Errorf("resolve release-set provider: %w", err)
 	}
@@ -431,7 +432,7 @@ func resolveDeployHeads(
 // newDeployProvider builds the provider client a deploy resolves through. It
 // is the same seam a publish uses, so a test replaces both at once.
 func newDeployProvider(ctx context.Context, discovered *extension.DiscoveryResult) (releaseSetProvider, error) {
-	description, err := extension.ResolveReservedProvider(discovered.Extensions, distribution.ProviderCommandName)
+	description, err := extensionmodel.ResolveReservedProvider(discovered.Extensions, distribution.ProviderCommandName)
 	if err != nil {
 		return nil, fmt.Errorf("resolve release-set provider: %w", err)
 	}
@@ -529,7 +530,7 @@ func bindDeployTargets(planned []*jobmodel.ScheduledJob, environment string, tar
 		definition := *job.JobDef
 		definition.BoundParams = maps.Clone(job.JobDef.BoundParams)
 		if definition.BoundParams == nil {
-			definition.BoundParams = extension.ParamMap{}
+			definition.BoundParams = extensionmodel.ParamMap{}
 		}
 		definition.BoundParams[deployTargetParamName] = &DeployTarget{Environment: environment, Workloads: covered}
 		if releasing {

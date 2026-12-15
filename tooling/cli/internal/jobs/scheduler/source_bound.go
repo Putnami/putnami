@@ -10,8 +10,9 @@ import (
 	"sync"
 	"time"
 
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // A source-bound task (cache.sourceBound) writes outputs that embed the
@@ -69,14 +70,14 @@ import (
 // taskReadLockNames), so no other source-bound task of the project, in this
 // session or another, rewrites the stamp between this write and the capture
 // of this task's entry.
-func (s *Scheduler) restampSourceBinding(job *ScheduledJob) {
+func (s *Scheduler) restampSourceBinding(job *jobmodel.ScheduledJob) {
 	if s.ws == nil || job == nil || job.Project == nil {
 		return
 	}
 	s.versionFilesMu.Lock()
 	started := time.Now()
 	spawned := generateVersionFilesAtWithSourceBindings(
-		s.ws, []*ScheduledJob{job}, s.cfg.VersionInfo, s.versionBuildTime, true, s.capabilitySourceBindings,
+		s.ws, []*jobmodel.ScheduledJob{job}, s.cfg.VersionInfo, s.versionBuildTime, true, s.capabilitySourceBindings,
 	)
 	s.versionFilesMu.Unlock()
 	s.cacheStats.RecordLocalBindings(started, time.Now(), spawned)
@@ -153,11 +154,11 @@ const settlingHeldLogLines = 1000
 // once. A settling execution that does not succeed then renders the log lines
 // it held, its last settlingHeldLogLines at most, so the reader sees why it
 // failed.
-func (s *Scheduler) runSettlingAttempt(ctx context.Context, job *ScheduledJob) *JobResult {
+func (s *Scheduler) runSettlingAttempt(ctx context.Context, job *jobmodel.ScheduledJob) *jobmodel.JobResult {
 	var mu sync.Mutex
-	var held []RawJobEvent
-	result := s.runTaskAttempt(ctx, job, func(event RawJobEvent) {
-		if event.Type != EventTypeLog {
+	var held []jobmodel.RawJobEvent
+	result := s.runTaskAttempt(ctx, job, func(event jobmodel.RawJobEvent) {
+		if event.Type != jobmodel.EventTypeLog {
 			s.renderer.JobEvent(job, event)
 			return
 		}
@@ -182,7 +183,7 @@ func (s *Scheduler) runSettlingAttempt(ctx context.Context, job *ScheduledJob) *
 // settledResult is the result of a settling execution. It keeps the startup
 // latency of the execution it replaces and the paths that execution wrote, so
 // cache verification judges every write the task made in the run.
-func settledResult(previous, next *JobResult) *JobResult {
+func settledResult(previous, next *jobmodel.JobResult) *jobmodel.JobResult {
 	next = retainFirstEventLatency(previous, next)
 	if previous == nil || next == nil {
 		return next
@@ -203,7 +204,7 @@ func settledResult(previous, next *JobResult) *JobResult {
 // second result is false when the stamp names no usable binding: no stamp, a
 // torn stamp, no entry for the project, or a failed binding inside a
 // repository (SourceBinding empty with the unavailable marker unset).
-func (s *Scheduler) stampedSourceBinding(job *ScheduledJob) (string, bool) {
+func (s *Scheduler) stampedSourceBinding(job *jobmodel.ScheduledJob) (string, bool) {
 	if s.ws == nil || job == nil || job.Project == nil {
 		return "", false
 	}
@@ -240,7 +241,7 @@ func (s *Scheduler) stampedSourceBinding(job *ScheduledJob) (string, bool) {
 // as it stands, from the session memo the stamp writer reads. An unmanaged
 // workspace has the empty binding. The second result is false when the binding
 // cannot be computed inside a repository.
-func (s *Scheduler) currentSourceBinding(job *ScheduledJob) (string, bool) {
+func (s *Scheduler) currentSourceBinding(job *jobmodel.ScheduledJob) (string, bool) {
 	if s.ws == nil || job == nil || job.Project == nil || s.capabilitySourceBindings == nil {
 		return "", false
 	}
@@ -271,10 +272,10 @@ func (result capabilitySourceBindingResult) lookupBinding() (string, bool) {
 // source-bound, and for one that is the key bound to its project's source
 // binding for the tree as it stands. It computes each project's binding once,
 // and is safe for concurrent use.
-func SourceBoundEntryKeys(ws *workspace.Workspace) cachekey.EntryKeyResolver {
+func SourceBoundEntryKeys(ws *workspacemodel.Workspace) cachekey.EntryKeyResolver {
 	memo := newCapabilitySourceBindingMemo()
 	var mu sync.Mutex
-	return func(job *ScheduledJob, key string) (string, bool) {
+	return func(job *jobmodel.ScheduledJob, key string) (string, bool) {
 		if !cachekey.TaskIsSourceBound(job) {
 			return key, true
 		}
@@ -296,7 +297,7 @@ func SourceBoundEntryKeys(ws *workspace.Workspace) cachekey.EntryKeyResolver {
 // uploaded at (cachekey.ExecutedEntryKey). Under --debug it says when a
 // source-bound execution has none, because its stamp named no usable binding
 // and the task stores nothing.
-func (s *Scheduler) executedEntryKey(job *ScheduledJob, cacheEnabled bool, key string, result *JobResult) string {
+func (s *Scheduler) executedEntryKey(job *jobmodel.ScheduledJob, cacheEnabled bool, key string, result *jobmodel.JobResult) string {
 	entryKey := cachekey.ExecutedEntryKey(job, key, result)
 	if entryKey == "" && key != "" && cacheEnabled && s.cfg.Debug {
 		// The CLI installs no debug-level slog handler (storeDeclaredCapture).
@@ -310,7 +311,7 @@ func (s *Scheduler) executedEntryKey(job *ScheduledJob, cacheEnabled bool, key s
 // bound to the project's current binding for a source-bound one. The second
 // result is false when that binding cannot be computed inside a repository:
 // the task then has no entry to read.
-func (s *Scheduler) lookupEntryKey(job *ScheduledJob, key string) (string, bool) {
+func (s *Scheduler) lookupEntryKey(job *jobmodel.ScheduledJob, key string) (string, bool) {
 	if !cachekey.TaskIsSourceBound(job) {
 		return key, true
 	}

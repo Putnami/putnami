@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // workspaceFiles lists every path under root, so a test can prove a call
@@ -98,7 +98,7 @@ func TestResolveMap_ListsOnlyTheLiveProjects(t *testing.T) {
 		t.Fatalf("ResolveMap: %v", err)
 	}
 
-	narrowed := workspace.NewWorkspace(ws.Root, &wsproto.Config{Name: "example"}, []*workspace.Project{api})
+	narrowed := workspacemodel.NewWorkspace(ws.Root, &wsproto.Config{Name: "example"}, []*workspacemodel.Project{api})
 	repoMap, err := ResolveMap(narrowed)
 	if err != nil {
 		t.Fatalf("ResolveMap over the narrowed workspace: %v", err)
@@ -111,7 +111,7 @@ func TestResolveMap_ListsOnlyTheLiveProjects(t *testing.T) {
 // TestResolveMap_RendersAWorkspaceWithNoProjects keeps the empty case total:
 // the reduce still renders a document that says it is empty.
 func TestResolveMap_RendersAWorkspaceWithNoProjects(t *testing.T) {
-	ws := workspace.NewWorkspace(t.TempDir(), &wsproto.Config{Name: "empty"}, nil)
+	ws := workspacemodel.NewWorkspace(t.TempDir(), &wsproto.Config{Name: "empty"}, nil)
 
 	repoMap, err := ResolveMap(ws)
 	if err != nil {

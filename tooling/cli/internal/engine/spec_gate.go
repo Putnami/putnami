@@ -9,12 +9,12 @@ import (
 	"strings"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	"go.putnami.dev/cli/model/workspace"
 	features "go.putnami.dev/protocol/features"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/iox"
 	"go.putnami.dev/tooling/cli/internal/jobs/planner"
-	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
 	"go.putnami.dev/tooling/cli/internal/specgate"
 )
 
@@ -55,7 +55,7 @@ type specGateOutcome struct {
 // is computed AFTER finalizers run and so cannot be consulted here: a failed
 // task fails the run, and a canceled one means a signal or a fail-fast abort cut
 // the session short. Skipped tasks are not failures.
-func resultsSucceeded(results map[string]*scheduler.JobResult) bool {
+func resultsSucceeded(results map[string]*jobmodel.JobResult) bool {
 	for _, result := range results {
 		if result == nil {
 			continue
@@ -95,9 +95,9 @@ func resultsSucceeded(results map[string]*scheduler.JobResult) bool {
 // producer, so its projects read as consulted and silent and block under
 // enforce. Attaching only on a declared producer would skip the gate in that
 // workspace and let enforce pass on no evidence.
-func specGateFinalizer(req *Request, ws *workspace.Workspace, planned []*scheduler.ScheduledJob,
+func specGateFinalizer(req *Request, ws *workspace.Workspace, planned []*jobmodel.ScheduledJob,
 	verificationCommands []string, recovery specgate.ObservationRecovery, producers specgate.ProjectionProducers,
-	outcome *specGateOutcome) func(map[string]*scheduler.JobResult) {
+	outcome *specGateOutcome) func(map[string]*jobmodel.JobResult) {
 	if ws == nil || outcome == nil || !slices.ContainsFunc(req.Commands, func(command string) bool {
 		return slices.Contains(verificationCommands, command)
 	}) {
@@ -106,7 +106,7 @@ func specGateFinalizer(req *Request, ws *workspace.Workspace, planned []*schedul
 	if !specgate.GateActive(ws) {
 		return nil
 	}
-	return func(results map[string]*scheduler.JobResult) {
+	return func(results map[string]*jobmodel.JobResult) {
 		record, reads, err := specgate.CollectReads(ws, planned, results, time.Now(), recovery, producers)
 		if err != nil {
 			// A collection the workspace's own config makes impossible was
@@ -125,7 +125,7 @@ func specGateFinalizer(req *Request, ws *workspace.Workspace, planned []*schedul
 // per project whose enforce-mode requirements did not all resolve verified,
 // and reports whether it applied them. An answered run replays a held gate
 // through it (heldFinalizers.replay).
-func sanctionSpecGate(record *features.SpecVerificationRecord, results map[string]*scheduler.JobResult, detail io.Writer) bool {
+func sanctionSpecGate(record *features.SpecVerificationRecord, results map[string]*jobmodel.JobResult, detail io.Writer) bool {
 	// A session whose work already failed or was cut short keeps its own
 	// verdict: available observations are still collected and persisted,
 	// but no secondary "missing report" failure is added on top — the
@@ -149,10 +149,10 @@ func sanctionSpecGate(record *features.SpecVerificationRecord, results map[strin
 		// The coded diagnostic reaches the machine records (session.json
 		// run.failures, report.json); the terminal keeps printing the
 		// error message alone.
-		results[projectID+":"+specGateResultTask] = &scheduler.JobResult{
+		results[projectID+":"+specGateResultTask] = &jobmodel.JobResult{
 			Status: "failed",
-			Error:  &scheduler.JobError{Message: sanction.Message},
-			Canonical: &scheduler.TaskResult{Diagnostics: []scheduler.TaskDiagnostic{{
+			Error:  &jobmodel.JobError{Message: sanction.Message},
+			Canonical: &jobmodel.TaskResult{Diagnostics: []jobmodel.TaskDiagnostic{{
 				Severity: "error", Code: sanction.Code, Message: sanction.Message,
 			}}},
 		}
@@ -193,8 +193,8 @@ type projectionProducerPlan struct {
 	req        *Request
 	ws         *workspace.Workspace
 	projects   []*workspace.Project
-	extensions []*extension.ExtensionDescription
-	skipped    []extension.SkippedExtension
+	extensions []*extensionmodel.ExtensionDescription
+	skipped    []extensionmodel.SkippedExtension
 }
 
 // ApplicableProjects plans the projection producers' commands over the
@@ -216,7 +216,7 @@ func (plan *projectionProducerPlan) ApplicableProjects() (map[string]bool, error
 			return nil, fmt.Errorf("extension %s is not loaded", missing[0])
 		}
 	}
-	commands := scheduler.SpecCriteriaProjectionCommands(plan.extensions)
+	commands := jobmodel.SpecCriteriaProjectionCommands(plan.extensions)
 	if len(commands) == 0 {
 		return map[string]bool{}, nil
 	}
@@ -247,7 +247,7 @@ func (plan *projectionProducerPlan) ApplicableProjects() (map[string]bool, error
 	}
 	applicable := make(map[string]bool)
 	for _, job := range planned {
-		if job != nil && job.Project != nil && selected[job.Project.ID] && scheduler.ProducesSpecCriteriaProjection(job) {
+		if job != nil && job.Project != nil && selected[job.Project.ID] && jobmodel.ProducesSpecCriteriaProjection(job) {
 			applicable[job.Project.ID] = true
 		}
 	}

@@ -6,12 +6,12 @@ import (
 	"sort"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extensionproto "go.putnami.dev/protocol/extension"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // The plan half of deciding which nodes are ONE shared execution.
@@ -23,53 +23,53 @@ import (
 // literal to pin producer-chain identity. plan_shared_pipeline_test.go covers
 // the Go pipelines' own shape and the order a shared plan keeps.
 
-func sharedProbeExtension() *extension.ExtensionDescription {
+func sharedProbeExtension() *extensionmodel.ExtensionDescription {
 	enabled := true
-	describeTask := extension.TaskDefinition{
+	describeTask := extensionmodel.TaskDefinition{
 		Kind:    "command",
 		Command: "probe",
 		Args:    []string{"describe"},
 		Cwd:     "{projectRoot}",
-		Inputs: map[string]extension.TaskInputPort{
+		Inputs: map[string]extensionmodel.TaskInputPort{
 			"sources": {From: "project", Files: []string{"**/*.go"}},
 		},
-		Writes: []extension.ResourceRef{{ID: "clients"}},
-		Reads:  []extension.ResourceRef{{ID: "gen"}},
-		Cache:  &extension.TaskCachePolicy{Enabled: &enabled, Deterministic: true},
-		Declares: &extension.TaskDeclaration{
-			Outputs: map[string]extension.DeclaredOutput{
-				"client": {Kind: extension.OutputKindDirectory, Root: extension.OutputRootProject, Path: "clients"},
+		Writes: []extensionmodel.ResourceRef{{ID: "clients"}},
+		Reads:  []extensionmodel.ResourceRef{{ID: "gen"}},
+		Cache:  &extensionmodel.TaskCachePolicy{Enabled: &enabled, Deterministic: true},
+		Declares: &extensionmodel.TaskDeclaration{
+			Outputs: map[string]extensionmodel.DeclaredOutput{
+				"client": {Kind: extensionmodel.OutputKindDirectory, Root: extensionmodel.OutputRootProject, Path: "clients"},
 			},
 		},
 	}
-	generateTask := extension.TaskDefinition{
+	generateTask := extensionmodel.TaskDefinition{
 		Kind:    "command",
 		Command: "probe",
 		Args:    []string{"generate"},
 		Cwd:     "{projectRoot}",
-		Inputs: map[string]extension.TaskInputPort{
+		Inputs: map[string]extensionmodel.TaskInputPort{
 			"sources": {From: "project", Files: []string{"**/*.go"}},
 			"mode":    {From: "params"},
 		},
-		Writes: []extension.ResourceRef{{ID: cachekey.GenResourceID}},
-		Cache:  &extension.TaskCachePolicy{Enabled: &enabled, Deterministic: true},
-		Declares: &extension.TaskDeclaration{
-			Outputs: map[string]extension.DeclaredOutput{
-				"gen": {Kind: extension.OutputKindDirectory, Root: extension.OutputRootProject, Path: ".gen"},
+		Writes: []extensionmodel.ResourceRef{{ID: cachekey.GenResourceID}},
+		Cache:  &extensionmodel.TaskCachePolicy{Enabled: &enabled, Deterministic: true},
+		Declares: &extensionmodel.TaskDeclaration{
+			Outputs: map[string]extensionmodel.DeclaredOutput{
+				"gen": {Kind: extensionmodel.OutputKindDirectory, Root: extensionmodel.OutputRootProject, Path: ".gen"},
 			},
 		},
 	}
-	return &extension.ExtensionDescription{
+	return &extensionmodel.ExtensionDescription{
 		Name:    "@test/probe",
 		Version: "1.0.0",
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"build": {
 				ExtensionName: "@test/probe",
 				Name:          "build",
 				Kind:          "command",
 				Command:       "probe",
 				Cache:         true,
-				PipelineSteps: []extension.PipelineStep{
+				PipelineSteps: []extensionmodel.PipelineStep{
 					{ID: "generate", Task: "probe-generate"},
 					{ID: "describe", Task: "probe-describe", DependsOn: []string{"generate"}},
 				},
@@ -80,35 +80,35 @@ func sharedProbeExtension() *extension.ExtensionDescription {
 				Kind:          "command",
 				Command:       "probe",
 				Cache:         true,
-				PipelineSteps: []extension.PipelineStep{
+				PipelineSteps: []extensionmodel.PipelineStep{
 					{ID: "generate", Task: "probe-generate"},
 					{ID: "describe", Task: "probe-describe", DependsOn: []string{"generate"}},
 				},
 			},
 		},
-		Tasks: map[string]extension.TaskDefinition{
+		Tasks: map[string]extensionmodel.TaskDefinition{
 			"probe-describe": describeTask,
 			"probe-generate": generateTask,
 		},
 	}
 }
 
-func sharedProbeExtensionWithTestMode() *extension.ExtensionDescription {
+func sharedProbeExtensionWithTestMode() *extensionmodel.ExtensionDescription {
 	ext := sharedProbeExtension()
 	testCommand := *ext.Jobs["test"]
-	testCommand.PipelineSteps = append([]extension.PipelineStep(nil), testCommand.PipelineSteps...)
-	testCommand.PipelineSteps[0].With = map[string]extension.InputBinding{
+	testCommand.PipelineSteps = append([]extensionmodel.PipelineStep(nil), testCommand.PipelineSteps...)
+	testCommand.PipelineSteps[0].With = map[string]extensionmodel.InputBinding{
 		"mode": {Value: "test", HasValue: true},
 	}
 	ext.Jobs["test"] = &testCommand
 	return ext
 }
 
-func sharedProbeWorkspace(root string) *workspace.Workspace {
-	projects := []*workspace.Project{
+func sharedProbeWorkspace(root string) *workspacemodel.Workspace {
+	projects := []*workspacemodel.Project{
 		{ID: "/app", Name: "app", Path: "app", Extensions: []string{"@test/probe"}},
 	}
-	ws := workspace.NewWorkspace(root, nil, projects)
+	ws := workspacemodel.NewWorkspace(root, nil, projects)
 	ws.Name = "probe-ws"
 	return ws
 }
@@ -122,12 +122,12 @@ func planSharedProbe(t *testing.T, root string) []*jobmodel.ScheduledJob {
 func planSharedProbeWithExtension(
 	t *testing.T,
 	root string,
-	ext *extension.ExtensionDescription,
+	ext *extensionmodel.ExtensionDescription,
 ) []*jobmodel.ScheduledJob {
 	t.Helper()
 	ws := sharedProbeWorkspace(root)
 	planned, err := Plan(ws, []string{"build", "test"}, ws.Projects,
-		[]*extension.ExtensionDescription{ext}, nil, nil, nil, nil)
+		[]*extensionmodel.ExtensionDescription{ext}, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("Plan: %v", err)
 	}
@@ -301,19 +301,19 @@ func TestSharedExecutions_RequireDeclaredWritesAndDeterminism(t *testing.T) {
 
 	for _, tc := range []struct {
 		name   string
-		mutate func(task *extension.TaskDefinition)
+		mutate func(task *extensionmodel.TaskDefinition)
 	}{
-		{"not deterministic", func(task *extension.TaskDefinition) { task.Cache.Deterministic = false }},
-		{"no declared writes", func(task *extension.TaskDefinition) { task.Writes = nil }},
-		{"no declared inputs", func(task *extension.TaskDefinition) { task.Inputs = nil }},
-		{"a declared command-output directory", func(task *extension.TaskDefinition) {
-			addDeclaredOutput(task, extension.DeclaredOutput{
-				Kind: extension.OutputKindDirectory, Root: extension.OutputRootCommandOutput, Path: "report",
+		{"not deterministic", func(task *extensionmodel.TaskDefinition) { task.Cache.Deterministic = false }},
+		{"no declared writes", func(task *extensionmodel.TaskDefinition) { task.Writes = nil }},
+		{"no declared inputs", func(task *extensionmodel.TaskDefinition) { task.Inputs = nil }},
+		{"a declared command-output directory", func(task *extensionmodel.TaskDefinition) {
+			addDeclaredOutput(task, extensionmodel.DeclaredOutput{
+				Kind: extensionmodel.OutputKindDirectory, Root: extensionmodel.OutputRootCommandOutput, Path: "report",
 			})
 		}},
-		{"an optional command-output file", func(task *extension.TaskDefinition) {
-			addDeclaredOutput(task, extension.DeclaredOutput{
-				Kind: extension.OutputKindFile, Root: extension.OutputRootCommandOutput, Path: "report.json",
+		{"an optional command-output file", func(task *extensionmodel.TaskDefinition) {
+			addDeclaredOutput(task, extensionmodel.DeclaredOutput{
+				Kind: extensionmodel.OutputKindFile, Root: extensionmodel.OutputRootCommandOutput, Path: "report.json",
 				OptionalEmpty: true,
 			})
 		}},
@@ -325,7 +325,7 @@ func TestSharedExecutions_RequireDeclaredWritesAndDeterminism(t *testing.T) {
 			ext.Tasks["probe-describe"] = task
 
 			planned, err := Plan(ws, []string{"build", "test"}, ws.Projects,
-				[]*extension.ExtensionDescription{ext}, nil, nil, nil, nil)
+				[]*extensionmodel.ExtensionDescription{ext}, nil, nil, nil, nil)
 			if err != nil {
 				t.Fatalf("Plan: %v", err)
 			}
@@ -340,12 +340,12 @@ func TestSharedExecutions_RequireDeclaredWritesAndDeterminism(t *testing.T) {
 
 // addDeclaredOutput declares one more output, "report", without mutating the
 // fixture's shared declaration.
-func addDeclaredOutput(task *extension.TaskDefinition, report extension.DeclaredOutput) {
-	outputs := map[string]extension.DeclaredOutput{"report": report}
+func addDeclaredOutput(task *extensionmodel.TaskDefinition, report extensionmodel.DeclaredOutput) {
+	outputs := map[string]extensionmodel.DeclaredOutput{"report": report}
 	for id, output := range task.Declares.Outputs {
 		outputs[id] = output
 	}
-	task.Declares = &extension.TaskDeclaration{Outputs: outputs}
+	task.Declares = &extensionmodel.TaskDeclaration{Outputs: outputs}
 }
 
 // TestSharedExecutions_SeparateDifferentProjects keeps the grouping keyed on the
@@ -353,15 +353,15 @@ func addDeclaredOutput(task *extension.TaskDefinition, report extension.Declared
 func TestSharedExecutions_SeparateDifferentProjects(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
-	projects := []*workspace.Project{
+	projects := []*workspacemodel.Project{
 		{ID: "/app", Name: "app", Path: "app", Extensions: []string{"@test/probe"}},
 		{ID: "/lib", Name: "lib", Path: "lib", Extensions: []string{"@test/probe"}},
 	}
-	ws := workspace.NewWorkspace(root, nil, projects)
+	ws := workspacemodel.NewWorkspace(root, nil, projects)
 	ws.Name = "probe-ws"
 
 	planned, err := Plan(ws, []string{"build", "test"}, ws.Projects,
-		[]*extension.ExtensionDescription{sharedProbeExtension()}, nil, nil, nil, nil)
+		[]*extensionmodel.ExtensionDescription{sharedProbeExtension()}, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("Plan: %v", err)
 	}

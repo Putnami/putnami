@@ -7,13 +7,13 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 const environmentSpec = "cli/task-environment"
@@ -24,9 +24,9 @@ const environmentRequirement = "a-key-reads-the-environment-its-catalog-names"
 // TOOLFLAGS and the go registry entry, the other reads neither.
 type environmentFixture struct {
 	t         *testing.T
-	ws        *workspace.Workspace
-	project   *workspace.Project
-	extension *extension.ExtensionDescription
+	ws        *workspacemodel.Workspace
+	project   *workspacemodel.Project
+	extension *extensionmodel.ExtensionDescription
 	home      string
 }
 
@@ -37,10 +37,10 @@ func newEnvironmentFixture(t *testing.T) *environmentFixture {
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_CONFIG_HOME", "")
 	writeProjectFile(t, root, "proj", "main.src", "source")
-	project := &workspace.Project{ID: "/proj", Name: "proj", Path: "proj", Config: &wsproto.ProjectConfig{}}
+	project := &workspacemodel.Project{ID: "/proj", Name: "proj", Path: "proj", Config: &wsproto.ProjectConfig{}}
 	ws := testWorkspace(root, project)
-	ws.Config = &wsproto.Config{Options: map[string]extension.ParamMap{}}
-	ext := &extension.ExtensionDescription{
+	ws.Config = &wsproto.Config{Options: map[string]extensionmodel.ParamMap{}}
+	ext := &extensionmodel.ExtensionDescription{
 		Name: "@sample/tool",
 		Path: filepath.Join(root, "tool"),
 		Environment: &extensionproto.EnvironmentCatalog{
@@ -62,22 +62,22 @@ func newEnvironmentFixture(t *testing.T) *environmentFixture {
 
 // job returns a cached task of the fixture's extension whose inputs are
 // given.
-func (f *environmentFixture) job(name string, inputs map[string]extension.TaskInputPort) *jobmodel.ScheduledJob {
-	key := extension.DeriveTaskCacheKey(inputs)
+func (f *environmentFixture) job(name string, inputs map[string]extensionmodel.TaskInputPort) *jobmodel.ScheduledJob {
+	key := extensionmodel.DeriveTaskCacheKey(inputs)
 	job := &jobmodel.ScheduledJob{
 		Project:   f.project,
 		Extension: f.extension,
-		JobDef: &extension.JobDefinition{
+		JobDef: &extensionmodel.JobDefinition{
 			Name: "build~" + name, ExtensionName: f.extension.Name, Cache: true,
 			FilePatterns:    []string{"**/*.src"},
-			TaskCachePolicy: &extension.TaskCachePolicy{Key: &key},
+			TaskCachePolicy: &extensionmodel.TaskCachePolicy{Key: &key},
 		},
 	}
 	return declareCacheTestTask(job, name)
 }
 
 func (f *environmentFixture) readerAndOther() (*jobmodel.ScheduledJob, *jobmodel.ScheduledJob) {
-	reader := f.job("compile", map[string]extension.TaskInputPort{
+	reader := f.job("compile", map[string]extensionmodel.TaskInputPort{
 		"TOOLFLAGS": {From: extensionproto.TaskInputFromSetting},
 		"registry":  {From: extensionproto.TaskInputFromRegistries, Ecosystem: "go"},
 	})
@@ -95,15 +95,15 @@ func (f *environmentFixture) key(job *jobmodel.ScheduledJob) string {
 	return h
 }
 
-func (f *environmentFixture) setSetting(layer map[string]extension.ParamMap, name, value string) {
+func (f *environmentFixture) setSetting(layer map[string]extensionmodel.ParamMap, name, value string) {
 	options := layer[f.extension.Name]
 	if options == nil {
-		options = extension.ParamMap{}
+		options = extensionmodel.ParamMap{}
 		layer[f.extension.Name] = options
 	}
-	table, _ := options[environmentOptionKey].(extension.ParamMap)
+	table, _ := options[environmentOptionKey].(extensionmodel.ParamMap)
 	if table == nil {
-		table = extension.ParamMap{}
+		table = extensionmodel.ParamMap{}
 		options[environmentOptionKey] = table
 	}
 	table[name] = value
@@ -124,7 +124,7 @@ func TestEnvironmentKey_ASettingChangeReKeysOnlyItsReaders(t *testing.T) {
 		t.Error("a workspace setting moves the key of a task that does not read it")
 	}
 
-	f.project.Config.Options = map[string]extension.ParamMap{}
+	f.project.Config.Options = map[string]extensionmodel.ParamMap{}
 	f.setSetting(f.project.Config.Options, "TOOLFLAGS", "-tags=b")
 	if got := f.key(reader); got == readerWorkspace {
 		t.Error("a project setting that overrides the workspace keeps the key")
@@ -329,7 +329,7 @@ func TestEnvironmentKey_ACapabilityKeysByPresence(t *testing.T) {
 	spectest.Proves(t, environmentSpec, environmentRequirement, "a-capability-keys-by-presence-not-by-value")
 	f := newEnvironmentFixture(t)
 	_, other := f.readerAndOther()
-	f.ws.Config.Options["build"] = extension.ParamMap{capabilitiesOptionKey: []any{"SAMPLE_CLOUD_*"}}
+	f.ws.Config.Options["build"] = extensionmodel.ParamMap{capabilitiesOptionKey: []any{"SAMPLE_CLOUD_*"}}
 	t.Setenv("SAMPLE_CLOUD_TOKEN", "")
 	absent := f.key(other)
 	t.Setenv("SAMPLE_CLOUD_TOKEN", "token-1")
@@ -346,7 +346,7 @@ func TestEnvironmentKey_ACapabilityKeysByPresence(t *testing.T) {
 func TestEnvironmentKey_AnEnvInputReadsTheValueTheTaskReceives(t *testing.T) {
 	spectest.Proves(t, environmentSpec, environmentRequirement, "an-env-input-reads-the-value-the-task-receives")
 	f := newEnvironmentFixture(t)
-	job := f.job("test", map[string]extension.TaskInputPort{"SAMPLE_MODE": {From: extensionproto.TaskInputFromEnv}})
+	job := f.job("test", map[string]extensionmodel.TaskInputPort{"SAMPLE_MODE": {From: extensionproto.TaskInputFromEnv}})
 	job.JobDef.Env = map[string]string{"SAMPLE_MODE": "test"}
 	t.Setenv("SAMPLE_MODE", "inherited-1")
 	first := f.key(job)
@@ -537,7 +537,7 @@ func TestEnvironmentKey_AnInheritedSettingIsComparedWithItsDefault(t *testing.T)
 	spectest.Proves(t, environmentSpec, "a-refusal-compares-with-the-value-the-task-runs-with", "an-inherited-setting-other-than-its-default-is-refused")
 	f := newEnvironmentFixture(t)
 	f.extension.Environment.Variables["TOOL_ENV"] = extensionproto.EnvironmentVariable{Class: extensionproto.EnvironmentClassSetting, Default: "test"}
-	reader := f.job("test", map[string]extension.TaskInputPort{"TOOL_ENV": {From: extensionproto.TaskInputFromSetting}})
+	reader := f.job("test", map[string]extensionmodel.TaskInputPort{"TOOL_ENV": {From: extensionproto.TaskInputFromSetting}})
 	other := f.job("package", nil)
 	configured, err := ConfiguredSettings(f.ws, reader)
 	if err != nil || configured["TOOL_ENV"] != "test" {

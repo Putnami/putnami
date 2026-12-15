@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	diag "go.putnami.dev/protocol/diagnostic"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/extension"
@@ -30,7 +31,7 @@ import (
 var loadCache sync.Map // map[string]loadCacheEntry
 
 type loadCacheEntry struct {
-	workspace *Workspace
+	workspace *workspacemodel.Workspace
 	index     snapshotFileIdentity
 }
 
@@ -68,7 +69,7 @@ func (id snapshotFileIdentity) same(other snapshotFileIdentity) bool {
 // root Load assigns (canonicalRoot), so a root reached through a link,
 // a Windows junction included, shares the entry of the directory it names.
 func loadKey(root string) string {
-	return canonicalRoot(root)
+	return workspacemodel.CanonicalRoot(root)
 }
 
 // InvalidateLoadCache drops the cached *Workspace for root. Tests use
@@ -85,7 +86,7 @@ func FindRoot(startDir string) (string, error) {
 	dir := startDir
 	for {
 		if wsproto.IsWorkspaceConfig(dir) {
-			return canonicalRoot(dir), nil
+			return workspacemodel.CanonicalRoot(dir), nil
 		}
 		parent := filepath.Dir(dir)
 		if parent == dir {
@@ -100,7 +101,7 @@ func FindRoot(startDir string) (string, error) {
 // memoized per absolute root for the process lifetime; the first call
 // pays the full multi-scope config merge + project discovery cost and
 // subsequent calls reuse the same *Workspace.
-func Load(root string) (*Workspace, error) {
+func Load(root string) (*workspacemodel.Workspace, error) {
 	key := loadKey(root)
 	for range 2 {
 		currentIndex := snapshotIdentity(root)
@@ -141,8 +142,8 @@ func Load(root string) (*Workspace, error) {
 	return ws, nil
 }
 
-func loadUncached(root string) (*Workspace, error) {
-	root = canonicalRoot(root)
+func loadUncached(root string) (*workspacemodel.Workspace, error) {
+	root = workspacemodel.CanonicalRoot(root)
 	cfg := wsproto.Load(root)
 
 	projects := discoverProjects(root, cfg)
@@ -153,7 +154,7 @@ func loadUncached(root string) (*Workspace, error) {
 }
 
 // projectPaths is each project's path, in order.
-func projectPaths(projects []*Project) []string {
+func projectPaths(projects []*workspacemodel.Project) []string {
 	paths := make([]string, len(projects))
 	for i, project := range projects {
 		paths[i] = project.Path
@@ -166,14 +167,14 @@ func projectPaths(projects []*Project) []string {
 // recorded provider view, the warnings, the scope index scopes returns and the
 // registries. It reads the workspace index and, through scopes, what the
 // caller has it read.
-func assembleLoaded(root string, cfg *wsproto.Config, projects []*Project, scopes func() (*wsproto.ScopeIndex, error)) (*Workspace, error) {
+func assembleLoaded(root string, cfg *wsproto.Config, projects []*workspacemodel.Project, scopes func() (*wsproto.ScopeIndex, error)) (*workspacemodel.Workspace, error) {
 	if err := checkDuplicateIDs(projects); err != nil {
 		return nil, err
 	}
 	if err := checkProjectConfigDiagnostics(root, projects); err != nil {
 		return nil, err
 	}
-	ws := NewWorkspace(root, cfg, projects)
+	ws := workspacemodel.NewWorkspace(root, cfg, projects)
 	ws.SetDelegatingExtensions(func() map[string]bool { return delegatingExtensions(root, cfg, ws.ProjectPaths()) })
 
 	// An authored `jobs` block is parsed and then dropped on the floor.
@@ -184,7 +185,7 @@ func assembleLoaded(root string, cfg *wsproto.Config, projects []*Project, scope
 	// accepted by the parser, so without this the operator's config silently does
 	// nothing.
 	if declaring := projectsDeclaringJobs(ws); len(declaring) > 0 {
-		ws.AddWarning(WarningCodeJobsIgnored, fmt.Sprintf(
+		ws.AddWarning(workspacemodel.WarningCodeJobsIgnored, fmt.Sprintf(
 			"%d project(s) (%s) declare `jobs` in %s, but project-level jobs are NOT implemented — "+
 				"the key is parsed and ignored; use `disable.jobs` to opt out of an extension-provided job, "+
 				"or `tasks` for per-project execution tuning",
@@ -210,7 +211,7 @@ func assembleLoaded(root string, cfg *wsproto.Config, projects []*Project, scope
 	// unreachable.
 	snapshot, snapshotErr := LoadSnapshot(root)
 	if snapshotErr != nil {
-		ws.AddWarning(WarningCodeIndexUnreadable, fmt.Sprintf(
+		ws.AddWarning(workspacemodel.WarningCodeIndexUnreadable, fmt.Sprintf(
 			"workspace index could not be read and will be rebuilt on the next `putnami projects sync`: %v", snapshotErr))
 	}
 	merged := mergeRecordedResults(snapshot, ws)
@@ -225,7 +226,7 @@ func assembleLoaded(root string, cfg *wsproto.Config, projects []*Project, scope
 	// naming the file to rebuild or remove.
 	if len(merged) > 0 {
 		if err := ws.AdoptValidatedProbeView(merged); err != nil {
-			ws.AddWarning(WarningCodeProviderViewUnavailable, fmt.Sprintf(
+			ws.AddWarning(workspacemodel.WarningCodeProviderViewUnavailable, fmt.Sprintf(
 				"workspace index %s records a provider view this workspace cannot adopt (%v); "+
 					"continuing WITHOUT provider-derived identity — run `putnami projects sync` to rebuild it, "+
 					"or delete %s", WorkspaceIndexFilename, err, SnapshotPath(root)))
@@ -249,7 +250,7 @@ func assembleLoaded(root string, cfg *wsproto.Config, projects []*Project, scope
 	// provider knows what it is called and what it depends on.
 	if len(merged) == 0 {
 		if awaiting, total := projectsAwaitingProbe(ws); total > 0 {
-			ws.AddWarning(WarningCodeProviderViewUnavailable, fmt.Sprintf(
+			ws.AddWarning(workspacemodel.WarningCodeProviderViewUnavailable, fmt.Sprintf(
 				"no workspace provider view (%s): %d project(s) (%s) resolve from authored config alone, so their "+
 					"language identity and provider-derived dependency edges are missing — "+
 					"run `putnami projects sync` to build the workspace index",
@@ -276,8 +277,8 @@ func assembleLoaded(root string, cfg *wsproto.Config, projects []*Project, scope
 	// only problem is that it has never been probed. The run's probe phase
 	// reports the real divergences once it has an answer.
 	if len(merged) > 0 {
-		for _, divergence := range NameDivergences(ws) {
-			ws.AddWarning(WarningCodeNameDivergence, divergence)
+		for _, divergence := range workspacemodel.NameDivergences(ws) {
+			ws.AddWarning(workspacemodel.WarningCodeNameDivergence, divergence)
 		}
 	}
 
@@ -289,7 +290,7 @@ func assembleLoaded(root string, cfg *wsproto.Config, projects []*Project, scope
 	// As with the cycle check above, a recorded provider view can no longer
 	// reach this: it was validated before adoption, so a collision here is one
 	// the authored configuration itself declares.
-	if err := checkDuplicateNames(ws.Projects); err != nil {
+	if err := workspacemodel.CheckDuplicateNames(ws.Projects); err != nil {
 		return nil, err
 	}
 
@@ -314,7 +315,7 @@ func assembleLoaded(root string, cfg *wsproto.Config, projects []*Project, scope
 // entry belong to the ecosystem profile the owning extension declares, so a
 // deep merge here would synthesize a document no profile validates — a project
 // that states `registries.npm` states all of it.
-func resolveRegistries(ws *Workspace) {
+func resolveRegistries(ws *workspacemodel.Workspace) {
 	var declared map[string]json.RawMessage
 	if ws.Config != nil {
 		declared = ws.Config.Registries
@@ -352,7 +353,7 @@ func resolveRegistries(ws *Workspace) {
 //
 // Paths, not names: the path is what the operator has to open to remove the
 // key. Sorted so one tree produces one warning string, run after run.
-func projectsDeclaringJobs(ws *Workspace) []string {
+func projectsDeclaringJobs(ws *workspacemodel.Workspace) []string {
 	if ws == nil {
 		return nil
 	}
@@ -375,7 +376,7 @@ func projectsDeclaringJobs(ws *Workspace) []string {
 // The list is bounded for the diagnostic (three paths and a count) because a
 // workspace that has never been probed has ALL of them, and a warning that
 // prints two hundred paths is one nobody reads.
-func projectsAwaitingProbe(ws *Workspace) (paths []string, total int) {
+func projectsAwaitingProbe(ws *workspacemodel.Workspace) (paths []string, total int) {
 	const shown = 3
 	paths = make([]string, 0, shown+1)
 	for _, project := range ws.Projects {
@@ -397,7 +398,7 @@ func projectsAwaitingProbe(ws *Workspace) (paths []string, total int) {
 // physical project paths to collapse to the same logical ID. The diagnostic is
 // sorted so workspace loading fails deterministically regardless of discovery
 // order.
-func checkDuplicateIDs(projects []*Project) error {
+func checkDuplicateIDs(projects []*workspacemodel.Project) error {
 	paths := make(map[string][]string, len(projects))
 	for _, p := range projects {
 		paths[p.ID] = append(paths[p.ID], p.Path)
@@ -429,8 +430,8 @@ func checkDuplicateIDs(projects []*Project) error {
 // checkProjectConfigDiagnostics turns invalid task deadline tuning into a
 // deterministic workspace-load error. The loader validates only the new tasks
 // block, so existing partial project configs stay as loadable as before.
-func checkProjectConfigDiagnostics(root string, projects []*Project) error {
-	var offenders []*Project
+func checkProjectConfigDiagnostics(root string, projects []*workspacemodel.Project) error {
+	var offenders []*workspacemodel.Project
 	for _, project := range projects {
 		if project != nil && diag.HasErrors(project.ConfigDiagnostics) {
 			offenders = append(offenders, project)

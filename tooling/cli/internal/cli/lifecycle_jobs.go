@@ -8,6 +8,8 @@ import (
 	"sort"
 	"strings"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	protocolcli "go.putnami.dev/protocol/cli"
 	extensionproto "go.putnami.dev/protocol/extension"
 	wsproto "go.putnami.dev/protocol/workspace"
@@ -16,7 +18,6 @@ import (
 	"go.putnami.dev/tooling/cli/internal/commands/shared"
 	"go.putnami.dev/tooling/cli/internal/engine"
 	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
 	"go.putnami.dev/tooling/cli/internal/output"
 	"go.putnami.dev/tooling/cli/internal/workspace"
 )
@@ -279,7 +280,7 @@ func reportWorkspaceIndexAction(req lifecycle.WorkspaceJobRequest, before, after
 // reportWorkspaceJobActions reports one action per provider only after every
 // planned step for that provider succeeds. The engine result does not claim a
 // package-manager diff, so the wording truthfully describes reconciliation.
-func reportWorkspaceJobActions(req lifecycle.WorkspaceJobRequest, plan []*scheduler.ScheduledJob, results map[string]*scheduler.JobResult) {
+func reportWorkspaceJobActions(req lifecycle.WorkspaceJobRequest, plan []*jobmodel.ScheduledJob, results map[string]*jobmodel.JobResult) {
 	if req.OnAction == nil {
 		return
 	}
@@ -295,7 +296,7 @@ func reportWorkspaceJobActions(req lifecycle.WorkspaceJobRequest, plan []*schedu
 			providers[name] = true
 		}
 		result := results[job.Key()]
-		if result == nil || result.Status != string(scheduler.TaskStatusSuccess) {
+		if result == nil || result.Status != string(jobmodel.TaskStatusSuccess) {
 			providers[name] = false
 		}
 	}
@@ -349,7 +350,7 @@ func workspaceJobProvided(wsRoot string, cfg *wsproto.Config, jobName string) (b
 	if err != nil {
 		return false, fmt.Errorf("discover extensions to find the %s provider: %w", jobName, err)
 	}
-	if len(extension.BuildJobMap(discovered.Extensions)[jobName]) > 0 {
+	if len(extensionmodel.BuildJobMap(discovered.Extensions)[jobName]) > 0 {
 		return true, nil
 	}
 	if unloaded := unloadedExtensions(cfg, discovered); len(unloaded) > 0 {

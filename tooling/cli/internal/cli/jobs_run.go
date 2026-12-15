@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/abort"
 	"go.putnami.dev/tooling/cli/internal/commands/doctor"
@@ -36,7 +37,7 @@ var drainTelemetry = telemetry.DrainContext
 // run reads the remote cache through hostedCache, and its session adopts
 // hostedReporters, which the first-use bootstrap may have started before its
 // first repository code. extensions are the dispatch extensions.
-func (a *App) runJobCommands(ctx context.Context, parsed *ParsedArgs, cfg *wsproto.Config, wsRoot string, tc *telemetry.Client, interactive bool, hostedCache *engine.HostedRemoteCache, hostedReporters *engine.HostedReporters, extensions ...*extension.ExtensionDescription) int {
+func (a *App) runJobCommands(ctx context.Context, parsed *ParsedArgs, cfg *wsproto.Config, wsRoot string, tc *telemetry.Client, interactive bool, hostedCache *engine.HostedRemoteCache, hostedReporters *engine.HostedReporters, extensions ...*extensionmodel.ExtensionDescription) int {
 	// A verb typed alone whose declarer names a supervisor runs that
 	// supervisor, which starts each member as a run of the verb through the
 	// engine.
@@ -80,7 +81,7 @@ func (a *App) runJobCommands(ctx context.Context, parsed *ParsedArgs, cfg *wspro
 // loads the workspace again, so it reads the refreshed contract, and its
 // result is the command's. It records no second telemetry session start. ok
 // is false when it did not run.
-func runAgainOnDrift(ctx context.Context, parsed *ParsedArgs, req engine.Request, wsRoot string, first engine.SessionResult, extensions []*extension.ExtensionDescription, ci, cloudRun bool, run engineRun) (int, bool) {
+func runAgainOnDrift(ctx context.Context, parsed *ParsedArgs, req engine.Request, wsRoot string, first engine.SessionResult, extensions []*extensionmodel.ExtensionDescription, ci, cloudRun bool, run engineRun) (int, bool) {
 	// The output the run rendered also follows PUTNAMI_OUTPUT and the
 	// workspace's output setting, as the engine resolves it.
 	global := parsed.Global
@@ -110,7 +111,7 @@ func runAgainOnDrift(ctx context.Context, parsed *ParsedArgs, req engine.Request
 // another adapter's mapping can be compared against it rather than against a
 // copy, so a claim that two entry paths agree is a claim about the shipping
 // mapping and not about a restatement of it.
-func terminalRequest(parsed *ParsedArgs, cfg *wsproto.Config, wsRoot string, tc *telemetry.Client, interactive bool, extensions ...*extension.ExtensionDescription) engine.Request {
+func terminalRequest(parsed *ParsedArgs, cfg *wsproto.Config, wsRoot string, tc *telemetry.Client, interactive bool, extensions ...*extensionmodel.ExtensionDescription) engine.Request {
 	req := engine.Request{
 		WorkspaceRoot: wsRoot,
 		Config:        cfg,
@@ -167,7 +168,7 @@ func terminalRequest(parsed *ParsedArgs, cfg *wsproto.Config, wsRoot string, tc 
 //     interpret the param; the engine excludes side-effecting jobs without
 //     the declaration from the plan (dropUndryableSideEffectJobs), so nothing
 //     publishes for real under --dry-run.
-func applyPublishDryRun(req *engine.Request, parsed *ParsedArgs, extensions []*extension.ExtensionDescription) {
+func applyPublishDryRun(req *engine.Request, parsed *ParsedArgs, extensions []*extensionmodel.ExtensionDescription) {
 	if !parsed.Global.DryRun || len(parsed.Commands) != 1 || !extension.CommandPublishes(extensions, parsed.Commands[0]) {
 		return
 	}
@@ -194,7 +195,7 @@ func applyPublishDryRun(req *engine.Request, parsed *ParsedArgs, extensions []*e
 // alias to its long name, is commandParamRenames'.
 func commandFlagValidator(parsed *ParsedArgs, stderr io.Writer) func(*extension.DiscoveryResult, GlobalFlags) error {
 	return func(discovered *extension.DiscoveryResult, _ GlobalFlags) error {
-		jobMap := extension.BuildJobMap(discovered.Extensions)
+		jobMap := extensionmodel.BuildJobMap(discovered.Extensions)
 		if err := conflictingTaskFlags(parsed.Commands, jobMap, parsed.RawJobArgs); err != nil {
 			printCommandError(stderr, err)
 			return err
@@ -225,7 +226,7 @@ func commandFlagValidator(parsed *ParsedArgs, stderr io.Writer) func(*extension.
 // the error cannot occur here.
 func commandParamRenames(parsed *ParsedArgs) func(*extension.DiscoveryResult) map[string]string {
 	return func(discovered *extension.DiscoveryResult) map[string]string {
-		declared := declaredTaskFlags(parsed.Commands, extension.BuildJobMap(discovered.Extensions))
+		declared := declaredTaskFlags(parsed.Commands, extensionmodel.BuildJobMap(discovered.Extensions))
 		renames, _ := shortAliasRenames(parsed.RawJobArgs, declared)
 		return renames
 	}

@@ -55,7 +55,7 @@ func buildPlan(
 	selectedProjects []*workspace.Project,
 	extensions []*extension.ExtensionDescription,
 	discovered *internalextension.DiscoveryResult,
-) ([]*scheduler.ScheduledJob, int) {
+) ([]*modeljobs.ScheduledJob, int) {
 	if req.stageOut == nil {
 		req.stageOut = os.Stderr
 	}
@@ -254,9 +254,9 @@ func buildPlan(
 // composition reused the planned slice's backing array (planned[:0]), which is
 // safe only while nothing else holds the plan — and the engine hands the plan
 // back on SessionResult.Plan.
-func dedupePlanByExtension(planned []*scheduler.ScheduledJob) []*scheduler.ScheduledJob {
+func dedupePlanByExtension(planned []*modeljobs.ScheduledJob) []*modeljobs.ScheduledJob {
 	seen := make(map[string]bool, len(planned))
-	deduped := make([]*scheduler.ScheduledJob, 0, len(planned))
+	deduped := make([]*modeljobs.ScheduledJob, 0, len(planned))
 	for _, j := range planned {
 		if j == nil {
 			continue
@@ -452,7 +452,7 @@ func refuseUndeclaredCommands(req *Request, discovered *internalextension.Discov
 // observable symptom of a configured+locked extension that failed to load.
 // A command a loaded extension declares but that merely matched no
 // selected project is a legitimate no-op and is excluded.
-func selectedCommandsWithoutJobs(commands []string, planned []*scheduler.ScheduledJob, extensions []*extension.ExtensionDescription) []string {
+func selectedCommandsWithoutJobs(commands []string, planned []*modeljobs.ScheduledJob, extensions []*extension.ExtensionDescription) []string {
 	plannedCommands := make(map[string]bool, len(planned))
 	for _, job := range planned {
 		if job == nil {
@@ -483,11 +483,11 @@ func selectedCommandsWithoutJobs(commands []string, planned []*scheduler.Schedul
 // dependency (planner_deps.go). The footer separates the two, because one
 // number that covers both changes with the command set for the same diff and
 // reads as "--impacted selected 106 projects" when it selected 72.
-func printPlan(w io.Writer, planned []*scheduler.ScheduledJob, selected []*workspace.Project, cacheStates map[string]string) {
+func printPlan(w io.Writer, planned []*modeljobs.ScheduledJob, selected []*workspace.Project, cacheStates map[string]string) {
 	// Group by project
 	type projectGroup struct {
 		name string
-		jobs []*scheduler.ScheduledJob
+		jobs []*modeljobs.ScheduledJob
 	}
 	groups := make(map[string]*projectGroup)
 	var order []string
@@ -517,7 +517,7 @@ func printPlan(w io.Writer, planned []*scheduler.ScheduledJob, selected []*works
 			cache, answered := cacheStates[j.Key()]
 			if !answered {
 				cache = cacheMiss
-				if !scheduler.CanUseCache(j) {
+				if !modeljobs.CanUseCache(j) {
 					cache = cacheNone
 				}
 			}
@@ -540,7 +540,7 @@ func printPlan(w io.Writer, planned []*scheduler.ScheduledJob, selected []*works
 		iox.Fprintln(w)
 	}
 
-	m := scheduler.ComputePlanMetrics(planned)
+	m := modeljobs.ComputePlanMetrics(planned)
 	// The project count covers every project that owns a planned job. When the
 	// plan pulled dependencies in, say how many of them are the selection and
 	// how many are those builds; when it pulled none, print the footer this
@@ -584,7 +584,7 @@ func printPlan(w io.Writer, planned []*scheduler.ScheduledJob, selected []*works
 //
 // cacheStates is what dryRunCacheStates answered for a plan-only --dry-run,
 // nil for --plan: the human table then reads it in its cache column.
-func renderPlan(req *Request, planned []*scheduler.ScheduledJob, selected []*workspace.Project, cacheStates map[string]string) int {
+func renderPlan(req *Request, planned []*modeljobs.ScheduledJob, selected []*workspace.Project, cacheStates map[string]string) int {
 	written, err := output.WritePreviewPlan(
 		req.stdout(), req.Global.Output, strings.Join(req.Commands, ","), planned, req.workspaceWarnings.Envelope(),
 	)
@@ -625,7 +625,7 @@ func machineOutputRequested(req *Request) bool {
 	return protocolcli.OutputMode(req.Global.Output).IsStructured()
 }
 
-func displayJobName(job *scheduler.ScheduledJob) string {
+func displayJobName(job *modeljobs.ScheduledJob) string {
 	name := job.DisplayName()
 	if job.PlanName() != name && job.Extension != nil && job.Extension.Name != "" {
 		return name + " (" + job.Extension.Name + ")"
@@ -659,7 +659,7 @@ func displayJobName(job *scheduler.ScheduledJob) string {
 //     stays previewsOnly's (request_seams_test pins that); this decides which
 //     jobs are SAFE inside a run that is already executing, from the
 //     synthesized param itself.
-func dropUndryableSideEffectJobs(req *Request, planned []*scheduler.ScheduledJob) []*scheduler.ScheduledJob {
+func dropUndryableSideEffectJobs(req *Request, planned []*modeljobs.ScheduledJob) []*modeljobs.ScheduledJob {
 	if !req.ExecutesUnderDryRun || req.PlanExtension != nil {
 		return planned
 	}
@@ -700,7 +700,7 @@ func dropUndryableSideEffectJobs(req *Request, planned []*scheduler.ScheduledJob
 		}
 	}
 
-	kept := make([]*scheduler.ScheduledJob, 0, len(planned)-len(excluded))
+	kept := make([]*modeljobs.ScheduledJob, 0, len(planned)-len(excluded))
 	dropped := make([]string, 0, len(excluded))
 	for _, job := range planned {
 		if reason, gone := excluded[job.Key()]; gone {
@@ -719,7 +719,7 @@ func dropUndryableSideEffectJobs(req *Request, planned []*scheduler.ScheduledJob
 // jobDeclaresDryRun reports whether a job can consume the synthesized dry-run
 // parameter. Pipeline steps intentionally do not carry CLI flags; they inherit
 // their flag surface from the command that expanded them.
-func jobDeclaresDryRun(job *scheduler.ScheduledJob) bool {
+func jobDeclaresDryRun(job *modeljobs.ScheduledJob) bool {
 	if _, declared := job.JobDef.Flags["dry-run"]; declared {
 		return true
 	}
@@ -776,7 +776,7 @@ const (
 //
 // A failure to key the plan is reported once on stderr and leaves the table
 // without a cache column (nil).
-func dryRunCacheStates(req *Request, ws *workspace.Workspace, planned []*scheduler.ScheduledJob) map[string]string {
+func dryRunCacheStates(req *Request, ws *workspace.Workspace, planned []*modeljobs.ScheduledJob) map[string]string {
 	if ws == nil || len(planned) == 0 {
 		return nil
 	}
@@ -843,7 +843,7 @@ func dryRunCacheStates(req *Request, ws *workspace.Workspace, planned []*schedul
 				continue
 			}
 			writes := !modeljobs.UsesDeclaredCapture(writer) || cachekey.RewritesSourcesAnywhere(writer)
-			paths := append(cachekey.DeclaredOutputPaths(cachekey.WorkspaceRoots{Root: ws.Root}, writer, &scheduler.JobResult{}),
+			paths := append(cachekey.DeclaredOutputPaths(cachekey.WorkspaceRoots{Root: ws.Root}, writer, &modeljobs.JobResult{}),
 				cachekey.RewrittenFilePaths(ws.Root, writer)...)
 			for _, path := range paths {
 				writes = writes || strings.HasPrefix(path+string(filepath.Separator), root) || strings.HasPrefix(root, path+string(filepath.Separator))
@@ -854,7 +854,7 @@ func dryRunCacheStates(req *Request, ws *workspace.Workspace, planned []*schedul
 		}
 	}
 	return classifyCacheStates(planned, keys, movement, waits, bypass, cacheLookup{
-		hit: func(job *scheduler.ScheduledJob, key string) bool {
+		hit: func(job *modeljobs.ScheduledJob, key string) bool {
 			present, err := cachekey.CacheEntryPresentAt(cache, job, key, entryKeys)
 			if err != nil || !present {
 				return false
@@ -868,7 +868,7 @@ func dryRunCacheStates(req *Request, ws *workspace.Workspace, planned []*schedul
 			}
 			return true
 		},
-		failure: func(job *scheduler.ScheduledJob, key string) bool {
+		failure: func(job *modeljobs.ScheduledJob, key string) bool {
 			// The run replays no recorded failure for a source-bound task, nor
 			// under --retry-failed (replayFailedEntry).
 			if req.Global.RetryFailed || cachekey.TaskIsSourceBound(job) {
@@ -876,7 +876,7 @@ func dryRunCacheStates(req *Request, ws *workspace.Workspace, planned []*schedul
 			}
 			return cache.LookupTaskFailure(key) != nil
 		},
-		holds: func(job *scheduler.ScheduledJob, key string) bool {
+		holds: func(job *modeljobs.ScheduledJob, key string) bool {
 			entryKey, ok := entryKeys(job, key)
 			if !ok {
 				return false
@@ -890,11 +890,11 @@ func dryRunCacheStates(req *Request, ws *workspace.Workspace, planned []*schedul
 // cacheLookup is what classifyCacheStates asks the store: whether it holds a
 // job's entry at a key, and whether it holds a failure the run would replay.
 type cacheLookup struct {
-	hit     func(job *scheduler.ScheduledJob, key string) bool
-	failure func(job *scheduler.ScheduledJob, key string) bool
+	hit     func(job *modeljobs.ScheduledJob, key string) bool
+	failure func(job *modeljobs.ScheduledJob, key string) bool
 	// holds is whether serving a hit at key would leave the tree as it
 	// stands (scheduler.TreeForecast.RestoreHolds).
-	holds func(job *scheduler.ScheduledJob, key string) bool
+	holds func(job *modeljobs.ScheduledJob, key string) bool
 }
 
 // classifyCacheStates labels every planned job from its precomputed key, the
@@ -912,7 +912,7 @@ type cacheLookup struct {
 // removing, until none is left, a job that breaks the rule; writers may
 // form cycles, which a walk in dependency order would not resolve.
 func classifyCacheStates(
-	planned []*scheduler.ScheduledJob,
+	planned []*modeljobs.ScheduledJob,
 	keys map[string]string,
 	movement cachekey.KeyMovement,
 	waits map[string]string,
@@ -920,7 +920,7 @@ func classifyCacheStates(
 	lookup cacheLookup,
 ) map[string]string {
 	byKey := cachekey.JobsByKey(planned)
-	cacheable := func(job *scheduler.ScheduledJob) bool {
+	cacheable := func(job *modeljobs.ScheduledJob) bool {
 		_, keyed := keys[job.Key()]
 		return keyed && cachekey.IsCacheEnabled(job, bypass)
 	}
@@ -984,7 +984,7 @@ func classifyCacheStates(
 		return found
 	}
 	after := func(writer, job string) bool { return closure(writer)[job] }
-	breaks := func(job *scheduler.ScheduledJob) (cacheWait, bool) {
+	breaks := func(job *modeljobs.ScheduledJob) (cacheWait, bool) {
 		key := job.Key()
 		for _, writer := range movement.Writers[key] {
 			if after(writer, key) {
@@ -1105,7 +1105,7 @@ func newPreviewCacheManager(req *Request, ws *workspace.Workspace) *store.CacheM
 
 // summarizeCacheStates counts the planned jobs by cache state, in the order
 // a reader acts on them: what runs, what is served, what waits for a run.
-func summarizeCacheStates(planned []*scheduler.ScheduledJob, states map[string]string) string {
+func summarizeCacheStates(planned []*modeljobs.ScheduledJob, states map[string]string) string {
 	counts := map[string]int{}
 	for _, job := range planned {
 		state := states[job.Key()]
@@ -1136,7 +1136,7 @@ func planRun(
 	selectedProjects []*workspace.Project,
 	extensions []*extension.ExtensionDescription,
 	disabledJobs, disabledExts []string,
-) ([]*scheduler.ScheduledJob, error) {
+) ([]*modeljobs.ScheduledJob, error) {
 	var held *planner.Units
 	if req.reload != nil {
 		held = req.reload.held.units

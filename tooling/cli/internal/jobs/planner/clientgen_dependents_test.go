@@ -6,13 +6,13 @@ import (
 	"sort"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/repotest"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // The dependents rule: a project that depends on a generated client compiles
@@ -29,7 +29,7 @@ const (
 
 // dependentsWorkspace is a Go client project that names its provider in
 // generatedFrom and a Go application that depends on it.
-func dependentsWorkspace(t *testing.T) (*workspace.Workspace, []*workspace.Project) {
+func dependentsWorkspace(t *testing.T) (*workspacemodel.Workspace, []*workspacemodel.Project) {
 	t.Helper()
 	root := t.TempDir()
 	writeProjectFile(t, root, "clients/auth", "go.mod", "module example.com/clients/auth\n\ngo 1.25\n")
@@ -42,25 +42,25 @@ func dependentsWorkspace(t *testing.T) (*workspace.Workspace, []*workspace.Proje
 	// A config gives the consumer's config-merge work, so the plan holds a
 	// consumer step that only the generator's readByDependents orders.
 	writeProjectFile(t, root, "consumer", "conf/.env.yaml", "port: 3000\n")
-	client := &workspace.Project{
+	client := &workspacemodel.Project{
 		ID: dependentsClient, Name: "auth", Path: "clients/auth", Type: "library",
 		Extensions: []string{"@putnami/go"},
 		Config:     wsproto.LoadProjectConfig(filepath.Join(root, "clients", "auth")),
 	}
-	consumer := &workspace.Project{
+	consumer := &workspacemodel.Project{
 		ID: dependentsConsumer, Name: "consumer", Path: "consumer", Type: "application",
 		Extensions:   []string{"@putnami/go"},
 		Dependencies: []string{dependentsClient},
 		Config:       wsproto.LoadProjectConfig(filepath.Join(root, "consumer")),
 	}
-	projects := []*workspace.Project{client, consumer}
+	projects := []*workspacemodel.Project{client, consumer}
 	return testWorkspace(root, projects...), projects
 }
 
 // clientgenWithoutReadByDependents is the real clientgen manifest with the
 // readByDependents flag cleared on every declared output: the plan as it was
 // before the generators declared it.
-func clientgenWithoutReadByDependents(t *testing.T) *extension.ExtensionDescription {
+func clientgenWithoutReadByDependents(t *testing.T) *extensionmodel.ExtensionDescription {
 	t.Helper()
 	description := loadClientgenExtension(t)
 	for _, task := range description.Tasks {
@@ -107,13 +107,13 @@ func planReaches(edges map[string][]string, from, to string) bool {
 // dependency. Its lint and validate then reach the client's generator through
 // nothing but the dependents rule, so the fixture keeps the race the rule
 // closes.
-func goWithoutClosureDependencies(goExtension *extension.ExtensionDescription) *extension.ExtensionDescription {
+func goWithoutClosureDependencies(goExtension *extensionmodel.ExtensionDescription) *extensionmodel.ExtensionDescription {
 	stripped := *goExtension
-	stripped.Jobs = make(map[string]*extension.JobDefinition, len(goExtension.Jobs))
+	stripped.Jobs = make(map[string]*extensionmodel.JobDefinition, len(goExtension.Jobs))
 	for name, job := range goExtension.Jobs {
 		copied := *job
 		copied.CommandDependsOn = slices.DeleteFunc(slices.Clone(job.CommandDependsOn), func(dependency string) bool {
-			return extension.ParseCommandDependency(dependency).Dependencies
+			return extensionmodel.ParseCommandDependency(dependency).Dependencies
 		})
 		stripped.Jobs[name] = &copied
 	}
@@ -141,7 +141,7 @@ func TestPlan_DependentsWaitForTheGeneratedClientWriter(t *testing.T) {
 		t.Run(commands[0]+"-"+commands[len(commands)-1], func(t *testing.T) {
 			ws, selected := dependentsWorkspace(t)
 			planned, err := Plan(ws, commands, selected,
-				[]*extension.ExtensionDescription{goExtension, loadClientgenExtension(t)}, nil, nil, nil, nil)
+				[]*extensionmodel.ExtensionDescription{goExtension, loadClientgenExtension(t)}, nil, nil, nil, nil)
 			if err != nil {
 				t.Fatalf("plan %v: %v", commands, err)
 			}
@@ -149,7 +149,7 @@ func TestPlan_DependentsWaitForTheGeneratedClientWriter(t *testing.T) {
 				t.Fatalf("plan %v is not a DAG: %v", commands, err)
 			}
 			before, err := Plan(ws, commands, selected,
-				[]*extension.ExtensionDescription{goExtension, clientgenWithoutReadByDependents(t)}, nil, nil, nil, nil)
+				[]*extensionmodel.ExtensionDescription{goExtension, clientgenWithoutReadByDependents(t)}, nil, nil, nil, nil)
 			if err != nil {
 				t.Fatalf("plan %v without readByDependents: %v", commands, err)
 			}
@@ -228,11 +228,11 @@ func TestPlan_DependentsWaitForTheGeneratedClientWriter(t *testing.T) {
 
 // dependentsJob builds one planned job of a project for the focused tests of
 // the dependents rule.
-func dependentsJob(project *workspace.Project, ext *extension.ExtensionDescription, name string, step *extension.PipelineStep, deps ...string) *jobmodel.ScheduledJob {
+func dependentsJob(project *workspacemodel.Project, ext *extensionmodel.ExtensionDescription, name string, step *extensionmodel.PipelineStep, deps ...string) *jobmodel.ScheduledJob {
 	return &jobmodel.ScheduledJob{
 		Project:   project,
 		Extension: ext,
-		JobDef:    &extension.JobDefinition{Name: name, ExtensionName: ext.Name},
+		JobDef:    &extensionmodel.JobDefinition{Name: name, ExtensionName: ext.Name},
 		Step:      step,
 		DependsOn: deps,
 	}
@@ -247,34 +247,34 @@ func dependentsJob(project *workspace.Project, ext *extension.ExtensionDescripti
 func TestPlan_DependentsRuleOrdersOnlyDependentsAndKeepsThePlanADAG(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", "dependency-plan",
 		"the-dependents-rule-orders-only-dependents-and-keeps-the-plan-a-dag")
-	ext := &extension.ExtensionDescription{
+	ext := &extensionmodel.ExtensionDescription{
 		Name: "@test/gen",
-		Tasks: map[string]extension.TaskDefinition{
-			"gen": {Kind: "command", Command: "gen", Declares: &extension.TaskDeclaration{Outputs: map[string]extension.DeclaredOutput{
-				"client": {Kind: extension.OutputKindDirectory, PathFrom: "clientOutput", ReadByDependents: true},
+		Tasks: map[string]extensionmodel.TaskDefinition{
+			"gen": {Kind: "command", Command: "gen", Declares: &extensionmodel.TaskDeclaration{Outputs: map[string]extensionmodel.DeclaredOutput{
+				"client": {Kind: extensionmodel.OutputKindDirectory, PathFrom: "clientOutput", ReadByDependents: true},
 			}}},
-			"shared": {Kind: "command", Command: "gen", Declares: &extension.TaskDeclaration{Outputs: map[string]extension.DeclaredOutput{
-				"client": {Kind: extension.OutputKindDirectory, Root: extension.OutputRootWorkspace, Path: "dist/clients", ReadByDependents: true},
+			"shared": {Kind: "command", Command: "gen", Declares: &extensionmodel.TaskDeclaration{Outputs: map[string]extensionmodel.DeclaredOutput{
+				"client": {Kind: extensionmodel.OutputKindDirectory, Root: extensionmodel.OutputRootWorkspace, Path: "dist/clients", ReadByDependents: true},
 			}}},
 			"run": {Kind: "command", Command: "run"},
 		},
 	}
-	client := &workspace.Project{ID: "/client", Name: "client", Path: "client"}
-	consumer := &workspace.Project{ID: "/consumer", Name: "consumer", Path: "consumer", Dependencies: []string{"/client"}}
-	app := &workspace.Project{ID: "/app", Name: "app", Path: "app", Dependencies: []string{"/consumer"}}
-	other := &workspace.Project{ID: "/other", Name: "other", Path: "other"}
+	client := &workspacemodel.Project{ID: "/client", Name: "client", Path: "client"}
+	consumer := &workspacemodel.Project{ID: "/consumer", Name: "consumer", Path: "consumer", Dependencies: []string{"/client"}}
+	app := &workspacemodel.Project{ID: "/app", Name: "app", Path: "app", Dependencies: []string{"/consumer"}}
+	other := &workspacemodel.Project{ID: "/other", Name: "other", Path: "other"}
 	ws := testWorkspace(t.TempDir(), client, consumer, app, other)
 
-	run := &extension.PipelineStep{ID: "run", Task: "run"}
-	teardown := &extension.PipelineStep{
+	run := &extensionmodel.PipelineStep{ID: "run", Task: "run"}
+	teardown := &extensionmodel.PipelineStep{
 		ID: "teardown", Task: "run", RunOn: extensionproto.StepRunOnFinally,
 		Finalizes: &extensionproto.FinalizesRelation{Producer: "setup", Consumers: []string{"run"}},
 	}
 	const writerKey = "/client:client-generate~generate"
 	const sharedKey = "/client:client-generate~shared"
 	prepare := dependentsJob(consumer, ext, "build~prepare", run)
-	writer := dependentsJob(client, ext, "client-generate~generate", &extension.PipelineStep{ID: "generate", Task: "gen"}, prepare.Key())
-	shared := dependentsJob(client, ext, "client-generate~shared", &extension.PipelineStep{ID: "shared", Task: "shared"})
+	writer := dependentsJob(client, ext, "client-generate~generate", &extensionmodel.PipelineStep{ID: "generate", Task: "gen"}, prepare.Key())
+	shared := dependentsJob(client, ext, "client-generate~shared", &extensionmodel.PipelineStep{ID: "shared", Task: "shared"})
 	clientCompile := dependentsJob(client, ext, "build~compile", run)
 	compile := dependentsJob(consumer, ext, "build~compile", run, prepare.Key())
 	check := dependentsJob(consumer, ext, "lint~check", run, writerKey)
@@ -322,22 +322,22 @@ func TestPlan_DependentsRuleOrdersOnlyDependentsAndKeepsThePlanADAG(t *testing.T
 // that depends on another generated client: the second generator waits for the
 // first, and a consumer of the second waits for both.
 func TestPlan_DependentsRuleOrdersAChainOfGenerators(t *testing.T) {
-	ext := &extension.ExtensionDescription{
+	ext := &extensionmodel.ExtensionDescription{
 		Name: "@test/gen",
-		Tasks: map[string]extension.TaskDefinition{
-			"gen": {Kind: "command", Command: "gen", Declares: &extension.TaskDeclaration{Outputs: map[string]extension.DeclaredOutput{
-				"client": {Kind: extension.OutputKindDirectory, PathFrom: "clientOutput", ReadByDependents: true},
+		Tasks: map[string]extensionmodel.TaskDefinition{
+			"gen": {Kind: "command", Command: "gen", Declares: &extensionmodel.TaskDeclaration{Outputs: map[string]extensionmodel.DeclaredOutput{
+				"client": {Kind: extensionmodel.OutputKindDirectory, PathFrom: "clientOutput", ReadByDependents: true},
 			}}},
 			"run": {Kind: "command", Command: "run"},
 		},
 	}
-	base := &workspace.Project{ID: "/base", Name: "base", Path: "base"}
-	derived := &workspace.Project{ID: "/derived", Name: "derived", Path: "derived", Dependencies: []string{"/base"}}
-	consumer := &workspace.Project{ID: "/consumer", Name: "consumer", Path: "consumer", Dependencies: []string{"/derived"}}
+	base := &workspacemodel.Project{ID: "/base", Name: "base", Path: "base"}
+	derived := &workspacemodel.Project{ID: "/derived", Name: "derived", Path: "derived", Dependencies: []string{"/base"}}
+	consumer := &workspacemodel.Project{ID: "/consumer", Name: "consumer", Path: "consumer", Dependencies: []string{"/derived"}}
 	ws := testWorkspace(t.TempDir(), base, derived, consumer)
 
-	generate := &extension.PipelineStep{ID: "generate", Task: "gen"}
-	run := &extension.PipelineStep{ID: "run", Task: "run"}
+	generate := &extensionmodel.PipelineStep{ID: "generate", Task: "gen"}
+	run := &extensionmodel.PipelineStep{ID: "run", Task: "run"}
 	baseWriter := dependentsJob(base, ext, "client-generate~generate", generate)
 	derivedWriter := dependentsJob(derived, ext, "client-generate~generate", generate)
 	compile := dependentsJob(consumer, ext, "build~compile", run)

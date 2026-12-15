@@ -6,9 +6,9 @@ import (
 	"errors"
 	"testing"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
 	doctor "go.putnami.dev/protocol/doctor"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // TestDoctorPreflight_ProductionBlocksUnwaived: over a project with an unwaived
@@ -16,7 +16,7 @@ import (
 // ErrInvalidConfig carrying the report as ResultData — the exact contract the
 // build gate and deploy tooling consume.
 func TestDoctorPreflight_ProductionBlocksUnwaived(t *testing.T) {
-	report, err := DoctorPreflight(doctorTestdataRoot, []*workspace.Project{proj("missing-config")}, doctor.ProfileProduction)
+	report, err := DoctorPreflight(doctorTestdataRoot, []*workspacemodel.Project{proj("missing-config")}, doctor.ProfileProduction)
 	if err == nil {
 		t.Fatal("an unwaived missing required config must block under production")
 	}
@@ -41,7 +41,7 @@ func TestDoctorPreflight_ProductionBlocksUnwaived(t *testing.T) {
 // the only blocking finding clears the gate (nil error) while the finding stays
 // in the report with provenance.
 func TestDoctorPreflight_ProductionWaivedPasses(t *testing.T) {
-	report, err := DoctorPreflight("testdata/doctor/waivers-live", []*workspace.Project{waiverApp()}, doctor.ProfileProduction)
+	report, err := DoctorPreflight("testdata/doctor/waivers-live", []*workspacemodel.Project{waiverApp()}, doctor.ProfileProduction)
 	if err != nil {
 		t.Fatalf("a live waiver over the only blocking finding must clear the gate: %v", err)
 	}
@@ -57,7 +57,7 @@ func TestDoctorPreflight_ProductionWaivedPasses(t *testing.T) {
 // TestDoctorPreflight_CleanPasses: a clean project blocks nothing under
 // production.
 func TestDoctorPreflight_CleanPasses(t *testing.T) {
-	report, err := DoctorPreflight(doctorTestdataRoot, []*workspace.Project{proj("clean")}, doctor.ProfileProduction)
+	report, err := DoctorPreflight(doctorTestdataRoot, []*workspacemodel.Project{proj("clean")}, doctor.ProfileProduction)
 	if err != nil {
 		t.Fatalf("clean project must pass: %v", err)
 	}
@@ -69,7 +69,7 @@ func TestDoctorPreflight_CleanPasses(t *testing.T) {
 // TestDoctorPreflight_DevPermissive: the same blocking project stays advisory and
 // never blocks under dev.
 func TestDoctorPreflight_DevPermissive(t *testing.T) {
-	report, err := DoctorPreflight(doctorTestdataRoot, []*workspace.Project{proj("missing-config")}, doctor.ProfileDev)
+	report, err := DoctorPreflight(doctorTestdataRoot, []*workspacemodel.Project{proj("missing-config")}, doctor.ProfileDev)
 	if err != nil {
 		t.Fatalf("dev preflight must not block: %v", err)
 	}
@@ -84,7 +84,7 @@ func TestDoctorPreflight_DevPermissive(t *testing.T) {
 // pinned clock, and their block/pass decisions agree. This pins the "reuse the
 // engine as-is; the gate only wires it" constraint.
 func TestDoctorPreflight_IsThinCompositionOverDoctorRun(t *testing.T) {
-	projects := []*workspace.Project{proj("missing-config"), proj("security-defaults"), proj("clean")}
+	projects := []*workspacemodel.Project{proj("missing-config"), proj("security-defaults"), proj("clean")}
 	preReport, preErr := DoctorPreflight(doctorTestdataRoot, projects, doctor.ProfileProduction)
 	runReport, runErr := doctorRun(doctorTestdataRoot, projects, doctor.ProfileProduction, doctorTestClock, nil)
 

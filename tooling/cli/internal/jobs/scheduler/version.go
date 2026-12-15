@@ -13,8 +13,10 @@ import (
 	"sort"
 	"strings"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/sdk/extension/gitread"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	putnamigit "go.putnami.dev/tooling/cli/internal/git"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/store"
@@ -137,7 +139,7 @@ var versionStampOwnedFields = map[string]bool{
 // snapshot to stamp it with — beside versions that are otherwise complete.
 // Without it a 0.0.0 stamp cannot tell a git call that failed from a line that
 // is really untagged.
-func BuildRunVersions(ws *workspace.Workspace, snapshot *putnamigit.VersionInfo) (versions cachekey.RunVersions, degraded error) {
+func BuildRunVersions(ws *workspacemodel.Workspace, snapshot *putnamigit.VersionInfo) (versions cachekey.RunVersions, degraded error) {
 	if ws == nil {
 		return nil, nil
 	}
@@ -201,7 +203,7 @@ func DegradedVersionLines(degraded error) []string {
 // declared lines, plus each project's resolved line. The second half matters
 // for a project outside every declared line — its Line is "", and without an
 // entry for it the project would carry no version at all.
-func runVersionLines(ws *workspace.Workspace) []string {
+func runVersionLines(ws *workspacemodel.Workspace) []string {
 	seen := make(map[string]bool, len(ws.Lines)+1)
 	for line := range ws.Lines {
 		seen[line] = true
@@ -339,8 +341,8 @@ func readVersionStampDocument(path string) map[string]any {
 // metadata of the build that produced its cached artifacts. An executing
 // project keeps a matching stamp too (refreshVersionFile).
 func preserveMatchingVersionFiles(
-	ws *workspace.Workspace,
-	planned []*ScheduledJob,
+	ws *workspacemodel.Workspace,
+	planned []*jobmodel.ScheduledJob,
 	versions cachekey.RunVersions,
 	buildTime string,
 ) {
@@ -348,8 +350,8 @@ func preserveMatchingVersionFiles(
 }
 
 func generateVersionFilesAt(
-	ws *workspace.Workspace,
-	planned []*ScheduledJob,
+	ws *workspacemodel.Workspace,
+	planned []*jobmodel.ScheduledJob,
 	versions cachekey.RunVersions,
 	buildTime string,
 	preserveMatching bool,
@@ -364,8 +366,8 @@ func generateVersionFilesAt(
 // processes physically spawned by memo misses during this call; the count is
 // observational and cannot influence stamp bytes.
 func generateVersionFilesAtWithSourceBindings(
-	ws *workspace.Workspace,
-	planned []*ScheduledJob,
+	ws *workspacemodel.Workspace,
+	planned []*jobmodel.ScheduledJob,
 	versions cachekey.RunVersions,
 	buildTime string,
 	preserveMatching bool,
@@ -379,8 +381,8 @@ func generateVersionFilesAtWithSourceBindings(
 // file pattern of a key reads moved, and whether one a generate asset reads
 // moved.
 func writeVersionFiles(
-	ws *workspace.Workspace,
-	planned []*ScheduledJob,
+	ws *workspacemodel.Workspace,
+	planned []*jobmodel.ScheduledJob,
 	versions cachekey.RunVersions,
 	buildTime string,
 	preserveMatching bool,
@@ -439,8 +441,8 @@ func writeVersionFiles(
 // bindings it reads through sourceBindings, counting the processes that
 // spawned in spawned.
 func projectVersionStamp(
-	ws *workspace.Workspace,
-	proj *workspace.Project,
+	ws *workspacemodel.Workspace,
+	proj *workspacemodel.Project,
 	versions cachekey.RunVersions,
 	buildTime string,
 	sourceBindings *capabilitySourceBindingMemo,
@@ -489,7 +491,7 @@ func versionFileMatchesBuild(path string, want VersionInfo) bool {
 	return reflect.DeepEqual(got, want)
 }
 
-func capabilityRoot(ws *workspace.Workspace, project *workspace.Project) string {
+func capabilityRoot(ws *workspacemodel.Workspace, project *workspacemodel.Project) string {
 	if ws == nil || project == nil {
 		return "."
 	}
@@ -608,7 +610,7 @@ func (memo *capabilitySourceBindingMemo) invalidateAll() {
 	clear(memo.snapshots)
 }
 
-func (s *Scheduler) invalidateCapabilitySourceBindingsForProject(job *ScheduledJob) {
+func (s *Scheduler) invalidateCapabilitySourceBindingsForProject(job *jobmodel.ScheduledJob) {
 	if job == nil || job.Project == nil || s.ws == nil {
 		return
 	}
@@ -632,13 +634,13 @@ func (s *Scheduler) invalidateCapabilitySourceBindingsForProject(job *ScheduledJ
 // whose destination already held it changed no byte a binding reads, so it
 // keeps the memo. A failed restore passes nil: it may have written
 // any of them.
-func (s *Scheduler) invalidateCapabilitySourceBindingsForRestore(job *ScheduledJob, entry *store.TaskEntry) {
+func (s *Scheduler) invalidateCapabilitySourceBindingsForRestore(job *jobmodel.ScheduledJob, entry *store.TaskEntry) {
 	s.invalidateCapabilitySourceBindingsForWritten(job, entry, nil)
 }
 
 // invalidateCapabilitySourceBindingsForWritten is
 // invalidateCapabilitySourceBindingsForRestore for the outputs written names.
-func (s *Scheduler) invalidateCapabilitySourceBindingsForWritten(job *ScheduledJob, entry *store.TaskEntry, written map[string]bool) {
+func (s *Scheduler) invalidateCapabilitySourceBindingsForWritten(job *jobmodel.ScheduledJob, entry *store.TaskEntry, written map[string]bool) {
 	if job == nil || job.Project == nil || entry == nil {
 		return
 	}
@@ -649,9 +651,9 @@ func (s *Scheduler) invalidateCapabilitySourceBindingsForWritten(job *ScheduledJ
 			continue
 		}
 		switch output.Root {
-		case extension.OutputRootWorkspace:
+		case extensionmodel.OutputRootWorkspace:
 			invalidateAll = true
-		case extension.OutputRootProject:
+		case extensionmodel.OutputRootProject:
 			if !putnamigit.SourceBindingExcludes(path.Clean(output.Path)) {
 				invalidateProject = true
 			}
@@ -672,15 +674,15 @@ func (s *Scheduler) invalidateCapabilitySourceBindingsForWritten(job *ScheduledJ
 }
 
 func capabilityPackageStamps(
-	ws *workspace.Workspace,
-	project *workspace.Project,
+	ws *workspacemodel.Workspace,
+	project *workspacemodel.Project,
 	sourceBindings *capabilitySourceBindingMemo,
 	spawnedProcesses *int,
 ) []CapabilityPackageStamp {
 	if project == nil {
 		return nil
 	}
-	byName := make(map[string]*workspace.Project)
+	byName := make(map[string]*workspacemodel.Project)
 	if ws != nil {
 		for _, candidate := range ws.Projects {
 			if candidate != nil && candidate.Name != "" {
@@ -692,7 +694,7 @@ func capabilityPackageStamps(
 
 	seen := make(map[string]bool)
 	queue := []string{project.Name}
-	var projects []*workspace.Project
+	var projects []*workspacemodel.Project
 	for len(queue) > 0 {
 		name := queue[0]
 		queue = queue[1:]
@@ -756,7 +758,7 @@ func capabilityPackageStamps(
 	return stamps
 }
 
-func capabilityPackageEvidence(ws *workspace.Workspace, project *workspace.Project) string {
+func capabilityPackageEvidence(ws *workspacemodel.Workspace, project *workspacemodel.Project) string {
 	root := project.Path
 	if ws != nil {
 		root = filepath.Join(ws.Root, project.Path)

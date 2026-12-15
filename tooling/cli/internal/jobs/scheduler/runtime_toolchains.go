@@ -1,9 +1,10 @@
 package scheduler
 
 import (
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/toolchain"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // RequirePlannedRuntimeToolchains resolves, before any planned job runs or is
@@ -12,7 +13,7 @@ import (
 // command is checked before a job of toolchain.ToolchainProvisioningCommand, so
 // an alias both need resolves strictly. The error is the one strict resolution
 // returns.
-func RequirePlannedRuntimeToolchains(ws *workspace.Workspace, planned []*ScheduledJob) error {
+func RequirePlannedRuntimeToolchains(ws *workspacemodel.Workspace, planned []*jobmodel.ScheduledJob) error {
 	root := ""
 	if ws != nil {
 		root = ws.Root

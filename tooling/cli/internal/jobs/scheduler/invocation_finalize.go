@@ -30,12 +30,13 @@ import (
 	"sync"
 	"time"
 
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	extensionproto "go.putnami.dev/protocol/extension"
 )
 
 // frontierTerminal reports whether every consumer of the relation has reached a
 // terminal state in results. The caller holds the results mutex.
-func (rel *invocationRelation) frontierTerminal(results map[string]*JobResult) bool {
+func (rel *invocationRelation) frontierTerminal(results map[string]*jobmodel.JobResult) bool {
 	for _, consumer := range rel.Consumers {
 		if results[consumer.Key()] == nil {
 			return false
@@ -52,7 +53,7 @@ func (rel *invocationRelation) frontierTerminal(results map[string]*JobResult) b
 // consumers without results forever, and cleanup that waits for a state that
 // will never arrive is a leak.
 func (rt *invocationRuntime) pendingFinalizers(
-	results map[string]*JobResult,
+	results map[string]*jobmodel.JobResult,
 	requireFrontier bool,
 ) []*invocationRelation {
 	if rt == nil {
@@ -93,7 +94,7 @@ func (rel *invocationRelation) claimFinalizer() bool {
 // cancellation that triggered it cannot run at all, which is precisely the case
 // where the resource leaks. It is bounded, so a wedged provider cannot hold the
 // process open forever.
-func finalizerCleanupContext(ctx context.Context, job *ScheduledJob) (context.Context, context.CancelFunc) {
+func finalizerCleanupContext(ctx context.Context, job *jobmodel.ScheduledJob) (context.Context, context.CancelFunc) {
 	if ctx.Err() == nil {
 		return ctx, func() {}
 	}
@@ -112,7 +113,7 @@ func finalizerCleanupContext(ctx context.Context, job *ScheduledJob) (context.Co
 // is terminal, so nothing that depends on the torn-down resource is waiting, and
 // a finalizer that ran on a background goroutine would need its own lifetime
 // accounting to keep the exactly-once guarantee across an abort.
-func (s *Scheduler) runReadyFinalizers(ctx context.Context, results map[string]*JobResult, mu *sync.Mutex) {
+func (s *Scheduler) runReadyFinalizers(ctx context.Context, results map[string]*jobmodel.JobResult, mu *sync.Mutex) {
 	if s.invocations == nil {
 		return
 	}
@@ -131,7 +132,7 @@ func (s *Scheduler) runReadyFinalizers(ctx context.Context, results map[string]*
 // This is the path a canceled or failed run takes. Its frontier will never
 // become terminal — the consumers were skipped or killed — and "the finalizer
 // runs exactly once whenever its producer started" has no exception for that.
-func (s *Scheduler) sweepFinalizers(ctx context.Context, results map[string]*JobResult, mu *sync.Mutex) {
+func (s *Scheduler) sweepFinalizers(ctx context.Context, results map[string]*jobmodel.JobResult, mu *sync.Mutex) {
 	if s.invocations == nil {
 		return
 	}
@@ -151,7 +152,7 @@ func (s *Scheduler) sweepFinalizers(ctx context.Context, results map[string]*Job
 func (s *Scheduler) runFinalizer(
 	ctx context.Context,
 	rel *invocationRelation,
-	results map[string]*JobResult,
+	results map[string]*jobmodel.JobResult,
 	mu *sync.Mutex,
 ) {
 	if !rel.claimFinalizer() {
@@ -170,7 +171,7 @@ func (s *Scheduler) runFinalizer(
 	// handling turns it into a finalizer-specific failure.
 	s.executions.record(result)
 	if result == nil {
-		result = &JobResult{Status: "failed"}
+		result = &jobmodel.JobResult{Status: "failed"}
 	}
 	result = s.invocations.guardResult(job, result)
 	if result.Status == "failed" && (result.Error == nil || result.Error.Code == "") {
@@ -178,7 +179,7 @@ func (s *Scheduler) runFinalizer(
 		if result.Error != nil && result.Error.Message != "" {
 			message = result.Error.Message
 		}
-		result.Error = &JobError{Code: extensionproto.FailureSensitiveFinalizerFailed, Message: message}
+		result.Error = &jobmodel.JobError{Code: extensionproto.FailureSensitiveFinalizerFailed, Message: message}
 	}
 	result.TaskWall = time.Since(started)
 
@@ -192,7 +193,7 @@ func (s *Scheduler) runFinalizer(
 // settleFinalizers records a terminal row for every finalizer that never ran:
 // its lazy producer was never requested because every consumer was served from
 // the cache, or it never started at all. They are SKIPPED rather than canceled — there was nothing to clean up.
-func (s *Scheduler) settleFinalizers(results map[string]*JobResult, mu *sync.Mutex) {
+func (s *Scheduler) settleFinalizers(results map[string]*jobmodel.JobResult, mu *sync.Mutex) {
 	if s.invocations == nil {
 		return
 	}
@@ -209,9 +210,9 @@ func (s *Scheduler) settleFinalizers(results map[string]*JobResult, mu *sync.Mut
 		if armed {
 			continue
 		}
-		skipped := &JobResult{
+		skipped := &jobmodel.JobResult{
 			Status: "skipped",
-			Error:  &JobError{Message: "no invocation-scoped resource was provisioned"},
+			Error:  &jobmodel.JobError{Message: "no invocation-scoped resource was provisioned"},
 		}
 		results[key] = skipped
 		settled = append(settled, jobDone{job: rel.Finalizer, result: skipped})
@@ -240,7 +241,7 @@ func (s *Scheduler) settleFinalizers(results map[string]*JobResult, mu *sync.Mut
 // has no exception for that — with its own bounded context after cancellation,
 // destroys the private scratch, and records a terminal row for the finalizers
 // that were never armed.
-func (s *Scheduler) closeInvocations(ctx context.Context, results map[string]*JobResult, mu *sync.Mutex) {
+func (s *Scheduler) closeInvocations(ctx context.Context, results map[string]*jobmodel.JobResult, mu *sync.Mutex) {
 	s.sweepFinalizers(ctx, results, mu)
 	s.settleFinalizers(results, mu)
 }

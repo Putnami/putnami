@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	extensionproto "go.putnami.dev/protocol/extension"
 	runtimeproto "go.putnami.dev/protocol/runtime"
 	"go.putnami.dev/sdk/extension/envkeys"
@@ -75,7 +76,7 @@ func publicationOutboxesFrom(ctx context.Context) publicationOutboxes {
 
 // publicationOutboxFor is the outbox job packs into, "" when it packs into
 // none.
-func publicationOutboxFor(ctx context.Context, job *ScheduledJob) string {
+func publicationOutboxFor(ctx context.Context, job *jobmodel.ScheduledJob) string {
 	if ctx == nil || job == nil || job.JobDef == nil || job.Project == nil {
 		return ""
 	}

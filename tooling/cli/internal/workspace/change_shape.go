@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/tooling/cli/internal/git"
 )
 
@@ -92,7 +93,7 @@ type ChangeShapeOptions struct {
 // session event, and the notes to print after the run. Both are empty when
 // nothing changed, the run only plans, or git cannot count the diff, which
 // leaves the run as it was: the shape selects nothing and fails nothing.
-func (s ImpactedSelection) ChangeShapeEvidence(ws *Workspace, opts ChangeShapeOptions) ([]jobmodel.SessionRecord, string) {
+func (s ImpactedSelection) ChangeShapeEvidence(ws *workspacemodel.Workspace, opts ChangeShapeOptions) ([]jobmodel.SessionRecord, string) {
 	if opts.PlanOnly {
 		return nil, ""
 	}
@@ -122,7 +123,7 @@ func (c ChangeShape) Notes(quiet bool) string {
 // the head of each changed file to find a generated-file marker. It returns
 // an error only when git cannot count the lines; the run it describes is not
 // affected either way.
-func (s ImpactedSelection) ChangeShape(ws *Workspace, opts ChangeShapeOptions) (ChangeShape, error) {
+func (s ImpactedSelection) ChangeShape(ws *workspacemodel.Workspace, opts ChangeShapeOptions) (ChangeShape, error) {
 	shape := ChangeShape{Baseline: s.Baseline, Categories: map[changeCategory]ChangeSize{}}
 	if ws == nil || len(s.ChangedFiles) == 0 {
 		return shape, nil
@@ -268,7 +269,7 @@ func elideList(items []string, shown int) string {
 
 // projectDirs indexes each project by its directory, slash form, "." for a
 // project at the workspace root.
-func projectDirs(ws *Workspace) map[string]string {
+func projectDirs(ws *workspacemodel.Workspace) map[string]string {
 	dirs := make(map[string]string, len(ws.Projects))
 	for _, p := range ws.Projects {
 		dirs[path.Clean(filepath.ToSlash(p.Path))] = p.ID
@@ -293,8 +294,8 @@ func owningProject(dirs map[string]string, slash string) string {
 
 // changeAreas groups the given project IDs into areas: connected sets under
 // the relation "depends on, directly or transitively", in either direction.
-func changeAreas(ws *Workspace, ids map[string]bool) [][]string {
-	var members []*Project
+func changeAreas(ws *workspacemodel.Workspace, ids map[string]bool) [][]string {
+	var members []*workspacemodel.Project
 	for _, p := range ws.Projects {
 		if ids[p.ID] {
 			members = append(members, p)
@@ -350,7 +351,7 @@ func changeAreas(ws *Workspace, ids map[string]bool) [][]string {
 // dependencyClosure is the set of project IDs p depends on, directly or
 // transitively, over the declared and provider-derived edges. The implicit
 // edge an activated scope adds orders the schedule and relates nothing.
-func dependencyClosure(ws *Workspace, p *Project) map[string]bool {
+func dependencyClosure(ws *workspacemodel.Workspace, p *workspacemodel.Project) map[string]bool {
 	seen := map[string]bool{}
 	if ws.Graph == nil {
 		return seen

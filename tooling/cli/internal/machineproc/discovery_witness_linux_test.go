@@ -8,6 +8,7 @@ import (
 
 	"go.putnami.dev/sdk/extension/gitread"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/extension"
 )
@@ -54,7 +55,7 @@ func TestAHeldRunIsRefusedOnceWhatItsDiscoveryReadMovedAfterTheRead(t *testing.T
 		taken := extension.WitnessProbes(witness)
 		discovered, err := extension.DiscoverExtensionsDetailed(root, cfg, nil)
 		witnesses := taken()
-		if err != nil || extension.FindExtensionByName(discovered.Extensions, "@test/outside") == nil {
+		if err != nil || extensionmodel.FindExtensionByName(discovered.Extensions, "@test/outside") == nil {
 			t.Fatalf("discovered %+v, %v: want the outside extension", discovered, err)
 		}
 		syncPoint(t, w, root)

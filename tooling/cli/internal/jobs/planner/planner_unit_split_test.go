@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // splitRole is what a job of a random plan writes, reads or rewrites.
@@ -215,9 +215,9 @@ func TestSerializeWithSharedExecutions_ARandomPlanSplitsNoUnit(t *testing.T) {
 			dropped := 0
 			for i := 0; i < plans; i++ {
 				jobs, groups := randomSplitPlan(rng, row)
-				ws := &workspace.Workspace{}
+				ws := &workspacemodel.Workspace{}
 				serializeWithSharedExecutions(ws, jobs, groups)
-				if ws.HasWarningCode(workspace.WarningCodeSharedExecutionsDropped) {
+				if ws.HasWarningCode(workspacemodel.WarningCodeSharedExecutionsDropped) {
 					dropped++
 					continue
 				}
@@ -312,12 +312,12 @@ func TestSerializeWithSharedExecutions_TheProbedCaseSplitsNoUnit(t *testing.T) {
 		}
 	}
 
-	ws := &workspace.Workspace{}
+	ws := &workspacemodel.Workspace{}
 	serializeWithSharedExecutions(ws, jobs, groups)
 	if err := ValidatePlanDAG(jobs); err != nil {
 		t.Fatalf("the plan should stay acyclic: %v", err)
 	}
-	if !ws.HasWarningCode(workspace.WarningCodeSharedExecutionsDropped) {
+	if !ws.HasWarningCode(workspacemodel.WarningCodeSharedExecutionsDropped) {
 		t.Fatalf("the plan kept its shared executions, split: %v", unitSplits(jobs))
 	}
 	for _, job := range jobs {
@@ -348,9 +348,9 @@ func TestSerializeWriteResources_AReaderUnitJoinsOneBlock(t *testing.T) {
 	for _, member := range groups[0] {
 		member.SharedExecutionID = "shared-1"
 	}
-	ws := &workspace.Workspace{}
+	ws := &workspacemodel.Workspace{}
 	serializeWithSharedExecutions(ws, jobs, groups)
-	if ws.HasWarningCode(workspace.WarningCodeSharedExecutionsDropped) {
+	if ws.HasWarningCode(workspacemodel.WarningCodeSharedExecutionsDropped) {
 		t.Fatal("the plan dropped its shared executions")
 	}
 	if err := ValidatePlanDAG(jobs); err != nil {

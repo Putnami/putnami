@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	protocolcli "go.putnami.dev/protocol/cli"
 	extproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
@@ -160,7 +161,7 @@ func TestDiscoveryLoadsLockedDependenciesAfterTheDeclaredExtensions(t *testing.T
 	if fmt.Sprint(result.Dependencies) != fmt.Sprint(want) {
 		t.Fatalf("dependencies = %+v, want %+v", result.Dependencies, want)
 	}
-	dev := FindExtensionByName(result.Extensions, "@acme/dev")
+	dev := extensionmodel.FindExtensionByName(result.Extensions, "@acme/dev")
 	if dev.Path != layout.StableDir(f.ws, layout.Extensions, "@acme/dev") || dev.LocalSource {
 		t.Errorf("@acme/dev loaded from %s, want its stable link", dev.Path)
 	}
@@ -194,7 +195,7 @@ func TestARootPackageDevDependencyDoesNotLoad(t *testing.T) {
 	if got, want := extensionNames(result.Extensions), []string{"@acme/app", "@acme/dev"}; !slices.Equal(got, want) {
 		t.Fatalf("discovered %v, want %v: no development dependency loads", got, want)
 	}
-	if dev := FindExtensionByName(result.Extensions, "@acme/dev"); dev == nil || dev.Path != layout.StableDir(f.ws, layout.Extensions, "@acme/dev") {
+	if dev := extensionmodel.FindExtensionByName(result.Extensions, "@acme/dev"); dev == nil || dev.Path != layout.StableDir(f.ws, layout.Extensions, "@acme/dev") {
 		t.Fatalf("@acme/dev = %+v, want the locked build, not the development dependency", dev)
 	}
 	if !errors.Is(skipFor(result, "@acme/lint"), errDependencyNotPinned) {
@@ -284,7 +285,7 @@ func TestAProjectNeverReplacesADependencyBuild(t *testing.T) {
 	cfg := f.config(t, "@acme/app")
 
 	result := discover(t, f, cfg, "tools/dev")
-	dev := FindExtensionByName(result.Extensions, "@acme/dev")
+	dev := extensionmodel.FindExtensionByName(result.Extensions, "@acme/dev")
 	if dev == nil || dev.LocalSource || dev.PinnedOver != "tools/dev" {
 		t.Fatalf("@acme/dev = %+v, want the locked build over the project tools/dev", dev)
 	}
@@ -303,7 +304,7 @@ func TestAProjectNeverReplacesADependencyBuild(t *testing.T) {
 			t.Cleanup(runcredential.SetForTest("run-bearer"))
 		}
 		result := discover(t, f, cfg, "tools/dev")
-		if dev := FindExtensionByName(result.Extensions, "@acme/dev"); dev != nil {
+		if dev := extensionmodel.FindExtensionByName(result.Extensions, "@acme/dev"); dev != nil {
 			t.Fatalf("hosted=%v: the project loaded from %s in place of the dependency build", hosted, dev.Path)
 		}
 		if reason := skipFor(result, "@acme/dev"); reason == nil || !strings.HasPrefix(reason.Error(), "@acme/app requires @acme/dev: ") {
@@ -324,7 +325,7 @@ func TestThePrePassSetsAsideAnUnpinnedDependencyName(t *testing.T) {
 	f.pin(t, "@acme/app")
 
 	result := discover(t, f, f.config(t, "@acme/app"), "tools/dev")
-	if dev := FindExtensionByName(result.Extensions, "@acme/dev"); dev != nil {
+	if dev := extensionmodel.FindExtensionByName(result.Extensions, "@acme/dev"); dev != nil {
 		t.Fatalf("the project of an unpinned dependency name loaded from %s", dev.Path)
 	}
 	if reason := skipFor(result, "@acme/dev"); !errors.Is(reason, errDependencyNotPinned) || !strings.HasPrefix(reason.Error(), "@acme/app requires @acme/dev: ") {
@@ -335,7 +336,7 @@ func TestThePrePassSetsAsideAnUnpinnedDependencyName(t *testing.T) {
 	}
 
 	byPath := discover(t, f, f.config(t, "@acme/app", "/tools/dev"), "tools/dev")
-	if dev := FindExtensionByName(byPath.Extensions, "@acme/dev"); dev == nil || !dev.LocalSource || dev.RelPath != "tools/dev" {
+	if dev := extensionmodel.FindExtensionByName(byPath.Extensions, "@acme/dev"); dev == nil || !dev.LocalSource || dev.RelPath != "tools/dev" {
 		t.Fatalf("@acme/dev = %+v, want the project the workspace declares by path", dev)
 	}
 	if len(byPath.Dependencies) != 0 {
@@ -362,7 +363,7 @@ func TestAGlobalKeyForADependencyIsIgnoredByDiscovery(t *testing.T) {
 	t.Cleanup(func() { slog.SetDefault(prev) })
 
 	result := discover(t, f, cfg)
-	if dev := FindExtensionByName(result.Extensions, "@acme/dev"); dev == nil || dev.Path != layout.StableDir(f.ws, layout.Extensions, "@acme/dev") {
+	if dev := extensionmodel.FindExtensionByName(result.Extensions, "@acme/dev"); dev == nil || dev.Path != layout.StableDir(f.ws, layout.Extensions, "@acme/dev") {
 		t.Fatalf("@acme/dev = %+v, want the locked build", dev)
 	}
 	if _, ok := (GraphWalk{Dependencies: result.Dependencies}).Dependency("@acme/dev"); !ok {
@@ -389,7 +390,7 @@ func TestADependencyLosesReservedProviderCommands(t *testing.T) {
 	f.pin(t, "@acme/app", "@acme/cloud")
 
 	result := discover(t, f, f.config(t, "@acme/app"))
-	cloud := FindExtensionByName(result.Extensions, "@acme/cloud")
+	cloud := extensionmodel.FindExtensionByName(result.Extensions, "@acme/cloud")
 	if cloud == nil || cloud.Jobs["build"] == nil {
 		t.Fatalf("@acme/cloud = %+v, want it loaded with its build command", cloud)
 	}
@@ -416,7 +417,7 @@ func TestADependencyLosesReservedProviderCommands(t *testing.T) {
 	}
 
 	declared := discover(t, f, f.config(t, "@acme/app", "@acme/cloud"))
-	cloud = FindExtensionByName(declared.Extensions, "@acme/cloud")
+	cloud = extensionmodel.FindExtensionByName(declared.Extensions, "@acme/cloud")
 	for _, command := range providers {
 		if cloud.Jobs[command] == nil {
 			t.Errorf("a declared @acme/cloud lost the %s provider", command)
@@ -433,16 +434,16 @@ func TestADependencyLosesReservedProviderCommands(t *testing.T) {
 func TestTheCLIReadsTheDependencyRung(t *testing.T) {
 	spectest.Proves(t, "extension/manifest-contract", "a-registry-extension-dependency-requires-rung-8", "the-cli-requires-rung-8-of-a-dependent")
 	spectest.Proves(t, "extension/manifest-contract", "a-registry-extension-dependency-requires-rung-8", "the-cli-refuses-a-stamp-above-its-latest-contract")
-	dependent := &Manifest{
-		Commands:      map[string]CommandDefinition{"build": {}},
-		ExtensionDeps: Dependencies{List: map[string]string{"@acme/dev": ""}},
+	dependent := &extensionmodel.Manifest{
+		Commands:      map[string]extensionmodel.CommandDefinition{"build": {}},
+		ExtensionDeps: extensionmodel.Dependencies{List: map[string]string{"@acme/dev": ""}},
 	}
 	if got := extproto.RequiredCLIContract(dependent); got != 8 {
 		t.Fatalf("a dependent requires contract %d, want 8", got)
 	}
 	newer := filepath.Join(t.TempDir(), "newer")
 	writeExtensionManifest(t, newer, graphManifest("@acme/newer", protocolcli.LatestContract+1, `{"@acme/dev": ""}`))
-	if _, err := LoadManifest(filepath.Join(newer, ManifestFilename)); err == nil || !strings.Contains(err.Error(), "requires a newer putnami") {
+	if _, err := extensionmodel.LoadManifest(filepath.Join(newer, extensionmodel.ManifestFilename)); err == nil || !strings.Contains(err.Error(), "requires a newer putnami") {
 		t.Fatalf("a stamp above this CLI's latest rung = %v, want requires a newer putnami", err)
 	}
 }
@@ -460,14 +461,14 @@ func TestADependentManifestRequiresContract8(t *testing.T) {
 
 	result := discover(t, f, f.config(t, "@acme/app", "/tools/local"))
 	for _, name := range []string{"@acme/app", "@acme/local"} {
-		if ext := FindExtensionByName(result.Extensions, name); ext != nil {
+		if ext := extensionmodel.FindExtensionByName(result.Extensions, name); ext != nil {
 			t.Errorf("%s loaded under a stamp below rung 8", name)
 		}
 		if reason := skipFor(result, name); reason == nil || !strings.Contains(reason.Error(), "requires 8 for its extensionDependencies") {
 			t.Errorf("%s skip = %v, want the rung-8 refusal", name, reason)
 		}
 	}
-	if FindExtensionByName(result.Extensions, "@acme/dev") != nil || len(result.Dependencies) != 0 {
+	if extensionmodel.FindExtensionByName(result.Extensions, "@acme/dev") != nil || len(result.Dependencies) != 0 {
 		t.Errorf("discovery followed the edges of a refused manifest: %+v", result.Dependencies)
 	}
 }
@@ -561,7 +562,7 @@ func TestDependencyPath(t *testing.T) {
 // project rel, and its putnami.json when it has one, to the same path in ws.
 func copyFirstPartyProject(t *testing.T, repoRoot, ws, rel string) {
 	t.Helper()
-	for _, name := range []string{ManifestFilename, "putnami.json"} {
+	for _, name := range []string{extensionmodel.ManifestFilename, "putnami.json"} {
 		data, err := os.ReadFile(filepath.Join(repoRoot, rel, name))
 		if err != nil {
 			t.Fatal(err)
@@ -595,10 +596,10 @@ func TestTheShippedDevExtensionSatisfiesALanguageDependencyByPath(t *testing.T) 
 	}
 
 	result := discover(t, f, f.config(t, "/go/extension", "/tooling/dev"))
-	if FindExtensionByName(result.Extensions, "@putnami/go") == nil {
+	if extensionmodel.FindExtensionByName(result.Extensions, "@putnami/go") == nil {
 		t.Fatalf("@putnami/go did not load: skipped %v", result.Skipped)
 	}
-	loaded := FindExtensionByName(result.Extensions, "@putnami/dev")
+	loaded := extensionmodel.FindExtensionByName(result.Extensions, "@putnami/dev")
 	if loaded == nil || !loaded.LocalSource || loaded.RelPath != filepath.ToSlash(dev) {
 		t.Fatalf("@putnami/dev = %+v, want the project the workspace declares by path", loaded)
 	}
@@ -629,7 +630,7 @@ func TestTheShippedDevExtensionSatisfiesALanguageDependencyByPath(t *testing.T) 
 		{"generate", nil, []string{"build"}, extproto.CommandTraits{}},
 		{"validate", nil, []string{"lint", "test", "build"}, extproto.CommandTraits{Kind: extproto.CommandKindCriteria}},
 	}
-	vocabulary := MergeVocabulary(result.Extensions, nil)
+	vocabulary := extensionmodel.MergeVocabulary(result.Extensions, nil)
 	names := make([]string, 0, len(want))
 	wantAliases := map[string]string{}
 	for _, w := range want {
@@ -647,8 +648,8 @@ func TestTheShippedDevExtensionSatisfiesALanguageDependencyByPath(t *testing.T) 
 			t.Errorf("%s = %q aliases %v related %v, want a description, aliases %v and related %v",
 				w.name, got.Description, got.Aliases, got.Related, w.aliases, w.related)
 		}
-		probe := &ExtensionDescription{Name: "probe", Jobs: map[string]*JobDefinition{w.name: {Name: w.name}}}
-		ApplyVocabularyTraits(append(slices.Clone(result.Extensions), probe))
+		probe := &extensionmodel.ExtensionDescription{Name: "probe", Jobs: map[string]*extensionmodel.JobDefinition{w.name: {Name: w.name}}}
+		extensionmodel.ApplyVocabularyTraits(append(slices.Clone(result.Extensions), probe))
 		if traits := probe.Jobs[w.name].Traits; traits != w.traits {
 			t.Errorf("%s default traits = %+v, want %+v", w.name, traits, w.traits)
 		}

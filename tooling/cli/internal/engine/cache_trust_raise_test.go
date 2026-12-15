@@ -3,8 +3,8 @@ package engine
 import (
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/store"
 )
 
@@ -17,24 +17,24 @@ func TestRaiseReleaseCacheTrust(t *testing.T) {
 	t.Parallel()
 	spectest.Proves(t, "cli/job-planning-execution", "publish-channels", "a-registry-side-effect-raises-any-to-ci")
 	spectest.Proves(t, "cli/job-planning-execution", "extension-manifests", "side-effects-come-only-from-loaded-jobs")
-	loaded := func(command, sideEffects string) []*extension.ExtensionDescription {
-		job := &extension.JobDefinition{Name: command}
+	loaded := func(command, sideEffects string) []*extensionmodel.ExtensionDescription {
+		job := &extensionmodel.JobDefinition{Name: command}
 		job.Traits.SideEffects = sideEffects
-		return []*extension.ExtensionDescription{{Name: "@acme/lang", Jobs: map[string]*extension.JobDefinition{command: job}}}
+		return []*extensionmodel.ExtensionDescription{{Name: "@acme/lang", Jobs: map[string]*extensionmodel.JobDefinition{command: job}}}
 	}
 	for name, test := range map[string]struct {
 		trust      store.CacheTrust
 		command    string
-		extensions []*extension.ExtensionDescription
+		extensions []*extensionmodel.ExtensionDescription
 		want       store.CacheTrust
 	}{
-		"a registry release raises any":          {store.CacheTrustAny, "publish", loaded("publish", extension.SideEffectsRegistry), store.CacheTrustCI},
-		"a release step raises any":              {store.CacheTrustAny, "ship~upload", loaded("ship", extension.SideEffectsRegistry), store.CacheTrustCI},
-		"a cloud side effect keeps any":          {store.CacheTrustAny, "deploy", loaded("deploy", extension.SideEffectsCloud), store.CacheTrustAny},
+		"a registry release raises any":          {store.CacheTrustAny, "publish", loaded("publish", extensionmodel.SideEffectsRegistry), store.CacheTrustCI},
+		"a release step raises any":              {store.CacheTrustAny, "ship~upload", loaded("ship", extensionmodel.SideEffectsRegistry), store.CacheTrustCI},
+		"a cloud side effect keeps any":          {store.CacheTrustAny, "deploy", loaded("deploy", extensionmodel.SideEffectsCloud), store.CacheTrustAny},
 		"a publish that declares none keeps any": {store.CacheTrustAny, "publish", loaded("publish", ""), store.CacheTrustAny},
 		"a command no extension loads keeps any": {store.CacheTrustAny, "publish", nil, store.CacheTrustAny},
-		"ci stays ci":                            {store.CacheTrustCI, "publish", loaded("publish", extension.SideEffectsRegistry), store.CacheTrustCI},
-		"none stays none":                        {store.CacheTrustNone, "publish", loaded("publish", extension.SideEffectsRegistry), store.CacheTrustNone},
+		"ci stays ci":                            {store.CacheTrustCI, "publish", loaded("publish", extensionmodel.SideEffectsRegistry), store.CacheTrustCI},
+		"none stays none":                        {store.CacheTrustNone, "publish", loaded("publish", extensionmodel.SideEffectsRegistry), store.CacheTrustNone},
 	} {
 		req := &Request{Commands: []string{test.command}}
 		req.Global.CacheTrust = string(test.trust)

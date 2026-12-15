@@ -5,9 +5,10 @@ import (
 	"sync"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 )
 
@@ -22,11 +23,11 @@ const (
 
 // formatterJob is a declared source rewriter keyed on every JSON file of its
 // project, the shape of a TypeScript format phase.
-func formatterJob() *ScheduledJob {
-	sources := extension.ResourceRef{ID: extension.ResourceIDSources, Scope: extension.ResourceScopeProject}
-	job := declaredJob("lint~format", "format", &extension.TaskDeclaration{MutatesSources: true}, sources)
+func formatterJob() *jobmodel.ScheduledJob {
+	sources := extensionmodel.ResourceRef{ID: extensionmodel.ResourceIDSources, Scope: extensionmodel.ResourceScopeProject}
+	job := declaredJob("lint~format", "format", &extensionmodel.TaskDeclaration{MutatesSources: true}, sources)
 	job.JobDef.FilePatterns = []string{"**/*.json"}
-	job.JobDef.TaskCachePolicy = &extension.TaskCachePolicy{NoOutput: true}
+	job.JobDef.TaskCachePolicy = &extensionmodel.TaskCachePolicy{NoOutput: true}
 	return job
 }
 
@@ -38,7 +39,7 @@ func TestSourceRewriterDetectsProjectConfigReformat(t *testing.T) {
 	cases := []struct {
 		name     string
 		manifest string
-		job      func() *ScheduledJob
+		job      func() *jobmodel.ScheduledJob
 	}{
 		{
 			name:     "project manifest",
@@ -48,9 +49,9 @@ func TestSourceRewriterDetectsProjectConfigReformat(t *testing.T) {
 		{
 			name:     "workspace-keyed project config",
 			manifest: filepath.Join("shared", wsproto.ConfigFilename),
-			job: func() *ScheduledJob {
+			job: func() *jobmodel.ScheduledJob {
 				job := formatterJob()
-				job.JobDef.TaskCachePolicy.Key = &extension.TaskCacheKey{
+				job.JobDef.TaskCachePolicy.Key = &extensionmodel.TaskCacheKey{
 					Files:          []string{"index.ts"},
 					WorkspaceFiles: []string{"shared/" + wsproto.ConfigFilename},
 				}
@@ -147,12 +148,12 @@ func TestProjectConfigKeyFollowsHowTheTaskReadsIt(t *testing.T) {
 	namedRewriter.JobDef.Name = "lint~format-named"
 	namedRewriter.JobDef.FilePatterns = []string{wsproto.ConfigFilename}
 	globRewriter := formatterJob()
-	linter := declaredJob("lint~all", "all", &extension.TaskDeclaration{})
+	linter := declaredJob("lint~all", "all", &extensionmodel.TaskDeclaration{})
 	linter.JobDef.FilePatterns = []string{"**/*.json"}
-	linter.JobDef.TaskCachePolicy = &extension.TaskCachePolicy{NoOutput: true}
+	linter.JobDef.TaskCachePolicy = &extensionmodel.TaskCachePolicy{NoOutput: true}
 	reader := declaredJob("build~transpile", "transpile", nil)
 	reader.JobDef.FilePatterns = []string{wsproto.ConfigFilename, "**/*.ts"}
-	jobs := []*ScheduledJob{namedRewriter, globRewriter, linter, reader}
+	jobs := []*jobmodel.ScheduledJob{namedRewriter, globRewriter, linter, reader}
 	f := newCaptureFixture(t, jobs...)
 	manifest := filepath.Join(f.ws.Root, captureTestProject, wsproto.ConfigFilename)
 
@@ -204,7 +205,7 @@ func TestAFailedSourceRewriterInvalidatesTheMemoizedDigests(t *testing.T) {
 
 	writeFileAt(t, source, collapsedManifest)
 	var mu sync.Mutex
-	f.sched.finalizeExecutedJob(t.Context(), rewriter, &JobResult{Status: "failed"},
+	f.sched.finalizeExecutedJob(t.Context(), rewriter, &jobmodel.JobResult{Status: "failed"},
 		true, "", before, nil, &mu, map[string]string{})
 
 	after, err := sourceInputDigest(f.ws, rewriter, nil, f.cache)

@@ -5,6 +5,7 @@ import (
 	"sort"
 	"strings"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	protocolcli "go.putnami.dev/protocol/cli"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/commands/shared"
@@ -41,7 +42,7 @@ func ExtensionsListPrepared(wsRoot string, cfg *wsproto.Config, outputFormat str
 			projectPaths = append(projectPaths, p.Path)
 		}
 	}
-	var discovered []*extension.ExtensionDescription
+	var discovered []*extensionmodel.ExtensionDescription
 	var dependencies []extension.GraphDependency
 	var removed []extension.RemovedCapability
 	if result, err := extension.DiscoverExtensionsDetailed(wsRoot, cfg, projectPaths); err == nil {
@@ -119,7 +120,7 @@ func ExtensionsRemoveUndeclared(wsRoot string, cfg *wsproto.Config, name string)
 	return removeExtension(wsRoot, cfg, []string{name}, ops)
 }
 
-func extensionListEntries(extMap map[string]string, lockFile *lockfile.LockFile, discovered []*extension.ExtensionDescription, rows []artifactListEntry) []artifactListEntry {
+func extensionListEntries(extMap map[string]string, lockFile *lockfile.LockFile, discovered []*extensionmodel.ExtensionDescription, rows []artifactListEntry) []artifactListEntry {
 	var entries []artifactListEntry
 	for _, name := range sortedStringKeys(extMap) {
 		entry := artifactListEntry{Name: name, Constraint: extMap[name], Source: "config"}

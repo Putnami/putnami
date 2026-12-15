@@ -14,14 +14,14 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	distribution "go.putnami.dev/protocol/distribution"
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	"go.putnami.dev/sdk/extension/releaseset"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 func capabilityReleasePlan() *ReleaseSetRun {
@@ -46,16 +46,16 @@ func capabilityNoImpactPlan(t *testing.T) *ReleaseSetRun {
 // that arms the broker. It never runs: it carries no wall-clock budget.
 func capabilityPublishJob(t *testing.T) *jobmodel.ScheduledJob {
 	return &jobmodel.ScheduledJob{
-		Project:   &workspace.Project{ID: "/api", Name: "api"},
-		Extension: &extension.ExtensionDescription{Name: "@putnami/test", Path: t.TempDir()},
-		JobDef: &extension.JobDefinition{
+		Project:   &workspacemodel.Project{ID: "/api", Name: "api"},
+		Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/test", Path: t.TempDir()},
+		JobDef: &extensionmodel.JobDefinition{
 			ExtensionName: "@putnami/test",
 			Name:          "publish",
 			CommandName:   "publish",
 			Kind:          "command",
 			Command:       "/unused",
 			TimeoutMs:     -1,
-			Traits:        extension.CommandTraits{SideEffects: extensionproto.SideEffectsRegistry},
+			Traits:        extensionmodel.CommandTraits{SideEffects: extensionproto.SideEffectsRegistry},
 		},
 	}
 }

@@ -19,22 +19,22 @@ import (
 	"strings"
 	"sync"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	runtimeproto "go.putnami.dev/protocol/runtime"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/sdk/extension/dirlink"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/fileindex"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey/framing"
 	"go.putnami.dev/tooling/cli/internal/jobs/toolchain"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // extensionRuntimeDigestVersion names the digest's layout. v2 folds each
 // file's SHA-256 where v1 folded its bytes, so the file index answers it.
 const extensionRuntimeDigestVersion = "putnami-extension-runtime-v2"
 
-func isLocalDevExtensionSource(ws *workspace.Workspace, job *jobmodel.ScheduledJob) bool {
+func isLocalDevExtensionSource(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob) bool {
 	if ws == nil || ws.Root == "" || job == nil || job.Extension == nil || !job.Extension.LocalSource {
 		return false
 	}
@@ -49,14 +49,14 @@ func isLocalDevExtensionSource(ws *workspace.Workspace, job *jobmodel.ScheduledJ
 	return rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
-func ExtensionRuntimeDigest(ext *extension.ExtensionDescription) (string, error) {
+func ExtensionRuntimeDigest(ext *extensionmodel.ExtensionDescription) (string, error) {
 	return ExtensionRuntimeDigestIn(context.Background(), ext)
 }
 
 // ExtensionRuntimeDigestIn is ExtensionRuntimeDigest, reading each module
 // replacement tree once for every digest of ctx's tree reading
 // (WithRuntimeTreeReading).
-func ExtensionRuntimeDigestIn(ctx context.Context, ext *extension.ExtensionDescription) (string, error) {
+func ExtensionRuntimeDigestIn(ctx context.Context, ext *extensionmodel.ExtensionDescription) (string, error) {
 	if ext == nil || ext.Runtime == nil || ext.Runtime.Prepare == nil {
 		return "", errors.New("runtime preparation is not declared")
 	}
@@ -99,11 +99,11 @@ type treeField struct {
 // identity of the prepare toolchains given, rather than read from the
 // resolutions recorded on ext. A hosted run of a source workspace computes it
 // from the workspace lock alone (toolchain.LockedRuntimeToolchainIdentityForRefs).
-func ExtensionRuntimeDigestWithToolchains(ext *extension.ExtensionDescription, toolchains string) (string, error) {
+func ExtensionRuntimeDigestWithToolchains(ext *extensionmodel.ExtensionDescription, toolchains string) (string, error) {
 	return extensionRuntimeDigest(ext, toolchains, nil)
 }
 
-func extensionRuntimeDigest(ext *extension.ExtensionDescription, toolchains string, reading *runtimeTreeReading) (string, error) {
+func extensionRuntimeDigest(ext *extensionmodel.ExtensionDescription, toolchains string, reading *runtimeTreeReading) (string, error) {
 	if ext == nil || ext.Runtime == nil || ext.Runtime.Prepare == nil {
 		return "", errors.New("runtime preparation is not declared")
 	}

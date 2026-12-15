@@ -8,12 +8,12 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	runtimeproto "go.putnami.dev/protocol/runtime"
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 	"go.putnami.dev/tooling/cli/internal/workspace_state"
 )
 
@@ -37,9 +37,9 @@ func makeLiveTestJob(projectName, jobName string) *jobs.ScheduledJob {
 
 func makeLiveTestJobWithTraits(projectName, jobName string, traits extensionproto.CommandTraits) *jobs.ScheduledJob {
 	return &jobs.ScheduledJob{
-		Project:   &workspace.Project{ID: projectName, Name: projectName},
-		Extension: &extension.ExtensionDescription{Name: "@test/ext"},
-		JobDef:    &extension.JobDefinition{Name: jobName, Traits: traits},
+		Project:   &workspacemodel.Project{ID: projectName, Name: projectName},
+		Extension: &extensionmodel.ExtensionDescription{Name: "@test/ext"},
+		JobDef:    &extensionmodel.JobDefinition{Name: jobName, Traits: traits},
 	}
 }
 
@@ -47,10 +47,10 @@ func makeCacheableLiveTestJob(projectName, jobName string) *jobs.ScheduledJob {
 	job := makeLiveTestJob(projectName, jobName)
 	job.JobDef.Cache = true
 	task := "task-" + jobName
-	job.Extension.Tasks = map[string]extension.TaskDefinition{
-		task: {Declares: &extension.TaskDeclaration{}},
+	job.Extension.Tasks = map[string]extensionmodel.TaskDefinition{
+		task: {Declares: &extensionmodel.TaskDeclaration{}},
 	}
-	job.Step = &extension.PipelineStep{Task: task}
+	job.Step = &extensionmodel.PipelineStep{Task: task}
 	return job
 }
 
@@ -1060,7 +1060,7 @@ func TestFinalSummaryCurrentCoverageOverridesReplay(t *testing.T) {
 		},
 	}, testJob)
 
-	live := extension.ParamMap{"coverageSummary": extension.ParamMap{
+	live := extensionmodel.ParamMap{"coverageSummary": extensionmodel.ParamMap{
 		"percentage":  91.0,
 		"granularity": runtimeproto.CoverageStatements,
 		"covered":     91,
@@ -1094,7 +1094,7 @@ func TestFinalSummaryMixedGoLiveAndTypeScriptReplayUsesBothPercentages(t *testin
 		},
 	}, goTest, tsTest)
 
-	goLive := extension.ParamMap{"coverageSummary": extension.ParamMap{
+	goLive := extensionmodel.ParamMap{"coverageSummary": extensionmodel.ParamMap{
 		"percentage":  80.0,
 		"granularity": runtimeproto.CoverageStatements,
 		"covered":     80,

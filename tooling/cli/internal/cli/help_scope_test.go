@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	cache "go.putnami.dev/protocol/cache"
 	"go.putnami.dev/protocol/features/spectest"
 	registry "go.putnami.dev/protocol/registry"
@@ -29,7 +30,7 @@ func declaredScope(commands ...string) *helpScope {
 	for _, command := range commands {
 		declared[command] = ""
 	}
-	return helpScopeOf(&extension.DiscoveryResult{Extensions: []*extension.ExtensionDescription{
+	return helpScopeOf(&extension.DiscoveryResult{Extensions: []*extensionmodel.ExtensionDescription{
 		{Name: "@acme/flow", Commands: declared},
 	}}, nil)
 }
@@ -37,12 +38,12 @@ func declaredScope(commands ...string) *helpScope {
 // groupScope returns the scope of a workspace whose one extension declares
 // only the command group name, which carries the command name-run.
 func groupScope(name string) *helpScope {
-	return helpScopeOf(&extension.DiscoveryResult{Extensions: []*extension.ExtensionDescription{{
+	return helpScopeOf(&extension.DiscoveryResult{Extensions: []*extensionmodel.ExtensionDescription{{
 		Name:     "@acme/flow",
 		Commands: map[string]string{name + "-run": ""},
-		CommandGroups: map[string]extension.CommandGroupDefinition{name: {
+		CommandGroups: map[string]extensionmodel.CommandGroupDefinition{name: {
 			Description: "Group.",
-			Subcommands: map[string]extension.SubcommandDefinition{"run": {Command: name + "-run"}},
+			Subcommands: map[string]extensionmodel.SubcommandDefinition{"run": {Command: name + "-run"}},
 		}},
 	}}}, nil)
 }
@@ -114,7 +115,7 @@ func TestHelpOutsideAWorkspaceListsNoExtension(t *testing.T) {
 func TestHelpInAWorkspaceListsWhatItsExtensionsDeclare(t *testing.T) {
 	t.Parallel()
 	spectest.Proves(t, "cli/job-planning-execution", "command-catalog", "help-lists-what-the-workspace-extensions-provide")
-	scope := helpScopeOf(&extension.DiscoveryResult{Extensions: []*extension.ExtensionDescription{
+	scope := helpScopeOf(&extension.DiscoveryResult{Extensions: []*extensionmodel.ExtensionDescription{
 		{Name: "@acme/go", Commands: map[string]string{"validate": "", "build": "", "test": "", "lint": ""}},
 	}}, nil)
 	if got, want := jobNames(scope), []string{"build", "lint", "test", "validate"}; !slices.Equal(got, want) {
@@ -145,17 +146,17 @@ func TestHelpInAWorkspaceListsWhatItsExtensionsDeclare(t *testing.T) {
 // shadows.
 func TestHelpListsOnlyTheCommandsAUserTypes(t *testing.T) {
 	t.Parallel()
-	zeta := &extension.ExtensionDescription{
+	zeta := &extensionmodel.ExtensionDescription{
 		Name:              "@acme/zeta",
 		Commands:          map[string]string{"build": "Zeta build.", "workspace-install": "", cache.ProviderCommandName: "", "zeta-login": "", "zeta-logs": ""},
 		CommandVisibility: map[string]string{"workspace-install": "internal"},
-		CommandGroups: map[string]extension.CommandGroupDefinition{"zeta": {Subcommands: map[string]extension.SubcommandDefinition{
+		CommandGroups: map[string]extensionmodel.CommandGroupDefinition{"zeta": {Subcommands: map[string]extensionmodel.SubcommandDefinition{
 			"login": {Command: "zeta-login"},
-			"ops":   {Subcommands: map[string]extension.SubcommandDefinition{"logs": {Command: "zeta-logs"}}},
+			"ops":   {Subcommands: map[string]extensionmodel.SubcommandDefinition{"logs": {Command: "zeta-logs"}}},
 		}}},
 	}
-	alpha := &extension.ExtensionDescription{Name: "@acme/alpha", Commands: map[string]string{"build": "", "check": "Check.", "cli": "Stamp the CLI.", "zeta": "Run the zeta job."}}
-	scope := helpScopeOf(&extension.DiscoveryResult{Extensions: []*extension.ExtensionDescription{zeta, nil, alpha}}, nil)
+	alpha := &extensionmodel.ExtensionDescription{Name: "@acme/alpha", Commands: map[string]string{"build": "", "check": "Check.", "cli": "Stamp the CLI.", "zeta": "Run the zeta job."}}
+	scope := helpScopeOf(&extension.DiscoveryResult{Extensions: []*extensionmodel.ExtensionDescription{zeta, nil, alpha}}, nil)
 	want := []commandInfo{{Name: "build", Description: "Zeta build"}, {Name: "check", Description: "Check"}}
 	if got := scope.jobCommands(); !slices.Equal(got, want) {
 		t.Errorf("job commands = %v, want %v", got, want)
@@ -191,13 +192,13 @@ func TestHelpScopeKeepsBuiltinsAndDropsUndeclaredJobs(t *testing.T) {
 // commands of an extension that did not load are unknown, so help hides none.
 func TestHelpScopeHidesNothingWhenAnExtensionDidNotLoad(t *testing.T) {
 	t.Parallel()
-	loaded := &extension.ExtensionDescription{Commands: map[string]string{"build": "Build"}}
-	if scope := helpScopeOf(&extension.DiscoveryResult{Extensions: []*extension.ExtensionDescription{loaded}}, nil); !scope.declares("build") || scope.declares("deploy") {
+	loaded := &extensionmodel.ExtensionDescription{Commands: map[string]string{"build": "Build"}}
+	if scope := helpScopeOf(&extension.DiscoveryResult{Extensions: []*extensionmodel.ExtensionDescription{loaded}}, nil); !scope.declares("build") || scope.declares("deploy") {
 		t.Fatalf("every extension loaded: scope = %v, want build only", scope)
 	}
 	result := &extension.DiscoveryResult{
-		Extensions: []*extension.ExtensionDescription{loaded},
-		Skipped:    []extension.SkippedExtension{{Ref: "@acme/deploy", Reason: errors.New("manifest unreadable")}},
+		Extensions: []*extensionmodel.ExtensionDescription{loaded},
+		Skipped:    []extensionmodel.SkippedExtension{{Ref: "@acme/deploy", Reason: errors.New("manifest unreadable")}},
 	}
 	if scope := helpScopeOf(result, nil); !scope.declares("deploy") || !slices.Equal(jobNames(scope), []string{"build"}) {
 		t.Fatalf("an extension did not load: scope = %v, want one that hides nothing and lists what loaded", scope)
@@ -208,13 +209,13 @@ func TestHelpScopeHidesNothingWhenAnExtensionDidNotLoad(t *testing.T) {
 // bundle, build and ship, and whose language extension declares bundle, build
 // and test.
 func vocabularyDiscovery() *extension.DiscoveryResult {
-	dev := &extension.ExtensionDescription{Name: "@acme/dev", Verbs: []extension.VerbDefinition{
+	dev := &extensionmodel.ExtensionDescription{Name: "@acme/dev", Verbs: []extensionmodel.VerbDefinition{
 		{Name: "bundle", Description: "Bundle the project.", Aliases: []string{"x", "b"}, Related: []string{"build", "check", "context map"}},
 		{Name: "build", Description: "Compile the project."},
 		{Name: "ship", Description: "Ship the project.", Aliases: []string{"S"}},
 	}}
-	lang := &extension.ExtensionDescription{Name: "@acme/lang", Commands: map[string]string{"bundle": "", "build": "", "test": ""}}
-	return &extension.DiscoveryResult{Extensions: []*extension.ExtensionDescription{lang, dev}}
+	lang := &extensionmodel.ExtensionDescription{Name: "@acme/lang", Commands: map[string]string{"bundle": "", "build": "", "test": ""}}
+	return &extension.DiscoveryResult{Extensions: []*extensionmodel.ExtensionDescription{lang, dev}}
 }
 
 func TestHelpReadsTheLoadedVocabularyFirst(t *testing.T) {
@@ -255,7 +256,7 @@ func TestHelpReadsTheLoadedVocabularyFirst(t *testing.T) {
 func TestHelpKeepsTheVocabularyWhenAnExtensionDidNotLoad(t *testing.T) {
 	t.Parallel()
 	result := vocabularyDiscovery()
-	result.Skipped = []extension.SkippedExtension{{Ref: "@acme/deploy", Reason: errors.New("manifest unreadable")}}
+	result.Skipped = []extensionmodel.SkippedExtension{{Ref: "@acme/deploy", Reason: errors.New("manifest unreadable")}}
 	scope := helpScopeOf(result, nil)
 	if got, want := jobNames(scope), []string{"bundle", "build", "ship", "test"}; !slices.Equal(got, want) {
 		t.Fatalf("job commands = %v, want the vocabulary's verbs, then the loaded commands: %v", got, want)
@@ -274,7 +275,7 @@ func TestHelpWithoutAVocabularyListsNoAlias(t *testing.T) {
 	if got, want := nilScope.related("cache verify"), catalogRelated("cache verify"); !slices.Equal(got, want) {
 		t.Errorf("related(cache verify) = %v, want the catalog's %v", got, want)
 	}
-	scope := helpScopeOf(&extension.DiscoveryResult{Extensions: []*extension.ExtensionDescription{
+	scope := helpScopeOf(&extension.DiscoveryResult{Extensions: []*extensionmodel.ExtensionDescription{
 		{Name: "@acme/go", Commands: map[string]string{"build": "", "test": ""}},
 	}}, nil)
 	if got, want := jobNames(scope), []string{"build", "test"}; !slices.Equal(got, want) {

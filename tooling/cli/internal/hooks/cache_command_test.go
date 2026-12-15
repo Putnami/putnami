@@ -8,21 +8,21 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extensionproto "go.putnami.dev/protocol/extension"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/fixtureproc"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // cacheCommandExtension builds an extension whose reserved cache commands run
 // program, so a test can observe exactly what core hands them.
-func cacheCommandExtension(t *testing.T, name string, program fixtureproc.Program) *extension.ExtensionDescription {
+func cacheCommandExtension(t *testing.T, name string, program fixtureproc.Program) *extensionmodel.ExtensionDescription {
 	t.Helper()
 	root := t.TempDir()
 	path := fixtureproc.Write(t, filepath.Join(root, "cache-command"), program)
-	jobs := make(map[string]*extension.JobDefinition)
+	jobs := make(map[string]*extensionmodel.JobDefinition)
 	for _, command := range extensionproto.ReservedCacheCommands {
-		jobs[command] = &extension.JobDefinition{
+		jobs[command] = &extensionmodel.JobDefinition{
 			Name:        command,
 			CommandName: command,
 			Kind:        "command",
@@ -30,16 +30,16 @@ func cacheCommandExtension(t *testing.T, name string, program fixtureproc.Progra
 			Args:        []string{command},
 		}
 	}
-	return &extension.ExtensionDescription{Name: name, Path: root, Jobs: jobs}
+	return &extensionmodel.ExtensionDescription{Name: name, Path: root, Jobs: jobs}
 }
 
 func TestExtensionsDeclaringCacheCommand(t *testing.T) {
 	declaring := cacheCommandExtension(t, "@test/b", fixtureproc.Program{})
 	first := cacheCommandExtension(t, "@test/a", fixtureproc.Program{})
-	silent := &extension.ExtensionDescription{Name: "@test/silent"}
+	silent := &extensionmodel.ExtensionDescription{Name: "@test/silent"}
 
 	got := ExtensionsDeclaringCacheCommand(
-		[]*extension.ExtensionDescription{declaring, silent, nil, first},
+		[]*extensionmodel.ExtensionDescription{declaring, silent, nil, first},
 		extensionproto.CommandCacheClean,
 	)
 	if len(got) != 2 {
@@ -49,7 +49,7 @@ func TestExtensionsDeclaringCacheCommand(t *testing.T) {
 	if got[0].Name != "@test/a" || got[1].Name != "@test/b" {
 		t.Fatalf("selection order = %q, %q — want name order", got[0].Name, got[1].Name)
 	}
-	if ExtensionsDeclaringCacheCommand([]*extension.ExtensionDescription{declaring}, "build") != nil {
+	if ExtensionsDeclaringCacheCommand([]*extensionmodel.ExtensionDescription{declaring}, "build") != nil {
 		t.Error("a non-reserved command name selected extensions")
 	}
 }
@@ -58,7 +58,7 @@ func TestExtensionsDeclaringCacheCommand(t *testing.T) {
 // runner level: a failing extension contributes an error and NEVER a byte count,
 // and the extensions after it are still asked.
 func TestRunCacheCommands_AsksEveryExtension(t *testing.T) {
-	ws := &workspace.Workspace{Root: t.TempDir()}
+	ws := &workspacemodel.Workspace{Root: t.TempDir()}
 	t.Setenv(extensionproto.MachineCacheDirEnv, filepath.Join(ws.Root, "machine-caches"))
 
 	broken := cacheCommandExtension(t, "@test/broken", fixtureproc.Program{Stderr: "boom\n", Exit: 3})
@@ -74,7 +74,7 @@ func TestRunCacheCommands_AsksEveryExtension(t *testing.T) {
 
 	outcomes := RunCacheCommands(
 		context.Background(), ws,
-		[]*extension.ExtensionDescription{broken, lying, healthy},
+		[]*extensionmodel.ExtensionDescription{broken, lying, healthy},
 		extensionproto.CommandCacheClean, false,
 	)
 	if len(outcomes) != 3 {
@@ -97,7 +97,7 @@ func TestRunCacheCommands_AsksEveryExtension(t *testing.T) {
 // TestRunCacheCommand_DeliversTheContractRoots pins the three roots a cache
 // command receives and that core creates the machine one.
 func TestRunCacheCommand_DeliversTheContractRoots(t *testing.T) {
-	ws := &workspace.Workspace{Root: t.TempDir()}
+	ws := &workspacemodel.Workspace{Root: t.TempDir()}
 	machineParent := filepath.Join(ws.Root, "machine-caches")
 	t.Setenv(extensionproto.MachineCacheDirEnv, machineParent)
 
@@ -136,13 +136,13 @@ func TestRunCacheCommand_DeliversTheContractRoots(t *testing.T) {
 }
 
 func TestRunCacheCommand_RejectsUnknownCommand(t *testing.T) {
-	ws := &workspace.Workspace{Root: t.TempDir()}
+	ws := &workspacemodel.Workspace{Root: t.TempDir()}
 	ext := cacheCommandExtension(t, "@test/x", fixtureproc.Program{})
 	if _, err := RunCacheCommand(context.Background(), ws, ext, "cache-purge", false); err == nil {
 		t.Fatal("an unreserved cache command was accepted")
 	}
 	// An extension that declares nothing is a no-op, not an error.
-	silent := &extension.ExtensionDescription{Name: "@test/silent"}
+	silent := &extensionmodel.ExtensionDescription{Name: "@test/silent"}
 	freed, err := RunCacheCommand(context.Background(), ws, silent, extensionproto.CommandCacheGC, false)
 	if err != nil || freed != 0 {
 		t.Fatalf("undeclared cache command = (%d, %v), want (0, nil)", freed, err)
@@ -153,7 +153,7 @@ func TestRunCacheCommand_RejectsUnknownCommand(t *testing.T) {
 // the collection instead would let a crashed collector re-trigger on every run,
 // and would let two concurrent putnami processes both decide it is due.
 func TestOpportunisticCacheGCDue(t *testing.T) {
-	ws := &workspace.Workspace{Root: t.TempDir()}
+	ws := &workspacemodel.Workspace{Root: t.TempDir()}
 	t.Setenv(extensionproto.MachineCacheDirEnv, filepath.Join(ws.Root, "machine-caches"))
 	ext := cacheCommandExtension(t, "@test/throttled", fixtureproc.Program{})
 
@@ -181,7 +181,7 @@ func TestOpportunisticCacheGCDue(t *testing.T) {
 // window. The lock is intentionally exercised by goroutines here: flock takes
 // effect across separate descriptors even when they belong to one process.
 func TestOpportunisticCacheGCDue_ConcurrentReservations(t *testing.T) {
-	ws := &workspace.Workspace{Root: t.TempDir()}
+	ws := &workspacemodel.Workspace{Root: t.TempDir()}
 	t.Setenv(extensionproto.MachineCacheDirEnv, filepath.Join(ws.Root, "machine-caches"))
 	ext := cacheCommandExtension(t, "@test/concurrent-throttle", fixtureproc.Program{})
 
@@ -212,13 +212,13 @@ func TestOpportunisticCacheGCDue_ConcurrentReservations(t *testing.T) {
 // reserving its hour anyway would leave its cache uncollected every time an
 // unrelated run finished.
 func TestMaybeOpportunisticCacheGC_SkipsUnresolvedRuntimeWithoutBurningTheWindow(t *testing.T) {
-	ws := &workspace.Workspace{Root: t.TempDir()}
+	ws := &workspacemodel.Workspace{Root: t.TempDir()}
 	t.Setenv(extensionproto.MachineCacheDirEnv, filepath.Join(ws.Root, "machine-caches"))
 
-	unprepared := &extension.ExtensionDescription{
+	unprepared := &extensionmodel.ExtensionDescription{
 		Name: "@test/unprepared",
 		Path: t.TempDir(),
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			extensionproto.CommandCacheGC: {
 				Name:    extensionproto.CommandCacheGC,
 				Command: "{extensionRuntime}",
@@ -227,7 +227,7 @@ func TestMaybeOpportunisticCacheGC_SkipsUnresolvedRuntimeWithoutBurningTheWindow
 		},
 	}
 
-	started := MaybeOpportunisticCacheGC(ws, []*extension.ExtensionDescription{unprepared}, time.Hour)
+	started := MaybeOpportunisticCacheGC(ws, []*extensionmodel.ExtensionDescription{unprepared}, time.Hour)
 	if len(started) != 0 {
 		t.Fatalf("started %v for an extension with no prepared runtime", started)
 	}
@@ -240,16 +240,16 @@ func TestMaybeOpportunisticCacheGC_SkipsUnresolvedRuntimeWithoutBurningTheWindow
 // TestMaybeOpportunisticCacheGC_StartsOncePerInterval is the throttle in its
 // real shape: a runnable extension starts once, then not again inside the window.
 func TestMaybeOpportunisticCacheGC_StartsOncePerInterval(t *testing.T) {
-	ws := &workspace.Workspace{Root: t.TempDir()}
+	ws := &workspacemodel.Workspace{Root: t.TempDir()}
 	t.Setenv(extensionproto.MachineCacheDirEnv, filepath.Join(ws.Root, "machine-caches"))
 	marker := filepath.Join(ws.Root, "collected")
 	ext := cacheCommandExtension(t, "@test/collector", fixtureproc.Program{Record: marker})
 
-	started := MaybeOpportunisticCacheGC(ws, []*extension.ExtensionDescription{ext}, time.Hour)
+	started := MaybeOpportunisticCacheGC(ws, []*extensionmodel.ExtensionDescription{ext}, time.Hour)
 	if len(started) != 1 || started[0] != "@test/collector" {
 		t.Fatalf("started = %v, want the one runnable extension", started)
 	}
-	if again := MaybeOpportunisticCacheGC(ws, []*extension.ExtensionDescription{ext}, time.Hour); len(again) != 0 {
+	if again := MaybeOpportunisticCacheGC(ws, []*extensionmodel.ExtensionDescription{ext}, time.Hour); len(again) != 0 {
 		t.Fatalf("started = %v inside the throttle window", again)
 	}
 

@@ -79,7 +79,9 @@ var jobsSplitPackages = []jobsSplitPackage{
 	{
 		dir: "internal/jobs/cachekey",
 		allowed: []string{
+			"go.putnami.dev/cli/model/extension",
 			"go.putnami.dev/cli/model/jobs",
+			"go.putnami.dev/cli/model/workspace",
 			"go.putnami.dev/protocol/cache",
 			"go.putnami.dev/protocol/distribution",
 			"go.putnami.dev/protocol/extension",
@@ -100,8 +102,6 @@ var jobsSplitPackages = []jobsSplitPackage{
 			"go.putnami.dev/tooling/cli/internal/workspace",
 		},
 		testOnly: []string{
-			"go.putnami.dev/cli/model/extension",
-			"go.putnami.dev/cli/model/workspace",
 			"go.putnami.dev/protocol/cli",
 			"go.putnami.dev/sdk/extension/gitread",
 			"go.putnami.dev/sdk/extension/gittest",
@@ -110,7 +110,8 @@ var jobsSplitPackages = []jobsSplitPackage{
 		why: "task cache keys: a key hashes the task's declared files and params, its project and " +
 			"workspace membership, its extension's installed tree or runtime sources, its runtime " +
 			"toolchains, the host platform and the release baseline the git history names; it reads " +
-			"them through the workspace, extension and store models, and never imports the scheduler " +
+			"them through the workspace, extension and store models (the cli-model packages, and the " +
+			"internal workspace and extension packages for what they load), and never imports the scheduler " +
 			"or the runner. It also converts a task's result to and from its cache entry, whose events " +
 			"name protocol features, and reads the tree facts a key holds in the shapes the job " +
 			"protocol hands them to the job. It reads a file's digest through the machine-local file index",
@@ -118,10 +119,11 @@ var jobsSplitPackages = []jobsSplitPackage{
 	{
 		dir: "internal/jobs/planner",
 		allowed: []string{
+			"go.putnami.dev/cli/model/extension",
 			"go.putnami.dev/cli/model/jobs",
+			"go.putnami.dev/cli/model/workspace",
 			"go.putnami.dev/protocol/job",
 			"go.putnami.dev/protocol/workspace",
-			"go.putnami.dev/tooling/cli/internal/extension",
 			"go.putnami.dev/tooling/cli/internal/fileindex",
 			"go.putnami.dev/tooling/cli/internal/jobs/cachekey",
 			"go.putnami.dev/tooling/cli/internal/jobs/toolchain",
@@ -132,6 +134,7 @@ var jobsSplitPackages = []jobsSplitPackage{
 			"go.putnami.dev/protocol/extension",
 			"go.putnami.dev/protocol/features/spectest",
 			"go.putnami.dev/sdk/extension/gittest",
+			"go.putnami.dev/tooling/cli/internal/extension",
 			"go.putnami.dev/tooling/cli/internal/store",
 		},
 		why: "the planner: it turns a selection of projects and commands into the typed plan of a " +
@@ -179,7 +182,9 @@ var jobsSplitPackages = []jobsSplitPackage{
 	{
 		dir: "internal/jobs/remotecache",
 		allowed: []string{
+			"go.putnami.dev/cli/model/extension",
 			"go.putnami.dev/cli/model/jobs",
+			"go.putnami.dev/cli/model/workspace",
 			"go.putnami.dev/protocol/cache",
 			"go.putnami.dev/protocol/extension",
 			"go.putnami.dev/protocol/features",
@@ -190,7 +195,6 @@ var jobsSplitPackages = []jobsSplitPackage{
 			"go.putnami.dev/tooling/cli/internal/jobs/cachekey",
 			"go.putnami.dev/tooling/cli/internal/runcredential",
 			"go.putnami.dev/tooling/cli/internal/store",
-			"go.putnami.dev/tooling/cli/internal/workspace",
 		},
 		testOnly: []string{
 			"go.putnami.dev/protocol/job",
@@ -202,7 +206,9 @@ var jobsSplitPackages = []jobsSplitPackage{
 	{
 		dir: "internal/jobs/scheduler",
 		allowed: []string{
+			"go.putnami.dev/cli/model/extension",
 			"go.putnami.dev/cli/model/jobs",
+			"go.putnami.dev/cli/model/workspace",
 			"go.putnami.dev/protocol/cache",
 			"go.putnami.dev/protocol/cli",
 			"go.putnami.dev/protocol/distribution",
@@ -242,8 +248,6 @@ var jobsSplitPackages = []jobsSplitPackage{
 			"go.putnami.dev/tooling/cli/internal/workspace",
 		},
 		testOnly: []string{
-			"go.putnami.dev/cli/model/extension",
-			"go.putnami.dev/cli/model/workspace",
 			"go.putnami.dev/protocol/diagnostic",
 			"go.putnami.dev/protocol/features",
 			"go.putnami.dev/protocol/workspace",
@@ -265,6 +269,7 @@ var jobsSplitPackages = []jobsSplitPackage{
 	{
 		dir: "internal/jobs/publication",
 		allowed: []string{
+			"go.putnami.dev/cli/model/extension",
 			"go.putnami.dev/cli/model/jobs",
 			"go.putnami.dev/cli/model/workspace",
 			"go.putnami.dev/protocol/ci",
@@ -308,7 +313,6 @@ var jobsSplitPackages = []jobsSplitPackage{
 			"golang.org/x/mod/semver",
 		},
 		testOnly: []string{
-			"go.putnami.dev/cli/model/extension",
 			"go.putnami.dev/protocol/cli",
 			"go.putnami.dev/protocol/features/spectest",
 			"go.putnami.dev/sdk/extension/gittest",

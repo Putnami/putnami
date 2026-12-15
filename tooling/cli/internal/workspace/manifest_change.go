@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extproto "go.putnami.dev/protocol/extension"
 	wsproto "go.putnami.dev/protocol/workspace"
 )
@@ -22,7 +23,7 @@ type manifestBaseline func(path string) ([]byte, bool)
 // two diffs at once. An index this package did not build, a nil index and a
 // nil baseline come back as they are: such an index confines no manifest
 // change, and the extension stays whole.
-func withManifestBaseline(index TaskImpactIndex, baseline manifestBaseline) TaskImpactIndex {
+func withManifestBaseline(index workspacemodel.TaskImpactIndex, baseline manifestBaseline) workspacemodel.TaskImpactIndex {
 	idx, ok := index.(*taskIndex)
 	if !ok || idx == nil || baseline == nil {
 		return index

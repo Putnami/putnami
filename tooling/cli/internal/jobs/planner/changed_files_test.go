@@ -6,15 +6,15 @@ import (
 	"slices"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/repotest"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 const changedFilesRequirement = "selection-before-plan"
@@ -22,12 +22,12 @@ const changedFilesRequirement = "selection-before-plan"
 // raceExtension mirrors the Go extension's test pipeline: `test` runs every
 // package, and `test-race` runs after it only where the change touched a Go
 // file the project owns, binding the files it reads.
-func raceExtension() *extension.ExtensionDescription {
-	declared := &extension.TaskDeclaration{}
-	return &extension.ExtensionDescription{
+func raceExtension() *extensionmodel.ExtensionDescription {
+	declared := &extensionmodel.TaskDeclaration{}
+	return &extensionmodel.ExtensionDescription{
 		Name:    "@test/go",
 		Version: "1.0.0",
-		Jobs: map[string]*extension.JobDefinition{
+		Jobs: map[string]*extensionmodel.JobDefinition{
 			"test": {
 				ExtensionName:   "@test/go",
 				Name:            "test",
@@ -35,22 +35,22 @@ func raceExtension() *extension.ExtensionDescription {
 				Command:         "true",
 				Cache:           true,
 				ActivationFiles: []string{"**/*.go"},
-				PipelineSteps: []extension.PipelineStep{
+				PipelineSteps: []extensionmodel.PipelineStep{
 					{ID: "test", Task: "test-exec"},
 					{
 						ID: "test-race", Task: "test-race-exec", If: "!params.race", DependsOn: []string{"test"},
-						Activation: &extension.StepActivation{ChangedFiles: []string{"**/*.go", "**/testdata/**"}},
-						With: map[string]extension.InputBinding{
+						Activation: &extensionmodel.StepActivation{ChangedFiles: []string{"**/*.go", "**/testdata/**"}},
+						With: map[string]extensionmodel.InputBinding{
 							"changed-files": {From: extensionproto.InputBindingFromContext, Path: extensionproto.ContextPathChangedFiles},
 						},
 					},
 				},
 			},
 		},
-		Tasks: map[string]extension.TaskDefinition{
+		Tasks: map[string]extensionmodel.TaskDefinition{
 			"test-exec": {Kind: "command", Command: "true", Declares: declared},
 			"test-race-exec": {Kind: "command", Command: "true", Declares: declared,
-				Inputs: map[string]extension.TaskInputPort{
+				Inputs: map[string]extensionmodel.TaskInputPort{
 					"changed-files": {From: extensionproto.TaskInputFromParams},
 				}},
 		},
@@ -59,15 +59,15 @@ func raceExtension() *extension.ExtensionDescription {
 
 // raceWorkspace is a library with a nested package and an app that depends on
 // it, each holding Go files.
-func raceWorkspace(t *testing.T) (*workspace.Workspace, *workspace.Project, *workspace.Project) {
+func raceWorkspace(t *testing.T) (*workspacemodel.Workspace, *workspacemodel.Project, *workspacemodel.Project) {
 	t.Helper()
 	root := t.TempDir()
 	writeProjectFile(t, root, "lib", "a.go", "package lib\n")
 	writeProjectFile(t, root, "lib", "sub/b.go", "package sub\n")
 	writeProjectFile(t, root, "app", "main.go", "package main\n")
-	lib := &workspace.Project{ID: "/lib", Name: "lib", Path: "lib", Extensions: []string{"@test/go"}}
-	app := &workspace.Project{ID: "/app", Name: "app", Path: "app", Dependencies: []string{"lib"}, Extensions: []string{"@test/go"}}
-	ws := workspace.NewWorkspace(root, nil, []*workspace.Project{lib, app})
+	lib := &workspacemodel.Project{ID: "/lib", Name: "lib", Path: "lib", Extensions: []string{"@test/go"}}
+	app := &workspacemodel.Project{ID: "/app", Name: "app", Path: "app", Dependencies: []string{"lib"}, Extensions: []string{"@test/go"}}
+	ws := workspacemodel.NewWorkspace(root, nil, []*workspacemodel.Project{lib, app})
 	ws.Name = "race-ws"
 	return ws, lib, app
 }
@@ -83,10 +83,10 @@ func TestChangedFilesGate_PlansOnlyWhereAProjectOwnsAMatchingFile(t *testing.T) 
 	spectest.Proves(t, "cli/job-planning-execution", changedFilesRequirement,
 		"a-run-that-measured-no-diff-plans-no-change-gated-step")
 	ws, lib, app := raceWorkspace(t)
-	exts := []*extension.ExtensionDescription{raceExtension()}
+	exts := []*extensionmodel.ExtensionDescription{raceExtension()}
 	plan := func(changed []string) map[string]bool {
 		t.Helper()
-		planned, err := Plan(ws, []string{"test"}, []*workspace.Project{lib, app}, exts, nil, nil, nil, changed)
+		planned, err := Plan(ws, []string{"test"}, []*workspacemodel.Project{lib, app}, exts, nil, nil, nil, changed)
 		if err != nil {
 			t.Fatalf("plan %v: %v", changed, err)
 		}
@@ -123,8 +123,8 @@ func TestChangedFilesBinding_BindsTheOwnedFiles(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", changedFilesRequirement,
 		"the-owned-changed-files-are-bound-into-the-step")
 	ws, lib, app := raceWorkspace(t)
-	exts := []*extension.ExtensionDescription{raceExtension()}
-	planned, err := Plan(ws, []string{"test"}, []*workspace.Project{lib, app}, exts, nil, nil, nil,
+	exts := []*extensionmodel.ExtensionDescription{raceExtension()}
+	planned, err := Plan(ws, []string{"test"}, []*workspacemodel.Project{lib, app}, exts, nil, nil, nil,
 		[]string{"lib/sub/b.go", "app/main.go", "lib/a.go", "lib/sub/b.go"})
 	if err != nil {
 		t.Fatal(err)
@@ -152,11 +152,11 @@ func TestChangedFilesBinding_KeysTheStepAndOnlyTheStep(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", changedFilesRequirement,
 		"the-owned-changed-files-key-the-step")
 	ws, lib, app := raceWorkspace(t)
-	exts := []*extension.ExtensionDescription{raceExtension()}
+	exts := []*extensionmodel.ExtensionDescription{raceExtension()}
 	cache := store.NewCacheManager(store.NewLocalStore(filepath.Join(t.TempDir(), "store")))
 	keysFor := func(changed ...string) map[string]string {
 		t.Helper()
-		planned, err := Plan(ws, []string{"test"}, []*workspace.Project{lib, app}, exts, nil, nil, nil, changed)
+		planned, err := Plan(ws, []string{"test"}, []*workspacemodel.Project{lib, app}, exts, nil, nil, nil, changed)
 		if err != nil {
 			t.Fatalf("plan %v: %v", changed, err)
 		}
@@ -201,21 +201,21 @@ func TestResolveInvocationRelations_TrimsTheFrontierToPlannedConsumers(t *testin
 	t.Parallel()
 	spectest.Proves(t, "cli/job-planning-execution", changedFilesRequirement,
 		"cleanup-waits-for-the-consumers-the-plan-holds")
-	project := &workspace.Project{ID: "/proj", Name: "proj", Path: "."}
-	ext := &extension.ExtensionDescription{Name: "@acme/provider"}
-	node := func(step extension.PipelineStep) *jobmodel.ScheduledJob {
+	project := &workspacemodel.Project{ID: "/proj", Name: "proj", Path: "."}
+	ext := &extensionmodel.ExtensionDescription{Name: "@acme/provider"}
+	node := func(step extensionmodel.PipelineStep) *jobmodel.ScheduledJob {
 		return &jobmodel.ScheduledJob{
 			Project: project, Extension: ext, Step: &step,
-			JobDef: &extension.JobDefinition{
-				Name: extension.StepJobName("test", step.ID), ExtensionName: ext.Name, CommandName: "test", StepID: step.ID,
+			JobDef: &extensionmodel.JobDefinition{
+				Name: extensionmodel.StepJobName("test", step.ID), ExtensionName: ext.Name, CommandName: "test", StepID: step.ID,
 			},
 		}
 	}
 	plan := func() (producer, test, race, finalizer *jobmodel.ScheduledJob) {
-		return node(extension.PipelineStep{ID: "test-env", Task: "env"}),
-			node(extension.PipelineStep{ID: "test", Task: "test-exec", DependsOn: []string{"test-env"}}),
-			node(extension.PipelineStep{ID: "test-race", Task: "test-race-exec", DependsOn: []string{"test-env"}}),
-			node(extension.PipelineStep{ID: "teardown", Task: "env-down", RunOn: extensionproto.StepRunOnFinally,
+		return node(extensionmodel.PipelineStep{ID: "test-env", Task: "env"}),
+			node(extensionmodel.PipelineStep{ID: "test", Task: "test-exec", DependsOn: []string{"test-env"}}),
+			node(extensionmodel.PipelineStep{ID: "test-race", Task: "test-race-exec", DependsOn: []string{"test-env"}}),
+			node(extensionmodel.PipelineStep{ID: "teardown", Task: "env-down", RunOn: extensionproto.StepRunOnFinally,
 				Finalizes: &extensionproto.FinalizesRelation{Producer: "test-env", Consumers: []string{"test", "test-race"}}})
 	}
 
@@ -251,12 +251,12 @@ func TestGoManifestPlansTheRaceStepOnTheTouchedProject(t *testing.T) {
 	t.Parallel()
 	ext := loadGoPlannerExtension(t)
 	root := t.TempDir()
-	projects := make([]*workspace.Project, 0, 2)
+	projects := make([]*workspacemodel.Project, 0, 2)
 	for _, name := range []string{"lib", "app"} {
 		writeProjectFile(t, root, name, "go.mod", "module example.com/"+name+"\n\ngo 1.25\n")
 		writeProjectFile(t, root, name, name+".go", "package "+name+"\n")
 		writeProjectFile(t, root, name, name+"_test.go", "package "+name+"\n")
-		project := &workspace.Project{
+		project := &workspacemodel.Project{
 			ID: "/" + name, Name: name, Path: name, Type: "library", Extensions: []string{"@putnami/go"},
 			Config: wsproto.LoadProjectConfig(filepath.Join(root, name)),
 		}
@@ -266,7 +266,7 @@ func TestGoManifestPlansTheRaceStepOnTheTouchedProject(t *testing.T) {
 		projects = append(projects, project)
 	}
 	ws := testWorkspace(root, projects...)
-	exts := []*extension.ExtensionDescription{ext}
+	exts := []*extensionmodel.ExtensionDescription{ext}
 
 	for name, params := range map[string]map[string]any{
 		"the defaults":      nil,
@@ -324,11 +324,11 @@ func TestTheCLIProjectTunesItsRaceStepDeadline(t *testing.T) {
 	root := t.TempDir()
 	writeProjectFile(t, root, "cli", "go.mod", "module example.com/cli\n\ngo 1.25\n")
 	writeProjectFile(t, root, "cli", "cli.go", "package cli\n")
-	project := &workspace.Project{
+	project := &workspacemodel.Project{
 		ID: "/tooling/cli", Name: "cli", Path: "cli", Type: "library", Extensions: []string{"@putnami/go"}, Config: config,
 	}
-	planned, err := Plan(testWorkspace(root, project), []string{"test"}, []*workspace.Project{project},
-		[]*extension.ExtensionDescription{loadGoPlannerExtension(t)}, nil, nil, nil, []string{"cli/cli.go"})
+	planned, err := Plan(testWorkspace(root, project), []string{"test"}, []*workspacemodel.Project{project},
+		[]*extensionmodel.ExtensionDescription{loadGoPlannerExtension(t)}, nil, nil, nil, []string{"cli/cli.go"})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -6,8 +6,8 @@ import (
 	"runtime"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/fileindex"
 	"go.putnami.dev/tooling/cli/internal/machineproc"
 )
@@ -28,7 +28,7 @@ func TestADispatchIsHeldWithTheWitnessesOfTheManifestsItRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg := &wsproto.Config{Name: "held"}
-	extensions := []*extension.ExtensionDescription{{Name: "@test/outside", Path: outside}, nil, {Name: "@test/pathless"}}
+	extensions := []*extensionmodel.ExtensionDescription{{Name: "@test/outside", Path: outside}, nil, {Name: "@test/pathless"}}
 	args := []string{"lint,build", "--all"}
 	index := fileindex.OpenReadOnly(filepath.Join(t.TempDir(), "file-index"), "")
 	probes := map[string]string{manifest: machineproc.Witness(manifest)}

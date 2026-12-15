@@ -12,10 +12,11 @@ import (
 	"testing"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // batchLifecycleHangBound only detects a hang. A test here runs up to four
@@ -60,8 +61,8 @@ func batchShellHeader(logPath string) string {
 // (internal/cli/structural_baseline_test.go pins how many exist).
 func runBatchScheduler(
 	ctx context.Context,
-	ws *workspace.Workspace,
-	planned []*ScheduledJob,
+	ws *workspacemodel.Workspace,
+	planned []*jobmodel.ScheduledJob,
 	cfg SchedulerConfig,
 	cache *store.CacheManager,
 ) *SchedulerResult {
@@ -83,8 +84,8 @@ func invocationLog(t *testing.T, path string) []string {
 // forceSoloDispatch strips the batch trait from a plan so the same nodes run
 // one subprocess each. Nothing else about them changes — in particular not
 // their cache keys, which never see the trait.
-func forceSoloDispatch(planned []*ScheduledJob) []*ScheduledJob {
-	solo := make([]*ScheduledJob, 0, len(planned))
+func forceSoloDispatch(planned []*jobmodel.ScheduledJob) []*jobmodel.ScheduledJob {
+	solo := make([]*jobmodel.ScheduledJob, 0, len(planned))
 	for _, job := range planned {
 		copied := *job
 		def := *job.JobDef
@@ -119,7 +120,7 @@ func countTaskEntryDescriptors(t *testing.T, storeRoot string) int {
 // a v3 DECLARATION (a project-rooted .gen directory). The tool writes that
 // directory for every project it is handed, batch or solo, so the same fixture
 // exercises both dispatch shapes.
-func declaredBatchFixture(t *testing.T, logPath string) (*workspace.Workspace, []*ScheduledJob) {
+func declaredBatchFixture(t *testing.T, logPath string) (*workspacemodel.Workspace, []*jobmodel.ScheduledJob) {
 	t.Helper()
 	root := t.TempDir()
 	for _, path := range []string{"a", "b", "extension"} {
@@ -150,32 +151,32 @@ func declaredBatchFixture(t *testing.T, logPath string) (*workspace.Workspace, [
 		"  printf '%s\\n' '{\"v\":2,\"type\":\"result\",\"data\":{\"status\":\"OK\"}}'\n"+
 		"fi\n")
 
-	projects := []*workspace.Project{
+	projects := []*workspacemodel.Project{
 		{ID: "/a", Name: "a", Path: "a"},
 		{ID: "/b", Name: "b", Path: "b"},
 	}
-	ws := workspace.NewWorkspace(root, nil, projects)
+	ws := workspacemodel.NewWorkspace(root, nil, projects)
 	ws.Name = "declared-batch-test"
-	ext := &extension.ExtensionDescription{
+	ext := &extensionmodel.ExtensionDescription{
 		Name:    "@putnami/typescript",
 		Version: "1.0.0",
 		Path:    filepath.Join(root, "extension"),
-		Tasks: map[string]extension.TaskDefinition{
-			"build-generate": {Declares: &extension.TaskDeclaration{
-				Outputs: map[string]extension.DeclaredOutput{
-					"gen": {Kind: extension.OutputKindDirectory, Root: extension.OutputRootProject, Path: ".gen"},
+		Tasks: map[string]extensionmodel.TaskDefinition{
+			"build-generate": {Declares: &extensionmodel.TaskDeclaration{
+				Outputs: map[string]extensionmodel.DeclaredOutput{
+					"gen": {Kind: extensionmodel.OutputKindDirectory, Root: extensionmodel.OutputRootProject, Path: ".gen"},
 				},
 			}},
 		},
 	}
-	batchable := &extension.TaskBatchPolicy{Tool: "putnami-ts-build"}
-	planned := make([]*ScheduledJob, 0, len(projects))
+	batchable := &extensionmodel.TaskBatchPolicy{Tool: "putnami-ts-build"}
+	planned := make([]*jobmodel.ScheduledJob, 0, len(projects))
 	for _, project := range projects {
-		planned = append(planned, &ScheduledJob{
+		planned = append(planned, &jobmodel.ScheduledJob{
 			Project:   project,
 			Extension: ext,
-			Step:      &extension.PipelineStep{ID: "generate", Task: "build-generate"},
-			JobDef: &extension.JobDefinition{
+			Step:      &extensionmodel.PipelineStep{ID: "generate", Task: "build-generate"},
+			JobDef: &extensionmodel.JobDefinition{
 				ExtensionName: "@putnami/typescript",
 				Name:          "build~generate",
 				CommandName:   "build",
@@ -185,7 +186,7 @@ func declaredBatchFixture(t *testing.T, logPath string) (*workspace.Workspace, [
 				Cwd:           "{projectRoot}",
 				Cache:         true,
 				FilePatterns:  []string{"src.txt"},
-				TaskCachePolicy: &extension.TaskCachePolicy{
+				TaskCachePolicy: &extensionmodel.TaskCachePolicy{
 					Deterministic: true,
 				},
 				Batchable: batchable,
@@ -195,7 +196,7 @@ func declaredBatchFixture(t *testing.T, logPath string) (*workspace.Workspace, [
 	return ws, planned
 }
 
-func generatedText(t *testing.T, ws *workspace.Workspace, project string) string {
+func generatedText(t *testing.T, ws *workspacemodel.Workspace, project string) string {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join(ws.Root, project, ".gen", "out.txt"))
 	if err != nil {
@@ -354,7 +355,7 @@ func TestSoloAndBatchDispatchShareOneCacheEntry(t *testing.T) {
 // FAILED in the batch answer and succeeds when re-invoked for a single project.
 // The solo answer additionally emits a metric no batch answer carries, so a
 // test can tell which execution produced the published result.
-func retryBatchFixture(t *testing.T, logPath string) (*workspace.Workspace, []*ScheduledJob) {
+func retryBatchFixture(t *testing.T, logPath string) (*workspacemodel.Workspace, []*jobmodel.ScheduledJob) {
 	t.Helper()
 	ws, planned := makeBatchSchedulerFixture(t, "")
 	command := filepath.Join(ws.Root, "retry.sh")
@@ -410,7 +411,7 @@ func TestFailedBatchMemberRetriesSoloAndIsNotReBatched(t *testing.T) {
 		t.Fatalf("healthy batch-mate = %+v, want success", got)
 	}
 
-	task := TaskResultOf(failedJob, result.Results[failedJob.Key()])
+	task := jobmodel.TaskResultOf(failedJob, result.Results[failedJob.Key()])
 	if names := metricNamesOf(task.Metrics); !reflect.DeepEqual(names, []string{"solo-retry"}) {
 		t.Fatalf("retried member metrics = %v, want exactly the solo execution's", names)
 	}
@@ -458,7 +459,7 @@ func TestBatchWithoutRetryBudgetNeverReExecutesAMember(t *testing.T) {
 	if got := result.Results[planned[1].Key()]; got == nil || got.Status != "success" {
 		t.Fatalf("healthy batch-mate = %+v, want success (failure isolation)", got)
 	}
-	task := TaskResultOf(planned[0], result.Results[planned[0].Key()])
+	task := jobmodel.TaskResultOf(planned[0], result.Results[planned[0].Key()])
 	if len(task.Diagnostics) != 1 || task.Diagnostics[0].Message != "a is broken" {
 		t.Fatalf("failed member diagnostics = %+v, want the batch slice's", task.Diagnostics)
 	}
@@ -475,7 +476,7 @@ func TestBatchWithoutRetryBudgetNeverReExecutesAMember(t *testing.T) {
 // same records. Run for one project, the tool opens its stream with the meta
 // event the extension SDK writes, naming the job it was told it runs; its task
 // arguments name a different step, as the TypeScript lint-check task's do.
-func equivalenceFixture(t *testing.T, logPath string) (*workspace.Workspace, []*ScheduledJob) {
+func equivalenceFixture(t *testing.T, logPath string) (*workspacemodel.Workspace, []*jobmodel.ScheduledJob) {
 	t.Helper()
 	ws, planned := makeBatchSchedulerFixture(t, "")
 	command := filepath.Join(ws.Root, "equivalent.sh")
@@ -509,10 +510,10 @@ type metaLine struct {
 }
 
 // metaLinesOf returns the meta events of a member's stream.
-func metaLinesOf(events []RawJobEvent) []metaLine {
+func metaLinesOf(events []jobmodel.RawJobEvent) []metaLine {
 	var lines []metaLine
 	for _, event := range events {
-		if event.Type != EventTypeMeta {
+		if event.Type != jobmodel.EventTypeMeta {
 			continue
 		}
 		ext, _ := event.Data["extension"].(string)
@@ -536,7 +537,7 @@ func TestSoloAndBatchDispatchProduceEqualCanonicalResults(t *testing.T) {
 	defer cancel()
 
 	metas := map[bool]map[string][]metaLine{}
-	run := func(solo bool) map[string]TaskResult {
+	run := func(solo bool) map[string]jobmodel.TaskResult {
 		logPath := filepath.Join(t.TempDir(), "invocations")
 		ws, planned := equivalenceFixture(t, logPath)
 		if solo {
@@ -552,10 +553,10 @@ func TestSoloAndBatchDispatchProduceEqualCanonicalResults(t *testing.T) {
 		if got := invocationLog(t, logPath); len(got) != wantInvocations {
 			t.Fatalf("solo=%v invocations = %v, want %d", solo, got, wantInvocations)
 		}
-		tasks := make(map[string]TaskResult, len(planned))
+		tasks := make(map[string]jobmodel.TaskResult, len(planned))
 		metas[solo] = make(map[string][]metaLine, len(planned))
 		for _, job := range planned {
-			tasks[job.Key()] = TaskResultOf(job, result.Results[job.Key()])
+			tasks[job.Key()] = jobmodel.TaskResultOf(job, result.Results[job.Key()])
 			metas[solo][job.Key()] = metaLinesOf(result.Results[job.Key()].Events)
 		}
 		return tasks
@@ -632,7 +633,7 @@ func TestSoloAndBatchDiagnosticEventsAgreeOnAnAbsentCode(t *testing.T) {
 		var data []any
 		for _, job := range planned {
 			for _, event := range result.Results[job.Key()].Events {
-				if event.Type != EventTypeDiagnostic {
+				if event.Type != jobmodel.EventTypeDiagnostic {
 					continue
 				}
 				// A live stream's event payload is the decoded wire object, so it
@@ -670,14 +671,14 @@ func TestBatchSplitAttributesMembersByTypedIdentity(t *testing.T) {
 	_, planned := makeBatchSchedulerFixture(t, "")
 	// Decoded from JSON rather than hand-built, so the split reads the same
 	// shape a subprocess actually delivers.
-	aggregate := func() *JobResult {
+	aggregate := func() *jobmodel.JobResult {
 		var data map[string]any
 		if err := json.Unmarshal([]byte(
 			`{"batchResults":[{"projectId":"/a","status":"OK"},{"projectId":"/b","status":"FAILED"}]}`,
 		), &data); err != nil {
 			t.Fatal(err)
 		}
-		return &JobResult{Status: "success", Data: data}
+		return &jobmodel.JobResult{Status: "success", Data: data}
 	}
 
 	work := []taskWork{{job: planned[0]}, {job: planned[1]}}
@@ -697,7 +698,7 @@ func TestBatchSplitAttributesMembersByTypedIdentity(t *testing.T) {
 	// A member the wire does not name fails the whole group; no member is served
 	// another's slice.
 	stranger := *planned[1]
-	stranger.Project = &workspace.Project{ID: "/c", Name: "c", Path: "c"}
+	stranger.Project = &workspacemodel.Project{ID: "/c", Name: "c", Path: "c"}
 	if _, ok := splitBatchResult("", []taskWork{{job: planned[0]}, {job: &stranger}}, aggregate()); ok {
 		t.Fatal("a batch answer missing a member was accepted")
 	}
@@ -893,7 +894,7 @@ func TestFailedBatchMemberIsolatedIdenticallyToSoloDispatch(t *testing.T) {
 // equivalenceFailureFixture is the batch whose member a fails and whose member b
 // succeeds, reported through BOTH answer shapes (batch wire and solo result) so
 // the same plan can be dispatched either way.
-func equivalenceFailureFixture(t *testing.T, logPath string) (*workspace.Workspace, []*ScheduledJob) {
+func equivalenceFailureFixture(t *testing.T, logPath string) (*workspacemodel.Workspace, []*jobmodel.ScheduledJob) {
 	t.Helper()
 	ws, planned := declaredBatchFixture(t, logPath)
 	command := filepath.Join(ws.Root, "one-fails.sh")
@@ -942,7 +943,7 @@ func statusCount(statuses map[string]string, want string) int {
 // fixWriteFixture builds a source-rewriting lint whose tool appends a fix
 // marker to each project's source. One code path serves both dispatch shapes:
 // it rewrites every selected project, or its own when there is no selection.
-func fixWriteFixture(t *testing.T, logPath string) (*workspace.Workspace, []*ScheduledJob) {
+func fixWriteFixture(t *testing.T, logPath string) (*workspacemodel.Workspace, []*jobmodel.ScheduledJob) {
 	t.Helper()
 	ws, planned := makeBatchSchedulerFixture(t, "")
 	command := filepath.Join(ws.Root, "fix.sh")
@@ -961,12 +962,12 @@ func fixWriteFixture(t *testing.T, logPath string) (*workspace.Workspace, []*Sch
 		"  printf '%s\\n' '{\"v\":2,\"type\":\"result\",\"data\":{\"status\":\"OK\"}}'\n"+
 		"fi\n")
 	task := planned[0].Extension.Tasks["lint-all"]
-	task.Declares = &extension.TaskDeclaration{MutatesSources: true}
+	task.Declares = &extensionmodel.TaskDeclaration{MutatesSources: true}
 	planned[0].Extension.Tasks["lint-all"] = task
 	for _, job := range planned {
 		job.JobDef.Command = command
-		job.JobDef.Writes = []extension.ResourceRef{{
-			ID: sourcesResourceID, Scope: extension.ResourceScopeProject,
+		job.JobDef.Writes = []extensionmodel.ResourceRef{{
+			ID: sourcesResourceID, Scope: extensionmodel.ResourceScopeProject,
 		}}
 	}
 	return ws, planned
@@ -1043,7 +1044,7 @@ func TestBatchAndSoloFixWritesAreEquivalent(t *testing.T) {
 // helpers
 // ---------------------------------------------------------------------------
 
-func metricNamesOf(metrics []TaskMetric) []string {
+func metricNamesOf(metrics []jobmodel.TaskMetric) []string {
 	names := make([]string, 0, len(metrics))
 	for _, metric := range metrics {
 		names = append(names, metric.Name)

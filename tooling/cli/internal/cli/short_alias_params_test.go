@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	"go.putnami.dev/tooling/cli/internal/cmderr"
 	"go.putnami.dev/tooling/cli/internal/extension"
@@ -14,19 +15,19 @@ import (
 const shortAliasSpec = "cli/job-planning-execution"
 const shortAliasRequirement = "extension-manifests"
 
-func testFlagWithShort(short string) extension.FlagDefinition {
-	return extension.FlagDefinition{Type: "string", Short: short}
+func testFlagWithShort(short string) extensionmodel.FlagDefinition {
+	return extensionmodel.FlagDefinition{Type: "string", Short: short}
 }
 
 // shortAliasDiscovery is one extension whose test job declares --test with
 // the short alias -t, as @putnami/python and @putnami/typescript do.
 func shortAliasDiscovery(short string) *extension.DiscoveryResult {
-	return &extension.DiscoveryResult{Extensions: []*extension.ExtensionDescription{{
+	return &extension.DiscoveryResult{Extensions: []*extensionmodel.ExtensionDescription{{
 		Name: "@test/runner",
-		Jobs: map[string]*extension.JobDefinition{"test": {
+		Jobs: map[string]*extensionmodel.JobDefinition{"test": {
 			Name:          "test",
 			ExtensionName: "@test/runner",
-			Flags:         map[string]extension.FlagDefinition{"test": testFlagWithShort(short)},
+			Flags:         map[string]extensionmodel.FlagDefinition{"test": testFlagWithShort(short)},
 		}},
 	}}}
 }
@@ -90,14 +91,14 @@ func TestAShortNameNoTaskDeclaresKeepsItsName(t *testing.T) {
 	}
 
 	// A short name that is also a declared long name keeps that meaning.
-	declared := map[string]extension.FlagDefinition{"test": testFlagWithShort("-t"), "t": valueFlagDef()}
+	declared := map[string]extensionmodel.FlagDefinition{"test": testFlagWithShort("-t"), "t": valueFlagDef()}
 	renames, err := shortAliasRenames([]string{"-t", "x"}, declared)
 	if err != nil || len(renames) != 0 {
 		t.Errorf("shortAliasRenames = %v, %v; want no rename for a declared long name", renames, err)
 	}
 
 	// An alias two declarations give to different long names is not guessed.
-	declared = map[string]extension.FlagDefinition{"test": testFlagWithShort("-t"), "target": testFlagWithShort("t")}
+	declared = map[string]extensionmodel.FlagDefinition{"test": testFlagWithShort("-t"), "target": testFlagWithShort("t")}
 	if renames, _ := shortAliasRenames([]string{"-t", "x"}, declared); len(renames) != 0 {
 		t.Errorf("shortAliasRenames = %v; want no rename for an ambiguous alias", renames)
 	}

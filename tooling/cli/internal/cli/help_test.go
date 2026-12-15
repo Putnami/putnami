@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	protocolcli "go.putnami.dev/protocol/cli"
 	"go.putnami.dev/protocol/features/spectest"
 	"go.putnami.dev/tooling/cli/internal/extension"
@@ -104,7 +105,7 @@ func TestStructuredHelpCaptureMatchesProcessStdout(t *testing.T) {
 
 func TestSortedExtensionFlags_Empty(t *testing.T) {
 	t.Parallel()
-	flags := map[string]extension.FlagDefinition{}
+	flags := map[string]extensionmodel.FlagDefinition{}
 	names := sortedExtensionFlags(flags)
 	if len(names) != 0 {
 		t.Errorf("expected empty, got %v", names)
@@ -113,7 +114,7 @@ func TestSortedExtensionFlags_Empty(t *testing.T) {
 
 func TestSortedExtensionFlags_Sorted(t *testing.T) {
 	t.Parallel()
-	flags := map[string]extension.FlagDefinition{
+	flags := map[string]extensionmodel.FlagDefinition{
 		"zoo":    {Type: "boolean"},
 		"apple":  {Type: "string"},
 		"banana": {Type: "number"},
@@ -194,14 +195,14 @@ func TestPrintSubcommandHelp_IncludesStructuredFlags(t *testing.T) {
 
 func TestPrintJobCommandHelpForWorkspace_IncludesMergedExtensionFlags(t *testing.T) {
 	spectest.Proves(t, "cli/canonical-workspace-guidance", "generated-help", "command-help-includes-structured-and-extension-flags")
-	exts := []*extension.ExtensionDescription{
+	exts := []*extensionmodel.ExtensionDescription{
 		{
 			Name: "@putnami/cloud",
-			Jobs: map[string]*extension.JobDefinition{
+			Jobs: map[string]*extensionmodel.JobDefinition{
 				"deploy": {
 					Name:          "deploy",
 					ExtensionName: "@putnami/cloud",
-					Flags: map[string]extension.FlagDefinition{
+					Flags: map[string]extensionmodel.FlagDefinition{
 						"environment": {
 							Type:        "string",
 							Description: "Deployment environment",
@@ -263,9 +264,9 @@ func TestJobCommandHelpRefusesAnUndeclaredCommand(t *testing.T) {
 func TestJobCommandHelpSuggestsTheClosestCommand(t *testing.T) {
 	t.Parallel()
 	spectest.Proves(t, "cli/impact-plan", "a-mistyped-command-suggests-the-closest", "help-of-a-mistyped-command-suggests-the-same")
-	exts := []*extension.ExtensionDescription{{
+	exts := []*extensionmodel.ExtensionDescription{{
 		Name: "@acme/lang",
-		Jobs: map[string]*extension.JobDefinition{"lint": {Name: "lint"}, "test": {Name: "test"}},
+		Jobs: map[string]*extensionmodel.JobDefinition{"lint": {Name: "lint"}, "test": {Name: "test"}},
 	}}
 	err := printDeclaredJobCommandHelp("tset", exts, scopeOf("lint", "test"))
 	if err == nil || err.Error() != "unknown command tset (did you mean test?)" ||
@@ -342,11 +343,11 @@ func TestPrintSubcommandHelp_RootListsItsSubcommands(t *testing.T) {
 // declares deploy with the aliases d and D, and whose language extension
 // declares deploy.
 func deployVocabularyScope() *helpScope {
-	dev := &extension.ExtensionDescription{Name: "@acme/dev", Verbs: []extension.VerbDefinition{
+	dev := &extensionmodel.ExtensionDescription{Name: "@acme/dev", Verbs: []extensionmodel.VerbDefinition{
 		{Name: "deploy", Description: "Deploy the project.", Aliases: []string{"d", "D"}},
 	}}
-	lang := &extension.ExtensionDescription{Name: "@acme/lang", Commands: map[string]string{"deploy": ""}}
-	return helpScopeOf(&extension.DiscoveryResult{Extensions: []*extension.ExtensionDescription{lang, dev}}, nil)
+	lang := &extensionmodel.ExtensionDescription{Name: "@acme/lang", Commands: map[string]string{"deploy": ""}}
+	return helpScopeOf(&extension.DiscoveryResult{Extensions: []*extensionmodel.ExtensionDescription{lang, dev}}, nil)
 }
 
 func TestPrintHelpMarkdown_IncludesStructuredCommandDetails(t *testing.T) {
@@ -397,15 +398,15 @@ func TestExtensionFlagHelpLine_ListsTheNegationOfAFlagOnByDefault(t *testing.T) 
 	t.Parallel()
 	for _, tc := range []struct {
 		name string
-		flag extension.FlagDefinition
+		flag extensionmodel.FlagDefinition
 		want string
 	}{
-		{"watch", extension.FlagDefinition{Type: "boolean", Short: "-w", Default: true, Description: "Restart on changes"},
+		{"watch", extensionmodel.FlagDefinition{Type: "boolean", Short: "-w", Default: true, Description: "Restart on changes"},
 			"  -w, --watch, --no-watch  Restart on changes (default: true)"},
-		{"race", extension.FlagDefinition{Type: "boolean", Default: false, Description: "Race detector"},
+		{"race", extensionmodel.FlagDefinition{Type: "boolean", Default: false, Description: "Race detector"},
 			"  --race  Race detector (default: false)"},
-		{"port", extension.FlagDefinition{Type: "number", Default: 3000}, "  --port  port (default: 3000)"},
-		{"fix", extension.FlagDefinition{Type: "boolean", Default: true, CIDefault: false, Description: "Apply fixes"},
+		{"port", extensionmodel.FlagDefinition{Type: "number", Default: 3000}, "  --port  port (default: 3000)"},
+		{"fix", extensionmodel.FlagDefinition{Type: "boolean", Default: true, CIDefault: false, Description: "Apply fixes"},
 			"  --fix, --no-fix  Apply fixes (default: true; false when CI is set)"},
 	} {
 		if got := extensionFlagHelpLine(tc.name, tc.flag); got != tc.want {

@@ -10,9 +10,10 @@ import (
 	"sync"
 	"time"
 
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/tooling/cli/internal/abort"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // interactiveStopBudget is how long a canceled interactive job has to exit on
@@ -94,14 +95,14 @@ func (h *interactiveHold) forced() bool {
 // cache key reads them, and the job's own Env cannot restate the channel.
 func RunJobInteractiveWithStreams(
 	ctx context.Context,
-	ws *workspace.Workspace,
-	job *ScheduledJob,
+	ws *workspacemodel.Workspace,
+	job *jobmodel.ScheduledJob,
 	commandParams, configDefaults map[string]any,
 	versions cachekey.RunVersions,
 	stdin io.Reader,
 	stdout, stderr io.Writer,
 	processEnv ...string,
-) (*JobResult, error) {
+) (*jobmodel.JobResult, error) {
 	ctx = CaptureProcessCapabilities(ctx)
 	start := time.Now()
 
@@ -128,7 +129,7 @@ func RunJobInteractiveWithStreams(
 	forced, runErr := runInteractive(cmd, func(start func() error) error { return inv.startJob(job, start) })
 	duration := time.Since(start)
 
-	result := &JobResult{Status: "success", Duration: duration}
+	result := &jobmodel.JobResult{Status: "success", Duration: duration}
 	if runErr == nil {
 		return result, nil
 	}
@@ -141,7 +142,7 @@ func RunJobInteractiveWithStreams(
 		// Same structural deadline marker the streaming runner sets.
 		result.Status = "failed"
 		result.TimedOut = true
-		result.Error = &JobError{Message: "job timed out"}
+		result.Error = &jobmodel.JobError{Message: "job timed out"}
 	case ctx.Err() != nil || endedByInterrupt(runErr):
 		// A terminal signal stopped the run: this process's cancel, or a
 		// terminal Ctrl+C that reached the child first. The child owns its stop,
@@ -156,7 +157,7 @@ func RunJobInteractiveWithStreams(
 		}
 	default:
 		result.Status = "failed"
-		result.Error = &JobError{Message: runErr.Error()}
+		result.Error = &jobmodel.JobError{Message: runErr.Error()}
 	}
 	return result, nil
 }

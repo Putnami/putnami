@@ -7,9 +7,9 @@ import (
 	"sort"
 	"strings"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/store"
 )
 
@@ -62,7 +62,7 @@ func RewrittenFilePaths(root string, job *jobmodel.ScheduledJob) []string {
 type EmptiedOutputDeclaration struct {
 	ID     string
 	Rel    string
-	Output extension.DeclaredOutput
+	Output extensionmodel.DeclaredOutput
 }
 
 // EmptiedOutputDeclarations returns, in id order, the declared outputs of job
@@ -122,17 +122,17 @@ func EmptiedOutputDeclarations(job *jobmodel.ScheduledJob) []EmptiedOutputDeclar
 			continue
 		}
 		switch output.Kind {
-		case extension.OutputKindDirectory:
+		case extensionmodel.OutputKindDirectory:
 			switch output.EffectiveRoot() {
-			case extension.OutputRootCommandOutput:
-			case extension.OutputRootProject, extension.OutputRootWorkspace:
+			case extensionmodel.OutputRootCommandOutput:
+			case extensionmodel.OutputRootProject, extensionmodel.OutputRootWorkspace:
 				if output.OptionalEmpty && !output.Emptied {
 					continue
 				}
 			default:
 				continue
 			}
-		case extension.OutputKindFile:
+		case extensionmodel.OutputKindFile:
 			// The shape the protocol admits the flag on, checked again so a
 			// declaration that skipped validation never removes a required
 			// file or one under the command-output root.
@@ -140,14 +140,14 @@ func EmptiedOutputDeclarations(job *jobmodel.ScheduledJob) []EmptiedOutputDeclar
 				continue
 			}
 			switch output.EffectiveRoot() {
-			case extension.OutputRootProject, extension.OutputRootWorkspace:
+			case extensionmodel.OutputRootProject, extensionmodel.OutputRootWorkspace:
 			default:
 				continue
 			}
 		default:
 			continue
 		}
-		rel, err := extension.NormalizeOutputPath(output.Path)
+		rel, err := extensionmodel.NormalizeOutputPath(output.Path)
 		if err != nil {
 			continue
 		}
@@ -258,7 +258,7 @@ func ResolveDeclaredOutputs(
 
 // declaredExcludesOf returns the carve-outs a declaration states, and nothing
 // for an output whose path the task reports at runtime.
-func declaredExcludesOf(output extension.DeclaredOutput) []string {
+func declaredExcludesOf(output extensionmodel.DeclaredOutput) []string {
 	if output.PathFrom != "" {
 		return nil
 	}
@@ -271,9 +271,9 @@ func declaredExcludesOf(output extension.DeclaredOutput) []string {
 // restore keeps whatever the destination holds at them, and a drift
 // comparison judges neither side of them. Every one of those three paths
 // resolves the set here, so they cannot disagree.
-func OutputSkippedSubpaths(rel string, output extension.DeclaredOutput) []string {
+func OutputSkippedSubpaths(rel string, output extensionmodel.DeclaredOutput) []string {
 	skipped := outputRelativeExcludes(rel, declaredExcludesOf(output))
-	preserved := extension.DecidablePreserves(output)
+	preserved := extensionmodel.DecidablePreserves(output)
 	if len(preserved) == 0 {
 		return skipped
 	}
@@ -294,7 +294,7 @@ func OutputSkippedSubpaths(rel string, output extension.DeclaredOutput) []string
 // the alternative would silently stop capturing a subtree because a carve-out
 // was misspelled.
 func outputRelativeExcludes(rel string, excludes []string) []string {
-	decidable := extension.DecidableExcludes(rel, excludes)
+	decidable := extensionmodel.DecidableExcludes(rel, excludes)
 	if len(decidable) == 0 {
 		return nil
 	}
@@ -314,9 +314,9 @@ func outputRelativeExcludes(rel string, excludes []string) []string {
 // Returns ok=false only for an optional pathFrom output whose port reported
 // nothing usable. A reported path outside the output's within bound is an
 // error.
-func declaredOutputPath(output extension.DeclaredOutput, data map[string]any) (string, bool, error) {
+func declaredOutputPath(output extensionmodel.DeclaredOutput, data map[string]any) (string, bool, error) {
 	if output.PathFrom == "" {
-		normalized, err := extension.NormalizeOutputPath(output.Path)
+		normalized, err := extensionmodel.NormalizeOutputPath(output.Path)
 		if err != nil {
 			return "", false, fmt.Errorf("invalid path %q: %w", output.Path, err)
 		}
@@ -330,11 +330,11 @@ func declaredOutputPath(output extension.DeclaredOutput, data map[string]any) (s
 		}
 		return "", false, fmt.Errorf("output port %q reported no path", output.PathFrom)
 	}
-	normalized, err := extension.NormalizeOutputPath(raw)
+	normalized, err := extensionmodel.NormalizeOutputPath(raw)
 	if err != nil {
 		return "", false, fmt.Errorf("output port %q reported invalid path %q: %w", output.PathFrom, raw, err)
 	}
-	if bound := output.WithinBound(); !extension.LiesWithin(bound, normalized) {
+	if bound := output.WithinBound(); !extensionmodel.LiesWithin(bound, normalized) {
 		return "", false, fmt.Errorf("output port %q reported path %q outside its within bound %q", output.PathFrom, normalized, bound)
 	}
 	return normalized, true, nil
@@ -389,11 +389,11 @@ type WorkspaceRoots struct{ Root string }
 
 func (w WorkspaceRoots) OutputRoot(job *jobmodel.ScheduledJob, root string) (string, bool) {
 	switch root {
-	case extension.OutputRootWorkspace:
+	case extensionmodel.OutputRootWorkspace:
 		return w.Root, true
-	case extension.OutputRootProject:
+	case extensionmodel.OutputRootProject:
 		return filepath.Join(w.Root, ProjectRelPath(job)), true
-	case extension.OutputRootCommandOutput:
+	case extensionmodel.OutputRootCommandOutput:
 		return wsproto.CommandOutputDir(w.Root, projectPath(job), jobmodel.JobCommandName(job)), true
 	default:
 		return "", false

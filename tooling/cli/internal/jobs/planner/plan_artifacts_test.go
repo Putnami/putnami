@@ -5,51 +5,51 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // artifactExtension resolves, through the manifest conversion every loaded
 // extension takes, a test command whose test step folds the manifest its own
 // emit step writes and the outDir the tsc step writes in each direct
 // dependency, and lists neither in dependsOn.
-func artifactExtension(t *testing.T, edit func(*extension.Manifest)) *extension.ExtensionDescription {
+func artifactExtension(t *testing.T, edit func(*extensionmodel.Manifest)) *extensionmodel.ExtensionDescription {
 	t.Helper()
-	manifest := &extension.Manifest{
+	manifest := &extensionmodel.Manifest{
 		Name:    "@test/ts",
 		Version: "1.0.0",
-		Commands: map[string]extension.CommandDefinition{
-			"test": {Run: []extension.PipelineStep{
+		Commands: map[string]extensionmodel.CommandDefinition{
+			"test": {Run: []extensionmodel.PipelineStep{
 				{ID: "emit", Task: "emit"},
 				{ID: "tsc", Task: "compile"},
-				{ID: "test", Task: "run", With: map[string]extension.InputBinding{
+				{ID: "test", Task: "run", With: map[string]extensionmodel.InputBinding{
 					"manifest": {FromStep: "emit", Output: "manifest"},
 					"outDir":   {FromStep: "^tsc", Output: "outDir"},
 				}},
 			}},
 		},
-		Tasks: map[string]extension.TaskDefinition{
+		Tasks: map[string]extensionmodel.TaskDefinition{
 			"emit": {
 				Kind: "command", Command: "emit",
-				Outputs: map[string]extension.TaskOutputPort{"manifest": {}},
-				Declares: &extension.TaskDeclaration{Outputs: map[string]extension.DeclaredOutput{
-					"manifest": {Kind: extension.OutputKindFile, Root: extension.OutputRootCommandOutput, Path: "emit-manifest.json"},
+				Outputs: map[string]extensionmodel.TaskOutputPort{"manifest": {}},
+				Declares: &extensionmodel.TaskDeclaration{Outputs: map[string]extensionmodel.DeclaredOutput{
+					"manifest": {Kind: extensionmodel.OutputKindFile, Root: extensionmodel.OutputRootCommandOutput, Path: "emit-manifest.json"},
 				}},
 			},
 			"compile": {
 				Kind: "command", Command: "compile",
-				Outputs: map[string]extension.TaskOutputPort{"outDir": {}},
-				Declares: &extension.TaskDeclaration{Outputs: map[string]extension.DeclaredOutput{
-					"outDir": {Kind: extension.OutputKindDirectory, PathFrom: "outDir", OptionalEmpty: true},
+				Outputs: map[string]extensionmodel.TaskOutputPort{"outDir": {}},
+				Declares: &extensionmodel.TaskDeclaration{Outputs: map[string]extensionmodel.DeclaredOutput{
+					"outDir": {Kind: extensionmodel.OutputKindDirectory, PathFrom: "outDir", OptionalEmpty: true},
 				}},
 			},
 			"run": {
 				Kind: "command", Command: "run",
-				Inputs: map[string]extension.TaskInputPort{
-					"manifest": {From: extension.TaskInputFromTask, Fold: extension.TaskInputFoldArtifact},
-					"outDir":   {From: extension.TaskInputFromTask, Fold: extension.TaskInputFoldArtifact, Optional: true},
+				Inputs: map[string]extensionmodel.TaskInputPort{
+					"manifest": {From: extensionmodel.TaskInputFromTask, Fold: extensionmodel.TaskInputFoldArtifact},
+					"outDir":   {From: extensionmodel.TaskInputFromTask, Fold: extensionmodel.TaskInputFoldArtifact, Optional: true},
 				},
 			},
 		},
@@ -57,31 +57,31 @@ func artifactExtension(t *testing.T, edit func(*extension.Manifest)) *extension.
 	if edit != nil {
 		edit(manifest)
 	}
-	return extension.Resolve(manifest, "/ext")
+	return extensionmodel.Resolve(manifest, "/ext")
 }
 
 // artifactWorkspace is app, which depends on lib and direct; lib depends on
 // deep.
-func artifactWorkspace() *workspace.Workspace {
+func artifactWorkspace() *workspacemodel.Workspace {
 	ts := []string{"@test/ts"}
-	projects := []*workspace.Project{
+	projects := []*workspacemodel.Project{
 		{ID: "/app", Name: "app", Path: "app", Extensions: ts, Dependencies: []string{"/lib", "/direct"}},
 		{ID: "/lib", Name: "lib", Path: "lib", Extensions: ts, Dependencies: []string{"/deep"}},
 		{ID: "/direct", Name: "direct", Path: "direct", Extensions: ts},
 		{ID: "/deep", Name: "deep", Path: "deep", Extensions: ts},
 	}
-	ws := workspace.NewWorkspace("", nil, projects)
+	ws := workspacemodel.NewWorkspace("", nil, projects)
 	ws.Name = "artifact-inputs"
 	return ws
 }
 
-func planArtifacts(t *testing.T, ws *workspace.Workspace, ext *extension.ExtensionDescription, selected ...string) ([]*jobmodel.ScheduledJob, error) {
+func planArtifacts(t *testing.T, ws *workspacemodel.Workspace, ext *extensionmodel.ExtensionDescription, selected ...string) ([]*jobmodel.ScheduledJob, error) {
 	t.Helper()
-	var projects []*workspace.Project
+	var projects []*workspacemodel.Project
 	for _, id := range selected {
 		projects = append(projects, ws.ProjectByID(id))
 	}
-	return Plan(ws, []string{"test"}, projects, []*extension.ExtensionDescription{ext}, nil, nil, nil, nil)
+	return Plan(ws, []string{"test"}, projects, []*extensionmodel.ExtensionDescription{ext}, nil, nil, nil, nil)
 }
 
 // A binding is an edge: the consumer waits for its own project's emit step and
@@ -140,7 +140,7 @@ func TestPlan_AnArtifactBindingPlansItsProducers(t *testing.T) {
 func TestPlan_ARequiredArtifactProducerThatIsMissingFails(t *testing.T) {
 	t.Parallel()
 	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys", "an-artifact-binding-plans-its-producers")
-	pruned := artifactExtension(t, func(m *extension.Manifest) {
+	pruned := artifactExtension(t, func(m *extensionmodel.Manifest) {
 		m.Commands["test"].Run[0].If = "params.emit"
 	})
 	_, err := planArtifacts(t, artifactWorkspace(), pruned, "/app")
@@ -148,8 +148,8 @@ func TestPlan_ARequiredArtifactProducerThatIsMissingFails(t *testing.T) {
 		t.Fatalf("error = %v, want the missing emit producer of the manifest port", err)
 	}
 
-	required := artifactExtension(t, func(m *extension.Manifest) {
-		m.Tasks["run"].Inputs["outDir"] = extension.TaskInputPort{From: extension.TaskInputFromTask, Fold: extension.TaskInputFoldArtifact}
+	required := artifactExtension(t, func(m *extensionmodel.Manifest) {
+		m.Tasks["run"].Inputs["outDir"] = extensionmodel.TaskInputPort{From: extensionmodel.TaskInputFromTask, Fold: extensionmodel.TaskInputFoldArtifact}
 	})
 	_, err = planArtifacts(t, artifactWorkspace(), required, "/direct")
 	if err == nil || !strings.Contains(err.Error(), `"outDir"`) || !strings.Contains(err.Error(), "no direct dependency") {
@@ -171,7 +171,7 @@ func TestPlan_ARequiredArtifactProducerThatIsMissingFails(t *testing.T) {
 func TestPlan_AProducerWithoutTheArtifactFails(t *testing.T) {
 	t.Parallel()
 	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys", "an-artifact-binding-plans-its-producers")
-	ext := artifactExtension(t, func(m *extension.Manifest) {
+	ext := artifactExtension(t, func(m *extensionmodel.Manifest) {
 		compile := m.Tasks["compile"]
 		compile.Declares = nil
 		m.Tasks["compile"] = compile

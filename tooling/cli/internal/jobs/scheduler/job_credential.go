@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"sync/atomic"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	extensionproto "go.putnami.dev/protocol/extension"
 	registryproto "go.putnami.dev/protocol/registry"
 	"go.putnami.dev/tooling/cli/internal/extension"
@@ -114,7 +116,7 @@ func CredentialedFetchView(ctx context.Context, workspaceRoot string, discovered
 		return discovered
 	}
 	view := *discovered
-	view.Extensions = make([]*extension.ExtensionDescription, 0, len(discovered.Extensions))
+	view.Extensions = make([]*extensionmodel.ExtensionDescription, 0, len(discovered.Extensions))
 	for _, ext := range discovered.Extensions {
 		if extension.InArtifactStore(workspaceRoot, ext) {
 			view.Extensions = append(view.Extensions, ext)
@@ -128,11 +130,11 @@ func CredentialedFetchView(ctx context.Context, workspaceRoot string, discovered
 // the artifact store, whose workspace-fetch the dependency fetch did not run.
 // The run still discovers every extension, so the workspace probe binds every
 // adapter. Any other run plans extensions.
-func PathExtensionFetchPlan(ctx context.Context, workspaceRoot string, extensions []*extension.ExtensionDescription) []*extension.ExtensionDescription {
+func PathExtensionFetchPlan(ctx context.Context, workspaceRoot string, extensions []*extensionmodel.ExtensionDescription) []*extensionmodel.ExtensionDescription {
 	if !pathExtensionFetch(ctx) {
 		return extensions
 	}
-	plan := make([]*extension.ExtensionDescription, 0, len(extensions))
+	plan := make([]*extensionmodel.ExtensionDescription, 0, len(extensions))
 	for _, ext := range extensions {
 		if !extension.InArtifactStore(workspaceRoot, ext) {
 			plan = append(plan, ext)
@@ -144,7 +146,7 @@ func PathExtensionFetchPlan(ctx context.Context, workspaceRoot string, extension
 // fetchesDependencies reports whether job belongs to
 // extensionproto.WorkspaceFetchCommand, the one command a hosted run lets
 // download the workspace's dependencies.
-func fetchesDependencies(job *ScheduledJob) bool {
+func fetchesDependencies(job *jobmodel.ScheduledJob) bool {
 	return job != nil && job.JobDef != nil &&
 		extensionproto.BaseCommandName(job.CommandName()) == extensionproto.WorkspaceFetchCommand
 }
@@ -154,7 +156,7 @@ func fetchesDependencies(job *ScheduledJob) bool {
 // extensionRuntime, and whose extension is not a local source. A fetch that
 // any other program runs receives nothing. The dependency fetch plans no path
 // extension (CredentialedFetchView); the check here holds without it.
-func receivesJobCredential(job *ScheduledJob, extensionRuntime string) bool {
+func receivesJobCredential(job *jobmodel.ScheduledJob, extensionRuntime string) bool {
 	return fetchesDependencies(job) && extensionRuntime != "" &&
 		job.Extension != nil && !job.Extension.LocalSource &&
 		job.JobDef.Command == "{"+extensionproto.TemplateVarExtensionRuntime+"}"
@@ -224,7 +226,7 @@ type jobCredentialHandoff struct {
 // and close once the process exited or failed to start. The credential reaches
 // the job only through the pipe: no environment, argument or file of this
 // process carries it.
-func attachJobCredential(ctx context.Context, cmd *exec.Cmd, job *ScheduledJob, extensionRuntime string) (*jobCredentialHandoff, error) {
+func attachJobCredential(ctx context.Context, cmd *exec.Cmd, job *jobmodel.ScheduledJob, extensionRuntime string) (*jobCredentialHandoff, error) {
 	if !runcredential.Hosted() || runtime.GOOS == "windows" {
 		return nil, nil
 	}

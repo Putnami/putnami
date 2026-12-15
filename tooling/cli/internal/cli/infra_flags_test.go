@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/repotest"
 )
@@ -32,7 +33,7 @@ func TestTestAcceptsTheInfraFlagsAndInfraDownReachesTheTeardown(t *testing.T) {
 			if ext == nil {
 				t.Fatalf("load %s", shipped.dir)
 			}
-			manifest, err := extension.LoadManifest(filepath.Join(dir, extension.ManifestFilename))
+			manifest, err := extensionmodel.LoadManifest(filepath.Join(dir, extensionmodel.ManifestFilename))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -47,7 +48,7 @@ func TestTestAcceptsTheInfraFlagsAndInfraDownReachesTheTeardown(t *testing.T) {
 				t.Errorf("test declares --infra as %+v, want a string of auto, require or skip, auto by default and require on CI", flag)
 			}
 
-			var teardown *extension.PipelineStep
+			var teardown *extensionmodel.PipelineStep
 			for i, step := range command.Run {
 				if step.Finalizes != nil && step.Finalizes.Producer == "test-env" {
 					teardown = &command.Run[i]
@@ -62,7 +63,7 @@ func TestTestAcceptsTheInfraFlagsAndInfraDownReachesTheTeardown(t *testing.T) {
 				}
 			}
 
-			discovered := &extension.DiscoveryResult{Extensions: []*extension.ExtensionDescription{ext}}
+			discovered := &extension.DiscoveryResult{Extensions: []*extensionmodel.ExtensionDescription{ext}}
 			for _, c := range []struct {
 				args      []string
 				infraDown any // nil: the run names no --infra-down
@@ -89,7 +90,7 @@ func TestTestAcceptsTheInfraFlagsAndInfraDownReachesTheTeardown(t *testing.T) {
 				if params["infra-down"] != c.infraDown {
 					t.Errorf("%v hands infra-down = %v to the tasks, want %v", c.args, params["infra-down"], c.infraDown)
 				}
-				prune, valid := extension.EvaluateExpressionChecked(teardown.Finalizes.PruneIf, &extension.WhenContext{Params: params})
+				prune, valid := extensionmodel.EvaluateExpressionChecked(teardown.Finalizes.PruneIf, &extensionmodel.WhenContext{Params: params})
 				if !valid || prune != c.pruneable {
 					t.Errorf("%v: the teardown's pruneIf %q answers %v (valid %v), want %v",
 						c.args, teardown.Finalizes.PruneIf, prune, valid, c.pruneable)

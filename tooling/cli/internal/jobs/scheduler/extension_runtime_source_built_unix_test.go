@@ -11,13 +11,14 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	"go.putnami.dev/tooling/cli/internal/artifactstore"
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/lockfile"
 	"go.putnami.dev/tooling/cli/internal/runcredential"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // sourceBuiltFixture is a source workspace: its lock records the workspace as
@@ -61,10 +62,10 @@ func newSourceBuiltFixture(t *testing.T) sourceBuiltFixture {
 
 // extension returns a new description of tools/acme, as the discovery of
 // each run does.
-func (f sourceBuiltFixture) extension() *extension.ExtensionDescription {
+func (f sourceBuiltFixture) extension() *extensionmodel.ExtensionDescription {
 	ext := runtimeTestExtension(filepath.Join(f.root, "tools", "acme"))
 	ext.Name, ext.Version, ext.RelPath = "@acme/cloud", "1.0.0", "tools/acme"
-	ext.Jobs = map[string]*extension.JobDefinition{"cache-provider": {Command: "{extensionRuntime}"}}
+	ext.Jobs = map[string]*extensionmodel.JobDefinition{"cache-provider": {Command: "{extensionRuntime}"}}
 	ext.Runtime.Toolchains = map[string]extensionproto.RuntimeToolchain{"compiler": {
 		Lock: "go",
 		Candidates: []extensionproto.RuntimeToolchainCandidate{{
@@ -79,7 +80,7 @@ func (f sourceBuiltFixture) extension() *extension.ExtensionDescription {
 // prepare runs what `putnami extensions prepare` runs before the hosted run
 // (PrepareSourceBuiltRuntimes): no run credential, the prepare toolchains
 // resolved by a probe. It returns the prepared description.
-func (f sourceBuiltFixture) prepare(t *testing.T) *extension.ExtensionDescription {
+func (f sourceBuiltFixture) prepare(t *testing.T) *extensionmodel.ExtensionDescription {
 	t.Helper()
 	ext := f.extension()
 	if err := f.prepareExtension(ext); err != nil {
@@ -93,8 +94,8 @@ func (f sourceBuiltFixture) prepare(t *testing.T) *extension.ExtensionDescriptio
 }
 
 // prepareExtension runs PrepareSourceBuiltRuntimes on ext alone.
-func (f sourceBuiltFixture) prepareExtension(ext *extension.ExtensionDescription) error {
-	return PrepareSourceBuiltRuntimes(context.Background(), &workspace.Workspace{Root: f.root}, []*extension.ExtensionDescription{ext})
+func (f sourceBuiltFixture) prepareExtension(ext *extensionmodel.ExtensionDescription) error {
+	return PrepareSourceBuiltRuntimes(context.Background(), &workspacemodel.Workspace{Root: f.root}, []*extensionmodel.ExtensionDescription{ext})
 }
 
 // fileLines counts the lines of path, 0 when it does not exist.
@@ -128,7 +129,7 @@ func TestAHostedRunLoadsASourceBuiltRuntimeFromTheStoreWithoutPreparingIt(t *tes
 	if !extension.FromSourceBuild(f.root, hosted) || extension.StartsRepositoryCode(f.root, hosted) {
 		t.Fatal("a hosted run does not start the runtime of tools/acme from the source build")
 	}
-	if err := synchronizeExtensionRuntimesResolving(context.Background(), f.root, []*extension.ExtensionDescription{hosted}, nil, false); err != nil {
+	if err := synchronizeExtensionRuntimesResolving(context.Background(), f.root, []*extensionmodel.ExtensionDescription{hosted}, nil, false); err != nil {
 		t.Fatalf("a hosted run did not load the prepared runtime: %v", err)
 	}
 	if got := fileLines(t, f.prepares); got != 1 {
@@ -168,7 +169,7 @@ func TestAHostedRunNamesASourceBuiltProviderAsItLoadsIt(t *testing.T) {
 		t.Errorf("naming the provider probed the compiler %d times, want none", got-probes)
 	}
 	hosted := f.extension()
-	if err := synchronizeExtensionRuntimesResolving(context.Background(), f.root, []*extension.ExtensionDescription{hosted}, nil, false); err != nil {
+	if err := synchronizeExtensionRuntimesResolving(context.Background(), f.root, []*extensionmodel.ExtensionDescription{hosted}, nil, false); err != nil {
 		t.Fatalf("a hosted run did not load the prepared runtime: %v", err)
 	}
 	after := ExtensionImplementationIdentity(f.root, hosted)
@@ -191,7 +192,7 @@ func TestASourceBuiltRuntimeTheStoreLacksFailsTheHostedLaunch(t *testing.T) {
 	restore := runcredential.SetForTest("run-bearer")
 	defer restore()
 	hosted := f.extension()
-	err := synchronizeExtensionRuntimesResolving(context.Background(), f.root, []*extension.ExtensionDescription{hosted}, nil, false)
+	err := synchronizeExtensionRuntimesResolving(context.Background(), f.root, []*extensionmodel.ExtensionDescription{hosted}, nil, false)
 	var runtimeErr *extensionRuntimeError
 	if !errors.As(err, &runtimeErr) || runtimeErr.code != extensionproto.FailureRuntimeExecutableMissing {
 		t.Fatalf("a hosted run with no prepared runtime returned %v, want %s", err, extensionproto.FailureRuntimeExecutableMissing)

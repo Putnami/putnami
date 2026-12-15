@@ -10,10 +10,11 @@ import (
 	"sync/atomic"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	"go.putnami.dev/cli/model/workspace"
 	extensionproto "go.putnami.dev/protocol/extension"
 	features "go.putnami.dev/protocol/features"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/jobs/planner"
 	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
@@ -52,7 +53,7 @@ const (
 // run's context; within bounds the lookup itself. A miss is (nil, nil).
 type remoteTaskEntries interface {
 	FetchTaskEntry(ctx context.Context, within time.Duration, hash string,
-		job *scheduler.ScheduledJob, cm *store.CacheManager) (*store.TaskEntry, error)
+		job *jobmodel.ScheduledJob, cm *store.CacheManager) (*store.TaskEntry, error)
 }
 
 // executionRemoteEntries is the remote cache the session executes with, as the
@@ -75,7 +76,7 @@ type cachedObservationRecovery struct {
 	// never carried moves EmbeddedVersion and misses every entry.
 	req        *Request
 	ws         *workspace.Workspace
-	extensions []*extension.ExtensionDescription
+	extensions []*extensionmodel.ExtensionDescription
 	cache      *store.CacheManager
 	// disabled carries the one reason no lookup can be served at all, so every
 	// candidate is reported unconsulted with an accurate cause instead of a
@@ -145,7 +146,7 @@ type unconsultedCause struct {
 // `--no-cache` with a narrowed selection deliberately gets no second mechanism
 // — and stating it as a reason is what keeps the resulting warning honest.
 func newCachedObservationRecovery(req *Request, ws *workspace.Workspace,
-	extensions []*extension.ExtensionDescription, cache *store.CacheManager) *cachedObservationRecovery {
+	extensions []*extensionmodel.ExtensionDescription, cache *store.CacheManager) *cachedObservationRecovery {
 	if req == nil || ws == nil {
 		return nil
 	}
@@ -192,8 +193,8 @@ func (source *cachedObservationRecovery) readingRemote(ctx context.Context,
 // step whose condition reads the run's other commands (WhenContext.Commands)
 // could also differ; no verification producer of this repository has one.
 func runObservationRecovery(ctx context.Context, req *Request, ws *workspace.Workspace,
-	extensions []*extension.ExtensionDescription, cache *store.CacheManager,
-	planned []*scheduler.ScheduledJob, selected []*workspace.Project) *cachedObservationRecovery {
+	extensions []*extensionmodel.ExtensionDescription, cache *store.CacheManager,
+	planned []*jobmodel.ScheduledJob, selected []*workspace.Project) *cachedObservationRecovery {
 	source := newCachedObservationRecovery(req, ws, extensions, cache).readingRemote(ctx, req.executionRemoteEntries)
 	if source == nil {
 		return source
@@ -211,7 +212,7 @@ func runObservationRecovery(ctx context.Context, req *Request, ws *workspace.Wor
 	for _, command := range req.Commands {
 		runCommands[command] = true
 	}
-	for _, command := range scheduler.CommandsOfKind(extensions, extension.CommandKindVerification) {
+	for _, command := range jobmodel.CommandsOfKind(extensions, extensionmodel.CommandKindVerification) {
 		if !runCommands[command] {
 			return source
 		}
@@ -223,7 +224,7 @@ func runObservationRecovery(ctx context.Context, req *Request, ws *workspace.Wor
 		}
 	}
 	for _, job := range planned {
-		if job != nil && job.Project != nil && scheduler.ProducesVerificationReport(job) {
+		if job != nil && job.Project != nil && jobmodel.ProducesVerificationReport(job) {
 			coverage.producers[job.Project.ID]++
 		}
 	}
@@ -258,7 +259,7 @@ func (source *cachedObservationRecovery) RecoverReports(candidates []*workspace.
 	//
 	// Without a verification command no candidate has a task that can write the
 	// report, so each one is consulted and silent.
-	commands := scheduler.CommandsOfKind(source.extensions, extension.CommandKindVerification)
+	commands := jobmodel.CommandsOfKind(source.extensions, extensionmodel.CommandKindVerification)
 	if len(commands) == 0 {
 		return recovery
 	}
@@ -307,7 +308,7 @@ func (source *cachedObservationRecovery) RecoverReports(candidates []*workspace.
 			// test-environment steps are cache:false by contract and a generation
 			// entry can be evicted on its own; counting either read a candidate whose
 			// report entry was recorded EMPTY as unreachable, which excused its gap.
-			if job == nil || job.Project == nil || !scheduler.ProducesVerificationReport(job) {
+			if job == nil || job.Project == nil || !jobmodel.ProducesVerificationReport(job) {
 				continue
 			}
 			outcome := outcomes[job.Project.ID]
@@ -414,7 +415,7 @@ func (outcome *candidateOutcome) unconsultedReason() (unconsultedCause, bool) {
 // local store's, else the one the run's remote cache publishes into the local
 // store. failure says why the remote cache could not answer, and is the zero
 // cause for an entry, a miss, and a run that reads no remote cache.
-func (source *cachedObservationRecovery) lookupTaskEntry(hash string, job *scheduler.ScheduledJob) (*store.TaskEntry, unconsultedCause) {
+func (source *cachedObservationRecovery) lookupTaskEntry(hash string, job *jobmodel.ScheduledJob) (*store.TaskEntry, unconsultedCause) {
 	if entry, err := source.cache.LookupTaskEntry(hash); err == nil && entry != nil {
 		return entry, unconsultedCause{}
 	}
@@ -492,7 +493,7 @@ func (source *cachedObservationRecovery) unconsultedAll(candidates []*workspace.
 // reserved filename. An output recorded empty means the task ran and
 // observed nothing — a fact, not a missing file — and must never be answered
 // with whatever happens to sit at that address.
-func reportsInEntry(wsRoot string, job *scheduler.ScheduledJob, entry *store.TaskEntry) []specgate.RecoveredReport {
+func reportsInEntry(wsRoot string, job *jobmodel.ScheduledJob, entry *store.TaskEntry) []specgate.RecoveredReport {
 	if entry.FilesDir == "" {
 		return nil
 	}
@@ -500,7 +501,7 @@ func reportsInEntry(wsRoot string, job *scheduler.ScheduledJob, entry *store.Tas
 	for _, output := range entry.Outputs {
 		if !output.Present() || output.Kind != extensionproto.OutputKindFile ||
 			output.Root != extensionproto.OutputRootCommandOutput ||
-			(output.Path != features.VerificationReportFilename && output.Path != scheduler.ProofFragmentFilename) {
+			(output.Path != features.VerificationReportFilename && output.Path != jobmodel.ProofFragmentFilename) {
 			continue
 		}
 		path := filepath.Join(entry.FilesDir, output.ID)
@@ -509,7 +510,7 @@ func reportsInEntry(wsRoot string, job *scheduler.ScheduledJob, entry *store.Tas
 			Task:      job.Key(),
 			Path:      path,
 			Field:     relativeToWorkspace(wsRoot, path),
-			Fragments: output.Path == scheduler.ProofFragmentFilename,
+			Fragments: output.Path == jobmodel.ProofFragmentFilename,
 		})
 	}
 	return reports

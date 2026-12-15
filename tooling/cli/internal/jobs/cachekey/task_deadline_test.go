@@ -4,22 +4,22 @@ import (
 	"path/filepath"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 func deadlineTestJob(manifestTimeoutMs int, tuning map[string]wsproto.ProjectTaskTuning) *jobmodel.ScheduledJob {
-	project := &workspace.Project{ID: "/proj", Name: "proj", Path: "proj"}
+	project := &workspacemodel.Project{ID: "/proj", Name: "proj", Path: "proj"}
 	if tuning != nil {
 		project.Config = &wsproto.ProjectConfig{Name: "proj", Tasks: tuning}
 	}
 	return &jobmodel.ScheduledJob{
 		Project:   project,
-		Extension: &extension.ExtensionDescription{Name: "@putnami/go"},
-		JobDef: &extension.JobDefinition{
+		Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/go"},
+		JobDef: &extensionmodel.JobDefinition{
 			Name:          "lint~golangci-lint",
 			CommandName:   "lint",
 			ExtensionName: "@putnami/go",

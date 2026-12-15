@@ -5,9 +5,10 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	"go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
-	"go.putnami.dev/tooling/cli/internal/extension"
 )
 
 // TestParentSessionEnvIsNotInTheJobContext pins the OTHER path a value could
@@ -18,10 +19,10 @@ import (
 // which is why it is delivered as run-level process environment instead.
 func TestParentSessionEnvIsNotInTheJobContext(t *testing.T) {
 	ws := &workspace.Workspace{Root: t.TempDir(), Name: "ws"}
-	job := &ScheduledJob{
+	job := &jobmodel.ScheduledJob{
 		Project:   &workspace.Project{ID: "/proj", Name: "proj", Path: "proj"},
-		Extension: &extension.ExtensionDescription{Name: "@test/ext", Path: t.TempDir()},
-		JobDef:    &extension.JobDefinition{Name: "build", CommandName: "build", ExtensionName: "@test/ext"},
+		Extension: &extensionmodel.ExtensionDescription{Name: "@test/ext", Path: t.TempDir()},
+		JobDef:    &extensionmodel.JobDefinition{Name: "build", CommandName: "build", ExtensionName: "@test/ext"},
 	}
 	t.Setenv(protocolcli.ParentSessionEnv, "20260913-023611-4a5b87")
 
@@ -102,10 +103,10 @@ func TestParentSessionEnvIsNotOverridableByATask(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ws := makeExecutorTestWorkspace(t)
-			job := &ScheduledJob{
+			job := &jobmodel.ScheduledJob{
 				Project:   &workspace.Project{ID: "/proj", Name: "proj", Path: "proj"},
-				Extension: &extension.ExtensionDescription{Name: "@test/ext", Path: t.TempDir()},
-				JobDef: &extension.JobDefinition{
+				Extension: &extensionmodel.ExtensionDescription{Name: "@test/ext", Path: t.TempDir()},
+				JobDef: &extensionmodel.JobDefinition{
 					Name: "build", CommandName: "build", ExtensionName: "@test/ext",
 					Command: "true", Env: tc.taskEnv,
 				},
@@ -131,10 +132,10 @@ func TestParentSessionEnvIsNotOverridableByATask(t *testing.T) {
 // spawns is top-level rather than a child of a session that does not exist.
 func TestParentSessionEnvIsAbsentWhenTheRunRecordsNoSession(t *testing.T) {
 	ws := makeExecutorTestWorkspace(t)
-	job := &ScheduledJob{
+	job := &jobmodel.ScheduledJob{
 		Project:   &workspace.Project{ID: "/proj", Name: "proj", Path: "proj"},
-		Extension: &extension.ExtensionDescription{Name: "@test/ext", Path: t.TempDir()},
-		JobDef: &extension.JobDefinition{
+		Extension: &extensionmodel.ExtensionDescription{Name: "@test/ext", Path: t.TempDir()},
+		JobDef: &extensionmodel.JobDefinition{
 			Name: "build", CommandName: "build", ExtensionName: "@test/ext", Command: "true",
 		},
 	}

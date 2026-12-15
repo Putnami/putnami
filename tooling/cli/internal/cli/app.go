@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	protocolcli "go.putnami.dev/protocol/cli"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/artifactstore"
@@ -235,7 +237,7 @@ func (a *App) Run(ctx context.Context, args []string) int {
 	// command group (e.g. "putnami cloud login"). Skip discovery for help/
 	// version/flag-only invocations and for built-in commands so simple paths
 	// stay fast.
-	var extensions []*extension.ExtensionDescription
+	var extensions []*extensionmodel.ExtensionDescription
 	var extensionGroups map[string]bool
 	var probes map[string]string
 	if held != nil {
@@ -473,9 +475,9 @@ var ErrHostedExtensionCommand = fmt.Errorf("an extension command group does not 
 // watch: global.Watch, or a command whose resolved traits in extensions declare
 // the serve workload, which the engine runs in watch mode by default
 // (engine.ErrHostedWatch).
-func refuseHostedWatch(hosted bool, global *GlobalFlags, extensions []*extension.ExtensionDescription, commands []string) error {
+func refuseHostedWatch(hosted bool, global *GlobalFlags, extensions []*extensionmodel.ExtensionDescription, commands []string) error {
 	serves := slices.ContainsFunc(commands, func(command string) bool {
-		return scheduler.CommandWorkload(extensions, command) == extension.WorkloadServe
+		return jobmodel.CommandWorkload(extensions, command) == extensionmodel.WorkloadServe
 	})
 	if !hosted || !global.Watch && !serves {
 		return nil
@@ -498,7 +500,7 @@ func printRequestedHelp(
 	parsed *ParsedArgs,
 	wsRoot string,
 	cfg *wsproto.Config,
-	extensions []*extension.ExtensionDescription,
+	extensions []*extensionmodel.ExtensionDescription,
 	extensionGroups map[string]bool,
 ) int {
 	switch {
@@ -587,7 +589,7 @@ func withAutomaticReadPreparation(ctx context.Context, wsRoot string, cfg *wspro
 // ancestryCommands are the commands whose traits decide whether the run reads
 // its ancestry: the parsed ones, or the flat command that an extension
 // group's invocation runs (extension.GroupInvocationCommand).
-func ancestryCommands(parsed *ParsedArgs, extensions []*extension.ExtensionDescription, extensionGroups map[string]bool) []string {
+func ancestryCommands(parsed *ParsedArgs, extensions []*extensionmodel.ExtensionDescription, extensionGroups map[string]bool) []string {
 	group := parsed.Commands[0]
 	if !extensionGroups[group] {
 		return parsed.Commands
@@ -607,7 +609,7 @@ func ancestryCommands(parsed *ParsedArgs, extensions []*extension.ExtensionDescr
 // (ErrHostedExtensionCommand) and a run that watches (refuseHostedWatch).
 // extensions are the dispatch extensions, whose declared traits decide which
 // command is a release.
-func resolveCommandCacheTrust(global *GlobalFlags, cfg *wsproto.Config, extensions []*extension.ExtensionDescription, commands []string, extensionGroups map[string]bool) error {
+func resolveCommandCacheTrust(global *GlobalFlags, cfg *wsproto.Config, extensions []*extensionmodel.ExtensionDescription, commands []string, extensionGroups map[string]bool) error {
 	if err := refuseHostedWatch(runcredential.Hosted(), global, extensions, commands); err != nil {
 		return err
 	}
@@ -692,7 +694,7 @@ func ensureArtifactsForProcessMode(
 func processAliases(
 	cfg *wsproto.Config,
 	providerMode bool,
-	extensions []*extension.ExtensionDescription,
+	extensions []*extensionmodel.ExtensionDescription,
 ) (commandAliases, []string) {
 	if providerMode {
 		// The coordinator owns the exact protocol argv. Neither repository
@@ -702,7 +704,7 @@ func processAliases(
 	}
 	user := workspaceAliases(cfg)
 	vocabulary := commandVocabulary(extensions, user).AliasMap()
-	serveWorkloads := scheduler.CommandsOfWorkload(extensions, extension.WorkloadServe)
+	serveWorkloads := jobmodel.CommandsOfWorkload(extensions, extensionmodel.WorkloadServe)
 	groupCommand := func(group, word string) string {
 		return extension.GroupInvocationCommand(extensions, group, word)
 	}
@@ -749,7 +751,7 @@ func discoverDispatchExtensions(
 	wsRoot string,
 	cfg *wsproto.Config,
 	providerMode bool,
-) ([]*extension.ExtensionDescription, map[string]bool) {
+) ([]*extensionmodel.ExtensionDescription, map[string]bool) {
 	if shouldDiscoverExtensions(args, wsRoot) {
 		// Materialize declared extensions from the lock before discovery so a
 		// fresh git worktree resolves them with no explicit `putnami install`
@@ -790,7 +792,7 @@ func shouldDiscoverUserScope(args []string, wsRoot string) bool {
 // artifact store or a verified download; the processes it spawns only load.
 // Every failure is reported on stderr and leaves the extension out, never
 // failing the invocation.
-func discoverUserScopeExtensions(ctx context.Context, stderr io.Writer) []*extension.ExtensionDescription {
+func discoverUserScopeExtensions(ctx context.Context, stderr io.Writer) []*extensionmodel.ExtensionDescription {
 	userRoot, err := extension.ResolveUserScopeRoot()
 	if err != nil {
 		return nil
@@ -837,7 +839,7 @@ func projectPathsForRoot(wsRoot string) []string {
 // command: the notice, the run gates, the single session:end, the failure
 // report of a first serve that ended before any step was ready, and, in CI or
 // under a coding agent, the delivery of the buffer before the run returns.
-func (a *App) runTerminalSession(ctx context.Context, cfg *wsproto.Config, parsed *ParsedArgs, wsRoot string, hostedCache *engine.HostedRemoteCache, hostedReporters *engine.HostedReporters, extensions ...*extension.ExtensionDescription) (exitCode int) {
+func (a *App) runTerminalSession(ctx context.Context, cfg *wsproto.Config, parsed *ParsedArgs, wsRoot string, hostedCache *engine.HostedRemoteCache, hostedReporters *engine.HostedReporters, extensions ...*extensionmodel.ExtensionDescription) (exitCode int) {
 	telemetryStartedAt := time.Now()
 	machineproc.MarkJobCommand()
 	tc := telemetry.NewClient()

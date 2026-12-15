@@ -16,6 +16,7 @@ import (
 
 	"go.putnami.dev/protocol/features/spectest"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	protocolcli "go.putnami.dev/protocol/cli"
 	wsproto "go.putnami.dev/protocol/workspace"
 	sdkagentartifact "go.putnami.dev/sdk/extension/agentartifact"
@@ -1666,7 +1667,7 @@ func TestAgentWorkflows_InitOptsIntoTheAppSkillsOnlyWhenItRendersAnAppAndTheyShi
 				registry.publish(appSkillsExtension(t, "r1", "1.0.0"))
 			} else {
 				manifest := `{"name":"@putnami/typescript","version":"0.9.0","commands":{}}`
-				archive := buildManifestArchive(t, extension.ManifestFilename, manifest)
+				archive := buildManifestArchive(t, extensionmodel.ManifestFilename, manifest)
 				registry.publish(&sdkagentartifact.ExtensionPackage{
 					Name: "@putnami/typescript", Version: "0.9.0", Manifest: []byte(manifest),
 					Archive: archive, ArchiveSHA256: sha256Hex(archive),

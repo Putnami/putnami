@@ -5,8 +5,9 @@ import (
 	"testing"
 	"time"
 
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/workspace"
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 )
 
 // The session-event PRODUCER pin.
@@ -25,21 +26,21 @@ import (
 
 // producerFixtureJob is the job shape emitSessionJobEnd reads: a pipeline step,
 // so taskKind and job differ and the payload cannot conflate them.
-func producerFixtureJob(cpuBudget int) *ScheduledJob {
-	return &ScheduledJob{
-		Project:   &workspace.Project{ID: "/services/api", Name: "@acme/api"},
-		Extension: &extension.ExtensionDescription{Name: "go"},
-		JobDef:    &extension.JobDefinition{Name: "build~compile", CommandName: "build"},
-		Step:      &extension.PipelineStep{ID: "compile", Task: "build-compile"},
+func producerFixtureJob(cpuBudget int) *jobmodel.ScheduledJob {
+	return &jobmodel.ScheduledJob{
+		Project:   &workspacemodel.Project{ID: "/services/api", Name: "@acme/api"},
+		Extension: &extensionmodel.ExtensionDescription{Name: "go"},
+		JobDef:    &extensionmodel.JobDefinition{Name: "build~compile", CommandName: "build"},
+		Step:      &extensionmodel.PipelineStep{ID: "compile", Task: "build-compile"},
 		CPUBudget: cpuBudget,
 	}
 }
 
-func captureJobEnd(t *testing.T, job *ScheduledJob, result *JobResult) SessionRecord {
+func captureJobEnd(t *testing.T, job *jobmodel.ScheduledJob, result *jobmodel.JobResult) jobmodel.SessionRecord {
 	t.Helper()
-	var captured SessionRecord
+	var captured jobmodel.SessionRecord
 	var count int
-	scheduler := &Scheduler{onSessionEvent: func(record SessionRecord) {
+	scheduler := &Scheduler{onSessionEvent: func(record jobmodel.SessionRecord) {
 		captured = record
 		count++
 	}}
@@ -56,7 +57,7 @@ func captureJobEnd(t *testing.T, job *ScheduledJob, result *JobResult) SessionRe
 // and workspace_state projects the rest into session.json's job table.
 func TestJobEndPayload_PinsTheRecordedWire(t *testing.T) {
 	t.Parallel()
-	failure := &JobResult{
+	failure := &jobmodel.JobResult{
 		Status:             "failed",
 		Duration:           850 * time.Millisecond,
 		TaskWall:           902 * time.Millisecond,
@@ -64,15 +65,15 @@ func TestJobEndPayload_PinsTheRecordedWire(t *testing.T) {
 		SpawnToFirstEvent:  37 * time.Millisecond,
 		FirstEventObserved: true,
 		ExitCode:           2,
-		Error:              &JobError{Message: "2 assertions failed", Code: "E_TEST"},
-		Execution:          &Execution{ID: "exec-7", Wall: 900 * time.Millisecond},
+		Error:              &jobmodel.JobError{Message: "2 assertions failed", Code: "E_TEST"},
+		Execution:          &jobmodel.Execution{ID: "exec-7", Wall: 900 * time.Millisecond},
 	}
-	cached := &JobResult{Status: "success", Duration: 3 * time.Millisecond, TaskWall: 12 * time.Millisecond}
-	cached.MarkReuse(ReuseRemoteCache)
+	cached := &jobmodel.JobResult{Status: "success", Duration: 3 * time.Millisecond, TaskWall: 12 * time.Millisecond}
+	cached.MarkReuse(jobmodel.ReuseRemoteCache)
 
 	for _, test := range []struct {
 		name      string
-		result    *JobResult
+		result    *jobmodel.JobResult
 		cpuBudget int
 		want      map[string]any
 	}{
@@ -121,7 +122,7 @@ func TestJobEndPayload_PinsTheRecordedWire(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			record := captureJobEnd(t, producerFixtureJob(test.cpuBudget), test.result)
 
-			if record.Type != SessionRecordJobEnd || record.JobKey != "/services/api:build~compile" {
+			if record.Type != jobmodel.SessionRecordJobEnd || record.JobKey != "/services/api:build~compile" {
 				t.Fatalf("record identity = %q %q", record.Type, record.JobKey)
 			}
 			if len(record.Data) != len(test.want) {
@@ -156,7 +157,7 @@ func TestJobEndPayload_PinsTheRecordedWire(t *testing.T) {
 					task.Status, task.Outcome(), record.Data["status"], record.Data["outcome"])
 			}
 			if task.Reuse.CacheHit() != record.Data["cache"] ||
-				(task.Reuse == ReuseCoalesced) != record.Data["coalesced"] {
+				(task.Reuse == jobmodel.ReuseCoalesced) != record.Data["coalesced"] {
 				t.Errorf("typed reuse %q disagrees with payload cache=%v coalesced=%v",
 					task.Reuse, record.Data["cache"], record.Data["coalesced"])
 			}
@@ -195,11 +196,11 @@ func TestJobEndPayload_PinsTheRecordedWire(t *testing.T) {
 func TestJobEndPayload_StatusIsTheRawJobResultStatus(t *testing.T) {
 	t.Parallel()
 	for _, status := range []string{"success", "failed", "canceled", "skipped", "mystery"} {
-		record := captureJobEnd(t, producerFixtureJob(0), &JobResult{Status: status})
+		record := captureJobEnd(t, producerFixtureJob(0), &jobmodel.JobResult{Status: status})
 		if got := record.Data["status"]; got != status {
 			t.Errorf("JobResult status %q recorded as %v", status, got)
 		}
-		if got := normalizeStatus(status); got != status {
+		if got := jobmodel.NormalizeStatus(status); got != status {
 			t.Errorf("normalizeStatus(%q) = %q: an ingress can produce a status the "+
 				"producer would rewrite, so the payload is no longer byte-identical", status, got)
 		}
@@ -212,13 +213,13 @@ func TestJobEndPayload_StatusIsTheRawJobResultStatus(t *testing.T) {
 // record would list the task twice in `putnami sessions inspect`.
 func TestEmitSessionJobEnd_DeDuplicatesPerJob(t *testing.T) {
 	t.Parallel()
-	var records []SessionRecord
-	scheduler := &Scheduler{onSessionEvent: func(record SessionRecord) {
+	var records []jobmodel.SessionRecord
+	scheduler := &Scheduler{onSessionEvent: func(record jobmodel.SessionRecord) {
 		records = append(records, record)
 	}}
 	job := producerFixtureJob(0)
 	for i := 0; i < 3; i++ {
-		scheduler.emitSessionJobEnd(job, &JobResult{Status: "success"})
+		scheduler.emitSessionJobEnd(job, &jobmodel.JobResult{Status: "success"})
 	}
 	if len(records) != 1 {
 		t.Fatalf("emitted %d job:end records for one job, want 1", len(records))

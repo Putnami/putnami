@@ -6,12 +6,12 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extensionproto "go.putnami.dev/protocol/extension"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/machine"
 	"go.putnami.dev/tooling/cli/internal/output"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // A failed `runOn: finally` finalizer must read the same on EVERY surface.
@@ -49,9 +49,9 @@ func lastJSONObject(t *testing.T, stream string) map[string]any {
 
 func finalizerRunFixture(t *testing.T) ([]*jobs.ScheduledJob, map[string]*jobs.JobResult) {
 	t.Helper()
-	project := &workspace.Project{ID: "/proj", Name: "proj", Path: "."}
+	project := &workspacemodel.Project{ID: "/proj", Name: "proj", Path: "."}
 	node := func(stepID, task, runOn string) *jobs.ScheduledJob {
-		step := &extension.PipelineStep{ID: stepID, Task: task, RunOn: runOn}
+		step := &extensionmodel.PipelineStep{ID: stepID, Task: task, RunOn: runOn}
 		if runOn == extensionproto.StepRunOnFinally {
 			step.Finalizes = &extensionproto.FinalizesRelation{
 				Producer: "setup", Consumers: []string{"run"},
@@ -60,8 +60,8 @@ func finalizerRunFixture(t *testing.T) ([]*jobs.ScheduledJob, map[string]*jobs.J
 		return &jobs.ScheduledJob{
 			Project: project,
 			Step:    step,
-			JobDef: &extension.JobDefinition{
-				Name:        extension.StepJobName("test", stepID),
+			JobDef: &extensionmodel.JobDefinition{
+				Name:        extensionmodel.StepJobName("test", stepID),
 				CommandName: "test",
 				StepID:      stepID,
 			},

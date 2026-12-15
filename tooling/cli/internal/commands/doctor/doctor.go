@@ -38,6 +38,7 @@ import (
 	"strings"
 	"time"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
 	doctor "go.putnami.dev/protocol/doctor"
 	"go.putnami.dev/tooling/cli/internal/cmderr"
@@ -106,8 +107,8 @@ func normalizeProfile(envProfile string) doctor.Profile {
 // extra holds findings evaluated outside the committed tree (the workstation
 // checks), which go through the same waivers, ordering, and summary as the
 // artifact findings.
-func doctorRun(wsRoot string, projects []*workspace.Project, profile doctor.Profile, now time.Time, extra []doctor.Finding) (doctor.Report, error) {
-	ordered := append([]*workspace.Project(nil), projects...)
+func doctorRun(wsRoot string, projects []*workspacemodel.Project, profile doctor.Profile, now time.Time, extra []doctor.Finding) (doctor.Report, error) {
+	ordered := append([]*workspacemodel.Project(nil), projects...)
 	sort.Slice(ordered, func(i, j int) bool { return ordered[i].ID < ordered[j].ID })
 
 	var findings []doctor.Finding
@@ -223,7 +224,7 @@ func doctorError(report doctor.Report) error {
 // advisory scan, so the whole workspace is safe to walk); otherwise the
 // comma-separated selector list is resolved to specific projects, and an
 // unresolvable entry is a not-found error.
-func selectDoctorProjects(ws *workspace.Workspace, args []string, globalProjects string) ([]*workspace.Project, error) {
+func selectDoctorProjects(ws *workspacemodel.Workspace, args []string, globalProjects string) ([]*workspacemodel.Project, error) {
 	selector, err := shared.ParseProjectFlag(args)
 	if err != nil {
 		return nil, err
@@ -232,10 +233,10 @@ func selectDoctorProjects(ws *workspace.Workspace, args []string, globalProjects
 		selector = strings.TrimSpace(globalProjects)
 	}
 	if selector == "" || selector == "*" || selector == "[impacted]" {
-		return append([]*workspace.Project(nil), ws.Projects...), nil
+		return append([]*workspacemodel.Project(nil), ws.Projects...), nil
 	}
 
-	var out []*workspace.Project
+	var out []*workspacemodel.Project
 	seen := map[string]bool{}
 	for _, sel := range strings.Split(selector, ",") {
 		sel = strings.TrimSpace(sel)

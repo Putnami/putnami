@@ -4,6 +4,8 @@ import (
 	"reflect"
 	"testing"
 	"time"
+
+	jobmodel "go.putnami.dev/cli/model/jobs"
 )
 
 // The preparation report's own accounting.
@@ -20,15 +22,15 @@ func TestPreparationReportAccumulatesEveryInvocation(t *testing.T) {
 	report := &PreparationReport{}
 
 	first := &preparationSpans{}
-	first.add(PreparationResolution, 30*time.Millisecond, 0)
-	first.add(PreparationGeneration, 2*time.Second, 5*time.Second)
+	first.add(jobmodel.PreparationResolution, 30*time.Millisecond, 0)
+	first.add(jobmodel.PreparationGeneration, 2*time.Second, 5*time.Second)
 	report.merge(first)
 	report.observeStage(2100*time.Millisecond, 3)
 
 	// Phase 1d: the probe demanded one more runtime, serially.
 	second := &preparationSpans{}
-	second.add(PreparationResolution, 12*time.Millisecond, 0)
-	second.add(PreparationVerification, 8*time.Millisecond, 3*time.Millisecond)
+	second.add(jobmodel.PreparationResolution, 12*time.Millisecond, 0)
+	second.add(jobmodel.PreparationVerification, 8*time.Millisecond, 3*time.Millisecond)
 	report.merge(second)
 	report.observeStage(40*time.Millisecond, 1)
 
@@ -47,10 +49,10 @@ func TestPreparationReportAccumulatesEveryInvocation(t *testing.T) {
 	if summary.Parallelism != 3 {
 		t.Errorf("parallelism = %d, want the widest granted (3)", summary.Parallelism)
 	}
-	want := []PreparationPhaseTotals{
-		{Phase: PreparationResolution, Wall: 42 * time.Millisecond, Steps: 2},
-		{Phase: PreparationVerification, Wall: 8 * time.Millisecond, CPU: 3 * time.Millisecond, Steps: 1},
-		{Phase: PreparationGeneration, Wall: 2 * time.Second, CPU: 5 * time.Second, Steps: 1},
+	want := []jobmodel.PreparationPhaseTotals{
+		{Phase: jobmodel.PreparationResolution, Wall: 42 * time.Millisecond, Steps: 2},
+		{Phase: jobmodel.PreparationVerification, Wall: 8 * time.Millisecond, CPU: 3 * time.Millisecond, Steps: 1},
+		{Phase: jobmodel.PreparationGeneration, Wall: 2 * time.Second, CPU: 5 * time.Second, Steps: 1},
 	}
 	if !reflect.DeepEqual(summary.Phases, want) {
 		t.Errorf("phases = %+v, want %+v in canonical order", summary.Phases, want)
@@ -64,12 +66,12 @@ func TestPreparationReportOmitsPhasesNothingEntered(t *testing.T) {
 	t.Parallel()
 	report := &PreparationReport{}
 	spans := &preparationSpans{}
-	spans.add(PreparationMutation, time.Millisecond, 0)
+	spans.add(jobmodel.PreparationMutation, time.Millisecond, 0)
 	report.merge(spans)
 	report.observeStage(2*time.Millisecond, 1)
 
 	summary := report.Snapshot()
-	if len(summary.Phases) != 1 || summary.Phases[0].Phase != PreparationMutation {
+	if len(summary.Phases) != 1 || summary.Phases[0].Phase != jobmodel.PreparationMutation {
 		t.Fatalf("phases = %+v, want mutation alone", summary.Phases)
 	}
 }
@@ -85,8 +87,8 @@ func TestPreparationReportIsANoOpWithoutARecorder(t *testing.T) {
 
 	// Every entry point tolerates the nil receiver, including the ones the
 	// instrumented call sites reach unconditionally.
-	spans.add(PreparationNetwork, time.Second, time.Second)
-	spans.since(PreparationNetwork, time.Now())
+	spans.add(jobmodel.PreparationNetwork, time.Second, time.Second)
+	spans.since(jobmodel.PreparationNetwork, time.Now())
 	if got := spans.elapsed(); got != 0 {
 		t.Errorf("nil spans accumulated %s", got)
 	}
@@ -110,8 +112,8 @@ func TestPreparationReportIsANoOpWithoutARecorder(t *testing.T) {
 func TestPreparationSpansClampBackwardsClocks(t *testing.T) {
 	t.Parallel()
 	spans := &preparationSpans{}
-	spans.add(PreparationMutation, 10*time.Millisecond, 4*time.Millisecond)
-	spans.add(PreparationMutation, -50*time.Millisecond, -20*time.Millisecond)
+	spans.add(jobmodel.PreparationMutation, 10*time.Millisecond, 4*time.Millisecond)
+	spans.add(jobmodel.PreparationMutation, -50*time.Millisecond, -20*time.Millisecond)
 
 	report := &PreparationReport{}
 	report.merge(spans)

@@ -7,31 +7,31 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/engine"
-	"go.putnami.dev/tooling/cli/internal/extension"
-	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 const driftRefreshRequirement = "generated-output-drift"
 
 // driftFailure is a task that failed on the drift of the output at file.
-func driftFailure(file string) *scheduler.JobResult {
-	return &scheduler.JobResult{
-		Status: string(scheduler.TaskStatusFailed),
-		Error:  &scheduler.JobError{Code: extension.OutputDriftDiagnosticCode, Message: "drift"},
-		Events: []scheduler.RawJobEvent{{
-			Type: scheduler.EventTypeDiagnostic,
-			Data: map[string]any{"code": extension.OutputDriftDiagnosticCode, "file": file},
+func driftFailure(file string) *jobmodel.JobResult {
+	return &jobmodel.JobResult{
+		Status: string(jobmodel.TaskStatusFailed),
+		Error:  &jobmodel.JobError{Code: extensionmodel.OutputDriftDiagnosticCode, Message: "drift"},
+		Events: []jobmodel.RawJobEvent{{
+			Type: jobmodel.EventTypeDiagnostic,
+			Data: map[string]any{"code": extensionmodel.OutputDriftDiagnosticCode, "file": file},
 		}},
 	}
 }
 
-func failedRun(results map[string]*scheduler.JobResult) engine.SessionResult {
-	return engine.SessionResult{ExitCode: engine.ExitError, Session: &scheduler.SessionResult{}, Results: results}
+func failedRun(results map[string]*jobmodel.JobResult) engine.SessionResult {
+	return engine.SessionResult{ExitCode: engine.ExitError, Session: &jobmodel.SessionResult{}, Results: results}
 }
 
 // stubDriftRefresh records the second run instead of running the engine.
@@ -48,10 +48,10 @@ func TestARunThatStopsOnlyOnDriftRunsAgainOnce(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", driftRefreshRequirement, "a-run-that-stops-only-on-drift-runs-again-once")
 	run, runs := stubDriftRefresh(engine.ExitSuccess)
 	parsed := &ParsedArgs{Commands: []string{"build"}, Global: GlobalFlags{Output: "text"}}
-	first := failedRun(map[string]*scheduler.JobResult{
+	first := failedRun(map[string]*jobmodel.JobResult{
 		"app:build~generate":     driftFailure("app/schema/openapi.json"),
-		"app:build~types":        {Status: string(scheduler.TaskStatusCanceled)},
-		"client:client-generate": {Status: string(scheduler.TaskStatusSuccess)},
+		"app:build~types":        {Status: string(jobmodel.TaskStatusCanceled)},
+		"client:client-generate": {Status: string(jobmodel.TaskStatusSuccess)},
 	})
 	req := terminalRequest(parsed, &wsproto.Config{}, t.TempDir(), nil, false)
 	req.ServeProcessEnv = []string{"KEY=value"}
@@ -82,7 +82,7 @@ func TestARunThatStopsOnlyOnDriftRunsAgainOnce(t *testing.T) {
 func TestCIAHostedRunAndFailOnDriftKeepTheFailure(t *testing.T) {
 	t.Parallel()
 	spectest.Proves(t, "cli/job-planning-execution", driftRefreshRequirement, "ci-a-hosted-run-and-fail-on-drift-keep-the-failure")
-	first := failedRun(map[string]*scheduler.JobResult{"app:build~generate": driftFailure("app/schema/openapi.json")})
+	first := failedRun(map[string]*jobmodel.JobResult{"app:build~generate": driftFailure("app/schema/openapi.json")})
 	for _, test := range []struct {
 		name   string
 		ci     bool
@@ -116,11 +116,11 @@ func TestCIAHostedRunAndFailOnDriftKeepTheFailure(t *testing.T) {
 func TestAnotherFailureOrMachineOutputKeepsTheFailure(t *testing.T) {
 	t.Parallel()
 	spectest.Proves(t, "cli/job-planning-execution", driftRefreshRequirement, "another-failure-or-machine-output-keeps-the-failure")
-	other := failedRun(map[string]*scheduler.JobResult{
+	other := failedRun(map[string]*jobmodel.JobResult{
 		"app:build~generate": driftFailure("app/schema/openapi.json"),
 		"app:test~run": {
-			Status: string(scheduler.TaskStatusFailed),
-			Error:  &scheduler.JobError{Code: "test-failed", Message: "1 test failed"},
+			Status: string(jobmodel.TaskStatusFailed),
+			Error:  &jobmodel.JobError{Code: "test-failed", Message: "1 test failed"},
 		},
 	})
 	if refresh := driftOnlyFailure(other); refresh != nil {
@@ -132,20 +132,20 @@ func TestAnotherFailureOrMachineOutputKeepsTheFailure(t *testing.T) {
 	if refresh := driftOnlyFailure(engine.SessionResult{ExitCode: engine.ExitError}); refresh != nil {
 		t.Fatalf("driftOnlyFailure = %+v on a run no scheduler ran; want nil", refresh)
 	}
-	aborted := failedRun(map[string]*scheduler.JobResult{"app:build~generate": driftFailure("app/schema/openapi.json")})
+	aborted := failedRun(map[string]*jobmodel.JobResult{"app:build~generate": driftFailure("app/schema/openapi.json")})
 	aborted.Session.Aborted = true
 	if refresh := driftOnlyFailure(aborted); refresh != nil {
 		t.Fatalf("driftOnlyFailure = %+v on an interrupted run; want nil", refresh)
 	}
-	effects := failedRun(map[string]*scheduler.JobResult{"app:build~generate": driftFailure("app/schema/openapi.json")})
-	effects.Plan = []*scheduler.ScheduledJob{{JobDef: &extension.JobDefinition{Traits: extension.CommandTraits{SideEffects: extensionproto.SideEffectsRegistry}}}}
+	effects := failedRun(map[string]*jobmodel.JobResult{"app:build~generate": driftFailure("app/schema/openapi.json")})
+	effects.Plan = []*jobmodel.ScheduledJob{{JobDef: &extensionmodel.JobDefinition{Traits: extensionmodel.CommandTraits{SideEffects: extensionproto.SideEffectsRegistry}}}}
 	if refresh := driftOnlyFailure(effects); refresh != nil {
 		t.Fatalf("driftOnlyFailure = %+v on a run that planned a publication; want nil", refresh)
 	}
-	extensions := []*extension.ExtensionDescription{{Jobs: map[string]*extension.JobDefinition{
+	extensions := []*extensionmodel.ExtensionDescription{{Jobs: map[string]*extensionmodel.JobDefinition{
 		"build":   {},
-		"publish": {Traits: extension.CommandTraits{SideEffects: extensionproto.SideEffectsRegistry}},
-		"serve":   {Traits: extension.CommandTraits{Workload: extension.WorkloadServe}},
+		"publish": {Traits: extensionmodel.CommandTraits{SideEffects: extensionproto.SideEffectsRegistry}},
+		"serve":   {Traits: extensionmodel.CommandTraits{Workload: extensionmodel.WorkloadServe}},
 	}}}
 	if !runsAgainCommands(extensions, []string{"lint", "build"}) {
 		t.Fatal("runsAgainCommands refused lint,build")
@@ -159,7 +159,7 @@ func TestAnotherFailureOrMachineOutputKeepsTheFailure(t *testing.T) {
 	canceled, cancel := context.WithCancel(context.Background())
 	cancel()
 	parsed := &ParsedArgs{Commands: []string{"build"}, Global: GlobalFlags{Output: "text"}}
-	first := failedRun(map[string]*scheduler.JobResult{"app:build~generate": driftFailure("app/schema/openapi.json")})
+	first := failedRun(map[string]*jobmodel.JobResult{"app:build~generate": driftFailure("app/schema/openapi.json")})
 	if _, ok := runAgainOnDrift(canceled, parsed, terminalRequest(parsed, &wsproto.Config{}, t.TempDir(), nil, false), t.TempDir(), first, nil, false, false, run); ok || len(*runs) != 0 {
 		t.Fatalf("an interrupted command ran again (%v, %d runs)", ok, len(*runs))
 	}
@@ -201,31 +201,31 @@ func TestAnotherFailureOrMachineOutputKeepsTheFailure(t *testing.T) {
 func TestTheRunNamesTheRefreshedOutputsAndTheirClients(t *testing.T) {
 	t.Parallel()
 	spectest.Proves(t, "cli/job-planning-execution", driftRefreshRequirement, "the-run-names-the-refreshed-outputs-and-their-clients")
-	refresh := driftOnlyFailure(failedRun(map[string]*scheduler.JobResult{
+	refresh := driftOnlyFailure(failedRun(map[string]*jobmodel.JobResult{
 		"app:build~generate":   driftFailure("app/schema/openapi.json"),
 		"app:build~generate#2": driftFailure("app/schema/http-routes.json"),
 	}))
 	if refresh == nil || strings.Join(refresh.outputs, ",") != "app/schema/http-routes.json,app/schema/openapi.json" {
 		t.Fatalf("refreshed outputs = %+v", refresh)
 	}
-	ws := &workspace.Workspace{Projects: []*workspace.Project{
+	ws := &workspacemodel.Workspace{Projects: []*workspacemodel.Project{
 		{Name: "app"},
-		{Name: "items-client", GeneratedClient: &workspace.GeneratedClientBinding{ContractPath: "app/schema/openapi.json"}},
-		{Name: "admin-client", GeneratedClient: &workspace.GeneratedClientBinding{ContractPath: "app/schema/openapi.json"}},
-		{Name: "other-client", GeneratedClient: &workspace.GeneratedClientBinding{ContractPath: "other/schema/openapi.json"}},
-		{Name: "orphan-client", GeneratedClient: &workspace.GeneratedClientBinding{}},
+		{Name: "items-client", GeneratedClient: &workspacemodel.GeneratedClientBinding{ContractPath: "app/schema/openapi.json"}},
+		{Name: "admin-client", GeneratedClient: &workspacemodel.GeneratedClientBinding{ContractPath: "app/schema/openapi.json"}},
+		{Name: "other-client", GeneratedClient: &workspacemodel.GeneratedClientBinding{ContractPath: "other/schema/openapi.json"}},
+		{Name: "orphan-client", GeneratedClient: &workspacemodel.GeneratedClientBinding{}},
 	}}
-	var planned []*scheduler.ScheduledJob
+	var planned []*jobmodel.ScheduledJob
 	for _, project := range ws.Projects {
 		project.ID = project.Name
 		if project.Name != "admin-client" {
-			planned = append(planned, &scheduler.ScheduledJob{Project: project})
+			planned = append(planned, &jobmodel.ScheduledJob{Project: project})
 		}
 	}
 	if clients := boundClients(ws, refresh.outputs, planned); strings.Join(clients, ",") != "items-client" {
 		t.Fatalf("bound clients of the planned projects = %v, want items-client: a client the run did not plan is not regenerated", clients)
 	}
-	planned = append(planned, &scheduler.ScheduledJob{Project: ws.Projects[2]})
+	planned = append(planned, &jobmodel.ScheduledJob{Project: ws.Projects[2]})
 	refresh.clients = boundClients(ws, refresh.outputs, planned)
 	if strings.Join(refresh.clients, ",") != "admin-client,items-client" {
 		t.Fatalf("bound clients = %v", refresh.clients)

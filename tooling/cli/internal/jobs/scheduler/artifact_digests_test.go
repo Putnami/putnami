@@ -6,32 +6,33 @@ import (
 	"sync"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // artifactProducer is a generate job of project app whose gen output, the
 // project's .gen directory, one consumer binds as an artifact. The directory
 // cedes .gen/ceded to another task.
-func artifactProducer(root string) (*Scheduler, *ScheduledJob) {
-	task := extension.TaskDefinition{
+func artifactProducer(root string) (*Scheduler, *jobmodel.ScheduledJob) {
+	task := extensionmodel.TaskDefinition{
 		Kind: "command", Command: "generate",
-		Outputs: map[string]extension.TaskOutputPort{"gen": {}},
-		Declares: &extension.TaskDeclaration{Outputs: map[string]extension.DeclaredOutput{
-			"gen": {Kind: extension.OutputKindDirectory, Root: extension.OutputRootProject, Path: ".gen", Excludes: []string{".gen/ceded"}},
+		Outputs: map[string]extensionmodel.TaskOutputPort{"gen": {}},
+		Declares: &extensionmodel.TaskDeclaration{Outputs: map[string]extensionmodel.DeclaredOutput{
+			"gen": {Kind: extensionmodel.OutputKindDirectory, Root: extensionmodel.OutputRootProject, Path: ".gen", Excludes: []string{".gen/ceded"}},
 		}},
 	}
-	job := &ScheduledJob{
-		Project:         &workspace.Project{ID: "/app", Name: "app", Path: "app"},
-		Extension:       &extension.ExtensionDescription{Name: "@test/ts", Tasks: map[string]extension.TaskDefinition{"generate": task}},
-		JobDef:          &extension.JobDefinition{Name: "test~generate", ExtensionName: "@test/ts", Cache: true},
-		Step:            &extension.PipelineStep{ID: "generate", Task: "generate"},
+	job := &jobmodel.ScheduledJob{
+		Project:         &workspacemodel.Project{ID: "/app", Name: "app", Path: "app"},
+		Extension:       &extensionmodel.ExtensionDescription{Name: "@test/ts", Tasks: map[string]extensionmodel.TaskDefinition{"generate": task}},
+		JobDef:          &extensionmodel.JobDefinition{Name: "test~generate", ExtensionName: "@test/ts", Cache: true},
+		Step:            &extensionmodel.PipelineStep{ID: "generate", Task: "generate"},
 		ArtifactOutputs: []string{"gen"},
 	}
-	return &Scheduler{ws: &workspace.Workspace{Root: root}}, job
+	return &Scheduler{ws: &workspacemodel.Workspace{Root: root}}, job
 }
 
 func writeArtifactFile(t *testing.T, path, content string) {
@@ -46,7 +47,7 @@ func writeArtifactFile(t *testing.T, path, content string) {
 
 // captureArtifactEntry stores the job's declared outputs as an execution's
 // capture would, through stageDeclaredOutput and the store's ingest.
-func captureArtifactEntry(t *testing.T, s *Scheduler, job *ScheduledJob) *store.TaskEntry {
+func captureArtifactEntry(t *testing.T, s *Scheduler, job *jobmodel.ScheduledJob) *store.TaskEntry {
 	t.Helper()
 	plans, err := cachekey.ResolveDeclaredOutputs(s.outputRoots(), job, nil)
 	if err != nil {
@@ -71,10 +72,10 @@ func captureArtifactEntry(t *testing.T, s *Scheduler, job *ScheduledJob) *store.
 	return entry
 }
 
-func publishedArtifact(t *testing.T, s *Scheduler, job *ScheduledJob, entry *store.TaskEntry) string {
+func publishedArtifact(t *testing.T, s *Scheduler, job *jobmodel.ScheduledJob, entry *store.TaskEntry) string {
 	t.Helper()
 	hashes := map[string]string{}
-	s.publishArtifactDigests(job, &JobResult{}, entry, &sync.Mutex{}, hashes)
+	s.publishArtifactDigests(job, &jobmodel.JobResult{}, entry, &sync.Mutex{}, hashes)
 	digest, ok := hashes[cachekey.ArtifactDigestKey(job.Key(), "gen")]
 	if !ok || len(hashes) != 1 {
 		t.Fatalf("published = %v, want the gen digest alone", hashes)
@@ -172,7 +173,7 @@ func TestArtifactDigests_AnEmptyOutputPublishesTheEmptyDigest(t *testing.T) {
 
 	job.ArtifactOutputs = nil
 	hashes := map[string]string{}
-	s.publishArtifactDigests(job, &JobResult{}, nil, &sync.Mutex{}, hashes)
+	s.publishArtifactDigests(job, &jobmodel.JobResult{}, nil, &sync.Mutex{}, hashes)
 	if len(hashes) != 0 {
 		t.Fatalf("a job no consumer binds published %v", hashes)
 	}
@@ -185,7 +186,7 @@ func TestArtifactDigests_AStatusOnlyHitDoesNotServeAnArtifact(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", "session-written-input-keys", "a-hit-publishes-the-artifact-digest-its-entry-recorded")
 	s, job := artifactProducer(t.TempDir())
 	recorded := &store.ResultOnlyTaskEntry{Result: &store.EntryResult{Status: "success"}}
-	if got := s.serveStatusOnlyHit(job, "key", recorded, ReuseLocalCache, &sync.Mutex{}, map[string]string{}); got != nil {
+	if got := s.serveStatusOnlyHit(job, "key", recorded, jobmodel.ReuseLocalCache, &sync.Mutex{}, map[string]string{}); got != nil {
 		t.Fatalf("a status-only hit served a job whose artifact a consumer binds: %+v", got)
 	}
 }

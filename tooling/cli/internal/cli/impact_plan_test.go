@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
@@ -169,20 +170,20 @@ func TestImpactPlanPlannerRoutesThroughEngine(t *testing.T) {
 		t.Fatalf("error = %v, want the engine error naming lint", err)
 	}
 
-	project := &workspace.Project{ID: "/app", Name: "app", Path: "app"}
+	project := &workspacemodel.Project{ID: "/app", Name: "app", Path: "app"}
 	planned := []*jobs.ScheduledJob{{Project: project}}
 	complete := newImpactPlanPlanner(root, &wsproto.Config{}, []string{"test"},
 		func(_ context.Context, request engine.Request, sink engine.EventSink) (engine.SessionResult, error) {
 			if sink != nil || !request.Global.NoCache {
 				t.Fatalf("sink = %T, no-cache = %v; want no sink and --no-cache passed through", sink, request.Global.NoCache)
 			}
-			return engine.SessionResult{ExitCode: engine.ExitSuccess, Projects: []*workspace.Project{project}, Plan: planned}, nil
+			return engine.SessionResult{ExitCode: engine.ExitSuccess, Projects: []*workspacemodel.Project{project}, Plan: planned}, nil
 		}, nil)
 	result, err = complete(context.Background(), impactPlanTestBase, true)
 	if err != nil || !result.Complete || !reflect.DeepEqual(result.Commands, []string{"test"}) {
 		t.Fatalf("result = %+v, %v; want a complete plan of test", result, err)
 	}
-	if !reflect.DeepEqual(result.Projects, []*workspace.Project{project}) || !reflect.DeepEqual(result.Jobs, planned) {
+	if !reflect.DeepEqual(result.Projects, []*workspacemodel.Project{project}) || !reflect.DeepEqual(result.Jobs, planned) {
 		t.Fatalf("result projects = %v, jobs = %v; want the engine's plan", result.Projects, result.Jobs)
 	}
 }
@@ -195,7 +196,7 @@ func TestImpactPlanPlannerReportsTheLoadOfItsEngineRun(t *testing.T) {
 	t.Parallel()
 	root := structuredOutputWorkspace(t)
 	workspace.InvalidateLoadCache(root)
-	warning := workspace.Warning{Code: workspace.WarningCodeJobsIgnored, Message: "project /app declares jobs"}
+	warning := workspacemodel.Warning{Code: workspacemodel.WarningCodeJobsIgnored, Message: "project /app declares jobs"}
 	for _, runErr := range []error{nil, errors.New("engine refused the plan")} {
 		var written strings.Builder
 		report := workspace.NewWarningReport(&written)
@@ -204,7 +205,7 @@ func TestImpactPlanPlannerReportsTheLoadOfItsEngineRun(t *testing.T) {
 				if request.WarningReport != report {
 					t.Fatalf("run error %v: the engine run does not report into the command's report", runErr)
 				}
-				request.WarningReport.Report(&workspace.Workspace{Warnings: []workspace.Warning{warning}})
+				request.WarningReport.Report(&workspacemodel.Workspace{Warnings: []workspacemodel.Warning{warning}})
 				return engine.SessionResult{ExitCode: engine.ExitSuccess}, runErr
 			}, report)
 		_, _ = planner(context.Background(), impactPlanTestBase, false)

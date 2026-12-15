@@ -7,13 +7,13 @@ import (
 	"strings"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/repotest"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // The native validation gate: `putnami validate` must reject new handwritten
@@ -51,18 +51,18 @@ import (
 
 const clientgenExtensionName = "@putnami/clientgen"
 
-func loadClientgenExtension(t *testing.T) *extension.ExtensionDescription {
+func loadClientgenExtension(t *testing.T) *extensionmodel.ExtensionDescription {
 	t.Helper()
 	root := findJobsRepoRoot(t)
 	path := filepath.Join(root, "tooling", "clientgen-extension", "putnami.extension.json")
 	if _, err := os.Stat(path); err != nil {
 		t.Skipf("clientgen manifest unavailable: %v", err)
 	}
-	manifest, err := extension.LoadManifest(path)
+	manifest, err := extensionmodel.LoadManifest(path)
 	if err != nil {
 		t.Fatalf("LoadManifest: %v", err)
 	}
-	description := extension.Resolve(manifest, filepath.Dir(path))
+	description := extensionmodel.Resolve(manifest, filepath.Dir(path))
 	description.Name = clientgenExtensionName
 	return description
 }
@@ -70,18 +70,18 @@ func loadClientgenExtension(t *testing.T) *extension.ExtensionDescription {
 // clientgenConsumerWorkspace is a workspace whose projects declare OTHER
 // extensions. That is the point: the guard must reach a selection that never
 // heard of @putnami/clientgen.
-func clientgenConsumerWorkspace(t *testing.T, projects int) (*workspace.Workspace, []*workspace.Project) {
+func clientgenConsumerWorkspace(t *testing.T, projects int) (*workspacemodel.Workspace, []*workspacemodel.Project) {
 	t.Helper()
 	root := t.TempDir()
-	selected := make([]*workspace.Project, 0, projects)
+	selected := make([]*workspacemodel.Project, 0, projects)
 	for index := range projects {
 		name := string(rune('a' + index%26))
-		selected = append(selected, &workspace.Project{
+		selected = append(selected, &workspacemodel.Project{
 			ID: "/" + name, Name: name, Path: name, Type: "library",
 			Extensions: []string{"@putnami/go"},
 		})
 	}
-	return &workspace.Workspace{Root: root, Name: "consumers", Projects: selected}, selected
+	return &workspacemodel.Workspace{Root: root, Name: "consumers", Projects: selected}, selected
 }
 
 func planValidate(t *testing.T, projects int) []*jobmodel.ScheduledJob {
@@ -89,7 +89,7 @@ func planValidate(t *testing.T, projects int) []*jobmodel.ScheduledJob {
 	description := loadClientgenExtension(t)
 	ws, selected := clientgenConsumerWorkspace(t, projects)
 	planned, err := Plan(ws, []string{"validate"}, selected,
-		[]*extension.ExtensionDescription{description}, nil, nil, nil, nil)
+		[]*extensionmodel.ExtensionDescription{description}, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("plan validate: %v", err)
 	}
@@ -156,7 +156,7 @@ func TestNativeValidatePlansNoGeneration(t *testing.T) {
 	}
 	workspaceScoped := false
 	for _, ref := range guard.JobDef.Reads {
-		if ref.Scope == extension.ResourceScopeWorkspace {
+		if ref.Scope == extensionmodel.ResourceScopeWorkspace {
 			workspaceScoped = true
 		}
 	}
@@ -174,18 +174,18 @@ func TestNativeValidatePlansNoGeneration(t *testing.T) {
 	writeProjectFile(t, root, "provider", "clientgen.json", `{"targets":["go"],"go":{"output":"client"}}`)
 	writeProjectFile(t, root, "client", "go.mod", "module example.com/client\n\ngo 1.25\n")
 	writeProjectFile(t, root, "client", wsproto.ConfigFilename, `{"name":"client","generatedFrom":{"service":"items","language":"go"}}`)
-	provider := &workspace.Project{
+	provider := &workspacemodel.Project{
 		ID: "/provider", Name: "provider", Path: "provider", Type: "library",
 		Extensions: []string{clientgenExtensionName},
 	}
-	client := &workspace.Project{
+	client := &workspacemodel.Project{
 		ID: "/client", Name: "client", Path: "client", Type: "library",
 		Extensions: []string{"@putnami/go"},
 		Config:     wsproto.LoadProjectConfig(filepath.Join(root, "client")),
 	}
-	ws := &workspace.Workspace{Root: root, Name: "mixed", Projects: []*workspace.Project{provider, client}}
-	planned, err := Plan(ws, []string{"validate"}, []*workspace.Project{provider, client},
-		[]*extension.ExtensionDescription{description}, nil, nil, nil, nil)
+	ws := &workspacemodel.Workspace{Root: root, Name: "mixed", Projects: []*workspacemodel.Project{provider, client}}
+	planned, err := Plan(ws, []string{"validate"}, []*workspacemodel.Project{provider, client},
+		[]*extensionmodel.ExtensionDescription{description}, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("plan validate with a provider and a client: %v", err)
 	}
@@ -212,7 +212,7 @@ func TestNativeValidateGuardIsNotPlannedForAnotherCommand(t *testing.T) {
 	ws, selected := clientgenConsumerWorkspace(t, 3)
 	for _, command := range []string{"build", "lint", "test"} {
 		planned, err := Plan(ws, []string{command}, selected,
-			[]*extension.ExtensionDescription{description}, nil, nil, nil, nil)
+			[]*extensionmodel.ExtensionDescription{description}, nil, nil, nil, nil)
 		if err != nil {
 			t.Fatalf("plan %s: %v", command, err)
 		}
@@ -231,7 +231,7 @@ func TestNativeValidateGuardIsDisableable(t *testing.T) {
 	description := loadClientgenExtension(t)
 	ws, selected := clientgenConsumerWorkspace(t, 3)
 	planned, err := Plan(ws, []string{"validate"}, selected,
-		[]*extension.ExtensionDescription{description}, nil, nil, []string{clientgenExtensionName}, nil)
+		[]*extensionmodel.ExtensionDescription{description}, nil, nil, []string{clientgenExtensionName}, nil)
 	if err != nil {
 		t.Fatalf("plan validate with the extension disabled: %v", err)
 	}
@@ -259,20 +259,20 @@ func TestProviderGenerationNeverOverlapsATestOfItsClient(t *testing.T) {
 	writeProjectFile(t, root, "consumer", "go.mod", "module example.com/consumer\n\ngo 1.25\n")
 	writeProjectFile(t, root, "consumer", "consumer.go", "package consumer\n")
 	writeProjectFile(t, root, "consumer", wsproto.ConfigFilename, `{}`)
-	provider := &workspace.Project{
+	provider := &workspacemodel.Project{
 		ID: "/provider", Name: "provider", Path: "provider", Type: "application",
 		Extensions: []string{"@putnami/go"},
 		Config:     wsproto.LoadProjectConfig(filepath.Join(root, "provider")),
 	}
-	consumer := &workspace.Project{
+	consumer := &workspacemodel.Project{
 		ID: "/consumer", Name: "consumer", Path: "consumer", Type: "library",
 		Extensions:   []string{"@putnami/go"},
 		Dependencies: []string{"provider"},
 		Config:       wsproto.LoadProjectConfig(filepath.Join(root, "consumer")),
 	}
 	planned, err := Plan(testWorkspace(root, provider, consumer), []string{"lint", "test", "build"},
-		[]*workspace.Project{provider, consumer},
-		[]*extension.ExtensionDescription{loadGoPlannerExtension(t), loadClientgenExtension(t)}, nil, nil, nil, nil)
+		[]*workspacemodel.Project{provider, consumer},
+		[]*extensionmodel.ExtensionDescription{loadGoPlannerExtension(t), loadClientgenExtension(t)}, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("plan lint,test,build: %v", err)
 	}
@@ -283,7 +283,7 @@ func TestProviderGenerationNeverOverlapsATestOfItsClient(t *testing.T) {
 	}
 	var providerReaders []*jobmodel.ScheduledJob
 	for _, job := range planned {
-		if job.Project.ID == provider.ID && job.CommandName() == "test" && slices.ContainsFunc(job.JobDef.Reads, func(ref extension.ResourceRef) bool {
+		if job.Project.ID == provider.ID && job.CommandName() == "test" && slices.ContainsFunc(job.JobDef.Reads, func(ref extensionmodel.ResourceRef) bool {
 			return ref.ID == cachekey.GenResourceID
 		}) {
 			providerReaders = append(providerReaders, job)

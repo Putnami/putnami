@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"slices"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	diag "go.putnami.dev/protocol/diagnostic"
 	supportproto "go.putnami.dev/protocol/support"
 	"go.putnami.dev/tooling/cli/internal/git"
@@ -27,7 +28,7 @@ type supportSubject struct {
 // SupportSubjectOf is the catalog subject a project is classified under: its
 // name, or its id when it has none, as a protocol when it carries the
 // `protocol` tag and as a package otherwise.
-func SupportSubjectOf(project *Project) (supportproto.SubjectKind, string) {
+func SupportSubjectOf(project *workspacemodel.Project) (supportproto.SubjectKind, string) {
 	kind := supportproto.SubjectKindPackage
 	if slices.Contains(project.Tags, supportProtocolTag) {
 		kind = supportproto.SubjectKindProtocol
@@ -51,7 +52,7 @@ func SupportSubjectOf(project *Project) (supportproto.SubjectKind, string) {
 // A workspace with no catalog returns a nil test, which reads every commit as
 // stable. An unreadable or invalid catalog is an error: reading it as absent
 // would raise the bump of every preview project without a word.
-func StableChangeTest(ws *Workspace) (git.StableTest, error) {
+func StableChangeTest(ws *workspacemodel.Workspace) (git.StableTest, error) {
 	if ws == nil {
 		return nil, nil
 	}
@@ -75,7 +76,7 @@ func StableChangeTest(ws *Workspace) (git.StableTest, error) {
 		for _, file := range files {
 			owned, seen := ownedByStable[file]
 			if !seen {
-				for _, owner := range ProjectOwnersForPath(ws, file) {
+				for _, owner := range workspacemodel.ProjectOwnersForPath(ws, file) {
 					if promised[owner.ID] {
 						owned = true
 						break
@@ -95,18 +96,18 @@ func StableChangeTest(ws *Workspace) (git.StableTest, error) {
 // past a patch: those the catalog lists as stable, and every project the catalog
 // does not list that one of them depends on, directly or through other unlisted
 // projects. A listed dependency keeps its own status.
-func promisedProjects(ws *Workspace, catalog *supportproto.Catalog) map[string]bool {
+func promisedProjects(ws *workspacemodel.Workspace, catalog *supportproto.Catalog) map[string]bool {
 	status := make(map[supportSubject]supportproto.Status, len(catalog.Entries))
 	for _, entry := range catalog.Entries {
 		status[supportSubject{kind: entry.Kind, id: entry.ID}] = entry.Status
 	}
-	statusOf := func(project *Project) (supportproto.Status, bool) {
+	statusOf := func(project *workspacemodel.Project) (supportproto.Status, bool) {
 		kind, id := SupportSubjectOf(project)
 		value, listed := status[supportSubject{kind: kind, id: id}]
 		return value, listed
 	}
 	promised := make(map[string]bool)
-	var queue []*Project
+	var queue []*workspacemodel.Project
 	for _, project := range ws.Projects {
 		if value, _ := statusOf(project); value == supportproto.StatusStable {
 			promised[project.ID] = true

@@ -17,6 +17,7 @@ import (
 	"strings"
 
 	"go.putnami.dev/cli/model/extension"
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	"go.putnami.dev/cli/model/workspace"
 	ciproto "go.putnami.dev/protocol/ci"
 	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
@@ -32,7 +33,7 @@ type Input struct {
 	ChangedFiles     []string
 	DirectProjects   []*workspace.Project
 	ImpactedProjects []*workspace.Project
-	Planned          []*scheduler.ScheduledJob
+	Planned          []*jobmodel.ScheduledJob
 	Cache            ciproto.ChangePlanCache
 }
 
@@ -111,11 +112,11 @@ func canonicalProjects(projects []*workspace.Project) ([]ciproto.ChangePlanProje
 // metadata: identities, hard deadlines, declared resources, edges and
 // contract digests, sorted by identity key. BuildImpact projects its tasks the
 // same way. It adds nothing to the ChangePlan digest domain.
-func ProjectTasks(planned []*scheduler.ScheduledJob) ([]ciproto.ChangePlanTask, error) {
+func ProjectTasks(planned []*jobmodel.ScheduledJob) ([]ciproto.ChangePlanTask, error) {
 	return canonicalTasks(planned, changePlanNoun)
 }
 
-func canonicalTasks(planned []*scheduler.ScheduledJob, noun string) ([]ciproto.ChangePlanTask, error) {
+func canonicalTasks(planned []*jobmodel.ScheduledJob, noun string) ([]ciproto.ChangePlanTask, error) {
 	byKey := make(map[string]ciproto.ChangePlanTask, len(planned))
 	for _, job := range planned {
 		task, err := projectTask(job, noun)
@@ -135,7 +136,7 @@ func canonicalTasks(planned []*scheduler.ScheduledJob, noun string) ([]ciproto.C
 	return out, nil
 }
 
-func projectTask(job *scheduler.ScheduledJob, noun string) (ciproto.ChangePlanTask, error) {
+func projectTask(job *jobmodel.ScheduledJob, noun string) (ciproto.ChangePlanTask, error) {
 	if job == nil || job.JobDef == nil || job.Project == nil || job.Extension == nil {
 		return ciproto.ChangePlanTask{}, fmt.Errorf("%s contains incomplete planned task", noun)
 	}

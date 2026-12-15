@@ -4,7 +4,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"go.putnami.dev/tooling/cli/internal/extension"
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 )
 
@@ -12,7 +12,7 @@ import (
 // answers for a planned writer of them: a key reads a file its patterns
 // select, and not one they exclude or do not name.
 func TestKeyInputsReadsAny(t *testing.T) {
-	check := declaredJob("build~check", "check", &extension.TaskDeclaration{})
+	check := declaredJob("build~check", "check", &extensionmodel.TaskDeclaration{})
 	check.JobDef.FilePatterns = []string{".gen/schema/**"}
 	f := newCaptureFixture(t, check)
 	project := filepath.Join(f.ws.Root, captureTestProject)

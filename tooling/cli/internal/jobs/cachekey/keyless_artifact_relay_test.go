@@ -4,9 +4,9 @@ import (
 	"path/filepath"
 	"testing"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/store"
 )
 
@@ -182,7 +182,7 @@ func TestKeylessRelay_PrecomputedKeysReadTheRelayAsExecutionDoes(t *testing.T) {
 	if cold[plan.run.Key()] != byKey {
 		t.Fatalf("precomputed key %s without a local entry, want the key folding the dependency's key %s", cold[plan.run.Key()], byKey)
 	}
-	spec := store.DeclaredEntryOutput{ID: "manifest", Kind: extension.OutputKindFile, Root: extension.OutputRootProject, Path: "out/manifest.json"}
+	spec := store.DeclaredEntryOutput{ID: "manifest", Kind: extensionmodel.OutputKindFile, Root: extensionmodel.OutputRootProject, Path: "out/manifest.json"}
 	entry := ingestArtifactEntry(t, cache, cold[emitKey], []store.DeclaredEntryOutput{spec},
 		map[string]string{"project/out/manifest.json": `{"files":1}`})
 	digest, ok := ArtifactDigestFromEntry(entry, "manifest")

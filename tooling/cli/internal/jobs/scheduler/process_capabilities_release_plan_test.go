@@ -10,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 func TestReleasePlanCallbackWithoutAfterIsRefusedAtCapture(t *testing.T) {
@@ -68,7 +68,7 @@ func TestReleasePlanCallbackNeverReachesAJob(t *testing.T) {
 	if ReleasePlanCallbackFrom(ctx) == nil {
 		t.Fatal("the captured callback is not offered to the handoff")
 	}
-	publish := capabilityTestJob(t.TempDir(), &workspace.Project{ID: "/api", Name: "api"}, "publish", "publish", "/unused", extensionproto.SideEffectsRegistry)
+	publish := capabilityTestJob(t.TempDir(), &workspacemodel.Project{ID: "/api", Name: "api"}, "publish", "publish", "/unused", extensionproto.SideEffectsRegistry)
 	for _, entry := range scopeProcessCapabilities(ctx, []string{InternalReleasePlanCallbackEnv + "=hostile"}, publish) {
 		if strings.HasPrefix(entry, InternalReleasePlanCallbackEnv+"=") {
 			t.Fatal("job inherited callback")

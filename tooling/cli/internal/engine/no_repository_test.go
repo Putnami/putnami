@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
@@ -78,8 +79,8 @@ func declaringWorkspace(t *testing.T, root string) *workspacepb.Config {
 	return workspacepb.Load(root)
 }
 
-func twoProjectWorkspace(root string) *workspace.Workspace {
-	return workspace.NewWorkspace(root, &workspacepb.Config{}, []*workspace.Project{
+func twoProjectWorkspace(root string) *workspacemodel.Workspace {
+	return workspacemodel.NewWorkspace(root, &workspacepb.Config{}, []*workspacemodel.Project{
 		{ID: "/app", Name: "app", Path: "app"},
 		{ID: "/lib", Name: "lib", Path: "lib"},
 	})
@@ -103,7 +104,7 @@ func TestSelectProjects_BareRunOutsideARepositorySelectsEveryProject(t *testing.
 
 	var notices strings.Builder
 	req := &Request{Commands: []string{"build"}, Config: &workspacepb.Config{}, Stdout: &notices}
-	var selected []*workspace.Project
+	var selected []*workspacemodel.Project
 	var code int
 	stderr := captureStderr(t, func() { selected, code = selectProjects(req, ws) })
 	if code != ExitSuccess {
@@ -133,7 +134,7 @@ func TestSelectProjects_NamedProjectOutsideARepositoryNeedsNoGit(t *testing.T) {
 
 	req := &Request{Commands: []string{"build"}, Config: &workspacepb.Config{}}
 	req.Global.Projects = "app"
-	var selected []*workspace.Project
+	var selected []*workspacemodel.Project
 	var code int
 	stderr := captureStderr(t, func() { selected, code = selectProjects(req, ws) })
 	if code != ExitSuccess || len(selected) != 1 || selected[0].Name != "app" {
@@ -156,7 +157,7 @@ func TestSelectProjects_ImpactedOutsideARepositoryNamesGit(t *testing.T) {
 			req.Global.Impacted = true
 			req.Global.Projects = "[impacted]"
 			mutate(&req.Global)
-			var selected []*workspace.Project
+			var selected []*workspacemodel.Project
 			var code int
 			stderr := captureStderr(t, func() { selected, code = selectProjects(req, ws) })
 			if code != ExitError || selected != nil {
@@ -186,7 +187,7 @@ func TestSelectProjects_ImpactedOutsideARepositoryNamesGit(t *testing.T) {
 			req := &Request{Commands: []string{"build"}, Config: &workspacepb.Config{}}
 			req.Global.Baseline = "main"
 			mutate(&req.Global)
-			var selected []*workspace.Project
+			var selected []*workspacemodel.Project
 			var code int
 			stderr := captureStderr(t, func() {
 				if code = applyStandaloneBaseline(req, ws); code == ExitSuccess {
