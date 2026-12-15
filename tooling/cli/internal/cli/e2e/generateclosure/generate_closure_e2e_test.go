@@ -15,6 +15,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"testing"
 
 	"go.putnami.dev/tooling/cli/internal/cli/clitest"
@@ -64,9 +65,11 @@ func writeWorkspace(t *testing.T) string {
 		clitest.WriteFile(t, filepath.Join(root, rel), content)
 	}
 	links := map[string]string{
-		".ext/typescript":  filepath.Join(repoRoot, "typescript/extension"),
-		".ext/dev":         filepath.Join(repoRoot, "tooling/dev"),
-		"node_modules/lib": filepath.Join(root, "libs/lib"),
+		".ext/typescript":         filepath.Join(repoRoot, "typescript/extension"),
+		".ext/dev":                filepath.Join(repoRoot, "tooling/dev"),
+		"node_modules/lib":        filepath.Join(root, "libs/lib"),
+		"node_modules/typescript": filepath.Join(repoRoot, "node_modules/typescript"),
+		"node_modules/@types/bun": filepath.Join(repoRoot, "node_modules/@types/bun"),
 	}
 	for rel, target := range links {
 		real, err := filepath.EvalSymlinks(target)
@@ -163,4 +166,40 @@ func TestALibraryScanRootEditRunsTheAppGenerateAgain(t *testing.T) {
 	clitest.WriteFile(t, filepath.Join(root, "libs/lib/package.json"),
 		`{"name": "lib", "type": "module", "main": "src/index.ts", "exports": {".": "./src/index.ts", "./api/*": "./src/api/*.ts"}}`+"\n")
 	run("done")
+}
+
+// TestATS6059OnALibraryFileNamesTheExportThatResolves builds an application
+// that imports a library's route file by a relative path while the library's
+// exports map hides it, as a generated loader does then: build~types fails
+// with TS6059, and the failure the run prints names the library and the
+// exports entry that would expose the file.
+func TestATS6059OnALibraryFileNamesTheExportThatResolves(t *testing.T) {
+	repotest.Require(t)
+	clitest.RequireShell(t)
+	for _, tool := range []string{"bun", "git"} {
+		if _, err := exec.LookPath(tool); err != nil {
+			t.Skipf("the build runs %s, which is not on PATH: %v", tool, err)
+		}
+	}
+	t.Setenv("PUTNAMI_NO_AUTO_INSTALL", "1")
+	t.Setenv("PUTNAMI_STORE_DIR", filepath.Join(t.TempDir(), "store"))
+	root := writeWorkspace(t)
+	clitest.WriteFile(t, filepath.Join(root, "libs/lib/package.json"),
+		`{"name": "lib", "type": "module", "main": "src/index.ts", "exports": {".": "./src/index.ts"}}`+"\n")
+	clitest.WriteFile(t, filepath.Join(root, "apps/app/src/main.ts"),
+		"import get from '../../../libs/lib/src/api/items/get';\n\nconsole.log(get().length);\n")
+
+	code, out := clitest.RunGateArgs(t, root, "build", "--projects", "app")
+	if code == 0 {
+		t.Fatalf("build exit 0, want the types step to fail with TS6059:\n%s", out)
+	}
+	for _, want := range []string{
+		"TS6059",
+		"It belongs to the workspace package lib, whose exports map does not expose it",
+		`Expose it, for example with "./api/items/*": "./src/api/items/*.ts"`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("build output does not contain %q:\n%s", want, out)
+		}
+	}
 }

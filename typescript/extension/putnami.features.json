@@ -72,7 +72,8 @@
               "a-file-tsc-stops-emitting-is-gone-after-a-rebuild",
               "the-tsbuildinfo-outside-the-outdir-is-declared",
               "an-unusable-outdir-fails-before-tsc-runs",
-              "serve-run-and-package-run-after-the-tsc-steps"
+              "serve-run-and-package-run-after-the-tsc-steps",
+              "a-ts6059-on-a-linked-workspace-package-names-the-import-or-export-that-resolves"
             ]
           }
         },

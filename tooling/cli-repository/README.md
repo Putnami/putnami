@@ -154,6 +154,7 @@ tests.
 - `internal/cli/e2e/devversion.TestTheContributorPrepareScriptIsTheDevOneUnderItsOwnNames`
 - `internal/cli/e2e/devversion.TestVersionGetRunsThroughTheDevExtensionBuiltFromSource`
 - `internal/cli/e2e/generateclosure.TestALibraryScanRootEditRunsTheAppGenerateAgain`
+- `internal/cli/e2e/generateclosure.TestATS6059OnALibraryFileNamesTheExportThatResolves`
 - `internal/cli/e2e/moonadoption.TestAChangeToOneMoonProjectRunsItAndItsDependentsThroughMoon`
 - `internal/cli/e2e/moonadoption.TestAnEdgeTheMoonSyncWritesIsNoPhantom`
 - `internal/cli/e2e/moonadoption.TestAnImportWhoseInstallFailsFailsInit`

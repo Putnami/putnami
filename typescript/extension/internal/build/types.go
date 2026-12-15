@@ -448,6 +448,7 @@ func RunTypes(bunBin, projectPath, outputPath, tsBuildInfoDir string) (*TypesRes
 
 	// Parse tsc output
 	diagnostics := parse.ParseTscOutput(rawOutput)
+	addRootDirHints(projectPath, diagnostics)
 
 	// Discover generated .d.ts files from outputPath, so GeneratedFiles and its
 	// metric reflect the full set consumers will see.
