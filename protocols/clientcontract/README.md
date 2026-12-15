@@ -222,6 +222,13 @@ projection for future cross-language reader conformance. Keeping it next to the
 source OpenAPI fixture establishes the expected lowering boundary; it does not
 claim that a Go or TypeScript production reader is already integrated.
 
+[`fixtures/reader`](fixtures/reader) holds the OpenAPI reader's mapping cases:
+plain OpenAPI documents under `openapi/`, without first-party contract
+metadata, and the intermediate representation the TypeScript reader produces
+for each under `ir/`. `@putnami/client` asserts that IR exactly, and
+`go.putnami.dev/api` reads the same documents and matches it structurally,
+beside its own exact goldens.
+
 A generated client is built, not committed, and Git holds no generated client
 file
 ([clientgen ADR a-generated-client-is-built-not-committed](../../tooling/clientgen-extension/doc/adr/a-generated-client-is-built-not-committed.md)).

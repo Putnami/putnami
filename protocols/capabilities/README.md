@@ -295,8 +295,8 @@ to `<project>/schema/capabilities.json`:
 - the `@putnami/application` capabilities producer, whose activation metadata is
   then reconciled by the TypeScript extension's build step.
 
-Both stamp `ProtocolVersionV2`. The Go emitter publishes nothing for a complete
-source-unbound scheduler stamp; the TypeScript producer refuses it.
+Both stamp `ProtocolVersionV2`, and both refuse a source-unbound scheduler
+stamp.
 
 **Consumers** read the committed manifest, never a re-derivation of it:
 

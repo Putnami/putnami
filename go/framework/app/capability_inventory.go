@@ -64,55 +64,6 @@ type capabilityInventory struct {
 	modules []publishedModule
 }
 
-// legacyCapabilitySchedulerStampShape accepts only source-unbound scheduler
-// fields. Present empty, null, and unknown fields fail recognition.
-func legacyCapabilitySchedulerStampShape(data []byte) bool {
-	var stamp struct {
-		CapabilityPackages []map[string]json.RawMessage `json:"capabilityPackages"`
-	}
-	if err := json.Unmarshal(data, &stamp); err != nil || len(stamp.CapabilityPackages) == 0 {
-		return false
-	}
-	for _, pkg := range stamp.CapabilityPackages {
-		for key, raw := range pkg {
-			switch key {
-			case "package", "version", "evidencePath", "capabilityManifestPath":
-				var value string
-				if err := json.Unmarshal(raw, &value); err != nil || bytes.Equal(bytes.TrimSpace(raw), []byte("null")) ||
-					(key == "capabilityManifestPath" && strings.TrimSpace(value) == "") {
-					return false
-				}
-			default:
-				return false
-			}
-		}
-	}
-	return true
-}
-
-// legacyCapabilitySchedulerMetadata recognizes a complete source-unbound
-// scheduler stamp. Partial bindings, malformed or duplicate package identities,
-// and a missing workload package fail recognition.
-func legacyCapabilitySchedulerMetadata(project string, packages []generatedCapabilityPackage) bool {
-	if strings.TrimSpace(project) == "" || len(packages) == 0 {
-		return false
-	}
-	seen := make(map[string]bool, len(packages))
-	workloadPresent := false
-	for _, pkg := range packages {
-		if pkg.SourceRoot != "" || pkg.SourceBinding != "" || pkg.SourceBindingUnavailable {
-			return false
-		}
-		if strings.TrimSpace(pkg.Package) == "" || !isResolvedCapabilityVersion(pkg.Version) ||
-			!canonicalWorkspaceRelativePath(pkg.EvidencePath, false) || seen[pkg.Package] {
-			return false
-		}
-		seen[pkg.Package] = true
-		workloadPresent = workloadPresent || pkg.Package == project
-	}
-	return workloadPresent
-}
-
 func newCapabilityInventory(project string, packages []generatedCapabilityPackage) (*capabilityInventory, error) {
 	inv := &capabilityInventory{
 		project:  project,

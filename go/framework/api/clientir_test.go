@@ -13,24 +13,25 @@ import (
 	"go.putnami.dev/protocol/features/spectest"
 )
 
-// Shared cross-language fixtures. The TS reader's golden harness
+// Shared cross-language reader fixtures. The TS reader's golden harness
 // (typescript/framework/client/test/generator/openapi-golden.test.ts) runs
 // against the SAME *.openapi.json inputs, so the two readers cannot drift on
-// operation set, naming, optionality, or $ref/named-type structure.
+// operation set, naming, optionality, or $ref/named-type structure. The ir
+// directory holds the TS reader's expected IR; the Go reader's own output is
+// pinned under goGoldenDir.
 const (
-	sharedFixturesRel = "../../../typescript/framework/client/test/generator/fixtures"
+	sharedFixturesRel = "../../../protocols/clientcontract/fixtures/reader"
 	goGoldenDir       = "testdata/clientir"
 )
 
 func sharedOpenAPIDir() string { return filepath.Join(sharedFixturesRel, "openapi") }
 func sharedTSIRDir() string    { return filepath.Join(sharedFixturesRel, "ir") }
 
-// fixtureNames lists the shared *.openapi.json fixtures, or skips the test when
-// the TypeScript tree is absent (e.g. the api module consumed standalone).
+// fixtureNames lists the shared *.openapi.json fixtures.
 func fixtureNames(t *testing.T) []string {
 	entries, err := os.ReadDir(sharedOpenAPIDir())
 	if err != nil {
-		t.Skipf("shared fixtures not available (%v); run inside the monorepo", err)
+		t.Fatalf("read shared reader fixtures: %v", err)
 	}
 	var names []string
 	for _, e := range entries {
@@ -489,7 +490,7 @@ func TestReadOpenAPISpec_CrossLanguageParity(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			tsRaw, err := os.ReadFile(filepath.Join(sharedTSIRDir(), name+".ir.json"))
 			if err != nil {
-				t.Skipf("no TS IR expectation for %s: %v", name, err)
+				t.Fatalf("no TS IR expectation for %s: %v", name, err)
 			}
 			var ts tsSpecIR
 			if err := json.Unmarshal(tsRaw, &ts); err != nil {

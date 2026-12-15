@@ -9,9 +9,8 @@
  *
  * Two versions exist. `v: 1` admits exactly the nine original event types;
  * `v: 2` adds one — `ready`, the typed readiness signal — and nothing else. A
- * stream speaks ONE of them: mixing versions in one stream is rejected, so the
- * version is chosen once (from the invoking CLI's advertisement) and stamped on
- * every line.
+ * stream speaks ONE of them: mixing versions in one stream is rejected. The
+ * validator reads both; the emitter writes v2 only, as every emitter does.
  */
 
 /** Runtime event protocol version 1: the nine original event types. */
@@ -58,25 +57,25 @@ export const RUNTIME_EVENTS_ENV = 'PUTNAMI_RUNTIME_EVENTS';
 
 /**
  * Resolves an advertised value into the protocol version an emitter must stamp
- * on every line. Total by construction, and identical to the Go resolution:
- * absent / blank / unparsable / lower ⇒ v1; higher than this build knows ⇒
- * clamped down, because an invoker that accepts a newer version accepts every
- * version below it.
+ * on every line. Total by construction, and identical to the Go resolution
+ * (`NegotiatedVersion` in `protocols/runtime/negotiation.go`): absent / blank /
+ * unparsable / lower ⇒ v2, the lowest version an emitter writes, because every
+ * CLI that loads a current extension advertises and accepts v2; higher than
+ * this build knows ⇒ clamped down, because an invoker that accepts a newer
+ * version accepts every version below it.
  */
 export function negotiatedRuntimeEventVersion(raw: string | undefined | null): number {
-  if (raw === undefined || raw === null) return PROTOCOL_VERSION;
+  if (raw === undefined || raw === null) return PROTOCOL_VERSION_2;
   const trimmed = raw.trim();
-  if (!/^[+-]?\d+$/.test(trimmed)) return PROTOCOL_VERSION;
-  // Overflow parity with Go: strconv.Atoi ERRORS outside int64 (→ v1, fail
-  // closed), while parseInt would silently lose precision and clamp a
-  // nonsense advertisement to the newest version. Compare in big-integer
-  // space so every band behaves exactly as Go: outside int64 → v1; inside
-  // int64 → the same lower-bound/clamp rules, precision-exact.
+  if (!/^[+-]?\d+$/.test(trimmed)) return PROTOCOL_VERSION_2;
+  // Overflow parity with Go: strconv.Atoi ERRORS outside int64 (→ the lowest
+  // emitted version), while parseInt would silently lose precision. Compare in
+  // big-integer space so every band behaves exactly as Go.
   const INT64_MAX = 9223372036854775807n;
   const INT64_MIN = -9223372036854775808n;
   const asBig = BigInt(trimmed);
-  if (asBig > INT64_MAX || asBig < INT64_MIN) return PROTOCOL_VERSION;
-  if (asBig < BigInt(PROTOCOL_VERSION)) return PROTOCOL_VERSION;
+  if (asBig > INT64_MAX || asBig < INT64_MIN) return PROTOCOL_VERSION_2;
+  if (asBig < BigInt(PROTOCOL_VERSION_2)) return PROTOCOL_VERSION_2;
   if (asBig > BigInt(MAX_KNOWN_PROTOCOL_VERSION)) return MAX_KNOWN_PROTOCOL_VERSION;
   return Number(asBig);
 }
@@ -540,7 +539,7 @@ function now(): string {
   return new Date().toISOString().replace(/\.(\d{3})\d*Z$/, '.$1Z');
 }
 
-/** Reads the invoking CLI's protocol advertisement, defaulting to v1. */
+/** Reads the invoking CLI's protocol advertisement, defaulting to v2. */
 function advertisedRuntimeEventVersion(): number {
   const raw = typeof process !== 'undefined' && process.env ? process.env[RUNTIME_EVENTS_ENV] : undefined;
   return negotiatedRuntimeEventVersion(raw);
@@ -553,8 +552,9 @@ function advertisedRuntimeEventVersion(): number {
  *
  * The stream's protocol version is fixed at construction — from the invoking
  * CLI's advertisement by default — and stamped on EVERY line, because the
- * protocol rejects a stream that mixes versions. No advertisement means v1, so
- * an older consumer receives the byte-identical stream it always parsed.
+ * protocol rejects a stream that mixes versions. No advertisement means v2, and
+ * a version no emitter writes, version 1 included, falls back to v2, as the Go
+ * emitter does.
  */
 export class JobEventEmitter {
   private readonly sink: EventSink;
@@ -562,7 +562,9 @@ export class JobEventEmitter {
 
   constructor(sink: EventSink = defaultSink, version: number = advertisedRuntimeEventVersion()) {
     this.sink = sink;
-    this.version = isKnownProtocolVersion(version) ? version : PROTOCOL_VERSION;
+    // As `NewEmitterForVersion` in Go: a version no emitter writes falls back to v2.
+    this.version =
+      version >= PROTOCOL_VERSION_2 && version <= MAX_KNOWN_PROTOCOL_VERSION ? version : PROTOCOL_VERSION_2;
   }
 
   /** The protocol version this emitter stamps on every event. */
@@ -570,7 +572,7 @@ export class JobEventEmitter {
     return this.version;
   }
 
-  /** Reports whether the negotiated stream admits the `ready` event. */
+  /** Reports whether the negotiated stream admits the `ready` event: every stream this emitter writes does. */
   get supportsReady(): boolean {
     return this.version >= PROTOCOL_VERSION_2;
   }
@@ -670,17 +672,13 @@ export class JobEventEmitter {
   }
 
   /**
-   * Emits the typed readiness event and reports whether it was written.
-   *
-   * On a stream that was not negotiated up to v2 it writes NOTHING and returns
-   * false: there is no valid v1 spelling of readiness, and downgrading would
-   * either emit an unknown type or mix versions in one stream. The member order
+   * Emits the typed readiness event and reports whether it was written, which
+   * it is on every stream this emitter writes, since each is v2. The member order
    * matches the Go emitter's exactly — `v`, `type`, `time`, `data`, with `time`
    * set here rather than appended by {@link emit} — so both languages produce
    * identical bytes for identical facts.
    */
   ready(data: ReadyData): boolean {
-    if (!this.supportsReady) return false;
     this.emit({ v: PROTOCOL_VERSION_2, type: READY_EVENT_TYPE, time: now(), data: readyMarker(data) });
     return true;
   }

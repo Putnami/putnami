@@ -47,7 +47,6 @@ type generatedVersionInfo struct {
 	Name               string                       `json:"name"`
 	CapabilityRoot     string                       `json:"capabilityRoot,omitempty"`
 	CapabilityPackages []generatedCapabilityPackage `json:"capabilityPackages,omitempty"`
-	legacyShape        bool
 }
 
 // describeCapabilities builds the capability manifest for the application and
@@ -72,14 +71,6 @@ func (a *Application) describeCapabilities(dctx *DescribeContext) error {
 	project := versionInfo.Name
 	if project == "" || versionInfo.CapabilityPackages == nil {
 		return errors.Newf(CodeConfigure, "capability scheduler metadata is missing project/package source-binding inventory")
-	}
-	// A complete source-unbound scheduler stamp clears prior capability artifacts
-	// and publishes no v2 manifest. Partial stamps reach strict validation below.
-	if versionInfo.legacyShape && legacyCapabilitySchedulerMetadata(project, versionInfo.CapabilityPackages) {
-		if err := removeCapabilityArtifacts(dctx.OutputDir); err != nil {
-			return errors.Wrapf(err, CodeConfigure, "remove capability artifacts for legacy scheduler metadata")
-		}
-		return nil
 	}
 	inventory, err := newCapabilityInventory(project, versionInfo.CapabilityPackages)
 	if err != nil {
@@ -712,7 +703,6 @@ func readGeneratedVersion(outputDir string) (generatedVersionInfo, bool, error) 
 	if err := json.Unmarshal(data, &v); err != nil {
 		return generatedVersionInfo{}, true, err
 	}
-	v.legacyShape = legacyCapabilitySchedulerStampShape(data)
 	return v, true, nil
 }
 

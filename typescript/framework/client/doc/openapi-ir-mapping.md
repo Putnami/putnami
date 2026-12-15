@@ -120,7 +120,10 @@ with `go.output` naming the package directory.
 
 The cross-language golden is `protocols/clientcontract/fixtures/ir/full.ir.json`,
 read by `test/generator/client-contract-reader.test.ts` and by
-`go/framework/api/clientir_test.go`. `test/generator/fixtures/openapi/*.openapi.json`
-and their expected IR in `test/generator/fixtures/ir/*.ir.json` cover the
-TypeScript reader's own mapping cases. `specHash` is excluded from the
+`go/framework/api/clientir_test.go`. The reader's mapping cases,
+`protocols/clientcontract/fixtures/reader/openapi/*.openapi.json`, are asserted
+against the TypeScript reader's expected IR in
+`protocols/clientcontract/fixtures/reader/ir/*.ir.json` by
+`test/generator/openapi-golden.test.ts`, and the Go reader matches that IR
+structurally in `go/framework/api/clientir_test.go`. `specHash` is excluded from the
 comparison (it is a derived drift token, not structural).

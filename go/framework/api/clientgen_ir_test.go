@@ -18,7 +18,7 @@ func generateFromFixture(t *testing.T, name string, opts ClientGenOptions) strin
 	t.Helper()
 	raw, err := os.ReadFile(filepath.Join(sharedOpenAPIDir(), name+".openapi.json"))
 	if err != nil {
-		t.Skipf("shared fixtures not available (%v)", err)
+		t.Fatalf("read shared reader fixture %s: %v", name, err)
 	}
 	spec, err := ReadOpenAPISpec(raw)
 	if err != nil {

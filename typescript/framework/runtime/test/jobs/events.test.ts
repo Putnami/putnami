@@ -92,7 +92,7 @@ describe('runtime job event emitter', () => {
 
       expect(events).toHaveLength(19);
       for (const event of events) {
-        expect(event.v).toBe(PROTOCOL_VERSION);
+        expect(event.v).toBe(PROTOCOL_VERSION_2);
         expect(event.time).toBeString();
         expect(validateRuntimeEvent(event)).toEqual([]);
       }
@@ -432,23 +432,29 @@ describe('runtime event protocol v2', () => {
   );
 
   specTest(
-    'writes nothing and reports false when readiness is not negotiated',
+    'writes v2 for a version no emitter writes, version 1 included, and without an advertisement',
     {
       feature: 'runtime/event-stream',
       requirement: 'the-typescript-runtime-emits-and-validates-a-conforming-stream',
       check: 'the-typescript-runtime-holds-one-version-per-stream',
     },
     () => {
-      const emitter = new JobEventEmitter(() => {
-        throw new Error('a v1 stream must not write a readiness line');
-      }, PROTOCOL_VERSION);
-      expect(emitter.supportsReady).toBe(false);
-      expect(emitter.ready({ target: 'workload' })).toBe(false);
+      // Counterpart: NewEmitterForVersion in protocols/runtime.
+      for (const version of [PROTOCOL_VERSION, 0, 3]) {
+        const events = captureEvents((e) => {
+          expect(e.protocolVersion).toBe(PROTOCOL_VERSION_2);
+          expect(e.supportsReady).toBe(true);
+          e.info('hello');
+          expect(e.ready({ target: 'workload' })).toBe(true);
+          e.result('OK');
+        }, version);
+        expect(events.map((event) => event.v)).toEqual([PROTOCOL_VERSION_2, PROTOCOL_VERSION_2, PROTOCOL_VERSION_2]);
+        expect(hasEventErrors(validateRuntimeEventStream(events))).toBe(false);
+      }
 
-      // The default stream stays v1 with no advertisement, so an older consumer
-      // receives the byte-identical stream it always parsed.
+      // The default stream is v2 with no advertisement, as the Go emitter's is.
       const events = captureEvents((e) => e.info('hello'));
-      expect(events[0].v).toBe(PROTOCOL_VERSION);
+      expect(events[0].v).toBe(PROTOCOL_VERSION_2);
     },
   );
 
@@ -462,25 +468,25 @@ describe('runtime event protocol v2', () => {
     () => {
       // Counterpart: TestNegotiatedVersion_Total in protocols/runtime.
       const table: [string | undefined, number][] = [
-        [undefined, PROTOCOL_VERSION],
-        ['', PROTOCOL_VERSION],
-        ['   ', PROTOCOL_VERSION],
-        ['nonsense', PROTOCOL_VERSION],
-        ['2.0', PROTOCOL_VERSION],
-        ['0', PROTOCOL_VERSION],
-        ['-1', PROTOCOL_VERSION],
-        ['1', PROTOCOL_VERSION],
+        [undefined, PROTOCOL_VERSION_2],
+        ['', PROTOCOL_VERSION_2],
+        ['   ', PROTOCOL_VERSION_2],
+        ['nonsense', PROTOCOL_VERSION_2],
+        ['2.0', PROTOCOL_VERSION_2],
+        ['0', PROTOCOL_VERSION_2],
+        ['-1', PROTOCOL_VERSION_2],
+        ['1', PROTOCOL_VERSION_2],
         ['2', PROTOCOL_VERSION_2],
         [' 2 ', PROTOCOL_VERSION_2],
         ['3', MAX_KNOWN_PROTOCOL_VERSION],
         ['99', MAX_KNOWN_PROTOCOL_VERSION],
         // In-int64 huge values clamp exactly as Go's Atoi+clamp does...
         ['9223372036854775807', MAX_KNOWN_PROTOCOL_VERSION],
-        // ...and OUTSIDE int64, Go's Atoi errors -> fail closed to v1. parseInt
-        // would have silently kept precision-lossy garbage and clamped it UP.
-        ['9223372036854775808', PROTOCOL_VERSION],
-        ['99999999999999999999999999', PROTOCOL_VERSION],
-        ['-9223372036854775809', PROTOCOL_VERSION],
+        // ...and OUTSIDE int64, Go's Atoi errors -> the lowest emitted version.
+        // parseInt would have silently kept precision-lossy garbage.
+        ['9223372036854775808', PROTOCOL_VERSION_2],
+        ['99999999999999999999999999', PROTOCOL_VERSION_2],
+        ['-9223372036854775809', PROTOCOL_VERSION_2],
       ];
       for (const [raw, want] of table) {
         expect(negotiatedRuntimeEventVersion(raw)).toBe(want);

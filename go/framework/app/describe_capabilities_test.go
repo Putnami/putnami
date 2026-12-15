@@ -1333,68 +1333,31 @@ func TestUnavailableSourceBindingShapeIsStrict(t *testing.T) {
 	}
 }
 
-func TestLegacySchedulerMetadataSkipsV2PublicationAndRemovesStaleArtifacts(t *testing.T) {
-	packages := []generatedCapabilityPackage{
-		{Package: "example/dependency", Version: "1.0.0", EvidencePath: "libs/dependency/go.mod", CapabilityManifestPath: "../../libs/dependency/schema/capabilities.json"},
-		{Package: "example/workload", Version: "1.0.0", EvidencePath: "apps/workload/go.mod"},
-	}
-	if !legacyCapabilitySchedulerMetadata("example/workload", packages) {
-		t.Fatal("complete pre-source-binding scheduler stamp was not recognized")
-	}
-
+// TestSourceUnboundSchedulerMetadataFailsDescribe pins that a complete stamp
+// from a scheduler that predates source binding is refused, as the TypeScript
+// producer refuses it: describe fails and leaves no capability manifest, the
+// one a previous describe published included, so a stale manifest cannot ship.
+func TestSourceUnboundSchedulerMetadataFailsDescribe(t *testing.T) {
 	out := t.TempDir()
-	stamp, err := json.Marshal(map[string]any{
-		"name": "example/workload",
-		"capabilityPackages": []map[string]string{
-			{"package": packages[0].Package, "version": packages[0].Version, "evidencePath": packages[0].EvidencePath, "capabilityManifestPath": packages[0].CapabilityManifestPath},
-			{"package": packages[1].Package, "version": packages[1].Version, "evidencePath": packages[1].EvidencePath},
-		},
-	})
-	if err != nil {
+	manifest := filepath.Join(out, "schema", protocaps.ManifestFilename)
+	if err := os.MkdirAll(filepath.Dir(manifest), 0o750); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(out, "version.json"), stamp, 0o600); err != nil {
+	if err := os.WriteFile(manifest, []byte("previous"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	stale := []string{
-		filepath.Join(out, "schema", protocaps.ManifestFilename),
-		filepath.Join(out, "schema", "feature-evidence", featureEvidenceFilename),
+	stamp := `{"name":"example/workload","capabilityPackages":[` +
+		`{"package":"example/dependency","version":"1.0.0","evidencePath":"libs/dependency/go.mod","capabilityManifestPath":"../../libs/dependency/schema/capabilities.json"},` +
+		`{"package":"example/workload","version":"1.0.0","evidencePath":"apps/workload/go.mod"}]}`
+	if err := os.WriteFile(filepath.Join(out, "version.json"), []byte(stamp), 0o600); err != nil {
+		t.Fatal(err)
 	}
-	for _, path := range stale {
-		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(path, []byte("stale"), 0o600); err != nil {
-			t.Fatal(err)
-		}
+	err := New("x").Describe(out, nil)
+	if err == nil || !strings.Contains(err.Error(), "scheduler metadata") {
+		t.Fatalf("source-unbound scheduler stamp error = %v", err)
 	}
-
-	if err := New("x").Describe(out, nil); err != nil {
-		t.Fatalf("legacy scheduler compatibility describe: %v", err)
-	}
-	for _, path := range stale {
-		if _, err := os.Stat(path); !os.IsNotExist(err) {
-			t.Errorf("legacy scheduler left generated artifact %s: %v", path, err)
-		}
-	}
-}
-
-func TestLegacySchedulerMetadataRecognitionIsAllOrNothing(t *testing.T) {
-	valid := generatedCapabilityPackage{Package: "example/workload", Version: "1.0.0", EvidencePath: "apps/workload/go.mod"}
-	bad := [][]generatedCapabilityPackage{
-		nil,
-		{{Package: valid.Package, Version: valid.Version}},
-		{{Package: valid.Package, Version: "workspace:*", EvidencePath: valid.EvidencePath}},
-		{valid, valid},
-		{{Package: "example/dependency", Version: valid.Version, EvidencePath: "libs/dependency/go.mod"}},
-		{{Package: valid.Package, Version: valid.Version, EvidencePath: valid.EvidencePath, SourceRoot: "apps/workload"}},
-		{{Package: valid.Package, Version: valid.Version, EvidencePath: valid.EvidencePath, SourceBinding: testSourceBinding("partial")}},
-		{{Package: valid.Package, Version: valid.Version, EvidencePath: valid.EvidencePath, SourceBindingUnavailable: true}},
-	}
-	for index, packages := range bad {
-		if legacyCapabilitySchedulerMetadata("example/workload", packages) {
-			t.Errorf("malformed/partial scheduler stamp %d was accepted as legacy", index)
-		}
+	if _, err := os.Stat(manifest); !os.IsNotExist(err) {
+		t.Fatalf("source-unbound scheduler stamp left a capability manifest: %v", err)
 	}
 }
 

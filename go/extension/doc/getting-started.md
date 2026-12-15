@@ -559,9 +559,6 @@ job, so a job that finds no `go` stops with one error that names
 messages, events, path spellings, and exit codes match the Bash scripts they
 replace, except for these deliberate differences:
 
-- Each event carries the runtime event protocol version the CLI advertises in
-  `PUTNAMI_RUNTIME_EVENTS`, or v1 when nothing is advertised. The scripts always
-  wrote v2.
 - A diagnostic without a line number omits `line`. The scripts wrote
   `"line":0`.
 - Event text writes `<`, `>`, and `&` as `\u003c`, `\u003e`, and `\u0026`. Both

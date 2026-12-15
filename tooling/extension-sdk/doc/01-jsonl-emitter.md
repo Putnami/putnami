@@ -2,7 +2,7 @@
 
 The `jsonl` package emits the Putnami runtime event protocol for structured communication between extension jobs and the orchestrator. Every event is a self-contained JSON line written to stdout.
 
-The stream's protocol version is **negotiated once**, when the emitter is built: `jsonl.New()` reads the invoking CLI's `PUTNAMI_RUNTIME_EVENTS` advertisement and stamps that version on every line it writes, because the protocol rejects a stream that mixes versions. A CLI that requires extension contract 3 advertises — and accepts only — `v: 2`; with no advertisement the emitter falls back to `v: 1`. Use `jsonl.NewForVersion` only when you have already resolved the negotiation yourself.
+The stream's protocol version is **negotiated once**, when the emitter is built: `jsonl.New()` reads the invoking CLI's `PUTNAMI_RUNTIME_EVENTS` advertisement and stamps that version on every line it writes, because the protocol rejects a stream that mixes versions. A CLI that requires extension contract 3 advertises — and accepts only — `v: 2`; with no advertisement, or one below `v: 2`, the emitter writes `v: 2` too, since no emitter writes `v: 1`. Use `jsonl.NewForVersion` only when you have already resolved the negotiation yourself.
 
 The wire format is owned by `go.putnami.dev/protocol/runtime` (`protocols/runtime`); this package is a stdout-bound convenience wrapper around the protocol emitter, and a drift test validates every emitted event against the protocol parser and validator. Metric values must be numeric per the protocol schema — non-numeric values are dropped with a debug log.
 

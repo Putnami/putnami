@@ -3,9 +3,10 @@
 ## Decision
 
 `@putnami/web` replaces React Router with a router of its own, in the browser
-and on the server. Go: the prototype under
-[`bench/router-prototype`](../../bench/router-prototype/README.md) holds both
-bounds the decision set before it was measured.
+and on the server. Go: a prototype, measured beside React Router before the
+router was written, held both bounds the decision set before it was measured.
+The prototype is deleted; its bench now measures the shipped router, under
+[`bench/router-bounds`](../../bench/router-bounds/README.md).
 
 | Measure | Bound | Prototype | React Router 7.14.2 | React Router 7.18.1 |
 | --- | --- | --- | --- | --- |
@@ -33,8 +34,10 @@ page, a failed loader and a 404 from a server render, then navigates,
 revalidates, submits and steps back in a DOM.
 
 The 8.3 KiB is a lower bound: it weighs the kept API, not the framework's code
-around it (i18n route aliases, navigation events, hot updates, prefetch), and
-the prototype's README lists the React Router behaviors it leaves out. The
+around it (i18n route aliases, navigation events, hot updates, prefetch), nor
+the React Router behaviors the prototype left out (revalidation after an
+action that answers `data(..., 4xx)`, the `relative` option of `Form` and of
+fetcher submissions, the one data request per navigation). The
 router core with its React bindings, which carry them, weighs 12.8 KiB, which
 leaves about 1.2 KiB under the bound. The client of an application without
 locales is built without the locale code (`ssr/generator/localized-build.ts`),
@@ -182,45 +185,39 @@ build, `static-handler.cache.ts` overrides its router through a prototype,
 
 ## How the bounds are held
 
-- Until the router ships, each step that grows it measures its client with
-  the prototype's bench, pointed at its own module:
-  `ROUTER_CLIENT_ENTRY=<module> bun run bench/router-prototype/bench.ts`.
-  The bench fails when the module misses a name of the kept API
-  (`bench/router-prototype/client.ts` lists them), so a partial module cannot
-  quote a pass. The router core, which has no React, measures itself behind
-  the prototype's React bindings: `ROUTER_CORE_ENTRY=<module>` replaces the
-  prototype's `router.ts` under its `react.tsx`, and the kept API so built is
-  weighed against the one 14 KiB bound. The React bindings then measure
-  their own module with the core against the same bound. Each pull request
-  quotes its row. The bench also weighs the core alone, from a module that
-  imports no React, for information only (5.7 KiB for the prototype's).
-- Until the router ships, the server side is measured the same way:
-  `ROUTER_SERVER_ENTRY=<module>` points the bench's server rows and its
-  parity check at a module that exports `createStaticHandler`, `data` and
-  `redirect`, and the step quotes the six-route row against 7 µs beside
-  React Router's from the same run. `bench/ssr-render` times a whole page
-  render, not the match-and-load.
-- Once the router ships with the swap, no gate holds either bound by itself.
-  The client side is held by
+- The router ships, and
+  [`bench/router-bounds`](../../bench/router-bounds/README.md) measures it:
+  `bun run bench/router-bounds/bench.ts` weighs the kept API of the router
+  core with its React bindings (`src/client/bindings/index.ts`) against the
+  14 KiB client bound, and times the match-and-load of the core
+  (`src/shared/router/index.ts`) on the six-route page against the 7 µs
+  server bound. A missed bound fails the run. `ROUTER_CLIENT_ENTRY`,
+  `ROUTER_CORE_ENTRY` and `ROUTER_SERVER_ENTRY` point its rows at another
+  module, which must export the names the bench reads, so a partial module
+  cannot quote a pass; the core alone is weighed for information only.
+  `REACT_ROUTER_ROOT` adds React Router's rows from the same run and a
+  match-and-load parity check over 25 URLs, which fails the run on a
+  mismatch. `bench/ssr-render` times a whole page render, not the
+  match-and-load.
+- No gate holds either bound by itself. The client side is held by
   `typescript/framework/web/test/ssr/sample-client-bundles.test.ts`, which
   fails a route of the `03-web` sample whose client JS grows more than 5 %
-  over `typescript/samples/03-web/web-manifest.baseline.json`; the swap
-  lowers that baseline to the bytes it measures. Its 5 % tolerance lets a
-  route grow by about 4 to 5 KiB gzip before it fails, so it catches a large
-  regression, not every byte past the 14 KiB bound: each change that grows
-  the router quotes the bench's row as well. And the decision the swap records holds React
-  Router out of the dependencies with a check. The server time depends on
-  the machine and no gate runs it: a change on the routing path quotes the
-  bench's server row, as `bench/ssr-render` asks of a change on the render
-  path.
+  over `typescript/samples/03-web/web-manifest.baseline.json`. Its 5 %
+  tolerance lets a route grow by about 4 to 5 KiB gzip before it fails, so it
+  catches a large regression, not every byte past the 14 KiB bound: each
+  change that grows the router quotes the bench's client row as well. The
+  decision the swap records holds React Router out of the dependencies with a
+  check. The server time depends on the machine and no gate runs it: a change
+  on the routing path quotes the bench's server row, as `bench/ssr-render`
+  asks of a change on the render path.
 
 ## What would reopen it
 
-- The replacement, once it carries the framework's routes, i18n aliases,
-  navigation events, hot updates, the one data request per navigation and the
-  behaviors the prototype leaves out, weighs more than 14 KiB gzip in the
-  client by the bench above, or its match-and-load takes more than 7 µs on
-  the six-route page.
+- The shipped router, with the framework's routes, i18n aliases, navigation
+  events, hot updates and the one data request per navigation, weighs more
+  than 14 KiB gzip in the client by `bench/router-bounds`, or its
+  match-and-load takes more than 7 µs on the six-route page by the same
+  bench.
 - An application needs a dropped capability (blocking a navigation, view
   transitions, streamed `<Await>` data) that the framework cannot offer
   without React Router.

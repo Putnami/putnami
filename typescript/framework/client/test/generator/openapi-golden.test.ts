@@ -8,16 +8,31 @@ import { readOpenApiSpec } from '../../src/generator/openapi-reader';
 /**
  * Golden parity harness.
  *
- * The TypeScript reader's mapping cases (`fixtures/openapi/*.openapi.json`) are
+ * The reader's mapping cases
+ * (`protocols/clientcontract/fixtures/reader/openapi/*.openapi.json`) are
  * asserted against their expected intermediate representation
- * (`fixtures/ir/*.ir.json`). The cross-language golden both readers assert is
- * `protocols/clientcontract/fixtures/ir/full.ir.json`.
+ * (`protocols/clientcontract/fixtures/reader/ir/*.ir.json`). The Go reader
+ * reads the same inputs and matches that IR structurally
+ * (`go/framework/api/clientir_test.go`). The cross-language golden of the
+ * first-party contract is `protocols/clientcontract/fixtures/ir/full.ir.json`.
  *
  * `specHash` is excluded from the comparison: it is a derived drift token over
  * the raw document bytes, not part of the structural IR contract.
  */
-const OPENAPI_DIR = join(import.meta.dir, 'fixtures', 'openapi');
-const IR_DIR = join(import.meta.dir, 'fixtures', 'ir');
+const READER_FIXTURES = join(
+  import.meta.dir,
+  '..',
+  '..',
+  '..',
+  '..',
+  '..',
+  'protocols',
+  'clientcontract',
+  'fixtures',
+  'reader',
+);
+const OPENAPI_DIR = join(READER_FIXTURES, 'openapi');
+const IR_DIR = join(READER_FIXTURES, 'ir');
 
 function fixtureNames(): string[] {
   return readdirSync(OPENAPI_DIR)
