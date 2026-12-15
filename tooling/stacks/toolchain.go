@@ -33,7 +33,7 @@ type Expected struct {
 	// Source is the workspace-relative file that states it, or "profile"
 	// when the profile or an override sets toolchain.version.
 	Source string `json:"source,omitempty"`
-	// Reading is ReadingPlain when the version reads with no dialect though
+	// Reading is readingPlain when the version reads with no dialect though
 	// the check names one: a pub-flutter constraint in a pubspec whose
 	// environment.sdk starts at 3.9 or later, which pub reads as stated.
 	Reading string `json:"reading,omitempty"`
@@ -42,8 +42,8 @@ type Expected struct {
 	Root string `json:"-"`
 }
 
-// ReadingPlain marks an expected version that reads with no dialect.
-const ReadingPlain = "plain"
+// readingPlain marks an expected version that reads with no dialect.
+const readingPlain = "plain"
 
 // ExpectedVersion reads the expected toolchain version of the project at
 // projectDir, of the stack root stackRoot, both workspace-relative, in the
@@ -73,7 +73,7 @@ func (t Toolchain) ExpectedVersion(root, projectDir, stackRoot string) (Expected
 			if version == "" {
 				continue
 			}
-			if _, isRange := t.parseStated(version, t.Ranges); isRange && !IsExact(version) {
+			if _, isRange := t.parseStated(version, t.Ranges); isRange && !isExact(version) {
 				if firstRange.Version == "" {
 					firstRange = Expected{Version: version, Source: rel, Reading: t.reading(f, data)}
 				}
@@ -101,7 +101,7 @@ func (t Toolchain) reading(f VersionFile, data []byte) string {
 		return ""
 	}
 	if low, ok := r.lowerBound(); ok && compareRelease(low, []int{3, 9}) >= 0 {
-		return ReadingPlain
+		return readingPlain
 	}
 	return ""
 }
@@ -599,7 +599,7 @@ func (t Toolchain) onPathVersion(ctx context.Context, dir string, expected Expec
 				stated = value
 			}
 		}
-		if IsExact(stated) {
+		if isExact(stated) {
 			if _, err := t.command(ctx, env); err != nil {
 				return "", err
 			}
@@ -869,8 +869,8 @@ var ErrToolchainMissing = errors.New("the toolchain command is missing")
 // name such as "stable" does not.
 var exactVersion = regexp.MustCompile(`^v?[0-9]+(\.[0-9]+)*([-+][0-9A-Za-z.\-+]*)?$`)
 
-// IsExact reports whether a stated version names one release.
-func IsExact(version string) bool {
+// isExact reports whether a stated version names one release.
+func isExact(version string) bool {
 	return exactVersion.MatchString(version)
 }
 
@@ -889,7 +889,7 @@ type Verdict struct {
 // expected version, the check is a mismatch that names them. ok is false
 // otherwise, and err stands.
 func (t Toolchain) fallbackVerdict(ctx context.Context, dir string, expected Expected, env []string, err error, matches func(expected, machine string) bool) (Verdict, bool) {
-	if len(t.Fallback) == 0 || errors.Is(err, ErrToolchainMissing) || !IsExact(expected.Version) {
+	if len(t.Fallback) == 0 || errors.Is(err, ErrToolchainMissing) || !isExact(expected.Version) {
 		return Verdict{}, false
 	}
 	fallback := t
@@ -919,11 +919,11 @@ func (t Toolchain) CompareWith(expected Expected, machine string, matches func(e
 	switch {
 	case expected.Source == "profile":
 		dialect = ""
-	case expected.Reading == ReadingPlain:
+	case expected.Reading == readingPlain:
 		// Pub's syntax, with none of its SDK rules.
 		dialect = pubSyntax
 	}
-	if !IsExact(expected.Version) || dialect == RangesPubFlutter {
+	if !isExact(expected.Version) || dialect == RangesPubFlutter {
 		// A stated range, such as composer.json's require.php ">=8.4", is
 		// checked: the machine's release must satisfy it.
 		r, ok := t.parseStated(expected.Version, dialect)

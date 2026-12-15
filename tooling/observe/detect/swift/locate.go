@@ -9,9 +9,9 @@ import (
 	"sync"
 )
 
-// MaxLocatedFiles bounds the entries the index of one test target
+// maxLocatedFiles bounds the entries the index of one test target
 // directory visits.
-const MaxLocatedFiles = 20000
+const maxLocatedFiles = 20000
 
 // testTarget is one test target a class name may name.
 type testTarget struct {
@@ -152,7 +152,7 @@ func (l *locator) buildIndex(dir string) index {
 			return nil
 		}
 		visited++
-		if visited > MaxLocatedFiles {
+		if visited > maxLocatedFiles {
 			return fs.SkipAll
 		}
 		if entry.IsDir() {

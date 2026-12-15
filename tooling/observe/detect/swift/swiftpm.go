@@ -15,8 +15,8 @@ import (
 	diag "go.putnami.dev/protocol/diagnostic"
 )
 
-// MaxExportBytes bounds the export the detector reads.
-const MaxExportBytes = 64 << 20
+// maxExportBytes bounds the export the detector reads.
+const maxExportBytes = 64 << 20
 
 // Package is one Swift package.
 type Package struct {
@@ -206,7 +206,7 @@ func readExport(file string) (export, error) {
 	if err != nil {
 		return export{}, err
 	}
-	if info.Size() > MaxExportBytes {
+	if info.Size() > maxExportBytes {
 		return export{}, errors.New("it is larger than 64 MiB")
 	}
 	data, err := os.ReadFile(file)

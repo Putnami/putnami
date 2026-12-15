@@ -140,11 +140,11 @@ type Toolchain struct {
 	// or the one its variable names when set, as the Pants launcher does: the
 	// check of the toolchain on PATH takes that version when it is exact and
 	// starts no command.
-	Stated *StatedVersion `json:"stated,omitempty"`
+	Stated *statedVersion `json:"stated,omitempty"`
 }
 
-// StatedVersion is how a tool that runs only its stated version selects it.
-type StatedVersion struct {
+// statedVersion is how a tool that runs only its stated version selects it.
+type statedVersion struct {
 	// Env names the environment variable that, when set, names the version
 	// the tool runs in place of the one its files state, such as
 	// PANTS_VERSION.
@@ -215,7 +215,7 @@ type Task struct {
 	Artifacts []string `json:"artifacts,omitempty"`
 	// WithoutCoverage is how the task runs on a toolchain with no coverage
 	// support. Without it, such a toolchain fails on its missing report.
-	WithoutCoverage *WithoutCoverage `json:"withoutCoverage,omitempty"`
+	WithoutCoverage *coverageFallback `json:"withoutCoverage,omitempty"`
 	// Targets are what a step that names {target} runs on, once each, listed
 	// in the project directory when the task runs.
 	Targets []Target `json:"targets,omitempty"`
@@ -247,9 +247,9 @@ type Batch struct {
 // BatchPlaceholder is the components of a batch, joined with commas.
 const BatchPlaceholder = "{components}"
 
-// BatchDirPlaceholder is a directory the core creates empty for one batch
+// batchDirPlaceholder is a directory the core creates empty for one batch
 // command and removes once every component read its reports.
-const BatchDirPlaceholder = "{batch}"
+const batchDirPlaceholder = "{batch}"
 
 // Target is one target of a task, or one per file a pattern matches.
 type Target struct {
@@ -265,9 +265,9 @@ type Target struct {
 	Hosts []string `json:"hosts,omitempty"`
 }
 
-// WithoutCoverage replaces a task's steps on a toolchain with no coverage
+// coverageFallback replaces a task's steps on a toolchain with no coverage
 // support, and leaves its coverage reports unread.
-type WithoutCoverage struct {
+type coverageFallback struct {
 	// Probe is an argument vector that exits non-zero when the toolchain has
 	// no coverage support. It runs in the project directory, with no shell.
 	Probe []string `json:"probe"`
@@ -340,14 +340,14 @@ var (
 )
 
 // stepPlaceholders are the placeholders a step may name.
-var stepPlaceholders = []string{"{root}", "{component}", "{project}", "{output}", "{manifest}", "{runtime}", TargetPlaceholder, CPUsPlaceholder}
+var stepPlaceholders = []string{"{root}", "{component}", "{project}", "{output}", "{manifest}", "{runtime}", targetPlaceholder, CPUsPlaceholder}
 
 // CPUsPlaceholder is the thread count a step's tool takes from the job's CPU
 // budget: the budget, else the host's CPUs.
 const CPUsPlaceholder = "{cpus}"
 
-// TargetPlaceholder is the placeholder of a step that runs once per target.
-const TargetPlaceholder = "{target}"
+// targetPlaceholder is the placeholder of a step that runs once per target.
+const targetPlaceholder = "{target}"
 
 // targetHosts are the host systems a target may name, as Go names them.
 var targetHosts = []string{"linux", "darwin", "windows"}
@@ -554,7 +554,7 @@ func (t Task) validate(sets map[string][]string) error {
 		}
 		for i, step := range t.ReportSteps {
 			if namesTarget(step) {
-				return fmt.Errorf("reportSteps[%d]: a report step names no %s", i, TargetPlaceholder)
+				return fmt.Errorf("reportSteps[%d]: a report step names no %s", i, targetPlaceholder)
 			}
 		}
 	}
@@ -631,9 +631,9 @@ func (t Task) validateBatch(delegated bool) error {
 				switch ph {
 				case "{component}", BatchPlaceholder:
 					names = true
-				case "{root}", BatchDirPlaceholder, CPUsPlaceholder:
+				case "{root}", batchDirPlaceholder, CPUsPlaceholder:
 				default:
-					return fmt.Errorf("steps[%d]: %s is no batch placeholder; use {root}, {component}, %s, %s or %s", i, ph, BatchPlaceholder, BatchDirPlaceholder, CPUsPlaceholder)
+					return fmt.Errorf("steps[%d]: %s is no batch placeholder; use {root}, {component}, %s, %s or %s", i, ph, BatchPlaceholder, batchDirPlaceholder, CPUsPlaceholder)
 				}
 			}
 		}
@@ -648,9 +648,9 @@ func (t Task) validateBatch(delegated bool) error {
 		for _, arg := range step {
 			for _, ph := range placeholderExpr.FindAllString(arg, -1) {
 				switch ph {
-				case "{root}", "{component}", "{output}", "{runtime}", BatchDirPlaceholder:
+				case "{root}", "{component}", "{output}", "{runtime}", batchDirPlaceholder:
 				default:
-					return fmt.Errorf("reportSteps[%d]: %s is no batch report placeholder; use {root}, {component}, {output}, {runtime} or %s", i, ph, BatchDirPlaceholder)
+					return fmt.Errorf("reportSteps[%d]: %s is no batch report placeholder; use {root}, {component}, {output}, {runtime} or %s", i, ph, batchDirPlaceholder)
 				}
 			}
 		}
@@ -667,7 +667,7 @@ func (t Task) validateTargets(sets map[string][]string) error {
 	if len(t.Targets) == 0 {
 		for i, step := range t.Steps {
 			if namesTarget(step) {
-				return fmt.Errorf("steps[%d]: names %s, but the task declares no targets", i, TargetPlaceholder)
+				return fmt.Errorf("steps[%d]: names %s, but the task declares no targets", i, targetPlaceholder)
 			}
 		}
 	}
@@ -724,7 +724,7 @@ func (t Target) validate() error {
 // namesTarget reports whether a step names {target}, so it runs once per
 // target.
 func namesTarget(step []string) bool {
-	return slices.ContainsFunc(step, func(a string) bool { return strings.Contains(a, TargetPlaceholder) })
+	return slices.ContainsFunc(step, func(a string) bool { return strings.Contains(a, targetPlaceholder) })
 }
 
 // ListTargets lists the targets of a task in the project directory at
@@ -918,7 +918,7 @@ func (p Profile) merge(override json.RawMessage, kind string) (Profile, error) {
 	// layer: it says which files select the project, and no profile has it.
 	delete(over, "filePatterns")
 	// The graph sync's mark is its own member of the layer too.
-	delete(over, MarkMember)
+	delete(over, markMember)
 	for _, fixed := range []string{"id", "markers", "variants", "delegated"} {
 		if _, ok := over[fixed]; ok {
 			return Profile{}, fmt.Errorf("%s: the %s cannot change the profile's %s", fixed, kind, fixed)
@@ -1070,7 +1070,7 @@ func (p Profile) setExcludes(sets []string) []string {
 // KeptInputs are the project files no exclusion leaves out of a task's
 // inputs: the project's putnami.json and the toolchain files.
 func (p Profile) KeptInputs() []string {
-	kept := []string{ProjectConfigFile}
+	kept := []string{projectConfigFile}
 	for _, f := range p.Toolchain.AllFiles() {
 		kept = appendNew(kept, f.Path)
 	}

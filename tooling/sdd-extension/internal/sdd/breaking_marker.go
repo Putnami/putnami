@@ -70,18 +70,12 @@ type breakingCommit struct {
 	Subject string `json:"subject"`
 }
 
-// BuildBreakingMarkerResult compares the proposed squash message with the
-// commits HEAD adds to baseline in the repository at root. message is the value
-// of ProposalMessageEnv and baseline the run's impacted baseline; either may be
-// empty.
-func BuildBreakingMarkerResult(root, message, baseline string) (BreakingMarkerReport, error) {
-	return BuildBreakingMarkerResultFrom(nil, root, message, baseline)
-}
-
-// BuildBreakingMarkerResultFrom is BuildBreakingMarkerResult reading the
-// commits from history, the change history the job context carries for the
-// same baseline (go.putnami.dev/protocol/job), and from Git when
-// history is nil or names another baseline.
+// BuildBreakingMarkerResultFrom compares the proposed squash message with the
+// commits HEAD adds to baseline in the repository at root. message is the
+// value of ProposalMessageEnv and baseline the run's impacted baseline; either
+// may be empty. It reads the commits from history, the change history the job
+// context carries for the same baseline (go.putnami.dev/protocol/job), and
+// from Git when history is nil or names another baseline.
 func BuildBreakingMarkerResultFrom(history *job.ChangeHistory, root, message, baseline string) (BreakingMarkerReport, error) {
 	var report BreakingMarkerReport
 	if strings.TrimSpace(message) == "" {

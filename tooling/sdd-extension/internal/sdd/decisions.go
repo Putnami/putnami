@@ -81,7 +81,7 @@ type DecisionsReport struct {
 	Summary decisionsSummary `json:"summary"`
 	// Findings are the violations, one per violating file, each anchored on
 	// that file's workspace-relative path.
-	Findings []DecisionFinding `json:"findings,omitempty"`
+	Findings []decisionFinding `json:"findings,omitempty"`
 	// Diagnostics carries the registries' own errors, and one warning per
 	// review-only decision.
 	Diagnostics []diag.Diagnostic `json:"diagnostics,omitempty"`
@@ -104,8 +104,8 @@ type decisionsSummary struct {
 	Violations int `json:"violations"`
 }
 
-// DecisionFinding is one violated decision in one file.
-type DecisionFinding struct {
+// decisionFinding is one violated decision in one file.
+type decisionFinding struct {
 	// Decision is the violated decision's stable id.
 	Decision string `json:"decision"`
 	// Registry is the workspace-relative file that holds the decision: a
@@ -427,13 +427,13 @@ func proveDecisions(report *DecisionsReport, root string, tree *worktree, scoped
 				// Unreadable is fail-closed for the same reason unparseable
 				// is: a decision must not be defeated by making its evidence
 				// unavailable.
-				report.Findings = append(report.Findings, decisionFinding(sourced.Source, decision, relative,
+				report.Findings = append(report.Findings, newDecisionFinding(sourced.Source, decision, relative,
 					fmt.Sprintf("the file could not be read: %v", err)))
 				continue
 			}
 			outcome := featureproto.EvaluateDecisionCheck(decision.Check, data)
 			if outcome.Violated {
-				report.Findings = append(report.Findings, decisionFinding(sourced.Source, decision, relative, outcome.Detail))
+				report.Findings = append(report.Findings, newDecisionFinding(sourced.Source, decision, relative, outcome.Detail))
 			}
 		}
 	}
@@ -554,8 +554,8 @@ func decisionMember(sourced featureproto.SourcedDecision, member string) string 
 	return sourced.Decision.ID + "." + member
 }
 
-func decisionFinding(registry string, decision featureproto.Decision, path, detail string) DecisionFinding {
-	return DecisionFinding{
+func newDecisionFinding(registry string, decision featureproto.Decision, path, detail string) decisionFinding {
+	return decisionFinding{
 		Decision: decision.ID,
 		Registry: registry,
 		Path:     path,

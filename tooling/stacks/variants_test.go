@@ -237,7 +237,7 @@ func TestRunFollowsTheVariantAndItsReportRules(t *testing.T) {
 
 func TestAMajorVersionNamesItsReleaseLine(t *testing.T) {
 	tc := variantStack(t).Profile.Toolchain
-	if !IsExact("21") || IsExact("stable") {
+	if !isExact("21") || isExact("stable") {
 		t.Error("a major is a version, a channel is not")
 	}
 	if v := tc.Compare(Expected{Version: "21", Source: ".java-version"}, "21.0.4"); v.Code != "" {

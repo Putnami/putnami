@@ -9,7 +9,7 @@ import (
 // MergeCommandFlags returns the deterministic union of flags declared by the
 // active job definitions for a command. Re-declaring the same flag is allowed
 // when its behavioral definition matches; a differing Description is tolerated
-// (see FlagDefsCompatible) because independently-released extensions routinely
+// (see the compatibility check below) because independently-released extensions routinely
 // word a shared flag slightly differently and that must not break the command.
 func MergeCommandFlags(commandName string, jobs []*JobDefinition) (map[string]FlagDefinition, error) {
 	if len(jobs) == 0 {
@@ -30,7 +30,7 @@ func MergeCommandFlags(commandName string, jobs []*JobDefinition) (map[string]Fl
 		for _, name := range flagNames {
 			def := job.Flags[name]
 			if existing, ok := merged[name]; ok {
-				if !FlagDefsCompatible(existing, def) {
+				if !flagDefsCompatible(existing, def) {
 					return nil, fmt.Errorf(
 						"command %q flag --%s has incompatible definitions in %s and %s",
 						commandName,
@@ -52,7 +52,7 @@ func MergeCommandFlags(commandName string, jobs []*JobDefinition) (map[string]Fl
 	return merged, nil
 }
 
-// FlagDefsCompatible reports whether two declarations of the same flag can
+// flagDefsCompatible reports whether two declarations of the same flag can
 // coexist behind one CLI token. Every behavioral field (type, short alias,
 // default, required, choices) must match, but a differing Description is
 // tolerated: it is human-facing help text, and requiring byte-identical
@@ -64,7 +64,7 @@ func MergeCommandFlags(commandName string, jobs []*JobDefinition) (map[string]Fl
 // MergeCommandFlags asks this question within one command, where the merged
 // flag surface keeps a single declaration, so a differing default is a conflict
 // there.
-func FlagDefsCompatible(a, b FlagDefinition) bool {
+func flagDefsCompatible(a, b FlagDefinition) bool {
 	a.Description = ""
 	b.Description = ""
 	return reflect.DeepEqual(a, b)

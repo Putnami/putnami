@@ -528,7 +528,7 @@ func TestTheWorkspaceToolchainCheckAppliesToEveryProject(t *testing.T) {
 	}
 
 	status, rec := runTaskIn(t, s, root, TaskTest, `{"toolchain":{"check":"never"}}`)
-	if status != statusFailed || rec.codes() != "error:"+CodeProjectConfigInvalid || !strings.Contains(strings.Join(rec.diags, "\n"), WorkspaceConfigFile) {
+	if status != statusFailed || rec.codes() != "error:"+CodeProjectConfigInvalid || !strings.Contains(strings.Join(rec.diags, "\n"), workspaceConfigFile) {
 		t.Errorf("an unknown check names the workspace file: %s %v", status, rec.diags)
 	}
 }
@@ -628,7 +628,7 @@ func TestRunWithoutCoverageSupportReadsNoCoverageReport(t *testing.T) {
 	stubTools(t, "1.82.0", junitPass)
 	s := testProfileWithLcov(t)
 	task := s.Profile.Tasks[TaskTest]
-	task.WithoutCoverage = &WithoutCoverage{Probe: []string{"false"}, Steps: [][]string{{"cargo", "test", "--package", "{component}"}}}
+	task.WithoutCoverage = &coverageFallback{Probe: []string{"false"}, Steps: [][]string{{"cargo", "test", "--package", "{component}"}}}
 	s.Profile.Tasks[TaskTest] = task
 
 	status, data, rec := runTask(t, s, root, TaskTest)

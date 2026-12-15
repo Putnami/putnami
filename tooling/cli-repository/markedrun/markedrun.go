@@ -36,11 +36,11 @@ import (
 	"go.putnami.dev/tooling/cli/internal/repotest"
 )
 
-// CLIModulePath is the module whose marked tests the suites run.
-const CLIModulePath = "go.putnami.dev/tooling/cli"
+// cliModulePath is the module whose marked tests the suites run.
+const cliModulePath = "go.putnami.dev/tooling/cli"
 
 // RepotestImportPath is the package of the markers.
-const RepotestImportPath = CLIModulePath + "/internal/repotest"
+const RepotestImportPath = cliModulePath + "/internal/repotest"
 
 // CLIModuleDir is that module's directory from the repository root.
 const CLIModuleDir = "tooling/cli"
@@ -129,7 +129,7 @@ type markedTest struct {
 }
 
 func (m markedTest) String() string {
-	return strings.TrimPrefix(m.pkg, CLIModulePath+"/") + "." + m.name
+	return strings.TrimPrefix(m.pkg, cliModulePath+"/") + "." + m.name
 }
 
 // markedTests lists, sorted, the test functions of the CLI's module whose
@@ -138,7 +138,7 @@ func markedTests(t *testing.T, cliDir, call string) []markedTest {
 	t.Helper()
 	var marked []markedTest
 	WalkTestFiles(t, cliDir, func(rel string, _ *token.FileSet, file *ast.File) {
-		pkg := CLIModulePath
+		pkg := cliModulePath
 		if dir := filepath.ToSlash(filepath.Dir(rel)); dir != "." {
 			pkg += "/" + dir
 		}
@@ -262,7 +262,7 @@ type testEvent struct {
 // the others and with the go test of every other package: their package, run
 // as one binary, took most of the suite's wall time.
 var processPerTest = map[string]string{
-	CLIModulePath + "/internal/cli/e2e/orchestration": "each test runs the CLI in process: it swaps os.Stdout and " +
+	cliModulePath + "/internal/cli/e2e/orchestration": "each test runs the CLI in process: it swaps os.Stdout and " +
 		"os.Stderr, changes the working directory, and sets the environment of the runs it counts with t.Setenv",
 }
 
@@ -280,11 +280,11 @@ var processPerTest = map[string]string{
 // TestAGoWorkWorkspaceWithANestedClientRunTwiceExecutesNoTask 3.5; the go
 // test of the other packages took 4.9, spread over its packages.
 var longestFirst = []markedTest{
-	{pkg: CLIModulePath + "/internal/cli/e2e/orchestration", name: "TestAWarmChangeOfAGoOrTypeScriptSourceWorksOnlyOnWhatItReaches"},
-	{pkg: CLIModulePath + "/internal/cli/e2e/orchestration", name: "TestTheExtensionCounts"},
-	{pkg: CLIModulePath + "/internal/cli/e2e/orchestration", name: "TestTheFrameworkExtensionCounts"},
-	{pkg: CLIModulePath + "/internal/cli/e2e/orchestration", name: "TestTheColdRunGoCallsHoldTheirLedger"},
-	{pkg: CLIModulePath + "/internal/cli/e2e/orchestration", name: "TestAGoWorkWorkspaceWithANestedClientRunTwiceExecutesNoTask"},
+	{pkg: cliModulePath + "/internal/cli/e2e/orchestration", name: "TestAWarmChangeOfAGoOrTypeScriptSourceWorksOnlyOnWhatItReaches"},
+	{pkg: cliModulePath + "/internal/cli/e2e/orchestration", name: "TestTheExtensionCounts"},
+	{pkg: cliModulePath + "/internal/cli/e2e/orchestration", name: "TestTheFrameworkExtensionCounts"},
+	{pkg: cliModulePath + "/internal/cli/e2e/orchestration", name: "TestTheColdRunGoCallsHoldTheirLedger"},
+	{pkg: cliModulePath + "/internal/cli/e2e/orchestration", name: "TestAGoWorkWorkspaceWithANestedClientRunTwiceExecutesNoTask"},
 }
 
 // subtestShards splits the cases of a marked test whose cases run one after
@@ -300,12 +300,12 @@ var longestFirst = []markedTest{
 var subtestShards = map[markedTest][]string{
 	// sources, the_workspace's_configuration; an_unchanged_run…,
 	// an_answer_that_moves; the four a_project's_configuration: edits.
-	{pkg: CLIModulePath + "/internal/cli/e2e/orchestration", name: "TestAWarmChangeOfAGoOrTypeScriptSourceWorksOnlyOnWhatItReaches"}: {
+	{pkg: cliModulePath + "/internal/cli/e2e/orchestration", name: "TestAWarmChangeOfAGoOrTypeScriptSourceWorksOnlyOnWhatItReaches"}: {
 		"^an", "^a_", "^a$|^a[^n_]", "^[^a]",
 	},
 	// The cases by name: bazel, cloud; delegated_tools_absent, go, moon; nx,
 	// pants, rush, rust; sdd, shell, turbo, typescript.
-	{pkg: CLIModulePath + "/internal/cli/e2e/orchestration", name: "TestTheExtensionCounts"}: {
+	{pkg: cliModulePath + "/internal/cli/e2e/orchestration", name: "TestTheExtensionCounts"}: {
 		"^[a-c]", "^[d-m]", "^[n-r]", "^[^a-r]",
 	},
 }
@@ -417,7 +417,7 @@ func runMarkedTests(t *testing.T, cliDir string, suite Suite, race bool, marked 
 	var compiles sync.WaitGroup
 	isolatedRuns := map[string][]*testRun{}
 	for _, pkg := range sortedIsolated(isolated) {
-		binary := filepath.Join(binDir, strings.ReplaceAll(strings.TrimPrefix(pkg, CLIModulePath+"/"), "/", "_")+".test")
+		binary := filepath.Join(binDir, strings.ReplaceAll(strings.TrimPrefix(pkg, cliModulePath+"/"), "/", "_")+".test")
 		compiles.Add(1)
 		go func() {
 			defer compiles.Done()
@@ -437,7 +437,7 @@ func runMarkedTests(t *testing.T, cliDir string, suite Suite, race bool, marked 
 				compileMu.Unlock()
 			}
 		}()
-		dir := filepath.Join(cliDir, filepath.FromSlash(strings.TrimPrefix(strings.TrimPrefix(pkg, CLIModulePath), "/")))
+		dir := filepath.Join(cliDir, filepath.FromSlash(strings.TrimPrefix(strings.TrimPrefix(pkg, cliModulePath), "/")))
 		for _, test := range isolated[pkg] {
 			shards := subtestShards[test]
 			if len(shards) == 0 {
@@ -636,7 +636,7 @@ func unfinishedTests(stdout []byte) []string {
 		if json.Unmarshal(scanner.Bytes(), &event) != nil || event.Test == "" || strings.Contains(event.Test, "/") {
 			continue
 		}
-		key := strings.TrimPrefix(event.Package, CLIModulePath+"/") + "." + event.Test
+		key := strings.TrimPrefix(event.Package, cliModulePath+"/") + "." + event.Test
 		switch event.Action {
 		case "run":
 			if !open[key] {
@@ -765,7 +765,7 @@ func proofsByTest(t *testing.T, cliDir, fragmentDir string, tests []markedTest) 
 			t.Errorf("spec fragment (%s, %s, %s) is declared in %s, outside %s", fragment.Feature, fragment.Requirement, fragment.Check, fragment.File, CLIModuleDir)
 			continue
 		}
-		pkg := CLIModulePath
+		pkg := cliModulePath
 		if rel != "." {
 			pkg += "/" + filepath.ToSlash(rel)
 		}

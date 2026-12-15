@@ -14,12 +14,12 @@ import (
 	"go.putnami.dev/protocol/evidence"
 )
 
-// TasksFile is the file whose tasks every project inherits, in moon 1.x.
-const TasksFile = ".moon/tasks.yml"
+// tasksFile is the file whose tasks every project inherits, in moon 1.x.
+const tasksFile = ".moon/tasks.yml"
 
-// TasksDir holds the task files a project inherits by its language, stack,
+// tasksDir holds the task files a project inherits by its language, stack,
 // layer or tags.
-const TasksDir = ".moon/tasks"
+const tasksDir = ".moon/tasks"
 
 // ExportCommand is the command that writes DefaultGraphFile.
 const ExportCommand = "moon project-graph --json > " + DefaultGraphFile
@@ -143,10 +143,10 @@ type taskFile struct {
 // path order: a later file's task replaces an earlier one of the same name.
 func (d *detector) taskFiles() []taskFile {
 	var rels []string
-	if exists(d.root, TasksFile) {
-		rels = append(rels, TasksFile)
+	if exists(d.root, tasksFile) {
+		rels = append(rels, tasksFile)
 	}
-	dir := filepath.Join(d.root, filepath.FromSlash(TasksDir))
+	dir := filepath.Join(d.root, filepath.FromSlash(tasksDir))
 	_ = filepath.WalkDir(dir, func(p string, entry fs.DirEntry, err error) error {
 		if err != nil || entry.IsDir() {
 			return nil
@@ -491,7 +491,7 @@ func (f taskFile) inheritedBy(p Project) bool {
 		}
 		return true
 	}
-	if f.rel == TasksFile || f.name == "all" || f.name == "*" {
+	if f.rel == tasksFile || f.name == "all" || f.name == "*" {
 		return true
 	}
 	kinds := []string{p.Language, p.Stack}

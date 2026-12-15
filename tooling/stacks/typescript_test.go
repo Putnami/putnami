@@ -98,7 +98,7 @@ func TestTheRunnerAndTheLinterOptions(t *testing.T) {
 	SetTypeScriptLinter(doc, true)
 	want := map[string]any{"options": map[string]any{
 		TypeScriptRunnerLayer: map[string]any{"runner": "vitest"},
-		TypeScriptExtension:   map[string]any{"lint": map[string]any{"linter": ESLintLinter}},
+		TypeScriptExtension:   map[string]any{"lint": map[string]any{"linter": eslintLinter}},
 	}}
 	if !reflect.DeepEqual(doc, want) {
 		t.Errorf("doc = %v", doc)

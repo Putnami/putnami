@@ -148,12 +148,12 @@ func TypeScriptUnmappedReason(task, script, keeps string) string {
 // could not be followed.
 var eslintCommandLineOnly = []string{"--flag"}
 
-// ESLintDroppedArguments splits the arguments a lint script passes ESLint, and
+// eslintDroppedArguments splits the arguments a lint script passes ESLint, and
 // that the TypeScript lint drops, into the ones an ESLint configuration can
 // hold and the ones it cannot (eslintCommandLineOnly), each with its value.
 // The "." the TypeScript lint lints anyway is no dropped argument. A script
 // that does not start ESLint as a word answers its whole text as holdable.
-func ESLintDroppedArguments(script string) (holdable, commandLineOnly []string) {
+func eslintDroppedArguments(script string) (holdable, commandLineOnly []string) {
 	fields := strings.Fields(script)
 	start := slices.Index(fields, "eslint")
 	if start < 0 {
@@ -184,7 +184,7 @@ func ESLintDroppedArguments(script string) (holdable, commandLineOnly []string) 
 // that configuration can hold every one of them; otherwise it names the only
 // places ESLint reads them from.
 func ESLintArgumentsReason(script, keeps string) string {
-	holdable, commandLineOnly := ESLintDroppedArguments(script)
+	holdable, commandLineOnly := eslintDroppedArguments(script)
 	if len(commandLineOnly) > 0 {
 		return fmt.Sprintf("its ESLint takes %q, which %s would drop and no ESLint configuration can hold: ESLint reads a --flag from its command line or the ESLINT_FLAGS environment variable only; %s",
 			strings.Join(commandLineOnly, " "), TypeScriptExtension, keeps)
@@ -227,9 +227,9 @@ func SetTypeScriptRunner(doc map[string]any, runner string) {
 	pruneEmpty(doc, "options")
 }
 
-// ESLintLinter is the value of options["@putnami/typescript"].lint.linter
+// eslintLinter is the value of options["@putnami/typescript"].lint.linter
 // that lints a project with ESLint.
-const ESLintLinter = "eslint"
+const eslintLinter = "eslint"
 
 // SetTypeScriptLinter writes options["@putnami/typescript"].lint.linter
 // eslint into a putnami.json document when eslint is set, unless the project
@@ -240,15 +240,15 @@ func SetTypeScriptLinter(doc map[string]any, eslint bool) {
 	layer, _ := options[TypeScriptExtension].(map[string]any)
 	lint, _ := layer["lint"].(map[string]any)
 	if eslint {
-		if current, set := lint["linter"].(string); set && current != "" && current != ESLintLinter {
+		if current, set := lint["linter"].(string); set && current != "" && current != eslintLinter {
 			// The project chose its linter: the sync keeps it.
 			return
 		}
 		lint = ensureObject(ensureObject(ensureObject(doc, "options"), TypeScriptExtension), "lint")
-		lint["linter"] = ESLintLinter
+		lint["linter"] = eslintLinter
 		return
 	}
-	if lint == nil || lint["linter"] != ESLintLinter {
+	if lint == nil || lint["linter"] != eslintLinter {
 		return
 	}
 	delete(lint, "linter")

@@ -68,9 +68,9 @@ func CheckName(name string) string {
 	return strings.Join(words, "-")
 }
 
-// PassedCase is a passed case of a task's own component and the format of
+// passedCase is a passed case of a task's own component and the format of
 // the report that stated it, junit or trx.
-type PassedCase struct {
+type passedCase struct {
 	Format string
 	Case   readers.TestCase
 }
@@ -130,7 +130,7 @@ func ownChecks(projectAbs string) (map[string][]ownedCheck, []diag.Diagnostic) {
 	return checks, diags
 }
 
-// CaseProofs states the passed cases of a test task whose names are checks of
+// caseProofs states the passed cases of a test task whose names are checks of
 // the project's own requirements as proofs of those checks: a passed case
 // whose name, read by CheckName, equals a check identity proves it. A name
 // that is a check of two requirements proves neither, with a
@@ -138,7 +138,7 @@ func ownChecks(projectAbs string) (map[string][]ownedCheck, []diag.Diagnostic) {
 // the first's. A proof's subject is the case's file when the report states
 // one inside the project, else the declaration that holds the check, and its
 // symbol the case's name.
-func CaseProofs(passed []PassedCase, projectAbs string) ([]evidence.Fragment, []diag.Diagnostic) {
+func caseProofs(passed []passedCase, projectAbs string) ([]evidence.Fragment, []diag.Diagnostic) {
 	if len(passed) == 0 {
 		return nil, nil
 	}

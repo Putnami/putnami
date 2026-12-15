@@ -57,8 +57,8 @@ const (
 // MaxWalkedEntries bounds the directory entries the BUILD file walk visits.
 const MaxWalkedEntries = 200000
 
-// MaxGraphBytes bounds the export the detector reads.
-const MaxGraphBytes = 512 << 20
+// maxGraphBytes bounds the export the detector reads.
+const maxGraphBytes = 512 << 20
 
 // thirdParty are the target types that stand for packages from outside the
 // repository: they make no component and no edge.
@@ -223,8 +223,8 @@ func fromGraph(root, file, graphFile string, named bool) ([]Component, []string,
 	if err != nil {
 		return unreadable("the Pants export %s cannot be read: %v", graphFile, err)
 	}
-	if info.Size() > MaxGraphBytes {
-		return unreadable("the Pants export %s is larger than %d bytes", graphFile, MaxGraphBytes)
+	if info.Size() > maxGraphBytes {
+		return unreadable("the Pants export %s is larger than %d bytes", graphFile, maxGraphBytes)
 	}
 	data, err := os.ReadFile(file)
 	if err != nil {

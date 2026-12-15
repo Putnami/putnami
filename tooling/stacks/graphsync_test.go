@@ -234,7 +234,7 @@ func TestTheGraphSyncWritesAnotherExtensionTheTagAndTheOwnedJobs(t *testing.T) {
 	if got := api["disable"]; !reflect.DeepEqual(got, map[string]any{"jobs": []any{"serve", "build"}}) {
 		t.Fatalf("api disable %v", got)
 	}
-	if api["owned"] != true || !reflect.DeepEqual(api["tags"], []any{"tool"}) || !reflect.DeepEqual(api["options"], map[string]any{testExtension: map[string]any{MarkMember: true}}) {
+	if api["owned"] != true || !reflect.DeepEqual(api["tags"], []any{"tool"}) || !reflect.DeepEqual(api["options"], map[string]any{testExtension: map[string]any{markMember: true}}) {
 		t.Fatalf("api %v", api)
 	}
 	web := readTestProject(t, root, "web")

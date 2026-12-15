@@ -291,7 +291,7 @@ func TestMembersThatStateOneVersionInTwoFilesRunOneCommand(t *testing.T) {
 }
 
 func TestExpandBatchStepRepeatsAComponentArgument(t *testing.T) {
-	vars := map[string]string{"{root}": "/w", BatchDirPlaceholder: "/b"}
+	vars := map[string]string{"{root}": "/w", batchDirPlaceholder: "/b"}
 	step := []string{"nx", "run-many", "-t", "lint", "-p", "{components}", "--cwd={root}", "--events={batch}/e.json", "{component}:x"}
 	got := expandBatchStep([][]string{step, step}, vars, []string{"a", "b"})
 	want := []string{"nx", "run-many", "-t", "lint", "-p", "a,b", "--cwd=/w", "--events=/b/e.json", "a:x", "b:x"}

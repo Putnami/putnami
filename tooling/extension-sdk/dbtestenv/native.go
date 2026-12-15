@@ -132,9 +132,9 @@ type nativeHost struct {
 	lock func(path string) (func(), error)
 }
 
-// NativeServer starts a PostgreSQL from the binaries installed on the machine.
-// The zero value is not usable; construct one with NewNativeServer.
-type NativeServer struct {
+// nativeServer starts a PostgreSQL from the binaries installed on the machine.
+// The zero value is not usable; construct one with newNativeServer.
+type nativeServer struct {
 	run          nativeRunner
 	host         nativeHost
 	stateRoot    string
@@ -143,11 +143,11 @@ type NativeServer struct {
 	readyTimeout time.Duration
 }
 
-// NewNativeServer returns a NativeServer wired to the machine: the binaries
+// newNativeServer returns a nativeServer wired to the machine: the binaries
 // found on PATH or in nativeBinDirGlobs, the OS temporary directory, and the
 // same role and database as the docker Provisioner.
-func NewNativeServer() *NativeServer {
-	return &NativeServer{
+func newNativeServer() *nativeServer {
+	return &nativeServer{
 		run:          nativeExec,
 		host:         machineNativeHost(),
 		stateRoot:    nativeStateRoot(),
@@ -178,19 +178,19 @@ const passwordFile = "putnami.password"
 const nativePasswordBytes = 24
 
 // id names the resource kind a native lease reclaims.
-func (n *NativeServer) id() string { return nativeProviderID }
+func (n *nativeServer) id() string { return nativeProviderID }
 
 // ownsServer reports true: this provider starts the server it hands back, so
 // the auto-only, never-on-CI gate applies to it in full.
-func (n *NativeServer) ownsServer() bool { return true }
+func (n *nativeServer) ownsServer() bool { return true }
 
 // bindingDefaults states no policy, like the docker provider: the server lives
 // across runs and belongs to this machine, so the runtime keeps its own
 // defaults.
-func (n *NativeServer) bindingDefaults() TestPolicy { return TestPolicy{} }
+func (n *nativeServer) bindingDefaults() TestPolicy { return TestPolicy{} }
 
 // available reports whether an install was found. A PATH and glob lookup only.
-func (n *NativeServer) available() bool {
+func (n *nativeServer) available() bool {
 	if n == nil || n.host.findBinDir == nil {
 		return false
 	}
@@ -200,20 +200,20 @@ func (n *NativeServer) available() bool {
 
 // LabelKey is empty: a native server carries no label to filter by; its data
 // directory name is its identity.
-func (n *NativeServer) LabelKey() string { return "" }
+func (n *nativeServer) LabelKey() string { return "" }
 
 // ContainerName is the data directory name for a digest.
-func (n *NativeServer) ContainerName(digest string) string { return nativeDirPrefix + digest }
+func (n *nativeServer) ContainerName(digest string) string { return nativeDirPrefix + digest }
 
 // config is the digest-affecting identity of the server: the install it runs
 // and the role and database it serves.
-func (n *NativeServer) config(binDir string) serverConfig {
+func (n *nativeServer) config(binDir string) serverConfig {
 	return serverConfig{Image: nativeImagePrefix + binDir, User: n.user, Database: n.database}
 }
 
 // Digest is the configuration digest of the server this provider would start,
 // or "" when no install is found.
-func (n *NativeServer) Digest() string {
+func (n *nativeServer) Digest() string {
 	binDir, ok := n.host.findBinDir()
 	if !ok {
 		return ""
@@ -223,7 +223,7 @@ func (n *NativeServer) Digest() string {
 
 // Provision returns a ready connection to the server for the current install,
 // reusing a running one or initializing and starting a new one.
-func (n *NativeServer) Provision() (pdb.Connection, string, error) {
+func (n *nativeServer) Provision() (pdb.Connection, string, error) {
 	binDir, ok := n.host.findBinDir()
 	if !ok {
 		return pdb.Connection{}, "", errNoNativePostgres
@@ -264,7 +264,7 @@ func (n *NativeServer) Provision() (pdb.Connection, string, error) {
 // ensureRunning returns the port and superuser password of the server on the
 // digest's data directory, starting it, and initializing the directory first,
 // when it is not running.
-func (n *NativeServer) ensureRunning(ctx context.Context, binDir, digest string) (int, string, error) {
+func (n *nativeServer) ensureRunning(ctx context.Context, binDir, digest string) (int, string, error) {
 	dataDir := n.dataDir(digest)
 	password, havePassword := readPassword(dataDir)
 	if port, ok := n.runningPort(ctx, binDir, dataDir); ok {
@@ -325,7 +325,7 @@ func newPassword() (string, error) {
 // password it keeps in the directory and returns, and the settings a throwaway
 // test server wants: loopback TCP only, no Unix socket, and no durability it
 // would pay for and never use.
-func (n *NativeServer) initdb(ctx context.Context, binDir, dataDir string) (string, error) {
+func (n *nativeServer) initdb(ctx context.Context, binDir, dataDir string) (string, error) {
 	// A server a temp cleaner left running on a damaged directory is stopped
 	// before the directory goes.
 	if _, err := os.Stat(filepath.Join(dataDir, "postmaster.pid")); err == nil {
@@ -385,7 +385,7 @@ func (n *NativeServer) initdb(ctx context.Context, binDir, dataDir string) (stri
 }
 
 // ensureDatabase creates the test database once.
-func (n *NativeServer) ensureDatabase(ctx context.Context, binDir string, port int, password string) error {
+func (n *nativeServer) ensureDatabase(ctx context.Context, binDir string, port int, password string) error {
 	out, err := n.psql(ctx, binDir, port, password, "SELECT 1 FROM pg_database WHERE datname = "+pgQuoteLiteral(n.database))
 	if err != nil {
 		return fmt.Errorf("read the databases of the native postgres: %w", err)
@@ -402,7 +402,7 @@ func (n *NativeServer) ensureDatabase(ctx context.Context, binDir string, port i
 // psql runs one statement against the maintenance database over loopback TCP.
 // The password travels in PGPASSWORD, never in the argv, and -X keeps the
 // invoking user's ~/.psqlrc from reshaping the output.
-func (n *NativeServer) psql(ctx context.Context, binDir string, port int, password, statement string) (string, error) {
+func (n *nativeServer) psql(ctx context.Context, binDir string, port int, password, statement string) (string, error) {
 	path := filepath.Join(binDir, "psql")
 	if !isExecutable(path) {
 		found, err := exec.LookPath("psql")
@@ -422,7 +422,7 @@ func (n *NativeServer) psql(ctx context.Context, binDir string, port int, passwo
 
 // runningPort reports the port of the server running on dataDir, read from the
 // postmaster.pid its postmaster writes, when pg_ctl says one is running.
-func (n *NativeServer) runningPort(ctx context.Context, binDir, dataDir string) (int, bool) {
+func (n *nativeServer) runningPort(ctx context.Context, binDir, dataDir string) (int, bool) {
 	if !n.initialized(dataDir) {
 		return 0, false
 	}
@@ -469,7 +469,7 @@ func postmasterPID(path string) (int, bool) {
 }
 
 // waitReady waits, bounded, until the server accepts TCP connections.
-func (n *NativeServer) waitReady(ctx context.Context, port int) error {
+func (n *nativeServer) waitReady(ctx context.Context, port int) error {
 	dctx, cancel := context.WithTimeout(ctx, n.readyTimeout)
 	defer cancel()
 	for {
@@ -489,7 +489,7 @@ func (n *NativeServer) waitReady(ctx context.Context, port int) error {
 
 // stop stops the server on dataDir; stopping a stopped server fails, which the
 // callers ignore.
-func (n *NativeServer) stop(ctx context.Context, binDir, dataDir string) error {
+func (n *nativeServer) stop(ctx context.Context, binDir, dataDir string) error {
 	_, err := n.run(ctx, nativeCommand{
 		path:      filepath.Join(binDir, "pg_ctl"),
 		args:      []string{"-D", dataDir, "-m", "fast", "-w", "stop"},
@@ -501,12 +501,12 @@ func (n *NativeServer) stop(ctx context.Context, binDir, dataDir string) error {
 
 // TeardownAll stops every server under the state root and removes its data
 // directory. It backs `--infra-down`.
-func (n *NativeServer) TeardownAll() error {
+func (n *nativeServer) TeardownAll() error {
 	return n.removeWhere(func(string) bool { return true })
 }
 
 // removeWhere takes the lock, then stops and removes the servers match selects.
-func (n *NativeServer) removeWhere(match func(digest string) bool) error {
+func (n *nativeServer) removeWhere(match func(digest string) bool) error {
 	if _, err := os.Stat(n.stateRoot); errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
@@ -521,7 +521,7 @@ func (n *NativeServer) removeWhere(match func(digest string) bool) error {
 // removeDirs stops and removes the data directories match selects. A
 // directory whose server still runs and cannot be stopped, because its install
 // is gone, is kept and reported rather than removed under the live server.
-func (n *NativeServer) removeDirs(match func(digest string) bool) error {
+func (n *nativeServer) removeDirs(match func(digest string) bool) error {
 	entries, err := os.ReadDir(n.stateRoot)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
@@ -562,19 +562,19 @@ func (n *NativeServer) removeDirs(match func(digest string) bool) error {
 }
 
 // initialized reports whether dataDir holds an initialized cluster.
-func (n *NativeServer) initialized(dataDir string) bool {
+func (n *nativeServer) initialized(dataDir string) bool {
 	_, err := os.Stat(filepath.Join(dataDir, "PG_VERSION"))
 	return err == nil
 }
 
-func (n *NativeServer) dataDir(digest string) string {
+func (n *nativeServer) dataDir(digest string) string {
 	return filepath.Join(n.stateRoot, n.ContainerName(digest))
 }
 
-func (n *NativeServer) lockPath() string { return filepath.Join(n.stateRoot, "lock") }
+func (n *nativeServer) lockPath() string { return filepath.Join(n.stateRoot, "lock") }
 
 // writeServiceFile writes a new 0600 file the service user can read.
-func (n *NativeServer) writeServiceFile(path, content string) error {
+func (n *nativeServer) writeServiceFile(path, content string) error {
 	uid, gid, err := n.host.serviceIDs()
 	if err != nil {
 		return err
@@ -605,10 +605,10 @@ func writeExclusive(path, content string, uid, gid int) error {
 
 // --- isolation --------------------------------------------------------------
 
-var _ DatabaseIsolator = (*NativeServer)(nil)
+var _ DatabaseIsolator = (*nativeServer)(nil)
 
 // CreateDatabase creates name on the server provisioned for digest.
-func (n *NativeServer) CreateDatabase(ctx context.Context, digest, name string) error {
+func (n *nativeServer) CreateDatabase(ctx context.Context, digest, name string) error {
 	if err := validateIdentifier(name); err != nil {
 		return err
 	}
@@ -620,7 +620,7 @@ func (n *NativeServer) CreateDatabase(ctx context.Context, digest, name string) 
 
 // DropDatabase drops name on the server provisioned for digest, terminating
 // the sessions still open on it.
-func (n *NativeServer) DropDatabase(ctx context.Context, digest, name string) error {
+func (n *nativeServer) DropDatabase(ctx context.Context, digest, name string) error {
 	if err := validateIdentifier(name); err != nil {
 		return err
 	}
@@ -632,7 +632,7 @@ func (n *NativeServer) DropDatabase(ctx context.Context, digest, name string) er
 
 // ListDatabases lists the databases of the server provisioned for digest whose
 // name starts with prefix.
-func (n *NativeServer) ListDatabases(ctx context.Context, digest, prefix string) ([]string, error) {
+func (n *nativeServer) ListDatabases(ctx context.Context, digest, prefix string) ([]string, error) {
 	query := "SELECT datname FROM pg_database WHERE datname LIKE " + pgQuoteLiteral(escapeLikePattern(prefix)+"%") +
 		` ESCAPE '\' ORDER BY datname`
 	out, err := n.psqlFor(ctx, digest, query)
@@ -643,7 +643,7 @@ func (n *NativeServer) ListDatabases(ctx context.Context, digest, prefix string)
 }
 
 // psqlFor runs a statement on the running server of digest.
-func (n *NativeServer) psqlFor(ctx context.Context, digest, statement string) (string, error) {
+func (n *nativeServer) psqlFor(ctx context.Context, digest, statement string) (string, error) {
 	if digest == "" {
 		return "", errors.New("no server digest: provision the server first")
 	}
@@ -665,7 +665,7 @@ func (n *NativeServer) psqlFor(ctx context.Context, digest, statement string) (s
 
 // Serves reports whether a data directory for digest exists, which is how a
 // composition's recorded digest finds the provider that started its server.
-func (n *NativeServer) Serves(digest string) bool {
+func (n *nativeServer) Serves(digest string) bool {
 	if digest == "" {
 		return false
 	}

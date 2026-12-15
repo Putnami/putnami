@@ -230,16 +230,16 @@ func declaredMains(repoRoot, projectDir, dir string, patterns []string, tracked 
 // untracked and not ignored. The project's own files are left out: its key
 // holds them without a declaration.
 func Missing(repoRoot, projectDir string, patterns []string, roots []Root) ([]string, error) {
-	return MissingExcept(repoRoot, projectDir, patterns, roots, nil)
+	return missingExcept(repoRoot, projectDir, patterns, roots, nil)
 }
 
-// MissingExcept is Missing without the files linked holds, absolute paths:
+// missingExcept is Missing without the files linked holds, absolute paths:
 // the files of the packages the project's own test binaries link, which the
 // identity of those binaries keys. A module's go.mod
 // is never exempt: a root listed with GOWORK=off chooses its build list from
 // it, which the identity of a workspace build does not name. Its go.sum is
 // held with it, a superset of what the build verifies.
-func MissingExcept(repoRoot, projectDir string, patterns []string, roots []Root, linked map[string]bool) ([]string, error) {
+func missingExcept(repoRoot, projectDir string, patterns []string, roots []Root, linked map[string]bool) ([]string, error) {
 	repoRoot, err := filepath.EvalSymlinks(repoRoot)
 	if err != nil {
 		return nil, err
@@ -648,5 +648,5 @@ func ProjectMissing(projectDir string, roots []Root, exemptLinked bool) ([]strin
 			return nil, err
 		}
 	}
-	return MissingExcept(repoRoot, projectDir, patterns, roots, linked)
+	return missingExcept(repoRoot, projectDir, patterns, roots, linked)
 }

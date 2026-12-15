@@ -348,7 +348,7 @@ func (s Stack) runBatchRoot(ctx context.Context, task string, members []*batchMe
 		return
 	}
 	defer func() { _ = os.RemoveAll(batchDir) }()
-	vars := map[string]string{"{root}": rootAbs, BatchDirPlaceholder: batchDir, CPUsPlaceholder: cpus}
+	vars := map[string]string{"{root}": rootAbs, batchDirPlaceholder: batchDir, CPUsPlaceholder: cpus}
 	if slices.ContainsFunc(first.task.Batch.ReportSteps, func(step []string) bool {
 		return slices.ContainsFunc(step, func(a string) bool { return strings.Contains(a, "{runtime}") })
 	}) {

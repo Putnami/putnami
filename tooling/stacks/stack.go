@@ -74,9 +74,9 @@ type Component struct {
 	Watched []string
 }
 
-// VersionMatcher reports whether the machine's toolchain version satisfies
+// versionMatcher reports whether the machine's toolchain version satisfies
 // the exact expected one, for a project of the workspace at root.
-type VersionMatcher func(root string, expected Expected, machine string) bool
+type versionMatcher func(root string, expected Expected, machine string) bool
 
 // Detector finds the components among a probe request's candidate paths, in
 // the workspace at root.
@@ -163,7 +163,7 @@ type Stack struct {
 	CrossComponentCoverage bool
 	// MatchVersion, when set, replaces the core's rule for an exact expected
 	// version: equal, or a stable release of a shorter expected version.
-	MatchVersion VersionMatcher
+	MatchVersion versionMatcher
 	// SelectorSets are input sets of the profile that a manifest reads
 	// directly, as the selector "<stack id>:<set>": the files of a task the
 	// extension runs itself, such as a package step that reads the whole
@@ -457,8 +457,8 @@ func joinRel(dir, name string) string {
 	return path.Join(dir, name)
 }
 
-// ProjectConfigFile is the project file a project's overrides live in.
-const ProjectConfigFile = "putnami.json"
+// projectConfigFile is the project file a project's overrides live in.
+const projectConfigFile = "putnami.json"
 
 // GeneratedDir is the directory of a project that a Putnami run writes: the
 // generated output and the build stamp .gen/version.json. A delegated
@@ -468,7 +468,7 @@ const GeneratedDir = ".gen"
 // ProjectOverride reads the override of a project from its own putnami.json:
 // options[<extension>]. A project without the file or the block has none.
 func (s Stack) ProjectOverride(projectAbs string) (json.RawMessage, error) {
-	data, err := os.ReadFile(filepath.Join(projectAbs, ProjectConfigFile)) //nolint:gosec // the project's own config file
+	data, err := os.ReadFile(filepath.Join(projectAbs, projectConfigFile)) //nolint:gosec // the project's own config file
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil
 	}
@@ -479,7 +479,7 @@ func (s Stack) ProjectOverride(projectAbs string) (json.RawMessage, error) {
 		Options map[string]json.RawMessage `json:"options"`
 	}
 	if err := json.Unmarshal(data, &doc); err != nil {
-		return nil, fmt.Errorf("%s: %w", ProjectConfigFile, err)
+		return nil, fmt.Errorf("%s: %w", projectConfigFile, err)
 	}
 	return doc.Options[s.Extension], nil
 }
@@ -490,9 +490,9 @@ func (s Stack) Resolved(projectAbs, variant string) (Profile, error) {
 	return s.ResolvedIn(projectAbs, variant, nil)
 }
 
-// WorkspaceConfigFile is the workspace file whose options[<extension>] block
+// workspaceConfigFile is the workspace file whose options[<extension>] block
 // holds the options of every project.
-const WorkspaceConfigFile = "putnami.workspace.json"
+const workspaceConfigFile = "putnami.workspace.json"
 
 // ResolvedIn is the profile of one project in a workspace whose
 // options[<extension>] block is workspace: the profile, then its variant, then
@@ -507,7 +507,7 @@ func (s Stack) ResolvedIn(projectAbs, variant string, workspace json.RawMessage)
 	}
 	check, err := workspaceToolchainCheck(workspace)
 	if err != nil {
-		return Profile{}, fmt.Errorf("%s options[%q]: %w", WorkspaceConfigFile, s.Extension, err)
+		return Profile{}, fmt.Errorf("%s options[%q]: %w", workspaceConfigFile, s.Extension, err)
 	}
 	if check != "" {
 		base.Toolchain.Check = check
@@ -519,9 +519,9 @@ func (s Stack) ResolvedIn(projectAbs, variant string, workspace json.RawMessage)
 	p, err := base.Resolve(override)
 	if err != nil {
 		if variant != "" {
-			return Profile{}, fmt.Errorf("%s options[%q], applied after the variant %s: %w", ProjectConfigFile, s.Extension, variant, err)
+			return Profile{}, fmt.Errorf("%s options[%q], applied after the variant %s: %w", projectConfigFile, s.Extension, variant, err)
 		}
-		return Profile{}, fmt.Errorf("%s options[%q]: %w", ProjectConfigFile, s.Extension, err)
+		return Profile{}, fmt.Errorf("%s options[%q]: %w", projectConfigFile, s.Extension, err)
 	}
 	// A stack-root pattern reaches the key only through the manifest's
 	// workspace input of its task, which declares the shipped profile's, every
@@ -529,13 +529,13 @@ func (s Stack) ResolvedIn(projectAbs, variant string, workspace json.RawMessage)
 	// host system only when the manifest declares it.
 	for _, task := range TaskNames {
 		if !s.Profile.HostDependent(task) && p.HostDependent(task) {
-			return Profile{}, fmt.Errorf("%s options[%q]: tasks.%s names a target with hosts, but the extension keys %s with no hostPlatform; drop hosts and name the targets the host builds", ProjectConfigFile, s.Extension, task, task)
+			return Profile{}, fmt.Errorf("%s options[%q]: tasks.%s names a target with hosts, but the extension keys %s with no hostPlatform; drop hosts and name the targets the host builds", projectConfigFile, s.Extension, task, task)
 		}
 		shipped := s.Profile.ShippedRootPatterns(task)
 		_, resolved := p.TaskPatterns(task)
 		for _, r := range resolved {
 			if !slices.Contains(shipped, r) {
-				return Profile{}, fmt.Errorf("%s options[%q]: {root}/%s is no stack-root input the extension declares for %s (%s); name a file under the project instead", ProjectConfigFile, s.Extension, r, task, strings.Join(shipped, ", "))
+				return Profile{}, fmt.Errorf("%s options[%q]: {root}/%s is no stack-root input the extension declares for %s (%s); name a file under the project instead", projectConfigFile, s.Extension, r, task, strings.Join(shipped, ", "))
 			}
 		}
 	}
@@ -641,7 +641,7 @@ func (s Stack) answer(root string, q wsproto.InputResolveQuery, c found) wsproto
 			}
 		}
 	}
-	patterns = appendNew(patterns, ProjectConfigFile)
+	patterns = appendNew(patterns, projectConfigFile)
 	// A walk does not enter a directory an exclusion leaves out whole, such
 	// as a build directory under a component its inputs read entirely, unless
 	// it holds a file no exclusion leaves out.

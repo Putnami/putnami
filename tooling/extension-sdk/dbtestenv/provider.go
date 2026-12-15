@@ -2,7 +2,7 @@
 // provider for a run.
 //
 // Three providers ship. The docker Provisioner (docker.go) STARTS a Postgres
-// container this run owns, and the NativeServer (native.go) starts one from the
+// container this run owns, and the native server (native.go) starts one from the
 // PostgreSQL installed on the machine; the LocalServer (local.go), the local
 // default, uses Docker when its daemon answers and the native install
 // otherwise. ProvidedServer (provided.go) consumes a

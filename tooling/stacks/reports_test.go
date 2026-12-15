@@ -41,7 +41,7 @@ func TestReadReportsSumsTestsAndCoverage(t *testing.T) {
 	writeFile(t, dir, "out/junit.xml", junitPass)
 	writeFile(t, dir, "out/lcov.info", lcov)
 	r := &Reports{JUnit: []string{"out/*.xml"}, Coverage: []Coverage{{Format: "lcov", Paths: []string{"out/lcov.info"}}}}
-	s, d := ReadReports(r, globUnder(dir), dir, Attribution{})
+	s, d := readReports(r, globUnder(dir), dir, Attribution{})
 	if len(d) != 0 {
 		t.Fatalf("diagnostics: %v", d)
 	}
@@ -59,15 +59,15 @@ func TestReadReportsSumsTestsAndCoverage(t *testing.T) {
 func TestReadReportsFailsOnAFailedCaseAndOnAMissingReport(t *testing.T) {
 	dir := t.TempDir()
 	writeFile(t, dir, "out/junit.xml", junitFail)
-	s, d := ReadReports(&Reports{JUnit: []string{"out/**/*.xml"}}, globUnder(dir), dir, Attribution{})
+	s, d := readReports(&Reports{JUnit: []string{"out/**/*.xml"}}, globUnder(dir), dir, Attribution{})
 	if s.Tests.Failed != 1 || codes(d) != CodeTestFailed || !strings.Contains(d[0].Message, "api > serves") {
 		t.Errorf("failed case: %+v %v", s, d)
 	}
-	_, d = ReadReports(&Reports{JUnit: []string{"none/*.xml"}, Coverage: []Coverage{{Format: "lcov", Paths: []string{"none.info"}}}}, globUnder(dir), dir, Attribution{})
+	_, d = readReports(&Reports{JUnit: []string{"none/*.xml"}, Coverage: []Coverage{{Format: "lcov", Paths: []string{"none.info"}}}}, globUnder(dir), dir, Attribution{})
 	if codes(d) != CodeReportMissing+","+CodeReportMissing {
 		t.Errorf("missing reports: %v", d)
 	}
-	if s, d := ReadReports(nil, globUnder(dir), dir, Attribution{}); len(d) != 0 || s.Tests.Total != 0 {
+	if s, d := readReports(nil, globUnder(dir), dir, Attribution{}); len(d) != 0 || s.Tests.Total != 0 {
 		t.Errorf("no reports: %+v %v", s, d)
 	}
 	_ = filepath.Join
@@ -79,7 +79,7 @@ func TestReadReportsMergesASourceFileAcrossCoverageReports(t *testing.T) {
 	writeFile(t, dir, "out/integration/coverage.dat", "SF:api/api.go\nDA:1,0\nDA:2,0\nDA:3,2\nDA:4,0\nend_of_record\nSF:api/routes.go\nLF:5\nLH:2\nend_of_record\n")
 	writeFile(t, dir, "out/other/coverage.dat", "SF:api/routes.go\nLF:5\nLH:4\nend_of_record\n")
 	r := &Reports{Coverage: []Coverage{{Format: "lcov", Paths: []string{"out/**/coverage.dat"}}}}
-	s, d := ReadReports(r, globUnder(dir), dir, Attribution{})
+	s, d := readReports(r, globUnder(dir), dir, Attribution{})
 	if len(d) != 0 {
 		t.Fatalf("diagnostics: %v", d)
 	}
@@ -92,7 +92,7 @@ func TestReadReportsWarnsWhenAnOptionalCoverageReportIsMissing(t *testing.T) {
 	dir := t.TempDir()
 	writeFile(t, dir, "out/junit.xml", junitPass)
 	r := &Reports{JUnit: []string{"out/*.xml"}, Coverage: []Coverage{{Format: "cobertura", Paths: []string{"out/*/coverage.cobertura.xml"}, Optional: true, WarnWhenMissing: true}}}
-	s, d := ReadReports(r, globUnder(dir), dir, Attribution{})
+	s, d := readReports(r, globUnder(dir), dir, Attribution{})
 	if codes(d) != CodeCoverageUnavailable || d[0].Severity != diag.Warning {
 		t.Fatalf("diagnostics: %v", d)
 	}
@@ -101,7 +101,7 @@ func TestReadReportsWarnsWhenAnOptionalCoverageReportIsMissing(t *testing.T) {
 	}
 	// An optional report that does not warn stays silent.
 	r.Coverage[0].WarnWhenMissing = false
-	if _, d := ReadReports(r, globUnder(dir), dir, Attribution{}); len(d) != 0 {
+	if _, d := readReports(r, globUnder(dir), dir, Attribution{}); len(d) != 0 {
 		t.Errorf("a silent optional report: %v", d)
 	}
 }

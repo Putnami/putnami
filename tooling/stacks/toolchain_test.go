@@ -357,13 +357,13 @@ func TestAFlutterConstraintReadsPlainForALanguage39Pubspec(t *testing.T) {
 		t.Errorf("below language 3.9 the upper bound is ignored: %+v", v)
 	}
 	newer, err := flutter.ExpectedVersion(root, "new", "new")
-	if err != nil || newer.Reading != ReadingPlain {
+	if err != nil || newer.Reading != readingPlain {
 		t.Fatalf("new = %+v %v", newer, err)
 	}
 	if v := flutter.Compare(newer, "3.32.0"); v.Code != CodeToolchainMismatch {
 		t.Errorf("from language 3.9 the upper bound holds: %+v", v)
 	}
-	if v := flutter.Compare(Expected{Version: ">=3.29.0-0<3.30.0", Source: "pubspec.yaml", Reading: ReadingPlain}, "3.29.2"); v.Code != "" {
+	if v := flutter.Compare(Expected{Version: ">=3.29.0-0<3.30.0", Source: "pubspec.yaml", Reading: readingPlain}, "3.29.2"); v.Code != "" {
 		t.Errorf("a plain reading keeps pub's syntax: %+v", v)
 	}
 }
@@ -509,7 +509,7 @@ func starts(t *testing.T, log string) int {
 func TestAToolThatRunsItsStatedVersionIsNotStarted(t *testing.T) {
 	bin := t.TempDir()
 	log := countingTool(t, bin, "stubtool", "2.30.0")
-	tc := Toolchain{Command: []string{"stubtool", "--version"}, Pattern: `^tool (?<version>[0-9.]+)`, Stated: &StatedVersion{Env: "STUB_VERSION"}}
+	tc := Toolchain{Command: []string{"stubtool", "--version"}, Pattern: `^tool (?<version>[0-9.]+)`, Stated: &statedVersion{Env: "STUB_VERSION"}}
 	expected := Expected{Version: "2.31.0", Source: "pants.toml"}
 	ctx := context.Background()
 	env := []string{"PATH=" + bin}
@@ -549,7 +549,7 @@ func TestAToolThatRunsItsStatedVersionIsNotStarted(t *testing.T) {
 }
 
 func TestStatedNamesAnEnvironmentVariable(t *testing.T) {
-	tc := Toolchain{Command: []string{"stubtool"}, Pattern: `(?<version>.+)`, Stated: &StatedVersion{Env: "lower-case"}}
+	tc := Toolchain{Command: []string{"stubtool"}, Pattern: `(?<version>.+)`, Stated: &statedVersion{Env: "lower-case"}}
 	if err := tc.validate(); err == nil || !strings.Contains(err.Error(), "stated.env") {
 		t.Errorf("a stated variable that is not a name is refused: %v", err)
 	}
@@ -561,7 +561,7 @@ func TestStatedNamesAnEnvironmentVariable(t *testing.T) {
 
 func TestAFurtherCheckDeclaresNoStatedVersion(t *testing.T) {
 	p := mustProfile(t)
-	p.Toolchain.Also = []Toolchain{{Command: []string{"cargo", "--version"}, Pattern: `(?<version>.+)`, Stated: &StatedVersion{}}}
+	p.Toolchain.Also = []Toolchain{{Command: []string{"cargo", "--version"}, Pattern: `(?<version>.+)`, Stated: &statedVersion{}}}
 	if err := p.Validate(); err == nil || !strings.Contains(err.Error(), "toolchain.also[0].stated") {
 		t.Errorf("a further check that declares stated is refused: %v", err)
 	}

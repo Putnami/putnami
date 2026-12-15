@@ -76,7 +76,7 @@ type GraphSync struct {
 	// Tag, when set, is a tag the sync writes on every package, for
 	// selection; it marks nothing, since a team may tag its own projects so.
 	Tag string
-	// Marked, when set, makes the sync write MarkMember in the extension's
+	// Marked, when set, makes the sync write markMember in the extension's
 	// option layer of every package and read it as the mark of its packages,
 	// whatever extension a package runs. Unset, a package is the sync's when
 	// it names the extension.
@@ -273,7 +273,7 @@ func (g GraphSync) markedProjects(root string) ([]string, error) {
 }
 
 // marks reports whether a putnami.json is the sync's: it names the
-// extension, or, when the sync is Marked, carries MarkMember in the
+// extension, or, when the sync is Marked, carries markMember in the
 // extension's option layer.
 func (g GraphSync) marks(doc map[string]any) bool {
 	if slices.Contains(stringList(doc["extensions"]), g.Extension) {
@@ -284,13 +284,13 @@ func (g GraphSync) marks(doc map[string]any) bool {
 	}
 	options, _ := doc["options"].(map[string]any)
 	layer, _ := options[g.Extension].(map[string]any)
-	return layer[MarkMember] == true
+	return layer[markMember] == true
 }
 
-// MarkMember is the member of a stack extension's option layer that marks a
+// markMember is the member of a stack extension's option layer that marks a
 // project as its graph sync's: the sync writes it, and a profile override
 // ignores it.
-const MarkMember = "graphSync"
+const markMember = "graphSync"
 
 // setMark writes or removes the sync's mark in the extension's option layer,
 // and removes the layer and options when nothing is left in them.
@@ -306,13 +306,13 @@ func (g GraphSync) setMark(doc map[string]any, marked bool) {
 			layer = map[string]any{}
 			options[g.Extension] = layer
 		}
-		layer[MarkMember] = true
+		layer[markMember] = true
 		return
 	}
 	if layer == nil {
 		return
 	}
-	delete(layer, MarkMember)
+	delete(layer, markMember)
 	if len(layer) == 0 {
 		delete(options, g.Extension)
 	}

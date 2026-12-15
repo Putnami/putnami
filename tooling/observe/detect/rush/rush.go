@@ -35,9 +35,9 @@ const (
 	YarnLock      = "common/config/rush/yarn.lock"
 )
 
-// TempScope is the scope of the temporary packages Rush writes for its own
+// tempScope is the scope of the temporary packages Rush writes for its own
 // projects into a lockfile.
-const TempScope = "@rush-temp/"
+const tempScope = "@rush-temp/"
 
 // Diagnostic codes.
 const (
@@ -237,7 +237,7 @@ func (d Detection) LockReader(file string) (lockdiff.Reader, bool) {
 			return nil, err
 		}
 		for name := range packages {
-			if strings.HasPrefix(name, TempScope) {
+			if strings.HasPrefix(name, tempScope) {
 				delete(packages, name)
 			}
 		}

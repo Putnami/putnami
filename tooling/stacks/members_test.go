@@ -238,7 +238,7 @@ func TestTheAnswerKeepsLinksNestedFilesAndTheFilesEveryTaskReads(t *testing.T) {
 	if got.Error != "" || !reflect.DeepEqual(got.Files, want) {
 		t.Fatalf("lint = %+v, want %v", got, want)
 	}
-	if len(got.Basis.Content) != 2 || !slices.Contains(got.Basis.Content[1], ProjectConfigFile) {
+	if len(got.Basis.Content) != 2 || !slices.Contains(got.Basis.Content[1], projectConfigFile) {
 		t.Errorf("the files every task reads have a basis set of their own: %v", got.Basis.Content)
 	}
 }

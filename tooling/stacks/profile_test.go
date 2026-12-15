@@ -181,7 +181,7 @@ func TestMatchPattern(t *testing.T) {
 func TestAnOverrideOfTheStepsDropsTheCoverageFallback(t *testing.T) {
 	p := mustProfile(t)
 	task := p.Tasks[TaskTest]
-	task.WithoutCoverage = &WithoutCoverage{Probe: []string{"false"}, Steps: [][]string{{"cargo", "test"}}}
+	task.WithoutCoverage = &coverageFallback{Probe: []string{"false"}, Steps: [][]string{{"cargo", "test"}}}
 	p.Tasks[TaskTest] = task
 
 	resolved, err := p.Resolve(json.RawMessage(`{"tasks": {"test": {"steps": [["cargo", "nextest", "run"]]}}}`))

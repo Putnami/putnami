@@ -542,7 +542,7 @@ func TestProofsStateEachObservationOfTheReport(t *testing.T) {
 			{Feature: "billing/invoicing", Requirement: "issue", Check: "void-check", Status: features.ObservationFailed,
 				Provenance: features.ObservationProvenance{Path: "void_test.go", Symbol: "TestVoid"}},
 		}}
-	source := evidence.FragmentSource{Format: ProofFormat, Tool: "go test"}
+	source := evidence.FragmentSource{Format: proofFormat, Tool: "go test"}
 	proofs := Proofs(report, source)
 	data, err := evidence.EncodeFragments(proofs)
 	if err != nil {

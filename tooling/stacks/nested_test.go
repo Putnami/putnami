@@ -160,7 +160,7 @@ func TestReadReportsLeavesOutOtherComponentsEntries(t *testing.T) {
 			return map[string]Owner{"mine.rs": OwnerTask, "theirs.rs": OwnerOther, "nowhere.rs": OwnerNone}[p]
 		},
 	}
-	s, d := ReadReports(&Reports{JUnit: []string{"junit.xml"}, Coverage: []Coverage{{Format: "lcov", Paths: []string{"lcov.info"}}}}, globUnder(dir), dir, attr)
+	s, d := readReports(&Reports{JUnit: []string{"junit.xml"}, Coverage: []Coverage{{Format: "lcov", Paths: []string{"lcov.info"}}}}, globUnder(dir), dir, attr)
 	if s.Tests.Total != 2 || s.OtherCases != 1 || s.OtherFiles != 1 || s.Coverage == nil || s.Coverage.Total != 1 || s.Coverage.Covered != 1 {
 		t.Errorf("summary = %+v coverage %+v", s, s.Coverage)
 	}

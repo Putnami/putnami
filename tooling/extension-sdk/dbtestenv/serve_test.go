@@ -25,7 +25,7 @@ func serveProvisioner(fd *fakeDocker) *Provisioner {
 // clearServeEnv unsets every variable that makes a serve start no database.
 func clearServeEnv(t *testing.T) {
 	t.Helper()
-	for _, name := range []string{EnvCI, EnvServeBindings, envDatabaseURL, envConfigData, envNodeEnv, envEnv} {
+	for _, name := range []string{EnvCI, envServeBindings, envDatabaseURL, envConfigData, envNodeEnv, envEnv} {
 		t.Setenv(name, "")
 	}
 }
@@ -116,7 +116,7 @@ func TestServeBindingStartsNothingItIsNotAskedFor(t *testing.T) {
 	for name, setup := range map[string]func(t *testing.T, f *fixture){
 		"bindings set": func(t *testing.T, f *fixture) {
 			raw, _ := json.Marshal(pdb.Binding{ProtocolVersion: pdb.ProtocolVersion})
-			t.Setenv(EnvServeBindings, string(raw))
+			t.Setenv(envServeBindings, string(raw))
 			f.declareDatabases(t, "svc", declared)
 		},
 		"on CI": func(t *testing.T, f *fixture) {

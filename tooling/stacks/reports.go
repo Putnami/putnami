@@ -61,8 +61,8 @@ type Summary struct {
 	// Coverage.
 	OtherFiles int `json:"otherFiles,omitempty"`
 	// Passed are the passed cases counted in Tests, in report order, which
-	// CaseProofs reads.
-	Passed []PassedCase `json:"-"`
+	// caseProofs reads.
+	Passed []passedCase `json:"-"`
 }
 
 // TestTotals count test cases.
@@ -84,7 +84,7 @@ var coverageReaders = map[string]func([]byte) (readers.CoverageReport, []diag.Di
 	"gocover":   readers.ReadGoCover,
 }
 
-// ReadReports reads every report a task names. paths resolves a report
+// readReports reads every report a task names. paths resolves a report
 // pattern to absolute file paths; projectAbs is the project directory, which
 // the summary's report names are relative to. JUnit and TRX patterns that
 // together match no file are CodeReportMissing: a test command that ran
@@ -92,7 +92,7 @@ var coverageReaders = map[string]func([]byte) (readers.CoverageReport, []diag.Di
 // component's entries are left out of the summary, a case of no component is
 // counted with CodeTestUnattributed, and a coverage file of no component is
 // left out with CodeCoverageUnmapped.
-func ReadReports(r *Reports, paths func(pattern string) ([]string, error), projectAbs string, attr Attribution) (Summary, []diag.Diagnostic) {
+func readReports(r *Reports, paths func(pattern string) ([]string, error), projectAbs string, attr Attribution) (Summary, []diag.Diagnostic) {
 	var s Summary
 	var diags []diag.Diagnostic
 	if r == nil {
@@ -143,7 +143,7 @@ func ReadReports(r *Reports, paths func(pattern string) ([]string, error), proje
 					s.Tests.Skipped++
 				default:
 					s.Tests.Passed++
-					s.Passed = append(s.Passed, PassedCase{Format: tr.format, Case: c})
+					s.Passed = append(s.Passed, passedCase{Format: tr.format, Case: c})
 				}
 			}
 		}

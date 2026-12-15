@@ -55,14 +55,14 @@ const billingFeatures = `{"$schema":"https://putnami.dev/schemas/putnami-feature
 
 func TestCaseProofsProveTheChecksTheirNamesAre(t *testing.T) {
 	project := writeProject(t, map[string]string{"putnami.features.json": billingFeatures, "src/test/InvoiceTest.java": "class InvoiceTest {}"})
-	passed := []PassedCase{
+	passed := []passedCase{
 		{Format: "junit", Case: readers.TestCase{Name: "testIssuesAnInvoice", Classname: "InvoiceTest", File: "src/test/InvoiceTest.java"}},
 		{Format: "junit", Case: readers.TestCase{Name: "issues_an_invoice", Classname: "OtherTest"}},
 		{Format: "trx", Case: readers.TestCase{Name: "Acme.RefundTests.RefundsAnInvoice"}},
 		{Format: "junit", Case: readers.TestCase{Name: "voidsAnInvoice"}},
 		{Format: "junit", Case: readers.TestCase{Name: "anUnrelatedCase"}},
 	}
-	proofs, diags := CaseProofs(passed, project)
+	proofs, diags := caseProofs(passed, project)
 	if len(proofs) != 2 {
 		t.Fatalf("proofs = %+v, want the issue and refund checks", proofs)
 	}
@@ -87,14 +87,14 @@ func TestCaseProofsReadFeatureDocumentsAndRefuseNothingSilently(t *testing.T) {
  {"id":"billing/ledger","type":"feature","name":"Ledger","outcome":"Entries balance.","owner":"billing","target":"coded","requirements":[
   {"id":"balance","stage":"coded","evidenceKinds":["attestation"],"verification":{"kind":"acceptance","checks":["entries-balance"]}}]}}`
 	project := writeProject(t, map[string]string{"features/ledger.json": document, "features/broken.json": "{"})
-	proofs, diags := CaseProofs([]PassedCase{{Format: "junit", Case: readers.TestCase{Name: "entriesBalance"}}}, project)
+	proofs, diags := caseProofs([]passedCase{{Format: "junit", Case: readers.TestCase{Name: "entriesBalance"}}}, project)
 	if len(proofs) != 1 || proofs[0].Feature != "billing/ledger" || proofs[0].Subject.Path != "features/ledger.json" {
 		t.Fatalf("proofs = %+v", proofs)
 	}
 	if len(diags) != 1 || diags[0].Field != "features/broken.json" {
 		t.Fatalf("diags = %v, want the unreadable declaration named", diags)
 	}
-	if proofs, diags := CaseProofs([]PassedCase{{Format: "junit", Case: readers.TestCase{Name: "entriesBalance"}}}, t.TempDir()); proofs != nil || diags != nil {
+	if proofs, diags := caseProofs([]passedCase{{Format: "junit", Case: readers.TestCase{Name: "entriesBalance"}}}, t.TempDir()); proofs != nil || diags != nil {
 		t.Fatalf("a project without declarations: %v %v", proofs, diags)
 	}
 }

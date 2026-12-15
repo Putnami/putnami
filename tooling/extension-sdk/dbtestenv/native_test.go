@@ -65,10 +65,10 @@ func (f *fakeNative) call(program string) (nativeCommand, bool) {
 	return nativeCommand{}, false
 }
 
-// testNativeServer is a NativeServer on f, whose state lives in a test
+// testNativeServer is a nativeServer on f, whose state lives in a test
 // directory. initdb writes PG_VERSION, the way the real one does, and a
 // started server writes its postmaster.pid.
-func testNativeServer(t *testing.T, f *fakeNative) *NativeServer {
+func testNativeServer(t *testing.T, f *fakeNative) *nativeServer {
 	t.Helper()
 	if f.binDir == "" {
 		// A psql beside the fake install keeps the provider off the PATH one.
@@ -77,7 +77,7 @@ func testNativeServer(t *testing.T, f *fakeNative) *NativeServer {
 			t.Fatal(err)
 		}
 	}
-	return &NativeServer{
+	return &nativeServer{
 		run: f.run,
 		host: nativeHost{
 			findBinDir:  func() (string, bool) { return f.binDir, f.found },
@@ -99,7 +99,7 @@ func testNativeServer(t *testing.T, f *fakeNative) *NativeServer {
 // scriptedServer answers like a machine with one install: initdb creates the
 // cluster, pg_ctl start writes postmaster.pid, status succeeds while it runs,
 // and psql finds the test database once created.
-func scriptedServer(t *testing.T) (*fakeNative, *NativeServer) {
+func scriptedServer(t *testing.T) (*fakeNative, *nativeServer) {
 	t.Helper()
 	f := &fakeNative{found: true}
 	n := testNativeServer(t, f)
@@ -358,7 +358,7 @@ func TestCompareVersionedPathsOrdersByVersion(t *testing.T) {
 // --- the local provider ------------------------------------------------------
 
 // testLocalServer is a LocalServer whose two halves are fakes.
-func testLocalServer(t *testing.T, daemon bool, docker *fakeDocker, native *NativeServer) *LocalServer {
+func testLocalServer(t *testing.T, daemon bool, docker *fakeDocker, native *nativeServer) *LocalServer {
 	t.Helper()
 	p := testProvisioner(docker, func(context.Context, runner, string, string, string) error { return nil })
 	return &LocalServer{
@@ -456,7 +456,7 @@ func TestLocalServerIsGatedLikeDocker(t *testing.T) {
 // machine, isolates a database on it, and tears it down. It never runs on CI,
 // where this package never starts infrastructure of its own.
 func TestNativeServer_AgainstARealInstall(t *testing.T) {
-	n := NewNativeServer()
+	n := newNativeServer()
 	if testing.Short() || os.Getenv(EnvCI) != "" || !n.available() {
 		//putnami:allow-skip this package never starts infrastructure of its own on CI, so the test needs a contributor's PostgreSQL install
 		t.Skip("needs a local PostgreSQL install outside CI")

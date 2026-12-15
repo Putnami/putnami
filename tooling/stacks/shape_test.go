@@ -69,7 +69,7 @@ func TestTRXReportsCountWithTheJUnitOnes(t *testing.T) {
 	dir := t.TempDir()
 	writeFile(t, dir, "out/run.trx", trxRun)
 	writeFile(t, dir, "out/junit.xml", junitPass)
-	s, d := ReadReports(&Reports{JUnit: []string{"out/junit.xml"}, TRX: []string{"out/*.trx"}}, globUnder(dir), dir, Attribution{})
+	s, d := readReports(&Reports{JUnit: []string{"out/junit.xml"}, TRX: []string{"out/*.trx"}}, globUnder(dir), dir, Attribution{})
 	if s.Tests != (TestTotals{Total: 6, Passed: 3, Failed: 1, Skipped: 2}) {
 		t.Errorf("tests = %+v", s.Tests)
 	}
@@ -80,12 +80,12 @@ func TestTRXReportsCountWithTheJUnitOnes(t *testing.T) {
 		t.Errorf("reports = %v", s.Reports)
 	}
 
-	_, d = ReadReports(&Reports{TRX: []string{"out/none/*.trx"}}, globUnder(dir), dir, Attribution{})
+	_, d = readReports(&Reports{TRX: []string{"out/none/*.trx"}}, globUnder(dir), dir, Attribution{})
 	if codes(d) != CodeReportMissing {
 		t.Errorf("a TRX pattern that matches nothing is a missing report: %v", d)
 	}
 	// One test report, of either format, is enough.
-	if _, d = ReadReports(&Reports{JUnit: []string{"out/none.xml"}, TRX: []string{"out/*.trx"}}, globUnder(dir), dir, Attribution{}); diag.HasErrors(d) && codes(d) != CodeTestFailed {
+	if _, d = readReports(&Reports{JUnit: []string{"out/none.xml"}, TRX: []string{"out/*.trx"}}, globUnder(dir), dir, Attribution{}); diag.HasErrors(d) && codes(d) != CodeTestFailed {
 		t.Errorf("a JUnit pattern with no match beside a TRX report is no missing report: %v", d)
 	}
 }
@@ -430,12 +430,12 @@ func TestCoverletPathsAndCrossComponentCoverage(t *testing.T) {
 	}
 	reports := &Reports{Coverage: []Coverage{{Format: "cobertura", Paths: []string{"out/*.xml"}}}}
 	project := filepath.Join(root, "tests/Pricing.Tests")
-	sum, d := ReadReports(reports, globUnder(root), project, s.attribution(root, project, project, "Pricing.Tests"))
+	sum, d := readReports(reports, globUnder(root), project, s.attribution(root, project, project, "Pricing.Tests"))
 	if sum.Coverage == nil || sum.Coverage.Total != 0 || sum.OtherFiles != 1 || len(d) != 0 {
 		t.Errorf("by default another component's file is left to it: %+v %v", sum, d)
 	}
 	s.CrossComponentCoverage = true
-	sum, d = ReadReports(reports, globUnder(root), project, s.attribution(root, project, project, "Pricing.Tests"))
+	sum, d = readReports(reports, globUnder(root), project, s.attribution(root, project, project, "Pricing.Tests"))
 	if sum.Coverage == nil || sum.Coverage.Total != 2 || sum.Coverage.Covered != 1 || len(d) != 0 {
 		t.Errorf("a test project counts the code it covers: %+v %v", sum, d)
 	}

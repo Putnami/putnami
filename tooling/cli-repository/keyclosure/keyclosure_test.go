@@ -186,7 +186,7 @@ func TestWhatTheTestBinariesLinkIsExempt(t *testing.T) {
 		t.Fatal("go.putnami.dev/client, which this project's tests do not link, is linked")
 	}
 	roots := []Root{{Dir: "go/framework/client", Packages: []string{"./..."}, Env: []string{"GOWORK=off"}}}
-	missing, err := MissingExcept(root, project, nil, roots, linked)
+	missing, err := missingExcept(root, project, nil, roots, linked)
 	if err != nil {
 		t.Fatal(err)
 	}

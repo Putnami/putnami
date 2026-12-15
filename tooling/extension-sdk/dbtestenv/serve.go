@@ -19,11 +19,11 @@ import (
 	pctx "go.putnami.dev/sdk/extension/context"
 )
 
-// EnvServeBindings is the variable the runtime reads its database binding from
+// envServeBindings is the variable the runtime reads its database binding from
 // (DATABASE_BINDINGS, the transport a deploy target injects). A serve hands the
 // served process the binding of its own development server through it, unless
 // the environment already sets it.
-const EnvServeBindings = "DATABASE_BINDINGS"
+const envServeBindings = "DATABASE_BINDINGS"
 
 // serveLabelKey, serveNamePrefix and serveDatabase keep the development server
 // of `putnami serve` apart from the test server: another label, so the test
@@ -61,8 +61,8 @@ const (
 // serveSkip says why the serve makes no binding in this environment, or "".
 func serveSkip() string {
 	switch {
-	case strings.TrimSpace(os.Getenv(EnvServeBindings)) != "":
-		return EnvServeBindings + " is set"
+	case strings.TrimSpace(os.Getenv(envServeBindings)) != "":
+		return envServeBindings + " is set"
 	case strings.TrimSpace(os.Getenv(envDatabaseURL)) != "":
 		return envDatabaseURL + " is set"
 	case strings.TrimSpace(os.Getenv(envConfigData)) != "":
@@ -92,7 +92,7 @@ type ServeResult struct {
 // ServeBinding starts, or reuses, the development server of `putnami serve`
 // for a project whose dependency closure declares databases, makes one
 // physical database per declared datasource on it, and returns the runtime
-// binding the served process reads from EnvServeBindings: every datasource
+// binding the served process reads from DATABASE_BINDINGS: every datasource
 // through the binding transport, not only the primary.
 //
 // It makes none in an environment serveSkip names (a binding or a
@@ -109,7 +109,7 @@ func ServeBinding(ctx *pctx.Context, prov *Provisioner) ServeResult {
 	}
 	if !prov.available() {
 		return ServeResult{
-			Skipped:     "no docker on PATH: start a Postgres server and set DATABASE_URL or " + EnvServeBindings,
+			Skipped:     "no docker on PATH: start a Postgres server and set DATABASE_URL or " + envServeBindings,
 			Diagnostics: diags,
 		}
 	}

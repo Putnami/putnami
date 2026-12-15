@@ -29,7 +29,7 @@ const dockerProbeTimeout = 10 * time.Second
 // answers, the native install's otherwise. Construct one with NewLocalServer.
 type LocalServer struct {
 	docker *Provisioner
-	native *NativeServer
+	native *nativeServer
 	// dockerAnswers reports whether a Docker daemon answers. Called only once
 	// the gate allowed the run to start a server.
 	dockerAnswers func() bool
@@ -41,7 +41,7 @@ type LocalServer struct {
 func NewLocalServer() *LocalServer {
 	return &LocalServer{
 		docker:        NewProvisioner(),
-		native:        NewNativeServer(),
+		native:        newNativeServer(),
 		dockerAnswers: dockerDaemonAnswers,
 	}
 }

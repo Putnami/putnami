@@ -19,8 +19,8 @@ func TestFlagTokensCompatible_IgnoresWhatASuppliedTokenDoesNotRead(t *testing.T)
 	}
 	// Within one command the merged surface keeps one declaration, so the
 	// stricter question is unchanged there.
-	if FlagDefsCompatible(build, test) {
-		t.Error("FlagDefsCompatible must still treat a differing default as a conflict")
+	if flagDefsCompatible(build, test) {
+		t.Error("flagDefsCompatible must still treat a differing default as a conflict")
 	}
 
 	for name, other := range map[string]FlagDefinition{

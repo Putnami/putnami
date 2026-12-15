@@ -67,7 +67,7 @@ func TestBreakingMarkerFailsATitleThatDropsTheMarkerAndNamesTheCommit(t *testing
 	spectest.Proves(t, breakingMarkerFeature, breakingMarkerRequirement, "a-dropped-marker-fails-naming-the-commit")
 	dir, shas := branchWithCommits(t, "fix(cli): stop the leak", "feat(cli)!: drop the --all flag")
 
-	report, err := BuildBreakingMarkerResult(dir, "feat(cli): rework the selection", "main")
+	report, err := BuildBreakingMarkerResultFrom(nil, dir, "feat(cli): rework the selection", "main")
 	if err == nil {
 		t.Fatal("the step passed a title without the marker a branch commit declares")
 	}
@@ -101,7 +101,7 @@ func TestBreakingMarkerNamesEveryBreakingCommit(t *testing.T) {
 	spectest.Proves(t, breakingMarkerFeature, breakingMarkerRequirement, "a-dropped-marker-fails-naming-the-commit")
 	dir, shas := branchWithCommits(t, "feat(cli)!: drop the --all flag", "fix(api)!: rename the field")
 
-	_, err := BuildBreakingMarkerResult(dir, "feat(cli): rework the selection", "main")
+	_, err := BuildBreakingMarkerResultFrom(nil, dir, "feat(cli): rework the selection", "main")
 	if err == nil {
 		t.Fatal("the step passed a title without the marker two branch commits declare")
 	}
@@ -119,9 +119,9 @@ func TestBreakingMarkerPassesATitleThatCarriesTheMarker(t *testing.T) {
 	spectest.Proves(t, breakingMarkerFeature, breakingMarkerRequirement, "a-title-with-the-marker-passes")
 	dir, _ := branchWithCommits(t, "feat(cli)!: drop the --all flag")
 
-	report, err := BuildBreakingMarkerResult(dir, "feat(cli)!: rework the selection", "main")
+	report, err := BuildBreakingMarkerResultFrom(nil, dir, "feat(cli)!: rework the selection", "main")
 	if err != nil {
-		t.Fatalf("BuildBreakingMarkerResult: %v", err)
+		t.Fatalf("BuildBreakingMarkerResultFrom: %v", err)
 	}
 	if !report.Declares || len(report.Breaking) != 1 || len(report.Diagnostics) != 0 {
 		t.Errorf("report = %+v, want a declaring message, one breaking commit and no finding", report)
@@ -135,7 +135,7 @@ func TestBreakingMarkerPassesAnyTitleWithoutABreakingCommit(t *testing.T) {
 	dir, _ := branchWithCommits(t, "feat(cli): add a flag", "fix(cli): stop the leak")
 
 	for _, title := range []string{"feat(cli): add a flag", "feat(cli)!: add a flag", "Add a flag", "WIP"} {
-		report, err := BuildBreakingMarkerResult(dir, title, "main")
+		report, err := BuildBreakingMarkerResultFrom(nil, dir, title, "main")
 		if err != nil {
 			t.Errorf("title %q: %v", title, err)
 		}
@@ -150,7 +150,7 @@ func TestBreakingMarkerReadsTheFooterOfABranchCommit(t *testing.T) {
 	spectest.Proves(t, breakingMarkerFeature, breakingMarkerRequirement, "a-footer-counts-only-in-a-body")
 	dir, shas := branchWithCommits(t, "refactor(cli): drop the greeting\n\nBREAKING CHANGE: Greet is gone; use Wave.")
 
-	_, err := BuildBreakingMarkerResult(dir, "refactor(cli): drop the greeting", "main")
+	_, err := BuildBreakingMarkerResultFrom(nil, dir, "refactor(cli): drop the greeting", "main")
 	if err == nil || !strings.Contains(err.Error(), shas[0][:12]) {
 		t.Fatalf("error = %v, want a failure that names %s", err, shas[0][:12])
 	}
@@ -165,10 +165,10 @@ func TestBreakingMarkerCountsAFooterInTheSquashBody(t *testing.T) {
 
 	// A pull request body arrives with CRLF line ends.
 	withFooter := "feat(cli): rework the selection\n\nDrop the flag.\r\n\r\nBREAKING CHANGE: --all is gone.\r\n"
-	if _, err := BuildBreakingMarkerResult(dir, withFooter, "main"); err != nil {
+	if _, err := BuildBreakingMarkerResultFrom(nil, dir, withFooter, "main"); err != nil {
 		t.Fatalf("a breaking footer in the squash body: %v", err)
 	}
-	_, err := BuildBreakingMarkerResult(dir, "feat(cli): rework the selection\n\n\n", "main")
+	_, err := BuildBreakingMarkerResultFrom(nil, dir, "feat(cli): rework the selection\n\n\n", "main")
 	if err == nil || !strings.Contains(err.Error(), `"feat(cli): rework the selection"`) {
 		t.Fatalf("error = %v, want a failure that quotes the subject of the message", err)
 	}
@@ -180,7 +180,7 @@ func TestBreakingMarkerReadsAFooterWithoutABlankLineAsTheSubject(t *testing.T) {
 	spectest.Proves(t, breakingMarkerFeature, breakingMarkerRequirement, "a-footer-counts-only-in-a-body")
 	dir, _ := branchWithCommits(t, "feat(cli)!: drop the --all flag")
 
-	_, err := BuildBreakingMarkerResult(dir, "feat(cli): rework the selection\nBREAKING CHANGE: --all is gone.\n", "main")
+	_, err := BuildBreakingMarkerResultFrom(nil, dir, "feat(cli): rework the selection\nBREAKING CHANGE: --all is gone.\n", "main")
 	if err == nil || !strings.Contains(err.Error(), `"feat(cli): rework the selection BREAKING CHANGE: --all is gone."`) {
 		t.Fatalf("error = %v, want a failure that quotes the subject Git would keep", err)
 	}
@@ -192,7 +192,7 @@ func TestBreakingMarkerFailsATitleThatIsNotAConventionalCommit(t *testing.T) {
 	spectest.Proves(t, breakingMarkerFeature, breakingMarkerRequirement, "a-non-conventional-title-declares-nothing")
 	dir, _ := branchWithCommits(t, "feat(cli)!: drop the --all flag")
 
-	report, err := BuildBreakingMarkerResult(dir, "Rework the selection\n\nBREAKING CHANGE: --all is gone.\n", "main")
+	report, err := BuildBreakingMarkerResultFrom(nil, dir, "Rework the selection\n\nBREAKING CHANGE: --all is gone.\n", "main")
 	if err == nil || !strings.Contains(err.Error(), "not a conventional commit, so nothing in the body counts") {
 		t.Fatalf("error = %v, want a failure that says the title is not a conventional commit", err)
 	}
@@ -206,7 +206,7 @@ func TestBreakingMarkerFailsATitleThatIsNotAConventionalCommit(t *testing.T) {
 func TestBreakingMarkerPassesWithANoteWhenNoMessageIsSet(t *testing.T) {
 	spectest.Proves(t, breakingMarkerFeature, breakingMarkerRequirement, "an-unset-message-passes-with-a-note")
 	for _, message := range []string{"", " \n\t\n"} {
-		report, err := BuildBreakingMarkerResult(t.TempDir(), message, "")
+		report, err := BuildBreakingMarkerResultFrom(nil, t.TempDir(), message, "")
 		if err != nil {
 			t.Fatalf("message %q: %v", message, err)
 		}
@@ -223,7 +223,7 @@ func TestBreakingMarkerRefusesAMessageWithoutABaseline(t *testing.T) {
 	dir, _ := branchWithCommits(t, "feat(cli)!: drop the --all flag")
 
 	for _, title := range []string{"feat(cli): rework the selection", "feat(cli)!: rework the selection"} {
-		_, err := BuildBreakingMarkerResult(dir, title, " ")
+		_, err := BuildBreakingMarkerResultFrom(nil, dir, title, " ")
 		if err == nil || !strings.Contains(err.Error(), "run with --impacted") {
 			t.Fatalf("title %q: error = %v, want a refusal that asks for an --impacted run", title, err)
 		}
@@ -254,7 +254,7 @@ func TestBreakingMarkerRefusesAShallowClone(t *testing.T) {
 	}
 
 	for _, title := range []string{"feat(cli): rework the selection", "feat(cli)!: rework the selection"} {
-		_, err := BuildBreakingMarkerResult(clone, title, "origin/main")
+		_, err := BuildBreakingMarkerResultFrom(nil, clone, title, "origin/main")
 		if err == nil || !strings.Contains(err.Error(), "shallow clone") {
 			t.Fatalf("title %q: error = %v, want a refusal that names the shallow clone", title, err)
 		}
@@ -272,7 +272,7 @@ func TestBreakingMarkerIgnoresTheCommitsOfAMergedBase(t *testing.T) {
 	gitIn(t, dir, "checkout", "-q", "change")
 	gitIn(t, dir, "merge", "-q", "--no-ff", "-m", "Merge branch 'main' into change", "main")
 
-	report, err := BuildBreakingMarkerResult(dir, "feat(cli): add a flag", "main")
+	report, err := BuildBreakingMarkerResultFrom(nil, dir, "feat(cli): add a flag", "main")
 	if err != nil {
 		t.Fatalf("the step counted a breaking commit of the base: %v", err)
 	}
@@ -285,10 +285,10 @@ func TestBreakingMarkerIgnoresTheCommitsOfAMergedBase(t *testing.T) {
 // passes.
 func TestBreakingMarkerFailsABaselineThatNamesNoCommit(t *testing.T) {
 	dir, _ := branchWithCommits(t, "feat(cli)!: drop the --all flag")
-	if _, err := BuildBreakingMarkerResult(dir, "feat(cli): rework the selection", "origin/missing"); err == nil {
+	if _, err := BuildBreakingMarkerResultFrom(nil, dir, "feat(cli): rework the selection", "origin/missing"); err == nil {
 		t.Fatal("the step passed with a baseline that names no commit")
 	}
-	if _, err := BuildBreakingMarkerResult(t.TempDir(), "feat(cli): rework the selection", "main"); err == nil {
+	if _, err := BuildBreakingMarkerResultFrom(nil, t.TempDir(), "feat(cli): rework the selection", "main"); err == nil {
 		t.Fatal("the step passed outside a repository")
 	}
 }

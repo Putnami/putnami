@@ -543,8 +543,8 @@ func MergeSoloObserving(emit *jsonl.Emitter, directory, projectRoot, outDir stri
 	return ObservingTests(fragments, projectRoot)
 }
 
-// ProofFormat is the source format of the proofs a spectest binding states.
-const ProofFormat = "putnami-spectest"
+// proofFormat is the source format of the proofs a spectest binding states.
+const proofFormat = "putnami-spectest"
 
 // Proofs states each observation of report as a proof fragment of source,
 // in the report's order, so a task can write them in its evidence fragment

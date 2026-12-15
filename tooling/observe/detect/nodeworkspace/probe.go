@@ -17,10 +17,10 @@ const Extension = "@putnami/observe"
 // Ecosystem is the component ecosystem of a Node workspace member.
 const Ecosystem = "node"
 
-// ReportPatterns are where a member writes its reports by default: Jest and
+// reportPatterns are where a member writes its reports by default: Jest and
 // Vitest JUnit reporters, Istanbul, c8 and V8 coverage. Each pattern is
 // relative to the member directory; a report's kind is read from its content.
-var ReportPatterns = Reports{
+var reportPatterns = Reports{
 	JUnit: []string{
 		"junit.xml",
 		"junit/*.xml",
@@ -125,7 +125,7 @@ func answer(root string, ws Workspace, request wsproto.ProbeRequest) wsproto.Pro
 		}
 	}
 
-	metadata, _ := json.Marshal(Metadata{Ecosystem: Ecosystem, Manager: ws.Manager, Lockfile: ws.Lockfile, Reports: ReportPatterns})
+	metadata, _ := json.Marshal(Metadata{Ecosystem: Ecosystem, Manager: ws.Manager, Lockfile: ws.Lockfile, Reports: reportPatterns})
 	for _, dir := range ws.Members {
 		manifest, ok := manifests[dir]
 		if !ok || !asked[dir] {

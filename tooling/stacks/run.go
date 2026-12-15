@@ -748,7 +748,7 @@ func (s Stack) run(ctx context.Context, in runInput, emit reporter) (string, map
 			emit.Info(fmt.Sprintf("no %s target in %s: %s does not run", in.task, meta.Component, strings.Join(step, " ")))
 		}
 		for _, target := range targets {
-			steps = append(steps, expandStep(step, map[string]string{TargetPlaceholder: target}))
+			steps = append(steps, expandStep(step, map[string]string{targetPlaceholder: target}))
 		}
 	}
 	t.Steps = steps
@@ -903,13 +903,13 @@ func (s Stack) readTaskReports(in runInput, meta Metadata, profile Profile, t Ta
 	if t.Dir == DirRoot {
 		reportBase = rootAbs
 	}
-	summary, diags := ReadReports(reports, resolve, outDir, s.attribution(in.workspaceRoot, in.projectAbs, reportBase, meta.Component))
+	summary, diags := readReports(reports, resolve, outDir, s.attribution(in.workspaceRoot, in.projectAbs, reportBase, meta.Component))
 	if in.task == TaskTest && !profile.Delegated {
 		// The test task of a stack that runs its own tests states, on every
 		// run, the checks its passed cases prove by name: its evidence
 		// fragment file is a declared output. A delegated tool's test task
 		// states none.
-		proofs, proofDiags := CaseProofs(summary.Passed, in.projectAbs)
+		proofs, proofDiags := caseProofs(summary.Passed, in.projectAbs)
 		diags = append(diags, proofDiags...)
 		if err := writeProofs(in.outputRoot, proofs); err != nil {
 			return statusFailed, nil, err
