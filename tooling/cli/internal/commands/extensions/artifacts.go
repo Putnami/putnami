@@ -3,15 +3,18 @@ package extensions
 import (
 	"bytes"
 	"context"
-	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
+	"slices"
 	"sort"
 	"sync"
+	"time"
 
 	protocolcli "go.putnami.dev/protocol/cli"
 	wsproto "go.putnami.dev/protocol/workspace"
+	"go.putnami.dev/sdk/extension/pkgmeta"
 	"go.putnami.dev/tooling/cli/internal/commands/shared"
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/iox"
@@ -47,9 +50,10 @@ type artifactInstallOutcome struct {
 //
 // A fresh map holds only the platform this process installed on, so on its own
 // this drops every other platform a shared lock had recorded. Restoring
-// them is carryPlatformIntegrities' job — it RE-RESOLVES each dropped platform
-// at the new version rather than copying the stale digest, and is applied on
-// the update/upgrade path where the version actually moves.
+// them, and adding every platform the registry publishes, is
+// completeLockIntegrities' job — it RE-RESOLVES each missing platform at
+// the entry's version rather than copying a stale digest, and is applied
+// wherever the lock is written.
 func lockEntryFor(prior lockfile.LockEntry, hadPrior bool, result *artifactInstallOutcome) lockfile.LockEntry {
 	entry := lockfile.LockEntry{
 		Version:      result.Version,
@@ -136,83 +140,26 @@ func refuseHostedLockChange(wsRoot string, requested *lockfile.LockFile, ops art
 // installed lock is written, this host's newly verified digests included, so
 // they ride along with a change that had to land anyway.
 //
+// When it does, complete runs first: it adds to installed the digests of the
+// other platforms the registry publishes, so a lock an install writes records
+// every platform. A missing platform alone is not a requested change, so a
+// plain install of unchanged versions makes no registry request for it and
+// writes nothing.
+//
 // When it does not, the committed file is left byte for byte as it is. The
 // digests this host verified are not lost: it verified them against the
 // registry's advertised integrity, and the next install that writes the lock,
 // or `putnami extensions update`, records them.
-func writeRequestedLock(wsRoot string, installed, requested *lockfile.LockFile) error {
+func writeRequestedLock(wsRoot string, installed, requested *lockfile.LockFile, complete func()) error {
 	changed, err := lockfile.DiffersFromDisk(wsRoot, requested)
 	if err != nil || !changed {
 		return err
 	}
+	if complete != nil {
+		complete()
+	}
 	_, err = lockfile.WriteLockFileIfChanged(wsRoot, installed)
 	return err
-}
-
-// carryPlatformIntegrities restores the per-platform digests a version bump
-// drops from entry, so one committed lock keeps verifying on every platform it
-// already listed instead of shrinking to whichever machine ran the upgrade.
-//
-// It never copies a prior digest: digests are bound to (name, version,
-// platform), so each dropped platform is RE-RESOLVED at entry.Version through
-// the registry. The host's own platform is skipped — its digest comes only from
-// bytes this process downloaded, hashed and verified.
-//
-// It is fail-soft by design. A platform that cannot be resolved at the new
-// version (404 for that os/arch, network failure, no advertised integrity) is
-// omitted with a warning, which degrades that platform to the pre-existing
-// unverified per-worktree install path; failing the upgrade instead would break
-// every framework bump. quiet suppresses the human warning on the structured
-// (--output=json|jsonl) path.
-func carryPlatformIntegrities(ctx context.Context, ops artifactOps, name string, prior lockfile.LockEntry, hadPrior bool, entry *lockfile.LockEntry, quiet bool) {
-	if !hadPrior || len(prior.Integrities) == 0 {
-		return
-	}
-
-	var missing []string
-	for platform := range prior.Integrities {
-		if platform == ops.localPlatform || entry.Integrities[platform] != "" {
-			continue
-		}
-		missing = append(missing, platform)
-	}
-	// No version change (lockEntryFor already copied the map) means no missing
-	// platforms and therefore no extra registry round-trips at all.
-	if len(missing) == 0 {
-		return
-	}
-	// prior.Integrities is a map, so fix a deterministic order: repeated runs
-	// must issue the same requests and print the same warnings in the same
-	// sequence. The resulting map is order-independent either way.
-	sort.Strings(missing)
-
-	warn := func(platform string, reason error) {
-		if quiet {
-			return
-		}
-		iox.Fprintf(os.Stderr, "  ! %s: dropping %s from the lock — no integrity at %s: %v\n",
-			name, platform, entry.Version, reason)
-	}
-
-	if ops.resolvePlatformIntegrity == nil {
-		for _, platform := range missing {
-			warn(platform, errors.New("no cross-platform resolver for this artifact kind"))
-		}
-		return
-	}
-	for _, platform := range missing {
-		goos, goarch, ok := lockfile.SplitPlatformKey(platform)
-		if !ok {
-			warn(platform, errors.New("malformed platform key"))
-			continue
-		}
-		digest, err := ops.resolvePlatformIntegrity(ctx, name, entry.Version, goos, goarch)
-		if err != nil {
-			warn(platform, err)
-			continue
-		}
-		entry.SetPlatformIntegrity(platform, digest)
-	}
 }
 
 type ArtifactUpdateOptions struct {
@@ -295,7 +242,11 @@ type artifactOps struct {
 	parseArg  func(arg string) (name, version string)
 	configMap func(cfg *wsproto.Config) map[string]string
 
-	lockGet    func(lf *lockfile.LockFile, name string) (lockfile.LockEntry, bool)
+	lockGet func(lf *lockfile.LockFile, name string) (lockfile.LockEntry, bool)
+	// lockNames returns the name of every entry of this kind the lock pins,
+	// in name order. Nil limits a lock write's completion to the artifacts
+	// the command installed (completeLockIntegrities).
+	lockNames  func(lf *lockfile.LockFile) []string
 	lockSet    func(lf *lockfile.LockFile, name string, entry lockfile.LockEntry)
 	lockRemove func(lf *lockfile.LockFile, name string)
 
@@ -317,13 +268,34 @@ type artifactOps struct {
 
 	// localPlatform is the "os/arch" lock key this process installs for. Its
 	// digest may only ever come from locally downloaded, hashed and verified
-	// bytes, so the cross-platform carry-forward never re-resolves it.
+	// bytes, so the cross-platform completion never re-resolves it.
 	localPlatform string
+	// publishedPlatforms are the "os/arch" keys the registry publishes this
+	// kind's archives under. A lock write records the digest of each one
+	// (completeLockIntegrities). Nil records only the platforms a lock
+	// already lists: a template is published under one key, whatever the host.
+	publishedPlatforms []string
 	// resolvePlatformIntegrity returns the archive digest the registry
 	// advertises for name@version on a platform other than localPlatform. It is
-	// how a version bump keeps the foreign platforms a shared lock already
-	// recorded. Nil disables the carry-forward.
+	// how a lock records the platforms this process did not install for. Nil
+	// disables the completion.
 	resolvePlatformIntegrity func(ctx context.Context, name, version, goos, goarch string) (string, error)
+
+	// priors records, when non-nil, the lock entry each artifact an update
+	// installed replaced, so the completion before the write
+	// (completeLockIntegrities) resolves every entry in one pass.
+	priors map[string]lockPrior
+	// unpublished remembers, on this machine, the platforms the registry
+	// answered it serves no archive for, so each is asked for and reported
+	// once. Nil remembers nothing.
+	unpublished *unpublishedPlatforms
+	// notices collects the warnings of a structured command
+	// (--output=json|jsonl), which its result reports as workspaceWarnings.
+	// Nil, or a human command, writes them to stderr.
+	notices *ActionRecords
+	// resolveTimeout bounds the registry round-trips of one completion. Zero
+	// means defaultResolveTimeout.
+	resolveTimeout time.Duration
 
 	// records collects the outcome records of a structured update. Nil
 	// records nothing.
@@ -413,6 +385,9 @@ func extensionOpsFor(wsRoot string, installer *extension.Installer) artifactOps 
 		lockGet: func(lf *lockfile.LockFile, name string) (lockfile.LockEntry, bool) {
 			return lf.GetExtension(name)
 		},
+		lockNames: func(lf *lockfile.LockFile) []string {
+			return slices.Sorted(maps.Keys(lf.Extensions))
+		},
 		lockSet: func(lf *lockfile.LockFile, name string, entry lockfile.LockEntry) {
 			lf.SetExtension(name, entry)
 		},
@@ -454,7 +429,9 @@ func extensionOpsFor(wsRoot string, installer *extension.Installer) artifactOps 
 		stableLink: func(name string) string {
 			return layout.StableDir(installer.WorkspaceRoot, layout.Extensions, name)
 		},
-		localPlatform: installer.Platform(),
+		localPlatform:      installer.Platform(),
+		publishedPlatforms: extensionPublishedPlatforms(),
+		unpublished:        newUnpublishedPlatforms(unpublishedPlatformsPath(wsRoot), extension.RedactRegistryURL(installer.ResolverURL)),
 		resolvePlatformIntegrity: func(ctx context.Context, name, version, goos, goarch string) (string, error) {
 			return installer.ResolveIntegrityForPlatform(ctx, name, version, goos, goarch)
 		},
@@ -472,6 +449,19 @@ func extensionOpsFor(wsRoot string, installer *extension.Installer) artifactOps 
 			return true, nil
 		},
 	}
+}
+
+// extensionPublishedPlatforms returns the lock keys of the distribution matrix,
+// the platforms every extension release is published under
+// (pkgmeta.ArchivePlatforms). A platform outside it, such as windows/amd64,
+// stays in a lock that already records it while the registry answers for it.
+func extensionPublishedPlatforms() []string {
+	platforms := pkgmeta.ArchivePlatforms()
+	keys := make([]string, 0, len(platforms))
+	for _, platform := range platforms {
+		keys = append(keys, lockfile.PlatformKey(platform.GOOS, platform.GOARCH))
+	}
+	return keys
 }
 
 func templateOps(wsRoot string) artifactOps {
@@ -634,6 +624,7 @@ func installArtifactsWithOptions(ctx context.Context, wsRoot string, cfg *wsprot
 	}
 
 	persistLock := ops.persistsLock(ctx)
+	ops.notices = opts.Records
 	// The roots install first. With a graph, a key only the global
 	// configuration declares installs after the graph, unless it names a graph
 	// member (installGraphWork).
@@ -650,7 +641,7 @@ func installArtifactsWithOptions(ctx context.Context, wsRoot string, cfg *wsprot
 	}
 
 	requested := lockFile.Clone()
-	actions, installed, cached, local, failed := mergeArtifactInstallWork(ctx, lockFile, requested, work, ops, persistLock, structuredOut)
+	actions, installed, cached, local, failed := mergeArtifactInstallWork(lockFile, requested, work, ops)
 	if graphFailed {
 		publishInstallActions(actions, work, opts, false)
 		return graphFailure(work)
@@ -660,7 +651,8 @@ func installArtifactsWithOptions(ctx context.Context, wsRoot string, cfg *wsprot
 		return err
 	}
 	if persistLock {
-		if err := writeRequestedLock(wsRoot, lockFile, requested); err != nil {
+		complete := func() { completeLockIntegrities(ctx, lockFile, work, ops, structuredOut) }
+		if err := writeRequestedLock(wsRoot, lockFile, requested, complete); err != nil {
 			publishInstallActions(actions, work, opts, false)
 			return fmt.Errorf("write lock file: %w", err)
 		}
@@ -679,6 +671,9 @@ func installArtifactsWithOptions(ctx context.Context, wsRoot string, cfg *wsprot
 	if failed > 0 {
 		return fmt.Errorf("%d %s(s) failed to install", failed, ops.label)
 	}
+	// Only a command that reported its warnings records the platforms not to
+	// ask for again: a structured one once its result is written.
+	opts.Records.afterResult(ops.unpublished.save)
 	return nil
 }
 
@@ -769,8 +764,9 @@ func runArtifactInstallWorkers(ctx context.Context, work []artifactInstallWork, 
 // mergeArtifactInstallWork records every installed entry into lockFile, and
 // into requested every entry except a machine-local refresh, which requested
 // keeps at its prior value. The caller writes lockFile only when requested
-// alone would change the file (writeRequestedLock).
-func mergeArtifactInstallWork(ctx context.Context, lockFile, requested *lockfile.LockFile, work []artifactInstallWork, ops artifactOps, persistLock, quiet bool) ([]InstallAction, int, int, int, int) {
+// alone would change the file, and completes its other platforms' digests
+// first (writeRequestedLock).
+func mergeArtifactInstallWork(lockFile, requested *lockfile.LockFile, work []artifactInstallWork, ops artifactOps) ([]InstallAction, int, int, int, int) {
 	actions := make([]InstallAction, 0, len(work))
 	var installed, cached, local, failed int
 	for i := range work {
@@ -784,9 +780,6 @@ func mergeArtifactInstallWork(ctx context.Context, lockFile, requested *lockfile
 			actions = append(actions, installActionFor(ops, item, InstallStatusLocal))
 		default:
 			entry := lockEntryFor(item.prior, item.hadPrior, item.result)
-			if persistLock {
-				carryPlatformIntegrities(ctx, ops, item.name, item.prior, item.hadPrior, &entry, quiet)
-			}
 			if machineLocalRefresh(item.prior, item.hadPrior, entry) {
 				// Where this host downloaded the bytes from is not a fact about
 				// the pin: keep the committed source whatever the transport.
@@ -906,12 +899,16 @@ func legacyInstallStatus(status installActionStatus) string {
 func updateArtifacts(ctx context.Context, wsRoot string, cfg *wsproto.Config, args []string, ops artifactOps, opts ArtifactUpdateOptions, outputFormat string) error {
 	return WithActionRecords(outputFormat, ops.plural+" update", func(records *ActionRecords) error {
 		ops.records = records
+		ops.notices = records
 		return runArtifactUpdate(ctx, wsRoot, cfg, args, ops, opts, outputFormat)
 	})
 }
 
 func runArtifactUpdate(ctx context.Context, wsRoot string, cfg *wsproto.Config, args []string, ops artifactOps, opts ArtifactUpdateOptions, outputFormat string) error {
 	structuredOut := protocolcli.OutputMode(outputFormat).IsStructured()
+	// The entries the update installs, with the entry each replaced: the
+	// completion before the write resolves them all in one pass.
+	ops.priors = map[string]lockPrior{}
 	var specificName string
 	if len(args) > 0 {
 		specificName, _ = ops.parseArg(args[0])
@@ -1005,10 +1002,11 @@ func runArtifactUpdate(ctx context.Context, wsRoot string, cfg *wsproto.Config, 
 		}
 
 		entry := lockEntryFor(prior, hadPrior, result)
-		// A version bump starts a fresh per-platform map; carry the other
-		// platforms' integrities forward so the lock pins more than the platform
-		// that ran the upgrade.
-		carryPlatformIntegrities(ctx, ops, name, prior, hadPrior, &entry, structuredOut)
+		// A version bump starts a fresh per-platform map, and a lock an older
+		// CLI wrote lists only the hosts that installed: the completion before
+		// the write records every platform the registry publishes, so the lock
+		// pins more than the platform that ran the update.
+		ops.notePrior(name, prior, hadPrior)
 		ops.lockSet(lockFile, name, entry)
 
 		replacesPin := ""
@@ -1049,6 +1047,9 @@ func runArtifactUpdate(ctx context.Context, wsRoot string, cfg *wsproto.Config, 
 	if err != nil {
 		return err
 	}
+	// An entry the update kept at its version, a held pin or one the command
+	// did not name, completes too: the update writes the whole lock.
+	completeLockIntegrities(ctx, lockFile, nil, ops, structuredOut)
 	if err := lockfile.WriteLockFile(wsRoot, lockFile); err != nil {
 		return fmt.Errorf("write lock file: %w", err)
 	}
@@ -1066,6 +1067,7 @@ func runArtifactUpdate(ctx context.Context, wsRoot string, cfg *wsproto.Config, 
 			iox.Fprintf(os.Stdout, "\n  %d updated\n", updated)
 		}
 	}
+	ops.records.afterResult(ops.unpublished.save)
 	return nil
 }
 

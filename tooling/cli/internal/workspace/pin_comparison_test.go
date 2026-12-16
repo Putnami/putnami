@@ -182,3 +182,54 @@ func TestCompareExtensionPins_AnUncomparablePinSelectsEveryTask(t *testing.T) {
 		t.Fatalf("a dropped provider compared %+v, want every project it described", got)
 	}
 }
+
+// A lock that gains digests at an unchanged version moves no pin, this
+// platform's included: a lock written on another machine, then completed,
+// selects nothing and admits no base archive. A digest that differs at the
+// same version still moves the pin.
+func TestCompareExtensionPins_ANewlyRecordedDigestMovesNoPin(t *testing.T) {
+	spectest.Proves(t, "cli/workspace-initialization", "lock-records-every-published-platform",
+		"a-newly-recorded-digest-moves-no-pin")
+	host := lockfile.PlatformKey(runtime.GOOS, runtime.GOARCH)
+	other := "linux/arm64"
+	if host == other {
+		other = "linux/amd64"
+	}
+	lock := func(integrities string) string {
+		return `{"version":5,"cli":{"source":"workspace"},"extensions":{` +
+			`"@fixture/go":{"version":"1.1.0","manifestHash":"m","integrities":{` + integrities + `}},` +
+			`"@fixture/typescript":{"version":"1.0.0","integrities":{"` + host + `":"ts-digest"}}},"templates":{}}` + "\n"
+	}
+	for _, tc := range []struct {
+		name, base, head string
+		moved            bool
+	}{
+		{"this platform's digest appears", `"` + other + `":"other-digest"`, `"` + other + `":"other-digest","` + host + `":"host-digest"`, false},
+		{"another platform's digest appears", `"` + host + `":"host-digest"`, `"` + other + `":"other-digest","` + host + `":"host-digest"`, false},
+		{"this platform's digest changes", `"` + host + `":"host-digest"`, `"` + host + `":"other-host-digest"`, true},
+		{"this platform's digest disappears", `"` + host + `":"host-digest"`, `"` + other + `":"other-digest"`, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ws, extensions, _, baseDir := pinComparisonRepo(t, "codegen bytes")
+			root := ws.Root
+			writePinFile(t, root, "putnami.lock.json", lock(tc.base), 0o644)
+			pinGit(t, root, "add", "-A")
+			pinGit(t, root, "commit", "--quiet", "-m", "base")
+			base := pinGit(t, root, "rev-parse", "HEAD")
+			writePinFile(t, root, "putnami.lock.json", lock(tc.head), 0o644)
+
+			admitted := 0
+			admit := func(context.Context, string, lockfile.LockEntry) (string, error) {
+				admitted++
+				return baseDir, nil
+			}
+			got := CompareExtensionPins(context.Background(), ws, extensions, base, false, admit, codegenMovement)
+			if moved := len(got) != 0; moved != tc.moved {
+				t.Fatalf("compared %+v, want moved=%v", got, tc.moved)
+			}
+			if !tc.moved && admitted != 0 {
+				t.Errorf("admitted %d base archives, want none", admitted)
+			}
+		})
+	}
+}

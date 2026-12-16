@@ -33,8 +33,9 @@ type PinArchiveAdmitter func(ctx context.Context, name string, lockEntry lockfil
 // CompareExtensionPins answers ImpactedSelectionOptions.ComparePins: for each extension the run loaded as installed whose pin
 // moved between the lock at diffBase and the tree's lock, whether every task
 // it declares re-keys, or which runtime entries re-key the tasks that run
-// them. A pin moves when its version, its manifest hash or its archive digest
-// for this platform differs.
+// them. A pin moves when its version or its manifest hash differs, or when
+// the base records an archive digest for this platform that the head does not
+// record the same (pinMoved).
 //
 // The base side is the archive the base lock pins for this platform, which
 // admit reads from the artifact store or downloads and verifies. An extension
@@ -175,10 +176,24 @@ func declaresWorkspaceProvider(dir string) bool {
 
 // pinMoved reports whether two lock entries of one extension pin different
 // archives for this platform.
+//
+// A digest the head records and the base does not, at the same version and
+// manifest hash, is not a move: a release's archive for a platform is one set
+// of bytes, and an install that completes a lock written on other machines
+// records a digest the base never had. Comparing it would admit a base
+// archive the base lock cannot name and select every task of the extension.
+// A digest the head drops is a move: the base's verified archive can still be
+// compared.
 func pinMoved(base, head lockfile.LockEntry) bool {
-	return base.Version != head.Version ||
-		base.ManifestHash != head.ManifestHash ||
-		base.IntegrityFor(runtime.GOOS, runtime.GOARCH) != head.IntegrityFor(runtime.GOOS, runtime.GOARCH)
+	if base.Version != head.Version || base.ManifestHash != head.ManifestHash {
+		return true
+	}
+	baseDigest := base.IntegrityFor(runtime.GOOS, runtime.GOARCH)
+	headDigest := head.IntegrityFor(runtime.GOOS, runtime.GOARCH)
+	if baseDigest == "" {
+		return false
+	}
+	return baseDigest != headDigest
 }
 
 // AdmitPinnedArchive is the PinArchiveAdmitter of a run: the extension

@@ -7,7 +7,9 @@ import (
 	"io"
 	"os"
 	"runtime"
+	"sort"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -16,6 +18,7 @@ import (
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/commands/shared"
 	"go.putnami.dev/tooling/cli/internal/commands/sharedtest"
+	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/lockfile"
 )
 
@@ -441,11 +444,17 @@ func TestLockEntryForPreservesSourceOnCachedInstall(t *testing.T) {
 // resolution, so a test can assert both the resulting lock and the exact number
 // of extra registry round-trips a version bump costs.
 type updateRecorder struct {
-	// calls records "name@version os/arch" in call order.
+	// mu guards calls: the platforms of one entry resolve concurrently.
+	mu sync.Mutex
+	// calls records "name@version os/arch", in sorted order once a command
+	// returns.
 	calls []string
 	// advertise maps "os/arch" to the digest the registry advertises at the new
 	// version; a platform absent from the map is unresolvable.
 	advertise map[string]string
+	// memo is the directory of the machine-local unpublished-platform record
+	// publishingOps gives; empty records nothing.
+	memo string
 }
 
 func (r *updateRecorder) ops(name, localPlatform string, result *artifactInstallOutcome) artifactOps {
@@ -463,11 +472,14 @@ func (r *updateRecorder) ops(name, localPlatform string, result *artifactInstall
 		localPlatform: localPlatform,
 		resolvePlatformIntegrity: func(_ context.Context, n, version, goos, goarch string) (string, error) {
 			platform := lockfile.PlatformKey(goos, goarch)
+			r.mu.Lock()
 			r.calls = append(r.calls, fmt.Sprintf("%s@%s %s", n, version, platform))
+			sort.Strings(r.calls)
+			r.mu.Unlock()
 			if digest, ok := r.advertise[platform]; ok {
 				return digest, nil
 			}
-			return "", fmt.Errorf("HTTP 404")
+			return "", fmt.Errorf("HTTP 404: %w", extension.ErrArchiveNotServed)
 		},
 	}
 }
@@ -764,12 +776,16 @@ func TestUpdateArtifacts_MalformedPlatformKeyIsDroppedWithoutRequest(t *testing.
 // goes back to dropping platforms.
 func TestArtifactOps_WireCrossPlatformResolution(t *testing.T) {
 	tests := []struct {
-		name         string
-		ops          artifactOps
-		wantPlatform string
+		name          string
+		ops           artifactOps
+		wantPlatform  string
+		wantPublished []string
 	}{
-		{"extensions", extensionOps(t.TempDir()), lockfile.PlatformKey(runtime.GOOS, runtime.GOARCH)},
-		{"templates", templateOps(t.TempDir()), lockfile.PlatformKey("linux", "x64")},
+		{"extensions", extensionOps(t.TempDir()), lockfile.PlatformKey(runtime.GOOS, runtime.GOARCH),
+			[]string{"linux/amd64", "linux/arm64", "darwin/amd64", "darwin/arm64"}},
+		// A template is published under one key whatever the host: it records
+		// only what a lock already lists.
+		{"templates", templateOps(t.TempDir()), lockfile.PlatformKey("linux", "x64"), nil},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -778,6 +794,9 @@ func TestArtifactOps_WireCrossPlatformResolution(t *testing.T) {
 			}
 			if tc.ops.localPlatform != tc.wantPlatform {
 				t.Errorf("localPlatform = %q, want %q", tc.ops.localPlatform, tc.wantPlatform)
+			}
+			if fmt.Sprint(tc.ops.publishedPlatforms) != fmt.Sprint(tc.wantPublished) {
+				t.Errorf("publishedPlatforms = %v, want %v", tc.ops.publishedPlatforms, tc.wantPublished)
 			}
 		})
 	}

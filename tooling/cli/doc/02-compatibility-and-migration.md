@@ -83,6 +83,62 @@ field versions 1 – 3 introduced.
   workspace committed, so no unrelated command promotes the lock as a side
   effect.
 
+### Which platforms an extension entry records
+
+An extension entry's `integrities` records the archive digest of every
+platform the registry publishes extensions for — `linux/amd64`, `linux/arm64`,
+`darwin/amd64` and `darwin/arm64` — and of any other platform the entry already
+records, such as `windows/amd64`, while the registry still answers for it. The
+installing host's digest comes from the bytes it downloaded and verified; every
+other platform's is the digest the registry advertises for that exact version.
+A team on mixed machines, and CI on another architecture, therefore install
+each extension against a digest the committed lock records.
+
+- `putnami install` records them whenever it writes the lock: a new or moved
+  version, a newly declared extension, a migrated format. The write completes
+  every extension entry of the lock, the ones the command did not name
+  included; the host's digest of an entry it did not install stays absent until
+  an install of it verifies the bytes. A plain install of
+  unchanged versions writes nothing, even when the lock lacks a platform: a
+  missing digest is not a requested change, and a hosted runner that rewrote the
+  committed lock would make `--impacted` select every project that reads it.
+- `putnami extensions update`, and `putnami upgrade`, record them on every run,
+  version moved or not. A lock that a CLI before 0.7.1 wrote lists only the
+  hosts that installed; run `putnami extensions update` once and commit the
+  lock to complete it. That command also moves each extension that follows a
+  channel, `latest` or a range to its current release, as it always does; an
+  extension pinned to an exact release stays where it is.
+- A platform the registry does not answer for is left out with a warning
+  naming it; the command still succeeds, and that platform installs unverified
+  per worktree as before. Under `--output=json|jsonl` the warning is in the
+  result's `workspaceWarnings`, with the code `extensions.platform_unpublished`
+  or `extensions.platform_unresolved`. A platform the registry serves no
+  archive for (HTTP 404), while it serves the same command another platform
+  of that version, is recorded in the workspace's ignored
+  `.putnami/registry/unpublished-platforms.json` once the command has reported
+  its warning: it is not asked for, nor reported, again at that version from
+  that registry. When an entry's platforms answer 404 and none of them answers
+  with a digest, the write asks once more for a platform the entry records, to
+  tell an unpublished platform from a request the registry does not serve. Delete the file to ask
+  again. A timeout, a transport failure, or a 404 when no platform of the
+  version answers is asked for and reported on each write. The round-trips of one write run concurrently, at most eight at once
+  and within 60 seconds together, so an unreachable registry cannot stall it.
+- A digest recorded at an unchanged version re-keys no task of the extension.
+  A task keys on the tree installed on the machine that runs it, and
+  `--impacted` compares the pin of that machine's platform: a digest that
+  appears for it, at the same version and manifest hash, moves no pin. A task
+  whose own file inputs select `putnami.lock.json` keys the file's bytes, and
+  re-keys on this write as on any other edit of the lock, unless it declares
+  `extensionPins: none`: such a task keys the lock without its extension
+  entries, so this write keeps its key. A file one of its input selectors
+  lists is the exception: it keeps every byte in the key.
+- An entry that holds only the legacy scalar `integrity` is completed only by
+  an install of that entry, so a write that does not install it keeps its
+  scalar.
+
+A template is published under one platform key, whatever the host, and records
+that one only.
+
 ### What a migration must not lose
 
 A lock is a **security artifact**: the per-platform SHA-256 digests under
@@ -302,6 +358,8 @@ flag. Serve, run, publish and hooks keep the inherited environment.
 |---|---|
 | Lock window, rejection types, remedy strings | `tooling/cli/internal/lockfile/prior_release_test.go`, `lockfile_v2_test.go` |
 | Migration preserves every per-platform digest | `tooling/cli/internal/lockfile/prior_release_test.go` |
+| An install that writes the lock, and an update, record every published platform | `tooling/cli/internal/commands/extensions/platform_integrities_test.go` |
+| A digest recorded at an unchanged version re-keys no task of the extension | `tooling/cli/internal/jobs/cachekey/extension_pins_test.go`, `tooling/cli/internal/workspace/pin_comparison_test.go` |
 | Prior-release lock bytes are immutable and match their recorded SHA-256 | `tooling/cli/internal/lockfile/testdata/prior-releases/` |
 | `cliContract` ladder × surface cross product | `protocols/extension/manifest_matrix_test.go` |
 | `cliContract` rejection against a genuine pre-registry manifest | `protocols/extension/prior_release_test.go` |

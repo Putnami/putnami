@@ -64,6 +64,20 @@
       }
     },
     {
+      "id": "envelope.extension-command-workspace-warning",
+      "document": "resultEnvelope",
+      "expect": "accept",
+      "summary": "A command's own warning travels in workspaceWarnings: an extension update that leaves a platform's digest out of the lock reports it there.",
+      "value": {
+        "protocolVersion": 2,
+        "command": "extensions update",
+        "status": "success",
+        "exitCode": 0,
+        "data": { "kind": "extension", "action": "update", "name": "@putnami/go", "version": "0.7.1", "status": "up-to-date" },
+        "workspaceWarnings": [{ "code": "extensions.platform_unpublished", "message": "@putnami/go: the lock records no darwin/amd64 digest — no integrity at 0.7.1" }]
+      }
+    },
+    {
       "id": "envelope.plan-preview",
       "document": "resultEnvelope",
       "expect": "accept",
@@ -2246,7 +2260,7 @@
       "id": "invalid.envelope.workspace-warnings-empty",
       "document": "resultEnvelope",
       "expect": "reject",
-      "summary": "workspaceWarnings is absent when the load recorded no warning; an empty array is drift.",
+      "summary": "workspaceWarnings is absent when neither the load, the plan nor the command recorded a warning; an empty array is drift.",
       "value": { "protocolVersion": 2, "command": "projects list", "status": "success", "exitCode": 0, "data": [], "workspaceWarnings": [] },
       "violations": [{ "code": "cli.result.invalid_value", "path": "workspaceWarnings" }]
     },

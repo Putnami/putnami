@@ -232,12 +232,25 @@ func (inst *Installer) artifactFetchError(name, constraint string, params url.Va
 	if status == http.StatusNotFound {
 		// 404 is the one status that says nothing about why. Listing the three
 		// causes is what turns it into a next step instead of a retry.
-		err = fmt.Errorf("%w: the registry serves no archive at this pin — it was "+
+		err = archiveNotServedError{fmt.Errorf("%w: the registry serves no archive at this pin — it was "+
 			"withdrawn, never published for this platform, or is visible only to an "+
-			"account this request did not identify", err)
+			"account this request did not identify", err)}
 	}
 	return err
 }
+
+// ErrArchiveNotServed matches, with errors.Is, a registry answer of 404 for
+// an archive: the registry serves no archive of that version for that
+// platform. A network failure or another status never matches it.
+var ErrArchiveNotServed = errors.New("the registry serves no archive at this pin")
+
+// archiveNotServedError is a 404 fetch error that keeps its message and
+// matches ErrArchiveNotServed.
+type archiveNotServedError struct{ err error }
+
+func (e archiveNotServedError) Error() string        { return e.err.Error() }
+func (e archiveNotServedError) Unwrap() error        { return e.err }
+func (e archiveNotServedError) Is(target error) bool { return target == ErrArchiveNotServed }
 
 // artifactResolvedVersion returns the version the registry resolved, read from
 // its X-Resolved-Version header. That version names the install directory

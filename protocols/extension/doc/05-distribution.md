@@ -54,7 +54,7 @@ Sources:
 
 ### Cross-platform materialization
 
-Archives are per-`os`/`arch`, and the lock records a digest per platform. To materialize a platform other than the invoking machine's — packaging a warm artifact store into an image, say — pass the target explicitly:
+Archives are per-`os`/`arch`, and the lock records a digest for every platform the registry publishes: an install that writes the lock, and `putnami extensions update`, resolve each one at the locked version. To materialize a platform other than the invoking machine's — packaging a warm artifact store into an image, say — pass the target explicitly:
 
 ```bash
 putnami extensions install --platform linux/amd64 --dest ./.gen/warm-artifacts

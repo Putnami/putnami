@@ -78,7 +78,7 @@
     },
     {
       "id": "workspace-warnings-travel-in-the-envelope",
-      "text": "The envelope's optional workspaceWarnings lists the warnings the workspace load recorded and is omitted when there are none."
+      "text": "The envelope's optional workspaceWarnings lists the warnings the workspace load, the plan of its run and the command itself recorded, and is omitted when there are none."
     },
     {
       "id": "a-failure-envelope-carries-its-data",

@@ -652,7 +652,7 @@ func updateDependencies(ctx context.Context, cfg *wsproto.Config, lockFile *lock
 			continue
 		}
 		entry := lockEntryFor(item.prior, item.hadPrior, item.result)
-		carryPlatformIntegrities(ctx, ops, item.name, item.prior, item.hadPrior, &entry, quiet)
+		ops.notePrior(item.name, item.prior, item.hadPrior)
 		ops.lockSet(lockFile, item.name, entry)
 		oldVersion := item.prior.Version
 		if oldVersion != "" && oldVersion != item.result.Version {

@@ -249,8 +249,10 @@ counted in `machineOutput.elided.failure`, and the session artifact retains it
 
 `workspaceWarnings` is an additive optional member of the result envelope. It
 lists the non-fatal warnings the command's workspace load recorded, in load
-order, then the warnings the plan of its run recorded. These are the same
-warnings the command writes to stderr as `putnami: warning: <message>` lines:
+order, then the warnings the plan of its run recorded, then the warnings the
+command itself recorded. A human run writes the same warnings to stderr, as
+`putnami: warning: <message>` lines for a load or a plan; a structured run of a
+command whose own warnings the member carries writes them there only:
 
 ```json
 {"protocolVersion":2,"command":"projects list","status":"success","exitCode":0,
@@ -269,8 +271,14 @@ warnings the command writes to stderr as `putnami: warning: <message>` lines:
   several commands would run once, so it runs each of them on its own, and
   `plan.package_channels_off`, when a packaging command packages nothing for a
   project the run selected without naming it, because every channel is off.
-- The member is absent when the load recorded no warning or the command loads
-  no workspace. An empty array is invalid.
+  Two codes are an extension command's own: `extensions.platform_unpublished`,
+  when the registry serves no archive of an extension's version for a platform,
+  so the lock it writes records no digest for that platform, and
+  `extensions.platform_unresolved`, when the registry did not answer for that
+  platform in time or failed.
+- The member is absent when neither the load, the plan nor the command
+  recorded a warning, or when the command loads no workspace and records none.
+  An empty array is invalid.
 - It is allowed beside any status, because a load that warned can still end in
   a failure.
 - `--quiet` hides the stderr lines and keeps the envelope member.
@@ -281,7 +289,8 @@ names the count of warning-severity task diagnostics in the report's
 workspace, not a count of a task's diagnostics.
 
 `projects list`, `projects describe`, `scopes list` and `workspace describe`
-fill the member. `completion` and `projects tag` take no `--output=json`, so
+fill the member. `extensions install`, `extensions update`, `templates install`
+and `templates update` fill it with the warnings of the lock they write. `completion` and `projects tag` take no `--output=json`, so
 their warnings stay on stderr. A command that runs jobs fills the member in
 its `--output=json` envelope, for the run's verdict and for a plan-only
 preview, and in the `doctor` envelope of a blocked production preflight in

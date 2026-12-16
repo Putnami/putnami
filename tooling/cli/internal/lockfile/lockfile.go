@@ -234,12 +234,20 @@ type LockEntry struct {
 	// extension, CLI or template entry, never carries it.
 	Archives map[string]LockArchive `json:"archives,omitempty"`
 	// Integrities maps a platform key ("os/arch") to the SHA-256 of that
-	// platform's download archive. A lock generated on one platform records
-	// only that platform initially; every other platform appends its digest on
-	// the first verified install that writes the lock for a requested change
-	// (an install never writes for this digest alone), or on
-	// `extensions update`, so one committed lock can verify on each
-	// supported platform without re-generation.
+	// platform's download archive. The host's digest comes from the bytes it
+	// downloaded and verified; every other platform's is the digest the
+	// registry advertises for that version. An extension entry records every
+	// platform of the distribution matrix, and any other platform it already
+	// records, whenever an install writes the lock for a requested change or
+	// `extensions update` runs: one committed lock verifies on each published
+	// platform without re-generation. The host's own digest of an entry the
+	// write did not install stays absent until an install of it verifies the
+	// bytes, and an entry holding only the legacy scalar Integrity is completed
+	// only by an install of it. A missing digest alone is not a
+	// requested change, so an install never writes the lock to add one; a
+	// lock an older CLI wrote, which records its installing hosts only,
+	// completes on its next write. A template is published under one platform
+	// key and records only that one.
 	Integrities map[string]string `json:"integrities,omitempty"`
 	// ManifestHash is the SHA-256 hash of the installed manifest file (hex-encoded).
 	// The manifest is platform-independent, so this binds a cross-platform

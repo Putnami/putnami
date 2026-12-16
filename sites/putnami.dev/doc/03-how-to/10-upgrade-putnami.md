@@ -211,6 +211,18 @@ names it. If a template is declared more than once and the rewrite would leave
 another entry in effect, the command stops before writing the lock and names
 the template: keep one entry for it.
 
+`putnami upgrade` and `putnami extensions update` record in `putnami.lock.json`
+each extension's archive digest for every platform the registry publishes
+(`linux/amd64`, `linux/arm64`, `darwin/amd64`, `darwin/arm64`), so teammates and
+CI on another machine install against a locked digest. `putnami install`
+records them too, for every entry, whenever it writes the lock. A lock written
+before 0.7.1 lists only the machines that installed: run
+`putnami extensions update` once and commit the lock. Like any update, it also
+moves an extension that follows a channel, `latest` or a range. A plain
+`putnami install` never rewrites the lock just to add a missing platform. A
+platform the registry does not publish for a release is named once in a
+warning and left out of the lock.
+
 ## Move pins only with `putnami upgrade`
 
 A workspace writes its Putnami versions in several files:

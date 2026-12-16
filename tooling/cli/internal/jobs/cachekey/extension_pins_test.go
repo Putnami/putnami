@@ -3,6 +3,7 @@ package cachekey
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -100,5 +101,72 @@ func TestAJobThatReadsNoPinKeysTheWorkspaceFilesWithoutPins(t *testing.T) {
 	other.Type = "application"
 	if got := key("none"); got != settled {
 		t.Error("extensionPins none folded the membership of a task with no git: input")
+	}
+}
+
+// A lock write that records other platforms' digests of an extension, at an
+// unchanged version, re-keys no task that reads no pin, through the real key
+// path: the task keys the lock without its extension entries, and a change to
+// another member of the lock still moves its key. A task that may read the
+// pins keys every byte of the lock, and re-keys on that write as on any other.
+func TestAForeignPlatformDigestChangesNoImplementationKey(t *testing.T) {
+	spectest.Proves(t, "cli/workspace-initialization", "lock-records-every-published-platform",
+		"a-foreign-platform-digest-changes-no-implementation-key")
+	t.Setenv("PUTNAMI_ARTIFACT_DIR", t.TempDir())
+	root := t.TempDir()
+	write := func(rel, content string) {
+		t.Helper()
+		path := filepath.Join(root, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	lock := func(integrities, bunVersion string) string {
+		return `{"version":5,"cli":{"source":"workspace"},` +
+			`"toolchains":{"bun":{"version":"` + bunVersion + `","archives":{"linux/amd64":{"url":"https://example.test/bun.zip","format":"zip","executable":"bun/bun"}},"integrities":{"linux/amd64":"bun-digest"}}},` +
+			`"extensions":{"@putnami/go":{"version":"` + canaryVersion + `","integrities":{` + integrities + `}}},"templates":{}}` + "\n"
+	}
+	host := `"` + runtime.GOOS + "/" + runtime.GOARCH + `":"host-digest"`
+	every := `"darwin/amd64":"a","darwin/arm64":"b","linux/amd64":"c","linux/arm64":"d"`
+	write("putnami.workspace.json", `{"name":"probe","extensions":{"@putnami/go":"`+canaryVersion+`"}}`)
+	write("app/src/main.txt", "hello\n")
+	installed := filepath.Join(t.TempDir(), "installed")
+	writeInstalledExtension(t, installed, canaryVersion, "  ")
+
+	project := &workspacemodel.Project{ID: "/app", Name: "app", Path: "app", Type: "library"}
+	ws := workspacemodel.NewWorkspace(root, &wsproto.Config{Name: "probe"}, []*workspacemodel.Project{project})
+	key := func(pins string) string {
+		t.Helper()
+		job := installedExtensionJob(installed, canaryVersion)
+		job.Project = project
+		job.Extension.Tasks = map[string]extensionmodel.TaskDefinition{"build": {ExtensionPins: pins}}
+		job.Step = &extensionmodel.PipelineStep{Task: "build"}
+		job.JobDef.TaskCachePolicy = &extensionmodel.TaskCachePolicy{Key: &extensionmodel.TaskCacheKey{
+			Files:          []string{"src/*.txt"},
+			WorkspaceFiles: []string{"putnami.lock.json"},
+		}}
+		cache := store.NewCacheManager(store.NewLocalStore(filepath.Join(t.TempDir(), "store")))
+		got, err := ComputeJobCacheHash(ws, job, nil, nil, cache, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+
+	write("putnami.lock.json", lock(host, "1.4.5"))
+	unpinned, readsPins := key("none"), key("")
+	write("putnami.lock.json", lock(every+","+host, "1.4.5"))
+	if got := key("none"); got != unpinned {
+		t.Errorf("other platforms' digests re-keyed a task that reads no pin: %s -> %s", unpinned, got)
+	}
+	if got := key(""); got == readsPins {
+		t.Error("a task that keys every byte of the lock kept its key across a lock edit")
+	}
+	write("putnami.lock.json", lock(every+","+host, "1.4.6"))
+	if got := key("none"); got == unpinned {
+		t.Error("a toolchain move kept the key of a task that reads the lock: the key does not read it")
 	}
 }

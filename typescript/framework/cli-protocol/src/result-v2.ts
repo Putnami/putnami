@@ -709,21 +709,22 @@ export interface Result {
   error?: ResultError;
   /**
    * The non-fatal warnings the command's workspace load recorded, in load
-   * order, then those the plan of its run recorded. Absent when there are
-   * none; never an empty array.
+   * order, then those the plan of its run recorded, then those the command
+   * itself recorded. Absent when there are none; never an empty array.
    */
   workspaceWarnings?: WorkspaceWarning[];
 }
 
 /**
- * One non-fatal warning a workspace load, or the plan of a run, recorded.
+ * One non-fatal warning a workspace load, the plan of a run, or the command
+ * itself recorded.
  * Branch on `code`, never on `message`. The code set is open: ignore a code
  * you do not know.
  */
 export interface WorkspaceWarning {
   /** Stable machine reason, for example `workspace.provider_view_unavailable`. */
   code: string;
-  /** Human-readable warning, the text the command also writes to stderr. */
+  /** Human-readable warning; a human run writes the same text to stderr. */
   message: string;
 }
 

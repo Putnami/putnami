@@ -342,6 +342,7 @@
     "cli/workspace-initialization#compact-progress",
     "cli/workspace-initialization#graph-readiness",
     "cli/workspace-initialization#install-state-inputs",
+    "cli/workspace-initialization#lock-records-every-published-platform",
     "cli/workspace-initialization#parallel-artifacts",
     "cli/workspace-initialization#parallel-probes",
     "cli/workspace-without-git#bare-run-covers-every-project",

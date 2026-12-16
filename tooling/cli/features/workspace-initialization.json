@@ -51,6 +51,27 @@
         }
       },
       {
+        "id": "lock-records-every-published-platform",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "a-lock-write-records-every-published-platform",
+            "a-lock-write-completes-every-entry",
+            "an-update-completes-a-lock-missing-platforms",
+            "an-unpublished-platform-warns-and-succeeds",
+            "a-plain-install-leaves-an-incomplete-lock-alone",
+            "a-newly-recorded-digest-moves-no-pin",
+            "a-foreign-platform-digest-changes-no-implementation-key",
+            "an-unpublished-platform-is-reported-once",
+            "an-unreachable-registry-cannot-stall-a-lock-write"
+          ]
+        }
+      },
+      {
         "id": "install-state-inputs",
         "stage": "coded",
         "evidenceKinds": [

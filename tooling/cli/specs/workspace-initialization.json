@@ -39,6 +39,15 @@
       ]
     },
     {
+      "id": "lock-records-every-published-platform",
+      "text": [
+        "An install that writes the lock, and an extensions update, record each extension entry's digest for every published or recorded platform, at the locked version.",
+        "Only an install of an entry adds its host digest or replaces a legacy scalar.",
+        "An unanswered platform is left out with a warning, structured too, once per version per workspace if unpublished; no write fails or stalls.",
+        "A plain install lacking only a digest writes nothing; a digest added at the same version moves no pin or implementation key."
+      ]
+    },
+    {
       "id": "install-state-inputs",
       "text": [
         "The first-use install treats the installed state as current while putnami.lock.json and each workspace-root file that a provider recorded in .putnami/workspace-index.json names in installInputs keep the content the last successful install recorded.",
