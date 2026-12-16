@@ -91,6 +91,74 @@ func TestRenderJSONSchema_TypedDefaultsFixtureConformance(t *testing.T) {
 	}
 }
 
+// TestRenderJSONSchema_OpaqueObjectFixtureConformance is the Go side of the
+// cross-language anchor for opaque objects: an object field with no fields,
+// such as a type from another module, renders as an open object. The TS
+// extractor's test renders the same manifest and compares against the same
+// companion file.
+func TestRenderJSONSchema_OpaqueObjectFixtureConformance(t *testing.T) {
+	spectest.Proves(t, "config/configuration-contract", "json-schema-rendering", "the-renderer-matches-the-goldens")
+	manifestData, err := os.ReadFile("fixtures/valid/opaque-object.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m SchemaManifest
+	if err := json.Unmarshal(manifestData, &m); err != nil {
+		t.Fatal(err)
+	}
+
+	expectedData, err := os.ReadFile("fixtures/jsonschema/opaque-object.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var expected map[string]any
+	if err := json.Unmarshal(expectedData, &expected); err != nil {
+		t.Fatal(err)
+	}
+
+	gotData, err := json.Marshal(RenderJSONSchema(&m))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got map[string]any
+	if err := json.Unmarshal(gotData, &got); err != nil {
+		t.Fatal(err)
+	}
+
+	if !reflect.DeepEqual(got, expected) {
+		t.Fatalf("JSON Schema mismatch:\n  got:  %s\n  want: %s", gotData, expectedData)
+	}
+}
+
+// TestRenderJSONSchema_OpaqueObjectAcceptsItsMembers asserts that the schema
+// and the write policy agree on a field typed from another module: the policy
+// accepts its members, so the rendered field neither lists properties nor
+// closes them.
+func TestRenderJSONSchema_OpaqueObjectAcceptsItsMembers(t *testing.T) {
+	spectest.Proves(t, "config/configuration-contract", "json-schema-rendering", "the-renderer-matches-the-goldens")
+	m := &SchemaManifest{
+		AppName: "app",
+		Configs: []Block{{
+			Path: "logger",
+			Fields: []FieldSchema{
+				{Name: "access", Type: FieldTypeObject},
+			},
+		}},
+	}
+	entry := &ConfigEntry{Path: "logger", Values: map[string]any{
+		"access": map[string]any{"level": "warn", "skipPaths": []any{"/health"}},
+	}}
+	if diags := ValidateConfigEntryAgainstSchema(entry, m); len(diags) > 0 {
+		t.Fatalf("write policy refused the members of an opaque object: %v", diags)
+	}
+
+	access := RenderJSONSchema(m)["properties"].(map[string]any)["logger"].(map[string]any)["properties"].(map[string]any)["access"].(map[string]any)
+	want := map[string]any{"type": "object"}
+	if !reflect.DeepEqual(access, want) {
+		t.Fatalf("opaque object field rendered %v, want %v: the schema must accept its members", access, want)
+	}
+}
+
 // TestRenderJSONSchema_TypedDefaultDeclaredTypeParity asserts each rendered
 // default is the JSON type its own field schema declares, so the default would
 // validate against that schema (a boolean default under type:boolean, an

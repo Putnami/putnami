@@ -104,6 +104,13 @@ func renderField(f FieldSchema) map[string]any {
 	case FieldTypeBool:
 		out["type"] = "boolean"
 	case FieldTypeObject:
+		if len(f.Fields) == 0 {
+			// An object with no fields is opaque to the extractor, e.g. a type
+			// from another module. Its members are unknown, not absent: render
+			// an open object, as the write policy accepts any member of it.
+			out["type"] = "object"
+			break
+		}
 		maps.Copy(out, renderObjectFields(f.Fields))
 	case FieldTypeArray:
 		out["type"] = "array"

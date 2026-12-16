@@ -7,7 +7,7 @@ export const JSON_SCHEMA_DRAFT = 'https://json-schema.org/draft/2020-12/schema';
  * Convert a config schema manifest into a JSON Schema (Draft 2020-12)
  * describing the resolved config tree. Both Go and TS implementations
  * must produce semantically equivalent output — the shared fixtures
- * `protocols/config/fixtures/valid/*.jsonschema.json` lock this
+ * `protocols/config/fixtures/jsonschema/*.json` lock this
  * invariant.
  */
 export function renderJSONSchema(manifest: JsonSchemaManifest): Record<string, unknown> {
@@ -79,7 +79,14 @@ function renderJsonSchemaField(f: FieldSchema): Record<string, unknown> {
       out['type'] = 'boolean';
       break;
     case FIELD_TYPES.object: {
-      const nested = renderObjectFields(f.fields ?? []);
+      if (!f.fields || f.fields.length === 0) {
+        // An object with no fields is opaque to the extractor, e.g. a type it
+        // cannot read. Its members are unknown, not absent: render an open
+        // object, as the Go renderer and the write policy do.
+        out['type'] = 'object';
+        break;
+      }
+      const nested = renderObjectFields(f.fields);
       for (const [k, v] of Object.entries(nested)) {
         out[k] = v;
       }

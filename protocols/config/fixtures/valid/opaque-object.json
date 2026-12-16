@@ -1,0 +1,19 @@
+{
+  "appName": "opaque-object",
+  "version": "1.0.0",
+  "schemaHash": "sha256:0123456789abcdef",
+  "configs": [
+    {
+      "path": "logger",
+      "fields": [
+        { "name": "level", "type": "string" },
+        { "name": "access", "type": "object", "description": "Settings of a type from another module." },
+        {
+          "name": "sinks",
+          "type": "array",
+          "items": { "name": "", "type": "object" }
+        }
+      ]
+    }
+  ]
+}

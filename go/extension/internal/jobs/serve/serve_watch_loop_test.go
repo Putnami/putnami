@@ -148,11 +148,18 @@ func startsAfterOneEdit(t *testing.T, announceReady, handOff bool) int {
 	// The program printed its readiness before it logged its start; leave the
 	// forwarder time to read it.
 	time.Sleep(200 * time.Millisecond)
-	if err := os.WriteFile(source, []byte("package main\n\nfunc main() {}\n"), 0o644); err != nil {
+	// The serve polls modification times once a second. Give the edit its
+	// content and its later time in one rename, so a poll never sees the
+	// write and the time change as two edits.
+	edited := filepath.Join(project, "main.go.edit")
+	if err := os.WriteFile(edited, []byte("package main\n\nfunc main() {}\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	later := time.Now().Add(time.Minute)
-	if err := os.Chtimes(source, later, later); err != nil {
+	if err := os.Chtimes(edited, later, later); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(edited, source); err != nil {
 		t.Fatal(err)
 	}
 

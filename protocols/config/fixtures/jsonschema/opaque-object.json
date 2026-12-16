@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "logger": {
+      "additionalProperties": false,
+      "properties": {
+        "access": {
+          "description": "Settings of a type from another module.",
+          "type": "object"
+        },
+        "level": {
+          "type": "string"
+        },
+        "sinks": {
+          "items": {
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    }
+  },
+  "required": [
+    "logger"
+  ],
+  "title": "opaque-object config",
+  "type": "object"
+}

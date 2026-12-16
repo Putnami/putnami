@@ -27,7 +27,8 @@ clients implement.
   `object`, `array`, `map` (`ValidFieldTypes`). Both extractors map
   language-specific types onto exactly these:
   - `duration` — a Go `time.Duration` string: `"30s"`, `"5m"`, `"1h"`;
-  - `object` — nested fields in `fields`; an opaque object has none;
+  - `object` — nested fields in `fields`; an opaque object has none, and its
+    JSON Schema accepts any member;
   - `array` — element shape in `items`;
   - `map` — key type in `keys` (`string`, `int` or `bool` only —
     `ValidMapKeyTypes`; composite keys have no TypeScript analogue) and value
@@ -247,8 +248,8 @@ this module and a `stable` support status — see below.
 - Schema: [`schemas/schema-manifest.json`](schemas/schema-manifest.json),
   embedded in Go via `SchemaManifestJSONSchema()`. The resolve, secret and write
   shapes have no published JSON Schema; their strict parsers are the contract.
-- Fixtures: [`fixtures/valid/`](fixtures/valid) (14 documents covering manifests,
-  nested and typed shapes, versioned and unversioned entries, resolve requests
+- Fixtures: [`fixtures/valid/`](fixtures/valid) (15 documents covering manifests,
+  nested, typed and opaque shapes, versioned and unversioned entries, resolve requests
   with and without a hash, and a production-unsafe case),
   [`fixtures/invalid/`](fixtures/invalid) (12 documents covering bad field
   types, bad hash prefixes, bad map keys, misplaced slots, missing required
