@@ -6,6 +6,9 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
+	"io/fs"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -19,6 +22,7 @@ import (
 
 	"go.putnami.dev/sdk/extension/gitread"
 	"go.putnami.dev/tooling/cli/internal/git"
+	"go.putnami.dev/tooling/cli/internal/lockfile"
 )
 
 // The worker's memory of the last run it served per worktree, and whether a
@@ -45,6 +49,9 @@ type heldRun struct {
 	request string
 	seq     uint64
 	witness map[string]string
+	// lock is the workspace lock as the decision read it, nil when absent
+	// or unreadable: the lock the held run loaded and planned on.
+	lock []byte
 	// plans are the records the run's plans left the scheduler to answer the
 	// next request with, in the order the run executed them; nil when one of
 	// them left none.
@@ -160,6 +167,12 @@ type runMemory struct {
 	// nil unless the decision found the tree changed and nothing else moved.
 	changedOffered []any
 	changed        []string
+	// changedLock is the lock the held run planned on, offered with changed
+	// when the lock is among them (ChangedLock). storeMoved says a directory
+	// of the Putnami home that holds toolchains moved since the held run, as
+	// an install of a moved pin moves it (ToolchainStoreMoved).
+	changedLock []byte
+	storeMoved  bool
 	// changedRuns and changedDispatch are what the held run's engine runs
 	// and App.Run computed, offered on a changed tree with changed: the
 	// engine and App.Run take them only when no changed path reaches what
@@ -193,6 +206,15 @@ type runMemory struct {
 	// digests and reads are what the run's file index answered and read
 	// (FileReads).
 	digests, reads int
+	// seeded are the build stamps the run's first plan wrote before it keyed
+	// anything, with the SHA-256 of the bytes each left (SeededStamps);
+	// seededLate says a later plan wrote one, after the run keyed tasks.
+	seeded     map[string]string
+	seededLate bool
+	// settleHeld says the worker settles the run although it held it, and
+	// heldWhole that it held the run's plans and engine runs whole
+	// (afterRun).
+	settleHeld, heldWhole bool
 }
 
 // reuseCount is how many engine runs of a run took a step from the held run,
@@ -215,6 +237,8 @@ type memoryCheck struct {
 	seq     uint64
 	witness map[string]string
 	started time.Time
+	// lock is the workspace lock as the decision read it (heldRun.lock).
+	lock []byte
 }
 
 // TakeChanged returns, for the plan Take was last called for, the record the
@@ -513,6 +537,186 @@ func (RunMemory) Settleable(root string, ok bool) {
 	}
 }
 
+// readLock is the workspace lock of root, or nil when it is absent or cannot
+// be read.
+func readLock(root string) []byte {
+	data, err := os.ReadFile(filepath.Join(root, lockfile.LockFilename))
+	if err != nil {
+		return nil
+	}
+	return data
+}
+
+// ChangedLock returns, for a run in root offered the held run on a changed
+// tree, the workspace lock the held run loaded and planned on, read when the
+// worker decided that run; ok is false when the run is offered no changed
+// tree, the lock is not among the changed paths, or the held run's lock was
+// absent or unreadable. A lock read now is compared with it
+// (lockfile.CompareForHost): the journal named the lock, so it moved since.
+func (RunMemory) ChangedLock(root string) (lock []byte, ok bool) {
+	memory.Lock()
+	defer memory.Unlock()
+	r := &memory.run
+	if !r.armed || !sameRoot(r.root, root) || r.changedLock == nil ||
+		!slices.Contains(r.changed, filepath.Join(r.root, lockfile.LockFilename)) {
+		return nil, false
+	}
+	return r.changedLock, true
+}
+
+// ToolchainStoreMoved says whether, for a run in root offered the held run on
+// a changed tree whose lock change moved toolchain pins at most, a directory
+// of the Putnami home that holds toolchains moved since the held run: a
+// toolchain the held run resolved unavailable may resolve now, so the engine
+// resolves every toolchain of the held extensions again.
+func (RunMemory) ToolchainStoreMoved(root string) bool {
+	memory.Lock()
+	defer memory.Unlock()
+	r := &memory.run
+	return r.armed && sameRoot(r.root, root) && r.storeMoved
+}
+
+// storeWitnesses are the directories of the Putnami home that hold
+// toolchains, which an install of a toolchain pin writes. The artifact
+// store's blobs, which hold prepared extension runtimes too, are not among
+// them.
+func storeWitnesses() map[string]bool {
+	store := map[string]bool{}
+	for _, home := range putnamiHomes() {
+		store[filepath.Join(home, "toolchains")] = true
+		store[filepath.Join(home, "tools")] = true
+	}
+	return store
+}
+
+// storeDirectories are the directories of the Putnami homes that hold
+// toolchains and tools, and each directory directly in them: an install adds
+// a release under toolchains/<identity>/, which moves that directory, and
+// the toolchains directory only for an identity it holds no release of yet.
+func storeDirectories() []string {
+	var dirs []string
+	for store := range storeWitnesses() {
+		dirs = append(dirs, store)
+		entries, err := os.ReadDir(store)
+		if err != nil {
+			continue
+		}
+		for _, entry := range entries {
+			// A directory an identity reaches through a link holds its
+			// releases in the link's target, which storeWitness reads.
+			if entry.IsDir() || entry.Type()&fs.ModeSymlink != 0 {
+				dirs = append(dirs, filepath.Join(store, entry.Name()))
+			}
+		}
+	}
+	sort.Strings(dirs)
+	return dirs
+}
+
+// storeWitness is the witness of a directory storeDirectories names: its own
+// stat, and, through a symbolic link, the stat of what the link leads to,
+// with the same fields, its inode and change time included, which an install
+// into the link's target moves while the link stays put, even one that
+// restores the target's modification time or replaces it by a rename. A
+// link that leads nowhere is witnessed so, without failing.
+func storeWitness(path string) string {
+	witness := statWitness(path)
+	info, err := os.Lstat(path)
+	if err != nil || info.Mode()&fs.ModeSymlink == 0 {
+		return witness
+	}
+	target, ok := TargetSigOf(path)
+	if !ok {
+		return witness + " -> dangling"
+	}
+	return witness + " -> " + sigString(target)
+}
+
+// isStoreWitness says whether path is a directory storeDirectories names, or
+// one it would name once created.
+func isStoreWitness(store map[string]bool, path string) bool {
+	return store[path] || store[filepath.Dir(path)]
+}
+
+// putnamiHomes are the Putnami homes a run reads from: .putnami under the
+// user's home, and PUTNAMI_HOME when set elsewhere, where
+// toolchain.PutnamiHome reads toolchains and tools from.
+func putnamiHomes() []string {
+	var homes []string
+	if home, err := os.UserHomeDir(); err == nil {
+		homes = append(homes, filepath.Join(home, ".putnami"))
+	}
+	if root := strings.TrimSpace(os.Getenv("PUTNAMI_HOME")); root != "" && !slices.Contains(homes, filepath.Clean(root)) {
+		homes = append(homes, filepath.Clean(root))
+	}
+	return homes
+}
+
+// onlyStoreMoved says whether every witness that moved between held and now
+// is a directory of storeWitnesses, and one did.
+func onlyStoreMoved(held, now map[string]string) bool {
+	store := storeWitnesses()
+	moved := false
+	for path, sig := range held {
+		if now[path] != sig {
+			if !isStoreWitness(store, path) {
+				return false
+			}
+			moved = true
+		}
+	}
+	for path := range now {
+		if _, ok := held[path]; !ok {
+			if !isStoreWitness(store, path) {
+				return false
+			}
+			moved = true
+		}
+	}
+	return moved
+}
+
+// Aside runs fn, a step of the run the worker serves in which no held run
+// takes part, with the run's memory set aside: the first-use install App.Run
+// runs before it dispatches, after a change of the lock. Its engine runs and
+// plans take no position among the held run's, and leave the run nothing to
+// hold. What fn writes in the worktree, the journal names, and the run's
+// next check withdraws what the held run offers.
+func Aside(fn func()) {
+	memory.Lock()
+	saved := memory.run
+	memory.run = runMemory{}
+	memory.Unlock()
+	defer func() {
+		memory.Lock()
+		memory.run = saved
+		memory.Unlock()
+	}()
+	fn()
+}
+
+// SeededStamps records the build stamps a plan of the run in root wrote
+// before it keyed anything (scheduler.HeldStamps), with the SHA-256 of the
+// bytes each left. Only the first plan's are the run's own writes in keep:
+// a later plan writes its stamps after the plans before it keyed tasks, which
+// may read them.
+func (RunMemory) SeededStamps(root string, stamps map[string]string) {
+	memory.Lock()
+	defer memory.Unlock()
+	r := &memory.run
+	if !r.armed || !sameRoot(r.root, root) {
+		return
+	}
+	if r.taken > 1 {
+		r.seededLate = true
+		return
+	}
+	if r.seeded == nil {
+		r.seeded = make(map[string]string, len(stamps))
+	}
+	maps.Copy(r.seeded, stamps)
+}
+
 // MarkJobCommand records that App.Run runs the request the worker serves as
 // a job command (`build`, `test`, `lint`, ...): only such a request is
 // settled, never a structured or extension command, whose effects no
@@ -687,8 +891,27 @@ func movedSince(w *Watcher, check *memoryCheck) string {
 	if changed := worktreeChanges(w.Since(check.root, check.seq), check.root); changed != "" {
 		return "the worktree changed after the decision: " + changed
 	}
-	if moved := movedWitness(check.witness, outsideWitness(check.root)); moved != "" {
-		return "a witness outside the worktree moved after the decision: " + moved
+	now := outsideWitness(check.root)
+	if moved := movedWitness(check.witness, now); moved != "" {
+		// The install a moved toolchain pin starts, as the first-use install
+		// before the run dispatches, adds the toolchain to the Putnami home:
+		// the engine resolves every toolchain again (ToolchainStoreMoved).
+		memory.Lock()
+		r := &memory.run
+		armed := r.armed && sameRoot(r.root, check.root)
+		changed, base := slices.Clone(r.changed), r.changedLock
+		memory.Unlock()
+		tolerated := armed && onlyStoreMoved(check.witness, now) && lockfile.MovesToolchainsAtMost(check.root, changed, base, base != nil)
+		if tolerated {
+			memory.Lock()
+			if r := &memory.run; r.armed && sameRoot(r.root, check.root) {
+				r.storeMoved = true
+			}
+			memory.Unlock()
+		}
+		if !tolerated {
+			return "a witness outside the worktree moved after the decision: " + moved
+		}
 	}
 	return ""
 }
@@ -869,12 +1092,14 @@ func beforeRun(req request, settling bool) (*memoryCheck, MemoryDecision) {
 	check := &memoryCheck{
 		root: root, request: requestDigest(req), started: time.Now(),
 		seq: w.Since(root, ^uint64(0)).Seq, witness: outsideWitness(root),
+		lock: readLock(root),
 	}
 	memory.Lock()
 	held := memory.held[root]
 	withdrawn := memory.withdrawn
 	memory.Unlock()
 	var changedTree []string
+	storeMoved := false
 	switch {
 	case first:
 		decision.Reason = "the worktree was not watched before this request"
@@ -887,6 +1112,9 @@ func beforeRun(req request, settling bool) (*memoryCheck, MemoryDecision) {
 	default:
 		journal := w.Since(root, held.seq)
 		outside, discovery := movedWitness(held.witness, check.witness), heldMoved(held)
+		if outside != "" && onlyStoreMoved(held.witness, check.witness) && lockfile.MovesToolchainsAtMost(root, journal.Changed, held.lock, held.lock != nil) {
+			outside, storeMoved = "", true
+		}
 		if changed := worktreeChanges(journal, root); changed != "" {
 			decision.Reason = "the worktree changed: " + changed
 			// Only the worktree moved, and the journal names every path that
@@ -918,6 +1146,7 @@ func beforeRun(req request, settling bool) (*memoryCheck, MemoryDecision) {
 		run.changedOffered, run.changed, run.check = held.plans, changedTree, check
 		run.changedRuns, run.changedDispatch = held.runs, held.dispatch
 		run.unentered = w.Skipped(root)
+		run.changedLock, run.storeMoved = held.lock, storeMoved
 		decision.ChangedTree = true
 	}
 	memory.Lock()
@@ -978,7 +1207,17 @@ func afterRun(check *memoryCheck, decision MemoryDecision, code int) bool {
 		if plans == nil || run.runsPartial || len(runs) == 0 {
 			runs = nil
 		}
-		decision.Kept = keep(check, code, plans, runs, run.dispatch, run.settling)
+		var seeded map[string]string
+		if !run.seededLate {
+			seeded = run.seeded
+		}
+		var pastStamps bool
+		decision.Kept, pastStamps = keep(check, code, plans, runs, run.dispatch, run.settling, seeded)
+		// A run held past the stamps it rewrote, whose plans or engine runs
+		// it does not hold whole, is settled, as it was when those writes
+		// kept it from being held: the settling run holds them.
+		run.settleHeld = pastStamps && (plans == nil || runs == nil)
+		run.heldWhole = decision.Kept == "kept" && plans != nil && runs != nil
 	}
 	if dir, err := Dir(os.Getenv, false); err == nil {
 		if data, err := json.Marshal(decision); err == nil {
@@ -1007,8 +1246,8 @@ func afterRun(check *memoryCheck, decision MemoryDecision, code int) bool {
 // hook, and whose sampled answers held. A run the user asked is settled when
 // the worker could not hold it: it executed tasks, or the tree had changed
 // before it, unless its last settling run ended not kept. A settling run that
-// was kept is settled once more when its engine runs computed, so that the
-// next run of the user's skips them too.
+// was kept is settled once more when its engine runs computed and it does
+// not hold them whole, so that the next run of the user's skips them too.
 func settles(check *memoryCheck, decision MemoryDecision, code int, run runMemory) bool {
 	if check == nil || code != 0 || run.withdrawn != "" || !run.jobCommand || run.shaped == 0 || run.unshaped > 0 {
 		return false
@@ -1020,12 +1259,14 @@ func settles(check *memoryCheck, decision MemoryDecision, code int, run runMemor
 		memory.Unlock()
 		// A run kept on a changed tree loaded and planned: settling it holds
 		// that too.
-		return (decision.Kept != "kept" || decision.ChangedTree) && !unsettled
+		return (decision.Kept != "kept" || decision.ChangedTree || run.settleHeld) && !unsettled
 	}
-	return decision.Kept == "kept" && !decision.PlanSkipped
+	// A settling run that holds the plans and the engine runs it computed
+	// whole needs no other: the next run of the user's skips them.
+	return decision.Kept == "kept" && !decision.PlanSkipped && !run.heldWhole
 }
 
-func keep(check *memoryCheck, code int, plans []any, runs []heldEngineRun, dispatch any, settling bool) string {
+func keep(check *memoryCheck, code int, plans []any, runs []heldEngineRun, dispatch any, settling bool, seeded map[string]string) (string, bool) {
 	memory.Lock()
 	// A settling run that is not kept leaves the held run alone: it wrote
 	// nothing, and the next decision checks the held run's own witnesses.
@@ -1035,27 +1276,33 @@ func keep(check *memoryCheck, code int, plans []any, runs []heldEngineRun, dispa
 	w := memory.watcher
 	memory.Unlock()
 	if code != 0 {
-		return "not kept: the run exited " + strconv.Itoa(code)
+		return "not kept: the run exited " + strconv.Itoa(code), false
 	}
 	// A settling run records no session, and its scheduler executes no task:
 	// a task it could not serve failed it, and code says so.
 	if !settling {
 		if reason := sessionDisqualifies(check.root, check.started); reason != "" {
-			return "not kept: " + reason
+			return "not kept: " + reason, false
 		}
 	}
 	if err := w.Sync(check.root, memorySyncTimeout); err != nil {
-		return "not kept: the watcher did not reach its sync point"
+		return "not kept: the watcher did not reach its sync point", false
 	}
-	if changed := worktreeChanges(w.Since(check.root, check.seq), check.root); changed != "" {
-		return "not kept: the run changed the worktree: " + changed
+	journal, seq := w.Since(check.root, check.seq), check.seq
+	if worktreeChanges(journal, check.root) != "" {
+		if changed := worktreeChanges(withoutSeeded(journal, seeded), check.root); changed != "" {
+			return "not kept: the run changed the worktree: " + changed, false
+		}
+		// The run's only writes are the stamps it wrote before it keyed
+		// anything: the run is held at the journal past them.
+		seq = journal.Seq
 	}
 	memory.Lock()
-	memory.held[check.root] = &heldRun{request: check.request, seq: check.seq, witness: check.witness, plans: plans, runs: runs, dispatch: dispatch}
+	memory.held[check.root] = &heldRun{request: check.request, seq: seq, witness: check.witness, lock: check.lock, plans: plans, runs: runs, dispatch: dispatch}
 	memory.withdrawn = ""
 	delete(memory.unsettled, check.root)
 	memory.Unlock()
-	return "kept"
+	return "kept", seq != check.seq
 }
 
 // memoryWatcher is the worker's watcher, started on first use; nil where the
@@ -1106,6 +1353,67 @@ func worktreeChanges(j Journal, root string) string {
 	return ""
 }
 
+// withoutSeeded is j without the paths that are the run's own writes of the
+// build stamps it seeded (SeededStamps): a stamp that still holds the bytes
+// the run wrote, the temporary file it wrote them through, now gone, beside
+// it, and the directory that holds it. A broken subtree is left in: its
+// events may have been lost.
+func withoutSeeded(j Journal, seeded map[string]string) Journal {
+	if len(seeded) == 0 {
+		return j
+	}
+	dirs := make(map[string]bool, len(seeded))
+	for stamp, digest := range seeded {
+		if fileDigest(stamp) == digest {
+			dirs[filepath.Dir(stamp)] = true
+		}
+	}
+	changed := make([]string, 0, len(j.Changed))
+	for _, path := range j.Changed {
+		dir := filepath.Dir(path)
+		switch {
+		case seeded[path] != "" && dirs[dir]:
+			continue
+		case dirs[dir] && stampTemporary(filepath.Base(path)) && absent(path):
+			continue
+		case dirs[path] && isDir(path):
+			continue
+		}
+		changed = append(changed, path)
+	}
+	j.Changed = changed
+	return j
+}
+
+// stampTemporary says whether name is the name of a temporary file the
+// scheduler writes a build stamp through (scheduler.replaceVersionStamp).
+func stampTemporary(name string) bool {
+	return strings.HasPrefix(name, ".version.json-") && strings.HasSuffix(name, ".tmp")
+}
+
+// fileDigest is the SHA-256 of the file at path, hex, or "" when it cannot
+// be read.
+func fileDigest(path string) string {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return ""
+	}
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])
+}
+
+// absent says whether nothing stands at path.
+func absent(path string) bool {
+	_, err := os.Lstat(path)
+	return errors.Is(err, fs.ErrNotExist)
+}
+
+// isDir says whether a directory, not a link, stands at path.
+func isDir(path string) bool {
+	info, err := os.Lstat(path)
+	return err == nil && info.IsDir()
+}
+
 // changedPaths are the paths the journal names outside the worktree's
 // .putnami directory, sorted, or nil when a subtree outside it broke: its
 // events may have been lost, so the journal does not name every path that
@@ -1131,8 +1439,9 @@ func changedPaths(j Journal, root string) []string {
 // of its refs and, in a reftable repository, the table list, the digest of the index's entries (a run's status
 // refreshes the index's cached stats without changing an entry), the stats
 // of the directories of the Putnami home that hold extension runtimes and
-// toolchains, and of its global configuration, which every load of the
-// workspace's configuration merges.
+// toolchains, each toolchain identity's directory included, which an install
+// of another release of it moves (storeDirectories), and of its global
+// configuration, which every load of the workspace's configuration merges.
 //
 // The version snapshot a held run read is reused under it,
 // so it also takes what Git's status, diff and abbreviated names read besides
@@ -1160,14 +1469,17 @@ func outsideWitness(root string) map[string]string {
 	}
 	configured, settled := gitConfigFiles(root)
 	paths = append(paths, configured...)
-	if home, err := os.UserHomeDir(); err == nil {
-		for _, name := range []string{"config.json", "artifacts", "artifacts/sha256", "artifacts/cli-source", "toolchains", "tools"} {
-			paths = append(paths, filepath.Join(home, ".putnami", name))
+	for _, home := range putnamiHomes() {
+		for _, name := range []string{"config.json", "artifacts", "artifacts/sha256", "artifacts/cli-source"} {
+			paths = append(paths, filepath.Join(home, name))
 		}
 	}
 	witness := make(map[string]string, len(paths)+2)
 	for _, path := range paths {
 		witness[path] = statWitness(path)
+	}
+	for _, path := range storeDirectories() {
+		witness[path] = storeWitness(path)
 	}
 	witness["git index entries"] = indexEntries(root)
 	if !settled {

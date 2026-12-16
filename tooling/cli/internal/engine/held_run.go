@@ -32,6 +32,7 @@ import (
 	"go.putnami.dev/tooling/cli/internal/jobs/planner"
 	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
 	"go.putnami.dev/tooling/cli/internal/jobs/toolchain"
+	"go.putnami.dev/tooling/cli/internal/lockfile"
 	"go.putnami.dev/tooling/cli/internal/runcredential"
 	"go.putnami.dev/tooling/cli/internal/specgate"
 	internalworkspace "go.putnami.dev/tooling/cli/internal/workspace"
@@ -227,7 +228,30 @@ func (e *Engine) run(ctx context.Context, req *Request, sink EventSink) (Session
 		held, _ := record.(*heldRun)
 		reason, probed, configs := "the worker offers no held run", "", []string(nil)
 		if held != nil {
+			// A lock change is weighed by what it moves (held_lock.go).
+			var move lockfile.HostMove
+			var base []byte
+			changedBefore := changed
+			changed, move, base = withoutLockMove(memory, root, changed)
 			reason, probed, configs = held.answersChanged(asked, changed)
+			// A step activation answer that read the lock is reached by its
+			// change, whatever the change moved.
+			if reason == "" && len(changed) < len(changedBefore) {
+				if path := held.reads.activation.Reached(changedBefore); path != "" {
+					reason = "a step activation answer read a changed path: " + path
+				}
+			}
+			if store := toolchainStoreMoved(memory, root); reason == "" && (len(move.Toolchains) > 0 || store) {
+				reason = "a project configuration changed with the toolchain pins"
+				if len(configs) == 0 {
+					reason = resolveMovedToolchains(ctx, req, held, base, store)
+				}
+			}
+			// The probe answers again when the lock it read moved.
+			lockMoved := move.Replan == "" && slices.Contains(changedBefore, lockPath(root))
+			if reason == "" && probed == "" && lockMoved && held.reads.metadata.ReadsPath(lockfile.LockFilename) {
+				probed = lockPath(root)
+			}
 		}
 		if reason == "" && len(configs) > 0 {
 			result, reloadReason, err := e.runReloaded(ctx, req, held, configs, sink)

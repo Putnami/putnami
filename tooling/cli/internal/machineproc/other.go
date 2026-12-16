@@ -95,3 +95,12 @@ func Settling() bool { return false }
 
 // MarkJobCommand records nothing on a platform without a machine process.
 func MarkJobCommand() {}
+
+// ChangedLock offers nothing.
+func (RunMemory) ChangedLock(string) ([]byte, bool) { return nil, false }
+
+// ToolchainStoreMoved answers false.
+func (RunMemory) ToolchainStoreMoved(string) bool { return false }
+
+// Aside runs fn.
+func Aside(fn func()) { fn() }

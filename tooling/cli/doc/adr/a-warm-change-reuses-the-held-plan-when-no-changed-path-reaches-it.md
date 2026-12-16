@@ -14,7 +14,8 @@ inside the worktree:
 
 | Read | How a changed path reaches it |
 |---|---|
-| The workspace configuration, the extension manifests, the lock | its name starts with `putnami.` |
+| The workspace configuration, the extension manifests | its name starts with `putnami.` |
+| The lock | its change moves more than toolchain pins for this host (below) |
 | A project's configuration | it is the project's `putnami.json`: the project is read again alone (below) |
 | Git's ignore and attributes rules, through Git | it is `.gitignore` or `.gitattributes` |
 | A contract binding's document | it is `schema/openapi.json` |
@@ -71,6 +72,29 @@ withdraws everything it holds, as when a sampled input digest differs, and
 follows the run that took the held plan: a request that arrives first drops
 the fingerprint unchecked. The comparison of each counted run with a run in
 its own process holds the table in the tests.
+
+## A lock change is weighed by what it moves
+
+A changed `putnami.lock.json` is compared with the lock the held run planned
+on, which the worker read when it decided that run, as this host reads both
+(`lockfile.CompareForHost`): every entry without the archives and
+integrities of other platforms.
+
+| The change | What the run does |
+|---|---|
+| Other platforms' archives and integrities only | nothing this host reads moved: the run takes the held dispatch and plan, and the scheduler keys only the tasks whose inputs read the lock |
+| Toolchain pins, at most | the run takes the held dispatch and plan, and resolves again, on the held extensions, the toolchains whose identity moved (`toolchain.MovedRuntimeToolchains`), before any key; the scheduler keys the tasks whose toolchain moved, which their held witness names, and the tasks that fold their keys |
+| Any other lock difference, an extension, CLI or template pin, the format version, an agent artifact or a later section included; a toolchain an extension runtime is prepared with; a workspace whose CLI is built from source | the run loads and plans, as for any configuration file |
+
+The implicit install a lock change starts before the run dispatches runs
+aside from the held run: its engine runs take no position among the held
+run's. When it adds a toolchain to the Putnami home, the witnesses of the
+home's toolchain store move: the toolchains directory, and the directory
+of the toolchain's identity, which a release of an identity already there
+moves alone. With a lock change that moves toolchain pins at most, the worker
+tolerates them, and the engine resolves every task
+toolchain of the held extensions again, since one the held run found
+unavailable may resolve now.
 
 ## A changed project configuration plans only what it reaches
 

@@ -277,6 +277,18 @@ func SigOf(path string) (FileSig, bool) {
 	}, true
 }
 
+// TargetSigOf is SigOf of what path leads to, through any symbolic link.
+func TargetSigOf(path string) (FileSig, bool) {
+	var st unix.Stat_t
+	if err := unix.Stat(path, &st); err != nil {
+		return FileSig{}, false
+	}
+	return FileSig{
+		Dev: st.Dev, Ino: st.Ino, Mode: uint64(st.Mode), Uid: uint64(st.Uid), Gid: uint64(st.Gid),
+		Size: st.Size, ModNano: st.Mtim.Nano(), CtimeNano: st.Ctim.Nano(),
+	}, true
+}
+
 // SelfCheck takes the stat of the paths of recorded that the journal of root
 // from seq says held, and compares it with the signature recorded at seq. A
 // difference means the watcher missed a change: every worktree breaks, and

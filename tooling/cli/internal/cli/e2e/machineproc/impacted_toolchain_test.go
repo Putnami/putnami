@@ -22,6 +22,14 @@ import (
 // for this host and other as another platform's integrity, and commits it.
 func toolchainFixture(t *testing.T, version, other string) string {
 	t.Helper()
+	return toolchainFixtureWith(t, version, other, false)
+}
+
+// toolchainFixtureWith is toolchainFixture; with provisioned, the test task
+// also declares the optional toolchain "tool2", which resolves from a release
+// under the Putnami home that no one installed, and the lock pins it.
+func toolchainFixtureWith(t *testing.T, version, other string, provisioned bool) string {
+	t.Helper()
 	root := t.TempDir()
 	clitest.WriteFile(t, filepath.Join(root, "putnami.workspace.json"),
 		`{"name":"toolchain-fixture","includes":["extension","apps/p000","apps/p001"]}`)
@@ -31,6 +39,20 @@ func toolchainFixture(t *testing.T, version, other string) string {
 		t.Fatal(err)
 	}
 	enabled := true
+	tested := []string{"tool"}
+	toolchains := map[string]extensionproto.RuntimeToolchain{"tool": {
+		Lock: "tool", Optional: true,
+		Candidates: []extensionproto.RuntimeToolchainCandidate{{From: extensionproto.RuntimeToolchainCandidatePath, Path: "putnami-fixture-tool-absent"}},
+		Probe:      extensionproto.RuntimeToolchainProbe{Args: []string{"--version"}, Expect: "{version}"},
+	}}
+	if provisioned {
+		tested = append(tested, "tool2")
+		toolchains["tool2"] = extensionproto.RuntimeToolchain{
+			Lock: "tool2", Optional: true,
+			Candidates: []extensionproto.RuntimeToolchainCandidate{{From: extensionproto.RuntimeToolchainCandidatePutnamiHome, Path: tool2Path}},
+			Probe:      extensionproto.RuntimeToolchainProbe{Args: []string{"--version"}, Expect: "{version}"},
+		}
+	}
 	task := func(toolchains []string) extensionproto.TaskDefinition {
 		return extensionproto.TaskDefinition{
 			Kind: "command", Command: "/bin/sh", Args: []string{"-c", "exit 0"}, TimeoutMs: -1, Toolchains: toolchains,
@@ -43,17 +65,13 @@ func toolchainFixture(t *testing.T, version, other string) string {
 		Name: "@fixture/tool", Version: "1.0.0", CLIContract: protocolcli.CommandKindContract,
 		Runtime: &extensionproto.RuntimeDefinition{
 			Executable: "bin/tool-runtime",
-			Toolchains: map[string]extensionproto.RuntimeToolchain{"tool": {
-				Lock: "tool", Optional: true,
-				Candidates: []extensionproto.RuntimeToolchainCandidate{{From: extensionproto.RuntimeToolchainCandidatePath, Path: "putnami-fixture-tool-absent"}},
-				Probe:      extensionproto.RuntimeToolchainProbe{Args: []string{"--version"}, Expect: "{version}"},
-			}},
+			Toolchains: toolchains,
 		},
 		Commands: map[string]extensionproto.CommandDefinition{
 			"lint": {ActivationFiles: []string{"src.txt"}, Run: []extensionproto.PipelineStep{{ID: "lint", Task: "lint"}}},
 			"test": {ActivationFiles: []string{"src.txt"}, Run: []extensionproto.PipelineStep{{ID: "test", Task: "test"}}},
 		},
-		Tasks: map[string]extensionproto.TaskDefinition{"lint": task(nil), "test": task([]string{"tool"})},
+		Tasks: map[string]extensionproto.TaskDefinition{"lint": task(nil), "test": task(tested)},
 	}
 	data, err := json.Marshal(manifest)
 	if err != nil {
@@ -65,7 +83,7 @@ func toolchainFixture(t *testing.T, version, other string) string {
 		clitest.WriteFile(t, filepath.Join(root, "apps", project, "src.txt"), project+"\n")
 	}
 	clitest.WriteFile(t, filepath.Join(root, ".gitignore"), ".putnami\n.gen\n")
-	writeToolLock(t, root, version, other)
+	writeToolLocks(t, root, version, other, provisioned)
 	clitest.InitGitRepo(t, root)
 	return root
 }
@@ -74,16 +92,39 @@ func toolchainFixture(t *testing.T, version, other string) string {
 // another platform's made of other.
 func writeToolLock(t *testing.T, root, version, other string) {
 	t.Helper()
+	writeToolLocks(t, root, version, other, false)
+}
+
+// tool2Path is where, under the Putnami home, the release of tool2 the lock
+// pins stands once installed.
+const tool2Path = "toolchains/tool2/tool2-{version}/bin/tool2"
+
+// tool2Version is the version of tool2 the lock pins.
+const tool2Version = "2.0.0"
+
+// writeToolLocks is writeToolLock; with provisioned, the lock also pins
+// tool2 at tool2Version, with the same platforms.
+func writeToolLocks(t *testing.T, root, version, other string, provisioned bool) {
+	t.Helper()
 	host := runtime.GOOS + "/" + runtime.GOARCH
 	foreign := "windows/arm64"
 	archive := lockfile.LockArchive{URL: "https://example.test/tool-" + version + ".tar.gz", Format: "tar.gz", Executable: "tool/bin/tool"}
+	pins := map[string]lockfile.LockEntry{"tool": {
+		Version:     version,
+		Archives:    map[string]lockfile.LockArchive{host: archive, foreign: archive},
+		Integrities: map[string]string{host: strings.Repeat("c", 64), foreign: strings.Repeat(other, 64)},
+	}}
+	if provisioned {
+		release := lockfile.LockArchive{URL: "https://example.test/tool2-" + tool2Version + ".tar.gz", Format: "tar.gz", Executable: "bin/tool2"}
+		pins["tool2"] = lockfile.LockEntry{
+			Version:     tool2Version,
+			Archives:    map[string]lockfile.LockArchive{host: release, foreign: release},
+			Integrities: map[string]string{host: strings.Repeat("e", 64), foreign: strings.Repeat(other, 64)},
+		}
+	}
 	data, err := lockfile.MarshalLockFile(&lockfile.LockFile{
-		Version: 5,
-		Toolchains: map[string]lockfile.LockEntry{"tool": {
-			Version:     version,
-			Archives:    map[string]lockfile.LockArchive{host: archive, foreign: archive},
-			Integrities: map[string]string{host: strings.Repeat("c", 64), foreign: strings.Repeat(other, 64)},
-		}},
+		Version:    5,
+		Toolchains: pins,
 		Extensions: map[string]lockfile.LockEntry{},
 		Templates:  map[string]lockfile.LockEntry{},
 	})

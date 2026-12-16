@@ -43,3 +43,6 @@ func defaultWatchBudget() int { return 0 }
 
 // SigOf answers nothing: no run is answered from memory without a watcher.
 func SigOf(string) (FileSig, bool) { return FileSig{}, false }
+
+// TargetSigOf answers nothing either.
+func TargetSigOf(string) (FileSig, bool) { return FileSig{}, false }

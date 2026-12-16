@@ -716,8 +716,12 @@ func (s *Scheduler) prepareRun() {
 		}
 	}
 	var onWrite func(string, bool, bool)
-	if s.changedTree != nil || s.keptRun != nil {
+	// seeded are the stamps this write replaced, which a machine worker
+	// weighs as the run's own writes (held_stamps.go).
+	var seeded []string
+	if s.changedTree != nil || s.keptRun != nil || s.servedEntries != nil {
 		onWrite = func(path string, treeMoved, assetMoved bool) {
+			seeded = append(seeded, path)
 			if assetMoved {
 				s.writtenStamps = append(s.writtenStamps, path)
 			}
@@ -726,10 +730,12 @@ func (s *Scheduler) prepareRun() {
 			}
 		}
 	}
+	existed := s.existingStamps(versionedPlan)
 	spawned := writeVersionFiles(
 		s.ws, versionedPlan, s.cfg.VersionInfo, s.versionBuildTime, true, s.capabilitySourceBindings, onWrite,
 	)
 	s.cacheStats.RecordLocalBindings(started, time.Now(), spawned)
+	s.reportSeededStamps(seeded, existed)
 }
 
 // prepareScheduling resolves learned execution tuning and performs every setup
