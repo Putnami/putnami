@@ -1507,6 +1507,24 @@ describe('putnami.dev', () => {
     );
 
     specTest(
+      "links the author's name in each post's byline to their LinkedIn profile",
+      { feature, requirement: 'a-post-states-its-author-and-date', check: 'post-byline-links-the-author' },
+      async () => {
+        for (const post of posts) {
+          // biome-ignore lint/performance/noAwaitInLoops: one post at a time keeps the failure readable
+          const html = await (await fetch(`${baseUrl}/blog/${post.slug}`)).text();
+          const byline = /<p class="byline">([\s\S]*?)<\/p>/.exec(section(html, 'main'))?.[1] ?? '';
+          const link = /<a href="([^"]*)" rel="author">([\s\S]*?)<\/a>/.exec(byline);
+          expect({ post: post.slug, href: link?.[1], name: plainText(link?.[2] ?? '') }).toEqual({
+            post: post.slug,
+            href: AUTHORS[post.author]?.linkedin,
+            name: post.author,
+          });
+        }
+      },
+    );
+
+    specTest(
       'declares each post a blog posting with its author and day',
       { feature, requirement: 'a-post-states-its-author-and-date', check: 'post-page-declares-a-blog-posting' },
       async () => {

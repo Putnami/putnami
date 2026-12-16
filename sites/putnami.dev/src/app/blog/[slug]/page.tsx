@@ -43,7 +43,8 @@ function blogPostingJsonLd(post: BlogPostData) {
 
 /**
  * One post, in the journal's own layout: no product header, but a masthead
- * back to the journal. Then the post's title, subtitle, author and day, its
+ * back to the journal. Then the post's title, subtitle, author and day, the
+ * author's name linking to their LinkedIn, its
  * body rendered at build time from `blog/<slug>.md`, and its end: its share
  * links and Copy link button, up to two other posts, the author's bio and the
  * site's links. The site footer follows. Its link preview shows the post's own
@@ -82,7 +83,10 @@ export default page()
             <h1>{post.title}</h1>
             <p className='lede'>{post.description}</p>
             <p className='byline'>
-              <span>{post.author}</span> · <time dateTime={post.date}>{formatPostDate(post.date)}</time>
+              <a href={post.authorProfile.linkedin} rel='author'>
+                {post.author}
+              </a>{' '}
+              · <time dateTime={post.date}>{formatPostDate(post.date)}</time>
             </p>
             {/* Sanitized and styled like a docs page; rendered at build time. */}
             <div className='post-body'>

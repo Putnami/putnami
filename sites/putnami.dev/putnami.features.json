@@ -418,7 +418,11 @@
           "evidenceKinds": ["attestation"],
           "verification": {
             "kind": "acceptance",
-            "checks": ["post-page-shows-title-byline-and-body", "post-page-declares-a-blog-posting"]
+            "checks": [
+              "post-page-shows-title-byline-and-body",
+              "post-page-declares-a-blog-posting",
+              "post-byline-links-the-author"
+            ]
           }
         },
         {

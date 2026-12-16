@@ -15,7 +15,7 @@
     },
     {
       "id": "a-post-states-its-author-and-date",
-      "text": "A post page shows its title, author and date, and declares them to search engines."
+      "text": "A post page shows its title, author and date, links the author's name to their LinkedIn profile, and declares them to search engines."
     },
     {
       "id": "a-post-has-its-own-link-preview",
