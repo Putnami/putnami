@@ -111,22 +111,48 @@ type TaskEnvironmentRequest struct {
 // the values the CLI sets on it, last entry winning. A job of an extension
 // without a catalog receives no catalog name or value.
 func ClosedTaskEnvironment(job *jobmodel.ScheduledJob, inherited []string, req TaskEnvironmentRequest) []string {
+	return ClosedTaskEnvironmentOf(job, AdmittedInherited(job, inherited, req.Declared), req)
+}
+
+// AdmittedInherited returns the entries of inherited that reach a closed job
+// whose project declares declared as env inputs and capabilities, in their
+// order. It reads of job only its extension's catalog, whether its task
+// declares the network effect and the env inputs its key reads, so jobs that
+// share those share it.
+func AdmittedInherited(job *jobmodel.ScheduledJob, inherited, declared []string) []string {
+	catalog, network, envInputs := ClosedAdmission(job)
+	out := make([]string, 0, len(inherited))
+	for _, kv := range inherited {
+		name, _, ok := strings.Cut(kv, "=")
+		if ok && admitsInherited(catalog, network, envInputs, declared, name) {
+			out = append(out, kv)
+		}
+	}
+	return out
+}
+
+// ClosedAdmission returns what AdmittedInherited reads of job: its
+// extension's catalog, whether its task declares the network effect, and
+// the env inputs its key reads.
+func ClosedAdmission(job *jobmodel.ScheduledJob) (*extensionproto.EnvironmentCatalog, bool, []string) {
 	var catalog *extensionproto.EnvironmentCatalog
 	if job.Extension != nil {
 		catalog = job.Extension.Environment
 	}
-	network := TaskReachesNetwork(job)
 	var envInputs []string
 	if policy := job.JobDef.TaskCachePolicy; policy != nil && policy.Key != nil {
 		envInputs = policy.Key.Env
 	}
-	out := make([]string, 0, len(inherited))
-	for _, kv := range inherited {
-		name, _, ok := strings.Cut(kv, "=")
-		if ok && admitsInherited(catalog, network, envInputs, req.Declared, name) {
-			out = append(out, kv)
-		}
-	}
+	return catalog, TaskReachesNetwork(job), envInputs
+}
+
+// ClosedTaskEnvironmentOf is ClosedTaskEnvironment of the inherited entries
+// AdmittedInherited returned: a new slice, admitted followed by the values
+// the CLI sets on the job.
+func ClosedTaskEnvironmentOf(job *jobmodel.ScheduledJob, admitted []string, req TaskEnvironmentRequest) []string {
+	catalog, network, _ := ClosedAdmission(job)
+	out := make([]string, len(admitted), len(admitted)+len(req.Settings)+16)
+	copy(out, admitted)
 	for _, name := range sortedEnvNames(req.Settings) {
 		out = append(out, name+"="+req.Settings[name])
 	}

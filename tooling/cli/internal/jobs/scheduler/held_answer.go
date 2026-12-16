@@ -229,7 +229,7 @@ func holdRecord(req RunRequest, result *SchedulerResult) any {
 		held.result.Results[key] = &copied
 		held.keys[i], held.deps[i] = key, slices.Clone(job.DependsOn)
 		held.baselines[i] = cachekey.ChangeHistoryBaseline(job)
-		held.toolchains[i] = heldWitness(req.Workspace, job)
+		held.toolchains[i] = heldWitness(req.Cache, req.Workspace, job)
 		identity, ok := jobIdentity(req.Workspace, job, req.CommandParams, req.Config.VersionInfo, req.Cache)
 		if !ok {
 			return nil
@@ -269,9 +269,9 @@ func (h *heldPlan) matches(planned []*jobmodel.ScheduledJob) bool {
 // environment identity (heldWitness) differs from the one the record held,
 // or "". The plan matches the record, so job i is the job the record holds
 // at i.
-func (h *heldPlan) movedToolchain(ws *workspacemodel.Workspace, planned []*jobmodel.ScheduledJob) string {
+func (h *heldPlan) movedToolchain(cache *store.CacheManager, ws *workspacemodel.Workspace, planned []*jobmodel.ScheduledJob) string {
 	for i, job := range planned {
-		if i < len(h.toolchains) && heldWitness(ws, job) != h.toolchains[i] {
+		if i < len(h.toolchains) && heldWitness(cache, ws, job) != h.toolchains[i] {
 			return job.Key()
 		}
 	}
@@ -280,9 +280,12 @@ func (h *heldPlan) movedToolchain(ws *workspacemodel.Workspace, planned []*jobmo
 
 // heldWitness is what a held answer compares of job beyond the worktree: its
 // toolchain field and the identity of its environment, the machine files and
-// PATH programs its catalog names included.
-func heldWitness(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob) string {
-	identity, err := cachekey.EnvironmentIdentity(ws, job, cachekey.JobBaseEnv(ws, job))
+// PATH programs its catalog names included. It reads the identity of the run
+// of cache (cachekey.RunJobEnvironment): the one job's key folded when the
+// run keyed it, otherwise one computed once for the run's jobs that share
+// their inputs.
+func heldWitness(cache *store.CacheManager, ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob) string {
+	_, identity, err := cachekey.RunJobEnvironment(cache, ws, job)
 	if err != nil {
 		identity = "error: " + err.Error()
 	}
@@ -311,7 +314,7 @@ func answerHeld(ctx context.Context, req RunRequest, offered any) (*SchedulerRes
 	if !ok || held == nil || ctx.Err() != nil || !holdable(req) || !held.matches(req.Plan) {
 		return nil, nil, ""
 	}
-	if moved := held.movedToolchain(req.Workspace, req.Plan); moved != "" {
+	if moved := held.movedToolchain(req.Cache, req.Workspace, req.Plan); moved != "" {
 		return nil, nil, "a toolchain's settings or a machine input moved: " + moved
 	}
 	start := time.Now()

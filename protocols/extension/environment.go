@@ -265,17 +265,6 @@ func (c *EnvironmentCatalog) ConfigurableSetting(name string) bool {
 	return ok && variable.Class == EnvironmentClassSetting && variable.File == ""
 }
 
-func (c *EnvironmentCatalog) sortedPatterns() []string {
-	var patterns []string
-	for name := range c.Variables {
-		if strings.Contains(name, "*") {
-			patterns = append(patterns, name)
-		}
-	}
-	sort.Strings(patterns)
-	return patterns
-}
-
 // EnvironmentCatalogDigest returns the canonical digest of a catalog, or
 // "" when there is none. Every cached task of an extension that declares a
 // catalog folds it, so a catalog edit re-keys that extension's tasks only.

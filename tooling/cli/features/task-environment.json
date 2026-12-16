@@ -125,6 +125,22 @@
             "an-inherited-setting-other-than-its-default-is-refused"
           ]
         }
+      },
+      {
+        "id": "a-run-reads-each-environment-once",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "the-identity-work-does-not-grow-with-the-task-count",
+            "a-key-keeps-its-bytes-when-the-run-shares-the-identity",
+            "the-held-record-reads-the-identities-the-keys-folded",
+            "a-machine-edit-reaches-the-next-run"
+          ]
+        }
       }
     ]
   }

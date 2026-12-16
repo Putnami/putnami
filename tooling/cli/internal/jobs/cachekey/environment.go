@@ -62,7 +62,17 @@ const absentValue = "\x00absent"
 // value that names a template variable depends on the job context; the task
 // contract digest holds it.
 func JobBaseEnv(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob) []string {
-	env := InheritedJobEnv(ws, job, os.Environ())
+	executableDir := ""
+	if executable, err := os.Executable(); err == nil && executable != "" {
+		executableDir = filepath.Dir(executable)
+	}
+	return jobBaseEnv(nil, ws, job, executableDir)
+}
+
+// jobBaseEnv is JobBaseEnv, with the CLI's directory given: "" when it is
+// unknown.
+func jobBaseEnv(run *runEnvironment, ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob, executableDir string) []string {
+	env := inheritedJobEnv(run, ws, job, os.Environ())
 	if job == nil || job.JobDef == nil {
 		return env
 	}
@@ -76,8 +86,8 @@ func JobBaseEnv(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob) []stri
 			env = append(env, name+"="+value)
 		}
 	}
-	if executable, err := os.Executable(); err == nil && executable != "" {
-		path := filepath.Dir(executable)
+	if executableDir != "" {
+		path := executableDir
 		if inherited := envLookup(env, "PATH"); inherited != "" {
 			path += string(os.PathListSeparator) + inherited
 		}
@@ -90,6 +100,12 @@ func JobBaseEnv(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob) []stri
 // for a closed task, the closed environment with the settings the
 // task reads.
 func InheritedJobEnv(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob, inherited []string) []string {
+	return inheritedJobEnv(nil, ws, job, inherited)
+}
+
+// inheritedJobEnv is InheritedJobEnv, filtering inherited once per run for
+// the jobs that admit the same names (runEnvironment.admittedInherited).
+func inheritedJobEnv(run *runEnvironment, ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob, inherited []string) []string {
 	if !toolchain.ClosesTaskEnvironment(job) {
 		return inherited
 	}
@@ -111,7 +127,7 @@ func InheritedJobEnv(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob, i
 			}
 		}
 	}
-	return toolchain.ClosedTaskEnvironment(job, inherited, req)
+	return toolchain.ClosedTaskEnvironmentOf(job, run.admittedInherited(job, inherited, req.Declared), req)
 }
 
 // EnvironmentIdentity returns the key material job's environment contributes
@@ -120,43 +136,84 @@ func InheritedJobEnv(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob, i
 // task keeps its key. env is JobBaseEnv(ws, job). An option that names a setting
 // the catalog does not let the workspace configure is an error.
 func EnvironmentIdentity(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob, env []string) (string, error) {
-	if job == nil || job.JobDef == nil || job.Extension == nil {
-		return "", nil
-	}
-	catalog := job.Extension.Environment
-	var settings, registries []string
-	if policy := job.JobDef.TaskCachePolicy; policy != nil && policy.Key != nil {
-		settings, registries = policy.Key.Settings, policy.Key.Registries
-	}
-	capabilities := optionLayerStrings(ws, job, capabilitiesOptionKey)
-	configured, err := ConfiguredSettings(ws, job)
-	if err != nil {
+	in, ok, err := gatherIdentityInputs(ws, job, env)
+	if err != nil || !ok {
 		return "", err
 	}
-	if catalog == nil && len(settings) == 0 && len(registries) == 0 && len(capabilities) == 0 {
-		return "", nil
+	return in.identity(nil)
+}
+
+// identityInputs is everything EnvironmentIdentity reads of a job, its
+// workspace and the process, beyond the machine files and PATH programs its
+// catalog names: two jobs with equal inputs have the same identity while
+// those stay as they are.
+type identityInputs struct {
+	ext  *extensionmodel.ExtensionDescription
+	root string
+	// settings and registries are what the task's key reads; entries holds
+	// the project's registry entry of each of registries.
+	settings, registries, entries []string
+	capabilities                  []string
+	configured                    map[string]string
+	// env is the job's base environment and inherited this process's.
+	env, inherited []string
+}
+
+// gatherIdentityInputs returns what job's environment identity reads, and
+// false when it reads nothing: its extension declares no catalog and the task
+// reads no setting, no registry entry and no capability.
+func gatherIdentityInputs(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob, env []string) (identityInputs, bool, error) {
+	if job == nil || job.JobDef == nil || job.Extension == nil {
+		return identityInputs{}, false, nil
 	}
-	if refusals := toolchain.EnvironmentRefusals(job.Extension, os.Environ(), configured, settings); len(refusals) > 0 {
+	in := identityInputs{ext: job.Extension, env: env}
+	if policy := job.JobDef.TaskCachePolicy; policy != nil && policy.Key != nil {
+		in.settings, in.registries = policy.Key.Settings, policy.Key.Registries
+	}
+	in.capabilities = optionLayerStrings(ws, job, capabilitiesOptionKey)
+	configured, err := ConfiguredSettings(ws, job)
+	if err != nil {
+		return identityInputs{}, false, err
+	}
+	in.configured = configured
+	if job.Extension.Environment == nil && len(in.settings) == 0 && len(in.registries) == 0 && len(in.capabilities) == 0 {
+		return identityInputs{}, false, nil
+	}
+	if len(in.registries) > 0 {
+		in.entries = make([]string, len(in.registries))
+		for i, ecosystem := range in.registries {
+			in.entries[i] = registryEntry(job, ecosystem)
+		}
+	}
+	if ws != nil {
+		in.root = ws.Root
+	}
+	in.inherited = os.Environ()
+	return in, true, nil
+}
+
+// identity computes the environment identity of in, resolving PATH programs
+// and digesting the catalog through run when it is not nil.
+func (in identityInputs) identity(run *runEnvironment) (string, error) {
+	catalog := in.ext.Environment
+	if refusals := toolchain.EnvironmentRefusals(in.ext, in.inherited, in.configured, in.settings); len(refusals) > 0 {
 		return "", fmt.Errorf("%w: %s", ErrEnvironmentRefused, strings.Join(refusals, "; "))
 	}
-	values := envMap(env)
+	values := envMap(in.env)
 	h := sha256.New()
 	framing.HashField(h, "format", []byte("environment1"))
-	framing.HashField(h, "catalog", []byte(extensionproto.EnvironmentCatalogDigest(catalog)))
-	for _, name := range settings {
-		value, ok := configured[name]
+	framing.HashField(h, "catalog", []byte(run.catalogDigest(catalog)))
+	for _, name := range in.settings {
+		value, ok := in.configured[name]
 		if !ok {
 			value = absentValue
 		}
 		framing.HashField(h, "setting", []byte(name+"="+value))
 	}
-	for _, ecosystem := range registries {
-		framing.HashField(h, "registries", []byte(ecosystem+"="+registryEntry(job, ecosystem)))
+	for i, ecosystem := range in.registries {
+		framing.HashField(h, "registries", []byte(ecosystem+"="+in.entries[i]))
 	}
-	root := ""
-	if ws != nil {
-		root = ws.Root
-	}
+	root := in.root
 	for _, kv := range machineVariables(catalog, values, root) {
 		framing.HashField(h, "machine", []byte(kv))
 	}
@@ -165,17 +222,17 @@ func EnvironmentIdentity(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJo
 		// folds nothing, so two checkouts or two homes holding the same
 		// files key alike.
 		for i, file := range catalog.MachineFiles {
-			for _, p := range resolveMachineFilePaths(file, env, root) {
+			for _, p := range resolveMachineFilePaths(file, in.env, root) {
 				if digest := machineFileDigest(p, file); digest != machineFileAbsent {
 					framing.HashField(h, "machine-file", []byte(fmt.Sprintf("%d=%s", i, digest)))
 				}
 			}
 		}
 		for _, tool := range catalog.PathTools {
-			framing.HashField(h, "path-tool", []byte(tool+"="+placeOnMachine(resolvePathTool(tool, values["PATH"]), root, values["HOME"])))
+			framing.HashField(h, "path-tool", []byte(tool+"="+placeOnMachine(run.resolvePathTool(tool, values["PATH"]), root, values["HOME"])))
 		}
 	}
-	for _, name := range presentCapabilities(capabilities, values) {
+	for _, name := range presentCapabilities(in.capabilities, values) {
 		framing.HashField(h, "capability", []byte(name))
 	}
 	return "environment=" + hex.EncodeToString(h.Sum(nil)), nil

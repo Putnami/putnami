@@ -433,6 +433,12 @@ func TestEnvironmentKey_TheContextKeyFoldsTheEnvironment(t *testing.T) {
 	if err := os.WriteFile(settings, []byte("<settings/>"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	// A run reads the machine once (RunJobEnvironment): the next run, with
+	// its own cache manager, sees the edit.
+	if context() != afterSetting {
+		t.Error("a machine file edit moved the context key within the run that had read the machine")
+	}
+	cm = store.NewCacheManager(store.NewLocalStore(filepath.Join(f.ws.Root, ".putnami", "store")))
 	if context() == afterSetting {
 		t.Error("the context key keeps a machine file edit, which no worktree witness sees")
 	}

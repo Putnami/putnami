@@ -37,6 +37,10 @@
     {
       "id": "a-refusal-compares-with-the-value-the-task-runs-with",
       "text": "An inherited setting is refused only for a task that reads it, and is compared with the value the task runs with: the configured one, else the catalog's default."
+    },
+    {
+      "id": "a-run-reads-each-environment-once",
+      "text": "A run computes the environment identity once for each distinct extension, setting, registry entry, capability and base environment its tasks read, whatever their number; its keys and the record it holds read that value, a held answer checks the record against the value its own run computes, its keys keep their bytes, and the next run reads the machine again."
     }
   ],
   "decisions": []

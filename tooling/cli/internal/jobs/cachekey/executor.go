@@ -873,7 +873,9 @@ func computeJobKey(
 		policy.Env = append(policy.Env, extra...)
 	}
 	// An env input reads the value the task's process receives.
-	env := JobBaseEnv(ws, job)
+	// The run computes them once for the tasks that share their inputs
+	// (RunJobEnvironment); the identity is folded below.
+	env, environment, environmentErr := RunJobEnvironment(cache, ws, job)
 	if len(policy.Env) > 0 {
 		policy.EnvValues = env
 	}
@@ -922,9 +924,8 @@ func computeJobKey(
 
 	// The settings, registry entries, machine values and capabilities the
 	// task's environment catalog and option layers name.
-	environment, err := EnvironmentIdentity(ws, job, env)
-	if err != nil {
-		return "", fmt.Errorf("cache key for %s: %w", job.Key(), err)
+	if environmentErr != nil {
+		return "", fmt.Errorf("cache key for %s: %w", job.Key(), environmentErr)
 	}
 	if environment != "" {
 		policy.RuntimeIdentity = append(policy.RuntimeIdentity, environment)
