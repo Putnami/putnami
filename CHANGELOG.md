@@ -8,7 +8,7 @@
   run.** A run whose shell sets a setting a task reads, such as
   `GOFLAGS=-tags=x` or `GOEXPERIMENT`, to another value than
   `options["@putnami/go"].environment` configures now stops before it runs a
-  task, exits non-zero and prints, once, what to do instead, as the
+  task, exits non-zero and prints, once per run, what to do instead, as the
   [Go extension guide](go/extension/doc/build.md#settings-the-go-tools-read)
   promises. In 0.7.0, the tasks that read such a setting ran without the
   cache, did not receive the shell's value, printed nothing and exited 0, so a
@@ -30,7 +30,25 @@
     `env -u CGO_ENABLED putnami build`. The diagnostic of such a run prints
     `env -u <variable> … putnami <command>` with the variables it refused.
 
-  No shell setting enters a cache key.
+  It stops for every task that reads the setting through its cache key or
+  receives the configured settings, cached or not. A workspace install
+  receives them, so a contradicting shell setting, such as `CGO_ENABLED` or
+  `GOPROXY` for Go or `RUSTFLAGS` for Rust, now stops every workspace install,
+  whichever command starts it. A command that installs, such as
+  `putnami install`, `putnami init` or `putnami deps install`, fails. The
+  install a command makes on its own, when the workspace is out of date, does
+  not complete, and prints the diagnostic as its own run: on a developer
+  machine the command goes on without it, and the command's run may print the
+  diagnostic again; on a hosted run the command fails, whatever it is. A
+  hosted run's dependency fetch fails too. A task whose identity a cached
+  task's key folds is refused as well. A task that keeps the shell's
+  environment and whose identity no key folds, such as serve, run, publish, or
+  the Go extension's `deps-edit`, `deps-upgrade` and `project-setup` tasks,
+  which edit modules, reads the shell's value and is not refused for itself.
+  Under each line, the diagnostic names the projects whose tasks read the
+  setting and the value they run with, with the file it comes from; projects
+  that run it with another value, or with a value from another file, get a
+  line each. No shell setting enters a cache key.
 
 ## 0.7.0 — 2026-12-15
 

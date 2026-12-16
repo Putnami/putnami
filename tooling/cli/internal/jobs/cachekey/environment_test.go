@@ -3,8 +3,10 @@ package cachekey
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -605,14 +607,14 @@ func TestEnvironmentRefusals_ARunNamesEachContradictionOnce(t *testing.T) {
 	planned := []*jobmodel.ScheduledJob{reader, other, second, uncached}
 
 	if got := EnvironmentRefusals(f.ws, planned, []string{"TOOLFLAGS=-configured"}); len(got) != 0 {
-		t.Errorf("an equal value was refused: %q", got)
+		t.Errorf("an equal value was refused: %+v", got)
 	}
 	got := EnvironmentRefusals(f.ws, planned, []string{"TOOLFLAGS=-tags=x"})
-	if len(got) != 1 || !strings.Contains(got[0], `options["@sample/tool"].environment.TOOLFLAGS`) {
-		t.Fatalf("refusals = %q, want one naming the option", got)
+	if len(got) != 1 || !strings.Contains(got[0].Line, `options["@sample/tool"].environment.TOOLFLAGS`) || !slices.Equal(got[0].Projects, []string{"proj"}) {
+		t.Fatalf("refusals = %+v, want one naming the option", got)
 	}
 	if got := EnvironmentRefusals(f.ws, []*jobmodel.ScheduledJob{other, uncached}, []string{"TOOLFLAGS=-tags=x"}); len(got) != 0 {
-		t.Errorf("a run whose cached tasks do not read the setting was refused: %q", got)
+		t.Errorf("a run whose cached tasks do not read the setting was refused: %+v", got)
 	}
 
 	t.Setenv("TOOLFLAGS", "-tags=x")
@@ -627,15 +629,16 @@ func TestEnvironmentRefusals_ARunNamesEachContradictionOnce(t *testing.T) {
 func TestEnvironmentRefusalMessage_ANestedRunIsToldHowToStartWithoutTheSettings(t *testing.T) {
 	spectest.Proves(t, environmentSpec, "an-inherited-setting-that-contradicts-the-configuration-fails", "a-nested-run-is-told-how-to-start-without-the-settings")
 	f := newEnvironmentFixture(t)
-	refusals := toolchain.EnvironmentRefusals(f.extension, []string{"TOOL_OPTIONS=-x", "TOOLFLAGS=-inherited"},
-		map[string]string{"TOOLFLAGS": "-configured"}, []string{"TOOLFLAGS"})
+	reader := f.job("compile", map[string]extensionmodel.TaskInputPort{"TOOLFLAGS": {From: extensionproto.TaskInputFromSetting}})
+	f.setSetting(f.ws.Config.Options, "TOOLFLAGS", "-configured")
+	refusals := EnvironmentRefusals(f.ws, []*jobmodel.ScheduledJob{reader}, []string{"TOOL_OPTIONS=-x", "TOOLFLAGS=-inherited"})
 	if len(refusals) != 2 {
-		t.Fatalf("refusals = %q, want TOOLFLAGS and TOOL_OPTIONS", refusals)
+		t.Fatalf("refusals = %+v, want TOOLFLAGS and TOOL_OPTIONS", refusals)
 	}
 	top := EnvironmentRefusalMessage(refusals, false)
-	for _, line := range refusals {
-		if !strings.Contains(top, "\n  "+line) {
-			t.Errorf("the message does not list %q:\n%s", line, top)
+	for _, refusal := range refusals {
+		if !strings.Contains(top, "\n  "+refusal.Line+"\n    for project proj") {
+			t.Errorf("the message does not list %q with its project:\n%s", refusal.Line, top)
 		}
 	}
 	if strings.Contains(top, "env -u") {
@@ -643,5 +646,175 @@ func TestEnvironmentRefusalMessage_ANestedRunIsToldHowToStartWithoutTheSettings(
 	}
 	if nested := EnvironmentRefusalMessage(refusals, true); !strings.Contains(nested, "env -u TOOLFLAGS -u TOOL_OPTIONS putnami <command>") {
 		t.Errorf("a nested run is not told how to start without the settings:\n%s", nested)
+	}
+}
+
+// The run refuses a setting for every task that reads it through its key or
+// its process, though none is cacheable: a dependency fetch, a producer
+// another task binds, the producer a cacheable key folds, and a keyless task
+// whose identity a cacheable key of another project folds. A task that keeps
+// the inherited environment and whose identity no key folds receives no
+// configured setting, so it is not refused: it reads the inherited value.
+func TestEnvironmentRefusals_ARunRefusesForEveryTaskWhoseKeyOrProcessReadsTheSetting(t *testing.T) {
+	spectest.Proves(t, environmentSpec, "a-refusal-compares-with-the-value-the-task-runs-with", "a-run-refuses-for-every-task-whose-key-or-process-reads-the-setting")
+	f := newEnvironmentFixture(t)
+	other := &workspacemodel.Project{ID: "/other", Name: "other", Path: "other", Config: &wsproto.ProjectConfig{}}
+	f.ws = testWorkspace(f.ws.Root, f.project, other)
+	f.ws.Config = &wsproto.Config{Options: map[string]extensionmodel.ParamMap{}}
+	f.setSetting(f.ws.Config.Options, "TOOLFLAGS", "-configured")
+	reads := map[string]extensionmodel.TaskInputPort{"TOOLFLAGS": {From: extensionproto.TaskInputFromSetting}}
+	uncached := func(name string, project *workspacemodel.Project) *jobmodel.ScheduledJob {
+		job := f.job(name, reads)
+		job.JobDef.Cache = false
+		job.Project = project
+		return job
+	}
+	inherited := []string{"TOOLFLAGS=-tags=x"}
+
+	fetch := uncached("fetch", f.project)
+	fetch.JobDef.CommandName = extensionproto.WorkspaceFetchCommand
+	producer := uncached("produce", f.project)
+	f.extension.Tasks["produce"] = extensionmodel.TaskDefinition{Declares: &extensionmodel.TaskDeclaration{
+		Outputs: map[string]extensionproto.DeclaredOutput{"socket": {Kind: extensionproto.OutputKindRuntimeFile, Scope: extensionproto.OutputScopeInvocation, Path: "socket"}},
+	}}
+	consumer := f.job("consume", nil)
+	consumer.InvocationProducer = producer
+	keyless := uncached("generate", other)
+	dependent := f.job("lint", nil)
+	dependent.DependsOn = []string{keyless.Key()}
+	open := uncached("serve", other)
+	for _, tc := range []struct {
+		name    string
+		planned []*jobmodel.ScheduledJob
+		project string
+	}{
+		{"a dependency fetch", []*jobmodel.ScheduledJob{fetch}, "proj"},
+		{"a producer another task binds", []*jobmodel.ScheduledJob{producer}, "proj"},
+		{"the producer a cacheable key folds", []*jobmodel.ScheduledJob{consumer}, "proj"},
+		{"a keyless task a cacheable key folds", []*jobmodel.ScheduledJob{dependent, keyless}, "other"},
+	} {
+		got := EnvironmentRefusals(f.ws, tc.planned, inherited)
+		if len(got) != 1 || got[0].Name != "TOOLFLAGS" || !slices.Equal(got[0].Projects, []string{tc.project}) {
+			t.Errorf("%s: refusals = %+v, want TOOLFLAGS for %s", tc.name, got, tc.project)
+		}
+	}
+
+	spectest.Proves(t, environmentSpec, "a-refusal-compares-with-the-value-the-task-runs-with", "an-open-task-no-key-reads-is-not-refused")
+	if got := EnvironmentRefusals(f.ws, []*jobmodel.ScheduledJob{open, f.job("lint", nil)}, inherited); len(got) != 0 {
+		t.Errorf("an open task no key reads was refused: %+v", got)
+	}
+	if env := InheritedJobEnv(f.ws, open, inherited); !slices.Contains(env, "TOOLFLAGS=-tags=x") || slices.Contains(env, "TOOLFLAGS=-configured") {
+		t.Errorf("the open task does not read the inherited value alone: %q", env)
+	}
+	// Nor is a setting its tool reads from a native file, refused for every
+	// task whose key or process reads it.
+	if got := EnvironmentRefusals(f.ws, []*jobmodel.ScheduledJob{open}, []string{"TOOL_OPTIONS=-y"}); len(got) != 0 {
+		t.Errorf("an open task was refused a setting read from a native file: %+v", got)
+	}
+	// A keyless task of the cacheable task's own project is read through,
+	// not folded: the key reads what reaches it from other projects, not its
+	// environment.
+	sameProject := uncached("prepare", f.project)
+	reader := f.job("check", nil)
+	reader.DependsOn = []string{sameProject.Key()}
+	if got := EnvironmentRefusals(f.ws, []*jobmodel.ScheduledJob{reader, sameProject}, append(inherited, "TOOL_OPTIONS=-y")); len(got) != 1 || got[0].Name != "TOOL_OPTIONS" {
+		t.Errorf("refusals = %+v, want only the native-file setting the cacheable task reads", got)
+	}
+}
+
+// Each refused line names its projects. Projects that run the setting with
+// different values never share a line, each line saying the value its
+// projects run with; a setting read from a native file, refused whatever that
+// value, takes one line for all; a long list counts the projects it leaves out.
+func TestEnvironmentRefusals_EachLineNamesItsProjectsAndKeepsDifferingConfigurationsApart(t *testing.T) {
+	spectest.Proves(t, environmentSpec, "an-inherited-setting-that-contradicts-the-configuration-fails", "each-refused-line-names-its-projects-and-keeps-differing-configurations-apart")
+	f := newEnvironmentFixture(t)
+	configures := map[string]string{"api": "-a", "web": "-a", "tool": "-b", "bare": ""}
+	var projects []*workspacemodel.Project
+	var planned []*jobmodel.ScheduledJob
+	for _, name := range []string{"api", "bare", "tool", "web"} {
+		project := &workspacemodel.Project{ID: "/" + name, Name: name, Path: name, Config: &wsproto.ProjectConfig{Options: map[string]extensionmodel.ParamMap{}}}
+		if value := configures[name]; value != "" {
+			f.setSetting(project.Config.Options, "TOOLFLAGS", value)
+		}
+		projects = append(projects, project)
+		job := f.job("compile", map[string]extensionmodel.TaskInputPort{"TOOLFLAGS": {From: extensionproto.TaskInputFromSetting}})
+		job.Project = project
+		planned = append(planned, job)
+	}
+	f.ws = testWorkspace(f.ws.Root, projects...)
+	f.ws.Config = &wsproto.Config{Options: map[string]extensionmodel.ParamMap{}}
+
+	got := EnvironmentRefusals(f.ws, planned, []string{"TOOLFLAGS=-x", "TOOL_OPTIONS=-y"})
+	want := []struct {
+		name       string
+		projects   []string
+		configured string
+		set        bool
+	}{
+		{"TOOLFLAGS", []string{"api", "web"}, "-a", true},
+		{"TOOLFLAGS", []string{"bare"}, "", false},
+		{"TOOLFLAGS", []string{"tool"}, "-b", true},
+		{"TOOL_OPTIONS", []string{"api", "bare", "tool", "web"}, "", false},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("refusals = %+v, want %d lines", got, len(want))
+	}
+	for i, w := range want {
+		if got[i].Name != w.name || !slices.Equal(got[i].Projects, w.projects) || got[i].Configured != w.configured || got[i].Set != w.set {
+			t.Errorf("refusal %d = %+v, want %+v", i, got[i], w)
+		}
+	}
+	message := EnvironmentRefusalMessage(got, false)
+	for _, line := range []string{
+		`    for projects api, web, which run it with "-a", each from its putnami.json`,
+		`    for project bare, which runs it with no value`,
+		`    for project tool, which runs it with "-b", from its putnami.json`,
+		`    for projects api, bare, tool, web` + "\n",
+	} {
+		if !strings.Contains(message+"\n", "\n"+line) {
+			t.Errorf("the message does not hold %q:\n%s", line, message)
+		}
+	}
+	if n := strings.Count(message, "TOOL_OPTIONS is set"); n != 1 {
+		t.Errorf("the native-file setting takes %d lines, want one:\n%s", n, message)
+	}
+
+	// The same value from the workspace's file is another fix than from the
+	// projects' own: writing the shell's value in putnami.workspace.json
+	// leaves api and web refused.
+	f.setSetting(f.ws.Config.Options, "TOOLFLAGS", "-a")
+	got = EnvironmentRefusals(f.ws, planned, []string{"TOOLFLAGS=-x"})
+	if len(got) != 3 || !slices.Equal(got[0].Projects, []string{"api", "web"}) || got[0].Origin != settingFromProject ||
+		!slices.Equal(got[1].Projects, []string{"bare"}) || got[1].Origin != settingFromWorkspace || got[1].Configured != "-a" {
+		t.Fatalf("refusals = %+v, want api and web apart from bare", got)
+	}
+	if where := refusalProjects(got[1]); where != `for project bare, which runs it with "-a", from putnami.workspace.json or ~/.putnami/config.json` {
+		t.Errorf("the workspace's value reads %q", where)
+	}
+	// A value of the user's ~/.putnami/config.json reaches the workspace
+	// configuration as one of putnami.workspace.json does, so the line names both.
+	writeProjectFile(t, f.home, ".putnami", "config.json", `{"options": {"@sample/tool": {"environment": {"TOOLFLAGS": "-u"}}}}`)
+	f.ws.Config = wsproto.Load(f.ws.Root)
+	got = EnvironmentRefusals(f.ws, planned, []string{"TOOLFLAGS=-x"})
+	if len(got) != 3 || got[1].Origin != settingFromWorkspace || refusalProjects(got[1]) != `for project bare, which runs it with "-u", from putnami.workspace.json or ~/.putnami/config.json` {
+		t.Errorf("the user's configuration reads %+v", got)
+	}
+	if err := os.Remove(filepath.Join(f.home, ".putnami", "config.json")); err != nil {
+		t.Fatal(err)
+	}
+	f.extension.Environment.Variables["TOOLFLAGS"] = extensionproto.EnvironmentVariable{Class: extensionproto.EnvironmentClassSetting, Default: "-d"}
+	f.ws.Config.Options = map[string]extensionmodel.ParamMap{}
+	got = EnvironmentRefusals(f.ws, planned, []string{"TOOLFLAGS=-x"})
+	if len(got) != 3 || got[1].Origin != settingFromDefault || refusalProjects(got[1]) != `for project bare, which runs it with "-d", the catalog's default` {
+		t.Errorf("the catalog's default reads %+v", got)
+	}
+
+	many := RunRefusal{SettingRefusal: toolchain.SettingRefusal{Name: "TOOL_OPTIONS", InFile: true}}
+	for i := range 12 {
+		many.Projects = append(many.Projects, fmt.Sprintf("p%02d", i))
+	}
+	if where := refusalProjects(many); where != "for projects p00, p01, p02, p03, p04, p05, p06, p07, p08, p09 and 2 more" {
+		t.Errorf("a long list reads %q", where)
 	}
 }

@@ -284,17 +284,26 @@ key and reaches no Go tool: every go command that builds or tests names the
 
 A run whose shell sets one of these settings to another value than the
 configured one stops before it runs a task, with a diagnostic that names the
-line to write; an equal value passes. A variable of the settings that live in
-a committed file, such as `CGO_ENABLED` or `GOPROXY`, stops the run whatever
-its value: write the entry the diagnostic names, and unset the variable. A
-`putnami` run that a task of another run starts, such as an integration test
-that builds a fixture, inherits the settings that run hands its Go tasks, so
-start it without them: its diagnostic prints
-`env -u <variable> … putnami <command>` with the variables it refused, such
-as `env -u CGO_ENABLED putnami <command>` under `--race`. A machine variable, such as
-`PKG_CONFIG_PATH`, `CPATH`, `LD_LIBRARY_PATH` or `SDKROOT`, is passed to the
-tools, its digest is in the key of every cached Go task, and it is never
-refused.
+line to write and, under it, the projects whose tasks read the setting with
+the value they run with and the file it comes from; projects that run it with
+another value, or with a value from another file, get a line each. An equal
+value passes. It stops for every task that reads the setting through its cache
+key or receives the configured settings, cached or not, such as a workspace
+install: `putnami install` stops on a shell `CGO_ENABLED` or `GOPROXY`, and so
+does a task whose identity a cached task's key folds. A task that keeps the
+shell's environment and whose identity no key folds, such as serve, run,
+publish, or the `deps-edit`, `deps-upgrade` and `project-setup` tasks, which
+edit modules, reads the shell's value and is not refused. A variable of the
+settings that live in a committed file, such as `CGO_ENABLED` or `GOPROXY`,
+stops the run whatever its value: write the entry the diagnostic names, and
+unset the variable. A `putnami` run that a task of another run starts, such as
+an integration test that builds a fixture, inherits the settings that run
+hands its Go tasks, so start it without them: its diagnostic prints
+`env -u <variable> … putnami <command>` with the variables it refused, such as
+`env -u CGO_ENABLED putnami <command>` under `--race`. A machine variable,
+such as `PKG_CONFIG_PATH`, `CPATH`, `LD_LIBRARY_PATH` or `SDKROOT`, is passed
+to the tools, its digest is in the key of every cached Go task, and it is
+never refused.
 
 Every cached Go task runs with `GOENV=off` and `GOTOOLCHAIN=local`: `go`
 ignores the file `go env -w` writes, so a value written there no longer

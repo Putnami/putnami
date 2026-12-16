@@ -31,7 +31,7 @@ func TestAnInheritedGoflagsStopsTheRunBeforeAnyTask(t *testing.T) {
 	if code == 0 {
 		t.Fatalf("putnami build with GOFLAGS=-tags=x exited 0:\n%s", out)
 	}
-	for _, want := range []string{`GOFLAGS is set in the environment to "-tags=x"`, `options["@putnami/go"].environment.GOFLAGS`} {
+	for _, want := range []string{`GOFLAGS is set in the environment to "-tags=x"`, `options["@putnami/go"].environment.GOFLAGS`, "for project lib, which runs it with "} {
 		if !strings.Contains(out, want) {
 			t.Errorf("the run does not print %q:\n%s", want, out)
 		}
@@ -54,5 +54,33 @@ func TestAnInheritedGoflagsStopsTheRunBeforeAnyTask(t *testing.T) {
 	if !t.Failed() {
 		proves("cli/task-environment", "an-inherited-setting-that-contradicts-the-configuration-fails",
 			"a-contradicting-setting-fails-the-run-before-any-task-runs")
+	}
+}
+
+// A dependency install runs no cached task, yet its process receives the
+// settings the workspace configures: a shell CGO_ENABLED, which the Go
+// extension reads from the project's putnami.json, stops `putnami install`
+// before it runs a task, naming the entry to write and the project.
+func TestAnInheritedSettingStopsAnInstallThatRunsNoCachedTask(t *testing.T) {
+	repotest.Require(t)
+	clitest.RequireShell(t)
+	tc := extensionCaseNamed(t, "go")
+	tc.provisioned = nil
+	root := prepareExtensionCase(t, t.TempDir(), tc)
+	t.Setenv("CGO_ENABLED", "0")
+	t.Setenv(protocolcli.ParentSessionEnv, "")
+
+	keys := cachekey.KeysComputed()
+	code, out := clitest.RunGateArgs(t, root, "install")
+	if code == 0 {
+		t.Fatalf("putnami install with CGO_ENABLED=0 exited 0:\n%s", out)
+	}
+	for _, want := range []string{"CGO_ENABLED is set in the environment", `options["@putnami/go"].cgo`, "\n    for project lib\n"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("the run does not print %q:\n%s", want, out)
+		}
+	}
+	if computed := cachekey.KeysComputed() - keys; computed != 0 {
+		t.Errorf("the refused run keyed %d tasks, want none", computed)
 	}
 }

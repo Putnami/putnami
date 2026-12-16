@@ -6,10 +6,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
 	extensionmodel "go.putnami.dev/cli/model/extension"
@@ -238,50 +240,136 @@ func (in identityInputs) identity(run *runEnvironment) (string, error) {
 	return "environment=" + hex.EncodeToString(h.Sum(nil)), nil
 }
 
-// EnvironmentRefusals returns, deduplicated and sorted, the line to write
-// instead for each inherited setting that contradicts the value a cached task
-// of planned reads: the refusals EnvironmentIdentity would fail each task's
-// key with, computed once for the run so it can stop before any task runs. A
-// task that keys no environment, or whose settings cannot be resolved, adds
-// none: its key reports that itself.
-func EnvironmentRefusals(ws *workspacemodel.Workspace, planned []*jobmodel.ScheduledJob, inherited []string) []string {
-	seen := map[string]bool{}
-	var out []string
-	for _, job := range planned {
-		if job == nil || job.JobDef == nil || job.Extension == nil || job.Extension.Environment == nil || !jobmodel.CanUseCache(job) {
+// RunRefusal is one line of the diagnostic a run that refuses its
+// environment stops with: the line to write instead, and the projects whose
+// tasks meet it, which all run with the same value of the setting.
+type RunRefusal struct {
+	toolchain.SettingRefusal
+	// Origin is where the value the projects run with comes from: the
+	// catalog's default, the workspace configuration or each project's
+	// putnami.json; "" when they run with none, or for a setting read from a
+	// native file.
+	Origin string
+	// Projects are the names of the projects, sorted.
+	Projects []string
+}
+
+// EnvironmentRefusals returns, sorted, one RunRefusal for each inherited
+// setting that contradicts the value a task of planned reads through its key
+// or its process (refusalScope), and each set of projects that run with the
+// same value of it: the refusals each of those tasks' keys or identities
+// would fail with, computed once for the run so it can stop before any task
+// runs. Two projects that run the setting with different values, or with a
+// value from different files, never share a line, so a line names one fix. A task whose settings cannot be resolved
+// adds none: its key reports that itself.
+func EnvironmentRefusals(ws *workspacemodel.Workspace, planned []*jobmodel.ScheduledJob, inherited []string) []RunRefusal {
+	type group struct {
+		refusal  toolchain.SettingRefusal
+		origin   string
+		projects map[string]bool
+	}
+	groups := map[string]*group{}
+	for _, job := range refusalScope(planned) {
+		if job.Extension.Environment == nil {
 			continue
 		}
 		var settings []string
 		if policy := job.JobDef.TaskCachePolicy; policy != nil && policy.Key != nil {
 			settings = policy.Key.Settings
 		}
-		configured, err := ConfiguredSettings(ws, job)
+		configured, origins, err := configuredSettings(ws, job)
 		if err != nil {
 			continue
 		}
-		for _, line := range toolchain.EnvironmentRefusals(job.Extension, inherited, configured, settings) {
-			if !seen[line] {
-				seen[line] = true
-				out = append(out, line)
+		project := job.Project.Name
+		if project == "" {
+			project = job.Project.ID
+		}
+		for _, refusal := range toolchain.SettingRefusals(job.Extension, inherited, configured, settings) {
+			// A setting read from a native file is refused whatever the
+			// value the task runs with: its fix is the same everywhere.
+			id, origin := refusal.Line, ""
+			if !refusal.InFile {
+				origin = origins[refusal.Name]
+				id += "\x00" + strconv.FormatBool(refusal.Set) + "\x00" + refusal.Configured + "\x00" + origin
 			}
+			g := groups[id]
+			if g == nil {
+				g = &group{refusal: refusal, origin: origin, projects: map[string]bool{}}
+				if refusal.InFile {
+					g.refusal.Configured, g.refusal.Set = "", false
+				}
+				groups[id] = g
+			}
+			g.projects[project] = true
 		}
 	}
-	sort.Strings(out)
+	out := make([]RunRefusal, 0, len(groups))
+	for _, g := range groups {
+		out = append(out, RunRefusal{SettingRefusal: g.refusal, Origin: g.origin, Projects: slices.Sorted(maps.Keys(g.projects))})
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Line != out[j].Line {
+			return out[i].Line < out[j].Line
+		}
+		if a, b := strings.Join(out[i].Projects, "\x00"), strings.Join(out[j].Projects, "\x00"); a != b {
+			return a < b
+		}
+		return out[i].Origin < out[j].Origin
+	})
 	return out
 }
 
+// refusalScope returns the jobs of planned whose environment a key or a
+// process reads, each once: a cacheable job, whose key does; a keyless job
+// whose identity a cacheable key folds (KeylessIdentities); a closed job
+// (toolchain.ClosesTaskEnvironment), whose process receives the settings it
+// reads, such as a dependency fetch or install or an invocation producer;
+// and the invocation producer of each of those, whose key their key folds.
+// Every other job keeps the inherited environment and receives no configured
+// setting, so no value it reads contradicts one.
+func refusalScope(planned []*jobmodel.ScheduledJob) []*jobmodel.ScheduledJob {
+	keyless := KeylessIdentities(planned)
+	seen := map[*jobmodel.ScheduledJob]bool{}
+	var out []*jobmodel.ScheduledJob
+	var add func(job *jobmodel.ScheduledJob)
+	add = func(job *jobmodel.ScheduledJob) {
+		if job == nil || job.JobDef == nil || job.Extension == nil || job.Project == nil || seen[job] {
+			return
+		}
+		seen[job] = true
+		out = append(out, job)
+		add(job.InvocationProducer)
+	}
+	for _, job := range planned {
+		if job == nil || job.JobDef == nil || job.Project == nil {
+			continue
+		}
+		if jobmodel.CanUseCache(job) || keyless[job.Key()] || toolchain.ClosesTaskEnvironment(job) {
+			add(job)
+		}
+	}
+	return out
+}
+
+// maxNamedProjects is how many projects a line of the run's diagnostic names
+// before it counts the others.
+const maxNamedProjects = 10
+
 // EnvironmentRefusalMessage is the diagnostic a run that refuses its
-// environment stops with: each refusal on its own line, then, for a run a
-// task of another run started (nested), how to start it so it inherits none
-// of the settings that run hands its tasks.
-func EnvironmentRefusalMessage(refusals []string, nested bool) string {
+// environment stops with: each refusal on its own line, with the projects
+// that meet it and, for a setting the workspace configures, the value they
+// run with, then, for a run a task of another run started (nested), how to
+// start it so it inherits none of the settings that run hands its tasks.
+func EnvironmentRefusalMessage(refusals []RunRefusal, nested bool) string {
 	var b strings.Builder
 	b.WriteString(ErrEnvironmentRefused.Error() + ":")
 	var names []string
-	for _, line := range refusals {
-		b.WriteString("\n  " + line)
-		if name, _, ok := strings.Cut(line, " is set in the environment"); ok && !slices.Contains(names, name) {
-			names = append(names, name)
+	for _, refusal := range refusals {
+		b.WriteString("\n  " + refusal.Line)
+		b.WriteString("\n    " + refusalProjects(refusal))
+		if !slices.Contains(names, refusal.Name) {
+			names = append(names, refusal.Name)
 		}
 	}
 	if nested && len(names) > 0 {
@@ -290,6 +378,47 @@ func EnvironmentRefusalMessage(refusals []string, nested bool) string {
 	}
 	return b.String()
 }
+
+// refusalProjects names the projects of refusal and, for a setting the
+// workspace configures, the value they run with and the file it comes from: a
+// configured value lives in the catalog or in a configuration file of the
+// workspace or of the user who runs it, so it discloses nothing that user
+// cannot read.
+func refusalProjects(refusal RunRefusal) string {
+	shown := refusal.Projects
+	if len(shown) > maxNamedProjects {
+		shown = shown[:maxNamedProjects]
+	}
+	noun, verb := "for project ", ", which runs it with "
+	if len(refusal.Projects) > 1 {
+		noun, verb = "for projects ", ", which run it with "
+	}
+	where := noun + strings.Join(shown, ", ")
+	if more := len(refusal.Projects) - len(shown); more > 0 {
+		where += fmt.Sprintf(" and %d more", more)
+	}
+	switch {
+	case refusal.InFile:
+		return where
+	case !refusal.Set:
+		return where + verb + "no value"
+	}
+	where += verb + quoteValue(refusal.Configured)
+	switch refusal.Origin {
+	case settingFromWorkspace:
+		return where + ", from putnami.workspace.json or ~/.putnami/config.json"
+	case settingFromProject:
+		if len(refusal.Projects) > 1 {
+			return where + ", each from its putnami.json"
+		}
+		return where + ", from its putnami.json"
+	case settingFromDefault:
+		return where + ", the catalog's default"
+	}
+	return where
+}
+
+func quoteValue(s string) string { return "\"" + s + "\"" }
 
 // readsMachineEnvironment reports whether ext's catalog names machine
 // values: machine variables, machine files or PATH programs, which a key
@@ -310,22 +439,44 @@ func readsMachineEnvironment(ext *extensionmodel.ExtensionDescription) bool {
 // error that names the catalog, and for a setting held in a native file,
 // the file and the entry to write instead.
 func ConfiguredSettings(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob) (map[string]string, error) {
+	configured, _, err := configuredSettings(ws, job)
+	return configured, err
+}
+
+// Where a configured setting's value comes from (configuredSettings).
+const (
+	settingFromDefault   = "default"
+	settingFromWorkspace = "workspace"
+	settingFromProject   = "project"
+)
+
+// configuredSettings is ConfiguredSettings with, for each setting, where its
+// value comes from: the catalog's default, the workspace configuration (the
+// workspace's putnami.workspace.json merged over the user's
+// ~/.putnami/config.json, which wsproto.Load does not tell apart) or the
+// project's putnami.json.
+func configuredSettings(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob) (map[string]string, map[string]string, error) {
 	if job == nil || job.Extension == nil {
-		return nil, nil
+		return nil, nil, nil
+	}
+	type source struct {
+		options extensionmodel.ParamMap
+		origin  string
 	}
 	layers := extensionOptionLayers(ws, job)
-	var sources []extensionmodel.ParamMap
+	var sources []source
 	if ws != nil && ws.Config != nil {
 		for _, layer := range layers {
-			sources = append(sources, ws.Config.Options[layer])
+			sources = append(sources, source{ws.Config.Options[layer], settingFromWorkspace})
 		}
 	}
 	if job.Project != nil && job.Project.Config != nil {
 		for _, layer := range layers {
-			sources = append(sources, job.Project.Config.Options[layer])
+			sources = append(sources, source{job.Project.Config.Options[layer], settingFromProject})
 		}
 	}
 	var configured map[string]string
+	origins := map[string]string{}
 	if catalog := job.Extension.Environment; catalog != nil {
 		for name, variable := range catalog.Variables {
 			if variable.Class == extensionproto.EnvironmentClassSetting && variable.File == "" && variable.Default != "" {
@@ -333,33 +484,36 @@ func ConfiguredSettings(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob
 					configured = map[string]string{}
 				}
 				configured[name] = variable.Default
+				origins[name] = settingFromDefault
 			}
 		}
 	}
-	for _, options := range sources {
+	for _, src := range sources {
+		options := src.options
 		raw, ok := options[environmentOptionKey]
 		if !ok || raw == nil {
 			continue
 		}
 		table, ok := raw.(extensionmodel.ParamMap)
 		if !ok {
-			return nil, fmt.Errorf("options[%q].%s must be an object of setting names to strings", job.Extension.Name, environmentOptionKey)
+			return nil, nil, fmt.Errorf("options[%q].%s must be an object of setting names to strings", job.Extension.Name, environmentOptionKey)
 		}
 		for name, value := range table {
 			if err := checkConfigurableSetting(job.Extension.Name, job.Extension.Environment, name); err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 			text, ok := value.(string)
 			if !ok {
-				return nil, fmt.Errorf("options[%q].%s.%s must be a string", job.Extension.Name, environmentOptionKey, name)
+				return nil, nil, fmt.Errorf("options[%q].%s.%s must be a string", job.Extension.Name, environmentOptionKey, name)
 			}
 			if configured == nil {
 				configured = map[string]string{}
 			}
 			configured[name] = text
+			origins[name] = src.origin
 		}
 	}
-	return configured, nil
+	return configured, origins, nil
 }
 
 func checkConfigurableSetting(extensionName string, catalog *extensionproto.EnvironmentCatalog, name string) error {

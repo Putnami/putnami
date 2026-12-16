@@ -205,10 +205,37 @@ func admitsInherited(catalog *extensionproto.EnvironmentCatalog, network bool, e
 // configured ones, else the catalog's defaults (cachekey.ConfiguredSettings).
 // An empty inherited value is no value. A machine variable is never refused.
 func EnvironmentRefusals(ext *extensionmodel.ExtensionDescription, inherited []string, configured map[string]string, reads []string) []string {
+	refusals := SettingRefusals(ext, inherited, configured, reads)
+	if len(refusals) == 0 {
+		return nil
+	}
+	lines := make([]string, len(refusals))
+	for i, refusal := range refusals {
+		lines[i] = refusal.Line
+	}
+	return lines
+}
+
+// SettingRefusal is one refusal of EnvironmentRefusals with what decides its
+// fix: the setting it names, and the value the task runs with.
+type SettingRefusal struct {
+	// Name is the refused variable and Line the line to write instead.
+	Name, Line string
+	// InFile reports a setting the tool reads from a native file, refused
+	// whatever the value the task runs with.
+	InFile bool
+	// Configured is the value the task runs with, when Set.
+	Configured string
+	Set        bool
+}
+
+// SettingRefusals is EnvironmentRefusals with, for each line, the setting it
+// names and the value the task runs with, sorted by line.
+func SettingRefusals(ext *extensionmodel.ExtensionDescription, inherited []string, configured map[string]string, reads []string) []SettingRefusal {
 	if ext == nil || ext.Environment == nil {
 		return nil
 	}
-	var refusals []string
+	var refusals []SettingRefusal
 	for _, kv := range inherited {
 		name, value, ok := strings.Cut(kv, "=")
 		if !ok || value == "" {
@@ -219,16 +246,19 @@ func EnvironmentRefusals(ext *extensionmodel.ExtensionDescription, inherited []s
 			continue
 		}
 		if variable.File != "" {
-			refusals = append(refusals, name+" is set in the environment; "+ext.Name+" reads it from "+variable.File+": write "+variable.Entry+" there, and unset "+name)
+			refusals = append(refusals, SettingRefusal{Name: name, InFile: true,
+				Line: name + " is set in the environment; " + ext.Name + " reads it from " + variable.File + ": write " + variable.Entry + " there, and unset " + name})
 			continue
 		}
-		if !slices.Contains(reads, name) || configured[name] == value {
+		runsWith, set := configured[name]
+		if !slices.Contains(reads, name) || runsWith == value {
 			continue
 		}
-		refusals = append(refusals, name+" is set in the environment to "+quoteSetting(value)+"; "+ext.Name+" reads it from options["+quoteSetting(ext.Name)+"].environment."+name+
-			" in putnami.workspace.json or the project's putnami.json: write it there, or unset "+name)
+		refusals = append(refusals, SettingRefusal{Name: name, Configured: runsWith, Set: set,
+			Line: name + " is set in the environment to " + quoteSetting(value) + "; " + ext.Name + " reads it from options[" + quoteSetting(ext.Name) + "].environment." + name +
+				" in putnami.workspace.json or the project's putnami.json: write it there, or unset " + name})
 	}
-	sort.Strings(refusals)
+	sort.SliceStable(refusals, func(i, j int) bool { return refusals[i].Line < refusals[j].Line })
 	return refusals
 }
 

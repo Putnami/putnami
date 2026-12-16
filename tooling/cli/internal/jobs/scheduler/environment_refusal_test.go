@@ -73,3 +73,58 @@ func TestAnInheritedSettingThatContradictsTheConfigurationFailsTheTask(t *testin
 		})
 	}
 }
+
+// A cached consumer whose key folds an invocation producer that reads a
+// contradicting setting fails before it runs, in every cache mode, with the
+// line to write instead: the producer runs no key of its own, yet the
+// consumer's key meets the producer's refusal and never runs unkeyed.
+func TestAnInvocationProducerThatMeetsTheRefusalFailsItsConsumer(t *testing.T) {
+	spectest.Proves(t, "cli/task-environment", "an-inherited-setting-that-contradicts-the-configuration-fails", "a-task-whose-key-meets-the-refusal-fails-unserved")
+	ws := makeExecutorTestWorkspace(t)
+	marker := filepath.Join(ws.Root, "ran")
+	producer := cacheableJob("build~produce", "/proj", "proj", "proj")
+	producer.JobDef.Cache = false
+	producer.Project.Config = &wsproto.ProjectConfig{}
+	producer.Extension.Environment = &extensionproto.EnvironmentCatalog{
+		Variables: map[string]extensionproto.EnvironmentVariable{
+			"SAMPLE_FLAGS": {Class: extensionproto.EnvironmentClassSetting},
+		},
+	}
+	key := extensionmodel.DeriveTaskCacheKey(map[string]extensionmodel.TaskInputPort{"SAMPLE_FLAGS": {From: extensionproto.TaskInputFromSetting}})
+	producer.JobDef.TaskCachePolicy = &extensionmodel.TaskCachePolicy{Key: &key}
+	consumer := cacheableJob("build~consume", "/app", "app", "app")
+	consumer.Project.Config = &wsproto.ProjectConfig{}
+	// Another extension, which configures none of the producer's settings.
+	consumer.Extension.Name, consumer.JobDef.ExtensionName = "@test/consumer", "@test/consumer"
+	consumer.InvocationProducer = producer
+	consumer.JobDef.Command = "sh"
+	consumer.JobDef.Args = []string{"-c", "echo ran >> " + marker}
+	ws = workspacemodel.NewWorkspace(ws.Root, nil, []*workspacemodel.Project{producer.Project, consumer.Project})
+	ws.Config = &wsproto.Config{Options: map[string]extensionmodel.ParamMap{
+		producer.Extension.Name: {extensionproto.EnvironmentOptionMember: map[string]any{"SAMPLE_FLAGS": "-tags=configured"}},
+	}}
+	manager := store.NewCacheManager(store.NewLocalStore(filepath.Join(ws.Root, ".putnami", "store")))
+
+	t.Setenv("SAMPLE_FLAGS", "-tags=x")
+	for _, tc := range []struct {
+		name   string
+		bypass bool
+	}{{"cached", false}, {"bypass", true}} {
+		t.Run(tc.name, func(t *testing.T) {
+			result := runSharedScheduler(context.Background(), ws, []*jobmodel.ScheduledJob{consumer}, SchedulerConfig{NoCache: tc.bypass}, manager)
+			row := result.Results[consumer.Key()]
+			if result.Success || row == nil || row.Status != string(jobmodel.TaskStatusFailed) || row.Error == nil {
+				t.Fatalf("the producer's refusal did not fail its consumer: row=%+v", row)
+			}
+			if !strings.Contains(row.Error.Message, `options["@test/ext"].environment.SAMPLE_FLAGS`) {
+				t.Errorf("the failure %q does not name the option to write", row.Error.Message)
+			}
+			if row.Reuse != "" || row.CacheKey != "" {
+				t.Errorf("the refused consumer was served: reuse=%q key=%q", row.Reuse, row.CacheKey)
+			}
+			if _, err := os.Stat(marker); err == nil {
+				t.Error("the refused consumer executed")
+			}
+		})
+	}
+}

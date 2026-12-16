@@ -174,6 +174,7 @@ tests.
 - `internal/cli/e2e/orchestration.TestAnInheritedBundleWithoutNamesBundleConfig`
 - `internal/cli/e2e/orchestration.TestAnInheritedGoflagsStopsTheRunBeforeAnyTask`
 - `internal/cli/e2e/orchestration.TestAnInheritedRustflagsNamesCargoConfig`
+- `internal/cli/e2e/orchestration.TestAnInheritedSettingStopsAnInstallThatRunsNoCachedTask`
 - `internal/cli/e2e/orchestration.TestAnUnchangedRunOfAnExtensionThatDeclaresItsEnvironmentExecutesNoTask`
 - `internal/cli/e2e/orchestration.TestEveryExtensionBuiltHereIsCounted`
 - `internal/cli/e2e/orchestration.TestTheColdRunGoCallsHoldTheirLedger`

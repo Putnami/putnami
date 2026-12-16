@@ -67,7 +67,8 @@
             "a-contradicting-setting-fails-the-run-before-any-task-runs",
             "a-run-names-each-contradicting-setting-once",
             "a-task-whose-key-meets-the-refusal-fails-unserved",
-            "a-nested-run-is-told-how-to-start-without-the-settings"
+            "a-nested-run-is-told-how-to-start-without-the-settings",
+            "each-refused-line-names-its-projects-and-keeps-differing-configurations-apart"
           ]
         }
       },
@@ -122,7 +123,9 @@
           "checks": [
             "a-task-is-not-refused-for-a-setting-it-does-not-read",
             "an-inherited-setting-equal-to-its-default-passes",
-            "an-inherited-setting-other-than-its-default-is-refused"
+            "an-inherited-setting-other-than-its-default-is-refused",
+            "a-run-refuses-for-every-task-whose-key-or-process-reads-the-setting",
+            "an-open-task-no-key-reads-is-not-refused"
           ]
         }
       },

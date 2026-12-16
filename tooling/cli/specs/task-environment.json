@@ -20,7 +20,7 @@
     },
     {
       "id": "an-inherited-setting-that-contradicts-the-configuration-fails",
-      "text": "An inherited setting whose value differs from the configured one stops the run before any task runs, non-zero, with the line to write instead, once however many tasks read it, and a task whose key meets it fails and is neither executed unkeyed nor served from the cache; a run another run's task started is also told how to start without those settings; an equal value passes; a setting its tool reads from a native file is refused with that file and entry; a machine variable is never refused."
+      "text": "An inherited setting whose value differs from the configured one stops the run before any task runs, non-zero, in one diagnostic: each line to write once, with its projects, apart where their configurations differ. A task whose key meets it fails, never run unkeyed nor served from the cache; a run another run's task started is told how to start without those settings; an equal value passes; a setting its tool reads from a native file is refused with that file and entry; a machine variable is never refused."
     },
     {
       "id": "a-toolchain-probe-and-runtime-build-read-no-setting",
@@ -36,7 +36,7 @@
     },
     {
       "id": "a-refusal-compares-with-the-value-the-task-runs-with",
-      "text": "An inherited setting is refused only for a task that reads it, and is compared with the value the task runs with: the configured one, else the catalog's default."
+      "text": "An inherited setting is refused for each planned task that reads it through its key or its process, compared with the value the task runs with: the configured one, else the catalog's default. A task that keeps the inherited environment and whose identity no key folds reads none."
     },
     {
       "id": "a-run-reads-each-environment-once",
