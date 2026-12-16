@@ -231,6 +231,7 @@ func (e *Engine) run(ctx context.Context, req *Request, sink EventSink) (Session
 			// A lock change is weighed by what it moves (held_lock.go).
 			var move lockfile.HostMove
 			var base []byte
+			changedBefore := changed
 			changed, move, base = withoutLockMove(memory, root, changed)
 			reason, probed, configs = held.answersChanged(asked, changed)
 			if store := toolchainStoreMoved(memory, root); reason == "" && (len(move.Toolchains) > 0 || store) {
@@ -238,9 +239,11 @@ func (e *Engine) run(ctx context.Context, req *Request, sink EventSink) (Session
 				if len(configs) == 0 {
 					reason = resolveMovedToolchains(ctx, req, held, base, store)
 				}
-				if reason == "" && probed == "" && held.reads.metadata.ReadsPath(lockfile.LockFilename) {
-					probed = lockPath(root)
-				}
+			}
+			// The probe answers again when the lock it read moved.
+			lockMoved := move.Replan == "" && slices.Contains(changedBefore, lockPath(root))
+			if reason == "" && probed == "" && lockMoved && held.reads.metadata.ReadsPath(lockfile.LockFilename) {
+				probed = lockPath(root)
 			}
 		}
 		if reason == "" && len(configs) > 0 {

@@ -578,18 +578,18 @@ func (RunMemory) ToolchainStoreMoved(root string) bool {
 	return r.armed && sameRoot(r.root, root) && r.storeMoved
 }
 
-// storeWitnesses are the directories of the Putnami home an install of a
-// toolchain pin writes: the toolchains, the tools and the artifact store's
-// blobs.
+// storeWitnesses are the directories of the Putnami home that hold
+// toolchains, which an install of a toolchain pin writes. The artifact
+// store's blobs, which hold prepared extension runtimes too, are not among
+// them.
 func storeWitnesses() map[string]bool {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return nil
 	}
 	return map[string]bool{
-		filepath.Join(home, ".putnami", "toolchains"):        true,
-		filepath.Join(home, ".putnami", "tools"):             true,
-		filepath.Join(home, ".putnami", "artifacts", "sha256"): true,
+		filepath.Join(home, ".putnami", "toolchains"): true,
+		filepath.Join(home, ".putnami", "tools"):      true,
 	}
 }
 
@@ -847,12 +847,17 @@ func movedSince(w *Watcher, check *memoryCheck) string {
 		// the engine resolves every toolchain again (ToolchainStoreMoved).
 		memory.Lock()
 		r := &memory.run
-		tolerated := r.armed && sameRoot(r.root, check.root) && onlyStoreMoved(check.witness, now) &&
-			lockMovedToolchains(check.root, r.changed, r.changedLock)
-		if tolerated {
-			r.storeMoved = true
-		}
+		armed := r.armed && sameRoot(r.root, check.root)
+		changed, base := slices.Clone(r.changed), r.changedLock
 		memory.Unlock()
+		tolerated := armed && onlyStoreMoved(check.witness, now) && lockMovedToolchains(check.root, changed, base)
+		if tolerated {
+			memory.Lock()
+			if r := &memory.run; r.armed && sameRoot(r.root, check.root) {
+				r.storeMoved = true
+			}
+			memory.Unlock()
+		}
 		if !tolerated {
 			return "a witness outside the worktree moved after the decision: " + moved
 		}

@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 
+	jobmodel "go.putnami.dev/cli/model/jobs"
 	"go.putnami.dev/sdk/extension/gitread"
 	putnamigit "go.putnami.dev/tooling/cli/internal/git"
 )
@@ -33,12 +34,33 @@ type HeldStamps interface {
 	SeededStamps(root string, stamps map[string]string)
 }
 
+// existingStamps are the build stamps of the projects of planned that stand,
+// in a machine worker, before prepareRun writes them; nil elsewhere.
+func (s *Scheduler) existingStamps(planned []*jobmodel.ScheduledJob) map[string]bool {
+	if s.servedEntries == nil || s.answerOnly != nil || s.ws == nil {
+		return nil
+	}
+	existed := map[string]bool{}
+	for _, job := range planned {
+		if job == nil || job.Project == nil {
+			continue
+		}
+		path := filepath.Join(s.ws.Root, job.Project.Path, filepath.FromSlash(versionStampRelPath))
+		if _, err := os.Lstat(path); err == nil {
+			existed[path] = true
+		}
+	}
+	return existed
+}
+
 // reportSeededStamps hands the worker serving the run the stamps prepareRun
-// wrote. It leaves out a stamp the Git index tracks: Git's status and diff
-// read it, and with them the version snapshot a held run reuses. It reports
+// wrote over a stamp that stood before, existed. It leaves out a stamp the
+// write created: one Git does not ignore moves Git's status from clean to
+// dirty, which the version snapshot a held run reuses reads. It leaves out a
+// stamp the Git index tracks: Git's status and diff read it too. It reports
 // nothing when the index cannot be read, and the worker then weighs every
 // stamp write as a write in the worktree.
-func (s *Scheduler) reportSeededStamps(paths []string) {
+func (s *Scheduler) reportSeededStamps(paths []string, existed map[string]bool) {
 	if len(paths) == 0 || s.ws == nil || s.answerOnly != nil {
 		return
 	}
@@ -63,7 +85,7 @@ func (s *Scheduler) reportSeededStamps(paths []string) {
 	stamps := make(map[string]string, len(paths))
 	for _, path := range paths {
 		rel, err := filepath.Rel(s.ws.Root, path)
-		if err != nil || isTracked[filepath.ToSlash(rel)] {
+		if err != nil || !existed[path] || isTracked[filepath.ToSlash(rel)] {
 			continue
 		}
 		data, err := os.ReadFile(path)

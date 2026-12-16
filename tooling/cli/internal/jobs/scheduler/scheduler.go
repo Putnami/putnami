@@ -730,11 +730,12 @@ func (s *Scheduler) prepareRun() {
 			}
 		}
 	}
+	existed := s.existingStamps(versionedPlan)
 	spawned := writeVersionFiles(
 		s.ws, versionedPlan, s.cfg.VersionInfo, s.versionBuildTime, true, s.capabilitySourceBindings, onWrite,
 	)
 	s.cacheStats.RecordLocalBindings(started, time.Now(), spawned)
-	s.reportSeededStamps(seeded)
+	s.reportSeededStamps(seeded, existed)
 }
 
 // prepareScheduling resolves learned execution tuning and performs every setup
