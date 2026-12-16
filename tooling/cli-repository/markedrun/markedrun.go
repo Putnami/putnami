@@ -136,8 +136,30 @@ func (m markedTest) String() string {
 // first statement is the marker call.
 func markedTests(t *testing.T, cliDir, call string) []markedTest {
 	t.Helper()
+	return markedTestsOn(t, build.Default, cliDir, call)
+}
+
+// markedTestsOnEveryHost is markedTests on Linux, macOS and Windows, sorted
+// and each named once: a test a build constraint keeps to one host, as
+// //go:build linux does, is marked for the suite, which runs it on that host.
+func markedTestsOnEveryHost(t *testing.T, cliDir, call string) []markedTest {
+	t.Helper()
 	var marked []markedTest
-	WalkTestFiles(t, cliDir, func(rel string, _ *token.FileSet, file *ast.File) {
+	for _, goos := range []string{"linux", "darwin", "windows"} {
+		host := build.Default
+		host.GOOS = goos
+		marked = append(marked, markedTestsOn(t, host, cliDir, call)...)
+	}
+	sort.Slice(marked, func(i, j int) bool { return marked[i].String() < marked[j].String() })
+	return slices.Compact(marked)
+}
+
+// markedTestsOn is markedTests on the host whose build constraints host
+// states.
+func markedTestsOn(t *testing.T, host build.Context, cliDir, call string) []markedTest {
+	t.Helper()
+	var marked []markedTest
+	walkTestFiles(t, host, cliDir, func(rel string, _ *token.FileSet, file *ast.File) {
 		pkg := cliModulePath
 		if dir := filepath.ToSlash(filepath.Dir(rel)); dir != "." {
 			pkg += "/" + dir
@@ -160,6 +182,13 @@ func markedTests(t *testing.T, cliDir, call string) []markedTest {
 // testdata trees go test never compiles.
 func WalkTestFiles(t *testing.T, cliDir string, visit func(rel string, fset *token.FileSet, file *ast.File)) {
 	t.Helper()
+	walkTestFiles(t, build.Default, cliDir, visit)
+}
+
+// walkTestFiles is WalkTestFiles on the host whose build constraints host
+// states.
+func walkTestFiles(t *testing.T, host build.Context, cliDir string, visit func(rel string, fset *token.FileSet, file *ast.File)) {
+	t.Helper()
 	fset := token.NewFileSet()
 	err := filepath.WalkDir(cliDir, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
@@ -176,7 +205,7 @@ func WalkTestFiles(t *testing.T, cliDir string, visit func(rel string, fset *tok
 		}
 		// A file the host's build constraints exclude is one go test does not
 		// compile here, so its tests run on the hosts that compile it.
-		if match, matchErr := build.Default.MatchFile(filepath.Dir(path), entry.Name()); matchErr != nil || !match {
+		if match, matchErr := host.MatchFile(filepath.Dir(path), entry.Name()); matchErr != nil || !match {
 			return matchErr
 		}
 		file, parseErr := parser.ParseFile(fset, path, nil, parser.SkipObjectResolution)
@@ -845,7 +874,7 @@ func RepositoryRoot(t *testing.T) string {
 func CheckInventory(t *testing.T, suite Suite) {
 	cliDir := filepath.Join(RepositoryRoot(t), filepath.FromSlash(CLIModuleDir))
 	want := make([]string, 0)
-	for _, test := range markedTests(t, cliDir, suite.Call) {
+	for _, test := range markedTestsOnEveryHost(t, cliDir, suite.Call) {
 		want = append(want, test.String())
 	}
 	data, err := os.ReadFile("README.md")

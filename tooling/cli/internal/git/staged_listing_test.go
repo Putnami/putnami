@@ -19,7 +19,10 @@ func stagedListingOf(t *testing.T, dir string) ([]byte, error) {
 	return stagedListingAt(stagedLayout(t, dir))
 }
 
-// stagedLayout is the git directory, prefix and layout Git names in dir.
+// stagedLayout is the git directory, prefix and layout Git names in dir. A
+// main worktree reached through a symbolic link, as /var is on macOS, is not
+// linked: Git prints its git directory resolved and its common directory as
+// dir names it.
 func stagedLayout(t *testing.T, dir string) (string, string, bool) {
 	t.Helper()
 	lines := strings.Split(strings.TrimSuffix(runGit(t, dir, "rev-parse", "--absolute-git-dir", "--git-common-dir", "--show-prefix"), "\n"), "\n")
@@ -30,7 +33,14 @@ func stagedLayout(t *testing.T, dir string) (string, string, bool) {
 	if !filepath.IsAbs(common) {
 		common = filepath.Join(dir, common)
 	}
-	return lines[0], lines[2], filepath.Clean(common) != filepath.Clean(lines[0])
+	gitDir, err := filepath.EvalSymlinks(lines[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if common, err = filepath.EvalSymlinks(common); err != nil {
+		t.Fatal(err)
+	}
+	return lines[0], lines[2], common != gitDir
 }
 
 // assertStagedListingIsGits checks that stagedListingAt in dir prints what

@@ -549,7 +549,9 @@ func TestTheSourceBindingRefreshInvalidatesTheStamp(t *testing.T) {
 // A task that declares only the files it rewrites, as a tidy does, forgets
 // the memoized digests of those files alone: a digest of another file of its
 // project is still served from memory, and a rewrite of go.mod or go.sum, by
-// this run of the tidy or a later one, is still seen.
+// this run of the tidy or a later one, is still seen. Where the file system
+// folds case, as macOS's does by default, names decide nothing, so the tidy
+// forgets every digest its write reaches.
 func TestATidyForgetsOnlyTheFilesItRewrote(t *testing.T) {
 	spectest.Proves(t, treeFactsFeature, "tree-keyed-task-cache", "a-write-of-the-run-reads-the-cut-again")
 	tidy := declaredJob("build~tidy", "tidy", &extensionmodel.TaskDeclaration{Rewrites: []string{"go.mod", "go.sum"}})
@@ -580,9 +582,10 @@ func TestATidyForgetsOnlyTheFilesItRewrote(t *testing.T) {
 		var mu sync.Mutex
 		f.sched.finalizeExecutedJob(t.Context(), tidy, &jobmodel.JobResult{Status: "success"}, false, "", "", nil, &mu, map[string]string{})
 	}
+	kept := !foldsCase(t, project)
 	tidied("go.mod", "module proj\n\ngo 1.24\n")
-	if digest("*.go") != source {
-		t.Error("the tidy forgot the digest of a file it does not rewrite")
+	if (digest("*.go") == source) != kept {
+		t.Errorf("the tidy kept the digest of a file it does not rewrite: %v, want %v", !kept, kept)
 	}
 	if got := digest("go.mod"); got == mod {
 		t.Error("the tidy's rewrite of go.mod was not seen")
@@ -591,7 +594,22 @@ func TestATidyForgetsOnlyTheFilesItRewrote(t *testing.T) {
 	if got := digest("go.sum"); got == sum {
 		t.Error("a later rewrite of go.sum was not seen")
 	}
-	if digest("*.go") != source {
+	if kept && digest("*.go") != source {
 		t.Error("a later tidy forgot the digest of a file it does not rewrite")
 	}
+}
+
+// foldsCase reports whether the file system that holds dir folds case: a file
+// written there is found under its name in upper case.
+func foldsCase(t *testing.T, dir string) bool {
+	t.Helper()
+	probe := filepath.Join(dir, "case-probe")
+	writeFileAt(t, probe, "")
+	t.Cleanup(func() { _ = os.Remove(probe) })
+	original, err := os.Lstat(probe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	swapped, err := os.Lstat(filepath.Join(dir, "CASE-PROBE"))
+	return err == nil && os.SameFile(original, swapped)
 }

@@ -193,3 +193,34 @@ func TestThePlanFingerprintFollowsWhatAKeyOrAnExecutionReads(t *testing.T) {
 		t.Error("another runtime digest gave the same fingerprint")
 	}
 }
+
+// An extension reached through a directory link, in a worktree whose path
+// runs through another link, as /var does on macOS, is read where the link
+// leads, under both spellings of that place: the resolved one and the one the
+// worktree's path gives it, which the worker names when it changes.
+func TestALinkedExtensionIsReadWhereItLeadsAsTheWorktreeSpellsIt(t *testing.T) {
+	physical := filepath.Join(t.TempDir(), "physical")
+	if err := os.MkdirAll(filepath.Join(physical, "tools", "linked-src"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	root := filepath.Join(t.TempDir(), "root")
+	if err := os.Symlink(physical, root); err != nil {
+		t.Skipf("symbolic link: %v", err)
+	}
+	link := filepath.Join(root, "tools", "linked")
+	if err := os.Symlink("linked-src", link); err != nil {
+		t.Fatal(err)
+	}
+	resolved, err := filepath.EvalSymlinks(filepath.Join(physical, "tools", "linked-src"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := linkTargets(link)
+	want := []string{resolved, filepath.Join(root, "tools", "linked-src")}
+	if !slices.Equal(got, want) {
+		t.Errorf("linkTargets(%s) = %q, want %q", link, got, want)
+	}
+	if got := linkTargets(filepath.Join(root, "tools", "gone")); got != nil {
+		t.Errorf("linkTargets of a missing path = %q, want none", got)
+	}
+}

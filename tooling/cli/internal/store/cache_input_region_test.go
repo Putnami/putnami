@@ -325,3 +325,28 @@ func writeRegionFile(t *testing.T, path, content string) {
 		t.Fatal(err)
 	}
 }
+
+// A region read under a directory whose path runs through a link, as /var
+// does on macOS, lies within that directory as it is spelled: its roots' link
+// targets lie below the path the link leads to. A region outside it does not.
+func TestARegionUnderALinkedDirectoryIsWithinIt(t *testing.T) {
+	physical := filepath.Join(t.TempDir(), "physical")
+	if err := os.MkdirAll(filepath.Join(physical, "ws", "app", "src"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	linked := filepath.Join(t.TempDir(), "linked")
+	if err := os.Symlink(physical, linked); err != nil {
+		t.Skipf("symbolic link: %v", err)
+	}
+	root := filepath.Join(linked, "ws")
+	region := PathsRegion([]string{filepath.Join(root, "app", "src")})
+	if !region.Within(root) {
+		t.Error("a region under the linked root is not within it")
+	}
+	if region.Within(filepath.Join(root, "other")) {
+		t.Error("a region is within a sibling directory")
+	}
+	if PathsRegion([]string{filepath.Join(physical, "elsewhere")}).Within(root) {
+		t.Error("a region outside the root is within it")
+	}
+}

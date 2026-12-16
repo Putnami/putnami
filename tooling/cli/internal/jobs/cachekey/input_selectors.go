@@ -9,6 +9,7 @@ import (
 	jobmodel "go.putnami.dev/cli/model/jobs"
 	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extproto "go.putnami.dev/protocol/extension"
+	"go.putnami.dev/sdk/extension/dirlink"
 	"go.putnami.dev/tooling/cli/internal/store"
 )
 
@@ -128,7 +129,7 @@ func (e *jobInputExpander) ExpandInput(dir, selector string) (store.InputExpansi
 	if e.refused != "" {
 		return store.InputExpansion{}, fmt.Errorf("%w: selector %q requires an extension task input, not filePatterns", store.ErrInputSelector, e.refused)
 	}
-	if filepath.Clean(dir) != e.dir {
+	if !e.inProjectDir(dir) {
 		return store.InputExpansion{}, fmt.Errorf("%w: selector %q expands in its project directory %s, not %s", store.ErrInputSelector, selector, e.dir, dir)
 	}
 	if e.resolver == nil {
@@ -162,6 +163,26 @@ func (e *jobInputExpander) ExpandInput(dir, selector string) (store.InputExpansi
 		}
 	}
 	return expansion, nil
+}
+
+// inProjectDir reports whether dir is the job's project directory: by its
+// path, or by the directory both paths resolve to. A key with a Git input
+// hashes the physical directory, which differs from the workspace path when a
+// symbolic link is above the workspace root, as /var is on macOS.
+func (e *jobInputExpander) inProjectDir(dir string) bool {
+	dir = filepath.Clean(dir)
+	if dir == e.dir {
+		return true
+	}
+	if e.dir == "" {
+		return false
+	}
+	physical, err := dirlink.Resolve(dir)
+	if err != nil {
+		return false
+	}
+	own, err := dirlink.Resolve(e.dir)
+	return err == nil && physical == own
 }
 
 // Identity names the job's extension, project directory, selector inputs and

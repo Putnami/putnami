@@ -716,9 +716,7 @@ func collectPlanningReads(run *plannedRun, snapshot *internalworkspace.Snapshot,
 		for _, skipped := range run.discovered.Skipped {
 			if skipped.Path != "" {
 				reads.roots = append(reads.roots, filepath.Clean(skipped.Path))
-				if resolved, err := filepath.EvalSymlinks(skipped.Path); err == nil {
-					reads.roots = append(reads.roots, resolved)
-				}
+				reads.roots = append(reads.roots, linkTargets(skipped.Path)...)
 			}
 		}
 	}
@@ -730,9 +728,7 @@ func collectPlanningReads(run *plannedRun, snapshot *internalworkspace.Snapshot,
 		// An extension reached through a directory link is read where the
 		// link leads, which is the path the worker names when it changes.
 		reads.roots = append(reads.roots, filepath.Clean(ext.Path))
-		if resolved, err := filepath.EvalSymlinks(ext.Path); err == nil {
-			reads.roots = append(reads.roots, resolved)
-		}
+		reads.roots = append(reads.roots, linkTargets(ext.Path)...)
 		if ext.LocalSource && ext.Runtime != nil && ext.Runtime.Prepare != nil {
 			replacements, err := cachekey.RuntimeReplacementClosure(ext.Path)
 			if err != nil {
@@ -746,6 +742,37 @@ func collectPlanningReads(run *plannedRun, snapshot *internalworkspace.Snapshot,
 	slices.Sort(reads.roots)
 	reads.roots = slices.Compact(reads.roots)
 	return reads, ""
+}
+
+// linkTargets is where path leads, resolved, and the same directory spelled
+// through the nearest ancestor of path that leads to an ancestor of it. The
+// worker names a changed path as the worktree's root spells it, which may run
+// through a link above the root, as /var does on macOS: a link
+// tools/linked -> linked-src in /var/ws leads to /private/var/ws/tools/linked-src,
+// which the worker names /var/ws/tools/linked-src. A path that does not
+// resolve has none.
+func linkTargets(path string) []string {
+	resolved, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return nil
+	}
+	targets := []string{resolved}
+	for dir := filepath.Dir(filepath.Clean(path)); ; dir = filepath.Dir(dir) {
+		physical, err := filepath.EvalSymlinks(dir)
+		if err != nil {
+			break
+		}
+		if rel, err := filepath.Rel(physical, resolved); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			if spelled := filepath.Join(dir, rel); spelled != resolved {
+				targets = append(targets, spelled)
+			}
+			break
+		}
+		if parent := filepath.Dir(dir); parent == dir {
+			break
+		}
+	}
+	return targets
 }
 
 // changedConfiguration names the first of changed, absolute paths of the

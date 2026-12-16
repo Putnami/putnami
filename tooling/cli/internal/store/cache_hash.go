@@ -1139,14 +1139,27 @@ func (r InputRegion) Overlaps(other InputRegion) bool {
 
 // Within reports whether every file the region holds lies at or under dir,
 // through any link on its roots: it is bounded, and each root and link target
-// is dir or below it.
+// is dir or below it, or below the path a link on dir leads to, as /var leads
+// to /private/var on macOS.
 func (r InputRegion) Within(dir string) bool {
 	if r.unbounded {
 		return false
 	}
-	d := regionPath(dir)
+	under := func(root, d string) bool {
+		return strings.HasPrefix(root, d) && (len(root) == len(d) || strings.HasSuffix(d, "/") || root[len(d)] == '/')
+	}
+	d, target := regionPath(dir), ""
 	for _, root := range r.roots {
-		if !strings.HasPrefix(root, d) || (len(root) != len(d) && !strings.HasSuffix(d, "/") && root[len(d)] != '/') {
+		if under(root, d) {
+			continue
+		}
+		if target == "" {
+			target = d
+			if absolute, err := filepath.Abs(dir); err == nil {
+				target = regionPath(linkTarget(absolute))
+			}
+		}
+		if target == d || !under(root, target) {
 			return false
 		}
 	}

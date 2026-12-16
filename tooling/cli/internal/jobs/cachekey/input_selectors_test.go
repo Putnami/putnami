@@ -2,6 +2,7 @@ package cachekey
 
 import (
 	"errors"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -265,4 +266,64 @@ func TestPrimePlanInputsPrimesEveryJobAndProducer(t *testing.T) {
 
 func inputQueryEqual(a, b store.InputQuery) bool {
 	return a.Extension == b.Extension && a.Dir == b.Dir && a.Selector == b.Selector && slices.Equal(a.Patterns, b.Patterns)
+}
+
+// A workspace whose root path runs through a symbolic link, as /var does on
+// macOS, expands owners:workspace beside a Git input: the key hashes the
+// physical project directory, and the expander takes it as the job's own.
+func TestASelectorExpandsUnderASymlinkedWorkspaceRoot(t *testing.T) {
+	physical := filepath.Join(t.TempDir(), "physical")
+	if err := os.MkdirAll(physical, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	root := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(physical, root); err != nil {
+		t.Skipf("symbolic link: %v", err)
+	}
+	treeKeyedGit(t, physical, "init", "-q")
+	writeFileAt(t, filepath.Join(physical, "putnami.json"), "{}\n")
+	writeFileAt(t, filepath.Join(physical, ".github", "CODEOWNERS"), "* @team\n")
+	treeKeyedGit(t, physical, "add", "-A")
+	treeKeyedGit(t, physical, "commit", "-q", "-m", "chore: init")
+
+	project := &workspacemodel.Project{ID: "/", Name: "workspace", Path: ""}
+	ws := workspacemodel.NewWorkspace(root, &wsproto.Config{}, []*workspacemodel.Project{project})
+	ws.Graph = workspacemodel.BuildGraph(ws.Projects)
+	ext := &extensionmodel.ExtensionDescription{
+		Name: "@test/owners",
+		Tasks: map[string]extensionmodel.TaskDefinition{
+			"compile": {Inputs: map[string]extensionmodel.TaskInputPort{
+				"owners": {From: extensionmodel.TaskInputFromProject, Files: []string{"git:putnami.json", "owners:workspace"}},
+			}},
+		},
+		Runtime: &extensionmodel.RuntimeDefinition{InputSelectors: []string{"owners:workspace"}},
+	}
+	job := selectorJob(ext, project)
+	resolver := &stubResolver{answer: func(store.InputQuery) (store.InputExpansion, error) {
+		return store.InputExpansion{Files: []string{".github/CODEOWNERS"}}, nil
+	}}
+
+	resolved, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := JobInputExpander(ws, job, nil, resolver).ExpandInput(resolved, "owners:workspace"); err != nil {
+		t.Fatalf("expansion in the physical project directory = %v, want nil", err)
+	}
+	cache := store.NewCacheManager(store.NewLocalStore(filepath.Join(t.TempDir(), "store")))
+	cache.SetInputResolver(resolver)
+	before, err := ComputeJobCacheHash(ws, job, nil, nil, cache, nil)
+	if err != nil {
+		t.Fatalf("key under a symlinked root: %v", err)
+	}
+	writeFileAt(t, filepath.Join(physical, ".github", "CODEOWNERS"), "* @other\n")
+	cache = store.NewCacheManager(store.NewLocalStore(filepath.Join(t.TempDir(), "store")))
+	cache.SetInputResolver(resolver)
+	after, err := ComputeJobCacheHash(ws, job, nil, nil, cache, nil)
+	if err != nil {
+		t.Fatalf("key after an edit: %v", err)
+	}
+	if before == after {
+		t.Error("an edit of the file the selector lists kept the key")
+	}
 }

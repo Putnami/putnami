@@ -79,12 +79,14 @@ func TestEachProcessPerTestPackageNamesItsStateAndHoldsMarkedTests(t *testing.T)
 
 // Each test longestFirst names is a marked test of a package that runs a
 // process per marked test, named once, so the order it states is the one the
-// runner starts.
+// runner starts. A test may be marked on one host only, as a file with a
+// linux build constraint is: the runner of another host does not start it,
+// and its place in the order is then unused.
 func TestLongestFirstNamesIsolatedMarkedTestsOnce(t *testing.T) {
 	cliDir := filepath.Join(RepositoryRoot(t), filepath.FromSlash(CLIModuleDir))
 	held := map[markedTest]bool{}
 	for _, suite := range []Suite{Repository, Framework} {
-		for _, test := range markedTests(t, cliDir, suite.Call) {
+		for _, test := range markedTestsOnEveryHost(t, cliDir, suite.Call) {
 			held[test] = true
 		}
 	}
