@@ -40,6 +40,10 @@
       "text": "Oversized bodies answer 413 and slow handlers 408."
     },
     {
+      "id": "answer-before-close",
+      "text": "Connection: close keeps the answer: the server reads unread bodies 500 ms at most."
+    },
+    {
       "id": "request-timeout-cancels-work",
       "text": "A request deadline aborts the request's work."
     },

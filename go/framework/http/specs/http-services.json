@@ -70,6 +70,10 @@
       "text": "A request body not received in time answers 408."
     },
     {
+      "id": "answer-before-close",
+      "text": "A request that closes its connection gets the answer the server gives before it reads the body: the server ends its side of the connection and waits 500 ms before it closes."
+    },
+    {
       "id": "bound-opt-outs",
       "text": "Read, write and body bounds are on by default and can be turned off."
     },

@@ -1,4 +1,5 @@
 import { type HttpException, PayloadTooLargeException } from '@putnami/runtime';
+import { namesClose, spareBody } from './answer-before-close';
 import { markBodyLengthChecked } from './http-context.builder';
 import type { HttpRequestContextInternal } from './http-context.type';
 import type { HandlerResult } from './router';
@@ -42,6 +43,11 @@ const BODY_READERS = ['arrayBuffer', 'blob', 'bytes', 'formData', 'json', 'text'
  * the 413 past `limit`, cancelling the rest of the upload; `body`, `clone()`
  * and each reader (`formData()`, `text()`, `json()`, `arrayBuffer()`...)
  * read that stream. The first refusal is recorded on `ctx`.
+ *
+ * The stream reads the native body only once something reads it. A request
+ * that closes its connection keeps the rest of its native body readable when
+ * the bound refuses it or its reader cancels it: the server reads that rest
+ * before it answers (`answer-before-close.ts`), so its close sends no reset.
  */
 function boundBody(
   ctx: HttpRequestContextInternal,
@@ -50,19 +56,39 @@ function boundBody(
   limit: number,
 ): void {
   let total = 0;
-  const counted = body.pipeThrough(
-    new TransformStream<Uint8Array, Uint8Array>({
-      transform(chunk, controller) {
-        total += chunk.byteLength;
+  let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+  /** Stops reading the native body: releases it on a request that closes its connection, cancels it otherwise. */
+  const stop = (reason: unknown): Promise<void> => {
+    if (namesClose(req.headers.get('connection'))) {
+      reader?.releaseLock();
+      spareBody(req);
+      return Promise.resolve();
+    }
+    return (reader ?? body).cancel(reason);
+  };
+  const counted = new ReadableStream<Uint8Array>(
+    {
+      async pull(controller) {
+        reader ??= body.getReader();
+        const item = await reader.read();
+        if (item.done) {
+          controller.close();
+          return;
+        }
+        total += item.value.byteLength;
         if (total > limit) {
           const refusal = bodyTooLarge(limit);
           if (ctx.__bodyRefusal === undefined) ctx.__bodyRefusal = refusal;
           controller.error(refusal);
+          await stop(refusal).catch(() => {});
           return;
         }
-        controller.enqueue(chunk);
+        controller.enqueue(item.value);
       },
-    }),
+      cancel: stop,
+    },
+    // Nothing is read before a reader asks.
+    { highWaterMark: 0 },
   );
   readThrough(req, counted);
 }
@@ -72,6 +98,7 @@ function boundBody(
  * reading a byte of it: its `Content-Length` was already over the limit.
  */
 function refuseBody(req: Request, refusal: HttpException): void {
+  spareBody(req);
   readThrough(
     req,
     new ReadableStream<Uint8Array>({

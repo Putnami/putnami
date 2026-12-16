@@ -21,6 +21,7 @@ import {
   nativeForms,
   type RouteContinuation,
 } from './compiled-route';
+import { answerBeforeClose, answerTableBeforeClose } from './answer-before-close';
 import { CompressionMiddleware } from './compression.middleware';
 import { CsrfMiddleware, isCsrfMiddleware } from './csrf.middleware';
 import { DeferredWork } from './deferred-work';
@@ -1413,6 +1414,10 @@ export class HttpPlugin implements Plugin {
     // Native routes bypass the framework pipeline entirely (no context,
     // middleware, security, DI, or negotiation). The cast bridges our dynamic
     // builder to Bun's path-literal-generic `routes` type.
+    // The answer of a request that closes its connection waits for the rest of
+    // its unread body: Bun's close then sends no reset. The table is wrapped in
+    // place, once, so its method tables keep their identity.
+    if (nativeRoutes) answerTableBeforeClose(nativeRoutes);
     // Every response carries the request's traceresponse header
     // (telemetry/request-logs), native routes' included: the table is wrapped
     // again on each reload, after a change to its method tables. A server with
@@ -1421,7 +1426,7 @@ export class HttpPlugin implements Plugin {
     const tracedRoutesOf = () =>
       nativeRoutes ? { routes: (traceResponse ? tracedRoutes(nativeRoutes) : nativeRoutes) as never } : {};
     const routes = tracedRoutesOf();
-    const answer = (req: Request, server: Server<WsDataType>) => serveRequest(req, server);
+    const answer = answerBeforeClose((req: Request, server: Server<WsDataType>) => serveRequest(req, server));
     const fetch = traceResponse ? tracedHandler(answer) : answer;
     // A server with a websocket handler costs each request a WebSocket check:
     // one with no WebSocket route and no `webSocket` option registers none.

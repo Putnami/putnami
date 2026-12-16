@@ -1382,6 +1382,18 @@
           }
         },
         {
+          "id": "answer-before-close",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-closing-request-gets-the-answer-given-before-its-body-is-read",
+              "the-server-reads-an-unread-body-for-500-ms-at-most"
+            ]
+          }
+        },
+        {
           "id": "request-timeout-cancels-work",
           "stage": "coded",
           "evidenceKinds": ["attestation"],

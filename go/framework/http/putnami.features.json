@@ -243,6 +243,17 @@
           }
         },
         {
+          "id": "answer-before-close",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-closing-request-gets-the-answer-given-before-its-body-is-read"
+            ]
+          }
+        },
+        {
           "id": "bound-opt-outs",
           "stage": "coded",
           "evidenceKinds": ["attestation"],

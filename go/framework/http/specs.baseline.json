@@ -3,6 +3,7 @@
   "protocolVersion": 2,
   "executableRequirements": [
     "go/http-services#access-record-levels",
+    "go/http-services#answer-before-close",
     "go/http-services#bound-opt-outs",
     "go/http-services#bounded-streams",
     "go/http-services#caller-withdrawal",

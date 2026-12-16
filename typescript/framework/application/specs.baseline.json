@@ -105,6 +105,7 @@
     "typescript/http-path-costs#head-compiled",
     "typescript/http-path-costs#inject-map-at-build",
     "typescript/http-services#access-record-levels",
+    "typescript/http-services#answer-before-close",
     "typescript/http-services#cleartext-http2",
     "typescript/http-services#content-coding-negotiation",
     "typescript/http-services#cross-origin",
