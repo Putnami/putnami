@@ -1035,12 +1035,12 @@ func (s *Scheduler) lookupRestoreOrClaim(
 		hash, err := cachekey.ComputeJobCacheHash(s.ws, job, s.commandParams, s.cfg.VersionInfo, s.cache, hashCopy)
 		s.waits.key(job, keyStarted)
 		if err != nil {
-			if !errors.Is(err, store.ErrInputSelector) {
+			if !cachekey.FailsTheTask(err) {
 				if semanticErr := cachekey.ValidateUnkeyedInputSelectors(s.ws, job, s.commandParams, s.cache.InputResolver()); semanticErr != nil {
 					err = semanticErr
 				}
 			}
-			if errors.Is(err, store.ErrInputSelector) {
+			if cachekey.FailsTheTask(err) {
 				s.renderer.JobStart(job)
 				return "", &jobmodel.JobResult{Status: string(jobmodel.TaskStatusFailed), Error: &jobmodel.JobError{Message: err.Error()}}, noop
 			}

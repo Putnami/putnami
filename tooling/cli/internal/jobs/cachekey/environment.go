@@ -4,9 +4,11 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -16,6 +18,7 @@ import (
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey/framing"
 	"go.putnami.dev/tooling/cli/internal/jobs/toolchain"
+	"go.putnami.dev/tooling/cli/internal/store"
 )
 
 // What a cached task's key reads of the environment, beyond the `env` inputs
@@ -33,6 +36,18 @@ const environmentOptionKey = extensionproto.EnvironmentOptionMember
 // variables a task receives as capabilities: by presence in its key, never by
 // value.
 const capabilitiesOptionKey = "capabilities"
+
+// ErrEnvironmentRefused is the error a key returns when an inherited
+// setting the task reads contradicts the value the workspace configures: the
+// run must stop with the line to write instead, never run the task unkeyed.
+var ErrEnvironmentRefused = errors.New("the environment contradicts the workspace configuration")
+
+// FailsTheTask reports whether a key error fails the task rather than
+// running it without the cache: an input selector that resolves nothing, or
+// an inherited setting that contradicts the workspace configuration.
+func FailsTheTask(err error) bool {
+	return errors.Is(err, store.ErrInputSelector) || errors.Is(err, ErrEnvironmentRefused)
+}
 
 // absentValue is the value a setting, a registry entry or a path program
 // folds when there is none.
@@ -122,7 +137,7 @@ func EnvironmentIdentity(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJo
 		return "", nil
 	}
 	if refusals := toolchain.EnvironmentRefusals(job.Extension, os.Environ(), configured, settings); len(refusals) > 0 {
-		return "", fmt.Errorf("the environment contradicts the workspace configuration: %s", strings.Join(refusals, "; "))
+		return "", fmt.Errorf("%w: %s", ErrEnvironmentRefused, strings.Join(refusals, "; "))
 	}
 	values := envMap(env)
 	h := sha256.New()
@@ -164,6 +179,59 @@ func EnvironmentIdentity(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJo
 		framing.HashField(h, "capability", []byte(name))
 	}
 	return "environment=" + hex.EncodeToString(h.Sum(nil)), nil
+}
+
+// EnvironmentRefusals returns, deduplicated and sorted, the line to write
+// instead for each inherited setting that contradicts the value a cached task
+// of planned reads: the refusals EnvironmentIdentity would fail each task's
+// key with, computed once for the run so it can stop before any task runs. A
+// task that keys no environment, or whose settings cannot be resolved, adds
+// none: its key reports that itself.
+func EnvironmentRefusals(ws *workspacemodel.Workspace, planned []*jobmodel.ScheduledJob, inherited []string) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, job := range planned {
+		if job == nil || job.JobDef == nil || job.Extension == nil || job.Extension.Environment == nil || !jobmodel.CanUseCache(job) {
+			continue
+		}
+		var settings []string
+		if policy := job.JobDef.TaskCachePolicy; policy != nil && policy.Key != nil {
+			settings = policy.Key.Settings
+		}
+		configured, err := ConfiguredSettings(ws, job)
+		if err != nil {
+			continue
+		}
+		for _, line := range toolchain.EnvironmentRefusals(job.Extension, inherited, configured, settings) {
+			if !seen[line] {
+				seen[line] = true
+				out = append(out, line)
+			}
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// EnvironmentRefusalMessage is the diagnostic a run that refuses its
+// environment stops with: each refusal on its own line, then, for a run a
+// task of another run started (nested), how to start it so it inherits none
+// of the settings that run hands its tasks.
+func EnvironmentRefusalMessage(refusals []string, nested bool) string {
+	var b strings.Builder
+	b.WriteString(ErrEnvironmentRefused.Error() + ":")
+	var names []string
+	for _, line := range refusals {
+		b.WriteString("\n  " + line)
+		if name, _, ok := strings.Cut(line, " is set in the environment"); ok && !slices.Contains(names, name) {
+			names = append(names, name)
+		}
+	}
+	if nested && len(names) > 0 {
+		b.WriteString("\n  This run was started from a task of another putnami run, whose task environment holds these settings; " +
+			"start it without them, for example: env -u " + strings.Join(names, " -u ") + " putnami <command>")
+	}
+	return b.String()
 }
 
 // readsMachineEnvironment reports whether ext's catalog names machine

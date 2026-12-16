@@ -2,6 +2,7 @@ package cachekey
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
+	"go.putnami.dev/tooling/cli/internal/jobs/toolchain"
 	"go.putnami.dev/tooling/cli/internal/store"
 )
 
@@ -580,5 +582,60 @@ func TestAMachineFileThatIsADeviceKeysAsAbsent(t *testing.T) {
 	paths := resolveMachineFilePaths(file, []string{"TOOL_CONFIG=" + os.DevNull, "HOME=" + t.TempDir()}, t.TempDir())
 	if len(paths) != 1 || paths[0] != os.DevNull {
 		t.Fatalf("paths = %v, want the null device the variable names", paths)
+	}
+}
+
+// The run-level refusals name each contradicting setting once, however many
+// cached tasks read it, wrap the key's refusal in ErrEnvironmentRefused, and
+// ignore a task that does not read the setting or does not use the cache.
+func TestEnvironmentRefusals_ARunNamesEachContradictionOnce(t *testing.T) {
+	spectest.Proves(t, environmentSpec, "an-inherited-setting-that-contradicts-the-configuration-fails", "a-run-names-each-contradicting-setting-once")
+	f := newEnvironmentFixture(t)
+	reader, other := f.readerAndOther()
+	second := f.job("test", map[string]extensionmodel.TaskInputPort{"TOOLFLAGS": {From: extensionproto.TaskInputFromSetting}})
+	uncached := f.job("serve", map[string]extensionmodel.TaskInputPort{"TOOLFLAGS": {From: extensionproto.TaskInputFromSetting}})
+	uncached.JobDef.Cache = false
+	f.setSetting(f.ws.Config.Options, "TOOLFLAGS", "-configured")
+	planned := []*jobmodel.ScheduledJob{reader, other, second, uncached}
+
+	if got := EnvironmentRefusals(f.ws, planned, []string{"TOOLFLAGS=-configured"}); len(got) != 0 {
+		t.Errorf("an equal value was refused: %q", got)
+	}
+	got := EnvironmentRefusals(f.ws, planned, []string{"TOOLFLAGS=-tags=x"})
+	if len(got) != 1 || !strings.Contains(got[0], `options["@sample/tool"].environment.TOOLFLAGS`) {
+		t.Fatalf("refusals = %q, want one naming the option", got)
+	}
+	if got := EnvironmentRefusals(f.ws, []*jobmodel.ScheduledJob{other, uncached}, []string{"TOOLFLAGS=-tags=x"}); len(got) != 0 {
+		t.Errorf("a run whose cached tasks do not read the setting was refused: %q", got)
+	}
+
+	t.Setenv("TOOLFLAGS", "-tags=x")
+	cm := store.NewCacheManager(store.NewLocalStore(filepath.Join(f.ws.Root, ".putnami", "store")))
+	if _, err := ComputeJobCacheHash(f.ws, reader, nil, nil, cm, nil); !errors.Is(err, ErrEnvironmentRefused) {
+		t.Errorf("the key's refusal %v does not wrap ErrEnvironmentRefused", err)
+	}
+}
+
+// The run's diagnostic lists each refusal; a run another run's task started
+// also says how to start it without the refused settings.
+func TestEnvironmentRefusalMessage_ANestedRunIsToldHowToStartWithoutTheSettings(t *testing.T) {
+	spectest.Proves(t, environmentSpec, "an-inherited-setting-that-contradicts-the-configuration-fails", "a-nested-run-is-told-how-to-start-without-the-settings")
+	f := newEnvironmentFixture(t)
+	refusals := toolchain.EnvironmentRefusals(f.extension, []string{"TOOL_OPTIONS=-x", "TOOLFLAGS=-inherited"},
+		map[string]string{"TOOLFLAGS": "-configured"}, []string{"TOOLFLAGS"})
+	if len(refusals) != 2 {
+		t.Fatalf("refusals = %q, want TOOLFLAGS and TOOL_OPTIONS", refusals)
+	}
+	top := EnvironmentRefusalMessage(refusals, false)
+	for _, line := range refusals {
+		if !strings.Contains(top, "\n  "+line) {
+			t.Errorf("the message does not list %q:\n%s", line, top)
+		}
+	}
+	if strings.Contains(top, "env -u") {
+		t.Errorf("a top-level run is told how to start a nested one:\n%s", top)
+	}
+	if nested := EnvironmentRefusalMessage(refusals, true); !strings.Contains(nested, "env -u TOOLFLAGS -u TOOL_OPTIONS putnami <command>") {
+		t.Errorf("a nested run is not told how to start without the settings:\n%s", nested)
 	}
 }

@@ -63,7 +63,11 @@
           "kind": "acceptance",
           "checks": [
             "a-contradicting-setting-fails-with-the-line-to-write",
-            "an-equal-value-or-a-machine-variable-passes"
+            "an-equal-value-or-a-machine-variable-passes",
+            "a-contradicting-setting-fails-the-run-before-any-task-runs",
+            "a-run-names-each-contradicting-setting-once",
+            "a-task-whose-key-meets-the-refusal-fails-unserved",
+            "a-nested-run-is-told-how-to-start-without-the-settings"
           ]
         }
       },

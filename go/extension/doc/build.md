@@ -284,7 +284,14 @@ key and reaches no Go tool: every go command that builds or tests names the
 
 A run whose shell sets one of these settings to another value than the
 configured one stops before it runs a task, with a diagnostic that names the
-line to write; an equal value passes. A machine variable, such as
+line to write; an equal value passes. A variable of the settings that live in
+a committed file, such as `CGO_ENABLED` or `GOPROXY`, stops the run whatever
+its value: write the entry the diagnostic names, and unset the variable. A
+`putnami` run that a task of another run starts, such as an integration test
+that builds a fixture, inherits the settings that run hands its Go tasks, so
+start it without them: its diagnostic prints
+`env -u <variable> … putnami <command>` with the variables it refused, such
+as `env -u CGO_ENABLED putnami <command>` under `--race`. A machine variable, such as
 `PKG_CONFIG_PATH`, `CPATH`, `LD_LIBRARY_PATH` or `SDKROOT`, is passed to the
 tools, its digest is in the key of every cached Go task, and it is never
 refused.

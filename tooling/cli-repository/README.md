@@ -172,6 +172,7 @@ tests.
 - `internal/cli/e2e/orchestration.TestAWarmChangeOfAGoOrTypeScriptSourceWorksOnlyOnWhatItReaches`
 - `internal/cli/e2e/orchestration.TestAgentAttributionIsServedFromTheCacheUnderItsMessageAndOption`
 - `internal/cli/e2e/orchestration.TestAnInheritedBundleWithoutNamesBundleConfig`
+- `internal/cli/e2e/orchestration.TestAnInheritedGoflagsStopsTheRunBeforeAnyTask`
 - `internal/cli/e2e/orchestration.TestAnInheritedRustflagsNamesCargoConfig`
 - `internal/cli/e2e/orchestration.TestAnUnchangedRunOfAnExtensionThatDeclaresItsEnvironmentExecutesNoTask`
 - `internal/cli/e2e/orchestration.TestEveryExtensionBuiltHereIsCounted`

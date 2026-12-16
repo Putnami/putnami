@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.7.1 — Unreleased
+
+### Fixes
+
+- **A shell setting that contradicts the workspace configuration stops the
+  run.** A run whose shell sets a setting a task reads, such as
+  `GOFLAGS=-tags=x` or `GOEXPERIMENT`, to another value than
+  `options["@putnami/go"].environment` configures now stops before it runs a
+  task, exits non-zero and prints, once, what to do instead, as the
+  [Go extension guide](go/extension/doc/build.md#settings-the-go-tools-read)
+  promises. In 0.7.0, the tasks that read such a setting ran without the
+  cache, did not receive the shell's value, printed nothing and exited 0, so a
+  run that passed that way now fails. What to do:
+  - For a setting under `options["<extension>"].environment`, such as
+    `GOFLAGS`: write the value there, in `putnami.workspace.json` or the
+    project's `putnami.json`, or unset the variable. A shell value equal to the
+    configured one passes.
+  - For a setting the extension reads from a committed file, such as `GOOS`,
+    `GOARCH`, `CGO_ENABLED` or `GOPROXY` for Go, or `RUSTFLAGS` for Rust:
+    write the entry the diagnostic names, such as `options["@putnami/go"].cgo`
+    or `registries.go.proxy`, and unset the variable. Such a variable stops
+    the run whatever its value, so a CI that exports `CGO_ENABLED=0` unsets it
+    and sets `options["@putnami/go"].cgo` instead.
+  - For a `putnami` run started from a task of another run, such as an
+    integration test that runs `putnami build` on a fixture: the outer run
+    hands its tasks settings such as `CGO_ENABLED=1` under `--race`, so start
+    the inner run without them, for example
+    `env -u CGO_ENABLED putnami build`. The diagnostic of such a run prints
+    `env -u <variable> … putnami <command>` with the variables it refused.
+
+  No shell setting enters a cache key.
+
 ## 0.7.0 — 2026-12-15
 
 Every version line moves to 0.7.0: the `putnami` CLI and its extensions, the Go,

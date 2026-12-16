@@ -187,6 +187,14 @@ func (e *Engine) execute(
 	resultFinalizers ...func(map[string]*jobmodel.JobResult),
 ) SessionResult {
 	if !req.previewsOnly() {
+		// An inherited setting that contradicts the workspace configuration
+		// stops the run before any task runs, once, with the line to write
+		// instead; each task's key would refuse it too (cachekey.EnvironmentIdentity).
+		if refusals := cachekey.EnvironmentRefusals(ws, planned, os.Environ()); len(refusals) > 0 {
+			message := "putnami: " + cachekey.EnvironmentRefusalMessage(refusals, os.Getenv(protocolcli.ParentSessionEnv) != "")
+			iox.Fprintf(os.Stderr, "%s\n", message)
+			return e.stopBeforeExecution(ctx, req, ws, discovered, selectedProjects, cache, sink, nil, ExitError, message)
+		}
 		lease, err := store.AcquireScratch(req.WorkspaceRoot)
 		if err != nil {
 			iox.Fprintf(os.Stderr, "putnami: %v\n", err)
