@@ -13,5 +13,6 @@ import (
 // change replays a cached verdict, so an import that grows a closure fails
 // here until the project declares what it reaches.
 func TestTheKeyHoldsEveryGoFileTheMarkedTestsCompile(t *testing.T) {
+	t.Parallel()
 	keyclosure.Check(t)
 }

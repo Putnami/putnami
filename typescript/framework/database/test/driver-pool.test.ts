@@ -2,6 +2,8 @@ import { describe, expect, it } from 'bun:test';
 import type { SQL } from 'bun';
 import { specTest } from '@putnami/spectest';
 import {
+  type BackendCancel,
+  type BackendId,
   createDriverPool,
   DEFAULT_LIFETIME_MAX_SECONDS,
   DEFAULT_LIFETIME_MIN_SECONDS,
@@ -26,6 +28,8 @@ interface FakeMember {
   options: DriverPoolOptions;
   log: string[];
   ended: boolean;
+  /** The instance the pool holds. */
+  sql?: SQL;
 }
 
 function fakeMembers() {
@@ -40,7 +44,7 @@ function fakeMembers() {
       member.log.push(strings.join('?'));
       return Promise.resolve(Object.assign([{ member: member.id }], { count: 1, command: 'SELECT' }));
     };
-    return Object.assign(run, {
+    member.sql = Object.assign(run, {
       reserve: async () => {
         member.log.push('reserve');
         return Object.assign((strings: TemplateStringsArray) => run(strings), {
@@ -64,6 +68,7 @@ function fakeMembers() {
         member.ended = true;
       },
     }) as unknown as SQL;
+    return member.sql;
   };
   return { created, factory };
 }
@@ -1013,5 +1018,74 @@ describe('driver pool — the cancel gate of a member', () => {
     kept.release();
     expect(created[1]?.ended).toBe(false);
     expect(created).toHaveLength(2);
+  });
+});
+
+describe('driver pool — the backend of a dropped statement', () => {
+  /** Backends a test reads and cancels by hand: member `n` runs on backend `n`. */
+  function fakeBackends(created: FakeMember[]) {
+    const reads: number[] = [];
+    const cancels: { on: number; backend: BackendId }[] = [];
+    const idOf = (sql: SQL) => created.findIndex((fake) => fake.sql === sql) + 1;
+    let alive = true;
+    const backends: BackendCancel = {
+      read: async (member) => {
+        const id = idOf(member);
+        reads.push(id);
+        return { pid: id, started: `${id}.5` };
+      },
+      cancel: async (conn, backend) => {
+        cancels.push({ on: idOf(conn), backend });
+        return alive;
+      },
+    };
+    return { backends, reads, cancels, end: () => (alive = false) };
+  }
+
+  it('reads the backend of each connection once, before its first operation, and again on a new connection', async () => {
+    const { created, factory } = fakeMembers();
+    const { backends, reads } = fakeBackends(created);
+    const pool = createDriverPool({ max: 1 }, factory, () => 0, backends);
+    const first = await leaseMember(pool);
+    first?.release();
+    const second = await leaseMember(pool);
+    expect(reads).toEqual([1]);
+    const options = created[0]?.options as { onclose?: (error: unknown) => void } | undefined;
+    options?.onclose?.(new Error('idle'));
+    second?.release();
+    const third = await leaseMember(pool);
+    expect(reads).toEqual([1, 1]);
+    third?.release();
+  });
+
+  it('cancels the statement of a retired member from another member, only once no operation uses it', async () => {
+    const { created, factory } = fakeMembers();
+    const { backends, cancels, end } = fakeBackends(created);
+    const pool = createDriverPool({ max: 2 }, factory, () => 0, backends);
+    const leased = await leaseMember(pool, 'app');
+    if (!leased) throw new Error('no lease');
+    leased.session.searchPath = 'app';
+    const gate = leased.session.cancelGate as Required<NonNullable<typeof leased.session.cancelGate>>;
+    // The operation still holds the member: no cancel from another connection.
+    expect(await gate.cancelBackend()).toBe(false);
+    expect(cancels).toEqual([]);
+    // The driver gave the statement up: the member retires, and its backend is cancelled from another member.
+    leased.release(true);
+    expect(await gate.cancelBackend()).toBe(true);
+    expect(cancels).toEqual([{ on: 2, backend: { pid: 1, started: '1.5' } }]);
+    end();
+    expect(await gate.cancelBackend()).toBe(false);
+    // Once the pool ends, no cancel goes.
+    await pool.end();
+    expect(await gate.cancelBackend()).toBe(false);
+    expect(cancels.length).toBe(2);
+  });
+
+  it('reads no backend with a member factory of its own, and its gates cancel nothing from another connection', async () => {
+    const { factory } = fakeMembers();
+    const pool = createDriverPool({ max: 1 }, factory);
+    const leased = await leaseMember(pool);
+    expect(leased?.session.cancelGate?.cancelBackend).toBeUndefined();
+    leased?.release();
   });
 });

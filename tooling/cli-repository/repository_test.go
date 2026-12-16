@@ -18,7 +18,13 @@ import (
 // with repotest.Require, in its own package, with the marker's environment
 // set, and reports each one as a subtest. A marked test that does not run, a
 // failure to build its package included, fails here.
+//
+// Every test of this binary runs in parallel: go test's deadline counts from
+// the binary's start, and a check that ran before this one, such as the key
+// closure's go run and go list on a cold cache, took about 2 of its 10 minutes
+// on a loaded runner.
 func TestTheCLITestsThatReadTheRepository(t *testing.T) {
+	t.Parallel()
 	markedrun.Run(t, markedrun.Repository, raceEnabled, prove)
 }
 
@@ -33,6 +39,7 @@ func prove(t *testing.T, proof markedrun.Proof) {
 // this project runs equal to the marked tests, so a reader sees where each
 // repository check of the CLI runs.
 func TestTheInventoryListsEveryMarkedTest(t *testing.T) {
+	t.Parallel()
 	markedrun.CheckInventory(t, markedrun.Repository)
 }
 
@@ -42,6 +49,7 @@ func TestTheInventoryListsEveryMarkedTest(t *testing.T) {
 // neither project would find, or one that lets the CLI's suite read before it
 // skips.
 func TestTheMarkerIsTheFirstStatementOfATestFunction(t *testing.T) {
+	t.Parallel()
 	cliDir := filepath.Join(markedrun.RepositoryRoot(t), filepath.FromSlash(markedrun.CLIModuleDir))
 	markedrun.WalkTestFiles(t, cliDir, func(rel string, fset *token.FileSet, file *ast.File) {
 		for _, spec := range file.Imports {
@@ -85,6 +93,7 @@ var cliOwnInputsOutsideItsTree = map[string]bool{
 // makes a change to that file re-run the CLI's whole suite. Mark the test
 // that reads it with repotest.Require and declare the file here instead.
 func TestTheCLISuiteKeysOnItsOwnTree(t *testing.T) {
+	t.Parallel()
 	root := markedrun.RepositoryRoot(t)
 	cliPatterns := testFilePatterns(t, filepath.Join(root, filepath.FromSlash(markedrun.CLIModuleDir), "putnami.json"))
 	own := testFilePatterns(t, "putnami.json")
@@ -133,6 +142,7 @@ func testFilePatterns(t *testing.T, manifest string) []string {
 // with repotest.RequireFramework, and @putnami/cli-repository-framework
 // declares what it reads.
 func TestThisProjectKeysOnNoFrameworkSource(t *testing.T) {
+	t.Parallel()
 	for _, pattern := range testFilePatterns(t, "putnami.json") {
 		if strings.HasPrefix(strings.TrimPrefix(strings.TrimPrefix(pattern, "!"), "git:"), "../../typescript/framework/") {
 			t.Errorf("this project declares the test input %q under the TypeScript framework; "+

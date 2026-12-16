@@ -48,6 +48,16 @@ import { type CancelGate, isDriverCancel } from './statement-cancel';
  * its own reads the pool clock once, at its lease. `Bun.SQL` would
  * retire a busy connection and run the statements queued on it on a new
  * session at the server-default `search_path`.
+ *
+ * Each member reads the process id and start time of its connection's
+ * backend once per connection, in a statement it sends before the first
+ * statement of an operation: one statement per connection, none per
+ * operation. When the driver gives a statement up unanswered, its cancel can
+ * then go on from another connection of the pool (see statement-cancel.ts):
+ * the member serves no other operation, and the start time tells its backend
+ * from a later one with the same process id. Like the `search_path` the pool
+ * records, it needs each connection to keep one backend: a pooler that hands
+ * a client's statements to several backends breaks both.
  */
 
 /** The `Bun.SQL` options of the whole pool; `max` is its size. */
@@ -60,6 +70,53 @@ export type DriverPoolOptions = NonNullable<ConstructorParameters<typeof SQL>[0]
 export type MemberFactory = (options: DriverPoolOptions) => SQL;
 
 const realMember: MemberFactory = (options) => new SQL(options);
+
+/** The backend of one connection: its process id, and its start, in seconds since the epoch, as text. */
+export interface BackendId {
+  readonly pid: number;
+  readonly started: string;
+}
+
+/** How the pool tells the backend of a member's connection, and cancels what it runs from another; a test seam. */
+export interface BackendCancel {
+  /**
+   * Reads the backend of `member`'s connection, in a statement sent before
+   * this call returns; undefined when it cannot. It never rejects.
+   */
+  read(member: SQL): Promise<BackendId | undefined>;
+  /**
+   * Cancels, on `conn`, what `backend` runs, while it runs a statement:
+   * true while that backend lives, false once it is gone.
+   */
+  cancel(conn: SQL, backend: BackendId): Promise<boolean>;
+}
+
+type Rows = Record<string, unknown>[];
+type SentQuery = Promise<Rows> & { execute?(): unknown };
+
+const realBackends: BackendCancel = {
+  read(member) {
+    const query = member`
+      SELECT pid, extract(epoch FROM backend_start)::text AS started
+      FROM pg_stat_get_activity(pg_backend_pid())` as unknown as SentQuery;
+    // Sent now, so it goes before the statement the operation sends next.
+    query.execute?.();
+    return query.then(
+      (rows) => {
+        const row = rows[0];
+        return row === undefined ? undefined : { pid: Number(row['pid']), started: String(row['started']) };
+      },
+      () => undefined,
+    );
+  },
+  async cancel(conn, backend) {
+    const rows = (await conn`
+      SELECT CASE WHEN state = 'active' THEN pg_cancel_backend(pid) ELSE false END AS sent
+      FROM pg_stat_get_activity(${backend.pid}::int)
+      WHERE extract(epoch FROM backend_start)::text = ${backend.started}`) as unknown as Rows;
+    return rows.length > 0;
+  },
+};
 
 type Reserved = SQL & { release(): void };
 
@@ -192,6 +249,10 @@ interface Member {
   discarded: boolean;
   /** Cancels of its statements in progress: no operation joins it while one runs. */
   cancelling: number;
+  /** The backend of its connection, read once per connection; undefined before the first read. */
+  backend: Promise<BackendId | undefined> | undefined;
+  /** The close count of its session when {@link backend} was read: a new connection reads it again. */
+  backendCloses: number;
 }
 
 interface Waiter {
@@ -267,6 +328,8 @@ class MemberSet {
     private readonly maxLifetime: number | undefined,
     private readonly open: (session: MemberSession) => SQL,
     private readonly now: PoolClock,
+    private readonly backends?: BackendCancel,
+    private readonly cancelOn?: (backend: BackendId) => Promise<boolean>,
   ) {
     this.retires = !(maxLifetime !== undefined && maxLifetime < 0);
   }
@@ -281,6 +344,7 @@ class MemberSet {
       },
       sole: () => member.exclusive || member.shared <= 1,
     };
+    if (this.backends !== undefined) gate.cancelBackend = () => this.cancelBackend(member);
     const session: MemberSession = { searchPath: UNKNOWN_SEARCH_PATH, closes: 0, cancelGate: gate };
     const created = this.now();
     const member: Member = {
@@ -292,9 +356,35 @@ class MemberSet {
       progressAt: created,
       discarded: false,
       cancelling: 0,
+      backend: undefined,
+      backendCloses: 0,
     };
     this.members.push(member);
     return member;
+  }
+
+  /**
+   * Cancels, from another connection, what the backend of `member`'s
+   * connection runs: see {@link CancelGate.cancelBackend}. Only once no
+   * operation uses the member: another operation's statement may follow the
+   * given-up one on that backend, and it ends only after it.
+   */
+  private cancelBackend(member: Member): Promise<boolean> {
+    const backend = member.backend;
+    const cancelOn = this.cancelOn;
+    if (member.shared > 0 || member.exclusive || backend === undefined || cancelOn === undefined) {
+      return Promise.resolve(false);
+    }
+    return backend.then((id) => (id === undefined ? false : cancelOn(id))).catch(() => false);
+  }
+
+  /** Reads the backend of `member`'s connection, unless it was read on this connection already. */
+  private readBackend(member: Member): void {
+    const backends = this.backends;
+    if (backends === undefined) return;
+    if (member.backend !== undefined && member.backendCloses === member.session.closes) return;
+    member.backendCloses = member.session.closes;
+    member.backend = backends.read(member.sql);
   }
 
   /** Closes a member no operation uses and drops it from the pool; a replacement opens on demand. */
@@ -364,6 +454,7 @@ class MemberSet {
    * release and an idle lease read the clock only here.
    */
   private grant(member: Member, searchPath: string | undefined, at: number | undefined): Member {
+    this.readBackend(member);
     if (searchPath !== undefined && member.session.searchPath === searchPath) {
       if (member.shared === 0) member.progressAt = at ?? this.now();
       member.shared++;
@@ -514,6 +605,7 @@ export function createDriverPool(
   options: DriverPoolOptions,
   makeMember: MemberFactory = realMember,
   now: PoolClock = () => performance.now(),
+  backends: BackendCancel | undefined = makeMember === realMember ? realBackends : undefined,
 ): SQL {
   // The pool retires its members itself: `Bun.SQL` would retire a busy
   // connection and run the statements queued on it on a new session, whose
@@ -533,6 +625,9 @@ export function createDriverPool(
         },
       } as DriverPoolOptions),
     now,
+    backends,
+    // The cancel goes on a member of the pool: a member that retired frees its place.
+    backends && ((backend) => withMember((conn) => backends.cancel(conn, backend)).catch(() => false)),
   );
   let builder: SQL | undefined;
   let listener: SQL | undefined;

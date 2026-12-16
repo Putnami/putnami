@@ -378,6 +378,11 @@ func runMarkedTests(t *testing.T, cliDir string, suite Suite, race bool, marked 
 			var stdout bytes.Buffer
 			run.cmd.Stdout = &stdout
 			run.cmd.Stderr = &run.stderr
+			// A process a marked test started outside the group, such as one
+			// in a session of its own, can hold the output pipes once the
+			// group is gone: Wait then gives them up instead of holding the
+			// suite until go test's own timeout panics over the report.
+			run.cmd.WaitDelay = pipeDrain
 			inOwnGroup(run.cmd)
 			run.mu.Lock()
 			run.started = time.Now()
@@ -489,7 +494,11 @@ func runMarkedTests(t *testing.T, cliDir string, suite Suite, race bool, marked 
 	results := map[markedTest]testResult{}
 	packageOutput := map[string]string{}
 	for _, run := range runs {
-		if run.err != nil {
+		if errors.Is(run.err, exec.ErrWaitDelay) {
+			// The process ended, and something it started still held its
+			// output: the results it wrote count.
+			t.Logf("%s ended, but a process it started held its output open %s later", run.label, pipeDrain)
+		} else if run.err != nil {
 			var exited *exec.ExitError
 			if !errors.As(run.err, &exited) {
 				t.Fatalf("%s: %v\n%s", strings.Join(run.cmd.Args, " "), run.err, run.stderr.String())
@@ -572,6 +581,11 @@ func writableTempDir(t *testing.T) string {
 // processes still running and reports them: go test's own timeout panics
 // with a stack dump that buries which process held the suite.
 const deadlineMargin = 20 * time.Second
+
+// pipeDrain is how long Wait reads the output pipes of a process once it
+// ended, or was stopped, before it closes them: well within deadlineMargin,
+// so a stop at the deadline still reports.
+const pipeDrain = 5 * time.Second
 
 // awaitOrStop waits for every run, or, when go test's deadline comes within
 // deadlineMargin first, stops the runs still going and returns a report that

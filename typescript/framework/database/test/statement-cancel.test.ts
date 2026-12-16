@@ -232,6 +232,76 @@ describe('cancelling a sent statement', () => {
     expect(resent).toBe(1);
   });
 
+  it('once the driver gave the statement up, cancels it from another connection until its backend is gone', async () => {
+    const { query } = pendingQuery();
+    let drop!: (error: unknown) => void;
+    const given = new Promise<void>((_, reject) => {
+      drop = reject;
+    });
+    const dropped = {
+      ...query,
+      // biome-ignore lint/suspicious/noThenProperty: a driver query is awaitable
+      then: (onfulfilled: () => void, onrejected: (error: unknown) => void) => given.then(onfulfilled, onrejected),
+    };
+    const timers = manualScheduler();
+    let held = 0;
+    const alive = [true, true, false];
+    let fromAnother = 0;
+    let resent = 0;
+    const gate: CancelGate = {
+      hold: () => held++,
+      release: () => held--,
+      sole: () => true,
+      cancelBackend: async () => alive[fromAnother++] as boolean,
+    };
+    cancelStatement(dropped, gate, timers.schedule, () => {
+      resent++;
+      // The re-send makes the driver give the query up.
+      drop(Object.assign(new Error('cancelled'), { code: 'ERR_POSTGRES_QUERY_CANCELLED' }));
+    });
+    timers.step();
+    expect(resent).toBe(1);
+    await Bun.sleep(0);
+    // The handle sends nothing any more: each next attempt goes from another connection.
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      expect(timers.step()).toBe(true);
+      await Bun.sleep(0);
+      expect(fromAnother).toBe(attempt);
+    }
+    // The backend is gone: no more attempts, and the member takes operations again.
+    expect(timers.delays()).toEqual([]);
+    expect(resent).toBe(1);
+    expect(held).toBe(0);
+  });
+
+  it('stops at a dropped statement when the gate cannot cancel it from another connection', async () => {
+    const timers = manualScheduler();
+    const failing = (cancelBackend?: () => Promise<boolean>) => {
+      const query = {
+        cancel() {},
+        // biome-ignore lint/suspicious/noThenProperty: a driver query is awaitable
+        then: (_: () => void, onrejected: (error: unknown) => void) =>
+          Promise.reject(Object.assign(new Error('cancelled'), { code: 'ERR_POSTGRES_QUERY_CANCELLED' })).catch(
+            onrejected,
+          ),
+      };
+      const gate: CancelGate = { hold() {}, release() {}, sole: () => true };
+      if (cancelBackend) gate.cancelBackend = cancelBackend;
+      cancelStatement(query, gate, timers.schedule, () => {});
+    };
+    failing();
+    await Bun.sleep(0);
+    timers.step();
+    expect(timers.delays()).toEqual([]);
+    // A gate whose cancel throws stops the attempts too.
+    failing(() => {
+      throw new Error('closed');
+    });
+    await Bun.sleep(0);
+    timers.step();
+    expect(timers.delays()).toEqual([]);
+  });
+
   it('sends a CancelRequest of a Bun.SQL query at each call of its native handle', async () => {
     const server = fakePostgres();
     const port = await server.listening;

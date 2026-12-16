@@ -28,8 +28,16 @@
  * handle while the previous CancelRequest's connection is still open makes
  * `Bun.SQL` give the query up unanswered (ERR_POSTGRES_QUERY_CANCELLED), and
  * no later call sends anything. On a local server, a re-send 2 ms after the
- * first cancel did; one 5 ms after it went through. A query given up that
- * way retires its member: see {@link isDriverCancel}.
+ * first cancel did; one 5 ms after it went through. On a loaded machine the
+ * event loop can send both at once, and both can reach the backend before it
+ * runs the statement. A query given up that way retires its member: see
+ * {@link isDriverCancel}.
+ *
+ * The backend still runs the statement the driver gave up. With a gate that
+ * can cancel it from another connection ({@link CancelGate.cancelBackend}),
+ * the cancel goes on that way, at the same intervals, until that backend is
+ * gone: the retired member closes its connection, so the backend ends once
+ * the statement ended.
  *
  * The CancelRequest is sent again through the driver query's native handle,
  * whose `cancel()` sends one each time it is called: `Bun.SQL` keeps it under
@@ -53,6 +61,14 @@ export interface CancelGate {
   hold(): void;
   release(): void;
   sole(): boolean;
+  /**
+   * Cancels, from another connection, the statement the backend of the
+   * member's connection runs, once the driver gave the statement up and the
+   * member retired: true while that backend lives, false once it is gone, or
+   * when no cancel can go (another operation uses the member, or its backend
+   * is unknown). It never rejects. Absent where the pool cannot do it.
+   */
+  cancelBackend?(): Promise<boolean>;
 }
 
 /** A driver query as {@link cancelStatement} reads it. */
@@ -95,7 +111,9 @@ export function resendOf(query: object): (() => void) | undefined {
  * doubling intervals up to {@link CANCEL_RESEND_MAX_MS}, at most
  * {@link CANCEL_RESENDS} times. With the `gate` of the member it runs on, the
  * member takes no new operation until the re-sends end, and a re-send due
- * while another operation shares the member is skipped. Without a way to
+ * while another operation shares the member is skipped. Once the driver gave
+ * the query up, the remaining re-sends go through the gate's
+ * {@link CancelGate.cancelBackend}, until it answers false. Without a way to
  * send it again, or a promise to tell when it settled, the query is
  * cancelled once. It never throws.
  */
@@ -115,6 +133,8 @@ export function cancelStatement(
   if (resend === undefined || typeof query.then !== 'function') return;
   let settled = false;
   let held = false;
+  /** Whether the driver gave the query up: the backend may still run the statement. */
+  let dropped = false;
   const stop = (): void => {
     settled = true;
     if (held) {
@@ -122,8 +142,16 @@ export function cancelStatement(
       gate?.release();
     }
   };
+  const failed = (error: unknown): void => {
+    if (gate?.cancelBackend !== undefined && isDriverCancel(error)) dropped = true;
+    else stop();
+  };
   try {
-    (query.then as (onfulfilled: () => void, onrejected: () => void) => unknown).call(query, stop, stop);
+    (query.then as (onfulfilled: () => void, onrejected: (error: unknown) => void) => unknown).call(
+      query,
+      stop,
+      failed,
+    );
   } catch {
     return;
   }
@@ -133,9 +161,31 @@ export function cancelStatement(
   }
   let attempts = 0;
   let delay = CANCEL_RESEND_FIRST_MS;
+  const next = (): void => {
+    if (attempts < CANCEL_RESENDS) {
+      delay = Math.min(delay * 2, CANCEL_RESEND_MAX_MS);
+      schedule(again, delay);
+    } else {
+      // The budget is spent: the member takes operations again.
+      stop();
+    }
+  };
   const again = (): void => {
     if (settled) return;
     attempts++;
+    if (dropped) {
+      // The driver gave the query up: the cancel goes from another
+      // connection, until the backend that ran the statement is gone.
+      let alive: Promise<boolean>;
+      try {
+        alive = (gate as Required<CancelGate>).cancelBackend();
+      } catch {
+        stop();
+        return;
+      }
+      alive.then((running) => (running ? next() : stop()), stop);
+      return;
+    }
     try {
       // Another operation on the member: its statement may be the one the
       // backend runs, so this re-send waits for the next interval.
@@ -144,14 +194,7 @@ export function cancelStatement(
       // The handle refused: the statement settles, if ever, on its own.
       attempts = CANCEL_RESENDS;
     }
-    if (attempts < CANCEL_RESENDS) {
-      delay = Math.min(delay * 2, CANCEL_RESEND_MAX_MS);
-      schedule(again, delay);
-    } else if (held) {
-      // The budget is spent: the member takes operations again.
-      held = false;
-      gate?.release();
-    }
+    next();
   };
   schedule(again, delay);
 }
