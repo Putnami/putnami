@@ -89,6 +89,8 @@ cache('profile')
 
 Executes the function and caches the result. On subsequent calls with the same key, returns the cached value.
 
+Concurrent calls with the same key share one read of the storage and, on a miss, one run of the function: they all receive its value. The sharing is per process: each instance of a service runs the function once.
+
 ```typescript
 // Without arguments
 const config = await cache('config')

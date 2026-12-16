@@ -74,6 +74,47 @@ describe('Fluent Cache API', () => {
   );
 
   specTest(
+    'runs the loader once when a storage read answers a miss after another caller loaded the key',
+    {
+      feature: 'typescript/cache-lifecycle',
+      requirement: 'single-flight',
+      check: 'a-late-miss-takes-the-value-in-flight',
+    },
+    async () => {
+      // Each read answers a miss when the test releases it, as a disk read
+      // under load does after the value it missed was written.
+      const pendingReads: (() => void)[] = [];
+      const stored = new Map<string, unknown>();
+      setCacheStorage({
+        get: () => new Promise((resolve) => pendingReads.push(() => resolve(undefined))),
+        set: async (key, value) => {
+          stored.set(key, value);
+        },
+        delete: async () => {},
+        deletePattern: async () => 0,
+        clear: async () => {},
+      });
+      let callCount = 0;
+      const load = () =>
+        cache('late')
+          .for('page')
+          .fetch(async () => ++callCount);
+
+      const first = load();
+      const second = load();
+      // The first read answers: the loader runs and its value is stored.
+      pendingReads.shift()?.();
+      expect(await first).toBe(1);
+      // Any later read answers the miss it saw before the value was stored.
+      for (const release of pendingReads.splice(0)) release();
+
+      expect(await second).toBe(1);
+      expect(callCount).toBe(1);
+      expect(stored.get('late:page')).toBe(1);
+    },
+  );
+
+  specTest(
     'in-memory storage isolates cached values from caller mutation',
     {
       feature: 'typescript/cache-lifecycle',

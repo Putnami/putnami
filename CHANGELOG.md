@@ -50,6 +50,15 @@
   that run it with another value, or with a value from another file, get a
   line each. No shell setting enters a cache key.
 
+- **An ISR page renders once after a revalidation, however many requests ask
+  for it at the same time.** In 0.7.0, a request whose cache read answered a
+  miss after the page was rendered and stored, such as a read from the disk
+  cache under load, rendered the page a second time: 64 concurrent requests
+  after `revalidateTag()` rendered it twice. `cache().fetch()` of
+  `@putnami/application` now shares one read and one load per key in the
+  process, so concurrent callers of a key never run its loader twice. Each
+  instance of a service still renders the page once.
+
 ## 0.7.0 — 2026-12-15
 
 Every version line moves to 0.7.0: the `putnami` CLI and its extensions, the Go,

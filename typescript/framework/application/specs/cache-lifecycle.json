@@ -15,7 +15,7 @@
     },
     {
       "id": "single-flight",
-      "text": "Concurrent fetches of one cold key run the loader once, and every caller receives its value."
+      "text": "Concurrent fetches of one key run the loader once, and every caller receives its value, also when a storage read answers a miss after another caller loaded the key."
     },
     {
       "id": "expiration",

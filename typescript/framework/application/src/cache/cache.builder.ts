@@ -14,10 +14,11 @@ let globalCacheStorage: CacheStorage = isDevelopment
 
 /**
  * Single-flight de-duplication map. Concurrent `fetch()` callers for the same
- * cold key share one execution of the loader instead of all stampeding the
- * wrapped origin (DB/upstream). Keyed by the full cache key; the entry is
- * removed once the computation settles. Module-level so it is shared across the
- * per-call builder instances.
+ * key share one read of the storage and, on a miss, one execution of the
+ * loader instead of all stampeding the wrapped origin (DB/upstream). Keyed by
+ * the full cache key; the entry is removed once the value is stored. Module-level
+ * so it is shared across the per-call builder instances. It is per process:
+ * each instance of a service runs the loader once.
  */
 const inFlight = new Map<string, Promise<unknown>>();
 
@@ -114,34 +115,33 @@ class CacheBuilderImpl implements CacheBuilder {
   }
 
   async fetch<R, A extends unknown[] = unknown[]>(fn: (...args: A) => Promise<R> | R, ...args: A): Promise<R> {
-    // Generate cache key
     const cacheKey = this.generateKey(args);
 
-    // Try to get from cache
-    const access = this._memoryOnly ? { memoryOnly: true } : undefined;
-    const cachedEntry = await globalCacheStorage.get<R>(cacheKey, access);
-    if (cachedEntry !== undefined) {
-      return cachedEntry.value;
-    }
-
-    // Single-flight: if another caller is already computing this key, await
-    // their in-flight result instead of running the loader again (prevents a
-    // thundering herd against the origin on a cold key).
+    // Single-flight: a caller that finds this key in flight takes its value.
+    // The check and the set have no await between them, and the entry covers
+    // the read of the storage too: a read that answers a miss after another
+    // caller's load completed, such as a disk read under load, would
+    // otherwise run the loader a second time.
     const existing = inFlight.get(cacheKey) as Promise<R> | undefined;
     if (existing) {
       return existing;
     }
 
-    const computation = (async () => {
+    const access = this._memoryOnly ? { memoryOnly: true } : undefined;
+    const lookup = (async () => {
+      const cachedEntry = await globalCacheStorage.get<R>(cacheKey, access);
+      if (cachedEntry !== undefined) {
+        return cachedEntry.value;
+      }
       const result = await fn(...args);
       await globalCacheStorage.set(cacheKey, result, this._ttl, access);
       return result;
     })().finally(() => {
       inFlight.delete(cacheKey);
     });
-    inFlight.set(cacheKey, computation);
+    inFlight.set(cacheKey, lookup);
 
-    return computation;
+    return lookup;
   }
 
   private generateKey(args: unknown[]): string {

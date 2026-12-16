@@ -992,7 +992,7 @@
           "evidenceKinds": ["attestation"],
           "verification": {
             "kind": "acceptance",
-            "checks": ["concurrent-misses-on-a-cold-key-run-the-loader-once"]
+            "checks": ["a-late-miss-takes-the-value-in-flight", "concurrent-misses-on-a-cold-key-run-the-loader-once"]
           }
         },
         {

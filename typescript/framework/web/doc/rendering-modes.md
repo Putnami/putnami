@@ -126,6 +126,11 @@ export default action().handle(async (ctx) => {
 The build output seeds the cache; once the TTL lapses or a tag is revalidated,
 the next request re-renders fresh static HTML.
 
+Requests that ask for the page while it re-renders wait for that render and
+get its HTML: an instance renders the page once, however many requests ask for
+it at the same time. The instances of a service do not share this: each one
+renders the page once, on its first request after the revalidation.
+
 ### Middleware and HTTP caching of static pages
 
 A static page is served through the same middleware as an SSR page: its

@@ -2,8 +2,14 @@ import { afterEach, describe, expect, it } from 'bun:test';
 import { mkdtempSync, writeFileSync, mkdirSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { HttpRequestContext } from '@putnami/application';
-import { clearCache, getCacheStorage } from '@putnami/application';
+import type { CacheStorage, HttpRequestContext } from '@putnami/application';
+import {
+  clearCache,
+  getCacheStorage,
+  InMemoryCacheStorage,
+  LayeredCacheStorage,
+  setCacheStorage,
+} from '@putnami/application';
 import { specTest } from '@putnami/runtime/spectest';
 import { clearTagRegistry, revalidateTag, staticServeHandler, tagsFor } from '../../src/ssr/static-serve.utils';
 import type { StaticRenderResult } from '../../src/ssr/static-render';
@@ -274,6 +280,64 @@ describe('staticServeHandler — ISR', () => {
     // Two hits read the same object: no copy of the document.
     expect((await getCacheStorage().get('web-static:/:/'))?.value).toBe(first?.value);
     rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('renders once for 64 concurrent requests after a tag revalidation, also when a cache read answers late', async () => {
+    // A slower cache layer, as the disk is under load: while the test holds
+    // its reads, each one answers a miss only when the test releases it.
+    const heldReads: (() => void)[] = [];
+    let holding = false;
+    let slowReads = 0;
+    const slowLayer: CacheStorage = {
+      get: () => {
+        if (!holding) return Promise.resolve(undefined);
+        slowReads += 1;
+        return new Promise((resolve) => heldReads.push(() => resolve(undefined)));
+      },
+      set: async () => {},
+      delete: async () => {},
+      deletePattern: async () => 0,
+      clear: async () => {},
+    };
+    const previous = getCacheStorage();
+    setCacheStorage(new LayeredCacheStorage([new InMemoryCacheStorage(), slowLayer]));
+    const dir = tempStaticDir({});
+    try {
+      let renders = 0;
+      const handler = staticServeHandler({
+        route: '/',
+        staticConfig: { mode: 'isr', revalidate: { tags: ['posts'] } },
+        staticDir: dir,
+        render: async () => {
+          renders += 1;
+          return { html: `FRESH ${renders}`, status: 200 } as StaticRenderResult;
+        },
+      });
+      await handler(ctxFor('/'));
+      await revalidateTag('posts');
+      renders = 0;
+
+      holding = true;
+      const readers = Array.from({ length: 64 }, () => handler(ctxFor('/')) as Promise<{ get: () => Response }>);
+      // Let the reads reach the slower layer, past the memory layer.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      // The first read answers: the page renders and is cached.
+      heldReads.shift()?.();
+      await readers[0];
+      // Any later read answers the miss it saw before the page was cached.
+      for (const release of heldReads.splice(0)) release();
+      const bodies = await Promise.all(readers.map(async (reader) => (await reader).get().text()));
+
+      expect(renders).toBe(1);
+      // The waiting requests take the first request's read: one read of the slower layer, not one per request.
+      expect(slowReads).toBe(1);
+      expect(new Set(bodies)).toEqual(new Set(['FRESH 1']));
+    } finally {
+      holding = false;
+      for (const release of heldReads.splice(0)) release();
+      setCacheStorage(previous);
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('revalidateTag returns 0 for unknown tags', async () => {
