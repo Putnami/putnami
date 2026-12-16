@@ -604,13 +604,11 @@ func TestHashFiles_ReadableTreeEncodingIsPinned(t *testing.T) {
 	}
 }
 
-// A file that is selected but cannot be read must hash differently from the same
-// tree without it. Skipping it made hash(a, b-unreadable) == hash(a), so
-// an entry legitimately built while b was deleted could be restored as a hit for
-// a tree that has b — a transient open failure (editor atomic-save rename, a
-// concurrent generate, watch mode recomputing keys mid-write) is enough, and an
-// unreadable-by-permission source file reproduces it on every run forever.
-func TestHashFiles_UnreadableFileIsNeitherAbsentNorPresent(t *testing.T) {
+// A file that is selected but cannot be read fails the digest, naming the
+// file and the error: a key that folded a guess in its place would key bytes
+// nobody read, and a permission that never changes would key it so forever.
+func TestHashFiles_UnreadableFileFailsTheDigest(t *testing.T) {
+	spectest.Proves(t, "cli/task-key-failures", "a-key-that-cannot-be-computed-fails-the-task", "an-unreadable-input-fails-the-key-naming-the-path")
 	dir := t.TempDir()
 	unreadablePath := filepath.Join(dir, "b.go")
 	if err := os.WriteFile(filepath.Join(dir, "a.go"), []byte("package a"), 0o644); err != nil {
@@ -619,48 +617,17 @@ func TestHashFiles_UnreadableFileIsNeitherAbsentNorPresent(t *testing.T) {
 	if err := os.WriteFile(unreadablePath, []byte("package b"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-
-	readable, err := hashFiles(dir, nil, nil, ProjectConfigScope{})
-	if err != nil {
-		t.Fatal(err)
-	}
-
 	if !makeUnreadable(t, unreadablePath) {
-		t.Skip("the running user can still read a 0o000 file (root?); the skip cannot be exercised")
+		t.Skip("the running user can still read a 0o000 file (root?); TestHashFiles_AFileWhoseReadFailsFailsTheDigest covers it")
 	}
-	unreadable, err := hashFiles(dir, nil, nil, ProjectConfigScope{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if unreadable == readable {
-		t.Error("an unreadable file hashed the same as its readable content")
-	}
-
-	if err := os.Chmod(unreadablePath, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Remove(unreadablePath); err != nil {
-		t.Fatal(err)
-	}
-	absent, err := hashFiles(dir, nil, nil, ProjectConfigScope{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if unreadable == absent {
-		t.Error(
-			"an unreadable file hashed identically to an absent one: an entry built without " +
-				"the file would be served as a hit for a tree that has it")
-	}
-	if absent == readable {
-		t.Fatal("removing a keyed file did not change the hash; the test is not exercising what it claims")
+	if _, err := hashFiles(dir, nil, nil, ProjectConfigScope{}); err == nil || !strings.Contains(err.Error(), unreadablePath) {
+		t.Fatalf("an unreadable file hashed: err = %v, want one naming %s", err, unreadablePath)
 	}
 }
 
-// The .gen/version.json stamp is the second source of a nil digest
-// (versionStampDigest returns nil when os.ReadFile fails). It reaches the same
-// fold as any other file, so the sentinel covers it without a second code path —
-// this pins that.
-func TestHashFiles_UnreadableVersionStampIsNotAbsent(t *testing.T) {
+// The .gen/version.json stamp is read through its own digest
+// (VersionStampDigest); a stamp that cannot be read fails the digest too.
+func TestHashFiles_UnreadableVersionStampFailsTheDigest(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(dir, ".gen"), 0o755); err != nil {
 		t.Fatal(err)
@@ -670,36 +637,82 @@ func TestHashFiles_UnreadableVersionStampIsNotAbsent(t *testing.T) {
 	if err := os.WriteFile(stamp, []byte(content), 0o644); err != nil {
 		t.Fatal(err)
 	}
-
-	patterns := []string{"**/*.json"}
-	readable, err := hashFiles(dir, patterns, nil, ProjectConfigScope{})
-	if err != nil {
-		t.Fatal(err)
-	}
-
 	if !makeUnreadable(t, stamp) {
-		t.Skip("the running user can still read a 0o000 file (root?); the skip cannot be exercised")
+		t.Skip("the running user can still read a 0o000 file (root?); the failure cannot be exercised")
 	}
-	unreadable, err := hashFiles(dir, patterns, nil, ProjectConfigScope{})
-	if err != nil {
-		t.Fatal(err)
+	if _, err := hashFiles(dir, []string{"**/*.json"}, nil, ProjectConfigScope{}); err == nil || !strings.Contains(err.Error(), stamp) {
+		t.Fatalf("an unreadable build stamp hashed: err = %v, want one naming %s", err, stamp)
 	}
-	if unreadable == readable {
-		t.Error("an unreadable build stamp hashed the same as its readable content")
-	}
+}
 
-	if err := os.Chmod(stamp, 0o644); err != nil {
+// A file a pattern selected that vanishes between its listing and its read
+// is the one read a digest tolerates: a concurrent writer removed it, as an
+// editor's save through a rename does. It keys as unreadable, apart from the
+// tree with the file and from the tree without it.
+func TestHashFiles_AVanishedFileKeysAsUnreadable(t *testing.T) {
+	spectest.Proves(t, "cli/task-key-failures", "the-tolerated-reads", "a-vanished-file-keys-as-unreadable")
+	dir := t.TempDir()
+	vanishing := filepath.Join(dir, "b.go")
+	if err := os.WriteFile(filepath.Join(dir, "a.go"), []byte("package a"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Remove(stamp); err != nil {
+	if err := os.WriteFile(vanishing, []byte("package b"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	absent, err := hashFiles(dir, patterns, nil, ProjectConfigScope{})
+	present, err := hashFiles(dir, nil, nil, ProjectConfigScope{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if unreadable == absent {
-		t.Error("an unreadable build stamp hashed identically to an absent one")
+	beforeKeyRead = func([]fileEntry) { _ = os.Remove(vanishing) }
+	t.Cleanup(func() { beforeKeyRead = func([]fileEntry) {} })
+	vanished, err := hashFiles(dir, nil, nil, ProjectConfigScope{})
+	if err != nil {
+		t.Fatalf("a vanished file failed the digest: %v", err)
+	}
+	// A file replaced by a directory before its read vanished too.
+	if err := os.WriteFile(vanishing, []byte("package b"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	beforeKeyRead = func([]fileEntry) {
+		_ = os.Remove(vanishing)
+		_ = os.Mkdir(vanishing, 0o755)
+	}
+	replaced, err := hashFiles(dir, nil, nil, ProjectConfigScope{})
+	if err != nil {
+		t.Fatalf("a file replaced by a directory failed the digest: %v", err)
+	}
+	if err := os.Remove(vanishing); err != nil {
+		t.Fatal(err)
+	}
+	beforeKeyRead = func([]fileEntry) {}
+	absent, err := hashFiles(dir, nil, nil, ProjectConfigScope{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if replaced != vanished {
+		t.Errorf("a file replaced by a directory keyed %s, want the vanished key %s", replaced, vanished)
+	}
+	if vanished == present || vanished == absent || present == absent {
+		t.Errorf("present %s, vanished %s, absent %s: want three keys", present, vanished, absent)
+	}
+}
+
+// An extra file that cannot be read fails the digest with its path; one that
+// is absent keys as missing.
+func TestExtraFilesDigest_AnUnreadableFileFailsTheDigest(t *testing.T) {
+	dir := t.TempDir()
+	asset := filepath.Join(dir, "asset.txt")
+	if err := os.WriteFile(asset, []byte("data"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := extraFilesDigest(dir, []string{filepath.Join(dir, "absent")}); err != nil {
+		t.Fatalf("an absent extra file failed the digest: %v", err)
+	}
+	if !makeUnreadable(t, asset) {
+		t.Skip("the running user can still read a 0o000 file (root?); TestExtraFilesDigest_AFileWhoseReadFailsFailsTheDigest covers it")
+	}
+	if _, _, err := extraFilesDigest(dir, []string{asset}); err == nil || !strings.Contains(err.Error(), asset) {
+		t.Fatalf("an unreadable extra file hashed: err = %v, want one naming %s", err, asset)
 	}
 }
 
@@ -1226,7 +1239,7 @@ func TestCollectKeyFilesAndExtraKeyFilesAgreeWithHashing(t *testing.T) {
 	if err != nil || len(files) != len(patterned) {
 		t.Fatalf("CollectKeyFiles diverged from collectFiles: %d vs %d", len(patterned), len(files))
 	}
-	extra := ExtraKeyFiles([]string{filepath.Join(dir, "sub"), filepath.Join(dir, "a.go"), filepath.Join(dir, "missing")})
+	extra := ExtraKeyFiles("", []string{filepath.Join(dir, "sub"), filepath.Join(dir, "a.go"), filepath.Join(dir, "missing")})
 	if rel(extra) != "a.go,sub/c.go" {
 		t.Fatalf("extra files = %s; a directory contributes every file beneath it, a missing path nothing", rel(extra))
 	}

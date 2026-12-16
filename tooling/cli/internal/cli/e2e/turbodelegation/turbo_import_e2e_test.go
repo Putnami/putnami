@@ -114,6 +114,10 @@ func TestADelegatedTurborepoImportsPricingAndPassesLintTestBuild(t *testing.T) {
 	// The install put the repository's turbo in node_modules/.bin, which a
 	// delegated task runs first: the stub takes its place.
 	stubRepositoryTurbo(t, root, log)
+	// pricing's test emits from its closure's Git candidates: outside a work
+	// tree that key cannot be listed, so the emit, and the test whose key
+	// reads it, would run without the cache. A repository lets both key.
+	clitest.RunGit(t, root, "init", "-q")
 	_ = os.Remove(log)
 	code, out = clitest.RunGateArgs(t, root, "lint,test,build", "--all")
 	if code != 0 {

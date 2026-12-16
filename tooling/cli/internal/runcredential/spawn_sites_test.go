@@ -318,6 +318,8 @@ var spawnSites = map[string]spawnSite{
 		why: "git check-ignore with core.fsmonitor off; gitread.Executable asks /usr/bin/xcrun, a fixed program, for the git to run"},
 	"store/cache.go:(*CacheManager).SourceState": {spawns: 1, verdict: noRepositoryCode,
 		why: "git rev-parse, through gitread.Unmanaged"},
+	"store/cache_hash.go:collectGitFilesWith": {spawns: 1, verdict: noRepositoryCode,
+		why: "git rev-parse, through gitread.Unmanaged, when a git: input's work tree cannot be resolved"},
 	"workspace/auto_selection.go:ResolveAutoSelection": {spawns: 2, verdict: noRepositoryCode,
 		why: "git rev-parse, through gitread.Unmanaged, when the branch or the trunk cannot be read"},
 	"workspace/toolchain_pins.go:recordsNoLock": {spawns: 1, verdict: noRepositoryCode,

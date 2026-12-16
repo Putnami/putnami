@@ -44,12 +44,42 @@ const capabilitiesOptionKey = "capabilities"
 // run must stop with the line to write instead, never run the task unkeyed.
 var ErrEnvironmentRefused = errors.New("the environment contradicts the workspace configuration")
 
-// FailsTheTask reports whether a key error fails the task rather than
-// running it without the cache: an input selector that resolves nothing, or
-// an inherited setting that contradicts the workspace configuration.
-func FailsTheTask(err error) bool {
-	return errors.Is(err, store.ErrInputSelector) || errors.Is(err, ErrEnvironmentRefused)
+// ErrEnvironmentConfiguration is the error a key returns when an
+// `options["<extension>"].environment` member names a setting the
+// extension's catalog does not let the workspace configure, or holds no
+// string: the run must stop before any task, never run one without the
+// value (EnvironmentConfigurationErrors).
+var ErrEnvironmentConfiguration = errors.New("an environment option the extension does not let the workspace configure")
+
+// RunsWithoutKey reports whether a key error lets the task run without the
+// cache rather than fail it: a Git read where Git manages no root, no
+// repository or no git program (store.ErrUnmanagedGitInput). Every other key
+// error fails the task.
+func RunsWithoutKey(err error) bool {
+	return errors.Is(err, store.ErrUnmanagedGitInput)
 }
+
+// ConfigurationError is an invalid `options["<extension>"].environment`
+// member: Detail names the option and what is wrong with it, Source the
+// configuration that holds it.
+type ConfigurationError struct {
+	// Source is workspaceConfigurationFiles for the workspace layer, or
+	// "the configuration of project <name>" for a project's.
+	Source string
+	// Detail names the option and why the workspace cannot configure it.
+	Detail string
+	// Workspace says whether the workspace layer holds it.
+	Workspace bool
+}
+
+// workspaceConfigurationFiles names where the workspace layer of an option
+// comes from: the workspace's file merged over the user's, which
+// wsproto.Load does not tell apart.
+const workspaceConfigurationFiles = "putnami.workspace.json or ~/.putnami/config.json"
+
+func (e *ConfigurationError) Error() string { return e.Detail + " (in " + e.Source + ")" }
+
+func (e *ConfigurationError) Unwrap() error { return ErrEnvironmentConfiguration }
 
 // absentValue is the value a setting, a registry entry or a path program
 // folds when there is none.
@@ -225,7 +255,11 @@ func (in identityInputs) identity(run *runEnvironment) (string, error) {
 		// files key alike.
 		for i, file := range catalog.MachineFiles {
 			for _, p := range resolveMachineFilePaths(file, in.env, root) {
-				if digest := machineFileDigest(p, file); digest != machineFileAbsent {
+				digest, err := machineFileDigest(p, file)
+				if err != nil {
+					return "", err
+				}
+				if digest != machineFileAbsent {
 					framing.HashField(h, "machine-file", []byte(fmt.Sprintf("%d=%s", i, digest)))
 				}
 			}
@@ -406,7 +440,7 @@ func refusalProjects(refusal RunRefusal) string {
 	where += verb + quoteValue(refusal.Configured)
 	switch refusal.Origin {
 	case settingFromWorkspace:
-		return where + ", from putnami.workspace.json or ~/.putnami/config.json"
+		return where + ", from " + workspaceConfigurationFiles
 	case settingFromProject:
 		if len(refusal.Projects) > 1 {
 			return where + ", each from its putnami.json"
@@ -419,6 +453,75 @@ func refusalProjects(refusal RunRefusal) string {
 }
 
 func quoteValue(s string) string { return "\"" + s + "\"" }
+
+// EnvironmentConfigurationErrors returns, sorted, one line for each invalid
+// `options["<extension>"].environment` member a task of planned reads,
+// cached or not: the option, the configuration that holds it and, for the
+// workspace's, the projects whose tasks read it. Every such task's key fails
+// with it (ConfiguredSettings), and its process would run without the value,
+// so the run stops before any task runs.
+func EnvironmentConfigurationErrors(ws *workspacemodel.Workspace, planned []*jobmodel.ScheduledJob) []string {
+	type entry struct {
+		err      *ConfigurationError
+		projects []string
+	}
+	byLine := map[string]*entry{}
+	seen := map[string]bool{}
+	for _, job := range planned {
+		if job == nil || job.Extension == nil || job.Project == nil {
+			continue
+		}
+		pair := job.Extension.Name + "\x00" + job.Project.Name
+		if seen[pair] {
+			continue
+		}
+		seen[pair] = true
+		var invalid *ConfigurationError
+		if _, err := ConfiguredSettings(ws, job); !errors.As(err, &invalid) {
+			continue
+		}
+		line := invalid.Error()
+		found := byLine[line]
+		if found == nil {
+			found = &entry{err: invalid}
+			byLine[line] = found
+		}
+		if !slices.Contains(found.projects, job.Project.Name) {
+			found.projects = append(found.projects, job.Project.Name)
+		}
+	}
+	out := make([]string, 0, len(byLine))
+	for line, found := range byLine {
+		if found.err.Workspace {
+			line += ", read by " + projectList(found.projects)
+		}
+		out = append(out, line)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// projectList names projects, sorted: each of them up to maxNamedProjects,
+// then how many more there are.
+func projectList(projects []string) string {
+	sorted := slices.Clone(projects)
+	sort.Strings(sorted)
+	word := "project "
+	if len(sorted) > 1 {
+		word = "projects "
+	}
+	if len(sorted) > maxNamedProjects {
+		return word + strings.Join(sorted[:maxNamedProjects], ", ") + fmt.Sprintf(" and %d more", len(sorted)-maxNamedProjects)
+	}
+	return word + strings.Join(sorted, ", ")
+}
+
+// EnvironmentConfigurationMessage is the diagnostic a run whose
+// configuration holds invalid environment options stops with: each on its
+// own line.
+func EnvironmentConfigurationMessage(lines []string) string {
+	return "the workspace configuration holds environment options no task can run with:\n  " + strings.Join(lines, "\n  ")
+}
 
 // readsMachineEnvironment reports whether ext's catalog names machine
 // values: machine variables, machine files or PATH programs, which a key
@@ -475,6 +578,13 @@ func configuredSettings(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob
 			sources = append(sources, source{job.Project.Config.Options[layer], settingFromProject})
 		}
 	}
+	invalid := func(from source, detail string) error {
+		err := &ConfigurationError{Source: workspaceConfigurationFiles, Detail: detail, Workspace: from.origin == settingFromWorkspace}
+		if !err.Workspace {
+			err.Source = "the configuration of project " + job.Project.Name
+		}
+		return err
+	}
 	var configured map[string]string
 	origins := map[string]string{}
 	if catalog := job.Extension.Environment; catalog != nil {
@@ -489,22 +599,35 @@ func configuredSettings(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob
 		}
 	}
 	for _, src := range sources {
-		options := src.options
-		raw, ok := options[environmentOptionKey]
+		raw, ok := src.options[environmentOptionKey]
 		if !ok || raw == nil {
 			continue
 		}
 		table, ok := raw.(extensionmodel.ParamMap)
 		if !ok {
-			return nil, nil, fmt.Errorf("options[%q].%s must be an object of setting names to strings", job.Extension.Name, environmentOptionKey)
+			// An extension that catalogs no setting may name a command flag
+			// `environment` (extensionproto.Manifest validation): the member
+			// is then that flag's value, not a settings table.
+			if len(job.Extension.Environment.NamesOfClass(extensionproto.EnvironmentClassSetting)) == 0 {
+				continue
+			}
+			return nil, nil, invalid(src, fmt.Sprintf("options[%q].%s must be an object of setting names to strings", job.Extension.Name, environmentOptionKey))
 		}
-		for name, value := range table {
-			if err := checkConfigurableSetting(job.Extension.Name, job.Extension.Environment, name); err != nil {
-				return nil, nil, err
+		// In name order, so a layer with two invalid members always names
+		// the same one.
+		names := make([]string, 0, len(table))
+		for name := range table {
+			names = append(names, name)
+		}
+		sort.Strings(names)
+		for _, name := range names {
+			value := table[name]
+			if detail := checkConfigurableSetting(job.Extension.Name, job.Extension.Environment, name); detail != "" {
+				return nil, nil, invalid(src, detail)
 			}
 			text, ok := value.(string)
 			if !ok {
-				return nil, nil, fmt.Errorf("options[%q].%s.%s must be a string", job.Extension.Name, environmentOptionKey, name)
+				return nil, nil, invalid(src, fmt.Sprintf("options[%q].%s.%s must be a string", job.Extension.Name, environmentOptionKey, name))
 			}
 			if configured == nil {
 				configured = map[string]string{}
@@ -516,22 +639,24 @@ func configuredSettings(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob
 	return configured, origins, nil
 }
 
-func checkConfigurableSetting(extensionName string, catalog *extensionproto.EnvironmentCatalog, name string) error {
+// checkConfigurableSetting returns why the workspace cannot configure name
+// for extensionName, or "" when it can.
+func checkConfigurableSetting(extensionName string, catalog *extensionproto.EnvironmentCatalog, name string) string {
 	if catalog == nil {
-		return fmt.Errorf("options[%q].%s names %s, but %s declares no environment catalog",
+		return fmt.Sprintf("options[%q].%s names %s, but %s declares no environment catalog",
 			extensionName, environmentOptionKey, name, extensionName)
 	}
 	variable, ok := catalog.Class(name)
 	switch {
 	case !ok || variable.Class != extensionproto.EnvironmentClassSetting:
-		return fmt.Errorf("options[%q].%s names %s, which the environment catalog of %s does not declare as a setting; settings: %s",
+		return fmt.Sprintf("options[%q].%s names %s, which the environment catalog of %s does not declare as a setting; settings: %s",
 			extensionName, environmentOptionKey, name, extensionName,
 			strings.Join(catalog.NamesOfClass(extensionproto.EnvironmentClassSetting), ", "))
 	case variable.File != "":
-		return fmt.Errorf("options[%q].%s names %s, which %s reads from its native file: write %s in %s instead",
+		return fmt.Sprintf("options[%q].%s names %s, which %s reads from its native file: write %s in %s instead",
 			extensionName, environmentOptionKey, name, extensionName, variable.Entry, variable.File)
 	}
-	return nil
+	return ""
 }
 
 // extensionOptionLayers are the option layers an extension owns in a

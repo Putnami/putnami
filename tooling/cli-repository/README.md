@@ -176,6 +176,8 @@ tests.
 - `internal/cli/e2e/orchestration.TestAnInheritedRustflagsNamesCargoConfig`
 - `internal/cli/e2e/orchestration.TestAnInheritedSettingStopsAnInstallThatRunsNoCachedTask`
 - `internal/cli/e2e/orchestration.TestAnUnchangedRunOfAnExtensionThatDeclaresItsEnvironmentExecutesNoTask`
+- `internal/cli/e2e/orchestration.TestAnUnconfigurableOptionStopsTheRunBeforeAnyTask`
+- `internal/cli/e2e/orchestration.TestAnUnreadableInputFailsTheRunNamingThePath`
 - `internal/cli/e2e/orchestration.TestEveryExtensionBuiltHereIsCounted`
 - `internal/cli/e2e/orchestration.TestTheColdRunGoCallsHoldTheirLedger`
 - `internal/cli/e2e/orchestration.TestTheExtensionCounts`

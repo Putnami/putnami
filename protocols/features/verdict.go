@@ -115,8 +115,9 @@ const (
 	// UnconsultedNoCache means the run reads no cache, under --no-cache or
 	// without a cache store.
 	UnconsultedNoCache UnconsultedReason = "no-cache"
-	// UnconsultedNotCacheable means the report task is not cacheable, so no
-	// observation can be recovered.
+	// UnconsultedNotCacheable means the report task has no cache key: it is
+	// not cacheable, or it runs without its key, so no observation can be
+	// recovered.
 	UnconsultedNotCacheable UnconsultedReason = "not-cacheable"
 	// UnconsultedPlanFailed means the candidates' test plan or cache keys
 	// could not be derived.

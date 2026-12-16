@@ -145,7 +145,9 @@ func TestHashPathContent_FoldsADirectoryInSlashOrder(t *testing.T) {
 	}
 
 	got := sha256.New()
-	hashPathContent(got, dir)
+	if _, err := hashPathContent(got, dir, ""); err != nil {
+		t.Fatal(err)
+	}
 
 	want := sha256.New()
 	want.Write([]byte("a/b\x00nested\x00a1\x00one\x00"))

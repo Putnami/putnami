@@ -187,6 +187,15 @@ func (e *Engine) execute(
 	resultFinalizers ...func(map[string]*jobmodel.JobResult),
 ) SessionResult {
 	if !req.previewsOnly() {
+		// An environment option the extension does not let the workspace
+		// configure stops the run before any task runs, once per option,
+		// naming its projects: each task's key would fail with it, and its
+		// process would run without the value (cachekey.ConfiguredSettings).
+		if invalid := cachekey.EnvironmentConfigurationErrors(ws, planned); len(invalid) > 0 {
+			message := "putnami: " + cachekey.EnvironmentConfigurationMessage(invalid)
+			iox.Fprintf(os.Stderr, "%s\n", message)
+			return e.stopBeforeExecution(ctx, req, ws, discovered, selectedProjects, cache, sink, nil, ExitError, message)
+		}
 		// An inherited setting that contradicts the workspace configuration
 		// stops the run before any task runs, once, with the line to write
 		// instead; each task's key would refuse it too (cachekey.EnvironmentIdentity).

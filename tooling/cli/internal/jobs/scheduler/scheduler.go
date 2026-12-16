@@ -206,9 +206,15 @@ type Scheduler struct {
 	keyless map[string]bool
 	// byKey indexes the plan by job key, and keylessMemo holds the identity
 	// of each keyless job once a dependent computed it (dependencyKeys).
-	byKey       map[string]*jobmodel.ScheduledJob
-	keylessMu   sync.Mutex
-	keylessMemo map[string]string
+	byKey     map[string]*jobmodel.ScheduledJob
+	keylessMu sync.Mutex
+	// uncachedNotice says once per run that a task runs without the cache
+	// because Git manages no root its key reads (keyFailure).
+	uncachedNotice sync.Once
+	// withoutKey holds the key of each cacheable job that runs without its
+	// key (keyFailure): a job whose key reads one runs without its key too.
+	withoutKey  sync.Map
+	keylessMemo map[string]keylessMemo
 	renderer    jobmodel.Renderer
 	cache       *store.CacheManager
 	// tree is the run's one read of the tree facts:
@@ -484,7 +490,7 @@ func newScheduler(
 		bypass:                   cachekey.NewCacheBypass(planned, cfg.NoCache, cfg.NoCacheProjects),
 		keyless:                  cachekey.KeylessIdentities(planned),
 		byKey:                    cachekey.JobsByKey(planned),
-		keylessMemo:              make(map[string]string),
+		keylessMemo:              make(map[string]keylessMemo),
 		renderer:                 renderer,
 		cache:                    cache,
 		hookSlots:                make(map[string]*hookSlot),

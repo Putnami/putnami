@@ -188,6 +188,12 @@ func PrecomputeKeys(
 	// (KeylessIdentities); each key reads its dependencies through a
 	// KeylessResolver, as execution does.
 	identities := make(map[string]string)
+	// identityErrors holds why a keyless identity could not be computed: the
+	// key of each job that reads it fails with it.
+	identityErrors := make(map[string]error)
+	// withoutKey names the cacheable jobs that run without their key: each
+	// job whose key reads one runs without its key too.
+	withoutKey := make(map[string]bool)
 	// artifacts holds the artifact digests a producer's local entry recorded
 	// (publishRecordedArtifacts), published as a hit publishes them, apart from
 	// the job keys this function returns.
@@ -202,9 +208,13 @@ func PrecomputeKeys(
 			value, ok := artifacts[key]
 			return value, ok
 		},
-		Identity: func(key string) (string, bool) {
+		WithoutKey: func(key string) bool { return withoutKey[key] },
+		Identity: func(key string) (string, bool, error) {
+			if err := identityErrors[key]; err != nil {
+				return "", false, err
+			}
 			value, ok := identities[key]
-			return value, ok
+			return value, ok, nil
 		},
 	}
 	for _, job := range order {
@@ -212,11 +222,18 @@ func PrecomputeKeys(
 		// and no upstream hash to their dependents — matching execution, where
 		// only cacheable results populate the hash map. A keyless job a
 		// cacheable key folds contributes its identity to its dependents
-		// alone; one whose identity cannot be computed contributes nothing,
-		// as at execution.
+		// alone; one whose identity cannot be computed fails the key of each
+		// job that reads it, as at execution.
 		if !IsCacheEnabled(job, bypass) {
 			if keyless[job.Key()] {
-				if identity, err := ComputeJobCacheHash(ws, job, commandParams, versions, cache, resolver.View(job)); err == nil {
+				view, err := resolver.View(job)
+				var identity string
+				if err == nil {
+					identity, err = ComputeJobCacheHash(ws, job, commandParams, versions, cache, view)
+				}
+				if err != nil {
+					identityErrors[job.Key()] = err
+				} else {
 					identities[job.Key()] = identity
 				}
 			}
@@ -224,8 +241,19 @@ func PrecomputeKeys(
 		}
 
 		started := time.Now()
-		hash, _, err := KeyKeptOrComputed(config.kept, ws, job, commandParams, versions, cache, resolver.View(job))
+		view, err := resolver.View(job)
+		var hash string
+		if err == nil {
+			hash, _, err = KeyKeptOrComputed(config.kept, ws, job, commandParams, versions, cache, view)
+		}
 		cacheStats.RecordLocalKeys(started, time.Now())
+		if RunsWithoutKey(err) {
+			// The task runs without the cache, as at execution: it has no
+			// key to predict, and each job whose key reads it has none
+			// either (KeylessResolver.WithoutKey).
+			withoutKey[job.Key()] = true
+			continue
+		}
 		if err != nil {
 			return nil, fmt.Errorf("precompute cache key for %s: %w", job.Key(), err)
 		}

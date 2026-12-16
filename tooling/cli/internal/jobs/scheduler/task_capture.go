@@ -894,14 +894,10 @@ func (s *Scheduler) lookupDeclaredEntry(
 	s.cacheStats.RecordLocalKeys(keyStarted, time.Now())
 	s.waits.key(job, keyStarted)
 	if err != nil || hash == "" {
-		if err != nil && !cachekey.FailsTheTask(err) {
-			if semanticErr := cachekey.ValidateUnkeyedInputSelectors(s.ws, job, s.commandParams, s.cache.InputResolver()); semanticErr != nil {
-				err = semanticErr
+		if err != nil {
+			if failed := s.keyFailure(job, err); failed != nil {
+				return "", failed, noop
 			}
-		}
-		if cachekey.FailsTheTask(err) {
-			s.renderer.JobStart(job)
-			return "", &jobmodel.JobResult{Status: string(jobmodel.TaskStatusFailed), Error: &jobmodel.JobError{Message: err.Error()}}, noop
 		}
 		if s.answerOnly != nil {
 			return "", s.notAnswered(job, "the task has no key"), noop

@@ -208,9 +208,10 @@ func TestMixedGitSelectorInputUnavailableFailsAcrossCacheModes(t *testing.T) {
 	}
 }
 
-// A generic key error of the producer a consumer reads cannot hide the
-// consumer's own failed selector: the consumer fails before its hooks and its
-// task. A consumer whose selector expands keeps the generic fallback.
+// The tolerated key error of the producer a consumer reads, a git: input
+// where Git manages no root, cannot hide the consumer's own failed selector:
+// the consumer fails before its hooks and its task. A consumer whose selector
+// expands runs without the cache.
 func TestGenericProducerKeyErrorCannotHideConsumerSelectorFailure(t *testing.T) {
 	requireShell(t)
 	for _, tc := range []struct {
@@ -241,7 +242,7 @@ func TestGenericProducerKeyErrorCannotHideConsumerSelectorFailure(t *testing.T) 
 				Kind: "command", Command: hookPath,
 			}}
 			cache := selectorRuntimeCache(t, listedInputs(store.InputExpansion{Files: []string{"payload.txt"}}))
-			if _, err := cachekey.ComputeJobCacheHash(ws, consumer, nil, nil, cache, nil); err == nil || errors.Is(err, store.ErrInputSelector) || !strings.Contains(err.Error(), "resolve Git input repository") {
+			if _, err := cachekey.ComputeJobCacheHash(ws, consumer, nil, nil, cache, nil); err == nil || errors.Is(err, store.ErrInputSelector) || !errors.Is(err, store.ErrUnmanagedGitInput) {
 				t.Fatalf("fixture must fail generically in producer before consumer selector hashing: %v", err)
 			}
 			result := runSharedScheduler(context.Background(), ws, planned[:1], SchedulerConfig{MaxParallel: 1, NoCache: tc.bypass}, cache)
@@ -259,7 +260,7 @@ func TestGenericProducerKeyErrorCannotHideConsumerSelectorFailure(t *testing.T) 
 				return
 			}
 			if !result.Success || row == nil || row.Status != "success" {
-				t.Fatalf("valid selector lost generic cache fallback: %+v", row)
+				t.Fatalf("valid selector did not run without the cache: %+v", row)
 			}
 			if got := invocationCount(t, logPath); got != 1 {
 				t.Fatalf("valid fallback spawned %d tasks", got)

@@ -147,7 +147,7 @@ var complexityCeilings = []complexityCeiling{
 		unit:   "cache",
 		prefix: "internal/store/",
 		files:  36,
-		funcs:  357,
+		funcs:  362,
 		why: "internal/store: the content-addressed local cache. Entries and task entries " +
 			"(success, failure and result-only), CAS, leases, GC with its in-run budget, " +
 			"generations, the remote bridge, the build-tagged platform halves (materialization, " +

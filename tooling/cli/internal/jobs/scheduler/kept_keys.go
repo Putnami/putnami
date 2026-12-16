@@ -2,11 +2,14 @@ package scheduler
 
 import (
 	"bytes"
+	"errors"
+	"os"
 	"path/filepath"
 	"slices"
 	"sync"
 
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	"go.putnami.dev/tooling/cli/internal/iox"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/store"
 )
@@ -172,6 +175,35 @@ func (s *Scheduler) keyOf(job *jobmodel.ScheduledJob, hashes map[string]string) 
 		s.keptMu.Unlock()
 	}
 	return key, nil
+}
+
+// keyFailure is the result of job, whose key failed with err: the task
+// fails before it runs, with err, or with the input selector error that
+// explains it, and is neither executed unkeyed nor served from the cache.
+// It is nil for the one failure a key tolerates (cachekey.RunsWithoutKey):
+// the task then runs without the cache, and the run says so once. A run that
+// only answers from memory serves no task whose key failed, and records why
+// (notAnswered).
+func (s *Scheduler) keyFailure(job *jobmodel.ScheduledJob, err error) *jobmodel.JobResult {
+	if !errors.Is(err, store.ErrInputSelector) {
+		if semanticErr := cachekey.ValidateUnkeyedInputSelectors(s.ws, job, s.commandParams, s.cache.InputResolver()); semanticErr != nil {
+			err = semanticErr
+		} else if cachekey.RunsWithoutKey(err) {
+			if s.answerOnly != nil {
+				return s.notAnswered(job, "the task has no key: "+err.Error())
+			}
+			s.withoutKey.Store(job.Key(), true)
+			s.uncachedNotice.Do(func() {
+				iox.Fprintf(os.Stderr, "putnami: %s runs without the cache, as every task whose key reads Git here and every task whose key reads theirs: %v\n", job.Key(), err)
+			})
+			return nil
+		}
+	}
+	if s.answerOnly != nil {
+		return s.notAnswered(job, "the task's key failed: "+err.Error())
+	}
+	s.renderer.JobStart(job)
+	return &jobmodel.JobResult{Status: string(jobmodel.TaskStatusFailed), Error: &jobmodel.JobError{Message: err.Error()}}
 }
 
 // saveKept keeps what a successful run computed for the run after it: the

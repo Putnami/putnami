@@ -8,13 +8,16 @@ import (
 	"encoding/json"
 	"encoding/xml"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
+	"syscall"
 
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/tooling/cli/internal/fileindex"
@@ -25,11 +28,9 @@ import (
 // directory above the workspace root. Their content, without the parts an
 // exclusion names, is in the key of the extension's cached tasks.
 
-// The digests a machine file folds when it has no content to fold.
-const (
-	machineFileAbsent     = "absent"
-	machineFileUnreadable = "unreadable"
-)
+// machineFileAbsent is the digest a machine file folds when it has no
+// content to fold.
+const machineFileAbsent = "absent"
 
 // resolveMachineFilePaths returns the absolute paths a cataloged machine
 // file names under env, for a workspace at root: one path, one per directory
@@ -125,24 +126,30 @@ func placeMachineFile(file extensionproto.MachineFile, env []string, root string
 }
 
 // machineFileDigest returns the digest of the file at p once file's
-// exclusions are applied, through the file index, or a sentinel for a missing
-// or unreadable file.
-func machineFileDigest(p string, file extensionproto.MachineFile) string {
+// exclusions are applied, through the file index, or machineFileAbsent for a
+// missing file or one that holds no configuration, such as a device. A file
+// that is there and cannot be read, or a directory where a file is named, is
+// the key's error, naming p: the tool reads it too, and a key that folded a
+// guess in its place would key bytes nobody read.
+func machineFileDigest(p string, file extensionproto.MachineFile) (string, error) {
 	info, err := os.Stat(p)
 	if err != nil {
-		if errors.Is(err, fs.ErrNotExist) {
-			return machineFileAbsent
+		// A path a component of which is a file, or a loop of links, is
+		// absent, as the tools that read it find it.
+		if errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR) || errors.Is(err, syscall.ELOOP) ||
+			(runtime.GOOS == "windows" && errors.Is(err, syscall.Errno(1921))) {
+			return machineFileAbsent, nil
 		}
-		return machineFileUnreadable
+		return "", fmt.Errorf("read the machine file %s: %w", p, err)
 	}
 	if info.IsDir() {
-		return machineFileUnreadable
+		return "", fmt.Errorf("read the machine file %s: it is a directory", p)
 	}
 	if !info.Mode().IsRegular() {
 		// A device, such as the /dev/null a variable names to turn a tool's
 		// configuration off, a pipe or a socket holds no configuration: it
 		// keys as absent and is not read.
-		return machineFileAbsent
+		return machineFileAbsent, nil
 	}
 	excludes, _ := json.Marshal(file.Exclude)
 	digest, err := fileindex.Digest(p, "machine-file/"+string(excludes), func() ([]byte, error) {
@@ -156,10 +163,16 @@ func machineFileDigest(p string, file extensionproto.MachineFile) string {
 		sum := sha256.Sum256(data)
 		return sum[:], nil
 	})
-	if err != nil {
-		return machineFileUnreadable
+	if errors.Is(err, fs.ErrNotExist) {
+		// A catalog names a machine file; nothing listed it. Absent when it
+		// is read, it keys as absent, as a run that read it a moment later
+		// would.
+		return machineFileAbsent, nil
 	}
-	return hex.EncodeToString(digest)
+	if err != nil {
+		return "", fmt.Errorf("read the machine file %s: %w", p, err)
+	}
+	return hex.EncodeToString(digest), nil
 }
 
 // projectMachineFile removes from data the parts exclude names. A file the

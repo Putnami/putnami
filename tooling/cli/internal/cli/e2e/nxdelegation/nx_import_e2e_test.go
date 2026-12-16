@@ -116,6 +116,10 @@ func TestADelegatedNxWorkspaceImportsPricingAndPassesLintTestBuild(t *testing.T)
 		t.Fatalf("install exit %d:\n%s", code, out)
 	}
 	clitest.PinToolchains(t, repoRoot, root, "go")
+	// pricing's test emits from its closure's Git candidates: outside a work
+	// tree that key cannot be listed, so the emit, and the test whose key
+	// reads it, would run without the cache. A repository lets both key.
+	clitest.RunGit(t, root, "init", "-q")
 	_ = os.Remove(log)
 	code, out = clitest.RunGateArgs(t, root, "lint,test,build", "--all")
 	if code != 0 {

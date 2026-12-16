@@ -524,7 +524,7 @@ func TestCacheManager_LookupExtraFilesHash_MatchesInlineHash(t *testing.T) {
 	paths := []string{docDir, file, missing}
 	for _, root := range []string{"", dir} {
 		want := hashExtraFiles(root, paths)
-		if got := NewCacheManager(nil).lookupExtraFilesHash(root, paths); got != want {
+		if got := mustLookupExtraFiles(NewCacheManager(nil), root, paths); got != want {
 			t.Errorf("root %q: memoized extra-files hash %q != inline hashExtraFiles %q", root, got, want)
 		}
 	}
@@ -540,8 +540,8 @@ func TestCacheManager_LookupExtraFilesHash_SeparatesWorkspaceRoots(t *testing.T)
 	paths := []string{asset}
 
 	cm := NewCacheManager(nil)
-	underRoot := cm.lookupExtraFilesHash(dir, paths)
-	noRoot := cm.lookupExtraFilesHash("", paths)
+	underRoot := mustLookupExtraFiles(cm, dir, paths)
+	noRoot := mustLookupExtraFiles(cm, "", paths)
 	if underRoot == noRoot {
 		t.Fatal("a path set looked up under a second workspace root was served the first root's memo entry")
 	}
@@ -565,18 +565,18 @@ func TestCacheManager_LookupExtraFilesHash_MemoizedPerSession(t *testing.T) {
 	os.WriteFile(b, []byte("bbb"), 0o644)
 
 	cm := NewCacheManager(nil)
-	first := cm.lookupExtraFilesHash(dir, []string{a, b})
+	first := mustLookupExtraFiles(cm, dir, []string{a, b})
 
 	// Mutate an input: the same manager must keep serving the memoized value.
 	os.WriteFile(a, []byte("changed"), 0o644)
-	if again := cm.lookupExtraFilesHash(dir, []string{a, b}); again != first {
+	if again := mustLookupExtraFiles(cm, dir, []string{a, b}); again != first {
 		t.Errorf("same manager recomputed the extra-files hash: %q != %q", again, first)
 	}
-	if reordered := cm.lookupExtraFilesHash(dir, []string{b, a}); reordered != first {
+	if reordered := mustLookupExtraFiles(cm, dir, []string{b, a}); reordered != first {
 		t.Errorf("reordered path set missed the memo entry: %q != %q", reordered, first)
 	}
 
-	if fresh := NewCacheManager(nil).lookupExtraFilesHash(dir, []string{a, b}); fresh == first {
+	if fresh := mustLookupExtraFiles(NewCacheManager(nil), dir, []string{a, b}); fresh == first {
 		t.Error("fresh manager should observe changed extra-file content")
 	}
 }
@@ -591,9 +591,9 @@ func TestCacheManager_LookupExtraFilesHash_DistinctSetsDistinctEntries(t *testin
 	os.WriteFile(b, []byte("bbb"), 0o644)
 
 	cm := NewCacheManager(nil)
-	hA := cm.lookupExtraFilesHash(dir, []string{a})
-	hB := cm.lookupExtraFilesHash(dir, []string{b})
-	hAB := cm.lookupExtraFilesHash(dir, []string{a, b})
+	hA := mustLookupExtraFiles(cm, dir, []string{a})
+	hB := mustLookupExtraFiles(cm, dir, []string{b})
+	hAB := mustLookupExtraFiles(cm, dir, []string{a, b})
 	if hA == hB || hA == hAB || hB == hAB {
 		t.Errorf("distinct extra-file sets collided: a=%q b=%q ab=%q", hA, hB, hAB)
 	}

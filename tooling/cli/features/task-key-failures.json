@@ -1,0 +1,69 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-feature.json",
+  "protocolVersion": 2,
+  "namespace": "cli",
+  "feature": {
+    "id": "cli/task-key-failures",
+    "type": "feature",
+    "name": "Task key failures",
+    "outcome": "No task runs without its key, or is served from the cache, because a key could not be computed: the run says what it could not read or accept, and where",
+    "owner": "tooling",
+    "target": "coded",
+    "requirements": [
+      {
+        "id": "a-key-that-cannot-be-computed-fails-the-task",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "a-failed-key-fails-the-task-in-every-cache-mode",
+            "an-unreadable-input-fails-the-key-naming-the-path",
+            "an-unreadable-input-fails-the-run-naming-the-path",
+            "a-git-read-error-fails-the-key",
+            "a-failed-keyless-identity-fails-its-dependent",
+            "an-unreadable-directory-fails-the-key-naming-it",
+            "a-run-that-answers-from-memory-records-a-failed-key"
+          ]
+        }
+      },
+      {
+        "id": "the-tolerated-reads",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "a-vanished-file-keys-as-unreadable",
+            "a-vanished-extra-file-keys-as-unreadable",
+            "a-socket-holds-no-content",
+            "a-git-read-where-git-manages-no-root-runs-the-task-uncached",
+            "a-path-through-a-file-or-a-link-loop-is-absent",
+            "the-run-says-once-that-a-task-runs-without-the-cache",
+            "a-task-whose-key-reads-a-task-run-without-its-key-runs-without-the-cache"
+          ]
+        }
+      },
+      {
+        "id": "an-unconfigurable-option-stops-the-run",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "an-unconfigurable-option-stops-the-run-before-any-task-runs",
+            "a-run-names-each-unconfigurable-option-once-with-its-projects",
+            "a-task-whose-key-meets-an-unconfigurable-option-fails-unserved",
+            "an-environment-flag-value-is-not-a-settings-table"
+          ]
+        }
+      }
+    ]
+  }
+}

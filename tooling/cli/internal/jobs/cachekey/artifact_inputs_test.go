@@ -172,11 +172,14 @@ func TestArtifactInput_TheViewCopiesThePublishedDigests(t *testing.T) {
 		ArtifactDigestKey(emitKey, "manifest"):  "artifact-a",
 		ArtifactDigestKey(emitKey, "unrelated"): "other",
 	}
-	view := KeylessResolver{
+	view, err := KeylessResolver{
 		ByKey:     JobsByKey([]*jobmodel.ScheduledJob{consumer}),
 		Published: func(key string) (string, bool) { value, ok := published[key]; return value, ok },
-		Identity:  func(string) (string, bool) { return "", false },
+		Identity:  func(string) (string, bool, error) { return "", false, nil },
 	}.View(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if view[ArtifactDigestKey(emitKey, "manifest")] != "artifact-a" || view[emitKey] != "key-1" {
 		t.Fatalf("view = %v, want the producer's key and its manifest digest", view)
 	}

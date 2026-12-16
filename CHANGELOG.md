@@ -59,6 +59,39 @@
   process, so concurrent callers of a key never run its loader twice. Each
   instance of a service still renders the page once.
 
+- **A task whose key cannot be computed fails instead of running without the
+  cache.** In 0.7.0, a key that failed for any reason other than an input
+  selector or a contradicting shell setting ran its task without the cache,
+  printed nothing and could exit 0. Now:
+  - An `options["<extension>"].environment` member that names a variable the
+    extension does not let the workspace configure, or holds no string,
+    stops the run before any task runs, exits non-zero and names the option,
+    the file that holds it and the projects whose tasks read it. In 0.7.0, its
+    cached tasks ran without the cache and without the value. Remove the
+    member, or write the setting where the diagnostic says. The value of an
+    `environment` flag, for an extension that catalogs no setting, is not
+    such a member.
+  - A source, directory, extra file or machine file the key cannot read, or
+    a Git repository it cannot read, fails the task before it runs, with the
+    path and the error. A directory the running user cannot list under a
+    project's patterns, which 0.7.0 left out of the key, now fails the task:
+    leave it out of the patterns. A task whose key reads the identity of an
+    uncached dependency that cannot be computed fails too. Such a task is
+    never executed unkeyed nor served from the cache.
+  - What stays tolerated: a file listed then removed, or replaced by a
+    directory, before its read keys as unreadable; a socket, pipe or device
+    holds no content and is left out of the key, which moves the key of a
+    tree that holds one once; a path through a file, or a loop of links a
+    pattern names, is absent. A link to a directory in the workspace, under
+    an extra-file directory or as the extra path itself, now keys the files
+    it holds, which moves such a key once; a link to a directory that holds
+    it or the walk, or out of the workspace, keys by where it leads.
+    Where Git manages no root, a `git:` input, the change history, or a Git
+    read without a git program runs its task without the cache, as in 0.7.0,
+    and the run now says so once. Each task whose key reads that task's key
+    now runs without the cache too: in 0.7.0 it left the key out of its own
+    and could be served a result built on other inputs.
+
 ## 0.7.0 — 2026-12-15
 
 Every version line moves to 0.7.0: the `putnami` CLI and its extensions, the Go,

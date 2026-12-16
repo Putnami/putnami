@@ -53,7 +53,7 @@ func TestCandidateOutcomeSeparatesSilenceFromUnreachability(t *testing.T) {
 		"an uncacheable report task can never be recovered": {
 			outcome:         candidateOutcome{reportTasks: 1},
 			wantUnconsulted: true,
-			wantReason: "not selected, and the test task that would write its verification report is not cacheable, " +
+			wantReason: "not selected, and the test task that would write its verification report has no cache key, " +
 				"so no observation can be recovered",
 			wantCode: features.UnconsultedNotCacheable,
 		},

@@ -3,10 +3,12 @@ package cachekey
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"slices"
 	"strings"
 
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	"go.putnami.dev/tooling/cli/internal/store"
 )
 
 // A job whose cache is off by its own contract publishes no key. A cacheable
@@ -30,7 +32,9 @@ import (
 // inputs, what it relays is the published digest of each output it binds,
 // not the dependency's key, as its identity folds them (artifactInputFolds).
 // An edge that binds no artifact, or one whose digests are not all
-// published, relays what it relays without the binding.
+// published, relays what it relays without the binding. An edge to a
+// producer that runs without its key relays nothing: the key reading it
+// fails with store.ErrUnmanagedGitInput, and its job runs without its key.
 //
 // An identity never addresses a lookup, a restore or a store. A plan where no
 // cacheable job waits for a keyless one computes none.
@@ -42,9 +46,24 @@ type KeylessResolver struct {
 	ByKey map[string]*jobmodel.ScheduledJob
 	// Published answers the key a dependency published, when it did.
 	Published func(key string) (string, bool)
-	// Identity answers the identity of the keyless job at key, when it can
-	// be computed.
-	Identity func(key string) (string, bool)
+	// Identity answers the identity of the keyless job at key, false when
+	// key names no keyless job whose identity a key reads, and the error
+	// that stopped its computation when it could not be computed.
+	Identity func(key string) (string, bool, error)
+	// WithoutKey reports whether the cacheable job at key ran, or will run,
+	// without its key, because Git manages no root its key reads
+	// (RunsWithoutKey). Nil when none does.
+	WithoutKey func(key string) bool
+}
+
+// withoutKey is the error of a key that reads the key of the cacheable job at
+// key, which has none: the job reading it runs without its key too, rather
+// than key on less than it reads.
+func (r KeylessResolver) withoutKey(key string) error {
+	if r.WithoutKey == nil || !r.WithoutKey(key) {
+		return nil
+	}
+	return fmt.Errorf("%w: %s, whose key this key reads, runs without its key", store.ErrUnmanagedGitInput, key)
 }
 
 // View is the map job's key reads its dependencies' keys from
@@ -54,7 +73,13 @@ type KeylessResolver struct {
 // read (artifactDigestKeys) that was published. A keyless job folds the
 // identity of each keyless dependency, whatever its project, so its own
 // identity covers the whole chain.
-func (r KeylessResolver) View(job *jobmodel.ScheduledJob) map[string]string {
+//
+// A keyless dependency whose identity cannot be computed is the view's
+// error: a key that left it out would serve a result produced against
+// another dependency. So is a cacheable dependency that runs without its key
+// (WithoutKey), directly or through a keyless job of job's own project: the
+// error wraps store.ErrUnmanagedGitInput, and job runs without its key too.
+func (r KeylessResolver) View(job *jobmodel.ScheduledJob) (map[string]string, error) {
 	view := make(map[string]string)
 	for _, key := range artifactDigestKeys(job) {
 		if value, ok := r.Published(key); ok {
@@ -67,46 +92,75 @@ func (r KeylessResolver) View(job *jobmodel.ScheduledJob) map[string]string {
 			continue
 		}
 		dependency := r.ByKey[key]
-		if dependency == nil || jobmodel.CanUseCache(dependency) {
+		if dependency == nil {
+			continue
+		}
+		if jobmodel.CanUseCache(dependency) {
+			if err := r.withoutKey(key); err != nil {
+				return nil, err
+			}
 			continue
 		}
 		if !jobmodel.CanUseCache(job) || !sameProject(job, dependency) {
-			if identity, ok := r.Identity(key); ok {
+			identity, ok, err := r.Identity(key)
+			if err != nil {
+				return nil, keylessIdentityError(key, err)
+			}
+			if ok {
 				view[key] = identity
 			}
 			continue
 		}
-		if digest := r.through(job, dependency, map[string]bool{}); digest != "" {
+		digest, err := r.through(job, dependency, map[string]bool{})
+		if err != nil {
+			return nil, err
+		}
+		if digest != "" {
 			view[key] = digest
 		}
 	}
-	return view
+	return view, nil
+}
+
+// keylessIdentityError is the error of a key that reads the identity of the
+// keyless job at key, which err stopped.
+func keylessIdentityError(key string, err error) error {
+	return fmt.Errorf("the identity of %s, which the key reads: %w", key, err)
 }
 
 // through digests what reaches the keyless dependency of job's own project
 // from other projects: each key its dependencies publish, or the digests of
 // the outputs it binds of one (artifactRelay), and each keyless dependency's
 // identity in another project, or what reaches a keyless one of the same
-// project in turn. Empty when nothing does.
-func (r KeylessResolver) through(job, dependency *jobmodel.ScheduledJob, seen map[string]bool) string {
+// project in turn. Empty when nothing does. An identity that cannot be
+// computed is its error, and so is a dependency that runs without its key
+// (withoutKey), checked before any relay.
+func (r KeylessResolver) through(job, dependency *jobmodel.ScheduledJob, seen map[string]bool) (string, error) {
 	var parts []string
-	r.walkThrough(job, dependency, seen, &parts)
+	if err := r.walkThrough(job, dependency, seen, &parts); err != nil {
+		return "", err
+	}
 	if len(parts) == 0 {
-		return ""
+		return "", nil
 	}
 	slices.Sort(parts)
 	sum := sha256.Sum256([]byte("keyless-through-v1\n" + strings.Join(parts, "\n")))
-	return hex.EncodeToString(sum[:])
+	return hex.EncodeToString(sum[:]), nil
 }
 
-func (r KeylessResolver) walkThrough(job, dependency *jobmodel.ScheduledJob, seen map[string]bool, parts *[]string) {
+func (r KeylessResolver) walkThrough(job, dependency *jobmodel.ScheduledJob, seen map[string]bool, parts *[]string) error {
 	if seen[dependency.Key()] {
-		return
+		return nil
 	}
 	seen[dependency.Key()] = true
 	// The edges CacheKeyDependencies names, each with the job that declares it.
 	for owner := dependency; owner != nil; owner = owner.InvocationProducer {
 		for _, key := range owner.DependsOn {
+			// A producer that runs without its key keys nothing its outputs
+			// relay either: the prediction has no digest of them.
+			if err := r.withoutKey(key); err != nil {
+				return err
+			}
 			if relayed, ok := r.artifactRelay(owner, key); ok {
 				*parts = append(*parts, relayed...)
 				continue
@@ -116,18 +170,28 @@ func (r KeylessResolver) walkThrough(job, dependency *jobmodel.ScheduledJob, see
 				continue
 			}
 			upstream := r.ByKey[key]
-			if upstream == nil || jobmodel.CanUseCache(upstream) {
+			if upstream == nil {
+				continue
+			}
+			if jobmodel.CanUseCache(upstream) {
 				continue
 			}
 			if sameProject(job, upstream) {
-				r.walkThrough(job, upstream, seen, parts)
+				if err := r.walkThrough(job, upstream, seen, parts); err != nil {
+					return err
+				}
 				continue
 			}
-			if identity, ok := r.Identity(key); ok {
+			identity, ok, err := r.Identity(key)
+			if err != nil {
+				return keylessIdentityError(key, err)
+			}
+			if ok {
 				*parts = append(*parts, key+"="+identity)
 			}
 		}
 	}
+	return nil
 }
 
 // artifactRelay returns what owner relays on its edge to the producer at

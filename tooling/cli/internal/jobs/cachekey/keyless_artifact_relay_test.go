@@ -1,6 +1,7 @@
 package cachekey
 
 import (
+	"errors"
 	"path/filepath"
 	"testing"
 
@@ -41,7 +42,7 @@ func (p relayPlan) resolver(published map[string]string) KeylessResolver {
 	return KeylessResolver{
 		ByKey:     JobsByKey(p.jobs()),
 		Published: func(key string) (string, bool) { value, ok := published[key]; return value, ok },
-		Identity:  func(string) (string, bool) { return "", false },
+		Identity:  func(string) (string, bool, error) { return "", false, nil },
 	}
 }
 
@@ -49,13 +50,21 @@ func (p relayPlan) resolver(published map[string]string) KeylessResolver {
 // hash map.
 func (p relayPlan) key(t *testing.T, job *jobmodel.ScheduledJob, published map[string]string) string {
 	t.Helper()
-	return artifactKey(t, job, p.resolver(published).View(job))
+	view, err := p.resolver(published).View(job)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return artifactKey(t, job, view)
 }
 
 // through is what the run's key reads of the keyless setup job: the digest
 // of what reaches it, or "" when nothing does.
 func (p relayPlan) through(published map[string]string) string {
-	return p.resolver(published).View(p.run)[p.env.Key()]
+	view, err := p.resolver(published).View(p.run)
+	if err != nil {
+		panic(err)
+	}
+	return view[p.env.Key()]
 }
 
 // producerOnly is a cacheable job of proj that consumes the setup job's
@@ -101,7 +110,10 @@ func TestKeylessRelay_AnArtifactBindingRelaysTheDigestNotTheProducerKey(t *testi
 		t.Error("changed artifact bytes kept the key behind the keyless job")
 	}
 
-	view := plan.resolver(first).View(plan.run)
+	view, err := plan.resolver(first).View(plan.run)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if view[digest] != "artifact-a" {
 		t.Errorf("view = %v, want the digest the invocation producer's artifact input reads", view)
 	}
@@ -201,5 +213,30 @@ func TestKeylessRelay_PrecomputedKeysReadTheRelayAsExecutionDoes(t *testing.T) {
 	}
 	if movement := PlanKeyMovement(KeyInputs{Workspace: ws}, planned); !movement.Moving[plan.run.Key()] {
 		t.Error("the job behind the keyless one is not reported moving")
+	}
+}
+
+// A keyless job that relays the outputs of a producer that runs without its
+// key relays nothing: the key of a reader that sees the producer only through
+// that keyless job fails with ErrUnmanagedGitInput, so the reader runs
+// without its key too, although the producer published its digests, as such
+// a producer does, and no key.
+func TestKeylessRelay_AProducerRunWithoutItsKeyRelaysNothing(t *testing.T) {
+	t.Parallel()
+	spectest.Proves(t, "cli/task-key-failures", "the-tolerated-reads", "a-task-whose-key-reads-a-task-run-without-its-key-runs-without-the-cache")
+	plan := newRelayPlan("manifest")
+	reader := cacheableJob("test~read", "/proj", "proj", "proj", plan.env.Key())
+	published := map[string]string{ArtifactDigestKey(emitKey, "manifest"): "artifact-a"}
+	resolver := KeylessResolver{
+		ByKey:     JobsByKey([]*jobmodel.ScheduledJob{plan.emit, plan.env, reader}),
+		Published: func(key string) (string, bool) { value, ok := published[key]; return value, ok },
+		Identity:  func(string) (string, bool, error) { return "", false, nil },
+	}
+	if view, err := resolver.View(reader); err != nil || view[plan.env.Key()] == "" {
+		t.Fatalf("with the producer keyed: view = %v, err = %v, want the relayed digest", view, err)
+	}
+	resolver.WithoutKey = func(key string) bool { return key == emitKey }
+	if _, err := resolver.View(reader); !errors.Is(err, store.ErrUnmanagedGitInput) {
+		t.Fatalf("View = %v, want ErrUnmanagedGitInput", err)
 	}
 }

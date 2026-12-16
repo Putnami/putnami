@@ -14,10 +14,11 @@ import (
 
 // jobTree returns the tree facts job's task declares, each the value its key
 // holds (cachekey.TreeFacts, the run's one read), or nil when it declares
-// none. A fact Git cannot answer is left out:
-// the task's key failed on it, so the task runs uncached, and the job asks Git
-// itself. selection is the job's resolved selection: the change history is the
-// one of its impacted baseline.
+// none. A fact Git cannot answer is left out: a cached task's key failed on
+// it, so the task does not run, or Git manages no root, and the task runs
+// without the cache and asks Git itself, as an uncached job does. selection
+// is the job's resolved selection: the change history is the one of its
+// impacted baseline.
 func jobTree(facts *cachekey.TreeFacts, ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob, selection *protocoljob.Selection) *protocoljob.Tree {
 	if facts == nil {
 		return nil

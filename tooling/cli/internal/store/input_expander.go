@@ -14,6 +14,12 @@ import (
 // cache-store failure may still fall back to execution.
 var ErrInputSelector = errors.New("invalid input selector")
 
+// ErrUnmanagedGitInput identifies a key that cannot read Git, a git: input or
+// a Git fact, because Git manages no root there: no repository, or no git
+// program. The task runs without the cache, the one key failure that does not
+// fail the task.
+var ErrUnmanagedGitInput = errors.New("no Git work tree holds the directory, or no git program runs")
+
 // InputExpansion is what an input selector reads in one directory: the
 // extension's answer to the workspace protocol's input-resolve call.
 type InputExpansion struct {

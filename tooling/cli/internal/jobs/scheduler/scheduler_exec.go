@@ -1007,7 +1007,15 @@ func (s *Scheduler) lookupRestoreOrClaim(
 	// cachekey.ComputeJobCacheHash only mixes in the keys of this job's direct
 	// dependencies, and what a keyless one stands for, so dependencyKeys
 	// reads just those entries rather than the whole (growing) hashes map.
-	hashCopy := s.dependencyKeys(job, mu, hashes)
+	hashCopy, dependencyErr := s.dependencyKeys(job, mu, hashes)
+	// A keyless dependency whose identity cannot be computed fails the key
+	// of every cacheable job that reads it, as the key's own error would.
+	failedDependency := func() (string, *jobmodel.JobResult, func()) {
+		if failed := s.keyFailure(job, dependencyErr); failed != nil {
+			return "", failed, noop
+		}
+		return "", nil, noop
+	}
 
 	// A BYPASSED task (--no-cache, or --no-cache-projects over its closure) is
 	// refused every entry, but it still has an IDENTITY, and this is where it
@@ -1031,22 +1039,22 @@ func (s *Scheduler) lookupRestoreOrClaim(
 			s.memoizeKeylessIdentity(job, mu, hashes)
 			return "", nil, noop
 		}
+		if dependencyErr != nil {
+			return failedDependency()
+		}
 		keyStarted := time.Now()
 		hash, err := cachekey.ComputeJobCacheHash(s.ws, job, s.commandParams, s.cfg.VersionInfo, s.cache, hashCopy)
 		s.waits.key(job, keyStarted)
 		if err != nil {
-			if !cachekey.FailsTheTask(err) {
-				if semanticErr := cachekey.ValidateUnkeyedInputSelectors(s.ws, job, s.commandParams, s.cache.InputResolver()); semanticErr != nil {
-					err = semanticErr
-				}
-			}
-			if cachekey.FailsTheTask(err) {
-				s.renderer.JobStart(job)
-				return "", &jobmodel.JobResult{Status: string(jobmodel.TaskStatusFailed), Error: &jobmodel.JobError{Message: err.Error()}}, noop
+			if failed := s.keyFailure(job, err); failed != nil {
+				return "", failed, noop
 			}
 			return "", nil, noop
 		}
 		return hash, nil, noop
+	}
+	if dependencyErr != nil {
+		return failedDependency()
 	}
 	s.lookups.Add(1)
 	return s.lookupDeclaredEntry(ctx, job, hashCopy, mu, hashes, admission, lazy)

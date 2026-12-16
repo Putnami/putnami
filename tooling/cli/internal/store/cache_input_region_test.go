@@ -213,7 +213,7 @@ func TestInvalidateFileHashesUnderDropsTheDigestsAWriteCanMove(t *testing.T) {
 		return hash
 	}
 	sources, layers := digest("src/**"), digest(".gen/layers/**")
-	assets := cm.lookupExtraFilesHash(dir, []string{filepath.Join(dir, ".gen", "layers")})
+	assets := mustLookupExtraFiles(cm, dir, []string{filepath.Join(dir, ".gen", "layers")})
 
 	writeRegionFile(t, source, "v2")
 	writeRegionFile(t, layer, "new layer")
@@ -226,7 +226,7 @@ func TestInvalidateFileHashesUnderDropsTheDigestsAWriteCanMove(t *testing.T) {
 	if digest(".gen/layers/**") == layers {
 		t.Error("a digest of the written output survived the invalidation that named it")
 	}
-	if cm.lookupExtraFilesHash(dir, []string{filepath.Join(dir, ".gen", "layers")}) == assets {
+	if mustLookupExtraFiles(cm, dir, []string{filepath.Join(dir, ".gen", "layers")}) == assets {
 		t.Error("an extra-file digest of the written output survived the invalidation that named it")
 	}
 	if digest("src/**") != sources {

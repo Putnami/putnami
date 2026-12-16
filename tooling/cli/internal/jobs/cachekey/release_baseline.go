@@ -25,8 +25,9 @@ import (
 // working tree with the last release moves it: a squash title that adds or
 // drops the breaking marker moves it too.
 //
-// A git failure is the key's error, so the task runs uncached instead of
-// keying a verdict to a baseline nobody read. One run reads each project's
+// A git failure is the key's error, so the task fails before it runs instead
+// of keying a verdict to a baseline nobody read; where Git manages no root,
+// the task runs without the cache (unmanagedGitRead). One run reads each project's
 // baseline once.
 func releaseBaselineIdentity(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob, cache *store.CacheManager) (string, error) {
 	if !DeclaresRuntimeInput(job, extproto.RuntimeInputReleaseBaseline) {
@@ -41,7 +42,7 @@ func releaseBaselineIdentity(ws *workspacemodel.Workspace, job *jobmodel.Schedul
 	// this key holds.
 	baseline, err := RunTreeFacts(cache, ws.Root).ReleaseBaseline(dir, pattern)
 	if err != nil {
-		return "", fmt.Errorf("read the release baseline of %s: %w", job.Project.Name, err)
+		return "", unmanagedGitRead(ws, cache, fmt.Errorf("read the release baseline of %s: %w", job.Project.Name, err))
 	}
 	return extproto.RuntimeInputReleaseBaseline + "=" + baseline.Value(), nil
 }

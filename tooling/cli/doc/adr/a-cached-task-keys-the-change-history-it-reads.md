@@ -9,8 +9,9 @@ of `baseline..HEAD` with its message, and the workspace config at the merge
 base. The task's key holds the SHA-256 of that history, and its job context
 carries the same history. A run that does not select by impact, or a task that
 reads no selection, keys `none`, and its job reads no history. A history the
-CLI cannot read is the key's error, so the task runs uncached and reads Git
-itself. An uncached task keys nothing of it, as before.
+CLI cannot read is the key's error, so the task fails before it runs,
+with Git's error; where Git manages no root, the task runs uncached and reads
+Git itself. An uncached task keys nothing of it, as before.
 
 A machine worker answers a held plan only when each such task reads the
 history of the same baseline as the held run. Git's state, which the history
@@ -25,7 +26,8 @@ worktree's journal leaves out.
 flowchart TD
   sel["run's selection"] -->|"not impacted"| none["key: changeHistory=none<br/>context: no history"]
   sel -->|"impacted, baseline B"| read["read the history since B once<br/>(merge base, commits, config at the merge base)"]
-  read -->|"Git fails"| uncached["key error: the task runs uncached"]
+  read -->|"Git fails"| failed["key error: the task fails unexecuted"]
+  read -->|"no Git root"| uncached["the task runs uncached"]
   read -->|"read"| key["key: SHA-256 of the history<br/>context: the same history"]
   key --> held{"machine worker:<br/>same B as the held run?"}
   held -->|"yes, Git's witnesses hold"| answer["answered from memory"]

@@ -5,14 +5,16 @@ import (
 
 	extensionmodel "go.putnami.dev/cli/model/extension"
 	extproto "go.putnami.dev/protocol/extension"
+	"go.putnami.dev/protocol/features/spectest"
 	protocoljob "go.putnami.dev/protocol/job"
 )
 
 // A cached task that reads the change history of a run whose history the CLI
-// cannot read, here because the workspace is no Git work tree, has no key:
-// it executes on every run and stores nothing, so no entry is ever served for
-// a range nobody read.
+// cannot read because Git manages no root, here because the workspace is no
+// Git work tree, has no key: it executes on every run and stores nothing, so
+// no entry is ever served for a range nobody read.
 func TestAnUnreadableHistoryLeavesTheTaskUncached(t *testing.T) {
+	spectest.Proves(t, "cli/task-key-failures", "the-tolerated-reads", "a-git-read-where-git-manages-no-root-runs-the-task-uncached")
 	f := newEmptyingFixture(t, false)
 	for _, job := range f.planned {
 		job.JobDef.TaskCachePolicy = &extensionmodel.TaskCachePolicy{Deterministic: true,

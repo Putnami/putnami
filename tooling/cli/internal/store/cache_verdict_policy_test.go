@@ -145,10 +145,10 @@ func TestKeyFiles_AVerdictPolicyNeedsAPatternThatNamesIt(t *testing.T) {
 	}
 
 	asset := filepath.Join(dir, "doc")
-	if files := ExtraKeyFiles([]string{asset}); slices.Contains(files, policy) || len(files) != 1 {
+	if files := ExtraKeyFiles("", []string{asset}); slices.Contains(files, policy) || len(files) != 1 {
 		t.Errorf("ExtraKeyFiles(doc) = %v, want doc/guide.md alone", files)
 	}
-	if files := ExtraKeyFiles([]string{policy}); !slices.Equal(files, []string{policy}) {
+	if files := ExtraKeyFiles("", []string{policy}); !slices.Equal(files, []string{policy}) {
 		t.Errorf("ExtraKeyFiles(the policy) = %v, want the policy", files)
 	}
 	before, named := hashExtraFiles("", []string{asset}), hashExtraFiles("", []string{policy})

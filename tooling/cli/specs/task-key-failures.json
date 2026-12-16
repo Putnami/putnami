@@ -1,0 +1,26 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-spec.json",
+  "protocolVersion": 1,
+  "feature": "cli/task-key-failures",
+  "outcomes": [
+    "No task runs without its key, or is served from the cache, because a key could not be computed: the run says what it could not read or accept, and where"
+  ],
+  "nonGoals": [
+    "What a key reads, which each feature that keys a task declares"
+  ],
+  "requirements": [
+    {
+      "id": "a-key-that-cannot-be-computed-fails-the-task",
+      "text": "A task whose key cannot be computed fails before it runs, in every cache mode, naming the path or input it could not read and the error, and is neither executed unkeyed nor served from the cache: a file or directory a key reads, a machine file or a Git read; a keyless dependency whose identity cannot be computed fails the key of its dependent. A run that only answers from memory records the refusal instead."
+    },
+    {
+      "id": "the-tolerated-reads",
+      "text": "A file a key listed that vanished or became a directory before its read keys as unreadable, unread, apart from absence and any content; a socket, pipe or device is left out; a path through a file or a link loop a pattern names, and a machine file absent when read, are absent. Where Git manages no root, a git: input, the change history, or a Git read without git runs its task, and each task whose key reads its key, uncached, storing nothing, said once; with git, a tree fact keys what Git answers there."
+    },
+    {
+      "id": "an-unconfigurable-option-stops-the-run",
+      "text": "An options[\"<extension>\"].environment member that names a setting the extension's catalog does not let the workspace configure, or holds no string, stops the run before any task runs, non-zero, naming the option, the configuration that holds it and the projects whose tasks read it, once per option; a task whose key meets it fails unserved. For an extension that catalogs no setting, a member that is no object is the value of its environment flag."
+    }
+  ],
+  "decisions": []
+}

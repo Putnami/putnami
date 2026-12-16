@@ -1226,12 +1226,30 @@ func (t *TreeFacts) TrackedUnder(directory string) ([]string, error) {
 	return under(paths, directory), nil
 }
 
+// unmanagedGitRead is err, the error of a Git read a key needs, marked
+// store.ErrUnmanagedGitInput when Git manages no root at the workspace, be
+// it no repository or no git program: the task then runs without the cache
+// (RunsWithoutKey). Any other Git failure stays the key's error, which fails
+// the task.
+func unmanagedGitRead(ws *workspacemodel.Workspace, cache *store.CacheManager, err error) error {
+	if err != nil && ws != nil && cache.SourceState(ws.Root) == store.SourceStateUnmanaged {
+		return fmt.Errorf("%w: %w", store.ErrUnmanagedGitInput, err)
+	}
+	return err
+}
+
 // treeFactIdentity resolves the tree-fact runtime inputs job declares into
 // their `name=value` cache-key pairs, sorted by name. A listing is keyed by
 // the digest of its paths, the repository by its state. A Git failure is the
-// key's error, so the task runs uncached.
+// key's error, so the task fails before it runs, unless Git manages no root
+// (unmanagedGitRead).
 // facts is the run's read, or nil for the one RunTreeFacts gives cache.
 func treeFactIdentity(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob, cache *store.CacheManager, facts *TreeFacts) ([]string, error) {
+	identity, err := readTreeFacts(ws, job, cache, facts)
+	return identity, unmanagedGitRead(ws, cache, err)
+}
+
+func readTreeFacts(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob, cache *store.CacheManager, facts *TreeFacts) ([]string, error) {
 	var identity []string
 	directory := TreeDirectory(job)
 	for _, name := range TreeFactInputs {

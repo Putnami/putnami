@@ -584,8 +584,8 @@ func TestAMachineFileThatIsADeviceKeysAsAbsent(t *testing.T) {
 		t.Skipf("no null device: %v", err)
 	}
 	file := extensionproto.MachineFile{Path: "{env:TOOL_CONFIG}", Default: "{home}/.toolrc"}
-	if got := machineFileDigest(os.DevNull, file); got != machineFileAbsent {
-		t.Fatalf("machineFileDigest(%s) = %q, want %q", os.DevNull, got, machineFileAbsent)
+	if got, err := machineFileDigest(os.DevNull, file); err != nil || got != machineFileAbsent {
+		t.Fatalf("machineFileDigest(%s) = %q, %v, want %q", os.DevNull, got, err, machineFileAbsent)
 	}
 	paths := resolveMachineFilePaths(file, []string{"TOOL_CONFIG=" + os.DevNull, "HOME=" + t.TempDir()}, t.TempDir())
 	if len(paths) != 1 || paths[0] != os.DevNull {

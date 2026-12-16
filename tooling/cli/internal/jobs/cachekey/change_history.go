@@ -39,8 +39,9 @@ func ChangeHistoryBaseline(job *jobmodel.ScheduledJob) string {
 // and a fetched history move it. A run that reads no history, because it did
 // not select by impact, keys "none", and the job then reads none either.
 //
-// A Git failure is the key's error, so the task runs uncached instead of
-// keying a verdict to a range nobody read. One run reads each baseline's
+// A Git failure is the key's error, so the task fails before it runs instead
+// of keying a verdict to a range nobody read; where Git manages no root, the
+// task runs without the cache (unmanagedGitRead). One run reads each baseline's
 // history once, for the key and the context alike.
 func changeHistoryIdentity(ws *workspacemodel.Workspace, job *jobmodel.ScheduledJob, cache *store.CacheManager) (string, error) {
 	if !keysChangeHistory(job) {
@@ -52,7 +53,7 @@ func changeHistoryIdentity(ws *workspacemodel.Workspace, job *jobmodel.Scheduled
 	}
 	history, err := RunTreeFacts(cache, ws.Root).ChangeHistory(baseline)
 	if err != nil {
-		return "", fmt.Errorf("read the change history since %s: %w", baseline, err)
+		return "", unmanagedGitRead(ws, cache, fmt.Errorf("read the change history since %s: %w", baseline, err))
 	}
 	return extproto.RuntimeInputChangeHistory + "=" + changeHistoryDigest(history), nil
 }

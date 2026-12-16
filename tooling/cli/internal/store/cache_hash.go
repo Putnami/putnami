@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"hash"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -16,10 +17,12 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"syscall"
 
 	extensionproto "go.putnami.dev/protocol/extension"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/sdk/extension/dirlink"
+	"go.putnami.dev/sdk/extension/gitread"
 	"go.putnami.dev/sdk/extension/sourcebinding"
 	"go.putnami.dev/tooling/cli/internal/fileindex"
 	gitutil "go.putnami.dev/tooling/cli/internal/git"
@@ -79,6 +82,9 @@ type fileEntry struct {
 	// project config it selects is hashed as raw bytes. A pattern that names
 	// the file (`putnami.json`, `**/putnami.json`) keeps the decoded view.
 	sweptByGlob bool
+	// vanished is set on a path a walk listed that was gone when it read it:
+	// it keys as unreadable and is never read (unreadFiles).
+	vanished bool
 }
 
 // globDoubleStar expands a pattern containing "**" by walking the tree under
@@ -88,7 +94,11 @@ type fileEntry struct {
 // It also reports whether a match is a symbolic link, and the directories
 // the walk listed, its search root first (absent when the root does not
 // exist), for the input record's witness.
-func globDoubleStar(dir, pattern string, excludes []string) ([]string, bool, []string) {
+//
+// A path the walk cannot read fails it, with the path; one it listed that
+// vanished before it was read is returned in vanished, to key as unreadable
+// (unreadFiles).
+func globDoubleStar(dir, pattern string, excludes []string) (matches []string, linked bool, listed, vanished []string, err error) {
 	pattern = filepath.ToSlash(pattern)
 	parts := strings.SplitN(pattern, "**", 2)
 	prefix := strings.Trim(strings.TrimSuffix(parts[0], "/"), "/")
@@ -98,17 +108,15 @@ func globDoubleStar(dir, pattern string, excludes []string) ([]string, bool, []s
 		searchRoot = filepath.Join(dir, filepath.FromSlash(prefix))
 	}
 
-	var matches []string
-	linked := false
-	listed := []string{searchRoot}
+	listed = []string{searchRoot}
 	if _, err := os.Lstat(searchRoot); err != nil {
 		// The search root is absent: what the record witnesses is that it
 		// stays absent (missingPrefix marks it).
 		listed[0] = missingPrefix + searchRoot
 	}
-	_ = filepath.WalkDir(searchRoot, func(p string, d os.DirEntry, err error) error {
+	err = filepath.WalkDir(searchRoot, func(p string, d os.DirEntry, err error) error {
 		if err != nil {
-			return nil
+			return walkError(searchRoot, p, err, &vanished)
 		}
 		if d.IsDir() {
 			// The skip applies below the search root: a project whose own
@@ -142,7 +150,7 @@ func globDoubleStar(dir, pattern string, excludes []string) ([]string, bool, []s
 		}
 		return nil
 	})
-	return matches, linked, listed
+	return matches, linked, listed, vanished, err
 }
 
 // collectFiles returns a sorted, deduplicated list of files matching
@@ -256,7 +264,10 @@ func collectPatternFilesWith(cut CandidateSource, dir string, patterns []string)
 		}
 	}
 	var facts collectionFacts
-	files, linked, listed := collectOrdinaryFiles(dir, ordinaryPatterns, excludes)
+	files, linked, listed, err := collectOrdinaryFiles(dir, ordinaryPatterns, excludes)
+	if err != nil {
+		return nil, collectionFacts{}, err
+	}
 	facts.matchedLink, facts.listed, facts.unlisted = linked, listed, listed == nil && len(ordinaryPatterns) > 0
 	if len(gitPatterns) > 0 {
 		candidates, fromCut, absent, witness, err := collectGitFilesWith(cut, dir, gitPatterns, excludes)
@@ -357,23 +368,79 @@ func statSelectorFiles(dir string, expander InputExpander, selector string) ([]f
 // skips below its directory, besides every dot-name (collectDefaultFiles).
 var DefaultCollectionSkips = []string{"node_modules", "out"}
 
+// walkError judges an error a key's walk met at path below root: an absent
+// root selects nothing, a path that vanished during the walk is added to
+// vanished, so it keys as unreadable rather than absent, and any other error
+// fails the walk, naming the path. A path a component of which is no longer a
+// directory counts as vanished.
+func walkError(root, path string, err error, vanished *[]string) error {
+	if !absent(err) {
+		return fmt.Errorf("read the key input %s: %w", path, err)
+	}
+	if path != root {
+		*vanished = append(*vanished, path)
+	}
+	return nil
+}
+
+// absent reports whether err says a path is not there: it does not exist, a
+// component of it is no longer a directory, or it is a link that leads
+// nowhere, here a loop of links (ELOOP, or ERROR_CANT_RESOLVE_FILENAME on
+// Windows).
+func absent(err error) bool {
+	return errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR) || errors.Is(err, syscall.ELOOP) ||
+		(runtime.GOOS == "windows" && errors.Is(err, syscall.Errno(1921)))
+}
+
+// holdsContent reports whether the file at path, whose own mode info gives,
+// holds bytes a key reads: a socket, a pipe or a device holds none, and
+// opening a pipe would block, so a collection leaves them out, as a machine
+// file's digest does. A link holds what its target holds. Any other file,
+// such as the reparse point of a cloud or compressed file on Windows, holds
+// its bytes.
+func holdsContent(path string, info os.FileInfo) bool {
+	if info.Mode()&os.ModeSymlink != 0 {
+		target, err := os.Stat(path)
+		if err != nil {
+			return true
+		}
+		info = target
+	}
+	return info.Mode()&(os.ModeSocket|os.ModeNamedPipe|os.ModeDevice|os.ModeCharDevice) == 0
+}
+
+// walkKeyTree is the walk of an empty pattern set: a test replays an error
+// there, as a concurrent writer causes one.
+var walkKeyTree = filepath.Walk
+
 func collectDefaultFiles(dir string) ([]fileEntry, error) {
 	var files []fileEntry
-	err := filepath.Walk(dir, func(path string, info os.FileInfo, err error) error {
-		if err != nil {
-			return nil
-		}
-		name := info.Name()
-		// The skip applies below the project root, as in globDoubleStar.
+	err := walkKeyTree(dir, func(path string, info os.FileInfo, err error) error {
+		// The skip applies below the project root, as in globDoubleStar, and
+		// before an error: the walk reads nothing a skipped name holds.
+		name := filepath.Base(path)
 		if path != dir && (strings.HasPrefix(name, ".") || slices.Contains(DefaultCollectionSkips, name)) {
-			if info.IsDir() {
+			if err == nil && info.IsDir() {
 				return filepath.SkipDir
 			}
 			return nil
 		}
 		// An empty pattern set names no file, so it leaves out a file only a
-		// pattern that names it selects.
-		if !info.IsDir() && !wsproto.IsNamedOnlyInput(path) {
+		// pattern that names it selects, whatever its read says.
+		if (info == nil || !info.IsDir()) && wsproto.IsNamedOnlyInput(path) {
+			return nil
+		}
+		if err != nil {
+			var vanished []string
+			if err := walkError(dir, path, err, &vanished); err != nil {
+				return err
+			}
+			for _, p := range vanished {
+				files = append(files, fileEntry{path: p, vanished: true})
+			}
+			return nil
+		}
+		if !info.IsDir() && holdsContent(path, info) {
 			files = append(files, fileEntry{path: path, info: info})
 		}
 		return nil
@@ -386,7 +453,11 @@ func collectDefaultFiles(dir string) ([]fileEntry, error) {
 // selected or not, or a file a link leads to: a write where the link leads,
 // which may lie outside the digest's region, changes what the digest reads or
 // adds a file the names of the selection do not show.
-func collectOrdinaryFiles(dir string, patterns, excludes []string) ([]fileEntry, bool, []string) {
+//
+// A directory a pattern reads that cannot be listed, and a match that cannot
+// be stated for another reason than its absence, fail the collection with the
+// path.
+func collectOrdinaryFiles(dir string, patterns, excludes []string) ([]fileEntry, bool, []string, error) {
 	var files []fileEntry
 	var listed []string
 	unlisted := false
@@ -423,7 +494,15 @@ func collectOrdinaryFiles(dir string, patterns, excludes []string) ([]fileEntry,
 		if strings.Contains(pattern, "**") {
 			var linked bool
 			var walked []string
-			matches, linked, walked = globDoubleStar(dir, pattern, excludes)
+			var vanished []string
+			var err error
+			matches, linked, walked, vanished, err = globDoubleStar(dir, pattern, excludes)
+			if err != nil {
+				return nil, false, nil, err
+			}
+			for _, p := range vanished {
+				files = append(files, fileEntry{path: p, sweptByGlob: sweptByGlob, vanished: true})
+			}
 			matchedLink = matchedLink || linked
 			listed = append(listed, walked...)
 		} else {
@@ -432,7 +511,11 @@ func collectOrdinaryFiles(dir string, patterns, excludes []string) ([]fileEntry,
 			// What Glob read, for the input record's witness: a listing that
 			// does not select what Glob selected leaves the digest
 			// unrecorded.
-			if seen, read := listedGlob(full); slices.Equal(seen, matches) {
+			seen, read, err := listedGlob(full)
+			if err != nil {
+				return nil, false, nil, err
+			}
+			if slices.Equal(seen, matches) {
 				listed = append(listed, read...)
 			} else {
 				unlisted = true
@@ -459,7 +542,10 @@ func collectOrdinaryFiles(dir string, patterns, excludes []string) ([]fileEntry,
 			if wsproto.IsNamedOnlyInput(match) && !wsproto.PatternNamesFile(pattern, match) {
 				continue
 			}
-			file, ok := ordinaryFileEntry(dir, match, excludes, sweptByGlob)
+			file, ok, err := ordinaryFileEntry(dir, match, excludes, sweptByGlob)
+			if err != nil {
+				return nil, false, nil, err
+			}
 			if ok {
 				files = append(files, file)
 			}
@@ -468,7 +554,7 @@ func collectOrdinaryFiles(dir string, patterns, excludes []string) ([]fileEntry,
 	if unlisted {
 		listed = nil
 	}
-	return files, matchedLink, listed
+	return files, matchedLink, listed, nil
 }
 
 // missingPrefix marks, in a collection's listed paths, a path it found
@@ -481,12 +567,15 @@ const missingPrefix = "\x00missing\x00"
 // stats witness its selection in the input record. Its matches
 // are Glob's for every pattern Glob accepts; a caller records nothing when
 // they differ.
-func listedGlob(pattern string) (matches, read []string) {
+//
+// A directory it cannot state or list for another reason than its absence is
+// its error, naming the directory: filepath.Glob leaves it out silently.
+func listedGlob(pattern string) (matches, read []string, err error) {
 	if !strings.ContainsAny(pattern, globMetacharacters) {
 		if _, err := os.Lstat(pattern); err != nil {
-			return nil, append(read, missingPrefix+pattern)
+			return nil, append(read, missingPrefix+pattern), nil
 		}
-		return []string{pattern}, append(read, pattern)
+		return []string{pattern}, append(read, pattern), nil
 	}
 	parent, file := filepath.Split(pattern)
 	switch parent {
@@ -499,9 +588,11 @@ func listedGlob(pattern string) (matches, read []string) {
 	parents := []string{parent}
 	if strings.ContainsAny(parent, globMetacharacters) {
 		if parent == pattern {
-			return nil, read
+			return nil, read, nil
 		}
-		parents, read = listedGlob(parent)
+		if parents, read, err = listedGlob(parent); err != nil {
+			return nil, nil, err
+		}
 	}
 	for _, d := range parents {
 		info, err := os.Stat(d)
@@ -510,12 +601,21 @@ func listedGlob(pattern string) (matches, read []string) {
 			continue
 		}
 		read = append(read, d)
-		if err != nil || !info.IsDir() {
+		if err != nil {
+			if absent(err) {
+				continue
+			}
+			return nil, nil, fmt.Errorf("read the key input %s: %w", d, err)
+		}
+		if !info.IsDir() {
 			continue
 		}
 		entries, err := os.ReadDir(d)
 		if err != nil {
-			continue
+			if absent(err) {
+				continue
+			}
+			return nil, nil, fmt.Errorf("read the key input %s: %w", d, err)
 		}
 		for _, entry := range entries {
 			if matched, err := filepath.Match(file, entry.Name()); err == nil && matched {
@@ -523,24 +623,32 @@ func listedGlob(pattern string) (matches, read []string) {
 			}
 		}
 	}
-	return matches, read
+	return matches, read, nil
 }
 
 // ordinaryFileEntry stats one match of an ordinary pattern, following links.
-// A match that cannot be stated, a directory, and a match an exclusion names
-// are not selected.
-func ordinaryFileEntry(dir, path string, excludes []string, sweptByGlob bool) (fileEntry, bool) {
+// An absent match, such as a link to nothing, a directory, a socket, pipe or
+// device, which holds no content (holdsContent), and a match an exclusion
+// names are not selected. A match that cannot be stated for another reason is
+// the error, naming it.
+func ordinaryFileEntry(dir, path string, excludes []string, sweptByGlob bool) (fileEntry, bool, error) {
 	info, err := os.Stat(path)
-	if err != nil || info.IsDir() {
-		return fileEntry{}, false
+	if err != nil {
+		if absent(err) {
+			return fileEntry{}, false, nil
+		}
+		return fileEntry{}, false, fmt.Errorf("read the key input %s: %w", path, err)
+	}
+	if info.IsDir() || !holdsContent(path, info) {
+		return fileEntry{}, false, nil
 	}
 	if len(excludes) > 0 {
 		rel, _ := filepath.Rel(dir, path)
 		if wsproto.MatchesAnyFilePattern(filepath.ToSlash(rel), excludes) {
-			return fileEntry{}, false
+			return fileEntry{}, false, nil
 		}
 	}
-	return fileEntry{path: path, info: info, sweptByGlob: sweptByGlob}, true
+	return fileEntry{path: path, info: info, sweptByGlob: sweptByGlob}, true, nil
 }
 
 // SelectsThroughLink reports whether a file patterns select under dir is read
@@ -583,6 +691,9 @@ func sortedUniqueFileEntries(files []fileEntry) []fileEntry {
 				files[j] = files[i]
 			} else {
 				exact := files[j].exact || files[i].exact
+				// A path is vanished only when every listing found it gone:
+				// one that stated it keeps the read.
+				vanished := files[j].vanished && files[i].vanished
 				if files[i].gitCandidate {
 					// Raw Git bytes win over a normal pattern's semantic digest,
 					// independent of declaration and sort order.
@@ -592,6 +703,7 @@ func sortedUniqueFileEntries(files []fileEntry) []fileEntry {
 					files[j].sweptByGlob = true
 				}
 				files[j].exact = exact
+				files[j].vanished = vanished
 			}
 		}
 		files = files[:j+1]
@@ -697,7 +809,10 @@ func collectGitFilesWith(cut CandidateSource, dir string, includes, excludes []s
 		var err error
 		root, err = gitutil.WorkTreeRoot(dir)
 		if err != nil {
-			return nil, nil, nil, nil, fmt.Errorf("resolve Git input repository: %w", err)
+			if gitread.Unmanaged(dir) != nil {
+				return nil, nil, nil, nil, fmt.Errorf("%w: %s: %w", ErrUnmanagedGitInput, dir, err)
+			}
+			return nil, nil, nil, nil, fmt.Errorf("resolve Git input repository of %s: %w", dir, err)
 		}
 		prefixes := gitInputPrefixes(root, dir, includes)
 		paths, witness, err = candidatePaths(root, prefixes...)
@@ -881,8 +996,10 @@ func CollectKeyFiles(dir string, patterns []string, expander InputExpander) ([]s
 // directory, nothing when it is absent — the walk hashPathContent performs,
 // so the two cannot drift apart. Beneath a directory, a file
 // wsproto.IsNamedOnlyInput reports is left out: the declaration names the
-// directory, not that file.
-func ExtraKeyFiles(paths []string) []string {
+// directory, not that file. workspaceRoot bounds the links it follows, as it
+// bounds the digest's (extraTreeFiles); a link it does not follow lists no
+// file.
+func ExtraKeyFiles(workspaceRoot string, paths []string) []string {
 	var files []string
 	for _, p := range paths {
 		info, err := os.Stat(p)
@@ -890,28 +1007,139 @@ func ExtraKeyFiles(paths []string) []string {
 			continue
 		}
 		if !info.IsDir() {
-			files = append(files, p)
+			if holdsContent(p, info) {
+				files = append(files, p)
+			}
 			continue
 		}
-		files = append(files, extraTreeFiles(p)...)
+		// A directory this cannot walk fails the key that reads it
+		// (extraFilesDigest); the files listed are those it read.
+		tree, _ := extraTreeFiles(p, workspaceRoot)
+		for _, f := range tree.files {
+			if _, marked := tree.unread[f]; !marked {
+				files = append(files, f)
+			}
+		}
 	}
 	sort.Strings(files)
 	return files
 }
 
+// extraTree is what extraTreeFiles read beneath a directory.
+type extraTree struct {
+	// files are the paths it lists, under the directory as named.
+	files []string
+	// unread maps a listed path the key folds a marker for instead of its
+	// bytes to that marker: unreadableSentinel for a path that vanished, the
+	// link marker for a link it does not follow.
+	unread map[string]string
+	// reached are the real directories a followed link led to, outside the
+	// directory as named: a write there moves what the digest reads.
+	reached []string
+}
+
+// linkMarker is what a link to a directory the key does not follow folds:
+// one that leads back to a directory the walk is inside, or outside the
+// workspace, keys by where it leads.
+const linkMarker = "__link__"
+
 // extraTreeFiles returns the files beneath the directory dir an extra-file
 // declaration reads, in walk order: every file but one wsproto.IsNamedOnlyInput
 // reports.
-func extraTreeFiles(dir string) []string {
-	var files []string
-	_ = filepath.WalkDir(dir, func(path string, d os.DirEntry, walkErr error) error {
-		if walkErr != nil || d.IsDir() || wsproto.IsNamedOnlyInput(path) {
-			return nil
+//
+// A link to a directory holds what the directory holds: its files are listed
+// under the link's path, each link walked on its own, so two links to one
+// directory both key its files. A link to a directory that holds the link or
+// a directory the walk is inside, to one outside workspaceRoot when it is
+// set, or past maxFollowed links, keys by where it leads (linkMarker). A path that vanished during the walk, the
+// directory itself included, keys as unreadable without a read. A socket,
+// pipe or device holds no content and is left out (holdsContent). Any other
+// error reading the tree is returned with the path.
+func extraTreeFiles(dir, workspaceRoot string) (extraTree, error) {
+	var tree extraTree
+	mark := func(path, marker string) {
+		if tree.unread == nil {
+			tree.unread = map[string]string{}
 		}
-		files = append(files, path)
-		return nil
-	})
-	return files
+		tree.unread[path] = marker
+		tree.files = append(tree.files, path)
+	}
+	within := func(parent, child string) bool {
+		rel, err := filepath.Rel(parent, child)
+		return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+	}
+	root := workspaceRoot
+	if real, err := filepath.EvalSymlinks(workspaceRoot); err == nil {
+		root = real
+	}
+	// followed bounds the links one digest follows: directories that link to
+	// one another would otherwise be walked once per path through them.
+	const maxFollowed = 256
+	followed := 0
+	var walk func(shown string, ancestors []string) error
+	walk = func(shown string, ancestors []string) error {
+		real, err := filepath.EvalSymlinks(shown)
+		if err != nil {
+			if absent(err) {
+				mark(shown, unreadableSentinel)
+				return nil
+			}
+			// A host that cannot resolve the path walks it as named, and
+			// the walk reports what it cannot read.
+			real = filepath.Clean(shown)
+		}
+		if real != filepath.Clean(shown) {
+			tree.reached = append(tree.reached, real)
+		}
+		ancestors = append(slices.Clip(ancestors), real)
+		return filepath.WalkDir(real, func(path string, d os.DirEntry, walkErr error) error {
+			rel, err := filepath.Rel(real, path)
+			if err != nil {
+				rel = path
+			}
+			listed := filepath.Join(shown, rel)
+			if walkErr != nil {
+				if absent(walkErr) {
+					mark(listed, unreadableSentinel)
+					return nil
+				}
+				return fmt.Errorf("read the key input %s: %w", listed, walkErr)
+			}
+			if d.IsDir() || wsproto.IsNamedOnlyInput(path) {
+				return nil
+			}
+			if d.Type()&os.ModeSymlink != 0 {
+				if target, err := filepath.EvalSymlinks(path); err == nil {
+					if info, err := os.Stat(target); err == nil && info.IsDir() {
+						// A link that leads to a directory the walk is inside, or
+						// that holds one, or out of the workspace, keys by where
+						// it leads, relative to the workspace and in slash form
+						// when inside it, so one checkout keys as another.
+						loops := within(target, filepath.Dir(path)) || slices.ContainsFunc(ancestors, func(a string) bool { return within(target, a) })
+						if loops || (workspaceRoot != "" && !within(root, target)) || followed >= maxFollowed {
+							where := target
+							if workspaceRoot != "" && within(root, target) {
+								where, _ = filepath.Rel(root, target)
+							} else if link, err := os.Readlink(path); err == nil {
+								where = link
+							}
+							mark(listed, linkMarker+filepath.ToSlash(where))
+							return nil
+						}
+						followed++
+						return walk(listed, ancestors)
+					}
+				}
+			}
+			if info, err := d.Info(); err == nil && !holdsContent(path, info) {
+				return nil
+			}
+			tree.files = append(tree.files, listed)
+			return nil
+		})
+	}
+	err := walk(dir, nil)
+	return tree, err
 }
 
 // SelectsPath reports whether the project-side input patterns select one named
@@ -1385,12 +1613,12 @@ func rootsOverlap(a, b string) bool {
 	return len(b) == len(a) || strings.HasSuffix(a, "/") || b[len(a)] == '/'
 }
 
-// unreadableSentinel is the byte string a selected-but-unreadable file
-// contributes to a hash in place of its content digest. Both hashing entry
-// points (hashFiles for keyed project inputs, hashFileBytes for extra-file
-// assets) share it so they cannot drift apart: a file that cannot be read must
-// hash differently from one that is absent and from any real content, whichever
-// path folded it in.
+// unreadableSentinel is the byte string a selected file that vanished before
+// its read contributes to a hash in place of its content digest. Both hashing
+// entry points (hashFiles for keyed project inputs, hashFileBytes for
+// extra-file assets) share it so they cannot drift apart: such a file must
+// hash differently from one that is absent and from any real content,
+// whichever path folded it in.
 const unreadableSentinel = "__unreadable__"
 
 // hashFiles computes a SHA-256 hash of file contents matching glob patterns.
@@ -1401,27 +1629,17 @@ const unreadableSentinel = "__unreadable__"
 // sorted by path, so the fold order — and therefore the resulting hash — stays
 // deterministic regardless of the order workers finish in.
 //
-// A file that collectFiles selected but no worker could read contributes its
-// relative path plus unreadableSentinel. Dropping it entirely — the
-// previous behavior — made the key byte-identical to the key for a tree in
-// which that file does not exist, so a build produced without the file could be
-// served as a hit for a tree that has it. collectFiles stats each match and the
-// pool opens it later, so the TOCTOU window is real and watch mode sits inside
-// it: an editor's atomic-save rename, a concurrent generate rewriting the file,
-// or an NFS/permission blip all yield a nil digest. The permanent variant needs
-// no race — a source file the running user cannot read (mode 0600 in a shared
-// checkout, a restrictive ACL) was excluded from every key forever, so edits to
-// it never invalidated anything.
-//
-// A sentinel rather than an error: hashFiles' error return is swallowed by
-// closureInputsDigest (jobs/cachekey/executor.go), which drops the whole member from the
-// closure digest on error and so reproduces exactly this silent-drop one level
-// coarser. The sentinel keeps the invariant checkable inside this function and
-// matches hashFileBytes, which already encodes the same policy. It deliberately
-// makes the key differ between a run where the file read and a run where it did
-// not — those runs are genuinely different inputs, and a miss is the honest
-// answer. A file an input selector expanded to is the exception: it must be
-// read, and one that cannot be read is an invalid selection.
+// A file that collectFiles selected and that vanished before a worker read
+// it contributes its relative path plus unreadableSentinel: a concurrent
+// writer removed it, as an editor's atomic-save rename does, and the key
+// differs from both the tree with the file and the tree without it, so an
+// entry built without the file is never served for a tree that has it. A file
+// whose read fails for any other reason, such as a permission or an I/O
+// error, fails the hash with its path and the error (unreadFiles): a key that
+// folded a sentinel for it would key bytes nobody read, forever for a
+// permission that never changes. A file an input selector expanded to must be
+// read: one that vanished makes its list stale, and one that cannot be read
+// is an invalid selection.
 //
 // expander expands the input selectors patterns name.
 func hashFiles(dir string, patterns []string, expander InputExpander, scope ProjectConfigScope) (string, error) {
@@ -1534,21 +1752,14 @@ func collectAndHashFiles(cut CandidateSource, dir string, patterns []string, exp
 		if err != nil {
 			return "", collectedFiles{}, err
 		}
+		beforeKeyRead(files)
 		digests = hashFileContents(files, scope, projectDir)
-		unread := -1
-		for i, file := range files {
-			if file.exact && digests[i] == nil {
-				unread = i
-				break
-			}
+		again, err := unreadFiles(files, digests, attempt == selectorExpansionAttempts)
+		if err != nil {
+			return "", collectedFiles{}, err
 		}
-		if unread < 0 {
+		if !again {
 			break
-		}
-		// A listed file that vanished between its stat and its read makes
-		// the list stale, as in appendSelectorFiles: collect again.
-		if _, statErr := os.Lstat(files[unread].path); attempt == selectorExpansionAttempts || !errors.Is(statErr, os.ErrNotExist) {
-			return "", collectedFiles{}, fmt.Errorf("%w: cannot read %s", ErrInputSelector, files[unread].path)
 		}
 	}
 
@@ -1568,6 +1779,71 @@ func collectAndHashFiles(cut CandidateSource, dir string, patterns []string, exp
 	}
 
 	return hex.EncodeToString(h.Sum(nil)), collectedFiles{dir: dir, files: files, facts: facts}, nil
+}
+
+// beforeKeyRead runs between a collection and the read of its files: a test
+// removes a listed file there, as a concurrent writer does.
+var beforeKeyRead = func([]fileEntry) {}
+
+// unreadFiles judges the files of a collection whose digest is nil, those
+// hashFileContents could not read, and reports whether to collect again.
+//
+// A file an ordinary or Git pattern selected that vanished between its
+// listing and its read keys as unreadable (unreadableSentinel): a concurrent
+// writer removed it, as an editor's save through a rename does. A file an input
+// selector listed must be read: its vanishing makes the list stale, so the
+// collection runs again, and one still gone at the last attempt is an invalid
+// selection. A file whose read fails for any other reason fails the digest
+// with its path and the error, and so does a read that failed once and then
+// succeeded, at the last attempt: the bytes the digest saw are unknown.
+func unreadFiles(files []fileEntry, digests [][]byte, last bool) (bool, error) {
+	for i, file := range files {
+		if digests[i] != nil {
+			continue
+		}
+		if file.vanished {
+			continue
+		}
+		err := readError(file)
+		// A listed file replaced by a directory before its read vanished too.
+		vanished := absent(err) || errors.Is(err, syscall.EISDIR)
+		if vanished && !file.exact {
+			continue
+		}
+		if (vanished || err == nil) && !last {
+			return true, nil
+		}
+		if err == nil {
+			err = errors.New("a read failed and then succeeded, so the bytes the key read are unknown")
+		}
+		if file.exact {
+			return false, fmt.Errorf("%w: cannot read %s: %w", ErrInputSelector, file.path, err)
+		}
+		return false, fmt.Errorf("read the key input %s: %w", file.path, err)
+	}
+	return false, nil
+}
+
+// readError reads file as its digest does, and returns why it cannot, or nil
+// when it now can: a Git candidate link reads its target text, any other
+// file its bytes.
+func readError(file fileEntry) error {
+	if file.gitCandidate && file.info != nil && file.info.Mode()&os.ModeSymlink != 0 {
+		_, err := os.Readlink(file.path)
+		return err
+	}
+	input, err := os.Open(file.path) //nolint:gosec // an input path the collector selected
+	if err != nil {
+		return err
+	}
+	defer input.Close() //nolint:errcheck // read-only handle
+	// Opening a directory succeeds; a listed file that became one, or a link
+	// to one, reads as a directory, on every host.
+	if info, err := input.Stat(); err == nil && info.IsDir() {
+		return syscall.EISDIR
+	}
+	_, err = io.Copy(io.Discard, input)
+	return err
 }
 
 // hashFileContents returns the SHA-256 digest of each file's bytes, indexed to
@@ -1615,6 +1891,9 @@ func hashFileContents(files []fileEntry, scope ProjectConfigScope, projectDir st
 			defer wg.Done()
 			buf := make([]byte, 128*1024)
 			for i := range indexes {
+				if files[i].vanished {
+					continue
+				}
 				pinned, lock := pinnedFile(scope.UnpinnedRoot, files[i].path)
 				if files[i].exact {
 					digests[i] = indexedDigest(files[i].path, rawContentVariant, func() []byte {
@@ -1983,10 +2262,10 @@ func hashEnvVars(names []string, env []string) string {
 	return hex.EncodeToString(h.Sum(nil))
 }
 
-// hashExtraFiles computes a hash from the contents of individual paths outside
-// the project root (e.g., cross-project generate assets). A path may name a
-// file or a directory: a directory is walked recursively so every file beneath
-// it contributes its tree-relative path and content, and a missing path
+// extraFilesDigest computes a hash from the contents of individual paths
+// outside the project root (e.g., cross-project generate assets). A path may
+// name a file or a directory: a directory is walked recursively so every file
+// beneath it contributes its tree-relative path and content, and a missing path
 // contributes a sentinel (hashPathContent).
 //
 // Each path is written under a name, then its content. A path under
@@ -1995,7 +2274,14 @@ func hashEnvVars(names []string, env []string) string {
 // separator. A path outside workspaceRoot, and every path when workspaceRoot is
 // empty, is named as given. Paths fold in name order, then in path order, so
 // the result does not depend on the order of paths.
-func hashExtraFiles(workspaceRoot string, paths []string) string {
+//
+// A path that cannot be read for another reason than its absence is the
+// digest's error, naming the path: a key never folds a guess for bytes it
+// could not read.
+//
+// It also returns the real directories a followed link led to, which the
+// memo of the digest watches (lookupExtraFilesHash).
+func extraFilesDigest(workspaceRoot string, paths []string) (string, []string, error) {
 	type namedPath struct{ name, path string }
 	named := make([]namedPath, len(paths))
 	for i, p := range paths {
@@ -2017,16 +2303,21 @@ func hashExtraFiles(workspaceRoot string, paths []string) string {
 	})
 
 	h := sha256.New()
+	var reached []string
 	for _, entry := range named {
 		h.Write([]byte(entry.name))
 		h.Write([]byte{0})
 
-		hashPathContent(h, entry.path)
+		linked, err := hashPathContent(h, entry.path, workspaceRoot)
+		if err != nil {
+			return "", nil, err
+		}
+		reached = append(reached, linked...)
 
 		h.Write([]byte{0})
 	}
 
-	return hex.EncodeToString(h.Sum(nil))
+	return hex.EncodeToString(h.Sum(nil)), reached, nil
 }
 
 // hashPathContent folds the content of a single path into h. A regular file
@@ -2036,20 +2327,33 @@ func hashExtraFiles(workspaceRoot string, paths []string) string {
 // (slashPathLess) so the result does not depend on the host separator. Beneath
 // a directory, a file wsproto.IsNamedOnlyInput reports contributes nothing
 // (extraTreeFiles). A path that does not exist contributes the stable
-// "__missing__" sentinel, matching the prior behavior so its absence stays
-// distinguishable from an empty file.
-func hashPathContent(h hash.Hash, p string) {
+// "__missing__" sentinel, so its absence stays distinguishable from an empty
+// file. A path that cannot be read otherwise is the error, naming it. It
+// returns the real directories a followed link led to (extraTreeFiles).
+func hashPathContent(h hash.Hash, p, workspaceRoot string) ([]string, error) {
 	info, err := os.Stat(p)
-	if err != nil {
+	if absent(err) {
 		h.Write([]byte("__missing__"))
-		return
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read the key input %s: %w", p, err)
+	}
+	if !info.IsDir() && !holdsContent(p, info) {
+		// A socket, pipe or device holds no content: it keys as absent and
+		// is not opened, which for a pipe would block.
+		h.Write([]byte("__missing__"))
+		return nil, nil
 	}
 	if !info.IsDir() {
-		hashFileBytes(h, p)
-		return
+		return nil, hashFileBytes(h, p)
 	}
 
-	files := extraTreeFiles(p)
+	tree, err := extraTreeFiles(p, workspaceRoot)
+	if err != nil {
+		return nil, err
+	}
+	files := tree.files
 	sort.Slice(files, func(i, j int) bool { return slashPathLess(files[i], files[j], filepath.Separator) })
 	for _, f := range files {
 		rel, relErr := filepath.Rel(p, f)
@@ -2057,35 +2361,63 @@ func hashPathContent(h hash.Hash, p string) {
 			rel = f
 		}
 		writeField(h, filepath.ToSlash(rel))
-		hashFileBytes(h, f)
+		if marker, ok := tree.unread[f]; ok {
+			h.Write([]byte(marker))
+		} else if err := hashFileBytes(h, f); err != nil {
+			return nil, err
+		}
 		h.Write([]byte{0})
 	}
+	return tree.reached, nil
 }
 
-// hashFileBytes folds a file's bytes into h. A file that exists (per a prior
-// stat) but cannot be opened contributes the stable unreadableSentinel so the
-// hash stays defined rather than silently treating it as empty.
-func hashFileBytes(h hash.Hash, p string) {
+// hashFileBytes folds a file's bytes into h. A file that a prior stat or walk
+// listed and that vanished before its read contributes the stable
+// unreadableSentinel, so the hash stays defined rather than silently treating
+// it as empty or absent. Any other read error is returned, naming the file.
+func hashFileBytes(h hash.Hash, p string) error {
+	// foldVanished folds the sentinel when err says p no longer exists, and
+	// returns err naming p otherwise. A nil err is a read that failed once
+	// and succeeded when asked again: the bytes the digest saw are unknown.
+	foldVanished := func(err error) error {
+		if absent(err) || errors.Is(err, syscall.EISDIR) {
+			h.Write([]byte(unreadableSentinel))
+			return nil
+		}
+		if err == nil {
+			err = errors.New("a read failed and then succeeded, so the bytes the key read are unknown")
+		}
+		return fmt.Errorf("read the key input %s: %w", p, err)
+	}
 	// A declared asset directory can carry another project's build stamp. The
 	// asset copies it into the task's output, so it contributes everything but
 	// the fields that change between invocations over one commit.
 	if isVersionStamp(p) {
 		digest := VersionStampDigest(p, versionStampInvocationFields)
 		if digest == nil {
-			h.Write([]byte(unreadableSentinel))
-			return
+			_, err := os.ReadFile(p)
+			return foldVanished(err)
 		}
 		h.Write(digest)
-		return
+		return nil
 	}
 
 	file, err := os.Open(p)
 	if err != nil {
-		h.Write([]byte(unreadableSentinel))
-		return
+		return foldVanished(err)
 	}
 	defer file.Close()
-	_, _ = io.Copy(h, file)
+	// Opening a directory succeeds: a listed file that became one, or a link
+	// to one, keys as unreadable before any byte is hashed.
+	if info, err := file.Stat(); err == nil && info.IsDir() {
+		return foldVanished(syscall.EISDIR)
+	}
+	// A read that fails midway leaves part of the file in h, which the
+	// error discards with the digest.
+	if _, err := io.Copy(h, file); err != nil {
+		return fmt.Errorf("read the key input %s: %w", p, err)
+	}
+	return nil
 }
 
 // Extension pins in a task key.

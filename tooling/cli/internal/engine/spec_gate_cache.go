@@ -318,7 +318,7 @@ func (source *cachedObservationRecovery) RecoverReports(candidates []*workspace.
 			outcome.reportTasks++
 			hash := keys[job.Key()]
 			if hash == "" {
-				continue // the task is not cacheable, so it can never be recovered
+				continue // the task has no key, uncached or run without it, so it can never be recovered
 			}
 			outcome.keyed++
 			entry, failure := source.lookupTaskEntry(hash, job)
@@ -399,7 +399,7 @@ func (outcome *candidateOutcome) unconsultedReason() (unconsultedCause, bool) {
 	case outcome.reportTasks == 0:
 		return unconsultedCause{}, false
 	case outcome.keyed < outcome.reportTasks:
-		return unconsultedCause{"not selected, and the test task that would write its verification report is not cacheable, " +
+		return unconsultedCause{"not selected, and the test task that would write its verification report has no cache key, " +
 			"so no observation can be recovered", features.UnconsultedNotCacheable}, true
 	case outcome.entries < outcome.keyed && outcome.remoteFailure.code != "":
 		return unconsultedCause{"not selected, and " + outcome.remoteFailure.prose, outcome.remoteFailure.code}, true

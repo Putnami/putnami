@@ -544,7 +544,9 @@ func (cm *CacheManager) SetCandidateExclusion(exclusion CandidateExclusion) {
 // task ran. A file written outside every declaration is not seen, so an
 // intra-run product still belongs in a declared output rather than in an
 // undeclared write.
-func (cm *CacheManager) lookupExtraFilesHash(workspaceRoot string, paths []string) string {
+//
+// A read error is the key's error, and memoizes nothing (extraFilesDigest).
+func (cm *CacheManager) lookupExtraFilesHash(workspaceRoot string, paths []string) (string, error) {
 	sorted := make([]string, len(paths))
 	copy(sorted, paths)
 	sort.Strings(sorted)
@@ -552,12 +554,17 @@ func (cm *CacheManager) lookupExtraFilesHash(workspaceRoot string, paths []strin
 
 	cached, generation, ok := cm.extraFileHashes.lookup(key)
 	if ok {
-		return cached
+		return cached, nil
 	}
 
-	hash := hashExtraFiles(workspaceRoot, sorted)
-	cm.extraFileHashes.memoize(key, generation, hash, PathsRegion(sorted), nil)
-	return hash
+	hash, reached, err := extraFilesDigest(workspaceRoot, sorted)
+	if err != nil {
+		return "", err
+	}
+	// A followed link reads a directory outside the paths: a write there
+	// invalidates the entry too.
+	cm.extraFileHashes.memoize(key, generation, hash, PathsRegion(append(slices.Clone(sorted), reached...)), nil)
+	return hash, nil
 }
 
 // Digest returns the value compute derives for key, computing it at most once
@@ -942,7 +949,10 @@ func (k *CacheKey) ComputeHashUsing(cm *CacheManager) (string, error) {
 	// so each asset tree is walked and read once per CLI invocation instead of
 	// once per (job × precompute/execute) key computation.
 	if len(k.ExtraFiles) > 0 && !k.ContextOnly {
-		extraHash := cm.lookupExtraFilesHash(k.WorkspaceRoot, k.ExtraFiles)
+		extraHash, err := cm.lookupExtraFilesHash(k.WorkspaceRoot, k.ExtraFiles)
+		if err != nil {
+			return "", fmt.Errorf("hash extra files: %w", err)
+		}
 		writeField(h, extraHash)
 	}
 
