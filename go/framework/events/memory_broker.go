@@ -402,11 +402,12 @@ func (b *MemoryBroker) handleFailure(ctx context.Context, err error, env Envelop
 }
 
 // scheduleRetry re-delivers the envelope after exponential backoff with jitter,
-// using the shared retry-backoff policy. The re-delivery itself uses a fresh
-// context so retries are not canceled by the original request context, but it
-// does abort promptly when the broker is stopped so pending retries neither delay
-// shutdown nor fire a handler after Stop returns. ctx is used for logging only:
-// it carries the failed delivery's trace id and event group.
+// using the shared retry-backoff policy. The re-delivery itself uses a
+// context derived from the failed delivery's, with its cancellation removed
+// (context.WithoutCancel) so retries are not canceled by the original request
+// context; the values it carries (trace id, event group) stay correlated. It
+// does abort promptly when the broker is stopped so pending retries neither
+// delay shutdown nor fire a handler after Stop returns.
 func (b *MemoryBroker) scheduleRetry(ctx context.Context, env Envelope, sub *subscription, originalErr error) {
 	opts := normalizeHandlerOptions(sub.def.Options)
 	delay := retryBackoff(env.Attempt, opts.BaseBackoff, opts.MaxBackoff)
@@ -442,7 +443,7 @@ func (b *MemoryBroker) scheduleRetry(ctx context.Context, env Envelope, sub *sub
 		}
 		retryEnv := env
 		retryEnv.Attempt++
-		if err := b.deliver(context.Background(), retryEnv, sub); err != nil {
+		if err := b.deliver(context.WithoutCancel(ctx), retryEnv, sub); err != nil {
 			// The re-delivery could not be queued, so the message is lost. ctx is
 			// read for its trace id and bag only (never for cancellation), so using
 			// the failed delivery's context here keeps the drop correlated.

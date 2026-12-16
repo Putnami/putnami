@@ -3,10 +3,10 @@ package publish
 import (
 	"context"
 	"fmt"
+	"io/fs"
 	"net/url"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -168,10 +168,24 @@ func privateGoSmokeCapabilityEnv(name string) bool {
 // chmodWritable walks dir and adds the owner-write bit to every entry so
 // os.RemoveAll can delete the read-only files Go's module cache writes.
 func chmodWritable(dir string) error {
-	return filepath.Walk(dir, func(p string, info os.FileInfo, err error) error {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = root.Close() }()
+	return fs.WalkDir(root.FS(), ".", func(rel string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
-		return os.Chmod(p, info.Mode()|0o200)
+		info, err := entry.Info()
+		if err != nil {
+			return err
+		}
+		if info.Mode()&fs.ModeSymlink != 0 {
+			// A link carries no permission bits of its own; chmod would
+			// reach its target, which the root may not contain.
+			return nil
+		}
+		return root.Chmod(rel, info.Mode()|0o200)
 	})
 }

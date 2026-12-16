@@ -168,20 +168,22 @@ func (pl *pipeline) read() {
 func (pl *pipeline) write(ctx context.Context, line []byte) error {
 	pl.writeMu.Lock()
 	defer pl.writeMu.Unlock()
-	written := make(chan error, 1)
+	var writeErr error
+	written := make(chan struct{})
 	go func() {
-		_, err := pl.process.stdin.Write(append(line, '\n'))
-		written <- err
+		_, writeErr = pl.process.stdin.Write(append(line, '\n'))
+		close(written)
 	}()
 	select {
-	case err := <-written:
-		if err != nil {
+	case <-written:
+		if writeErr != nil {
 			return fmt.Errorf("reporter pipe write failed")
 		}
 		return nil
 	case <-ctx.Done():
 		_ = pl.process.stdin.Close()
 		_ = pl.process.stdout.Close()
+		// The close ends the write; its error only reports the close.
 		<-written
 		return fmt.Errorf("reporter operation timed out")
 	}

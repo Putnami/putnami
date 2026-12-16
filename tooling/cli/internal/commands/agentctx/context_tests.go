@@ -244,7 +244,12 @@ func conformanceOptedIn(testSources string, pack conformancePack) bool {
 // unreadable file is skipped and a project with no test files yields "".
 func readProjectTestSources(projDir string) string {
 	var b strings.Builder
-	_ = filepath.WalkDir(projDir, func(path string, d fs.DirEntry, err error) error {
+	root, err := os.OpenRoot(projDir)
+	if err != nil {
+		return ""
+	}
+	defer root.Close()
+	_ = fs.WalkDir(root.FS(), ".", func(rel string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return nil
 		}
@@ -258,7 +263,7 @@ func readProjectTestSources(projDir string) string {
 		if !isTestSourceFile(d.Name()) {
 			return nil
 		}
-		data, err := os.ReadFile(path)
+		data, err := root.ReadFile(rel)
 		if err != nil {
 			return nil
 		}

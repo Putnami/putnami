@@ -141,13 +141,13 @@ func await(ctx context.Context, c *conn) (code int, served bool, reason string) 
 		files []*os.File
 	}
 	events := make(chan received)
-	failed := make(chan error, 1)
+	failed := make(chan struct{})
 	go func() {
 		for {
 			var ev event
 			files, err := c.receive(&ev)
 			if err != nil {
-				failed <- err
+				close(failed)
 				return
 			}
 			events <- received{ev, files}

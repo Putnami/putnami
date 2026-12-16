@@ -28,6 +28,7 @@ import (
 	"go/types"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -79,20 +80,25 @@ var skippedDirectories = map[string]bool{"testdata": true, "vendor": true, "node
 // are sorted by file and position.
 func ScanProject(root string) ([]Finding, error) {
 	var findings []Finding
-	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
+	scanRoot, err := os.OpenRoot(root)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = scanRoot.Close() }()
+	err = fs.WalkDir(scanRoot.FS(), ".", func(rel string, entry fs.DirEntry, err error) error {
 		if err != nil {
-			if path == root {
+			if rel == "." {
 				return err
 			}
 			return nil
 		}
 		if entry.IsDir() {
-			if path == root {
+			if rel == "." {
 				return nil
 			}
 			name := entry.Name()
 			if skippedDirectories[name] || strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_") ||
-				fileExists(filepath.Join(path, "go.mod")) || fileExists(filepath.Join(path, "putnami.json")) {
+				rootFileExists(scanRoot, path.Join(rel, "go.mod")) || rootFileExists(scanRoot, path.Join(rel, "putnami.json")) {
 				return filepath.SkipDir
 			}
 			return nil
@@ -100,11 +106,11 @@ func ScanProject(root string) ([]Finding, error) {
 		if !entry.Type().IsRegular() || !strings.HasSuffix(entry.Name(), "_test.go") {
 			return nil
 		}
-		src, readErr := os.ReadFile(path)
+		src, readErr := scanRoot.ReadFile(rel)
 		if readErr != nil {
 			return nil
 		}
-		findings = append(findings, ScanFile(path, src)...)
+		findings = append(findings, ScanFile(filepath.Join(root, filepath.FromSlash(rel)), src)...)
 		return nil
 	})
 	sort.SliceStable(findings, func(i, j int) bool {
@@ -119,8 +125,8 @@ func ScanProject(root string) ([]Finding, error) {
 	return findings, err
 }
 
-func fileExists(path string) bool {
-	info, err := os.Stat(path)
+func rootFileExists(root *os.Root, rel string) bool {
+	info, err := root.Stat(rel)
 	return err == nil && !info.IsDir()
 }
 

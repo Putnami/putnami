@@ -52,7 +52,7 @@
       "text": [
         "project-setup runs the go the extension's tasks resolve: the release the workspace lock pins, else a go on PATH.",
         "It installs none.",
-        "With neither, it writes a missing go.work from the project's go directive, which the lock pins Go from, and emits one error naming putnami install.",
+        "With neither, it writes a missing go.work from the project's go directive, or a newer toolchain directive, which the lock pins Go from, and emits one error naming putnami install.",
         "Its prepare stage, params.stage prepare, only writes that missing go.work and runs no go command, so the core can pin and install that Go first.",
         "Any other stage is refused."
       ]

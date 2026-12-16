@@ -460,7 +460,7 @@ func (p *ServerPlugin) Start(_ context.Context, owner *app.Module) error {
 // whose bound address is not an addressable TCP port adds no marker and reports
 // no endpoint; the application's own ready record announces completed startup.
 func listening(ln net.Listener, durationMs int64) ([]slog.Attr, []runtimeproto.ReadyEndpoint) {
-	attrs := []slog.Attr{slog.Int64("durationMs", durationMs)}
+	attrs := append(make([]slog.Attr, 0, 2), slog.Int64("durationMs", durationMs))
 	tcpAddr, ok := ln.Addr().(*net.TCPAddr)
 	if !ok || tcpAddr.Port < 1 || tcpAddr.Port > 65535 {
 		return attrs, nil

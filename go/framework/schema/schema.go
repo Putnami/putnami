@@ -127,7 +127,7 @@ type JSONField struct {
 // A shallower promoted field wins; at equal depth an explicitly named JSON
 // field wins; unresolved ties and json:"-" fields are omitted.
 func JSONFields(schemaType reflect.Type) []JSONField {
-	for schemaType != nil && schemaType.Kind() == reflect.Ptr {
+	for schemaType != nil && schemaType.Kind() == reflect.Pointer {
 		schemaType = schemaType.Elem()
 	}
 	if schemaType == nil || schemaType.Kind() != reflect.Struct {
@@ -155,7 +155,7 @@ func JSONFields(schemaType reflect.Type) []JSONField {
 		for index := range current.typ.NumField() {
 			field := current.typ.Field(index)
 			indirectType := field.Type
-			if indirectType.Kind() == reflect.Ptr {
+			if indirectType.Kind() == reflect.Pointer {
 				indirectType = indirectType.Elem()
 			}
 			if field.Anonymous {
@@ -300,7 +300,7 @@ func ValidateDecoded(schemaType reflect.Type, decoded any, raw json.RawMessage, 
 		return Result{Data: map[string]any{}, Errors: []FieldError{{Message: "schema type is nil"}}}
 	}
 	value := reflect.ValueOf(decoded)
-	if !value.IsValid() || value.Kind() != reflect.Ptr || value.IsNil() {
+	if !value.IsValid() || value.Kind() != reflect.Pointer || value.IsNil() {
 		return Result{Data: map[string]any{}, Errors: []FieldError{{Message: "decoded value must be a non-nil pointer"}}}
 	}
 	value = value.Elem()
@@ -323,13 +323,13 @@ func validateDecodedValue(schemaType reflect.Type, value reflect.Value, raw json
 	result := Result{Data: map[string]any{}}
 	trimmed := bytes.TrimSpace(raw)
 	if bytes.Equal(trimmed, []byte("null")) {
-		if schemaType.Kind() != reflect.Ptr && !acceptsAnyJSON(schemaType) {
+		if schemaType.Kind() != reflect.Pointer && !acceptsAnyJSON(schemaType) {
 			result.Errors = append(result.Errors, FieldError{Field: label, Message: "must not be null"})
 		}
 		return result
 	}
 
-	if schemaType.Kind() == reflect.Ptr {
+	if schemaType.Kind() == reflect.Pointer {
 		if value.IsNil() {
 			result.Errors = append(result.Errors, FieldError{Field: label, Message: "decoded value is nil"})
 			return result
@@ -436,7 +436,7 @@ func validateDecodedStruct(schemaType reflect.Type, value reflect.Value, raw jso
 		}
 
 		if bytes.Equal(bytes.TrimSpace(fieldRaw), []byte("null")) {
-			if fd.fieldType.Kind() != reflect.Ptr && !acceptsAnyJSON(fd.fieldType) {
+			if fd.fieldType.Kind() != reflect.Pointer && !acceptsAnyJSON(fd.fieldType) {
 				result.Errors = append(result.Errors, FieldError{Field: fieldLabel, Message: "must not be null"})
 			} else {
 				result.Data[fd.name] = nil
@@ -525,7 +525,7 @@ func DefaultJSON(defaultTag string, targetType reflect.Type) (json.RawMessage, e
 	}
 	originalType := targetType
 	nullable := false
-	for targetType.Kind() == reflect.Ptr {
+	for targetType.Kind() == reflect.Pointer {
 		nullable = true
 		targetType = targetType.Elem()
 	}
@@ -550,7 +550,7 @@ func DefaultJSON(defaultTag string, targetType reflect.Type) (json.RawMessage, e
 }
 
 func indirectInterface(value reflect.Value) (any, bool) {
-	for value.IsValid() && value.Kind() == reflect.Ptr {
+	for value.IsValid() && value.Kind() == reflect.Pointer {
 		if value.IsNil() {
 			return nil, true
 		}
@@ -567,7 +567,7 @@ func indirectInterface(value reflect.Value) (any, bool) {
 
 func decodedField(value reflect.Value, index []int) (reflect.Value, error) {
 	for _, fieldIndex := range index {
-		for value.Kind() == reflect.Ptr {
+		for value.Kind() == reflect.Pointer {
 			if value.IsNil() {
 				if !value.CanSet() {
 					return reflect.Value{}, fmt.Errorf("embedded field is not settable")
@@ -608,7 +608,7 @@ func validateFields(schemaType reflect.Type, cfg validateConfig, requiredPresenc
 			continue
 		}
 		if null {
-			if fd.fieldType.Kind() != reflect.Ptr {
+			if fd.fieldType.Kind() != reflect.Pointer {
 				result.Errors = append(result.Errors, FieldError{Field: prefixed(cfg.label, fd.name), Message: "must not be null"})
 			}
 			continue
@@ -645,7 +645,7 @@ func normalizedStructType(schemaType reflect.Type) (reflect.Type, error) {
 	if schemaType == nil {
 		return nil, fmt.Errorf("schema type is nil")
 	}
-	for schemaType.Kind() == reflect.Ptr {
+	for schemaType.Kind() == reflect.Pointer {
 		schemaType = schemaType.Elem()
 	}
 	if schemaType.Kind() != reflect.Struct {

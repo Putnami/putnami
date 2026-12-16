@@ -23,15 +23,19 @@ func (s *Store) sweepRecords(now time.Time, maxIdle time.Duration) int {
 	}
 	swept := 0
 	for _, name := range recordDirs {
-		root := filepath.Join(s.root, name)
+		dir := filepath.Join(s.root, name)
+		records, err := os.OpenRoot(dir)
+		if err != nil {
+			continue
+		}
 		var dirs []string
-		_ = filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
+		_ = fs.WalkDir(records.FS(), ".", func(rel string, entry fs.DirEntry, err error) error {
 			if err != nil {
 				return nil
 			}
 			if entry.IsDir() {
-				if path != root {
-					dirs = append(dirs, path)
+				if rel != "." {
+					dirs = append(dirs, rel)
 				}
 				return nil
 			}
@@ -39,14 +43,15 @@ func (s *Store) sweepRecords(now time.Time, maxIdle time.Duration) int {
 			if err != nil || now.Sub(info.ModTime()) <= maxIdle {
 				return nil
 			}
-			if os.Remove(path) == nil {
+			if records.Remove(rel) == nil {
 				swept++
 			}
 			return nil
 		})
 		for i := len(dirs) - 1; i >= 0; i-- {
-			_ = os.Remove(dirs[i]) // only an empty shard is removed
+			_ = records.Remove(dirs[i]) // only an empty shard is removed
 		}
+		_ = records.Close()
 	}
 	return swept
 }

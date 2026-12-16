@@ -475,8 +475,11 @@ environment and arguments as before.
 steps in this extension, as two lifecycle jobs:
 
 - `project-setup` runs after a Go template renders a project. It adds the
-  project to `go.work`, creating `go.work` when the workspace has none. It gives
-  `go.work` and the project's `go.mod` the go directive of `go.work`. It pins
+  project to `go.work`, creating `go.work` when the workspace has none: a new
+  `go.work` takes the project's go directive, or its toolchain directive when
+  that names a newer release, as the Go templates do (language version 1.25.7,
+  toolchain 1.27.5). It gives `go.work` and the project's `go.mod` the go
+  directive of `go.work`. It pins
   each `go.putnami.dev` module the template requires at `v0.0.0` to the version
   the channel names, then runs `go mod tidy`. On a host where the Go the
   extension locks does not resolve, the core first runs its prepare stage,

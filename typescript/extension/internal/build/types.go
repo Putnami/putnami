@@ -3,6 +3,7 @@ package build
 import (
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -536,21 +537,23 @@ func refreshTypesMirror(outputPath, mirrorDir string) error {
 // produce. Both declarations and declaration maps must be removed together.
 func pruneTypesMirror(projectPath, mirrorDir string) error {
 	expected := expectedDeclarationArtifacts(projectPath)
-	return filepath.WalkDir(mirrorDir, func(path string, d os.DirEntry, err error) error {
+	root, err := os.OpenRoot(mirrorDir)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	return fs.WalkDir(root.FS(), ".", func(rel string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return err
 		}
-		rel, err := filepath.Rel(mirrorDir, path)
-		if err != nil {
-			return err
-		}
+		rel = filepath.FromSlash(rel)
 		if !strings.HasSuffix(rel, ".d.ts") && !strings.HasSuffix(rel, ".d.ts.map") {
 			return nil
 		}
 		if expected[rel] {
 			return nil
 		}
-		return os.Remove(path)
+		return root.Remove(rel)
 	})
 }
 

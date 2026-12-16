@@ -250,8 +250,9 @@ func Read(bun, projectDir string, sides ...Side) ([]*Surface, error) {
 	if len(answer.Sides) != len(sides) {
 		return nil, fmt.Errorf("read the API: the reader answered %d sides for %d", len(answer.Sides), len(sides))
 	}
-	for i, surface := range answer.Sides {
-		surface.Entries = mergeEntries(sides[i].Entries, surface.Entries)
+	for i, side := range sides {
+		surface := answer.Sides[i]
+		surface.Entries = mergeEntries(side.Entries, surface.Entries)
 	}
 	return answer.Sides, nil
 }

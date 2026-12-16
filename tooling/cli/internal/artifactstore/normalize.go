@@ -153,15 +153,7 @@ func (s *Store) Normalize() error {
 			return fmt.Errorf("normalize: drop artifact-store %s: %w", name, err)
 		}
 	}
-	if err := filepath.WalkDir(s.root, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if d.IsDir() || (d.Name() != lastUsedFile && d.Name() != implementationFile && d.Name() != runtimeInfoFile) {
-			return nil
-		}
-		return os.Remove(path)
-	}); err != nil {
+	if err := dropBookkeepingSidecars(s.root); err != nil {
 		return fmt.Errorf("normalize: drop artifact-store bookkeeping sidecars: %w", err)
 	}
 	if err := NormalizeTree(s.root); err != nil {
@@ -174,4 +166,24 @@ func (s *Store) Normalize() error {
 		return fmt.Errorf("normalize: chmod %s: %w", s.root, err)
 	}
 	return os.Chtimes(s.root, NormalizedTime, NormalizedTime)
+}
+
+// dropBookkeepingSidecars removes every lastused, implementationdigest and
+// runtimeinfo record under dir. It removes through an os.Root so a symlink
+// swapped into the tree during the walk cannot redirect a removal outside it.
+func dropBookkeepingSidecars(dir string) error {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	return fs.WalkDir(root.FS(), ".", func(rel string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() || (d.Name() != lastUsedFile && d.Name() != implementationFile && d.Name() != runtimeInfoFile) {
+			return nil
+		}
+		return root.Remove(rel)
+	})
 }

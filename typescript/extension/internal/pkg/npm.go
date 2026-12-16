@@ -319,12 +319,18 @@ func normalizeNPMPackageModes(packageDir, libOutputPath string, pkg *project.Pac
 		return err
 	}
 
-	return filepath.WalkDir(packageDir, func(path string, d fs.DirEntry, err error) error {
+	root, err := os.OpenRoot(packageDir)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+
+	return fs.WalkDir(root.FS(), ".", func(rel string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
 		if d.IsDir() {
-			return os.Chmod(path, 0o755)
+			return root.Chmod(rel, 0o755)
 		}
 		info, err := d.Info()
 		if err != nil {
@@ -333,15 +339,11 @@ func normalizeNPMPackageModes(packageDir, libOutputPath string, pkg *project.Pac
 		if !info.Mode().IsRegular() {
 			return nil
 		}
-		rel, err := filepath.Rel(packageDir, path)
-		if err != nil {
-			return err
-		}
 		mode := fs.FileMode(0o644)
 		if _, executable := executables[filepath.ToSlash(filepath.Clean(rel))]; executable {
 			mode = 0o755
 		}
-		return os.Chmod(path, mode)
+		return root.Chmod(rel, mode)
 	})
 }
 
@@ -351,22 +353,23 @@ func normalizeNPMPackageModes(packageDir, libOutputPath string, pkg *project.Pac
 // bin entries name. The staged package mirrors libOutputPath at its root.
 func npmExecutables(libOutputPath string, pkg *project.PackageJSON) (map[string]struct{}, error) {
 	executables := make(map[string]struct{})
-	if err := filepath.WalkDir(libOutputPath, func(path string, d fs.DirEntry, err error) error {
+	lib, err := os.OpenRoot(libOutputPath)
+	if err != nil {
+		return nil, err
+	}
+	defer lib.Close()
+	if err := fs.WalkDir(lib.FS(), ".", func(rel string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
 		if !d.Type().IsRegular() {
 			return nil
 		}
-		shebang, err := startsWithShebang(path)
+		shebang, err := startsWithShebang(lib, rel)
 		if err != nil {
 			return err
 		}
 		if shebang {
-			rel, err := filepath.Rel(libOutputPath, path)
-			if err != nil {
-				return err
-			}
 			executables[filepath.ToSlash(filepath.Clean(rel))] = struct{}{}
 		}
 		return nil
@@ -382,9 +385,10 @@ func npmExecutables(libOutputPath string, pkg *project.PackageJSON) (map[string]
 	return executables, nil
 }
 
-// startsWithShebang reports whether the file at path starts with "#!".
-func startsWithShebang(path string) (bool, error) {
-	file, err := os.Open(path)
+// startsWithShebang reports whether the file at rel, inside root, starts with
+// "#!".
+func startsWithShebang(root *os.Root, rel string) (bool, error) {
+	file, err := root.Open(rel)
 	if err != nil {
 		return false, err
 	}

@@ -386,6 +386,7 @@ func renderProject(t *testing.T, name string) renderedProject {
 	vars := testVars(tpl)
 	project := filepath.Join(workspace, vars.projectPath)
 	renderTemplate(t, tpl.dir, project, vars)
+	dropToolchainDirective(t, project)
 	workFile := writeWorkFile(t, root, workspace, project)
 	runGo(t, project, append(fetchGoEnv(t), "GOWORK="+workFile), "list", "-deps", "-test", "./...")
 	offline := offlineGoEnv(t)
@@ -394,6 +395,30 @@ func renderProject(t *testing.T, name string) renderedProject {
 		dir:     project,
 		offline: offline,
 		env:     append(slices.Clone(offline), "GOWORK="+workFile),
+	}
+}
+
+// dropToolchainDirective removes the toolchain directive of the rendered
+// go.mod. A template's toolchain directive names the Go release a new workspace
+// pins (project-setup writes it into go.work), which may be newer than this
+// repository's Go: the proof builds, tests and lints under this repository's
+// go.work and Go, where go ignores a module's toolchain directive but
+// golangci-lint refuses to target a release newer than the Go that built it.
+func dropToolchainDirective(t *testing.T, project string) {
+	t.Helper()
+	path := filepath.Join(project, "go.mod")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var kept []string
+	for _, line := range strings.Split(string(data), "\n") {
+		if !strings.HasPrefix(line, "toolchain ") {
+			kept = append(kept, line)
+		}
+	}
+	if err := os.WriteFile(path, []byte(strings.Join(kept, "\n")), 0o600); err != nil {
+		t.Fatal(err)
 	}
 }
 

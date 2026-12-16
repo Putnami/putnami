@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
@@ -78,18 +79,19 @@ func SnapshotJobWorkspaceTree(ws *workspacemodel.Workspace, job *jobmodel.Schedu
 	return snapshotVerificationTree(ws.Root)
 }
 
-func snapshotVerificationTree(root string) (VerificationTreeSnapshot, error) {
+func snapshotVerificationTree(dir string) (VerificationTreeSnapshot, error) {
 	snapshot := make(VerificationTreeSnapshot)
-	err := filepath.WalkDir(root, func(filename string, entry os.DirEntry, walkErr error) error {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return snapshot, err
+	}
+	defer root.Close()
+	err = fs.WalkDir(root.FS(), ".", func(rel string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
 		}
-		if filename == root {
+		if rel == "." {
 			return nil
-		}
-		rel, err := filepath.Rel(root, filename)
-		if err != nil {
-			return err
 		}
 		if entry.IsDir() {
 			if ProjectWalkExcludedDirs[entry.Name()] {
@@ -104,13 +106,13 @@ func snapshotVerificationTree(root string) (VerificationTreeSnapshot, error) {
 		hash := sha256.New()
 		_, _ = fmt.Fprintf(hash, "%s\x00", info.Mode().String())
 		if info.Mode()&os.ModeSymlink != 0 {
-			target, err := os.Readlink(filename)
+			target, err := root.Readlink(rel)
 			if err != nil {
 				return err
 			}
 			_, _ = hash.Write([]byte(target))
 		} else if info.Mode().IsRegular() {
-			data, err := os.ReadFile(filename)
+			data, err := root.ReadFile(rel)
 			if err != nil {
 				return err
 			}
@@ -118,7 +120,7 @@ func snapshotVerificationTree(root string) (VerificationTreeSnapshot, error) {
 		} else {
 			return nil
 		}
-		snapshot[filepath.ToSlash(rel)] = hex.EncodeToString(hash.Sum(nil))
+		snapshot[rel] = hex.EncodeToString(hash.Sum(nil))
 		return nil
 	})
 	return snapshot, err

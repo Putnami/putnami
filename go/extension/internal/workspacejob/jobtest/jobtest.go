@@ -344,9 +344,18 @@ func CacheRoot(t *testing.T) string {
 func ChmodCleanup(t *testing.T, root string) {
 	t.Helper()
 	t.Cleanup(func() {
-		_ = filepath.Walk(root, func(p string, info os.FileInfo, err error) error {
-			if err == nil {
-				_ = os.Chmod(p, info.Mode()|0o200)
+		tree, err := os.OpenRoot(root)
+		if err != nil {
+			return
+		}
+		defer func() { _ = tree.Close() }()
+		_ = fs.WalkDir(tree.FS(), ".", func(rel string, entry fs.DirEntry, err error) error {
+			if err != nil {
+				return nil
+			}
+			info, err := entry.Info()
+			if err == nil && info.Mode()&fs.ModeSymlink == 0 {
+				_ = tree.Chmod(rel, info.Mode()|0o200)
 			}
 			return nil
 		})

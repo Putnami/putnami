@@ -109,7 +109,7 @@ func (s *setup) run(params map[string]json.RawMessage, contextFile string) strin
 	goWork := filepath.Join(s.WorkspaceRoot, "go.work")
 	goVersion := workspacejob.GoDirective(goWork)
 	if goVersion == "" {
-		goVersion = workspacejob.GoDirective(goMod)
+		goVersion = moduleGoRelease(goMod)
 	}
 	if stage == stagePrepare {
 		if !s.writeGoWork(goWork, path, goVersion) {
@@ -165,6 +165,32 @@ func (s *setup) ensureGo(goWork, path, goVersion string) bool {
 	s.Emit.Diagnostic("error", "Cannot set "+path+" up: no go command is available; "+
 		"run `putnami install`, which pins and installs the Go go.work declares", "", 0)
 	return false
+}
+
+// moduleGoRelease returns the Go release a project's go.mod asks a new
+// workspace for: its go directive, or its toolchain directive when that names
+// a newer release. A template states the oldest Go its code compiles with as
+// its go directive and the release a new workspace pins as its toolchain
+// directive, so the workspace builds with that release while the project keeps
+// its language version.
+func moduleGoRelease(goMod string) string {
+	version := workspacejob.GoDirective(goMod)
+	data, err := os.ReadFile(goMod)
+	if err != nil {
+		return version
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) != 2 || fields[0] != "toolchain" || !strings.HasPrefix(fields[1], "go") {
+			continue
+		}
+		toolchain := workspacejob.NormalizeGoVersion(fields[1])
+		if version == "" || (toolchain != workspacejob.NormalizeGoVersion(version) && workspacejob.GoVersionSatisfies(toolchain, version)) {
+			return toolchain
+		}
+		break
+	}
+	return version
 }
 
 // writeGoWork writes a missing go.work for the project at path with the bytes

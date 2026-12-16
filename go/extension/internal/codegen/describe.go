@@ -784,8 +784,12 @@ func runDescribeBinary(binPath, projectPath, genDir, fwVersion string, maxRuntim
 		return "", fmt.Errorf("start describe binary: %w", err)
 	}
 
-	waitDone := make(chan error, 1)
-	go func() { waitDone <- procstat.Wait(cmd) }()
+	var waitErr error
+	waitDone := make(chan struct{})
+	go func() {
+		waitErr = procstat.Wait(cmd)
+		close(waitDone)
+	}()
 
 	select {
 	case <-readyCh:
@@ -797,9 +801,9 @@ func runDescribeBinary(binPath, projectPath, genDir, fwVersion string, maxRuntim
 		body := output.String()
 		return body, fmt.Errorf("binary did not honor PUTNAMI_DESCRIBE — %s likely too old%s; bump the framework dependency or rebuild against a version that supports describe mode",
 			frameworkAppPath, fwVersionSuffix(fwVersion))
-	case err := <-waitDone:
+	case <-waitDone:
 		body := output.String()
-		return body, err
+		return body, waitErr
 	case <-time.After(maxRuntime):
 		_ = cmd.Process.Kill()
 		<-waitDone
@@ -884,22 +888,23 @@ func resetCededSchemaToGenerateStaging(genDir string) error {
 	if err := os.RemoveAll(dst); err != nil {
 		return err
 	}
-	return filepath.WalkDir(src, func(path string, d fs.DirEntry, err error) error {
+	srcRoot, err := os.OpenRoot(src)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
+	}
+	defer func() { _ = srcRoot.Close() }()
+	return fs.WalkDir(srcRoot.FS(), ".", func(rel string, d fs.DirEntry, err error) error {
 		if err != nil {
-			if os.IsNotExist(err) && path == src {
-				return nil
-			}
 			return err
 		}
-		rel, relErr := filepath.Rel(src, path)
-		if relErr != nil {
-			return relErr
-		}
-		target := filepath.Join(dst, rel)
+		target := filepath.Join(dst, filepath.FromSlash(rel))
 		if d.IsDir() {
 			return os.MkdirAll(target, 0o755)
 		}
-		body, readErr := os.ReadFile(path)
+		body, readErr := srcRoot.ReadFile(rel)
 		if readErr != nil {
 			return readErr
 		}
@@ -923,7 +928,12 @@ type schemaFileSnapshot struct {
 // snapshotSchemaDir captures a quick fingerprint of every file under dir.
 func snapshotSchemaDir(dir string) schemaSnapshot {
 	out := schemaSnapshot{}
-	_ = filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return out
+	}
+	defer func() { _ = root.Close() }()
+	_ = fs.WalkDir(root.FS(), ".", func(rel string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return nil
 		}
@@ -931,11 +941,11 @@ func snapshotSchemaDir(dir string) schemaSnapshot {
 		if err != nil {
 			return nil
 		}
-		body, err := os.ReadFile(path)
+		body, err := root.ReadFile(rel)
 		if err != nil {
 			return nil
 		}
-		out[path] = schemaFileSnapshot{
+		out[filepath.Join(dir, filepath.FromSlash(rel))] = schemaFileSnapshot{
 			signature: fmt.Sprintf("%d-%d", info.ModTime().UnixNano(), info.Size()),
 			content:   body,
 		}
@@ -1005,21 +1015,24 @@ func collectArtifacts(projectPath, genDir string, commit bool, before schemaSnap
 		return nil, err
 	}
 
-	err = filepath.WalkDir(genDir, func(path string, d fs.DirEntry, err error) error {
+	genRoot, err := os.OpenRoot(genDir)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = genRoot.Close() }()
+
+	err = fs.WalkDir(genRoot.FS(), ".", func(relSlash string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return err
-		}
-		rel, relErr := filepath.Rel(genDir, path)
-		if relErr != nil {
-			return relErr
 		}
 		// Plugins are encouraged to write under a stable sub-tree (typically
 		// "schema/"). Skip everything outside it so internal scratch files
 		// (e.g. .gen/version.json) don't get committed by accident.
-		if !strings.HasPrefix(rel, "schema"+string(filepath.Separator)) {
+		if !strings.HasPrefix(relSlash, "schema/") {
 			return nil
 		}
-		relSlash := filepath.ToSlash(rel)
+		rel := filepath.FromSlash(relSlash)
+		path := filepath.Join(genDir, rel)
 		changed := before.changedSince(path)
 		// Process describe-touched files and build-generate-staged files; ignore
 		// everything else (untouched, unstaged — i.e. stale .gen/ leftovers).
@@ -1036,7 +1049,7 @@ func collectArtifacts(projectPath, genDir string, commit bool, before schemaSnap
 		if strings.HasSuffix(rel, ".gz") {
 			return nil
 		}
-		body, err := os.ReadFile(path)
+		body, err := genRoot.ReadFile(relSlash)
 		if err != nil {
 			return err
 		}
@@ -1089,7 +1102,7 @@ func collectArtifacts(projectPath, genDir string, commit bool, before schemaSnap
 		// Re-materialize the .gen/ copy only when we changed its bytes (a merge
 		// or canonicalization); a staged-but-unchanged file is already correct.
 		if changed {
-			if err := os.WriteFile(path, body, 0o644); err != nil {
+			if err := genRoot.WriteFile(relSlash, body, 0o644); err != nil {
 				return err
 			}
 		}

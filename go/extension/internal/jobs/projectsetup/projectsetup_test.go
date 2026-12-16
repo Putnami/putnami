@@ -277,22 +277,29 @@ func TestProjectSetupWithoutGoWritesGoWorkAndNamesPutnamiInstall(t *testing.T) {
 
 // The prepare stage writes a missing go.work with the bytes `go work init`,
 // `go work use` and `go work edit -go` leave, keeps an existing one, and runs
-// no go command, even where one is on PATH.
+// no go command, even where one is on PATH. A go.mod whose toolchain directive
+// names a newer release than its go directive, as a template's does, gives the
+// new go.work that release.
 func TestProjectSetupPrepareStageWritesGoWorkAndRunsNoGo(t *testing.T) {
 	t.Parallel()
 	spectest.Proves(t, "go/project-setup", "create-runs-the-pinned-go",
 		"the-prepare-stage-writes-go-work-and-runs-no-go")
+	withToolchain := strings.Replace(frameworkGoMod, "go 1.22\n", "go 1.22\n\ntoolchain go1.27.5\n", 1)
+	withOlderToolchain := strings.Replace(frameworkGoMod, "go 1.22\n", "go 1.22\n\ntoolchain go1.21.3\n", 1)
 	tests := []struct {
-		name, goWork, want string
+		name, goMod, goWork, want string
 	}{
-		{"a new workspace", "", "go 1.22\n\nuse ./apps/api\n"},
-		{"an existing go.work", "go 1.23\n\nuse ./apps/web\n", "go 1.23\n\nuse ./apps/web\n"},
+		{"a new workspace", frameworkGoMod, "", "go 1.22\n\nuse ./apps/api\n"},
+		{"an existing go.work", frameworkGoMod, "go 1.23\n\nuse ./apps/web\n", "go 1.23\n\nuse ./apps/web\n"},
+		{"a newer toolchain directive", withToolchain, "", "go 1.27.5\n\nuse ./apps/api\n"},
+		{"an older toolchain directive", withOlderToolchain, "", "go 1.22\n\nuse ./apps/api\n"},
+		{"an existing go.work and a toolchain directive", withToolchain, "go 1.23\n\nuse ./apps/web\n", "go 1.23\n\nuse ./apps/web\n"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			ws := jobtest.RealTempDir(t)
-			goMod := jobtest.WriteFile(t, ws, projectPath+"/go.mod", frameworkGoMod)
+			goMod := jobtest.WriteFile(t, ws, projectPath+"/go.mod", tt.goMod)
 			if tt.goWork != "" {
 				jobtest.WriteFile(t, ws, "go.work", tt.goWork)
 			}
@@ -308,7 +315,7 @@ func TestProjectSetupPrepareStageWritesGoWorkAndRunsNoGo(t *testing.T) {
 			if got := jobtest.ReadFile(t, filepath.Join(ws, "go.work")); got != tt.want {
 				t.Errorf("go.work = %q, want %q", got, tt.want)
 			}
-			if got := jobtest.ReadFile(t, goMod); got != frameworkGoMod {
+			if got := jobtest.ReadFile(t, goMod); got != tt.goMod {
 				t.Errorf("the prepare stage edited go.mod:\n%s", got)
 			}
 		})

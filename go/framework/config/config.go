@@ -351,7 +351,7 @@ func sortSources(sources []Source) {
 // mapToStruct maps a flat map to a struct using json tags and env tags.
 func mapToStruct(data map[string]any, target any) error {
 	rv := reflect.ValueOf(target)
-	if rv.Kind() != reflect.Ptr || rv.Elem().Kind() != reflect.Struct {
+	if rv.Kind() != reflect.Pointer || rv.Elem().Kind() != reflect.Struct {
 		return errors.New(CodeConfigMapping, "target must be a pointer to a struct")
 	}
 	rv = rv.Elem()
@@ -444,7 +444,7 @@ func valueAttr(key, value string, sensitive bool) errors.Attr {
 // just the outer wrap in mapToStruct) must omit a sensitive field's value, or
 // a malformed numeric/duration/bool secret leaks to attr-iterating loggers.
 func setFieldFromString(fv reflect.Value, s string, sensitive bool) error {
-	if fv.Kind() == reflect.Ptr {
+	if fv.Kind() == reflect.Pointer {
 		elem := reflect.New(fv.Type().Elem())
 		if err := setFieldFromString(elem.Elem(), s, sensitive); err != nil {
 			return err
@@ -504,7 +504,7 @@ func setFieldFromAny(fv reflect.Value, value any, sensitive bool) error {
 		fv.Set(rv)
 		return nil
 	}
-	if fv.Kind() == reflect.Ptr {
+	if fv.Kind() == reflect.Pointer {
 		elem := reflect.New(fv.Type().Elem())
 		if err := setFieldFromAny(elem.Elem(), value, sensitive); err != nil {
 			return err

@@ -43,7 +43,7 @@ func WriteAuth(auth *StoredToken, env map[string]string) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
-	data, err := json.MarshalIndent(auth, "", "  ")
+	data, err := json.MarshalIndent(auth, "", "  ") //nolint:gosec // G117: auth.json is the token store, written 0600 in a 0700 directory
 	if err != nil {
 		return err
 	}

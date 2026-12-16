@@ -563,7 +563,7 @@ func writeDesignGraph(outputDir string, graph *protofeatures.DesignGraph) error 
 		return err
 	}
 	path := filepath.Join(outputDir, filepath.FromSlash(protofeatures.DesignGraphArtifact))
-	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil { //nolint:gosec // G703: the build writes its design graph under the output directory it names
 		return err
 	}
 	temporary, err := os.CreateTemp(filepath.Dir(path), ".graph-*.json")

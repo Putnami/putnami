@@ -85,18 +85,33 @@ func Dirs(root string, patterns [][]string, skip func(name string) bool, max int
 // Match reports whether the path parts match the pattern segments, **
 // matching any number of parts.
 func Match(pattern, parts []string) bool {
-	if len(pattern) == 0 {
+	first, rest, hasPattern := cut(pattern)
+	if !hasPattern {
 		return len(parts) == 0
 	}
-	if pattern[0] == "**" {
+	if first == "**" {
 		// ** matches no part, or one more part and then ** again.
-		return Match(pattern[1:], parts) || (len(parts) > 0 && Match(pattern, parts[1:]))
+		if Match(rest, parts) {
+			return true
+		}
+		_, tail, hasPart := cut(parts)
+		return hasPart && Match(pattern, tail)
 	}
-	if len(parts) == 0 {
+	head, tail, hasPart := cut(parts)
+	if !hasPart {
 		return false
 	}
-	ok, _ := path.Match(pattern[0], parts[0])
-	return ok && Match(pattern[1:], parts[1:])
+	ok, _ := path.Match(first, head)
+	return ok && Match(rest, tail)
+}
+
+// cut returns the first element of s and the elements after it, and false when
+// s is empty.
+func cut(s []string) (first string, rest []string, ok bool) {
+	if len(s) == 0 {
+		return "", nil, false
+	}
+	return s[0], s[1:], true
 }
 
 // canMatchBelow reports whether a directory below the path parts can still

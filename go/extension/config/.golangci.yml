@@ -30,7 +30,9 @@ run:
   # project whose go.work-relative path an exclusion matches from the project
   # directory instead.
   relative-path-mode: wd
-  go: "1.25"
+  # No `go` here: golangci-lint targets the Go version of the module it lints
+  # (its go.mod, or the toolchain's GOVERSION in a go.work batch), so a
+  # workspace on an older or a newer Go release lints its own language version.
   allow-parallel-runners: true
 
 output:

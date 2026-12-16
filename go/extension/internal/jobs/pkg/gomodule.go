@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"time"
@@ -102,55 +104,11 @@ func prepareGoModule(ctx *pctx.Context, emit *jsonl.Emitter, version, outputRoot
 	os.MkdirAll(stageDir, 0o755)
 
 	// Copy module source files (*.go, go.mod, go.sum, and subdirectories)
-	err = filepath.Walk(projectRoot, func(path string, info os.FileInfo, err error) error {
-		if err != nil {
-			return err
-		}
-
-		rel, _ := filepath.Rel(projectRoot, path)
-		// Skip hidden directories, testdata, vendor
-		if info.IsDir() {
-			base := filepath.Base(rel)
-			if base == ".putnami" || base == "vendor" || (strings.HasPrefix(base, ".") && base != ".") {
-				return filepath.SkipDir
-			}
-			// Skip nested modules: a subdirectory carrying its own go.mod is
-			// a separate Go module and must not be bundled into the parent
-			// module's zip. Go's module zip validator rejects misplaced
-			// go.mod files with errMisplacedModFile.
-			if rel != "." {
-				if _, err := os.Stat(filepath.Join(path, "go.mod")); err == nil {
-					return filepath.SkipDir
-				}
-			}
-			return nil
-		}
-
-		// Copy .go files, go.mod, go.sum, tools/versions.json, LICENSE*, README*, AI.md, and doc/**/*.md.
-		ext := filepath.Ext(rel)
-		base := filepath.Base(rel)
-		inDocDir := strings.HasPrefix(rel, "doc"+string(filepath.Separator)) || rel == "doc"
-		shouldCopy := ext == ".go" || base == "go.mod" || base == "go.sum" ||
-			rel == filepath.Join("tools", "versions.json") ||
-			strings.HasPrefix(base, "LICENSE") || strings.HasPrefix(base, "README") ||
-			base == "AI.md" || (inDocDir && ext == ".md")
-		if !shouldCopy {
-			return nil
-		}
-
-		destPath := filepath.Join(stageDir, rel)
-		os.MkdirAll(filepath.Dir(destPath), 0o755)
-		var data []byte
-		if ext == ".go" {
-			data, err = goembed.ReadSource(projectRoot, path)
-		} else {
-			data, err = os.ReadFile(path)
-		}
-		if err != nil {
-			return err
-		}
-		return os.WriteFile(destPath, data, info.Mode())
-	})
+	srcRoot, err := os.OpenRoot(projectRoot)
+	if err == nil {
+		err = stageModuleSource(srcRoot, projectRoot, stageDir)
+		_ = srcRoot.Close()
+	}
 	if err != nil {
 		emit.Diagnostic("error", "Failed to stage module source: "+err.Error(), "", 0)
 		emit.PhaseEnd("package-go", "failed")
@@ -248,6 +206,68 @@ func prepareGoModule(ctx *pctx.Context, emit *jsonl.Emitter, version, outputRoot
 // recordGoChannel writes the go channel record inside the directory this
 // packager owns, at the module version it just staged. The record states the
 // exact module version the zip beside it carries.
+// stageModuleSource copies the files a published Go module carries from
+// projectRoot, opened as srcRoot, into stageDir. Reads go through the root, so
+// a path swapped for a link out of the project mid-walk is refused instead of
+// followed.
+func stageModuleSource(srcRoot *os.Root, projectRoot, stageDir string) error {
+	return fs.WalkDir(srcRoot.FS(), ".", func(relSlash string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+
+		rel := filepath.FromSlash(relSlash)
+		info, err := entry.Info()
+		if err != nil {
+			return err
+		}
+		// Skip hidden directories, testdata, vendor
+		if info.IsDir() {
+			base := filepath.Base(rel)
+			if base == ".putnami" || base == "vendor" || (strings.HasPrefix(base, ".") && base != ".") {
+				return filepath.SkipDir
+			}
+			// Skip nested modules: a subdirectory carrying its own go.mod is
+			// a separate Go module and must not be bundled into the parent
+			// module's zip. Go's module zip validator rejects misplaced
+			// go.mod files with errMisplacedModFile.
+			if rel != "." {
+				if _, err := srcRoot.Stat(path.Join(relSlash, "go.mod")); err == nil {
+					return filepath.SkipDir
+				}
+			}
+			return nil
+		}
+
+		// Copy .go files, go.mod, go.sum, tools/versions.json, LICENSE*, README*, AI.md, and doc/**/*.md.
+		ext := filepath.Ext(rel)
+		base := filepath.Base(rel)
+		inDocDir := strings.HasPrefix(rel, "doc"+string(filepath.Separator)) || rel == "doc"
+		shouldCopy := ext == ".go" || base == "go.mod" || base == "go.sum" ||
+			rel == filepath.Join("tools", "versions.json") ||
+			strings.HasPrefix(base, "LICENSE") || strings.HasPrefix(base, "README") ||
+			base == "AI.md" || (inDocDir && ext == ".md")
+		if !shouldCopy {
+			return nil
+		}
+
+		destPath := filepath.Join(stageDir, rel)
+		os.MkdirAll(filepath.Dir(destPath), 0o755)
+		var data []byte
+		if ext == ".go" {
+			// ReadSource owns the source-link policy: a link must resolve to a
+			// regular file inside the project.
+			data, err = goembed.ReadSource(projectRoot, filepath.Join(projectRoot, rel))
+		} else {
+			data, err = srcRoot.ReadFile(relSlash)
+		}
+		if err != nil {
+			return err
+		}
+		return os.WriteFile(destPath, data, info.Mode())
+	})
+}
+
 func recordGoChannel(emit *jsonl.Emitter, goOutputDir, modulePath, goVersion string) bool {
 	if err := pkgmeta.WriteChannelRecord(goOutputDir, pkgmeta.ChannelRecord{
 		Version:  goVersion,
@@ -449,28 +469,11 @@ func createModuleZip(stageDir, modulePath, version, outputPath string) (resultEr
 	zw := zip.NewWriter(f)
 	prefix := modulePath + "@" + version + "/"
 
-	err = filepath.Walk(stageDir, func(path string, info os.FileInfo, err error) error {
-		if err != nil {
-			return err
-		}
-		if info.IsDir() {
-			return nil
-		}
-		rel, _ := filepath.Rel(stageDir, path)
-		// Module zips use forward slashes
-		zipPath := prefix + filepath.ToSlash(rel)
-
-		w, err := zw.Create(zipPath)
-		if err != nil {
-			return err
-		}
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		_, err = w.Write(data)
-		return err
-	})
+	stageRoot, err := os.OpenRoot(stageDir)
+	if err == nil {
+		err = zipStagedFiles(stageRoot, zw, prefix)
+		_ = stageRoot.Close()
+	}
 	if err != nil {
 		walkErr := fmt.Errorf("walk source: %w", err)
 		if closeErr := zw.Close(); closeErr != nil {
@@ -482,4 +485,27 @@ func createModuleZip(stageDir, modulePath, version, outputPath string) (resultEr
 		return fmt.Errorf("close module zip: %w", err)
 	}
 	return nil
+}
+
+// zipStagedFiles adds every file under stageRoot to zw below prefix. Module
+// zips use forward slashes, which are the separators of the root's file system.
+func zipStagedFiles(stageRoot *os.Root, zw *zip.Writer, prefix string) error {
+	return fs.WalkDir(stageRoot.FS(), ".", func(rel string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if entry.IsDir() {
+			return nil
+		}
+		w, err := zw.Create(prefix + rel)
+		if err != nil {
+			return err
+		}
+		data, err := stageRoot.ReadFile(rel)
+		if err != nil {
+			return err
+		}
+		_, err = w.Write(data)
+		return err
+	})
 }

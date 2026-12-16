@@ -159,3 +159,22 @@ func TestCopyTreeRefusesAnExistingDestination(t *testing.T) {
 		t.Errorf("an existing destination received content: %v", err)
 	}
 }
+
+// src is never followed: a link given as the source is copied as a link, as
+// `cp -R` copies it.
+func TestCopyTreeCopiesASourceLinkAsALink(t *testing.T) {
+	dir := t.TempDir()
+	mustWrite(t, filepath.Join(dir, "real", "file.txt"), "content")
+	link := filepath.Join(dir, "link")
+	if err := os.Symlink("real", link); err != nil {
+		t.Skipf("symlink unavailable: %v", err)
+	}
+	dst := filepath.Join(dir, "copy")
+	if err := copyTree(link, dst); err != nil {
+		t.Fatalf("copyTree: %v", err)
+	}
+	got, err := os.Readlink(dst)
+	if err != nil || got != "real" {
+		t.Errorf("copy of a source link = %q, %v; want a link to %q", got, err, "real")
+	}
+}

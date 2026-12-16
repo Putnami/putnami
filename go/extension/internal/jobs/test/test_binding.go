@@ -358,24 +358,34 @@ func stringMap(v any) (map[string]string, bool, error) {
 // non-empty GOTMPDIR in env is kept; one set only with `go env -w` is not
 // consulted. On error env is returned unchanged.
 func withGoTempDir(env []string, parent string) ([]string, error) {
-	last := -1
-	for i, entry := range env {
-		if strings.HasPrefix(entry, "GOTMPDIR=") {
-			last = i
+	// exec uses the last GOTMPDIR entry: it is the one kept or replaced.
+	value, count := "", 0
+	for _, entry := range env {
+		if v, ok := strings.CutPrefix(entry, "GOTMPDIR="); ok {
+			value, count = v, count+1
 		}
 	}
-	if last >= 0 && env[last] != "GOTMPDIR=" {
+	if value != "" {
 		return env, nil
 	}
 	dir := filepath.Join(parent, "gotmp")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return env, fmt.Errorf("create Go work directory scratch: %w", err)
 	}
-	if last >= 0 {
-		env[last] = "GOTMPDIR=" + dir
-		return env, nil
+	if count == 0 {
+		return append(env, "GOTMPDIR="+dir), nil
 	}
-	return append(env, "GOTMPDIR="+dir), nil
+	out := make([]string, 0, len(env))
+	seen := 0
+	for _, entry := range env {
+		if strings.HasPrefix(entry, "GOTMPDIR=") {
+			if seen++; seen == count {
+				entry = "GOTMPDIR=" + dir
+			}
+		}
+		out = append(out, entry)
+	}
+	return out, nil
 }
 
 func setEnv(env []string, key, value string) []string {

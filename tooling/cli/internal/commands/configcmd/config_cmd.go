@@ -106,27 +106,27 @@ func configSources(wsRoot string) []string {
 
 // setNestedValue sets a value at a nested key path in a map.
 func setNestedValue(m *jsonutil.OrderedMap, keys []string, value string) {
-	if len(keys) == 0 {
+	if len(keys) < 1 {
 		return
 	}
-	if len(keys) == 1 {
+	key, rest := keys[0], keys[1:]
+	if len(rest) == 0 {
 		// Try to parse as JSON for booleans, numbers, arrays
 		var parsed any
 		if err := json.Unmarshal([]byte(value), &parsed); err == nil {
-			m.Set(keys[0], parsed)
+			m.Set(key, parsed)
 		} else {
-			m.Set(keys[0], value)
+			m.Set(key, value)
 		}
 		return
 	}
 
 	// Navigate/create nested objects
-	key := keys[0]
 	sub := m.GetMap(key)
 	if sub == nil {
 		sub = jsonutil.New()
 		m.Set(key, sub)
 	}
 
-	setNestedValue(sub, keys[1:], value)
+	setNestedValue(sub, rest, value)
 }

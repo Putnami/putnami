@@ -508,7 +508,13 @@ func fromBuildFiles(root string) ([]Component, []string, []diag.Diagnostic) {
 	tested := map[string]bool{}
 	var diags []diag.Diagnostic
 	walked := 0
-	err := filepath.WalkDir(root, func(p string, entry fs.DirEntry, err error) error {
+	// An unreadable root yields no component, as an unreadable entry does.
+	repo, err := os.OpenRoot(root)
+	if err != nil {
+		return []Component{}, sortedKeys(tested), diags
+	}
+	defer repo.Close()
+	err = fs.WalkDir(repo.FS(), ".", func(p string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return nil
 		}
@@ -519,7 +525,7 @@ func fromBuildFiles(root string) ([]Component, []string, []diag.Diagnostic) {
 		}
 		name := entry.Name()
 		if entry.IsDir() {
-			if p != root && (strings.HasPrefix(name, ".") || skippedDirs[name]) {
+			if p != "." && (strings.HasPrefix(name, ".") || skippedDirs[name]) {
 				return fs.SkipDir
 			}
 			return nil
@@ -527,17 +533,14 @@ func fromBuildFiles(root string) ([]Component, []string, []diag.Diagnostic) {
 		if (name != "BUILD" && !strings.HasPrefix(name, "BUILD.")) || !entry.Type().IsRegular() {
 			return nil
 		}
-		data, err := os.ReadFile(p)
+		data, err := repo.ReadFile(p)
 		if err != nil || !declaresFirstParty(data) {
 			return nil
 		}
-		rel, err := filepath.Rel(root, filepath.Dir(p))
-		if err != nil {
-			return nil
-		}
-		if dir, ok := wsproto.NormalizeProbePath(filepath.ToSlash(rel)); ok {
+		rel := path.Dir(p)
+		if dir, ok := wsproto.NormalizeProbePath(rel); ok {
 			dirs[dir] = true
-			if callsTestTarget(data, filepath.Dir(p)) {
+			if callsTestTarget(data, filepath.Join(root, filepath.FromSlash(rel))) {
 				tested[dir] = true
 			}
 		}

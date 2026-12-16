@@ -1489,22 +1489,24 @@ func runAfterHooks(ctx context.Context, req *Request, verbose bool, code int, re
 	// group so cleanup that remains after that transition still gets its bounded
 	// chance to run. The detached context is created once and shared by every
 	// group that observes the aborted run.
-	var cleanupCtx context.Context
-	var cleanupCancel context.CancelFunc
+	var cleanup struct {
+		ctx    context.Context
+		cancel context.CancelFunc
+	}
+	defer func() {
+		if cleanup.cancel != nil {
+			cleanup.cancel()
+		}
+	}()
 	contextForHooks := func() context.Context {
 		if ctx.Err() == nil {
 			return ctx
 		}
-		if cleanupCtx == nil {
-			cleanupCtx, cleanupCancel = context.WithTimeout(context.WithoutCancel(ctx), abortCleanupBudget)
+		if cleanup.ctx == nil {
+			cleanup.ctx, cleanup.cancel = context.WithTimeout(context.WithoutCancel(ctx), abortCleanupBudget)
 		}
-		return cleanupCtx
+		return cleanup.ctx
 	}
-	defer func() {
-		if cleanupCancel != nil {
-			cleanupCancel()
-		}
-	}()
 
 	// Only the first hook error is returned, so only it goes to returnedOut;
 	// every later one has no other report and goes to stderr.

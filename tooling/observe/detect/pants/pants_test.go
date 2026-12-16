@@ -439,3 +439,10 @@ func TestRequiresNamesTheThirdPartyDirectoriesOfEachComponent(t *testing.T) {
 		t.Errorf("requires = %v, want %v", got, want)
 	}
 }
+
+func TestAMissingRootHasNoBuildFileComponents(t *testing.T) {
+	components, tested, diags := fromBuildFiles(filepath.Join(t.TempDir(), "absent"))
+	if len(components) != 0 || len(tested) != 0 || len(diags) != 0 {
+		t.Errorf("fromBuildFiles on a missing root = %+v, %v, %+v", components, tested, diags)
+	}
+}

@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"path/filepath"
+	"path"
 	"strings"
 
 	"go.putnami.dev/typescript/extension/internal/build"
@@ -34,24 +34,25 @@ func declareStylesheetSideEffects(pkg *project.PackageJSON, libOutputPath string
 	}
 	var importers []string
 	stylesheets := false
-	err := filepath.WalkDir(libOutputPath, func(path string, entry fs.DirEntry, err error) error {
+	lib, err := os.OpenRoot(libOutputPath)
+	if err != nil {
+		return fmt.Errorf("listing the stylesheets of %s: %w", libOutputPath, err)
+	}
+	defer lib.Close()
+	err = fs.WalkDir(lib.FS(), ".", func(rel string, entry fs.DirEntry, err error) error {
 		if err != nil || entry.IsDir() {
 			return err
 		}
-		switch filepath.Ext(path) {
+		switch path.Ext(rel) {
 		case ".css":
 			stylesheets = true
 		case ".js", ".mjs":
-			code, err := os.ReadFile(path)
+			code, err := lib.ReadFile(rel)
 			if err != nil {
 				return err
 			}
 			if build.ImportsAStylesheet(code) {
-				rel, err := filepath.Rel(libOutputPath, path)
-				if err != nil {
-					return err
-				}
-				importers = append(importers, "./"+filepath.ToSlash(rel))
+				importers = append(importers, "./"+rel)
 			}
 		}
 		return nil

@@ -136,12 +136,17 @@ func firstHeading(data []byte) string {
 // the section is simply absent.
 func indexDocs(wsRoot string, projectReadmes map[string]bool) ([]docEntry, error) {
 	var docs []docEntry
-	walkErr := filepath.WalkDir(wsRoot, func(p string, d fs.DirEntry, err error) error {
+	root, err := os.OpenRoot(wsRoot)
+	if err != nil {
+		return nil, fmt.Errorf("index workspace docs: %w", err)
+	}
+	defer root.Close()
+	walkErr := fs.WalkDir(root.FS(), ".", func(slashed string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
 		if d.IsDir() {
-			if p != wsRoot && (strings.HasPrefix(d.Name(), ".") || prunedDirNames[d.Name()]) {
+			if slashed != "." && (strings.HasPrefix(d.Name(), ".") || prunedDirNames[d.Name()]) {
 				return filepath.SkipDir
 			}
 			return nil
@@ -151,15 +156,10 @@ func indexDocs(wsRoot string, projectReadmes map[string]bool) ([]docEntry, error
 		if !d.Type().IsRegular() {
 			return nil
 		}
-		rel, err := filepath.Rel(wsRoot, p)
-		if err != nil {
-			return err
-		}
-		slashed := filepath.ToSlash(rel)
 		if !indexedDoc(slashed, d.Name(), projectReadmes) {
 			return nil
 		}
-		data, err := os.ReadFile(p)
+		data, err := root.ReadFile(slashed)
 		if err != nil {
 			return err
 		}

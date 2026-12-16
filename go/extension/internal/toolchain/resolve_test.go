@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"go.putnami.dev/go/extension/tools"
 	"go.putnami.dev/protocol/features/spectest"
 )
 
@@ -628,6 +629,17 @@ func isolateToolHome(t *testing.T) {
 	t.Setenv(PutnamiHomeEnv, t.TempDir())
 }
 
+// pinnedToolVersion returns the version tools/versions.json pins for name, as
+// the tool prints it: without the leading v.
+func pinnedToolVersion(t *testing.T, name string) string {
+	t.Helper()
+	pin, ok := tools.Lookup(name)
+	if !ok {
+		t.Fatalf("%s has no pin", name)
+	}
+	return strings.TrimPrefix(pin.Version, "v")
+}
+
 func TestResolvePinnedToolBinary_RejectsStalePATHAndUsesManagedPin(t *testing.T) {
 	spectest.Proves(t, "go/go-project-toolchain", "pinned-lint-tools", "a-stale-path-binary-is-replaced-by-the-managed-pin")
 	isolateToolHome(t)
@@ -646,7 +658,7 @@ func TestResolvePinnedToolBinary_RejectsStalePATHAndUsesManagedPin(t *testing.T)
 
 	writeTool(filepath.Join(pathDir, toolBinaryName("golangci-lint")), "2.9.0")
 	managed := ToolHome("golangci-lint")
-	writeTool(managed, "2.10.1")
+	writeTool(managed, pinnedToolVersion(t, "golangci-lint"))
 	t.Setenv("PATH", pathDir)
 
 	got, err := ResolvePinnedToolBinary("golangci-lint", workspace)
@@ -667,7 +679,7 @@ func TestResolvePinnedToolBinary_UsesGolangciLintV2ShortFlag(t *testing.T) {
 	}
 
 	tool := writeFakeProgram(t, filepath.Join(pathDir, toolBinaryName("golangci-lint")), fakeProgram{
-		Answers:   []fakeAnswer{{Args: []string{"version", "--short"}, Exact: true, Stdout: "2.10.1\n"}},
+		Answers:   []fakeAnswer{{Args: []string{"version", "--short"}, Exact: true, Stdout: pinnedToolVersion(t, "golangci-lint") + "\n"}},
 		Otherwise: fakeAnswer{Stderr: "unsupported arguments\n", Exit: 3},
 	})
 	t.Setenv("PATH", pathDir)
@@ -696,7 +708,7 @@ func TestResolvePinnedToolBinary_ReportsExpectedVersion(t *testing.T) {
 	if err == nil {
 		t.Fatal("ResolvePinnedToolBinary should reject a stale version")
 	}
-	if !strings.Contains(err.Error(), "expected v0.7.0") {
+	if !strings.Contains(err.Error(), "expected v"+pinnedToolVersion(t, "staticcheck")) {
 		t.Errorf("error = %q, want expected version", err)
 	}
 }

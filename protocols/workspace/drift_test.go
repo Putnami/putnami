@@ -39,7 +39,7 @@ func jsonSchemaProperties(t *testing.T, path string) []string {
 func goTypeJSONFields(t *testing.T, v any) []string {
 	t.Helper()
 	typ := reflect.TypeOf(v)
-	if typ.Kind() == reflect.Ptr {
+	if typ.Kind() == reflect.Pointer {
 		typ = typ.Elem()
 	}
 	var names []string

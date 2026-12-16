@@ -110,7 +110,7 @@ type Session struct {
 	// op's bound when it is parsed.
 	lineLimit atomic.Int64
 
-	waitCh   chan error
+	waitCh   chan struct{}
 	readDone chan struct{}
 }
 
@@ -118,7 +118,7 @@ func newSession() *Session {
 	s := &Session{
 		pending:  make(map[int64]pendingCall),
 		nextID:   1,
-		waitCh:   make(chan error, 1),
+		waitCh:   make(chan struct{}),
 		readDone: make(chan struct{}),
 	}
 	s.lineLimit.Store(registry.MaxCredentialLineBytes)
@@ -130,7 +130,7 @@ func newSession() *Session {
 func Connect(stdin io.WriteCloser, stdout io.ReadCloser) *Session {
 	s := newSession()
 	s.stdin, s.stdout = stdin, stdout
-	s.waitCh <- nil
+	close(s.waitCh)
 	go s.readLoop()
 	return s
 }
@@ -171,7 +171,7 @@ func Spawn(ctx context.Context, spec LaunchSpec, stderr io.Writer) (*Session, er
 	// the grace the session ends: the rest of the tree is killed while that
 	// process still keeps the group's ID taken, and the read end is closed.
 	go func() {
-		err := procstat.Wait(cmd, procstat.Control)
+		_ = procstat.Wait(cmd, procstat.Control)
 		select {
 		case <-s.readDone:
 		case <-time.After(exitDrainGrace):
@@ -180,7 +180,7 @@ func Spawn(ctx context.Context, spec LaunchSpec, stderr io.Writer) (*Session, er
 			_ = stdout.Close()
 			<-s.readDone
 		}
-		s.waitCh <- err
+		close(s.waitCh)
 	}()
 	return s, nil
 }

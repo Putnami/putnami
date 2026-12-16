@@ -8,6 +8,7 @@ import (
 	"math"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -55,7 +56,7 @@ func TestBinaryStreamUploadSendsBeforeTheSourceEnds(t *testing.T) {
 		if err != nil {
 			t.Errorf("request read: %v", err)
 		}
-		allRead <- append(first, rest...)
+		allRead <- slices.Concat(first, rest)
 		writer.WriteHeader(http.StatusNoContent)
 	}))
 	defer server.Close()
@@ -130,7 +131,7 @@ func TestBinaryStreamDownloadReturnsBeforeTheBodyEnds(t *testing.T) {
 	}
 	release <- struct{}{}
 	rest, err := io.ReadAll(response.Body)
-	if err != nil || !bytes.Equal(append(first, rest...), payload) {
+	if err != nil || !bytes.Equal(slices.Concat(first, rest), payload) {
 		t.Fatalf("response bytes = %x, error = %v", rest, err)
 	}
 	client.service.registry.mu.Lock()

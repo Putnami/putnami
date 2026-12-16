@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
@@ -128,27 +127,27 @@ func (p contentPolicy) apply(files map[string][]byte, skills []*skillSource) err
 func readSourceTree(root, label string) (*sourceTree, error) {
 	skills := make(map[string]*skillSource)
 	workers := make(map[string]*workerSource)
-	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, walkErr error) error {
+	sourceRoot, err := os.OpenRoot(root)
+	if err != nil {
+		return nil, fmt.Errorf("validate agent artifact source tree: %w", err)
+	}
+	defer sourceRoot.Close()
+	err = fs.WalkDir(sourceRoot.FS(), ".", func(rel string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
 		}
 		// Hidden entries (.DS_Store, editor swap files, .git) are never
 		// artifact content. Skipping them, rather than failing, keeps one commit
 		// building the same bytes on every machine.
-		if path != root && strings.HasPrefix(entry.Name(), ".") {
+		if rel != "." && strings.HasPrefix(entry.Name(), ".") {
 			if entry.IsDir() {
-				return filepath.SkipDir
+				return fs.SkipDir
 			}
 			return nil
 		}
 		if entry.IsDir() {
 			return nil
 		}
-		rel, err := filepath.Rel(root, path)
-		if err != nil {
-			return err
-		}
-		rel = filepath.ToSlash(rel)
 		info, err := entry.Info()
 		if err != nil {
 			return err
@@ -156,7 +155,7 @@ func readSourceTree(root, label string) (*sourceTree, error) {
 		if !info.Mode().IsRegular() {
 			return fmt.Errorf("agent artifact source %q is not a regular file", rel)
 		}
-		content, err := os.ReadFile(path)
+		content, err := sourceRoot.ReadFile(rel)
 		if err != nil {
 			return err
 		}

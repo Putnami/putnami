@@ -151,7 +151,7 @@ type Session struct {
 	deadErr      error
 	closing      bool
 
-	waitCh   chan error
+	waitCh   chan struct{}
 	readDone chan struct{}
 }
 
@@ -162,7 +162,7 @@ func newSession(opts ...Option) *Session {
 		shutdownTimeout: defaultShutdownTimeout,
 		pending:         make(map[int64]chan *cache.ProviderResponse),
 		nextID:          1,
-		waitCh:          make(chan error, 1),
+		waitCh:          make(chan struct{}),
 		readDone:        make(chan struct{}),
 	}
 	for _, o := range opts {
@@ -180,7 +180,7 @@ func Connect(stdin io.WriteCloser, stdout io.ReadCloser, opts ...Option) *Sessio
 	s := newSession(opts...)
 	s.stdin = stdin
 	s.stdout = stdout
-	s.waitCh <- nil // no subprocess to wait for
+	close(s.waitCh) // no subprocess to wait for
 	go s.readLoop()
 	return s
 }
@@ -220,7 +220,10 @@ func Spawn(ctx context.Context, spec LaunchSpec, opts ...Option) (*Session, erro
 	s.stdout = stdout
 	s.tree = tree
 
-	go func() { s.waitCh <- procstat.Wait(cmd, procstat.Control) }()
+	go func() {
+		_ = procstat.Wait(cmd, procstat.Control)
+		close(s.waitCh)
+	}()
 	go s.readLoop()
 
 	return s, nil

@@ -128,19 +128,22 @@ func gcScratch(root string, grace time.Duration) int64 {
 	}
 	cutoff := time.Now().Add(-grace)
 	var freed int64
-	_ = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
+	if scratch, err := os.OpenRoot(root); err == nil {
+		defer scratch.Close()
+		_ = fs.WalkDir(scratch.FS(), ".", func(rel string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() {
+				return nil
+			}
+			info, infoErr := d.Info()
+			if infoErr != nil || info.ModTime().After(cutoff) {
+				return nil
+			}
+			if scratch.Remove(rel) == nil {
+				freed += info.Size()
+			}
 			return nil
-		}
-		info, infoErr := d.Info()
-		if infoErr != nil || info.ModTime().After(cutoff) {
-			return nil
-		}
-		if os.Remove(path) == nil {
-			freed += info.Size()
-		}
-		return nil
-	})
+		})
+	}
 	cachepolicy.PruneEmptyDirs(root)
 	return freed
 }

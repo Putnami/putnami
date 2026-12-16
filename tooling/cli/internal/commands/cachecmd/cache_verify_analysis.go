@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
@@ -407,13 +408,18 @@ func sortedPlan(plan []*jobs.ScheduledJob) []*jobs.ScheduledJob {
 	return result
 }
 
-func snapshotTree(root string) (Tree, error) {
+func snapshotTree(dir string) (Tree, error) {
 	tree := Tree{}
-	err := filepath.WalkDir(root, func(filename string, entry os.DirEntry, walkErr error) error {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return tree, err
+	}
+	defer root.Close()
+	err = fs.WalkDir(root.FS(), ".", func(rel string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
 		}
-		if filename == root {
+		if rel == "." {
 			return nil
 		}
 		if entry.IsDir() {
@@ -423,10 +429,6 @@ func snapshotTree(root string) (Tree, error) {
 			}
 			return nil
 		}
-		rel, err := filepath.Rel(root, filename)
-		if err != nil {
-			return err
-		}
 		info, err := entry.Info()
 		if err != nil {
 			return err
@@ -434,13 +436,13 @@ func snapshotTree(root string) (Tree, error) {
 		hash := sha256.New()
 		_, _ = fmt.Fprintf(hash, "%s\x00", info.Mode().String())
 		if info.Mode()&os.ModeSymlink != 0 {
-			target, err := os.Readlink(filename)
+			target, err := root.Readlink(rel)
 			if err != nil {
 				return err
 			}
 			_, _ = hash.Write([]byte(target))
 		} else if info.Mode().IsRegular() {
-			data, err := os.ReadFile(filename)
+			data, err := root.ReadFile(rel)
 			if err != nil {
 				return err
 			}
@@ -448,7 +450,7 @@ func snapshotTree(root string) (Tree, error) {
 		} else {
 			return nil
 		}
-		tree[filepath.ToSlash(rel)] = hex.EncodeToString(hash.Sum(nil))
+		tree[rel] = hex.EncodeToString(hash.Sum(nil))
 		return nil
 	})
 	return tree, err

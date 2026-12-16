@@ -91,7 +91,7 @@ func TestFindReadsAMergedProposalAsMerged(t *testing.T) {
 		t.Fatalf("status reads = %d, want one: none once the page is full", reads)
 	}
 	h = newHarness(t, root, env)
-	_, response = h.call(t, collab.ContractProposals, collab.OperationFind, `{"change":{"base":"main","head":"topic"},"states":["merged"],"page":{"size":1,"cursor":"c2"}}`, "")
+	h.call(t, collab.ContractProposals, collab.OperationFind, `{"change":{"base":"main","head":"topic"},"states":["merged"],"page":{"size":1,"cursor":"c2"}}`, "")
 	asked, _ = h.source.calls[0].input.(*collab.ProposalFindInput)
 	if asked == nil || asked.Page == nil || asked.Page.Cursor != "c2" {
 		t.Fatalf("Source was asked %+v, want the caller's cursor", h.source.calls[0].input)

@@ -15,13 +15,13 @@
           "reason": "go env GOVERSION, the version probe of the go command the job selects (toolchain.ResolveGo and localGoVersion), asked again each time the job selects Go or checks the tool it runs against it."
         },
         {
-          "count": 8,
+          "count": 11,
           "reason": "golangci-lint's own go env calls while it loads the packages (go/packages) and resolves its build context."
         }
       ],
       "list": [
         {
-          "count": 6,
+          "count": 4,
           "reason": "golangci-lint's own go list calls: the release tags and the compiler of the build context, the packages it lints with their dependencies, and their export data."
         }
       ]

@@ -790,14 +790,18 @@ func TestResolveToolPrefersAMatchingLegacyCopy(t *testing.T) {
 	if len(legacy) != 2 {
 		t.Fatalf("legacy candidates = %v", legacy)
 	}
+	pin, ok := tools.Lookup("staticcheck")
+	if !ok {
+		t.Fatal("staticcheck has no pin")
+	}
 	i.fakes.ToolAt(t, legacy[0], "0.6.1")
-	i.fakes.ToolAt(t, legacy[1], "0.7.0")
+	i.fakes.ToolAt(t, legacy[1], strings.TrimPrefix(pin.Version, "v"))
 
 	got, ok := w.resolveTool("staticcheck")
 	if !ok || got != legacy[1] {
 		t.Fatalf("resolveTool(staticcheck) = %q, %v; want %q:\n%s", got, ok, legacy[1], i.rec.Transcript())
 	}
-	if !i.rec.Contains("Ignoring managed staticcheck at " + legacy[0] + ": expected v0.7.0") {
+	if !i.rec.Contains("Ignoring managed staticcheck at " + legacy[0] + ": expected " + pin.Version) {
 		t.Errorf("the stale legacy copy was not reported:\n%s", i.rec.Transcript())
 	}
 	if _, ok := w.resolveTool("gofmt"); ok || !i.rec.Contains("Unknown tool: gofmt") {

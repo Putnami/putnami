@@ -22,44 +22,78 @@ import (
 // own bits after its content is copied.
 func copyTree(src, dst string) error {
 	type directory struct {
-		path string
+		path string // slash-separated, under the destination root
 		perm fs.FileMode
 	}
 	var directories []directory
-	err := filepath.WalkDir(src, func(path string, entry fs.DirEntry, walkErr error) error {
-		if walkErr != nil {
-			return walkErr
-		}
-		rel, err := filepath.Rel(src, path)
+	// src itself is never followed, as cp -R does not follow it: a link there
+	// is copied as a link, while a directory is opened as a root so that the
+	// walk below cannot be redirected out of it.
+	srcInfo, err := os.Lstat(src)
+	if err != nil {
+		return err
+	}
+	if srcInfo.Mode()&fs.ModeSymlink != 0 {
+		link, err := os.Readlink(src)
 		if err != nil {
 			return err
 		}
-		target := filepath.Join(dst, rel)
+		return os.Symlink(link, dst)
+	}
+	srcRoot, err := os.OpenRoot(src)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = srcRoot.Close() }()
+	// dstRoot is opened over dst once the walk has created it, as the first
+	// entry the walk visits is the source directory itself.
+	var dstRoot *os.Root
+	defer func() {
+		if dstRoot != nil {
+			_ = dstRoot.Close()
+		}
+	}()
+	err = fs.WalkDir(srcRoot.FS(), ".", func(relSlash string, entry fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		path := src
+		if relSlash != "." {
+			path = filepath.Join(src, filepath.FromSlash(relSlash))
+		}
 		info, err := entry.Info()
 		if err != nil {
 			return err
 		}
 		switch mode := info.Mode(); {
 		case mode&fs.ModeSymlink != 0:
-			link, err := os.Readlink(path)
+			link, err := srcRoot.Readlink(relSlash)
 			if err != nil {
 				return err
 			}
-			return os.Symlink(link, target)
+			return dstRoot.Symlink(link, relSlash)
 		case mode.IsDir():
 			// Mkdir applies the umask. The owner bits the source lacks are
 			// removed once the directory is filled.
-			if err := os.Mkdir(target, mode.Perm()|0o700); err != nil {
+			var created fs.FileInfo
+			if relSlash == "." {
+				if err := os.Mkdir(dst, mode.Perm()|0o700); err != nil {
+					return err
+				}
+				if dstRoot, err = os.OpenRoot(dst); err != nil {
+					return err
+				}
+			} else if err := dstRoot.Mkdir(relSlash, mode.Perm()|0o700); err != nil {
 				return err
 			}
-			created, err := os.Lstat(target)
+			created, err = dstRoot.Lstat(relSlash)
 			if err != nil {
 				return err
 			}
-			directories = append(directories, directory{path: target, perm: created.Mode().Perm() & (mode.Perm() | 0o077)})
+			directories = append(directories, directory{path: relSlash, perm: created.Mode().Perm() & (mode.Perm() | 0o077)})
 			return nil
 		case mode.IsRegular():
-			return copyRegularFile(path, target, mode.Perm())
+			return copyRegularFile(srcRoot, dstRoot, relSlash, mode.Perm())
 		default:
 			return fmt.Errorf("copy %s: unsupported file type %s", path, mode.Type())
 		}
@@ -68,22 +102,22 @@ func copyTree(src, dst string) error {
 		return err
 	}
 	for i := len(directories) - 1; i >= 0; i-- {
-		if err := os.Chmod(directories[i].path, directories[i].perm); err != nil {
+		if err := dstRoot.Chmod(directories[i].path, directories[i].perm); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// copyRegularFile creates target, which must not exist, with perm less the
-// process umask, and copies source's bytes into it.
-func copyRegularFile(source, target string, perm fs.FileMode) (err error) {
-	in, err := os.Open(source)
+// copyRegularFile creates rel, which must not exist, under dstRoot with perm
+// less the process umask, and copies the bytes of rel under srcRoot into it.
+func copyRegularFile(srcRoot, dstRoot *os.Root, rel string, perm fs.FileMode) (err error) {
+	in, err := srcRoot.Open(rel)
 	if err != nil {
 		return err
 	}
 	defer func() { err = errors.Join(err, in.Close()) }()
-	out, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_EXCL, perm)
+	out, err := dstRoot.OpenFile(rel, os.O_WRONLY|os.O_CREATE|os.O_EXCL, perm)
 	if err != nil {
 		return err
 	}

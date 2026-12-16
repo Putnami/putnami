@@ -97,31 +97,36 @@ var skippedDirectories = map[string]bool{
 // and position.
 func ScanProject(root string) ([]Finding, error) {
 	var findings []Finding
-	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
+	tree, err := os.OpenRoot(root)
+	if err != nil {
+		return nil, err
+	}
+	defer tree.Close()
+	err = fs.WalkDir(tree.FS(), ".", func(rel string, entry fs.DirEntry, err error) error {
 		if err != nil {
-			if path == root {
+			if rel == "." {
 				return err
 			}
 			return nil
 		}
 		if entry.IsDir() {
-			if path == root {
+			if rel == "." {
 				return nil
 			}
 			name := entry.Name()
-			if skippedDirectories[name] || strings.HasPrefix(name, ".") || fileExists(filepath.Join(path, "putnami.json")) {
-				return filepath.SkipDir
+			if skippedDirectories[name] || strings.HasPrefix(name, ".") || fileExists(tree, rel+"/putnami.json") {
+				return fs.SkipDir
 			}
 			return nil
 		}
 		if !entry.Type().IsRegular() || !testFilePattern.MatchString(entry.Name()) || strings.HasSuffix(entry.Name(), ".d.ts") {
 			return nil
 		}
-		src, readErr := os.ReadFile(path)
+		src, readErr := tree.ReadFile(rel)
 		if readErr != nil {
 			return nil
 		}
-		findings = append(findings, ScanFile(path, src)...)
+		findings = append(findings, ScanFile(filepath.Join(root, filepath.FromSlash(rel)), src)...)
 		return nil
 	})
 	sort.SliceStable(findings, func(i, j int) bool {
@@ -136,8 +141,9 @@ func ScanProject(root string) ([]Finding, error) {
 	return findings, err
 }
 
-func fileExists(path string) bool {
-	info, err := os.Stat(path)
+// fileExists reports whether rel names a file, not a directory, inside root.
+func fileExists(root *os.Root, rel string) bool {
+	info, err := root.Stat(rel)
 	return err == nil && !info.IsDir()
 }
 

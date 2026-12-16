@@ -118,7 +118,7 @@ func TestResolvePinnedToolBinary_PrefersTheMachineToolHome(t *testing.T) {
 	if !strings.HasPrefix(home, putnamiHome) {
 		t.Fatalf("ToolHome = %q, want it under the relocated home %q", home, putnamiHome)
 	}
-	writeFakeProgram(t, home, printing("2.10.1\n"))
+	writeFakeProgram(t, home, printing(pinnedToolVersion(t, "golangci-lint")+"\n"))
 
 	got, err := ResolvePinnedToolBinary("golangci-lint", workspace)
 	if err != nil {
@@ -138,7 +138,7 @@ func TestResolvePinnedToolBinary_ReadsLegacyWorkspaceTools(t *testing.T) {
 		t.Fatalf("legacy paths = %v, want two", paths)
 	}
 	for i, path := range paths {
-		version := "0.7.0"
+		version := pinnedToolVersion(t, "staticcheck")
 		if i == 0 {
 			version = "0.6.1"
 		}

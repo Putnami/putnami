@@ -561,3 +561,11 @@ func TestOneScanIndexesATargetOnce(t *testing.T) {
 		t.Errorf("Locate = %q, want the target's directory", file)
 	}
 }
+
+func TestAMissingTargetDirectoryHasAnEmptyIndex(t *testing.T) {
+	l := newLocator(t.TempDir(), Detection{})
+	idx := l.buildIndex("Tests/Absent")
+	if len(idx.named) != 0 || len(idx.declared) != 0 {
+		t.Errorf("index of a missing directory = %+v", idx)
+	}
+}

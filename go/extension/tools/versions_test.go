@@ -12,18 +12,18 @@ func TestManifestContract(t *testing.T) {
 	if manifest.SchemaVersion != 1 {
 		t.Errorf("SchemaVersion = %d, want 1", manifest.SchemaVersion)
 	}
-	if manifest.GoVersion != "1.25.7" {
-		t.Errorf("GoVersion = %q, want 1.25.7", manifest.GoVersion)
+	if manifest.GoVersion != "1.27.5" {
+		t.Errorf("GoVersion = %q, want 1.27.5", manifest.GoVersion)
 	}
 
 	for name, want := range map[string]Tool{
 		"golangci-lint": {
-			Install: "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.10.1",
-			Version: "v2.10.1",
+			Install: "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0",
+			Version: "v2.16.0",
 		},
 		"staticcheck": {
-			Install: "honnef.co/go/tools/cmd/staticcheck@v0.7.0",
-			Version: "v0.7.0",
+			Install: "honnef.co/go/tools/cmd/staticcheck@v0.8.2",
+			Version: "v0.8.2",
 		},
 	} {
 		got, ok := Lookup(name)

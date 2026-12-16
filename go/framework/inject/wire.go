@@ -93,7 +93,7 @@ func wireFields(cc *ContainerContext, target any) []string {
 	}
 
 	v := reflect.ValueOf(target)
-	if v.Kind() != reflect.Ptr || v.Elem().Kind() != reflect.Struct {
+	if v.Kind() != reflect.Pointer || v.Elem().Kind() != reflect.Struct {
 		return nil
 	}
 
@@ -120,7 +120,7 @@ func wireFields(cc *ContainerContext, target any) []string {
 
 		// Only wire pointer and interface types
 		kind := field.Type.Kind()
-		if kind != reflect.Ptr && kind != reflect.Interface {
+		if kind != reflect.Pointer && kind != reflect.Interface {
 			continue
 		}
 
@@ -162,7 +162,7 @@ func targetTypeName(target any) string {
 	if t == nil {
 		return "<nil>"
 	}
-	if t.Kind() == reflect.Ptr {
+	if t.Kind() == reflect.Pointer {
 		t = t.Elem()
 	}
 	return t.String()

@@ -1560,7 +1560,7 @@ func buildQueryParameters(g *schemaGen, route DiscoveredRoute) []Parameter {
 		return nil
 	}
 	t := route.Query
-	if t.Kind() == reflect.Ptr {
+	if t.Kind() == reflect.Pointer {
 		t = t.Elem()
 	}
 	if t.Kind() != reflect.Struct {
@@ -1950,7 +1950,7 @@ func isCatchAllParam(path, name string) bool {
 }
 
 func findStructField(t reflect.Type, name string) (reflect.StructField, bool) {
-	if t.Kind() == reflect.Ptr {
+	if t.Kind() == reflect.Pointer {
 		t = t.Elem()
 	}
 	if t.Kind() != reflect.Struct {
@@ -2173,7 +2173,7 @@ func (g *schemaGen) contractFieldSchema(field contracts.Field) SchemaObject {
 // to track cycles and components without colliding across packages. Unnamed
 // types return "".
 func typeKey(t reflect.Type) string {
-	if t.Kind() == reflect.Ptr {
+	if t.Kind() == reflect.Pointer {
 		t = t.Elem()
 	}
 	if t.Name() == "" {
@@ -2186,7 +2186,7 @@ func typeKey(t reflect.Type) string {
 // from the bare type name and disambiguating with a numeric suffix when a
 // different package already claimed that name.
 func (g *schemaGen) componentName(t reflect.Type) string {
-	if t.Kind() == reflect.Ptr {
+	if t.Kind() == reflect.Pointer {
 		t = t.Elem()
 	}
 	key := typeKey(t)
@@ -2241,7 +2241,7 @@ func (g *schemaGen) schema(t reflect.Type) *SchemaObject {
 		return &SchemaObject{Type: "object"}
 	}
 	nullable := false
-	for t.Kind() == reflect.Ptr {
+	for t.Kind() == reflect.Pointer {
 		nullable = true
 		t = t.Elem()
 	}
@@ -2344,7 +2344,7 @@ func (g *schemaGen) structSchemaRef(t reflect.Type) *SchemaObject {
 func schemaRef(name string) string { return "#/components/schemas/" + name }
 
 func (g *schemaGen) structSchema(t reflect.Type) SchemaObject {
-	if t.Kind() == reflect.Ptr {
+	if t.Kind() == reflect.Pointer {
 		t = t.Elem()
 	}
 	if t.Kind() != reflect.Struct {

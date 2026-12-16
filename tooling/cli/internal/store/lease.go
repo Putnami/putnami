@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -432,21 +433,27 @@ func hasLeaseSidecars(root string) bool {
 // lease bytes are never included in GC's store accounting.
 func reapExpiredLeases(root string, now time.Time) {
 	leaseRoot := filepath.Join(root, leaseDirName)
-	_ = filepath.Walk(leaseRoot, func(path string, info os.FileInfo, err error) error {
-		if err != nil || info.IsDir() || !strings.HasSuffix(info.Name(), leaseFileSuffix) {
+	// The sidecars are read and removed through an os.Root, so one swapped for a
+	// symlink during the walk cannot redirect the read or the removal outside the
+	// lease directory. A missing lease directory has nothing to reap.
+	if leases, err := os.OpenRoot(leaseRoot); err == nil {
+		_ = fs.WalkDir(leases.FS(), ".", func(rel string, entry fs.DirEntry, err error) error {
+			if err != nil || entry.IsDir() || !strings.HasSuffix(entry.Name(), leaseFileSuffix) {
+				return nil
+			}
+			data, readErr := leases.ReadFile(rel)
+			if readErr != nil {
+				return nil // unreadable is conservatively treated as possibly active
+			}
+			var rec leaseRecord
+			valid := json.Unmarshal(data, &rec) == nil && rec.Version == leaseRecordVersion && rec.Owner != ""
+			if !valid || rec.ExpiresAtNano <= now.UnixNano() {
+				_ = leases.Remove(rel)
+			}
 			return nil
-		}
-		data, readErr := os.ReadFile(path)
-		if readErr != nil {
-			return nil // unreadable is conservatively treated as possibly active
-		}
-		var rec leaseRecord
-		valid := json.Unmarshal(data, &rec) == nil && rec.Version == leaseRecordVersion && rec.Owner != ""
-		if !valid || rec.ExpiresAtNano <= now.UnixNano() {
-			_ = os.Remove(path)
-		}
-		return nil
-	})
+		})
+		_ = leases.Close()
+	}
 	removeEmptyPrefixDirs(leaseRoot)
 	if entries, err := os.ReadDir(leaseRoot); err == nil && len(entries) == 0 {
 		_ = os.Remove(leaseRoot)

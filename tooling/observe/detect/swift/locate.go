@@ -3,10 +3,13 @@ package swift
 import (
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
+
+	wsproto "go.putnami.dev/protocol/workspace"
 )
 
 // maxLocatedFiles bounds the entries the index of one test target
@@ -147,7 +150,12 @@ func (l *locator) buildIndex(dir string) index {
 	idx := index{named: map[string]string{}, declared: map[string]string{}}
 	visited := 0
 	abs := filepath.Join(l.root, filepath.FromSlash(dir))
-	_ = filepath.WalkDir(abs, func(p string, entry fs.DirEntry, err error) error {
+	tree, err := os.OpenRoot(abs)
+	if err != nil {
+		return idx
+	}
+	defer tree.Close()
+	_ = fs.WalkDir(tree.FS(), ".", func(p string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return nil
 		}
@@ -156,7 +164,7 @@ func (l *locator) buildIndex(dir string) index {
 			return fs.SkipAll
 		}
 		if entry.IsDir() {
-			if p != abs && (strings.HasPrefix(entry.Name(), ".") || skippedDirs[entry.Name()]) {
+			if p != "." && (strings.HasPrefix(entry.Name(), ".") || skippedDirs[entry.Name()]) {
 				return fs.SkipDir
 			}
 			return nil
@@ -165,14 +173,14 @@ func (l *locator) buildIndex(dir string) index {
 		if !isSwift || !entry.Type().IsRegular() {
 			return nil
 		}
-		rel, ok := relative(l.root, p)
+		rel, ok := wsproto.NormalizeProbePath(path.Join(dir, p))
 		if !ok {
 			return nil
 		}
 		if _, seen := idx.named[base]; !seen {
 			idx.named[base] = rel
 		}
-		data, err := os.ReadFile(p)
+		data, err := tree.ReadFile(p)
 		if err != nil {
 			return nil
 		}

@@ -125,24 +125,25 @@ func snapshot(build func(dir string) error) ([]templateFile, error) {
 	if err := build(dir); err != nil {
 		return nil, err
 	}
+	built, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, err
+	}
+	defer built.Close()
 	var files []templateFile
-	err = filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
-		if err != nil || path == dir {
-			return err
-		}
-		rel, err := filepath.Rel(dir, path)
-		if err != nil {
+	err = fs.WalkDir(built.FS(), ".", func(rel string, entry fs.DirEntry, err error) error {
+		if err != nil || rel == "." {
 			return err
 		}
 		info, err := entry.Info()
 		if err != nil {
 			return err
 		}
-		file := templateFile{path: filepath.ToSlash(rel), mode: info.Mode()}
+		file := templateFile{path: rel, mode: info.Mode()}
 		switch {
 		case info.Mode().IsDir():
 		case info.Mode().IsRegular():
-			if file.data, err = os.ReadFile(path); err != nil {
+			if file.data, err = built.ReadFile(rel); err != nil {
 				return err
 			}
 		default:

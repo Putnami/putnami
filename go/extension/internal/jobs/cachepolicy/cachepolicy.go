@@ -211,15 +211,16 @@ func sweepStaleTempFiles(treeRoot string, grace time.Duration) int64 {
 	}
 	cutoff := time.Now().Add(-grace)
 	var freed int64
-	_ = filepath.WalkDir(treeRoot, func(path string, entry fs.DirEntry, err error) error {
+	root, err := os.OpenRoot(treeRoot)
+	if err != nil {
+		return 0
+	}
+	defer func() { _ = root.Close() }()
+	_ = fs.WalkDir(root.FS(), ".", func(rel string, entry fs.DirEntry, err error) error {
 		if err != nil || entry.IsDir() || !isHelperTempFile(entry.Name()) {
 			return nil
 		}
-		rel, relErr := filepath.Rel(treeRoot, path)
-		if relErr != nil {
-			return nil
-		}
-		parts := strings.Split(filepath.ToSlash(rel), "/")
+		parts := strings.Split(rel, "/")
 		if len(parts) != 2 || len(parts[0]) != 2 || !isLowerHex(parts[0]) {
 			return nil // only the shard layout the helper writes
 		}
@@ -227,7 +228,7 @@ func sweepStaleTempFiles(treeRoot string, grace time.Duration) int64 {
 		if infoErr != nil || !info.Mode().IsRegular() || info.ModTime().After(cutoff) {
 			return nil
 		}
-		if os.Remove(path) == nil {
+		if root.Remove(rel) == nil {
 			freed += info.Size()
 		}
 		return nil

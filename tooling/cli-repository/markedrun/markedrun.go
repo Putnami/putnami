@@ -564,12 +564,15 @@ func writableTempDir(t *testing.T) string {
 		t.Fatalf("create the shared cache: %v", err)
 	}
 	t.Cleanup(func() {
-		_ = filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
-			if err == nil && entry.IsDir() {
-				_ = os.Chmod(path, 0o755)
-			}
-			return nil
-		})
+		if root, err := os.OpenRoot(dir); err == nil {
+			defer root.Close()
+			_ = fs.WalkDir(root.FS(), ".", func(rel string, entry fs.DirEntry, err error) error {
+				if err == nil && entry.IsDir() {
+					_ = root.Chmod(rel, 0o755)
+				}
+				return nil
+			})
+		}
 		if err := os.RemoveAll(dir); err != nil {
 			t.Errorf("remove the shared cache: %v", err)
 		}
