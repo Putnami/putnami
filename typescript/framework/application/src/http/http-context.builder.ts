@@ -39,6 +39,7 @@ import type { HttpMethod } from './http-method.type';
 import type { HttpResponse } from './http-response';
 import type { RouteHandler } from './route.type';
 import type { HandlerResult } from './router';
+import { traceIdsOf } from './trace-ids';
 import { securedRequest, UrlScanner } from './url.scanner';
 
 /**
@@ -213,6 +214,10 @@ class ColdState {
   __callbacks: ((r: HttpResponse) => HttpResponse)[] | undefined = undefined;
   __httpExceptionBody: { exception: unknown; body: unknown; status?: number } | undefined = undefined;
   __bodyRefusal: HttpException | undefined = undefined;
+  /** A trace id code set on the request, in place of the one it took at entry. */
+  traceId: string | undefined = undefined;
+  /** The incoming legacy request id the request's records carry as `request_id`. */
+  requestId: string | undefined = undefined;
   /** The abort listeners, in the order they came, once the request held two at once. */
   _abortListeners: Set<() => void> | undefined = undefined;
   /** Why the request stopped: its timeout. */
@@ -674,6 +679,33 @@ class HttpContext implements AbortHookProtocol {
     } else {
       defineOwn(this, '__drain', drain);
     }
+  }
+
+  /**
+   * The request's W3C trace id (telemetry/request-logs): the one it took at
+   * entry, which its traceresponse header carries, unless code set another.
+   */
+  get traceId(): string | undefined {
+    return this[COLD]?.traceId ?? traceIdsOf(this.req, this._headers).traceId;
+  }
+
+  set traceId(id: string | undefined) {
+    if (HttpContext.isRequest(this)) HttpContext.coldOf(this).traceId = id;
+    else defineOwn(this, 'traceId', id);
+  }
+
+  /** The request's W3C span id, the one it took at entry. */
+  get spanId(): string {
+    return traceIdsOf(this.req, this._headers).spanId;
+  }
+
+  get requestId(): string | undefined {
+    return this[COLD]?.requestId;
+  }
+
+  set requestId(id: string | undefined) {
+    if (HttpContext.isRequest(this)) HttpContext.coldOf(this).requestId = id;
+    else defineOwn(this, 'requestId', id);
   }
 
   get __requestError(): unknown {

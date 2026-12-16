@@ -165,10 +165,11 @@ func TestLoggingConformanceHTTPTerminalSuccessWithPublishes(t *testing.T) {
 		t.Fatalf("start: %v", err)
 	}
 
-	handler := phttp.Chain(
-		phttp.RequestID(),
-		phttp.Logging(phttp.LoggerOptions{Logger: rec.Named("http")}),
-	)(func(ctx *phttp.Context) *phttp.Response {
+	// Served through the server, which gives the request its trace ids.
+	server := phttp.NewServerPlugin(phttp.ServerConfig{})
+	server.Use(phttp.RequestID())
+	server.Use(phttp.Logging(phttp.LoggerOptions{Logger: rec.Named("http")}))
+	server.Handle("POST", "/conformance/orders", func(ctx *phttp.Context) *phttp.Response {
 		for i := 0; i < 2; i++ {
 			if err := Publish(ctx.Context(), broker, topic, "payload"); err != nil {
 				t.Errorf("publish %d: %v", i, err)
@@ -176,8 +177,7 @@ func TestLoggingConformanceHTTPTerminalSuccessWithPublishes(t *testing.T) {
 		}
 		return phttp.JSON(map[string]any{"ok": true})
 	})
-	req := httptest.NewRequest("POST", "/conformance/orders", nil)
-	handler(phttp.NewContext(httptest.NewRecorder(), req))
+	server.Handler().ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("POST", "/conformance/orders", nil))
 	stopBroker(t, broker)
 
 	logtest.AssertRecord(t, rec.Record(t, want), want)

@@ -40,6 +40,7 @@
         "../../../protocols/platform/**",
         "../../../protocols/runtime/**",
         "../../../protocols/storage/**",
+        "../../../protocols/telemetry/**",
         "../../../go.work",
         "../../../go.work.sum",
         "git:../../**/go.mod",

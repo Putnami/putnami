@@ -84,8 +84,8 @@ export const getLoggerConfig = (): LoggerConfigType => {
 let liveLevel: LogLevel | undefined;
 
 /**
- * Changes the minimum level of every logger that checks its level, process-wide.
- * The next record follows it.
+ * Changes the minimum level of every logger that checks its level, process-wide,
+ * except a logger `logger.levels` names. The next record follows it.
  *
  * setLogLevel is the runtime control of the level: a started application calls
  * it when `logger.level` changes. The last call wins. An export directive
@@ -120,24 +120,111 @@ export const setLogLevelLimit = (limit: (() => LogLevel | undefined) | undefined
   levelLimit = limit;
 };
 
-/** Reset the cached logger config, the live level and the level limit (for tests). */
+/** One of `debug`, `info`, `warn` or `error`, case and spaces ignored, else `undefined`. */
+export const knownLogLevel = (raw: unknown): LogLevel | undefined => {
+  if (typeof raw !== 'string') return undefined;
+  const level = raw.trim().toLowerCase();
+  return (VALID_LOG_LEVELS as readonly string[]).includes(level) ? (level as LogLevel) : undefined;
+};
+
+// namedLevels is logger.levels, or undefined when it names no logger, so a
+// record pays one comparison when no name is set.
+let namedLevels: ReadonlyMap<string, LogLevel> | undefined;
+
+/**
+ * Sets the minimum level of each logger whose name, as its records show it,
+ * is a key of `levels`: `debug`, `info`, `warn` or `error`. A logger outside
+ * it follows the live level. An unknown level counts as absent, and an empty
+ * or absent table removes every named level. {@link setLogLevel} leaves a
+ * named logger's level.
+ */
+export const setNamedLogLevels = (levels: Readonly<Record<string, unknown>> | undefined): void => {
+  const parsed = new Map<string, LogLevel>();
+  for (const [name, raw] of Object.entries(levels ?? {})) {
+    const level = knownLogLevel(raw);
+    if (level) parsed.set(name, level);
+  }
+  namedLevels = parsed.size > 0 ? parsed : undefined;
+};
+
+// mayAddRecords is logger.directiveMayAddRecords.
+let mayAddRecords = false;
+
+/**
+ * Sets `logger.directiveMayAddRecords`: whether an export directive may lower
+ * levels through {@link setLogLevelCap} and show access records the service's
+ * tables hide.
+ */
+export const setDirectiveMayAddRecords = (may: boolean): void => {
+  mayAddRecords = may;
+};
+
+/** Returns `logger.directiveMayAddRecords`. */
+export const directiveMayAddRecords = (): boolean => mayAddRecords;
+
+// levelCap is the function setLogLevelCap installed.
+let levelCap: (() => LogLevel | undefined) | undefined;
+
+/**
+ * Installs `cap`, a process-wide ceiling on every logger's minimum level,
+ * consulted on each record only while {@link directiveMayAddRecords} holds: a
+ * record passes when it passes the lower of its logger's minimum level and the
+ * level `cap` returns, then the level limit. `cap` returning `undefined`
+ * lowers nothing; passing `undefined` removes it.
+ *
+ * An export directive's `log-level-lower` uses it while the directive holds.
+ */
+export const setLogLevelCap = (cap: (() => LogLevel | undefined) | undefined): void => {
+  levelCap = cap;
+};
+
+/** `logger.access`: the access record level of each status code or class, for the service and by route. */
+export interface LoggerAccessSettings {
+  /** A status code, such as `404`, or a class, `1xx` to `5xx`, to `debug`, `info`, `warn`, `error` or `off`. */
+  readonly levels?: Readonly<Record<string, string>>;
+  /** A route, as an access record's `http.routePath` shows it, to a table of its own. */
+  readonly routes?: Readonly<Record<string, Readonly<Record<string, string>>>>;
+}
+
+let accessSettings: LoggerAccessSettings | undefined;
+
+/** Sets `logger.access`, which the HTTP access record reads on each request. */
+export const setAccessSettings = (access: LoggerAccessSettings | undefined): void => {
+  accessSettings = access;
+};
+
+/** Returns the access settings {@link setAccessSettings} installed; the value is shared, so callers do not change it. */
+export const currentAccessSettings = (): LoggerAccessSettings | undefined => accessSettings;
+
+/** Reset the cached logger config, the live level, the level limit and the hot settings (for tests). */
 export const resetLoggerConfig = (): void => {
   _loggerConfig = undefined;
   liveLevel = undefined;
   levelLimit = undefined;
+  namedLevels = undefined;
+  mayAddRecords = false;
+  levelCap = undefined;
+  accessSettings = undefined;
   warnedInvalidLevels.clear();
 };
 
 /**
- * Reports whether a record at `messageLevel` passes the live minimum level and
- * the level limit. A record at `error` always passes.
+ * Reports whether a record at `messageLevel` of the logger named `name`
+ * passes its minimum level, its `logger.levels` entry else the live level,
+ * lowered by the level cap, then the level limit. A record at `error` always
+ * passes.
  */
-export const shouldLog = (messageLevel: LogLevel): boolean => {
+export const shouldLog = (messageLevel: LogLevel, name?: string): boolean => {
   if (messageLevel === 'error') {
     return true;
   }
   const priority = LEVEL_PRIORITY[messageLevel];
-  if (priority < LEVEL_PRIORITY[currentLogLevel()]) {
+  let minimum = (name !== undefined && namedLevels?.get(name)) || currentLogLevel();
+  if (mayAddRecords && levelCap) {
+    const cap = levelCap();
+    if (cap !== undefined && LEVEL_PRIORITY[cap] < LEVEL_PRIORITY[minimum]) minimum = cap;
+  }
+  if (priority < LEVEL_PRIORITY[minimum]) {
     return false;
   }
   const limit = levelLimit?.();

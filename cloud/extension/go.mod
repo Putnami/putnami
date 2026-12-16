@@ -189,3 +189,7 @@ replace go.putnami.dev/protocol/evidence => ../../protocols/evidence
 replace go.putnami.dev/protocol/collaboration => ../../protocols/collaboration
 
 replace go.putnami.dev/ctxutil => ../../go/framework/ctxutil
+
+require go.putnami.dev/protocol/telemetry v0.0.0 // indirect
+
+replace go.putnami.dev/protocol/telemetry => ../../protocols/telemetry

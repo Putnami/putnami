@@ -27,8 +27,8 @@ var liveLevel = func() *slog.LevelVar {
 }()
 
 // SetLevel changes the minimum level of the default logger and of every
-// logger derived from it. The next record follows it. A logger New builds
-// keeps its own level.
+// logger derived from it, except a logger logger.levels names. The next
+// record follows it. A logger New builds keeps its own level.
 //
 // SetLevel is the runtime control of the level: a started application calls
 // it when logger.level changes. The last call wins. An export directive
@@ -63,39 +63,11 @@ func ResolveLevel(configured string) Level {
 // returns a closed channel. Once the channel is closed, the watcher applies no
 // further level.
 func WatchLevel(ctx context.Context, interval time.Duration, read func(context.Context) (string, error)) <-chan struct{} {
-	done := make(chan struct{})
-	if interval <= 0 {
-		close(done)
-		return done
-	}
-	last, err := read(ctx)
-	known := err == nil
-	go func() {
-		defer close(done)
-		ticker := time.NewTicker(interval)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-ticker.C:
-			}
-			value, err := read(ctx)
-			if err != nil {
-				continue
-			}
-			if ctx.Err() != nil {
-				// Ended during the read: a stopped watcher applies nothing.
-				return
-			}
-			if known && value == last {
-				continue
-			}
-			last, known = value, true
-			SetLevel(ResolveLevel(value))
+	return watch(ctx, interval, read, func(last, next string, known bool) {
+		if !known || next != last {
+			SetLevel(ResolveLevel(next))
 		}
-	}()
-	return done
+	})
 }
 
 // levelLimit holds the function SetLevelLimit installed, or nil.
@@ -127,10 +99,11 @@ func (l *Logger) admit(level Level) bool {
 	return emitted
 }
 
-// passes reports whether a record at level passes this logger's minimum level
-// and the level limit. A record at error or above always passes.
+// passes reports whether a record at level passes this logger's minimum
+// level, lowered by the level cap, and the level limit. A record at error or
+// above always passes.
 func (l *Logger) passes(level Level) bool {
-	return level >= LevelError || (level >= l.level.Level() && passesLimit(level))
+	return level >= LevelError || (level >= capped(l.minimum()) && passesLimit(level))
 }
 
 // Skip reports whether a record at level would be dropped, and counts it as

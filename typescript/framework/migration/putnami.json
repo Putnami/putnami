@@ -8,7 +8,11 @@
   "dependencies": ["/protocols/infra", "/protocols/migration"],
   "options": {
     "test": {
-      "filePatterns": ["../../../protocols/infra/fixtures/equivalence/**", "../../../protocols/migration/fixtures/**"]
+      "filePatterns": [
+        "../../../protocols/logging/conformance/**",
+        "../../../protocols/infra/fixtures/equivalence/**",
+        "../../../protocols/migration/fixtures/**"
+      ]
     },
     "package": {
       "npm": true

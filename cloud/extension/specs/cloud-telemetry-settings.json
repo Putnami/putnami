@@ -6,7 +6,7 @@
     "putnami cloud telemetry shows, sets and resets the trace settings and log level Putnami Cloud returns to a workspace's services in their export directive, for a set time or until reset, so a person tunes a running app's telemetry without a redeploy"
   ],
   "nonGoals": [
-    "Lowering a service's log level from Cloud: the directive's level only tightens the service's own",
+    "Setting log-level-lower or log-access from the CLI: config-api stores neither",
     "Applying a setting to a running service: the workspace collector returns it on the next export, by the telemetry/otlp-push-contract directive"
   ],
   "requirements": [

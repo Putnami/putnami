@@ -60,8 +60,10 @@ describe('Trace Middleware', () => {
         headers: { 'X-Correlation-ID': existingId },
       });
 
-      expect(capturedTraceId).toBe(existingId);
+      // The trace id stays the request's W3C trace id; the incoming value is echoed.
+      expect(capturedTraceId).toMatch(/^[0-9a-f]{32}$/);
       expect(res.headers.get('X-Correlation-ID')).toBe(existingId);
+      expect(res.headers.get('traceresponse')).toContain(capturedTraceId!);
       await app.stop();
     },
   );
@@ -93,14 +95,14 @@ describe('Trace Middleware', () => {
   });
 
   specTest(
-    'should prioritize GCP header over X-Correlation-ID',
+    'takes the trace id from the GCP header and echoes X-Correlation-ID',
     {
       feature: 'typescript/http-services',
       requirement: 'request-log-and-trace',
       check: 'the-trace-id-follows-the-request-and-returns-in-the-response',
     },
     async () => {
-      const traceId = 'gcp-id';
+      const traceId = '105445aa7843bc8bf206b12000100000';
       const otherId = 'correlation-id';
       let capturedTraceId: string | undefined;
 
@@ -114,7 +116,7 @@ describe('Trace Middleware', () => {
 
       await app.start();
       const server = httpPlugin.getServer();
-      const _res = await fetch(`http://localhost:${server?.port}/`, {
+      const res = await fetch(`http://localhost:${server?.port}/`, {
         headers: {
           'X-Cloud-Trace-Context': `${traceId}/1`,
           'X-Correlation-ID': otherId,
@@ -122,6 +124,7 @@ describe('Trace Middleware', () => {
       });
 
       expect(capturedTraceId).toBe(traceId);
+      expect(res.headers.get('X-Correlation-ID')).toBe(otherId);
       await app.stop();
     },
   );

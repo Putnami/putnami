@@ -38,6 +38,7 @@ errors. No HTTP dependency; every framework package uses it.
 |--------|---------|
 | `useLogger(name)` | A logger: `.info/.warn/.error/.debug(message, fields)`, `.isEnabled(level)`, `.addSink(sink)`, `.replaceSinks(sinks)` |
 | `setLogLevel(level)`, `currentLogLevel()` | The live, process-wide level (`logger.level`, else `LOG_LEVEL`, else `info`) |
+| `logger.levels`, `logger.access` | Config: a level per logger name, and the HTTP access record level per status class or code, by route; see `doc/logging.md` |
 | `HttpException(message \| body, status)` | An error with an HTTP status; `NotFoundException` and the other subclasses name theirs |
 | `mistakeOf(error)`, `formatMistake(m)` | A dev-time framework mistake (`code`, `message`, `fix`, `docs`, `file?`, `line?`, `also?` for the others the same check found) and its terminal text; see `doc/error-handling.md` |
 | `useContext<T>()`, `tryContext()`, `runInContext()` | The async request context (server only) |

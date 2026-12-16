@@ -12,7 +12,7 @@
       "id": "http.terminal.success",
       "level": "required",
       "boundary": "http",
-      "summary": "HTTP terminal record for a 2xx response: one DEBUG record with the http group and top-level traceId.",
+      "summary": "HTTP terminal record for a 2xx response: one DEBUG record with the http group, the top-level traceId and the request's trace_id and span_id.",
       "drive": {
         "route": "GET /conformance/orders",
         "handler": "return 200",
@@ -24,6 +24,8 @@
         "timestamp": "<iso8601-millis-utc>",
         "logger": "http",
         "traceId": "<string>",
+        "trace_id": "<string>",
+        "span_id": "<string>",
         "http": {
           "method": "GET",
           "routePath": "/conformance/orders",
@@ -49,6 +51,8 @@
         "timestamp": "<iso8601-millis-utc>",
         "logger": "http",
         "traceId": "<string>",
+        "trace_id": "<string>",
+        "span_id": "<string>",
         "http": {
           "method": "GET",
           "routePath": "/conformance/orders",
@@ -79,6 +83,8 @@
         "timestamp": "<iso8601-millis-utc>",
         "logger": "http",
         "traceId": "<string>",
+        "trace_id": "<string>",
+        "span_id": "<string>",
         "http": {
           "method": "POST",
           "routePath": "/conformance/orders",

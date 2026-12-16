@@ -5,8 +5,50 @@
     "logger": {
       "additionalProperties": false,
       "properties": {
+        "access": {
+          "additionalProperties": false,
+          "properties": {
+            "levels": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "propertyNames": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "routes": {
+              "additionalProperties": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "propertyNames": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              "propertyNames": {
+                "type": "string"
+              },
+              "type": "object"
+            }
+          },
+          "type": "object"
+        },
+        "directiveMayAddRecords": {
+          "type": "boolean"
+        },
         "level": {
           "type": "string"
+        },
+        "levels": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "propertyNames": {
+            "type": "string"
+          },
+          "type": "object"
         },
         "refreshSeconds": {
           "default": 30,

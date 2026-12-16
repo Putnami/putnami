@@ -7,6 +7,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"go.putnami.dev/logger"
 )
 
 // defaultWriteTimeout bounds a response when ServerConfig.WriteTimeout is left
@@ -67,6 +69,9 @@ func hasPrefixFold(value, prefix string) bool {
 type requestContext struct {
 	context.Context
 	deadline time.Time
+	// ids are the ids the request took at entry, answered for
+	// logger.RequestTraceIDsKey; nil answers the parent's.
+	ids *requestTraceIDs
 
 	inner    atomic.Pointer[armedContext]
 	mu       sync.Mutex
@@ -213,11 +218,14 @@ func (c *requestContext) Err() error {
 }
 
 // Value arms the context for the context package's cancellation key, so a
-// derived context and context.Cause see the armed one, and returns the
-// parent's value for any other key.
+// derived context and context.Cause see the armed one, returns the request's
+// ids for logger.RequestTraceIDsKey, and the parent's value for any other key.
 func (c *requestContext) Value(key any) any {
 	if key == cancelCtxKey {
 		return c.arm().Value(key)
+	}
+	if _, ok := key.(logger.RequestTraceIDsKey); ok && c.ids != nil {
+		return c.ids
 	}
 	return c.Context.Value(key)
 }

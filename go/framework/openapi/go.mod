@@ -96,3 +96,7 @@ replace go.putnami.dev/cache => ../cache
 replace go.putnami.dev/ctxutil => ../ctxutil
 
 replace go.putnami.dev/protocol/keyring => ../../../protocols/keyring
+
+require go.putnami.dev/protocol/telemetry v0.0.0 // indirect
+
+replace go.putnami.dev/protocol/telemetry => ../../../protocols/telemetry

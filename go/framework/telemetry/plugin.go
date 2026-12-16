@@ -331,6 +331,8 @@ func (p *Plugin) configureLocked() error {
 	// Build TracerProvider
 	tpOpts := []sdktrace.TracerProviderOption{
 		sdktrace.WithSampler(newParentPolicy(p.sampler)),
+		// A server span adopts the ids its request took at entry.
+		sdktrace.WithIDGenerator(entryIDGenerator{}),
 	}
 	if res != nil {
 		tpOpts = append(tpOpts, sdktrace.WithResource(res))

@@ -3,19 +3,16 @@ package http
 import (
 	"bufio"
 	"context"
-	"crypto/rand"
-	"encoding/binary"
-	"encoding/hex"
 	"io"
 	"log/slog"
 	"net"
 	"net/http"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"go.putnami.dev/errors"
 	"go.putnami.dev/logger"
+	"go.putnami.dev/protocol/telemetry"
 )
 
 // requestIDCtxKey is the unexported context key under which the RequestID
@@ -25,26 +22,45 @@ type requestIDCtxKey struct{}
 // requestIDContext is a context.Context that carries a request ID under
 // requestIDCtxKey and delegates everything else to its parent. It also holds
 // the X-Request-Id header value, so the middleware allocates one object for
-// both.
+// both, and the incoming X-Request-Id value a record carries as request_id.
 type requestIDContext struct {
 	context.Context
-	id     string
-	header [1]string
+	id       string
+	incoming string
+	header   [1]string
 }
 
-// Value returns the request ID for requestIDCtxKey and the parent's value for
-// any other key.
+// Value returns the request ID for requestIDCtxKey, the context itself for
+// logger.RequestTraceIDsKey, so a record carries the incoming request id, and
+// the parent's value for any other key.
 func (c *requestIDContext) Value(key any) any {
-	if _, ok := key.(requestIDCtxKey); ok {
+	switch key.(type) {
+	case requestIDCtxKey:
 		return c.id
+	case logger.RequestTraceIDsKey:
+		return c
 	}
 	return c.Context.Value(key)
+}
+
+// RequestTraceIDs returns the ids the request took at entry, and as request
+// id the incoming X-Request-Id value when it differs from the trace id and
+// holds at most telemetry.MaxRequestIDBytes bytes.
+func (c *requestIDContext) RequestTraceIDs() (traceID, spanID, requestID string) {
+	if ids, ok := c.Context.Value(logger.RequestTraceIDsKey{}).(logger.RequestTraceIDs); ok {
+		traceID, spanID, requestID = ids.RequestTraceIDs()
+	}
+	if c.incoming != "" && c.incoming != traceID && len(c.incoming) <= telemetry.MaxRequestIDBytes {
+		requestID = c.incoming
+	}
+	return traceID, spanID, requestID
 }
 
 // RequestIDFromContext extracts the correlation ID stored by the RequestID
 // middleware from a context.Context, or "" if none is present. It is wired into
 // the logger's pluggable trace extraction (see the init below) so context-aware
-// application and error logs carry the same ID as the access log.
+// logs of a request the server did not route carry the same ID as the access
+// log.
 func RequestIDFromContext(ctx context.Context) string {
 	id, ok := ctx.Value(requestIDCtxKey{}).(string)
 	if !ok {
@@ -59,32 +75,34 @@ func RequestIDFromContext(ctx context.Context) string {
 // (e.g. go.putnami.dev/telemetry) may install a richer extractor; to avoid
 // clobbering it we only set the default bridge when none has been registered
 // yet, and the bridge itself falls through to "" so a telemetry-set value still
-// wins when this is the active extractor and no request ID is present.
+// wins when this is the active extractor and no request ID is present. A
+// request the server routed carries its own ids, which win over the bridge.
 func init() {
 	if logger.TraceIDFromContext == nil {
 		logger.TraceIDFromContext = RequestIDFromContext
 	}
 }
 
-// RequestID middleware establishes a correlation ID for each request. It reuses
-// an inbound X-Request-ID or X-Cloud-Trace-Context header when present and
-// generates a fresh ID otherwise, so every request is correlatable. The
-// resolved ID is stored on the Context (ctx.RequestID), injected into the
-// request context.Context (so context-aware logs correlate via
-// logger.TraceIDFromContext — see RequestIDFromContext), and echoed on the
-// response via X-Request-ID.
+// RequestID middleware establishes a correlation ID for each request. It echoes
+// an inbound X-Request-ID header when present and the request's trace id
+// otherwise (telemetry/request-logs). The resolved ID is
+// stored on the Context (ctx.RequestID), injected into the request
+// context.Context (see RequestIDFromContext), and echoed on the response via
+// X-Request-ID. It leaves the trace id the records carry as it is: a record
+// carries an incoming X-Request-ID other than the trace id as request_id.
 func RequestID() Middleware {
 	return func(ctx *Context, next Handler) *Response {
-		traceID := firstHeaderValue(ctx.Request.Header, requestIDHeader)
-		if traceID == "" {
-			traceID = firstHeaderValue(ctx.Request.Header, cloudTraceHeader)
+		incoming := firstHeaderValue(ctx.Request.Header, requestIDHeader)
+		id := incoming
+		if id == "" {
+			id, _ = ctx.RequestTraceIDs()
 		}
-		if traceID == "" {
-			traceID = generateRequestID()
+		if id == "" {
+			id = newTraceID()
 		}
-		ctx.RequestID = traceID
+		ctx.RequestID = id
 		idCtx := ctx.allocRequestIDContext()
-		*idCtx = requestIDContext{Context: ctx.Context(), id: traceID, header: [1]string{traceID}}
+		*idCtx = requestIDContext{Context: ctx.Context(), id: id, incoming: incoming, header: [1]string{id}}
 		ctx.SetContext(idCtx)
 		// A full slice of the context's own array: an append to the header
 		// copies it, and the ID the context answers is a field of its own, so
@@ -109,35 +127,11 @@ func firstHeaderValue(h http.Header, key string) string {
 	return ""
 }
 
-// requestIDPrefix is the random 64-bit half every request ID of this process
-// starts with, and requestIDCounter numbers the IDs this process generates.
-var (
-	requestIDPrefix  = newRequestIDPrefix()
-	requestIDCounter atomic.Uint64
-)
-
-// newRequestIDPrefix returns 16 hex digits of entropy. On the vanishingly rare
-// chance the entropy source fails, it derives them from the start time.
-func newRequestIDPrefix() [16]byte {
-	var raw [8]byte
-	if _, err := rand.Read(raw[:]); err != nil {
-		binary.BigEndian.PutUint64(raw[:], uint64(time.Now().UnixNano()))
-	}
-	var prefix [16]byte
-	hex.Encode(prefix[:], raw[:])
-	return prefix
-}
-
-// generateRequestID returns a 128-bit hex correlation ID: the process prefix
-// followed by the next value of the process counter, so two IDs of one
-// process never repeat and two processes share an ID only if their random
-// prefixes collide.
-func generateRequestID() string {
-	var counter [8]byte
-	binary.BigEndian.PutUint64(counter[:], requestIDCounter.Add(1))
+// newTraceID returns a random W3C trace id, for a request the server did not
+// route and that so took no ids at entry.
+func newTraceID() string {
 	var id [32]byte
-	copy(id[:16], requestIDPrefix[:])
-	hex.Encode(id[16:], counter[:])
+	putRandomHex(id[:])
 	return string(id[:])
 }
 
@@ -215,28 +209,43 @@ func Logging(opts LoggerOptions) Middleware {
 			outcome = "canceled"
 		}
 
-		// Any other outcome logs at debug: build nothing the logger drops.
-		if outcome != "failure" && log.Skip(logger.LevelDebug) {
-			return resp
-		}
-
-		durationMs := time.Since(start).Milliseconds()
-
 		routePath := ctx.Route
 		if routePath == "" {
 			routePath = ctx.Path
 		}
 
-		// Re-read the request context at emit time so the terminal record
-		// correlates via traceId regardless of RequestID/Logging ordering: a
-		// RequestID middleware that runs inside next attaches its id above the
-		// bag, and reqCtx still resolves the bag beneath it.
+		// A failure that recorded an error writes its error record. Any other
+		// request logs at the level its access table gives
+		// (telemetry/request-logs), looked up with the failing status of a
+		// handler that failed mid-answer; off writes and counts nothing.
 		reqCtx := ctx.Context()
+		requestErr := logger.RequestError(reqCtx)
+		level := logger.LevelError
+		if outcome != "failure" || requestErr == nil {
+			lookup := status
+			if resp != nil && resp.Status >= 500 && status < 500 {
+				lookup = resp.Status
+			}
+			access := requestAccessLevel(lookup, routePath)
+			if access == telemetry.AccessOff {
+				return resp
+			}
+			level = accessLogLevel(access)
+		}
+
+		// Build nothing the logger drops.
+		if log.Skip(level) {
+			return resp
+		}
+
+		durationMs := time.Since(start).Milliseconds()
 
 		// Domain fields travel as one closed "http" group — exactly method,
 		// routePath, status, outcome, durationMs. The correlation id is NOT
 		// duplicated here (no requestId key); it surfaces as the top-level
-		// traceId emitted by the *Ctx logging path.
+		// traceId emitted by the *Ctx logging path, which re-reads the request
+		// context at emit time so the record correlates whatever the order of
+		// RequestID and Logging.
 		httpGroup := slog.Any("http", map[string]any{
 			"method":     ctx.Method,
 			"routePath":  routePath,
@@ -249,14 +258,16 @@ func Logging(opts LoggerOptions) Middleware {
 		// structured error carry the failure, so no StatusText or error text
 		// leaks into the message (matches the frozen conformance fixture).
 		msg := "[" + ctx.Method + "] " + routePath
-		switch {
-		case outcome == "failure":
-			// RequestError may be nil when nothing recorded an error (e.g. a
+		switch level {
+		case logger.LevelError:
+			// requestErr may be nil when nothing recorded an error (e.g. a
 			// handler returned a bare 500); ErrorCtx then emits no error field.
-			log.ErrorCtx(reqCtx, msg, logger.RequestError(reqCtx), httpGroup)
+			log.ErrorCtx(reqCtx, msg, requestErr, httpGroup)
+		case logger.LevelWarn:
+			log.WarnCtx(reqCtx, msg, httpGroup)
+		case logger.LevelInfo:
+			log.InfoCtx(reqCtx, msg, httpGroup)
 		default:
-			// The access line is debug: a served request is counted by the
-			// http.server.* metrics, and info stays readable under load.
 			log.DebugCtx(reqCtx, msg, httpGroup)
 		}
 

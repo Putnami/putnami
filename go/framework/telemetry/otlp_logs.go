@@ -198,6 +198,9 @@ func convLogRecord(e logger.LogEntry) otlp.LogRecord {
 	// envelope the protocol parser would reject.
 	if len(e.TraceID) == 32 {
 		rec.TraceID = e.TraceID
+		if len(e.SpanID) == 16 {
+			rec.SpanID = e.SpanID
+		}
 	}
 	return rec
 }

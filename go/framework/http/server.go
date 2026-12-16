@@ -96,6 +96,18 @@ type ServerConfig struct {
 	// response by default (see SecurityHeadersWith). Its zero value keeps them
 	// on; set Disabled to turn them off.
 	SecurityHeaders SecurityHeadersOptions `json:"securityHeaders"`
+	// TraceResponse configures the request ids the server takes at entry
+	// (telemetry/request-logs). Its zero value keeps them on: every response
+	// carries traceresponse. Set Disabled to take none and write none.
+	TraceResponse TraceResponseOptions `json:"traceResponse"`
+}
+
+// TraceResponseOptions configures the request ids the server takes at entry.
+type TraceResponseOptions struct {
+	// Disabled takes no ids at entry: the server reads no traceparent and
+	// writes no traceresponse, and a request's ids are what a middleware
+	// gives it, such as RequestID() or the telemetry span.
+	Disabled bool `json:"disabled"`
 }
 
 // ServerPlugin implements the HTTP server as a framework plugin.
@@ -615,6 +627,9 @@ func (p *ServerPlugin) buildHandler() http.HandlerFunc {
 					refusal = methodNotAllowed(allowed)
 				}
 				refusal = p.secureRefusal(w, r, refusal)
+				if !p.config.TraceResponse.Disabled {
+					w.Header()[traceResponseHeader] = []string{takeRequestTraceIDs(r.Header)}
+				}
 				if err := writeResponse(w, r, refusal); err != nil {
 					p.logWriteFailure(r, "write response", err)
 				}
@@ -627,6 +642,11 @@ func (p *ServerPlugin) buildHandler() http.HandlerFunc {
 		startedAt := time.Now()
 		route := routeKey(matchedMethod, match.Pattern)
 		state := &requestState{}
+		// The request's W3C ids, taken before any middleware runs, so every
+		// record and every response of the request carries them.
+		if !p.config.TraceResponse.Disabled {
+			state.traceIDs.set(w, takeRequestTraceIDs(r.Header))
+		}
 		// readBy is when a stalled body read ends: the request deadline. Zero
 		// means the request has none. lateBy, halfway from it to the write
 		// timeout, ends a read that started after it.
@@ -646,11 +666,18 @@ func (p *ServerPlugin) buildHandler() http.HandlerFunc {
 			if deadline > 0 {
 				reqCtx := &state.deadline
 				reqCtx.init(r.Context(), deadline, startedAt)
+				reqCtx.ids = &state.traceIDs
 				defer reqCtx.cancel()
 				r = r.WithContext(reqCtx)
 				readBy = reqCtx.deadline
 				lateBy = readBy.Add((writeTimeout - deadline) / 2)
 			}
+		}
+		if state.deadline.ids == nil {
+			// No deadline context answers the request's ids: a context of
+			// their own does.
+			state.traceCtx = traceIDsContext{Context: r.Context(), ids: &state.traceIDs}
+			r = r.WithContext(&state.traceCtx)
 		}
 		ctx := &state.ctx
 		ctx.init(w, r)

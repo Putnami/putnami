@@ -81,6 +81,16 @@ func (s *JSONSink) Write(entry LogEntry) {
 	// collisions first, then set the applicable one.
 	delete(record, "traceId")
 	delete(record, "logging.googleapis.com/trace")
+	// A record written for a request also carries its ids under the OTel log
+	// data model's names (telemetry/request-logs); they win over user keys of
+	// the same names, which other records keep.
+	if entry.SpanID != "" {
+		record["trace_id"] = entry.TraceID
+		record["span_id"] = entry.SpanID
+	}
+	if entry.RequestID != "" {
+		record["request_id"] = entry.RequestID
+	}
 	if entry.TraceID != "" {
 		if s.gcpProject != "" && !strings.Contains(entry.TraceID, "/") {
 			record["logging.googleapis.com/trace"] = "projects/" + s.gcpProject + "/traces/" + entry.TraceID

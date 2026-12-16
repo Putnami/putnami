@@ -103,7 +103,7 @@
     },
     {
       "id": "export-directives-are-shared",
-      "text": "A valid directive overrides trace settings and only tightens the log level, until it expires."
+      "text": "A valid directive overrides trace settings and tightens the log level until it expires; telemetry/request-logs adds keys that open records."
     },
     {
       "id": "too-many-requests-delays-a-signal",

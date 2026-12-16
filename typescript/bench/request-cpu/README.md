@@ -69,7 +69,7 @@ compression and telemetry stay off in every configuration:
 
 | Configuration | Server |
 | --- | --- |
-| `bare` | `http({ secure: false, httpMethods: false, maxBodySizeBytes: 0, requestTimeoutMs: 0, contentNegotiation: false })`: no origin check, no security headers, no HEAD, OPTIONS or 405 handling, no body bound, no request deadline; no request log |
+| `bare` | `http({ secure: false, httpMethods: false, maxBodySizeBytes: 0, requestTimeoutMs: 0, contentNegotiation: false, traceResponse: false })`: no origin check, no security headers, no HEAD, OPTIONS or 405 handling, no body bound, no request deadline, no request ids at entry; no request log |
 | `matched` | `http({ contentNegotiation: false, securityHeaders: { strictTransportSecurity: false } })`: the framework's secure defaults, six reference protections: the security headers (`X-Content-Type-Options: nosniff`, `Content-Security-Policy: frame-ancestors 'none'`, no HSTS on plain HTTP), the origin check (403 on a cross-site write), the 1 MiB body bound (413), the 30 s request deadline (408), HEAD, OPTIONS and 405 with `Allow`, and input validation (400); no request log |
 | `off` | `bare` with `asyncContext: false`, and `sql({ requestAbort: false })`: everything the framework lets a user switch off |
 | `default` | `http()` and `logger()` as shipped: secure defaults, content negotiation and the request log |
@@ -738,18 +738,17 @@ the budgets come from: `bare list` 21 539 bytes against 20 810, `bare check`
 fails a change that adds more than 8 % to a shape on the host the budgets come
 from, and about 4 % on the CI runner.
 
-Today's, on the generated routes, from the committed tree `81860109` (the
-request path of `main` at `c18d480e` with the cuts of the writes and
-validation of 0.7), on a linux x64 host, 4 CPUs (Intel Xeon @ 2.10 GHz),
-Bun 1.4.5, allocation pass `pinned-1-cpu`, load1 5.0 at the end. No window of
-the 5 runs had a collection that logged no bytes, none was measured again,
-and the spread of each shape over the runs is at most 1.0 %. Budgets only
-go down: this measure rewrote the shapes the writes and validation change
-(`get`, `list`, `insert`, `check`); `health`, which they do not touch, keeps
-its runs, measure and budget from `b61d77cd`, so no budget rises on the noise
-of a shape this change does not touch. The
-budgets before them were measured at `b61d77cd`: `bare insert` 7 815 bytes,
-`bare check` 2 948.
+Today's, on the generated routes. `matched` comes from the committed tree
+`9e7b2667`, which gives every response its request ids and a `traceresponse`
+header: 5 runs on a linux x64 host, 4 CPUs (Rosetta on Apple silicon,
+`VirtualApple @ 2.50GHz`), Bun 1.4.5, allocation pass `pinned-1-cpu`. No
+window had a collection that logged no bytes, and the spread of each shape over
+the runs is at most 2.3 %. Its shapes measure 2 % under the CI runner's check
+(`matched health` 1 159 against 1 184), as the host before did. `bare` turns
+the request ids off, so it keeps its runs, measure and budget from `81860109`,
+on a linux x64 host, 4 CPUs (Intel Xeon @ 2.10 GHz): the runs of `9e7b2667`
+measure it at most at `bare health` 983 bytes and `bare check` 2 648. The
+budgets before were `matched health` 1 046 and `matched check` 3 213.
 
 The floor column is not a budget measure: it is `plain` in the full bench's
 baseline above, uncorrected, measured at `42900a78`, at the default cadence;
@@ -758,11 +757,11 @@ bytes compared with plain Bun go through `--equal-cadence` (above). `plain probe
 
 | Shape | `bare` measured | `bare` budget | `matched` measured | `matched` budget | `plain` floor |
 | --- | --- | --- | --- | --- | --- |
-| health | 965 | 1 043 | 968 | 1 046 | 995 |
-| get | 4 284 | 4 627 | 4 631 | 5 002 | 3 068 |
-| list | 14 863 | 16 053 | 15 213 | 16 431 | 11 417 |
-| insert | 5 499 | 5 939 | 5 784 | 6 247 | 3 814 |
-| check | 2 584 | 2 791 | 2 975 | 3 213 | 1 528 |
+| health | 965 | 1 043 | 1 176 | 1 271 | 995 |
+| get | 4 284 | 4 627 | 4 948 | 5 344 | 3 068 |
+| list | 14 863 | 16 053 | 15 401 | 16 634 | 11 417 |
+| insert | 5 499 | 5 939 | 6 102 | 6 591 | 3 814 |
+| check | 2 584 | 2 791 | 3 272 | 3 534 | 1 528 |
 
 The budgets file records `budgetsDigest`, a digest of its budgets, and the
 decision's check equals it: raising a budget changes the decision file, in the

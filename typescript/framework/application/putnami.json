@@ -18,6 +18,7 @@
   "options": {
     "test": {
       "filePatterns": [
+        "../../../protocols/logging/conformance/**",
         "../../../protocols/capabilities/fixtures/v2/equivalence/**",
         "../../../protocols/clientcontract/fixtures/**",
         "../../../protocols/clientcontract/schemas/**",

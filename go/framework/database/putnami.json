@@ -11,7 +11,7 @@
   },
   "options": {
     "test": {
-      "filePatterns": ["../../../protocols/database/conformance/**", "../../../protocols/telemetry/fixtures/conventions/database-spans.json"],
+      "filePatterns": ["../../../protocols/logging/conformance/**", "../../../protocols/database/conformance/**", "../../../protocols/telemetry/fixtures/conventions/database-spans.json"],
       "coverage-threshold": 60
     },
     "publish": {

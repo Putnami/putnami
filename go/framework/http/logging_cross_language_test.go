@@ -22,14 +22,16 @@ import (
 // the module that depends on this one (not the reverse).
 const logConformanceManifest = "../../../protocols/logging/conformance/manifest.json"
 
-// driveRequest runs one request through the real RequestID + Logging chain with
-// the recorder's logger installed, so the captured line is exactly what a log
-// aggregator would receive.
+// driveRequest serves one request through a server with the real RequestID +
+// Logging chain and the recorder's logger installed, so the captured line is
+// exactly what a log aggregator would receive, the request's ids included.
 func driveRequest(t *testing.T, rec *logtest.Recorder, method, path string, h Handler) {
 	t.Helper()
-	handler := Chain(RequestID(), Logging(LoggerOptions{Logger: rec.Named("http")}))(h)
-	req := httptest.NewRequest(method, path, nil)
-	handler(NewContext(httptest.NewRecorder(), req))
+	server := NewServerPlugin(ServerConfig{})
+	server.Use(RequestID())
+	server.Use(Logging(LoggerOptions{Logger: rec.Named("http")}))
+	server.Handle(method, path, h)
+	server.Handler().ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(method, path, nil))
 }
 
 func TestLoggingConformanceHTTPTerminalSuccess(t *testing.T) {

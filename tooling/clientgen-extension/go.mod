@@ -71,3 +71,7 @@ replace (
 replace go.putnami.dev/protocol/capabilities => ../../protocols/capabilities
 
 replace go.putnami.dev/protocol/workspace => ../../protocols/workspace
+
+require go.putnami.dev/protocol/telemetry v0.0.0 // indirect
+
+replace go.putnami.dev/protocol/telemetry => ../../protocols/telemetry

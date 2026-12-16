@@ -1,6 +1,6 @@
 {
   "header": "Putnami-Export-Directive",
-  "keys": {"traceBudget": "trace-budget", "traceRatio": "trace-ratio", "traceFloor": "trace-floor", "traceParent": "trace-parent", "logLevel": "log-level", "ttl": "ttl"},
+  "keys": {"traceBudget": "trace-budget", "traceRatio": "trace-ratio", "traceFloor": "trace-floor", "traceParent": "trace-parent", "logLevel": "log-level", "logLevelLower": "log-level-lower", "logAccess": "log-access", "ttl": "ttl"},
   "maxTtlSeconds": 3600,
   "parseCases": [
     {"value": "trace-ratio=0.1, trace-floor=1, log-level=warn, ttl=300", "directive": {"traceRatio": 0.1, "traceFloor": 1, "logLevel": "warn", "ttlSeconds": 300}},
@@ -13,6 +13,11 @@
     {"value": "budget=5, ttl=60", "directive": {"ttlSeconds": 60}},
     {"value": "trace-budget=500, trace-parent=decide, ttl=60", "directive": {"traceBudget": 500, "traceParent": "decide", "ttlSeconds": 60}},
     {"value": "Trace-Parent=FOLLOW, trace-budget=0, ttl=60", "directive": {"traceBudget": 0, "traceParent": "follow", "ttlSeconds": 60}},
+    {"value": "log-level-lower=debug, ttl=60", "directive": {"logLevelLower": "debug", "ttlSeconds": 60}},
+    {"value": "Log-Level-Lower=INFO, log-level=warn, ttl=60", "directive": {"logLevel": "warn", "logLevelLower": "info", "ttlSeconds": 60}},
+    {"value": "log-access=4xx:off;500:error, ttl=60", "directive": {"logAccess": {"4xx": "off", "500": "error"}, "ttlSeconds": 60}},
+    {"value": "LOG-ACCESS= 4XX : Warn ; 404:OFF , ttl=60", "directive": {"logAccess": {"4xx": "warn", "404": "off"}, "ttlSeconds": 60}},
+    {"value": "log-access=2xx:debug, trace-ratio=0.5, ttl=60", "directive": {"traceRatio": 0.5, "logAccess": {"2xx": "debug"}, "ttlSeconds": 60}},
     {"value": "", "directive": null},
     {"value": "trace-ratio=0.5", "directive": null},
     {"value": "ttl=0", "directive": null},
@@ -31,7 +36,24 @@
     {"value": "trace-budget=1.5, ttl=60", "directive": null},
     {"value": "trace-budget=, ttl=60", "directive": null},
     {"value": "trace-parent=always, ttl=60", "directive": null},
-    {"value": "trace-parent=, ttl=60", "directive": null}
+    {"value": "trace-parent=, ttl=60", "directive": null},
+    {"value": "log-level-lower=trace, ttl=60", "directive": null},
+    {"value": "log-level-lower=, ttl=60", "directive": null},
+    {"value": "log-level-lower=off, ttl=60", "directive": null},
+    {"value": "log-access=, ttl=60", "directive": null},
+    {"value": "log-access=4xx:off;, ttl=60", "directive": null},
+    {"value": "log-access=;4xx:off, ttl=60", "directive": null},
+    {"value": "log-access=4xx, ttl=60", "directive": null},
+    {"value": "log-access=6xx:off, ttl=60", "directive": null},
+    {"value": "log-access=099:off, ttl=60", "directive": null},
+    {"value": "log-access=600:off, ttl=60", "directive": null},
+    {"value": "log-access=4x:off, ttl=60", "directive": null},
+    {"value": "log-access=x04:off, ttl=60", "directive": null},
+    {"value": "log-access=4xx:fatal, ttl=60", "directive": null},
+    {"value": "log-access=4xx:, ttl=60", "directive": null},
+    {"value": "log-access=4xx:off;4XX:info, ttl=60", "directive": null},
+    {"value": "log-access=4xx:off:info, ttl=60", "directive": null},
+    {"value": "log-access=4xx:off, log-access=5xx:error, ttl=60", "directive": null}
   ],
   "applyCases": [
     {

@@ -77,3 +77,7 @@ require (
 	google.golang.org/protobuf v1.36.11 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 )
+
+require go.putnami.dev/protocol/telemetry v0.0.0 // indirect
+
+replace go.putnami.dev/protocol/telemetry => ../../../protocols/telemetry

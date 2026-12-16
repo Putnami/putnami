@@ -1,0 +1,46 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-spec.json",
+  "protocolVersion": 1,
+  "feature": "telemetry/request-logs",
+  "outcomes": [
+    "Defaults follow standard behavior: routine success records stay at debug, client errors at info, server failures at error",
+    "A collector hides routine records to cut storage cost, and adds records only where the service opts in",
+    "One id, the W3C trace id, finds every record of a request from its response"
+  ],
+  "nonGoals": [
+    "A collector opening records in a service that did not opt in",
+    "Carrying the request's ids in a response body"
+  ],
+  "requirements": [
+    {
+      "id": "access-level-lookup",
+      "text": [
+        "An access table maps a status code, such as 404, or a class, 1xx to 5xx, to debug, info, warn, error or off, which writes and counts no record.",
+        "The first table with an entry for the request decides: a directive's log-access, then its route's table, then the service's table, then the defaults, 1xx to 3xx at debug, 4xx at info, 499 at debug, 5xx at error. In a table, a code entry wins over a class entry."
+      ]
+    },
+    {
+      "id": "log-access-directive",
+      "text": [
+        "log-access holds entries separated by semicolons, each a code from 100 to 599 or a class 1xx to 5xx, a colon and a level; case and spaces around parts are ignored. An empty value or entry, a bad key or level, or a repeated key voids the directive.",
+        "Its entries hold until the ttl. Without logger.directiveMayAddRecords, an entry more visible than the level the other tables give, in the order off, debug, info, warn, error, counts as absent."
+      ]
+    },
+    {
+      "id": "log-level-lower-directive",
+      "text": "log-level-lower caps every logger's minimum level until the directive's ttl, only under logger.directiveMayAddRecords; log-level still tightens on top. A malformed log-level-lower voids the directive."
+    },
+    {
+      "id": "request-trace-identity",
+      "text": "At entry, a request takes the trace id of a valid incoming traceparent, by the proxy-safe rule, else the 32-hex trace part of X-Cloud-Trace-Context, else a new random one, and a new random span id; its server span, when telemetry records one, has both ids."
+    },
+    {
+      "id": "trace-response-header",
+      "text": "Every response the server writes, refusals and errors included, unless the server turns its request ids off, carries traceresponse 00-<trace id>-<span id>-<flags>, flags 01 when the server span is sampled, else 00. No body carries the ids."
+    },
+    {
+      "id": "request-log-fields",
+      "text": "A record written for a request carries trace_id and span_id, the request's ids, beside the trace key its sink wrote before, which holds the trace id."
+    }
+  ]
+}

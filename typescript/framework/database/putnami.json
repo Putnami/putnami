@@ -9,6 +9,7 @@
   "options": {
     "test": {
       "filePatterns": [
+        "../../../protocols/logging/conformance/**",
         "AI.md",
         "doc/test-database.md",
         "../../extension/putnami.extension.json",

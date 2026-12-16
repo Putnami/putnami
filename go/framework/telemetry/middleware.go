@@ -79,12 +79,23 @@ func HTTPMiddleware(serviceName string) putnami_http.Middleware {
 		propagator := otel.GetTextMapPropagator()
 		parentCtx := propagator.Extract(ctx.Request.Context(), propagation.HeaderCarrier(ctx.Request.Header))
 
-		spanCtx, span := tracer.Start(parentCtx, fmt.Sprintf("%s %s", ctx.Method, ctx.Route))
+		// The server span adopts the ids the request took at entry, and the
+		// request's traceresponse header carries its sampled flag.
+		startCtx := parentCtx
+		if traceID, spanID := ctx.RequestTraceIDs(); traceID != "" {
+			startCtx = withEntryIDs(parentCtx, traceID, spanID)
+		}
+		_, span := tracer.Start(startCtx, fmt.Sprintf("%s %s", ctx.Method, ctx.Route))
 		// End the span unconditionally so a downstream panic can never orphan it
 		// in the batch processor (the panic recovery below runs first and marks
 		// the span errored before this defer ends it).
 		defer span.End()
+		ctx.SetTraceSampled(span.SpanContext().IsSampled())
+		// The span's context leaves the entry mark out, so a child span takes
+		// ids of its own.
+		spanCtx := trace.ContextWithSpan(parentCtx, span)
 		ctx.Request = ctx.Request.WithContext(context.WithValue(spanCtx, instrumentedKey{}, true))
+		ctx.SetContext(trace.ContextWithSpan(ctx.Context(), span))
 
 		span.SetAttributes(
 			attribute.String("http.method", ctx.Method),

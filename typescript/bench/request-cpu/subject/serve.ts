@@ -49,6 +49,7 @@ const bare: ServerOptions = {
   maxBodySizeBytes: 0,
   requestTimeoutMs: 0,
   contentNegotiation: false,
+  traceResponse: false,
 };
 
 export const CONFIGS = {

@@ -3,10 +3,10 @@
   "protocolVersion": 1,
   "feature": "typescript/structured-logging",
   "outcomes": [
-    "An operator changes a running service's log level through its configuration, never loses an error record, and sees how many records each level hides"
+    "An operator changes a running service's log level, per logger name or for every logger, through its configuration, never loses an error record, and sees how many records each level hides"
   ],
   "nonGoals": [
-    "Reloading any configuration block other than logger.level in a running process",
+    "Reloading any logger key other than level, levels, access and directiveMayAddRecords in a running process",
     "Shipping, retaining, or querying logs in a remote service"
   ],
   "requirements": [
@@ -15,9 +15,13 @@
       "text": [
         "The minimum level comes from the config key logger.level, one of debug, info, warn and error; without the key, LOG_LEVEL sets it, and otherwise it is info.",
         "An unknown value counts as info.",
-        "setLogLevel changes the minimum level of every logger that checks the level, and the next record follows it.",
+        "setLogLevel changes the live level, which every logger outside logger.levels follows from its next record.",
         "Every logger.refreshSeconds, 30 by default and never when 0, a started application re-reads logger.level from its config files and CONFIG_DATA and applies a value that changed since the last read."
       ]
+    },
+    {
+      "id": "named-levels",
+      "text": "logger.levels maps a logger name, as its records show it, to its own minimum level, which setLogLevel leaves, read at start and re-read with logger.level; an unknown value counts as absent."
     },
     {
       "id": "errors-always-emitted",
@@ -30,9 +34,13 @@
     {
       "id": "level-limit",
       "text": [
-        "setLogLevelLimit installs a process-wide limit that every logger that checks the level consults on each record, without changing the live level: a record passes when it passes both the live level and the level the limit returns; undefined removes it.",
+        "setLogLevelLimit installs a process-wide limit that every logger that checks the level consults on each record, without changing the live level: a record passes when it passes both its logger's level and the level the limit returns; undefined removes it.",
         "A record at error passes whatever the limit, and a record the limit filters counts as dropped."
       ]
+    },
+    {
+      "id": "level-lowering",
+      "text": "Under logger.directiveMayAddRecords, false by default and re-read with logger.level, a directive's log-level-lower caps every logger's minimum level."
     }
   ]
 }

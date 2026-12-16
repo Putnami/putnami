@@ -677,6 +677,7 @@ function entryToRecord(e: LogEntry): OtlpNode {
     body: stringVal(e.message),
     attributes: attrs.length ? sortAttrs(attrs) : undefined,
     traceId: e.traceId && HEX32.test(e.traceId) ? e.traceId : undefined,
+    spanId: e.traceId && HEX32.test(e.traceId) && e.spanId && HEX16.test(e.spanId) ? e.spanId : undefined,
   });
 }
 

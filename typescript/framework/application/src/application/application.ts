@@ -6,6 +6,7 @@ import {
   type MigrationSource,
 } from '@putnami/migration';
 import {
+  applyLoggerSettings,
   type ContainerContext,
   type ContainerContextOptions,
   type ContainerDescription,
@@ -14,9 +15,10 @@ import {
   installExceptionHandler,
   isConfigContributor,
   type Registration,
+  readLocalLoggerSettings,
   registerContributedConfig,
   useLogger,
-  watchLogLevel,
+  watchLoggerSettings,
 } from '@putnami/runtime';
 import { robustRenameSync } from '@putnami/runtime/robustio';
 import {
@@ -159,7 +161,7 @@ export class Application extends Module {
   private _removeExceptionHandler?: () => void;
   private _logSink?: LogSinkHold;
   private _removeSignalHandlers?: () => void;
-  /** Stops the logger.level watcher start() runs. */
+  /** Stops the logger block watcher start() runs. */
   private _stopLevelWatch?: () => void;
   /**
    * Settles once the start() in progress runs the application or has undone a
@@ -703,10 +705,16 @@ export class Application extends Module {
       // this synchronous run up to the runner's first await yields.
       settleStartup();
 
-      // Re-read logger.level from the local config sources every
-      // logger.refreshSeconds and apply a change without a restart.
+      // Apply the logger block's hot settings, then re-read the block from the
+      // local config sources every logger.refreshSeconds and apply a change
+      // without a restart.
+      try {
+        applyLoggerSettings(readLocalLoggerSettings());
+      } catch (error) {
+        logger.warn('the logger config block is unreadable: its settings stay', error);
+      }
       this._stopLevelWatch?.();
-      this._stopLevelWatch = watchLogLevel(getLoggerConfig().refreshSeconds);
+      this._stopLevelWatch = watchLoggerSettings(getLoggerConfig().refreshSeconds);
 
       this._scheduler?.start();
 

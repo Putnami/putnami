@@ -1,4 +1,4 @@
-import { HttpException, type Logger, useLogger } from '@putnami/runtime';
+import { HttpException, type Logger, runInContext, tryContext, useLogger } from '@putnami/runtime';
 import {
   HTTP_LOG_HELD,
   HTTP_LOG_WRITTEN,
@@ -7,6 +7,7 @@ import {
   heldHttpLog,
   holdHttpLog,
 } from './http-context.builder';
+import { type AccessLevel, hasAccessRoutes, requestAccessLevel } from './access-level';
 import type { HttpRequestContext, HttpRequestContextInternal } from './http-context.type';
 import type { HttpMiddleware } from './http-middleware.type';
 import {
@@ -21,6 +22,20 @@ import {
 export interface LoggerOptions {
   /** Route paths to exclude from logging (e.g. health-check endpoints). */
   exclude?: string[];
+}
+
+/** The outcome an access record shows for `status`. */
+const outcomeOf = (status: number): 'success' | 'failure' => (status < 500 ? 'success' : 'failure');
+
+/**
+ * Runs `write` in the request's context: in place when the request runs in
+ * one; otherwise, with `asyncContext: false`, in one entered for the write
+ * alone, so the access and error records carry the request's ids
+ * (telemetry/request-logs).
+ */
+function inRequest(context: HttpRequestContextInternal, write: () => void): void {
+  if (tryContext() !== undefined) write();
+  else runInContext(context, write);
 }
 
 /** Creates a middleware that logs HTTP request method, route, status, and duration. */
@@ -47,13 +62,15 @@ export const LoggerMiddleware = (options: LoggerOptions = {}): HttpMiddleware =>
     start: number,
     error: unknown,
   ): void => {
-    const logger = httpLogger();
-    logger.with('http', { status, durationMs: Date.now() - start, outcome: status < 500 ? 'success' : 'failure' });
     context.__requestErrorLogged = true;
-    // Message stays `[METHOD] routePath` on every path — severity and the
-    // structured error (passed as the log param → entry.error) carry the
-    // failure, so no error text leaks into the message.
-    logger.error(`[${context.method}] ${routePath}`, error);
+    inRequest(context, () => {
+      const logger = httpLogger();
+      logger.with('http', { status, durationMs: Date.now() - start, outcome: outcomeOf(status) });
+      // Message stays `[METHOD] routePath` on every path — severity and the
+      // structured error (passed as the log param → entry.error) carry the
+      // failure, so no error text leaks into the message.
+      logger.error(`[${context.method}] ${routePath}`, error);
+    });
   };
 
   /** The path a request logs under: its route pattern, else its path. */
@@ -96,7 +113,8 @@ export const LoggerMiddleware = (options: LoggerOptions = {}): HttpMiddleware =>
       }
       return (held & HTTP_LOG_HELD) !== 0 ? undefined : { method: entry.method, routePath: entry.routePath, start };
     },
-    // What a request that answered leaves: an error record for a 5xx it failed with, else the access record.
+    // What a request that answered leaves: an error record for a 5xx it failed with, else the access record
+    // at the level its access table gives (telemetry/request-logs), or nothing at `off`.
     // It reads only the answer's status, which a native Response carries as well (see markReadsNativeAnswer).
     leave: (ctx, response, state) => {
       const context = ctx as HttpRequestContextInternal;
@@ -109,16 +127,22 @@ export const LoggerMiddleware = (options: LoggerOptions = {}): HttpMiddleware =>
         return response;
       }
 
-      // The http.server.* metrics count every served request, so the access
-      // line stays out of info.
+      // The held request is read only when the level depends on its route or the record is written.
+      let held = state;
+      const routed = hasAccessRoutes();
+      if (routed) held ??= heldHttpLog(context) as HttpLogHold;
+      const level = requestAccessLevel(status, routed ? (held as HttpLogHold).routePath : '');
+      if (level === 'off') return response;
       const logger = httpLogger();
-      if (logger.isEnabled('debug')) {
-        const { method, routePath, start } = state ?? (heldHttpLog(context) as HttpLogHold);
-        logger.with('http', { status, durationMs: Date.now() - start, outcome: status < 500 ? 'success' : 'failure' });
-        logger.debug(`[${method}] ${routePath}`);
+      if (logger.isEnabled(level)) {
+        const hold = held ?? (heldHttpLog(context) as HttpLogHold);
+        inRequest(context, () => {
+          logger.with('http', { status, durationMs: Date.now() - hold.start, outcome: outcomeOf(status) });
+          logger[level](`[${hold.method}] ${hold.routePath}`);
+        });
       } else {
-        // Below debug the record is dropped: it is still counted as dropped.
-        logger.debug();
+        // Below its level the record is dropped: it is still counted as dropped.
+        logger[level]();
       }
       return response;
     },
@@ -136,15 +160,18 @@ export const LoggerMiddleware = (options: LoggerOptions = {}): HttpMiddleware =>
   };
   markKeepsNoState(form);
   markReadsNativeAnswer(form);
-  // A request answered with a JSON value known at start never fails: below
-  // debug, the form only counts its access record as dropped, which needs no
-  // context. With an exclusion, whether it passes depends on the request's path.
+  // A request answered with a JSON value known at start never fails and answers 200: when its
+  // access record is off or dropped, the form only counts it as dropped, which needs no context.
+  // With an exclusion or a route table, its level depends on the request's path.
   if (exclude.size === 0) {
     markFixedJsonAnswer(form, () => ({
       each: () => {
+        if (hasAccessRoutes()) return false;
+        const level: AccessLevel = requestAccessLevel(200, '');
+        if (level === 'off') return true;
         const logger = httpLogger();
-        if (logger.isEnabled('debug')) return false;
-        logger.debug();
+        if (logger.isEnabled(level)) return false;
+        logger[level]();
         return true;
       },
     }));

@@ -107,3 +107,7 @@ replace go.putnami.dev/protocol/keyring => ../../../protocols/keyring
 replace go.putnami.dev/security => ../security
 
 replace go.putnami.dev/protocol/grpc-services => ../../../protocols/grpc-services
+
+require go.putnami.dev/protocol/telemetry v0.0.0 // indirect
+
+replace go.putnami.dev/protocol/telemetry => ../../../protocols/telemetry

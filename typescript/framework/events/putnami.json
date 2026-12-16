@@ -7,7 +7,11 @@
   "dependencies": ["/protocols/events", "/protocols/infra"],
   "options": {
     "test": {
-      "filePatterns": ["../../../protocols/events/fixtures/**", "../../../protocols/infra/fixtures/equivalence/**"]
+      "filePatterns": [
+        "../../../protocols/logging/conformance/**",
+        "../../../protocols/events/fixtures/**",
+        "../../../protocols/infra/fixtures/equivalence/**"
+      ]
     },
     "package": {
       "npm": true

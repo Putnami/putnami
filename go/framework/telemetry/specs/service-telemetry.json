@@ -114,7 +114,7 @@
     },
     {
       "id": "export-directives",
-      "text": "Exporters apply the collector's export directives."
+      "text": "Exporters apply the collector's export directives, opening records only under logger.directiveMayAddRecords."
     },
     {
       "id": "per-push-headers",

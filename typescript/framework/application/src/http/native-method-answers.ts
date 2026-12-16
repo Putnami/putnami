@@ -71,14 +71,13 @@ export function securityHeadersAndChecks(
 
 /**
  * The OPTIONS answer at a path whose methods give `allow`: 204 with `Allow`
- * and the security headers, built for a request, and, when the headers do not
- * depend on the request's scheme (no HSTS), as one static `Response` Bun can
- * serve as is.
+ * and the security headers, built for each request, so it carries the
+ * request's traceresponse (telemetry/request-logs).
  */
 export function nativeOptionsAnswer(
   allow: string,
   security: BodilessSecurityHeaders | null,
-): { readonly answer: (req: Request) => Response; readonly static?: Response } {
+): { readonly answer: (req: Request) => Response } {
   const init = (secured: boolean): ResponseInit =>
     Object.freeze({
       status: 204,
@@ -86,7 +85,7 @@ export function nativeOptionsAnswer(
     });
   const plain = init(false);
   if (security === null || !security.schemeDependent) {
-    return { answer: () => new Response(null, plain), static: new Response(null, plain) };
+    return { answer: () => new Response(null, plain) };
   }
   const secured = init(true);
   return { answer: (req) => new Response(null, securedRequest(req.url, req) ? secured : plain) };

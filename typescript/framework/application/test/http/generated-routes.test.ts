@@ -203,7 +203,15 @@ function normalized(status: number, all: Headers, bytes: Uint8Array, exact = fal
     .replace(/<h2>Stack Trace<\/h2>[\s\S]*?<\/section>/g, '<h2>Stack Trace</h2><frames></section>')
     .replace(/localhost:\d+/g, 'localhost:<port>');
   const untouched = exact && body === text;
-  const headers = [...all].filter(([name]) => name !== 'date' && (untouched || name !== 'content-length'));
+  // traceresponse is masked: each request takes its own ids, and its sampled
+  // flag follows the environment's telemetry, which one side of a compare lacks.
+  const headers = [...all]
+    .filter(([name]) => name !== 'date' && (untouched || name !== 'content-length'))
+    .map(([name, value]): [string, string] =>
+      name === 'traceresponse'
+        ? [name, value.replace(/^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$/, '00-<trace>-<span>-<flags>')]
+        : [name, value],
+    );
   return untouched ? { status, headers, body, bytes: Bun.hash(bytes).toString(16) } : { status, headers, body };
 }
 

@@ -12,6 +12,33 @@
       "target": "coded",
       "requirements": [
         {
+          "id": "access-record-levels",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-access-record-follows-the-fixture-table",
+              "a-changed-access-table-applies-to-the-next-request",
+              "an-off-entry-writes-and-counts-no-record"
+            ]
+          }
+        },
+        {
+          "id": "request-trace-identity",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "every-response-carries-the-request-ids",
+              "records-carry-the-request-ids",
+              "the-legacy-header-echoes-the-incoming-value",
+              "a-server-with-its-request-ids-off-writes-none"
+            ]
+          }
+        },
+        {
           "id": "streamed-responses",
           "stage": "coded",
           "evidenceKinds": ["attestation"],
@@ -261,7 +288,7 @@
             "kind": "acceptance",
             "checks": [
               "a-directly-written-5xx-logs-at-error",
-              "a-directly-written-status-below-500-logs-at-debug",
+              "a-directly-written-status-logs-at-its-access-level",
               "a-directly-written-499-logs-as-canceled",
               "a-5xx-returned-after-a-written-status-logs-at-error"
             ]

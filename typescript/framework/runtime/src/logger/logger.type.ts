@@ -24,6 +24,10 @@ export interface LogEntry {
   timestamp: string;
   logger?: string;
   traceId?: string;
+  /** The span id of the request the record was written for (telemetry/request-logs). */
+  spanId?: string;
+  /** The incoming legacy request id of that request, when it differs from its trace id. */
+  requestId?: string;
   context?: Record<string, unknown>;
   error?: SerializedError;
   data?: unknown[];

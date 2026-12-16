@@ -1286,6 +1286,33 @@
       "target": "coded",
       "requirements": [
         {
+          "id": "access-record-levels",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-access-record-follows-the-fixture-table",
+              "a-changed-access-table-applies-to-the-next-request",
+              "an-off-entry-writes-and-counts-no-record"
+            ]
+          }
+        },
+        {
+          "id": "request-trace-identity",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "every-response-carries-the-request-ids",
+              "records-carry-the-request-ids",
+              "the-legacy-header-echoes-the-incoming-value",
+              "a-server-with-its-request-ids-off-writes-none"
+            ]
+          }
+        },
+        {
           "id": "routing",
           "stage": "coded",
           "evidenceKinds": ["attestation"],

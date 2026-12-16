@@ -43,6 +43,12 @@ export interface TelemetrySpanOptions {
   /** Without a remote parent, start a new root instead of a child of the ambient span. */
   newRoot?: boolean;
   /**
+   * The ids a request took at entry (telemetry/request-logs): a server span
+   * adopts the span id, and the trace id when it has no parent on another
+   * trace.
+   */
+  ids?: { readonly traceId: string; readonly spanId: string };
+  /**
    * The status of a span that finishes without a code: `ok` by default, or
    * `unset`, as the sub-resource span conventions of protocols/telemetry ask.
    */
@@ -98,11 +104,12 @@ export function startTelemetrySpan(options: TelemetrySpanOptions): ActiveTelemet
     options.remoteContext === undefined && options.remoteHeaders ? readRemoteParent(options.remoteHeaders) : undefined;
   const remote = options.remoteContext ?? fromHeaders?.context;
   const parent = remote ?? (options.newRoot ? undefined : ambient?.__putnamiTrace);
-  const traceId = parent?.traceId ?? randomHex(16);
+  const ids = options.ids;
+  const traceId = parent?.traceId ?? ids?.traceId ?? randomHex(16);
   const decides = !parent || (fromHeaders?.outside === true && getTraceSampler()?.decidesOutsideParents() === true);
   const context: TelemetryTraceContext = {
     traceId,
-    spanId: randomHex(8),
+    spanId: ids !== undefined && ids.traceId === traceId ? ids.spanId : randomHex(8),
     traceFlags: parent && !decides ? parent.traceFlags : rootTraceFlags(traceId),
   };
   if (parent?.tracestate) context.tracestate = parent.tracestate;
@@ -219,7 +226,7 @@ function rootTraceFlags(traceId: string): string {
   return !sampler || sampler.decide(traceId) ? '01' : '00';
 }
 
-function isSampled(traceFlags: string): boolean {
+export function isSampled(traceFlags: string): boolean {
   return (Number.parseInt(traceFlags, 16) & 1) === 1;
 }
 
@@ -241,7 +248,7 @@ interface RemoteParent {
  * headers.
  */
 function readRemoteParent(headers: Headers): RemoteParent | undefined {
-  const primary = parseTraceparent(headers.get('traceparent')?.toLowerCase());
+  const primary = parseTraceparent(headers.get('traceparent') ?? undefined);
   if (!primary) return undefined;
   const second = parseTraceparent(headers.get(PUTNAMI_TRACEPARENT_HEADER) ?? undefined);
   const onTrace = second !== undefined && second.traceId === primary.traceId;
@@ -267,6 +274,24 @@ function readRemoteParent(headers: Headers): RemoteParent | undefined {
 export function remoteParentOutside(headers: Headers): boolean {
   return readRemoteParent(headers)?.outside === true;
 }
+
+/**
+ * The trace id a request takes at entry (telemetry/request-logs): a valid
+ * traceparent's, else the 32-hex trace part of X-Cloud-Trace-Context, else
+ * none, and the server draws a random one. The proxy-safe rule picks the
+ * parent span, never another trace: the trace id is traceparent's.
+ */
+export function requestTraceId(headers: Headers): string | undefined {
+  const primary = parseTraceparent(headers.get('traceparent') ?? undefined);
+  if (primary) return primary.traceId;
+  const cloud = headers.get('x-cloud-trace-context');
+  if (!cloud) return undefined;
+  const slash = cloud.indexOf('/');
+  const id = (slash < 0 ? cloud : cloud.slice(0, slash)).trim().toLowerCase();
+  return HEX32_ID.test(id) && id !== ZERO_TRACE_ID ? id : undefined;
+}
+
+const HEX32_ID = /^[0-9a-f]{32}$/;
 
 function parseTraceparent(
   value: string | undefined,
@@ -300,7 +325,7 @@ const randomPool = Buffer.alloc(RANDOM_POOL_BYTES);
 let randomOffset = RANDOM_POOL_BYTES;
 
 /** `bytes` unused bytes of the random pool, as lowercase hex. */
-function randomHex(bytes: number): string {
+export function randomHex(bytes: number): string {
   if (randomOffset + bytes > RANDOM_POOL_BYTES) {
     crypto.getRandomValues(randomPool);
     randomOffset = 0;

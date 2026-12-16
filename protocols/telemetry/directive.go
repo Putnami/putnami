@@ -11,7 +11,9 @@ import (
 // Export directive conventions. An OTLP endpoint may answer an export with a
 // directive header that sets the trace settings of the service that sent it
 // and tightens its log level, for a bounded time, and may slow a signal down
-// with a 429 and a Retry-After. Putnami Cloud renders the settings a person
+// with a 429 and a Retry-After. Keys that add records, log-level-lower and
+// the visible entries of log-access, apply only in a service that opts in:
+// see request_logs.go. Putnami Cloud renders the settings a person
 // stored, so a directive's trace settings win over the service's own, higher
 // or lower. Every runtime parses the header and applies the
 // directive by the same rule, so a person tunes Go and TypeScript services
@@ -62,6 +64,13 @@ type ExportDirective struct {
 	TraceParent string
 	// LogLevel raises the minimum log level: debug, info, warn or error.
 	LogLevel string
+	// LogLevelLower caps every logger's minimum level in a service that sets
+	// logger.directiveMayAddRecords: debug, info, warn or error. See
+	// DirectiveLogLevelLower.
+	LogLevelLower string
+	// LogAccess holds the access table entries of DirectiveLogAccess; nil
+	// when the directive sets none.
+	LogAccess AccessTable
 	// TTL is how long the directive holds from its arrival.
 	TTL time.Duration
 }
@@ -119,6 +128,18 @@ func ParseExportDirective(value string) (ExportDirective, bool) {
 				return ExportDirective{}, false
 			}
 			directive.LogLevel = level
+		case DirectiveLogLevelLower:
+			level := strings.ToLower(raw)
+			if logLevelRank(level) < 0 {
+				return ExportDirective{}, false
+			}
+			directive.LogLevelLower = level
+		case DirectiveLogAccess:
+			table, ok := ParseLogAccess(raw)
+			if !ok {
+				return ExportDirective{}, false
+			}
+			directive.LogAccess = table
 		case DirectiveTTL:
 			seconds, ok := wholeNumber(raw)
 			if !ok || seconds < 1 {
@@ -148,6 +169,16 @@ func (d ExportDirective) ApplyTraceSampling(own TraceSampling) TraceSampling {
 	}
 	if d.TraceParent != "" {
 		own.Parent = d.TraceParent
+	}
+	return own
+}
+
+// LowerLogLevel returns own capped by the directive's LogLevelLower when
+// mayAddRecords holds: the lower of the two. Without mayAddRecords, or without
+// a lowering, it returns own.
+func (d ExportDirective) LowerLogLevel(own string, mayAddRecords bool) string {
+	if mayAddRecords && d.LogLevelLower != "" && logLevelRank(d.LogLevelLower) < logLevelRank(own) {
+		return d.LogLevelLower
 	}
 	return own
 }

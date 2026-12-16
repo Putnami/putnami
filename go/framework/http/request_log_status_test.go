@@ -35,7 +35,7 @@ func TestRequestLogRecordsTheStatusWrittenToTheWire(t *testing.T) {
 		},
 		{
 			name:     "success",
-			check:    "a-directly-written-status-below-500-logs-at-debug",
+			check:    "a-directly-written-status-logs-at-its-access-level",
 			write:    func(w http.ResponseWriter) { w.WriteHeader(http.StatusOK) },
 			status:   http.StatusOK,
 			severity: "DEBUG",
@@ -43,15 +43,15 @@ func TestRequestLogRecordsTheStatusWrittenToTheWire(t *testing.T) {
 		},
 		{
 			name:     "client error",
-			check:    "a-directly-written-status-below-500-logs-at-debug",
+			check:    "a-directly-written-status-logs-at-its-access-level",
 			write:    func(w http.ResponseWriter) { w.WriteHeader(http.StatusNotFound) },
 			status:   http.StatusNotFound,
-			severity: "DEBUG",
+			severity: "INFO",
 			outcome:  "success",
 		},
 		{
 			name:     "body without a status",
-			check:    "a-directly-written-status-below-500-logs-at-debug",
+			check:    "a-directly-written-status-logs-at-its-access-level",
 			write:    func(w http.ResponseWriter) { _, _ = w.Write([]byte("ok")) },
 			status:   http.StatusOK,
 			severity: "DEBUG",

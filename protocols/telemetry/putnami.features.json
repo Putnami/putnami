@@ -472,6 +472,102 @@
           }
         }
       ]
+    },
+    {
+      "id": "telemetry/request-logs",
+      "type": "feature",
+      "name": "Request logs and request identity",
+      "outcome": "Access records follow standard defaults, a collector hides routine records to cut storage cost and adds records only where the service opts in, and one W3C trace id finds every record of a request from its response",
+      "owner": "framework",
+      "target": "coded",
+      "requirements": [
+        {
+          "id": "access-level-lookup",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-go-runtime-resolves-the-fixture-access-levels",
+              "the-typescript-runtime-resolves-the-fixture-access-levels"
+            ]
+          }
+        },
+        {
+          "id": "log-access-directive",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-go-runtime-applies-the-fixture-access-directives",
+              "the-typescript-runtime-applies-the-fixture-access-directives"
+            ]
+          }
+        },
+        {
+          "id": "log-level-lower-directive",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-go-runtime-applies-the-fixture-lowering-directives",
+              "the-typescript-runtime-applies-the-fixture-lowering-directives"
+            ]
+          }
+        },
+        {
+          "id": "request-trace-identity",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-go-server-takes-the-fixture-request-ids",
+              "the-typescript-server-takes-the-fixture-request-ids",
+              "a-go-server-span-has-the-request-ids",
+              "a-typescript-server-span-has-the-request-ids"
+            ]
+          }
+        },
+        {
+          "id": "trace-response-header",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-go-server-writes-the-fixture-traceresponse",
+              "the-typescript-server-writes-the-fixture-traceresponse"
+            ]
+          }
+        },
+        {
+          "id": "request-log-fields",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-go-logger-writes-the-fixture-request-fields",
+              "the-typescript-logger-writes-the-fixture-request-fields"
+            ]
+          }
+        }
+      ]
     }
   ]
 }

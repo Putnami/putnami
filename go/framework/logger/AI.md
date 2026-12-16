@@ -70,6 +70,9 @@ from it (`Named`, `With`) read one process-wide level on each record:
   turns it off) and applies a changed value without a restart.
 - `logger.SetLevel(level)` changes it at runtime; `logger.CurrentLevel()`
   reads it. The last change wins.
+- `logger.levels` sets a level per logger name, and `logger.access` the HTTP
+  access record level per status class or code, by route; both are re-read
+  with `logger.level`. See `doc/getting-started.md`.
 - A logger `New` builds keeps its own level.
 - `logger.SetLevelLimit(func() Level)` installs a process-wide floor every
   logger consults on each record, without changing any level; `nil` removes

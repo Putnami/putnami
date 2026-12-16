@@ -33,6 +33,12 @@
     "telemetry/otlp-push-contract#trace-parent-policy",
     "telemetry/otlp-push-contract#trace-sampling-defaults",
     "telemetry/otlp-push-contract#trace-sampling-is-shared",
-    "telemetry/otlp-push-contract#values-map-to-otlp-numbers"
+    "telemetry/otlp-push-contract#values-map-to-otlp-numbers",
+    "telemetry/request-logs#access-level-lookup",
+    "telemetry/request-logs#log-access-directive",
+    "telemetry/request-logs#log-level-lower-directive",
+    "telemetry/request-logs#request-log-fields",
+    "telemetry/request-logs#request-trace-identity",
+    "telemetry/request-logs#trace-response-header"
   ]
 }

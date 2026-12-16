@@ -47,10 +47,17 @@ async function reference(routes: GeneratedRoutes | false) {
   return `http://localhost:${server.getServer()?.port}`;
 }
 
-/** Status, headers but the date, and body of an answer. */
+/** Status, headers but the date, and body of an answer; the request's own ids in traceresponse are masked. */
 async function answerOf(base: string, method: string, path: string, headers?: Record<string, string>) {
   const res = await fetch(base + path, { method, headers });
-  const entries = [...res.headers].filter(([name]) => name !== 'date').sort(([a], [b]) => a.localeCompare(b));
+  const entries = [...res.headers]
+    .filter(([name]) => name !== 'date')
+    .map(([name, value]): [string, string] =>
+      name === 'traceresponse'
+        ? [name, value.replace(/^00-[0-9a-f]{32}-[0-9a-f]{16}-/, '00-<trace>-<span>-')]
+        : [name, value],
+    )
+    .sort(([a], [b]) => a.localeCompare(b));
   return { status: res.status, headers: entries, body: await res.text() };
 }
 

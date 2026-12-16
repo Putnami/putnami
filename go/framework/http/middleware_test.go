@@ -97,25 +97,30 @@ func TestRequestID_PropagatesInbound(t *testing.T) {
 	}
 }
 
-func TestRequestID_FallsBackToCloudTraceHeader(t *testing.T) {
-	mw := RequestID()
+func TestRequestID_EchoesTheCloudTraceIDNotItsHeader(t *testing.T) {
+	server := NewServerPlugin(ServerConfig{})
+	server.Use(RequestID())
+	var requestID string
+	server.GET("/", func(ctx *Context) *Response {
+		requestID = ctx.RequestID
+		return JSON("ok")
+	})
 	req := httptest.NewRequest("GET", "/", nil)
-	req.Header.Set("X-Cloud-Trace-Context", "trace/42")
+	req.Header.Set("X-Cloud-Trace-Context", "105445aa7843bc8bf206b12000100000/1;o=1")
 	w := httptest.NewRecorder()
-	ctx := NewContext(w, req)
+	server.Handler().ServeHTTP(w, req)
 
-	mw(ctx, func(*Context) *Response { return JSON("ok") })
-
-	if ctx.RequestID != "trace/42" {
-		t.Errorf("RequestID = %q, want trace/42", ctx.RequestID)
+	if requestID != "105445aa7843bc8bf206b12000100000" || w.Header().Get("X-Request-ID") != requestID {
+		t.Errorf("RequestID = %q, header %q, want the trace id 105445aa7843bc8bf206b12000100000",
+			requestID, w.Header().Get("X-Request-ID"))
 	}
 }
 
-func TestGenerateRequestID_Unique(t *testing.T) {
-	first := generateRequestID()
-	second := generateRequestID()
-	if first == second {
-		t.Error("expected generateRequestID to produce unique values")
+func TestNewTraceID_Unique(t *testing.T) {
+	first := newTraceID()
+	second := newTraceID()
+	if first == second || len(first) != 32 {
+		t.Errorf("newTraceID gave %q and %q, want two different 32-hex ids", first, second)
 	}
 }
 

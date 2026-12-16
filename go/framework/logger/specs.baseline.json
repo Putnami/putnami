@@ -7,8 +7,10 @@
     "go/structured-logging#failure-isolation",
     "go/structured-logging#field-precedence",
     "go/structured-logging#level-limit",
+    "go/structured-logging#level-lowering",
     "go/structured-logging#lifecycle",
     "go/structured-logging#live-level",
+    "go/structured-logging#named-levels",
     "go/structured-logging#record",
     "go/structured-logging#records-counted"
   ]

@@ -108,7 +108,7 @@
     },
     {
       "id": "export-directives",
-      "text": "A collector's Putnami-Export-Directive sets traces and log levels until its ttl, and a 429 delays that signal only."
+      "text": "A collector's Putnami-Export-Directive sets traces and log levels until its ttl, opening records only under logger.directiveMayAddRecords, and a 429 delays that signal only."
     },
     {
       "id": "per-push-headers",

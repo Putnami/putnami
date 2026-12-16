@@ -16,7 +16,11 @@ type requestState struct {
 	deadline  requestContext
 	body      requestBody
 	requestID requestIDContext
-	status    flushHijackStatusWriter
+	// traceIDs are the ids the request took at entry, and traceCtx answers
+	// them when deadline does not.
+	traceIDs requestTraceIDs
+	traceCtx traceIDsContext
+	status   flushHijackStatusWriter
 	// bodyStatus records whether the route handler of a request with a body
 	// wrote its own answer.
 	bodyStatus flushHijackStatusWriter

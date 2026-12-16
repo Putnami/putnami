@@ -130,6 +130,14 @@ export interface ServerOptions {
    * endpoint's `.inject()` still work.
    */
   asyncContext?: boolean;
+
+  /**
+   * Whether every response carries the request's `traceresponse` header
+   * (telemetry/request-logs). `true` by default. `false` reads no
+   * `traceparent` at entry and writes no `traceresponse`: a request pays
+   * nothing for its ids until its context, a record or a span reads them.
+   */
+  traceResponse?: boolean;
   /**
    * The generated routes this server serves: one plain function per
    * compiled route. By default, and with `true`, the server serves the module

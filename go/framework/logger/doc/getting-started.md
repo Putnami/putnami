@@ -42,6 +42,52 @@ logger:
   refreshSeconds: 30
 ```
 
+`logger.levels` sets the level of each named logger; the others follow `logger.level`. It is re-read with `logger.level`.
+
+```yaml
+logger:
+  level: info
+  levels:
+    http: warn
+```
+
+### Access record levels
+
+Each answered request leaves one access record, `[METHOD] route`, from the `http` logger. Its level comes from the status:
+
+| Status | Default level |
+|---|---|
+| 1xx, 2xx, 3xx | `debug` |
+| 4xx | `info` |
+| 499 (the client left) | `debug` |
+| 5xx | `error` |
+
+`logger.access.levels` sets a level per class (`4xx`) or per code (`404`); a code entry wins over its class. `off` writes no record. `logger.access.routes` gives a route its own table, which wins over the service's. Both are re-read with `logger.level`. A request that failed with an error keeps its error record at `error`, whatever the table says.
+
+```yaml
+logger:
+  access:
+    levels:
+      2xx: off
+      404: debug
+    routes:
+      /health:
+        5xx: warn
+```
+
+An OTLP export directive can steer the levels for its `ttl`: `log-level` raises the floor; `log-level-lower` lowers it; `log-access` sets access levels as `<code|class>:<level>` entries separated by `;`. `log-level-lower`, and a `log-access` entry that would show records the config hides, apply only when `logger.directiveMayAddRecords` is `true`.
+
+### Request ids
+
+Each request takes a W3C trace id and a span id when it arrives:
+
+- **Trace id**: the one of a valid `traceparent`, else the 32-hex part of `X-Cloud-Trace-Context`, else a random one.
+- **Span id**: always a random one. A server span from the telemetry middleware takes both ids.
+- **Response**: every response carries `traceresponse: 00-<trace id>-<span id>-<flags>`. The flags are `01` when the server span is sampled, else `00`. No body carries the ids. A browser page on another origin reads the header when the CORS options list it in `ExposeHeaders`.
+- **Off**: `ServerConfig{TraceResponse: http.TraceResponseOptions{Disabled: true}}` (config `traceResponse.disabled`) takes no ids at entry and writes no `traceresponse`. A request's ids are then what a middleware gives it, such as `RequestID()` or the telemetry span.
+- **Records**: each record written with the request's context carries `trace_id` and `span_id` beside `traceId`.
+- **Legacy id**: `RequestID()` echoes `X-Request-Id`, else the trace id. An incoming value of at most 128 bytes other than the trace id goes in each record as `request_id`.
+
 ```go
 log := logger.Default()
 log.Info("application started")
@@ -238,7 +284,7 @@ log.Flush()
 - **Use `logger.Default()` for application bootstrapping**, then create named child loggers for each subsystem (`log.Named("http")`, `log.Named("db")`).
 - **Pass loggers through `context.Context`** in request handlers rather than using package-level globals. This enables per-request fields like trace IDs and user IDs.
 - **Prefer `With` for request-scoped fields** (request ID, user ID) and `slog.Attr` for event-specific data (status codes, latencies).
-- **Set `logger.level` in config** to control verbosity without code changes or a restart. Use `debug` during development and `info` or `warn` in production. The per-request HTTP access line logs at `debug`; failures stay at `error`.
+- **Set `logger.level` in config** to control verbosity without code changes or a restart. Use `debug` during development and `info` or `warn` in production. The access record levels follow the status; `logger.access` changes them.
 - **Always defer `log.Close()`** to flush remaining entries and release sink resources on shutdown.
 
 ## Contract and compatibility

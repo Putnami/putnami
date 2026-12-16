@@ -1,0 +1,104 @@
+{
+  "levels": ["off", "debug", "info", "warn", "error"],
+  "defaults": {"1xx": "debug", "2xx": "debug", "3xx": "debug", "4xx": "info", "499": "debug", "5xx": "error"},
+  "accessCases": [
+    {"name": "a success logs at debug", "status": 200, "level": "debug"},
+    {"name": "an informational status logs at debug", "status": 101, "level": "debug"},
+    {"name": "a redirect logs at debug", "status": 302, "level": "debug"},
+    {"name": "a client error logs at info", "status": 404, "level": "info"},
+    {"name": "a caller withdrawal logs at debug", "status": 499, "level": "debug"},
+    {"name": "a server failure logs at error", "status": 500, "level": "error"},
+    {"name": "a status outside 100 to 599 logs at debug", "status": 600, "level": "debug"},
+    {"name": "the service's class entry wins over the default", "status": 404, "service": {"4xx": "warn"}, "level": "warn"},
+    {"name": "the service's code entry wins over its class entry", "status": 404, "service": {"4xx": "warn", "404": "off"}, "level": "off"},
+    {"name": "the service's class entry wins over a default code entry", "status": 499, "service": {"4xx": "warn"}, "level": "warn"},
+    {"name": "the service table keeps the defaults it leaves out", "status": 500, "service": {"4xx": "off"}, "level": "error"},
+    {"name": "the route's table wins over the service's", "status": 200, "route": {"2xx": "off"}, "service": {"2xx": "info"}, "level": "off"},
+    {"name": "a route's class entry wins over the service's code entry", "status": 404, "route": {"4xx": "debug"}, "service": {"404": "warn"}, "level": "debug"},
+    {"name": "a route table without an entry leaves the service's", "status": 404, "route": {"2xx": "off"}, "service": {"404": "warn"}, "level": "warn"},
+    {"name": "a directive hides a class without the opt-in", "status": 404, "directive": "4xx:off", "level": "off"},
+    {"name": "a directive hides one code without the opt-in", "status": 404, "directive": "404:off", "level": "off"},
+    {"name": "a directive code entry leaves the other codes of its class", "status": 400, "directive": "404:off", "level": "info"},
+    {"name": "a directive hides a server failure without the opt-in", "status": 503, "directive": "5xx:off", "level": "off"},
+    {"name": "a directive lowers a visible level without the opt-in", "status": 404, "directive": "4xx:debug", "level": "debug"},
+    {"name": "a directive entry as visible as the level applies", "status": 404, "directive": "4xx:info", "level": "info"},
+    {"name": "a directive entry more visible counts as absent without the opt-in", "status": 200, "directive": "2xx:info", "level": "debug"},
+    {"name": "a directive raises a level under the opt-in", "status": 200, "directive": "2xx:info", "mayAddRecords": true, "level": "info"},
+    {"name": "a directive shows a hidden route under the opt-in", "status": 200, "route": {"2xx": "off"}, "directive": "2xx:debug", "mayAddRecords": true, "level": "debug"},
+    {"name": "a directive leaves a hidden route hidden without the opt-in", "status": 200, "route": {"2xx": "off"}, "directive": "2xx:debug", "level": "off"},
+    {"name": "a hidden visible entry falls back to the other tables", "status": 404, "service": {"4xx": "off"}, "directive": "404:error", "level": "off"},
+    {"name": "a directive code entry wins over its class entry", "status": 404, "directive": "4xx:warn;404:off", "level": "off"},
+    {"name": "a directive class entry applies to a code it leaves out", "status": 400, "directive": "4xx:warn;404:off", "mayAddRecords": true, "level": "warn"}
+  ],
+  "loweringScenarios": [
+    {
+      "name": "a lowering caps every logger under the opt-in",
+      "level": "warn",
+      "levels": {"orders": "error"},
+      "mayAddRecords": true,
+      "events": [
+        {"atSecond": 0, "directive": "log-level-lower=debug, ttl=30"},
+        {"atSecond": 1, "logger": "", "record": "debug", "emitted": true},
+        {"atSecond": 1, "logger": "orders", "record": "info", "emitted": true},
+        {"atSecond": 30, "logger": "", "record": "info", "emitted": false},
+        {"atSecond": 30, "logger": "orders", "record": "warn", "emitted": false},
+        {"atSecond": 30, "logger": "orders", "record": "error", "emitted": true}
+      ]
+    },
+    {
+      "name": "a lowering without the opt-in changes nothing",
+      "level": "warn",
+      "levels": {"orders": "error"},
+      "mayAddRecords": false,
+      "events": [
+        {"atSecond": 0, "directive": "log-level-lower=debug, ttl=30"},
+        {"atSecond": 1, "logger": "", "record": "info", "emitted": false},
+        {"atSecond": 1, "logger": "", "record": "warn", "emitted": true},
+        {"atSecond": 1, "logger": "orders", "record": "warn", "emitted": false}
+      ]
+    },
+    {
+      "name": "a lowering never raises a level",
+      "level": "debug",
+      "levels": {},
+      "mayAddRecords": true,
+      "events": [
+        {"atSecond": 0, "directive": "log-level-lower=error, ttl=30"},
+        {"atSecond": 1, "logger": "", "record": "debug", "emitted": true}
+      ]
+    },
+    {
+      "name": "log-level tightens on top of a lowering",
+      "level": "error",
+      "levels": {},
+      "mayAddRecords": true,
+      "events": [
+        {"atSecond": 0, "directive": "log-level-lower=debug, log-level=warn, ttl=30"},
+        {"atSecond": 1, "logger": "", "record": "info", "emitted": false},
+        {"atSecond": 1, "logger": "", "record": "warn", "emitted": true}
+      ]
+    }
+  ],
+  "trace": {
+    "header": "traceresponse",
+    "cloudTraceHeader": "x-cloud-trace-context",
+    "fields": {"traceId": "trace_id", "spanId": "span_id", "requestId": "request_id"},
+    "maxRequestIdBytes": 128,
+    "identityCases": [
+      {"name": "a valid traceparent gives the trace id", "headers": {"traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"}, "source": "traceparent", "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"},
+      {"name": "traceparent wins over X-Cloud-Trace-Context", "headers": {"traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00", "x-cloud-trace-context": "105445aa7843bc8bf206b12000100000/1;o=1"}, "source": "traceparent", "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"},
+      {"name": "the proxy-safe header keeps the same trace id", "headers": {"traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-a1a1a1a1a1a1a1a1-01", "x-putnami-traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"}, "source": "traceparent", "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"},
+      {"name": "an invalid traceparent falls back to X-Cloud-Trace-Context", "headers": {"traceparent": "00-00000000000000000000000000000000-00f067aa0ba902b7-01", "x-cloud-trace-context": "105445aa7843bc8bf206b12000100000/1;o=1"}, "source": "x-cloud-trace-context", "traceId": "105445aa7843bc8bf206b12000100000"},
+      {"name": "an uppercase traceparent is invalid and falls back to X-Cloud-Trace-Context", "headers": {"traceparent": "00-4BF92F3577B34DA6A3CE929D0E0E4736-00F067AA0BA902B7-01", "x-cloud-trace-context": "105445aa7843bc8bf206b12000100000/1;o=1"}, "source": "x-cloud-trace-context", "traceId": "105445aa7843bc8bf206b12000100000"},
+      {"name": "X-Cloud-Trace-Context without a span part gives its trace id", "headers": {"x-cloud-trace-context": "105445aa7843bc8bf206b12000100000"}, "source": "x-cloud-trace-context", "traceId": "105445aa7843bc8bf206b12000100000"},
+      {"name": "an uppercase X-Cloud-Trace-Context trace id reads in lowercase", "headers": {"x-cloud-trace-context": "105445AA7843BC8BF206B12000100000/1"}, "source": "x-cloud-trace-context", "traceId": "105445aa7843bc8bf206b12000100000"},
+      {"name": "an all-zero X-Cloud-Trace-Context trace id gives a new one", "headers": {"x-cloud-trace-context": "00000000000000000000000000000000/1"}, "source": "new"},
+      {"name": "a short X-Cloud-Trace-Context trace id gives a new one", "headers": {"x-cloud-trace-context": "105445aa7843bc8b/1"}, "source": "new"},
+      {"name": "a request without a trace header gives a new one", "headers": {}, "source": "new"}
+    ],
+    "responseCases": [
+      {"traceId": "4bf92f3577b34da6a3ce929d0e0e4736", "spanId": "00f067aa0ba902b7", "sampled": true, "header": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"},
+      {"traceId": "4bf92f3577b34da6a3ce929d0e0e4736", "spanId": "00f067aa0ba902b7", "sampled": false, "header": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"}
+    ]
+  }
+}

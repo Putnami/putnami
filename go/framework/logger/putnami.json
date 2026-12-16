@@ -18,6 +18,9 @@
     ]
   },
   "options": {
+    "test": {
+      "filePatterns": ["../../../protocols/logging/conformance/**"]
+    },
     "publish": {
       "archives": false
     },

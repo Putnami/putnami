@@ -17,6 +17,7 @@ import (
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/trace"
 
+	puthttp "go.putnami.dev/http"
 	"go.putnami.dev/logger"
 	"go.putnami.dev/protocol/features/spectest"
 	otlp "go.putnami.dev/protocol/telemetry"
@@ -52,6 +53,8 @@ func useDirectiveReceiver(t *testing.T, clock *testClock) *directiveReceiver {
 	t.Cleanup(func() {
 		processDirectives, processDelays = saved, savedDelays
 		logger.SetLevelLimit(nil)
+		logger.SetLevelCap(nil)
+		puthttp.SetAccessDirective(nil)
 	})
 	return receiver
 }

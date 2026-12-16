@@ -12,6 +12,30 @@
       "target": "coded",
       "requirements": [
         {
+          "id": "named-levels",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-named-level-overrides-the-live-level",
+              "the-watcher-applies-changed-named-levels"
+            ]
+          }
+        },
+        {
+          "id": "level-lowering",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-lowering-caps-every-logger-under-the-opt-in",
+              "a-lowering-without-the-opt-in-changes-nothing"
+            ]
+          }
+        },
+        {
           "id": "failure-isolation",
           "stage": "coded",
           "evidenceKinds": [

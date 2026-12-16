@@ -1,7 +1,7 @@
 {
   "appName": "go.putnami.dev/app",
   "version": "0.0.0",
-  "schemaHash": "sha256:a79a7496fcf72394",
+  "schemaHash": "sha256:574d498f320539da",
   "configs": [
     {
       "path": "logger",
@@ -9,6 +9,48 @@
         {
           "name": "level",
           "type": "string"
+        },
+        {
+          "name": "levels",
+          "type": "map",
+          "keys": "string",
+          "values": {
+            "name": "",
+            "type": "string"
+          }
+        },
+        {
+          "name": "directiveMayAddRecords",
+          "type": "bool"
+        },
+        {
+          "name": "access",
+          "type": "object",
+          "fields": [
+            {
+              "name": "levels",
+              "type": "map",
+              "keys": "string",
+              "values": {
+                "name": "",
+                "type": "string"
+              }
+            },
+            {
+              "name": "routes",
+              "type": "map",
+              "keys": "string",
+              "values": {
+                "name": "",
+                "type": "map",
+                "keys": "string",
+                "values": {
+                  "name": "",
+                  "type": "string"
+                }
+              }
+            }
+          ]
         },
         {
           "name": "refreshSeconds",

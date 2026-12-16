@@ -70,3 +70,7 @@ replace go.putnami.dev/protocol/runtime => ../../../protocols/runtime
 replace go.putnami.dev/protocol/features => ../../../protocols/features
 
 replace go.putnami.dev/protocol/platform => ../../../protocols/platform
+
+require go.putnami.dev/protocol/telemetry v0.0.0 // indirect
+
+replace go.putnami.dev/protocol/telemetry => ../../../protocols/telemetry

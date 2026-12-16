@@ -109,6 +109,7 @@ import { type MiddlewareChain, RouteChains } from './route-scope';
 import { acceptScore, type HandlerResult } from './router';
 import { SecurityHeadersMiddleware } from './security-headers.middleware';
 import type { ServerOptions } from './server.config';
+import { tracedHandler, tracedRoutes } from './trace-ids';
 
 type RouteEntry = { method: HttpMethod; path: string; handler: RouteHandler; options?: RouteOptions };
 type NativeRouteEntry = { method?: HttpMethod; path: string; responder: NativeResponder };
@@ -1412,8 +1413,16 @@ export class HttpPlugin implements Plugin {
     // Native routes bypass the framework pipeline entirely (no context,
     // middleware, security, DI, or negotiation). The cast bridges our dynamic
     // builder to Bun's path-literal-generic `routes` type.
-    const routes = nativeRoutes ? { routes: nativeRoutes as never } : {};
-    const fetch = (req: Request, server: Server<WsDataType>) => serveRequest(req, server);
+    // Every response carries the request's traceresponse header
+    // (telemetry/request-logs), native routes' included: the table is wrapped
+    // again on each reload, after a change to its method tables. A server with
+    // `traceResponse: false` wraps nothing.
+    const traceResponse = this.options.traceResponse !== false;
+    const tracedRoutesOf = () =>
+      nativeRoutes ? { routes: (traceResponse ? tracedRoutes(nativeRoutes) : nativeRoutes) as never } : {};
+    const routes = tracedRoutesOf();
+    const answer = (req: Request, server: Server<WsDataType>) => serveRequest(req, server);
+    const fetch = traceResponse ? tracedHandler(answer) : answer;
     // A server with a websocket handler costs each request a WebSocket check:
     // one with no WebSocket route and no `webSocket` option registers none.
     const takesWebSocket =
@@ -1441,7 +1450,7 @@ export class HttpPlugin implements Plugin {
       : () => {
           this._addWebSocket = undefined;
           webSocketAdded = true;
-          this.server?.reload({ ...routes, fetch, websocket } as never);
+          this.server?.reload({ ...tracedRoutesOf(), fetch, websocket } as never);
         };
     // A route registered after start takes Bun's answers to the other methods
     // out of its table: the pipeline answers them from the live routes.
@@ -1452,7 +1461,8 @@ export class HttpPlugin implements Plugin {
             this._dropMethodAnswers = undefined;
             for (const [byMethod, method] of methodAnswers.answered) delete byMethod[method];
             compiledHeads.clear();
-            this.server?.reload((webSocketAdded ? { ...routes, fetch, websocket } : { ...routes, fetch }) as never);
+            const reloaded = tracedRoutesOf();
+            this.server?.reload((webSocketAdded ? { ...reloaded, fetch, websocket } : { ...reloaded, fetch }) as never);
           };
     // The framework's own refusals read the scope from the server a request arrived on.
     registerProblemScope(this.server, problemScope);
@@ -1732,7 +1742,7 @@ export class HttpPlugin implements Plugin {
             : undefined) ?? serveRequest(req, server);
       const options = methodAnswers.options(route);
       if (options !== undefined && byMethod['OPTIONS'] === undefined) {
-        byMethod['OPTIONS'] = paramNames.length > 0 ? guarded(options.answer) : (options.static ?? options.answer);
+        byMethod['OPTIONS'] = paramNames.length > 0 ? guarded(options.answer) : options.answer;
         methodAnswers.answered.push([byMethod, 'OPTIONS']);
         methodAnswered.push(`OPTIONS ${route}`);
       }

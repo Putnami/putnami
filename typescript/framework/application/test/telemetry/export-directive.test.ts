@@ -48,6 +48,8 @@ interface FixtureDirective {
   traceFloor?: number;
   traceParent?: 'follow' | 'decide';
   logLevel?: LogLevel;
+  logLevelLower?: LogLevel;
+  logAccess?: Record<string, string>;
   ttlSeconds: number;
 }
 
@@ -73,6 +75,8 @@ interface DirectivesFixture {
     traceFloor: string;
     traceParent: string;
     logLevel: string;
+    logLevelLower: string;
+    logAccess: string;
     ttl: string;
   };
   maxTtlSeconds: number;
@@ -103,6 +107,13 @@ const requirement = 'export-directives';
 class TestClock {
   constructor(public ms = 0) {}
   readonly now = (): number => this.ms;
+}
+
+/** A parsed directive as the fixture writes it: its access table as an object, a void directive as null. */
+function asFixture(directive: ExportDirective | undefined): FixtureDirective | null {
+  if (!directive) return null;
+  const { logAccess, ...rest } = directive;
+  return logAccess ? { ...rest, logAccess: Object.fromEntries(logAccess) } : rest;
 }
 
 function mustParse(value: string): ExportDirective {
@@ -166,11 +177,13 @@ describe('export directives', () => {
           traceFloor: 'trace-floor',
           traceParent: 'trace-parent',
           logLevel: 'log-level',
+          logLevelLower: 'log-level-lower',
+          logAccess: 'log-access',
           ttl: 'ttl',
         });
         expect(fixture.maxTtlSeconds).toBe(MAX_DIRECTIVE_TTL_SECONDS);
         for (const c of fixture.parseCases) {
-          expect({ value: c.value, directive: parseExportDirective(c.value) ?? null }).toEqual(c);
+          expect({ value: c.value, directive: asFixture(parseExportDirective(c.value)) }).toEqual(c);
         }
         expect(fixture.applyCases.length).toBeGreaterThan(0);
         for (const c of fixture.applyCases) {

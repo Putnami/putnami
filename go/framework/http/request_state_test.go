@@ -149,8 +149,12 @@ func TestASecondMiddlewareUseAllocatesItsOwn(t *testing.T) {
 	if innerID != ctx.RequestID {
 		t.Errorf("RequestIDFromContext = %q, want the inner ID %q", innerID, ctx.RequestID)
 	}
-	if outerID := state.requestID.id; outerID == "" || outerID == innerID {
-		t.Errorf("the outer ID context holds %q, want an ID of its own, not %q", outerID, innerID)
+	// Both uses echo the request's trace id, each from a context of its own.
+	if traceID, _ := ctx.RequestTraceIDs(); state.requestID.id != traceID || innerID != traceID {
+		t.Errorf("the ID contexts hold %q and %q, want the trace id %q", state.requestID.id, innerID, traceID)
+	}
+	if inner, ok := ctx.Context().Value(logger.RequestTraceIDsKey{}).(*requestIDContext); !ok || inner == &state.requestID {
+		t.Error("the inner RequestID does not install an ID context of its own")
 	}
 }
 

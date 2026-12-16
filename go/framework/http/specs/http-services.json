@@ -9,7 +9,8 @@
   ],
   "nonGoals": [
     "Terminating TLS.",
-    "Deciding authorization policy."
+    "Deciding authorization policy.",
+    "Sending X-Request-Id by default: traceresponse is the W3C header."
   ],
   "requirements": [
     {
@@ -81,8 +82,16 @@
       "text": "A write failed by a gone client logs at INFO, after waiting up to 100 ms on HTTP/2."
     },
     {
+      "id": "request-trace-identity",
+      "text": "A request takes, returns and logs its ids as telemetry/request-logs defines, through ctx.Context() for a Ctx method. TraceResponse.Disabled takes no ids at entry and writes no traceresponse. RequestID() echoes X-Request-Id, the incoming value, else the trace id; an incoming value of up to 128 bytes other than the trace id is logged as request_id."
+    },
+    {
       "id": "request-log-status",
       "text": "A request is logged with the status actually written."
+    },
+    {
+      "id": "access-record-levels",
+      "text": "The access record logs at the level telemetry/request-logs gives from logger.access.levels and logger.access.routes, read at start and re-read with logger.level. An excluded route writes nothing, and a 5xx that recorded an error writes its error record at error."
     },
     {
       "id": "error-envelope",

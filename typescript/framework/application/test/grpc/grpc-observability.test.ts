@@ -58,7 +58,7 @@ describe('gRPC observability', () => {
   }
 
   specTest(
-    'should propagate traceId from X-Correlation-ID header to handler context',
+    'should propagate the traceparent trace id to handler context',
     {
       feature: 'typescript/grpc-services',
       requirement: 'endpoint-pipeline',
@@ -71,12 +71,12 @@ describe('gRPC observability', () => {
         'ItemsService/ListItems',
         {},
         {
-          headers: { 'X-Correlation-ID': 'test-trace-123' },
+          headers: { traceparent: '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01' },
         },
       );
 
       expect(res.status).toBe(200);
-      expect(res.data.traceId).toBe('test-trace-123');
+      expect(res.data.traceId).toBe('4bf92f3577b34da6a3ce929d0e0e4736');
     },
   );
 
@@ -90,7 +90,7 @@ describe('gRPC observability', () => {
     async () => {
       await setup();
 
-      const gcpTraceId = 'abc123def456';
+      const gcpTraceId = '105445aa7843bc8bf206b12000100000';
       const res = await client.unary<{ traceId: string }>(
         'ItemsService/ListItems',
         {},

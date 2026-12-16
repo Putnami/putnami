@@ -80,3 +80,7 @@ replace go.putnami.dev/protocol/runtime => ../../../protocols/runtime
 replace go.putnami.dev/protocol/storage => ../../../protocols/storage
 
 replace go.putnami.dev/ctxutil => ../ctxutil
+
+require go.putnami.dev/protocol/telemetry v0.0.0 // indirect
+
+replace go.putnami.dev/protocol/telemetry => ../../../protocols/telemetry

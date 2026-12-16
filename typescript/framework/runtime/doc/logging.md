@@ -231,8 +231,85 @@ When using `putnami serve`, the `--debug` flag automatically sets `LOG_LEVEL=deb
 putnami serve my-app --debug
 ```
 
-The per-request HTTP access line logs at `debug`; a failure stays at `error`.
 The `http.server.*` metrics count every request.
+
+### Named levels
+
+`logger.levels` sets the level of each named logger; the others follow
+`logger.level`. It is re-read with `logger.level`.
+
+```yaml
+logger:
+  level: info
+  levels:
+    http: warn
+    cache: debug
+```
+
+### Access record levels
+
+Each answered request leaves one access record, `[METHOD] route`, from the
+`http` logger. Its level comes from the status:
+
+| Status | Default level |
+|---|---|
+| 1xx, 2xx, 3xx | `debug` |
+| 4xx | `info` |
+| 499 (the client left) | `debug` |
+| 5xx | `error` |
+
+`logger.access.levels` sets a level per class (`4xx`) or per code (`404`);
+a code entry wins over its class. `off` writes no record. `logger.access.routes`
+gives a route its own table, which wins over the service's. Both are re-read
+with `logger.level`. A request that failed with an error keeps its error
+record at `error`, whatever the table says.
+
+```yaml
+logger:
+  access:
+    levels:
+      2xx: off
+      404: debug
+    routes:
+      /health:
+        5xx: warn
+```
+
+### Directive levels
+
+An OTLP export directive can steer the levels for its `ttl`:
+
+- **`log-level`** raises the process-wide floor.
+- **`log-level-lower`** lowers it. It applies only when
+  `logger.directiveMayAddRecords` is `true`.
+- **`log-access`** sets access levels, as `<code|class>:<level>` entries
+  separated by `;`, such as `2xx:off;404:info`. An entry that would show
+  records the config hides applies only when `logger.directiveMayAddRecords`
+  is `true`.
+
+### Request ids
+
+Each request takes a W3C trace id and a span id when it arrives:
+
+- **Trace id**: the one of a valid `traceparent`, else the 32-hex part of
+  `X-Cloud-Trace-Context`, else a random one.
+- **Span id**: always a random one. A server span from the telemetry plugin
+  takes both ids.
+- **Response**: every response carries `traceresponse:
+  00-<trace id>-<span id>-<flags>`. The flags are `01` when the server span
+  is sampled, else `00`. No body carries the ids. A browser page on another
+  origin reads the header when `cors({ exposedHeaders: ['traceresponse'] })`
+  exposes it. A static native route, a `Response` or an HTML bundle, answers
+  as Bun serves it, with its ETag and without `traceresponse`.
+- **Off**: `http({ traceResponse: false })` reads no `traceparent` at entry
+  and writes no `traceresponse`. The request then pays nothing for its ids
+  until its context, a record or a span reads them.
+- **Records**: each record of the request carries `trace_id` and `span_id`
+  beside `traceId`. With `asyncContext: false`, only its access and error
+  records carry them.
+- **Legacy id**: `trace()` echoes `X-Correlation-ID`, else the trace id. An
+  incoming value of at most 128 bytes other than the trace id goes in each
+  record as `request_id`.
 
 ### Record counts
 
@@ -296,7 +373,9 @@ Structured JSON for log aggregation (Google Cloud Logging compatible):
   "message": "Request handled",
   "timestamp": "2024-01-01T12:00:00.000Z",
   "logger": "http",
-  "traceId": "req-123",
+  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
+  "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
+  "span_id": "00f067aa0ba902b7",
   "status": 200,
   "duration": 42
 }
@@ -429,6 +508,8 @@ interface LogEntry {
   timestamp: string;                    // ISO 8601
   logger?: string;                      // Logger name
   traceId?: string;                     // From async context
+  spanId?: string;                      // The request's span id
+  requestId?: string;                   // The incoming legacy request id
   context?: Record<string, unknown>;    // From logContext + with()
   error?: {                             // Extracted from Error objects
     name: string;

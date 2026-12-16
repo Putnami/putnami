@@ -3,7 +3,8 @@
  *
  * An export response may carry a `Putnami-Export-Directive` header that sets
  * the trace settings and tightens the log level of the service that sent it,
- * for a bounded time, and a 429 with a `Retry-After` slows one signal down.
+ * for a bounded time — and, under `logger.directiveMayAddRecords`, lowers
+ * every logger's level and shows hidden access records (telemetry/request-logs), and a 429 with a `Retry-After` slows one signal down.
  * Putnami Cloud renders the settings a person stored, so a directive's trace
  * settings win over the service's own, higher or lower. Every push, the log
  * sink included, hands its response to the process receiver: a valid
@@ -17,7 +18,8 @@
  * committed in protocols/telemetry/fixtures/conventions/export-directives.json.
  */
 
-import { LEVEL_PRIORITY, type LogLevel, setLogLevelLimit } from '@putnami/runtime';
+import { LEVEL_PRIORITY, type LogLevel, setLogLevelCap, setLogLevelLimit } from '@putnami/runtime';
+import { type AccessTable, parseLogAccess, setAccessDirective } from '../http/access-level';
 import type { TraceParentPolicy, TraceSampling } from './trace-sampling';
 
 /** The response header that carries a directive. */
@@ -32,6 +34,10 @@ export const DIRECTIVE_TRACE_FLOOR = 'trace-floor';
 export const DIRECTIVE_TRACE_PARENT = 'trace-parent';
 /** Raises the minimum log level: debug, info, warn or error. */
 export const DIRECTIVE_LOG_LEVEL = 'log-level';
+/** Caps every logger's minimum level under `logger.directiveMayAddRecords`: debug, info, warn or error. */
+export const DIRECTIVE_LOG_LEVEL_LOWER = 'log-level-lower';
+/** Access table entries that win over the service's tables, such as `4xx:off;500:error`. */
+export const DIRECTIVE_LOG_ACCESS = 'log-access';
 /** How many seconds the directive holds: a whole number of 1 or more; required. */
 export const DIRECTIVE_TTL = 'ttl';
 /** The longest a directive holds, in seconds. */
@@ -51,6 +57,10 @@ export interface ExportDirective {
   traceParent?: TraceParentPolicy;
   /** Raises the minimum log level. */
   logLevel?: LogLevel;
+  /** Caps every logger's minimum level, only under `logger.directiveMayAddRecords`. */
+  logLevelLower?: LogLevel;
+  /** The access table entries of `log-access`. */
+  logAccess?: AccessTable;
   /** How long the directive holds from its arrival, in seconds. */
   ttlSeconds: number;
 }
@@ -114,6 +124,18 @@ export function parseExportDirective(value: string): ExportDirective | undefined
         const level = raw.toLowerCase();
         if (!(LOG_LEVELS as readonly string[]).includes(level)) return undefined;
         directive.logLevel = level as LogLevel;
+        break;
+      }
+      case DIRECTIVE_LOG_LEVEL_LOWER: {
+        const level = raw.toLowerCase();
+        if (!(LOG_LEVELS as readonly string[]).includes(level)) return undefined;
+        directive.logLevelLower = level as LogLevel;
+        break;
+      }
+      case DIRECTIVE_LOG_ACCESS: {
+        const table = parseLogAccess(raw);
+        if (!table) return undefined;
+        directive.logAccess = table;
         break;
       }
       case DIRECTIVE_TTL: {
@@ -206,11 +228,23 @@ export class DirectiveReceiver {
       // removed the limit does not turn the directives off for good.
       setLogLevelLimit(this.logLevelLimit);
     }
+    // The cap and the access table follow the same rule; the cap applies only
+    // under logger.directiveMayAddRecords, which the logger checks.
+    if (directive.logLevelLower) setLogLevelCap(this.logLevelCap);
+    if (directive.logAccess) setAccessDirective(this.accessTable);
   }
 
   /** The directive's log level while it holds, else `undefined`. */
   readonly logLevelLimit = (): LogLevel | undefined =>
     this.directive && this.now() < this.endsMs ? this.directive.logLevel : undefined;
+
+  /** The directive's `log-level-lower` while it holds, else `undefined`. */
+  readonly logLevelCap = (): LogLevel | undefined =>
+    this.directive && this.now() < this.endsMs ? this.directive.logLevelLower : undefined;
+
+  /** The directive's `log-access` table while it holds, else `undefined`. */
+  readonly accessTable = (): AccessTable | undefined =>
+    this.directive && this.now() < this.endsMs ? this.directive.logAccess : undefined;
 
   /** Makes `follower` follow the directives, starting with the one in force, if any. */
   follow(follower: DirectiveFollower | undefined): void {

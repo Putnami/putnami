@@ -160,13 +160,13 @@ export class Logger {
    * is not, so the dropped record is counted.
    */
   isEnabled(level: LogLevel): boolean {
-    return this.skipLevelCheck || shouldLog(level);
+    return this.skipLevelCheck || shouldLog(level, this.loggerName);
   }
 
   /** Log at `debug` level. Extra params are captured as structured data; an `Error` param is recorded with its cause chain. */
   debug(message?: unknown, ...params: unknown[]): void {
     // Checked here: a dropped record's params never leave this frame, so the engine need not build them.
-    if (!this.skipLevelCheck && !shouldLog('debug')) {
+    if (!this.skipLevelCheck && !shouldLog('debug', this.loggerName)) {
       countLogRecord('debug', false);
       return;
     }
@@ -176,7 +176,7 @@ export class Logger {
   /** Log at `info` level. Extra params are captured as structured data; an `Error` param is recorded with its cause chain. */
   info(message?: unknown, ...params: unknown[]): void {
     // Checked here: a dropped record's params never leave this frame, so the engine need not build them.
-    if (!this.skipLevelCheck && !shouldLog('info')) {
+    if (!this.skipLevelCheck && !shouldLog('info', this.loggerName)) {
       countLogRecord('info', false);
       return;
     }
@@ -186,7 +186,7 @@ export class Logger {
   /** Log at `warn` level. Extra params are captured as structured data; an `Error` param is recorded with its cause chain. */
   warn(message?: unknown, ...params: unknown[]): void {
     // Checked here: a dropped record's params never leave this frame, so the engine need not build them.
-    if (!this.skipLevelCheck && !shouldLog('warn')) {
+    if (!this.skipLevelCheck && !shouldLog('warn', this.loggerName)) {
       countLogRecord('warn', false);
       return;
     }
@@ -213,7 +213,7 @@ export class Logger {
   }
 
   private emit(level: LogLevel, message: unknown, params: unknown[]): void {
-    if (!this.skipLevelCheck && !shouldLog(level)) {
+    if (!this.skipLevelCheck && !shouldLog(level, this.loggerName)) {
       countLogRecord(level, false);
       return;
     }
@@ -429,6 +429,8 @@ function buildEntry(
 
   if (context?.traceId) {
     entry.traceId = context.traceId;
+    if (context.spanId) entry.spanId = context.spanId;
+    if (context.requestId) entry.requestId = context.requestId;
   }
 
   if (context?.logContext && Object.keys(context.logContext).length > 0) {

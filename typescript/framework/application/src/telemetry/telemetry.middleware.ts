@@ -14,7 +14,8 @@ import type { HttpRequestContext } from '../http/http-context.type';
 import { requestEnded } from '../http/http-dispatcher';
 import type { HttpMiddleware } from '../http/http-middleware.type';
 import { middlewareFromForm } from '../http/middleware-form';
-import { attachTelemetryContext, startTelemetrySpan, type ActiveTelemetrySpan } from './client-telemetry';
+import { traceIdsOf } from '../http/trace-ids';
+import { attachTelemetryContext, isSampled, startTelemetrySpan, type ActiveTelemetrySpan } from './client-telemetry';
 import {
   ATTR_HTTP_METHOD,
   ATTR_HTTP_ROUTE,
@@ -69,15 +70,20 @@ export const TelemetryMiddleware = (collector: TelemetryCollector): HttpMiddlewa
       const start = performance.now();
       const method = httpMethodLabel(ctx.method);
       const route = httpRouteLabel(ctx.route);
+      // The server span adopts the ids the request took at entry, and its
+      // traceresponse header carries the span's sampled flag.
+      const ids = traceIdsOf(ctx.req, ctx.headers);
       const span = startTelemetrySpan({
         name: `${method} ${route}`,
         kind: 'server',
-        remoteHeaders: ctx.req.headers,
+        remoteHeaders: ctx.headers,
+        ids,
         attributes: {
           'http.request.method': method,
           'http.route': route,
         },
       });
+      ids.sampled = isSampled(span.context.traceFlags);
       attachTelemetryContext(ctx, span);
       return { start, method, span };
     },

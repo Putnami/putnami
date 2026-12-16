@@ -16,6 +16,7 @@ import (
 	"reflect"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	perrors "go.putnami.dev/errors"
@@ -54,6 +55,11 @@ type LogEntry struct {
 	Timestamp time.Time
 	Logger    string
 	TraceID   string
+	// SpanID and RequestID come from the request the record was written for:
+	// its span id, and the incoming legacy request id a RequestID middleware
+	// read, when it differs from the trace id (telemetry/request-logs).
+	SpanID    string
+	RequestID string
 	Context   map[string]any
 	Error     *ErrorInfo
 	Attrs     []slog.Attr
@@ -88,6 +94,8 @@ type Logger struct {
 	sinks   []Sink
 	context map[string]any
 	mu      sync.RWMutex
+	// named caches this logger's logger.levels entry.
+	named atomic.Pointer[namedLevel]
 }
 
 // New creates a new logger with the given name, a fixed minimum level and
@@ -191,16 +199,38 @@ func ContextWithTraceID(ctx context.Context, id string) context.Context {
 	return context.WithValue(ctx, traceIDKey{}, id)
 }
 
-func extractTraceID(ctx context.Context) string {
-	if ctx != nil {
-		if id, ok := ctx.Value(traceIDKey{}).(string); ok && id != "" {
-			return id
+// RequestTraceIDs are the ids of the request a context belongs to: its W3C
+// trace id and span id, and the legacy request id a RequestID middleware read
+// when it differs from the trace id. A server sets them at the request's
+// entry (telemetry/request-logs).
+type RequestTraceIDs interface {
+	RequestTraceIDs() (traceID, spanID, requestID string)
+}
+
+// RequestTraceIDsKey is the context key under which a server stores the
+// RequestTraceIDs of a request. A context type of the server may answer it
+// from its own Value method, so the ids cost no context.WithValue.
+type RequestTraceIDsKey struct{}
+
+// extractTraceIDs returns the trace id, the span id and the request id a
+// record written with ctx carries. A trace id seeded with ContextWithTraceID
+// wins, then the request's ids, then TraceIDFromContext.
+func extractTraceIDs(ctx context.Context) (traceID, spanID, requestID string) {
+	if ctx == nil {
+		return "", "", ""
+	}
+	if id, ok := ctx.Value(traceIDKey{}).(string); ok && id != "" {
+		return id, "", ""
+	}
+	if ids, ok := ctx.Value(RequestTraceIDsKey{}).(RequestTraceIDs); ok {
+		if traceID, spanID, requestID = ids.RequestTraceIDs(); traceID != "" {
+			return traceID, spanID, requestID
 		}
 	}
 	if TraceIDFromContext != nil {
-		return TraceIDFromContext(ctx)
+		return TraceIDFromContext(ctx), "", ""
 	}
-	return ""
+	return "", "", ""
 }
 
 // ErrorAttr returns an attr keyed "error" whose value is the structured
@@ -287,9 +317,9 @@ func (l *Logger) emitCtx(ctx context.Context, level Level, msg string, err error
 		Message:   msg,
 		Timestamp: time.Now(),
 		Logger:    l.name,
-		TraceID:   extractTraceID(ctx),
 		Attrs:     attrs,
 	}
+	entry.TraceID, entry.SpanID, entry.RequestID = extractTraceIDs(ctx)
 
 	// Base context = copy of the logger's With context.
 	l.mu.RLock()

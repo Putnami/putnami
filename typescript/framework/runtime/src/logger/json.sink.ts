@@ -109,6 +109,17 @@ export function buildJsonRecord(entry: LogEntry): Record<string, unknown> {
     }
   }
 
+  // A record written for a request also carries its ids under the OTel log
+  // data model's names (telemetry/request-logs); they win over user fields of
+  // the same names, which other records keep.
+  if (entry.traceId && entry.spanId) {
+    record['trace_id'] = entry.traceId;
+    record['span_id'] = entry.spanId;
+  }
+  if (entry.requestId) {
+    record['request_id'] = entry.requestId;
+  }
+
   return record;
 }
 

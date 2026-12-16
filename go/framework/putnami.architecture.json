@@ -177,6 +177,11 @@
         },
         {
           "kind": "project-dependency",
+          "consumerProject": "/go/framework/api",
+          "producerProject": "/protocols/telemetry"
+        },
+        {
+          "kind": "project-dependency",
           "consumerProject": "/go/framework/app",
           "producerProject": "/protocols/architecture"
         },
@@ -402,6 +407,11 @@
         },
         {
           "kind": "project-dependency",
+          "consumerProject": "/go/framework/grpc",
+          "producerProject": "/protocols/telemetry"
+        },
+        {
+          "kind": "project-dependency",
           "consumerProject": "/go/framework/http",
           "producerProject": "/protocols/diagnostic"
         },
@@ -424,6 +434,11 @@
           "kind": "project-dependency",
           "consumerProject": "/go/framework/http",
           "producerProject": "/protocols/runtime"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/go/framework/http",
+          "producerProject": "/protocols/telemetry"
         },
         {
           "kind": "project-dependency",

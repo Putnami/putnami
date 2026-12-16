@@ -3,6 +3,7 @@ package telemetry
 import (
 	"bytes"
 	"encoding/json"
+	"maps"
 	"os"
 	"testing"
 	"time"
@@ -15,12 +16,14 @@ import (
 type DirectiveFixture struct {
 	Header string `json:"header"`
 	Keys   struct {
-		TraceBudget string `json:"traceBudget"`
-		TraceRatio  string `json:"traceRatio"`
-		TraceFloor  string `json:"traceFloor"`
-		TraceParent string `json:"traceParent"`
-		LogLevel    string `json:"logLevel"`
-		TTL         string `json:"ttl"`
+		TraceBudget   string `json:"traceBudget"`
+		TraceRatio    string `json:"traceRatio"`
+		TraceFloor    string `json:"traceFloor"`
+		TraceParent   string `json:"traceParent"`
+		LogLevel      string `json:"logLevel"`
+		LogLevelLower string `json:"logLevelLower"`
+		LogAccess     string `json:"logAccess"`
+		TTL           string `json:"ttl"`
 	} `json:"keys"`
 	MaxTTLSeconds int64 `json:"maxTtlSeconds"`
 	ParseCases    []struct {
@@ -57,12 +60,14 @@ type DirectiveFixture struct {
 
 // FixtureDirective is a parsed directive as the fixture writes it.
 type FixtureDirective struct {
-	TraceBudget *int64   `json:"traceBudget"`
-	TraceRatio  *float64 `json:"traceRatio"`
-	TraceFloor  *int64   `json:"traceFloor"`
-	TraceParent string   `json:"traceParent"`
-	LogLevel    string   `json:"logLevel"`
-	TTLSeconds  int64    `json:"ttlSeconds"`
+	TraceBudget   *int64      `json:"traceBudget"`
+	TraceRatio    *float64    `json:"traceRatio"`
+	TraceFloor    *int64      `json:"traceFloor"`
+	TraceParent   string      `json:"traceParent"`
+	LogLevel      string      `json:"logLevel"`
+	LogLevelLower string      `json:"logLevelLower"`
+	LogAccess     AccessTable `json:"logAccess"`
+	TTLSeconds    int64       `json:"ttlSeconds"`
 }
 
 // FixtureLimits are the trace settings and the log level of a service.
@@ -114,7 +119,8 @@ func TestDirective_TheHeaderConventionMatchesItsFixture(t *testing.T) {
 	}
 	if fixture.Keys.TraceBudget != DirectiveTraceBudget || fixture.Keys.TraceRatio != DirectiveTraceRatio ||
 		fixture.Keys.TraceFloor != DirectiveTraceFloor || fixture.Keys.TraceParent != DirectiveTraceParent ||
-		fixture.Keys.LogLevel != DirectiveLogLevel || fixture.Keys.TTL != DirectiveTTL {
+		fixture.Keys.LogLevel != DirectiveLogLevel || fixture.Keys.LogLevelLower != DirectiveLogLevelLower ||
+		fixture.Keys.LogAccess != DirectiveLogAccess || fixture.Keys.TTL != DirectiveTTL {
 		t.Errorf("keys = %+v", fixture.Keys)
 	}
 	if fixture.MaxTTLSeconds != MaxDirectiveTTLSeconds {
@@ -138,7 +144,8 @@ func TestDirective_TheHeaderConventionMatchesItsFixture(t *testing.T) {
 		want := *c.Directive
 		if !equalInt(got.TraceBudget, want.TraceBudget) || !equalFloat(got.TraceRatio, want.TraceRatio) ||
 			!equalInt(got.TraceFloorPerMinute, want.TraceFloor) || got.TraceParent != want.TraceParent ||
-			got.LogLevel != want.LogLevel || got.TTL != time.Duration(want.TTLSeconds)*time.Second {
+			got.LogLevel != want.LogLevel || got.LogLevelLower != want.LogLevelLower ||
+			!maps.Equal(got.LogAccess, want.LogAccess) || got.TTL != time.Duration(want.TTLSeconds)*time.Second {
 			t.Errorf("ParseExportDirective(%q) = %+v, want %+v", c.Value, got, want)
 		}
 	}

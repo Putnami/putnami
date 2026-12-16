@@ -16,7 +16,8 @@
     "/go/framework/logger",
     "/go/framework/schema",
     "/protocols/http-routes",
-    "/protocols/runtime"
+    "/protocols/runtime",
+    "/protocols/telemetry"
   ],
   "publish": ["go"],
   "disable": {
@@ -25,6 +26,12 @@
     ]
   },
   "options": {
+    "test": {
+      "filePatterns": [
+        "../../../protocols/logging/conformance/**",
+        "../../../protocols/telemetry/fixtures/conventions/request-logs.json"
+      ]
+    },
     "publish": {
       "archives": false
     },

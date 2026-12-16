@@ -566,7 +566,8 @@ describe('HttpPlugin', () => {
           await new Promise((resolve) => setTimeout(resolve, 50));
           expect(memory.entries.filter((entry) => entry.level === 'error')).toEqual([]);
           const access = memory.entries.find((entry) => entry.message.includes('[GET] /stalled'));
-          expect(access?.level).toBe('debug');
+          // A 408 is a client error: its access record logs at info.
+          expect(access?.level).toBe('info');
           expect(stalled?.context?.['__requestError']).toBeUndefined();
           expect(reported).toEqual([]);
         } finally {

@@ -7,15 +7,32 @@ export { installExceptionHandler } from './exception-handler';
 // the real sink path rather than intercepting console.log.
 export { buildJsonRecord, JsonSink } from './json.sink';
 export { Logger, loggerOf, useLogger, resetDefaultLogger, setRootLogger, MAX_APPENDED_FIELD_VALUES } from './logger';
-export { readLocalLogLevel, resolveLogLevel, watchLogLevel } from './log-level';
+export {
+  type LoggerSettings,
+  applyLoggerSettings,
+  loggerSettingsOf,
+  readLocalLogLevel,
+  readLocalLoggerSettings,
+  resolveLogLevel,
+  watchLogLevel,
+  watchLoggerSettings,
+} from './log-level';
 export { type LogRecordListener, type LogRecordOutcome, observeLogRecords } from './log-records';
 export {
   LoggerConfig,
+  type LoggerAccessSettings,
+  currentAccessSettings,
   currentLogLevel,
+  directiveMayAddRecords,
   getLoggerConfig,
+  knownLogLevel,
   resetLoggerConfig,
+  setAccessSettings,
+  setDirectiveMayAddRecords,
   setLogLevel,
+  setLogLevelCap,
   setLogLevelLimit,
+  setNamedLogLevels,
   shouldLog,
 } from './logger.config';
 export { REDACTED, redact, setSensitiveKeys, addSensitiveKeys } from './redact';

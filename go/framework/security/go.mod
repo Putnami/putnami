@@ -81,3 +81,7 @@ replace go.putnami.dev/protocol/features => ../../../protocols/features
 // The range starts at the -0 prerelease floor so the v0.1.x-<sha> candidate
 // versions are covered too (a prerelease sorts below its release).
 retract [v0.1.0-0, v0.1.99999] // Pre-open-source builds; public history starts at v0.2.0.
+
+require go.putnami.dev/protocol/telemetry v0.0.0 // indirect
+
+replace go.putnami.dev/protocol/telemetry => ../../../protocols/telemetry

@@ -19,6 +19,14 @@ func writeLoggerConf(t *testing.T, dir, level string) {
 	}
 }
 
+// levelOnly reads a logger block that sets only logger.level, from read.
+func levelOnly(read func(context.Context) (string, error)) func(context.Context) (logger.Settings, error) {
+	return func(ctx context.Context) (logger.Settings, error) {
+		level, err := read(ctx)
+		return logger.Settings{Level: level}, err
+	}
+}
+
 func TestStartedApplicationWatchesTheLogLevel(t *testing.T) {
 	spectest.Proves(t, "go/structured-logging", "live-level", "the-application-watches-the-level")
 	saved := logger.CurrentLevel()
@@ -84,7 +92,7 @@ func TestStopDoesNotWaitPastItsContextForAReadInFlight(t *testing.T) {
 	}
 
 	a := New("stop-bound")
-	a.startLevelWatch(time.Millisecond, read)
+	a.startLevelWatch(time.Millisecond, levelOnly(read))
 	select {
 	case <-reading:
 	case <-time.After(5 * time.Second):
@@ -129,7 +137,7 @@ func TestReplacingTheWatcherDoesNotWaitPastItsBoundForAReadInFlight(t *testing.T
 	}
 
 	a := New("replace-bound")
-	a.startLevelWatch(time.Millisecond, hung)
+	a.startLevelWatch(time.Millisecond, levelOnly(hung))
 	select {
 	case <-reading:
 	case <-time.After(5 * time.Second):
@@ -138,7 +146,7 @@ func TestReplacingTheWatcherDoesNotWaitPastItsBoundForAReadInFlight(t *testing.T
 
 	returned := make(chan struct{})
 	go func() {
-		a.startLevelWatch(time.Hour, func(context.Context) (string, error) { return "warn", nil })
+		a.startLevelWatch(time.Hour, func(context.Context) (logger.Settings, error) { return logger.Settings{Level: "warn"}, nil })
 		close(returned)
 	}()
 	select {
