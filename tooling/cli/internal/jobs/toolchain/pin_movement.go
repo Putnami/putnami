@@ -74,3 +74,12 @@ func ForgetRuntimeToolchains(ext *model.ExtensionDescription, aliases []string) 
 		delete(ext.RuntimeToolchains, alias)
 	}
 }
+
+// LockMovesToolchainsAtMost says whether the workspace lock of root is among
+// changed and moved, since base, the lock a held run planned on, toolchain
+// pins at most for this host (lockfile.WithoutHostMove); known is false when
+// no such lock is known.
+func LockMovesToolchainsAtMost(root string, changed []string, base []byte, known bool) bool {
+	rest, move := lockfile.WithoutHostMove(root, changed, base, known)
+	return move.Replan == "" && len(rest) < len(changed)
+}

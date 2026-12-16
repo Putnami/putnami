@@ -211,6 +211,9 @@ type runMemory struct {
 	// seededLate says a later plan wrote one, after the run keyed tasks.
 	seeded     map[string]string
 	seededLate bool
+	// settleHeld says the worker settles the run although it held it
+	// (afterRun).
+	settleHeld bool
 }
 
 // reuseCount is how many engine runs of a run took a step from the held run,
@@ -1152,7 +1155,12 @@ func afterRun(check *memoryCheck, decision MemoryDecision, code int) bool {
 		if !run.seededLate {
 			seeded = run.seeded
 		}
-		decision.Kept = keep(check, code, plans, runs, run.dispatch, run.settling, seeded)
+		var pastStamps bool
+		decision.Kept, pastStamps = keep(check, code, plans, runs, run.dispatch, run.settling, seeded)
+		// A run held past the stamps it rewrote, whose plans or engine runs
+		// it does not hold whole, is settled, as it was when those writes
+		// kept it from being held: the settling run holds them.
+		run.settleHeld = pastStamps && (plans == nil || runs == nil)
 	}
 	if dir, err := Dir(os.Getenv, false); err == nil {
 		if data, err := json.Marshal(decision); err == nil {
@@ -1194,12 +1202,12 @@ func settles(check *memoryCheck, decision MemoryDecision, code int, run runMemor
 		memory.Unlock()
 		// A run kept on a changed tree loaded and planned: settling it holds
 		// that too.
-		return (decision.Kept != "kept" || decision.ChangedTree) && !unsettled
+		return (decision.Kept != "kept" || decision.ChangedTree || run.settleHeld) && !unsettled
 	}
 	return decision.Kept == "kept" && !decision.PlanSkipped
 }
 
-func keep(check *memoryCheck, code int, plans []any, runs []heldEngineRun, dispatch any, settling bool, seeded map[string]string) string {
+func keep(check *memoryCheck, code int, plans []any, runs []heldEngineRun, dispatch any, settling bool, seeded map[string]string) (string, bool) {
 	memory.Lock()
 	// A settling run that is not kept leaves the held run alone: it wrote
 	// nothing, and the next decision checks the held run's own witnesses.
@@ -1209,22 +1217,22 @@ func keep(check *memoryCheck, code int, plans []any, runs []heldEngineRun, dispa
 	w := memory.watcher
 	memory.Unlock()
 	if code != 0 {
-		return "not kept: the run exited " + strconv.Itoa(code)
+		return "not kept: the run exited " + strconv.Itoa(code), false
 	}
 	// A settling run records no session, and its scheduler executes no task:
 	// a task it could not serve failed it, and code says so.
 	if !settling {
 		if reason := sessionDisqualifies(check.root, check.started); reason != "" {
-			return "not kept: " + reason
+			return "not kept: " + reason, false
 		}
 	}
 	if err := w.Sync(check.root, memorySyncTimeout); err != nil {
-		return "not kept: the watcher did not reach its sync point"
+		return "not kept: the watcher did not reach its sync point", false
 	}
 	journal, seq := w.Since(check.root, check.seq), check.seq
 	if worktreeChanges(journal, check.root) != "" {
 		if changed := worktreeChanges(withoutSeeded(journal, seeded), check.root); changed != "" {
-			return "not kept: the run changed the worktree: " + changed
+			return "not kept: the run changed the worktree: " + changed, false
 		}
 		// The run's only writes are the stamps it wrote before it keyed
 		// anything: the run is held at the journal past them.
@@ -1235,7 +1243,7 @@ func keep(check *memoryCheck, code int, plans []any, runs []heldEngineRun, dispa
 	memory.withdrawn = ""
 	delete(memory.unsettled, check.root)
 	memory.Unlock()
-	return "kept"
+	return "kept", seq != check.seq
 }
 
 // memoryWatcher is the worker's watcher, started on first use; nil where the

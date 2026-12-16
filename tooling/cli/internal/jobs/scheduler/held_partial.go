@@ -18,7 +18,7 @@ import (
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/tooling/cli/internal/iox"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
-	"go.putnami.dev/tooling/cli/internal/lockfile"
+	"go.putnami.dev/tooling/cli/internal/jobs/toolchain"
 	"go.putnami.dev/tooling/cli/internal/store"
 )
 
@@ -143,8 +143,8 @@ func takeChangedTree(memory HeldRuns, root string) *changedTreeOffer {
 	if l, ok := memory.(HeldLock); ok {
 		base, known = l.ChangedLock(root)
 	}
-	if rest, move := lockfile.WithoutHostMove(root, changed, base, known); move.Replan == "" && len(rest) < len(changed) {
-		offer.lock = filepath.Join(root, lockfile.LockFilename)
+	if toolchain.LockMovesToolchainsAtMost(root, changed, base, known) {
+		offer.lock = filepath.Join(root, workspaceLockFilename)
 	}
 	return offer
 }
