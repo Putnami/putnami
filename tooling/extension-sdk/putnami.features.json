@@ -274,7 +274,8 @@
               "package-owns-only-local-candidate-evidence",
               "publish-owns-only-verified-remote-evidence",
               "private-loopback-preserves-logical-evidence",
-              "project-bases-consume-local-candidates"
+              "project-bases-consume-local-candidates",
+              "docker-load-loads-the-recorded-candidate-on-every-run"
             ]
           }
         },

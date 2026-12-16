@@ -157,12 +157,11 @@ func resolveString(flags map[string]string, flagKey string, params pctx.Params, 
 	return params.String(flagKey)
 }
 
-func resolveBool(flags map[string]string, flagKey string, params pctx.Params, paramKeys ...string) bool {
-	if _, ok := flags[flagKey]; ok {
-		return cli.FlagBool(flags, flagKey, false)
+// resolveDryRun reads --dry-run from the job flags, else from the command
+// params.
+func resolveDryRun(flags map[string]string, params pctx.Params) bool {
+	if _, ok := flags["dry-run"]; ok {
+		return cli.FlagBool(flags, "dry-run", false)
 	}
-	keys := make([]string, 0, len(paramKeys)+1)
-	keys = append(keys, paramKeys...)
-	keys = append(keys, flagKey)
-	return params.Bool(keys[0], false, keys[1:]...)
+	return params.Bool("dryRun", false, "dry-run")
 }

@@ -9,6 +9,7 @@ import (
 
 	java "go.putnami.dev/java/extension"
 	"go.putnami.dev/sdk/extension/cli"
+	"go.putnami.dev/sdk/extension/imageload"
 	"go.putnami.dev/tooling/stacks"
 )
 
@@ -29,6 +30,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer, runJobs func(
 			jobs[java.RunJobName] = java.RunJob(stack)
 			jobs[java.PackageDockerJobName] = java.PackageDockerJob(stack)
 			jobs[java.PublishDockerJobName] = java.PublishDockerJob()
+			jobs[java.LoadDockerJobName] = imageload.Run
 			jobs[java.WorkspaceInstallJobName] = java.WorkspaceInstallJob(stack)
 			runJobs(jobs)
 		})

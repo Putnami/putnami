@@ -14,7 +14,6 @@ import (
 	"time"
 
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/sdk/extension/exec"
 	"go.putnami.dev/sdk/extension/oci"
 	"go.putnami.dev/typescript/extension/internal/build"
 	"go.putnami.dev/typescript/extension/internal/git"
@@ -38,7 +37,6 @@ type DockerParams struct {
 	BaseImage             string
 	BaseLayout            string
 	BaseDigest            string
-	Load                  bool
 	DryRun                bool
 	// Runtime is the project's workload runtime: node assembles a Node image
 	// from the Node bundle, anything else a Bun executable image.
@@ -165,11 +163,6 @@ func PackageDocker(workspaceRoot, projectName, projectPath string, params Docker
 	if params.Tag != "" {
 		manifestTags = append(manifestTags, localAlias(imageName, params.Tag))
 	}
-	if params.Load {
-		if err := loadIntoDaemon(layoutDir, fullTag, manifestTags[1:]); err != nil {
-			return nil, err
-		}
-	}
 
 	if err := WritePackageMetadata(dockerOutputDir, "docker", publishVersion, false); err != nil {
 		return nil, fmt.Errorf("writing package metadata: %w", err)
@@ -293,44 +286,6 @@ func projectExpectsPublicAssets(projectDir string) bool {
 		}
 	}
 	return false
-}
-
-// loadIntoDaemon writes the assembled image as a docker tarball and loads it
-// into the local daemon (opt-in via --docker-load) so it can be `docker run`
-// immediately; extra alias tags are applied after the load.
-func loadIntoDaemon(layoutDir, contentRef string, aliases []string) error {
-	tarFile, err := os.CreateTemp("", "putnami-docker-load-*.tar")
-	if err != nil {
-		return fmt.Errorf("staging docker tarball: %w", err)
-	}
-	tarPath := tarFile.Name()
-	tarFile.Close()
-	defer os.Remove(tarPath)
-
-	if err := oci.WriteDockerTarball(layoutDir, contentRef, tarPath); err != nil {
-		return fmt.Errorf("writing docker tarball: %w", err)
-	}
-	// `docker load` can move a large image into the daemon, so give it a
-	// generous bounded deadline; without it a wedged daemon would hang the job
-	// (main wires no global context into the dispatcher).
-	result, err := exec.Run("docker", []string{"load", "-i", tarPath}, exec.Timeout(5*time.Minute))
-	if err != nil {
-		return err
-	}
-	if !result.Success {
-		return fmt.Errorf("docker load failed: %s", strings.TrimSpace(result.Stderr))
-	}
-	for _, alias := range aliases {
-		// `docker tag` is a fast metadata op; a short bounded timeout is enough.
-		result, err := exec.Run("docker", []string{"tag", contentRef, alias}, exec.Timeout(30*time.Second))
-		if err != nil {
-			return err
-		}
-		if !result.Success {
-			return fmt.Errorf("docker tag %s failed: %s", alias, strings.TrimSpace(result.Stderr))
-		}
-	}
-	return nil
 }
 
 // DefaultImagePort is the port an image sets and exposes when the project

@@ -9,6 +9,7 @@ import (
 
 	dotnet "go.putnami.dev/dotnet/extension"
 	"go.putnami.dev/sdk/extension/cli"
+	"go.putnami.dev/sdk/extension/imageload"
 	"go.putnami.dev/tooling/stacks"
 )
 
@@ -32,6 +33,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer, runJobs func(
 			jobs[dotnet.RunJobName] = dotnet.RunJob(stack)
 			jobs[dotnet.PackageDockerJobName] = dotnet.PackageDockerJob(stack)
 			jobs[dotnet.PublishDockerJobName] = dotnet.PublishDockerJob()
+			jobs[dotnet.LoadDockerJobName] = imageload.Run
 			runJobs(jobs)
 		})
 	}

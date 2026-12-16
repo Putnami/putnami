@@ -26,7 +26,6 @@ require (
 	go.putnami.dev/protocol/cli v0.0.0 // indirect
 	go.putnami.dev/protocol/codehost v0.0.0 // indirect
 	go.putnami.dev/protocol/distribution v0.0.0 // indirect
-	go.putnami.dev/protocol/oci v0.0.0 // indirect
 	golang.org/x/sync v0.20.0 // indirect
 	golang.org/x/sys v0.44.0 // indirect
 )
@@ -42,7 +41,6 @@ replace (
 	go.putnami.dev/protocol/extension => ../../protocols/extension
 	go.putnami.dev/protocol/features => ../../protocols/features
 	go.putnami.dev/protocol/job => ../../protocols/job
-	go.putnami.dev/protocol/oci => ../../protocols/oci
 	go.putnami.dev/protocol/runtime => ../../protocols/runtime
 	go.putnami.dev/protocol/workspace => ../../protocols/workspace
 	go.putnami.dev/sdk/extension => ../extension-sdk

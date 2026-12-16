@@ -9,6 +9,7 @@ import (
 
 	dart "go.putnami.dev/dart/extension"
 	"go.putnami.dev/sdk/extension/cli"
+	"go.putnami.dev/sdk/extension/imageload"
 )
 
 func main() {
@@ -31,6 +32,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer, runJobs func(
 			jobs[dart.RunJobName] = dart.RunJob(stack)
 			jobs[dart.PackageDockerJobName] = dart.PackageDockerJob(stack)
 			jobs[dart.PublishDockerJobName] = dart.PublishDockerJob()
+			jobs[dart.LoadDockerJobName] = imageload.Run
 			runJobs(jobs)
 		})
 	}

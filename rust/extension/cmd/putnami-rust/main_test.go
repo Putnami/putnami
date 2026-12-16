@@ -29,7 +29,8 @@ func TestRunHandsTheTasksToTheJobDispatcher(t *testing.T) {
 	slices.Sort(got)
 	want := []string{
 		"build", "deps-upgrade", "lint", "package-archives", "package-compile", "package-crate", "package-docker",
-		"publish-crates", "publish-docker", "run", "serve", "test", "workspace-fetch", "workspace-install",
+		"package-docker-load", "publish-crates", "publish-docker", "run", "serve", "test", "workspace-fetch",
+		"workspace-install",
 	}
 	if code != 0 || !slices.Equal(got, want) {
 		t.Fatalf("exit %d, jobs %v", code, got)

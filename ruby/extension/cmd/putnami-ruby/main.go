@@ -9,6 +9,7 @@ import (
 
 	ruby "go.putnami.dev/ruby/extension"
 	"go.putnami.dev/sdk/extension/cli"
+	"go.putnami.dev/sdk/extension/imageload"
 	"go.putnami.dev/tooling/stacks"
 )
 
@@ -35,6 +36,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer, runJobs func(
 				jobs[ruby.DepsUpgradeJobName] = ruby.DepsUpgradeJob(stack)
 				jobs[ruby.PackageDockerJobName] = ruby.PackageDockerJob(stack)
 				jobs[ruby.PublishDockerJobName] = ruby.PublishDockerJob()
+				jobs[ruby.LoadDockerJobName] = imageload.Run
 				runJobs(jobs)
 			})
 		}

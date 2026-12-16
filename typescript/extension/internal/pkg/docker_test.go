@@ -12,42 +12,6 @@ import (
 	"go.putnami.dev/protocol/features/spectest"
 )
 
-// ---- loadIntoDaemon ----
-//
-// loadIntoDaemon stages the assembled image as a docker-load tarball and shells
-// out to `docker load`. These tests drive its tarball-staging branch and error
-// wrapping without ever invoking docker: an unreadable/empty OCI layout makes
-// the tarball write fail first, so the docker daemon is never contacted.
-
-func TestLoadIntoDaemon_MissingLayoutFailsBeforeDocker(t *testing.T) {
-	// A non-existent layout dir makes WriteDockerTarball fail in LoadFromLayout,
-	// so loadIntoDaemon returns its "writing docker tarball" wrap and never runs
-	// `docker load`.
-	missing := filepath.Join(t.TempDir(), "no-such-layout")
-
-	err := loadIntoDaemon(missing, "example.com/app:c-deadbeef", nil)
-	if err == nil {
-		t.Fatal("expected an error for a missing OCI layout")
-	}
-	if !strings.Contains(err.Error(), "writing docker tarball") {
-		t.Errorf("error = %q, want it to wrap the tarball write failure", err.Error())
-	}
-}
-
-func TestLoadIntoDaemon_EmptyLayoutFailsBeforeDocker(t *testing.T) {
-	// An existing but empty layout dir (no index.json) also fails the tarball
-	// write before any docker invocation.
-	emptyLayout := t.TempDir()
-
-	err := loadIntoDaemon(emptyLayout, "example.com/app:c-deadbeef", []string{"example.com/app:latest"})
-	if err == nil {
-		t.Fatal("expected an error for an empty OCI layout")
-	}
-	if !strings.Contains(err.Error(), "writing docker tarball") {
-		t.Errorf("error = %q, want it to wrap the tarball write failure", err.Error())
-	}
-}
-
 // ---- contentTagFor ----
 
 func TestContentTagFor(t *testing.T) {

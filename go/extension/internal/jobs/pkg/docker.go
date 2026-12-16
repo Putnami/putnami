@@ -41,7 +41,6 @@ type dockerParams struct {
 	BaseLayout            string
 	BaseDigest            string
 	Port                  string
-	Load                  bool
 	DryRun                bool
 }
 
@@ -162,12 +161,6 @@ func buildDockerImage(ctx *pctx.Context, emit *jsonl.Emitter, params dockerParam
 	manifestTags := []string{fullImage}
 	if params.Tag != "" {
 		manifestTags = append(manifestTags, localAlias(qualifiedImage, params.Tag))
-	}
-	if params.Load {
-		if !loadIntoDaemon(emit, layoutDir, fullImage, manifestTags[1:]) {
-			emit.PhaseEnd("package-docker", "failed")
-			return false
-		}
 	}
 
 	if !writeDockerManifest(emit, dockerOutputDir, map[string]any{
@@ -383,47 +376,6 @@ func recordDockerChannel(emit *jsonl.Emitter, dockerOutputDir, image, version st
 		emit.Diagnostic("error", "Failed to write channel record: "+err.Error(), "", 0)
 		return false
 	}
-	return true
-}
-
-// loadIntoDaemon writes the assembled image as a docker tarball and loads it
-// into the local daemon (opt-in via --docker-load) so it can be `docker run`
-// immediately; extra alias tags are applied after the load.
-func loadIntoDaemon(emit *jsonl.Emitter, layoutDir, contentRef string, aliases []string) bool {
-	if _, err := exec.LookPath("docker"); err != nil {
-		emit.Diagnostic("error", "--docker-load requires the docker CLI", "", 0)
-		return false
-	}
-	tarFile, err := os.CreateTemp("", "putnami-docker-load-*.tar")
-	if err != nil {
-		emit.Diagnostic("error", "Failed to stage docker tarball: "+err.Error(), "", 0)
-		return false
-	}
-	tarPath := tarFile.Name()
-	tarFile.Close()
-	defer os.Remove(tarPath)
-
-	if err := oci.WriteDockerTarball(layoutDir, contentRef, tarPath); err != nil {
-		emit.Diagnostic("error", "Failed to write docker tarball: "+err.Error(), "", 0)
-		return false
-	}
-	// The executable and subcommand are fixed; tarPath comes from CreateTemp
-	// and is passed as a direct argument without a shell.
-	loadCmd := exec.Command("docker", "load", "-i", tarPath) //nolint:gosec
-	loadCmd.Stderr = os.Stderr
-	if err := procstat.Run(loadCmd); err != nil {
-		emit.Diagnostic("error", "docker load failed for "+contentRef, "", 0)
-		return false
-	}
-	for _, alias := range aliases {
-		tagCmd := exec.Command("docker", "tag", contentRef, alias)
-		tagCmd.Stderr = os.Stderr
-		if err := procstat.Run(tagCmd); err != nil {
-			emit.Diagnostic("error", "docker tag failed for "+alias, "", 0)
-			return false
-		}
-	}
-	emit.Log("info", "Loaded into docker daemon: "+contentRef)
 	return true
 }
 

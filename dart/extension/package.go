@@ -20,7 +20,6 @@ import (
 	"go.putnami.dev/sdk/extension/oci"
 	"go.putnami.dev/sdk/extension/pkgmeta"
 	"go.putnami.dev/tooling/stacks"
-	"go.putnami.dev/tooling/stacks/imageload"
 )
 
 const (
@@ -28,6 +27,9 @@ const (
 	PackageDockerJobName = "package-docker"
 	// PublishDockerJobName is the job that pushes an application image.
 	PublishDockerJobName = "publish-docker"
+	// LoadDockerJobName is the job that loads the packaged image into the
+	// local Docker daemon, for package --docker-load.
+	LoadDockerJobName = "package-docker-load"
 )
 
 // Diagnostic codes of the package job.
@@ -281,11 +283,6 @@ func assembleImage(ctx *pctx.Context, flags map[string]string, executable, base,
 	tags := []string{name + ":c-" + contentHash}
 	if tag := cli.FlagString(flags, "docker-tag", ctx.Params.String("docker-tag", "dockerTag")); tag != "" {
 		tags = append(tags, name+":"+tag)
-	}
-	if cli.FlagBool(flags, "docker-load", ctx.Params.Bool("docker-load", false, "dockerLoad")) {
-		if err := imageload.Load(filepath.Join(output, "oci"), tags, emit); err != nil {
-			return fail(emit, CodeImageFailed, err)
-		}
 	}
 	manifest, err := json.MarshalIndent(pkgmeta.DockerManifest{
 		Image: name, Tags: tags, Version: version, ContentHash: contentHash, Digest: digest, Layout: "oci", Platform: platform,

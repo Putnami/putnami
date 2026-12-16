@@ -670,7 +670,7 @@ func TestUVTasksRequireThePinnedUVToolchain(t *testing.T) {
 		t.Fatalf("runToolchains = %v: workspace-sync runs before a uv is pinned and must not require one", m.Runtime.RunToolchains)
 	}
 
-	runsNoUV := map[string]bool{"publish-docker": true, "workspace-sync-exec": true}
+	runsNoUV := map[string]bool{"package-docker-load": true, "publish-docker": true, "workspace-sync-exec": true}
 	for _, name := range sortedTaskNames(m) {
 		got := m.Tasks[name].Toolchains
 		want := []string{"uv"}

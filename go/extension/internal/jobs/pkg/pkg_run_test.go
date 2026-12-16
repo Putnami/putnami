@@ -227,7 +227,7 @@ func TestSafeName_Comprehensive(t *testing.T) {
 	}
 }
 
-// --- resolveString / resolveBool ---
+// --- resolveString / resolveDryRun ---
 
 func TestResolveString_FlagPriority(t *testing.T) {
 	flags := map[string]string{"key": "from-flag"}
@@ -269,33 +269,33 @@ func TestResolveString_NoMatch(t *testing.T) {
 	}
 }
 
-func TestResolveBool_FlagPriority(t *testing.T) {
+func TestResolveDryRun_FlagPriority(t *testing.T) {
 	flags := map[string]string{"dry-run": "true"}
 	params := pctx.Params{"dry-run": json.RawMessage(`false`)}
 
-	got := resolveBool(flags, "dry-run", params)
+	got := resolveDryRun(flags, params)
 	if !got {
-		t.Error("resolveBool should return true from flag")
+		t.Error("resolveDryRun should return true from flag")
 	}
 }
 
-func TestResolveBool_FallbackToParams(t *testing.T) {
+func TestResolveDryRun_FallbackToParams(t *testing.T) {
 	flags := map[string]string{}
 	params := pctx.Params{"dryRun": json.RawMessage(`true`)}
 
-	got := resolveBool(flags, "dry-run", params, "dryRun")
+	got := resolveDryRun(flags, params)
 	if !got {
-		t.Error("resolveBool should return true from params fallback key")
+		t.Error("resolveDryRun should return true from params fallback key")
 	}
 }
 
-func TestResolveBool_Default(t *testing.T) {
+func TestResolveDryRun_Default(t *testing.T) {
 	flags := map[string]string{}
 	params := pctx.Params{}
 
-	got := resolveBool(flags, "dry-run", params)
+	got := resolveDryRun(flags, params)
 	if got {
-		t.Error("resolveBool should return default false")
+		t.Error("resolveDryRun should return default false")
 	}
 }
 

@@ -19,6 +19,7 @@ import (
 	pctx "go.putnami.dev/sdk/extension/context"
 	"go.putnami.dev/sdk/extension/cpubudget"
 	"go.putnami.dev/sdk/extension/dockertest"
+	"go.putnami.dev/sdk/extension/imageload/imageloadtest"
 	"go.putnami.dev/sdk/extension/jsonl"
 	observeswift "go.putnami.dev/tooling/observe/detect/swift"
 	"go.putnami.dev/tooling/stacks"
@@ -558,6 +559,7 @@ func TestTheManifestConformsToTheStackCore(t *testing.T) {
 	spectest.Proves(t, feature, "manifest-follows-the-profile", "the-manifest-conforms-to-the-stack-core")
 	stackstest.CheckManifest(t, "putnami.extension.json", stack(t))
 	stackstest.CheckSurface(t, "putnami.extension.json")
+	imageloadtest.CheckManifest(t, "putnami.extension.json")
 	if got := stack(t).Selectors(); !slices.Equal(got, []string{"swift:build", "swift:lint", "swift:test"}) {
 		t.Errorf("selectors = %v", got)
 	}

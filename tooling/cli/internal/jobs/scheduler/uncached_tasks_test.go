@@ -13,7 +13,9 @@ import (
 
 // uncachedByVerdict names, by repository-relative manifest path and task name,
 // the tasks whose result is about the commit or the invocation itself, so a
-// stored one from another commit or invocation would be wrong. A task of the
+// stored one from another commit or invocation would be wrong, and the tasks
+// that act on machine state outside every cache key, such as the local Docker
+// daemon. A task of the
 // same name in another manifest is not exempt.
 var uncachedByVerdict = map[string]string{
 	"tooling/sdd-extension/putnami.extension.json:sdd-selfcheck-exec":    "its verdict is the environment of this invocation",
@@ -31,6 +33,16 @@ var uncachedByVerdict = map[string]string{
 	"integrations/turbo/putnami.extension.json:graph-run":                "it runs nothing, and a delegated stack's run stores no cache entry",
 	"integrations/rush/putnami.extension.json:rush-graph-check-exec":     "it compares tracked files with what rush.json and the project manifests state now",
 	"integrations/rush/putnami.extension.json:graph-run":                 "it runs nothing, and a delegated stack's run stores no cache entry",
+	"dart/extension/putnami.extension.json:package-docker-load":          "it loads the image into the local Docker daemon, whose state no cache key reads, so a cache hit of package-docker still loads",
+	"dotnet/extension/putnami.extension.json:package-docker-load":        "it loads the image into the local Docker daemon, whose state no cache key reads, so a cache hit of package-docker still loads",
+	"go/extension/putnami.extension.json:package-docker-load":            "it loads the image into the local Docker daemon, whose state no cache key reads, so a cache hit of package-docker still loads",
+	"java/extension/putnami.extension.json:package-docker-load":          "it loads the image into the local Docker daemon, whose state no cache key reads, so a cache hit of package-docker still loads",
+	"php/extension/putnami.extension.json:package-docker-load":           "it loads the image into the local Docker daemon, whose state no cache key reads, so a cache hit of package-docker still loads",
+	"python/extension/putnami.extension.json:package-docker-load":        "it loads the image into the local Docker daemon, whose state no cache key reads, so a cache hit of package-docker still loads",
+	"ruby/extension/putnami.extension.json:package-docker-load":          "it loads the image into the local Docker daemon, whose state no cache key reads, so a cache hit of package-docker still loads",
+	"rust/extension/putnami.extension.json:package-docker-load":          "it loads the image into the local Docker daemon, whose state no cache key reads, so a cache hit of package-docker still loads",
+	"swift/extension/putnami.extension.json:package-docker-load":         "it loads the image into the local Docker daemon, whose state no cache key reads, so a cache hit of package-docker still loads",
+	"typescript/extension/putnami.extension.json:package-docker-load":    "it loads the image into the local Docker daemon, whose state no cache key reads, so a cache hit of package-docker still loads",
 }
 
 // interactiveTasks returns the tasks of a manifest that run only as

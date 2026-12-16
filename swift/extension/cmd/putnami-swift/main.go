@@ -8,6 +8,7 @@ import (
 	"os"
 
 	"go.putnami.dev/sdk/extension/cli"
+	"go.putnami.dev/sdk/extension/imageload"
 	swift "go.putnami.dev/swift/extension"
 	"go.putnami.dev/tooling/stacks"
 )
@@ -31,6 +32,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer, runJobs func(
 			jobs[swift.DepsUpgradeJobName] = swift.DepsUpgradeJob(stack)
 			jobs[swift.PackageDockerJobName] = swift.PackageDockerJob(stack)
 			jobs[swift.PublishDockerJobName] = swift.PublishDockerJob()
+			jobs[swift.LoadDockerJobName] = imageload.Run
 			runJobs(jobs)
 		})
 	}

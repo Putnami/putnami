@@ -272,7 +272,8 @@ self-reporting binaries).
 An explicit `--docker-tag` is recorded as an extra alias: a bare tag tags the
 project's image, a reference holding `:` or `/` is used as given; `--docker-load`
 additionally loads the assembled image into the local docker daemon for
-immediate `docker run`.
+immediate `docker run`. The load is its own uncached step, so it runs on every
+`package`, a cache hit of the image included.
 
 **Requirements:** none for assembly (network on first use to fetch the pinned
 base, cached under `.putnami/cache/oci-base` afterwards). The `docker` CLI is
@@ -662,7 +663,7 @@ ENTRYPOINT ["/app"]
 | `--docker-tag <tag>` | — | Extra alias next to the content-addressed tag: a bare tag tags the project's image, a reference holding `:` or `/` is used as given |
 | `--docker-base-image <ref>` | pinned distroless | Override the digest-pinned base image (must include `@sha256:...`) |
 | `--docker-base-project <id>` | — | Use a first-class image dependency's typed local OCI candidate as the base |
-| `--docker-load` | `false` | Also load the assembled image into the local docker daemon |
+| `--docker-load` | `false` | Also load the assembled image into the local docker daemon, on every run, a cache hit included |
 | `--platform <os/arch>` | `linux/amd64` | Docker image target platform — and the only platform the docker channel compiles |
 | `--platforms <list>` | 4 archive platforms | Release matrix for the archive channels (`all`, or `linux/amd64,darwin/arm64`) |
 | `--workspace-builder-image <img>` | — | Multi-stage `docker build` from a CI workspace image (legacy path, non-reproducible digests) |

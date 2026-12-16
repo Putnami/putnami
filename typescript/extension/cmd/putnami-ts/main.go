@@ -8,6 +8,7 @@ import (
 
 	"go.putnami.dev/sdk/extension/cli"
 	"go.putnami.dev/sdk/extension/dbtestenv"
+	"go.putnami.dev/sdk/extension/imageload"
 	"go.putnami.dev/sdk/extension/runtimeinfo"
 	"go.putnami.dev/typescript/extension/internal/apicheck"
 	"go.putnami.dev/typescript/extension/internal/cachepolicy"
@@ -52,6 +53,10 @@ var commands = map[string]cli.JobFunc{
 	// The deployment declaration is build-infra's aggregate in canonical
 	// bytes, under the same runtime compatibility hook.
 	"package-deployment": packageDeployment(),
+
+	// The load into the local Docker daemon is its own uncached step, so a
+	// cache hit of package-docker still loads the image.
+	"package-docker-load": imageload.Run,
 }
 
 func main() {

@@ -70,7 +70,7 @@
     },
     {
       "id": "local-image-publication-boundary",
-      "text": "Image packaging builds a local candidate, and only publication pushes and verifies it."
+      "text": "Image packaging builds a local candidate, and only publication pushes and verifies it. With --docker-load, package loads the recorded candidate into the local Docker daemon on every run, a cache hit included."
     },
     {
       "id": "ecosystem-profiles",

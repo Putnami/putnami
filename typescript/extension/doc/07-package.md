@@ -514,7 +514,7 @@ The image name is derived from the project name:
 | `--docker-tag` | `string` | — | Extra alias next to the content-addressed tag: a bare tag tags the project's image, a reference holding `:` or `/` is used as given |
 | `--docker-base-image` | `string` | pinned distroless | Override the digest-pinned base image (must include `@sha256:...`) |
 | `--docker-base-project` | `string` | — | Use a first-class image dependency's typed local OCI candidate as the base |
-| `--docker-load` | `boolean` | `false` | Also load the assembled image into the local docker daemon |
+| `--docker-load` | `boolean` | `false` | Also load the assembled image into the local docker daemon, on every run, a cache hit included |
 | `--platform` | `string` | `linux/amd64` | Docker image target platform — and the only bun target the compile step builds |
 | `--port` | `number` | the project's `putnami.port`, else `options.serve.port`, else `3000` | Container port the image sets as `PORT` and exposes |
 | `--workspace-builder-image` | `string` | — | Accepted for compatibility; multi-stage builds are a Go-extension feature |

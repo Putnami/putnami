@@ -178,7 +178,12 @@ func TestALibraryCompilesNothing(t *testing.T) {
 		if !strings.HasPrefix(task, "package-") && !strings.HasPrefix(task, "publish-") && task != RunJobName && task != ServeJobName {
 			continue
 		}
-		if status, _, err := jobs[task](ctx, jsonl.New(), nil); err != nil || status != "OK" {
+		// The load reads --docker-load itself, and these params leave it off.
+		want := "OK"
+		if task == "package-docker-load" {
+			want = "SKIP"
+		}
+		if status, _, err := jobs[task](ctx, jsonl.New(), nil); err != nil || status != want {
 			t.Errorf("%s: status = %s, err = %v", task, status, err)
 		}
 	}
@@ -553,6 +558,14 @@ func TestPackageAssemblesAnImageForThePlatform(t *testing.T) {
 	}
 	if _, ok := config.Config.ExposedPorts["8080/tcp"]; !ok {
 		t.Errorf("ports = %v", config.Config.ExposedPorts)
+	}
+	// The docker step loads nothing: the load is its own uncached step, which
+	// reads what the docker step recorded.
+	if logged, _ := os.ReadFile(log); len(logged) != 0 { //nolint:gosec // the test's own log
+		t.Errorf("the docker step ran docker %s", logged)
+	}
+	if status, _, err := Jobs(stack(t))["package-docker-load"](ctx, jsonl.New(), nil); err != nil || status != "OK" {
+		t.Fatalf("load: status = %s, err = %v", status, err)
 	}
 	logged, _ := os.ReadFile(log) //nolint:gosec // the test's own log
 	if !strings.Contains(string(logged), "load -i ") || !strings.Contains(string(logged), "tag "+content+" acme-gen:edge") {

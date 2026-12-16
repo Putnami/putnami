@@ -13,6 +13,7 @@ import (
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
 	pctx "go.putnami.dev/sdk/extension/context"
+	"go.putnami.dev/sdk/extension/imageload/imageloadtest"
 	"go.putnami.dev/sdk/extension/jsonl"
 	"go.putnami.dev/sdk/extension/putnamihome"
 	"go.putnami.dev/tooling/stacks"
@@ -471,6 +472,7 @@ func TestTheManifestConformsToTheStackCore(t *testing.T) {
 	spectest.Proves(t, feature, "manifest-follows-the-profile", "the-manifest-conforms-to-the-stack-core")
 	stackstest.CheckManifest(t, "putnami.extension.json", stack(t))
 	stackstest.CheckSurface(t, "putnami.extension.json")
+	imageloadtest.CheckManifest(t, "putnami.extension.json")
 	if got := stack(t).Selectors(); !slices.Equal(got, []string{"dotnet:build", "dotnet:lint", "dotnet:test"}) {
 		t.Errorf("selectors = %v", got)
 	}

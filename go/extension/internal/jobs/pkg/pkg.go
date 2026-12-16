@@ -29,7 +29,7 @@ import (
 func Run(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, map[string]any, error) {
 	flags := cli.ParseFlags(args)
 
-	dryRun := resolveBool(flags, "dry-run", ctx.Params, "dryRun", "dry-run")
+	dryRun := resolveDryRun(flags, ctx.Params)
 
 	// Determine which artifacts to build. Each package-<artifact> pipeline task
 	// passes an explicit --archives/--template-archives/--docker/--go flag so the
@@ -128,7 +128,6 @@ func Run(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, map[str
 			WorkspaceBuilderImage: resolveString(flags, "workspace-builder-image", ctx.Params, "workspaceBuilderImage", "workspace-builder-image"),
 			BaseImage:             resolveString(flags, "docker-base-image", ctx.Params, "dockerBaseImage", "docker-base-image"),
 			Port:                  resolveString(flags, "port", ctx.Params),
-			Load:                  resolveBool(flags, "docker-load", ctx.Params, "dockerLoad"),
 			DryRun:                dryRun,
 		}
 		if params.Platform == "" {

@@ -525,9 +525,9 @@ that packages an image: the image is the project's name as one lowercase path se
 name the shared Docker publisher expects, so a project named `userService`
 packages `userservice`; `ImageMember` declares that image as a release-set
 member when the project's `putnami.json` publishes it; `ImagePort` reads the
-port its image listens on, 8080 by default. Its `imageload`
-package loads the image into the local Docker daemon under each of its tags;
-only the stacks that package an image import it.
+port its image listens on, 8080 by default. A stack that packages an image
+registers the extension SDK's `imageload.Run` as its `package-docker-load`
+job, which loads the image into the local Docker daemon.
 `LockedToolsHome`, `ExecutableSuffix`, `CompareVersions`, `Accepted` and
 `Choose` serve a stack that installs its toolchain, and
 `ServeToolchainResolve` one that pins it in the workspace lock. The test kit

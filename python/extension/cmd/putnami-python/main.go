@@ -25,6 +25,7 @@ import (
 
 	"go.putnami.dev/python/extension/internal/jobs"
 	"go.putnami.dev/sdk/extension/cli"
+	"go.putnami.dev/sdk/extension/imageload"
 	"go.putnami.dev/sdk/extension/runtimeinfo"
 )
 
@@ -40,6 +41,10 @@ func commandHandlers() map[string]cli.JobFunc {
 		"run":               jobs.Run,
 		"package-docker":    jobs.PackageDocker,
 		"publish-docker":    jobs.PublishDocker,
+
+		// The load into the local Docker daemon is its own uncached step, so a
+		// cache hit of package-docker still loads the image.
+		"package-docker-load": imageload.Run,
 	}
 }
 

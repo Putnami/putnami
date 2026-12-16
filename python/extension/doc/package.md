@@ -78,7 +78,7 @@ add.
 - `--platform <platform>`: `linux/amd64` (default) or `linux/arm64`. An `arm64`
   image can be packaged on an `amd64` machine, because only wheels are installed.
 - `--docker-tag <tag>`: add a tag to the content tag `c-<hash>`.
-- `--docker-load`: also load the image into the local Docker daemon.
+- `--docker-load`: also load the image into the local Docker daemon, on every run, a cache hit included.
 - `--dry-run`: record the docker channel without assembling the image.
 
 The image lands in `.putnami/out/<project>/~package/docker/`, as an OCI layout

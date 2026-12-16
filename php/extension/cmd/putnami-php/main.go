@@ -9,6 +9,7 @@ import (
 
 	php "go.putnami.dev/php/extension"
 	"go.putnami.dev/sdk/extension/cli"
+	"go.putnami.dev/sdk/extension/imageload"
 	"go.putnami.dev/tooling/stacks"
 )
 
@@ -35,6 +36,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer, runJobs func(
 				jobs[php.DepsUpgradeJobName] = php.DepsUpgradeJob(stack)
 				jobs[php.PackageDockerJobName] = php.PackageDockerJob(stack)
 				jobs[php.PublishDockerJobName] = php.PublishDockerJob()
+				jobs[php.LoadDockerJobName] = imageload.Run
 				runJobs(jobs)
 			})
 		}

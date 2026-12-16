@@ -136,7 +136,6 @@ func runPackageDocker(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (st
 		Port:                  pkg.ImagePort(ctx.Params.Int("port", 0), filepath.Join(ctx.WorkspaceRoot, ctx.Project.Path), ctx.Project.Options),
 		WorkspaceBuilderImage: ctx.Params.String("workspace-builder-image", "workspaceBuilderImage"),
 		BaseImage:             ctx.Params.String("docker-base-image", "dockerBaseImage"),
-		Load:                  ctx.Params.Bool("docker-load", false, "dockerLoad"),
 		DryRun:                ctx.Params.Bool("dry-run", false, "dryRun"),
 	}
 	if params.Platform == "" {

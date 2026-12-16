@@ -18,12 +18,12 @@ import (
 
 	"go.putnami.dev/sdk/extension/cli"
 	pctx "go.putnami.dev/sdk/extension/context"
+	"go.putnami.dev/sdk/extension/imageload"
 	"go.putnami.dev/sdk/extension/jsonl"
 	"go.putnami.dev/sdk/extension/oci"
 	"go.putnami.dev/sdk/extension/pkgmeta"
 	"go.putnami.dev/sdk/extension/procstat"
 	"go.putnami.dev/tooling/stacks"
-	"go.putnami.dev/tooling/stacks/imageload"
 )
 
 // The channels of package, as params and the publish field of a project name
@@ -69,6 +69,7 @@ func Jobs(stack stacks.Stack) map[string]cli.JobFunc {
 		"package-crate":         packageCrate(stack),
 		"publish-crates":        publishCrates(stack),
 		"publish-docker":        publishDocker,
+		"package-docker-load":   imageload.Run,
 	}
 }
 
@@ -514,11 +515,6 @@ func assembleImage(ctx *pctx.Context, emit *jsonl.Emitter) (map[string]any, erro
 	tags := []string{content}
 	if tag := ctx.Params.String("docker-tag", "dockerTag"); tag != "" {
 		tags = append(tags, image+":"+tag)
-	}
-	if ctx.Params.Bool("docker-load", false, "dockerLoad") {
-		if err := imageload.Load(filepath.Join(dir, "oci"), tags, emit); err != nil {
-			return nil, err
-		}
 	}
 	manifest, err := json.MarshalIndent(pkgmeta.DockerManifest{
 		Image: image, Tags: tags, Version: version, ContentHash: contentHash, Digest: digest, Layout: "oci", Platform: platformName(platform),

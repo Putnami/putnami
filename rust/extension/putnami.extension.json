@@ -438,6 +438,14 @@
           "if": "params.docker"
         },
         {
+          "id": "load",
+          "task": "package-docker-load",
+          "dependsOn": [
+            "docker"
+          ],
+          "if": "params.docker"
+        },
+        {
           "id": "crate",
           "task": "package-crate",
           "if": "params.crates"
@@ -1017,6 +1025,16 @@
           "crates"
         ]
       }
+    },
+    "package-docker-load": {
+      "description": "Load the image the docker step recorded in <command-output>/docker into the local Docker daemon, under the tags of its manifest, for package --docker-load. It is uncached: the daemon is outside the outputs of any task, so a cache hit of the docker step could not replay the load. It runs after that step or after the restore of its cache entry, on every image package, and loads nothing without --docker-load, on a dry run, or for a project the step packaged no image for.",
+      "kind": "command",
+      "command": "{extensionRuntime}",
+      "args": ["package-docker-load"],
+      "cwd": "{projectRoot}",
+      "timeoutMs": 600000,
+      "cache": false,
+      "declares": {}
     },
     "publish-docker": {
       "description": "Push the assembled image with the shared Docker publisher. Declares the registry effect.",

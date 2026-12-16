@@ -1,6 +1,8 @@
 // Package imageload loads the image a stack extension packages into the local
-// Docker daemon, for package --docker-load. Only the extensions that package
-// an image import it, so the others keep no dependency on the OCI libraries.
+// Docker daemon, for package --docker-load. Run is the job of the uncached
+// package-docker-load task every such extension declares: it loads the
+// candidate the cached package-docker step recorded, so a cache hit of that
+// step still loads the image.
 package imageload
 
 import (
@@ -9,14 +11,19 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
 
+	"go.putnami.dev/sdk/extension/cli"
+	pctx "go.putnami.dev/sdk/extension/context"
 	"go.putnami.dev/sdk/extension/jsonl"
 	"go.putnami.dev/sdk/extension/oci"
+	"go.putnami.dev/sdk/extension/pkgmeta"
 	"go.putnami.dev/sdk/extension/procstat"
 )
 
@@ -26,6 +33,55 @@ const (
 	callTimeout = 5 * time.Minute
 	drainDelay  = 5 * time.Second
 )
+
+// Run loads the image that package recorded in <command-output>/docker into
+// the local Docker daemon, under each tag of its manifest. It reads only the
+// manifest and the layout, which a cache hit of the docker step restores, so
+// the load does not depend on the step having run. It loads nothing without
+// --docker-load, on a dry run, or for a project the docker step packaged no
+// image for, such as a library: its docker output is empty.
+func Run(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, map[string]any, error) {
+	flags := cli.ParseFlags(args)
+	// The step runs on every image package, so the docker step stays a leaf
+	// of the plan when --docker-load is off: the job reads the flag itself.
+	if !cli.FlagBool(flags, "docker-load", ctx.Params.Bool("docker-load", false, "dockerLoad")) {
+		emit.Summary("--docker-load is off: no image to load")
+		return "SKIP", nil, nil
+	}
+	if cli.FlagBool(flags, "dry-run", ctx.Params.Bool("dry-run", false, "dryRun")) {
+		emit.Summary("Dry run: no image to load")
+		return "OK", map[string]any{"dryRun": true}, nil
+	}
+	manifest, err := pkgmeta.ReadDockerManifest(ctx.WorkspaceRoot, ctx.Project.Path)
+	if errors.Is(err, fs.ErrNotExist) {
+		emit.Summary("No image packaged for " + ctx.Project.Name + ", so none to load")
+		return "SKIP", nil, nil
+	}
+	if err != nil {
+		err = fmt.Errorf("read the docker manifest of %s: %w", ctx.Project.Name, err)
+		emit.Diagnostic("error", err.Error(), "", 0)
+		return "FAILED", nil, err
+	}
+	if manifest.Layout == "" {
+		err := fmt.Errorf("the docker manifest of %s records no layout", ctx.Project.Name)
+		emit.Diagnostic("error", err.Error(), "", 0)
+		return "FAILED", nil, err
+	}
+	// The layout stays inside the docker output the manifest sits in.
+	layout := filepath.Clean(manifest.Layout)
+	if filepath.IsAbs(layout) || layout == "." || layout == ".." || strings.HasPrefix(layout, ".."+string(filepath.Separator)) {
+		err := fmt.Errorf("the docker manifest of %s records the layout %q outside its docker output", ctx.Project.Name, manifest.Layout)
+		emit.Diagnostic("error", err.Error(), "", 0)
+		return "FAILED", nil, err
+	}
+	layout = filepath.Join(pkgmeta.PackageOutputDir(ctx.WorkspaceRoot, ctx.Project.Path, "docker"), layout)
+	if err := Load(layout, manifest.Tags, emit); err != nil {
+		emit.Diagnostic("error", err.Error(), "", 0)
+		return "FAILED", nil, err
+	}
+	emit.Summary("Loaded into the docker daemon: " + strings.Join(manifest.Tags, ", "))
+	return "OK", map[string]any{"tags": manifest.Tags}, nil
+}
 
 // Load loads the image of the OCI layout into the local Docker daemon as
 // tags[0], then tags it with each other tag. Each docker call runs at most five

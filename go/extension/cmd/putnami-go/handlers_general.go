@@ -15,6 +15,7 @@ import (
 	"go.putnami.dev/go/extension/internal/jobs/test"
 	"go.putnami.dev/sdk/extension/cli"
 	"go.putnami.dev/sdk/extension/dbtestenv"
+	"go.putnami.dev/sdk/extension/imageload"
 	"go.putnami.dev/sdk/extension/infraagg"
 )
 
@@ -48,5 +49,9 @@ func generalHandlers() map[string]cli.JobFunc {
 		"config-extract": configextract.Run,
 		"config-merge":   configmerge.Run,
 		"workspace-sync": runWorkspaceSync,
+
+		// The load into the local Docker daemon is its own uncached step, so a
+		// cache hit of the package docker step still loads the image.
+		"package-docker-load": imageload.Run,
 	}
 }

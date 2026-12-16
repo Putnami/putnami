@@ -203,11 +203,6 @@ func assembleImage(ctx *pctx.Context, flags map[string]string, emit *jsonl.Emitt
 	if tag := cli.FlagString(flags, "docker-tag", ctx.Params.String("docker-tag", "dockerTag")); tag != "" {
 		tags = append(tags, name+":"+tag)
 	}
-	if cli.FlagBool(flags, "docker-load", ctx.Params.Bool("docker-load", false, "dockerLoad")) {
-		if err := loadImage(filepath.Join(output, "oci"), tags); err != nil {
-			return fail(CodeImageFailed, err)
-		}
-	}
 	manifest, err := json.MarshalIndent(pkgmeta.DockerManifest{
 		Image: name, Tags: tags, Version: version, ContentHash: contentHash, Digest: digest, Layout: "oci", Platform: spec.Platform,
 	}, "", "  ")
@@ -690,31 +685,4 @@ func treeFiles(root, prefix string, skip func(rel string, entry fs.DirEntry) boo
 		return nil
 	})
 	return files, err
-}
-
-// loadImage loads the assembled image into the local Docker daemon under its
-// tags.
-func loadImage(layout string, tags []string) error {
-	archive, err := os.CreateTemp("", "putnami-python-image-*.tar")
-	if err != nil {
-		return err
-	}
-	_ = archive.Close()
-	defer func() { _ = os.Remove(archive.Name()) }()
-	if err := oci.WriteDockerTarball(layout, tags[0], archive.Name()); err != nil {
-		return err
-	}
-	load := exec.Command("docker", "load", "-i", archive.Name()) //nolint:gosec // fixed program, a path from CreateTemp
-	load.Stderr = os.Stderr
-	if err := procstat.Run(load); err != nil {
-		return errors.New("docker load failed for " + tags[0])
-	}
-	for _, alias := range tags[1:] {
-		tag := exec.Command("docker", "tag", tags[0], alias) //nolint:gosec // fixed program
-		tag.Stderr = os.Stderr
-		if err := procstat.Run(tag); err != nil {
-			return errors.New("docker tag failed for " + alias)
-		}
-	}
-	return nil
 }
