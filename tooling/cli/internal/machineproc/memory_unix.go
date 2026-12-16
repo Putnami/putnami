@@ -6,6 +6,9 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
+	"io/fs"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -193,6 +196,11 @@ type runMemory struct {
 	// digests and reads are what the run's file index answered and read
 	// (FileReads).
 	digests, reads int
+	// seeded are the build stamps the run's first plan wrote before it keyed
+	// anything, with the SHA-256 of the bytes each left (SeededStamps);
+	// seededLate says a later plan wrote one, after the run keyed tasks.
+	seeded     map[string]string
+	seededLate bool
 }
 
 // reuseCount is how many engine runs of a run took a step from the held run,
@@ -511,6 +519,28 @@ func (RunMemory) Settleable(root string, ok bool) {
 	} else {
 		r.unshaped++
 	}
+}
+
+// SeededStamps records the build stamps a plan of the run in root wrote
+// before it keyed anything (scheduler.HeldStamps), with the SHA-256 of the
+// bytes each left. Only the first plan's are the run's own writes in keep:
+// a later plan writes its stamps after the plans before it keyed tasks, which
+// may read them.
+func (RunMemory) SeededStamps(root string, stamps map[string]string) {
+	memory.Lock()
+	defer memory.Unlock()
+	r := &memory.run
+	if !r.armed || !sameRoot(r.root, root) {
+		return
+	}
+	if r.taken > 1 {
+		r.seededLate = true
+		return
+	}
+	if r.seeded == nil {
+		r.seeded = make(map[string]string, len(stamps))
+	}
+	maps.Copy(r.seeded, stamps)
 }
 
 // MarkJobCommand records that App.Run runs the request the worker serves as
@@ -978,7 +1008,11 @@ func afterRun(check *memoryCheck, decision MemoryDecision, code int) bool {
 		if plans == nil || run.runsPartial || len(runs) == 0 {
 			runs = nil
 		}
-		decision.Kept = keep(check, code, plans, runs, run.dispatch, run.settling)
+		var seeded map[string]string
+		if !run.seededLate {
+			seeded = run.seeded
+		}
+		decision.Kept = keep(check, code, plans, runs, run.dispatch, run.settling, seeded)
 	}
 	if dir, err := Dir(os.Getenv, false); err == nil {
 		if data, err := json.Marshal(decision); err == nil {
@@ -1025,7 +1059,7 @@ func settles(check *memoryCheck, decision MemoryDecision, code int, run runMemor
 	return decision.Kept == "kept" && !decision.PlanSkipped
 }
 
-func keep(check *memoryCheck, code int, plans []any, runs []heldEngineRun, dispatch any, settling bool) string {
+func keep(check *memoryCheck, code int, plans []any, runs []heldEngineRun, dispatch any, settling bool, seeded map[string]string) string {
 	memory.Lock()
 	// A settling run that is not kept leaves the held run alone: it wrote
 	// nothing, and the next decision checks the held run's own witnesses.
@@ -1047,11 +1081,17 @@ func keep(check *memoryCheck, code int, plans []any, runs []heldEngineRun, dispa
 	if err := w.Sync(check.root, memorySyncTimeout); err != nil {
 		return "not kept: the watcher did not reach its sync point"
 	}
-	if changed := worktreeChanges(w.Since(check.root, check.seq), check.root); changed != "" {
-		return "not kept: the run changed the worktree: " + changed
+	journal, seq := w.Since(check.root, check.seq), check.seq
+	if worktreeChanges(journal, check.root) != "" {
+		if changed := worktreeChanges(withoutSeeded(journal, seeded), check.root); changed != "" {
+			return "not kept: the run changed the worktree: " + changed
+		}
+		// The run's only writes are the stamps it wrote before it keyed
+		// anything: the run is held at the journal past them.
+		seq = journal.Seq
 	}
 	memory.Lock()
-	memory.held[check.root] = &heldRun{request: check.request, seq: check.seq, witness: check.witness, plans: plans, runs: runs, dispatch: dispatch}
+	memory.held[check.root] = &heldRun{request: check.request, seq: seq, witness: check.witness, plans: plans, runs: runs, dispatch: dispatch}
 	memory.withdrawn = ""
 	delete(memory.unsettled, check.root)
 	memory.Unlock()
@@ -1104,6 +1144,67 @@ func worktreeChanges(j Journal, root string) string {
 		}
 	}
 	return ""
+}
+
+// withoutSeeded is j without the paths that are the run's own writes of the
+// build stamps it seeded (SeededStamps): a stamp that still holds the bytes
+// the run wrote, the temporary file it wrote them through, now gone, beside
+// it, and the directory that holds it. A broken subtree is left in: its
+// events may have been lost.
+func withoutSeeded(j Journal, seeded map[string]string) Journal {
+	if len(seeded) == 0 {
+		return j
+	}
+	dirs := make(map[string]bool, len(seeded))
+	for stamp, digest := range seeded {
+		if fileDigest(stamp) == digest {
+			dirs[filepath.Dir(stamp)] = true
+		}
+	}
+	changed := make([]string, 0, len(j.Changed))
+	for _, path := range j.Changed {
+		dir := filepath.Dir(path)
+		switch {
+		case seeded[path] != "" && dirs[dir]:
+			continue
+		case dirs[dir] && stampTemporary(filepath.Base(path)) && absent(path):
+			continue
+		case dirs[path] && isDir(path):
+			continue
+		}
+		changed = append(changed, path)
+	}
+	j.Changed = changed
+	return j
+}
+
+// stampTemporary says whether name is the name of a temporary file the
+// scheduler writes a build stamp through (scheduler.replaceVersionStamp).
+func stampTemporary(name string) bool {
+	return strings.HasPrefix(name, ".version.json-") && strings.HasSuffix(name, ".tmp")
+}
+
+// fileDigest is the SHA-256 of the file at path, hex, or "" when it cannot
+// be read.
+func fileDigest(path string) string {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return ""
+	}
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])
+}
+
+// absent says whether nothing stands at path.
+func absent(path string) bool {
+	_, err := os.Lstat(path)
+	return errors.Is(err, fs.ErrNotExist)
+}
+
+// isDir says whether a directory, not a link, stands at path.
+func isDir(path string) bool {
+	info, err := os.Lstat(path)
+	return err == nil && info.IsDir()
 }
 
 // changedPaths are the paths the journal names outside the worktree's
