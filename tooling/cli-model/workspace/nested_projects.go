@@ -23,18 +23,101 @@ func NestedProjectRoots(ws *Workspace, project *Project) []string {
 	if ws == nil || project == nil {
 		return nil
 	}
-	if !slices.ContainsFunc(ws.Projects, func(p *Project) bool {
-		return p == project || p != nil && p.ID == project.ID && p.Path == project.Path
-	}) {
-		return nil
+	ws.nestedMu.Lock()
+	defer ws.nestedMu.Unlock()
+	memo := ws.nestedRootsMemo()
+	key := nestedRootsKey{id: project.ID, path: project.Path}
+	roots, ok := memo.roots[key]
+	if !ok {
+		var member bool
+		roots, member = memo.nestedRoots(project)
+		if !member {
+			// A project the workspace does not hold, such as the synthetic
+			// project of a workspace-once job a plan makes anew, has none and
+			// is not remembered.
+			return nil
+		}
+		memo.roots[key] = roots
+	}
+	return slices.Clone(roots)
+}
+
+// nestedRoots is the memo every NestedProjectRoots call of one workspace
+// reads: a run asks for the roots of a project once per key it computes and
+// per pattern set it reads, so recomputing them cleaned every project's path
+// for each task. It holds while the workspace's projects, their IDs and their
+// paths are those it was computed from (Workspace.nestedRootsMemo).
+type nestedRoots struct {
+	projects []*Project
+	ids      []string
+	paths    []string
+	// bases are the clean paths of projects, in order (nestedRootBase).
+	bases []string
+	roots map[nestedRootsKey][]string
+}
+
+// nestedRootsKey is a project the workspace holds, as NestedProjectRoots
+// reads it: its roots follow from its ID and path, whichever pointer asks.
+type nestedRootsKey struct {
+	id, path string
+}
+
+// nestedRootsMemo returns the workspace's memo, computed again when a
+// project, an ID or a path changed since. The caller holds ws.nestedMu.
+func (ws *Workspace) nestedRootsMemo() *nestedRoots {
+	if memo := ws.nested; memo != nil && memo.holds(ws.Projects) {
+		return memo
+	}
+	memo := &nestedRoots{
+		projects: slices.Clone(ws.Projects),
+		ids:      make([]string, len(ws.Projects)),
+		paths:    make([]string, len(ws.Projects)),
+		bases:    make([]string, len(ws.Projects)),
+		roots:    map[nestedRootsKey][]string{},
+	}
+	for i, p := range ws.Projects {
+		if p != nil {
+			memo.ids[i], memo.paths[i], memo.bases[i] = p.ID, p.Path, nestedRootBase(p.Path)
+		}
+	}
+	ws.nested = memo
+	return memo
+}
+
+// holds reports whether projects are those the memo was computed from, with
+// the same IDs and paths.
+func (m *nestedRoots) holds(projects []*Project) bool {
+	if len(projects) != len(m.projects) {
+		return false
+	}
+	for i, p := range projects {
+		if p != m.projects[i] || p != nil && (p.ID != m.ids[i] || p.Path != m.paths[i]) {
+			return false
+		}
+	}
+	return true
+}
+
+// nestedRoots computes NestedProjectRoots for project over the memo's
+// projects, and reports whether the workspace holds it.
+func (m *nestedRoots) nestedRoots(project *Project) ([]string, bool) {
+	member := false
+	for i, p := range m.projects {
+		if p == project || p != nil && m.ids[i] == project.ID && m.paths[i] == project.Path {
+			member = true
+			break
+		}
+	}
+	if !member {
+		return nil, false
 	}
 	base := nestedRootBase(project.Path)
 	var nested []string
-	for _, other := range ws.Projects {
+	for i, other := range m.projects {
 		if other == nil || other == project {
 			continue
 		}
-		dir := nestedRootBase(other.Path)
+		dir := m.bases[i]
 		if dir == base {
 			continue
 		}
@@ -54,7 +137,7 @@ func NestedProjectRoots(ws *Workspace, project *Project) []string {
 			outermost = append(outermost, root)
 		}
 	}
-	return outermost
+	return outermost, true
 }
 
 // nestedRootBase is a project path as a clean workspace-relative slash path,

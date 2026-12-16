@@ -80,6 +80,11 @@ type Workspace struct {
 	identityDigest  string
 	metadataDigests map[string]string // project ID → metadata digest
 
+	// nested memoizes NestedProjectRoots, guarded by nestedMu since the
+	// scheduler's goroutines key their tasks at once.
+	nestedMu sync.Mutex
+	nested   *nestedRoots
+
 	// probe carries the merged provider answer this workspace resolved. It IS
 	// the source of every project's language identity and
 	// dependency edges, so it reaches every cache key that observes project

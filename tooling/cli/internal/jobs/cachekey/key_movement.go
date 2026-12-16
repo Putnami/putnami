@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 
 	extensionmodel "go.putnami.dev/cli/model/extension"
 	jobmodel "go.putnami.dev/cli/model/jobs"
@@ -91,22 +92,6 @@ func (k KeyInputs) ReadsAny(job *jobmodel.ScheduledJob, paths []string) bool {
 	return reachedBy(widenedFor(k.reads(job, &scanner), []plannedWrites{writes}), writes)
 }
 
-// ReadsWithin reports whether every file job's key reads lies at or under
-// root, through any link on the roots of its selections: a key that reads
-// elsewhere reads files no snapshot of the worktree witnesses.
-func (k KeyInputs) ReadsWithin(job *jobmodel.ScheduledJob, root string) bool {
-	if k.Workspace == nil || job == nil || job.JobDef == nil || job.Project == nil {
-		return false
-	}
-	var scanner selectionScanner
-	for _, read := range k.reads(job, &scanner) {
-		if !read.Region().Within(root) {
-			return false
-		}
-	}
-	return true
-}
-
 // ChangeReach weighs paths changed before a run against the keys of its plan,
 // as ReadsAny does for each, with one scanner for every job it weighs, and
 // directories no journal names a write below.
@@ -117,6 +102,100 @@ type ChangeReach struct {
 	unentered []string
 	// regions are those of unentered, computed once.
 	regions []store.InputRegion
+	// reads holds the selections of each job weighed (KeyInputs.reads),
+	// computed once: Reached, ReadsWithin and WrittenBy weigh the same
+	// job's reads, and Prime computes them ahead.
+	reads map[*jobmodel.ScheduledJob][]fileSelection
+}
+
+// readsOf returns job's selections, computed once.
+func (c *ChangeReach) readsOf(job *jobmodel.ScheduledJob) []fileSelection {
+	if reads, ok := c.reads[job]; ok {
+		return reads
+	}
+	reads := c.inputs.reads(job, &c.scanner)
+	if c.reads == nil {
+		c.reads = make(map[*jobmodel.ScheduledJob][]fileSelection)
+	}
+	c.reads[job] = reads
+	return reads
+}
+
+// Prime computes the selections of jobs on up to workers goroutines, ahead
+// of the calls that weigh them. The jobs of one project share a goroutine and
+// a scanner, which memoizes the regions their patterns share. A selection
+// reads the files it weighs the same whichever scanner made it. A
+// ChangeReach is otherwise used from one goroutine, and Prime returns once
+// every selection is computed.
+func (c *ChangeReach) Prime(jobs []*jobmodel.ScheduledJob, workers int) {
+	if c.inputs.Workspace == nil {
+		return
+	}
+	var groups [][]*jobmodel.ScheduledJob
+	index := map[*workspacemodel.Project]int{}
+	for _, job := range jobs {
+		if job == nil || job.JobDef == nil || job.Project == nil {
+			continue
+		}
+		if _, done := c.reads[job]; done {
+			continue
+		}
+		i, ok := index[job.Project]
+		if !ok {
+			i = len(groups)
+			index[job.Project] = i
+			groups = append(groups, nil)
+		}
+		groups[i] = append(groups[i], job)
+	}
+	if len(groups) == 0 {
+		return
+	}
+	workers = max(1, min(workers, len(groups)))
+	results := make([][][]fileSelection, len(groups))
+	next := make(chan int, len(groups))
+	for i := range groups {
+		next <- i
+	}
+	close(next)
+	var wg sync.WaitGroup
+	for range workers {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			scanner := &selectionScanner{}
+			for i := range next {
+				results[i] = make([][]fileSelection, len(groups[i]))
+				for j, job := range groups[i] {
+					results[i][j] = c.inputs.reads(job, scanner)
+				}
+			}
+		}()
+	}
+	wg.Wait()
+	if c.reads == nil {
+		c.reads = make(map[*jobmodel.ScheduledJob][]fileSelection, len(jobs))
+	}
+	for i, group := range groups {
+		for j, job := range group {
+			c.reads[job] = results[i][j]
+		}
+	}
+}
+
+// ReadsWithin reports whether every file job's key reads lies at or under
+// root, through any link on the roots of its selections: a key that reads
+// elsewhere reads files no snapshot of the worktree witnesses.
+func (c *ChangeReach) ReadsWithin(job *jobmodel.ScheduledJob, root string) bool {
+	if c.inputs.Workspace == nil || job == nil || job.JobDef == nil || job.Project == nil {
+		return false
+	}
+	for _, read := range c.readsOf(job) {
+		if !read.Region().Within(root) {
+			return false
+		}
+	}
+	return true
 }
 
 // NewChangeReach weighs paths, absolute, against the keys inputs reads. A
@@ -142,7 +221,7 @@ func (c *ChangeReach) Reached(job *jobmodel.ScheduledJob) []int {
 	if c.inputs.Workspace == nil || job == nil || job.JobDef == nil || job.Project == nil {
 		return nil
 	}
-	reads := c.inputs.reads(job, &c.scanner)
+	reads := c.readsOf(job)
 	var reached []int
 	for i, writes := range c.writes {
 		overlaps := false
@@ -175,7 +254,7 @@ func (c *ChangeReach) WrittenBy(writer, reader *jobmodel.ScheduledJob) bool {
 		return false
 	}
 	writes := c.inputs.writes(writer, &c.scanner)
-	return reachedBy(widenedFor(c.inputs.reads(reader, &c.scanner), []plannedWrites{writes}), writes)
+	return reachedBy(widenedFor(c.readsOf(reader), []plannedWrites{writes}), writes)
 }
 
 // reachedBy reports whether writes can change a file one of reads selects.

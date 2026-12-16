@@ -58,3 +58,66 @@ func TestNestedProjectStopsSpareTheRootsAPatternNames(t *testing.T) {
 		t.Fatal("UnderNestedRoot matched a sibling that only shares a prefix")
 	}
 }
+
+// NestedProjectRoots answers from its memo only while the workspace holds the
+// projects, IDs and paths the memo was computed from: a moved path, an added,
+// removed or replaced project, and a caller that edits the returned roots
+// each leave the next answer what the workspace now says.
+func TestNestedProjectRootsFollowTheWorkspaceItsMemoWasComputedFrom(t *testing.T) {
+	svc := &Project{ID: "/svc", Path: "svc"}
+	client := &Project{ID: "/svc/client", Path: "svc/client"}
+	ws := &Workspace{Projects: []*Project{svc, client, {ID: "/app", Path: "app"}}}
+	roots := func(project *Project) []string { return NestedProjectRoots(ws, project) }
+	if got, want := roots(svc), []string{"client"}; !slices.Equal(got, want) {
+		t.Fatalf("roots(svc) = %v, want %v", got, want)
+	}
+	roots(svc)[0] = "edited"
+	if got, want := roots(svc), []string{"client"}; !slices.Equal(got, want) {
+		t.Fatalf("roots(svc) after the caller edited an answer = %v, want %v", got, want)
+	}
+
+	client.Path = "svc/clients/go"
+	if got, want := roots(svc), []string{"clients/go"}; !slices.Equal(got, want) {
+		t.Fatalf("roots(svc) after a path moved = %v, want %v", got, want)
+	}
+	ws.Projects = append(ws.Projects, &Project{ID: "/svc/admin", Path: "svc/admin"})
+	if got, want := roots(svc), []string{"admin", "clients/go"}; !slices.Equal(got, want) {
+		t.Fatalf("roots(svc) after a project was added = %v, want %v", got, want)
+	}
+	ws.Projects[1] = &Project{ID: "/svc/worker", Path: "svc/worker"}
+	if got, want := roots(svc), []string{"admin", "worker"}; !slices.Equal(got, want) {
+		t.Fatalf("roots(svc) after a project was replaced = %v, want %v", got, want)
+	}
+	ws.Projects = ws.Projects[:1]
+	if got := roots(svc); len(got) != 0 {
+		t.Fatalf("roots(svc) after its nested projects were removed = %v, want none", got)
+	}
+
+	// A project the workspace no longer holds has none, and an equal one it
+	// holds under another pointer has the roots of the held one.
+	removed := &Project{ID: "/gone", Path: "gone"}
+	ws.Projects = []*Project{svc, {ID: "/gone/sub", Path: "gone/sub"}}
+	if got := roots(removed); len(got) != 0 {
+		t.Fatalf("roots(project the workspace does not hold) = %v, want none", got)
+	}
+	ws.Projects = append(ws.Projects, &Project{ID: "/gone", Path: "gone"})
+	if got, want := roots(removed), []string{"sub"}; !slices.Equal(got, want) {
+		t.Fatalf("roots(equal project) = %v, want %v", got, want)
+	}
+	removed.ID = "/elsewhere"
+	if got := roots(removed); len(got) != 0 {
+		t.Fatalf("roots(project whose ID changed) = %v, want none", got)
+	}
+
+	// The synthetic project a plan makes anew for each workspace-once job is
+	// not remembered, however many ask.
+	held := len(ws.nested.roots)
+	for range 100 {
+		if got := roots(&Project{ID: "workspace", Name: "workspace", Path: "."}); len(got) != 0 {
+			t.Fatalf("roots(workspace-once project) = %v, want none", got)
+		}
+	}
+	if got := len(ws.nested.roots); got != held {
+		t.Fatalf("the memo holds %d projects after synthetic ones asked, want %d", got, held)
+	}
+}

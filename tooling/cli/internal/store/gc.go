@@ -156,6 +156,11 @@ type gcEntry struct {
 	blobs     []blobRef
 	rawSize   int64 // non-CAS bytes owned exclusively by this entry (OCI layers)
 	idle      bool
+	// idleThrough is, for an idle victim, the latest generation of a last hit
+	// that keeps it idle: eviction reads the sidecar again under the exclusive
+	// lock and spares an entry hit since, or one the scan's shared-lock read
+	// saw mid-rewrite (writeLastUsed).
+	idleThrough int64
 }
 
 // blobKey identifies a CAS blob within a specific store (blobs never cross
@@ -282,6 +287,7 @@ func RunGC(roots []string, opts GCOptions) (*GCResult, error) {
 			// "not hit in the last maxIdle builds" → idle (currentGen - lastHitGen)
 			// of at least maxIdle.
 			if e.gen >= 0 && storeGen[e.storeRoot]-e.gen >= maxIdle && !protected(e) {
+				e.idleThrough = storeGen[e.storeRoot] - maxIdle
 				markVictim(e, true)
 			}
 		}
@@ -610,8 +616,9 @@ type liveBlobs struct {
 	fanouts map[string]fanoutStamp
 	// known is each entry directory as last read, to spot one published or
 	// replaced since in a fan-out directory that changed: a new name, another
-	// inode, or another mtime (a hit rewrites the lastused sidecar, so it
-	// counts, conservatively).
+	// inode, or another mtime (a hit's first stamp creates the lastused
+	// sidecar, so it counts, conservatively; a later stamp rewrites it in
+	// place and moves no directory's mtime).
 	known map[string]os.FileInfo
 }
 
@@ -726,7 +733,8 @@ func evictStore(root string, victims []gcEntry, scan *storeScan, now time.Time, 
 			return out
 		}
 		removed := false
-		if last, _ := readLastUsed(v.blobDir); last.IsZero() || !spared(last) {
+		last, gen := readLastUsed(v.blobDir)
+		if (last.IsZero() || !spared(last)) && (!v.idle || gen >= 0 && gen <= v.idleThrough) {
 			if trash == "" {
 				if os.MkdirAll(tmpRoot, 0o755) == nil {
 					trash, _ = os.MkdirTemp(tmpRoot, gcTrashPrefix)

@@ -7,6 +7,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -334,6 +335,9 @@ func (s *Scheduler) reachedByPaths(changed, links, skipped []string) (map[string
 		trees[i] = err != nil || info.IsDir() || info.Mode()&os.ModeSymlink != 0
 	}
 	reach := cachekey.NewChangeReach(inputs, weighed, trees, skipped)
+	// Every planned job is weighed below, and a kept run weighs each again
+	// (ChangeReach.ReadsWithin): their reads are computed once, in parallel.
+	reach.Prime(s.planned, runtime.GOMAXPROCS(0))
 	roots := s.outputRoots()
 	claimed := make([]bool, len(changed))
 	reached := make(map[string]bool, len(s.planned))

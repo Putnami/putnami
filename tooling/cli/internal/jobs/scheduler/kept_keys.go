@@ -132,11 +132,10 @@ func (s *Scheduler) decideKept() {
 	if slices.Contains(claimed, false) {
 		return
 	}
-	inputs := cachekey.KeyInputs{Workspace: s.ws, CommandParams: s.commandParams, Resolver: s.cache.InputResolver()}
 	candidates := map[string]partialAnswer{}
 	for _, job := range s.planned {
 		key := job.Key()
-		if _, held := k.Held[key]; !held || reached[key] || !s.keepable(job) || !inputs.ReadsWithin(job, s.ws.Root) {
+		if _, held := k.Held[key]; !held || reached[key] || !s.keepable(job) || !reach.ReadsWithin(job, s.ws.Root) {
 			continue
 		}
 		candidates[key] = partialAnswer{}

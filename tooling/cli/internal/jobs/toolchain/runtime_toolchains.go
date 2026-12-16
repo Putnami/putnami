@@ -1165,7 +1165,16 @@ func ProviderRuntimeEnvironment(ctx context.Context, base []string, ext *model.E
 	return applyRuntimeToolchainsContext(ctx, base, ext, refs)
 }
 
+// lockRuntimeToolchains takes runtimeToolchainMu, or returns ctx's error once
+// ctx is done first. A context that is never done, such as the background
+// context every cache key applies the toolchains with, waits on the mutex
+// itself: polling it slept each contended worker 10ms, which serialized the
+// keys of an unchanged run's tasks behind one another.
 func lockRuntimeToolchains(ctx context.Context) error {
+	if ctx.Done() == nil {
+		runtimeToolchainMu.Lock()
+		return nil
+	}
 	for {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -1176,10 +1185,14 @@ func lockRuntimeToolchains(ctx context.Context) error {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
-		case <-time.After(10 * time.Millisecond):
+		case <-time.After(runtimeToolchainPoll):
 		}
 	}
 }
+
+// runtimeToolchainPoll is how long lockRuntimeToolchains waits between two
+// tries of a context that can be done.
+var runtimeToolchainPoll = 10 * time.Millisecond
 
 // ProviderExecutable resolves a bare command against its prepared child PATH.
 // os/exec otherwise resolves it against the parent's PATH before assigning Env.

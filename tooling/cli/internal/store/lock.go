@@ -1,7 +1,10 @@
 package store
 
 import (
+	"bytes"
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"time"
@@ -16,10 +19,17 @@ import (
 const storeLockFile = ".lock"
 
 // lastUsedFile is a per-entry sidecar holding the lastUsedRecord of the last
-// cache hit. GC evicts by ascending lastUsed; the sidecar is written
-// atomically and never mutates the otherwise-immutable entry payload (meta /
-// result / manifest), so a hit cannot corrupt an entry a sibling is reading.
+// cache hit. GC evicts by ascending lastUsed; the sidecar is created
+// atomically, then rewritten in place (writeLastUsed), and never mutates the
+// otherwise-immutable entry payload (meta / result / manifest), so a hit cannot
+// corrupt an entry a sibling is reading.
 const lastUsedFile = "lastused"
+
+// lastUsedWidth is the size of a lastused sidecar: its JSON record padded with
+// spaces, which readLastUsed trims and any JSON reader accepts. Every record
+// fits: two int64 fields spell at most 58 bytes, so a rewrite in place covers
+// whatever a sidecar of at most this size held.
+const lastUsedWidth = 64
 
 // lockShared takes the store-wide lock in shared mode for a publish/ingest or a
 // lease-record operation, so a concurrent GC (which takes it exclusively) can
@@ -71,12 +81,39 @@ type lastUsedRecord struct {
 	Generation int64 `json:"gen"`
 }
 
-// writeLastUsed atomically writes the lastUsed timestamp and generation into
-// blobDir.
+// writeLastUsed writes the lastUsed timestamp and generation into blobDir,
+// under the store's shared lock as every stamp is. The first stamp creates the
+// sidecar atomically, through a rename. Each later one rewrites it in place,
+// one write of lastUsedWidth bytes at its start, when it is a regular file of
+// at most that size: a rename over an existing file costs a file system such
+// as ext4 a flush of the new file, which made the stamps of an unchanged run of
+// a few thousand hits a third of the time its workers spent.
+//
+// A GC scan ranks entries under the shared lock too, so it may read a record a
+// concurrent hit is rewriting. A record it cannot parse reads as the sidecar's
+// time of its last write, a hit, with no generation, which idle reclaim
+// skips; one read mid-rewrite may name another generation. Either only orders
+// one pass: the GC reads the sidecar's time and generation again under the
+// exclusive lock before it evicts an entry, where no stamp is half written
+// unless a crash left it so, or a store lock that could not be taken let a
+// stamp run beside it; either reads as a recent hit. A lookup never
+// reads the sidecar, so no stamp turns a hit into a miss.
 func writeLastUsed(blobDir string, t time.Time, gen int64) {
 	data, err := json.Marshal(lastUsedRecord{UsedAtNano: t.UnixNano(), Generation: gen})
 	if err != nil {
 		return
+	}
+	path := filepath.Join(blobDir, lastUsedFile)
+	if len(data) <= lastUsedWidth {
+		data = append(data, bytes.Repeat([]byte{' '}, lastUsedWidth-len(data))...)
+		if info, err := os.Lstat(path); err == nil && info.Mode().IsRegular() && info.Size() <= lastUsedWidth {
+			if f, err := os.OpenFile(path, os.O_WRONLY, 0); err == nil {
+				_, werr := f.WriteAt(data, 0)
+				if cerr := f.Close(); werr == nil && cerr == nil {
+					return
+				}
+			}
+		}
 	}
 	tmp, err := os.CreateTemp(blobDir, "lastused-")
 	if err != nil {
@@ -89,21 +126,33 @@ func writeLastUsed(blobDir string, t time.Time, gen int64) {
 		os.Remove(tmpName)
 		return
 	}
-	if err := os.Rename(tmpName, filepath.Join(blobDir, lastUsedFile)); err != nil {
+	if err := os.Rename(tmpName, path); err != nil {
 		os.Remove(tmpName)
 	}
 }
 
 // readLastUsed returns the entry's last-used time and the generation it was last
-// hit in. The time falls back to CreatedAt (meta.json) then the blob dir mtime
-// for an entry never stamped; the generation is then -1, which excludes the
-// entry from idle reclaim.
+// hit in. A sidecar that exists but cannot be read or parsed gives its own
+// modification time. Without a sidecar, the time falls back to CreatedAt
+// (meta.json) then the blob dir mtime, for an entry never stamped. Without a
+// readable record the generation is -1, which excludes the entry from idle
+// reclaim.
 func readLastUsed(blobDir string) (time.Time, int64) {
-	if data, err := os.ReadFile(filepath.Join(blobDir, lastUsedFile)); err == nil {
+	sidecar := filepath.Join(blobDir, lastUsedFile)
+	data, err := os.ReadFile(sidecar)
+	if err == nil {
 		trimmed := trimSpaceBytes(data)
 		var rec lastUsedRecord
 		if json.Unmarshal(trimmed, &rec) == nil && rec.UsedAtNano != 0 {
 			return time.Unix(0, rec.UsedAtNano), rec.Generation
+		}
+	}
+	// A sidecar that exists but cannot be read or parsed, such as one a crash
+	// left mid-rewrite, was written by a hit: its modification time is when,
+	// and its generation is unknown, which keeps it out of idle reclaim.
+	if !errors.Is(err, fs.ErrNotExist) {
+		if info, err := os.Stat(sidecar); err == nil {
+			return info.ModTime(), -1
 		}
 	}
 	if data, err := os.ReadFile(filepath.Join(blobDir, "meta.json")); err == nil {
