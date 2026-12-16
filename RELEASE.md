@@ -146,9 +146,17 @@ what the first produced.
 
 A release stops between the approvals, with nothing promoted, when the release
 pull request's CI fails, a pull request other than the release pull request
-merges to `main`, the dry run fails or leaves out a line, the publish fails,
-an install test fails or is missing, or any other item from 1 to 9 of the
-[checklist](#release-checklist) is neither satisfied nor waived.
+merges to `main`, the dry run fails or leaves out a line, the publish fails
+again after its rerun, an install test fails or is missing, or any other item
+from 1 to 9 of the [checklist](#release-checklist) is neither satisfied nor
+waived.
+
+A publish that fails before it writes its release set does not stop the
+release, and the version is not skipped. A version is published when its
+release set exists, and a failed publish wrote none. The release owner fixes
+the cause, such as a tool that was not running on their machine, and runs the
+publish again at the same version, from the same tags. The release stops only
+when that rerun fails too.
 
 ### `main` is frozen between the approvals
 
@@ -174,9 +182,9 @@ release owner does not promote and records the stop with the checklist. Tags
 that never left the release owner's clone and were never published are
 deleted. After a successful publish, the release owner still pushes its tags,
 so every published version keeps its tag, and promotes nothing. The release
-starts again at approval 1 from the new head of `main`; a version that was
-already published is never reused, so a restart after the publish takes the
-next version.
+starts again at approval 1 from the new head of `main`; a version whose
+release set exists was published and is never reused, so a restart after a
+successful publish takes the next version.
 
 ## Version lines and their tags
 
