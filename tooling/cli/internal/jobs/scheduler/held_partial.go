@@ -18,6 +18,7 @@ import (
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/tooling/cli/internal/iox"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
+	"go.putnami.dev/tooling/cli/internal/lockfile"
 	"go.putnami.dev/tooling/cli/internal/store"
 )
 
@@ -81,6 +82,23 @@ type changedTreeOffer struct {
 	memory           ChangedTree
 	// reloaded is the run's request's Reloaded.
 	reloaded *ReloadedPlan
+	// lock is the workspace lock when it is among changed and its change
+	// since the lock the held run planned on moves toolchain pins at most
+	// (lockfile.CompareForHost): it moves no plan, and the tasks whose
+	// toolchain it moved are keyed (heldWitness); "" otherwise.
+	lock string
+}
+
+// HeldLock is the optional half of ChangedTree a worker that keeps the
+// workspace lock a held run planned on implements (engine.HeldLock).
+type HeldLock interface {
+	ChangedLock(root string) (lock []byte, ok bool)
+}
+
+// accountsLock says whether path is the workspace lock whose change moves
+// toolchain pins at most.
+func (o *changedTreeOffer) accountsLock(path string) bool {
+	return o.lock != "" && path == o.lock
 }
 
 // ReloadedPlan is how a plan was planned from the units of a held run after
@@ -119,7 +137,16 @@ func takeChangedTree(memory HeldRuns, root string) *changedTreeOffer {
 	if !ok || held == nil || len(changed) == 0 {
 		return nil
 	}
-	return &changedTreeOffer{held: held, changed: changed, skipped: skipped, memory: c}
+	offer := &changedTreeOffer{held: held, changed: changed, skipped: skipped, memory: c}
+	var base []byte
+	known := false
+	if l, ok := memory.(HeldLock); ok {
+		base, known = l.ChangedLock(root)
+	}
+	if rest, move := lockfile.WithoutHostMove(root, changed, base, known); move.Replan == "" && len(rest) < len(changed) {
+		offer.lock = filepath.Join(root, lockfile.LockFilename)
+	}
+	return offer
 }
 
 // maxChangedPaths bounds the changed paths a run weighs against its plan: a
@@ -183,7 +210,7 @@ func (s *Scheduler) unreached(offer *changedTreeOffer) (map[string]partialAnswer
 		return nil, "the workspace's identity or membership moved"
 	}
 	for _, path := range offer.changed {
-		if planningFile(path) && !reloaded.accounts(path) {
+		if planningFile(path) && !reloaded.accounts(path) && !offer.accountsLock(path) {
 			return nil, "a configuration file changed: " + path
 		}
 	}
@@ -274,7 +301,7 @@ func (s *Scheduler) reachedBy(offer *changedTreeOffer) (map[string]bool, *cachek
 	for i, path := range offer.changed {
 		// A configuration the units account for moved what the plan read of
 		// it, which the reloaded plan weighs, whether or not a key reads it.
-		if !claimed[i] && !offer.reloaded.accounts(path) {
+		if !claimed[i] && !offer.reloaded.accounts(path) && !offer.accountsLock(path) {
 			return nil, nil, "a changed path no key reads: " + path
 		}
 	}

@@ -32,6 +32,7 @@ import (
 	"go.putnami.dev/tooling/cli/internal/jobs/planner"
 	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
 	"go.putnami.dev/tooling/cli/internal/jobs/toolchain"
+	"go.putnami.dev/tooling/cli/internal/lockfile"
 	"go.putnami.dev/tooling/cli/internal/runcredential"
 	"go.putnami.dev/tooling/cli/internal/specgate"
 	internalworkspace "go.putnami.dev/tooling/cli/internal/workspace"
@@ -227,7 +228,20 @@ func (e *Engine) run(ctx context.Context, req *Request, sink EventSink) (Session
 		held, _ := record.(*heldRun)
 		reason, probed, configs := "the worker offers no held run", "", []string(nil)
 		if held != nil {
+			// A lock change is weighed by what it moves (held_lock.go).
+			var move lockfile.HostMove
+			var base []byte
+			changed, move, base = withoutLockMove(memory, root, changed)
 			reason, probed, configs = held.answersChanged(asked, changed)
+			if store := toolchainStoreMoved(memory, root); reason == "" && (len(move.Toolchains) > 0 || store) {
+				reason = "a project configuration changed with the toolchain pins"
+				if len(configs) == 0 {
+					reason = resolveMovedToolchains(ctx, req, held, base, store)
+				}
+				if reason == "" && probed == "" && held.reads.metadata.ReadsPath(lockfile.LockFilename) {
+					probed = lockPath(root)
+				}
+			}
 		}
 		if reason == "" && len(configs) > 0 {
 			result, reloadReason, err := e.runReloaded(ctx, req, held, configs, sink)

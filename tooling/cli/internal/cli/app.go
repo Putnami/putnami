@@ -404,23 +404,29 @@ func (a *App) Run(ctx context.Context, args []string) int {
 	// A machine worker's settling run installs nothing.
 	if !providerMode && wsRoot != "" && !isStructuredCommand(parsed.Commands[0]) && !machineproc.Settling() &&
 		!readsNoWorkspaceState(parsed, wsRoot, extensions, extensionGroups) {
-		if err := lifecycle.EnsureWorkspaceBootstrap(ctx, wsRoot, cfg, lifecycle.BootstrapOptions{
-			Command:    parsed.Commands[0],
-			Subcommand: parsed.Subcommand,
-			Output:     bootstrapGlobal.Output,
-			Display:    bootstrapLifecycleDisplay(bootstrapGlobal),
-			// The implicit install's workspace-install pass runs through the same
-			// engine adapter every explicit lifecycle command uses.
-			// Bootstrap picks its OWN human writer from Output — stderr under a
-			// structured mode — so it takes the runner alone, not a lifecycleEnv.
-			RunJob:               RunWorkspaceJob,
-			Plan:                 bootstrapGlobal.Plan,
-			DryRun:               bootstrapGlobal.DryRun,
-			BeforeRepositoryCode: startHostedHoldersOfJobCommand(hostedCache, hostedReporters, parsed, extensionGroups, wsRoot, cfg),
-			// After a fresh worktree's install, the first-run pass restores its
-			// generated clients through an ordinary cached engine run.
-			RestoreClients: RestoreGeneratedClients,
-		}); err != nil {
+		// A machine worker's held run takes no part in the install: its
+		// engine runs take no position among the held run's.
+		var bootstrapErr error
+		machineproc.Aside(func() {
+			bootstrapErr = lifecycle.EnsureWorkspaceBootstrap(ctx, wsRoot, cfg, lifecycle.BootstrapOptions{
+				Command:    parsed.Commands[0],
+				Subcommand: parsed.Subcommand,
+				Output:     bootstrapGlobal.Output,
+				Display:    bootstrapLifecycleDisplay(bootstrapGlobal),
+				// The implicit install's workspace-install pass runs through the same
+				// engine adapter every explicit lifecycle command uses.
+				// Bootstrap picks its OWN human writer from Output — stderr under a
+				// structured mode — so it takes the runner alone, not a lifecycleEnv.
+				RunJob:               RunWorkspaceJob,
+				Plan:                 bootstrapGlobal.Plan,
+				DryRun:               bootstrapGlobal.DryRun,
+				BeforeRepositoryCode: startHostedHoldersOfJobCommand(hostedCache, hostedReporters, parsed, extensionGroups, wsRoot, cfg),
+				// After a fresh worktree's install, the first-run pass restores its
+				// generated clients through an ordinary cached engine run.
+				RestoreClients: RestoreGeneratedClients,
+			})
+		})
+		if bootstrapErr != nil {
 			return bootstrapFailureExit(ctx)
 		}
 	}

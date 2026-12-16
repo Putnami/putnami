@@ -9,6 +9,7 @@ import (
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/engine"
 	"go.putnami.dev/tooling/cli/internal/fileindex"
+	"go.putnami.dev/tooling/cli/internal/lockfile"
 	"go.putnami.dev/tooling/cli/internal/machineproc"
 )
 
@@ -61,7 +62,12 @@ func takeHeldDispatch(wsRoot string, args []string) *heldDispatch {
 		// changed path reaches a file it read: the configuration files but a
 		// project's own, and the extensions discovery found in the worktree.
 		record, changed := machineproc.TakeChangedDispatch(wsRoot)
-		if held, ok = record.(*heldDispatch); !ok || held == nil || engine.ChangedDispatchConfiguration(wsRoot, changed, held.extensionRoots()) != "" {
+		// A lock change that moves toolchain pins at most moves nothing
+		// discovery reads: the engine resolves the moved toolchains again.
+		base, known := machineproc.RunMemory{}.ChangedLock(wsRoot)
+		rest, move := lockfile.WithoutHostMove(wsRoot, changed, base, known)
+		if held, ok = record.(*heldDispatch); !ok || held == nil ||
+			(move.Replan != "" || len(rest) > 0) && engine.ChangedDispatchConfiguration(wsRoot, rest, held.extensionRoots()) != "" {
 			return nil
 		}
 	}

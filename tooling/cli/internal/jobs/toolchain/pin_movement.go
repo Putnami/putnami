@@ -59,3 +59,18 @@ func lockedAvailable(entry lockfile.LockEntry, pinned bool) bool {
 	return pinned && strings.TrimSpace(entry.Version) != "" &&
 		strings.TrimSpace(entry.IntegrityFor(runtime.GOOS, runtime.GOARCH)) != ""
 }
+
+// ForgetRuntimeToolchains drops the resolutions ext records of aliases, so
+// that the next resolution of each probes it again against the workspace lock
+// as it stands. A run that reuses what a held run loaded calls it for the
+// aliases a lock change moved (MovedRuntimeToolchains).
+func ForgetRuntimeToolchains(ext *model.ExtensionDescription, aliases []string) {
+	if ext == nil {
+		return
+	}
+	runtimeToolchainMu.Lock()
+	defer runtimeToolchainMu.Unlock()
+	for _, alias := range aliases {
+		delete(ext.RuntimeToolchains, alias)
+	}
+}
