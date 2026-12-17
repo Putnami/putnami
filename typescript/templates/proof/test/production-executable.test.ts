@@ -56,11 +56,30 @@ function bareEnv(cwd: string, extra: Record<string, string> = {}): Record<string
   return { ...env, ...extra };
 }
 
-async function freePort(): Promise<number> {
-  const server = Bun.serve({ port: 0, fetch: () => new Response() });
-  const port = server.port as number;
-  await server.stop(true);
-  return port;
+/**
+ * Answers the port a started server announces on its listening line. The server
+ * binds PORT=0 itself: a port reserved here, released, then handed to it races
+ * every other process on the machine, and one that binds it in between answers
+ * this test's requests.
+ */
+async function announcedPort(
+  server: { stdout: ReadableStream<Uint8Array>; stderr: ReadableStream<Uint8Array>; exitCode: number | null },
+  deadlineMs: number,
+): Promise<{ port?: number; output: () => string }> {
+  let text = '';
+  const collect = async (stream: ReadableStream<Uint8Array>) => {
+    const decoder = new TextDecoder();
+    for await (const chunk of stream) text += decoder.decode(chunk, { stream: true });
+  };
+  void collect(server.stdout);
+  void collect(server.stderr);
+  const deadline = Date.now() + deadlineMs;
+  while (Date.now() < deadline && server.exitCode === null) {
+    const announced = /listening http:\/\/localhost:(\d+)/.exec(text);
+    if (announced) return { port: Number(announced[1]), output: () => text };
+    await Bun.sleep(20);
+  }
+  return { output: () => text };
 }
 
 /** Polls GET / until it answers or the deadline passes, and returns the last answer. */
@@ -147,10 +166,9 @@ describe('the production executable of the typescript-web template', () => {
       expect(existsSync(executable)).toBe(true);
 
       // Started from the project's directory, which holds the client files it serves.
-      const port = await freePort();
       const server = Bun.spawn([executable], {
         cwd: project,
-        env: bareEnv(project, { PORT: String(port), NODE_ENV: 'production' }),
+        env: bareEnv(project, { PORT: '0', NODE_ENV: 'production' }),
         stdin: 'ignore',
         stdout: 'pipe',
         stderr: 'pipe',
@@ -160,11 +178,12 @@ describe('the production executable of the typescript-web template', () => {
         exited = true;
       });
       try {
+        const { port, output } = await announcedPort(server, 60_000);
+        if (port === undefined)
+          throw new Error(`the executable announced no listening port:\n${output().slice(-8000)}`);
         const home = await homePage(port, () => exited, 60_000);
         if (home.status !== 200) {
-          server.kill();
-          const output = `${await new Response(server.stdout).text()}${await new Response(server.stderr).text()}`;
-          throw new Error(`GET / answered ${home.status ?? 'nothing'}:\n${output.slice(-8000)}`);
+          throw new Error(`GET / answered ${home.status ?? 'nothing'}:\n${output().slice(-8000)}`);
         }
         const files = clientFiles(home.body);
         expect(files.length).toBeGreaterThan(0);

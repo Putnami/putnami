@@ -41,7 +41,7 @@ const BODY = JSON.stringify({ name: 'Ada Lovelace', email: 'ada@example.com', co
 // Server process
 // ---------------------------------------------------------------------------
 
-async function serve(port: number, kinds: Kind[]): Promise<void> {
+async function serve(kinds: Kind[]): Promise<void> {
   const { api } = await import('../../src/api/api.plugin');
   const { endpoint } = await import('../../src/api/route/endpoint');
   const { application } = await import('../../src/application');
@@ -101,9 +101,11 @@ async function serve(port: number, kinds: Kind[]): Promise<void> {
       );
     }
   }
-  const app = application().use(http({ port })).use(plugin);
+  // Port 0: the server binds a free port itself and reports it, so no other process can take it first.
+  const server = http({ port: 0 });
+  const app = application().use(server).use(plugin);
   await app.start();
-  process.stdout.write('ready\n');
+  process.stdout.write(`ready ${server.getServer()?.port}\n`);
 }
 
 // ---------------------------------------------------------------------------
@@ -192,13 +194,6 @@ function median(values: number[]): number {
   return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
-async function freePort(): Promise<number> {
-  const server = Bun.listen({ hostname: '127.0.0.1', port: 0, socket: { data() {} } });
-  const { port } = server;
-  server.stop(true);
-  return port;
-}
-
 async function firstLine(process: Subprocess<'ignore', 'pipe', 'inherit'>): Promise<string> {
   const reader = process.stdout.getReader();
   let text = '';
@@ -215,9 +210,8 @@ async function firstLine(process: Subprocess<'ignore', 'pipe', 'inherit'>): Prom
 async function drive(options: Options): Promise<void> {
   const pinned = options.pin && cpus().length >= 2 && spawnSync(['sh', '-c', 'command -v taskset']).exitCode === 0;
   const loadCpus = `1-${cpus().length - 1}`;
-  const port = await freePort();
   const self = import.meta.path;
-  const serverCommand = [process.execPath, self, '--serve', String(port), options.routes.join(',')];
+  const serverCommand = [process.execPath, self, '--serve', options.routes.join(',')];
   const server = spawn(pinned ? ['taskset', '-c', '0', ...serverCommand] : serverCommand, {
     env: { ...process.env, NODE_ENV: 'production', LOG_LEVEL: 'error' },
     stdout: 'pipe',
@@ -225,7 +219,8 @@ async function drive(options: Options): Promise<void> {
   });
   let highestLoad = loadavg()[0];
   try {
-    if ((await firstLine(server)) !== 'ready') throw new Error('the server did not start');
+    const port = /^ready (\d+)$/.exec(await firstLine(server))?.[1];
+    if (port === undefined) throw new Error('the server did not start');
     const runLoad = async (kind: Kind, seconds: number) => {
       const command = [
         process.execPath,
@@ -285,7 +280,7 @@ async function drive(options: Options): Promise<void> {
 
 const [mode, ...rest] = process.argv.slice(2);
 if (mode === '--serve') {
-  await serve(Number(rest[0]), (rest[1] ?? '').split(',') as Kind[]);
+  await serve((rest[0] ?? '').split(',') as Kind[]);
 } else if (mode === '--load') {
   await load(rest[0], Number(rest[1]), Number(rest[2]));
 } else {

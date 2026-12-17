@@ -187,13 +187,17 @@ func (s *Session) waitForServePortRelease(ctx context.Context) {
 		return
 	}
 
-	if isPortAvailable(port) {
+	available := s.portAvailable
+	if available == nil {
+		available = isPortAvailable
+	}
+	if available(port) {
 		return
 	}
 
 	deadline := time.Now().Add(DefaultServePortReleaseWait)
 	for {
-		if isPortAvailable(port) {
+		if available(port) {
 			return
 		}
 		if time.Now().After(deadline) {

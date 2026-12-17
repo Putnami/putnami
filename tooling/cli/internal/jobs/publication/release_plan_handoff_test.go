@@ -20,6 +20,7 @@ import (
 	distribution "go.putnami.dev/protocol/distribution"
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
+	"go.putnami.dev/sdk/extension/porttest"
 	"go.putnami.dev/sdk/extension/releaseset"
 	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
 )
@@ -371,9 +372,7 @@ func TestReleaseCapabilityHandoffSlowBrokerRetryAndTimeoutClass(t *testing.T) {
 
 	t.Run("missing broker is named as unavailable with its cause", func(t *testing.T) {
 		releasePlanCallbackTimeout = 3 * time.Second
-		server := httptest.NewServer(http.HandlerFunc(ackHandler))
-		endpoint := server.URL + releasePlanCallbackPath
-		server.Close()
+		endpoint := "http://" + porttest.Refusing(t).String() + releasePlanCallbackPath
 		err := HandoffReleaseSetPlan(callbackContext(t, endpoint), capabilityReleasePlan(), []*jobmodel.ScheduledJob{capabilityPublishJob(t)}, true)
 		if err == nil || !strings.Contains(err.Error(), "is unavailable (2 attempts): ") || strings.Contains(err.Error(), "timed out") {
 			t.Fatalf("unavailable broker not classified: %v", err)

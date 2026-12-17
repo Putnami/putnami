@@ -28,14 +28,13 @@ function echoRoute(maxBytes: number) {
 
 /** Start a real application serving one raw octet echo, and return its base URL. */
 async function serveEcho(maxBytes: number): Promise<{ baseUrl: string; stop: () => Promise<void> }> {
-  const reservation = Bun.serve({ port: 0, fetch: () => new Response(null, { status: 503 }) });
-  const port = reservation.port;
-  reservation.stop(true);
   const plugin = api({ autoScan: false });
   plugin.register('/echo', echoRoute(maxBytes), 'POST');
-  const instance = application().use(http({ port })).use(plugin);
+  // Port 0: the server binds a free port itself, so no other process can take it first.
+  const server = http({ port: 0 });
+  const instance = application().use(server).use(plugin);
   await instance.start();
-  return { baseUrl: `http://localhost:${port}`, stop: () => instance.stop() };
+  return { baseUrl: `http://localhost:${server.getServer()?.port}`, stop: () => instance.stop() };
 }
 
 describe('raw octet payloads', () => {

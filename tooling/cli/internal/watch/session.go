@@ -85,6 +85,11 @@ type Session struct {
 	// start the next one: that iteration's end is the restart, which the loop
 	// reports itself, not a verdict.
 	restarting atomic.Bool
+	// portAvailable answers whether a port can be bound, for the wait between
+	// restarts; nil means isPortAvailable. A test whose fake server holds no
+	// socket sets it, so that the wait never touches a port another process
+	// may own.
+	portAvailable func(port int) bool
 }
 
 // NewSession creates a watch session.

@@ -163,7 +163,9 @@
               "a-content-edit-restarts-before-generating",
               "a-failed-generation-keeps-the-previous-server",
               "a-new-route-file-answers-without-a-restart",
-              "a-project-without-the-cli-serves-its-routes"
+              "a-project-without-the-cli-serves-its-routes",
+              "a-port-another-process-takes-first-is-reported-in-use",
+              "putnami-dev-on-port-0-serves-on-the-port-it-names"
             ]
           }
         },
@@ -177,6 +179,7 @@
               "a-broken-source-shows-its-file-and-line-until-fixed",
               "a-project-without-a-dev-client-is-served-as-before",
               "a-request-during-a-restart-waits-for-the-new-server",
+              "the-front-forwards-only-to-the-port-the-child-announced",
               "pages-load-the-dev-client-in-place-of-the-hydrate-script",
               "the-events-channel-announces-the-restarted-server",
               "the-events-channel-carries-a-stylesheet-update",

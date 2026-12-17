@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { findWorkspaceRoot, positiveInteger, timestamp } from '../src/args';
 import { loadTask } from '../src/corpus';
-import { DEV_ITERATIONS, DEV_TEMPLATES, freePort } from '../src/dev';
+import { DEV_ITERATIONS, DEV_TEMPLATES, servedPort } from '../src/dev';
 import { archiveName, listFrameworkPackages, packFramework } from '../src/framework';
 import { stepEnv } from '../src/process';
 import { cliEnv, roundPaths, taskDuration } from '../src/runner';
@@ -92,10 +92,23 @@ describe('step environment', () => {
     expect(env['PUTNAMI_NO_RELAUNCH']).toBe('1');
     expect(env['PUTNAMI_TELEMETRY']).toBe('off');
   });
+});
 
-  it('hands out a port nothing listens on', async () => {
-    const port = await freePort();
-    expect(port).toBeGreaterThan(0);
+describe('servedPort', () => {
+  it('reads the address putnami serve opened for the project from its start document', () => {
+    const output = [
+      '  system b65e28b10a61dbda: 1 member(s) (isolation none, primary run)',
+      '    index http://localhost:3000/',
+      '    /app  http://127.0.0.1:43977  ready in 122ms  (no injected configuration, watch)',
+      '      http://app.localhost:3000/',
+    ].join('\n');
+    expect(servedPort(output)).toBe(43_977);
+  });
+
+  it('reads none before the start document, nor from the serve log', () => {
+    expect(servedPort('')).toBeUndefined();
+    const log = '  serve(app) ● [putnami] ⚡️ listening http://localhost:45983\n    index http://localhost:3000/';
+    expect(servedPort(log)).toBeUndefined();
   });
 });
 

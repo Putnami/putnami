@@ -417,12 +417,35 @@ function standaloneCopy(name: string): string {
   return dir;
 }
 
-const freePort = () => {
-  const server = Bun.serve({ port: 0, fetch: () => new Response() });
-  const port = server.port as number;
-  server.stop(true);
-  return port;
-};
+/**
+ * The port a process that binds port 0 names on its output: the executable's
+ * listening line, or the dev CLI's `serving on port N`. A port reserved here,
+ * released, then handed to the process races every other process on the
+ * machine: one that binds it in between answers this test's requests. Both
+ * streams are read to their end, so neither pipe fills.
+ */
+async function announcedPort(
+  server: ReturnType<typeof Bun.spawn>,
+  pattern = /listening http:\/\/localhost:(\d+)/,
+  timeoutMs = 30_000,
+): Promise<number> {
+  let text = '';
+  const collect = async (stream: ReadableStream<Uint8Array>) => {
+    const decoder = new TextDecoder();
+    for await (const chunk of stream) text += decoder.decode(chunk, { stream: true });
+  };
+  void collect(server.stdout as ReadableStream<Uint8Array>);
+  void collect(server.stderr as ReadableStream<Uint8Array>);
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const announced = pattern.exec(text);
+    if (announced) return Number(announced[1]);
+    if (server.exitCode !== null || Date.now() > deadline) {
+      throw new Error(`the process named no port it listens on:\n${text}`);
+    }
+    await Bun.sleep(20);
+  }
+}
 
 const applicationBin = (name: string) => join(packageRoot, '..', 'application', 'bin', name);
 
@@ -437,7 +460,6 @@ describe('without the Putnami CLI', () => {
         stderr: 'pipe',
       });
       expect(build.stderr.toString()).toContain('putnami-build: done');
-      const port = freePort();
       const executable = join(
         dir,
         'dist',
@@ -445,10 +467,11 @@ describe('without the Putnami CLI', () => {
       );
       server = Bun.spawn([executable], {
         cwd: dir,
-        env: { ...process.env, PORT: String(port), PWD: dir, PUTNAMI_PROJECT_ROOT: dir, NODE_ENV: 'production' },
-        stdout: 'ignore',
-        stderr: 'ignore',
+        env: { ...process.env, PORT: '0', PWD: dir, PUTNAMI_PROJECT_ROOT: dir, NODE_ENV: 'production' },
+        stdout: 'pipe',
+        stderr: 'pipe',
       });
+      const port = await announcedPort(server);
       const origin = `http://127.0.0.1:${port}`;
       await eventually(async () => (await fetch(origin).catch(() => undefined))?.ok === true, 30_000);
       const html = await (await fetch(`${origin}/`)).text();
@@ -474,23 +497,21 @@ describe('without the Putnami CLI', () => {
 
   it('rebuilds a stylesheet under bun dev when its CSS changes', async () => {
     const dir = standaloneCopy('bun-dev');
-    const port = freePort();
-    const dev = Bun.spawn(
-      [process.execPath, applicationBin('putnami-dev.ts'), '--project', dir, '--port', String(port)],
-      {
-        cwd: dir,
-        env: { ...process.env, PWD: dir, PUTNAMI_PROJECT_ROOT: dir },
-        stdout: 'ignore',
-        stderr: 'ignore',
-      },
-    );
-    const origin = `http://127.0.0.1:${port}`;
-    const aboutSheet = async () => {
-      const html = await (await fetch(`${origin}/about`)).text();
-      const href = linkedHrefs(head(html)).at(-1) ?? '';
-      return { href, css: href ? await (await fetch(`${origin}${href}`)).text() : '' };
-    };
+    // Port 0: the dev CLI's front binds a port of its own, which it names.
+    const dev = Bun.spawn([process.execPath, applicationBin('putnami-dev.ts'), '--project', dir, '--port', '0'], {
+      cwd: dir,
+      env: { ...process.env, PWD: dir, PUTNAMI_PROJECT_ROOT: dir },
+      stdout: 'pipe',
+      stderr: 'pipe',
+    });
     try {
+      const port = await announcedPort(dev, /putnami-dev: generated in \d+ms, serving on port (\d+)/, 60_000);
+      const origin = `http://127.0.0.1:${port}`;
+      const aboutSheet = async () => {
+        const html = await (await fetch(`${origin}/about`)).text();
+        const href = linkedHrefs(head(html)).at(-1) ?? '';
+        return { href, css: href ? await (await fetch(`${origin}${href}`)).text() : '' };
+      };
       await eventually(async () => (await fetch(`${origin}/about`).catch(() => undefined))?.ok === true, 60_000);
       const before = await aboutSheet();
       expect(before.css).toContain('.about-heading');

@@ -13,6 +13,7 @@ import {
 } from '../clients/ts/src';
 import { SAMPLE_TENANT, USER_SUBJECT, USER_TOKEN } from '../src/caller-identity';
 import { app as createApp } from '../src/main';
+import { boundPort } from './bound-port';
 import { CATALOG_API_KEY } from '../src/workload-identity';
 
 // TS→TS cell of the cross-language auth matrix: the five identity families a consumer
@@ -37,13 +38,14 @@ describe('service-to-service identity', () => {
   const originalConfig = process.env.CONFIG_DATA;
 
   beforeAll(async () => {
-    const reservation = Bun.serve({ port: 0, fetch: () => new Response(null, { status: 503 }) });
-    const port = reservation.port;
-    reservation.stop(true);
-    providerUrl = `http://localhost:${port}`;
-    bindTo(providerUrl, ALL_CREDENTIALS);
-    provider = createApp({ port });
+    // The provider binds a free port itself, and with no `clients` binding configured it binds its own
+    // clients to that port once it is known. The consumers are bound to it afterwards.
+    delete process.env.CONFIG_DATA;
+    resetConfigLoader();
+    provider = createApp({ port: 0 });
     await provider.start();
+    providerUrl = `http://localhost:${boundPort(provider)}`;
+    bindTo(providerUrl, ALL_CREDENTIALS);
   });
 
   afterAll(async () => {

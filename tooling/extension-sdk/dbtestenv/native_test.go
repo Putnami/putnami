@@ -5,6 +5,7 @@ import (
 
 	"context"
 	"errors"
+	"net"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -28,6 +29,32 @@ type fakeNative struct {
 	dialErr  error
 	alive    bool
 	prepared []string
+	// ports are the ports freePort answers in turn, 54321 once they run out;
+	// taken are the ports another process holds.
+	ports []int
+	taken map[int]bool
+}
+
+// freePort answers the next scripted port.
+func (f *fakeNative) freePort() (int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.ports) == 0 {
+		return 54321, nil
+	}
+	port := f.ports[0]
+	f.ports = f.ports[1:]
+	return port, nil
+}
+
+// startPort is the port a pg_ctl start command passes the server.
+func startPort(c nativeCommand) string {
+	for i, arg := range c.args {
+		if arg == "-o" && i+1 < len(c.args) {
+			return strings.TrimPrefix(c.args[i+1], "-p ")
+		}
+	}
+	return ""
 }
 
 func (f *fakeNative) run(_ context.Context, c nativeCommand) (string, error) {
@@ -81,7 +108,8 @@ func testNativeServer(t *testing.T, f *fakeNative) *nativeServer {
 		run: f.run,
 		host: nativeHost{
 			findBinDir:  func() (string, bool) { return f.binDir, f.found },
-			freePort:    func() (int, error) { return 54321, nil },
+			freePort:    f.freePort,
+			portTaken:   func(port int) bool { return f.taken[port] },
 			dial:        func(context.Context, string, int) error { return f.dialErr },
 			prepareRoot: func(dir string) error { return os.MkdirAll(dir, 0o700) },
 			prepareDir:  func(dir string) error { f.prepared = append(f.prepared, dir); return os.MkdirAll(dir, 0o700) },
@@ -117,8 +145,12 @@ func scriptedServer(t *testing.T) (*fakeNative, *nativeServer) {
 			dir := c.args[1]
 			switch c.args[len(c.args)-1] {
 			case "start":
+				port := startPort(c)
+				if taken, _ := strconv.Atoi(port); f.taken[taken] {
+					return "", errors.New("exit status 1: could not start server")
+				}
 				running = true
-				return "", os.WriteFile(filepath.Join(dir, "postmaster.pid"), []byte("42\n"+dir+"\n1\n54321\n"), 0o600)
+				return "", os.WriteFile(filepath.Join(dir, "postmaster.pid"), []byte("42\n"+dir+"\n1\n"+port+"\n"), 0o600)
 			case "status":
 				if running {
 					return "pg_ctl: server is running", nil
@@ -221,6 +253,93 @@ func TestNativeServerReusesARunningServer(t *testing.T) {
 	want := []string{"pg_ctl status", "psql"}
 	if got := f.programs(); strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Errorf("commands = %v, want %v", got, want)
+	}
+}
+
+// startPorts are the ports of the pg_ctl start commands f ran, in order.
+func startPorts(f *fakeNative) []string {
+	var ports []string
+	for _, c := range f.calls {
+		if filepath.Base(c.path) == "pg_ctl" && c.args[len(c.args)-1] == "start" {
+			ports = append(ports, startPort(c))
+		}
+	}
+	return ports
+}
+
+// A start that fails while another process holds the picked port is retried
+// on a newly picked port, and the connection names the port the server got.
+func TestNativeServerRetriesAStartOnAPortAnotherProcessHolds(t *testing.T) {
+	f, n := scriptedServer(t)
+	f.ports = []int{50001, 50002}
+	f.taken = map[int]bool{50001: true}
+
+	conn, _, err := n.Provision()
+	if err != nil {
+		t.Fatalf("Provision: %v", err)
+	}
+	if conn.Port != 50002 {
+		t.Errorf("port = %d, want 50002, the port of the start that succeeded", conn.Port)
+	}
+	if got := startPorts(f); strings.Join(got, ",") != "50001,50002" {
+		t.Errorf("starts on ports %v, want 50001 then 50002", got)
+	}
+}
+
+// The retries are bounded: when another process holds the port of every
+// start, Provision fails and says so.
+func TestNativeServerStopsRetryingAfterTheStartAttempts(t *testing.T) {
+	f, n := scriptedServer(t)
+	f.ports = []int{50001, 50002, 50003, 50004}
+	f.taken = map[int]bool{50001: true, 50002: true, 50003: true, 50004: true}
+
+	_, _, err := n.Provision()
+	if err == nil || !strings.Contains(err.Error(), "another process held the port") || !strings.Contains(err.Error(), "50003") {
+		t.Fatalf("Provision error = %v, want the ports another process held", err)
+	}
+	if got := startPorts(f); len(got) != nativeStartAttempts {
+		t.Errorf("starts on ports %v, want %d starts", got, nativeStartAttempts)
+	}
+}
+
+// A start that fails on a port nobody holds fails for another reason: it is
+// not retried.
+func TestNativeServerDoesNotRetryAStartThatFailsOnAFreePort(t *testing.T) {
+	f, n := scriptedServer(t)
+	scripted := f.respond
+	f.respond = func(c nativeCommand) (string, error) {
+		if filepath.Base(c.path) == "pg_ctl" && c.args[len(c.args)-1] == "start" {
+			return "", errors.New("exit status 1: could not start server")
+		}
+		return scripted(c)
+	}
+
+	_, _, err := n.Provision()
+	if err == nil || !strings.Contains(err.Error(), "could not start server") || strings.Contains(err.Error(), "another process") {
+		t.Fatalf("Provision error = %v, want the start's own failure", err)
+	}
+	if got := startPorts(f); len(got) != 1 {
+		t.Errorf("starts on ports %v, want one start", got)
+	}
+}
+
+// The server Provision hands back is the postmaster of its data directory: a
+// started server whose postmaster.pid names another port is an error.
+func TestNativeServerRefusesAServerThatRecordsAnotherPort(t *testing.T) {
+	f, n := scriptedServer(t)
+	scripted := f.respond
+	f.respond = func(c nativeCommand) (string, error) {
+		out, err := scripted(c)
+		if err == nil && filepath.Base(c.path) == "pg_ctl" && c.args[len(c.args)-1] == "start" {
+			dir := c.args[1]
+			err = os.WriteFile(filepath.Join(dir, "postmaster.pid"), []byte("42\n"+dir+"\n1\n5432\n"), 0o600)
+		}
+		return out, err
+	}
+
+	_, _, err := n.Provision()
+	if err == nil || !strings.Contains(err.Error(), "serves port 5432, not the picked port 54321") {
+		t.Fatalf("Provision error = %v, want the port mismatch", err)
 	}
 }
 
@@ -478,10 +597,29 @@ func TestNativeServer_AgainstARealInstall(t *testing.T) {
 			t.Errorf("TeardownAll: %v", err)
 		}
 	})
+	// The first port the provider picks is one this test holds: the postmaster
+	// cannot bind it, and the provider starts it again on another port.
+	held, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = held.Close() })
+	heldPort := held.Addr().(*net.TCPAddr).Port
+	picked := 0
+	n.host.freePort = func() (int, error) {
+		picked++
+		if picked == 1 {
+			return heldPort, nil
+		}
+		return freeLoopbackPort()
+	}
 
 	conn, digest, err := n.Provision()
 	if err != nil {
 		t.Fatalf("Provision: %v", err)
+	}
+	if picked != 2 || conn.Port == heldPort {
+		t.Fatalf("Provision picked %d ports and serves port %d; want a second start off the held port %d", picked, conn.Port, heldPort)
 	}
 	if err := dialTCP(context.Background(), conn.Host, conn.Port); err != nil {
 		t.Fatalf("the server does not answer on %s:%d: %v", conn.Host, conn.Port, err)

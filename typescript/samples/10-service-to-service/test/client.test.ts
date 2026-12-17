@@ -14,6 +14,7 @@ import {
   type GetItemsIdNotFoundError,
   isGetItemsIdNotFoundError,
   isGetQuotesIdNotFoundError,
+  BlobsClient,
   ItemsClient,
   QuotesClient,
   registerQuotesClient,
@@ -22,6 +23,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { app as createApp } from '../src/main';
+import { boundPort } from './bound-port';
 import { items, SEEDED_ITEM_IDS } from '../src/store';
 import { CATALOG_API_KEY, CATALOG_API_KEY_WITHOUT_SCOPE, CATALOG_KEY_HEADER } from '../src/workload-identity';
 
@@ -53,25 +55,13 @@ describe('service-to-service sample', () => {
   const originalConfig = process.env.CONFIG_DATA;
 
   beforeAll(async () => {
-    const reservation = Bun.serve({ port: 0, fetch: () => new Response(null, { status: 503 }) });
-    const port = reservation.port;
-    reservation.stop(true);
-    baseUrl = `http://localhost:${port}`;
-    process.env.CONFIG_DATA = JSON.stringify({
-      clients: {
-        clientId: 'service-to-service-sample',
-        services: {
-          'catalog.items': {
-            url: baseUrl,
-            allowInsecure: true,
-            credentials: { 'catalog-key': { source: 'static', value: CATALOG_API_KEY } },
-          },
-        },
-      },
-    });
+    // The provider binds a free port itself, and with no `clients` binding configured it binds its own
+    // clients to that port once it is known.
+    delete process.env.CONFIG_DATA;
     resetConfigLoader();
-    app = createApp({ port });
+    app = createApp({ port: 0 });
     await app.start();
+    baseUrl = `http://localhost:${boundPort(app)}`;
   });
 
   afterAll(async () => {
@@ -265,6 +255,14 @@ describe('service-to-service sample', () => {
     expect(result.message).toBe('Fetched items through the generated service binding');
     expect(result.tenant).toBe('sample-tenant');
     expect(result.items.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('registers the self clients in app(), before any port is known, so the design graph sees them', () => {
+    const unstarted = createApp({ port: 0 });
+    const tokens = unstarted.getRegistrations().map((registration) => registration.provider.token);
+    expect(tokens).toContain(ItemsClient);
+    expect(tokens).toContain(BlobsClient);
+    expect(tokens).toContain(QuotesClient);
   });
 
   it('should expose OpenAPI spec', async () => {

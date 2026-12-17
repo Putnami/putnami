@@ -9,6 +9,30 @@ import { tasks } from '../src/store';
 const SAMPLE_ROOT = join(import.meta.dir, '..');
 const packagedRoots: string[] = [];
 
+/**
+ * The port a child that binds PORT=0 announces on its listening line. A port
+ * picked here and handed to the child races every other process on the
+ * machine: one that binds it in between answers this test's requests.
+ */
+async function announcedPort(server: ReturnType<typeof Bun.spawn>): Promise<number> {
+  let text = '';
+  const collect = async (stream: ReadableStream<Uint8Array>) => {
+    const decoder = new TextDecoder();
+    for await (const chunk of stream) text += decoder.decode(chunk, { stream: true });
+  };
+  void collect(server.stdout as ReadableStream<Uint8Array>);
+  void collect(server.stderr as ReadableStream<Uint8Array>);
+  const deadline = Date.now() + 15_000;
+  for (;;) {
+    const announced = /listening http:\/\/localhost:(\d+)/.exec(text);
+    if (announced) return Number(announced[1]);
+    if (server.exitCode !== null || Date.now() > deadline) {
+      throw new Error(`the server announced no listening port:\n${text}`);
+    }
+    await Bun.sleep(20);
+  }
+}
+
 describe('web sample', () => {
   let testApp: TestApp;
 
@@ -42,11 +66,10 @@ describe('web sample', () => {
     if (!output) throw new Error('packaged React entrypoint output was not emitted');
     expect(existsSync(join(packagedRoot, '.gen', 'src'))).toBe(false);
 
-    const port = 42_000 + (process.pid % 1000);
     const childEnv = { ...process.env };
     childEnv['PWD'] = packagedRoot;
     childEnv['PUTNAMI_PROJECT_ROOT'] = packagedRoot;
-    childEnv['PORT'] = String(port);
+    childEnv['PORT'] = '0';
     childEnv['NODE_ENV'] = 'test';
     // The packaged root carries no `conf/`, and analytics() fails closed
     // without a server-side key. A container hands the value in as inline YAML,
@@ -61,6 +84,7 @@ describe('web sample', () => {
     });
 
     try {
+      const port = await announcedPort(server);
       let response: Response | undefined;
       for (let attempt = 0; attempt < 50; attempt++) {
         try {

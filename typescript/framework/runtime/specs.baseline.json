@@ -15,6 +15,7 @@
     "typescript/structured-logging#level-lowering",
     "typescript/structured-logging#live-level",
     "typescript/structured-logging#named-levels",
+    "typescript/structured-logging#ready-always-emitted",
     "typescript/structured-logging#records-counted",
     "typescript/typed-configuration#browser-surface",
     "typescript/typed-configuration#config-environment",

@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"go.putnami.dev/sdk/extension/jsonl"
+	"go.putnami.dev/sdk/extension/porttest"
 )
 
 func TestRunForegroundAnswersTheExitCode(t *testing.T) {
@@ -31,25 +32,61 @@ func TestRunForegroundAnswersTheExitCode(t *testing.T) {
 	}
 }
 
-func TestAnnounceReadyWaitsForTheServer(t *testing.T) {
+func TestFreePortAnswersAPort(t *testing.T) {
 	port, err := FreePort()
-	if err != nil || port == 0 {
+	if err != nil || port <= 0 || port > 65535 {
 		t.Fatalf("FreePort: %d %v", port, err)
 	}
-	listener, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
+}
+
+func TestAnnounceReadyWaitsForTheServer(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = listener.Close() }()
+	port := listener.Addr().(*net.TCPAddr).Port
 	out := captureStdout(t, func() { AnnounceReady(context.Background(), jsonl.New(), port) })
-	if strings.Count(out, `"ready"`) != 2 {
+	if strings.Count(out, `"ready"`) != 2 || !strings.Contains(out, `"port":`+strconv.Itoa(port)) {
 		t.Errorf("a server and a workload ready event: %s", out)
 	}
 	ended, cancel := context.WithCancel(context.Background())
 	cancel()
-	closed, _ := FreePort()
+	closed := porttest.Refusing(t).Port
 	if out := captureStdout(t, func() { AnnounceReady(ended, jsonl.New(), closed) }); out != "" {
 		t.Errorf("no event once serving ends: %s", out)
+	}
+}
+
+// A listener another process holds is never announced: the job reports once
+// that the port is taken, and keeps waiting for its own server until serving
+// ends.
+func TestAnnounceReadyReportsAForeignListenerAndNeverAnnouncesIt(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = listener.Close() }()
+	port := listener.Addr().(*net.TCPAddr).Port
+	serving, cancel := context.WithTimeout(context.Background(), foreignPollInterval+10*readyPollInterval)
+	defer cancel()
+	asked := 0
+	foreign := func(got int) listenerOwner {
+		asked++
+		if got != port {
+			t.Errorf("owner asked for port %d, want %d", got, port)
+		}
+		return listenerForeign
+	}
+	out := captureStdout(t, func() { announceReady(serving, jsonl.New(), port, foreign) })
+	if strings.Contains(out, `"ready"`) {
+		t.Errorf("a foreign listener was announced ready: %s", out)
+	}
+	if strings.Count(out, CodePortTaken) != 1 || !strings.Contains(out, "another process listens on port "+strconv.Itoa(port)) {
+		t.Errorf("one %s diagnostic that names the port: %s", CodePortTaken, out)
+	}
+	if asked < 2 {
+		t.Errorf("the owner was asked %d times, want a wait that keeps asking", asked)
 	}
 }
 

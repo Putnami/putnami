@@ -3,7 +3,6 @@ package publish
 import (
 	"encoding/json"
 	"fmt"
-	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -15,6 +14,7 @@ import (
 	pctx "go.putnami.dev/sdk/extension/context"
 	"go.putnami.dev/sdk/extension/jsonl"
 	"go.putnami.dev/sdk/extension/memberprobe"
+	"go.putnami.dev/sdk/extension/porttest"
 	"go.putnami.dev/sdk/extension/recorded"
 	"go.putnami.dev/sdk/extension/registrycred"
 )
@@ -299,14 +299,7 @@ func TestGoModuleDryRunReportsAnUnreadableStagedZip(t *testing.T) {
 // refuses the connection is an unverified verdict whose reason says so.
 func TestGoModuleDryRunReportsAnUnreachableRegistry(t *testing.T) {
 	spectest.Proves(t, "extension/manifest-contract", "first-party-publishers-emit-what-the-protocol-reads", "the-go-extension-probes-pass-the-strict-reader")
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	registry := "http://" + listener.Addr().String()
-	if err := listener.Close(); err != nil {
-		t.Fatal(err)
-	}
+	registry := "http://" + porttest.Refusing(t).String()
 	ctx, _, _, _ := managedGoPublishTestContext(t)
 	declareGoOrigin(t, ctx.WorkspaceRoot, registry)
 

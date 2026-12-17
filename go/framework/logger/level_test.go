@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"log/slog"
 	"strings"
 	"sync"
 	"testing"
@@ -66,6 +67,23 @@ func TestSetLevelAppliesToTheNextRecord(t *testing.T) {
 	fixed.Info("hidden")
 	if fixedBuf.Len() != 0 {
 		t.Fatalf("New(LevelWarn) followed the live level: %s", fixedBuf.String())
+	}
+}
+
+func TestReadyRecordIgnoresTheLevel(t *testing.T) {
+	spectest.Proves(t, "go/structured-logging", "ready-always-emitted", "a-ready-record-ignores-the-level")
+
+	var buf bytes.Buffer
+	log := New("app", LevelError, NewJSONSinkWriter(&buf))
+	log.Info("listening", slog.Any(readyLogKey, map[string]any{"target": "server"}))
+	log.Debug("ready", slog.Any(readyLogKey, map[string]any{"target": "workload"}))
+	log.Info("hidden", slog.Bool("other", true))
+	out := buf.String()
+	if !strings.Contains(out, `"message":"listening"`) || !strings.Contains(out, `"message":"ready"`) {
+		t.Fatalf("ready record dropped: %q", out)
+	}
+	if strings.Contains(out, "hidden") {
+		t.Fatalf("info record emitted above its level: %s", out)
 	}
 }
 

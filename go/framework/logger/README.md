@@ -27,7 +27,7 @@ The minimum level of the default logger is live:
 - `logger.SetLevelLimit` adds a process-wide floor every logger consults,
   which an OTLP export directive uses for its `ttl`.
 
-A record at error or above is always emitted, and every record counts in
+A record at error or above, and a `putnami.ready` record (the claim of the port a server listens on, which the process that runs the workload reads), is always emitted, and every record counts in
 `log.records{level, outcome}`.
 
 ## Creating a Custom Logger

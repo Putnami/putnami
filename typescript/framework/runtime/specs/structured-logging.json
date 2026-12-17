@@ -28,6 +28,10 @@
       "text": "A record at error is emitted whatever the minimum level."
     },
     {
+      "id": "ready-always-emitted",
+      "text": "A record that carries the putnami.ready marker is emitted whatever the minimum level: it is the claim the process that runs the workload reads to learn that it serves, and on which port."
+    },
+    {
       "id": "records-counted",
       "text": "Every record a logger receives counts once in log.records, labeled with its level and the outcome emitted or dropped, the outcome dropped meaning the minimum level filtered it."
     },

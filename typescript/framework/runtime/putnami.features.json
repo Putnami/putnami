@@ -293,6 +293,15 @@
           }
         },
         {
+          "id": "ready-always-emitted",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["a-ready-record-ignores-the-level"]
+          }
+        },
+        {
           "id": "records-counted",
           "stage": "coded",
           "evidenceKinds": ["attestation"],

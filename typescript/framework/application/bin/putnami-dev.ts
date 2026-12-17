@@ -20,8 +20,11 @@ Usage:
 
 Options:
   --project <dir>   Project directory (default: the working directory)
-  --port <n>        Port to serve on (default: PORT, else 3000)
-  --entry <file>    Serve entry (default: the "./serve" export of package.json)
+  --port <n>        Port to serve on, 0 for one the system picks, named once
+                    bound (default: PORT, else 3000)
+  --entry <file>    Serve entry (default: the "./serve" export of package.json);
+                    it must start a Putnami application, which announces that
+                    it serves with a putnami.ready record
   --debug           Pass debug to every hook and print its debug logs
   -h, --help        Show this help
 `;
@@ -37,8 +40,8 @@ class UsageError extends Error {}
 
 function parsePort(value: string): number {
   const port = Number(value);
-  if (!Number.isInteger(port) || port < 1 || port > 65_535)
-    throw new UsageError(`--port must be a port number, not ${value}`);
+  if (!Number.isInteger(port) || port < 0 || port > 65_535)
+    throw new UsageError(`--port must be a port number, or 0, not ${value}`);
   return port;
 }
 

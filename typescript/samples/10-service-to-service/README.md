@@ -28,6 +28,19 @@ Four steps, in this order. Nothing else is consumer-owned.
 3. **Register the binding.** `registerItemsClient(instance)` in `src/main.ts`
    (TypeScript) or `RegisterItemsClient(module)` (Go). The `clients` block of the
    configuration carries the base URL and the credential values — nothing else.
+   This provider is also its own consumer. When the `clients` block names no
+   `catalog.items` binding (`putnami serve .`, a run with `PORT=0`), `app()`
+   registers the same clients with `selfClient`: a lazy registration that
+   binds each one through its generated `bind…Client` to the port the server
+   bound, read when the client is first resolved, since a `PORT=0` run learns
+   its port only once it listens. The registrations stay in `app()`, so the
+   design graph lists the clients, and no request can reach `/proxy` before the
+   port is known. A `bind…Client` call owns its credential manager and response
+   cache, while `register…Client` shares one lease per service across the
+   application: the framework resolves a registered binding from the
+   configuration or at registration, never from a port learned later, so the
+   self clients keep a private lease each. A client that mints or caches
+   credentials should take its binding from the `clients` block instead.
 4. **Call.** Resolve the client from DI and call the typed method:
    `src/api/proxy/get.ts` does it with a top-level import and `.inject()`, with no
    base URL, no interceptor and no deferred import.

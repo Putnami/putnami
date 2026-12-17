@@ -13,6 +13,7 @@ import { afterAll, beforeAll, describe, expect } from 'bun:test';
 import { ItemsClient, isGetItemsChangesNotFoundError, registerItemsClient } from '../clients/ts/src';
 import { changes } from '../src/change-log';
 import { app as createApp } from '../src/main';
+import { boundPort } from './bound-port';
 import { items } from '../src/store';
 import { CATALOG_API_KEY } from '../src/workload-identity';
 
@@ -35,21 +36,10 @@ interface Opening {
   acknowledged: string | null;
 }
 
-function reservePort(): number {
-  const reservation = Bun.serve({ port: 0, fetch: () => new Response(null, { status: 503 }) });
-  const port = reservation.port;
-  reservation.stop(true);
-  if (port === undefined) {
-    throw new Error('the reservation server has no port');
-  }
-  return port;
-}
-
 async function startInstance(): Promise<Instance> {
-  const port = reservePort();
-  const app = createApp({ port });
+  const app = createApp({ port: 0 });
   await app.start();
-  return { url: `http://localhost:${port}`, stop: () => app.stop() };
+  return { url: `http://localhost:${boundPort(app)}`, stop: () => app.stop() };
 }
 
 /**

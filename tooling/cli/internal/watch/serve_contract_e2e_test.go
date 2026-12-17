@@ -17,6 +17,7 @@ import (
 	protocolcli "go.putnami.dev/protocol/cli"
 	runtimeproto "go.putnami.dev/protocol/runtime"
 	wsproto "go.putnami.dev/protocol/workspace"
+	"go.putnami.dev/sdk/extension/porttest"
 	"go.putnami.dev/sdk/extension/proctree"
 	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
 	"go.putnami.dev/tooling/cli/internal/repotest"
@@ -331,9 +332,10 @@ func TestServeLoop_TypedReadinessFromARealJobArmsAndReArms(t *testing.T) {
 			SelectedProjects: []*workspacemodel.Project{project},
 			Renderer:         &fakeRenderer{},
 			RunIteration:     runIteration,
-			CommandParams:    map[string]any{"port": freePort(t)},
+			CommandParams:    map[string]any{"port": porttest.Refusing(t).Port},
 			ServeMode:        true,
 		},
+		portAvailable: servePortStopped,
 		// The watcher root is the workspace root, not the app directory: it
 		// reports paths relative to the root it watched, and those relative
 		// paths are what the change→project mapping resolves against.

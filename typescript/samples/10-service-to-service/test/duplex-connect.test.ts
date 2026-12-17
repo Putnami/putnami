@@ -4,6 +4,7 @@ import { resetConfigLoader } from '@putnami/runtime';
 import { specTest } from '@putnami/runtime/spectest';
 import { afterAll, beforeAll, describe, expect } from 'bun:test';
 import { app as createApp } from '../src/main';
+import { boundPort } from './bound-port';
 import { CATALOG_API_KEY, CATALOG_KEY_HEADER } from '../src/workload-identity';
 
 /**
@@ -30,25 +31,13 @@ describe('duplex streams over Connect on HTTP/2', () => {
   const originalConfig = process.env.CONFIG_DATA;
 
   beforeAll(async () => {
-    const reservation = Bun.serve({ port: 0, fetch: () => new Response(null, { status: 503 }) });
-    const port = reservation.port;
-    reservation.stop(true);
-    baseUrl = `http://localhost:${port}`;
-    process.env.CONFIG_DATA = JSON.stringify({
-      clients: {
-        clientId: 'service-to-service-sample',
-        services: {
-          'catalog.items': {
-            url: baseUrl,
-            allowInsecure: true,
-            credentials: { 'catalog-key': { source: 'static', value: CATALOG_API_KEY } },
-          },
-        },
-      },
-    });
+    // The provider binds a free port itself, and with no `clients` binding configured it binds its own
+    // clients to that port once it is known.
+    delete process.env.CONFIG_DATA;
     resetConfigLoader();
-    app = createApp({ port });
+    app = createApp({ port: 0 });
     await app.start();
+    baseUrl = `http://localhost:${boundPort(app)}`;
   });
 
   afterAll(async () => {

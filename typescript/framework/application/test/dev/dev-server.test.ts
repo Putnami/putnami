@@ -4,10 +4,12 @@
  * The fixture is a project outside any workspace whose node_modules link the
  * workspace's @putnami/application and @putnami/runtime, so the real generate
  * hook runs and the real application serves. The server's child is a real
- * Bun process on a free port.
+ * Bun process that binds port 0, and claims the port it bound: a test reads it
+ * from `DevServer.port`, at each request, as a Bun watch reload binds another.
  */
 import { afterAll, afterEach, beforeEach, describe, expect, it, setDefaultTimeout } from 'bun:test';
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -24,8 +26,10 @@ import {
   type DevCycle,
   DevServer,
   isScratchFile,
+  readyClaim,
   reloadsItself,
   resolveServeEntry,
+  takenPort,
   unsupportedBun,
 } from '../../src/dev/dev-server';
 
@@ -111,13 +115,6 @@ function addRouteFolder(project: string, name: string, source: string): void {
   renameSync(staged, join(project, 'src', 'api', name));
 }
 
-async function freePort(): Promise<number> {
-  const server = Bun.serve({ port: 0, hostname: '127.0.0.1', fetch: () => new Response() });
-  const port = server.port as number;
-  await server.stop(true);
-  return port;
-}
-
 async function answer(url: string): Promise<{ status: number; text: string } | undefined> {
   try {
     const res = await fetch(url, { signal: AbortSignal.timeout(2000) });
@@ -158,22 +155,32 @@ describe('DevServer', () => {
     server = undefined;
   });
 
+  /** The URL of `path` on the port the child claims now: a Bun watch reload binds another. */
+  function at(path: string): string {
+    return `http://127.0.0.1:${(server as DevServer).port}${path}`;
+  }
+
+  /** Resolves once `path` answers 200, on the port the child claims at each try. */
+  function answers(path: string): Promise<{ status: number; text: string }> {
+    return waitFor(async () => {
+      const got = await answer(at(path));
+      return got?.status === 200 ? got : undefined;
+    }, `an answer on ${path}`);
+  }
+
   specTest(
     'serves the API routes of a project without the CLI',
     { ...SPEC, check: 'a-project-without-the-cli-serves-its-routes' },
     async () => {
-      const project = makeProject();
-      const port = await freePort();
       const lines: string[] = [];
-      server = new DevServer({ projectRoot: project, port, log: (line) => lines.push(line) });
+      server = new DevServer({ projectRoot: makeProject(), port: 0, log: (line) => lines.push(line) });
       const first = await server.start();
       expect(first.ok).toBe(true);
-      const res = await waitFor(async () => {
-        const got = await answer(`http://127.0.0.1:${port}/hello`);
-        return got?.status === 200 ? got : undefined;
-      }, 'the first answer');
+      // The child bound port 0: the dev server names the port it claimed.
+      expect(server.port).toBeGreaterThan(0);
+      expect(lines.some((line) => line.includes(`serving on port ${server?.port}`))).toBe(true);
+      const res = await answers('/hello');
       expect(JSON.parse(res.text)).toEqual({ hello: 'dev' });
-      expect(lines.some((line) => line.includes(`serving on port ${port}`))).toBe(true);
     },
   );
 
@@ -182,19 +189,12 @@ describe('DevServer', () => {
     { ...SPEC, check: 'a-new-route-file-answers-without-a-restart' },
     async () => {
       const project = makeProject();
-      const port = await freePort();
-      server = new DevServer({ projectRoot: project, port, log: () => undefined });
+      server = new DevServer({ projectRoot: project, port: 0, log: () => undefined });
       await server.start();
-      await waitFor(
-        async () => ((await answer(`http://127.0.0.1:${port}/hello`))?.status === 200 ? true : undefined),
-        'the first answer',
-      );
+      await answers('/hello');
 
       addRouteFolder(project, 'added', routeModule("{ added: 'yes' }"));
-      const res = await waitFor(async () => {
-        const got = await answer(`http://127.0.0.1:${port}/added`);
-        return got?.status === 200 ? got : undefined;
-      }, 'the added route');
+      const res = await answers('/added');
       expect(JSON.parse(res.text)).toEqual({ added: 'yes' });
     },
   );
@@ -204,14 +204,10 @@ describe('DevServer', () => {
     { ...SPEC, check: 'a-failed-generation-keeps-the-previous-server' },
     async () => {
       const project = makeProject();
-      const port = await freePort();
       const lines: string[] = [];
-      server = new DevServer({ projectRoot: project, port, log: (line) => lines.push(line) });
+      server = new DevServer({ projectRoot: project, port: 0, log: (line) => lines.push(line) });
       await server.start();
-      await waitFor(
-        async () => ((await answer(`http://127.0.0.1:${port}/hello`))?.status === 200 ? true : undefined),
-        'the first answer',
-      );
+      await answers('/hello');
 
       const failed = nextCycle(server);
       addRouteFolder(project, 'broken', 'export default endpoint(\n');
@@ -219,7 +215,7 @@ describe('DevServer', () => {
       expect(cycle.ok).toBe(false);
       expect(lines.some((line) => line.startsWith('putnami-dev: generate failed:'))).toBe(true);
       expect(cycle).toMatchObject({ ok: false, kind: 'structural', restart: 'none' });
-      expect((await answer(`http://127.0.0.1:${port}/hello`))?.status).toBe(200);
+      expect((await answer(at('/hello')))?.status).toBe(200);
     },
   );
 
@@ -228,20 +224,16 @@ describe('DevServer', () => {
     { ...SPEC, check: 'a-content-edit-restarts-before-generating' },
     async () => {
       const project = makeProject();
-      const port = await freePort();
-      server = new DevServer({ projectRoot: project, port, log: () => undefined });
+      server = new DevServer({ projectRoot: project, port: 0, log: () => undefined });
       await server.start();
-      await waitFor(
-        async () => ((await answer(`http://127.0.0.1:${port}/hello`))?.status === 200 ? true : undefined),
-        'the first answer',
-      );
+      await answers('/hello');
 
       const edited = nextCycle(server);
       writeFileSync(join(project, 'src', 'api', 'hello', 'get.ts'), routeModule("{ hello: 'edited' }"));
       const cycle = await edited;
       expect(cycle).toMatchObject({ ok: true, kind: 'edit', restart: 'none' });
       const res = await waitFor(async () => {
-        const got = await answer(`http://127.0.0.1:${port}/hello`);
+        const got = await answer(at('/hello'));
         return got?.text.includes('edited') ? got : undefined;
       }, 'the edited answer');
       expect(JSON.parse(res.text)).toEqual({ hello: 'edited' });
@@ -259,13 +251,9 @@ describe('DevServer', () => {
     const items = join(project, 'src', 'api', 'items', 'route.ts');
     const get = 'export const GET = endpoint(() => ({ items: [] }));\n';
     writeFileSync(items, `import { endpoint } from '@putnami/application';\n${get}`);
-    const port = await freePort();
-    server = new DevServer({ projectRoot: project, port, log: () => undefined });
+    server = new DevServer({ projectRoot: project, port: 0, log: () => undefined });
     await server.start();
-    await waitFor(
-      async () => ((await answer(`http://127.0.0.1:${port}/items`))?.status === 200 ? true : undefined),
-      'the first answer',
-    );
+    await answers('/items');
 
     // A second method changes the route inventory the generate step writes.
     const edited = nextCycle(server);
@@ -278,10 +266,7 @@ describe('DevServer', () => {
     expect(await edited).toMatchObject({ ok: true, kind: 'edit', restart: 'none' });
     await waitFor(async () => {
       try {
-        const res = await fetch(`http://127.0.0.1:${port}/items`, {
-          method: 'POST',
-          signal: AbortSignal.timeout(2000),
-        });
+        const res = await fetch(at('/items'), { method: 'POST', signal: AbortSignal.timeout(2000) });
         return res.status === 200 ? true : undefined;
       } catch {
         return undefined;
@@ -295,13 +280,9 @@ describe('DevServer', () => {
     const items = join(project, 'src', 'api', 'items', 'route.ts');
     const get = 'export const GET = endpoint(() => ({ items: [] }));\n';
     writeFileSync(items, `import { endpoint } from '@putnami/application';\n${get}`);
-    const port = await freePort();
-    server = new DevServer({ projectRoot: project, port, log: () => undefined });
+    server = new DevServer({ projectRoot: project, port: 0, log: () => undefined });
     await server.start();
-    await waitFor(
-      async () => ((await answer(`http://127.0.0.1:${port}/items`))?.status === 200 ? true : undefined),
-      'the first answer',
-    );
+    await answers('/items');
 
     // A second method changes the route inventory the generate step writes.
     const edited = nextCycle(server);
@@ -314,10 +295,7 @@ describe('DevServer', () => {
     expect(await edited).toMatchObject({ ok: true, kind: 'edit', restart: 'watch' });
     await waitFor(async () => {
       try {
-        const res = await fetch(`http://127.0.0.1:${port}/items`, {
-          method: 'POST',
-          signal: AbortSignal.timeout(2000),
-        });
+        const res = await fetch(at('/items'), { method: 'POST', signal: AbortSignal.timeout(2000) });
         return res.status === 200 ? true : undefined;
       } catch {
         return undefined;
@@ -327,14 +305,10 @@ describe('DevServer', () => {
 
   it('restarts the server itself after a content edit whose generation failed', async () => {
     const project = makeProject();
-    const port = await freePort();
     const lines: string[] = [];
-    server = new DevServer({ projectRoot: project, port, log: (line) => lines.push(line) });
+    server = new DevServer({ projectRoot: project, port: 0, log: (line) => lines.push(line) });
     await server.start();
-    await waitFor(
-      async () => ((await answer(`http://127.0.0.1:${port}/hello`))?.status === 200 ? true : undefined),
-      'the first answer',
-    );
+    await answers('/hello');
 
     const hello = join(project, 'src', 'api', 'hello', 'get.ts');
     const broken = nextCycle(server);
@@ -346,21 +320,17 @@ describe('DevServer', () => {
     writeFileSync(hello, routeModule("{ hello: 'fixed' }"));
     expect(await fixed).toMatchObject({ ok: true, kind: 'edit', restart: 'process' });
     await waitFor(async () => {
-      const got = await answer(`http://127.0.0.1:${port}/hello`);
+      const got = await answer(at('/hello'));
       return got?.text.includes('fixed') ? true : undefined;
     }, 'the fixed answer');
   });
 
   it('reports an entry that fails, and restarts once it is fixed', async () => {
     const project = makeProject();
-    const port = await freePort();
     const lines: string[] = [];
-    server = new DevServer({ projectRoot: project, port, log: (line) => lines.push(line) });
+    server = new DevServer({ projectRoot: project, port: 0, log: (line) => lines.push(line) });
     await server.start();
-    await waitFor(
-      async () => ((await answer(`http://127.0.0.1:${port}/hello`))?.status === 200 ? true : undefined),
-      'the first answer',
-    );
+    await answers('/hello');
 
     // The application now throws when it loads: the generate step, which
     // loads it, fails, and Bun's watch keeps the server waiting for a fix.
@@ -376,42 +346,143 @@ describe('DevServer', () => {
       "import { api, application, http } from '@putnami/application';\nexport const app = () => application().use(http()).use(api());\n",
     );
     expect(await fixed).toMatchObject({ ok: true, restart: 'process' });
-    expect((await answer(`http://127.0.0.1:${port}/hello`))?.status).toBe(200);
+    expect((await answer(at('/hello')))?.status).toBe(200);
   });
 
   it('reports a server that exits before it listens', async () => {
     const project = makeProject();
     writeFileSync(join(project, 'src', 'serve.ts'), 'process.exit(3);\n');
     const lines: string[] = [];
-    server = new DevServer({ projectRoot: project, port: await freePort(), log: (line) => lines.push(line) });
+    server = new DevServer({ projectRoot: project, port: 0, log: (line) => lines.push(line) });
     const first = await server.start();
     expect(first).toMatchObject({ ok: false, kind: 'structural', restart: 'process' });
     expect(lines).toContain('putnami-dev: the server exited (3); it starts again after the next change');
     expect(lines.some((line) => line.includes('serving on port'))).toBe(false);
   });
 
-  it('reports a port another process holds instead of a started server', async () => {
-    const holder = Bun.serve({ port: 0, hostname: '127.0.0.1', fetch: () => new Response('holder') });
-    try {
-      const lines: string[] = [];
-      server = new DevServer({
-        projectRoot: makeProject(),
-        port: holder.port as number,
-        log: (line) => lines.push(line),
+  specTest(
+    'says another process holds the port the person chose, and never that it serves',
+    { ...SPEC, check: 'a-port-another-process-takes-first-is-reported-in-use' },
+    async () => {
+      // The other process holds the port from before the child binds it to
+      // the end, and answers what no fixture does: nothing can take the port
+      // from it in between.
+      let reached = 0;
+      const holder = Bun.serve({
+        port: 0,
+        hostname: '0.0.0.0',
+        fetch: () => {
+          reached += 1;
+          return Response.json({ hello: 'FOREIGN' });
+        },
       });
-      const first = await server.start();
-      expect(first).toMatchObject({ ok: false, kind: 'structural' });
-      expect(lines.some((line) => line.includes(`port ${holder.port} is in use by another process`))).toBe(true);
-    } finally {
-      await holder.stop(true);
-    }
+      try {
+        const port = holder.port as number;
+        const lines: string[] = [];
+        server = new DevServer({ projectRoot: makeProject(), port, log: (line) => lines.push(line) });
+        const first = await server.start();
+        // The child said so: the dev server tells the person, and serves nothing.
+        expect(first).toMatchObject({ ok: false, kind: 'structural', restart: 'process' });
+        expect(lines).toContain(`putnami-dev: port ${port} is in use by another process; pass --port or free it`);
+        expect(lines.some((line) => line.includes('serving on port') || line.includes('restarted on port'))).toBe(
+          false,
+        );
+        // Nothing the dev server did reached the other process.
+        expect(reached).toBe(0);
+      } finally {
+        await holder.stop(true);
+      }
+    },
+  );
+
+  specTest(
+    'fails a start whose port answers on the loopback only, before it spawns a server',
+    { ...SPEC, check: 'a-port-another-process-takes-first-is-reported-in-use' },
+    async () => {
+      // Where sockets may share a port (BSD), a child binding the wildcard
+      // beside this listener would claim the port while localhost answers from
+      // the other process: the dev server refuses before the child runs.
+      let reached = 0;
+      const holder = Bun.serve({
+        port: 0,
+        hostname: '127.0.0.1',
+        fetch: () => {
+          reached += 1;
+          return Response.json({ hello: 'FOREIGN' });
+        },
+      });
+      try {
+        const port = holder.port as number;
+        const dir = tempDir('putnami-dev-fakebun-');
+        const spawned = join(dir, 'spawned');
+        const bun = join(dir, 'bun');
+        writeFileSync(bun, `#!/bin/sh\necho spawned > '${spawned}'\nexec sleep 30\n`, { mode: 0o755 });
+        const lines: string[] = [];
+        server = new DevServer({ projectRoot: makeProject(), port, bun, log: (line) => lines.push(line) });
+        const first = await server.start();
+        expect(first).toMatchObject({ ok: false, kind: 'structural', restart: 'process' });
+        expect(lines).toContain(`putnami-dev: port ${port} is in use by another process; pass --port or free it`);
+        expect(lines.some((line) => line.includes('serving on port'))).toBe(false);
+        expect(existsSync(spawned)).toBe(false);
+        expect(reached).toBe(0);
+      } finally {
+        await holder.stop(true);
+      }
+    },
+  );
+
+  it('waits for the claim of an expected reload rather than forward to the port it freed', async () => {
+    server = new DevServer({ projectRoot: makeProject(), port: 0, log: () => undefined });
+    await server.start();
+    // The private state a reload leaves: the claimed port is freed, no new claim yet.
+    const internals = server as unknown as {
+      announced: { child: unknown; port: number; seq: number };
+      child: unknown;
+      reloading?: { child: unknown; since: number };
+      target(): Promise<number | undefined>;
+    };
+    const claimed = internals.announced;
+    internals.reloading = { child: internals.child, since: claimed.seq };
+    let settled = false;
+    const target = internals.target().then((port) => {
+      settled = true;
+      return port;
+    });
+    await Bun.sleep(100);
+    expect(settled).toBe(false);
+    internals.announced = { ...claimed, seq: claimed.seq + 1 };
+    expect(await target).toBe(claimed.port);
+  });
+
+  it('holds requests for the reload a cycle expects, and no longer once its wait ends', async () => {
+    const project = makeProject();
+    server = new DevServer({ projectRoot: project, port: 0, log: () => undefined });
+    await server.start();
+    const internals = server as unknown as {
+      child: unknown;
+      reloading?: { child: unknown; since: number };
+      awaitReload(since: number): Promise<string>;
+    };
+    const awaitReload = internals.awaitReload.bind(server);
+    const armed: Array<{ child: unknown; since: number } | undefined> = [];
+    internals.awaitReload = (since: number) => {
+      armed.push(internals.reloading);
+      return awaitReload(since);
+    };
+    const reloaded = nextCycle(server);
+    // A new route rewrites the route loader the running server imports: Bun's watch reloads it.
+    addRouteFolder(project, 'added', routeModule("{ added: 'yes' }"));
+    expect(await reloaded).toMatchObject({ ok: true, restart: 'watch' });
+    expect(armed).toHaveLength(1);
+    expect(armed[0]?.child).toBe(internals.child);
+    expect(internals.reloading).toBeUndefined();
   });
 
   it('reports a cycle that throws and keeps watching', async () => {
     const lines: string[] = [];
     server = new DevServer({
       projectRoot: makeProject(),
-      port: await freePort(),
+      port: 0,
       bun: join(tempDir('putnami-dev-nobun-'), 'missing-bun'),
       log: (line) => lines.push(line),
     });
@@ -422,15 +493,11 @@ describe('DevServer', () => {
 
   it('runs one more cycle for changes saved while a cycle runs, and ignores scratch files', async () => {
     const project = makeProject();
-    const port = await freePort();
     const cycles: DevCycle[] = [];
-    server = new DevServer({ projectRoot: project, port, log: () => undefined });
+    server = new DevServer({ projectRoot: project, port: 0, log: () => undefined });
     server.onCycle((cycle) => cycles.push(cycle));
     await server.start();
-    await waitFor(
-      async () => ((await answer(`http://127.0.0.1:${port}/hello`))?.status === 200 ? true : undefined),
-      'the first answer',
-    );
+    await answers('/hello');
     expect(cycles).toHaveLength(1);
 
     // A scratch file alone runs no cycle.
@@ -447,8 +514,8 @@ describe('DevServer', () => {
     // Wait on events, not delays: both routes answer, and the last cycle
     // reported serving them.
     await waitFor(async () => {
-      const first = await answer(`http://127.0.0.1:${port}/first`);
-      const second = await answer(`http://127.0.0.1:${port}/second`);
+      const first = await answer(at('/first'));
+      const second = await answer(at('/second'));
       return first?.status === 200 && second?.status === 200 && cycles.length >= 2 && cycles.at(-1)?.ok
         ? true
         : undefined;
@@ -459,13 +526,9 @@ describe('DevServer', () => {
 
   it('lets Bun reload a route loader it rewrote, without restarting the child', async () => {
     const project = makeProject();
-    const port = await freePort();
-    server = new DevServer({ projectRoot: project, port, log: () => undefined });
+    server = new DevServer({ projectRoot: project, port: 0, log: () => undefined });
     await server.start();
-    await waitFor(
-      async () => ((await answer(`http://127.0.0.1:${port}/hello`))?.status === 200 ? true : undefined),
-      'the first answer',
-    );
+    await answers('/hello');
     const routesModule = join(project, '.gen', 'src', 'http', 'routes.gen.ts');
     const routesBefore = readFileSync(routesModule, 'utf8');
     const added = nextCycle(server);
@@ -473,7 +536,7 @@ describe('DevServer', () => {
     expect(await added).toMatchObject({ ok: true, kind: 'structural', restart: 'watch' });
     // The cycle rewrote the generated routes module too, and the reloaded server serves the new route.
     expect(readFileSync(routesModule, 'utf8')).not.toBe(routesBefore);
-    expect((await answer(`http://127.0.0.1:${port}/more`))?.status).toBe(200);
+    expect((await answer(at('/more')))?.status).toBe(200);
   });
 
   it('reports a wait that a newer change ends as not ok', async () => {
@@ -481,9 +544,8 @@ describe('DevServer', () => {
     // The server's module throws: under Bun's watch it waits for a change
     // instead of exiting, and never listens.
     writeFileSync(join(project, 'src', 'serve.ts'), "throw new Error('never listens');\n");
-    const port = await freePort();
     const lines: string[] = [];
-    server = new DevServer({ projectRoot: project, port, log: (line) => lines.push(line) });
+    server = new DevServer({ projectRoot: project, port: 0, log: (line) => lines.push(line) });
     const first = server.start();
     await Bun.sleep(500);
     writeFileSync(join(project, 'src', 'note.ts'), 'export const note = 1;\n');
@@ -493,9 +555,8 @@ describe('DevServer', () => {
 
   it('runs no cycle for a file that comes and goes before the cycle', async () => {
     const project = makeProject();
-    const port = await freePort();
     const cycles: DevCycle[] = [];
-    server = new DevServer({ projectRoot: project, port, log: () => undefined });
+    server = new DevServer({ projectRoot: project, port: 0, log: () => undefined });
     server.onCycle((cycle) => cycles.push(cycle));
     await server.start();
     const temporary = join(project, 'src', 'api', 'sedXk3Lq9');
@@ -510,9 +571,8 @@ describe('DevServer', () => {
     // named by an event that changes nothing, the shape FSEvents (macOS) can
     // give the writes made shortly before the watch opened.
     const project = makeProject();
-    const port = await freePort();
     const cycles: DevCycle[] = [];
-    server = new DevServer({ projectRoot: project, port, log: () => undefined });
+    server = new DevServer({ projectRoot: project, port: 0, log: () => undefined });
     server.onCycle((cycle) => cycles.push(cycle));
     const sources = ['main.ts', 'serve.ts', join('api', 'hello', 'get.ts')].map((file) => join(project, 'src', file));
     const first = server.start();
@@ -525,8 +585,7 @@ describe('DevServer', () => {
   it('runs a cycle for a source saved unchanged while no cycle runs', async () => {
     // A save restarts a server that exited, even when it changes no byte.
     const project = makeProject();
-    const port = await freePort();
-    server = new DevServer({ projectRoot: project, port, log: () => undefined });
+    server = new DevServer({ projectRoot: project, port: 0, log: () => undefined });
     await server.start();
     const saved = nextCycle(server);
     const main = join(project, 'src', 'main.ts');
@@ -538,13 +597,9 @@ describe('DevServer', () => {
     const project = makeProject();
     mkdirSync(join(project, 'src', 'api', 'gone'));
     writeFileSync(join(project, 'src', 'api', 'gone', 'get.ts'), routeModule('{ gone: false }'));
-    const port = await freePort();
-    server = new DevServer({ projectRoot: project, port, log: () => undefined });
+    server = new DevServer({ projectRoot: project, port: 0, log: () => undefined });
     await server.start();
-    await waitFor(
-      async () => ((await answer(`http://127.0.0.1:${port}/gone`))?.status === 200 ? true : undefined),
-      'the first answer',
-    );
+    await answers('/gone');
 
     const removed = nextCycle(server);
     // Removed in one event, as a trash or a move does.
@@ -552,16 +607,15 @@ describe('DevServer', () => {
     // Bun's reload may fail on the stale import and exit: the dev server then
     // starts the process again, so the cycle reports a server that listens.
     expect(await removed).toMatchObject({ ok: true, kind: 'structural' });
-    expect((await answer(`http://127.0.0.1:${port}/hello`))?.status).toBe(200);
-    expect((await answer(`http://127.0.0.1:${port}/gone`))?.status).toBe(404);
+    expect((await answer(at('/hello')))?.status).toBe(200);
+    expect((await answer(at('/gone')))?.status).toBe(404);
   });
 
   it('runs a structural cycle for a folder moved out of src/', async () => {
     const project = makeProject();
     mkdirSync(join(project, 'src', 'api', 'moved'));
     writeFileSync(join(project, 'src', 'api', 'moved', 'get.ts'), routeModule('{ moved: false }'));
-    const port = await freePort();
-    server = new DevServer({ projectRoot: project, port, log: () => undefined });
+    server = new DevServer({ projectRoot: project, port: 0, log: () => undefined });
     await server.start();
     const moved = nextCycle(server);
     renameSync(join(project, 'src', 'api', 'moved'), join(project, 'moved-out'));
@@ -574,34 +628,72 @@ describe('DevServer', () => {
     const working =
       "import { bootstrapServe } from '@putnami/application';\nimport { app } from './main';\nawait bootstrapServe(app);\n";
     writeFileSync(serve, "throw new Error('not yet');\n");
-    const port = await freePort();
     const lines: string[] = [];
-    server = new DevServer({ projectRoot: project, port, log: (line) => lines.push(line) });
+    server = new DevServer({ projectRoot: project, port: 0, log: (line) => lines.push(line) });
     const first = server.start();
     await Bun.sleep(500);
     const next = nextCycle(server);
     writeFileSync(serve, working);
-    expect(await first).toMatchObject({ ok: false });
-    // The first cycle's own listener call is the superseded one; the next is the fix.
-    const fixed = await (async () => {
-      let cycle = await next;
-      if (!cycle.ok) cycle = await nextCycle(server as DevServer);
-      return cycle;
-    })();
+    // The superseded start reports ok:false and the fix runs as its own cycle.
+    // On a loaded host the fix can be saved while the first cycle still runs:
+    // that cycle then runs once more and reports the fix itself.
+    const started = await first;
+    const superseded = await next;
+    expect(superseded).toMatchObject({ ok: false });
+    const fixed = started.ok ? started : await nextCycle(server as DevServer);
     expect(fixed).toMatchObject({ ok: true, restart: 'process' });
-    expect(lines.some((line) => line.includes(`serving on port ${port}`))).toBe(true);
-    expect((await answer(`http://127.0.0.1:${port}/hello`))?.status).toBe(200);
+    expect(lines.some((line) => line.includes(`serving on port ${server?.port}`))).toBe(true);
+    expect((await answer(at('/hello')))?.status).toBe(200);
   });
 
   it('reports a failed first generation and serves nothing', async () => {
     const project = makeProject();
     writeFileSync(join(project, 'src', 'api', 'hello', 'get.ts'), 'export default endpoint(\n');
     const lines: string[] = [];
-    server = new DevServer({ projectRoot: project, port: await freePort(), log: (line) => lines.push(line) });
+    server = new DevServer({ projectRoot: project, port: 0, log: (line) => lines.push(line) });
     const first = await server.start();
     expect(first.ok).toBe(false);
     expect(lines.some((line) => line.startsWith('putnami-dev: generate failed'))).toBe(true);
     expect(lines.some((line) => line.includes('keeps serving'))).toBe(false);
+  });
+});
+
+describe('readyClaim', () => {
+  const claim = { target: 'server', endpoints: [{ scheme: 'http', host: 'localhost', port: 41_234 }], durationMs: 3 };
+
+  it('reads the claim of a JSON record and of a text line that appends it', () => {
+    const json = JSON.stringify({
+      severity: 'INFO',
+      message: '⚡️ listening http://localhost:41234',
+      'putnami.ready': claim,
+    });
+    expect(readyClaim(json)).toEqual(claim);
+    const text = `[INFO] [putnami] ⚡️ listening http://localhost:41234 ${JSON.stringify({ durationMs: 3, 'putnami.ready': claim })} {"trace":"}{"}`;
+    expect(readyClaim(text)).toEqual(claim);
+  });
+
+  it('reads no claim from a line without one, or with an invalid one', () => {
+    expect(readyClaim('⚡️ listening http://localhost:41234')).toBeUndefined();
+    expect(readyClaim('{"message":"putnami.ready"}')).toBeUndefined();
+    expect(readyClaim(JSON.stringify({ 'putnami.ready': { target: 'server', endpoints: [] } }))).toBeUndefined();
+    expect(readyClaim(`{"putnami.ready": ${JSON.stringify(claim)}`)).toBeUndefined();
+  });
+});
+
+describe('takenPort', () => {
+  it('reads the port a startup failure says another process holds', () => {
+    expect(takenPort('‼️ startup failed: Failed to start server. Is port 3017 in use?')).toBe(3017);
+    expect(
+      takenPort(
+        '{"severity":"ERROR","message":"‼️ startup failed: listen EADDRINUSE: address already in use :::4001","timestamp":"2026-12-16T23:01:04.409Z"}',
+      ),
+    ).toBe(4001);
+  });
+
+  it('reads no port from another line, or from a bind failure that names none', () => {
+    expect(takenPort('Failed to start server. Is port 3017 in use?')).toBeUndefined();
+    expect(takenPort('‼️ startup failed: EADDRINUSE')).toBeUndefined();
+    expect(takenPort('‼️ startup failed: the API routes are not generated')).toBeUndefined();
   });
 });
 
@@ -704,34 +796,50 @@ describe('putnami-dev', () => {
     const cwd = tempDir('putnami-dev-cli-');
     expect(run(['--nope'], cwd).exitCode).toBe(2);
     expect(run(['--port', 'x'], cwd).stderr).toContain('--port must be a port number');
-    expect(run([], cwd, { PORT: '0' }).exitCode).toBe(2);
+    expect(run(['--port', '-1'], cwd).exitCode).toBe(2);
+    expect(run([], cwd, { PORT: '70000' }).exitCode).toBe(2);
   });
 
   it('fails with exit 1 when the project has no serve entry', () => {
-    const got = run(['--port=4999'], tempDir('putnami-dev-cli-'));
+    // PORT=0 is a port: the system picks one.
+    const got = run([], tempDir('putnami-dev-cli-'), { PORT: '0' });
     expect(got.exitCode).toBe(1);
     expect(got.stderr).toContain('no package.json');
   });
 
-  it('serves until a signal stops it', async () => {
-    const project = makeProject();
-    const port = await freePort();
-    const env: Record<string, string> = {};
-    for (const [key, value] of Object.entries(process.env)) if (value !== undefined) env[key] = value;
-    const proc = Bun.spawn([process.execPath, COMMAND, '--project', project, '--port', String(port)], {
-      env,
-      stdout: 'ignore',
-      stderr: 'pipe',
-    });
-    try {
-      await waitFor(
-        async () => ((await answer(`http://127.0.0.1:${port}/hello`))?.status === 200 ? true : undefined),
-        'the first answer',
-      );
-    } finally {
-      proc.kill('SIGTERM');
-    }
-    expect(await proc.exited).toBe(0);
-    expect(await answer(`http://127.0.0.1:${port}/hello`)).toBeUndefined();
-  });
+  specTest(
+    'serves on the port the system picks with --port 0, names it, and stops on a signal',
+    { ...SPEC, check: 'putnami-dev-on-port-0-serves-on-the-port-it-names' },
+    async () => {
+      const project = makeProject();
+      const env: Record<string, string> = {};
+      for (const [key, value] of Object.entries(process.env)) if (value !== undefined) env[key] = value;
+      const proc = Bun.spawn([process.execPath, COMMAND, '--project', project, '--port', '0'], {
+        env,
+        stdout: 'ignore',
+        stderr: 'pipe',
+      });
+      // Its own lines reach stderr; read them all, so the pipe never fills.
+      let stderr = '';
+      const reading = (async () => {
+        const decoder = new TextDecoder();
+        for await (const chunk of proc.stderr as ReadableStream<Uint8Array>) stderr += decoder.decode(chunk);
+      })();
+      let port = 0;
+      try {
+        port = await waitFor(async () => {
+          if (proc.exitCode !== null) throw new Error(`putnami-dev exited ${proc.exitCode}:\n${stderr}`);
+          const named = /putnami-dev: generated in \d+ms, serving on port (\d+)/.exec(stderr);
+          return named ? Number(named[1]) : undefined;
+        }, 'the port putnami-dev names');
+        expect(port).toBeGreaterThan(0);
+        expect(JSON.parse((await answer(`http://127.0.0.1:${port}/hello`))?.text ?? 'null')).toEqual({ hello: 'dev' });
+      } finally {
+        proc.kill('SIGTERM');
+      }
+      expect(await proc.exited).toBe(0);
+      await reading;
+      expect(await answer(`http://127.0.0.1:${port}/hello`)).toBeUndefined();
+    },
+  );
 });

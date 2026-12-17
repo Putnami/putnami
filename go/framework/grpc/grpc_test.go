@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -269,16 +270,18 @@ func TestPluginConfigure(t *testing.T) {
 	}
 }
 
-func TestPluginStartAndStop(t *testing.T) {
-	// Find a free port
-	ln, err := net.Listen("tcp", ":0")
-	if err != nil {
-		t.Fatalf("failed to find free port: %v", err)
+// boundPort is the port the started plugin p listens on.
+func boundPort(t *testing.T, p *Plugin) int {
+	t.Helper()
+	addr, ok := p.addr.(*net.TCPAddr)
+	if !ok || addr.Port == 0 {
+		t.Fatalf("the started plugin records no bound port: %v", p.addr)
 	}
-	port := ln.Addr().(*net.TCPAddr).Port
-	ln.Close()
+	return addr.Port
+}
 
-	p := NewPlugin(Config{Port: port})
+func TestPluginStartAndStop(t *testing.T) {
+	p := NewPlugin(Config{Port: 0})
 	registered := false
 	p.Register(func(_ *grpc.Server) {
 		registered = true
@@ -324,6 +327,9 @@ func TestPluginListeningLineNamesTheBoundPort(t *testing.T) {
 	if port == "" || port == "0" {
 		t.Fatalf("the listening line names port %q, want the bound port:\n%s", port, out.String())
 	}
+	if port != strconv.Itoa(boundPort(t, p)) {
+		t.Fatalf("the listening line names port %s, the plugin bound %d", port, boundPort(t, p))
+	}
 	conn, err := net.DialTimeout("tcp", "localhost:"+port, time.Second)
 	if err != nil {
 		t.Fatalf("nothing listens on the port the line names, %s: %v", port, err)
@@ -332,14 +338,7 @@ func TestPluginListeningLineNamesTheBoundPort(t *testing.T) {
 }
 
 func TestPluginStartWithInterceptors(t *testing.T) {
-	ln, err := net.Listen("tcp", ":0")
-	if err != nil {
-		t.Fatalf("failed to find free port: %v", err)
-	}
-	port := ln.Addr().(*net.TCPAddr).Port
-	ln.Close()
-
-	p := NewPlugin(Config{Port: port}).
+	p := NewPlugin(Config{Port: 0}).
 		WithUnaryInterceptor(LoggingInterceptor(nil)).
 		WithStreamInterceptor(func(srv any, stream grpc.ServerStream, info *grpc.StreamServerInfo, handler grpc.StreamHandler) error {
 			return handler(srv, stream)
@@ -357,14 +356,7 @@ func TestPluginStartWithInterceptors(t *testing.T) {
 
 func TestPluginStartWithReflection(t *testing.T) {
 	spectest.Proves(t, "go/grpc-services", "reflection-opt-in", "reflection-registers-when-enabled")
-	ln, err := net.Listen("tcp", ":0")
-	if err != nil {
-		t.Fatalf("failed to find free port: %v", err)
-	}
-	port := ln.Addr().(*net.TCPAddr).Port
-	ln.Close()
-
-	p := NewPlugin(Config{Port: port}).WithReflection(true)
+	p := NewPlugin(Config{Port: 0}).WithReflection(true)
 
 	if err := p.Start(context.Background(), nil); err != nil {
 		t.Fatalf("start with reflection failed: %v", err)
@@ -376,7 +368,7 @@ func TestPluginStartWithReflection(t *testing.T) {
 	}
 	// The opt-in is only real if the running server answers the reflection RPC:
 	// asserting the config flag would still pass with the registration removed.
-	if _, err := listServices(t, port); err != nil {
+	if _, err := listServices(t, boundPort(t, p)); err != nil {
 		t.Errorf("reflection was enabled but the server does not serve the reflection RPC: %v", err)
 	}
 }
@@ -734,20 +726,13 @@ func TestPluginReflectionIsOffByDefault(t *testing.T) {
 	// never opted in and confirm the reflection RPC is genuinely absent from the
 	// wire — a registration that ignored the flag would leak every service name
 	// while both assertions above still passed.
-	ln, err := net.Listen("tcp", ":0")
-	if err != nil {
-		t.Fatalf("failed to find free port: %v", err)
-	}
-	port := ln.Addr().(*net.TCPAddr).Port
-	ln.Close()
-
-	p := NewPlugin(Config{Port: port})
+	p := NewPlugin(Config{Port: 0})
 	if err := p.Start(context.Background(), nil); err != nil {
 		t.Fatalf("start failed: %v", err)
 	}
 	defer p.Stop(context.Background(), nil)
 
-	services, err := listServices(t, port)
+	services, err := listServices(t, boundPort(t, p))
 	if err == nil {
 		t.Fatalf("a server that never opted in published its service catalog: %v", services)
 	}

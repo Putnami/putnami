@@ -210,24 +210,18 @@ type integrationServer struct {
 	echoes *callCounter
 }
 
-// startIntegrationServer starts a Plugin on a free loopback port wired with the
-// full interceptor chain and returns a dialed client plus observation hooks.
+// startIntegrationServer starts a Plugin on a port it binds itself, wired with
+// the full interceptor chain, and returns a client dialed to that port plus
+// observation hooks.
 func startIntegrationServer(t *testing.T, cc *inject.ContainerContext) *integrationServer {
 	t.Helper()
-
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("listen: %v", err)
-	}
-	port := ln.Addr().(*net.TCPAddr).Port
-	ln.Close()
 
 	sink := &syncSink{}
 	log := logger.New("grpc-it", logger.LevelDebug, sink)
 	order := &orderLog{}
 	echoes := &callCounter{}
 
-	p := NewPlugin(Config{Port: port}).
+	p := NewPlugin(Config{Port: 0}).
 		WithServerOption(grpc.ForceServerCodec(rawCodec{})).
 		// Registration order == chain order (outermost first). The recorder
 		// tags between the real interceptors make that order observable, while
@@ -248,7 +242,7 @@ func startIntegrationServer(t *testing.T, cc *inject.ContainerContext) *integrat
 	}
 
 	conn, err := grpc.NewClient(
-		"passthrough:///"+net.JoinHostPort("127.0.0.1", strconv.Itoa(port)),
+		"passthrough:///"+net.JoinHostPort("127.0.0.1", strconv.Itoa(boundPort(t, p))),
 		grpc.WithTransportCredentials(insecure.NewCredentials()),
 	)
 	if err != nil {

@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"go.putnami.dev/protocol/features/spectest"
+	"go.putnami.dev/sdk/extension/porttest"
 )
 
 func get(t *testing.T, url, host, accept string) (int, string, http.Header) {
@@ -81,7 +82,9 @@ func TestMemberListenerAnswersUnavailableThenForwards(t *testing.T) {
 		t.Fatalf("bound: %d %q", status, body)
 	}
 
+	// The backend goes away: its port is one that refuses every connection.
 	backend.Close()
+	member.SetBackend(porttest.Refusing(t).Port)
 	status, body, _ = get(t, member.Address()+"/hello", "", "")
 	if status != http.StatusServiceUnavailable || body != BackendUnreachableBody {
 		t.Fatalf("backend gone: %d %q", status, body)
@@ -242,17 +245,25 @@ func TestProxyPackageImportsNoSupervisor(t *testing.T) {
 
 func TestPortFreeSeesAnAcceptingListener(t *testing.T) {
 	t.Parallel()
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer listener.Close()
-	port := listener.Addr().(*net.TCPAddr).Port
-	if portFree(port) {
-		t.Fatal("PortFree reports an accepting port free")
-	}
-	_ = listener.Close()
-	if !portFree(port) {
-		t.Fatal("PortFree reports a released port busy")
+	// A released port reads free. Each attempt releases a new port, as another
+	// process may take one before portFree reads it.
+	const attempts = 5
+	for attempt := 1; ; attempt++ {
+		listener, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		port := listener.Addr().(*net.TCPAddr).Port
+		if portFree(port) {
+			_ = listener.Close()
+			t.Fatal("PortFree reports an accepting port free")
+		}
+		_ = listener.Close()
+		if portFree(port) {
+			return
+		}
+		if attempt == attempts {
+			t.Fatalf("PortFree reports %d released ports busy", attempts)
+		}
 	}
 }

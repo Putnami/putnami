@@ -16,7 +16,6 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { createRequire } from 'node:module';
-import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, setDefaultTimeout } from 'bun:test';
@@ -103,15 +102,50 @@ function makeTypedServer(root: string, withTypeScript = true): string {
   return project;
 }
 
-function freePort(): Promise<number> {
-  return new Promise((done, fail) => {
-    const server = createServer();
-    server.once('error', fail);
-    server.listen(0, '127.0.0.1', () => {
-      const address = server.address();
-      server.close(() => done(typeof address === 'object' && address ? address.port : 0));
-    });
+/** An executable that serves, and the port it bound. */
+interface Serving {
+  port: number;
+  /** Stops the executable and answers everything it printed. */
+  stop: () => Promise<string>;
+}
+
+/**
+ * Starts `binary` on a port it binds itself (PORT=0) and answers the port its
+ * listening line announces. A port reserved here, released, then handed to the
+ * executable races every other process on the machine: one that binds it in
+ * between answers this test's requests.
+ */
+async function serve(binary: string, cwd: string, env: Record<string, string>): Promise<Serving> {
+  const server = Bun.spawn([binary], {
+    cwd,
+    env: childEnv({ ...env, PORT: '0' }),
+    stdout: 'pipe',
+    stderr: 'pipe',
   });
+  let text = '';
+  const collect = async (stream: ReadableStream<Uint8Array>) => {
+    const decoder = new TextDecoder();
+    for await (const chunk of stream) text += decoder.decode(chunk, { stream: true });
+  };
+  const drained = Promise.all([
+    collect(server.stdout as ReadableStream<Uint8Array>),
+    collect(server.stderr as ReadableStream<Uint8Array>),
+  ]);
+  const stop = async () => {
+    server.kill();
+    await server.exited;
+    await drained;
+    return text;
+  };
+  const deadline = Date.now() + 30_000;
+  for (;;) {
+    const announced = /listening http:\/\/localhost:(\d+)/.exec(text);
+    if (announced) return { port: Number(announced[1]), stop };
+    if (server.exitCode !== null || Date.now() > deadline) {
+      throw new Error(`the executable announced no listening port:\n${await stop()}`);
+    }
+    await Bun.sleep(20);
+  }
 }
 
 describe('putnami-build', () => {
@@ -138,13 +172,7 @@ describe('putnami-build', () => {
 
       const binary = join(project, 'dist', `serve.bundled${targetSuffix(hostCompileTarget())}`);
       expect(existsSync(binary)).toBe(true);
-      const port = await freePort();
-      const server = Bun.spawn([binary], {
-        cwd: root,
-        env: childEnv({ PORT: String(port), NODE_ENV: 'production' }),
-        stdout: 'ignore',
-        stderr: 'ignore',
-      });
+      const { port, stop } = await serve(binary, root, { NODE_ENV: 'production' });
       try {
         let body: unknown;
         for (let attempt = 0; attempt < 100 && body === undefined; attempt++) {
@@ -157,8 +185,7 @@ describe('putnami-build', () => {
         }
         expect(body).toEqual({ message: 'built without the CLI', env: 'production' });
       } finally {
-        server.kill();
-        await server.exited;
+        await stop();
       }
     },
   );
@@ -179,14 +206,9 @@ describe('putnami-build', () => {
       const binary = join(project, 'dist', `serve.bundled${targetSuffix(hostCompileTarget())}`);
       // The executable reads no module from disk: the one it embeds serves.
       rmSync(join(project, '.gen'), { recursive: true, force: true });
-      const port = await freePort();
-      const server = Bun.spawn([binary], {
-        cwd: root,
-        env: childEnv({ PORT: String(port), NODE_ENV: 'production', LOG_LEVEL: 'debug' }),
-        stdout: 'pipe',
-        stderr: 'pipe',
-      });
+      const { port, stop } = await serve(binary, root, { NODE_ENV: 'production', LOG_LEVEL: 'debug' });
       let body: unknown;
+      let log = '';
       try {
         for (let attempt = 0; attempt < 100 && body === undefined; attempt++) {
           try {
@@ -196,11 +218,9 @@ describe('putnami-build', () => {
           }
         }
       } finally {
-        server.kill();
-        await server.exited;
+        log = await stop();
       }
       expect(body).toEqual({ message: 'built without the CLI', env: 'production' });
-      const log = `${await new Response(server.stdout).text()}${await new Response(server.stderr).text()}`;
       expect(log).not.toContain('generated routes not served');
       const served = log.split('\n').find((text) => text.includes('"generated routes"'));
       expect(served).toContain('GET /');
@@ -274,7 +294,8 @@ describe('putnami-build', () => {
       const binary = join(project, 'dist', `serve.bundled${targetSuffix(hostCompileTarget())}`);
       const server = Bun.spawn([binary], {
         cwd: root,
-        env: childEnv({ PORT: String(await freePort()), NODE_ENV: 'production' }),
+        // It fails before it listens: no port to pick.
+        env: childEnv({ PORT: '0', NODE_ENV: 'production' }),
         stdout: 'pipe',
         stderr: 'pipe',
       });

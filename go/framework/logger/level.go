@@ -90,13 +90,30 @@ func SetLevelLimit(limit func() Level) {
 	levelLimit.Store(&limit)
 }
 
-// admit reports whether a record at level passes this logger's minimum level
-// and the level limit, and counts the record as emitted or dropped. A record
-// at error or above always passes.
-func (l *Logger) admit(level Level) bool {
-	emitted := l.passes(level)
+// readyLogKey is the reserved member of a log record that carries a readiness
+// marker, runtime.ReadyLogKey of go.putnami.dev/protocol/runtime.
+const readyLogKey = "putnami.ready"
+
+// admit reports whether a record at level with attrs passes this logger's
+// minimum level and the level limit, and counts it as emitted or dropped. A
+// record at error or above always passes, and so does a record that carries
+// the readiness marker: it is the claim the process that runs the workload
+// reads on stdout to learn that it serves, and on which port, not a message a
+// level may hide.
+func (l *Logger) admit(level Level, attrs []slog.Attr) bool {
+	emitted := l.passes(level) || carriesReadyMarker(attrs)
 	countRecord(level, emitted)
 	return emitted
+}
+
+// carriesReadyMarker reports whether attrs hold the readiness marker.
+func carriesReadyMarker(attrs []slog.Attr) bool {
+	for _, attr := range attrs {
+		if attr.Key == readyLogKey {
+			return true
+		}
+	}
+	return false
 }
 
 // passes reports whether a record at level passes this logger's minimum

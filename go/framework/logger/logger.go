@@ -264,7 +264,7 @@ func (l *Logger) Close() error {
 }
 
 func (l *Logger) emit(level Level, msg string, err error, attrs []slog.Attr) {
-	if !l.admit(level) {
+	if !l.admit(level, attrs) {
 		return
 	}
 
@@ -308,7 +308,7 @@ func (l *Logger) emit(level Level, msg string, err error, attrs []slog.Attr) {
 // Call-site attrs and framework-reserved keys still win at the sink, so the
 // overall precedence is With < bag < attrs < reserved.
 func (l *Logger) emitCtx(ctx context.Context, level Level, msg string, err error, attrs []slog.Attr) {
-	if !l.admit(level) {
+	if !l.admit(level, attrs) {
 		return
 	}
 

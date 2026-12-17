@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:net';
 import { dirname, join, relative, resolve } from 'node:path';
 import {
   Application,
@@ -26,31 +25,6 @@ const projectRoot = resolve(import.meta.dir, '..', '..');
 const tmpRoot = join(projectRoot, '.tmp');
 
 let originalMathRandom = Math.random;
-let portCounter = 50_000 + (process.pid % 10_000);
-
-async function isPortAvailable(port: number): Promise<boolean> {
-  return new Promise((resolve) => {
-    const server = createServer();
-    server.once('error', () => resolve(false));
-    server.listen(port, '127.0.0.1', () => {
-      server.close(() => resolve(true));
-    });
-  });
-}
-
-async function nextPort(attempts = 0): Promise<number> {
-  if (attempts > 1000) {
-    throw new Error('Unable to find an available test port');
-  }
-
-  const port = portCounter++;
-  if (await isPortAvailable(port)) {
-    return port;
-  }
-
-  return nextPort(attempts + 1);
-}
-
 async function waitUntil(condition: () => boolean, timeoutMs = 200): Promise<void> {
   const startedAt = Date.now();
   while (!condition()) {
@@ -370,7 +344,7 @@ describe('EventsPlugin', () => {
         ].join('\n'),
       );
 
-      const plugin = new EventsPlugin({ port: await nextPort(), scanPath });
+      const plugin = new EventsPlugin({ port: 0, scanPath });
 
       try {
         // biome-ignore lint/suspicious/noExplicitAny: test stub
@@ -400,7 +374,7 @@ describe('EventsPlugin', () => {
       let delivered = 0;
       const plugin = new EventsPlugin({
         autoScan: false,
-        port: await nextPort(),
+        port: 0,
         delivery: 'push',
         push: { issuer: 'https://accounts.google.com', audience: 'aud', allowedServiceAccounts: [] },
         handlers: [
@@ -457,7 +431,7 @@ describe('EventsPlugin', () => {
       let received: { name: string } | undefined;
       const plugin = new EventsPlugin({
         autoScan: false,
-        port: await nextPort(),
+        port: 0,
         delivery: 'push',
         push: {
           issuer: 'https://accounts.google.com',
@@ -536,7 +510,7 @@ describe('EventsPlugin', () => {
 
       const plugin = new EventsPlugin({
         autoScan: false,
-        port: await nextPort(),
+        port: 0,
         preloadedModule: { default: discovered },
       });
       const app = new Application();
@@ -562,7 +536,6 @@ describe('EventsPlugin', () => {
 
     it('uses a shared local server when another service already owns the port', async () => {
       let received = 0;
-      const port = await nextPort();
 
       registerModuleLoader(
         'events-loader',
@@ -575,11 +548,9 @@ describe('EventsPlugin', () => {
         })),
       );
 
-      const owner = new EventsPlugin({ autoScan: false, port });
-      // Leaves autoScan on, so it owns the `events-loader` slot and subscribes
-      // the loader's handler through the owner's server. A plugin with
-      // `autoScan: false` owns no generated loader and resolves none.
-      const plugin = new EventsPlugin({ port });
+      // The owner binds a free port itself; the shared server is the one on the port it got.
+      const owner = new EventsPlugin({ autoScan: false, port: 0 });
+      let plugin: EventsPlugin | undefined;
 
       try {
         // biome-ignore lint/suspicious/noExplicitAny: test stub
@@ -587,6 +558,11 @@ describe('EventsPlugin', () => {
         // biome-ignore lint/suspicious/noExplicitAny: test stub
         await owner.start({} as any);
 
+        const port = (owner as unknown as { memoryServer: MemoryServer }).memoryServer.getPort();
+        // Leaves autoScan on, so it owns the `events-loader` slot and subscribes
+        // the loader's handler through the owner's server. A plugin with
+        // `autoScan: false` owns no generated loader and resolves none.
+        plugin = new EventsPlugin({ port });
         // biome-ignore lint/suspicious/noExplicitAny: test stub
         await plugin.warmup({} as any);
         // biome-ignore lint/suspicious/noExplicitAny: test stub
@@ -598,19 +574,18 @@ describe('EventsPlugin', () => {
         expect(received).toBeGreaterThan(0);
       } finally {
         // biome-ignore lint/suspicious/noExplicitAny: test stub
-        await plugin.stop({} as any);
+        await plugin?.stop({} as any);
         // biome-ignore lint/suspicious/noExplicitAny: test stub
         await owner.stop({} as any);
       }
     });
 
     it('connects to configured event endpoints', async () => {
-      const port = await nextPort();
-      const server = new MemoryServer({ port });
+      const server = new MemoryServer({ port: 0 });
       await server.start();
       const plugin = new EventsPlugin({
         autoScan: false,
-        endpoint: `http://127.0.0.1:${port}`,
+        endpoint: `http://127.0.0.1:${server.getPort()}`,
         token: server.getAuthToken(),
       });
 
@@ -698,9 +673,9 @@ describe('EventsPlugin', () => {
 
   describe('at build', () => {
     it('subscribes no handler to a running events server while the build writes the routes', async () => {
-      const port = await nextPort();
-      const server = new MemoryServer({ port });
+      const server = new MemoryServer({ port: 0 });
       await server.start();
+      const port = server.getPort();
       const subscribe = spyOn(server.getBroker(), 'subscribe');
       process.env.PUTNAMI_PROJECT_ROOT = createTempDir('build-');
       cleanupPaths.add(process.env.PUTNAMI_PROJECT_ROOT);
@@ -736,7 +711,7 @@ describe('EventsPlugin', () => {
     });
 
     it('clears the active transport on stop', async () => {
-      const plugin = new EventsPlugin({ autoScan: false, port: await nextPort() });
+      const plugin = new EventsPlugin({ autoScan: false, port: 0 });
 
       try {
         // biome-ignore lint/suspicious/noExplicitAny: test stub

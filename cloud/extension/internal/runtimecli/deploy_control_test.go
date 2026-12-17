@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	clicore "go.putnami.dev/cloud/extension/internal/clicore"
+	"go.putnami.dev/sdk/extension/porttest"
 )
 
 // newControlTestCtx is a deployCtx bound to srv with a bearer that never needs
@@ -195,8 +196,10 @@ func TestDeployRequestNamesAnAnswerOutsideTheContract(t *testing.T) {
 // transportError the --wait loop retries, and it names the cause.
 func TestDeployRequestKeepsTheTransportCause(t *testing.T) {
 	srv := httptest.NewServer(answer(http.StatusOK, `{}`))
+	defer srv.Close()
 	ctx := newControlTestCtx(srv)
-	srv.Close()
+	// The control plane is an address that refuses every connection.
+	ctx.ControlPlane = "http://" + porttest.Refusing(t).String()
 
 	_, _, err := deployRequest(context.Background(), ctx, map[string]any{"release_id": "rel_test"})
 	if err == nil {

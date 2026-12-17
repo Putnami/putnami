@@ -288,17 +288,21 @@ async function measureServe(
   workspace: Workspace,
   template: DevTemplate,
 ): Promise<{ coldStart: number; rebuild: number }> {
-  const port = await freePort();
-  const url = `http://127.0.0.1:${port}${template.path}`;
   const started = performance.now();
-  const service = runner.serve(workspace, port);
+  const service = runner.serve(workspace);
   const abort = () => (service.exited() ? `the dev server exited:\n${service.output()}` : undefined);
+  let url = '';
   try {
-    const coldStart = await waitUntil(async () => (await fetchText(url))?.status === 200, {
-      since: started,
-      timeoutMs: SERVE_TIMEOUT_MS,
-      abort,
-    });
+    // The page answers through the address the dev server named, once it named one.
+    const coldStart = await waitUntil(
+      async () => {
+        const port = servedPort(service.output());
+        if (port === undefined) return false;
+        url = `http://127.0.0.1:${port}${template.path}`;
+        return (await fetchText(url))?.status === 200;
+      },
+      { since: started, timeoutMs: SERVE_TIMEOUT_MS, abort },
+    );
     const file = join(workspace.project, template.edit.file);
     const source = readFileSync(file, 'utf8');
     if (!source.includes(template.edit.from)) {
@@ -333,13 +337,13 @@ async function fetchText(url: string): Promise<{ status: number; text: string } 
   }
 }
 
-/** A TCP port no process listens on now. */
-export async function freePort(): Promise<number> {
-  const server = Bun.serve({ port: 0, hostname: '127.0.0.1', fetch: () => new Response() });
-  const port = server.port;
-  await server.stop(true);
-  if (port === undefined) {
-    throw new Error('the system gave no free port');
-  }
-  return port;
+/**
+ * The port of the address `putnami serve <project> --port=0` opened for the
+ * project, which it holds while it serves: its start document lists each
+ * member as `<project>  http://127.0.0.1:<port>  <state> in <ms>ms  (...)`.
+ * Undefined until that document is printed.
+ */
+export function servedPort(output: string): number | undefined {
+  const member = /^ {4}\S+ {2}http:\/\/127\.0\.0\.1:(\d+) {2}\w+ in \d+ms\b/m.exec(output);
+  return member ? Number(member[1]) : undefined;
 }

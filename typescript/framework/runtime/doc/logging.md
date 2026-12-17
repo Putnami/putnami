@@ -192,8 +192,11 @@ child.info('Token validated'); // logger: 'auth'
 ### Log Level
 
 The minimum level is live: every logger reads one process-wide level on each
-record. Messages below it are dropped, except an `error` record, which is
-always emitted.
+record. Messages below it are dropped, except an `error` record and a
+`putnami.ready` record, which are always emitted. The second is the record a
+server prints to announce the port it listens on: the process that runs the
+workload reads it, so at `warn` or `error` the listening and ready lines still
+appear.
 
 - The config key `logger.level` sets the level: `debug`, `info`, `warn` or
   `error`. An unknown value counts as `info`.

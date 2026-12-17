@@ -27,19 +27,12 @@ func TestConfigShutdownTimeoutDefault(t *testing.T) {
 // bound the drain by ShutdownTimeout and force-close, so it returns promptly.
 func TestPluginStopForcesAfterTimeout(t *testing.T) {
 	spectest.Proves(t, "go/grpc-services", "bounded-drain", "stop-force-closes-after-the-deadline")
-	ln, err := net.Listen("tcp", ":0")
-	if err != nil {
-		t.Fatalf("listen: %v", err)
-	}
-	port := ln.Addr().(*net.TCPAddr).Port
-	ln.Close()
-
 	var startOnce sync.Once
 	started := make(chan struct{})
 	release := make(chan struct{})
 	defer close(release)
 
-	p := NewPlugin(Config{Port: port, ShutdownTimeout: 100 * time.Millisecond})
+	p := NewPlugin(Config{Port: 0, ShutdownTimeout: 100 * time.Millisecond})
 	p.Register(func(s *grpc.Server) {
 		s.RegisterService(&grpc.ServiceDesc{
 			ServiceName: "test.Blocker",
@@ -68,7 +61,7 @@ func TestPluginStopForcesAfterTimeout(t *testing.T) {
 	}
 
 	conn, err := grpc.NewClient(
-		"passthrough:///"+net.JoinHostPort("127.0.0.1", strconv.Itoa(port)),
+		"passthrough:///"+net.JoinHostPort("127.0.0.1", strconv.Itoa(boundPort(t, p))),
 		grpc.WithTransportCredentials(insecure.NewCredentials()),
 	)
 	if err != nil {

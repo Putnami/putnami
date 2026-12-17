@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -20,6 +19,7 @@ import (
 	"go.putnami.dev/sdk/extension/exec"
 	"go.putnami.dev/sdk/extension/jsonl"
 	"go.putnami.dev/sdk/extension/memberprobe"
+	"go.putnami.dev/sdk/extension/porttest"
 	"go.putnami.dev/sdk/extension/recorded"
 )
 
@@ -263,14 +263,7 @@ func TestManagedNPMDryRunProbesTheRegistry(t *testing.T) {
 // refuses the connection is an unverified verdict whose reason says so.
 func TestManagedNPMDryRunReportsAnUnreachableRegistry(t *testing.T) {
 	spectest.Proves(t, "extension/manifest-contract", "first-party-publishers-emit-what-the-protocol-reads", "the-typescript-extension-probes-pass-the-strict-reader")
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	registry := "http://" + listener.Addr().String() + "/npm"
-	if err := listener.Close(); err != nil {
-		t.Fatal(err)
-	}
+	registry := "http://" + porttest.Refusing(t).String() + "/npm"
 	packs, _ := managedProbeSeams(t, probeNPMToken, nil)
 
 	probe := oneNPMProbe(t, managedDryRunCtx(t, registry))

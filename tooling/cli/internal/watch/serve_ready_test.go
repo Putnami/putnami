@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"net"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -17,6 +16,7 @@ import (
 	workspacemodel "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/protocol/features/spectest"
 	runtimeproto "go.putnami.dev/protocol/runtime"
+	"go.putnami.dev/sdk/extension/porttest"
 )
 
 // This file is the REPLACEMENT PROOF for serve readiness. Serve readiness used
@@ -330,20 +330,11 @@ func (r *servingRunner) started() int {
 	return r.starts
 }
 
-// freePort returns a port nothing is listening on, so the loop's between-restart
-// port-release wait returns immediately instead of polling for two seconds.
-func freePort(t *testing.T) int {
-	t.Helper()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("listen: %v", err)
-	}
-	port := ln.Addr().(*net.TCPAddr).Port
-	if err := ln.Close(); err != nil {
-		t.Fatalf("close listener: %v", err)
-	}
-	return port
-}
+// servePortStopped is the Session.portAvailable of a test whose fake server
+// holds no socket: the port the loop waits on between restarts is always
+// released, so the wait returns at once. The test binds no port, so it never
+// reads or holds one another process may own.
+func servePortStopped(int) bool { return true }
 
 // TestServeLoop_ArmsWatcherOnTypedReadinessAcrossRestart is the loop half of the
 // proof, and the one the epic's B6 dataset names: typed readiness across the
@@ -369,9 +360,10 @@ func TestServeLoop_ArmsWatcherOnTypedReadinessAcrossRestart(t *testing.T) {
 			Workspace:     makeTestWorkspace(),
 			Renderer:      &fakeRenderer{},
 			RunIteration:  runner.run,
-			CommandParams: map[string]any{"port": freePort(t)},
+			CommandParams: map[string]any{"port": porttest.Refusing(t).Port},
 			ServeMode:     true,
 		},
+		portAvailable: servePortStopped,
 		watcher: NewWatcher(watcherConfig{
 			Roots:        []string{tmp},
 			PollInterval: 5 * time.Millisecond,
@@ -458,10 +450,11 @@ func TestServeLoop_ARestartSaysWhyFirstAndThatOpenPagesReload(t *testing.T) {
 			Workspace:     makeTestWorkspace(),
 			Renderer:      &fakeRenderer{},
 			RunIteration:  runner.run,
-			CommandParams: map[string]any{"port": freePort(t)},
+			CommandParams: map[string]any{"port": porttest.Refusing(t).Port},
 			ServeMode:     true,
 			PagesReload:   true,
 		},
+		portAvailable: servePortStopped,
 		watcher: NewWatcher(watcherConfig{
 			Roots:        []string{tmp},
 			PollInterval: 5 * time.Millisecond,

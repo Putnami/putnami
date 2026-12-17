@@ -17,6 +17,7 @@ import (
 	"go.putnami.dev/go/extension/internal/workspacejob"
 	"go.putnami.dev/go/extension/internal/workspacejob/jobtest"
 	"go.putnami.dev/protocol/features/spectest"
+	"go.putnami.dev/sdk/extension/porttest"
 )
 
 // frameworkModule is the module the lookup tests resolve.
@@ -535,11 +536,10 @@ func TestLookupNeverPrintsProxyCredentials(t *testing.T) {
 	}
 
 	refused := newFakeProxy(t, http.StatusServiceUnavailable, "", false)
-	unreachable := httptest.NewServer(http.NotFoundHandler())
-	unreachable.Close()
+	unreachable := "http://" + porttest.Refusing(t).String()
 	for name, goProxy := range map[string]string{
 		"an HTTP failure":     withCredentials(refused.URL),
-		"no connection":       withCredentials(unreachable.URL),
+		"no connection":       withCredentials(unreachable),
 		"a scheme not http":   "ftp://gopher:" + secret + "@proxy.example",
 		"a 404 then off":      withCredentials(newFakeProxy(t, http.StatusNotFound, "", false).URL) + ",off",
 		"a file:// with user": "file://gopher:" + secret + "@/nonexistent-proxy",

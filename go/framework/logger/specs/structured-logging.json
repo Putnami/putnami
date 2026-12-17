@@ -17,7 +17,7 @@
   "requirements": [
     {
       "id": "failure-isolation",
-      "text": "Each sink write is panic-isolated so marshaling or formatting a hostile value cannot crash the logging caller."
+      "text": "Each sink write is panic-isolated: a hostile value cannot crash the logging caller."
     },
     {
       "id": "field-precedence",
@@ -47,6 +47,10 @@
     {
       "id": "errors-always-emitted",
       "text": "A record at error or above is emitted whatever the minimum level."
+    },
+    {
+      "id": "ready-always-emitted",
+      "text": "A putnami.ready record is emitted whatever the minimum level."
     },
     {
       "id": "records-counted",

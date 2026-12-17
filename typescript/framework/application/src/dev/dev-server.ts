@@ -14,6 +14,13 @@
  * proxies the rest to the child on a port of its own, and tells the open page
  * when the server answers again and when it fails. It runs at dev time only: a
  * production request never reaches this module.
+ *
+ * The dev server never picks a port for its child. Behind the front, and on
+ * port 0, the child binds port 0, and the dev server learns its port from the
+ * child's own ready claim, the server endpoint of the `putnami.ready` record
+ * it prints on its stdout. A Bun watch reload binds a new port and claims it
+ * again. Only that claim says the child serves: a listener on a port can be
+ * any process.
  */
 import {
   type Dirent,
@@ -26,8 +33,8 @@ import {
   statSync,
   watch,
 } from 'node:fs';
-import { createServer } from 'node:net';
 import { basename, join, resolve, sep } from 'node:path';
+import { READY_LOG_KEY, type ReadyData, readyMarkerFromLogRecord } from '@putnami/runtime/jobs';
 import { generate, type HookLogEvent, resolveProjectName, resolveWorkspaceRoot } from '../generate/runner';
 import { parseDevError, startupFailure, syntaxError } from './dev-errors';
 import { type DevError, type DevEvent, DevFront, readDevClient, readDevStylesheets } from './dev-front';
@@ -38,8 +45,10 @@ export type { DevError, DevEvent } from './dev-front';
 export const DEV_SETTLE_MS = 30;
 /** How long a stopped child has to exit on SIGTERM before it is killed: a dev restart does not drain. */
 export const DEV_STOP_GRACE_MS = 300;
-/** How long a started child has to listen on its port before the cycle reports it as not started. */
+/** How long a started child has to claim that it listens before the cycle reports it as not started. */
 export const DEV_LISTEN_TIMEOUT_MS = 60_000;
+/** How long the output of a child that exited is still read for the line that says why. */
+export const DEV_DRAIN_MS = 500;
 /** The oldest Bun the child runs on: `--no-orphans` came with Bun 1.4. */
 export const DEV_MIN_BUN = '1.4.0';
 
@@ -65,7 +74,11 @@ export const DEV_RELOAD_GRACE_MS = 500;
 export interface DevServerOptions {
   /** The project directory. */
   projectRoot: string;
-  /** The port the served project listens on. */
+  /**
+   * The port the browser opens: the front's, or the child's without a
+   * development client. 0 lets the system pick one, which
+   * {@link DevServer.port} names once it is bound.
+   */
   port: number;
   /** The serve entry, relative to the project; default: the `./serve` export of package.json. */
   entry?: string;
@@ -164,14 +177,110 @@ export function reloadsItself(changed: readonly string[], before: ReadonlyMap<st
 
 type Listening = 'listening' | 'failed' | 'superseded';
 
+/**
+ * The port a line of the served application's output says another process
+ * holds: its `startup failed` record names the port it could not bind, as
+ * Bun (`Is port N in use?`) or Node (`address already in use :::N`) words
+ * it. Undefined for any other line, and for a bind failure that names no port.
+ */
+export function takenPort(line: string): number | undefined {
+  if (!line.includes('startup failed')) return undefined;
+  const match = /\bIs port (\d+) in use\b|\baddress already in use \S*?:(\d+)\b/.exec(line);
+  const port = Number(match?.[1] ?? match?.[2]);
+  return Number.isInteger(port) && port > 0 ? port : undefined;
+}
+
+/**
+ * The readiness claim a line of the served application's output carries: the
+ * `putnami.ready` member of its log record, a JSON line, or one of the JSON
+ * objects a text line appends. Undefined when it carries none, or an invalid
+ * one.
+ */
+export function readyClaim(line: string): ReadyData | undefined {
+  if (!line.includes(`"${READY_LOG_KEY}"`)) return undefined;
+  for (const record of jsonObjectsIn(line)) {
+    const claim = readyMarkerFromLogRecord(record);
+    if (claim) return claim;
+  }
+  return undefined;
+}
+
+/** The JSON objects of `line`, outermost first: the whole line, or each one a text line appends. */
+function* jsonObjectsIn(line: string): Generator<Record<string, unknown>> {
+  for (let start = line.indexOf('{"'); start !== -1; start = line.indexOf('{"', start + 1)) {
+    const end = objectEnd(line, start);
+    if (end === -1) continue;
+    let value: unknown;
+    try {
+      value = JSON.parse(line.slice(start, end + 1));
+    } catch {
+      continue;
+    }
+    if (value && typeof value === 'object' && !Array.isArray(value)) {
+      yield value as Record<string, unknown>;
+      start = end;
+    }
+  }
+}
+
+/** The index of the brace that closes the object opened at `start`, strings skipped; -1 when none does. */
+function objectEnd(text: string, start: number): number {
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  for (let i = start; i < text.length; i++) {
+    const char = text[i];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (char === '\\') escaped = true;
+      else if (char === '"') inString = false;
+    } else if (char === '"') {
+      inString = true;
+    } else if (char === '{') {
+      depth++;
+    } else if (char === '}' && --depth === 0) {
+      return i;
+    }
+  }
+  return -1;
+}
+
+/** A port a child claimed it listens on, in the order the claims came. */
+interface Announcement {
+  child: ReturnType<typeof Bun.spawn>;
+  port: number;
+  seq: number;
+}
+
 export class DevServer {
   private readonly projectRoot: string;
   private readonly entry: string;
   private readonly bun: string;
   private readonly log: (line: string) => void;
   private child: ReturnType<typeof Bun.spawn> | undefined;
-  /** The port the child listens on: the dev port, or a port of its own behind the front. */
-  private childPort: number;
+  /**
+   * The port the child last claimed it listens on, from its own ready record.
+   * A port is the child's only while this names it: Bun's watch reloads the
+   * child in place, and the reload binds and claims a port again.
+   */
+  private announced: Announcement | undefined;
+  /** How many claims the children made: a claim's `seq` orders it among them. */
+  private announcements = 0;
+  /**
+   * The reload of the running child the dev server expects: Bun's watch
+   * freed the claimed port and has not claimed again, after the claim
+   * numbered `since`. The port the child last claimed is then no one's.
+   * Only a reload a cycle expects is known here: a content edit Bun's watch
+   * reloads on its own, with no generated file changed, frees the claimed
+   * port without notice, and a request in that window can reach whatever
+   * binds that port before the new claim (doc/dev.md names the limit).
+   */
+  private reloading: { child: ReturnType<typeof Bun.spawn>; since: number } | undefined;
+  /**
+   * The child that said another process holds the person's port. It serves
+   * nothing, whatever answers on the port: that is the other process.
+   */
+  private portTaken: ReturnType<typeof Bun.spawn> | undefined;
   private front: DevFront | undefined;
   /** The syntax error of each source file that does not parse, by path. */
   private readonly syntaxErrors = new Map<string, DevError>();
@@ -198,7 +307,7 @@ export class DevServer {
   private generated: Map<string, string> | undefined;
   private pending = false;
   private stopped = false;
-  /** Whether the child was last seen listening; false after a failed or superseded wait, or its exit. */
+  /** Whether the child last claimed it listens; false after a failed or superseded wait, or its exit. */
   private listening = false;
   private readonly cycleListeners: Array<(cycle: DevCycle) => void> = [];
 
@@ -211,12 +320,28 @@ export class DevServer {
     this.entry = options.entry ? resolve(this.projectRoot, options.entry) : resolveServeEntry(this.projectRoot);
     this.bun = options.bun ?? process.execPath;
     this.log = options.log ?? ((line) => process.stderr.write(`${line}\n`));
-    this.childPort = options.port;
   }
 
-  /** The port the browser opens. */
+  /**
+   * The port the browser opens: the front's, else the one the child claimed,
+   * which on port 0 changes with each Bun watch reload; the option's port
+   * while no child claimed one.
+   */
   get port(): number {
-    return this.front?.port ?? this.childPort;
+    return this.front?.port ?? this.announced?.port ?? this.options.port;
+  }
+
+  /** The port the person chose for the child, without a front; undefined when the child binds port 0. */
+  private chosenPort(): number | undefined {
+    return this.front || this.options.port === 0 ? undefined : this.options.port;
+  }
+
+  /** The port the current child claimed, while it runs and its port is its own; undefined otherwise. */
+  private servedPort(): number | undefined {
+    const child = this.child;
+    const announced = this.announced;
+    if (!child || announced?.child !== child || this.portTaken === child) return undefined;
+    return child.exitCode === null && child.signalCode === null ? announced.port : undefined;
   }
 
   /**
@@ -252,22 +377,45 @@ export class DevServer {
     this.cycleListeners.push(listener);
   }
 
-  /** Resolves to the child's port once no cycle runs; undefined when no child serves. */
+  /**
+   * Resolves, once no cycle runs, to the port the child claimed it listens
+   * on; undefined when no child serves. The front forwards to no other port.
+   */
   private async target(): Promise<number | undefined> {
-    while (this.running) await this.running.catch(() => undefined);
-    return this.child ? this.childPort : undefined;
+    const deadline = Date.now() + DEV_LISTEN_TIMEOUT_MS;
+    for (;;) {
+      while (this.running) await this.running.catch(() => undefined);
+      if (!this.reloadPending() || this.stopped || Date.now() >= deadline) return this.servedPort();
+      // The reload freed the port the child claimed: wait for its new claim,
+      // as a request that was refused does, rather than forward to the old port.
+      await Bun.sleep(10);
+    }
+  }
+
+  /** Whether the child's expected reload has not claimed a port yet, and the child still runs. */
+  private reloadPending(): boolean {
+    const reloading = this.reloading;
+    const child = this.child;
+    if (!reloading || reloading.child !== child || !child) return false;
+    if (child.exitCode !== null || child.signalCode !== null || this.portTaken === child) return false;
+    const announced = this.announced;
+    return announced?.child === child && announced.seq <= reloading.since;
   }
 
   /**
-   * Resolves once the child listens again, as it does after Bun's watch
-   * restarted it in place; false when no child serves or the wait times out.
+   * Resolves once the child claims a port, as it does after Bun's watch
+   * restarted it in place. Given the port that refused a request, it waits
+   * for a claim newer than the one that named it. False when no child serves
+   * or the wait times out.
    */
-  private async childListens(): Promise<boolean> {
+  private async childListens(refused?: number): Promise<boolean> {
+    const stale = refused !== undefined && this.announced?.port === refused ? this.announced.seq : undefined;
     const deadline = Date.now() + DEV_LISTEN_TIMEOUT_MS;
     while (Date.now() < deadline && !this.stopped) {
       const child = this.child;
-      if (!child || child.exitCode !== null) return false;
-      if (await listensOn(this.childPort)) return true;
+      if (!child || child.exitCode !== null || this.portTaken === child) return false;
+      const announced = this.announced;
+      if (announced?.child === child && announced.seq !== stale) return true;
       await Bun.sleep(10);
     }
     return false;
@@ -290,13 +438,12 @@ export class DevServer {
     if (this.front || this.stopped) return;
     const client = readDevClient(this.projectRoot);
     if (!client) return;
-    this.childPort = await freePort();
     const front = new DevFront({
       port: this.options.port,
       html: client.html,
       replaces: client.replaces,
       target: () => this.target(),
-      listening: () => this.childListens(),
+      listening: (refused) => this.childListens(refused),
       unavailable: () => this.unavailable(),
       current: () => {
         const error = this.currentError();
@@ -380,7 +527,8 @@ export class DevServer {
 
   /**
    * After a cycle, tells the open pages the server answers again when its
-   * own ready log did not: a log level above info filters that line out.
+   * own ready log did not since the cycle started: a cycle that restarted
+   * nothing, whose edit Bun's watch did not reload either.
    */
   private probeAnswered(started: number): void {
     if (!this.front || this.answeredAt >= started) return;
@@ -476,6 +624,8 @@ export class DevServer {
    */
   private async runOnce(saved: readonly string[]): Promise<DevCycle> {
     const started = Date.now();
+    // A reload the step causes claims its port after this one.
+    const claimedBefore = this.announcements;
     const known = this.files;
     const files = listFiles(join(this.projectRoot, 'src'), known);
     this.files = files;
@@ -511,7 +661,12 @@ export class DevServer {
       // Bun's watch reloads the server, but a reload can fail (a deleted
       // route a stale module still imports) and exit: wait for it as for a
       // restart, and start the process again if it exited.
-      const reloaded = await this.awaitReload();
+      this.reloading = this.child ? { child: this.child, since: claimedBefore } : undefined;
+      // Whatever ends the wait, the front stops holding requests for this
+      // reload: a reload that never claims holds them no longer than the wait.
+      const reloaded = await this.awaitReload(claimedBefore).finally(() => {
+        this.reloading = undefined;
+      });
       if (reloaded !== 'exited') {
         if (reloaded === 'listening') {
           this.log(`putnami-dev: generated in ${Date.now() - started}ms; Bun's watch reloaded the server`);
@@ -530,33 +685,40 @@ export class DevServer {
       );
     }
     // A child that failed reported why: it exited, the port is in use, or it
-    // did not listen in time. A superseded wait is reported by the next cycle.
+    // claimed no port in time. A superseded wait is reported by the next cycle.
     return { ok: listening === 'listening', kind, restart: 'process', durationMs };
   }
 
   /**
-   * Waits for the server Bun's watch reloads: it listens and stays up for
-   * {@link DEV_RELOAD_GRACE_MS}, it exits, or a new change or a stop ends the
-   * wait.
+   * Waits for the server Bun's watch reloads: it claims a port after the
+   * claim numbered `since`, and stays up for {@link DEV_RELOAD_GRACE_MS}
+   * without a newer claim; it exits; or a new change or a stop ends the wait.
+   *
+   * Only the claim ends the wait. A probe of the claimed port can only hold it
+   * back: a port that refuses connections says Bun's watch restarts the child
+   * again, for an edit it reloaded before the step's own rewrite.
    */
-  private async awaitReload(): Promise<'listening' | 'exited' | 'superseded'> {
+  private async awaitReload(since: number): Promise<'listening' | 'exited' | 'superseded'> {
     const child = this.child;
     const deadline = Date.now() + DEV_LISTEN_TIMEOUT_MS;
-    let listeningSince: number | undefined;
+    let stable: { seq: number; since: number } | undefined;
     while (Date.now() < deadline) {
       if (!child || this.child !== child || child.exitCode !== null || child.signalCode !== null) return 'exited';
+      // The person's port was taken while it reloaded: a new process reports it.
+      if (this.portTaken === child) return 'exited';
       if (this.stopped || this.pending || this.timer) {
         this.listening = false;
         return 'superseded';
       }
-      if (await listensOn(this.childPort)) {
-        listeningSince ??= Date.now();
-        if (Date.now() - listeningSince >= DEV_RELOAD_GRACE_MS) {
+      const announced = this.announced;
+      if (announced?.child === child && announced.seq > since && (await listensOn(announced.port))) {
+        if (stable?.seq !== announced.seq) stable = { seq: announced.seq, since: Date.now() };
+        if (Date.now() - stable.since >= DEV_RELOAD_GRACE_MS && this.announced === announced) {
           this.listening = true;
           return 'listening';
         }
       } else {
-        listeningSince = undefined;
+        stable = undefined;
       }
       await Bun.sleep(10);
     }
@@ -596,32 +758,46 @@ export class DevServer {
   }
 
   /**
-   * Stops the child, starts a new one and resolves once it listens on the
-   * port, fails (it exits first, the port is in use, or it does not listen in
-   * time), or a new change or a stop ends the wait.
+   * Stops the child, starts a new one and resolves once it claims that it
+   * listens, fails (it exits first, it reports the person's port in use, or
+   * it claims no port in time), or a new change or a stop ends the wait.
+   *
+   * The child binds the person's port, without a front, and port 0
+   * otherwise: the dev server never picks a port for it, and learns the
+   * child's port from its own claim.
    */
   private async restart(): Promise<Listening> {
-    // Only a first start checks the port: a restart frees it by stopping its
-    // own server, and checking again would delay every edit.
+    // Only a first start probes: a restart frees the port by stopping its own
+    // child, and probing again would delay every edit.
     const first = this.child === undefined;
     await this.stopChild();
-    if (first && (await listensOn(this.childPort))) {
-      if (!this.front) {
-        this.log(`putnami-dev: port ${this.childPort} is in use by another process; pass --port or free it`);
-        return 'failed';
-      }
-      // Behind the front, the child's port is the dev server's own choice:
-      // another process took it since, so it takes another.
-      this.childPort = await freePort();
-    }
     this.listening = false;
-    const child = this.startChild();
+    // Where sockets may share a port (BSD, with SO_REUSEADDR), the child can
+    // bind the wildcard beside another process's loopback listener, and claim
+    // the port while localhost answers from the other process. No child of
+    // this dev server runs yet: whatever accepts here is that process. The
+    // probe can only fail a start; the child's claim stays the only proof
+    // that it serves.
+    const probed = this.chosenPort();
+    if (first && probed !== undefined && probed !== 0 && (await listensOnLoopback(probed))) {
+      this.log(`putnami-dev: port ${probed} is in use by another process; pass --port or free it`);
+      return 'failed';
+    }
+    const { child, drained } = this.startChild();
+    const chosen = this.chosenPort();
     const deadline = Date.now() + DEV_LISTEN_TIMEOUT_MS;
     while (Date.now() < deadline) {
-      if (child.exitCode !== null || child.signalCode !== null) return 'failed';
-      if (await listensOn(this.childPort)) {
+      // Said by the child, and printed as it came: whatever answers on the port is the other process.
+      if (this.portTaken === child) return 'failed';
+      if (this.announced?.child === child) {
         this.listening = this.child === child;
         return this.listening ? 'listening' : 'failed';
+      }
+      if (child.exitCode !== null || child.signalCode !== null) {
+        // The line that says why can come after the exit: read what is
+        // left, for a while, as a descendant can hold the pipe open.
+        await Promise.race([drained, Bun.sleep(DEV_DRAIN_MS)]);
+        return 'failed';
       }
       // Under Bun's watch, a server whose modules throw keeps watching
       // instead of exiting: a new change or a stop ends the wait, and the
@@ -629,46 +805,58 @@ export class DevServer {
       if (this.stopped || this.pending || this.timer) return 'superseded';
       await Bun.sleep(10);
     }
-    this.log(`putnami-dev: the server did not listen on port ${this.childPort} within ${DEV_LISTEN_TIMEOUT_MS}ms`);
+    this.log(
+      `putnami-dev: the server did not claim it listens${chosen === undefined ? '' : ` on port ${chosen}`} within ${DEV_LISTEN_TIMEOUT_MS}ms; the serve entry must start a Putnami application, which announces that it serves with a putnami.ready record on stdout`,
+    );
     return 'failed';
   }
 
-  private startChild(): ReturnType<typeof Bun.spawn> {
+  private startChild(): { child: ReturnType<typeof Bun.spawn>; drained: Promise<void> } {
+    const port = this.chosenPort() ?? 0;
     const env: Record<string, string> = {};
     for (const [key, value] of Object.entries(process.env)) {
       if (value !== undefined) env[key] = value;
     }
     env['NODE_ENV'] ||= 'development';
-    env['PORT'] = String(this.childPort);
+    env['PORT'] = String(port);
     env['PUTNAMI_PROJECT_ROOT'] = this.projectRoot;
     // --no-orphans: whatever the served project spawns dies with it, so a
     // restart never leaves a process holding the port. --watch: Bun restarts
     // the server in place when a module it loaded changes, as under
     // `putnami serve`, which is faster than a new process.
-    const child = Bun.spawn([this.bun, 'run', '--no-orphans', '--watch', `--port=${this.childPort}`, this.entry], {
+    const child = Bun.spawn([this.bun, 'run', '--no-orphans', '--watch', `--port=${port}`, this.entry], {
       cwd: this.projectRoot,
       env,
       stdin: 'ignore',
-      // Behind the front, the dev server reads the child's output to tell the
-      // open pages when the server answers again; it passes it all on.
-      stdout: this.front ? 'pipe' : 'inherit',
+      // The dev server reads the child's output, and passes it all on: the
+      // child claims there the port it listens on, says when it is ready,
+      // and when another process holds its port.
+      stdout: 'pipe',
       stderr: 'inherit',
     });
     this.child = child;
-    if (this.front) {
-      void this.follow(child.stdout as ReadableStream<Uint8Array>, process.stdout, (line) => {
-        if (isReadyLine(line)) {
-          this.answered();
-          return;
-        }
-        const failed = startupFailure(this.projectRoot, line);
-        if (failed) {
-          this.serverError = failed;
-          this.showError();
-        }
-      });
-    }
+    this.announced = undefined;
+    const drained = this.follow(child.stdout as ReadableStream<Uint8Array>, process.stdout, (line) => {
+      const claim = readyClaim(line);
+      if (claim?.target === 'server') {
+        this.claimed(child, claim);
+        return;
+      }
+      if (claim?.target === 'workload') {
+        this.answered();
+        return;
+      }
+      const taken = takenPort(line);
+      if (taken !== undefined && taken === this.chosenPort()) this.portWasTaken(child, taken);
+      const failed = startupFailure(this.projectRoot, line);
+      if (failed) {
+        this.serverError = failed;
+        this.showError();
+      }
+    });
     void child.exited.then((code) => {
+      // Its port is no longer its own: another process can take it.
+      if (this.announced?.child === child) this.announced = undefined;
       if (this.child === child) {
         this.child = undefined;
         this.listening = false;
@@ -682,7 +870,27 @@ export class DevServer {
         }
       }
     });
-    return child;
+    return { child, drained };
+  }
+
+  /**
+   * The child claimed a server endpoint: its port is the HTTP endpoint's, the
+   * person's port when they chose one, which any other port does not replace.
+   * On port 0 without a front, a Bun watch reload moves the port the person
+   * opens, and the dev server says so.
+   */
+  private claimed(child: ReturnType<typeof Bun.spawn>, claim: ReadyData): void {
+    if (this.child !== child) return;
+    const chosen = this.chosenPort();
+    const port = claim.endpoints?.find(
+      (endpoint) => endpoint.scheme === 'http' && (chosen === undefined || endpoint.port === chosen),
+    )?.port;
+    if (port === undefined) return;
+    const previous = this.announced;
+    this.announced = { child, port, seq: ++this.announcements };
+    if (!this.front && previous?.child === child && previous.port !== port) {
+      this.log(`putnami-dev: Bun's watch reloaded the server, serving on port ${port}`);
+    }
   }
 
   /** Passes each line of `stream` on to `out`, and hands it to `onLine`. */
@@ -709,6 +917,19 @@ export class DevServer {
     }
   }
 
+  /**
+   * The child said another process holds the person's port: what answers on
+   * it is the other process, never this child. Said once per child; a start
+   * that waits for the child fails.
+   */
+  private portWasTaken(child: ReturnType<typeof Bun.spawn>, port: number): void {
+    if (this.portTaken === child) return;
+    this.portTaken = child;
+    if (this.announced?.child === child) this.announced = undefined;
+    if (this.child === child) this.listening = false;
+    this.log(`putnami-dev: port ${port} is in use by another process; pass --port or free it`);
+  }
+
   private async stopChild(): Promise<void> {
     const child = this.child;
     if (!child) return;
@@ -724,37 +945,24 @@ export class DevServer {
 }
 
 /**
- * Whether a line of the served application's output says it is ready: the
- * structured `putnami.ready` log of its workload, or the human one.
+ * Whether a process accepts TCP connections on the loopback `port`. It never
+ * says which process: only a refusal tells the dev server something about its
+ * child.
  */
-export function isReadyLine(line: string): boolean {
-  return (line.includes('"putnami.ready"') && line.includes('"target":"workload"')) || line.includes('🤖 ready');
-}
-
-/** A port nothing listens on now. */
-function freePort(): Promise<number> {
-  return new Promise((resolvePort, reject) => {
-    const server = createServer();
-    server.once('error', reject);
-    server.listen(0, '127.0.0.1', () => {
-      const address = server.address();
-      server.close(() => {
-        if (address && typeof address === 'object') resolvePort(address.port);
-        else reject(new Error('no free port'));
-      });
-    });
-  });
-}
-
-/** Whether a process accepts TCP connections on the loopback `port`. */
-async function listensOn(port: number): Promise<boolean> {
+async function listensOn(port: number, hostname = '127.0.0.1'): Promise<boolean> {
   try {
-    const socket = await Bun.connect({ hostname: '127.0.0.1', port, socket: { data() {} } });
+    const socket = await Bun.connect({ hostname, port, socket: { data() {} } });
     socket.end();
     return true;
   } catch {
     return false;
   }
+}
+
+/** Whether a process accepts TCP connections on `port` at 127.0.0.1 or ::1, the two forms `localhost` resolves to. */
+async function listensOnLoopback(port: number): Promise<boolean> {
+  const answers = await Promise.all([listensOn(port, '127.0.0.1'), listensOn(port, '::1')]);
+  return answers.some(Boolean);
 }
 
 /** A source file as a listing saw it: its stat, and the digest of its content. */

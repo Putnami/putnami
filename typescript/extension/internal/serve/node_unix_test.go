@@ -3,6 +3,7 @@
 package serve
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"net"
@@ -11,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -429,11 +431,36 @@ func TestARealNodeAnswersOnThePortAfterEachEdit(t *testing.T) {
 	watchInterval = 20 * time.Millisecond
 	t.Cleanup(func() { watchInterval = previous })
 
-	project := t.TempDir()
+	// The serve runs on a released port, which another process can take
+	// before node binds it: a serve whose port another process holds runs
+	// again on a new port, at most three times.
+	const attempts = 3
+	for attempt := 1; ; attempt++ {
+		port, taken := serveNodeAndEdit(t, nodeBin, t.TempDir())
+		if !taken {
+			return
+		}
+		if attempt == attempts {
+			t.Fatalf("another process held the port of each of %d serves, the last %d", attempts, port)
+		}
+	}
+}
+
+// serveNodeAndEdit serves a module of project with watchNode on a released
+// port and reads its answer before and after an edit. Each answer names the
+// project, so no other server's answer passes for one of this node. It
+// answers the port, and whether another process held it: an answer that names
+// no project, or no answer from a port another socket holds.
+func serveNodeAndEdit(t *testing.T, nodeBin, project string) (int, bool) {
+	t.Helper()
 	entry := filepath.Join(project, "server.mjs")
 	write := func(version string) {
+		answer, err := json.Marshal(version + " from " + project)
+		if err != nil {
+			t.Fatal(err)
+		}
 		source := "import http from \"node:http\";\n" +
-			"http.createServer((_q, r) => r.end(\"" + version + "\")).listen(Number(process.env.PORT));\n"
+			"http.createServer((_q, r) => r.end(" + string(answer) + ")).listen(Number(process.env.PORT));\n"
 		if err := os.WriteFile(entry+".next", []byte(source), 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -460,16 +487,45 @@ func TestARealNodeAnswersOnThePortAfterEachEdit(t *testing.T) {
 		<-done
 	}()
 
-	answer := func() string {
-		response, err := http.Get(fmt.Sprintf("http://127.0.0.1:%d/", port))
-		if err != nil {
-			return ""
+	client := &http.Client{Timeout: time.Second}
+	// await waits for the answer of version, and answers false when another
+	// process holds the port: it answers for no project, or this node never
+	// answered and the port is bound.
+	await := func(version string) bool {
+		want := version + " from " + project
+		own := false
+		for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+			response, err := client.Get(fmt.Sprintf("http://127.0.0.1:%d/", port))
+			if err != nil {
+				continue
+			}
+			body, _ := io.ReadAll(response.Body)
+			_ = response.Body.Close()
+			switch {
+			case string(body) == want:
+				return true
+			case strings.HasSuffix(string(body), " from "+project):
+				own = true
+			default:
+				return false
+			}
 		}
-		defer response.Body.Close()
-		body, _ := io.ReadAll(response.Body)
-		return string(body)
+		if !own {
+			probe, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
+			if err != nil {
+				return false
+			}
+			_ = probe.Close()
+		}
+		t.Fatalf("timed out waiting for node to answer %q on port %d", want, port)
+		return false
 	}
-	waitFor(t, "node to answer v1", func() bool { return answer() == "v1" })
+	if !await("v1") {
+		return port, true
+	}
 	write("v2 after an edit")
-	waitFor(t, "node to answer after the edit", func() bool { return answer() == "v2 after an edit" })
+	if !await("v2 after an edit") {
+		return port, true
+	}
+	return port, false
 }

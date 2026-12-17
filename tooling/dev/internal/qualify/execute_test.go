@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -17,6 +16,7 @@ import (
 	diag "go.putnami.dev/protocol/diagnostic"
 	"go.putnami.dev/protocol/features/spectest"
 	qualifyproto "go.putnami.dev/protocol/qualify"
+	"go.putnami.dev/sdk/extension/porttest"
 )
 
 // hangDetector bounds every wait in these tests. It detects a hang; it is never
@@ -246,14 +246,7 @@ func TestExecute_DigestMismatchOnWrongSha(t *testing.T) {
 
 func TestExecute_TargetUnreachableOnClosedPort(t *testing.T) {
 	spectest.Proves(t, "qualify/workload-qualification-contract", "a-verdict-records-every-phase-in-order", "the-dev-records-every-phase-and-request-in-order")
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	address := listener.Addr().String()
-	if err := listener.Close(); err != nil {
-		t.Fatal(err)
-	}
+	address := porttest.Refusing(t).String()
 	verdict := execute(t, context.Background(), contractFor(t, "GET /items"),
 		urlTargetFor(t, "http://"+address, deployedSHA[:7]), fastOptions())
 	if verdict.State != qualifyproto.StateTargetUnreachable {

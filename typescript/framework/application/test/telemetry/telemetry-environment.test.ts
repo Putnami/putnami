@@ -386,18 +386,31 @@ describe('telemetry from the environment', () => {
     async () => {
       collector = fakeCollector();
       process.env['OTEL_EXPORTER_OTLP_ENDPOINT'] = collector.url;
-      // A fixed port, as Cloud Run sets PORT: a second server would fail with EADDRINUSE.
-      const probe = Bun.serve({ port: 0, fetch: () => new Response() });
-      const port = probe.port;
-      probe.stop(true);
-      const server = http({ port });
-      server.get('/ping', () => ({ ok: true }));
-      app = application().use(module('web').use(server));
-      await app.start();
+      // A fixed port, as Cloud Run sets PORT: a second server would fail with EADDRINUSE. The port is picked
+      // before it is bound, so another process can take it first: a start that finds it taken tries another
+      // port, a bounded number of times, and the request must come back with this test's own identity.
+      const identity = crypto.randomUUID();
+      let port = 0;
+      for (let attempt = 1; ; attempt++) {
+        const probe = Bun.serve({ port: 0, fetch: () => new Response() });
+        port = probe.port as number;
+        probe.stop(true);
+        const server = http({ port });
+        server.get('/ping', () => ({ identity }));
+        app = application().use(module('web').use(server));
+        try {
+          await app.start();
+          break;
+        } catch (error) {
+          if ((error as { code?: string }).code !== 'EADDRINUSE' || attempt === 5) throw error;
+          await app.stop().catch(() => undefined);
+        }
+      }
 
       const servers = app.collectPlugins().filter(({ plugin }) => plugin instanceof HttpPlugin);
       expect(servers).toHaveLength(1);
-      await fetch(`http://localhost:${port}/ping`);
+      const ping = await fetch(`http://localhost:${port}/ping`);
+      expect(await ping.json()).toEqual({ identity });
       await app.stop();
       app = undefined;
 

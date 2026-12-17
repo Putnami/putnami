@@ -217,19 +217,28 @@ func TestRunWatch_NonServe_StopsOnCancel(t *testing.T) {
 }
 
 func TestWaitForServePortRelease_AvailablePortReturnsFast(t *testing.T) {
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("listen: %v", err)
-	}
-	port := ln.Addr().(*net.TCPAddr).Port
-	_ = ln.Close() // free the port
+	// Each attempt releases a new port: another process may take one before
+	// the wait reads it, and the wait then rightly waits on it.
+	const attempts = 5
+	for attempt := 1; ; attempt++ {
+		ln, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatalf("listen: %v", err)
+		}
+		port := ln.Addr().(*net.TCPAddr).Port
+		_ = ln.Close() // free the port
 
-	s := &Session{cfg: SessionConfig{CommandParams: map[string]any{"port": port}}}
+		s := &Session{cfg: SessionConfig{CommandParams: map[string]any{"port": port}}}
 
-	start := time.Now()
-	s.waitForServePortRelease(context.Background())
-	if elapsed := time.Since(start); elapsed > 500*time.Millisecond {
-		t.Fatalf("expected fast return for available port, took %s", elapsed)
+		start := time.Now()
+		s.waitForServePortRelease(context.Background())
+		elapsed := time.Since(start)
+		if elapsed <= 500*time.Millisecond {
+			return
+		}
+		if isPortAvailable(port) || attempt == attempts {
+			t.Fatalf("expected fast return for available port %d, took %s", port, elapsed)
+		}
 	}
 }
 

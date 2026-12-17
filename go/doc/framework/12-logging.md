@@ -25,7 +25,7 @@ A change to `logger.level` applies without a restart, and `logger.SetLevel`
 changes the level at runtime; the last change wins. `logger.SetLevelLimit`
 adds a process-wide floor that every logger consults on each record, without
 changing a level: the telemetry plugin sets one from an OTLP export
-directive's `log-level` for its `ttl`. A record at error is always emitted. Every record counts once in the telemetry counter
+directive's `log-level` for its `ttl`. A record at error is always emitted, and so is a record that carries the `putnami.ready` marker, which the process that runs the service reads to learn that it serves and on which port. Every record counts once in the telemetry counter
 `log.records{level, outcome}`.
 
 The default logger writes JSON to stdout until a route holds.

@@ -154,6 +154,9 @@ type Plugin struct {
 	// root is the application root Configure received. Describe reads the
 	// service inventory of the whole tree under it.
 	root *app.Module
+	// addr is the address the started server listens on, the port it bound
+	// included when the configured port is 0; nil before Start.
+	addr net.Addr
 }
 
 // ServiceRegistrar is a function that registers gRPC services on the server.
@@ -266,6 +269,8 @@ func (p *Plugin) Start(_ context.Context, _ *app.Module) error {
 	if err != nil {
 		return errors.Wrapf(err, CodeGrpcListen, "grpc listen failed", errors.String("addr", addr))
 	}
+
+	p.addr = ln.Addr()
 
 	// The line names the bound port: a configured port 0 binds an ephemeral one.
 	shown := addr

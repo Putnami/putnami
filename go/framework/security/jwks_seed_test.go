@@ -172,12 +172,11 @@ func TestJWKSJWT_SeedKeys_ToleratesDiscoveryOutage(t *testing.T) {
 	priv := generateRSAKey(t)
 	seed := jwkFromMap(t, rsaJWKJSON("kid-a", &priv.PublicKey))
 
-	// Issuer points at a closed server so OIDC discovery fails. A token with an
-	// unseeded kid triggers that discovery first; with a seed the resolver must
-	// still verify seeded tokens rather than disabling itself on the error.
-	dead := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
-	deadURL := dead.URL
-	dead.Close()
+	// Issuer points at an address that refuses every connection so OIDC
+	// discovery fails. A token with an unseeded kid triggers that discovery
+	// first; with a seed the resolver must still verify seeded tokens rather
+	// than disabling itself on the error.
+	deadURL := "http://" + refusingAddr(t)
 
 	mw := JWKSJWT(JWKSJWTConfig{Issuer: deadURL, SeedKeys: []JWK{seed}, AllowInsecure: true})
 

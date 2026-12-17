@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	stderrors "errors"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -244,8 +245,26 @@ func TestAProviderFailureInsideTheStaleWindowReturnsTheStoredAnswerAndIsCounted(
 
 	provider := &countingProvider{}
 	server := httptest.NewServer(provider)
+	defer server.Close()
+	// The client keeps the provider's URL, and dials the provider until it
+	// goes down, then an address that refuses every connection. Every request
+	// dials anew.
+	refused := refusingAddr(t)
+	var down atomic.Bool
+	transport := &http.Transport{
+		DisableKeepAlives: true,
+		DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
+			address := server.Listener.Addr().String()
+			if down.Load() {
+				address = refused
+			}
+			var dialer net.Dialer
+			return dialer.DialContext(ctx, network, address)
+		},
+	}
 	clock := newCacheClock()
-	client := cachedClient(t, server.URL, clock)
+	client := boundTestClient(t, server.URL, testDescriptor(map[string]clientcontract.CredentialProfile{}), ServiceBinding{HTTPClient: &http.Client{Transport: transport}})
+	client.service.registry.responses = newResponseCachesWithClock(clock.Now)
 	operation := cachedAccountOperation(freshStalePolicy(), &clientcontract.ResiliencePolicy{
 		Retry: &clientcontract.RetryPolicy{MaxAttempts: intPointer(1)},
 	})
@@ -254,7 +273,7 @@ func TestAProviderFailureInsideTheStaleWindowReturnsTheStoredAnswerAndIsCounted(
 	}
 
 	// The provider goes down: every connection is refused.
-	server.Close()
+	down.Store(true)
 	clock.Advance(6 * time.Second)
 	got, err := getAccount(t.Context(), client, operation, "a1")
 	if err != nil || got.Value != "/accounts/a1" {

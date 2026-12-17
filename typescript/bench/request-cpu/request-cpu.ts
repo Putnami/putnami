@@ -81,6 +81,7 @@ import { cpus, loadavg, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { HEAP_LINE_PREFIX } from './subject/heap-line';
+import { PORT_LINE_PREFIX } from './subject/port-line';
 import {
   AA_SERVER,
   aaBand,
@@ -959,12 +960,20 @@ export function roundOrder<T>(items: readonly T[], round: number): T[] {
   return [...items.slice(shift), ...items.slice(0, shift)];
 }
 
+/**
+ * A port nothing listens on right now. PostgreSQL cannot announce a port it
+ * binds itself, so the caller starts it there and tries another when it fails
+ * to bind, as another process can take the port in between.
+ */
 async function freePort(): Promise<number> {
   const server = Bun.listen({ hostname: '127.0.0.1', port: 0, socket: { data() {} } });
   const { port } = server;
   server.stop(true);
   return port;
 }
+
+/** How many ports `startPostgres` tries before it gives up. */
+const POSTGRES_START_ATTEMPTS = 5;
 
 function postgresBinDir(): string {
   if (process.env['PG_BIN']) return process.env['PG_BIN'];
@@ -1000,7 +1009,6 @@ async function startPostgres(cpuList?: string): Promise<{ url: string; stop: () 
     chownSync(dir, Number(pg), Number(pgGroup));
     chmodSync(dir, 0o700);
   }
-  const port = await freePort();
   try {
     run([join(bin, 'initdb'), '-D', dataDir, '-U', 'postgres', '-A', 'trust', '--no-sync']);
   } catch (error) {
@@ -1016,22 +1024,37 @@ async function startPostgres(cpuList?: string): Promise<{ url: string; stop: () 
       rmSync(dir, { recursive: true, force: true });
     }
   };
+  // pg_ctl -w answers only once the postmaster of this data directory is ready, so a port another process
+  // took makes the start fail: the next attempt picks a new port.
+  let port = 0;
   try {
-    // pg_ctl's children, the server and its backends, inherit its CPUs.
-    run(
-      pinned(cpuList, [
-        join(bin, 'pg_ctl'),
-        '-D',
-        dataDir,
-        '-l',
-        join(dir, 'server.log'),
-        '-w',
-        '-o',
-        // An ablation run keeps two servers for each of its 15 configurations, each with its own pool.
-        `-p ${port} -k ${dir} -c listen_addresses=127.0.0.1 -c fsync=off -c synchronous_commit=off -c max_connections=${MAX_CONNECTIONS}`,
-        'start',
-      ]),
-    );
+    for (let attempt = 1; ; attempt++) {
+      port = await freePort();
+      try {
+        // pg_ctl's children, the server and its backends, inherit its CPUs.
+        run(
+          pinned(cpuList, [
+            join(bin, 'pg_ctl'),
+            '-D',
+            dataDir,
+            '-l',
+            join(dir, 'server.log'),
+            '-w',
+            '-o',
+            // An ablation run keeps two servers for each of its 15 configurations, each with its own pool.
+            `-p ${port} -k ${dir} -c listen_addresses=127.0.0.1 -c fsync=off -c synchronous_commit=off -c max_connections=${MAX_CONNECTIONS}`,
+            'start',
+          ]),
+        );
+        break;
+      } catch (error) {
+        if (attempt === POSTGRES_START_ATTEMPTS) throw error;
+      }
+    }
+    // The port the postmaster of our data directory records is the one the bench connects to.
+    const recorded = readFileSync(join(dataDir, 'postmaster.pid'), 'utf8').split('\n')[3];
+    if (Number(recorded) !== port)
+      throw new Error(`the PostgreSQL of ${dataDir} listens on ${recorded}, not on ${port}`);
     run([join(bin, 'createdb'), '-h', '127.0.0.1', '-p', String(port), '-U', 'postgres', 'bench']);
   } catch (error) {
     remove();
@@ -1128,12 +1151,12 @@ interface Served {
   liveHeap(): Promise<LiveHeap>;
 }
 
-/** The environment of the subject in `config`, on `port`. */
-function subjectEnv(config: Config, databaseUrl: string, port: number): Record<string, string | undefined> {
+/** The environment of the subject in `config`; it binds a free port itself (PORT=0) and prints it. */
+function subjectEnv(config: Config, databaseUrl: string): Record<string, string | undefined> {
   return {
     ...benchEnv(process.env),
     NODE_ENV: 'production',
-    PORT: String(port),
+    PORT: '0',
     DATABASE_URL: databaseUrl,
     PUTNAMI_PROJECT_ROOT: import.meta.dir,
     REQUEST_CPU_CONFIG: config,
@@ -1149,7 +1172,7 @@ function subjectEnv(config: Config, databaseUrl: string, port: number): Record<s
 async function emitSubjectRoutes(config: Config, databaseUrl: string, path: string): Promise<void> {
   const emit = spawnSync([process.execPath, 'run', '--no-install', SUBJECT], {
     cwd: import.meta.dir,
-    env: { ...subjectEnv(config, databaseUrl, await freePort()), REQUEST_CPU_EMIT_ROUTES: path },
+    env: { ...subjectEnv(config, databaseUrl), REQUEST_CPU_EMIT_ROUTES: path },
   });
   if (emit.exitCode !== 0 || !existsSync(path)) {
     throw new Error(`${config}: the subject wrote no generated routes:\n${emit.stderr.toString().slice(-4000)}`);
@@ -1165,7 +1188,6 @@ async function startServer(
   logGc = true,
   equalCadence = false,
 ): Promise<Served> {
-  const port = await freePort();
   const server = spawn(
     pinned(cpuList, [
       process.execPath,
@@ -1180,7 +1202,7 @@ async function startServer(
     {
       cwd: import.meta.dir,
       env: {
-        ...subjectEnv(config, databaseUrl, port),
+        ...subjectEnv(config, databaseUrl),
         // The CPU mode reads no collection: its servers log none, as in production.
         BUN_JSC_logGC: logGc ? '1' : undefined,
         // The CPU pass serves as shipped, whatever the caller's environment turns off.
@@ -1198,8 +1220,16 @@ async function startServer(
   const gcLog = new GcLog();
   const heapWaiters: ((heap: LiveHeap) => void)[] = [];
   let output = '';
+  let announced: (port: number) => void = () => {};
+  const bound = new Promise<number>((resolve) => {
+    announced = resolve;
+  });
   const onLine = (line: string) => {
     if (gcLog.read(line)) return;
+    if (line.startsWith(PORT_LINE_PREFIX)) {
+      announced(Number(line.slice(PORT_LINE_PREFIX.length)));
+      return;
+    }
     if (line.startsWith(HEAP_LINE_PREFIX)) {
       const stats = JSON.parse(line.slice(HEAP_LINE_PREFIX.length)) as { heapSize: number; objectCount: number };
       heapWaiters.shift()?.({ bytes: stats.heapSize, objects: stats.objectCount });
@@ -1231,8 +1261,23 @@ async function startServer(
       clearTimeout(timer);
     }
   };
-  const url = `http://127.0.0.1:${port}`;
   const deadline = Date.now() + 60_000;
+  // The subject's own line names the port: a request to a port chosen beforehand could reach another process's server.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const port = await Promise.race([
+    bound,
+    server.exited.then(() => undefined),
+    new Promise<undefined>((resolve) => {
+      timer = setTimeout(() => resolve(undefined), 60_000);
+    }),
+  ]);
+  clearTimeout(timer);
+  if (port === undefined) {
+    server.kill();
+    await Bun.sleep(100);
+    throw new Error(`the ${config} server announced no port:\n${output}`);
+  }
+  const url = `http://127.0.0.1:${port}`;
   while (Date.now() < deadline) {
     if (server.exitCode !== null) {
       await Bun.sleep(100);

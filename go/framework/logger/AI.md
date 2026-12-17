@@ -79,7 +79,7 @@ from it (`Named`, `With`) read one process-wide level on each record:
   it. The telemetry plugin installs one for an export directive's
   `log-level`.
 
-A record at error or above is emitted whatever the level.
+A record at error or above, and a `putnami.ready` record (the claim of the port a server listens on, which the process that runs the workload reads), is emitted whatever the level.
 `logger.RecordCounts()` returns the cumulative records by level and outcome
 (`emitted`, `dropped`); the telemetry plugin exports them as `log.records`.
 

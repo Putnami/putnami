@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { BlobsClient } from '../clients/ts/src';
 import { BLOB_MAX_BYTES, BLOB_MEDIA_TYPE } from '../src/blob-store';
 import { app as createApp } from '../src/main';
-import { CATALOG_API_KEY } from '../src/workload-identity';
+import { boundPort } from './bound-port';
 
 // The TS→TS raw octet cell: the TypeScript provider declares a bounded binary
 // echo and a bounded binary read, and the generated TypeScript client calls
@@ -20,23 +20,11 @@ describe('service-to-service raw octet payloads', () => {
   const originalConfig = process.env.CONFIG_DATA;
 
   beforeAll(async () => {
-    const reservation = Bun.serve({ port: 0, fetch: () => new Response(null, { status: 503 }) });
-    const port = reservation.port;
-    reservation.stop(true);
-    process.env.CONFIG_DATA = JSON.stringify({
-      clients: {
-        clientId: 'service-to-service-sample',
-        services: {
-          'catalog.items': {
-            url: `http://localhost:${port}`,
-            allowInsecure: true,
-            credentials: { 'catalog-key': { source: 'static', value: CATALOG_API_KEY } },
-          },
-        },
-      },
-    });
+    // The provider binds a free port itself, and with no `clients` binding configured it binds its own
+    // clients to that port once it is known.
+    delete process.env.CONFIG_DATA;
     resetConfigLoader();
-    app = createApp({ port });
+    app = createApp({ port: 0 });
     await app.start();
   });
 
@@ -120,7 +108,7 @@ describe('service-to-service raw octet payloads', () => {
 
   it('declares the two refusals a bounded octet body adds, and a client reads them typed', async () => {
     const client = app.context.get(BlobsClient);
-    const baseUrl = JSON.parse(process.env.CONFIG_DATA ?? '{}').clients.services['catalog.items'].url as string;
+    const baseUrl = `http://localhost:${boundPort(app)}`;
 
     // A foreign caller past the bound is refused with the declared status, and
     // the generated client reads that refusal as the declared error rather

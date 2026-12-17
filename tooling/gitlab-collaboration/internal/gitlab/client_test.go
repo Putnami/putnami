@@ -14,6 +14,7 @@ import (
 
 	"go.putnami.dev/protocol/features/spectest"
 	"go.putnami.dev/sdk/extension/collabhelper"
+	"go.putnami.dev/sdk/extension/porttest"
 )
 
 const (
@@ -236,9 +237,8 @@ func TestAnswersAreClassifiedByWhatTheyProve(t *testing.T) {
 }
 
 func TestARequestThatNeverLeftIsNotSent(t *testing.T) {
-	server := httptest.NewServer(http.NotFoundHandler())
-	server.Close()
-	env := environment(map[string]string{OverrideVariable: server.URL, TokenVariable: testToken})
+	refused := "http://" + porttest.Refusing(t).String()
+	env := environment(map[string]string{OverrideVariable: refused, TokenVariable: testToken})
 	endpoint, _ := ResolveEndpoint("", env)
 	client := New(endpoint, NewCredential(DefaultHost, env, nil), Options{Pause: noPause})
 	if err := client.Write(context.Background(), http.MethodPost, "/x", map[string]any{}, nil); err == nil || err.Kind != NotSent {

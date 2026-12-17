@@ -157,15 +157,12 @@ func runPublish(t *testing.T, root string) (string, map[string]any, error) {
 }
 
 func TestServeAnnouncesAServerThatAcceptsConnections(t *testing.T) {
-	port, err := stacks.FreePort()
-	if err != nil || port == 0 {
-		t.Fatalf("FreePort: %d %v", port, err)
-	}
-	listener, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer listener.Close()
+	port := listener.Addr().(*net.TCPAddr).Port
 	read, write, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)

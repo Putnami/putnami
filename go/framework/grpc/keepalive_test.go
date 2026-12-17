@@ -2,7 +2,6 @@ package grpc
 
 import (
 	"context"
-	"net"
 	"testing"
 	"time"
 
@@ -89,15 +88,8 @@ func TestConfig_MaxConcurrentStreams(t *testing.T) {
 // Config is supplied — the server must start and stop cleanly.
 func TestStart_AppliesKeepaliveConfigWithoutError(t *testing.T) {
 	spectest.Proves(t, "go/grpc-services", "secure-defaults", "keepalive-config-applies-at-start")
-	ln, err := net.Listen("tcp", ":0")
-	if err != nil {
-		t.Fatalf("find free port: %v", err)
-	}
-	port := ln.Addr().(*net.TCPAddr).Port
-	ln.Close()
-
 	p := NewPlugin(Config{
-		Port:                 port,
+		Port:                 0,
 		MaxConnectionAge:     1 * time.Minute,
 		MaxConcurrentStreams: 50,
 	})

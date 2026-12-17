@@ -423,7 +423,7 @@ describe('OpenApiPlugin', () => {
     });
 
     it('should NOT expose endpoint by default', async () => {
-      const httpPlugin = http({ port: 3456 });
+      const httpPlugin = http({ port: 0 });
       const apiPlugin = api({ autoScan: false });
       const openapiPlugin = openapi({ title: 'Private API', version: '1.0.0' });
 
@@ -432,7 +432,7 @@ describe('OpenApiPlugin', () => {
       const app = application().use(httpPlugin).use(apiPlugin).use(openapiPlugin);
       await app.start();
 
-      const response = await fetch('http://localhost:3456/_/openapi.json');
+      const response = await fetch(`${origin(httpPlugin)}/_/openapi.json`);
       expect(response.status).toBe(404);
 
       await app.stop();
@@ -446,7 +446,7 @@ describe('OpenApiPlugin', () => {
         check: 'the-exposed-document-answers-gzip-only-to-a-request-that-accepts-it',
       },
       async () => {
-        const httpPlugin = http({ port: 3457 });
+        const httpPlugin = http({ port: 0 });
         const apiPlugin = api({ scanPath: FIXTURES_API_PATH, autoScan: false });
         const openapiPlugin = openapi({
           title: 'Public API',
@@ -459,7 +459,7 @@ describe('OpenApiPlugin', () => {
         await app.build();
         await app.start();
 
-        const response = await fetch('http://localhost:3457/_/openapi.json');
+        const response = await fetch(`${origin(httpPlugin)}/_/openapi.json`);
         expect(response.status).toBe(200);
         expect(response.headers.get('content-type')).toBe('application/json');
         expect(response.headers.get('content-encoding')).toBe('gzip');
@@ -476,7 +476,7 @@ describe('OpenApiPlugin', () => {
           ['br, gzip', true],
         ];
         for (const [acceptEncoding, gzipped] of cases) {
-          const res = await fetch('http://localhost:3457/_/openapi.json', {
+          const res = await fetch(`${origin(httpPlugin)}/_/openapi.json`, {
             headers: acceptEncoding === undefined ? {} : { 'Accept-Encoding': acceptEncoding },
             decompress: false,
           });
@@ -495,7 +495,7 @@ describe('OpenApiPlugin', () => {
     );
 
     it('should expose endpoint at custom path when publicRoute is set', async () => {
-      const httpPlugin = http({ port: 3458 });
+      const httpPlugin = http({ port: 0 });
       const apiPlugin = api({ scanPath: FIXTURES_API_PATH, autoScan: false });
       const openapiPlugin = openapi({
         title: 'Custom Route API',
@@ -509,7 +509,7 @@ describe('OpenApiPlugin', () => {
       await app.build();
       await app.start();
 
-      const response = await fetch('http://localhost:3458/api/docs.json');
+      const response = await fetch(`${origin(httpPlugin)}/api/docs.json`);
       expect(response.status).toBe(200);
 
       const spec = await response.json();
@@ -527,7 +527,7 @@ describe('OpenApiPlugin', () => {
         rmSync(joinPath(getProjectRoot(), 'schema', 'openapi.json'), { force: true });
       } catch {}
 
-      const httpPlugin = http({ port: 3459 });
+      const httpPlugin = http({ port: 0 });
       const apiPlugin = api({ autoScan: false });
       const openapiPlugin = openapi({
         title: 'No File API',
@@ -542,13 +542,18 @@ describe('OpenApiPlugin', () => {
       // Don't run build() - so no file is generated
       await app.start();
 
-      const response = await fetch('http://localhost:3459/_/openapi.json');
+      const response = await fetch(`${origin(httpPlugin)}/_/openapi.json`);
       expect(response.status).toBe(404);
 
       await app.stop();
     });
   });
 });
+
+/** The origin of a started http plugin, on the port it bound itself (port 0): a port picked beforehand could be taken first. */
+function origin(plugin: ReturnType<typeof http>): string {
+  return `http://localhost:${plugin.getServer()?.port}`;
+}
 
 function specTransport(spec: ReturnType<OpenApiPlugin['spec']>, path: string, protocol: string) {
   return spec?.paths[path]?.['get']?.['x-putnami-client']?.transports.find((entry) => entry.protocol === protocol);

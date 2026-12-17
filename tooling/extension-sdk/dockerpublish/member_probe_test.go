@@ -3,7 +3,6 @@ package dockerpublish
 import (
 	"encoding/json"
 	"errors"
-	"net"
 	"net/http"
 	"path/filepath"
 	"strings"
@@ -20,6 +19,7 @@ import (
 	"go.putnami.dev/sdk/extension/jsonl"
 	"go.putnami.dev/sdk/extension/memberprobe"
 	"go.putnami.dev/sdk/extension/pkgmeta"
+	"go.putnami.dev/sdk/extension/porttest"
 	"go.putnami.dev/sdk/extension/registrycred"
 )
 
@@ -202,14 +202,7 @@ func TestDryRunProbesTheVersionTag(t *testing.T) {
 
 	t.Run("an unreachable registry is unverified", func(t *testing.T) {
 		fixture := newDockerPublishFixture(t)
-		listener, err := net.Listen("tcp", "127.0.0.1:0")
-		if err != nil {
-			t.Fatal(err)
-		}
-		closed := listener.Addr().String()
-		if err := listener.Close(); err != nil {
-			t.Fatal(err)
-		}
+		closed := porttest.Refusing(t).String()
 		fixture.ctx.Params["registries"] = json.RawMessage(`{"oci":{"publish":"` + closed + `"}}`)
 		probe := oneProbe(t, dryRunProbes(t, dryRun(fixture)))
 		if probe.State != extproto.MemberProbeUnverified || !strings.Contains(probe.Reason, "the registry could not be reached") {

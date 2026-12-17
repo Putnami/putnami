@@ -12,6 +12,7 @@ import (
 
 	"go.putnami.dev/protocol/features/spectest"
 	"go.putnami.dev/sdk/extension/collabhelper"
+	"go.putnami.dev/sdk/extension/porttest"
 )
 
 const (
@@ -182,9 +183,8 @@ func TestAWriteNeverFollowsARedirect(t *testing.T) {
 }
 
 func TestAnUnsentRequestIsNotSent(t *testing.T) {
-	server := httptest.NewServer(http.NotFoundHandler())
-	server.Close()
-	env := environment(map[string]string{OverrideVariable: server.URL, EmailVariable: testEmail, TokenVariable: testToken})
+	refused := "http://" + porttest.Refusing(t).String()
+	env := environment(map[string]string{OverrideVariable: refused, EmailVariable: testEmail, TokenVariable: testToken})
 	endpoint, _ := ResolveEndpoint("acme.atlassian.net", env)
 	client := New(endpoint, NewCredential(env), Options{Pause: noPause, Timeout: time.Second})
 	if err := client.Write(context.Background(), http.MethodPost, "/issue", map[string]any{}, nil); err == nil || err.Kind != NotSent {

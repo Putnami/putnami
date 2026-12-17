@@ -9,7 +9,17 @@
  * development client, as @putnami/web does under putnami-dev.
  */
 import { afterAll, afterEach, beforeEach, describe, expect, it, setDefaultTimeout } from 'bun:test';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { specTest } from '@putnami/runtime/spectest';
@@ -55,6 +65,72 @@ function tempDir(prefix: string): string {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), prefix)));
   roots.push(dir);
   return dir;
+}
+
+/**
+ * A Bun for the dev server that starts another process before each child it
+ * runs: a server that answers `{ hello: 'FOREIGN' }` and counts the requests
+ * that reach it. It binds the port the child is given, when that is not 0, as
+ * a process beside the dev server could between the moment a port is picked
+ * free and the child's bind; another port otherwise. Each child writes its
+ * process id down, which Bun's watch keeps across a reload in place.
+ */
+function bunBesideAForeignServer(): {
+  bun: string;
+  children: () => number[];
+  reached: () => number;
+  release: () => void;
+} {
+  const dir = tempDir('putnami-dev-foreign-');
+  const bun = join(dir, 'bun');
+  const foreign = join(dir, 'foreign.ts');
+  const reached = join(dir, 'reached');
+  writeFileSync(reached, '');
+  writeFileSync(
+    foreign,
+    [
+      "import { appendFileSync, renameSync, writeFileSync } from 'node:fs';",
+      'const [port, ready, reached] = process.argv.slice(2);',
+      'Bun.serve({',
+      '  port: Number(port),',
+      "  fetch: () => (appendFileSync(reached, '.'), Response.json({ hello: 'FOREIGN' })),",
+      '});',
+      'writeFileSync(`${ready}.tmp`, String(process.pid));',
+      'renameSync(`${ready}.tmp`, ready);',
+      '',
+    ].join('\n'),
+  );
+  writeFileSync(
+    bun,
+    [
+      '#!/bin/sh',
+      `echo $$ >> '${join(dir, 'children')}'`,
+      `port=$(printf '%s\\n' "$@" | sed -n 's/^--port=//p')`,
+      // Double quotes: $$, this shell's process id, names each child's foreign server.
+      `'${process.execPath}' '${foreign}' "\${port:-0}" "${dir}/foreign-$$" '${reached}' &`,
+      `while [ ! -s "${dir}/foreign-$$" ]; do sleep 0.05; done`,
+      `exec '${process.execPath}' "$@"`,
+      '',
+    ].join('\n'),
+  );
+  chmodSync(bun, 0o755);
+  const numbers = (file: string) => readFileSync(file, 'utf8').split(/\s+/).filter(Boolean).map(Number);
+  return {
+    bun,
+    children: () => numbers(join(dir, 'children')),
+    reached: () => readFileSync(reached, 'utf8').length,
+    release: () => {
+      for (const name of readdirSync(dir)) {
+        const pid = /^foreign-\d+$/.test(name) ? numbers(join(dir, name))[0] : undefined;
+        if (!pid) continue;
+        try {
+          process.kill(pid);
+        } catch {
+          // Gone already.
+        }
+      }
+    },
+  };
 }
 
 /** A development client: an HTML file whose module script logs a line. */
@@ -441,13 +517,6 @@ describe('DevServer with a development client', () => {
     return `import { endpoint } from '@putnami/application';\nexport default endpoint(() => (${body}));\n`;
   }
 
-  async function freePort(): Promise<number> {
-    const probe = Bun.serve({ port: 0, hostname: '127.0.0.1', fetch: () => new Response() });
-    const port = probe.port as number;
-    await probe.stop(true);
-    return port;
-  }
-
   async function json(url: string): Promise<unknown> {
     try {
       const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
@@ -462,10 +531,11 @@ describe('DevServer with a development client', () => {
     { ...SPEC, check: 'the-events-channel-announces-the-restarted-server' },
     async () => {
       const project = makeProject(true);
-      const port = await freePort();
-      server = new DevServer({ projectRoot: project, port, log: () => undefined });
+      // The front binds a port of its own choice.
+      server = new DevServer({ projectRoot: project, port: 0, log: () => undefined });
       expect((await server.start()).ok).toBe(true);
-      expect(server.port).toBe(port);
+      const port = server.port;
+      expect(port).toBeGreaterThan(0);
       expect(await waitFor(() => json(`http://127.0.0.1:${port}/hello`), 'the first answer')).toEqual({ hello: 'dev' });
 
       const channel = listen(`http://127.0.0.1:${port}${DEV_EVENTS_PATH}`);
@@ -487,9 +557,10 @@ describe('DevServer with a development client', () => {
     { ...SPEC, check: 'a-broken-source-shows-its-file-and-line-until-fixed' },
     async () => {
       const project = makeProject(true);
-      const port = await freePort();
-      server = new DevServer({ projectRoot: project, port, log: () => undefined });
+      // The front binds a port of its own choice.
+      server = new DevServer({ projectRoot: project, port: 0, log: () => undefined });
       expect((await server.start()).ok).toBe(true);
+      const port = server.port;
       await waitFor(() => json(`http://127.0.0.1:${port}/hello`), 'the first answer');
 
       const channel = listen(`http://127.0.0.1:${port}${DEV_EVENTS_PATH}`);
@@ -537,9 +608,10 @@ describe('DevServer with a development client', () => {
       process.env['LOG_LEVEL'] = 'warn';
       try {
         const project = makeProject(true);
-        const port = await freePort();
-        server = new DevServer({ projectRoot: project, port, log: () => undefined });
+        // The front binds a port of its own choice.
+        server = new DevServer({ projectRoot: project, port: 0, log: () => undefined });
         expect((await server.start()).ok).toBe(true);
+        const port = server.port;
         await waitFor(() => json(`http://127.0.0.1:${port}/hello`), 'the first answer');
         const channel = listen(`http://127.0.0.1:${port}${DEV_EVENTS_PATH}`);
         try {
@@ -571,9 +643,10 @@ describe('DevServer with a development client', () => {
       mkdirSync(join(project, 'src', 'lib'), { recursive: true });
       const unused = join(project, 'src', 'lib', 'unused.ts');
       writeFileSync(unused, 'export const unused = 1;\n');
-      const port = await freePort();
-      server = new DevServer({ projectRoot: project, port, log: () => undefined });
+      // The front binds a port of its own choice.
+      server = new DevServer({ projectRoot: project, port: 0, log: () => undefined });
       expect((await server.start()).ok).toBe(true);
+      const port = server.port;
       await waitFor(() => json(`http://127.0.0.1:${port}/hello`), 'the first answer');
       const channel = listen(`http://127.0.0.1:${port}${DEV_EVENTS_PATH}`);
       try {
@@ -609,9 +682,10 @@ describe('DevServer with a development client', () => {
       const project = makeProject(true);
       const css = join(project, 'src', 'app.css');
       writeFileSync(css, 'p { color: red; }\n');
-      const port = await freePort();
-      server = new DevServer({ projectRoot: project, port, log: () => undefined });
+      // The front binds a port of its own choice.
+      server = new DevServer({ projectRoot: project, port: 0, log: () => undefined });
       expect((await server.start()).ok).toBe(true);
+      const port = server.port;
       await waitFor(() => json(`http://127.0.0.1:${port}/hello`), 'the first answer');
       const channel = listen(`http://127.0.0.1:${port}${DEV_EVENTS_PATH}`);
       try {
@@ -629,13 +703,57 @@ describe('DevServer with a development client', () => {
   );
 
   specTest(
+    'forwards only to the port the child claimed, never to another process',
+    { ...SPEC, check: 'the-front-forwards-only-to-the-port-the-child-announced' },
+    async () => {
+      const beside = bunBesideAForeignServer();
+      try {
+        const project = makeProject(true);
+        const route = join(project, 'src', 'api', 'hello', 'get.ts');
+        // Each answer names the process that served it.
+        writeFileSync(route, routeSource("{ hello: 'dev', pid: process.pid }"));
+        server = new DevServer({ projectRoot: project, port: 0, bun: beside.bun, log: () => undefined });
+        expect((await server.start()).ok).toBe(true);
+        const base = `http://127.0.0.1:${server.port}`;
+        const answers: Array<{ status: number; text: string }> = [];
+        const ask = async (): Promise<{ hello?: string } | undefined> => {
+          const res = await fetch(`${base}/hello`, { signal: AbortSignal.timeout(5000) });
+          const got = { status: res.status, text: await res.text() };
+          answers.push(got);
+          return res.status === 200 ? (JSON.parse(got.text) as { hello?: string }) : undefined;
+        };
+        // From the first request on, the front reaches the child's own server.
+        for (let i = 0; i < 20; i++) await ask();
+        // Bun's watch reloads the child in place, on a port it claims again.
+        writeFileSync(route, routeSource("{ hello: 'edited', pid: process.pid }"));
+        await waitFor(async () => ((await ask())?.hello === 'edited' ? true : undefined), 'the edited answer');
+
+        // Any other answer fails: none is another process's, and none failed.
+        const children = beside.children();
+        for (const got of answers) {
+          expect(got.text).not.toContain('FOREIGN');
+          expect(got.status).toBe(200);
+          const body = JSON.parse(got.text) as { hello: string; pid: number };
+          expect(['dev', 'edited']).toContain(body.hello);
+          expect(children).toContain(body.pid);
+        }
+        expect(beside.reached()).toBe(0);
+      } finally {
+        beside.release();
+      }
+    },
+  );
+
+  specTest(
     'a project without a development client is served by its child on the port',
     { ...SPEC, check: 'a-project-without-a-dev-client-is-served-as-before' },
     async () => {
       const project = makeProject(false);
-      const port = await freePort();
-      server = new DevServer({ projectRoot: project, port, log: () => undefined });
+      // No front: the child binds port 0, and claims the port it bound.
+      server = new DevServer({ projectRoot: project, port: 0, log: () => undefined });
       expect((await server.start()).ok).toBe(true);
+      const port = server.port;
+      expect(port).toBeGreaterThan(0);
       expect(await waitFor(() => json(`http://127.0.0.1:${port}/hello`), 'the first answer')).toEqual({ hello: 'dev' });
       // No front: the events channel is the child's, which has no such route.
       const res = await fetch(`http://127.0.0.1:${port}${DEV_EVENTS_PATH}`);

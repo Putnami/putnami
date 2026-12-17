@@ -21,6 +21,7 @@ import (
 	clicore "go.putnami.dev/cloud/extension/internal/clicore"
 	protocolcli "go.putnami.dev/protocol/cli"
 	"go.putnami.dev/protocol/features/spectest"
+	"go.putnami.dev/sdk/extension/porttest"
 )
 
 const (
@@ -755,9 +756,7 @@ func TestAPutAnswerMapsOntoItsResult(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	closed := httptest.NewServer(http.NotFoundHandler())
-	closed.Close()
-	unanswered := startLiveReporter(t, packageConfig(closed.URL))
+	unanswered := startLiveReporter(t, packageConfig("http://"+porttest.Refusing(t).String()))
 	line, put := putLine(t, packageSession, protocolcli.NewSessionReportingPackage(protocolcli.SessionReportingPackagePlan, []byte("{}")))
 	unanswered.send(line)
 	requireResult(t, unanswered.result(t), protocolcli.SessionReportingOpPut, put, false, ackCodeReceiverUnavailable, true)

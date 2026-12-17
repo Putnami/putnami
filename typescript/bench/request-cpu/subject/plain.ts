@@ -9,6 +9,7 @@
  */
 
 import { SQL } from 'bun';
+import { PORT_LINE_PREFIX } from './port-line';
 import { usersMigration } from './users-migration';
 
 const sql = new SQL(process.env['DATABASE_URL'] as string, { max: 10 });
@@ -54,7 +55,7 @@ function numberParam(params: URLSearchParams, name: string, fallback: number): n
   return raw === null ? fallback : Number(raw);
 }
 
-Bun.serve({
+const server = Bun.serve({
   port: Number(process.env['PORT']),
   hostname: '127.0.0.1',
   routes: {
@@ -101,3 +102,5 @@ Bun.serve({
   },
   fetch: () => new Response('Not Found', { status: 404 }),
 });
+// The bench starts it on PORT=0 and reads the port it got.
+process.stderr.write(`${PORT_LINE_PREFIX}${server.port}\n`);

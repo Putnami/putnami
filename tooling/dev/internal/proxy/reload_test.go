@@ -5,7 +5,6 @@ import (
 	"compress/gzip"
 	"context"
 	"io"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -13,6 +12,7 @@ import (
 	"time"
 
 	"go.putnami.dev/protocol/features/spectest"
+	"go.putnami.dev/sdk/extension/porttest"
 )
 
 const reloadRequirement = "a-reloading-address-reloads-its-open-pages"
@@ -112,18 +112,6 @@ func reloadingMember(t *testing.T) *Member {
 	t.Cleanup(func() { _ = member.Close(context.Background()) })
 	member.ReloadPages()
 	return member
-}
-
-// freePort is a port of 127.0.0.1 nothing listens on.
-func freePort(t *testing.T) int {
-	t.Helper()
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	port := listener.Addr().(*net.TCPAddr).Port
-	_ = listener.Close()
-	return port
 }
 
 const reloadEventData = `{"type":"reload"}`
@@ -316,7 +304,7 @@ func TestANavigationToAnUnboundAddressReloadsOnceBound(t *testing.T) {
 
 	// A serve step that no longer answers: the navigation waits for the next.
 	member.SetBackend(0)
-	member.SetBackend(freePort(t))
+	member.SetBackend(porttest.Refusing(t).Port)
 	member.Serving()
 	resp, body = fetch(t, http.MethodGet, member.Address()+"/", navigation(nil))
 	if resp.StatusCode != http.StatusServiceUnavailable || !strings.Contains(body, `src="/_putnami/serve/page.js?run=`+run+`&amp;served=2"`) {

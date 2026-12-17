@@ -18,6 +18,7 @@ import (
 
 	"go.putnami.dev/protocol/features/spectest"
 	registry "go.putnami.dev/protocol/registry"
+	"go.putnami.dev/sdk/extension/porttest"
 )
 
 const (
@@ -529,9 +530,8 @@ func TestCredentialProviderHostedReadRecoversOnRetry(t *testing.T) {
 }
 
 func TestCredentialProviderHostedReadRetriesATransportFailure(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
-	ingest := srv.URL + recordsIngestPath
-	srv.Close() // nothing listens: every attempt fails to connect
+	// Nothing listens: every attempt fails to connect.
+	ingest := "http://" + porttest.Refusing(t).String() + recordsIngestPath
 	h := startCredentialServer(t, ingest, nil, nil)
 	h.send(initializeLine(1, testRunCredential))
 	h.next(registry.CredentialOpInitialize)

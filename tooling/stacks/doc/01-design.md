@@ -656,7 +656,10 @@ tool, so no Putnami cache sits over the tool's.
   artifacts its own way, so each extension adds them as jobs in its own code.
   All seven stacks serve and run their applications on helpers the core
   shares (`RunForeground`, `AnnounceReady`, `FreePort`). `serve` reports the server ready once its port accepts
-  connections, so `putnami qualify` and compose can wait on it. Rust, Java,
+  connections, so `putnami qualify` and compose can wait on it. On Linux the
+  listener must belong to a process the job started: a listener of another
+  process on the port is never reported ready, and the job reports
+  `stacks.port_taken` once. Rust, Java,
   Swift, .NET, Ruby and PHP package an application's image and publish it
   through the shared Docker publisher, and Rust also packages release
   archives and publishes its crates.

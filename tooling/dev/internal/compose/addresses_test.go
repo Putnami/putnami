@@ -125,9 +125,12 @@ func TestUp_APrimaryRunKeepsItsAddressesAndRoutesTheirNames(t *testing.T) {
 	if urls := status.Members[1].URLs; !slices.Equal(urls, []string{"http://web.stableapps.localhost:" + frontPort + "/", "http://web.localhost:" + frontPort + "/"}) {
 		t.Errorf("web's urls = %v", urls)
 	}
+	if !answersIndexOf(status.Front, addresses) {
+		t.Fatalf("the front %s does not answer this run's index", status.Front)
+	}
 	first.Close(context.Background())
-	if dialable(status.Front) {
-		t.Fatalf("the front %s still accepts connections after Close", status.Front)
+	if answersIndexOf(status.Front, addresses) {
+		t.Fatalf("the front %s still answers after Close", status.Front)
 	}
 
 	// The next run of the worktree finds every address again.
@@ -145,6 +148,41 @@ func TestUp_APrimaryRunKeepsItsAddressesAndRoutesTheirNames(t *testing.T) {
 			t.Errorf("the front moved from %s to %s, while its old port is free or the record remembers another (%v)", status.Front, front, err)
 		}
 	}
+}
+
+// answersIndexOf reports whether the front at url answers an index whose
+// members are those of addresses, each at its address. A front of another run
+// that took the port answers its own members, or nothing a front answers.
+func answersIndexOf(url string, addresses map[string]string) bool {
+	if !dialable(url) {
+		return false
+	}
+	request, err := http.NewRequest(http.MethodGet, url, nil)
+	if err != nil {
+		return false
+	}
+	request.Host = "localhost"
+	request.Header.Set("Accept", "application/json")
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		return false
+	}
+	defer func() { _ = response.Body.Close() }()
+	var index struct {
+		Members []struct {
+			ProjectID string `json:"projectId"`
+			Address   string `json:"address"`
+		} `json:"members"`
+	}
+	if err := json.NewDecoder(response.Body).Decode(&index); err != nil || len(index.Members) != len(addresses) {
+		return false
+	}
+	for _, member := range index.Members {
+		if addresses[member.ProjectID] != member.Address {
+			return false
+		}
+	}
+	return true
 }
 
 // heldByAnother reports whether something accepts connections at url, trying

@@ -1,4 +1,5 @@
 import { type Context, tryContext } from '../context';
+import { READY_LOG_KEY } from '../jobs/events';
 import { BufferSink } from './buffer.sink';
 import { ConsoleSink } from './console.sink';
 import { JsonSink } from './json.sink';
@@ -16,6 +17,16 @@ import { redact } from './redact';
  * Levels below the configured threshold are dropped. Use {@link Logger.named}
  * to derive a named child and {@link Logger.with} to attach structured fields.
  */
+/**
+ * Whether a record's params carry the readiness marker under
+ * {@link READY_LOG_KEY}. Such a record passes every level: it is the claim a
+ * process that runs the workload reads on stdout to learn that it serves, and
+ * on which port, not a message a level may hide.
+ */
+function carriesReadyMarker(params: readonly unknown[]): boolean {
+  return params.some((param) => typeof param === 'object' && param !== null && READY_LOG_KEY in param);
+}
+
 export class Logger {
   private readonly sinkList: LogSink[];
   private loggerName?: string;
@@ -166,7 +177,7 @@ export class Logger {
   /** Log at `debug` level. Extra params are captured as structured data; an `Error` param is recorded with its cause chain. */
   debug(message?: unknown, ...params: unknown[]): void {
     // Checked here: a dropped record's params never leave this frame, so the engine need not build them.
-    if (!this.skipLevelCheck && !shouldLog('debug', this.loggerName)) {
+    if (!this.skipLevelCheck && !shouldLog('debug', this.loggerName) && !carriesReadyMarker(params)) {
       countLogRecord('debug', false);
       return;
     }
@@ -176,7 +187,7 @@ export class Logger {
   /** Log at `info` level. Extra params are captured as structured data; an `Error` param is recorded with its cause chain. */
   info(message?: unknown, ...params: unknown[]): void {
     // Checked here: a dropped record's params never leave this frame, so the engine need not build them.
-    if (!this.skipLevelCheck && !shouldLog('info', this.loggerName)) {
+    if (!this.skipLevelCheck && !shouldLog('info', this.loggerName) && !carriesReadyMarker(params)) {
       countLogRecord('info', false);
       return;
     }
@@ -186,7 +197,7 @@ export class Logger {
   /** Log at `warn` level. Extra params are captured as structured data; an `Error` param is recorded with its cause chain. */
   warn(message?: unknown, ...params: unknown[]): void {
     // Checked here: a dropped record's params never leave this frame, so the engine need not build them.
-    if (!this.skipLevelCheck && !shouldLog('warn', this.loggerName)) {
+    if (!this.skipLevelCheck && !shouldLog('warn', this.loggerName) && !carriesReadyMarker(params)) {
       countLogRecord('warn', false);
       return;
     }
@@ -213,7 +224,7 @@ export class Logger {
   }
 
   private emit(level: LogLevel, message: unknown, params: unknown[]): void {
-    if (!this.skipLevelCheck && !shouldLog(level, this.loggerName)) {
+    if (!this.skipLevelCheck && !shouldLog(level, this.loggerName) && !carriesReadyMarker(params)) {
       countLogRecord(level, false);
       return;
     }

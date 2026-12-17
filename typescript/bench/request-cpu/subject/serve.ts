@@ -41,6 +41,7 @@ import {
 import { sql, sqlSourceInline } from '@putnami/database';
 import type { MigrationContributor } from '@putnami/migration';
 import { ABLATIONS } from '../ablation';
+import { PORT_LINE_PREFIX } from './port-line';
 import { check, createUser, Greeting, getUser, health, inject, listUsers, usersMigration } from './users';
 
 const bare: ServerOptions = {
@@ -125,4 +126,6 @@ if (emitPath) {
   await app.stop();
   process.exit(0);
 }
+// The subject binds PORT=0 itself, so the bench reads the port it got rather than reserving one that another process can take first.
 await bootstrapServe(build);
+process.stderr.write(`${PORT_LINE_PREFIX}${server.getServer()?.port}\n`);

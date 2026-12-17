@@ -19,6 +19,7 @@ import (
 
 	cacheserverclient "go.putnami.dev/cloud/clients/cache-server/go"
 	cache "go.putnami.dev/protocol/cache"
+	"go.putnami.dev/sdk/extension/porttest"
 )
 
 // These tests pin what the generated cache-server client changes on the wire
@@ -320,9 +321,7 @@ func TestControlCalls_SendTheURLUserInfoOnlyWithoutABearer(t *testing.T) {
 
 func TestControlCalls_KeepTheTransportCause(t *testing.T) {
 	t.Run("refused connection", func(t *testing.T) {
-		srv := httptest.NewServer(http.NotFoundHandler())
-		base := srv.URL
-		srv.Close()
+		base := "http://" + porttest.Refusing(t).String()
 
 		c := NewClient(base, "tok")
 		_, err := c.Negotiate(context.Background(), c.BuildRequest(sampleInputs()))
@@ -677,9 +676,7 @@ func TestProtocolRoutes_RefuseAnAnswerPastTheCap(t *testing.T) {
 }
 
 func TestProtocolRoutes_ReportTransportFailures(t *testing.T) {
-	srv := httptest.NewServer(http.NotFoundHandler())
-	base := srv.URL
-	srv.Close()
+	base := "http://" + porttest.Refusing(t).String()
 
 	c := NewClient(base, "tok")
 	if _, err := c.UploadGrant(context.Background()); err == nil || !strings.HasPrefix(err.Error(), "upload-grant: ") {

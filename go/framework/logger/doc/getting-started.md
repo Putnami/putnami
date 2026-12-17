@@ -104,7 +104,7 @@ Four severity levels are available, mapped to `log/slog` levels:
 | Warn | `logger.LevelWarn` | Unexpected conditions that are not errors |
 | Error | `logger.LevelError` | Failures that need attention |
 
-Messages below the logger's configured level are discarded, except a record at error or above, which is always emitted.
+Messages below the logger's configured level are discarded, except a record at error or above and a `putnami.ready` record, which are always emitted. The process that runs the workload reads that record to learn the port the server listens on.
 
 ```go
 log := logger.New("app", logger.LevelWarn)

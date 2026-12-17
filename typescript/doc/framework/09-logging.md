@@ -27,7 +27,7 @@ Four levels, in order of severity:
 | `warn` | Recoverable problems: deprecated usage, slow query, retry triggered |
 | `error` | Failures: unhandled exceptions, external service down, data corruption |
 
-The default level is `info`. Messages below the configured level are filtered out, except an `error` record, which is always emitted. The level is live: change `logger.level` and a started service follows within `logger.refreshSeconds` (see [Configuration](#configuration)).
+The default level is `info`. Messages below the configured level are filtered out, except an `error` record, which is always emitted, and a record that carries the `putnami.ready` marker, which the process that runs the service reads to learn that it serves and on which port. The level is live: change `logger.level` and a started service follows within `logger.refreshSeconds` (see [Configuration](#configuration)).
 
 ## Named loggers
 

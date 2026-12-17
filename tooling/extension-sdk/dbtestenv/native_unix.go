@@ -19,6 +19,7 @@ func machineNativeHost() nativeHost {
 	return nativeHost{
 		findBinDir:  findNativeBinDir,
 		freePort:    freeLoopbackPort,
+		portTaken:   loopbackPortTaken,
 		dial:        dialTCP,
 		prepareRoot: prepareNativeRoot,
 		prepareDir:  prepareNativeDir,

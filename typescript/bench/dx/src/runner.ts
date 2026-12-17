@@ -72,8 +72,11 @@ export interface Runner {
   create(options: CreateOptions): Workspace;
   /** Installs the workspace, timed as `install`. */
   install(workspace: Workspace): Promise<RunResult>;
-  /** Starts the project's dev server on `port`, which reloads on a source edit. */
-  serve(workspace: Workspace, port: number): Service;
+  /**
+   * Starts the project's dev server, which reloads on a source edit, on a port
+   * the system picks: its output names it (`servedPort` in dev.ts).
+   */
+  serve(workspace: Workspace): Service;
   /** The production build, timed as `build`, with its type-check timed as `typecheck`. */
   build(workspace: Workspace): Promise<Build>;
   /** The build a developer runs after an edit, which reuses what earlier builds cached. */
@@ -172,8 +175,10 @@ export class CliRunner implements Runner {
     pinGoToolchain(this.context.root, workspace.dir);
   }
 
-  serve(workspace: Workspace, port: number): Service {
-    return startService([this.cli.path, 'serve', PROJECT, `--port=${port}`], {
+  serve(workspace: Workspace): Service {
+    // --port=0: the CLI opens the project's address on a port the system
+    // picks, and holds it, so no other process can take it first.
+    return startService([this.cli.path, 'serve', PROJECT, '--port=0'], {
       cwd: workspace.dir,
       env: workspace.env,
     });

@@ -45,6 +45,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	pdb "go.putnami.dev/protocol/database"
@@ -76,6 +77,9 @@ const (
 	nativeCommandTimeout = 2 * time.Minute
 	// nativeDialTimeout bounds one readiness dial of a reused server.
 	nativeDialTimeout = 2 * time.Second
+	// nativeStartAttempts bounds the starts of one server, each on a newly
+	// picked port, when another process holds the port a start picked.
+	nativeStartAttempts = 3
 )
 
 // nativeBinaries are the programs a bin directory must hold to serve.
@@ -112,12 +116,16 @@ type nativeCommand struct {
 type nativeRunner func(ctx context.Context, cmd nativeCommand) (string, error)
 
 // nativeHost is what the provider needs from the machine besides running
-// programs: where the binaries are, a free port, a readiness dial, and the
-// platform's file locking and ownership. Tests replace it whole.
+// programs: where the binaries are, a free port, whether a port is taken, a
+// readiness dial, and the platform's file locking and ownership. Tests replace
+// it whole.
 type nativeHost struct {
 	findBinDir func() (string, bool)
 	freePort   func() (int, error)
-	dial       func(ctx context.Context, host string, port int) error
+	// portTaken reports whether a socket of any process holds the port on
+	// 127.0.0.1.
+	portTaken func(port int) bool
+	dial      func(ctx context.Context, host string, port int) error
 	// prepareRoot creates the state root, traversable by the service user.
 	prepareRoot func(dir string) error
 	// prepareDir creates dir at mode 0700, owned by the service user under
@@ -281,25 +289,55 @@ func (n *nativeServer) ensureRunning(ctx context.Context, binDir, digest string)
 			return 0, "", err
 		}
 	}
-	port, err := n.host.freePort()
+	port, err := n.start(ctx, binDir, dataDir)
 	if err != nil {
-		return 0, "", fmt.Errorf("pick a port for the native postgres: %w", err)
-	}
-	logFile := filepath.Join(dataDir, "server.log")
-	if _, err := n.run(ctx, nativeCommand{
-		path: filepath.Join(binDir, "pg_ctl"),
-		args: []string{"-D", dataDir, "-l", logFile, "-o", "-p " + strconv.Itoa(port),
-			"-w", "-t", strconv.Itoa(nativeStartTimeout), "start"},
-		dir:       n.stateRoot,
-		asService: true,
-		detach:    true,
-	}); err != nil {
-		return 0, "", fmt.Errorf("start the native postgres (log: %s): %w", logFile, err)
+		return 0, "", err
 	}
 	if err := n.waitReady(ctx, port); err != nil {
 		return 0, "", err
 	}
 	return port, password, nil
+}
+
+// start starts the server on dataDir on a free loopback port and returns the
+// port. The port is free when picked, and the postmaster binds it later: a
+// start that fails while another process holds the port is retried on a newly
+// picked one, up to nativeStartAttempts starts. A started server whose
+// postmaster.pid names another port than the picked one is an error.
+func (n *nativeServer) start(ctx context.Context, binDir, dataDir string) (int, error) {
+	logFile := filepath.Join(dataDir, "server.log")
+	for attempt := 1; ; attempt++ {
+		port, err := n.host.freePort()
+		if err != nil {
+			return 0, fmt.Errorf("pick a port for the native postgres: %w", err)
+		}
+		_, err = n.run(ctx, nativeCommand{
+			path: filepath.Join(binDir, "pg_ctl"),
+			args: []string{"-D", dataDir, "-l", logFile, "-o", "-p " + strconv.Itoa(port),
+				"-w", "-t", strconv.Itoa(nativeStartTimeout), "start"},
+			dir:       n.stateRoot,
+			asService: true,
+			detach:    true,
+		})
+		if err != nil {
+			if n.host.portTaken(port) {
+				if attempt < nativeStartAttempts {
+					continue
+				}
+				return 0, fmt.Errorf("start the native postgres: another process held the port of each of %d starts, the last %d (log: %s): %w",
+					nativeStartAttempts, port, logFile, err)
+			}
+			return 0, fmt.Errorf("start the native postgres (log: %s): %w", logFile, err)
+		}
+		recorded, err := postmasterPort(filepath.Join(dataDir, "postmaster.pid"))
+		if err != nil {
+			return 0, fmt.Errorf("read the port of the started native postgres: %w", err)
+		}
+		if recorded != port {
+			return 0, fmt.Errorf("the started native postgres serves port %d, not the picked port %d", recorded, port)
+		}
+		return port, nil
+	}
 }
 
 // readPassword reads the superuser password a data directory keeps.
@@ -757,6 +795,17 @@ func freeLoopbackPort() (int, error) {
 		return 0, fmt.Errorf("listener address %s is not TCP", l.Addr())
 	}
 	return addr.Port, nil
+}
+
+// loopbackPortTaken reports whether a socket of any process holds port on
+// 127.0.0.1: binding it fails because the address is in use.
+func loopbackPortTaken(port int) bool {
+	l, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
+	if err != nil {
+		return errors.Is(err, syscall.EADDRINUSE)
+	}
+	_ = l.Close()
+	return false
 }
 
 // nativeExec is the production runner. A failure carries the program's last

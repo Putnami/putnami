@@ -30,11 +30,21 @@ It runs at dev time only. A production request never reaches it.
    `putnami serve` does.
 2. Serves the project's serve entry in a child Bun process,
    `bun run --no-orphans --watch --port=<port> <entry>`, with `NODE_ENV=development`
-   (unless set), `PORT` and `PUTNAMI_PROJECT_ROOT`. A cycle reports the server
-   started once it accepts connections on the port; a server that exits first,
-   a port another process holds at the first start, or no listener within 60
-   seconds is reported instead. A server whose modules throw keeps watching
-   under Bun's watch: the next change ends the wait and runs a cycle.
+   (unless set), `PORT` and `PUTNAMI_PROJECT_ROOT`. The port is the one you
+   chose, or 0 when you chose 0 or the project has a development client (see
+   below): the dev server never picks a port for the child. It reads the
+   child's output, which it passes on, and learns the child's port from the
+   child's own ready claim: the server endpoint of the `putnami.ready` record
+   the HTTP server prints when it listens, which a Putnami application prints
+   whatever its log level. A cycle reports the server started once the child
+   claims it listens, on the port you chose when you chose one; a listener on
+   the port never counts, as it can be another process. Before the first start
+   on a port you chose, the dev server checks that nothing answers on it on the
+   loopback (127.0.0.1 and ::1), and fails the start without starting the
+   server when something does. A server that exits first, a port another
+   process holds (`port N is in use by another process`, from that check or
+   from the child), or no claim within 60 seconds is reported instead. A server whose modules throw keeps watching under Bun's
+   watch: the next change ends the wait and runs a cycle.
 3. A change waits 30 ms for the changes saved with it, and a file that came and
    went in that time (a tool's temporary file) is no change; a folder moved
    out of `src/` is. A change saved
@@ -52,9 +62,12 @@ It runs at dev time only. A production request never reaches it.
    When the step changed no file a running server reads, or changed a route
    loader the server already loaded (a new route file, a page whose bundle
    changed), Bun's watch serves the result, and the dev server restarts
-   nothing; it waits for the reloaded server to listen and stay up 500 ms, and
-   when the reload exits instead (a deleted route a stale module still
-   imports), it starts the server again. The route inventory
+   nothing; it waits for the reloaded server to claim its port again and stay
+   up 500 ms (a port that refuses connections in that time holds the wait
+   back), and when the reload exits instead (a deleted route a stale module
+   still imports), it starts the server again. A reload on port 0 binds a new
+   port: without a development client, the dev server prints
+   `serving on port N` again. The route inventory
    (`.gen/http-routes.d/application.json`, `.gen/schema/http-routes.json`) has
    no runtime reader and never restarts the server. When the step changed
    other files Bun's watch cannot see, or created a loader the server never
@@ -80,6 +93,11 @@ The serve entry is the one `putnami serve` serves: the `./serve` export of
 `package.json`, a path or a condition map read as `default`, then `bun`, then
 `node`. It needs Bun 1.4 or later, for `--no-orphans`.
 
+The entry must start a Putnami application: the dev server serves the port the
+application announces with its `putnami.ready` record on stdout, and nothing
+else. An entry that calls `Bun.serve` itself prints no such record, so the
+first cycle fails after 60 seconds.
+
 ## A development client with hot updates
 
 Each generate hook receives `devClient: true` in its context, with the `serve`
@@ -93,15 +111,19 @@ with a key that outlives the hashed name: after each cycle, the dev server
 sends `stylesheet` with the new `href` and the `previous` one for each key
 whose href changed.
 
-When that file exists, `putnami-dev` opens a front on the port and moves the
-server to a free port of its own:
+When that file exists, `putnami-dev` opens a front on the port and serves the
+server behind it on port 0: the front forwards only to the port the server
+claimed, and follows each claim of a reload. With the front:
 
 - each HTML page the server answers loads the client from Bun's own dev server
   (an HTML import with `development: { hmr: true }`) in place of the script it
   replaces, with `blob:` added to its `script-src`;
 - every other request, and every WebSocket upgrade, reaches the server with
   the host the browser asked for; a request made while the server restarts
-  waits for the new one;
+  waits for the new one. One window remains: when Bun's watch reloads the
+  server on its own after a content edit, the old port is free until the
+  reloaded server claims its new one, and a request made in that window can
+  reach a process that binds that port first;
 - `/_putnami/dev/events` is an events channel (server-sent events) to each open
   page: `server` each time the server logs that it is ready again, after a
   start or a restart; `error` when a changed source under `src/` does not
@@ -117,9 +139,9 @@ server to a free port of its own:
   script from `/_putnami/dev/page.js` that listens to the same channel: it
   reloads when the server answers again and shows each error;
 - `server` waits while a source does not parse or the generate step failed, so
-  a page keeps what it shows until the error is fixed; after each cycle the dev
-  server also checks the port, so a log level that hides the ready line still
-  revalidates the page;
+  a page keeps what it shows until the error is fixed; after a cycle that
+  neither restarted nor reloaded the server, the dev server sends it once the
+  server's claim stands, so the page revalidates all the same;
 - a proxied request carries `X-Forwarded-For`, `X-Forwarded-Proto` and
   `X-Forwarded-Host`; a WebSocket upgrade opens the child's socket first and
   answers with the subprotocol the child chose.
@@ -131,8 +153,8 @@ A project without a development client is served as before, on the port.
 | Option | Meaning |
 |---|---|
 | `--project <dir>` | Project directory. Default: the working directory. |
-| `--port <n>` | Port to serve on. Default: `PORT`, else 3000. |
-| `--entry <file>` | Serve entry, relative to the project. |
+| `--port <n>` | Port to serve on, 0 for one the system picks: the command prints `serving on port N` with the port it bound. Default: `PORT`, else 3000. |
+| `--entry <file>` | Serve entry, relative to the project. It must start a Putnami application, which announces that it serves with a `putnami.ready` record. |
 | `--debug` | Pass `debug` to each hook and print its debug logs. Without it, the command prints the hooks' warnings and errors. |
 | `-h`, `--help` | Show the help. |
 

@@ -421,14 +421,23 @@ describe('MemoryServer', () => {
     });
 
     it('returns false when server is not running', async () => {
-      const unusedPort = await allocatePort();
-      const running = await MemoryServer.isRunning(unusedPort);
-      expect(running).toBe(false);
+      const listener = listenWithoutAnswering('drop');
+      try {
+        const running = await MemoryServer.isRunning(listener.port);
+        expect(running).toBe(false);
+      } finally {
+        listener.stop(true);
+      }
     });
 
     it('returns false on timeout', async () => {
-      const running = await MemoryServer.isRunning(12_345);
-      expect(running).toBe(false);
+      const listener = listenWithoutAnswering('hold');
+      try {
+        const running = await MemoryServer.isRunning(listener.port);
+        expect(running).toBe(false);
+      } finally {
+        listener.stop(true);
+      }
     });
 
     it('uses default port when not specified', async () => {
@@ -437,15 +446,14 @@ describe('MemoryServer', () => {
     });
 
     it('returns false for non-events server on port', async () => {
-      const fakePort = await allocatePort();
       const fakeServer = Bun.serve({
-        port: fakePort,
+        port: 0,
         hostname: '127.0.0.1',
         fetch: () => Response.json({ status: 'different' }),
       });
 
       try {
-        const running = await MemoryServer.isRunning(fakePort);
+        const running = await MemoryServer.isRunning(fakeServer.port as number);
         expect(running).toBe(false);
       } finally {
         fakeServer.stop();
@@ -465,16 +473,21 @@ describe('MemoryServer', () => {
   });
 });
 
-async function allocatePort(): Promise<number> {
-  const reservation = Bun.serve({
-    port: 0,
+/**
+ * A listener this test owns that never answers an HTTP request: it drops each
+ * connection, or holds it open. A port reserved, released and probed instead
+ * could be taken by another process's events server in between, which would
+ * answer the probe.
+ */
+function listenWithoutAnswering(mode: 'drop' | 'hold') {
+  return Bun.listen({
     hostname: '127.0.0.1',
-    fetch: () => new Response(),
+    port: 0,
+    socket: {
+      open(socket) {
+        if (mode === 'drop') socket.end();
+      },
+      data() {},
+    },
   });
-  const port = reservation.port;
-  reservation.stop(true);
-  if (port === undefined) {
-    throw new Error('the reservation server has no port');
-  }
-  return port;
 }

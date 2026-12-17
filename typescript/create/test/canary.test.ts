@@ -10,6 +10,10 @@
  * PUTNAMI_CREATE_REGISTRY names the registry of the @putnami scope,
  * https://npm.putnami.dev by default; the bunfig.toml of a temporary home maps
  * the scope to it, as the README tells a user to.
+ *
+ * `bun dev` runs with `PORT=0` and the test reads the port from the
+ * `serving on port N` line, so the channel must carry a `putnami-dev` that
+ * accepts port 0: an older one exits 2 and the test fails with "named no port".
  */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { type ChildProcess, spawn } from 'node:child_process';
@@ -76,6 +80,28 @@ async function answers(url: string, deadline: number): Promise<Response> {
   }
 }
 
+/**
+ * The port putnami-dev names once it serves: its `serving on port N` line on
+ * stderr, which is read to its end so the pipe never fills.
+ */
+async function servingPort(child: ChildProcess, deadline: number): Promise<number> {
+  let text = '';
+  child.stderr?.setEncoding('utf8');
+  child.stderr?.on('data', (chunk: string) => {
+    text += chunk;
+  });
+  for (;;) {
+    const named = /putnami-dev: generated in \d+ms, serving on port (\d+)/.exec(text);
+    if (named) {
+      return Number(named[1]);
+    }
+    if (child.exitCode !== null || Date.now() > deadline) {
+      throw new Error(`bun dev named no port it serves on:\n${text}`);
+    }
+    await Bun.sleep(100);
+  }
+}
+
 const CASES = [
   { template: 'web', path: '/', expectBody: 'Welcome to Putnami' },
   { template: 'server', path: '/?name=Putnami', expectBody: 'Hello, Putnami!' },
@@ -114,14 +140,16 @@ describe.skipIf(channel === '')(`bun create @putnami from ${channel || 'no chann
         const project = join(cwd, 'app');
         expect(step(project, ['install'])).toMatchObject({ code: 0 });
 
-        const port = 20_000 + Math.floor(Math.random() * 20_000);
+        // `bun dev` runs putnami-dev: on PORT=0 it serves on a port the
+        // system picks, which it names, so no other process can take it first.
         const dev = spawn(process.execPath, ['dev'], {
           cwd: project,
-          env: bunOnly({ PORT: String(port) }),
-          stdio: 'ignore',
+          env: bunOnly({ PORT: '0' }),
+          stdio: ['ignore', 'ignore', 'pipe'],
           detached: true,
         });
         try {
+          const port = await servingPort(dev, Date.now() + 120_000);
           const res = await answers(`http://127.0.0.1:${port}${path}`, Date.now() + 120_000);
           expect(res.status).toBe(200);
           expect(await res.text()).toContain(expectBody);

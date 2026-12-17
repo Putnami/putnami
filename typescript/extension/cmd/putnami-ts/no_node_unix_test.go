@@ -207,6 +207,28 @@ func freePort(t *testing.T) int {
 	return listener.Addr().(*net.TCPAddr).Port
 }
 
+// serveOnAFreePort runs the serve job of ctx, which does not watch, on a
+// released port. The port is free when picked and the served program binds
+// it later: a serve that fails while another process holds its port runs
+// again on a new port, at most three times. The starter answers a request to
+// its own server's URL, never to whatever holds the port.
+func serveOnAFreePort(t *testing.T, ctx *pctx.Context) (string, map[string]any, error) {
+	t.Helper()
+	const attempts = 3
+	for attempt := 1; ; attempt++ {
+		port := freePort(t)
+		status, data, err := runServe(withParams(ctx, map[string]any{"watch": false, "port": port}), jsonl.New(), nil)
+		if (err == nil && status == "OK") || attempt == attempts {
+			return status, data, err
+		}
+		listener, listenErr := net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
+		if listenErr == nil {
+			_ = listener.Close()
+			return status, data, err
+		}
+	}
+}
+
 // TestJobsRunWithNoNodeOnPath runs lint, test, its type-check, build and serve on a starter
 // project with the real bun, Biome and TypeScript, on a PATH that holds bun
 // and nothing else.
@@ -250,9 +272,7 @@ func TestJobsRunWithNoNodeOnPath(t *testing.T) {
 		{"build", func() (string, map[string]any, error) {
 			return runBuild(withParams(ctx, map[string]any{"transpile": true, "types": true}), jsonl.New(), nil)
 		}},
-		{"serve", func() (string, map[string]any, error) {
-			return runServe(withParams(ctx, map[string]any{"watch": false, "port": freePort(t)}), jsonl.New(), nil)
-		}},
+		{"serve", func() (string, map[string]any, error) { return serveOnAFreePort(t, ctx) }},
 	}
 	for _, job := range jobs {
 		t.Run(job.name, func(t *testing.T) {

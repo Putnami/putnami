@@ -14,6 +14,7 @@ import (
 
 	pdb "go.putnami.dev/protocol/database"
 	"go.putnami.dev/protocol/features/spectest"
+	"go.putnami.dev/sdk/extension/porttest"
 	"go.putnami.dev/tooling/dev/internal/proxy"
 )
 
@@ -181,8 +182,10 @@ func TestProxy_503UntilBackendKnown_ThenForwardsAndKeepsHost(t *testing.T) {
 	}
 
 	// A backend that went away while its port is still recorded is
-	// unavailable, not a transport error.
+	// unavailable, not a transport error. The recorded port is then one that
+	// refuses every connection.
 	backend.Close()
+	p.SetBackend(porttest.Refusing(t).Port)
 	resp, err = http.Get(p.Address() + "/readyz")
 	if err != nil {
 		t.Fatalf("GET after backend loss: %v", err)

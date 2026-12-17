@@ -9,7 +9,6 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
-import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import type { GenerateResult } from '@putnami/application';
@@ -47,8 +46,8 @@ const MAIN = `import { application } from '@putnami/application';
 import { events } from '@putnami/events';
 import { eventHandlers } from '../../../lib/src/index';
 
-export const app = () =>
-  application().use(events({ scanPath: eventHandlers, port: Number(process.env['EVENTS_PORT']) }));
+// Port 0: the server binds a free port itself, and the app reaches it in process.
+export const app = () => application().use(events({ scanPath: eventHandlers, port: 0 }));
 `;
 
 /** Starts the app from the generated loader, publishes one event and reports what the handler received. */
@@ -80,17 +79,6 @@ function temporaryRoot(prefix: string): string {
   return root;
 }
 
-function freePort(): Promise<number> {
-  return new Promise((resolvePort, reject) => {
-    const server = createServer();
-    server.once('error', reject);
-    server.listen(0, '127.0.0.1', () => {
-      const address = server.address();
-      server.close(() => resolvePort(typeof address === 'object' && address ? address.port : 0));
-    });
-  });
-}
-
 describe('events() handler folder outside the project', () => {
   specTest(
     'a handler folder outside the project keeps its loader under .gen and its handlers are served',
@@ -118,20 +106,13 @@ describe('events() handler folder outside the project', () => {
       const mainPath = join(projectRoot, 'src', 'main.ts');
       writeFileSync(mainPath, MAIN);
       writeFileSync(join(projectRoot, 'src', 'serve.ts'), SERVE);
-      const port = await freePort();
 
       // The generate step, as `putnami build` and `putnami test` run it.
       process.env['PUTNAMI_PROJECT_ROOT'] = projectRoot;
-      process.env['EVENTS_PORT'] = String(port);
-      let result: GenerateResult;
-      try {
-        const { app } = (await import(mainPath)) as {
-          app: () => { build(options?: object): Promise<GenerateResult> };
-        };
-        result = await app().build({ publishCapabilityManifest: false, publishDesignGraph: false });
-      } finally {
-        delete process.env['EVENTS_PORT'];
-      }
+      const { app } = (await import(mainPath)) as {
+        app: () => { build(options?: object): Promise<GenerateResult> };
+      };
+      const result = await app().build({ publishCapabilityManifest: false, publishDesignGraph: false });
 
       // Outside the project: two levels up, then the library's path.
       const loader = join(projectRoot, '.gen', '@external', '2', 'lib', 'src', 'events', '.events-application.gen.ts');
@@ -146,7 +127,7 @@ describe('events() handler folder outside the project', () => {
       // Served from the generated loader in a fresh process, as a start serves it.
       const child = Bun.spawn([process.execPath, join(projectRoot, 'src', 'serve.ts')], {
         cwd: projectRoot,
-        env: { ...process.env, PWD: projectRoot, PUTNAMI_PROJECT_ROOT: projectRoot, EVENTS_PORT: String(port) },
+        env: { ...process.env, PWD: projectRoot, PUTNAMI_PROJECT_ROOT: projectRoot },
         stdout: 'pipe',
         stderr: 'pipe',
       });

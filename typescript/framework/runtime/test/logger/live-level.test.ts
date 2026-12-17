@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
+import { READY_LOG_KEY } from '../../src/jobs/events';
 import { readLocalLogLevel, resolveLogLevel, watchLogLevel } from '../../src/logger/log-level';
 import { type LogRecordOutcome, observeLogRecords } from '../../src/logger/log-records';
 import { Logger } from '../../src/logger/logger';
@@ -123,6 +124,20 @@ describe('live log level', () => {
       setLogLevel('error');
       logger.warn('hidden');
       expect(sink.entries.map((e) => e.message)).toEqual(['kept', 'kept', 'kept', 'kept']);
+    },
+  );
+
+  specTest(
+    'a record that carries the readiness marker is emitted whatever the level',
+    { feature, requirement: 'ready-always-emitted', check: 'a-ready-record-ignores-the-level' },
+    () => {
+      const sink = new MemorySink();
+      const logger = new Logger([sink], 'putnami');
+      setLogLevel('error');
+      logger.info('listening', { [READY_LOG_KEY]: { target: 'server' } });
+      logger.debug('ready', { [READY_LOG_KEY]: { target: 'workload' } });
+      logger.info('hidden', { other: true });
+      expect(sink.entries.map((e) => e.message)).toEqual(['listening', 'ready']);
     },
   );
 

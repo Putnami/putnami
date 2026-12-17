@@ -317,6 +317,7 @@ var jobsSplitPackages = []jobsSplitPackage{
 			"go.putnami.dev/protocol/features/spectest",
 			"go.putnami.dev/sdk/extension/gittest",
 			"go.putnami.dev/sdk/extension/npmpublish",
+			"go.putnami.dev/sdk/extension/porttest",
 			"go.putnami.dev/sdk/extension/profiles",
 			"go.putnami.dev/sdk/extension/publicationupload/publicationuploadtest",
 			"go.putnami.dev/tooling/cli/internal/credentialprovider/providertest",

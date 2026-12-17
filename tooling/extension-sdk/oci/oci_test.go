@@ -415,7 +415,19 @@ func TestLayoutRoundTripAndDockerTarball(t *testing.T) {
 }
 
 func TestFetchBase_PlatformSelectionAndOfflineCache(t *testing.T) {
-	srv := httptest.NewServer(registry.New())
+	// Once offline, the registry fails the test on any request: the server
+	// keeps its port, so no other process's server can answer in its place.
+	var offline atomic.Bool
+	serve := registry.New()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if offline.Load() {
+			t.Errorf("the registry was asked %s %s after it went away", r.Method, r.URL.Path)
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		serve.ServeHTTP(w, r)
+	}))
+	defer srv.Close()
 	host := strings.TrimPrefix(srv.URL, "http://")
 
 	// Push a two-platform index so platform selection is exercised.
@@ -456,7 +468,7 @@ func TestFetchBase_PlatformSelectionAndOfflineCache(t *testing.T) {
 	}
 
 	// The registry goes away; the cached base must keep working (offline).
-	srv.Close()
+	offline.Store(true)
 	cached, err := fetchBase(pinnedRef, "linux/arm64", cacheDir, authn.DefaultKeychain)
 	if err != nil {
 		t.Fatalf("fetchBase from cache: %v", err)

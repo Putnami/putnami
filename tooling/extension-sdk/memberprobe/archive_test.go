@@ -2,7 +2,6 @@ package memberprobe
 
 import (
 	"context"
-	"net"
 	"net/http"
 	"net/url"
 	"path/filepath"
@@ -11,6 +10,7 @@ import (
 
 	extproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
+	"go.putnami.dev/sdk/extension/porttest"
 	"go.putnami.dev/sdk/extension/recorded"
 )
 
@@ -168,14 +168,7 @@ func TestProbeArchiveReportsWhatTheRegistryHolds(t *testing.T) {
 // cannot be reached is an unverified verdict whose reason says so.
 func TestProbeArchiveReportsAnUnreachableRegistry(t *testing.T) {
 	spectest.Proves(t, "extension/manifest-contract", "first-party-publishers-emit-what-the-protocol-reads", "the-extension-sdk-probes-pass-the-strict-reader")
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	registry := "http://" + listener.Addr().String()
-	if err := listener.Close(); err != nil {
-		t.Fatal(err)
-	}
+	registry := "http://" + porttest.Refusing(t).String()
 
 	probe := ProbeArchive(context.Background(), Archive{
 		Registry: registry, Coordinate: "acme/widget", Version: "1.4.0", OS: "linux", Arch: "amd64", Digest: archiveLocalDigest,

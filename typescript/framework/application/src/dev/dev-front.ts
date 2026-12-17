@@ -108,10 +108,16 @@ export interface DevFrontOptions {
   html: string;
   /** The `src` of the page script the development client replaces. */
   replaces: string;
-  /** Resolves to the child's port once no cycle runs; undefined when no child serves. */
+  /**
+   * Resolves to the port the child claimed it listens on once no cycle runs;
+   * undefined when no child serves. The front forwards to no other port.
+   */
   target: () => Promise<number | undefined>;
-  /** Resolves once the child listens again after Bun's watch restarted it; false when it will not. */
-  listening?: () => Promise<boolean>;
+  /**
+   * Given the port that refused a request, resolves once the child claimed a
+   * port again, as it does after Bun's watch restarted it; false when it will not.
+   */
+  listening?: (refused: number) => Promise<boolean>;
   /** Answers a request no child can take. */
   unavailable: () => Response;
   /** The event a page that opens the events channel receives first, when there is one. */
@@ -304,8 +310,8 @@ export class DevFront {
     headers.set('host', url.host);
     for (const [name, value] of Object.entries(forwarded(request, url, server))) headers.set(name, value);
     const body = request.method === 'GET' || request.method === 'HEAD' ? undefined : await request.arrayBuffer();
-    const forward = (): Promise<Response> =>
-      fetch(`http://127.0.0.1:${port}${url.pathname}${url.search}`, {
+    const forward = (to: number): Promise<Response> =>
+      fetch(`http://127.0.0.1:${to}${url.pathname}${url.search}`, {
         method: request.method,
         headers,
         body,
@@ -314,12 +320,15 @@ export class DevFront {
       } as RequestInit);
     let response: Response;
     try {
-      response = await forward();
+      response = await forward(port);
     } catch {
-      // Bun's watch restarts the child in place: the port is closed for a moment.
-      if (!(await this.options.listening?.())) return this.options.unavailable();
+      // Bun's watch restarts the child in place: its port is closed until the
+      // reload claims one again, which can be another.
+      if (!(await this.options.listening?.(port))) return this.options.unavailable();
+      const claimed = await this.options.target();
+      if (claimed === undefined) return this.options.unavailable();
       try {
-        response = await forward();
+        response = await forward(claimed);
       } catch {
         return this.options.unavailable();
       }
