@@ -59,12 +59,16 @@ jobs:
         with:
           components: rustfmt, clippy, llvm-tools-preview
 
+      # The toolchain action exports CARGO_INCREMENTAL=0, which contradicts
+      # the workspace's own build.incremental: Putnami refuses an inherited
+      # setting the workspace configures, so each Putnami step drops it.
+
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-nextest,cargo-llvm-cov
 
       - name: Install the workspace
-        run: ./putnamiw install
+        run: env -u CARGO_INCREMENTAL ./putnamiw install
 
       - name: Turn the remote cache off
         run: |
@@ -73,13 +77,13 @@ jobs:
       - name: Run the real-tool proof
         env:
           PUTNAMI_RUST_REAL_TOOLS: '1'
-        run: ./putnamiw test --projects @putnami/rust --run TestTheFixtureRepositoryPassesWithTheRealTools --no-enforce-coverage --no-cache
+        run: env -u CARGO_INCREMENTAL ./putnamiw test --projects @putnami/rust --run TestTheFixtureRepositoryPassesWithTheRealTools --no-enforce-coverage --no-cache
 
       - name: Run the sample application
-        run: ./putnamiw run --projects /rust/samples/application
+        run: env -u CARGO_INCREMENTAL ./putnamiw run --projects /rust/samples/application
 
       - name: Package the sample application with the real cross tools
-        run: ./putnamiw package --projects /rust/samples/application --archives --platforms linux/amd64,darwin/arm64,windows/amd64 --docker --docker-load --no-cache
+        run: env -u CARGO_INCREMENTAL ./putnamiw package --projects /rust/samples/application --archives --platforms linux/amd64,darwin/arm64,windows/amd64 --docker --docker-load --no-cache
 
       - name: Start the sample image
         run: |
@@ -87,4 +91,4 @@ jobs:
           test "$(docker run --rm "$image")" = 1350
 
       - name: Dry-run the publication of the sample crates
-        run: ./putnamiw publish --crates --dry-run --projects /rust/samples/application,/rust/samples/library
+        run: env -u CARGO_INCREMENTAL ./putnamiw publish --crates --dry-run --projects /rust/samples/application,/rust/samples/library
