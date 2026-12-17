@@ -22,10 +22,14 @@ import (
 // the tool installs at once — without putting a subprocess call inside an
 // environment builder that pure unit tests invoke thousands of times.
 //
-// The remaining jobs are excluded because they never fetch: config-extract and
-// config-merge read files, the cache phases manage local state, and the infra
-// and test-environment jobs are the SDK's own bodies.
+// config-extract fetches too: a config type of another module is read from
+// the directory `go list` resolves, which downloads a module the cache lacks.
+//
+// The remaining jobs are excluded because they never fetch: config-merge reads
+// files, the cache phases manage local state, and the infra and
+// test-environment jobs are the SDK's own bodies.
 var moduleFetchingJobs = map[string]bool{
+	"config-extract": true,
 	"build":          true,
 	"build-generate": true,
 	"build-describe": true,
@@ -90,7 +94,15 @@ func withRegistryCredential(name string, job cli.JobFunc) cli.JobFunc {
 			emit.Observe(func(message string) { registrycred.ReportRefusal(message, emit.Log) })
 			defer emit.Observe(nil)
 		}
-		return job(ctx, emit, args)
+		status, data, err := job(ctx, emit, args)
+		// A job can also return the go command's output in its error, which
+		// the SDK emits only after this wrapper returned and stopped
+		// observing: config-extract and build-generate return an extraction
+		// failure that way. Read it here too.
+		if err != nil && !streamingJobs[name] {
+			registrycred.ReportRefusal(err.Error(), emit.Log)
+		}
+		return status, data, err
 	}
 }
 

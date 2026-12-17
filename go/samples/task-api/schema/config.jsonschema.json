@@ -85,7 +85,111 @@
     },
     "server": {
       "additionalProperties": false,
-      "properties": {},
+      "properties": {
+        "idleTimeout": {
+          "default": "620s",
+          "format": "duration",
+          "type": "string"
+        },
+        "maxBodySize": {
+          "default": 1048576,
+          "type": "integer"
+        },
+        "maxHeaderBytes": {
+          "default": 65536,
+          "type": "integer"
+        },
+        "originGuard": {
+          "additionalProperties": false,
+          "properties": {
+            "disabled": {
+              "type": "boolean"
+            },
+            "rejectSameSite": {
+              "type": "boolean"
+            },
+            "reportOnly": {
+              "type": "boolean"
+            },
+            "trustedOrigins": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "type": "object"
+        },
+        "port": {
+          "default": 8080,
+          "type": "integer",
+          "x-env": "PORT"
+        },
+        "readTimeout": {
+          "default": "30s",
+          "format": "duration",
+          "type": "string"
+        },
+        "securityHeaders": {
+          "additionalProperties": false,
+          "properties": {
+            "contentSecurityPolicy": {
+              "type": "string"
+            },
+            "contentTypeOptions": {
+              "type": "string"
+            },
+            "disabled": {
+              "type": "boolean"
+            },
+            "frameOptions": {
+              "type": "string"
+            },
+            "permissionsPolicy": {
+              "type": "string"
+            },
+            "referrerPolicy": {
+              "type": "string"
+            },
+            "strictTransportSecurity": {
+              "type": "string"
+            },
+            "xssProtection": {
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "shutdownTimeout": {
+          "default": "10s",
+          "format": "duration",
+          "type": "string"
+        },
+        "streamWriteTimeout": {
+          "default": "30s",
+          "format": "duration",
+          "type": "string"
+        },
+        "traceResponse": {
+          "additionalProperties": false,
+          "properties": {
+            "disabled": {
+              "type": "boolean"
+            }
+          },
+          "type": "object"
+        },
+        "webSocketIdleTimeout": {
+          "default": "60s",
+          "format": "duration",
+          "type": "string"
+        },
+        "writeTimeout": {
+          "default": "30s",
+          "format": "duration",
+          "type": "string"
+        }
+      },
       "type": "object"
     }
   },

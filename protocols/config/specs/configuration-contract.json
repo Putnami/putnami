@@ -29,6 +29,10 @@
       "text": "The Go and TypeScript extractors map sensitive, production-unsafe, nested, array and map fields onto the same vocabulary and refuse a non-primitive map key."
     },
     {
+      "id": "types-of-other-modules",
+      "text": "A config block or field the Go extractor reads with a type from another module of the workspace, or from a module the project requires, lists that type's fields, sensitive and production-unsafe ones included, as a type of the project's own module does."
+    },
+    {
       "id": "canonical-schema-hash",
       "text": "The schema hash is sha256: plus 16 hex characters of the canonical blocks, independent of extraction order and equal in Go and @putnami/application."
     },

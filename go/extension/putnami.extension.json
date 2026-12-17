@@ -2482,15 +2482,17 @@
       }
     },
     "config-extract-exec": {
-      "description": "Extract the workload's config schema to the committed schema/config.json (plus its JSON Schema companion). Ownership decision: this task is the DECLARED OWNER of that pair, because it is the only task whose cache hit has to reproduce them — producing them is its entire job. build-generate and build-describe write the same tracked files inside the build pipeline, under the runtime describe-sole-committer rule, and deliberately do not claim them; their canonical build-time copy lives under .gen, which build-generate owns whole. The .gen/config-schema.json fallback this task writes when options.generate.schema=false is likewise inside generate-owned territory and is never claimed here.",
+      "description": "Extract the workload's config schema to the committed schema/config.json (plus its JSON Schema companion). Ownership decision: this task is the DECLARED OWNER of that pair, because it is the only task whose cache hit has to reproduce them — producing them is its entire job. build-generate and build-describe write the same tracked files inside the build pipeline, under the runtime describe-sole-committer rule, and deliberately do not claim them; their canonical build-time copy lives under .gen, which build-generate owns whole. The .gen/config-schema.json fallback this task writes when options.generate.schema=false is likewise inside generate-owned territory and is never claimed here. A config type may come from another module: the dependencies input keys the Go sources of the workspace projects the project depends on, go.mod pins the version of a module read from the module cache, and `go list` downloads such a module when the cache lacks it, which is why the task holds the origin's registry credential.",
       "kind": "command",
       "command": "{extensionRuntime}",
       "args": ["config-extract"],
+      "nativeRegistryCredential": {"registry": "go", "endpoint": "origin"},
       "cwd": "{projectRoot}",
       "timeoutMs": 300000,
       "inputs": {
         "sources": { "from": "project", "files": ["**/*.go", "go-embed:test", "!**/.gen/**"] },
         "modules": { "from": "project", "files": ["go.mod"] },
+        "dependencies": { "from": "closure", "files": ["**/*.go", "!**/*_test.go", "!**/.gen/**", "go.mod"] },
         "workspaceModules": { "from": "workspace", "files": ["go.work", "go.work.sum"] }
       },
       "outputs": {

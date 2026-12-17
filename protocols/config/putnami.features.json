@@ -69,6 +69,19 @@
           }
         },
         {
+          "id": "types-of-other-modules",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-go-extension-resolves-types-of-other-modules"
+            ]
+          }
+        },
+        {
           "id": "canonical-schema-hash",
           "stage": "coded",
           "evidenceKinds": [

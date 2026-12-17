@@ -13,6 +13,7 @@
     "config/configuration-contract#permission-scopes",
     "config/configuration-contract#resolution-layers",
     "config/configuration-contract#sensitive-decides-the-store",
-    "config/configuration-contract#strict-manifest"
+    "config/configuration-contract#strict-manifest",
+    "config/configuration-contract#types-of-other-modules"
   ]
 }

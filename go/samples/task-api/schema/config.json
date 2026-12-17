@@ -1,11 +1,132 @@
 {
   "appName": "go.putnami.dev/examples/task-api",
   "version": "0.0.0",
-  "schemaHash": "sha256:6e947067fe4389aa",
+  "schemaHash": "sha256:c8ccb3401f99e52b",
   "configs": [
     {
       "path": "server",
-      "fields": null
+      "fields": [
+        {
+          "name": "port",
+          "type": "int",
+          "default": "8080",
+          "env": "PORT"
+        },
+        {
+          "name": "readTimeout",
+          "type": "duration",
+          "default": "30s"
+        },
+        {
+          "name": "writeTimeout",
+          "type": "duration",
+          "default": "30s"
+        },
+        {
+          "name": "idleTimeout",
+          "type": "duration",
+          "default": "620s"
+        },
+        {
+          "name": "shutdownTimeout",
+          "type": "duration",
+          "default": "10s"
+        },
+        {
+          "name": "maxBodySize",
+          "type": "int",
+          "default": "1048576"
+        },
+        {
+          "name": "maxHeaderBytes",
+          "type": "int",
+          "default": "65536"
+        },
+        {
+          "name": "webSocketIdleTimeout",
+          "type": "duration",
+          "default": "60s"
+        },
+        {
+          "name": "streamWriteTimeout",
+          "type": "duration",
+          "default": "30s"
+        },
+        {
+          "name": "originGuard",
+          "type": "object",
+          "fields": [
+            {
+              "name": "disabled",
+              "type": "bool"
+            },
+            {
+              "name": "trustedOrigins",
+              "type": "array",
+              "items": {
+                "name": "",
+                "type": "string"
+              }
+            },
+            {
+              "name": "rejectSameSite",
+              "type": "bool"
+            },
+            {
+              "name": "reportOnly",
+              "type": "bool"
+            }
+          ]
+        },
+        {
+          "name": "securityHeaders",
+          "type": "object",
+          "fields": [
+            {
+              "name": "disabled",
+              "type": "bool"
+            },
+            {
+              "name": "contentSecurityPolicy",
+              "type": "string"
+            },
+            {
+              "name": "contentTypeOptions",
+              "type": "string"
+            },
+            {
+              "name": "frameOptions",
+              "type": "string"
+            },
+            {
+              "name": "referrerPolicy",
+              "type": "string"
+            },
+            {
+              "name": "permissionsPolicy",
+              "type": "string"
+            },
+            {
+              "name": "strictTransportSecurity",
+              "type": "string"
+            },
+            {
+              "name": "xssProtection",
+              "type": "string"
+            }
+          ]
+        },
+        {
+          "name": "traceResponse",
+          "type": "object",
+          "fields": [
+            {
+              "name": "disabled",
+              "type": "bool"
+            }
+          ]
+        }
+      ]
     },
     {
       "path": "events",

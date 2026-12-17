@@ -7,8 +7,11 @@
 // Resolution covers nested object/array/map shapes by building a project-wide
 // type registry (no go/packages dependency: same-project cross-package refs
 // are expanded by indexing struct decls under their module-relative import
-// path; third-party refs remain opaque and serialize as `{type:"object"}` with
-// no children). Map keys are restricted to primitive types — non-primitive
+// path, and a type of another module is read from the directory `go list`
+// locates its package in (see moduleLocator): a workspace module, a replace,
+// the module cache or the vendor directory. A package the go command cannot
+// locate fails the extraction; a standard library type remains opaque and
+// serializes as `{type:"object"}` with no children). Map keys are restricted to primitive types — non-primitive
 // keys produce an extraction error so manifests stay portable across the Go
 // and TS extractors.
 package configextract
@@ -298,6 +301,7 @@ func extractFromProject(projectPath string) ([]protocfg.Block, error) {
 	modulePath := readModulePath(projectPath)
 
 	reg := newTypeRegistry(projectPath, modulePath)
+	reg.modules = newModuleLocator(projectPath, modulePath)
 	var parsed []*parsedFile
 	for _, file := range files {
 		pf := parseFile(file)
@@ -346,6 +350,7 @@ func extractFromProject(projectPath string) ([]protocfg.Block, error) {
 		allErrs = append(allErrs, fmt.Errorf("duplicate config path %q registered in %s",
 			path, strings.Join(uniq, ", ")))
 	}
+	allErrs = append(allErrs, reg.errs...)
 	if len(allErrs) > 0 {
 		msgs := make([]string, len(allErrs))
 		for i, e := range allErrs {
@@ -428,6 +433,7 @@ type parsedFile struct {
 	pkgPath     string            // import path for the file's directory
 	configAlias string            // local name of the go.putnami.dev/config import (empty if not imported)
 	imports     map[string]string // local alias → import path
+	unaliased   []string          // import paths imported without an alias, in source order
 	file        *ast.File
 	fset        *token.FileSet // retained so resolver errors can include positions
 }
@@ -440,6 +446,7 @@ func parseFile(filename string) *parsedFile {
 	}
 	imports := make(map[string]string, len(f.Imports))
 	configAlias := ""
+	var unaliased []string
 	for _, imp := range f.Imports {
 		path := strings.Trim(imp.Path.Value, `"`)
 		alias := ""
@@ -447,6 +454,7 @@ func parseFile(filename string) *parsedFile {
 			alias = imp.Name.Name
 		} else {
 			alias = aliasFromImportPath(path)
+			unaliased = append(unaliased, path)
 		}
 		imports[alias] = path
 		if path == "go.putnami.dev/config" {
@@ -457,6 +465,7 @@ func parseFile(filename string) *parsedFile {
 		path:        filename,
 		configAlias: configAlias,
 		imports:     imports,
+		unaliased:   unaliased,
 		file:        f,
 		fset:        fset,
 	}
@@ -508,7 +517,26 @@ func aliasFromImportPath(path string) string {
 type typeRegistry struct {
 	projectPath string
 	modulePath  string
-	types       map[typeRef]ast.Expr
+	types       map[typeRef]typeDecl
+	// modules locates the sources of another module's package; nil reads
+	// the project's own module only.
+	modules *moduleLocator
+	// loaded records the packages of other modules already read, found or
+	// not, so each is read once.
+	loaded map[string]bool
+	// pkgNames maps an import path to the name its package clause declares,
+	// for every package read.
+	pkgNames map[string]string
+	// errs are the packages of other modules that could not be read; the
+	// extraction fails with them rather than emit an opaque type.
+	errs []error
+}
+
+// typeDecl is a named type's underlying expression and the file that declares
+// it: the file's package and imports resolve the names the expression uses.
+type typeDecl struct {
+	expr ast.Expr
+	file *parsedFile
 }
 
 type typeRef struct {
@@ -520,25 +548,34 @@ func newTypeRegistry(projectPath, modulePath string) *typeRegistry {
 	return &typeRegistry{
 		projectPath: projectPath,
 		modulePath:  modulePath,
-		types:       make(map[typeRef]ast.Expr),
+		types:       make(map[typeRef]typeDecl),
+		loaded:      make(map[string]bool),
+		pkgNames:    make(map[string]string),
 	}
 }
 
 func (r *typeRegistry) indexFile(pf *parsedFile) {
 	pf.pkgPath = r.filePkgPath(pf)
-	for _, decl := range pf.file.Decls {
+	r.pkgNames[pf.pkgPath] = pf.file.Name.Name
+	for _, spec := range typeSpecs(pf.file) {
+		r.types[typeRef{pkgPath: pf.pkgPath, name: spec.Name.Name}] = typeDecl{expr: spec.Type, file: pf}
+	}
+}
+
+func typeSpecs(f *ast.File) []*ast.TypeSpec {
+	var specs []*ast.TypeSpec
+	for _, decl := range f.Decls {
 		gd, ok := decl.(*ast.GenDecl)
 		if !ok || gd.Tok != token.TYPE {
 			continue
 		}
 		for _, spec := range gd.Specs {
-			ts, ok := spec.(*ast.TypeSpec)
-			if !ok {
-				continue
+			if ts, ok := spec.(*ast.TypeSpec); ok {
+				specs = append(specs, ts)
 			}
-			r.types[typeRef{pkgPath: pf.pkgPath, name: ts.Name.Name}] = ts.Type
 		}
 	}
+	return specs
 }
 
 // filePkgPath computes the import path for a file's directory. When a
@@ -555,9 +592,84 @@ func (r *typeRegistry) filePkgPath(pf *parsedFile) string {
 	return r.modulePath + "/" + filepath.ToSlash(rel)
 }
 
-func (r *typeRegistry) lookup(ref typeRef) (ast.Expr, bool) {
-	expr, ok := r.types[ref]
-	return expr, ok
+func (r *typeRegistry) lookup(ref typeRef) (typeDecl, bool) {
+	if decl, ok := r.types[ref]; ok {
+		return decl, true
+	}
+	r.loadPackage(ref.pkgPath)
+	decl, ok := r.types[ref]
+	return decl, ok
+}
+
+// importByPackageName resolves a package name a file uses without an import
+// alias, whose import path does not end with that name (such as
+// "example.com/tls" declaring package tlsconf): it reads the file's unaliased
+// imports and matches their package clauses.
+func (r *typeRegistry) importByPackageName(pf *parsedFile, name string) (string, bool) {
+	for _, path := range pf.unaliased {
+		if path == "C" || path == "unsafe" {
+			continue // pseudo-packages: no directory, and no config type
+		}
+		if _, ok := r.pkgNames[path]; !ok {
+			r.loadPackage(path)
+		}
+		if r.pkgNames[path] == name {
+			return path, true
+		}
+	}
+	return "", false
+}
+
+// loadPackage reads the type declarations of a package of another module the
+// first time a config type names it. The package's non-test Go files that
+// buildContext selects are read in name order, so the same declarations are
+// indexed on every machine. A standard library package stays unread and its
+// types opaque; a package the go command cannot locate, such as one of a
+// module it cannot download, fails the extraction.
+func (r *typeRegistry) loadPackage(importPath string) {
+	if r.modules == nil || r.loaded[importPath] {
+		return
+	}
+	r.loaded[importPath] = true
+	dir, ok, err := r.modules.packageDir(importPath)
+	if err != nil {
+		r.errs = append(r.errs, fmt.Errorf("read the config types of package %s: %w", importPath, err))
+		return
+	}
+	if !ok {
+		return
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		r.errs = append(r.errs, fmt.Errorf("read the config types of package %s: %w", importPath, err))
+		return
+	}
+	names := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		name := entry.Name()
+		if entry.IsDir() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
+			continue
+		}
+		if match, err := buildContext.MatchFile(dir, name); err != nil || !match {
+			continue
+		}
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		pf := parseFile(filepath.Join(dir, name))
+		if pf == nil {
+			continue
+		}
+		pf.pkgPath = importPath
+		r.pkgNames[importPath] = pf.file.Name.Name
+		for _, spec := range typeSpecs(pf.file) {
+			ref := typeRef{pkgPath: importPath, name: spec.Name.Name}
+			if _, ok := r.types[ref]; !ok {
+				r.types[ref] = typeDecl{expr: spec.Type, file: pf}
+			}
+		}
+	}
 }
 
 // blockSource pairs a path with the source position of its registration
@@ -614,6 +726,7 @@ func extractBlocks(pf *parsedFile, reg *typeRegistry) ([]protocfg.Block, []block
 		configPath := strings.Trim(lit.Value, `"`)
 
 		resolver := newFieldResolver(pf, reg)
+		resolver.block = configPath
 		field := resolver.resolve(idx.Index)
 		errs = append(errs, resolver.errs...)
 		// The block's fields are taken directly from the resolved struct
@@ -644,6 +757,10 @@ func extractBlocks(pf *parsedFile, reg *typeRegistry) ([]protocfg.Block, []block
 type fieldResolver struct {
 	pf  *parsedFile
 	reg *typeRegistry
+	// origin is the file that registers the block, and block its path; pf
+	// moves to the file that declares each type the resolver follows.
+	origin *parsedFile
+	block  string
 	// stack contains the struct types currently being expanded. When a type
 	// reappears on the stack, the resolver emits an opaque object so the
 	// recursion terminates deterministically (both languages apply the same
@@ -661,13 +778,21 @@ func newFieldResolver(pf *parsedFile, reg *typeRegistry) *fieldResolver {
 	return &fieldResolver{
 		pf:        pf,
 		reg:       reg,
+		origin:    pf,
 		stack:     map[*ast.StructType]bool{},
 		nameStack: map[typeRef]bool{},
 	}
 }
 
+// recordError names the file of the type at fault and, when that file is not
+// the one that registers the block, the block too: a type of another module
+// can sit in the module cache, where the author of the block does not edit it.
 func (r *fieldResolver) recordError(format string, args ...any) {
-	r.errs = append(r.errs, fmt.Errorf("%s: "+format, append([]any{r.pf.path}, args...)...))
+	prefix := r.pf.path
+	if r.block != "" && r.pf != r.origin {
+		prefix = fmt.Sprintf("%s (config block %q registered in %s)", r.pf.path, r.block, r.origin.path)
+	}
+	r.errs = append(r.errs, fmt.Errorf("%s: "+format, append([]any{prefix}, args...)...))
 }
 
 // resolve produces a FieldSchema describing the shape of a Go type
@@ -682,8 +807,8 @@ func (r *fieldResolver) resolve(expr ast.Expr) protocfg.FieldSchema {
 		// Same-package named type — could be a struct, alias, or named type
 		// pointing at another type. resolveNamed follows the indirection.
 		ref := typeRef{pkgPath: r.pf.pkgPath, name: t.Name}
-		if next, ok := r.reg.lookup(ref); ok {
-			return r.resolveNamed(ref, next)
+		if decl, ok := r.reg.lookup(ref); ok {
+			return r.resolveNamed(ref, decl)
 		}
 		return protocfg.FieldSchema{Type: protocfg.FieldTypeObject}
 	case *ast.StarExpr:
@@ -693,13 +818,17 @@ func (r *fieldResolver) resolve(expr ast.Expr) protocfg.FieldSchema {
 	case *ast.SelectorExpr:
 		// Qualified type: pkg.TypeName.
 		if ident, ok := t.X.(*ast.Ident); ok {
-			if ident.Name == "time" && t.Sel.Name == "Duration" {
+			importPath, imported := r.pf.imports[ident.Name]
+			if t.Sel.Name == "Duration" && (importPath == "time" || (!imported && ident.Name == "time")) {
 				return protocfg.FieldSchema{Type: protocfg.FieldTypeDuration}
 			}
-			if importPath, ok := r.pf.imports[ident.Name]; ok {
+			if !imported {
+				importPath, imported = r.reg.importByPackageName(r.pf, ident.Name)
+			}
+			if imported {
 				ref := typeRef{pkgPath: importPath, name: t.Sel.Name}
-				if next, ok := r.reg.lookup(ref); ok {
-					return r.resolveNamed(ref, next)
+				if decl, ok := r.reg.lookup(ref); ok {
+					return r.resolveNamed(ref, decl)
 				}
 			}
 		}
@@ -723,15 +852,21 @@ func (r *fieldResolver) resolve(expr ast.Expr) protocfg.FieldSchema {
 }
 
 // resolveNamed follows a named-type indirection. The ref identifies the
-// declaration site (so alias cycles can be detected); expr is the
-// underlying type expression the registry returned.
-func (r *fieldResolver) resolveNamed(ref typeRef, expr ast.Expr) protocfg.FieldSchema {
+// declaration site (so alias cycles can be detected); decl holds the
+// underlying type expression the registry returned and the file that declares
+// it, whose package and imports resolve the names the expression uses.
+func (r *fieldResolver) resolveNamed(ref typeRef, decl typeDecl) protocfg.FieldSchema {
 	if r.nameStack[ref] {
 		return protocfg.FieldSchema{Type: protocfg.FieldTypeObject}
 	}
 	r.nameStack[ref] = true
 	defer delete(r.nameStack, ref)
-	return r.resolve(expr)
+	if decl.file != nil && decl.file != r.pf {
+		outer := r.pf
+		r.pf = decl.file
+		defer func() { r.pf = outer }()
+	}
+	return r.resolve(decl.expr)
 }
 
 func (r *fieldResolver) resolveStruct(st *ast.StructType) protocfg.FieldSchema {

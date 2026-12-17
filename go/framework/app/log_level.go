@@ -14,20 +14,11 @@ import (
 // access record table; RefreshSeconds is how often a started application
 // re-reads them, and 0 turns the re-read off.
 type loggerOptions struct {
-	Level                  string            `json:"level"`
-	Levels                 map[string]string `json:"levels"`
-	DirectiveMayAddRecords bool              `json:"directiveMayAddRecords"`
-	Access                 accessOptions     `json:"access"`
-	RefreshSeconds         int               `json:"refreshSeconds" default:"30"`
-}
-
-// accessOptions is the logger.access block: the access record level of each
-// status code or class, for the service and by route. It mirrors
-// logger.AccessSettings in this module, so the config schema lists its
-// members: the schema keeps a type of another module closed and empty.
-type accessOptions struct {
-	Levels map[string]string            `json:"levels"`
-	Routes map[string]map[string]string `json:"routes"`
+	Level                  string                `json:"level"`
+	Levels                 map[string]string     `json:"levels"`
+	DirectiveMayAddRecords bool                  `json:"directiveMayAddRecords"`
+	Access                 logger.AccessSettings `json:"access"`
+	RefreshSeconds         int                   `json:"refreshSeconds" default:"30"`
 }
 
 // settings returns the members of the block a running process re-reads.
@@ -36,7 +27,7 @@ func (o loggerOptions) settings() logger.Settings {
 		Level:                  o.Level,
 		Levels:                 o.Levels,
 		DirectiveMayAddRecords: o.DirectiveMayAddRecords,
-		Access:                 logger.AccessSettings{Levels: o.Access.Levels, Routes: o.Access.Routes},
+		Access:                 o.Access,
 	}
 }
 

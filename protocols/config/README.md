@@ -28,7 +28,13 @@ clients implement.
   language-specific types onto exactly these:
   - `duration` — a Go `time.Duration` string: `"30s"`, `"5m"`, `"1h"`;
   - `object` — nested fields in `fields`; an opaque object has none, and its
-    JSON Schema accepts any member;
+    JSON Schema accepts any member. The Go extractor reads a type of another
+    module from the directory `go list` locates its package in (the governing
+    `go.work`, a `replace`, the vendor directory, or the module cache, which
+    it downloads into when the module is missing), so such a type lists its
+    fields, sensitive ones included. A package it cannot locate fails the
+    extraction; a standard library type, or a type no file of the
+    linux/amd64 build declares, stays opaque;
   - `array` — element shape in `items`;
   - `map` — key type in `keys` (`string`, `int` or `bool` only —
     `ValidMapKeyTypes`; composite keys have no TypeScript analogue) and value

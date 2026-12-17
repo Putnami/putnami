@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -91,13 +92,13 @@ func TestCommandHandlersWrapEveryModuleFetchingJob(t *testing.T) {
 			t.Errorf("moduleFetchingJobs names %q, which is not a dispatched job", name)
 		}
 	}
-	for _, name := range []string{"build", "test", "lint", "workspace-sync"} {
+	for _, name := range []string{"build", "test", "lint", "workspace-sync", "config-extract"} {
 		if _, ok := handlers[name]; !ok {
 			t.Errorf("dispatch table lost %q", name)
 		}
 	}
 	// Local-only jobs are deliberately not wrapped.
-	for _, name := range []string{"config-extract", "config-merge"} {
+	for _, name := range []string{"config-merge"} {
 		if moduleFetchingJobs[name] {
 			t.Errorf("%q reaches no registry and must not mint a credential", name)
 		}
@@ -151,11 +152,13 @@ func TestWithRegistryCredential_WarnsWhenTheOriginRefusesAFetch(t *testing.T) {
 	t.Setenv("NETRC", "")
 
 	for _, tc := range []struct {
-		name   string
-		job    string
-		output string
-		want   bool
+		name     string
+		job      string
+		output   string
+		want     bool
+		returned bool
 	}{
+		{name: "403 from the origin in a returned error", job: "config-extract", output: "go: m@v1.0.0: reading https://" + declaredOriginHost + "/m/@v/v1.0.0.zip: 403 Forbidden", want: true, returned: true},
 		{name: "403 from the origin", job: "build", output: "go: m@v1.0.0: reading https://" + declaredOriginHost + "/m/@v/v1.0.0.mod: 403 Forbidden", want: true},
 		{name: "401 from the origin", job: "test", output: "go: m@v1.0.0: reading https://" + declaredOriginHost + "/m/@v/v1.0.0.info: 401 Unauthorized", want: true},
 		{name: "403 from another host", job: "build", output: "go: m@v1.0.0: reading https://proxy.golang.org/m/@v/v1.0.0.mod: 403 Forbidden"},
@@ -165,6 +168,9 @@ func TestWithRegistryCredential_WarnsWhenTheOriginRefusesAFetch(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			resetHeld(t)
 			job := withRegistryCredential(tc.job, func(_ *pctx.Context, emit *jsonl.Emitter, _ []string) (string, map[string]any, error) {
+				if tc.returned {
+					return "FAILED", nil, errors.New(tc.output)
+				}
 				emit.Diagnostic("error", tc.output, "", 0)
 				return "FAILED", nil, nil
 			})
@@ -204,7 +210,7 @@ func TestWithRegistryCredential_LeavesLocalJobsAlone(t *testing.T) {
 	var inner cli.JobFunc = func(*pctx.Context, *jsonl.Emitter, []string) (string, map[string]any, error) {
 		return "OK", nil, nil
 	}
-	job := withRegistryCredential("config-extract", inner)
+	job := withRegistryCredential("config-merge", inner)
 	if _, _, err := job(&pctx.Context{WorkspaceRoot: root}, jsonl.New(), nil); err != nil {
 		t.Fatal(err)
 	}
