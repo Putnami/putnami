@@ -1,5 +1,12 @@
 # Changelog — php
 
+## 0.7.1 — 2026-12-17
+
+### Fixes
+
+- fix: let test, dev and serve servers bind their own port instead of one reserved and released (dd91ff4)
+- fix(stacks): --docker-load loads the image on a cache hit too (2118a25)
+
 ## 0.7.0 — 2026-12-15
 
 ### Breaking

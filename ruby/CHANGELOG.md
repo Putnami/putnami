@@ -1,5 +1,11 @@
 # Changelog — ruby
 
+## 0.7.1 — 2026-12-17
+
+### Fixes
+
+- fix(stacks): --docker-load loads the image on a cache hit too (2118a25)
+
 ## 0.7.0 — 2026-12-15
 
 ### Breaking

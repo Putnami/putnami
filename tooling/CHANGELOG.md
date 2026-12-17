@@ -1,5 +1,31 @@
 # Changelog — tooling
 
+## 0.7.1 — 2026-12-17
+
+### Features
+
+- feat(telemetry): configurable request log levels and request trace ids (a95ffe9)
+
+### Fixes
+
+- fix(go): key every file a Go test reads in its test task (a372b7a)
+- fix: let test, dev and serve servers bind their own port instead of one reserved and released (dd91ff4)
+- fix(cli): compute each memoized input digest once when lookups of it race (0fa27ff)
+- fix(cli): fail a task whose key cannot be computed (4d09cdf)
+- fix(cli): compare paths through a symlinked workspace root, as /var on macOS (da065fa)
+- fix(cli): refuse a contradicting setting for every task that reads it, naming its projects (36dbe22)
+- fix(stacks): --docker-load loads the image on a cache hit too (2118a25)
+- fix(cli): hold a run that rewrote its build stamps, and keep the held plan across a toolchain pin move (e486484)
+- fix(cli): record extension integrities for every published platform in the lock (e849e6d)
+- fix: stop a cancelled statement whose cancels were lost, and keep the marked-test runner inside go test's deadline (5c5665e)
+- fix(cli): stop the run when a shell setting contradicts the workspace configuration (1764d6f)
+
+### Performance
+
+- perf(cli): speed up an unchanged run in its own process (ad78a4c)
+- perf(go): new Go projects pin Go 1.27.5 (47c3113)
+- perf(cli): compute each task environment identity once per run (76215c9)
+
 ## 0.7.0 — 2026-12-15
 
 ### Breaking

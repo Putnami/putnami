@@ -1,8 +1,21 @@
 # Changelog
 
-## 0.7.1 — Unreleased
+## 0.7.1 — 2026-12-17
 
-### Fixes
+Every version line moves to 0.7.1: the `putnami` CLI and its extensions, the Go,
+TypeScript and Python frameworks, the protocols, the sites, the `cloud` and
+`intelligence` lines, the integrations and the seven language stacks. The
+`intelligence` line changes nothing. Each line's own changelog lists its
+commits. Run `putnami upgrade`, then `putnami install`.
+
+This release restores two promises 0.7.0 broke without a word: a shell setting
+that contradicts the workspace configuration stops the run, and a task whose
+cache key cannot be computed fails. A run that passed in 0.7.0 only because a
+task ran without the cache, and without the configured setting, now fails: the
+first two items below say
+what to do.
+
+### What you have to change
 
 - **A shell setting that contradicts the workspace configuration stops the
   run.** A run whose shell sets a setting a task reads, such as
@@ -50,15 +63,6 @@
   that run it with another value, or with a value from another file, get a
   line each. No shell setting enters a cache key.
 
-- **An ISR page renders once after a revalidation, however many requests ask
-  for it at the same time.** In 0.7.0, a request whose cache read answered a
-  miss after the page was rendered and stored, such as a read from the disk
-  cache under load, rendered the page a second time: 64 concurrent requests
-  after `revalidateTag()` rendered it twice. `cache().fetch()` of
-  `@putnami/application` now shares one read and one load per key in the
-  process, so concurrent callers of a key never run its loader twice. Each
-  instance of a service still renders the page once.
-
 - **A task whose key cannot be computed fails instead of running without the
   cache.** In 0.7.0, a key that failed for any reason other than an input
   selector or a contradicting shell setting ran its task without the cache,
@@ -91,6 +95,141 @@
     and the run now says so once. Each task whose key reads that task's key
     now runs without the cache too: in 0.7.0 it left the key out of its own
     and could be served a result built on other inputs.
+
+- **The Go lint tools move to golangci-lint v2.16.0 and staticcheck
+  v0.8.2.** They run `gosec` rules the 0.7.0 tools did not, such as G122 (a file walk that reads, writes, changes
+  the mode of or removes what it walks, outside an `os.Root` over the walked
+  tree), G602 (a slice access the analyzer cannot prove in range) and G118 (a
+  context whose cancellation is lost), so `putnami lint` of a Go project can
+  report findings it did not report in 0.7.0. Fix them in code, as this
+  repository did, or exclude a rule in the project's lint configuration. The
+  shared `.golangci.yml` no longer names a Go version: golangci-lint lints the
+  language version of each module. An existing `go.work` keeps its Go pin.
+
+- **The lock records every platform's extension digest.** `putnami.lock.json`
+  recorded each extension's archive digest only for the machines that
+  installed it, so a teammate or a CI runner on another platform installed
+  that extension unverified. An install that writes the lock,
+  `putnami extensions update` and `putnami upgrade` now record the digest of
+  every platform the registry publishes (`linux/amd64`, `linux/arm64`,
+  `darwin/amd64`, `darwin/arm64`) at the locked version. A lock written before
+  0.7.1 completes on its next write: run `putnami extensions update` once and
+  commit the lock. Like any update, it also moves an extension that follows a
+  channel, `latest` or a range. A plain `putnami install` never rewrites the
+  lock only to add a platform. A platform the registry does not answer for is
+  left out with a warning, `extensions.platform_unpublished` or
+  `extensions.platform_unresolved`, also in `workspaceWarnings` under
+  `--output=json|jsonl`. No cache key and no `--impacted` pin moves.
+
+- **A `putnami-dev` entry must start a Putnami application.** The dev server
+  no longer picks a port for its child: the child binds the port you chose, or
+  port 0, and the dev server serves the port the child announces with its
+  `putnami.ready` record. An entry that calls `Bun.serve` itself announces
+  nothing, so its first cycle fails after 60 seconds. A port you chose that
+  something else answers on fails the start as `port N is in use by another
+  process`, instead of serving that process. `putnami-dev --port 0` serves on a
+  port the system picks and prints `serving on port N`. The `putnami.ready`
+  record is written whatever the log level, in Go and TypeScript, so a service
+  at `warn` still prints its listening and ready lines.
+
+### What changes for you
+
+- **Each request has one id, its W3C trace id, and access records follow the
+  status.** The Go and TypeScript servers take the trace id of a valid
+  `traceparent`, else of `X-Cloud-Trace-Context`, else a new one, and answer
+  with a `traceresponse` header; each record written in the request carries
+  `trace_id` and `span_id`. `RequestID()` and `trace()` echo an incoming
+  `X-Request-Id`, else the trace id, and log another incoming value as
+  `request_id`. The access record of a request is written at `debug` for
+  1xx to 3xx and for 499, at `info` for the other 4xx and at `error` for 5xx:
+  a service at `info` now logs its 4xx answers. `logger.access.levels` sets a
+  level, or `off`, per class (`4xx`) or code (`404`), `logger.access.routes`
+  per route, and `logger.levels` per named logger; all three reload with
+  `logger.level`. An OTLP export directive can steer them for its `ttl` with
+  `log-access` and `log-level-lower`, the second only when
+  `logger.directiveMayAddRecords` is `true`. `http({ traceResponse: false })`
+  in TypeScript, or `TraceResponse.Disabled` in Go, takes no id at entry and
+  writes no `traceresponse`. A static native route of the TypeScript server
+  answers as Bun serves it, with its ETag and without `traceresponse`.
+
+- **An ISR page renders once after a revalidation, however many requests ask
+  for it at the same time.** In 0.7.0, a request whose cache read answered a
+  miss after the page was rendered and stored, such as a read from the disk
+  cache under load, rendered the page a second time: 64 concurrent requests
+  after `revalidateTag()` rendered it twice. `cache().fetch()` of
+  `@putnami/application` now shares one read and one load per key in the
+  process, so concurrent callers of a key never run its loader twice. Each
+  instance of a service still renders the page once.
+
+- **A TypeScript server answers a request that closes its connection before
+  it reads its body.** With `Connection: close`, an answer sent before the body
+  was read, by a handler, a validator, the body bound or the gRPC bound, was
+  lost to a reset on macOS. The server now reads and drops the rest of such a
+  body, for 500 ms at most, before it answers; GET and HEAD pay nothing. The Go
+  server already kept the answer.
+
+- **A Go config block typed from another module lists its fields.** A block
+  such as `config.Config[http.ServerConfig]("server")` listed no field, and its
+  JSON Schema refused every member. The extractor now reads the type where the
+  go command finds its package, under the workspace's `go.work`, `replace`,
+  vendor directory or module cache; a package it cannot locate fails the
+  extraction, and a standard library type stays opaque. An object field whose
+  type no extractor reads renders as an open object, in Go and TypeScript,
+  instead of a closed empty one.
+
+- **`putnami package --docker-load` loads the image on a cache hit too.** The
+  load is its own uncached `package-docker-load` step after the image step, in
+  each stack that packages an image; in TypeScript and Go,
+  `--image --docker-load` now loads too.
+
+- **New Go projects pin Go 1.27.5.** The `go-server` and `go-library`
+  templates keep the language version 1.25.7 and add `toolchain go1.27.5`, and
+  `project-setup` writes a missing `go.work` from that toolchain, so a new
+  workspace runs Go 1.27.5. Go's own `encoding/json` allocates half as much
+  there: the check route of the CPU bench costs 36 % less CPU.
+
+- **`@putnami/database` stops a cancelled statement whose cancels were lost.**
+  On a loaded host, PostgreSQL could drop both cancels of a statement that had
+  not started, and the statement ran to its end. Once the driver gives a
+  statement up, the pool now cancels its backend from another connection with
+  `pg_cancel_backend`, checking the backend's start time so that a later
+  backend with the same process id is never cancelled.
+
+### Also in this release
+
+- An unchanged run is faster. A run computes each task's environment identity
+  once instead of three times, and weighs each task's reads once, in parallel;
+  a cache hit rewrites its 64-byte `lastused` stamp in place instead of
+  through a rename. On this repository, an unchanged run in the machine
+  process went from 6.3–7.5 s to 5.2–5.9 s, one answered from memory from
+  3.7–4.1 s to 2.9–3.0 s, and one in its own process from 8.1–9.8 s to
+  7.3–8.7 s. No key changes: a store written by 0.7.0 serves every task.
+- The machine process holds a run whose only writes are rewrites of the build
+  stamps it already had, and keeps a held plan when only toolchain pins of the
+  lock move, resolving the moved toolchains again and keying only their tasks.
+- Concurrent lookups of one input digest compute it once, so the files a run
+  reads no longer depend on how its tasks were scheduled.
+- A workspace under a linked directory, such as `/var` on macOS, which leads to
+  `/private/var`, expands `owners:workspace` beside a `git:` input, keeps the
+  key of a region under the link, and finds a linked extension.
+- The Go caching page says that a Go test keys a file outside its package's
+  sources, embedded files and `testdata` only when the project lists it in
+  `options.test.filePatterns`; without it, an edit of that file replays the
+  cached verdict.
+- Tests, benches, samples, the dev server and the stack `serve` jobs no longer
+  reserve a port and release it for a child: servers bind port 0 and announce
+  the port they took. On Linux, a stack `serve` job reports ready only when its
+  own process tree holds the port, and reports `stacks.port_taken` once when
+  another process does. Extension tests that need an address nothing answers
+  hold one with `go.putnami.dev/sdk/extension/porttest`. A stack that packages
+  an image registers `go.putnami.dev/sdk/extension/imageload` as its
+  `package-docker-load` job.
+- On putnami.dev, the byline of each post links its author's name to the
+  author's LinkedIn profile, and the genesis post is rewritten in full
+  paragraphs.
+
+Rollback: `putnami pin 0.7.0` in a workspace, or
+`putnami upgrade --version 0.7.0` for the machine-wide CLI.
 
 ## 0.7.0 — 2026-12-15
 

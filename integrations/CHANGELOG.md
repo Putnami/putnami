@@ -1,5 +1,11 @@
 # Changelog — integrations
 
+## 0.7.1 — 2026-12-17
+
+### Fixes
+
+- fix(go): key every file a Go test reads in its test task (a372b7a)
+
 ## 0.7.0 — 2026-12-15
 
 ### Breaking

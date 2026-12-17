@@ -1,5 +1,26 @@
 # Changelog — go
 
+## 0.7.1 — 2026-12-17
+
+### Features
+
+- feat(telemetry): configurable request log levels and request trace ids (a95ffe9)
+
+### Fixes
+
+- fix(go): key every file a Go test reads in its test task (a372b7a)
+- fix: let test, dev and serve servers bind their own port instead of one reserved and released (dd91ff4)
+- fix(config): a config block typed from another module lists its fields (808891a)
+- fix(application): answer a request that closes its connection before its body is read (7b8452d)
+- fix(config): render an opaque config object as an open object (00c4f90)
+- fix(cli): refuse a contradicting setting for every task that reads it, naming its projects (36dbe22)
+- fix(stacks): --docker-load loads the image on a cache hit too (2118a25)
+- fix(cli): stop the run when a shell setting contradicts the workspace configuration (1764d6f)
+
+### Performance
+
+- perf(go): new Go projects pin Go 1.27.5 (47c3113)
+
 ## 0.7.0 — 2026-12-15
 
 ### Breaking

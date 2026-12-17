@@ -1,5 +1,27 @@
 # Changelog — typescript
 
+## 0.7.1 — 2026-12-17
+
+### Features
+
+- feat(telemetry): configurable request log levels and request trace ids (a95ffe9)
+
+### Fixes
+
+- fix(go): key every file a Go test reads in its test task (a372b7a)
+- fix: let test, dev and serve servers bind their own port instead of one reserved and released (dd91ff4)
+- fix(application): keep the answer of a closing request whose body a validator or gRPC refuses (14a8de3)
+- fix(application): answer a request that closes its connection before its body is read (7b8452d)
+- fix(config): render an opaque config object as an open object (00c4f90)
+- fix(application): render an ISR page once when many requests ask for it after a revalidation (38e64ba)
+- fix(stacks): --docker-load loads the image on a cache hit too (2118a25)
+- fix(cli): record extension integrities for every published platform in the lock (e849e6d)
+- fix: stop a cancelled statement whose cancels were lost, and keep the marked-test runner inside go test's deadline (5c5665e)
+
+### Performance
+
+- perf(go): new Go projects pin Go 1.27.5 (47c3113)
+
 ## 0.7.0 — 2026-12-15
 
 ### Breaking

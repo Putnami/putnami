@@ -1,5 +1,20 @@
 # Changelog — cloud
 
+## 0.7.1 — 2026-12-17
+
+### Features
+
+- feat(telemetry): configurable request log levels and request trace ids (a95ffe9)
+
+### Fixes
+
+- fix(go): key every file a Go test reads in its test task (a372b7a)
+- fix: let test, dev and serve servers bind their own port instead of one reserved and released (dd91ff4)
+
+### Performance
+
+- perf(go): new Go projects pin Go 1.27.5 (47c3113)
+
 ## 0.7.0 — 2026-12-15
 
 ### Breaking

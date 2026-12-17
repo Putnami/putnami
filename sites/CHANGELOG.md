@@ -1,5 +1,16 @@
 # Changelog — sites
 
+## 0.7.1 — 2026-12-17
+
+### Features
+
+- feat(putnami.dev): link the post byline to the author's LinkedIn, and rewrite the genesis post (2316e2e)
+
+### Fixes
+
+- fix(go): key every file a Go test reads in its test task (a372b7a)
+- fix(cli): record extension integrities for every published platform in the lock (e849e6d)
+
 ## 0.7.0 — 2026-12-15
 
 ### Breaking
