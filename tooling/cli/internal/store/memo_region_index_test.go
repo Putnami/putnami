@@ -80,7 +80,7 @@ func TestInvalidateJudgesTheIndexedEntries(t *testing.T) {
 
 	memo.invalidate(PathsRegion([]string{"/w/p"}), nil, nil)
 	for key, kept := range map[string]bool{"under": false, "above": false, "beside": true, "everywhere": false, "moved": true} {
-		if _, _, ok := memo.lookup(key); ok != kept {
+		if _, ok := memo.lookup(key); ok != kept {
 			t.Errorf("%s memoized after the write: %v, want %v", key, ok, kept)
 		}
 	}

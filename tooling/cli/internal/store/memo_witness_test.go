@@ -91,7 +91,7 @@ func TestAWriteDropsAWitnessedDigestOnlyWhenItCanSelectTheWrite(t *testing.T) {
 				t.Fatal(err)
 			}
 			cm.InvalidateFileHashesUnder(tc.write(t, dir))
-			_, _, kept := cm.fileHashes.lookup(memoKey(dir, patterns))
+			_, kept := cm.fileHashes.lookup(memoKey(dir, patterns))
 			// Where the file system folds case, names decide nothing
 			// (foldsCase): every write the region reaches drops the digest.
 			if keeps := tc.keeps && !foldsCase(dir); kept != keeps {
@@ -139,7 +139,7 @@ func TestADigestWithoutAWitnessKeepsTheRegionRule(t *testing.T) {
 				t.Fatal(err)
 			}
 			cm.InvalidateFileHashesUnder([]string{filepath.Join(dir, ".putnami", "out", "report.txt")})
-			if _, _, kept := cm.fileHashes.lookup(memoKey(dir, tc.patterns)); kept {
+			if _, kept := cm.fileHashes.lookup(memoKey(dir, tc.patterns)); kept {
 				t.Fatal("a digest without a witness kept its entry across a write its region reaches")
 			}
 		})

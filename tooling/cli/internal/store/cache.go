@@ -60,7 +60,57 @@ type inputHashMemo struct {
 	// index names the entries whose region can overlap a written region, so
 	// an invalidation judges those and no others.
 	index memoRegionIndex
+	// flights holds, for each key a lookup is computing, the channel closed
+	// once that computation is memoized or abandoned (begin).
+	flights map[string]chan struct{}
 }
+
+// begin claims the computation of the digest at key, under the lock that
+// reads the memo, so that concurrent lookups of one key read its files once.
+// It answers memoized when the memo holds the entry lookup answers, one no
+// write left pending: the caller looks key up again. It answers a channel
+// while another lookup computes key: the channel is closed once that
+// computation is memoized or abandoned, and the caller waits for it, then
+// looks key up again. Otherwise the caller computes the digest from
+// generation, and calls release, when set, once it is memoized or abandoned.
+//
+// A caller that waited once passes claim false: it computes without claiming
+// and without waiting again. A digest the memo does not keep, for any reason
+// it is not memoized (a write landed in its region meanwhile, more
+// invalidations came than the memo remembers, its witness cannot be memoized,
+// the input record answered it unmemoized, or it failed), is then computed by
+// every lookup that waited for it at once, as it was before any lookup
+// waited, never one after the other.
+func (m *inputHashMemo) begin(key string, claim bool) (generation uint64, release func(), wait <-chan struct{}, memoized bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	// The entry lookup answers: one no write left pending with its witness.
+	if cached, ok := m.entries[key]; ok && (!cached.pending || cached.witness == nil) {
+		return m.generation, nil, nil, true
+	}
+	if !claim {
+		return m.generation, nil, nil, false
+	}
+	if flight, ok := m.flights[key]; ok {
+		return m.generation, nil, flight, false
+	}
+	if m.flights == nil {
+		m.flights = make(map[string]chan struct{})
+	}
+	flight := make(chan struct{})
+	m.flights[key] = flight
+	return m.generation, func() {
+		m.mu.Lock()
+		delete(m.flights, key)
+		m.mu.Unlock()
+		close(flight)
+	}, nil, false
+}
+
+// awaitDigest waits for another lookup's computation of the digest at key
+// (inputHashMemo.begin). It is a variable only so a test can tell when a
+// lookup waits.
+var awaitDigest = func(key string, flight <-chan struct{}) { <-flight }
 
 // memoizedInputHash is one memoized input digest and the region of its files.
 type memoizedInputHash struct {
@@ -158,19 +208,19 @@ func (e *candidateExclusion) holds() bool {
 	return e.excluded
 }
 
-// lookup returns the digest memoized at key, or false with the generation a
-// computation of it starts from (memoize).
-func (m *inputHashMemo) lookup(key string) (string, uint64, bool) {
-	hash, generation, ok, pending := m.lookupPending(key)
-	if pending != nil {
-		return "", generation, false
-	}
-	return hash, generation, ok
+// lookup returns the digest memoized at key, or false when there is none or a
+// write left it pending. A computation of it starts from the generation begin
+// answers.
+func (m *inputHashMemo) lookup(key string) (string, bool) {
+	hash, _, ok, pending := m.lookupPending(key)
+	return hash, ok && pending == nil
 }
 
 // lookupPending is lookup, also returning a digest a write left pending with
 // its witness: the caller confirms it against a read of the cut
-// (CacheManager.confirmPending) before it answers with it.
+// (CacheManager.confirmPending) before it answers with it. It returns the
+// memo's generation too, which the caller passes to settle so that an
+// invalidation after this read judges the digest again.
 func (m *inputHashMemo) lookupPending(key string) (string, uint64, bool, *selectionWitness) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -300,6 +350,14 @@ func NewCacheManager(store *LocalStore) *CacheManager {
 // while an invalidation named a path in its region may hold bytes from before
 // that write, so it is returned but not memoized (inputHashMemo.memoize).
 //
+// Concurrent lookups of one key compute it once (inputHashMemo.begin): the
+// others wait, then answer from the memo, or compute it themselves when the
+// memo did not keep the digest, for any reason it is not memoized. A digest
+// the memo keeps, and no write drops before the lookups waiting for it read
+// it, has its files read once however the tasks that key on it are scheduled;
+// otherwise they can be read again, never more often than with no claim. The
+// value each lookup returns is the one it would return alone.
+//
 // The memo key holds the expander's identity when patterns name an input
 // selector: two jobs whose patterns read alike can still name a selector in
 // inputs with other patterns, and so read other files.
@@ -318,16 +376,32 @@ func (cm *CacheManager) lookupFileHash(dir string, patterns []string, expander I
 		key += "|expander\x00" + expander.Identity()
 	}
 
-	cached, generation, ok, pending := cm.fileHashes.lookupPending(key)
-	if ok && pending != nil {
-		confirmed := cm.confirmPending(pending)
-		cm.fileHashes.settle(key, generation, pending, confirmed)
-		if confirmed {
+	var generation uint64
+	for waited := false; ; {
+		cached, lookedUp, ok, pending := cm.fileHashes.lookupPending(key)
+		if ok && pending != nil {
+			confirmed := cm.confirmPending(pending)
+			cm.fileHashes.settle(key, lookedUp, pending, confirmed)
+			if confirmed {
+				return cached, nil
+			}
+		} else if ok {
 			return cached, nil
 		}
-		_, generation, _ = cm.fileHashes.lookup(key)
-	} else if ok {
-		return cached, nil
+		from, release, wait, memoized := cm.fileHashes.begin(key, !waited)
+		if memoized {
+			continue
+		}
+		if wait != nil {
+			awaitDigest(key, wait)
+			waited = true
+			continue
+		}
+		if release != nil {
+			defer release()
+		}
+		generation = from
+		break
 	}
 
 	// A digest the input record holds is answered when its witness holds,
@@ -425,6 +499,11 @@ func (cm *CacheManager) confirmPending(witness *selectionWitness) bool {
 // memoizedHashFiles is the digest lookupFileHash memoizes (hashFiles). It is a
 // variable only so a test can land an invalidation while a digest is computed.
 var memoizedHashFiles = witnessedHashFiles
+
+// memoizedExtraFilesDigest is the digest lookupExtraFilesHash memoizes
+// (extraFilesDigest). It is a variable only so a test can count its
+// computations.
+var memoizedExtraFilesDigest = extraFilesDigest
 
 // HashFiles returns the memoized content digest for files selected under dir,
 // reading a project config through the given task's option scope. A zero scope
@@ -526,17 +605,17 @@ func (cm *CacheManager) SetCandidateExclusion(exclusion CandidateExclusion) {
 
 // lookupExtraFilesHash computes the combined content hash of a set of extra
 // file paths (cross-project generate assets), with per-session memoization
-// mirroring lookupFileHash. hashExtraFiles walks each directory asset
+// mirroring lookupFileHash. extraFilesDigest walks each directory asset
 // recursively and reads every byte beneath it, and the same ExtraFiles set is
 // hashed once at key-precompute time and again at execute-time lookup for
 // every cacheable step that declares it — the memo turns those repeated full
 // tree reads into one per CLI invocation for a set no task writes. The memo
 // key is the workspace root followed by the sorted path set, joined with NUL
 // (which cannot occur in a path), so distinct sets never collide and one set
-// named against two roots never shares an entry; hashExtraFiles is
+// named against two roots never shares an entry; extraFilesDigest is
 // order-independent, so two orderings of the same set correctly share one
-// entry. The cached value is byte-identical to hashExtraFiles(workspaceRoot,
-// paths).
+// entry. The cached value is byte-identical to the digest
+// extraFilesDigest(workspaceRoot, paths) returns.
 //
 // An entry lives under the same rule as lookupFileHash's: until an
 // invalidation names a path at, under or above one of its paths. A declared
@@ -552,19 +631,31 @@ func (cm *CacheManager) lookupExtraFilesHash(workspaceRoot string, paths []strin
 	sort.Strings(sorted)
 	key := workspaceRoot + "\x00" + strings.Join(sorted, "\x00")
 
-	cached, generation, ok := cm.extraFileHashes.lookup(key)
-	if ok {
-		return cached, nil
+	for waited := false; ; {
+		if cached, ok := cm.extraFileHashes.lookup(key); ok {
+			return cached, nil
+		}
+		generation, release, wait, memoized := cm.extraFileHashes.begin(key, !waited)
+		if memoized {
+			continue
+		}
+		if wait != nil {
+			awaitDigest(key, wait)
+			waited = true
+			continue
+		}
+		if release != nil {
+			defer release()
+		}
+		hash, reached, err := memoizedExtraFilesDigest(workspaceRoot, sorted)
+		if err != nil {
+			return "", err
+		}
+		// A followed link reads a directory outside the paths: a write there
+		// invalidates the entry too.
+		cm.extraFileHashes.memoize(key, generation, hash, PathsRegion(append(slices.Clone(sorted), reached...)), nil)
+		return hash, nil
 	}
-
-	hash, reached, err := extraFilesDigest(workspaceRoot, sorted)
-	if err != nil {
-		return "", err
-	}
-	// A followed link reads a directory outside the paths: a write there
-	// invalidates the entry too.
-	cm.extraFileHashes.memoize(key, generation, hash, PathsRegion(append(slices.Clone(sorted), reached...)), nil)
-	return hash, nil
 }
 
 // Digest returns the value compute derives for key, computing it at most once
@@ -803,7 +894,8 @@ type CacheKey struct {
 	// the project root whose content should contribute to the cache key (e.g.,
 	// cross-project generate assets). A path under WorkspaceRoot contributes
 	// under its workspace-relative slash form, so the key does not depend on the
-	// checkout directory; any other path contributes as given (hashExtraFiles).
+	// checkout directory; any other path contributes as given
+	// (extraFilesDigest).
 	// A build stamp inside an asset keeps its commit fields, because the asset
 	// copies it into the output.
 	ExtraFiles []string
