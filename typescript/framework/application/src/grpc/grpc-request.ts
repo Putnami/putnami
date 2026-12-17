@@ -1,5 +1,6 @@
 import { BadRequestException, HttpException } from '@putnami/runtime';
 import type { DiscoveredRoute } from '../api';
+import { stopReading } from '../http/answer-before-close';
 import { buildHttpContext } from '../http/http-context.builder';
 import type { HttpRequestContext, HttpRequestContextInternal } from '../http/http-context.type';
 import type { ProtoFieldMeta } from '../proto';
@@ -49,7 +50,7 @@ async function readRequestBytes(ctx: HttpRequestContext): Promise<Uint8Array> {
     if (done) break;
     total += value.byteLength;
     if (total > MAX_GRPC_MESSAGE_BYTES) {
-      void reader.cancel().catch(() => {});
+      void stopReading(ctx.req, body, reader).catch(() => {});
       throw messageTooLarge();
     }
     chunks.push(value);

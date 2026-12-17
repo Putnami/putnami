@@ -58,7 +58,16 @@ export class ConnectRequestStream {
     return this.decode(flags, payload);
   }
 
-  /** Stop reading: the response ended before the caller ended its side. */
+  /**
+   * Stop reading: the response ended before the caller ended its side.
+   *
+   * Only an HTTP/2 request reads its body through this stream, and HTTP/2
+   * carries no `Connection: close` (RFC 9113 §8.2.2): a closing request is
+   * HTTP/1.1, whose client or bidirectional stream answers UNIMPLEMENTED
+   * without reading its body, which the server then reads before it closes
+   * (`answer-before-close.ts`). So this cancel never costs a closing request
+   * its answer.
+   */
   cancel(): void {
     if (this.ended) return;
     this.ended = true;

@@ -1,5 +1,6 @@
 import type { AotFieldValidator, AotValidators, SchemaDefinition } from '@putnami/runtime';
 import { PayloadTooLargeException, UnsupportedMediaTypeException } from '@putnami/runtime';
+import { showBody, stopReading } from '../../http/answer-before-close';
 import { checkRequestBody } from '../../http/http-context.builder';
 import type { HttpRequestContext } from '../../http/http-context.type';
 import { baseMediaType, type BinaryBody, type BinaryMeta, isConcreteBinaryContentType } from './binary';
@@ -137,12 +138,12 @@ export function applyInputValidation(
     // both are enforced before the handler sees a single octet.
     if (declared.streamed) {
       if (!isConcreteBinaryContentType(ctx.headers.get('Content-Type'))) {
-        void ctx.req.body?.cancel().catch(() => {});
+        stopUnread(ctx.req);
         throw new UnsupportedMediaTypeException('A concrete request content type is required');
       }
       const announced = Number.parseInt(ctx.headers.get('Content-Length') ?? '', 10);
       if (!Number.isNaN(announced) && announced > declared.maxBytes) {
-        void ctx.req.body?.cancel().catch(() => {});
+        stopUnread(ctx.req);
         throw new PayloadTooLargeException('Request body exceeds the declared bound');
       }
       const body =
@@ -152,10 +153,18 @@ export function applyInputValidation(
             controller.close();
           },
         });
-      const bounded = limitBinaryStream(body, declared.maxBytes);
+      const bounded = limitBinaryStream(ctx.req, body, declared.maxBytes);
+      // The handler reads `bounded`: an answer that carries it echoes the body.
+      showBody(ctx.req, bounded);
       ctx.body = (async () => bounded) as HttpRequestContext['body'];
     } else {
-      ctx.body = (async () => readDeclaredBinaryBody(ctx, declared)) as HttpRequestContext['body'];
+      // One read, shared by every call: a second read of a body the first one
+      // stopped reading would otherwise read what is left of it.
+      let read: Promise<BinaryBody> | undefined;
+      ctx.body = (() => {
+        read ??= readDeclaredBinaryBody(ctx, declared);
+        return read;
+      }) as HttpRequestContext['body'];
     }
   } else if (schemas?.body) {
     const bodySchema = schemas.body;
@@ -212,14 +221,32 @@ export function applyInputValidation(
   }
 }
 
-function limitBinaryStream(source: ReadableStream<Uint8Array>, maxBytes: number): ReadableStream<Uint8Array> {
-  const reader = source.getReader();
+/** Stops reading the body of `req` before a byte of it was read: see {@link stopReading}. */
+function stopUnread(req: Request): void {
+  const body = req.body;
+  if (body !== null) void stopReading(req, body).catch(() => {});
+}
+
+/**
+ * `source`, the body of `req`, errored with a 413 past `maxBytes`. Past the
+ * bound, and when its reader cancels it, it stops reading `source` as
+ * {@link stopReading} does.
+ */
+function limitBinaryStream(
+  req: Request,
+  source: ReadableStream<Uint8Array>,
+  maxBytes: number,
+): ReadableStream<Uint8Array> {
+  // Taken at the first read: a handler that answers without reading leaves the
+  // body unread, which the server reads before it closes a closing request.
+  let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
   let total = 0;
   let finished = false;
   return new ReadableStream<Uint8Array>(
     {
       async pull(controller) {
         try {
+          reader ??= source.getReader();
           const item = await reader.read();
           if (finished) return;
           if (item.done) {
@@ -231,7 +258,7 @@ function limitBinaryStream(source: ReadableStream<Uint8Array>, maxBytes: number)
           if (total > maxBytes) {
             finished = true;
             const error = new PayloadTooLargeException('Request body exceeds the declared bound');
-            await reader.cancel(error).catch(() => {});
+            await stopReading(req, source, reader, error).catch(() => {});
             controller.error(error);
             return;
           }
@@ -243,7 +270,7 @@ function limitBinaryStream(source: ReadableStream<Uint8Array>, maxBytes: number)
       },
       async cancel(reason) {
         finished = true;
-        await reader.cancel(reason);
+        await stopReading(req, source, reader, reason);
       },
     },
     { highWaterMark: 0 },
@@ -294,7 +321,7 @@ async function readDeclaredBinaryBody(ctx: HttpRequestContext, declared: BinaryM
       }
     }
   } finally {
-    await reader.cancel().catch(() => {});
+    await stopReading(ctx.req, stream, reader).catch(() => {});
   }
   if (total > declared.maxBytes) throw new PayloadTooLargeException('Request body exceeds the declared bound');
   const body: BinaryBody = new Uint8Array(total);

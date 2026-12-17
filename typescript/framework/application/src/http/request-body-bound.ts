@@ -1,5 +1,5 @@
 import { type HttpException, PayloadTooLargeException } from '@putnami/runtime';
-import { namesClose, spareBody } from './answer-before-close';
+import { spareBody, stopReading } from './answer-before-close';
 import { markBodyLengthChecked } from './http-context.builder';
 import type { HttpRequestContextInternal } from './http-context.type';
 import type { HandlerResult } from './router';
@@ -58,14 +58,7 @@ function boundBody(
   let total = 0;
   let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
   /** Stops reading the native body: releases it on a request that closes its connection, cancels it otherwise. */
-  const stop = (reason: unknown): Promise<void> => {
-    if (namesClose(req.headers.get('connection'))) {
-      reader?.releaseLock();
-      spareBody(req);
-      return Promise.resolve();
-    }
-    return (reader ?? body).cancel(reason);
-  };
+  const stop = (reason: unknown): Promise<void> => stopReading(req, body, reader, reason);
   const counted = new ReadableStream<Uint8Array>(
     {
       async pull(controller) {

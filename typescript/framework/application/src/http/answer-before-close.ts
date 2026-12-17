@@ -12,7 +12,8 @@
  * So, before Bun sends the answer of a request that closes its connection,
  * the server reads and drops the rest of its unread body, for
  * {@link CLOSE_LINGER_MS} at most: a body nothing read, and one the body
- * bound stopped reading (`request-body-bound.ts`). A GET or a HEAD, and an
+ * bound (`request-body-bound.ts`), a declared binary body's validation or a
+ * gRPC message bound stopped reading ({@link stopReading}). A GET or a HEAD, and an
  * answer that carries the request's own body, are left as they are.
  */
 
@@ -44,20 +45,61 @@ export function spareBody(req: Request): void {
   spareBodies.add(req);
 }
 
+/** The stream the readers of a request read in place of its body, when one stands for it. */
+const shownBodies = new WeakMap<Request, ReadableStream<Uint8Array>>();
+
 /**
- * The native body of `req` the server may still read, and the body `req`
- * shows its readers; `null` when it has none, when something holds the
- * native body, or when a reader read or holds the body it shows.
+ * Names `stream` as the body the readers of `req` read, such as a declared
+ * binary body's bounded stream: an answer that carries it is an echo, and the
+ * native body is left alone once a reader holds it.
+ */
+export function showBody(req: Request, stream: ReadableStream<Uint8Array>): void {
+  shownBodies.set(req, stream);
+}
+
+/**
+ * The native body of `req` the server may still read, and the bodies `req`
+ * shows its readers: `req.body`, and the stream {@link showBody} named for
+ * it. `null` when it has none, when something holds the native body, or when
+ * a reader read or holds a body it shows.
  */
 function unreadBody(
   req: Request,
-): { shown: ReadableStream<Uint8Array> | null; native: ReadableStream<Uint8Array> } | null {
+): { shown: readonly ReadableStream<Uint8Array>[]; native: ReadableStream<Uint8Array> } | null {
   const native = nativeBody !== undefined ? nativeBody.call(req) : req.body;
   if (native === null || native.locked) return null;
-  if (spareBodies.has(req)) return { shown: null, native };
-  const shown = req.body;
-  if (shown === null || shown.locked || req.bodyUsed) return null;
-  return { shown, native };
+  if (spareBodies.has(req)) return { shown: [], native };
+  const body = req.body;
+  if (body === null || body.locked || req.bodyUsed) return null;
+  const named = shownBodies.get(req);
+  if (named === undefined) return { shown: [body], native };
+  if (named.locked) return null;
+  return { shown: [body, named], native };
+}
+
+/**
+ * Stops reading `body`, the body of `req`, through `reader` when one holds it.
+ *
+ * On a request that closes its connection, `body` the native body itself, the
+ * reader is released and the rest of the body left to the server, which reads
+ * it before it answers: a cancelled native body cannot be read again, and its
+ * close would send a reset. Otherwise `reader`, else `body`, is cancelled: a
+ * kept-alive connection reads the rest itself, and a stream that wraps the
+ * native body, such as the body bound's, spares it from its own `cancel`.
+ */
+export function stopReading(
+  req: Request,
+  body: ReadableStream<Uint8Array>,
+  reader?: ReadableStreamDefaultReader<Uint8Array>,
+  reason?: unknown,
+): Promise<void> {
+  const native = nativeBody !== undefined ? nativeBody.call(req) : req.body;
+  if (body === native && namesClose(req.headers.get('connection'))) {
+    reader?.releaseLock();
+    spareBody(req);
+    return Promise.resolve();
+  }
+  return (reader ?? body).cancel(reason);
 }
 
 /** Reads `body` to its end and drops it, for {@link CLOSE_LINGER_MS} at most. */
@@ -86,8 +128,8 @@ function afterBody(req: Request, response: Response): Response | Promise<Respons
   const body = unreadBody(req);
   if (body === null) return response;
   const answered = response.body;
-  // An answer with no body carries no echo, even when the body it leaves was spared (`shown` is null).
-  if (answered !== null && (answered === body.shown || answered === body.native)) return response;
+  // An answer with no body carries no echo, even when the body it leaves was spared (`shown` is empty).
+  if (answered !== null && (answered === body.native || body.shown.includes(answered))) return response;
   return drop(body.native).then(() => response);
 }
 
