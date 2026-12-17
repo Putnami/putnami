@@ -25,6 +25,11 @@
       }
     },
     "test": {
+      "filePatterns": [
+        "../../protocols/extension/fixtures/valid/command-groups.json",
+        "../../sites/putnami.dev/infra/runtime.json",
+        "../../sites/telemetry.putnami.dev/infra/runtime.json"
+      ],
       "capabilities": ["CI"]
     }
   }

@@ -25,6 +25,11 @@
     ]
   },
   "options": {
+    "test": {
+      "filePatterns": [
+        "../../../protocols/infra/fixtures/equivalence/storage.golden.json"
+      ]
+    },
     "publish": {
       "archives": false
     },

@@ -44,7 +44,8 @@
         "../../protocols/architecture/fixtures/conformance/typescript-emitted-capabilities.json",
         "../../protocols/features/fixtures/equivalence/go-typescript-design.golden.json",
         "../../protocols/capabilities/fixtures/v2/valid/all-kinds.json",
-        "../../protocols/capabilities/fixtures/valid/full.json"
+        "../../protocols/capabilities/fixtures/valid/full.json",
+        "putnami.extension.json"
       ]
     }
   }

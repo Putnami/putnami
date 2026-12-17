@@ -24,6 +24,10 @@
   ],
   "options": {
     "test": {
+      "filePatterns": [
+        "schema/openapi.json",
+        "test-scenarios.json"
+      ],
       "coverage": false,
       "coverage-threshold": 0
     },

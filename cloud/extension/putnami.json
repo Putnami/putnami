@@ -55,7 +55,8 @@
     "test": {
       "filePatterns": [
         "git:bin/**",
-        "agent-src/**"
+        "agent-src/**",
+        "putnami.extension.json"
       ]
     }
   }

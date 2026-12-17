@@ -26,7 +26,7 @@
   },
   "options": {
     "test": {
-      "filePatterns": ["../../../protocols/logging/conformance/**"]
+      "filePatterns": ["../../../protocols/logging/conformance/**", "../../../protocols/infra/fixtures/equivalence/events.golden.json"]
     },
     "publish": {
       "archives": false

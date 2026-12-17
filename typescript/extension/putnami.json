@@ -24,7 +24,7 @@
       "archives": true
     },
     "test": {
-      "filePatterns": ["agent-src/**", "cmd/putnami-ts/testdata/recorded/**", "../framework/application/test/fixtures/hook-runner-parity.json", "putnami.extension.json", "config/biome.json", "../templates/typescript-library/**", "../../putnami.lock.json", "../framework/*/putnami.json", "../framework/*/package.json", "../framework/*/README.md", "../framework/*/AI.md", "../framework/*/doc/**"]
+      "filePatterns": ["agent-src/**", "cmd/putnami-ts/testdata/recorded/**", "../framework/application/test/fixtures/hook-runner-parity.json", "putnami.extension.json", "config/biome.json", "../templates/typescript-library/**", "../../putnami.lock.json", "../framework/*/putnami.json", "../framework/*/package.json", "../framework/*/README.md", "../framework/*/AI.md", "../framework/*/doc/**", "../framework/application/test/fixtures/bundled-serve-parity.json", "../framework/application/test/fixtures/image-parity.json", "../framework/application/src/build/bun-compile.ts"]
     },
     "publish": {
       "archives": true

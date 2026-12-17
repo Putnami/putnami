@@ -37,6 +37,13 @@
       "archives": true
     },
     "test": {
+      "filePatterns": [
+        "putnami.extension.json",
+        "bin/prepare",
+        "../../protocols/clientcontract/schemas/**",
+        "../../go/extension/putnami.extension.json",
+        "../../typescript/extension/putnami.extension.json"
+      ],
       "coverage": true,
       "coverage-threshold": 70
     },

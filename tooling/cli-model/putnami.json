@@ -15,6 +15,11 @@
   },
   "options": {
     "test": {
+      "filePatterns": [
+        "../../go/extension/putnami.extension.json",
+        "../../typescript/extension/putnami.extension.json",
+        "../scaffold/putnami.extension.json"
+      ],
       "coverage-threshold": 80
     },
     "sdd": {

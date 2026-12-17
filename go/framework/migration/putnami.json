@@ -25,7 +25,7 @@
   },
   "options": {
     "test": {
-      "filePatterns": ["../../../protocols/logging/conformance/**"]
+      "filePatterns": ["../../../protocols/logging/conformance/**", "../../../protocols/infra/fixtures/equivalence/migration.golden.json"]
     },
     "publish": {
       "archives": false

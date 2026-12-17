@@ -10,6 +10,12 @@
   },
   "options": {
     "test": {
+      "filePatterns": [
+        "conformance/**",
+        "fixtures/**",
+        "schemas/**",
+        "proto/**"
+      ],
       "coverage-threshold": 65
     },
     "publish": {

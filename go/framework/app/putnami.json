@@ -11,7 +11,7 @@
   },
   "options": {
     "test": {
-      "filePatterns": ["../../../protocols/capabilities/fixtures/v2/equivalence/**"]
+      "filePatterns": ["../../../protocols/capabilities/fixtures/v2/equivalence/**", "conformance/**", "../../../protocols/capabilities/schemas/**", "../../../protocols/features/fixtures/equivalence/go-typescript-design.golden.json"]
     },
     "publish": {
       "archives": false

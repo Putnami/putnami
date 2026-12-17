@@ -10,6 +10,9 @@
   },
   "options": {
     "test": {
+      "filePatterns": [
+        "schema/**"
+      ],
       "coverage": false
     },
     "publish": {

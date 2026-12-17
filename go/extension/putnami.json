@@ -64,7 +64,9 @@
         "git:../../typescript/extension/specs/**",
         "git:../../protocols/transaction/**",
         "../../protocols/infra/fixtures/equivalence/secrets.golden.json",
-        "internal/jobs/publish/testdata/recorded/**"
+        "internal/jobs/publish/testdata/recorded/**",
+        "git:bin/**",
+        "config/.golangci.yml"
       ]
     }
   }

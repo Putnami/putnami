@@ -9,6 +9,13 @@
     "jobs": ["serve"]
   },
   "options": {
+    "test": {
+      "filePatterns": [
+        "fixtures/**",
+        "schemas/**",
+        "doc/07-lifecycles.md"
+      ]
+    },
     "publish": {
       "archives": false
     },

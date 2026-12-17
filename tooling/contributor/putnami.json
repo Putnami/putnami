@@ -18,7 +18,7 @@
       }
     },
     "test": {
-      "filePatterns": ["putnami.extension.json", "bin/prepare"]
+      "filePatterns": ["putnami.extension.json", "bin/prepare", "src/**"]
     },
     "package": {
       "archives": true

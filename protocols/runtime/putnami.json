@@ -9,6 +9,12 @@
     "jobs": ["serve"]
   },
   "options": {
+    "test": {
+      "filePatterns": [
+        "fixtures/**",
+        "schemas/**"
+      ]
+    },
     "publish": {
       "archives": false
     },

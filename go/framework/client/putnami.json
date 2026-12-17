@@ -22,6 +22,11 @@
     ]
   },
   "options": {
+    "test": {
+      "filePatterns": [
+        "../../../protocols/clientcontract/fixtures/**"
+      ]
+    },
     "publish": {
       "archives": false
     },

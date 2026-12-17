@@ -31,6 +31,19 @@ declare them in `filePatterns`. The cache skips a `node_modules`, `.git`,
 `.putnami`, `out`, `dist` or `vendor` directory, inside `testdata` too, so keep
 fixtures out of directories with those names.
 
+A test that reads any other file keys it only when the project declares it in
+`options.test.filePatterns` of its `putnami.json`: a corpus beside the
+package, such as `conformance/manifest.json`, or a fixture of another project.
+Without the declaration, an edit of that file replays the cached verdict.
+
+```json
+{
+  "options": {
+    "test": { "filePatterns": ["conformance/**", "../../protocols/shared/fixtures/**"] }
+  }
+}
+```
+
 ## Go build cache
 
 The task cache above decides whether a job RUNS. Inside a job that does run, the

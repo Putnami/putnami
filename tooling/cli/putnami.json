@@ -30,7 +30,8 @@
         "scripts/**",
         "command-surface.json",
         "../../protocols/ci/fixtures/change-plan/**",
-        "../../protocols/ci/fixtures/impact-plan/**"
+        "../../protocols/ci/fixtures/impact-plan/**",
+        "putnami.architecture.json"
       ]
     },
     "package": {

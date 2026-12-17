@@ -29,6 +29,12 @@
       "docker": true
     },
     "test": {
+      "filePatterns": [
+        "putnami.architecture.json",
+        "schema/capabilities.json",
+        "schema/http-routes.json",
+        "conf/env.prod.yaml"
+      ],
       "coverage": false,
       "coverage-threshold": 0
     },

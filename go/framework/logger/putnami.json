@@ -19,7 +19,7 @@
   },
   "options": {
     "test": {
-      "filePatterns": ["../../../protocols/logging/conformance/**"]
+      "filePatterns": ["../../../protocols/logging/conformance/**", "git:../**/*.go"]
     },
     "publish": {
       "archives": false

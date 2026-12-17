@@ -10,7 +10,7 @@
   },
   "options": {
     "test": {
-      "filePatterns": ["fixtures/**", "schemas/**"]
+      "filePatterns": ["fixtures/**", "schemas/**", "../../typescript/framework/database/src/infra.ts", "../../typescript/framework/storage/src/infra.ts", "../../typescript/framework/events/src/infra/requirements.ts", "../../typescript/framework/document/src/infra.ts", "../../typescript/framework/migration/src/infra.ts", "../../typescript/framework/runtime/src/config/infra-requirements.ts"]
     },
     "publish": {
       "archives": false

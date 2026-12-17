@@ -43,7 +43,9 @@
         "../../../typescript/framework/utils/tsconfig.json",
         "../../../tsconfig.base.json",
         "../../../package.json",
-        "../../../bunfig.toml"
+        "../../../bunfig.toml",
+        "../client/go.mod",
+        "../client/go.sum"
       ]
     }
   },

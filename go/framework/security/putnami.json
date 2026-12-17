@@ -22,6 +22,11 @@
     ]
   },
   "options": {
+    "test": {
+      "filePatterns": [
+        "../../../protocols/keyring/fixtures/**"
+      ]
+    },
     "publish": {
       "archives": false
     },

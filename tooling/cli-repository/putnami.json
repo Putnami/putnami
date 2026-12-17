@@ -37,6 +37,8 @@
         "../../protocols/runtime/fixtures/**",
         "../../**/putnami.json",
         "../*/putnami.json",
+        "../*/putnami.extension.json",
+        "git:../sdd-extension/**/*.go",
         "../../decisions.json",
         "../../**/decisions.json",
         "../../decisions/*.json",

@@ -22,6 +22,10 @@ The checks that read this repository's files as text, on every change:
 - the URL the CLI cites for moved commands names a heading the site publishes;
 - every pattern a `putnami.json` declares outside its project is spelled the
   way the cache key matches it;
+- every file a Go project's tests read by a path their sources spell is a
+  test input: the Go extension keys it, or `options.test.filePatterns`
+  declares it, the project's own or, for a test `repotest.Require` marks, that
+  of the project that runs it; a path built at run time is not seen;
 - the shipped `go.mod` and `package.json` manifests name no Putnami Cloud
   package;
 - every extension runtime the Go extension builds here links neither its
