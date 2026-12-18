@@ -3,8 +3,7 @@
 Binds ordinary pytest tests to the executable-spec verification wire: a test
 that protects a declared check carries the ``putnami_proves`` marker, and the
 check's verdict is written as a process-local fragment the Putnami test
-adapter merges into the project's ``putnami-feature-verification`` report
-artifact.
+adapter merges into the project's ``putnami-evidence.jsonl`` proofs file.
 
 Threshold checks have a measured producer beside that acceptance one: a test
 carrying the ``putnami_observes`` marker publishes the aggregate it recorded

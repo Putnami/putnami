@@ -3,6 +3,7 @@ package specreport
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -94,7 +95,7 @@ func specProject(t *testing.T) string {
 // observation per check, and an active contradiction must reach core), and
 // an observation the wire refuses is dropped alone with a warning.
 func TestProjectReportResolvesProvenanceAndFailsClosed(t *testing.T) {
-	spectest.Proves(t, "features/feature-contracts", "one-report-per-project", "the-merge-sets-foreign-declarations-aside-and-lets-a-failure-win")
+	spectest.Proves(t, "features/feature-contracts", "one-proof-file-per-project", "the-merge-sets-foreign-declarations-aside-and-lets-a-failure-win")
 	root := specProject(t)
 	inside := filepath.Join(root, "logger_test.go")
 	fragments := []spectest.Fragment{
@@ -139,7 +140,7 @@ func TestProjectReportResolvesProvenanceAndFailsClosed(t *testing.T) {
 // reduction and a self-declared threshold result never reaches core as a
 // measurement.
 func TestProjectReportMapsMeasurementFragments(t *testing.T) {
-	spectest.Proves(t, "features/feature-contracts", "one-report-per-project", "a-fragment-with-a-verdict-and-a-measurement-keeps-only-its-verdict")
+	spectest.Proves(t, "features/feature-contracts", "one-proof-file-per-project", "a-fragment-with-a-verdict-and-a-measurement-keeps-only-its-verdict")
 	root := specProject(t)
 	inside := filepath.Join(root, "logger_test.go")
 	measurement := &spectest.FragmentMeasurement{Name: "logger.flush.duration", Aggregation: "p95", Value: 12.5, Unit: "ms"}
@@ -309,7 +310,7 @@ func TestProjectReportCanonicalizesFilesystemAliases(t *testing.T) {
 // one observation survives, its provenance is the first in (path, symbol)
 // order, no warning is drawn, and a skip never erases a real pass.
 func TestProjectReportReducesAgreeingObservationsSilently(t *testing.T) {
-	spectest.Proves(t, "features/feature-contracts", "one-report-per-project", "agreeing-observations-reduce-silently-and-a-skip-never-erases-a-pass")
+	spectest.Proves(t, "features/feature-contracts", "one-proof-file-per-project", "agreeing-observations-reduce-silently-and-a-skip-never-erases-a-pass")
 	root := specProject(t)
 	inside := filepath.Join(root, "logger_test.go")
 	fragments := []spectest.Fragment{
@@ -386,7 +387,7 @@ func TestProjectReportKeepsAnUnsupportedHostCheckMissing(t *testing.T) {
 }
 
 func TestMergeSoloWritesTheReservedArtifact(t *testing.T) {
-	spectest.Proves(t, "features/feature-contracts", "one-report-per-project", "the-merge-writes-a-strictly-readable-report-or-nothing")
+	spectest.Proves(t, "features/feature-contracts", "one-proof-file-per-project", "the-merge-writes-strictly-readable-proofs-or-an-empty-file")
 	root := specProject(t)
 	fragmentsDir := t.TempDir()
 	outDir := t.TempDir()
@@ -406,18 +407,11 @@ func TestMergeSoloWritesTheReservedArtifact(t *testing.T) {
 		MergeSolo(emit, fragmentsDir, root, outDir)
 	})
 
-	written, err := os.ReadFile(filepath.Join(outDir, ReportFilename))
-	if err != nil {
-		t.Fatalf("no report was written: %v", err)
+	proofs := readProofs(t, filepath.Join(outDir, ProofsFilename))
+	if len(proofs) != 1 || proofs[0].Check != "flush-visits-every-sink" || proofs[0].Provenance.Path != "logger_test.go" {
+		t.Fatalf("proofs = %+v", proofs)
 	}
-	report, findings := features.ParseAndValidateVerificationReport(written)
-	if report == nil || len(findings) > 0 {
-		t.Fatalf("the published report fails its own strict reader: %v", findings)
-	}
-	if len(report.Observations) != 1 || report.Observations[0].Check != "flush-visits-every-sink" {
-		t.Fatalf("observations = %+v", report.Observations)
-	}
-	if !eventsMention(events, features.VerificationReportArtifactID) {
+	if !eventsMention(events, evidence.FragmentArtifactID) {
 		t.Fatalf("no artifact event on the wire: %v", events)
 	}
 	if !eventsMention(events, "outside the reporting project") || !eventsMention(events, "junk.json") {
@@ -464,20 +458,41 @@ func TestObservingTestsKeepsEveryObservingTestOfTheProject(t *testing.T) {
 	}
 }
 
-func TestMergeSoloWritesNothingWithoutObservations(t *testing.T) {
-	spectest.Proves(t, "features/feature-contracts", "one-report-per-project", "the-merge-writes-a-strictly-readable-report-or-nothing")
+func TestMergeSoloWritesAnEmptyFileWithoutObservations(t *testing.T) {
+	spectest.Proves(t, "features/feature-contracts", "one-proof-file-per-project", "the-merge-writes-strictly-readable-proofs-or-an-empty-file")
 	outDir := t.TempDir()
-	_ = captureEvents(t, func(emit *jsonl.Emitter) {
+	events := captureEvents(t, func(emit *jsonl.Emitter) {
 		MergeSolo(emit, t.TempDir(), specProject(t), outDir)
 	})
-	if _, err := os.Stat(filepath.Join(outDir, ReportFilename)); !os.IsNotExist(err) {
-		t.Fatalf("an observation-free run wrote a report (stat err = %v)", err)
+	if proofs := readProofs(t, filepath.Join(outDir, ProofsFilename)); len(proofs) != 0 {
+		t.Fatalf("an observation-free run stated proofs: %+v", proofs)
+	}
+	if !eventsMention(events, evidence.FragmentArtifactID) {
+		t.Fatalf("the empty file was not announced: %v", events)
 	}
 }
 
-func TestEmitReportSkipsNilAndAnnouncesWrites(t *testing.T) {
-	if path, err := EmitReport(nil, nil, t.TempDir()); err != nil || path != "" {
-		t.Fatalf("EmitReport(nil report) = (%q, %v)", path, err)
+func TestEmitNoProofsWritesAnEmptyFileAndSaysWhy(t *testing.T) {
+	spectest.Proves(t, "features/feature-contracts", "one-proof-file-per-project", "the-merge-writes-strictly-readable-proofs-or-an-empty-file")
+	outDir := t.TempDir()
+	events := captureEvents(t, func(emit *jsonl.Emitter) {
+		EmitNoProofs(emit, outDir, errors.New("create spec fragment directory: disk full"))
+	})
+	if proofs := readProofs(t, filepath.Join(outDir, ProofsFilename)); len(proofs) != 0 {
+		t.Fatalf("proofs = %+v, want none", proofs)
+	}
+	if !eventsMention(events, "disk full") {
+		t.Fatalf("the cause was not surfaced: %v", events)
+	}
+}
+
+func TestEmitProofsWritesEmptyForNilAndAnnouncesWrites(t *testing.T) {
+	empty := t.TempDir()
+	if path, err := EmitProofs(nil, nil, empty); err != nil || path != filepath.Join(empty, ProofsFilename) {
+		t.Fatalf("EmitProofs(nil report) = (%q, %v)", path, err)
+	}
+	if proofs := readProofs(t, filepath.Join(empty, ProofsFilename)); len(proofs) != 0 {
+		t.Fatalf("a nil report stated proofs: %+v", proofs)
 	}
 
 	outDir := t.TempDir()
@@ -491,16 +506,46 @@ func TestEmitReportSkipsNilAndAnnouncesWrites(t *testing.T) {
 	}
 	// A nil emitter must write without announcing: the batch adapters return
 	// artifacts through their wire struct instead of the event stream.
-	path, err := EmitReport(nil, report, outDir)
-	if err != nil || path != filepath.Join(outDir, ReportFilename) {
-		t.Fatalf("EmitReport = (%q, %v)", path, err)
+	path, err := EmitProofs(nil, report, outDir)
+	if err != nil || path != filepath.Join(outDir, ProofsFilename) {
+		t.Fatalf("EmitProofs = (%q, %v)", path, err)
 	}
-	written, err := os.ReadFile(path)
+	if proofs := readProofs(t, path); len(proofs) != 1 || !reflect.DeepEqual(proofs[0], report.Observations[0]) {
+		t.Fatalf("proofs = %+v, want %+v", proofs, report.Observations)
+	}
+}
+
+// readProofs reads the observations of the proofs in an evidence fragment
+// file through ReadProofs.
+func readProofs(t *testing.T, path string) []features.VerificationObservation {
+	t.Helper()
+	observations, err := ReadProofs(path)
+	if err != nil {
+		t.Fatalf("the proofs file does not read: %v", err)
+	}
+	return observations
+}
+
+func TestReadProofsRefusesAFindingAndAMalformedFile(t *testing.T) {
+	dir := t.TempDir()
+	finding, err := evidence.EncodeFragments([]evidence.Fragment{{
+		Kind: evidence.FragmentKindFinding, Source: evidence.FragmentSource{Format: "golangci-lint"},
+		Subject: evidence.FragmentSubject{Path: "x.go"}, Rule: "unused", Severity: "error", Message: "unused",
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if parsed, findings := features.ParseAndValidateVerificationReport(written); parsed == nil || len(findings) > 0 {
-		t.Fatalf("published report fails the strict reader: %v", findings)
+	for name, data := range map[string][]byte{"finding.jsonl": finding, "malformed.jsonl": []byte("{\n")} {
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if observations, err := ReadProofs(path); err == nil {
+			t.Errorf("%s: ReadProofs = %+v, want an error", name, observations)
+		}
+	}
+	if _, err := ReadProofs(filepath.Join(dir, "absent.jsonl")); err == nil {
+		t.Error("an absent file read")
 	}
 }
 
@@ -534,7 +579,6 @@ func TestOwnedBy(t *testing.T) {
 }
 
 func TestProofsStateEachObservationOfTheReport(t *testing.T) {
-	spectest.Proves(t, "features/feature-contracts", "one-report-per-project", "the-report-states-each-observation-as-a-proof")
 	report := &features.VerificationReport{ProtocolVersion: features.VerificationReportProtocolVersion,
 		Observations: []features.VerificationObservation{
 			{Feature: "billing/invoicing", Requirement: "issue", Check: "issue-check", Status: features.ObservationPassed,

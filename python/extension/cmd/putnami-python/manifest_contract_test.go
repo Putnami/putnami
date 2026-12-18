@@ -217,7 +217,7 @@ func (r ownerRow) String() string {
 // TestDeclaredOutputOwnerTable pins the ownership decision for the Python
 // extension, amended once by the executable-spec gate: the
 // ONLY captured artifact this extension produces is the reserved
-// spec-verification report the test task's merge writes.
+// proofs file the test task's merge writes.
 //
 //   - The two ruff phases rewrite sources in place and declare cache.noOutput,
 //     which already says they write no output files; source mutation is carried
@@ -225,7 +225,7 @@ func (r ownerRow) String() string {
 //     TestOnlyTheRuffFixTasksMutateSources).
 //   - pytest is still invoked with no coverage or JUnit reporter, so those
 //     files do not exist to own (see TestPytestOwnsNoReportsUntilItWritesThem);
-//     the one row below is the spec-verification report the adapter's merge
+//     the one row below is the proofs file the adapter's merge
 //     writes from the injected plugin's fragments.
 //   - workspace-install and deps-upgrade rewrite shared workspace files
 //     (uv.lock, the root pyproject.toml), which is the workspace-files EFFECT,
@@ -240,7 +240,7 @@ func TestDeclaredOutputOwnerTable(t *testing.T) {
 	want := []ownerRow{
 		{task: "package-docker", id: "docker", kind: "directory", root: "command-output", path: "docker", optionalEmpty: true},
 		{task: "publish-docker", id: "published-image", kind: "file", root: "command-output", path: "docker/published-image.json", optionalEmpty: true},
-		{task: "test-run", id: "featureVerification", kind: "file", root: "command-output", path: "putnami-feature-verification.json", optionalEmpty: true},
+		{task: "test-run", id: "evidence", kind: "file", root: "command-output", path: "putnami-evidence.jsonl"},
 	}
 
 	got := declaredOwnerRows(m)
@@ -399,7 +399,7 @@ func TestServeAndRunDeclareTheProcessEffect(t *testing.T) {
 // declaration has to grow with it.
 //
 // The exception is deliberate and single: the adapter itself — not a
-// pytest reporter — writes the reserved spec-verification report from the
+// pytest reporter — writes the proofs file from the
 // injected plugin's fragments, and that file IS declared. Exactly that one.
 func TestPytestOwnsNoReportsUntilItWritesThem(t *testing.T) {
 	m := loadExtensionManifest(t)
@@ -411,11 +411,11 @@ func TestPytestOwnsNoReportsUntilItWritesThem(t *testing.T) {
 		t.Fatal("test-run lost its v3 declaration")
 	}
 	if len(test.Declares.Outputs) != 1 {
-		t.Errorf("test-run declares %d output(s); the spec-verification report is the single deliberate exception, "+
+		t.Errorf("test-run declares %d output(s); the proofs file is the single deliberate exception, "+
 			"and any pytest-reporter file must come with the flag that writes it", len(test.Declares.Outputs))
 	}
-	if _, ok := test.Declares.Outputs["featureVerification"]; !ok {
-		t.Error("test-run lost the featureVerification declaration; a cache hit would silently disarm the spec gate")
+	if _, ok := test.Declares.Outputs["evidence"]; !ok {
+		t.Error("test-run lost the evidence declaration; a cache hit would silently disarm the spec gate")
 	}
 	for _, arg := range test.Args {
 		if strings.Contains(arg, "cov") || strings.Contains(arg, "junit") {

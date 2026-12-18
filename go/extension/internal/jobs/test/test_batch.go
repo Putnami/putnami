@@ -441,7 +441,7 @@ func executeBatchGroup(
 }
 
 // attachBatchVerification merges the fragments one member owns into its own
-// report artifact, keeping per-project attribution under batching exactly as
+// proofs file, empty when it owns none, keeping per-project attribution under batching exactly as
 // a solo run produces it. Reporting problems become warning diagnostics and
 // never change the member's test verdict.
 func attachBatchVerification(attribution *specreport.Attribution, result *batchProjectResult, fragments []spectest.Fragment, project *batchProject) {
@@ -451,10 +451,7 @@ func attachBatchVerification(attribution *specreport.Attribution, result *batchP
 			Category: "SPEC_VERIFICATION", Severity: "warning", Description: warning,
 		})
 	}
-	if report == nil {
-		return
-	}
-	destination, err := specreport.EmitReport(nil, report, project.outputDir)
+	destination, err := specreport.EmitProofs(nil, report, project.outputDir)
 	if err != nil {
 		result.Diagnostics = append(result.Diagnostics, parse.ToolDiagnostic{
 			Category: "SPEC_VERIFICATION", Severity: "warning", Description: err.Error(),
@@ -462,8 +459,8 @@ func attachBatchVerification(attribution *specreport.Attribution, result *batchP
 		return
 	}
 	result.Artifacts = append(result.Artifacts, batchArtifact{
-		ID:   featureproto.VerificationReportArtifactID,
-		Name: "Feature Verification Report",
+		ID:   specreport.ProofsArtifactID,
+		Name: specreport.ProofsArtifactName,
 		Kind: "report",
 		Path: batchArtifactPath(project.workspace, destination),
 	})

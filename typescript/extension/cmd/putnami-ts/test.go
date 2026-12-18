@@ -111,6 +111,8 @@ func runTest(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, map
 	var observing []features.ObservationProvenance
 	if fragErr == nil {
 		observing = specreport.MergeSoloObserving(emit, fragmentsDir, projectPath, ctx.OutputPath)
+	} else {
+		specreport.EmitNoProofs(emit, ctx.OutputPath, nil)
 	}
 
 	// Phase 3: Parse

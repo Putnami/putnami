@@ -195,9 +195,12 @@ func runProjectPytestSuite(uv, wsRoot string, proj pctx.ProjectRef, withLog, upd
 
 	// Merge and publish the spec-verification fragments, for failing suites
 	// too: a failed check is an observation the gate must see.
+	// An unprovisioned member still writes its empty proofs file.
+	fragmentsDir := ""
 	if specProvisioned {
-		attachBatchSpecVerification(&result, wsRoot, spec.fragmentsDir, projectRoot, batchOutputPath(wsRoot, proj))
+		fragmentsDir = spec.fragmentsDir
 	}
+	attachBatchSpecVerification(&result, wsRoot, fragmentsDir, projectRoot, batchOutputPath(wsRoot, proj))
 
 	// Mirror the solo fallback: a suite that produced no parseable result but
 	// exited non-zero counts as a single failure.

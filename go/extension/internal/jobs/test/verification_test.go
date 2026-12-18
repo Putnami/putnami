@@ -33,10 +33,10 @@ func eventsMention(events []map[string]any, substring string) bool {
 }
 
 // TestAttachBatchVerificationKeepsPerProjectAttribution pins the batching
-// half: one shared fragment directory, two members, and each member's report
-// carries exactly its own project's observations at its own output path.
+// half: one shared fragment directory, two members, and each member's proofs
+// carry exactly its own project's observations at its own output path.
 func TestAttachBatchVerificationKeepsPerProjectAttribution(t *testing.T) {
-	spectest.Proves(t, "features/feature-contracts", "one-report-per-project", "the-go-batch-gives-each-member-its-own-report")
+	spectest.Proves(t, "features/feature-contracts", "one-proof-file-per-project", "the-go-batch-gives-each-member-its-own-proofs")
 	workspace := t.TempDir()
 	alphaRoot := filepath.Join(workspace, "alpha")
 	betaRoot := filepath.Join(workspace, "beta")
@@ -70,20 +70,13 @@ func TestAttachBatchVerificationKeepsPerProjectAttribution(t *testing.T) {
 		result := batchProjectResult{ProjectID: project.ref.ID}
 		attachBatchVerification(specreport.NewAttribution(), &result, fragments, project)
 
-		if len(result.Artifacts) != 1 || result.Artifacts[0].ID != featureproto.VerificationReportArtifactID {
+		if len(result.Artifacts) != 1 || result.Artifacts[0].ID != specreport.ProofsArtifactID {
 			t.Fatalf("%s artifacts = %+v", member.root, result.Artifacts)
 		}
 		if strings.HasPrefix(result.Artifacts[0].Path, "/") {
 			t.Fatalf("%s artifact path %q is not workspace-relative", member.root, result.Artifacts[0].Path)
 		}
-		written, err := os.ReadFile(filepath.Join(project.outputDir, specreport.ReportFilename))
-		if err != nil {
-			t.Fatal(err)
-		}
-		report, findings := featureproto.ParseAndValidateVerificationReport(written)
-		if report == nil || len(findings) > 0 {
-			t.Fatalf("%s report invalid: %v", member.root, findings)
-		}
+		report := readProofs(t, filepath.Join(project.outputDir, specreport.ProofsFilename))
 		if len(report.Observations) != 1 || report.Observations[0].Feature != member.feature ||
 			report.Observations[0].Check != member.check {
 			t.Fatalf("%s observations = %+v; attribution leaked across members", member.root, report.Observations)
@@ -154,10 +147,9 @@ replace go.putnami.dev/protocol/diagnostic => `+filepath.Join(repoRoot, "protoco
 
 // TestRun_EndToEndSpecVerification is the whole loop through the real solo
 // job: a project whose test binds itself with spectest.Proves, executed by
-// Run, must publish the reserved report artifact with the passing
-// observation resolved to project-relative provenance.
+// Run, must write the proof of the passing observation resolved to project-relative provenance.
 func TestRun_EndToEndSpecVerification(t *testing.T) {
-	spectest.Proves(t, "features/feature-contracts", "one-report-per-project", "the-go-test-job-publishes-the-report-of-a-bound-test")
+	spectest.Proves(t, "features/feature-contracts", "one-proof-file-per-project", "the-go-test-job-states-the-proof-of-a-bound-test")
 	dir, ctx := specTestModule(t, "specmod")
 	mustWrite(t, filepath.Join(dir, "specmod.go"), "package specmod\n\nfunc Holds() bool { return true }\n")
 	mustWrite(t, filepath.Join(dir, "specmod_test.go"), `package specmod
@@ -182,14 +174,7 @@ func TestHolds(t *testing.T) {
 		}
 	})
 
-	written, err := os.ReadFile(filepath.Join(ctx.OutputPath, specreport.ReportFilename))
-	if err != nil {
-		t.Fatalf("the end-to-end run published no report: %v (events %v)", err, events)
-	}
-	report, findings := featureproto.ParseAndValidateVerificationReport(written)
-	if report == nil || len(findings) > 0 {
-		t.Fatalf("published report invalid: %v", findings)
-	}
+	report := readProofs(t, filepath.Join(ctx.OutputPath, specreport.ProofsFilename))
 	if len(report.Observations) != 1 {
 		t.Fatalf("observations = %+v", report.Observations)
 	}
@@ -198,15 +183,15 @@ func TestHolds(t *testing.T) {
 		observation.Provenance.Path != "specmod_test.go" || observation.Provenance.Symbol != "TestHolds" {
 		t.Fatalf("observation = %+v", observation)
 	}
-	if !eventsMention(events, featureproto.VerificationReportArtifactID) {
+	if !eventsMention(events, specreport.ProofsArtifactID) {
 		t.Fatalf("no artifact event: %v", events)
 	}
 }
 
 // TestRun_EndToEndMeasuredVerification is the threshold producer's whole loop
 // through the real solo job: a test that measures a declared check with
-// spectest.ObserveMeasurement, executed by Run, must publish the reserved
-// report artifact with one measured observation — aggregate, honest
+// spectest.ObserveMeasurement, executed by Run, must write one measured
+// proof — aggregate, honest
 // invocation window, project-relative provenance, and no verdict of its own.
 func TestRun_EndToEndMeasuredVerification(t *testing.T) {
 	dir, ctx := specTestModule(t, "measuremod")
@@ -236,14 +221,10 @@ func TestFlushLatency(t *testing.T) {
 		}
 	})
 
-	written, err := os.ReadFile(filepath.Join(ctx.OutputPath, specreport.ReportFilename))
-	if err != nil {
-		t.Fatalf("the measured run published no report: %v (events %v)", err, events)
+	if !eventsMention(events, specreport.ProofsArtifactID) {
+		t.Fatalf("no artifact event: %v", events)
 	}
-	report, findings := featureproto.ParseAndValidateVerificationReport(written)
-	if report == nil || len(findings) > 0 {
-		t.Fatalf("published report invalid: %v", findings)
-	}
+	report := readProofs(t, filepath.Join(ctx.OutputPath, specreport.ProofsFilename))
 	if len(report.Observations) != 1 {
 		t.Fatalf("observations = %+v", report.Observations)
 	}
@@ -254,4 +235,15 @@ func TestFlushLatency(t *testing.T) {
 		observation.Provenance.Path != "measuremod_test.go" || observation.Provenance.Symbol != "TestFlushLatency" {
 		t.Fatalf("observation = %+v", observation)
 	}
+}
+
+// readProofs reads the proofs a test job wrote in an evidence fragment file,
+// as the observations they carry.
+func readProofs(t *testing.T, path string) *featureproto.VerificationReport {
+	t.Helper()
+	observations, err := specreport.ReadProofs(path)
+	if err != nil {
+		t.Fatalf("the proofs file does not read: %v", err)
+	}
+	return &featureproto.VerificationReport{Observations: observations}
 }

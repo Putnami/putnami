@@ -885,12 +885,11 @@
             "optionalEmpty": true,
             "description": "Rendered HTML coverage report, emitted next to the profile whenever coverage data was produced. Sole owner of <command-output>/coverage.html."
           },
-          "featureVerification": {
+          "evidence": {
             "kind": "file",
             "root": "command-output",
-            "path": "putnami-feature-verification.json",
-            "optionalEmpty": true,
-            "description": "The reserved run-scoped feature verification report: the merged observations of every test bound to a declared check through protocol/features/spectest. Absent when no test in the project bound one. Written per member under batching, so per-project attribution and cache restore hold for both the singleton and the batched run — a cache hit that lost this report would silently disarm the spec gate."
+            "path": "putnami-evidence.jsonl",
+            "description": "Evidence fragments: one proof for each check of a declared requirement that a test bound through protocol/features/spectest, the merged observation of every test that bound it. Empty when no test in the project bound one. Written per member under batching, so per-project attribution and cache restore hold for both the singleton and the batched run."
           }
         },
         "effects": [

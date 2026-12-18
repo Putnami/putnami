@@ -1243,7 +1243,7 @@
       }
     },
     "test-run": {
-      "description": "Run the project's pytest suite. Ownership decision: pytest is still invoked with no coverage or JUnit reporter — no --cov, no --junitxml — so the run owns no coverage profile and no JUnit report, and its result travels as the structured testSummary payload parsed from pytest's stdout, plus the per-case testCases that the injected putnami_testcases plugin records in a scratch file outside the project. The ONE declared output is the reserved spec-verification report (featureVerification), written by the adapter's merge of the fragments the injected putnami_spectest plugin records for tests bound with the putnami_proves marker; it is optionalEmpty because a project with no bound test writes none. The artifacts the run otherwise leaves (pytest's cache directory under .putnami/bin/extensions/putnami-python, the uv cache and virtualenv, the __pycache__ bytecode trees) are tool caches that are neither captured nor restored, which is what the toolchain-cache effect states. TestPytestOwnsNoReportsUntilItWritesThem pins the remaining gap: the day this task grows coverage or JUnit reporting, the declaration has to grow the matching command-output files the Go and TypeScript test tasks already declare.",
+      "description": "Run the project's pytest suite. Ownership decision: pytest is still invoked with no coverage or JUnit reporter — no --cov, no --junitxml — so the run owns no coverage profile and no JUnit report, and its result travels as the structured testSummary payload parsed from pytest's stdout, plus the per-case testCases that the injected putnami_testcases plugin records in a scratch file outside the project. The ONE declared output is the evidence fragment file (evidence), the proofs the adapter merges from the fragments the injected putnami_spectest plugin records for tests bound with the putnami_proves marker; a project with no bound test writes it empty. The artifacts the run otherwise leaves (pytest's cache directory under .putnami/bin/extensions/putnami-python, the uv cache and virtualenv, the __pycache__ bytecode trees) are tool caches that are neither captured nor restored, which is what the toolchain-cache effect states. TestPytestOwnsNoReportsUntilItWritesThem pins the remaining gap: the day this task grows coverage or JUnit reporting, the declaration has to grow the matching command-output files the Go and TypeScript test tasks already declare.",
       "kind": "command",
       "command": "{extensionRuntime}",
       "args": [
@@ -1362,12 +1362,11 @@
       },
       "declares": {
         "outputs": {
-          "featureVerification": {
+          "evidence": {
             "kind": "file",
             "root": "command-output",
-            "path": "putnami-feature-verification.json",
-            "optionalEmpty": true,
-            "description": "The reserved run-scoped feature verification report: the merged observations of every test bound to a declared check through the putnami_proves pytest marker. Absent when no test in the project bound one. Written per member under batching, so per-project attribution and cache restore hold for both the singleton and the batched run — a cache hit that lost this report would silently disarm the spec gate."
+            "path": "putnami-evidence.jsonl",
+            "description": "Evidence fragments: one proof for each check of a declared requirement that a test bound through the putnami_proves pytest marker, the merged observation of every test that bound it. Empty when no test in the project bound one. Written per member under batching, so per-project attribution and cache restore hold for both the singleton and the batched run."
           }
         },
         "effects": [

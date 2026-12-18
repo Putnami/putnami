@@ -215,16 +215,16 @@ whose file lies outside the workspace, and
 `result.data.testCasesDroppedDurationMs` sums their run time. The CLI turns each entry into one
 `test:case` record of the session stream.
 
-### Spec verification report
+### Spec proofs
 
 A test that protects a declared executable-spec check binds itself
 with `specTest` from `@putnami/runtime/spectest`. The job provisions a fresh
 fragment directory per run (`PUTNAMI_SPEC_FRAGMENTS`), and after `bun test`
 returns — on failing runs too — the fragments are merged, validated, and
-published as the reserved `putnami-feature-verification` report artifact, one
-per project under batching as well. The report carries observations only;
-core recomputes every verdict against the authored criterion, and an absent
-report resolves as missing evidence. Without the adapter, `specTest` is inert
+written as proofs in `putnami-evidence.jsonl`, one file per project under
+batching as well, empty when no test bound a check. A proof carries an
+observation only; core recomputes every verdict against the authored
+criterion, and a check with no proof resolves as missing evidence. Without the adapter, `specTest` is inert
 and registers the test unchanged.
 
 A **threshold** check is measured rather than judged. Register it with

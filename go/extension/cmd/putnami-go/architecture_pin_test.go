@@ -54,7 +54,7 @@ func authoredExtensionProvidersDomain() *arch.Builder {
 			ID:          "extension-providers.verification-observations.v1",
 			Version:     1,
 			Status:      archproto.StatusActive,
-			Description: "The putnami-feature-verification artifacts a test run produces: which spec requirements each project's tests proved, with provenance bound to the emitting project.",
+			Description: "The proofs a test run writes in putnami-evidence.jsonl: which spec requirements each project's tests proved, with provenance bound to the emitting project.",
 			Facts: []archproto.Fact{
 				arch.Fact("feature_verification_observations", "extension-providers",
 					archproto.ClassificationInternal, archproto.PersonalDataNone),

@@ -4,20 +4,20 @@
 // go.putnami.dev/protocol/features/spectest, `specTest` in TypeScript, the
 // `putnami_proves` pytest marker in Python), each test process writes
 // fragments into a directory the test job provides, and after the runner
-// returns the fragments are merged, validated, and published as the reserved
-// putnami-feature-verification report artifact — one per project, under
-// batching too, so attribution survives every execution shape. The report is
-// transport: it carries observations only, and core recomputes every verdict
-// against the authored criterion.
+// returns the fragments are reduced to one observation per check, validated,
+// and written as proofs in the project's evidence fragment file,
+// putnami-evidence.jsonl — one per project, under batching too, so
+// attribution survives every execution shape. The file is written on every
+// run, empty when no test bound a check. A proof carries an observation only,
+// and core recomputes every verdict against the authored criterion.
 //
 // The trust rules live here exactly once. Provenance is resolved to a
 // project-relative path and a declaration outside the reporting project is
-// refused, so a report can never claim another project's source as proof;
-// byte-identical observations collapse; and everything is validated against
-// the strict wire before it is published. Because all three extensions merge
-// through this package and encode through
-// features.MarshalVerificationReport, the report bytes are equivalent across
-// runtimes by construction.
+// refused, so a proof can never claim another project's source; byte-identical
+// observations collapse; and everything is validated against the strict wire
+// before it is written. Because all three extensions merge through this
+// package and encode through evidence.EncodeFragments, the proof bytes are
+// equivalent across runtimes by construction.
 package specreport
 
 import (
@@ -37,9 +37,9 @@ import (
 )
 
 const (
-	// ReportFilename is the reserved report artifact's file name inside the
-	// task's command-output directory.
-	ReportFilename = features.VerificationReportFilename
+	// ProofsFilename is the evidence fragment file's name inside the task's
+	// command-output directory.
+	ProofsFilename = evidence.FragmentFilename
 	// maxFragmentFiles and maxFragmentBytes bound the merge: fragments are
 	// tiny single observations, so a directory beyond these limits is a defect
 	// reported loudly rather than an unbounded read.
@@ -223,7 +223,7 @@ func (a *Attribution) ProjectReport(fragments []spectest.Fragment, projectRoot s
 		// would then resolve every observation in it as missing, silently.
 		if findings := features.ValidateVerificationReport(report); len(findings) > 0 {
 			warnings = append(warnings, fmt.Sprintf(
-				"spec verification report dropped: still fails the wire after salvage (%v)", findings))
+				"spec observations dropped: they still fail the wire after salvage (%v)", findings))
 			return nil, foreign, warnings
 		}
 	}
@@ -450,32 +450,37 @@ func (a *Attribution) OwnedBy(fragment spectest.Fragment, projectRoot string) bo
 	return err == nil && relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator))
 }
 
-// EmitReport writes one project's merged report into outDir and announces it
-// under the reserved artifact id, using the absolute path the CLI normalizes
-// to its workspace-relative display form. A nil emitter skips the
-// announcement (batch adapters return artifacts through their wire struct
-// instead). Returns the absolute path, empty when the project produced no
-// observations (the declaration marks the output optional).
-func EmitReport(emit *jsonl.Emitter, report *features.VerificationReport, outDir string) (string, error) {
-	if report == nil {
-		return "", nil
-	}
-	encoded, err := features.MarshalVerificationReport(report)
+// EmitProofs writes one project's merged report as proofs in its evidence
+// fragment file in outDir, and announces the file under the reserved artifact
+// id, using the absolute path the CLI normalizes to its workspace-relative
+// display form. A nil report writes an empty file: the task declares the file
+// required, and an empty one states that no test bound a check. A nil emitter
+// skips the announcement (batch adapters return artifacts through their wire
+// struct instead). Returns the absolute path.
+func EmitProofs(emit *jsonl.Emitter, report *features.VerificationReport, outDir string) (string, error) {
+	encoded, err := evidence.EncodeFragments(Proofs(report, evidence.FragmentSource{Format: proofFormat}))
 	if err != nil {
-		return "", fmt.Errorf("encode verification report: %w", err)
+		return "", fmt.Errorf("encode the spec proofs: %w", err)
 	}
 	if err := os.MkdirAll(outDir, 0o755); err != nil {
-		return "", fmt.Errorf("prepare verification report output: %w", err)
+		return "", fmt.Errorf("prepare the spec proofs output: %w", err)
 	}
-	destination := filepath.Join(outDir, ReportFilename)
+	destination := filepath.Join(outDir, ProofsFilename)
 	if err := os.WriteFile(destination, encoded, 0o644); err != nil {
-		return "", fmt.Errorf("write verification report: %w", err)
+		return "", fmt.Errorf("write the spec proofs: %w", err)
 	}
 	if emit != nil {
-		emit.Artifact(features.VerificationReportArtifactID, "Feature Verification Report", "report", destination)
+		emit.Artifact(ProofsArtifactID, ProofsArtifactName, "report", destination)
 	}
 	return destination, nil
 }
+
+// ProofsArtifactID and ProofsArtifactName are the reserved identity and the
+// display name of the evidence fragment artifact.
+const (
+	ProofsArtifactID   = evidence.FragmentArtifactID
+	ProofsArtifactName = "Evidence fragments"
+)
 
 // ObservingTests returns the tests that observed a declared check of the
 // project at projectRoot: the project-relative declaration path and the
@@ -514,11 +519,10 @@ func (a *Attribution) ObservingTests(fragments []spectest.Fragment, projectRoot 
 	return observing
 }
 
-// MergeSolo is the single-project path: read, resolve, publish, and surface
-// every dropped fragment as a warning diagnostic. Reporting problems never
-// change the test verdict — the report is transport, and core resolves a
-// missing or partial one as missing evidence, which is the fail-closed
-// direction.
+// MergeSolo is the single-project path: read, resolve, write the proofs, and
+// surface every dropped fragment as a warning diagnostic. Reporting problems
+// never change the test verdict — the proofs are transport, and core resolves
+// a missing one as missing evidence, which is the fail-closed direction.
 func MergeSolo(emit *jsonl.Emitter, directory, projectRoot, outDir string) {
 	MergeSoloObserving(emit, directory, projectRoot, outDir)
 }
@@ -534,7 +538,7 @@ func MergeSoloObserving(emit *jsonl.Emitter, directory, projectRoot, outDir stri
 			"spec observation (%s, %s, %s) dropped: declaration %s is outside the reporting project",
 			fragment.Feature, fragment.Requirement, fragment.Check, fragment.File))
 	}
-	if _, err := EmitReport(emit, report, outDir); err != nil {
+	if _, err := EmitProofs(emit, report, outDir); err != nil {
 		warnings = append(warnings, err.Error())
 	}
 	for _, warning := range warnings {
@@ -543,12 +547,47 @@ func MergeSoloObserving(emit *jsonl.Emitter, directory, projectRoot, outDir stri
 	return ObservingTests(fragments, projectRoot)
 }
 
+// EmitNoProofs writes the empty evidence fragment file of a run whose
+// fragments could not be collected, and surfaces why as a warning: the task
+// declares the file required, and no proof is the fail-closed answer.
+func EmitNoProofs(emit *jsonl.Emitter, outDir string, cause error) {
+	if cause != nil {
+		emit.Diagnostic("warning", cause.Error(), "", 0)
+	}
+	if _, err := EmitProofs(emit, nil, outDir); err != nil {
+		emit.Diagnostic("warning", err.Error(), "", 0)
+	}
+}
+
 // proofFormat is the source format of the proofs a spectest binding states.
 const proofFormat = "putnami-spectest"
 
+// ReadProofs reads the evidence fragment file at path through its strict
+// reader and returns the observations of its proofs, in file order: the
+// inverse of EmitProofs, for an extension that checks what its test job
+// wrote. A file the reader refuses, or a fragment that is not a proof of a
+// spectest binding, is an error.
+func ReadProofs(path string) ([]features.VerificationObservation, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	fragments, findings := evidence.ParseFragments(data)
+	if findings != nil {
+		return nil, fmt.Errorf("%s fails its strict reader: %v", path, findings)
+	}
+	observations := make([]features.VerificationObservation, 0, len(fragments))
+	for _, fragment := range fragments {
+		if fragment.Kind != evidence.FragmentKindProof || fragment.Source.Format != proofFormat {
+			return nil, fmt.Errorf("%s holds a %s fragment of %s, not a proof of %s", path, fragment.Kind, fragment.Source.Format, proofFormat)
+		}
+		observations = append(observations, fragment.Observation())
+	}
+	return observations, nil
+}
+
 // Proofs states each observation of report as a proof fragment of source,
-// in the report's order, so a task can write them in its evidence fragment
-// file with evidence.EncodeFragments. A nil report states none.
+// in the report's order, as EmitProofs writes them. A nil report states none.
 func Proofs(report *features.VerificationReport, source evidence.FragmentSource) []evidence.Fragment {
 	if report == nil {
 		return nil

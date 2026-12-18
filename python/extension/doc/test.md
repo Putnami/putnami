@@ -34,14 +34,14 @@ putnami test api-server -t test_health
 
 ## Declared outputs
 
-`test-run` declares exactly **one** output: the reserved spec-verification
-report (`putnami-feature-verification.json`). A test bound to a
+`test-run` declares exactly **one** output: the proofs file
+(`putnami-evidence.jsonl`). A test bound to a
 declared executable-spec check with the `putnami_proves(feature, requirement,
 check)` marker has its verdict recorded by the adapter-injected
 `putnami_spectest` pytest plugin, and after the run — failing runs included —
-the fragments are merged, validated, and written into the per-command output
-directory, one report per project under batching too. The declaration is
-`optionalEmpty`: a project with no bound test writes none. Without the
+the fragments are merged, validated, and written as proofs into the
+per-command output directory, one file per project under batching too. A
+project with no bound test writes the file empty. Without the
 adapter, the marker is inert metadata and plain `pytest` behaves exactly as
 before (register the marker in your `pyproject.toml` to silence the
 unknown-mark warning).
