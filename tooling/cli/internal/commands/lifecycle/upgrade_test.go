@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -916,6 +917,49 @@ func TestRefreshCompletionsAfterCLIUpdate_Skipped(t *testing.T) {
 	}
 	if !strings.Contains(out, "Shell completions skipped") {
 		t.Errorf("output = %q, want skipped message", out)
+	}
+}
+
+// A workspace with no workspace-local CLI, right after putnami init or with a
+// CLI already up to date, has no .putnami/bin/putnami: the running CLI
+// generates the completions, and the upgrade reports no error for the step.
+// When no CLI can be found, the step is skipped with its reason.
+func TestRefreshCompletionsAfterCLIUpdate_WithoutAWorkspaceCLIUsesTheRunningOne(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the stand-in CLI is a shell script")
+	}
+	hometest.Temp(t)
+	t.Setenv("SHELL", "/usr/bin/fish")
+	running := filepath.Join(t.TempDir(), "putnami")
+	if err := os.WriteFile(running, []byte("#!/bin/sh\necho \"# completion $* from the running CLI\"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	original := completionExecutable
+	t.Cleanup(func() { completionExecutable = original })
+	completionExecutable = func() (string, error) { return running, nil }
+
+	binDir := filepath.Join(t.TempDir(), ".putnami", "bin")
+	out, err := captureStdout(t, func() error {
+		return refreshCompletionsAfterCLIUpdate(context.Background(), binDir)
+	})
+	if err != nil {
+		t.Fatalf("refreshCompletionsAfterCLIUpdate: %v", err)
+	}
+	_, path, ok := strings.Cut(strings.TrimSpace(out), "Shell completions refreshed: ")
+	if !ok {
+		t.Fatalf("output = %q, want the refreshed completions", out)
+	}
+	written, err := os.ReadFile(strings.SplitN(path, "\n", 2)[0])
+	if err != nil || !strings.Contains(string(written), "completion fish from the running CLI") {
+		t.Fatalf("completions = %q (%v), want those of the running CLI", written, err)
+	}
+
+	completionExecutable = func() (string, error) { return "", errors.New("no executable") }
+	out, err = captureStdout(t, func() error {
+		return refreshCompletionsAfterCLIUpdate(context.Background(), binDir)
+	})
+	if err != nil || !strings.Contains(out, "Shell completions skipped: no CLI at "+filepath.Join(binDir, "putnami")) {
+		t.Fatalf("output = %q (%v), want the skipped step and its reason", out, err)
 	}
 }
 

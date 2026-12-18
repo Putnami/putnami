@@ -1,6 +1,7 @@
 package lifecycle
 
 import (
+	"errors"
 	"os"
 	"testing"
 
@@ -24,6 +25,12 @@ func TestMain(m *testing.M) {
 	os.Setenv("PUTNAMI_TELEMETRY_ENDPOINT", "http://127.0.0.1:1")
 	// No test starts the host's CLI to resolve a registry credential.
 	os.Unsetenv(extension.PrivatePutRegistryURLEnv)
+	// The running executable is this test binary: an upgrade that refreshed
+	// completions with it would run the suite again, without end. A test that
+	// exercises the fallback names its own stand-in.
+	completionExecutable = func() (string, error) {
+		return "", errors.New("the test binary generates no completions")
+	}
 	code := m.Run()
 	fixtureproc.Remove()
 	os.Exit(code)
