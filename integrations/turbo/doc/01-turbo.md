@@ -97,9 +97,9 @@ Turborepo gets nothing for `putnami package`. It adds to
 the member list where the repository's package manager reads it
 (`pnpm-workspace.yaml` for pnpm, the root `package.json` `workspaces`
 otherwise) only a member no glob covers, and keeps every glob and exclusion.
-A repository that keeps no list, a `pnpm-workspace.yaml` without `packages`,
-no `pnpm-workspace.yaml` or a root `package.json` without `workspaces`, gains
-none. It writes a root
+A root `package.json` without `workspaces` gains no list. A pnpm repository
+whose `pnpm-workspace.yaml` has no `packages`, or that has no such file, gains
+one, since pnpm installs only its root otherwise. It writes a root
 `tsconfig.json` when it is missing and a package reads it: the package's own
 `tsconfig.json`, such as the one the import writes, extends it, or a package
 with no `tsconfig` of its own moves its build. It writes a root `biome.json`

@@ -358,7 +358,7 @@ func TestAnAddOfAProjectThePackageManagerDoesNotListWritesWorkspaceAndListsIt(t 
 		}
 	})
 
-	t.Run("a pnpm list without packages takes every project", func(t *testing.T) {
+	t.Run("a pnpm file without packages gains the projects", func(t *testing.T) {
 		ctx, dir := depsEditWorkspace(t, map[string]string{
 			"package.json":              `{"name":"conduit-ws","private":true,"packageManager":"pnpm@10.26.1"}`,
 			"pnpm-workspace.yaml":       "catalog:\n  react: ^19.0.0\n",
@@ -373,7 +373,7 @@ func TestAnAddOfAProjectThePackageManagerDoesNotListWritesWorkspaceAndListsIt(t 
 
 		runDepsEditOK(t, ctx)
 
-		assertFile(t, filepath.Join(dir, "pnpm-workspace.yaml"), "catalog:\n  react: ^19.0.0\n")
+		assertFile(t, filepath.Join(dir, "pnpm-workspace.yaml"), "packages:\n  - apps/conduit\n  - libs/domain\ncatalog:\n  react: ^19.0.0\n")
 		assertFile(t, filepath.Join(dir, "apps/conduit/package.json"), "{\n  \"name\": \"conduit\",\n  \"dependencies\": {\n    \"domain\": \"workspace:*\"\n  }\n}\n")
 	})
 

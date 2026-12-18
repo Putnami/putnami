@@ -206,8 +206,10 @@ const adoptionModeOption = "mode"
 
 // adoptedRepository reports whether the workspace at root adopts a repository
 // with putnami init --from: an extension's options in putnami.workspace.json
-// record an adoption mode. The member list of an adopted repository is the
-// repository's: one it does not keep, the extension does not add.
+// record an adoption mode. The root package.json workspaces of an adopted
+// repository are the repository's: when it keeps none, the extension adds
+// none. pnpm-workspace.yaml is not covered: pnpm installs only the root of a
+// workspace whose file lists no packages.
 func adoptedRepository(root string) bool {
 	data, err := os.ReadFile(filepath.Join(root, "putnami.workspace.json")) //nolint:gosec // the workspace config at the root
 	if err != nil {

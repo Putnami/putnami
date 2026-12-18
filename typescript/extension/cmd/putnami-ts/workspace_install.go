@@ -51,6 +51,16 @@ func runWorkspaceInstall(ctx *pctx.Context, emit *jsonl.Emitter, args []string) 
 		}
 	}
 
+	// pnpm reports success when it leaves a member out of the workspace, and
+	// refuses a catalog: dependency with no entry without naming the project,
+	// so check both once the manifests are shaped. A hosted run installs the
+	// committed manifests the local install already checked.
+	if !hosted && manager.Name == managerPNPM && len(ctx.WorkspaceProjects) > 0 {
+		if err := checkPNPMMembersInstallable(ctx.WorkspaceRoot, typeScriptMembers(ctx.WorkspaceRoot, ctx.WorkspaceProjects)); err != nil {
+			return "FAILED", nil, err
+		}
+	}
+
 	// A project that joins a Bun workspace with its own pnpm, npm or Yarn
 	// lockfile keeps the versions it resolved: bun install, which reads only
 	// the root bun.lock, would resolve the member afresh from its ranges.
@@ -887,11 +897,7 @@ func ensurePNPMWorkspaceCatalog(ctx *pctx.Context, emit *jsonl.Emitter, refs []c
 	}
 	var missing []catalogPutnamiRef
 	for _, ref := range refs {
-		selected := cats.Default
-		if ref.catalog != "" {
-			selected = cats.Named[ref.catalog]
-		}
-		if _, ok := selected[ref.name]; !ok {
+		if _, ok := pnpmCatalog(cats, ref.catalog)[ref.name]; !ok {
 			missing = append(missing, ref)
 		}
 	}

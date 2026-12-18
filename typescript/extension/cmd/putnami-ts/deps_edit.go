@@ -198,6 +198,17 @@ func runDepsEdit(ctx *pctx.Context, emit *jsonl.Emitter, _ []string) (string, ma
 		}
 	}
 
+	// pnpm installs nothing for a project its packages leave out, and
+	// reports success: list the members, then refuse what it would skip.
+	if manager.Name == managerPNPM && len(ctx.WorkspaceProjects) > 0 {
+		if err := ensureWorkspaceMembership(ctx, emit, manager); err != nil {
+			return restored(err.Error()), nil, nil
+		}
+		if err := checkPNPMMembersInstallable(wsRoot, typeScriptMembers(wsRoot, ctx.WorkspaceProjects)); err != nil {
+			return restored(err.Error()), nil, nil
+		}
+	}
+
 	emit.PhaseStart("install")
 	install := workspaceInstallInvocation(manager, false, false)
 	label := manager.Name + " install"
@@ -729,17 +740,13 @@ func workspacePackageVersions(wsRoot string, projects []pctx.ProjectRef, listed 
 // reads includes a workspace-relative directory, with the matcher the sync
 // writes that list with. It reads that list alone, never the other one: an
 // npm workspace ignores a pnpm-workspace.yaml. A pnpm-workspace.yaml without
-// packages takes every package, as syncPNPMWorkspacePackages describes.
+// packages includes none: pnpm then installs only the root.
 func memberListMatcher(wsRoot string, manager packageManager) func(rel string) bool {
 	var entries []string
 	if manager.listsMembersInPNPMWorkspace() {
 		data, err := os.ReadFile(pnpmWorkspaceFile(wsRoot))
 		if err == nil {
-			packages, found, _ := pnpmworkspace.Packages(string(data))
-			if !found {
-				return func(string) bool { return true }
-			}
-			entries = packages
+			entries, _, _ = pnpmworkspace.Packages(string(data))
 		}
 	} else if data, err := os.ReadFile(filepath.Join(wsRoot, "package.json")); err == nil {
 		var root struct {

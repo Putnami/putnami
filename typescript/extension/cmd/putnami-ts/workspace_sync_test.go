@@ -531,25 +531,26 @@ func TestSyncTypeScriptWorkspace_KeepsThePNPMGlobsAndAddsOnlyAnUnlistedMember(t 
 	}
 }
 
-// A pnpm-workspace.yaml without `packages` gains none: pnpm then takes every
-// package under the root, and a list would narrow that.
-func TestSyncTypeScriptWorkspace_AddsNoPackagesListWherePNPMHasNone(t *testing.T) {
+// A pnpm-workspace.yaml without `packages` gains the list, ahead of every
+// line it keeps: pnpm installs only the root of such a workspace.
+func TestSyncTypeScriptWorkspace_ListsTheMembersWherePNPMHasNoList(t *testing.T) {
 	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install",
-		"a-pnpm-workspace-without-packages-gains-no-list")
+		"a-pnpm-workspace-without-packages-lists-its-members")
 	root := t.TempDir()
 	writeProbeFile(t, filepath.Join(root, "package.json"), `{"name":"repo","private":true,"packageManager":"pnpm@10.0.0"}`)
-	original := "onlyBuiltDependencies:\n  - esbuild\n"
-	writeProbeFile(t, filepath.Join(root, "pnpm-workspace.yaml"), original)
+	writeProbeFile(t, filepath.Join(root, "pnpm-workspace.yaml"), "onlyBuiltDependencies:\n  - esbuild\n")
+	writeProbeFile(t, filepath.Join(root, "tools", "gen", "package.json"), `{"name":"gen"}`)
 
-	changes, err := syncTypeScriptWorkspace(root, importedMembers(t, root), false)
+	changes, err := syncTypeScriptWorkspace(root, []pctx.ProjectRef{{Name: "gen", Path: "tools/gen"}}, false)
 	if err != nil {
 		t.Fatalf("sync: %v", err)
 	}
-	if len(changes) != 0 {
-		t.Fatalf("changes = %+v, want none", changes)
+	if len(changes) != 1 || changes[0].Path != "pnpm-workspace.yaml" {
+		t.Fatalf("changes = %+v, want the pnpm-workspace.yaml packages", changes)
 	}
-	if got := readTextFile(t, filepath.Join(root, "pnpm-workspace.yaml")); got != original {
-		t.Fatalf("pnpm-workspace.yaml =\n%s\nwant it unchanged", got)
+	want := "packages:\n  - tools/gen\nonlyBuiltDependencies:\n  - esbuild\n"
+	if got := readTextFile(t, filepath.Join(root, "pnpm-workspace.yaml")); got != want {
+		t.Fatalf("pnpm-workspace.yaml =\n%s\nwant\n%s", got, want)
 	}
 }
 
@@ -624,44 +625,75 @@ func TestPlanMemberList_DropsOnlyAPathWithNoManifest(t *testing.T) {
 	}
 }
 
-// An adopted repository whose root package.json has no workspaces, or whose
-// pnpm install has no pnpm-workspace.yaml, gets no member list: it keeps none.
-// A native workspace with the same files gets one.
-func TestSyncTypeScriptWorkspace_AddsNoListAnAdoptedRepositoryKeepsNone(t *testing.T) {
+// An adopted repository whose root package.json has no workspaces gets no
+// member list: it keeps none. A native workspace with the same files gets one.
+func TestSyncTypeScriptWorkspace_AddsNoListAnAdoptedNPMRepositoryKeepsNone(t *testing.T) {
 	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install",
-		"an-adopted-repository-without-a-list-gains-none")
+		"an-adopted-npm-repository-without-workspaces-gains-none")
 	members := []pctx.ProjectRef{{Name: "web", Path: "web"}}
-	for _, tc := range []struct {
-		name, manifest, lockfile, listFile string
-	}{
-		{"npm", `{"name":"shop","private":true}` + "\n", "package-lock.json", "package.json"},
-		{"pnpm", `{"name":"shop","private":true}` + "\n", "pnpm-lock.yaml", "pnpm-workspace.yaml"},
-	} {
-		for _, adopted := range []bool{true, false} {
-			root := t.TempDir()
-			writeProbeFile(t, filepath.Join(root, "package.json"), tc.manifest)
-			writeProbeFile(t, filepath.Join(root, tc.lockfile), "")
-			writeProbeFile(t, filepath.Join(root, "web", "package.json"), `{"name":"web"}`)
-			config := `{"name":"shop","extensions":["@putnami/nx","@putnami/typescript"]}`
-			if adopted {
-				config = `{"name":"shop","extensions":["@putnami/nx","@putnami/typescript"],"options":{"@putnami/nx":{"mode":"import"}}}`
-			}
-			writeProbeFile(t, filepath.Join(root, "putnami.workspace.json"), config)
-			changes, err := syncTypeScriptWorkspace(root, members, false)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if adopted && (len(changes) != 0 || readTextFile(t, filepath.Join(root, "package.json")) != tc.manifest) {
-				t.Errorf("%s: an adopted repository without a list got %+v", tc.name, changes)
-			}
-			if _, err := os.Stat(filepath.Join(root, "pnpm-workspace.yaml")); adopted && err == nil {
-				t.Errorf("%s: an adopted repository gained pnpm-workspace.yaml", tc.name)
-			}
-			if !adopted && (len(changes) != 1 || changes[0].Path != tc.listFile) {
-				t.Errorf("%s: a native workspace got %+v, want the list in %s", tc.name, changes, tc.listFile)
-			}
+	manifest := `{"name":"shop","private":true}` + "\n"
+	for _, adopted := range []bool{true, false} {
+		root := t.TempDir()
+		writeProbeFile(t, filepath.Join(root, "package.json"), manifest)
+		writeProbeFile(t, filepath.Join(root, "package-lock.json"), "")
+		writeProbeFile(t, filepath.Join(root, "web", "package.json"), `{"name":"web"}`)
+		writeAdoptionConfig(t, root, adopted)
+		changes, err := syncTypeScriptWorkspace(root, members, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if adopted && (len(changes) != 0 || readTextFile(t, filepath.Join(root, "package.json")) != manifest) {
+			t.Errorf("an adopted repository without a list got %+v", changes)
+		}
+		if !adopted && (len(changes) != 1 || changes[0].Path != "package.json") {
+			t.Errorf("a native workspace got %+v, want the list in package.json", changes)
 		}
 	}
+}
+
+// An adopted pnpm repository without pnpm-workspace.yaml, or whose file has no
+// packages, gains a list of its members, such as a project `putnami init`
+// just created: pnpm would install only the root. A second sync changes
+// nothing.
+func TestSyncTypeScriptWorkspace_ListsTheAdoptedPNPMMembers(t *testing.T) {
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install",
+		"an-adopted-pnpm-repository-without-a-list-gains-one")
+	members := []pctx.ProjectRef{{Name: "chatbot", Path: "apps/chatbot"}, {Name: "legacy", Path: "legacy"}}
+	for _, tc := range []struct{ name, file, want string }{
+		{"no file", "", "packages:\n  - apps/chatbot\n  - legacy\n"},
+		{"no packages", "allowBuilds:\n  esbuild: true\n", "packages:\n  - apps/chatbot\n  - legacy\nallowBuilds:\n  esbuild: true\n"},
+	} {
+		root := t.TempDir()
+		writeProbeFile(t, filepath.Join(root, "package.json"), `{"name":"shop","private":true}`)
+		writeProbeFile(t, filepath.Join(root, "pnpm-lock.yaml"), "")
+		writeProbeFile(t, filepath.Join(root, "apps", "chatbot", "package.json"), `{"name":"chatbot"}`)
+		writeProbeFile(t, filepath.Join(root, "legacy", "package.json"), `{"name":"legacy"}`)
+		writeProbeFile(t, filepath.Join(root, "legacy", "pnpm-lock.yaml"), "")
+		if tc.file != "" {
+			writeProbeFile(t, filepath.Join(root, "pnpm-workspace.yaml"), tc.file)
+		}
+		writeAdoptionConfig(t, root, true)
+		if _, err := syncTypeScriptWorkspace(root, members, false); err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		if got := readTextFile(t, filepath.Join(root, "pnpm-workspace.yaml")); got != tc.want {
+			t.Errorf("%s: pnpm-workspace.yaml =\n%s\nwant\n%s", tc.name, got, tc.want)
+		}
+		if again, err := syncTypeScriptWorkspace(root, members, false); err != nil || len(again) != 0 {
+			t.Errorf("%s: a second sync = %+v, %v; want no change", tc.name, again, err)
+		}
+	}
+}
+
+// writeAdoptionConfig writes putnami.workspace.json, recording an import
+// adoption when adopted.
+func writeAdoptionConfig(t *testing.T, root string, adopted bool) {
+	t.Helper()
+	config := `{"name":"shop","extensions":["@putnami/nx","@putnami/typescript"]}`
+	if adopted {
+		config = `{"name":"shop","extensions":["@putnami/nx","@putnami/typescript"],"options":{"@putnami/nx":{"mode":"import"}}}`
+	}
+	writeProbeFile(t, filepath.Join(root, "putnami.workspace.json"), config)
 }
 
 // A resolved empty selection, the one core passes once `projects sync --prune`

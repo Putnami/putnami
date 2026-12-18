@@ -207,32 +207,25 @@ func syncWorkspaceMembers(root string, manager packageManager, members []typeScr
 
 // syncPNPMWorkspacePackages lists the members in the `packages` list of
 // pnpm-workspace.yaml, keeping every other line of the file and every entry
-// the repository wrote (planMemberList). A file without `packages` is left
-// alone: pnpm then takes every package under the root, so it lists every
-// member already. An adopted repository without the file is left alone too:
-// it keeps no pnpm workspace. A workspace with no root package.json is left
-// alone, as syncRootWorkspaces leaves it, and so is one with no member and no
-// pnpm-workspace.yaml. An unchanged list is not rewritten.
+// the repository wrote (planMemberList). pnpm installs only the root of a
+// workspace whose file has no `packages`, or that has no file, so such a
+// workspace gains the list: a project created there would otherwise install
+// nothing, adopted repository or not. A workspace with no root
+// package.json is left alone, as syncRootWorkspaces leaves it, and so is one
+// whose list would gain no member. An unchanged list is not rewritten.
 func syncPNPMWorkspacePackages(root string, members []typeScriptMember, dryRun bool) (*workspaceSyncChange, error) {
 	if _, err := os.Stat(filepath.Join(root, workspaceMarkerFile)); err != nil {
 		return nil, nil //nolint:nilerr // no root manifest is an ordinary state, not a failure
 	}
 	path := pnpmWorkspaceFile(root)
 	data, err := os.ReadFile(path)
-	exists := err == nil
 	if err != nil && !os.IsNotExist(err) {
 		return nil, fmt.Errorf("read %s: %w", pnpmworkspace.File, err)
 	}
 
-	current, found, err := pnpmworkspace.Packages(string(data))
+	current, _, err := pnpmworkspace.Packages(string(data))
 	if err != nil {
 		return nil, err
-	}
-	if exists && !found {
-		return nil, nil
-	}
-	if !exists && adoptedRepository(root) {
-		return nil, nil
 	}
 	edit := planMemberList(root, current, members)
 	if !edit.changes(current) {
