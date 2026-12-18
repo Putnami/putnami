@@ -678,6 +678,7 @@ func invokeHook(workspaceRoot, projectPath, projectName, mode, bunBin string, h 
 			"PUTNAMI_PROJECT_ROOT":     projectPath,
 			"PUTNAMI_WORKSPACE_ROOT":   workspaceRoot,
 			"PUTNAMI_PREBUILD_CONTEXT": "true",
+			CachedTaskEnv:              "true",
 			"NODE_ENV":                 hookNodeEnv,
 		}),
 		exec.Timeout(timeout),
@@ -876,6 +877,13 @@ const hookNodeEnv = "development"
 // hookSelectedEnv are the inherited variables that select a configuration
 // environment or a deployment; no hook process sees them.
 var hookSelectedEnv = []string{"NODE_ENV", "APP_ENV", "ENV", "K_SERVICE", "CONFIG_DATA"}
+
+// CachedTaskEnv tells a hook that a cached task of the CLI runs it: the CLI
+// keys and watches only the files the task's inputs and the project's
+// declarations name, so a hook refuses a read outside them, such as a pages
+// folder outside the project, instead of letting a cache hit replay a stale
+// result. A run without the CLI, such as putnami-generate, sets nothing.
+const CachedTaskEnv = "PUTNAMI_CACHED_TASK"
 
 // hookUnsetEnv drops from a hook's inherited environment the variables that
 // select a configuration environment, the host platform identity and the job

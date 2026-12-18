@@ -13,10 +13,39 @@ import (
 
 // putnamiRC represents putnami.json project configuration.
 type putnamiRC struct {
-	Name    string                     `json:"name"`
-	Type    string                     `json:"type"`
-	Tags    []string                   `json:"tags"`
-	Options map[string]json.RawMessage `json:"options"`
+	Name       string                     `json:"name"`
+	Type       string                     `json:"type"`
+	Tags       []string                   `json:"tags"`
+	Extensions []string                   `json:"extensions"`
+	Options    map[string]json.RawMessage `json:"options"`
+}
+
+// ExtensionFilePatterns returns the filePatterns the project declares in the
+// layer of this extension in its config at dir: options["@putnami/typescript"],
+// or the layer a path reference of its extensions names, such as
+// "/typescript/extension". Every task of the extension keys on that layer;
+// a command layer such as options.build keys only some of them.
+func ExtensionFilePatterns(dir string) []string {
+	rc, err := readPutnamiRC(ConfigPath(dir))
+	if err != nil {
+		return nil
+	}
+	layers := []string{"@putnami/typescript"}
+	for _, ref := range rc.Extensions {
+		if !strings.HasPrefix(ref, "@") {
+			layers = append(layers, ref)
+		}
+	}
+	var patterns []string
+	for _, layer := range layers {
+		var options struct {
+			FilePatterns []string `json:"filePatterns"`
+		}
+		if raw, ok := rc.Options[layer]; ok && json.Unmarshal(raw, &options) == nil {
+			patterns = append(patterns, options.FilePatterns...)
+		}
+	}
+	return patterns
 }
 
 // readPutnamiRC reads and parses a putnami.json file.

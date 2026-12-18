@@ -72,6 +72,31 @@ Its route module is still generated under the project's `.gen/`, in
 `.gen/@external/`, so it resolves `@putnami/web` from the project and the
 server loads it and serves the pages.
 
+The extension's inputs stop at the project directory, so the project declares
+a pages folder outside it, whether `scanPath` or a `scanRoots` entry names it.
+The build cache key then covers it, and `putnami serve` rebuilds on an edit
+there:
+
+```json
+{
+  "options": {
+    "@putnami/typescript": { "filePatterns": ["../../libs/site/src/app/**"] }
+  }
+}
+```
+
+A command of the CLI, such as `putnami build`, `putnami serve` or
+`putnami test`, refuses an outside folder that no `filePatterns` of the
+`@putnami/typescript` layer names whole, and prints the line to add; a
+pattern of a command layer such as `options.build`, or one that names a
+folder above, does not count, since the generate step does not key on it.
+It refuses a folder outside the workspace, declared or not: no cache key
+reads it. A run without the CLI, such as `putnami-generate`, keys and watches
+nothing, so it refuses neither. A page there that imports `@putnami/web` must
+resolve the project's copy of the package: the generate step names the first
+page whose import resolves another copy, or none, and the fix is to add
+`@putnami/web` to the dependencies of the package that holds the folder.
+
 #### `scanRoots`
 
 **Type:** `Array<{ path: string; routePrefix?: string }> | undefined`

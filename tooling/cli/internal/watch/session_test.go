@@ -2,6 +2,7 @@ package watch
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"sync"
 	"testing"
@@ -12,6 +13,7 @@ import (
 	protocolcli "go.putnami.dev/protocol/cli"
 	"go.putnami.dev/protocol/features/spectest"
 	runtimeproto "go.putnami.dev/protocol/runtime"
+	wsproto "go.putnami.dev/protocol/workspace"
 )
 
 func makeTestWorkspace() *workspacemodel.Workspace {
@@ -292,5 +294,33 @@ func TestParsePortValue(t *testing.T) {
 		if got != tt.want {
 			t.Fatalf("%s: got %d, want %d", tt.name, got, tt.want)
 		}
+	}
+}
+
+// A web application whose pages live outside its directory, such as the
+// repository's src/app, declares them as filePatterns of the TypeScript
+// extension; an edit there rebuilds the application, which owns no file of
+// that folder.
+func TestSessionAffectedProjects_ADeclaredFolderOutsideTheProjectRebuildsIt(t *testing.T) {
+	ws := makeTestWorkspace()
+	var config wsproto.ProjectConfig
+	if err := json.Unmarshal([]byte(`{"options":{"@putnami/typescript":{"filePatterns":["../../src/app/**"]}}}`), &config); err != nil {
+		t.Fatal(err)
+	}
+	ws.ProjectByName("app").Config = &config
+	s := newIterationSession(SessionConfig{Workspace: ws})
+
+	got := s.affectedProjects([]string{"src/app/blog/page.tsx"})
+	if len(got) != 1 || got[0].Name != "app" {
+		names := make([]string, len(got))
+		for i, p := range got {
+			names[i] = p.Name
+		}
+		t.Fatalf("an edit under the declared folder affected %v, want [app]", names)
+	}
+
+	bare := newIterationSession(SessionConfig{})
+	if got := bare.affectedProjects([]string{"src/app/blog/page.tsx"}); len(got) != 0 {
+		t.Fatalf("without the declaration the edit affected %d projects, want 0", len(got))
 	}
 }
