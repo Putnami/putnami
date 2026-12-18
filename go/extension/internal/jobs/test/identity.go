@@ -466,6 +466,8 @@ func identityToolchain(goBinary, dir string, env []string) (identityToolchainFac
 // gives its dependencies profiled copies, which another project's test
 // binaries never link, and which a listing of several roots names
 // "pkg [main]"; their content IDs would follow what else the listing names.
+// It also overrides -pgo in GOFLAGS: a profile changes how the compiler
+// optimizes, never what the code does, so the identity names no profile.
 func identityListArgs(flags binaryFlags, patterns []string) []string {
 	args := []string{"list", "-e", "-trimpath", "-buildvcs=false", "-pgo=off", "-export", "-deps",
 		"-json=" + identityListFields}

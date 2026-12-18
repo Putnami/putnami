@@ -288,3 +288,40 @@ func TestABatchedIdentityHoldsAtTheWorkspaceRootAndUnderAProfile(t *testing.T) {
 		}
 	}
 }
+
+// TestAPatternTheSharedListingSpellsOtherwiseListsAlone: a member pattern
+// that matches no package of the group's listing, as when the go command
+// reports another spelling in Match, runs that member alone, never a cut
+// without the dependency.
+func TestAPatternTheSharedListingSpellsOtherwiseListsAlone(t *testing.T) {
+	_, ctx := identityWorkspace(t)
+	want := soloManifests(t, ctx)
+	original := runGoCommand
+	var mu sync.Mutex
+	alone := 0
+	runGoCommand = func(binary string, args []string, dir string, env []string) ([]byte, error) {
+		output, err := original(binary, args, dir, env)
+		if len(args) > 1 && args[0] == "list" && args[1] == "-e" {
+			mu.Lock()
+			defer mu.Unlock()
+			if !strings.Contains(strings.Join(args, " "), "../") {
+				// The shared listing, in the workspace root: respell a's
+				// Match as the go command might on another platform.
+				return []byte(strings.ReplaceAll(string(output), `"./a/..."`, `".\\a\\..."`)), err
+			}
+			alone++
+		}
+		return output, err
+	}
+	t.Cleanup(func() { runGoCommand = original })
+	got := batchManifests(t, ctx)
+	for id, manifest := range want {
+		if !bytes.Equal(got[id], manifest) {
+			t.Errorf("%s: manifest after a respelled Match\n%s\nwant the solo one\n%s", id, got[id], manifest)
+		}
+	}
+	// b and c depend on a, so both list alone; d lists nothing.
+	if alone != 2 {
+		t.Errorf("members listed alone = %d, want b and c", alone)
+	}
+}

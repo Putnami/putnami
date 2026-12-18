@@ -2,6 +2,7 @@ package test
 
 import (
 	"crypto/sha256"
+	"errors"
 	"encoding/hex"
 	"fmt"
 	"os"
@@ -112,7 +113,11 @@ func runIdentityBatch(ctx *pctx.Context, emit *jsonl.Emitter) (string, map[strin
 			continue
 		}
 		for i, member := range group {
-			results[index[member.ref.ID]] = identityResult(emit, member.ref, manifests[i], nil)
+			if manifests[i] == nil {
+				alone = append(alone, member)
+				continue
+			}
+			results[index[member.ref.ID]] = identityResult(emit, member.ref, *manifests[i], nil)
 		}
 	}
 	identitiesAlone(goBinary, options, alone, func(member *identityMember, manifest IdentityManifest, err error) {
@@ -205,11 +210,17 @@ func memberDependencyDirs(ctx *pctx.Context, ref pctx.ProjectRef) ([]string, boo
 	return slices.Compact(dirs), true
 }
 
+// errUnmatchedPattern reports a member pattern the group's listing names no
+// package for: the go command spelled it otherwise in Match, or the
+// directory holds no package. The member lists alone, which answers both.
+var errUnmatchedPattern = errors.New("a pattern matches no package of the shared listing")
+
 // groupIdentity returns the manifest of each member of a group from one
 // listing of each kind in the group's Go workspace, or false when the group
 // runs alone: it is outside a Go workspace, it has one member, or one of
-// its shared listings failed.
-func groupIdentity(goBinary string, options batchOptions, group []*identityMember) ([]IdentityManifest, bool) {
+// its shared listings failed. A nil manifest is a member that lists alone,
+// because one of its patterns matches no package of the shared listing.
+func groupIdentity(goBinary string, options batchOptions, group []*identityMember) ([]*IdentityManifest, bool) {
 	root := group[0].root
 	if root == "" || len(group) < 2 {
 		return nil, false
@@ -262,19 +273,42 @@ func groupIdentity(goBinary string, options batchOptions, group []*identityMembe
 		}
 	}
 
-	manifests := make([]IdentityManifest, len(group))
+	manifests := make([]*IdentityManifest, len(group))
 	for i, member := range group {
-		manifests[i], err = identityFrom(facts, flags, member.goMod, member.dependencyDirs, member.known, identityLister{
+		manifest, err := identityFrom(facts, flags, member.goMod, member.dependencyDirs, member.known, identityLister{
 			modules: func(required []string) ([]listedModule, error) { return modulesOf(required), nil },
 			packages: func(dependencyDirs, localModules []string) ([]listedPackage, error) {
-				return packagesOf(listed, identityPatterns(root, dependencyDirs, localModules)), nil
+				patterns := identityPatterns(root, dependencyDirs, localModules)
+				if !matchesEach(listed, patterns) {
+					return nil, errUnmatchedPattern
+				}
+				return packagesOf(listed, patterns), nil
 			},
 		})
 		if err != nil {
 			return nil, false
 		}
+		if !errors.Is(manifest.cause, errUnmatchedPattern) {
+			manifests[i] = &manifest
+		}
 	}
 	return manifests, true
+}
+
+// matchesEach reports whether every pattern matches a package of listed.
+func matchesEach(listed []listedPackage, patterns []string) bool {
+	matched := map[string]bool{}
+	for _, entry := range listed {
+		for _, pattern := range entry.Match {
+			matched[pattern] = true
+		}
+	}
+	for _, pattern := range patterns {
+		if !matched[pattern] {
+			return false
+		}
+	}
+	return true
 }
 
 // packagesOf cuts from a group's listing the listing of patterns alone: the

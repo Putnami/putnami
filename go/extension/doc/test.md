@@ -95,7 +95,10 @@ build cache. No coverage flag applies: coverage adds counters to the packages
 report; the counters change no behaviour. `-trimpath` keeps the checkout path
 out of every content ID, so two machines whose workspace roots differ write
 the same identity; the test step still runs untrimmed binaries, which differ
-from the listed ones by their embedded paths alone.
+from the listed ones by their embedded paths and by a profile. The identity
+lists with `-pgo=off`, so a profile, from a `default.pgo` or from `-pgo` in
+`GOFLAGS`, moves no content ID: a profile changes how the compiler optimizes,
+never what the code does.
 
 A listing that fails, a package that does not compile, a module the build
 cannot select, a job context that does not name the project's dependencies,
