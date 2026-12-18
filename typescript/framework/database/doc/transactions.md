@@ -159,11 +159,13 @@ import { abortableQuery, throwIfAborted, useTxConnection } from '@putnami/databa
 async function customQuery() {
   throwIfAborted(); // fast-fail if already cancelled
 
-  const sql = await useTxConnection(undefined, 'read'); // abort-checked
+  const sql = await useTxConnection(undefined, 'read'); // abort-checked; a read opens no transaction
   const rows = await abortableQuery(sql`SELECT * FROM large_table`); // cancellable
   return rows;
 }
 ```
+
+`useTxConnection(dbName?, mode?)` defaults `dbName` to the primary datasource and `mode` to `'write'`. Inside a transaction, a `'write'` call opens it, sending `BEGIN` on a reserved connection, and a `'read'` call takes the pool's client until a write on the same datasource opened its transaction. Outside a transaction, both return the pool's client.
 
 ### QueryAbortError
 

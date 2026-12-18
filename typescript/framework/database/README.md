@@ -238,7 +238,7 @@ session:
 - `InferTable` - Type utility to infer entity type from a table definition
 - `Repository<TABLE>` - Base repository class
 - `database(name?, config?)` - Connection factory (pool-level)
-- `useTxConnection(dbName, mode)` - Abort-aware, transaction-aware connection getter
+- `useTxConnection(dbName?, mode?)` - Abort-aware, transaction-aware connection getter; defaults to the primary datasource and `'write'`
 - `closeDatabase(name?)` - Close a specific database connection
 - `closeAllDatabases()` - Close all database connections
 - `runInTransaction(fn, options?)` - Run a function in a transaction with auto commit/rollback

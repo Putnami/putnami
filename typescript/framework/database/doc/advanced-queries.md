@@ -64,11 +64,16 @@ class OrderRepository extends Repository<typeof OrdersTable> {
 import { useTxConnection, database } from '@putnami/database';
 
 // Transaction-aware — participates in runInTransaction if active
-const sql = await useTxConnection(undefined, 'read');
+const sql = await useTxConnection();
 
 // Pool-level — always gets a fresh pool connection, ignores transactions
 const sql = await database();
 ```
+
+`useTxConnection(dbName?, mode?)` takes two optional arguments:
+
+- `dbName` names the datasource. Left out, or `undefined`, it is the primary datasource.
+- `mode` is `'write'` by default: inside a transaction, the first write call reserves a connection and sends `BEGIN`. `'read'` returns the pool's client until a write on the same datasource opened its transaction, then that transaction's connection, so a read-only path opens no transaction. Outside a transaction, both return the pool's client.
 
 Use `useTxConnection()` when your code might run inside a transaction. Use `database()` for standalone scripts, migrations, or health checks where you explicitly want to bypass the transaction context.
 

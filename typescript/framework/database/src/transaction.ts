@@ -181,8 +181,11 @@ export function withTransaction(options?: TransactionOptions): void {
  * - In transactional mode + read + no tx opened yet: returns pool connection (zero cost reads).
  * - In transactional mode + write: lazily reserves a connection and BEGINs a transaction.
  * - In transactional mode + read/write + tx already opened for this db: returns the tx connection.
+ *
+ * @param dbName The datasource name; `undefined`, the default, is the primary datasource.
+ * @param mode `'write'`, the default, opens the transaction when one is active; `'read'` takes the pool until a write opened it.
  */
-export function useTxConnection(dbName: string | undefined, mode: 'read' | 'write'): Promise<SqlClient> {
+export function useTxConnection(dbName?: string, mode: 'read' | 'write' = 'write'): Promise<SqlClient> {
   // One read of the context for the abort check and the transaction.
   return txConnectionIn(tryContext<AbortContext>(), dbName, mode);
 }

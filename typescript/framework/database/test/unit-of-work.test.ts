@@ -196,6 +196,52 @@ describe('UnitOfWork — same-datasource atomicity', () => {
   });
 });
 
+describe('useTxConnection() defaults', () => {
+  it('with no arguments and no primary declared, writes to the default datasource and opens its transaction', async () => {
+    await runInContext({}, async () => {
+      const uow = new UnitOfWork();
+      uow.begin();
+
+      const conn = await useTxConnection();
+      expect(await useTxConnection(undefined, 'write')).toBe(conn);
+
+      await uow.commit();
+    });
+
+    expect(backend.count('__default__:begin')).toBe(1);
+    expect(backend.count('__default__:commit')).toBe(1);
+  });
+
+  it('with no arguments, writes to the declared primary datasource', async () => {
+    setPrimaryDatasource({ name: 'identity' });
+    await runInContext({}, async () => {
+      const uow = new UnitOfWork();
+      uow.begin();
+
+      await useTxConnection();
+
+      await uow.commit();
+    });
+
+    expect(backend.count('identity:begin')).toBe(1);
+    expect(backend.count('__default__:begin')).toBe(0);
+  });
+
+  it('with a datasource name only, writes to that datasource', async () => {
+    await runInContext({}, async () => {
+      const uow = new UnitOfWork();
+      uow.begin();
+
+      await useTxConnection('db1');
+
+      await uow.commit();
+    });
+
+    expect(backend.count('db1:begin')).toBe(1);
+    expect(backend.count('__default__:begin')).toBe(0);
+  });
+});
+
 describe('UnitOfWork — ambient TX_KEY reconciliation', () => {
   it("a new'd Repository joins the same transaction as the UnitOfWork", async () => {
     const ItemsTable = Table('uow_items', { id: Key(String), name: Column(String) }, { db: 'db1' });
