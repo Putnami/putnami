@@ -49,6 +49,23 @@ func ProducesProofs(job *ScheduledJob) bool {
 	return declaresCommandOutputFile(declaration, ProofFragmentFilename)
 }
 
+// DeclaresWithdrawnReport reports whether job is a verification task that
+// declares only the withdrawn report file, putnami-feature-verification.json:
+// an extension built before proofs, which the spec gate names so its owner
+// upgrades it, rather than reading its project as silent.
+func DeclaresWithdrawnReport(job *ScheduledJob) bool {
+	if job == nil || job.JobDef == nil || job.JobDef.Traits.Kind != extension.CommandKindVerification {
+		return false
+	}
+	declaration := TaskDeclarationOf(job)
+	return declaration != nil && declaresCommandOutputFile(declaration, WithdrawnReportFilename) &&
+		!declaresCommandOutputFile(declaration, ProofFragmentFilename)
+}
+
+// WithdrawnReportFilename is the verification report file an extension wrote
+// before proofs. No reader reads it.
+const WithdrawnReportFilename = "putnami-feature-verification.json"
+
 // ProofFragmentFilename is the evidence fragment file a task's command output
 // may carry, evidence.FragmentFilename: a verification task that declares it
 // states its observations as proof fragments.

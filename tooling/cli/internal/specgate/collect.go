@@ -503,6 +503,13 @@ func collectObservations(wsRoot string, ordered []*jobs.ScheduledJob, results ma
 	readPaths := make(map[string]bool)
 
 	for _, job := range ordered {
+		if jobs.DeclaresWithdrawnReport(job) {
+			diagnostics = append(diagnostics, diag.Errorf(features.ErrorCodeInvalidObservation, job.Key(),
+				"%s declares the withdrawn verification report %s; upgrade it to a version that writes proofs in %s",
+				extensionName(job), jobs.WithdrawnReportFilename, jobs.ProofFragmentFilename))
+			unread.refuse(job.Project.ID)
+			continue
+		}
 		if !jobs.ProducesProofs(job) {
 			continue
 		}
@@ -798,4 +805,13 @@ var operatorWords = map[features.VerificationOperator]string{
 	features.OperatorLte: "at most",
 	features.OperatorGte: "at least",
 	features.OperatorEq:  "exactly",
+}
+
+// extensionName names the extension that provides job, or the job when none
+// does.
+func extensionName(job *jobs.ScheduledJob) string {
+	if job.Extension != nil && job.Extension.Name != "" {
+		return "the extension " + job.Extension.Name
+	}
+	return "the task " + job.Key()
 }

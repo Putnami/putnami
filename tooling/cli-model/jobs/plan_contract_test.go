@@ -320,4 +320,15 @@ func TestATaskThatDeclaresOnlyTheReportFileIsNoProducer(t *testing.T) {
 	if ProducesProofs(ofKind(extension.CommandKindVerification, declaredCaptureJob("test", "test", withdrawn))) {
 		t.Fatal("a verification task that declares only the withdrawn report file is a producer")
 	}
+	if !DeclaresWithdrawnReport(ofKind(extension.CommandKindVerification, declaredCaptureJob("test", "test", withdrawn))) {
+		t.Fatal("a verification task that declares only the withdrawn report file is not named")
+	}
+	both := map[string]extension.DeclaredOutput{"featureVerification": withdrawn["featureVerification"],
+		"evidence": {Kind: extension.OutputKindFile, Root: extension.OutputRootCommandOutput, Path: ProofFragmentFilename}}
+	if DeclaresWithdrawnReport(ofKind(extension.CommandKindVerification, declaredCaptureJob("test", "test", both))) {
+		t.Fatal("a task that also declares the proof file is named as stale")
+	}
+	if DeclaresWithdrawnReport(declaredCaptureJob("test", "test", withdrawn)) || DeclaresWithdrawnReport(nil) {
+		t.Fatal("a task of a command without the verification kind is named as stale")
+	}
 }

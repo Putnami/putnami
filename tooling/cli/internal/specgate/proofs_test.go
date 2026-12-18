@@ -90,6 +90,34 @@ func TestProofsOfOneCheckFromTwoTasksAreADuplicate(t *testing.T) {
 	}
 }
 
+func TestAnExtensionThatWritesTheWithdrawnReportIsNamed(t *testing.T) {
+	t.Parallel()
+	spectest.Proves(t, "cli/job-planning-execution", "spec-gate", "an-extension-that-writes-the-withdrawn-report-is-named")
+	fixture := newAttestedFixture(t)
+	stale := testStep(fixture.ws.ProjectByID("/billing"), "test", false)
+	stale.Extension.Name = "@acme/old-go"
+	stale.Extension.Tasks[stale.Step.Task].Declares.Outputs["featureVerification"] = extension.DeclaredOutput{
+		Kind: extension.OutputKindFile, Root: extension.OutputRootCommandOutput,
+		Path: jobs.WithdrawnReportFilename, OptionalEmpty: true}
+	fixture.planned[1] = stale
+	fixture.results[stale.Key()] = resultWithArtifact("success", "putnami-feature-verification", jobs.WithdrawnReportFilename)
+
+	record := fixture.collect(t, nil)
+	group := soleGroup(t, record)
+	if !group.Blocked {
+		t.Fatalf("group = %+v, want blocked", group)
+	}
+	named := false
+	for _, diagnostic := range record.Diagnostics {
+		if strings.Contains(diagnostic.Message, "@acme/old-go") && strings.Contains(diagnostic.Message, "upgrade it") {
+			named = true
+		}
+	}
+	if !named {
+		t.Fatalf("diagnostics = %+v, want one that names @acme/old-go and says to upgrade it", record.Diagnostics)
+	}
+}
+
 func TestARestoredFragmentFileGivesItsProofs(t *testing.T) {
 	t.Parallel()
 	spectest.Proves(t, "cli/job-planning-execution", "spec-gate", "a-restored-fragment-file-gives-its-proofs")
