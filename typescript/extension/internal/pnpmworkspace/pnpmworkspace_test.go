@@ -245,3 +245,29 @@ func TestRemoveCatalogEntryDropsOnlyItsLine(t *testing.T) {
 		t.Fatalf("the last named catalog left its keys:\n%s", got)
 	}
 }
+
+func TestAddMappingEntry(t *testing.T) {
+	for _, tc := range []struct {
+		name, in, want string
+		added          bool
+	}{
+		{"missing key", "packages:\n  - web\n", "packages:\n  - web\nallowBuilds:\n  bun: false\n", true},
+		{"after the last entry", "allowBuilds:\n    esbuild: true # native\nx: 1\n", "allowBuilds:\n    esbuild: true # native\n    bun: false\nx: 1\n", true},
+		{"empty flow", "allowBuilds: {}\n", "allowBuilds:\n  bun: false\n", true},
+		{"kept", "allowBuilds:\n  bun: true\n", "allowBuilds:\n  bun: true\n", false},
+	} {
+		got, added, err := AddMappingEntry(tc.in, "allowBuilds", "bun", "false")
+		if err != nil || got != tc.want || added != tc.added {
+			t.Errorf("%s: AddMappingEntry = %q, %v, %v; want %q, %v", tc.name, got, added, err, tc.want, tc.added)
+		}
+	}
+	if got, added, err := AddMappingEntry("allowBuilds: { esbuild: true } # native\n", "allowBuilds", "bun", "false"); err != nil || !added || got != "allowBuilds: { esbuild: true, bun: false } # native\n" {
+		t.Errorf("flow mapping: AddMappingEntry = %q, %v, %v", got, added, err)
+	}
+	if got, _, err := AddMappingEntry("allowBuilds: { esbuild: true, }\n", "allowBuilds", "bun", "false"); err != nil || got != "allowBuilds: { esbuild: true, bun: false }\n" {
+		t.Errorf("trailing comma: AddMappingEntry = %q, %v", got, err)
+	}
+	if got, err := List("onlyBuiltDependencies:\n  - esbuild\nignoredBuiltDependencies: [bun]\n", "ignoredBuiltDependencies"); err != nil || len(got) != 1 || got[0] != "bun" {
+		t.Errorf("List = %v, %v; want [bun]", got, err)
+	}
+}

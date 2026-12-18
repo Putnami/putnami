@@ -204,6 +204,14 @@ func shapeRootPackageManifest(ctx *pctx.Context, emit *jsonl.Emitter, manager pa
 		emit.Log("warn", "failed to ensure workspace catalog: "+err.Error())
 	}
 
+	// Skip the install scripts the toolchain makes useless, which a strict
+	// pnpm install would otherwise stop on.
+	if manager.Name == managerPNPM {
+		if err := ensurePNPMSkippedBuilds(ctx, emit); err != nil {
+			return fmt.Errorf("write the pnpm build policy: %w", err)
+		}
+	}
+
 	// Declare the bun a Bun workspace installs with, so the lock written after
 	// the installers pins the bun the task runtime probes. A workspace on
 	// another manager already declares it, or names it by its lockfile.

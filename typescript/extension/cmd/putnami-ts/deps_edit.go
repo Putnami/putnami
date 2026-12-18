@@ -457,7 +457,9 @@ func (s *depsEditState) apply(action string, e depsEditEntry, dryRun bool) error
 	for _, module := range e.Modules {
 		switch action {
 		case depsEditAdd:
-			err = s.add(e.Project, m, module)
+			if err = s.add(e.Project, m, module); err == nil {
+				err = s.skipBuildsOf(module)
+			}
 		case depsEditRemove:
 			name, _ := splitPackageSpec(module)
 			err = s.remove(action, e.Project, m, name, []string{name})
@@ -472,6 +474,27 @@ func (s *depsEditState) apply(action string, e depsEditEntry, dryRun bool) error
 		}
 		if err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+// skipBuildsOf records in pnpm-workspace.yaml, for pnpm, that pnpm skips the
+// install script of the dependency of skippedBuilds the added package pulls
+// in, so the install that follows the add does not stop on it.
+func (s *depsEditState) skipBuildsOf(spec string) error {
+	if s.manager.Name != managerPNPM {
+		return nil
+	}
+	name, _ := splitPackageSpec(spec)
+	text, added, err := withSkippedBuilds(s.pnpmText, []string{name})
+	if err != nil {
+		return err
+	}
+	if len(added) > 0 {
+		s.pnpmText, s.pnpmChanged = text, true
+		for _, dep := range added {
+			s.report = append(s.report, fmt.Sprintf("%s: %s %s: false (the toolchain's Bun replaces its install script)", pnpmworkspace.File, pnpmAllowBuildsKey, dep))
 		}
 	}
 	return nil

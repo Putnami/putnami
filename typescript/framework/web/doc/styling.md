@@ -49,12 +49,19 @@ imports.
 
 ## Tailwind
 
-Tailwind v4 compiles at build time through its Bun plugin. Install both
-packages in the project:
+Tailwind v4 compiles at build time through its Bun plugin. Add both
+packages to the project:
 
 ```bash
-bun add -d tailwindcss bun-plugin-tailwind
+putnami deps add tailwindcss bun-plugin-tailwind --dev --projects <project>
 ```
+
+`bun-plugin-tailwind` depends on the `bun` npm package, whose install script
+downloads a Bun binary the build does not use: the toolchain's Bun runs it.
+In a pnpm workspace, the add records `bun: false` under `allowBuilds` in
+`pnpm-workspace.yaml`, so pnpm skips that script instead of stopping on it.
+pnpm reads `allowBuilds` from 10.26; an earlier pnpm needs `bun` listed in
+`ignoredBuiltDependencies` instead.
 
 Import Tailwind from a stylesheet the root layout imports:
 

@@ -283,6 +283,21 @@ func Packages(text string) (packages []string, found bool, err error) {
 	return list, true, nil
 }
 
+// List returns the list of strings the top-level key holds, such as
+// onlyBuiltDependencies, and nil when the file declares no such key.
+func List(text, key string) ([]string, error) {
+	d := parseDocument(text)
+	b, found := findTop(d, key)
+	if !found {
+		return nil, nil
+	}
+	list, err := sequence(d, b)
+	if err != nil {
+		return nil, fmt.Errorf("%s %s: %w", File, key, err)
+	}
+	return list, nil
+}
+
 // sequence reads the list value of b: a flow list on its key line, or the
 // block items under it.
 func sequence(d document, b block) ([]string, error) {
@@ -948,4 +963,47 @@ func Mapping(text, key string) (map[string]string, error) {
 		out[e.key] = e.value
 	}
 	return out, nil
+}
+
+// AddMappingEntry returns text with the name entry of the flat mapping the
+// top-level key holds set to value, written as it is (a boolean stays a
+// boolean), after the mapping's last entry at the indentation its entries
+// use, or before the closing brace of a flow mapping written on the key
+// line. A missing key is appended at the end of the file. added is false, and
+// text is returned unchanged, when the mapping already holds name, whatever
+// its value: the repository's choice is kept.
+func AddMappingEntry(text, key, name, value string) (string, bool, error) {
+	current, err := Mapping(text, key)
+	if err != nil {
+		return "", false, err
+	}
+	if _, ok := current[name]; ok {
+		return text, false, nil
+	}
+	d := parseDocument(text)
+	entryLine := func(indent int) string {
+		return strings.Repeat(" ", indent) + renderScalar(name) + ": " + value
+	}
+	b, found := findTop(d, key)
+	if !found {
+		return appendLines(d, key+":", entryLine(2)).String(), true, nil
+	}
+	// A flow mapping on the key line, such as `allowBuilds: { esbuild: true }`,
+	// gains the entry before its closing brace, so the line keeps its style.
+	if inner, isFlow, _ := flowInner(b.value, '{', '}'); isFlow && strings.TrimSpace(inner) != "" {
+		line := d.lines[b.key]
+		end := strings.LastIndexByte(line, '}')
+		head := strings.TrimRight(line[:end], " ")
+		separator := ", "
+		if strings.HasSuffix(head, ",") {
+			separator = " "
+		}
+		d.lines[b.key] = head + separator + renderScalar(name) + ": " + value + " " + line[end:]
+		return d.String(), true, nil
+	}
+	updated, err := insertEntry(d, b.key, b.end, b.value, 2, entryLine, key)
+	if err != nil {
+		return "", false, err
+	}
+	return updated, true, nil
 }
