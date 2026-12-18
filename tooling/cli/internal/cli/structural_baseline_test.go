@@ -141,7 +141,7 @@ var structuralPins = []structuralPin{
 		name:  "test-only newScheduler constructions",
 		token: "newScheduler(",
 		scope: testFiles,
-		want:  64,
+		want:  66,
 		why: "all in internal/jobs/scheduler/*_test.go, exercising the scheduler directly. Pinned separately " +
 			"so they can never inflate the production count above. An earlier change removes the inferred " +
 			"capture lifecycle but retains its supported scheduler coverage under explicit task " +
@@ -208,7 +208,7 @@ var structuralPins = []structuralPin{
 			"construct no new scheduler. 62\u219263 is scheduler_batch_verb_test.go: \"a delegated verb's " +
 			"ready tasks wait for their first-wave peers and run as one command\" is a property of " +
 			"takeAdmissiblePendingGroup and the coordinator's readiness together, scheduler methods both, " +
-			"and of nothing smaller; its cases share ONE construction site. 63→64 is invocation_lazy_test.go: \"a setup starts only for a consumer that misses, and every consumer that executes runs after it\" is a property of the coordinator parking a producer, deferring a consumer and queuing both again, across several projects' relations in ONE plan, which the single-project invocation fixture cannot express; its cases share ONE construction site",
+			"and of nothing smaller; its cases share ONE construction site. 63→64 is invocation_lazy_test.go: \"a setup starts only for a consumer that misses, and every consumer that executes runs after it\" is a property of the coordinator parking a producer, deferring a consumer and queuing both again, across several projects' relations in ONE plan, which the single-project invocation fixture cannot express; its cases share ONE construction site 64→66 comes from the Go peer wait: a cold and a warm run of one cached batch that waits for its peers must start one command and then serve every member from the cache, and a batch must send its cache hits before its subprocess runs; both are properties of the real scheduler and of nothing smaller.",
 	},
 	{
 		name:  "production planner.Plan call sites",
@@ -460,7 +460,7 @@ var structuralPins = []structuralPin{
 		token:       "map[string]any",
 		scope:       testFiles,
 		ceilingOnly: true,
-		want:        587,
+		want:        588,
 		why: "test fixtures built from untyped maps; they shrink as the canonical model lands. " +
 			"A0 pinned 516; A2b's scheduler and profiler tests now assert against typed records. " +
 			"An earlier change took it from 513 to 515: the two auto-selection tests that used to call " +
@@ -636,14 +636,14 @@ var structuralPins = []structuralPin{
 			"A later change lowers 663→587: the tests of the deleted core MCP server go with it. " +
 			"Another lowers 587→586: a collaboration fixture is typed as a providers declaration. " +
 			"A later change raises 586→587: the first-run vocabulary guard states its one valid " +
-			"first-run:outcome Data map, and derives each refused case from it",
+			"first-run:outcome Data map, and derives each refused case from it The Go peer wait adds one: its family test gives one project a config option map, so the two projects share a batch family and differ in batch key.",
 	},
 	{
 		name:        "all lines mentioning map[string]any",
 		token:       "map[string]any",
 		scope:       allFiles,
 		ceilingOnly: true,
-		want:        823,
+		want:        824,
 		why: "the epic body's headline number: production + test lines. A0 pinned 724; " +
 			"an earlier change took it from 720 to 723 for the reasons named on the two scoped pins " +
 			"above, and a later change closed it at 724 = 205 production + 519 test. Another change " +
@@ -718,7 +718,7 @@ var structuralPins = []structuralPin{
 			"A later change lowers 919→822 = 235 production + 587 test with the core MCP server. " +
 			"Another lowers 822→821 = 235 production + 586 test with the typed providers fixture. " +
 			"A later change raises 821→823 = 236 production + 587 test for the first-run:outcome record " +
-			"and its vocabulary guard, itemized on the two scoped pins above",
+			"and its vocabulary guard, itemized on the two scoped pins above The Go peer wait raises it by one for the family test named on the test pin.",
 	},
 	{
 		name:  "lines mentioning map[string]interface{}",
