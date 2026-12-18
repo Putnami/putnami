@@ -126,7 +126,7 @@ func Run(ctx *pctx.Context, emit *jsonl.Emitter, _ []string) (string, map[string
 		return "FAILED", nil, fmt.Errorf("check the imports of %s: %w", ctx.Project.Name, err)
 	}
 	failing, allowed := 0, 0
-	for _, violation := range violations {
+	for _, violation := range reportOrder(violations) {
 		file := violation.File
 		if rel, relErr := filepath.Rel(ctx.WorkspaceRoot, file); relErr == nil {
 			file = filepath.ToSlash(rel)
@@ -156,6 +156,25 @@ func Run(ctx *pctx.Context, emit *jsonl.Emitter, _ []string) (string, map[string
 		files, plural(files), allowed, plural(allowed)))
 	emit.PhaseEnd(phase, "success")
 	return "OK", data, nil
+}
+
+// reportOrder puts the imports that fail before the reviewed exceptions,
+// each group in file and line order: a report a reader cuts after its first
+// lines must still show what fails.
+func reportOrder(violations []Violation) []Violation {
+	ordered := slices.Clone(violations)
+	slices.SortStableFunc(ordered, func(a, b Violation) int {
+		aAllowed, bAllowed := a.Allowed != "", b.Allowed != ""
+		switch {
+		case aAllowed == bAllowed:
+			return 0
+		case aAllowed:
+			return 1
+		default:
+			return -1
+		}
+	})
+	return ordered
 }
 
 // projectsOf maps the workspace membership the CLI passes.

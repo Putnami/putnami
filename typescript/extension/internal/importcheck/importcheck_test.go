@@ -2,6 +2,7 @@ package importcheck
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -375,4 +376,22 @@ func TestTheImportsFlagTurnsTheStepOff(t *testing.T) {
 		}
 	}
 	t.Fatal("validate runs no validate-imports step")
+}
+
+func TestAFailingImportIsReportedBeforeTheExceptions(t *testing.T) {
+	violations := []Violation{
+		{File: "a.ts", Line: 1, Allowed: "white-box"},
+		{File: "a.ts", Line: 2, Allowed: "white-box"},
+		{File: "b.ts", Line: 5},
+		{File: "c.ts", Line: 1, MissingReason: true},
+		{File: "c.ts", Line: 9, Allowed: "white-box"},
+	}
+	var got []string
+	for _, v := range reportOrder(violations) {
+		got = append(got, fmt.Sprintf("%s:%d", v.File, v.Line))
+	}
+	want := "b.ts:5,c.ts:1,a.ts:1,a.ts:2,c.ts:9"
+	if strings.Join(got, ",") != want {
+		t.Fatalf("report order = %v, want %s", got, want)
+	}
 }
