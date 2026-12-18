@@ -20,7 +20,7 @@ import { GITHUB_URL, NAV_LINKS } from '../src/components/site-header';
 import blogFeed from '../src/api/blog/rss.xml/get';
 import { CARD_SIZE, cardAlt, cardPath } from '../src/lib/blog/card';
 import { AUTHORS, FEED_PATH, JOURNAL_TAGLINE, WHY_PUTNAMI_EXISTS_SLUG } from '../src/lib/blog/journal';
-import { formatPostDate, newestFirst, otherPosts } from '../src/lib/blog/post';
+import { formatPostDate, newestFirst, otherPosts, publishedPosts, utcDay } from '../src/lib/blog/post';
 import { BLOG_POSTS, renderPostBody } from '../src/lib/blog/posts.server';
 import { shareLinks } from '../src/lib/blog/share';
 
@@ -1383,7 +1383,9 @@ describe('putnami.dev', () => {
 
   describe('SSR - Blog', () => {
     const feature = 'putnami-dev/blog';
-    const posts = BLOG_POSTS;
+    // The posts a reader sees today; a post dated later waits for its day.
+    const posts = publishedPosts(BLOG_POSTS, utcDay(new Date()));
+    const scheduled = BLOG_POSTS.filter((post) => !posts.includes(post));
 
     /** The text between an element's opening tag and its closing tag. */
     function section(html: string, tag: 'header' | 'footer' | 'main' | 'ol'): string {
@@ -1425,7 +1427,8 @@ describe('putnami.dev', () => {
           .filter((name) => name.endsWith('.md'))
           .map((name) => name.slice(0, -'.md'.length));
         expect(files.length).toBeGreaterThan(0);
-        expect(posts.map((post) => post.slug).sort()).toEqual([...files].sort());
+        // Every file is a post: published today, or scheduled for a later day.
+        expect([...posts, ...scheduled].map((post) => post.slug).sort()).toEqual([...files].sort());
 
         const res = await fetch(`${baseUrl}/blog`);
         expect(res.status).toBe(200);
@@ -1459,6 +1462,17 @@ describe('putnami.dev', () => {
         expect(posts.map((post) => post.slug)).toContain(WHY_PUTNAMI_EXISTS_SLUG);
       },
     );
+
+    it('keeps a post dated after today off /blog and the feed, and answers 404 at its address', async () => {
+      const home = await (await fetch(`${baseUrl}/blog`)).text();
+      const feed = await (await fetch(`${baseUrl}${FEED_PATH}`)).text();
+      for (const post of scheduled) {
+        expect(home).not.toContain(`/blog/${post.slug}"`);
+        expect(feed).not.toContain(`/blog/${post.slug}<`);
+        // biome-ignore lint/performance/noAwaitInLoops: one post at a time keeps the failure readable
+        expect((await fetch(`${baseUrl}/blog/${post.slug}`)).status).toBe(404);
+      }
+    });
 
     specTest(
       'answers 404 for an address that names no post',

@@ -5,6 +5,8 @@ author: Fabien Dumay
 date: 2026-12-09
 ---
 
+**Update, December 18, 2026.** This post measures `@putnami/web` 0.6.2. With 0.7.0, the next campaign on the same bench puts its overhead on the home page at 23 µs instead of 42, and the 1,000-row page within noise of React alone ([2026-12-16-web-bun][bun07]). The numbers below are those of 0.6.2.
+
 How much CPU time should a framework add to React?
 
 My zero is React alone: React 19's server rendering behind `Bun.serve`, routes matched by hand, the page hydrated in the browser ([react-floor][floor]). What a framework adds on top, such as routing, layouts, data loading and its hydration payload, is its overhead. I ran seven React frameworks on the same pages, all on Bun, and measured the CPU time each one uses per request on one pinned core.
@@ -169,3 +171,4 @@ web/harness/campaign.sh --runtime bun
 [inext]: https://github.com/vercel/next.js/discussions/103063
 [ireactrouter]: https://github.com/remix-run/react-router/discussions/15888
 [ivike]: https://github.com/vikejs/vike/issues/3863
+[bun07]: https://github.com/Putnami/bench/tree/main/results/2026-12-16-web-bun

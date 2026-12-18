@@ -1,7 +1,7 @@
 import { loader } from '@putnami/web';
 import { AUTHORS, type Author } from '../../../lib/blog/journal';
 import { type BlogPostMeta, metaOf, otherPosts } from '../../../lib/blog/post';
-import { BLOG_POSTS, findPost, renderPostBody } from '../../../lib/blog/posts.server';
+import { findPost, renderPostBody, visiblePosts } from '../../../lib/blog/posts.server';
 
 export interface BlogPostData extends BlogPostMeta {
   /** The post's body, rendered from its Markdown. */
@@ -12,13 +12,15 @@ export interface BlogPostData extends BlogPostMeta {
   others: BlogPostMeta[];
 }
 
-// Runs at build time for every post `paths()` lists. An address that names
-// no post renders live and answers 404.
+// Runs at build for every post `paths()` lists, then each time the page renders
+// again, every hour. An address that names no post a reader may see yet,
+// missing or scheduled, renders on request and answers 404.
 export default loader()
   .params({ slug: String })
   .static()
   .handle(async ({ params }): Promise<BlogPostData> => {
-    const post = findPost(params.slug);
+    const now = new Date();
+    const post = findPost(params.slug, now);
     if (!post) {
       throw new Response('Post not found', { status: 404 });
     }
@@ -28,6 +30,6 @@ export default loader()
       ...metaOf(post),
       html: await renderPostBody(post),
       authorProfile,
-      others: otherPosts(BLOG_POSTS, post.slug).map(metaOf),
+      others: otherPosts(visiblePosts(now), post.slug).map(metaOf),
     };
   });

@@ -14,6 +14,13 @@ export const JOURNAL_PATH = '/blog';
 /** The RSS 2.0 feed of every post, served by `api/blog/rss.xml`. */
 export const FEED_PATH = '/blog/rss.xml';
 
+/**
+ * How often the server renders a journal page again, in seconds: every hour.
+ * A post scheduled for a day appears on /blog and at its address at most this
+ * long after that day starts, in UTC.
+ */
+export const JOURNAL_REVALIDATE_SECONDS = 60 * 60;
+
 /** The genesis post, which the journal home keeps linked as "Why Putnami exists". */
 export const WHY_PUTNAMI_EXISTS_SLUG = 'the-boring-half-of-moving-fast';
 

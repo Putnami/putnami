@@ -8,5 +8,12 @@ export const SiteConfig = Config('app', {
    * `staging` environment sets it.
    */
   indexable: Default(Boolean, true),
+  /**
+   * Whether the journal shows its scheduled posts, those dated after today:
+   * listed on /blog, in the feed and at their address. `false`, the default
+   * and what `prod` runs, keeps each post hidden until its day; the `dev` and
+   * `staging` environments set it, to preview what comes next.
+   */
+  showScheduledPosts: Default(Boolean, false),
 });
 export const SiteConfigToken = configToken(SiteConfig);

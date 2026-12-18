@@ -7,6 +7,7 @@ import {
   FEED_PATH,
   JOURNAL_NAME,
   JOURNAL_PATH,
+  JOURNAL_REVALIDATE_SECONDS,
   JOURNAL_TAGLINE,
   WHY_PUTNAMI_EXISTS_SLUG,
   postPath,
@@ -19,10 +20,11 @@ import type { BlogIndexData } from './loader';
  * Putnami exists and to the RSS feed, then every post, newest first, with its
  * date, reading time and description. Each post is one Markdown file in
  * `blog/` (see `lib/blog/posts.server.ts`). The journal is in English only,
- * like the docs: `/fr/blog` redirects here.
+ * like the docs: `/fr/blog` redirects here. Rendered again every hour, so a
+ * scheduled post is listed from its day on.
  */
 export default page()
-  .static()
+  .static({ revalidate: JOURNAL_REVALIDATE_SECONDS })
   .render(() => {
     const { posts } = useLoaderData<BlogIndexData>();
     return (

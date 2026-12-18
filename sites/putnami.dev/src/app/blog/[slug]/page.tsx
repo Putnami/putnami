@@ -5,18 +5,20 @@ import { JournalFeedLink } from '../../../components/journal-feed-link';
 import { BASE_URL, PageMeta } from '../../../components/page-meta';
 import { PostEnd } from '../../../components/post-end';
 import { CARD_SIZE, cardAlt, cardPath } from '../../../lib/blog/card';
-import { JOURNAL_NAME, JOURNAL_PATH, postPath } from '../../../lib/blog/journal';
+import { JOURNAL_NAME, JOURNAL_PATH, JOURNAL_REVALIDATE_SECONDS, postPath } from '../../../lib/blog/journal';
 import { formatPostDate } from '../../../lib/blog/post';
 import CopyLinkIsland from './copy-link.island';
 import type { BlogPostData } from './loader';
 
-// The slugs come from the server-only registry, which carries every post's
-// text. Imported lazily through a variable specifier, like the docs paths, so
-// that text never reaches a client bundle.
+// The slugs of the posts a reader may see at build, from the server-only
+// registry, which carries every post's text. A scheduled post is not written
+// at build: its address renders on request, and answers 404 until its day.
+// Imported lazily through a variable specifier, like the docs paths, so that
+// text never reaches a client bundle.
 const POSTS_SERVER_MODULE = '../../../lib/blog/posts.server';
 async function postPaths(): Promise<Array<{ slug: string }>> {
-  const { BLOG_POSTS } = (await import(POSTS_SERVER_MODULE)) as typeof import('../../../lib/blog/posts.server');
-  return BLOG_POSTS.map((post) => ({ slug: post.slug }));
+  const { visiblePosts } = (await import(POSTS_SERVER_MODULE)) as typeof import('../../../lib/blog/posts.server');
+  return visiblePosts().map((post) => ({ slug: post.slug }));
 }
 
 /** The post's absolute address, which its JSON-LD and its share links carry. */
@@ -49,10 +51,11 @@ function blogPostingJsonLd(post: BlogPostData) {
  * links and Copy link button, up to two other posts, the author's bio and the
  * site's links. The site footer follows. Its link preview shows the post's own
  * card (`lib/blog/card.ts`). Its text ships in no client bundle; only the Copy
- * link button hydrates.
+ * link button hydrates. Rendered again every hour, so a scheduled post answers
+ * 404 until its day.
  */
 export default page()
-  .static({ paths: postPaths })
+  .static({ paths: postPaths, revalidate: JOURNAL_REVALIDATE_SECONDS })
   .render(() => {
     const post = useLoaderData<BlogPostData>();
     const url = postUrl(post.slug);

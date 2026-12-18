@@ -5,13 +5,17 @@
   "outcomes": [
     "A visitor reads the Putnami Journal at /blog, newest first, each post at its own stable address with its title, author and date.",
     "A reader follows the journal through RSS and moves from post to post without the product site in the way.",
-    "A post is one Markdown file in the blog folder, and the site publishes every such file and nothing else."
+    "A post is one Markdown file in the blog folder, and the site publishes every such file from its date on and nothing else."
   ],
   "nonGoals": ["Comments, tags, categories or search over the posts.", "Translated posts: the journal stays English."],
   "requirements": [
     {
       "id": "every-post-file-is-published",
-      "text": "Every Markdown file in the blog folder is published and listed on /blog newest first, and a post missing its front matter fails the build."
+      "text": "Every Markdown file in the blog folder dated today or earlier is published and listed on /blog newest first, and a post missing its front matter fails the build."
+    },
+    {
+      "id": "a-post-waits-for-its-day",
+      "text": "A post dated after today, in UTC, is not listed on /blog or in the feed and its address answers 404, until its day; it appears within an hour of that day's start. A deployment configured to preview the journal, as staging, shows it."
     },
     {
       "id": "a-post-states-its-author-and-date",

@@ -1,0 +1,174 @@
+<svg
+	xmlns="http://www.w3.org/2000/svg"
+	viewBox="0 0 480 335"
+	width="672"
+	height="469"
+	role="img"
+	aria-label="A CPU timeline of one home page request: React's own work takes 28 µs in both releases; @putnami/web 0.6.2 then adds 42 µs, ending at 70; 0.7.0 adds 23, ending at 51."
+>
+	<style>
+	svg {
+		--bg: #0d1117;
+		--text: #e6edf3;
+		--muted: #8b949e;
+		--grid: #1c2128;
+		--axis: #30363d;
+		--hi: #2dd4bf;
+		--other: #6e7681;
+		--box: #161b22;
+	}
+	text {
+		font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+		fill: var(--text);
+		font-variant-numeric: tabular-nums;
+	}
+	.t {
+		font-size: 16px;
+		font-weight: 600;
+	}
+	.s {
+		font-size: 12.5px;
+		fill: var(--muted);
+	}
+	.l {
+		font-size: 13px;
+	}
+	.lh {
+		font-size: 13px;
+		font-weight: 600;
+		fill: var(--hi);
+	}
+	.n {
+		font-size: 11.5px;
+		fill: var(--muted);
+	}
+	.nh {
+		font-size: 11.5px;
+		fill: var(--hi);
+		font-weight: 600;
+	}
+	.ax {
+		font-size: 11.5px;
+		fill: var(--muted);
+	}
+	.src {
+		font-size: 10.5px;
+		fill: var(--muted);
+	}
+	.c {
+		font-family: ui-monospace, 'JetBrains Mono', SFMono-Regular, Menlo, monospace;
+		font-size: 11.5px;
+	}
+	.cs {
+		font-family: ui-monospace, 'JetBrains Mono', SFMono-Regular, Menlo, monospace;
+		font-size: 9.5px;
+	}
+	.bx {
+		fill: var(--box);
+		stroke: var(--axis);
+		stroke-width: 1;
+	}
+	.bxh {
+		fill: var(--box);
+		stroke: var(--hi);
+		stroke-width: 1.5;
+	}
+	.ar {
+		stroke: var(--other);
+		stroke-width: 1.5;
+		fill: none;
+		marker-end: url(#a);
+	}
+	.arh {
+		stroke: var(--hi);
+		stroke-width: 1.5;
+		fill: none;
+		marker-end: url(#ah);
+	}
+	.dash {
+		stroke-dasharray: 4 3;
+	}
+	.grid {
+		stroke: var(--grid);
+		stroke-width: 1;
+	}
+	.axis {
+		stroke: var(--axis);
+		stroke-width: 1;
+	}
+	.seg {
+		stroke: var(--other);
+		stroke-width: 2;
+	}
+	.segh {
+		stroke: var(--hi);
+		stroke-width: 2;
+	}
+	.dot {
+		fill: var(--other);
+	}
+	.doth {
+		fill: var(--hi);
+	}
+	.ring {
+		fill: var(--bg);
+		stroke: var(--other);
+		stroke-width: 2;
+	}
+	.ringh {
+		fill: var(--bg);
+		stroke: var(--hi);
+		stroke-width: 2;
+	}
+	</style>
+	<defs>
+		<marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+			<path d="M0,0 L8,4 L0,8 z" fill="#6e7681" />
+		</marker>
+		<marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+			<path d="M0,0 L8,4 L0,8 z" fill="#2dd4bf" />
+		</marker>
+	</defs>
+	<rect width="480" height="335" fill="var(--bg)" />
+	<text class="t" x="16" y="26">0.7.0 adds half of what 0.6.2 added to React</text>
+	<text class="s" x="16" y="47">One request for the home page, on a CPU timeline: React's own</text>
+	<text class="s" x="16" y="63">work first, then what @putnami/web adds before the response leaves.</text>
+	<line class="axis dash" x1="188.3" y1="94" x2="188.3" y2="250" />
+	<text class="n" x="193.3" y="98">React alone ends here</text>
+	<text class="l" x="16" y="128">@putnami/web 0.6.2 (with React Router)</text>
+	<line x1="40.0" y1="150" x2="188.3" y2="150" stroke="#8b949e" stroke-width="6" stroke-linecap="round" />
+	<line x1="188.3" y1="150" x2="407.3" y2="150" stroke="#2dd4bf" stroke-width="6" stroke-linecap="round" />
+	<circle cx="40.0" cy="150" r="5" fill="#8b949e" />
+	<circle cx="407.3" cy="150" r="7" fill="#0d1117" stroke="#2dd4bf" stroke-width="2.5" />
+	<text class="n" x="113.9" y="172" text-anchor="middle">React 28 µs</text>
+	<text class="lh" x="297.8" y="172" text-anchor="middle">+42 µs</text>
+	<text class="l" x="419.3" y="154">70 µs</text>
+	<text class="l" x="16" y="198">@putnami/web 0.7.0 (homemade router)</text>
+	<line x1="40.0" y1="220" x2="188.3" y2="220" stroke="#8b949e" stroke-width="6" stroke-linecap="round" />
+	<line x1="188.3" y1="220" x2="308.1" y2="220" stroke="#2dd4bf" stroke-width="6" stroke-linecap="round" />
+	<circle cx="40.0" cy="220" r="5" fill="#8b949e" />
+	<circle cx="308.1" cy="220" r="7" fill="#0d1117" stroke="#2dd4bf" stroke-width="2.5" />
+	<text class="n" x="113.9" y="242" text-anchor="middle">React 28 µs</text>
+	<text class="lh" x="248.2" y="242" text-anchor="middle">+23 µs</text>
+	<text class="l" x="320.1" y="224">51 µs</text>
+	<line class="axis" x1="40.0" y1="254" x2="40.0" y2="259" />
+	<text class="ax" x="40.0" y="272" text-anchor="middle">0</text>
+	<line class="axis" x1="92.8" y1="254" x2="92.8" y2="259" />
+	<text class="ax" x="92.8" y="272" text-anchor="middle">10</text>
+	<line class="axis" x1="145.6" y1="254" x2="145.6" y2="259" />
+	<text class="ax" x="145.6" y="272" text-anchor="middle">20</text>
+	<line class="axis" x1="198.3" y1="254" x2="198.3" y2="259" />
+	<text class="ax" x="198.3" y="272" text-anchor="middle">30</text>
+	<line class="axis" x1="251.1" y1="254" x2="251.1" y2="259" />
+	<text class="ax" x="251.1" y="272" text-anchor="middle">40</text>
+	<line class="axis" x1="303.9" y1="254" x2="303.9" y2="259" />
+	<text class="ax" x="303.9" y="272" text-anchor="middle">50</text>
+	<line class="axis" x1="356.7" y1="254" x2="356.7" y2="259" />
+	<text class="ax" x="356.7" y="272" text-anchor="middle">60</text>
+	<line class="axis" x1="409.4" y1="254" x2="409.4" y2="259" />
+	<text class="ax" x="409.4" y="272" text-anchor="middle">70</text>
+	<line class="axis" x1="40.0" y1="254" x2="409.4" y2="254" />
+	<text class="ax" x="409.4" y="286" text-anchor="end">µs of CPU</text>
+	<text class="src" x="16" y="308">Putnami/bench, 2026-12-07-web-bun and 2026-12-16-web-bun: Bun 1.4.5, one</text>
+	<text class="src" x="16" y="321">pinned core, median of 5 rounds, each against React alone in its own campaign.</text>
+</svg>

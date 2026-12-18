@@ -13,7 +13,9 @@ import {
   newestFirst,
   otherPosts,
   parsePost,
+  publishedPosts,
   readingMinutes,
+  utcDay,
 } from '../src/lib/blog/post';
 import { BLOG_POSTS, checkJournal, POST_SOURCES } from '../src/lib/blog/posts.server';
 
@@ -188,6 +190,30 @@ describe('blog posts', () => {
       // Every post the site ships parses: a broken one would have thrown when
       // the registry was imported above.
       expect(BLOG_POSTS.length).toBe(Object.keys(POST_SOURCES).length);
+    },
+  );
+});
+
+describe('scheduled posts', () => {
+  const posts = [meta('past', '2026-12-17'), meta('today', '2026-12-18'), meta('next', '2026-12-19')];
+
+  specTest(
+    'hides a post dated after today until its day',
+    { feature, requirement: 'a-post-waits-for-its-day', check: 'scheduled-posts-wait-for-their-day' },
+    () => {
+      expect(publishedPosts(posts, '2026-12-18').map((post) => post.slug)).toEqual(['past', 'today']);
+      expect(publishedPosts(posts, '2026-12-19').map((post) => post.slug)).toEqual(['past', 'today', 'next']);
+      // The day is the UTC one: 23:30 in UTC is still the 18th.
+      expect(utcDay(new Date('2026-12-18T23:30:00Z'))).toBe('2026-12-18');
+      expect(utcDay(new Date('2026-12-19T00:00:00Z'))).toBe('2026-12-19');
+    },
+  );
+
+  specTest(
+    'shows the scheduled posts to a deployment that previews them',
+    { feature, requirement: 'a-post-waits-for-its-day', check: 'a-preview-shows-scheduled-posts' },
+    () => {
+      expect(publishedPosts(posts, '2026-12-18', true).map((post) => post.slug)).toEqual(['past', 'today', 'next']);
     },
   );
 });

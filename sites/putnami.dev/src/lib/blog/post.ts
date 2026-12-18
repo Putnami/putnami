@@ -145,6 +145,21 @@ export function otherPosts<T extends BlogPostMeta>(posts: readonly T[], slug: st
     .slice(0, limit);
 }
 
+/** The UTC day of `now`, written `YYYY-MM-DD` like a post's date. */
+export function utcDay(now: Date): string {
+  return now.toISOString().slice(0, 10);
+}
+
+/**
+ * The posts a reader may see on `today`, a UTC day written `YYYY-MM-DD`: those
+ * dated `today` or earlier. A post dated later is scheduled: it is not listed,
+ * not in the feed and its address answers 404 until its day, unless
+ * `showScheduled` is set, as a deployment that previews what comes next does.
+ */
+export function publishedPosts<T extends BlogPostMeta>(posts: readonly T[], today: string, showScheduled = false): T[] {
+  return showScheduled ? [...posts] : posts.filter((post) => post.date <= today);
+}
+
 /** Newest first; posts of the same day in slug order, so the list never depends on input order. */
 export function newestFirst<T extends BlogPostMeta>(posts: readonly T[]): T[] {
   return [...posts].sort((a, b) => (a.date === b.date ? a.slug.localeCompare(b.slug) : a.date < b.date ? 1 : -1));

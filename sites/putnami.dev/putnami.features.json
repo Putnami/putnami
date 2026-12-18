@@ -413,6 +413,15 @@
           }
         },
         {
+          "id": "a-post-waits-for-its-day",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["scheduled-posts-wait-for-their-day", "a-preview-shows-scheduled-posts"]
+          }
+        },
+        {
           "id": "a-post-states-its-author-and-date",
           "stage": "coded",
           "evidenceKinds": ["attestation"],

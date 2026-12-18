@@ -126,6 +126,10 @@
         {
           "name": "indexable",
           "type": "bool"
+        },
+        {
+          "name": "showScheduledPosts",
+          "type": "bool"
         }
       ],
       "provenance": {

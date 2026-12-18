@@ -7,6 +7,7 @@
     "putnami-dev/blog#a-post-leads-to-more-reading",
     "putnami-dev/blog#a-post-reads-without-the-product-header",
     "putnami-dev/blog#a-post-states-its-author-and-date",
+    "putnami-dev/blog#a-post-waits-for-its-day",
     "putnami-dev/blog#every-page-links-the-blog",
     "putnami-dev/blog#every-post-file-is-published",
     "putnami-dev/blog#the-blog-stays-english",

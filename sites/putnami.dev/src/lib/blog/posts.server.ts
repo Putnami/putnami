@@ -9,11 +9,14 @@
  * To publish a post, add its Markdown file to `blog/`, then import it and add
  * its entry below. `test/blog.test.ts` fails when the two disagree.
  */
+import { useConfig } from '@putnami/runtime';
+import { SiteConfig } from '../../config';
 import { renderMarkdown } from '../markdown';
 import { AUTHORS, WHY_PUTNAMI_EXISTS_SLUG } from './journal';
-import { type BlogPost, newestFirst, parsePost } from './post';
+import { type BlogPost, newestFirst, parsePost, publishedPosts, utcDay } from './post';
 import reactSsrOnBun from '../../../blog/react-ssr-on-bun-15000-writes-instead-of-14.md' with { type: 'text' };
 import howFastCanAReactFrameworkBe from '../../../blog/how-fast-can-a-react-framework-be.md' with { type: 'text' };
+import weReplacedReactRouter from '../../../blog/we-replaced-react-router.md' with { type: 'text' };
 import theBoringHalfOfMovingFast from '../../../blog/the-boring-half-of-moving-fast.md' with { type: 'text' };
 import whereServerComponentsSpendYourServersCpu from '../../../blog/where-server-components-spend-your-servers-cpu.md' with {
   type: 'text',
@@ -25,6 +28,7 @@ export const POST_SOURCES: Readonly<Record<string, string>> = {
   'the-boring-half-of-moving-fast': theBoringHalfOfMovingFast,
   'react-ssr-on-bun-15000-writes-instead-of-14': reactSsrOnBun,
   'where-server-components-spend-your-servers-cpu': whereServerComponentsSpendYourServersCpu,
+  'we-replaced-react-router': weReplacedReactRouter,
 };
 
 /** Every post, newest first. Parsing throws on a post the site cannot publish whole. */
@@ -47,8 +51,18 @@ export function checkJournal(posts: BlogPost[]): BlogPost[] {
   return posts;
 }
 
-export function findPost(slug: string): BlogPost | undefined {
-  return BLOG_POSTS.find((post) => post.slug === slug);
+/**
+ * The posts a reader sees at `now`, newest first: every post dated today or
+ * earlier, in UTC, and the scheduled ones too where `app.showScheduledPosts`
+ * is set. The journal's pages and feed read only these.
+ */
+export function visiblePosts(now: Date = new Date()): BlogPost[] {
+  return publishedPosts(BLOG_POSTS, utcDay(now), useConfig(SiteConfig).showScheduledPosts);
+}
+
+/** The post at `slug` a reader may see at `now`, or none. */
+export function findPost(slug: string, now: Date = new Date()): BlogPost | undefined {
+  return visiblePosts(now).find((post) => post.slug === slug);
 }
 
 /** The post's body as HTML. Headings get the same anchors as the docs. */
