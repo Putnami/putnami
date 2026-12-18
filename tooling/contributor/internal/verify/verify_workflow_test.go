@@ -76,13 +76,13 @@ func newWorkflowFixture(t *testing.T) (*verifyFixture, fxObj) {
 		fxObj{"path": ".context/specs/workflow.json", "status": "reviewed", "reason": "Native spec source."})
 	f.write(".context/putnami.json", fxObj{"name": "fixture"})
 	f.write(".context/companion/putnami.json", fxObj{"name": "companion"})
-	f.write(".context/verification-report.json", fxObj{"protocolVersion": 1, "observations": fxArr{
+	f.write(".context/putnami-evidence.jsonl", fxObj{"protocolVersion": 1, "observations": fxArr{
 		fxObj{"feature": workflowFeature, "requirement": "acceptance", "check": "first-check", "status": "passed",
 			"provenance": fxObj{"path": "app_test.go", "symbol": "TestFirst"}},
 		fxObj{"feature": workflowFeature, "requirement": "acceptance", "check": "second-check", "status": "passed",
 			"provenance": fxObj{"path": "app_test.go", "symbol": "TestSecond"}},
 	}})
-	reportDigest := f.reference(".context/verification-report.json")["sha256"].(string)
+	reportDigest := f.reference(".context/putnami-evidence.jsonl")["sha256"].(string)
 	proof := fxObj{"protocolVersion": 1, "sessionId": "synthetic-gate", "generatedAt": fxEnd,
 		"groups": fxArr{fxObj{"project": "/.context", "feature": workflowFeature,
 			"spec": ".context/specs/workflow.json", "mode": "enforce", "automaticEvaluation": true,
@@ -90,7 +90,7 @@ func newWorkflowFixture(t *testing.T) (*verifyFixture, fxObj) {
 				"checks": fxArr{fxObj{"check": "first-check", "state": "satisfied"},
 					fxObj{"check": "second-check", "state": "satisfied"}}}},
 			"reports": fxArr{fxObj{"task": "/application:test", "project": "/application",
-				"path": ".context/verification-report.json", "digest": "sha256:" + reportDigest}},
+				"path": ".context/putnami-evidence.jsonl", "digest": "sha256:" + reportDigest}},
 			"counts": fxObj{"specRequirements": 1, "executable": 1, "verified": 1, "unmapped": 0,
 				"unexecutable": 0, "missing": 0, "stale": 0, "contradicted": 0}}}}
 	f.write(".context/sessions/synthetic-gate/session.json", f.session)
@@ -243,14 +243,14 @@ func TestWorkflowRestoredReportRequiresNativeCacheCorroboration(t *testing.T) {
 		if report.Task != "/application:test" || !report.Restored {
 			t.Fatalf("native callback received wrong report: %+v", report)
 		}
-		return os.ReadFile(filepath.Join(f.root, ".context/verification-report.json"))
+		return os.ReadFile(filepath.Join(f.root, ".context/putnami-evidence.jsonl"))
 	}
 	f.workflow(w, false, "") // The native cache bridge owns producer corroboration.
 	first := true
 	f.recoverReport = func(_ string, _ features.VerificationReportRef) ([]byte, error) {
 		if first {
 			first = false
-			return os.ReadFile(filepath.Join(f.root, ".context/verification-report.json"))
+			return os.ReadFile(filepath.Join(f.root, ".context/putnami-evidence.jsonl"))
 		}
 		return []byte("cache content changed after admission"), nil
 	}
@@ -295,10 +295,10 @@ func TestWorkflowRejectsNativeInventoryAndProofFailures(t *testing.T) {
 		}},
 		{"failed check", "current unit lacks passing native checks", func(f *verifyFixture, w fxObj) {
 			record := f.readJSON(".context/sessions/synthetic-gate/spec-verification.json")
-			report := f.readJSON(".context/verification-report.json")
+			report := f.readJSON(".context/putnami-evidence.jsonl")
 			fxObjAt(report, "observations", 1)["status"] = "failed"
-			f.write(".context/verification-report.json", report)
-			fxObjAt(record, "groups", 0, "reports", 0)["digest"] = "sha256:" + f.reference(".context/verification-report.json")["sha256"].(string)
+			f.write(".context/putnami-evidence.jsonl", report)
+			fxObjAt(record, "groups", 0, "reports", 0)["digest"] = "sha256:" + f.reference(".context/putnami-evidence.jsonl")["sha256"].(string)
 			fxObjAt(record, "groups", 0, "requirements", 0)["state"] = "contradicted"
 			fxObjAt(record, "groups", 0, "requirements", 0, "checks", 1)["state"] = "violated"
 			fxObjAt(record, "groups", 0)["counts"] = fxObj{"specRequirements": 1, "executable": 1, "verified": 0,
@@ -309,30 +309,30 @@ func TestWorkflowRejectsNativeInventoryAndProofFailures(t *testing.T) {
 		}},
 		{"unknown observed check", "report has unknown check", func(f *verifyFixture, w fxObj) {
 			record := f.readJSON(".context/sessions/synthetic-gate/spec-verification.json")
-			report := f.readJSON(".context/verification-report.json")
+			report := f.readJSON(".context/putnami-evidence.jsonl")
 			report["observations"] = append(fxArrAt(report, "observations"), fxObj{
 				"feature": workflowFeature, "requirement": "acceptance", "check": "invented", "status": "passed",
 				"provenance": fxObj{"path": "app_test.go", "symbol": "TestInvented"}})
-			f.write(".context/verification-report.json", report)
-			fxObjAt(record, "groups", 0, "reports", 0)["digest"] = "sha256:" + f.reference(".context/verification-report.json")["sha256"].(string)
+			f.write(".context/putnami-evidence.jsonl", report)
+			fxObjAt(record, "groups", 0, "reports", 0)["digest"] = "sha256:" + f.reference(".context/putnami-evidence.jsonl")["sha256"].(string)
 			f.write(".context/sessions/synthetic-gate/spec-verification.json", record)
 			fxObjAt(w, "proof")["specVerification"] = f.reference(".context/sessions/synthetic-gate/spec-verification.json")
 		}},
-		{"duplicate observed check", "invalid native producer report", func(f *verifyFixture, w fxObj) {
+		{"duplicate observed check", "does not match native producer observations", func(f *verifyFixture, w fxObj) {
 			record := f.readJSON(".context/sessions/synthetic-gate/spec-verification.json")
-			report := f.readJSON(".context/verification-report.json")
+			report := f.readJSON(".context/putnami-evidence.jsonl")
 			report["observations"] = append(fxArrAt(report, "observations"), fxClone(fxObjAt(report, "observations", 0)))
-			f.write(".context/verification-report.json", report)
-			fxObjAt(record, "groups", 0, "reports", 0)["digest"] = "sha256:" + f.reference(".context/verification-report.json")["sha256"].(string)
+			f.write(".context/putnami-evidence.jsonl", report)
+			fxObjAt(record, "groups", 0, "reports", 0)["digest"] = "sha256:" + f.reference(".context/putnami-evidence.jsonl")["sha256"].(string)
 			f.write(".context/sessions/synthetic-gate/spec-verification.json", record)
 			fxObjAt(w, "proof")["specVerification"] = f.reference(".context/sessions/synthetic-gate/spec-verification.json")
 		}},
 		{"skipped observed check", "does not match native producer observations", func(f *verifyFixture, w fxObj) {
 			record := f.readJSON(".context/sessions/synthetic-gate/spec-verification.json")
-			report := f.readJSON(".context/verification-report.json")
+			report := f.readJSON(".context/putnami-evidence.jsonl")
 			fxObjAt(report, "observations", 1)["status"] = "skipped"
-			f.write(".context/verification-report.json", report)
-			fxObjAt(record, "groups", 0, "reports", 0)["digest"] = "sha256:" + f.reference(".context/verification-report.json")["sha256"].(string)
+			f.write(".context/putnami-evidence.jsonl", report)
+			fxObjAt(record, "groups", 0, "reports", 0)["digest"] = "sha256:" + f.reference(".context/putnami-evidence.jsonl")["sha256"].(string)
 			f.write(".context/sessions/synthetic-gate/spec-verification.json", record)
 			fxObjAt(w, "proof")["specVerification"] = f.reference(".context/sessions/synthetic-gate/spec-verification.json")
 		}},
@@ -349,7 +349,7 @@ func TestWorkflowRejectsNativeInventoryAndProofFailures(t *testing.T) {
 		{"native collection error", "unresolved native collection errors", func(f *verifyFixture, w fxObj) {
 			record := f.readJSON(".context/sessions/synthetic-gate/spec-verification.json")
 			record["diagnostics"] = fxArr{fxObj{"severity": "error", "code": "features.report_unreadable",
-				"message": "The producer report could not be read.", "field": ".context/verification-report.json"}}
+				"message": "The producer report could not be read.", "field": ".context/putnami-evidence.jsonl"}}
 			f.write(".context/sessions/synthetic-gate/spec-verification.json", record)
 			fxObjAt(w, "proof")["specVerification"] = f.reference(".context/sessions/synthetic-gate/spec-verification.json")
 		}},
@@ -488,12 +488,12 @@ func TestWorkflowReplaysUnobservedReclassification(t *testing.T) {
 			fxAppend(fxObjAt(w, "units", 0), "requirements", workflowFeature+"#large-data")
 		}},
 		{"skipped check reclassified", "does not match native producer observations", func(f *verifyFixture, _, group fxObj) {
-			report := f.readJSON(".context/verification-report.json")
+			report := f.readJSON(".context/putnami-evidence.jsonl")
 			report["observations"] = append(fxArrAt(report, "observations"), fxObj{
 				"feature": workflowFeature, "requirement": "large-data", "check": "large-data-check", "status": "skipped",
 				"provenance": fxObj{"path": "app_test.go", "symbol": "TestLargeData"}})
-			f.write(".context/verification-report.json", report)
-			fxObjAt(group, "reports", 0)["digest"] = "sha256:" + f.reference(".context/verification-report.json")["sha256"].(string)
+			f.write(".context/putnami-evidence.jsonl", report)
+			fxObjAt(group, "reports", 0)["digest"] = "sha256:" + f.reference(".context/putnami-evidence.jsonl")["sha256"].(string)
 		}},
 	}
 	for _, tc := range cases {
@@ -590,10 +590,10 @@ func TestWorkflowReplaysUnsupportedHostState(t *testing.T) {
 			if tc.status == "unsupported-host" {
 				observation["hosts"] = fxArr{"linux"}
 			}
-			report := f.readJSON(".context/verification-report.json")
+			report := f.readJSON(".context/putnami-evidence.jsonl")
 			report["observations"] = append(fxArrAt(report, "observations"), observation)
-			f.write(".context/verification-report.json", report)
-			fxObjAt(group, "reports", 0)["digest"] = "sha256:" + f.reference(".context/verification-report.json")["sha256"].(string)
+			f.write(".context/putnami-evidence.jsonl", report)
+			fxObjAt(group, "reports", 0)["digest"] = "sha256:" + f.reference(".context/putnami-evidence.jsonl")["sha256"].(string)
 			group["diagnostics"] = fxArr{fxObj{"severity": "warning", "code": "features.unsupported_host_requirement",
 				"message": "1 requirement(s) have checks that only other hosts run.", "field": ".context/specs/workflow.json"}}
 			tc.change(group)
@@ -632,7 +632,7 @@ func TestWorkflowReplaysUnsupportedHostState(t *testing.T) {
 // dropped, and refuses the state on a threshold an observation reached.
 func TestWorkflowReplaysAnEnvironmentThreshold(t *testing.T) {
 	t.Parallel()
-	dropped := fxObj{"severity": "warning", "code": "features.invalid_path", "field": ".context/verification-report.json",
+	dropped := fxObj{"severity": "warning", "code": "features.invalid_path", "field": ".context/putnami-evidence.jsonl",
 		"message": "observation names provenance that is not a regular file of the project; dropped"}
 	cases := []struct {
 		name, reason string
@@ -659,12 +659,12 @@ func TestWorkflowReplaysAnEnvironmentThreshold(t *testing.T) {
 			}},
 		{name: "an observed threshold left to its environment", reason: "does not match native producer observations",
 			change: func(f *verifyFixture, _, group fxObj) {
-				report := f.readJSON(".context/verification-report.json")
+				report := f.readJSON(".context/putnami-evidence.jsonl")
 				report["observations"] = append(fxArrAt(report, "observations"), fxObj{
 					"feature": workflowFeature, "requirement": "read-latency", "check": "read-latency-p95", "status": "skipped",
 					"provenance": fxObj{"path": "app_test.go", "symbol": "TestReadLatency"}})
-				f.write(".context/verification-report.json", report)
-				fxObjAt(group, "reports", 0)["digest"] = "sha256:" + f.reference(".context/verification-report.json")["sha256"].(string)
+				f.write(".context/putnami-evidence.jsonl", report)
+				fxObjAt(group, "reports", 0)["digest"] = "sha256:" + f.reference(".context/putnami-evidence.jsonl")["sha256"].(string)
 				fxObjAt(fxObjAt(group, "requirements", 2), "checks", 0)["reason"] = "check-skipped"
 			}},
 	}
