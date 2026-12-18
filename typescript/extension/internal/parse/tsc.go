@@ -23,11 +23,20 @@ var tscNoLocRe = regexp.MustCompile(`^(error|warning|info) (TS\d+): (.+)$`)
 // Supports two formats:
 //   - file(line,col): category TScode: message
 //   - category TScode: message (locationless errors)
+//
+// A diagnostic can span several lines: tsc prints the chain of its message,
+// such as why two types are incompatible, on the indented lines that follow
+// it. Those lines join the message, one per line and with their nesting, so a
+// report shows the whole explanation and not its first sentence alone.
 func ParseTscOutput(output string) []TscDiagnostic {
 	var diagnostics []TscDiagnostic
+	// continued is whether the previous line belongs to the last diagnostic,
+	// so an indented line after it continues its message.
+	continued := false
 
-	for _, line := range strings.Split(output, "\n") {
-		line = strings.TrimSpace(line)
+	for _, raw := range strings.Split(output, "\n") {
+		raw = strings.TrimRight(raw, "\r")
+		line := strings.TrimSpace(raw)
 		if match := tscLineRe.FindStringSubmatch(line); match != nil {
 			lineNum, _ := strconv.Atoi(match[2])
 			colNum, _ := strconv.Atoi(match[3])
@@ -40,12 +49,21 @@ func ParseTscOutput(output string) []TscDiagnostic {
 				Code:     match[5],
 				Message:  strings.TrimSpace(match[6]),
 			})
+			continued = true
 		} else if match := tscNoLocRe.FindStringSubmatch(line); match != nil {
 			diagnostics = append(diagnostics, TscDiagnostic{
 				Category: match[1],
 				Code:     match[2],
 				Message:  strings.TrimSpace(match[3]),
 			})
+			continued = true
+		} else if continued && line != "" && raw != line && (raw[0] == ' ' || raw[0] == '\t') {
+			// tsc indents the chain two spaces per level; dropping the first
+			// level keeps the nesting, which tells overloads apart.
+			last := &diagnostics[len(diagnostics)-1]
+			last.Message += "\n" + strings.TrimRight(strings.TrimPrefix(raw, "  "), " \t")
+		} else {
+			continued = false
 		}
 	}
 

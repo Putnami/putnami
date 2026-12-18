@@ -96,7 +96,7 @@ The runner keeps reading its own configuration. Its configuration and setup file
 
 Vitest instruments coverage through a provider package: with coverage on and neither `@vitest/coverage-v8` nor `@vitest/coverage-istanbul` installed, the run reports no coverage and says so, and `--coverage-threshold` fails for lack of data. Jest needs no extra package.
 
-The summary, the test cases and `--enforce-coverage` read the reports the same way whatever the runner. The `types` step checks a Vitest or Jest project with its own tsconfig's compiler options, its strictness, module system and `types` included, where the runner's globals are declared, instead of the Bun defaults of `build~types`.
+The summary, the test cases and `--enforce-coverage` read the reports the same way whatever the runner. The `types` step checks a Vitest or Jest project with its own compiler options, its strictness, module system and `types` included, where the runner's globals are declared, as it does any project with a tsconfig; without a tsconfig, a Vitest or Jest project still leaves out the Bun defaults of `build~types`.
 
 ## Execution Flow
 

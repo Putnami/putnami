@@ -2,6 +2,8 @@ package parse
 
 import (
 	"testing"
+
+	"go.putnami.dev/protocol/features/spectest"
 )
 
 func TestParseTscOutput_Empty(t *testing.T) {
@@ -135,5 +137,35 @@ func TestParseTscOutput_WindowsPath(t *testing.T) {
 	}
 	if diags[0].Message != "Property 'foo' does not exist on type 'Bar'." {
 		t.Errorf("unexpected message: %q", diags[0].Message)
+	}
+}
+
+// TestParseTscOutput_KeepsEveryErrorOfAFileWithItsWholeMessage pins that every
+// error tsc prints for one file becomes a diagnostic, and that the indented
+// lines of a message chain join the message of the error they follow.
+func TestParseTscOutput_KeepsEveryErrorOfAFileWithItsWholeMessage(t *testing.T) {
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "build-output", "a-multi-line-tsc-diagnostic-keeps-its-whole-message")
+	input := "src/a.ts(1,46): error TS2488: Type 'FileList' must have a '[Symbol.iterator]()' method that returns an iterator.\n" +
+		"src/a.ts(2,7): error TS2322: Type '{ a: string; }' is not assignable to type '{ a: number; }'.\r\n" +
+		"  Types of property 'a' are incompatible.\r\n" +
+		"    Type 'string' is not assignable to type 'number'.\r\n" +
+		"src/a.ts(3,46): error TS2488: Type 'FileList' must have a '[Symbol.iterator]()' method that returns an iterator.\n" +
+		"\n" +
+		"  Found 3 errors in the same file.\n"
+	diags := ParseTscOutput(input)
+	if len(diags) != 3 {
+		t.Fatalf("got %d diagnostics, want 3: %+v", len(diags), diags)
+	}
+	for i, line := range []int{1, 2, 3} {
+		if diags[i].File != "src/a.ts" || diags[i].Line != line {
+			t.Errorf("diagnostic %d at %s:%d, want src/a.ts:%d", i, diags[i].File, diags[i].Line, line)
+		}
+	}
+	want := "Type '{ a: string; }' is not assignable to type '{ a: number; }'.\nTypes of property 'a' are incompatible.\n  Type 'string' is not assignable to type 'number'."
+	if diags[1].Message != want {
+		t.Errorf("message = %q, want %q", diags[1].Message, want)
+	}
+	if diags[2].Message != "Type 'FileList' must have a '[Symbol.iterator]()' method that returns an iterator." {
+		t.Errorf("the line after a blank one joined a message: %q", diags[2].Message)
 	}
 }

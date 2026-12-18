@@ -17,33 +17,57 @@ import (
 	"go.putnami.dev/typescript/extension/internal/toolchain"
 )
 
-// buildTscArgs builds the tsc command args for type declaration generation.
+// buildTscArgs builds the tsc command args of the types step.
 //
 // tsc starts through "bun x tsc", without --bun: Bun runs it with the node on
 // PATH when the host has one, which type-checks faster and with less memory,
 // and runs it itself otherwise. Node.js is never required.
 //
+// With a tsconfig, tsc reads the project's own compiler options (strictness,
+// lib, types, module system) and the args only add what the step needs: plain
+// diagnostics, skipped library checks and the emit settings. Without one,
+// the extension's Bun defaults apply (tscCompilerFlags).
+//
+// emitDeclarations selects the emit: declarations and their maps under
+// outputPath, rooted at the project, for a project others import; a check
+// that emits nothing, for an application, which nothing imports. A check that
+// emits nothing widens rootDir to the filesystem root: rootDir only places
+// emitted files, and an inherited one would fail a file it does not contain
+// with TS6059.
+//
 // When tsBuildInfoFile is non-empty, incremental compilation is enabled: tsc
 // records per-file build state in that file so a later run re-type-checks and
 // re-emits only the changed delta. Both flags are omitted when it is empty (no
 // warm cache directory is available, e.g. unit tests without a CacheRoot), which
-// preserves the cold, full-recheck behavior byte-for-byte.
+// preserves the cold, full-recheck behavior.
 //
 // ignoreDeprecations is the --ignoreDeprecations value the running compiler
 // accepts (see typeScriptIgnoreDeprecations); the flag is omitted when it is
 // empty.
-func buildTscArgs(outputPath, tsconfig string, sourceFiles []string, tsBuildInfoFile, ignoreDeprecations string) []string {
-	args := []string{"x", "tsc",
-		"--rootDir", ".",
-		"--outDir", outputPath,
-		"--declaration",
-		"--emitDeclarationOnly",
-		"--declarationMap",
+func buildTscArgs(outputPath, tsconfig string, sourceFiles []string, tsBuildInfoFile, ignoreDeprecations string, emitDeclarations bool) []string {
+	args := []string{"x", "tsc"}
+	if emitDeclarations {
+		args = append(args,
+			"--rootDir", ".",
+			"--outDir", outputPath,
+			"--declaration",
+			"--emitDeclarationOnly",
+			"--declarationMap",
+			// A tsconfig written for a bundler, such as Next.js's, sets noEmit,
+			// which tsc rejects beside emitDeclarationOnly.
+			"--noEmit", "false",
+		)
+	} else {
+		args = append(args, "--noEmit", "--rootDir", filesystemRoot(outputPath))
 	}
-	args = append(args, tscCompilerFlags(ignoreDeprecations)...)
-	// --incremental composes with --emitDeclarationOnly: tsc persists file
-	// signatures to tsBuildInfoFile and, on a warm run, re-checks/re-emits only
-	// the files whose inputs changed.
+	if tsconfig != "" {
+		args = append(args, projectCompilerFlags(ignoreDeprecations)...)
+	} else {
+		args = append(args, tscCompilerFlags(ignoreDeprecations)...)
+	}
+	// --incremental composes with --emitDeclarationOnly and with --noEmit: tsc
+	// persists file signatures to tsBuildInfoFile and, on a warm run,
+	// re-checks/re-emits only the files whose inputs changed.
 	if tsBuildInfoFile != "" {
 		args = append(args, "--incremental", "--tsBuildInfoFile", tsBuildInfoFile)
 	}
@@ -55,9 +79,18 @@ func buildTscArgs(outputPath, tsconfig string, sourceFiles []string, tsBuildInfo
 	return args
 }
 
-// tscCompilerFlags returns the compiler options every tsc run of this
-// extension sets, so the types phase and the test type-check judge a file the
-// same way.
+// filesystemRoot returns the root of the filesystem path lies on, "/" on Unix
+// and the volume root on Windows.
+func filesystemRoot(path string) string {
+	if abs, err := filepath.Abs(path); err == nil {
+		path = abs
+	}
+	return filepath.VolumeName(path) + string(filepath.Separator)
+}
+
+// tscCompilerFlags returns the compiler options a tsc run of this extension
+// sets for a project that has no tsconfig, so the types phase and the test
+// type-check judge a file the same way.
 func tscCompilerFlags(ignoreDeprecations string) []string {
 	flags := []string{
 		"--experimentalDecorators",
@@ -370,7 +403,10 @@ func removeLegacyTypesTsConfigs(projectPath string) error {
 // mirror is storage only, never consumed in place, so its maps stay correct.
 // When tsBuildInfoDir is empty, RunTypes keeps the cold path exactly: tsc emits
 // straight into outputPath with no seed/mirror/incremental state.
-func RunTypes(bunBin, projectPath, outputPath, tsBuildInfoDir string) (*TypesResult, error) {
+//
+// emitDeclarations is false for an application: nothing imports it, so the
+// step only type-checks it and leaves outputPath and the mirror empty.
+func RunTypes(bunBin, projectPath, outputPath, tsBuildInfoDir string, emitDeclarations bool) (*TypesResult, error) {
 	tsconfig := project.ResolveTsConfig(projectPath, filepath.Dir(projectPath))
 
 	// The full source-file list is only needed as command-line arguments when
@@ -420,12 +456,19 @@ func RunTypes(bunBin, projectPath, outputPath, tsBuildInfoDir string) (*TypesRes
 	if tsBuildInfoDir != "" {
 		tsBuildInfoFile = filepath.Join(tsBuildInfoDir, "types.tsbuildinfo")
 		mirrorDir = filepath.Join(tsBuildInfoDir, "mirror")
-		if err := seedTypesOutputFromMirror(projectPath, outputPath, tsBuildInfoDir, mirrorDir, tsBuildInfoFile); err != nil {
+		if emitDeclarations {
+			if err := seedTypesOutputFromMirror(projectPath, outputPath, tsBuildInfoDir, mirrorDir, tsBuildInfoFile); err != nil {
+				return nil, err
+			}
+		} else if err := os.MkdirAll(tsBuildInfoDir, 0o755); err != nil {
+			return nil, err
+		} else if err := os.RemoveAll(mirrorDir); err != nil {
+			// A check emits nothing, so no declaration set is kept to seed.
 			return nil, err
 		}
 	}
 
-	args := buildTscArgs(outputPath, tsconfig, sourceFiles, tsBuildInfoFile, typeScriptIgnoreDeprecations(projectPath))
+	args := buildTscArgs(outputPath, tsconfig, sourceFiles, tsBuildInfoFile, typeScriptIgnoreDeprecations(projectPath), emitDeclarations)
 
 	result, err := execRunFunc(bunBin, args, exec.Dir(projectPath), exec.Env(toolchain.BunEnv(nil)), exec.Timeout(5*time.Minute))
 	if err != nil {
@@ -436,12 +479,14 @@ func RunTypes(bunBin, projectPath, outputPath, tsBuildInfoDir string) (*TypesRes
 	// compile can leave partial declarations and build state behind; preserving
 	// them would make the next successful run seed an invalid output set.
 	if tsBuildInfoDir != "" {
-		if result.Success {
+		if result.Success && emitDeclarations {
 			if err := refreshTypesMirror(outputPath, mirrorDir); err != nil {
 				return nil, err
 			}
-		} else if err := os.Remove(tsBuildInfoFile); err != nil && !os.IsNotExist(err) {
-			return nil, err
+		} else if !result.Success {
+			if err := os.Remove(tsBuildInfoFile); err != nil && !os.IsNotExist(err) {
+				return nil, err
+			}
 		}
 	}
 

@@ -45,6 +45,29 @@ func ConfigPath(dir string) string {
 	return p
 }
 
+// DeclaredType returns the type of the project in dir, such as application or
+// library, as the workspace resolves it: the type its project config declares,
+// else the putnami.type of its package.json, which the workspace probe reports.
+// It answers "" when neither declares one or the files cannot be read.
+func DeclaredType(dir string) string {
+	if rc, err := readPutnamiRC(ConfigPath(dir)); err == nil && rc.Type != "" {
+		return rc.Type
+	}
+	data, err := os.ReadFile(filepath.Join(dir, "package.json"))
+	if err != nil {
+		return ""
+	}
+	var pkg struct {
+		Putnami struct {
+			Type string `json:"type"`
+		} `json:"putnami"`
+	}
+	if json.Unmarshal(data, &pkg) != nil {
+		return ""
+	}
+	return pkg.Putnami.Type
+}
+
 // CommitsCapabilityManifest reports whether the project config at rcPath sets
 // options.generate.capabilities to true. A missing file, a missing block and a
 // block that does not decode answer false; a file that cannot be read or

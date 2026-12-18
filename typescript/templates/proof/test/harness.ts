@@ -470,8 +470,10 @@ function invokeHook(
 /**
  * Replays build~types (typescript/extension/internal/build/types.go): a scratch
  * tsconfig that extends the project's own, restricted to src, bin and .gen and
- * without test files, compiled with the extension's flags. The compiler is the
- * TypeScript the workspace root links, run by the bun running this proof.
+ * without test files, compiled under the project's own compiler options. An
+ * application, which nothing imports, is checked without emitting; any other
+ * project emits its declarations. The compiler is the TypeScript the
+ * workspace root links, run by the bun running this proof.
  */
 export async function typeCheck(rendered: RenderedProject): Promise<StepResult> {
   const { project, workspace } = rendered;
@@ -499,35 +501,25 @@ export async function typeCheck(rendered: RenderedProject): Promise<StepResult> 
   const typescriptDir = join(workspace, 'node_modules', 'typescript');
   const major = Number((readPackageJson(typescriptDir) as { version?: string }).version?.split('.')[0]);
   const ignoreDeprecations = ({ 5: '5.0', 6: '6.0' } as Record<number, string>)[major];
+  const { type } = JSON.parse(readFileSync(join(project, 'putnami.json'), 'utf8')) as { type?: string };
+  const emit =
+    type === 'application'
+      ? ['--noEmit', '--rootDir', '/']
+      : [
+          '--rootDir',
+          '.',
+          '--outDir',
+          join(scratch, 'out'),
+          '--declaration',
+          '--emitDeclarationOnly',
+          '--declarationMap',
+          '--noEmit',
+          'false',
+        ];
   const args = [
     join(typescriptDir, 'bin', 'tsc'),
-    '--rootDir',
-    '.',
-    '--outDir',
-    join(scratch, 'out'),
-    '--declaration',
-    '--emitDeclarationOnly',
-    '--declarationMap',
-    '--experimentalDecorators',
-    '--strict',
-    'true',
-    '--target',
-    'esnext',
-    '--module',
-    'esnext',
-    '--types',
-    'bun',
-    '--moduleResolution',
-    'bundler',
-    '--jsx',
-    'react-jsx',
-    '--lib',
-    'ESNext,DOM',
+    ...emit,
     '--skipLibCheck',
-    'true',
-    '--skipDefaultLibCheck',
-    'true',
-    '--forceConsistentCasingInFileNames',
     'true',
     ...(ignoreDeprecations ? ['--ignoreDeprecations', ignoreDeprecations] : []),
     '--pretty',

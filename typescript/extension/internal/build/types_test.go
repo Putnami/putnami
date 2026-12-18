@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"go.putnami.dev/protocol/features/spectest"
 	"go.putnami.dev/sdk/extension/exec"
 )
 
@@ -165,7 +166,7 @@ func TestRunTypes_WithTsconfigSkipsWhenNoSources(t *testing.T) {
 		return &exec.Result{Success: true}, nil
 	})
 
-	result, err := RunTypes("bun", dir, filepath.Join(dir, "out"), "")
+	result, err := RunTypes("bun", dir, filepath.Join(dir, "out"), "", true)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -180,7 +181,7 @@ func TestRunTypes_WithTsconfigSkipsWhenNoSources(t *testing.T) {
 // ---- buildTscArgs ----
 
 func TestBuildTscArgs_Basic(t *testing.T) {
-	args := buildTscArgs("/output", "", []string{"src/index.ts"}, "", "")
+	args := buildTscArgs("/output", "", []string{"src/index.ts"}, "", "", true)
 	if args[0] != "x" || args[1] != "tsc" {
 		t.Errorf("expected first args 'x tsc', got %q %q", args[0], args[1])
 	}
@@ -201,7 +202,7 @@ func TestBuildTscArgs_Basic(t *testing.T) {
 }
 
 func TestBuildTscArgs_WithTsconfig(t *testing.T) {
-	args := buildTscArgs("/output", "/project/tsconfig.json", []string{"src/index.ts"}, "", "")
+	args := buildTscArgs("/output", "/project/tsconfig.json", []string{"src/index.ts"}, "", "", true)
 	// Should use --project instead of source files
 	argSet := make(map[string]bool)
 	for _, a := range args {
@@ -228,7 +229,7 @@ func TestBuildTscArgs_WithTsconfig(t *testing.T) {
 
 func TestBuildTscArgs_MultipleSourceFiles(t *testing.T) {
 	files := []string{"src/a.ts", "src/b.tsx", "bin/cli.ts"}
-	args := buildTscArgs("/out", "", files, "", "")
+	args := buildTscArgs("/out", "", files, "", "", true)
 	// Last 3 args should be the source files
 	last3 := args[len(args)-3:]
 	for i, f := range files {
@@ -239,7 +240,7 @@ func TestBuildTscArgs_MultipleSourceFiles(t *testing.T) {
 }
 
 func TestBuildTscArgs_ForcesPlainOutput(t *testing.T) {
-	args := buildTscArgs("/out", "", []string{"src/index.ts"}, "", "")
+	args := buildTscArgs("/out", "", []string{"src/index.ts"}, "", "", true)
 	found := false
 	for i, a := range args {
 		if a == "--pretty" && i+1 < len(args) && args[i+1] == "false" {
@@ -252,7 +253,7 @@ func TestBuildTscArgs_ForcesPlainOutput(t *testing.T) {
 }
 
 func TestBuildTscArgs_ContainsRequiredFlags(t *testing.T) {
-	args := buildTscArgs("/out", "", []string{"src/index.ts"}, "", "")
+	args := buildTscArgs("/out", "", []string{"src/index.ts"}, "", "", true)
 	requiredFlags := []string{
 		"--declaration",
 		"--emitDeclarationOnly",
@@ -275,7 +276,7 @@ func TestBuildTscArgs_ContainsRequiredFlags(t *testing.T) {
 // compose with (do not replace) --emitDeclarationOnly. An empty buildinfo path
 // keeps the cold flag set byte-for-byte.
 func TestBuildTscArgs_IncrementalOnlyWithBuildInfoFile(t *testing.T) {
-	cold := buildTscArgs("/out", "", []string{"src/a.ts"}, "", "")
+	cold := buildTscArgs("/out", "", []string{"src/a.ts"}, "", "", true)
 	if argsHaveFlag(cold, "--incremental") {
 		t.Error("expected no --incremental when tsBuildInfoFile is empty")
 	}
@@ -283,7 +284,7 @@ func TestBuildTscArgs_IncrementalOnlyWithBuildInfoFile(t *testing.T) {
 		t.Error("expected no --tsBuildInfoFile when empty")
 	}
 
-	warm := buildTscArgs("/out", "", []string{"src/a.ts"}, "/cache/types.tsbuildinfo", "")
+	warm := buildTscArgs("/out", "", []string{"src/a.ts"}, "/cache/types.tsbuildinfo", "", true)
 	if !argsHaveFlag(warm, "--incremental") {
 		t.Error("expected --incremental when a buildinfo file is provided")
 	}
@@ -392,7 +393,7 @@ func TestRunTypes_IncrementalSeedsCompleteSetOnPartialEmit(t *testing.T) {
 		return &exec.Result{Success: true}, nil
 	})
 
-	res, err := RunTypes("bun", projectPath, capturedOut, warmDir)
+	res, err := RunTypes("bun", projectPath, capturedOut, warmDir, true)
 	if err != nil {
 		t.Fatalf("run error: %v", err)
 	}
@@ -451,7 +452,7 @@ func TestRunTypes_IncrementalPrunesDeletedDeclarations(t *testing.T) {
 		return &exec.Result{Success: true}, nil
 	})
 
-	res, err := RunTypes("bun", projectPath, capturedOut, warmDir)
+	res, err := RunTypes("bun", projectPath, capturedOut, warmDir, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -489,7 +490,7 @@ func TestRunTypes_NoSourcesClearsIncrementalState(t *testing.T) {
 		return &exec.Result{Success: true}, nil
 	})
 
-	res, err := RunTypes("bun", projectPath, capturedOut, warmDir)
+	res, err := RunTypes("bun", projectPath, capturedOut, warmDir, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -546,14 +547,14 @@ func TestRunTypes_IncrementalRegeneratesChangedNoStale(t *testing.T) {
 		return &exec.Result{Success: true}, nil
 	})
 
-	if _, err := RunTypes("bun", projectPath, capturedOut, warmDir); err != nil {
+	if _, err := RunTypes("bun", projectPath, capturedOut, warmDir, true); err != nil {
 		t.Fatalf("cold run error: %v", err)
 	}
 	// Edit a.ts and let the scheduler clear the captured output before the miss.
 	os.WriteFile(filepath.Join(projectPath, "src", "a.ts"), []byte("export const a = 42;"), 0o644)
 	os.RemoveAll(capturedOut)
 
-	if _, err := RunTypes("bun", projectPath, capturedOut, warmDir); err != nil {
+	if _, err := RunTypes("bun", projectPath, capturedOut, warmDir, true); err != nil {
 		t.Fatalf("warm run error: %v", err)
 	}
 
@@ -600,7 +601,7 @@ func TestRunTypes_ColdPathWhenNoBuildInfoDir(t *testing.T) {
 		return &exec.Result{Success: true}, nil
 	})
 
-	res, err := RunTypes("bun", projectPath, capturedOut, "")
+	res, err := RunTypes("bun", projectPath, capturedOut, "", true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -677,7 +678,7 @@ func TestRunTypes_NeverWritesIntoTheProjectDirectory(t *testing.T) {
 				return &exec.Result{Success: true}, nil
 			})
 
-			if _, err := RunTypes("bun", projectPath, filepath.Join(t.TempDir(), "types"), warmDir); err != nil {
+			if _, err := RunTypes("bun", projectPath, filepath.Join(t.TempDir(), "types"), warmDir, true); err != nil {
 				t.Fatal(err)
 			}
 			if after := projectListing(t, projectPath); !slices.Equal(after, before) {
@@ -860,11 +861,120 @@ func TestRunTypes_RemovesLegacyTypesTsConfigs(t *testing.T) {
 	withMockExec(t, func(_ string, _ []string, _ ...exec.Option) (*exec.Result, error) {
 		return &exec.Result{Success: true}, nil
 	})
-	if _, err := RunTypes("bun", projectPath, filepath.Join(t.TempDir(), "types"), ""); err != nil {
+	if _, err := RunTypes("bun", projectPath, filepath.Join(t.TempDir(), "types"), "", true); err != nil {
 		t.Fatal(err)
 	}
 	want := []string{".", "src", "src/a.ts", "tsconfig.json", "tsconfig.types.esm.json", "tsconfig.types.json"}
 	if got := projectListing(t, projectPath); !slices.Equal(got, want) {
 		t.Errorf("project directory = %v, want %v", got, want)
+	}
+}
+
+// TestBuildTscArgs_ATsconfigKeepsTheProjectsCompilerOptions pins that, with a
+// tsconfig, the types step overrides none of the options the project sets:
+// only plain diagnostics, skipped library checks and the emit settings are
+// added. Without a tsconfig, the Bun defaults apply.
+func TestBuildTscArgs_ATsconfigKeepsTheProjectsCompilerOptions(t *testing.T) {
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "build-output", "the-types-step-keeps-the-project-tsconfig-compiler-options")
+	overrides := []string{"--strict", "--target", "--module", "--types", "--moduleResolution", "--jsx", "--lib", "--experimentalDecorators", "--skipDefaultLibCheck", "--forceConsistentCasingInFileNames"}
+	for _, emit := range []bool{true, false} {
+		withConfig := buildTscArgs("/out", "/project/tsconfig.types.json", nil, "", "6.0", emit)
+		for _, flag := range overrides {
+			if argsHaveFlag(withConfig, flag) {
+				t.Errorf("emit %v: args %v override the tsconfig's %s", emit, withConfig, flag)
+			}
+		}
+		for flag, value := range map[string]string{"--skipLibCheck": "true", "--pretty": "false", "--ignoreDeprecations": "6.0", "--project": "/project/tsconfig.types.json"} {
+			if got := argValueOf(withConfig, flag); got != value {
+				t.Errorf("emit %v: %s = %q, want %q", emit, flag, got, value)
+			}
+		}
+		withoutConfig := buildTscArgs("/out", "", []string{"src/index.ts"}, "", "", emit)
+		for _, flag := range overrides {
+			if !argsHaveFlag(withoutConfig, flag) {
+				t.Errorf("emit %v: args %v without a tsconfig lack the default %s", emit, withoutConfig, flag)
+			}
+		}
+	}
+}
+
+// TestBuildTscArgs_DeclarationsOverrideATsconfigNoEmit pins that a project
+// that emits declarations does so even when its tsconfig, written for a
+// bundler, sets noEmit.
+func TestBuildTscArgs_DeclarationsOverrideATsconfigNoEmit(t *testing.T) {
+	args := buildTscArgs("/out", "/project/tsconfig.json", nil, "", "", true)
+	if got := argValueOf(args, "--noEmit"); got != "false" {
+		t.Errorf("--noEmit = %q, want false beside --emitDeclarationOnly", got)
+	}
+}
+
+// TestBuildTscArgs_AnApplicationEmitsNothing pins that the check of an
+// application emits nothing, and widens rootDir, which only places emitted
+// files, to the filesystem root.
+func TestBuildTscArgs_AnApplicationEmitsNothing(t *testing.T) {
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "build-output", "an-application-type-checks-without-emitting-declarations")
+	args := buildTscArgs("/out", "/project/tsconfig.json", nil, "/cache/types.tsbuildinfo", "", false)
+	if !argsHaveFlag(args, "--noEmit") || argValueOf(args, "--noEmit") == "false" {
+		t.Errorf("args %v: want a bare --noEmit", args)
+	}
+	for _, flag := range []string{"--declaration", "--emitDeclarationOnly", "--declarationMap", "--outDir"} {
+		if argsHaveFlag(args, flag) {
+			t.Errorf("args %v hold %s", args, flag)
+		}
+	}
+	if got, want := argValueOf(args, "--rootDir"), filesystemRoot("/out"); got != want {
+		t.Errorf("--rootDir = %q, want %q", got, want)
+	}
+	if got := argValueOf(args, "--tsBuildInfoFile"); got != "/cache/types.tsbuildinfo" {
+		t.Errorf("--tsBuildInfoFile = %q, want the warm build info", got)
+	}
+}
+
+// TestRunTypes_AnApplicationKeepsNoDeclarationAndReportsEveryError runs the
+// check of an application against a warm directory that still holds a mirror
+// from a library build: the mirror is dropped, nothing is seeded into the
+// output, and every error tsc prints for a file is reported with its whole
+// message.
+func TestRunTypes_AnApplicationKeepsNoDeclarationAndReportsEveryError(t *testing.T) {
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "build-output", "an-application-type-checks-without-emitting-declarations")
+	projectPath := t.TempDir()
+	writeProjectFiles(t, projectPath, "tsconfig.json", "src/index.ts")
+	warmDir := t.TempDir()
+	mirror := filepath.Join(warmDir, "mirror", "src")
+	if err := os.MkdirAll(mirror, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(mirror, "index.d.ts"), []byte("export {};\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	output := filepath.Join(t.TempDir(), "types")
+
+	var args []string
+	withMockExec(t, func(_ string, a []string, _ ...exec.Option) (*exec.Result, error) {
+		args = a
+		return &exec.Result{Success: false, ExitCode: 2, Stdout: "src/index.ts(1,7): error TS2322: Type 'string' is not assignable to type 'number'.\n" +
+			"src/index.ts(2,7): error TS2322: Type '{ a: string; }' is not assignable to type '{ a: number; }'.\n" +
+			"  Types of property 'a' are incompatible.\n" +
+			"    Type 'string' is not assignable to type 'number'.\n"}, nil
+	})
+
+	res, err := RunTypes("bun", projectPath, output, warmDir, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !argsHaveFlag(args, "--noEmit") || argsHaveFlag(args, "--declaration") {
+		t.Errorf("args %v: want a check that emits nothing", args)
+	}
+	if res.Success || len(res.Diagnostics) != 2 {
+		t.Fatalf("result %+v: want a failure with both errors", res)
+	}
+	if want := "Type '{ a: string; }' is not assignable to type '{ a: number; }'.\nTypes of property 'a' are incompatible.\n  Type 'string' is not assignable to type 'number'."; res.Diagnostics[1].Message != want {
+		t.Errorf("message = %q, want %q", res.Diagnostics[1].Message, want)
+	}
+	if got := declSet(t, output); len(got) != 0 {
+		t.Errorf("output holds declarations %v", got)
+	}
+	if _, err := os.Stat(filepath.Join(warmDir, "mirror")); !os.IsNotExist(err) {
+		t.Errorf("the mirror survived an application check: %v", err)
 	}
 }

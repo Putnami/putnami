@@ -613,15 +613,18 @@ directory outside every repository.
 
 ### Phase 3: Types
 
-Invokes `tsc` to generate TypeScript declaration files (`.d.ts` + `.d.ts.map`).
+Invokes `tsc` to type-check the project and, for every project but an application, to generate its TypeScript declaration files (`.d.ts` + `.d.ts.map`). Nothing imports an application, so a project of type `application`, declared in its `putnami.json` or under `putnami.type` in its `package.json`, is only type-checked: `tsc` runs with `--noEmit`, `types/` stays empty, and no error that only a declaration raises, such as TS2742 on an inferred type tsc cannot name, fails its build. A project with no type keeps its declarations, since it may be a library.
 
 `tsc` starts through `bun x tsc`. On a host with a `node` on `PATH`, Bun runs `tsc` with that `node`, which type-checks faster and with less memory than Bun. On a host without one, Bun runs `tsc` itself. The build never needs Node.js, and Putnami never installs it.
 
-TSC is called with:
-- `--declaration --emitDeclarationOnly --declarationMap`
+When the project has a tsconfig (see the resolution below), `tsc` judges the code as that tsconfig says: its strictness, `lib`, `types`, module system and every other compiler option apply. The step adds only `--skipLibCheck true`, plain diagnostics, and the emit: `--declaration --emitDeclarationOnly --declarationMap --noEmit false`, rooted at the project, for a project that emits declarations, so a tsconfig written for a bundler that sets `noEmit` still gets them; `--noEmit` for an application.
+
+A project with no tsconfig gets the extension's defaults:
 - `--strict true --target esnext --module esnext`
 - `--moduleResolution bundler --jsx react-jsx`
 - `--types bun --lib ESNext,DOM`
+
+Every diagnostic `tsc` prints is reported, each with its whole message: the indented lines that explain it, such as why two types are incompatible, follow its first line, with their nesting.
 
 Source files are discovered from `src/` and `bin/` directories (excluding `.d.ts` and test files).
 

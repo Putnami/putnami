@@ -114,7 +114,7 @@ text, and a linked image to its alternative text.
 ### What It Does
 
 1. Locates transpiled lib output and type declarations from build output
-2. Copies lib files and merges type declarations
+2. Copies lib files and merges type declarations; an application (`"type": "application"`) builds none, so its package carries no `.d.ts`
 3. Generates an output `package.json` with:
    - The version of the project's line, derived from git
    - Resolved `workspace:*` dependencies at the same per-package versions

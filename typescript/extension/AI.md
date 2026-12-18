@@ -58,8 +58,11 @@ batchable until it has one.
 - **Tests are type-checked by `test~types`, not by `build~types`.** The types
   phase reads `src`, `bin` and `.gen` only, to keep declaration builds fast;
   `test~types` runs `tsc --noEmit` over every project file, dot-directories
-  included and dot-named files left out, with the same compiler options
-  (`tscCompilerFlags`). Keep the two flag sets shared. The test
+  included and dot-named files left out, with the same compiler options: the
+  project's tsconfig as is (`projectCompilerFlags`), or the Bun defaults
+  (`tscCompilerFlags`) when no tsconfig resolves. Keep the two flag sets
+  shared. An application (`type: application`) is checked with `--noEmit`
+  and emits no declaration. The test
   `type-checker` parameter chooses `tsc` or `bun check`, which runs on the
   same scratch tsconfig and flags (`bunCheckArgs`); unset, it is `bun check`
   on a Bun that supports it (1.4.4 or later) and `tsc` otherwise

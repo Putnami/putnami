@@ -5,8 +5,8 @@
  * default export and the bins, a browser graph of the browser-only exports,
  * each minified with code splitting and the dependencies external), emits its
  * declarations as the build~types step does (internal/build/types.go: tsc on
- * the src and bin sources without the tests, with the extension's compiler
- * options), stages a package.json whose .ts paths are rewritten to .js and
+ * the src and bin sources without the tests, under the package's own
+ * tsconfig), stages a package.json whose .ts paths are rewritten to .js and
  * whose exports name their declarations (internal/pkg/npm.go), installs it in
  * a project outside any workspace, and runs there the hook its
  * putnami.extension.json declares, as the generate runner does, and the type
@@ -129,30 +129,14 @@ function typeScript(): { tsc: string; major: number } {
   }
 }
 
-/** The compiler options every tsc run of the extension sets (`tscCompilerFlags`). */
+/**
+ * The compiler options a tsc run of the extension adds to a project's tsconfig
+ * (`projectCompilerFlags`): the tsconfig's own options apply as written.
+ */
 function compilerFlags(major: number): string[] {
   const ignoreDeprecations: Record<number, string> = { 5: '5.0', 6: '6.0' };
   return [
-    '--experimentalDecorators',
-    '--strict',
-    'true',
-    '--target',
-    'esnext',
-    '--module',
-    'esnext',
-    '--types',
-    'bun',
-    '--moduleResolution',
-    'bundler',
-    '--jsx',
-    'react-jsx',
-    '--lib',
-    'ESNext,DOM',
     '--skipLibCheck',
-    'true',
-    '--skipDefaultLibCheck',
-    'true',
-    '--forceConsistentCasingInFileNames',
     'true',
     ...(ignoreDeprecations[major] ? ['--ignoreDeprecations', ignoreDeprecations[major]] : []),
     '--pretty',
@@ -239,6 +223,8 @@ beforeAll(() => {
     '--declaration',
     '--emitDeclarationOnly',
     '--declarationMap',
+    '--noEmit',
+    'false',
     '--project',
     typesTsconfig(scratch, packageRoot),
   ]);
@@ -273,10 +259,11 @@ beforeAll(() => {
     join(projectRoot, 'package.json'),
     '{"name":"@example/published-web-app","version":"0.0.0","private":true,"main":"src/main.ts"}\n',
   );
-  // The compiler options a Putnami workspace sets that bear on an import's type.
+  // The compiler options a Putnami workspace sets that bear on an import's type;
+  // the types step applies them as written.
   writeFileSync(
     join(projectRoot, 'tsconfig.json'),
-    '{"compilerOptions":{"jsx":"react-jsx","module":"esnext","target":"esnext","moduleResolution":"bundler","noPropertyAccessFromIndexSignature":true}}\n',
+    '{"compilerOptions":{"strict":true,"experimentalDecorators":true,"lib":["ESNext","DOM"],"jsx":"react-jsx","module":"esnext","target":"esnext","moduleResolution":"bundler","noPropertyAccessFromIndexSignature":true}}\n',
   );
   for (const name of ['application', 'runtime', 'utils']) {
     symlinkSync(join(frameworkRoot, name), join(modules, '@putnami', name), 'junction');

@@ -173,7 +173,7 @@ func runBuildTypesBatch(ctx *pctx.Context) (string, map[string]any, error) {
 			continue
 		}
 
-		typesResult, err := build.RunTypes(bunBin, projectPath, typesOutput, buildInfoDir)
+		typesResult, err := build.RunTypes(bunBin, projectPath, typesOutput, buildInfoDir, emitsDeclarations(project.DeclaredType(projectPath)))
 		if err != nil {
 			// Solo routes this to an error log; batch surfaces FAILED status alone.
 			res.Status = "FAILED"

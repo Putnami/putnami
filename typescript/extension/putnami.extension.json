@@ -2035,8 +2035,10 @@
           "from": "project",
           "files": [
             "tsconfig.json",
+            "tsconfig.app.json",
             "tsconfig.lib.json",
-            "package.json"
+            "package.json",
+            "putnami.json"
           ]
         },
         "generateResult": {

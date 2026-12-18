@@ -1765,7 +1765,7 @@ func TestRunTypes_Success(t *testing.T) {
 		return &exec.Result{Success: true, ExitCode: 0}, nil
 	})
 
-	result, err := RunTypes("bun", dir, outDir, "")
+	result, err := RunTypes("bun", dir, outDir, "", true)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -1785,7 +1785,7 @@ func TestRunTypes_NoSourceFiles(t *testing.T) {
 	outDir := filepath.Join(dir, "types")
 
 	// No src directory
-	result, err := RunTypes("bun", dir, outDir, "")
+	result, err := RunTypes("bun", dir, outDir, "", true)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -1815,7 +1815,7 @@ func TestRunTypes_WithDiagnostics(t *testing.T) {
 		}, nil
 	})
 
-	result, err := RunTypes("bun", dir, outDir, "")
+	result, err := RunTypes("bun", dir, outDir, "", true)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -1838,7 +1838,7 @@ func TestRunTypes_ExecError(t *testing.T) {
 		return nil, os.ErrNotExist
 	})
 
-	_, err := RunTypes("bun", dir, outDir, "")
+	_, err := RunTypes("bun", dir, outDir, "", true)
 	if err == nil {
 		t.Error("expected error on exec failure")
 	}
@@ -1860,7 +1860,7 @@ func TestRunTypes_RawOutputPreserved(t *testing.T) {
 		}, nil
 	})
 
-	result, err := RunTypes("bun", dir, outDir, "")
+	result, err := RunTypes("bun", dir, outDir, "", true)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -1919,7 +1919,7 @@ func TestRunTypes_ConcurrentSameProject(t *testing.T) {
 		go func(i int) {
 			defer wg.Done()
 			outDir := filepath.Join(dir, fmt.Sprintf("out-%d", i))
-			res, err := RunTypes("bun", dir, outDir, "")
+			res, err := RunTypes("bun", dir, outDir, "", true)
 			if err != nil {
 				errs <- err
 				return

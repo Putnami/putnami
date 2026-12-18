@@ -72,7 +72,10 @@
               "a-file-tsc-stops-emitting-is-gone-after-a-rebuild",
               "the-tsbuildinfo-outside-the-outdir-is-declared",
               "an-unusable-outdir-fails-before-tsc-runs",
-              "serve-run-and-package-run-after-the-tsc-steps"
+              "serve-run-and-package-run-after-the-tsc-steps",
+              "the-types-step-keeps-the-project-tsconfig-compiler-options",
+              "an-application-type-checks-without-emitting-declarations",
+              "a-multi-line-tsc-diagnostic-keeps-its-whole-message"
             ]
           }
         },

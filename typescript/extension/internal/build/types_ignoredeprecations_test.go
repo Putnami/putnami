@@ -64,7 +64,7 @@ func TestRunTypesPassesTheIgnoreDeprecationsTheInstalledTypeScriptAccepts(t *tes
 				got = args
 				return &exec.Result{Success: true}, nil
 			})
-			if _, err := RunTypes("bun", projectPath, filepath.Join(t.TempDir(), "types"), ""); err != nil {
+			if _, err := RunTypes("bun", projectPath, filepath.Join(t.TempDir(), "types"), "", true); err != nil {
 				t.Fatalf("RunTypes: %v", err)
 			}
 			if got == nil {

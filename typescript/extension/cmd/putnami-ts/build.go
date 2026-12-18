@@ -83,7 +83,7 @@ func runBuild(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, ma
 		emit.PhaseStart("types")
 		typesOutput := filepath.Join(ctx.OutputPath, "types")
 		buildInfoDir := typesBuildInfoDir(ctx.CacheRoot, filepath.Base(ctx.OutputPath), ctx.Project.Path)
-		typesResult, err := build.RunTypes(bunBin, projectPath, typesOutput, buildInfoDir)
+		typesResult, err := build.RunTypes(bunBin, projectPath, typesOutput, buildInfoDir, emitsDeclarations(ctx.Project.Type))
 		if err != nil {
 			emit.PhaseEnd("types", "failed")
 			return "FAILED", nil, err
@@ -198,7 +198,7 @@ func runBuildTypes(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (strin
 	emit.PhaseStart("types")
 	typesOutput := filepath.Join(ctx.OutputPath, "types")
 	buildInfoDir := typesBuildInfoDir(ctx.CacheRoot, filepath.Base(ctx.OutputPath), ctx.Project.Path)
-	typesResult, err := build.RunTypes(bunBin, projectPath, typesOutput, buildInfoDir)
+	typesResult, err := build.RunTypes(bunBin, projectPath, typesOutput, buildInfoDir, emitsDeclarations(ctx.Project.Type))
 	if err != nil {
 		emit.PhaseEnd("types", "failed")
 		return "FAILED", nil, err
@@ -218,6 +218,13 @@ func runBuildTypes(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (strin
 	}
 	emit.PhaseEnd("types", "success")
 	return "OK", nil, nil
+}
+
+// emitsDeclarations reports whether the types step of a project of this type
+// emits declarations: every project but an application, which nothing
+// imports. An untyped project may be a library, so it keeps them.
+func emitsDeclarations(projectType string) bool {
+	return projectType != "application"
 }
 
 // typesBuildInfoDir derives the persistent warm directory that backs incremental

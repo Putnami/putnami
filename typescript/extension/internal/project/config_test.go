@@ -244,3 +244,25 @@ func TestConfiguredPort(t *testing.T) {
 		}
 	}
 }
+
+func TestDeclaredType(t *testing.T) {
+	for _, tc := range []struct {
+		name, putnamiJSON, packageJSON, want string
+	}{
+		{"the project config", `{"type":"application"}`, `{"putnami":{"type":"library"}}`, "application"},
+		{"the package.json when the config declares none", `{"name":"p"}`, `{"putnami":{"type":"application"}}`, "application"},
+		{"the package.json without a config", "", `{"putnami":{"type":"application"}}`, "application"},
+		{"nothing", `{"name":"p"}`, `{"name":"p"}`, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			if tc.putnamiJSON != "" {
+				os.WriteFile(filepath.Join(dir, "putnami.json"), []byte(tc.putnamiJSON), 0o644)
+			}
+			os.WriteFile(filepath.Join(dir, "package.json"), []byte(tc.packageJSON), 0o644)
+			if got := DeclaredType(dir); got != tc.want {
+				t.Errorf("DeclaredType = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}

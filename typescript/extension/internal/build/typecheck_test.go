@@ -69,12 +69,13 @@ func TestRunTypeCheck_ChecksEveryProjectFileWithoutEmitting(t *testing.T) {
 	if result.Success || len(result.Diagnostics) != 1 || result.Diagnostics[0].Code != "TS2578" {
 		t.Errorf("result %+v, want the failure and its one diagnostic", result)
 	}
-	for _, want := range []string{"--noEmit", "--strict", "--incremental"} {
+	for _, want := range []string{"--noEmit", "--incremental"} {
 		if !slices.Contains(args, want) {
 			t.Errorf("tsc args %v lack %s", args, want)
 		}
 	}
-	for _, unwanted := range []string{"--outDir", "--declaration", "--emitDeclarationOnly"} {
+	// The project's tsconfig sets its own strictness.
+	for _, unwanted := range []string{"--outDir", "--declaration", "--emitDeclarationOnly", "--strict"} {
 		if slices.Contains(args, unwanted) {
 			t.Errorf("tsc args %v hold %s", args, unwanted)
 		}
@@ -192,6 +193,7 @@ func TestIsTypeCheckFile(t *testing.T) {
 
 func TestRunTypeCheck_ProjectTypesKeepTheProjectsCompilerOptions(t *testing.T) {
 	spectest.Proves(t, "typescript/typescript-project-toolchain", "test-runners", "a-vitest-or-jest-project-type-checks-with-its-own-compiler-options")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "build-output", "the-types-step-keeps-the-project-tsconfig-compiler-options")
 	dir := t.TempDir()
 	writeProjectFiles(t, dir, "tsconfig.json", "src/sum.test.ts")
 	var args []string
@@ -199,13 +201,27 @@ func TestRunTypeCheck_ProjectTypesKeepTheProjectsCompilerOptions(t *testing.T) {
 		args = a
 		return &exec.Result{Success: true}, nil
 	})
-	for _, projectTypes := range []bool{false, true} {
-		if _, err := RunTypeCheck("bun", dir, "", projectTypes, TypeCheckerTsc); err != nil {
+	// A tsconfig keeps the project's options whatever the runner; without
+	// one, only a Vitest or Jest project leaves the Bun defaults out.
+	noConfig := t.TempDir()
+	writeProjectFiles(t, noConfig, "src/sum.test.ts")
+	for _, tc := range []struct {
+		dir          string
+		projectTypes bool
+		defaults     bool
+	}{
+		{dir, false, false},
+		{dir, true, false},
+		{noConfig, false, true},
+		{noConfig, true, false},
+	} {
+		projectTypes := tc.projectTypes
+		if _, err := RunTypeCheck("bun", tc.dir, "", projectTypes, TypeCheckerTsc); err != nil {
 			t.Fatal(err)
 		}
 		for _, flag := range []string{"--types", "--strict", "--module", "--moduleResolution", "--lib"} {
-			if got := slices.Contains(args, flag); got == projectTypes {
-				t.Errorf("projectTypes %v: args %v, %s present = %v", projectTypes, args, flag, got)
+			if got := slices.Contains(args, flag); got != tc.defaults {
+				t.Errorf("projectTypes %v, defaults %v: args %v, %s present = %v", projectTypes, tc.defaults, args, flag, got)
 			}
 		}
 		for _, flag := range []string{"--noEmit", "--skipLibCheck", "--pretty"} {
@@ -265,12 +281,12 @@ func TestRunTypeCheck_BunRunsBunCheckOnTheScratchTsconfig(t *testing.T) {
 	if args[0] != "check" || args[len(args)-2] != "-p" || filepath.Dir(args[len(args)-1]) != scratch {
 		t.Errorf("args %v, want bun check -p on the scratch tsconfig", args)
 	}
-	for _, want := range []string{"--no-pretty", "--all", "--no-script", "--strict", "--rootDir"} {
+	for _, want := range []string{"--no-pretty", "--all", "--no-script", "--rootDir"} {
 		if !slices.Contains(args, want) {
 			t.Errorf("bun check args %v lack %s", args, want)
 		}
 	}
-	for _, unwanted := range []string{"x", "tsc", "--noEmit", "--pretty", "false", "--incremental", "--tsBuildInfoFile"} {
+	for _, unwanted := range []string{"x", "tsc", "--noEmit", "--pretty", "false", "--incremental", "--tsBuildInfoFile", "--strict"} {
 		if slices.Contains(args, unwanted) {
 			t.Errorf("bun check args %v hold %s", args, unwanted)
 		}

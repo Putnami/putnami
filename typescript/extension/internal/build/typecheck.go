@@ -76,10 +76,11 @@ type TypeCheckResult struct {
 // the scratch tsconfig and tsc's incremental build info, so a later run
 // re-checks only what changed.
 //
-// projectTypes checks with the project's own compiler options: tsc reads its
-// tsconfig, strictness, module system and types included, so the globals of a
-// Vitest or Jest suite resolve and the check judges the code as the project's
-// own tsc does. Without it the check applies the types phase's Bun defaults.
+// The check reads the project's own compiler options from the tsconfig it
+// resolves, strictness, lib, module system and types included, as build~types
+// does. projectTypes keeps them even without a tsconfig, so the globals of a
+// Vitest or Jest suite resolve from the installed @types packages; otherwise a
+// project with no tsconfig gets the types phase's Bun defaults.
 //
 // checker is the resolved type-checker: tsc runs `bun x tsc`, bun runs
 // `bun check` on the same scratch tsconfig with the same compiler options.
@@ -112,14 +113,10 @@ func RunTypeCheck(bunBin, projectPath, buildInfoDir string, projectTypes bool, c
 	// one, such as the extension default's, can lie beside the project rather
 	// than above it and fail every file with TS6059, so it widens to the
 	// filesystem root.
-	absProject, err := filepath.Abs(projectPath)
-	if err != nil {
-		return nil, err
-	}
-	fsRoot := filepath.VolumeName(absProject) + string(filepath.Separator)
+	fsRoot := filesystemRoot(projectPath)
 	ignoreDeprecations := typeScriptIgnoreDeprecations(projectPath)
 	flags := tscCompilerFlags(ignoreDeprecations)
-	if projectTypes {
+	if projectTypes || tsconfig != "" {
 		flags = projectCompilerFlags(ignoreDeprecations)
 	}
 	var args []string
