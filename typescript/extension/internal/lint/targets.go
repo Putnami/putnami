@@ -1,13 +1,20 @@
 package lint
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strings"
+
+	"go.putnami.dev/typescript/extension/internal/project"
 )
+
+// stripJSONC removes the comments and trailing commas of a biome.jsonc.
+var stripJSONC = project.StripJSONC
 
 // projectManifest is the file that makes a directory a Putnami project root.
 const projectManifest = "putnami.json"
@@ -28,6 +35,10 @@ var errNoSharedRoot = errors.New("selected projects do not share workspace root"
 // Biome the `.gen` of a project root, so a marker there changes nothing Biome
 // lints.
 //
+// Unless the Biome configuration names them in its files.includes, each
+// project leaves out the directories it serves as they are
+// (staticDirectories).
+//
 // Each project leaves out the directories Putnami generates at its root
 // (generatedDirectories) and the files a build writes into its committed tree
 // (generatedFiles), whether the lint fixes or only checks: other tasks write
@@ -46,9 +57,10 @@ func biomeTargets(workspaceRoot string, projectPaths []string, configPath string
 	if len(roots) == 0 {
 		return "", nil, errNoSharedRoot
 	}
+	skipStatic := !includesStaticDirectory(configPath)
 	targets := make([]string, 0, len(roots))
 	for _, root := range roots {
-		cover, err := projectCover(runDir, root, checkOnly)
+		cover, err := projectCover(runDir, root, checkOnly, skipStatic)
 		if err != nil {
 			return "", nil, err
 		}
@@ -61,8 +73,8 @@ func biomeTargets(workspaceRoot string, projectPaths []string, configPath string
 // runDir, without entering a nested project. A project with no nested project
 // and no left-out file is covered by target itself, so Biome keeps one
 // directory argument for it.
-func projectCover(runDir, target string, checkOnly bool) ([]string, error) {
-	kind, paths, err := coverDirectory(filepath.Join(runDir, filepath.FromSlash(target)), target, "", checkOnly)
+func projectCover(runDir, target string, checkOnly, skipStatic bool) ([]string, error) {
+	kind, paths, err := coverDirectory(filepath.Join(runDir, filepath.FromSlash(target)), target, "", checkOnly, skipStatic)
 	if err != nil {
 		return nil, err
 	}
@@ -110,7 +122,7 @@ var unscannedDirectories = map[string]bool{
 // the files a build writes into the project are left out, and with checkOnly
 // set, every entry of a project root that Putnami writes. projectRel is the
 // path of dir from the project root, in slash form, "" for the root itself.
-func coverDirectory(dir, rel, projectRel string, checkOnly bool) (coverage, []string, error) {
+func coverDirectory(dir, rel, projectRel string, checkOnly, skipStatic bool) (coverage, []string, error) {
 	root := projectRel == ""
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -128,7 +140,7 @@ func coverDirectory(dir, rel, projectRel string, checkOnly bool) (coverage, []st
 		name := entry.Name()
 		entryRel := path.Join(rel, name)
 		entryProjectRel := path.Join(projectRel, name)
-		if root && (generatedDirectory(entry) || checkOnly && writtenByPutnami(dir, entry)) ||
+		if root && (generatedDirectory(entry) || skipStatic && staticDirectory(dir, entry) || checkOnly && writtenByPutnami(dir, entry)) ||
 			!entry.IsDir() && slices.Contains(generatedFiles, entryProjectRel) {
 			kind = coverPartial
 			continue
@@ -143,7 +155,7 @@ func coverDirectory(dir, rel, projectRel string, checkOnly bool) (coverage, []st
 			paths = append(paths, entryRel)
 			continue
 		}
-		childKind, childPaths, err := coverDirectory(filepath.Join(dir, name), entryRel, entryProjectRel, checkOnly)
+		childKind, childPaths, err := coverDirectory(filepath.Join(dir, name), entryRel, entryProjectRel, checkOnly, skipStatic)
 		if err != nil {
 			return coverWhole, nil, err
 		}
@@ -175,6 +187,59 @@ func holdsProjectManifest(entries []os.DirEntry) bool {
 // importedTSConfig is the tsconfig.json an import writes in a project that
 // holds none: it extends the workspace root's and sets nothing else.
 var importedTSConfig = regexp.MustCompile(`^\{\n  "extends": "(\.\./)+tsconfig\.json"\n\}\n$`)
+
+// staticDirectories are the directories of a project root whose files the
+// project serves as they are, such as a vendored stylesheet that must stay
+// byte-identical to its upstream copy: a lint neither reports nor rewrites
+// them unless the Biome configuration it runs with names one of them in its
+// files.includes (includesStaticDirectory), which opts the project in.
+var staticDirectories = []string{"public"}
+
+// staticDirectory reports whether an entry of the project root dir is one of
+// staticDirectories, or a symbolic link to a directory with such a name.
+func staticDirectory(dir string, entry os.DirEntry) bool {
+	if !slices.Contains(staticDirectories, entry.Name()) {
+		return false
+	}
+	if entry.IsDir() {
+		return true
+	}
+	info, err := os.Stat(filepath.Join(dir, entry.Name()))
+	return err == nil && info.IsDir()
+}
+
+// includesStaticDirectory reports whether the files.includes of the Biome
+// configuration at configPath names a directory of staticDirectories in an
+// entry that is no exclusion, such as "public/**" or "**/public". A
+// configuration it cannot read names none.
+func includesStaticDirectory(configPath string) bool {
+	if configPath == "" {
+		return false
+	}
+	data, err := os.ReadFile(configPath) //nolint:gosec // the Biome configuration the lint runs with
+	if err != nil {
+		return false
+	}
+	var config struct {
+		Files struct {
+			Includes []string `json:"includes"`
+		} `json:"files"`
+	}
+	if json.Unmarshal(stripJSONC(data), &config) != nil {
+		return false
+	}
+	for _, entry := range config.Files.Includes {
+		if strings.HasPrefix(entry, "!") {
+			continue
+		}
+		for _, segment := range strings.Split(filepath.ToSlash(entry), "/") {
+			if slices.Contains(staticDirectories, segment) {
+				return true
+			}
+		}
+	}
+	return false
+}
 
 // generatedDirectory reports whether an entry of a project root is a directory
 // Putnami generates there.

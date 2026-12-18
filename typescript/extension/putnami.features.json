@@ -272,6 +272,7 @@
             "checks": [
               "lint-covers-every-biome-writable-project-file",
               "a-nested-project-is-never-linted-by-its-parent",
+              "a-default-lint-leaves-the-public-folder-alone",
               "a-project-biome-jsonc-is-the-lint-config",
               "the-generated-schema-files-are-never-linted",
               "the-workspace-configuration-resolves-from-the-config-root",

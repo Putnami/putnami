@@ -311,6 +311,10 @@ The first file found wins; in one directory, `biome.json` wins over `biome.jsonc
 
 When a project lints with Biome, `putnami deps install` materializes a workspace `biome.json` with the rules shipped by the resolved TypeScript extension when the workspace root holds neither a `biome.json` nor a `biome.jsonc`, and marks it as the workspace-root configuration. It keeps the shipped file's layout, which is Biome's own, so the workspace's `biome check .` passes it unchanged. It preserves an existing workspace configuration byte-for-byte, writes no `biome.json` beside a `biome.jsonc`, and stops with an explicit error if the installed extension default cannot be read, so every project resolves one stable workspace configuration.
 
+### Folders left out by default
+
+A Biome lint, fixing or checking, never gives Biome the `public/` folder at a project root: the project serves those files as they are, such as a vendored stylesheet that must stay byte-identical to its upstream copy, so they are neither reported nor rewritten. A project opts in when the configuration it lints with names `public` in an entry of its `files.includes` that is no exclusion, such as `"files": { "includes": ["**", "public/**"] }` in its own `biome.json`; a configuration that only overrides rules does not opt in. Biome also never reads `.gen`, `.putnami`, a nested project or the files a build commits (see [No-fix path](#no-fix-path-read-only)). An ESLint lint keeps its own ignores.
+
 ## Biome Resolution
 
 A Biome lint needs Bun and no Node.js on the host; only an [ESLint](#eslint) lint runs on Node. It looks in the nearest `node_modules`, from the project up to the workspace root, and starts the first of:

@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -465,5 +466,68 @@ func TestBiome_FormatsTheProjectButNotItsNestedProject(t *testing.T) {
 		if strings.Contains(diagnostic.File, "clients/go") {
 			t.Fatalf("CheckAll reported a nested project file: %+v", diagnostic)
 		}
+	}
+}
+
+// A project's public/ folder is left out of Biome's targets unless the
+// configuration's files.includes names it: a configuration without includes,
+// or one that only overrides rules, keeps it out.
+func TestBiomeTargets_LeavePublicOutUnlessTheConfigIncludesIt(t *testing.T) {
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "lint", "a-default-lint-leaves-the-public-folder-alone")
+	root := t.TempDir()
+	writeFixtureFile(t, root, "biome.json", "{\"root\":true}\n")
+	writeFixtureFile(t, root, "app/putnami.json", "{}\n")
+	writeFixtureFile(t, root, "app/src/index.ts", "export const a = 1;\n")
+	writeFixtureFile(t, root, "app/src/public/page.ts", "export const p = 1;\n")
+	writeFixtureFile(t, root, "app/public/styles.css", "a{color:red;color:blue}\n")
+	writeFixtureFile(t, root, "app/public/default-avatar.svg", "<svg/>\n")
+	app := filepath.Join(root, "app")
+
+	for _, checkOnly := range []bool{true, false} {
+		_, targets, err := biomeTargets("", []string{app}, filepath.Join(root, "biome.json"), checkOnly)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := []string{"app/putnami.json", "app/src"}; checkOnly && !reflect.DeepEqual(targets, []string{"app/src"}) ||
+			!checkOnly && !reflect.DeepEqual(targets, want) {
+			t.Fatalf("check-only %v: targets = %v, want public/ left out", checkOnly, targets)
+		}
+	}
+
+	// A project's own configuration that only overrides a rule, as the lint
+	// guide shows, does not opt in.
+	writeFixtureFile(t, root, "app/biome.json", "{\"root\":false,\"extends\":[\"../biome.json\"],\"linter\":{\"rules\":{}}}\n")
+	if _, targets, err := biomeTargets("", []string{app}, filepath.Join(app, "biome.json"), false); err != nil || slices.Contains(targets, ".") || slices.Contains(targets, "public") {
+		t.Fatalf("with a rule override: %v %v, want public/ left out", targets, err)
+	}
+
+	// files.includes that names public opts in: Biome is given the folder.
+	writeFixtureFile(t, root, "app/biome.jsonc", "{\n  // lint the served files too\n  \"files\": {\"includes\": [\"**\", \"public/**\",]},\n}\n")
+	runDir, targets, err := biomeTargets("", []string{app}, filepath.Join(app, "biome.jsonc"), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if runDir != app || !reflect.DeepEqual(targets, []string{"."}) {
+		t.Fatalf("with files.includes naming public: %q %v, want %q [.]", runDir, targets, app)
+	}
+}
+
+// A public that is a symbolic link to a directory is left out like one.
+func TestBiomeTargets_LeaveALinkedPublicOut(t *testing.T) {
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "lint", "a-default-lint-leaves-the-public-folder-alone")
+	root := t.TempDir()
+	writeFixtureFile(t, root, "biome.json", "{\"root\":true}\n")
+	writeFixtureFile(t, root, "app/putnami.json", "{}\n")
+	writeFixtureFile(t, root, "app/src/index.ts", "export const a = 1;\n")
+	writeFixtureFile(t, root, "vendor-assets/styles.css", "a{color:red;color:blue}\n")
+	if err := os.Symlink(filepath.Join(root, "vendor-assets"), filepath.Join(root, "app", "public")); err != nil {
+		t.Fatal(err)
+	}
+	_, targets, err := biomeTargets("", []string{filepath.Join(root, "app")}, filepath.Join(root, "biome.json"), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(targets, []string{"app/src"}) {
+		t.Fatalf("targets = %v, want the linked public/ left out", targets)
 	}
 }
