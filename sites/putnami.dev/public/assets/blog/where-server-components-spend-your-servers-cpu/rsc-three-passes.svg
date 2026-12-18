@@ -1,0 +1,186 @@
+<svg
+	xmlns="http://www.w3.org/2000/svg"
+	viewBox="0 0 480 445"
+	width="672"
+	height="623"
+	role="img"
+	aria-label="One table row through each Next.js router: one render in the Pages Router; serialize, parse back and render in the App Router, with the extra CPU time per row of each step"
+>
+	<style>
+	svg {
+		--bg: #0d1117;
+		--text: #e6edf3;
+		--muted: #8b949e;
+		--grid: #1c2128;
+		--axis: #30363d;
+		--hi: #2dd4bf;
+		--other: #6e7681;
+		--box: #161b22;
+	}
+	text {
+		font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+		fill: var(--text);
+		font-variant-numeric: tabular-nums;
+	}
+	.t {
+		font-size: 16px;
+		font-weight: 600;
+	}
+	.s {
+		font-size: 12.5px;
+		fill: var(--muted);
+	}
+	.l {
+		font-size: 13px;
+	}
+	.lh {
+		font-size: 13px;
+		font-weight: 600;
+		fill: var(--hi);
+	}
+	.n {
+		font-size: 11.5px;
+		fill: var(--muted);
+	}
+	.nh {
+		font-size: 11.5px;
+		fill: var(--hi);
+		font-weight: 600;
+	}
+	.ax {
+		font-size: 11.5px;
+		fill: var(--muted);
+	}
+	.src {
+		font-size: 10.5px;
+		fill: var(--muted);
+	}
+	.c {
+		font-family: ui-monospace, 'JetBrains Mono', SFMono-Regular, Menlo, monospace;
+		font-size: 11.5px;
+	}
+	.cs {
+		font-family: ui-monospace, 'JetBrains Mono', SFMono-Regular, Menlo, monospace;
+		font-size: 9.5px;
+	}
+	.bx {
+		fill: var(--box);
+		stroke: var(--axis);
+		stroke-width: 1;
+	}
+	.bxh {
+		fill: var(--box);
+		stroke: var(--hi);
+		stroke-width: 1.5;
+	}
+	.ar {
+		stroke: var(--other);
+		stroke-width: 1.5;
+		fill: none;
+		marker-end: url(#a);
+	}
+	.arh {
+		stroke: var(--hi);
+		stroke-width: 1.5;
+		fill: none;
+		marker-end: url(#ah);
+	}
+	.dash {
+		stroke-dasharray: 4 3;
+	}
+	.grid {
+		stroke: var(--grid);
+		stroke-width: 1;
+	}
+	.axis {
+		stroke: var(--axis);
+		stroke-width: 1;
+	}
+	.seg {
+		stroke: var(--other);
+		stroke-width: 2;
+	}
+	.segh {
+		stroke: var(--hi);
+		stroke-width: 2;
+	}
+	.dot {
+		fill: var(--other);
+	}
+	.doth {
+		fill: var(--hi);
+	}
+	.ring {
+		fill: var(--bg);
+		stroke: var(--other);
+		stroke-width: 2;
+	}
+	.ringh {
+		fill: var(--bg);
+		stroke: var(--hi);
+		stroke-width: 2;
+	}
+	</style>
+	<defs>
+		<marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+			<path d="M0,0 L8,4 L0,8 z" fill="#6e7681" />
+		</marker>
+		<marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+			<path d="M0,0 L8,4 L0,8 z" fill="#2dd4bf" />
+		</marker>
+	</defs>
+	<rect width="480" height="445" fill="var(--bg)" />
+	<text class="t" x="16" y="26">One table row, through each router</text>
+	<text class="s" x="16" y="47">What the server does with one element, for one request. Under each</text>
+	<text class="s" x="16" y="63">extra step: its CPU time per row beyond the Pages Router's.</text>
+	<text class="l" x="16" y="96">Next.js Pages Router</text>
+	<rect class="bx" x="16" y="106" width="96" height="36" rx="5" />
+	<text class="l" x="64.0" y="128.0" text-anchor="middle">element</text>
+	<path class="ar" d="M112,124 L131,124" />
+	<rect class="bx" x="133" y="106" width="96" height="36" rx="5" />
+	<text class="cs" x="181.0" y="128.0" text-anchor="middle">react-dom/server</text>
+	<path class="ar" d="M229,124 L248,124" />
+	<rect class="bx" x="250" y="106" width="96" height="36" rx="5" />
+	<text class="l" x="298.0" y="128.0" text-anchor="middle">HTML</text>
+	<text class="n" x="352" y="120">+ the rows as JSON,</text>
+	<text class="n" x="352" y="134">for hydration</text>
+	<text class="l" x="16" y="180">Next.js App Router</text>
+	<rect class="bx" x="16" y="190" width="96" height="36" rx="5" />
+	<text class="l" x="64.0" y="212.0" text-anchor="middle">element</text>
+	<path class="arh" d="M112,208 L131,208" />
+	<rect class="bxh" x="133" y="190" width="96" height="36" rx="5" />
+	<text class="l" x="181.0" y="205.0" text-anchor="middle">Flight server</text>
+	<text class="n" x="181.0" y="219.0" text-anchor="middle">serialize</text>
+	<text class="nh" x="181.0" y="242" text-anchor="middle">6.0 µs</text>
+	<path class="arh" d="M229,208 L248,208" />
+	<rect class="bxh" x="250" y="190" width="96" height="36" rx="5" />
+	<text class="l" x="298.0" y="205.0" text-anchor="middle">RSC payload</text>
+	<text class="n" x="298.0" y="219.0" text-anchor="middle">text</text>
+	<path class="arh" d="M346,208 L365,208" />
+	<rect class="bxh" x="367" y="190" width="96" height="36" rx="5" />
+	<text class="l" x="415.0" y="205.0" text-anchor="middle">Flight client</text>
+	<text class="n" x="415.0" y="219.0" text-anchor="middle">parse back</text>
+	<text class="nh" x="415.0" y="242" text-anchor="middle">6.1 µs</text>
+	<path class="arh" d="M415.0,248 L415.0,256 L64.0,256 L64.0,272" />
+	<rect class="bx" x="16" y="274" width="96" height="36" rx="5" />
+	<text class="l" x="64.0" y="289.0" text-anchor="middle">element</text>
+	<text class="n" x="64.0" y="303.0" text-anchor="middle">rebuilt</text>
+	<path class="ar" d="M112,292 L131,292" />
+	<rect class="bx" x="133" y="274" width="96" height="36" rx="5" />
+	<text class="cs" x="181.0" y="289.0" text-anchor="middle">react-dom/server</text>
+	<text class="n" x="181.0" y="303.0" text-anchor="middle">render</text>
+	<text class="nh" x="181.0" y="326" text-anchor="middle">2.3 µs</text>
+	<path class="ar" d="M229,292 L248,292" />
+	<rect class="bx" x="250" y="274" width="96" height="36" rx="5" />
+	<text class="l" x="298.0" y="296.0" text-anchor="middle">HTML</text>
+	<path class="arh" d="M346,292 L365,292" />
+	<rect class="bxh" x="367" y="274" width="96" height="36" rx="5" />
+	<text class="l" x="415.0" y="289.0" text-anchor="middle">HTML</text>
+	<text class="n" x="415.0" y="303.0" text-anchor="middle">+ payload</text>
+	<text class="nh" x="415.0" y="326" text-anchor="middle">1.0 µs</text>
+	<text class="l" x="16" y="358">And under all of it, the garbage collector: 12.7 µs per row.</text>
+	<text class="s" x="16" y="374">Every pass allocates, and what it allocates stays alive until the</text>
+	<text class="s" x="16" y="390">request ends.</text>
+	<text class="src" x="16" y="418">Next.js 16.5.2 on Node.js 24, CPU profile of /table/1000 against /table/100.</text>
+	<text class="src" x="16" y="431">Putnami/field-notes, rsc-per-element.</text>
+</svg>

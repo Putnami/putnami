@@ -1,0 +1,187 @@
+<svg
+	xmlns="http://www.w3.org/2000/svg"
+	viewBox="0 0 480 426"
+	width="672"
+	height="596"
+	role="img"
+	aria-label="The App Router's CPU time per table row, 34.3 µs, split: 4.0 µs of work the Pages Router also does, 12.7 of garbage collection, 6.1 of Flight client, 6.0 of Flight server, 2.3 of extra HTML render, 1.0 of inlining and 2.2 of the rest"
+>
+	<style>
+	svg {
+		--bg: #0d1117;
+		--text: #e6edf3;
+		--muted: #8b949e;
+		--grid: #1c2128;
+		--axis: #30363d;
+		--hi: #2dd4bf;
+		--other: #6e7681;
+		--box: #161b22;
+	}
+	text {
+		font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+		fill: var(--text);
+		font-variant-numeric: tabular-nums;
+	}
+	.t {
+		font-size: 16px;
+		font-weight: 600;
+	}
+	.s {
+		font-size: 12.5px;
+		fill: var(--muted);
+	}
+	.l {
+		font-size: 13px;
+	}
+	.lh {
+		font-size: 13px;
+		font-weight: 600;
+		fill: var(--hi);
+	}
+	.n {
+		font-size: 11.5px;
+		fill: var(--muted);
+	}
+	.nh {
+		font-size: 11.5px;
+		fill: var(--hi);
+		font-weight: 600;
+	}
+	.ax {
+		font-size: 11.5px;
+		fill: var(--muted);
+	}
+	.src {
+		font-size: 10.5px;
+		fill: var(--muted);
+	}
+	.c {
+		font-family: ui-monospace, 'JetBrains Mono', SFMono-Regular, Menlo, monospace;
+		font-size: 11.5px;
+	}
+	.cs {
+		font-family: ui-monospace, 'JetBrains Mono', SFMono-Regular, Menlo, monospace;
+		font-size: 9.5px;
+	}
+	.bx {
+		fill: var(--box);
+		stroke: var(--axis);
+		stroke-width: 1;
+	}
+	.bxh {
+		fill: var(--box);
+		stroke: var(--hi);
+		stroke-width: 1.5;
+	}
+	.ar {
+		stroke: var(--other);
+		stroke-width: 1.5;
+		fill: none;
+		marker-end: url(#a);
+	}
+	.arh {
+		stroke: var(--hi);
+		stroke-width: 1.5;
+		fill: none;
+		marker-end: url(#ah);
+	}
+	.dash {
+		stroke-dasharray: 4 3;
+	}
+	.grid {
+		stroke: var(--grid);
+		stroke-width: 1;
+	}
+	.axis {
+		stroke: var(--axis);
+		stroke-width: 1;
+	}
+	.seg {
+		stroke: var(--other);
+		stroke-width: 2;
+	}
+	.segh {
+		stroke: var(--hi);
+		stroke-width: 2;
+	}
+	.dot {
+		fill: var(--other);
+	}
+	.doth {
+		fill: var(--hi);
+	}
+	.ring {
+		fill: var(--bg);
+		stroke: var(--other);
+		stroke-width: 2;
+	}
+	.ringh {
+		fill: var(--bg);
+		stroke: var(--hi);
+		stroke-width: 2;
+	}
+	</style>
+	<defs>
+		<marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+			<path d="M0,0 L8,4 L0,8 z" fill="#6e7681" />
+		</marker>
+		<marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+			<path d="M0,0 L8,4 L0,8 z" fill="#2dd4bf" />
+		</marker>
+	</defs>
+	<rect width="480" height="426" fill="var(--bg)" />
+	<text class="t" x="16" y="26">Where the App Router's extra 30 µs per row goes</text>
+	<text class="s" x="16" y="47">CPU time per extra table row, µs. Profile of /table/1000 against</text>
+	<text class="s" x="16" y="63">/table/100, Node.js 24.</text>
+	<line class="grid" x1="16.0" y1="80" x2="16.0" y2="196" />
+	<text class="ax" x="16.0" y="211" text-anchor="start">0</text>
+	<line class="grid" x1="80.0" y1="80" x2="80.0" y2="196" />
+	<text class="ax" x="80.0" y="211" text-anchor="middle">5</text>
+	<line class="grid" x1="144.0" y1="80" x2="144.0" y2="196" />
+	<text class="ax" x="144.0" y="211" text-anchor="middle">10</text>
+	<line class="grid" x1="208.0" y1="80" x2="208.0" y2="196" />
+	<text class="ax" x="208.0" y="211" text-anchor="middle">15</text>
+	<line class="grid" x1="272.0" y1="80" x2="272.0" y2="196" />
+	<text class="ax" x="272.0" y="211" text-anchor="middle">20</text>
+	<line class="grid" x1="336.0" y1="80" x2="336.0" y2="196" />
+	<text class="ax" x="336.0" y="211" text-anchor="middle">25</text>
+	<line class="grid" x1="400.0" y1="80" x2="400.0" y2="196" />
+	<text class="ax" x="400.0" y="211" text-anchor="middle">30</text>
+	<line class="grid" x1="464.0" y1="80" x2="464.0" y2="196" />
+	<text class="ax" x="464.0" y="211" text-anchor="end">35</text>
+	<text class="l" x="16" y="96">Pages Router: 4.0</text>
+	<rect x="16" y="104" width="51.2" height="22" fill="#6e7681" />
+	<text class="l" x="16" y="152">App Router: 34.3</text>
+	<rect x="16.0" y="160" width="51.2" height="22" fill="#6e7681" stroke="#0d1117" stroke-width="1" />
+	<rect x="67.2" y="160" width="162.6" height="22" fill="#2dd4bf" stroke="#0d1117" stroke-width="1" />
+	<rect x="229.8" y="160" width="78.1" height="22" fill="#14b8a6" stroke="#0d1117" stroke-width="1" />
+	<rect x="307.8" y="160" width="76.8" height="22" fill="#0f766e" stroke="#0d1117" stroke-width="1" />
+	<rect x="384.6" y="160" width="29.4" height="22" fill="#8b949e" stroke="#0d1117" stroke-width="1" />
+	<rect x="414.1" y="160" width="12.8" height="22" fill="#c9d1d9" stroke="#0d1117" stroke-width="1" />
+	<rect x="426.9" y="160" width="28.2" height="22" fill="#30363d" stroke="#0d1117" stroke-width="1" />
+	<rect x="16" y="230" width="11" height="11" fill="#6e7681" />
+	<text class="l" x="34" y="240">Same work as the Pages Router</text>
+	<text class="l" x="464" y="240" text-anchor="end">4.0</text>
+	<rect x="16" y="251" width="11" height="11" fill="#2dd4bf" />
+	<text class="l" x="34" y="261">Garbage collection</text>
+	<text class="l" x="464" y="261" text-anchor="end">12.7</text>
+	<rect x="16" y="272" width="11" height="11" fill="#14b8a6" />
+	<text class="l" x="34" y="282">Flight client, parsing the payload back</text>
+	<text class="l" x="464" y="282" text-anchor="end">6.1</text>
+	<rect x="16" y="293" width="11" height="11" fill="#0f766e" />
+	<text class="l" x="34" y="303">Flight server, serializing the tree</text>
+	<text class="l" x="464" y="303" text-anchor="end">6.0</text>
+	<rect x="16" y="314" width="11" height="11" fill="#8b949e" />
+	<text class="l" x="34" y="324">HTML render beyond the Pages Router's</text>
+	<text class="l" x="464" y="324" text-anchor="end">2.3</text>
+	<rect x="16" y="335" width="11" height="11" fill="#c9d1d9" />
+	<text class="l" x="34" y="345">Inlining the payload into the HTML</text>
+	<text class="l" x="464" y="345" text-anchor="end">1.0</text>
+	<rect x="16" y="356" width="11" height="11" fill="#30363d" />
+	<text class="l" x="34" y="366">Streams, page code and the rest</text>
+	<text class="l" x="464" y="366" text-anchor="end">2.2</text>
+	<text class="src" x="16" y="399">
+		The App Router's 34.3 µs, split against the Pages Router's 4.0, function by function.
+	</text>
+	<text class="src" x="16" y="412">Putnami/field-notes, rsc-per-element.</text>
+</svg>

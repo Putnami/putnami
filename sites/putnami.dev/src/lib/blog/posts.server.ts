@@ -12,13 +12,19 @@
 import { renderMarkdown } from '../markdown';
 import { AUTHORS, WHY_PUTNAMI_EXISTS_SLUG } from './journal';
 import { type BlogPost, newestFirst, parsePost } from './post';
+import reactSsrOnBun from '../../../blog/react-ssr-on-bun-15000-writes-instead-of-14.md' with { type: 'text' };
 import howFastCanAReactFrameworkBe from '../../../blog/how-fast-can-a-react-framework-be.md' with { type: 'text' };
 import theBoringHalfOfMovingFast from '../../../blog/the-boring-half-of-moving-fast.md' with { type: 'text' };
+import whereServerComponentsSpendYourServersCpu from '../../../blog/where-server-components-spend-your-servers-cpu.md' with {
+  type: 'text',
+};
 
 /** Each post's Markdown, by slug: the file name in `blog/` without `.md`. */
 export const POST_SOURCES: Readonly<Record<string, string>> = {
   'how-fast-can-a-react-framework-be': howFastCanAReactFrameworkBe,
   'the-boring-half-of-moving-fast': theBoringHalfOfMovingFast,
+  'react-ssr-on-bun-15000-writes-instead-of-14': reactSsrOnBun,
+  'where-server-components-spend-your-servers-cpu': whereServerComponentsSpendYourServersCpu,
 };
 
 /** Every post, newest first. Parsing throws on a post the site cannot publish whole. */

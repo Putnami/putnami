@@ -1,0 +1,178 @@
+<svg
+	xmlns="http://www.w3.org/2000/svg"
+	viewBox="0 0 480 377"
+	width="672"
+	height="528"
+	role="img"
+	aria-label="CPU time per extra table row, Node.js 24 then Bun 1.4.5: React alone 2.2 and 1.9 µs, Next.js Pages Router 3.6 and 2.0, TanStack Start 3.1 and 2.6, Vike 4.2 and 4.0, React Router 5.3 and 20.7"
+>
+	<style>
+	svg {
+		--bg: #0d1117;
+		--text: #e6edf3;
+		--muted: #8b949e;
+		--grid: #1c2128;
+		--axis: #30363d;
+		--hi: #2dd4bf;
+		--other: #6e7681;
+		--box: #161b22;
+	}
+	text {
+		font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+		fill: var(--text);
+		font-variant-numeric: tabular-nums;
+	}
+	.t {
+		font-size: 16px;
+		font-weight: 600;
+	}
+	.s {
+		font-size: 12.5px;
+		fill: var(--muted);
+	}
+	.l {
+		font-size: 13px;
+	}
+	.lh {
+		font-size: 13px;
+		font-weight: 600;
+		fill: var(--hi);
+	}
+	.n {
+		font-size: 11.5px;
+		fill: var(--muted);
+	}
+	.nh {
+		font-size: 11.5px;
+		fill: var(--hi);
+		font-weight: 600;
+	}
+	.ax {
+		font-size: 11.5px;
+		fill: var(--muted);
+	}
+	.src {
+		font-size: 10.5px;
+		fill: var(--muted);
+	}
+	.c {
+		font-family: ui-monospace, 'JetBrains Mono', SFMono-Regular, Menlo, monospace;
+		font-size: 11.5px;
+	}
+	.cs {
+		font-family: ui-monospace, 'JetBrains Mono', SFMono-Regular, Menlo, monospace;
+		font-size: 9.5px;
+	}
+	.bx {
+		fill: var(--box);
+		stroke: var(--axis);
+		stroke-width: 1;
+	}
+	.bxh {
+		fill: var(--box);
+		stroke: var(--hi);
+		stroke-width: 1.5;
+	}
+	.ar {
+		stroke: var(--other);
+		stroke-width: 1.5;
+		fill: none;
+		marker-end: url(#a);
+	}
+	.arh {
+		stroke: var(--hi);
+		stroke-width: 1.5;
+		fill: none;
+		marker-end: url(#ah);
+	}
+	.dash {
+		stroke-dasharray: 4 3;
+	}
+	.grid {
+		stroke: var(--grid);
+		stroke-width: 1;
+	}
+	.axis {
+		stroke: var(--axis);
+		stroke-width: 1;
+	}
+	.seg {
+		stroke: var(--other);
+		stroke-width: 2;
+	}
+	.segh {
+		stroke: var(--hi);
+		stroke-width: 2;
+	}
+	.dot {
+		fill: var(--other);
+	}
+	.doth {
+		fill: var(--hi);
+	}
+	.ring {
+		fill: var(--bg);
+		stroke: var(--other);
+		stroke-width: 2;
+	}
+	.ringh {
+		fill: var(--bg);
+		stroke: var(--hi);
+		stroke-width: 2;
+	}
+	</style>
+	<defs>
+		<marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+			<path d="M0,0 L8,4 L0,8 z" fill="#6e7681" />
+		</marker>
+		<marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+			<path d="M0,0 L8,4 L0,8 z" fill="#2dd4bf" />
+		</marker>
+	</defs>
+	<rect width="480" height="377" fill="var(--bg)" />
+	<text class="t" x="16" y="26">Bun lowers the cost per row, except with React Router</text>
+	<text class="s" x="16" y="47">CPU time per extra table row, µs, lower is better. Same sources and</text>
+	<text class="s" x="16" y="63">lockfile on both runtimes.</text>
+	<rect x="16" y="76" width="11" height="11" fill="#6e7681" />
+	<text class="n" x="33" y="86">Node.js 24</text>
+	<rect x="110" y="76" width="11" height="11" fill="#2dd4bf" />
+	<text class="n" x="127" y="86">Bun 1.4.5</text>
+	<line class="grid" x1="160.0" y1="100" x2="160.0" y2="300" />
+	<text class="ax" x="160.0" y="315" text-anchor="middle">0</text>
+	<line class="grid" x1="221.4" y1="100" x2="221.4" y2="300" />
+	<text class="ax" x="221.4" y="315" text-anchor="middle">5</text>
+	<line class="grid" x1="282.7" y1="100" x2="282.7" y2="300" />
+	<text class="ax" x="282.7" y="315" text-anchor="middle">10</text>
+	<line class="grid" x1="344.1" y1="100" x2="344.1" y2="300" />
+	<text class="ax" x="344.1" y="315" text-anchor="middle">15</text>
+	<line class="grid" x1="405.5" y1="100" x2="405.5" y2="300" />
+	<text class="ax" x="405.5" y="315" text-anchor="middle">20</text>
+	<text class="l" x="16" y="122">React alone</text>
+	<rect x="160" y="108" width="27.0" height="11" fill="#6e7681" />
+	<text class="n" x="193.0" y="117.5">2.2</text>
+	<rect x="160" y="121" width="23.3" height="11" fill="#2dd4bf" />
+	<text class="nh" x="189.3" y="130.5">1.9</text>
+	<text class="l" x="16" y="162">Next.js Pages Router</text>
+	<rect x="160" y="148" width="44.2" height="11" fill="#6e7681" />
+	<text class="n" x="210.2" y="157.5">3.6</text>
+	<rect x="160" y="161" width="24.5" height="11" fill="#2dd4bf" />
+	<text class="nh" x="190.5" y="170.5">2.0</text>
+	<text class="l" x="16" y="202">TanStack Start</text>
+	<rect x="160" y="188" width="38.0" height="11" fill="#6e7681" />
+	<text class="n" x="204.0" y="197.5">3.1</text>
+	<rect x="160" y="201" width="31.9" height="11" fill="#2dd4bf" />
+	<text class="nh" x="197.9" y="210.5">2.6</text>
+	<text class="l" x="16" y="242">Vike</text>
+	<rect x="160" y="228" width="51.5" height="11" fill="#6e7681" />
+	<text class="n" x="217.5" y="237.5">4.2</text>
+	<rect x="160" y="241" width="49.1" height="11" fill="#2dd4bf" />
+	<text class="nh" x="215.1" y="250.5">4.0</text>
+	<text class="l" x="16" y="282">React Router</text>
+	<rect x="160" y="268" width="65.0" height="11" fill="#6e7681" />
+	<text class="n" x="231.0" y="277.5">5.3</text>
+	<rect x="160" y="281" width="254.0" height="11" fill="#2dd4bf" />
+	<text class="nh" x="420.0" y="290.5">20.7</text>
+	<text class="ax" x="430" y="330" text-anchor="end">µs</text>
+	<text class="src" x="16" y="350">Putnami/bench, campaigns 2026-12-16-web-reference (Node.js) and</text>
+	<text class="src" x="16" y="363">2026-12-16-web-bun (Bun): one pinned core, median of 5 rounds.</text>
+</svg>
