@@ -46,8 +46,8 @@ A web app with a table, forms and tests: `@putnami/web` `doc/build-a-web-app.md`
 | `get(keys)` | `T \| undefined` | Find by primary key |
 | `findOne(filters)` | `T \| undefined` | First match |
 | `find(filters, { limit?, offset?, orderBy? })` | `T[]` | All matches; `orderBy` takes property names (`'createdAt DESC'`) |
-| `exists(keys)` | `boolean` | Existence by key |
-| `save(entity, { strict? })` | `T` | Insert or update (upsert) |
+| `exists(keys)` | `boolean` | Existence by key: reads only the key properties, ignores the others |
+| `save(entity, { strict? })` | `T` | Insert or update (upsert); a rejected row throws `RepositoryError` with `code` (`UNIQUE_VIOLATION`, …), `pgCode` (SQLSTATE) and `constraint` |
 | `saveMany(entities)` | `T[]` | Batch upsert |
 | `delete(filters)` | `{ success, item? }` | Delete the matching row |
 | `this.sql` | `SqlClient` | Raw SQL with no `await` of a connection: each query runs on the request's transaction connection, which its first query opens as `conn()` does, else on the pool |

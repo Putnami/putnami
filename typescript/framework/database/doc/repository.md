@@ -48,14 +48,20 @@ const userRepo = new UserRepository();
 
 ### `exists(partials: Partial<ENTITY>): Promise<boolean>`
 
-Check if an entity exists by its primary key(s).
+Check if a row with the given primary key exists.
 
 ```typescript
 const exists = await userRepo.exists({ id: "user-123" });
 // Returns: true or false
 ```
 
-**Note:** Requires at least one key property to be provided.
+`exists()` reads only the key properties of its argument and ignores every
+other property: `exists({ id: "user-123", email: "a@b.c" })` is true when the
+row `user-123` exists, whatever its email. With a composite key, only the key
+properties set are matched, and a key property left `undefined` matches any
+value, while one set to `null` matches no row (`key = NULL` is never true).
+Without a key property, it sends no query and returns `false`. To check a row
+by other columns, use `findOne(filters)`.
 
 ### `get(keys: Partial<ENTITY>): Promise<ENTITY | undefined>`
 
@@ -501,8 +507,41 @@ try {
   if (error instanceof RepositoryError) {
     console.error(error.code);        // Error code (e.g., "EMPTY_ENTITY")
     console.error(error.message);     // Error message
-    console.error(error.cause);       // Underlying error (if any)
+    console.error(error.pgCode);      // SQLSTATE, when the database rejected the statement
   }
+}
+```
+
+When the database rejects the statement of `save`, `saveMany` or
+`updateWhere`, it throws a `RepositoryError` that keeps what PostgreSQL
+reported about the failure, so a caller can tell one constraint from another
+without reading a message (the reads, `delete` and `deleteMany` throw the
+driver's error as it comes):
+
+| Field | Value |
+|---|---|
+| `code` | A typed code from the SQLSTATE: `UNIQUE_VIOLATION` (23505), `FOREIGN_KEY_VIOLATION` (23503), `NOT_NULL_VIOLATION` (23502), `CHECK_VIOLATION` (23514), `SERIALIZATION_FAILURE` (40001), `DEADLOCK_DETECTED` (40P01), otherwise `SAVE_ERROR` |
+| `pgCode` | The SQLSTATE the server reported, such as `"23505"`; `undefined` when the failure did not come from the server (a closed connection, no row returned) |
+| `constraint` | The name of the violated constraint, such as `"users_email_key"` |
+| `column` | The offending column, when PostgreSQL names one (a NOT NULL violation) |
+| `cause` | The driver error |
+
+The message stays generic, such as `Failed to save entity`:
+it never carries the values of the row. The driver error in `cause` can: its
+message and `detail` may quote them, so log `code`, `pgCode` and `constraint`,
+not `cause`.
+
+```typescript
+import { RepositoryError } from "@putnami/database";
+
+try {
+  await userRepo.save(user);
+} catch (error) {
+  if (error instanceof RepositoryError && error.code === "UNIQUE_VIOLATION") {
+    if (error.constraint === "users_email_key") throw new Error("Email already taken");
+    if (error.constraint === "users_username_key") throw new Error("Username already taken");
+  }
+  throw error;
 }
 ```
 
@@ -510,8 +549,9 @@ try {
 - `EMPTY_ENTITY` - Attempted to save an empty entity
 - `MISSING_PRIMARY_KEY` - Entity missing required primary key
 - `VALIDATION_ERROR` - Entity data failed schema validation (e.g. missing required fields with `{ strict: true }`)
-- `SAVE_ERROR` - Error during save operation
-- `SAVE_FAILED` - Save operation returned no rows
+- `UNIQUE_VIOLATION`, `FOREIGN_KEY_VIOLATION`, `NOT_NULL_VIOLATION`, `CHECK_VIOLATION` - The database rejected the row; `pgCode` and `constraint` say which constraint
+- `SERIALIZATION_FAILURE`, `DEADLOCK_DETECTED` - The database aborted the transaction; the caller may retry the whole transaction, not the statement alone
+- `SAVE_ERROR` - Any other error during a save; `pgCode` holds the SQLSTATE when the database reported one. When the statement returned no row, its `cause` is a `RepositoryError` with code `SAVE_FAILED`
 - `DELETE_WITHOUT_FILTERS` - Attempted `delete` without a primary key, or `deleteMany` without filters
 - `EMPTY_ENTITIES` - Attempted saveMany with empty array
 
@@ -661,9 +701,9 @@ try {
         throw new Error("Cannot save empty entity");
       case "MISSING_PRIMARY_KEY":
         throw new Error("Primary key is required");
-      case "SAVE_ERROR":
-        // Check error.cause for the underlying error
-        if (error.cause?.message.includes("unique constraint")) {
+      case "UNIQUE_VIOLATION":
+        // error.constraint names the violated constraint
+        if (error.constraint === "users_email_key") {
           throw new Error("Email already exists");
         }
         throw error;
@@ -676,7 +716,7 @@ try {
 ```
 
 **Error Types:**
-- `RepositoryError` - Repository operation errors with `code` and optional `cause`
+- `RepositoryError` - Repository operation errors with `code`, optional `cause`, and, when the database rejected the statement, `pgCode`, `constraint` and `column`
 - `MigrationError` - Migration execution errors with `migration` name and optional `cause`
 
 ### 6. Use Raw SQL for Complex Queries

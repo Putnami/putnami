@@ -68,6 +68,20 @@ describe('RepositoryError.fromDatabaseError', () => {
     expect(err.cause?.message).toBe('duplicate key');
   });
 
+  it('keeps pgCode for a SQLSTATE only: not a client code, an errno or a wrapped typed code', () => {
+    for (const code of ['ERR_POSTGRES_CONNECTION_CLOSED', 'EPIPE']) {
+      const err = RepositoryError.fromDatabaseError('save failed', pgError(code));
+      expect(err.code).toBe(RepositoryErrorCode.SaveError);
+      expect(err.pgCode).toBeUndefined();
+    }
+    const noRow = new RepositoryError('Insert/Update failed: no row returned', RepositoryErrorCode.SaveFailed);
+    const wrapped = RepositoryError.fromDatabaseError('Failed to save entity', noRow);
+    expect(wrapped.code).toBe(RepositoryErrorCode.SaveError);
+    expect(wrapped.pgCode).toBeUndefined();
+    expect((wrapped.cause as RepositoryError).code).toBe(RepositoryErrorCode.SaveFailed);
+    expect(RepositoryError.fromDatabaseError('save failed', pgError('42P01')).pgCode).toBe('42P01');
+  });
+
   it('falls back to SAVE_ERROR for a non-postgres error and preserves the cause', () => {
     const cause = new Error('boom');
     const err = RepositoryError.fromDatabaseError('save failed', cause);
@@ -105,6 +119,20 @@ describe('classifyRollbackCause — secret-free rollback cause classification', 
     const cause = classifyRollbackCause(repoErr);
     expect(cause).toBe('23505');
     expect(cause).not.toContain(SECRET);
+  });
+
+  it('classifies a wrapped failure that is not a server error to the code of its cause', () => {
+    const noRow = new RepositoryError(`no row ${SECRET}`, RepositoryErrorCode.SaveFailed);
+    expect(classifyRollbackCause(RepositoryError.fromDatabaseError('Failed to save entity', noRow))).toBe(
+      RepositoryErrorCode.SaveFailed,
+    );
+    const closed = Object.assign(new Error(`closed ${SECRET}`), { code: 'ERR_POSTGRES_CONNECTION_CLOSED' });
+    expect(classifyRollbackCause(RepositoryError.fromDatabaseError('Failed to save entity', closed))).toBe(
+      'ERR_POSTGRES_CONNECTION_CLOSED',
+    );
+    expect(classifyRollbackCause(RepositoryError.fromDatabaseError('Failed to save entity', new Error(SECRET)))).toBe(
+      RepositoryErrorCode.SaveError,
+    );
   });
 
   it('classifies a RepositoryError with no pg code to its typed code', () => {

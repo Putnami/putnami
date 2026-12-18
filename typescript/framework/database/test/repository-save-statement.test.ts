@@ -7,7 +7,7 @@ import { SQL } from 'bun';
 import { QueryAbortError } from '../src/abort';
 import { RepositoryError } from '../src/errors';
 import { Column, entityHelper, Key, Repository, Table } from '../src/index';
-import { CapturedQuery, createSqlClient } from '../src/postgres/sql-query';
+import { CapturedQuery, createSqlClient, normalizeError } from '../src/postgres/sql-query';
 import { MAX_SAVE_NODES } from '../src/repository/save-statement';
 import type { SqlClient } from '../src/sql-client';
 import { __setTransactionConnectionFactory } from '../src/transaction';
@@ -288,6 +288,28 @@ describe('the statement of a save', () => {
     const duplicate = await failure(new Repository(Items).save({ id: 'i1' }));
     expect(duplicate.message).toBe('Failed to save entity');
     expect((duplicate as RepositoryError).code).toBe('UNIQUE_VIOLATION');
+  });
+
+  it('keeps the SQLSTATE, the constraint and the column of the database error', async () => {
+    // The shape Bun.SQL rejects with, the SQLSTATE in `errno`, as the datasource client normalizes it.
+    answer = () => {
+      throw normalizeError(
+        Object.assign(new Error('duplicate key value violates unique constraint "save_items_label_key"'), {
+          code: 'ERR_POSTGRES_SERVER_ERROR',
+          errno: '23505',
+          constraint: 'save_items_label_key',
+          column: 'label',
+        }),
+      );
+    };
+    const duplicate = (await failure(new Repository(Items).save({ id: 'i1', label: 'taken' }))) as RepositoryError;
+    expect(duplicate).toBeInstanceOf(RepositoryError);
+    expect(duplicate.code).toBe('UNIQUE_VIOLATION');
+    expect(duplicate.pgCode).toBe('23505');
+    expect(duplicate.constraint).toBe('save_items_label_key');
+    expect(duplicate.column).toBe('label');
+    expect(duplicate.message).toBe('Failed to save entity');
+    expect(duplicate.message).not.toContain('taken');
   });
 
   it('records the metrics and the log record of a save, and of a failed one', async () => {

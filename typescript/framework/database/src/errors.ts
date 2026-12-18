@@ -116,9 +116,11 @@ export function classifyOutcome(err: unknown): Outcome | undefined {
  */
 export function classifyRollbackCause(error: unknown): string {
   if (error === undefined || error === null) return '';
-  // A wrapped RepositoryError carries the driver SQLSTATE (most precise) or its
-  // typed RepositoryErrorCode — both are curated, secret-free labels.
-  if (error instanceof RepositoryError) return error.pgCode ?? error.code;
+  // A wrapped RepositoryError carries the driver SQLSTATE (most precise), else
+  // the code of its cause (a wrapped SAVE_FAILED, a client code such as
+  // ERR_POSTGRES_CONNECTION_CLOSED), else its typed RepositoryErrorCode — all
+  // curated, secret-free labels.
+  if (error instanceof RepositoryError) return error.pgCode ?? pgErrorCode(error.cause) ?? error.code;
   // A raw driver error surfaces its SQLSTATE as `code`.
   const code = pgErrorCode(error);
   if (code) return code;
@@ -138,8 +140,11 @@ function asErrorCause(cause: unknown): Error {
   return new Error(String(cause));
 }
 
+/** A SQLSTATE: five digits or uppercase letters. No SQLSTATE class starts with E, so an errno such as EPIPE is not one. */
+const SQLSTATE_PATTERN = /^[0-9A-DF-Z][0-9A-Z]{4}$/;
+
 export class RepositoryError extends Error {
-  /** PostgreSQL error code (e.g. "23505" for unique_violation), if the cause is a postgres error. */
+  /** The SQLSTATE the server reported (e.g. "23505" for unique_violation), when the cause is a server error. */
   public pgCode?: string;
   /** Violated constraint name, when the postgres error identifies one. */
   public constraint?: string;
@@ -156,7 +161,11 @@ export class RepositoryError extends Error {
     // Preserve postgres error metadata for structured error handling.
     if (cause && typeof cause === 'object') {
       const pg = cause as unknown as Record<string, unknown>;
-      if (typeof pg['code'] === 'string') this.pgCode = pg['code'];
+      // Only a SQLSTATE: not the typed code of a wrapped RepositoryError, nor a
+      // client code such as ERR_POSTGRES_CONNECTION_CLOSED or an errno (EPIPE).
+      if (!(cause instanceof RepositoryError) && typeof pg['code'] === 'string' && SQLSTATE_PATTERN.test(pg['code'])) {
+        this.pgCode = pg['code'];
+      }
       if (typeof pg['constraint'] === 'string') this.constraint = pg['constraint'];
       if (typeof pg['constraint_name'] === 'string') this.constraint = pg['constraint_name'];
       if (typeof pg['column'] === 'string') this.column = pg['column'];
