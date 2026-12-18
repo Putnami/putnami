@@ -36,6 +36,7 @@ import {
 } from '@putnami/utils/hooks';
 import { islandIdFromFile } from '../src/client/island/island-types';
 import { buildReactVendor, type CompilationResult, type ReactVendorBuild } from '../src/ssr/generator/build';
+import { warnClientEnvReads } from '../src/ssr/generator/client-env-reads';
 import { detectIslandStrategy, IslandClientGenerator } from '../src/ssr/generator/island.generator';
 import { ReactClientGenerator } from '../src/ssr/generator/react-client.generator';
 import { ReactApplicationGenerator } from '../src/ssr/generator/react-ssr.generator';
@@ -362,6 +363,7 @@ async function runGenerate(_options: unknown, context: HookContext): Promise<Hoo
     emitArtifact('write', asset.path, `Built stylesheet asset: ${asset.path}`);
   }
   clientGenerator.writeDevStylesheets(clientBundle.styles);
+  warnClientEnvReads(clientBundle.envReads);
 
   for (const script of addClientScripts) {
     emitArtifact('write', script.path, `Built ${script.isEntry ? 'entry' : 'chunk'}: ${script.path}`);

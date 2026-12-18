@@ -1,10 +1,11 @@
 import { file, gzipSync, spawn, write } from 'bun';
-import { mkdirSync, readdirSync, rmSync } from 'node:fs';
-import { delimiter as pathDelimiter, resolve as resolvePath } from 'node:path';
+import { mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { delimiter as pathDelimiter, relative as relativePath, resolve as resolvePath } from 'node:path';
 import { PutnamiConfig } from '@putnami/application';
 import { useConfig } from '@putnami/runtime';
 import { getProjectRoot, getWorkspaceRoot, joinPath } from '@putnami/utils';
-import { type BunMetafile, bundleModules } from './bundle-modules';
+import { type BunMetafile, bundleModules, includedModules } from './bundle-modules';
+import { type ClientEnvRead, clientEnvReads } from './client-env-reads';
 import { canonicalPath } from './canonical-path';
 import type {
   ClientBuildReport,
@@ -54,6 +55,8 @@ export interface ClientBundle {
   /** The stylesheets and the files they reference (fonts, images), served beside the scripts. */
   assets: CompilationResult[];
   styles: BundleStyles;
+  /** The `process.env` reads the bundle keeps, which throw in the browser, by file relative to the project root. */
+  envReads: ClientEnvRead[];
 }
 
 /** The scripts of a client bundle; its stylesheets are left unserved. */
@@ -167,8 +170,10 @@ export const buildClientBundle = async (
   }
   const scripts: CompilationResult[] = [];
   const assets: CompilationResult[] = [];
+  const code: string[] = [];
   for (const fileName of readdirSync(outdir).sort()) {
     const filePath = joinPath(outdir, fileName);
+    if (fileName.endsWith('.js')) code.push(await file(filePath).text());
     if (fileName.endsWith('.js') || fileName.endsWith('.css')) {
       const gzFileName = `${fileName}.gz`;
       await write(joinPath(outdir, gzFileName), gzipSync(await file(filePath).arrayBuffer()));
@@ -185,7 +190,20 @@ export const buildClientBundle = async (
     }
   }
 
-  return { scripts, assets, styles, modules };
+  const envReads = clientEnvReads(includedModules(metafile), code, (module) => {
+    try {
+      return readFileSync(resolvePath(workspaceRoot, module), 'utf8');
+    } catch {
+      return undefined;
+    }
+  });
+
+  const fromProject = (read: ClientEnvRead) => ({
+    ...read,
+    file: relativePath(projectRoot, resolvePath(workspaceRoot, read.file)),
+  });
+
+  return { scripts, assets, styles, modules, envReads: envReads.map(fromProject) };
 };
 
 /** The part of a Bun metafile that says which stylesheet each module's chunk has, and what it imports. */

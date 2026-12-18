@@ -449,6 +449,8 @@ The browser has no `process`. Of the `process.env` reads, a client bundle replac
 
 A library that reads `process.env.NODE_ENV`, such as React or a state library, runs unchanged, and the code it guards with `process.env.NODE_ENV !== 'production'` drops out of the production bundle. Any other `process.env` read, such as `process.env.API_URL` or `process.env.PLAYWRIGHT`, stays as written and throws `process is not defined` in the browser: no other server variable reaches the bundle. Client code that needs a value reads it from a loader's data, which the server reads from its configuration.
 
+The build of the pages' client bundle warns of each such read it keeps (an island bundle is not scanned), with the variable, the file and the line: a read of a variable the bundle still reads, in a module of the project whose code is in the bundle, other than `NODE_ENV`, that no `typeof process` test guards, on its line or as the block that line opens.
+
 ### Shared Configuration
 
 The `publicFolder`, `assetsDir`, `port` and `skipLoading` settings belong to `PutnamiConfig` from `@putnami/application`. They live under the `putnami:` YAML path of a configuration file (not under `putnami.react:`), which the generate step, the client build and the server all read. `react()`, `putnami.json` and `package.json#putnami` do not set them, and `PUTNAMI_ASSETS_DIR` sets `assetsDir` too:

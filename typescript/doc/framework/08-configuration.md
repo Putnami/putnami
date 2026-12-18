@@ -245,6 +245,18 @@ api:
   key: ${API_KEY:default-key}  # With default value
 ```
 
+### In client code
+
+The browser has no `process`. A web client bundle replaces only
+`process.env.NODE_ENV`, with its value at build time; any other
+`process.env` read, such as `process.env.API_URL`, throws
+`process is not defined` once the page hydrates. Read the value on the server,
+in a loader, and pass it to the page as data, or guard the read with
+`typeof process !== 'undefined'`.
+
+The build of the pages' client bundle warns of each such read it keeps, with
+the variable, the file and the line.
+
 ## Using configuration
 
 ### In services
