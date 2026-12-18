@@ -174,10 +174,10 @@ func runEntrypoint(
 		}
 		return nil
 	}
-	// The root-impact call is a control call of the same shape.
-	if handled, err := handleRootImpact(args, os.Stdin, stdout); handled {
+	// The root-share call is a control call of the same shape.
+	if handled, err := handleRootShare(args, os.Stdin, stdout); handled {
 		if err != nil {
-			return fmt.Errorf("root-impact: %w", err)
+			return fmt.Errorf("root-share: %w", err)
 		}
 		return nil
 	}

@@ -82,8 +82,8 @@ type ImpactedSelection struct {
 	// toolchains the lock moved (ImpactedSelectionOptions.CompareToolchains),
 	// sorted by extension.
 	ToolchainComparisons []ToolchainComparison
-	// RootFileComparisons are what the extensions that compare a changed
-	// root file said about it (ImpactedSelectionOptions.CompareRootFiles),
+	// RootFileComparisons are what the shares of the extensions that share
+	// out a changed root file said about it (ImpactedSelectionOptions.CompareRootFiles),
 	// sorted by file and extension. Nil when none was asked.
 	RootFileComparisons []RootFileComparison
 	// Trace explains every entry of Projects: which changed file claimed each
@@ -337,8 +337,8 @@ type ImpactTraceRecord struct {
 	// RuntimeComparisons are the extensions the selection compared with the
 	// runtime the diff's base prepares, and what it found.
 	RuntimeComparisons []impactTraceRuntime `json:"runtimeComparisons,omitempty"`
-	// RootFileComparisons are what the extensions that compare a changed
-	// root file said about it.
+	// RootFileComparisons are what the shares of the extensions that share
+	// out a changed root file said about it.
 	RootFileComparisons []impactTraceRootFile `json:"rootFileComparisons,omitempty"`
 }
 
@@ -348,7 +348,10 @@ type impactTraceRootFile struct {
 	Extension string   `json:"extension"`
 	Asked     int      `json:"asked"`
 	Reached   []string `json:"reached,omitempty"`
-	Reason    string   `json:"reason,omitempty"`
+	// Whole and WholeReason: RootFileComparison.
+	Whole       int    `json:"whole,omitempty"`
+	WholeReason string `json:"wholeReason,omitempty"`
+	Reason      string `json:"reason,omitempty"`
 }
 
 // impactTraceRuntime is one RuntimeComparison in the trace record.
@@ -599,9 +602,9 @@ type ImpactedSelectionOptions struct {
 	// nothing.
 	CompareToolchains func(diffBase string) []ToolchainComparison
 	// CompareRootFiles, when set and the diff changes files at the
-	// workspace root, asks the extensions that compare them which projects
-	// the change reaches (CompareRootFiles). A root-watched-file claim it
-	// proves reaches nothing a project reads is dropped. Unset, every project
+	// workspace root, compares each watching project's share of them at the
+	// diff base and in the tree (CompareRootFiles). A root-watched-file claim
+	// whose shares it proves equal is dropped. Unset, every project
 	// that watches a changed root file is claimed.
 	CompareRootFiles func(diffBase string, files []string) RootFileImpact
 }
@@ -765,8 +768,7 @@ func ImpactedSelectionWithOptions(
 		return git.FileAtRevision(ws.Root, diff.Base, path)
 	})
 
-	// A changed root file reaches only the projects whose providers
-	// attribute the change to them.
+	// A changed root file reaches only the projects whose share of it moved.
 	var rootFiles RootFileImpact
 	if opts.CompareRootFiles != nil {
 		var changedRoot []string

@@ -125,23 +125,15 @@ type WorkspaceAdapter struct {
 	// absent member, and the authoring schema accepts it for that reason. Core
 	// records it in the workspace index.
 	Language string `json:"language,omitempty"`
-	// RootImpact are the workspace-root files the extension's runtime
-	// compares: when one of them changes, core asks the runtime which of the
-	// projects it watches the file for read a changed part, through the
-	// reserved root-impact call (workspace RootImpactRequest). Each is a
-	// literal file name at the WORKSPACE ROOT, as for InstallInputs. Core asks
-	// nothing about a root file the list does not name, and keeps every
-	// project the extension watches it for. Named by contract 41
-	// (protocolcli.RootImpactContract), which raises no floor: a reader below
-	// it drops the member and asks nothing.
-	RootImpact []string `json:"rootImpact,omitempty"`
 	// RootShares are the workspace-root files the extension's runtime shares
-	// out: to key a task on one of them, core asks the runtime, through the
-	// reserved root-share call (workspace RootShareRequest), the digest of the
-	// part of the file each project it watches the file for installs, and
-	// keys the task on its project's share. Each is a literal file name at the
-	// WORKSPACE ROOT, as for InstallInputs. Core keys a task on the whole of a
-	// root file the list does not name. Named by contract 42
+	// out: core asks the runtime, through the reserved root-share call
+	// (workspace RootShareRequest), the digest of the part of the file each
+	// project it watches the file for reads, keys the task on its project's
+	// share, and selects a project under --impacted when its share at the
+	// diff base differs from its share in the tree. Each is a literal file
+	// name at the WORKSPACE ROOT, as for InstallInputs. Core keys a task on
+	// the whole of a root file the list does not name, and --impacted selects
+	// every project that watches it. Named by contract 42
 	// (protocolcli.RootSharesContract), which raises no floor: a reader below
 	// it drops the member and keys the whole file.
 	RootShares []string `json:"rootShares,omitempty"`
@@ -227,7 +219,6 @@ func ValidateWorkspaceAdapter(m *Manifest) []diag.Diagnostic {
 	}
 
 	diags = append(diags, validateRootFileNames("workspace.installInputs", "install input", adapter.InstallInputs)...)
-	diags = append(diags, validateRootFileNames("workspace.rootImpact", "root-impact file", adapter.RootImpact)...)
 	diags = append(diags, validateRootFileNames("workspace.rootShares", "root-share file", adapter.RootShares)...)
 	if adapter.Language != "" && !IsWorkspaceLanguage(adapter.Language) {
 		diags = append(diags, diag.Errorf("invalid-value", "workspace.language",
@@ -313,7 +304,7 @@ func validatePatternSet(field, noun string, patterns []string) ([]string, []diag
 }
 
 // validateRootFileNames checks a list of workspace-root file names, the
-// install inputs, the root-impact or the root-share files: each entry is a
+// install inputs or the root-share files: each entry is a
 // file name at the workspace root (NormalizeInstallInput), declared once.
 func validateRootFileNames(field, noun string, names []string) []diag.Diagnostic {
 	var diags []diag.Diagnostic
@@ -348,7 +339,6 @@ func NormalizeWorkspaceAdapter(m *Manifest) {
 	m.Workspace.Inputs = normalizePatternList(m.Workspace.Inputs)
 	m.Workspace.Excludes = normalizePatternList(m.Workspace.Excludes)
 	m.Workspace.InstallInputs = normalizeInstallInputList(m.Workspace.InstallInputs)
-	m.Workspace.RootImpact = normalizeInstallInputList(m.Workspace.RootImpact)
 	m.Workspace.RootShares = normalizeInstallInputList(m.Workspace.RootShares)
 }
 

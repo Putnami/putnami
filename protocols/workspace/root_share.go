@@ -3,11 +3,14 @@
 // A provider's probe may list a file at the workspace root in a project's
 // watchedFiles, such as a lockfile every package of the workspace resolves
 // from. Core does not read such a file, so it keys a task on the whole of it,
-// and a change to any part moves the key of every task that reads it. An
-// extension that lists the file in its workspace adapter's rootShares digests
-// it instead: core sends the file's bytes and the projects the extension
-// watches it for, and the extension answers, for each of them, the digest of
-// the part of the file that project installs. When it cannot digest one
+// a change to any part moves the key of every task that reads it, and
+// --impacted selects every project that watches it. An extension that lists
+// the file in its workspace adapter's rootShares digests it instead: core
+// sends the file's bytes and the projects the extension watches it for, and
+// the extension answers, for each of them, the digest of the part of the file
+// that project reads. Core keys a task on its project's share, and --impacted
+// selects a project when its share of the file at the diff base differs from
+// its share in the tree, asking the same call for each side's bytes. When it cannot digest one
 // project's share, such as a project the file does not list, it says why for
 // that project, and core keys that project on the whole file. When it cannot
 // digest any, because of the file itself, such as bytes it cannot parse, it
@@ -37,7 +40,7 @@ import (
 const RootShareProtocolVersion = 1
 
 // RootShareRequest is the core's question to one extension: the digest of the
-// part of each root file each project it watches the file for installs.
+// part of each root file each project it watches the file for reads.
 type RootShareRequest struct {
 	// Version is RootShareProtocolVersion.
 	Version int `json:"version"`
@@ -91,7 +94,7 @@ type RootShareAnswer struct {
 }
 
 // RootShare answers one asked project: the digest of the part of a root file
-// it installs, or why the extension cannot digest it. It carries exactly one
+// it reads, or why the extension cannot digest it. It carries exactly one
 // of Digest and Unattributed.
 type RootShare struct {
 	// Project is an asked project directory.
@@ -165,7 +168,7 @@ func ValidateRootShareRequest(r *RootShareRequest) []diag.Diagnostic {
 			diags = append(diags, diag.Errorf("required-field", field+".projects",
 				"file %q must name at least one project the extension watches it for", file.Path))
 		}
-		diags = append(diags, validateRootImpactProjects(field+".projects", file.Projects)...)
+		diags = append(diags, validateRootShareProjects(field+".projects", file.Projects)...)
 	}
 	return diags
 }
@@ -233,7 +236,7 @@ func ValidateRootShareResult(r *RootShareResult) []diag.Diagnostic {
 		for k, share := range answer.Shares {
 			projects[k] = share.Project
 		}
-		diags = append(diags, validateRootImpactProjects(field+".shares", projects)...)
+		diags = append(diags, validateRootShareProjects(field+".shares", projects)...)
 		for k, share := range answer.Shares {
 			item := fmt.Sprintf("%s.shares[%d]", field, k)
 			switch {
@@ -257,14 +260,14 @@ func ValidateRootShareResult(r *RootShareResult) []diag.Diagnostic {
 
 // validateRootShareReason checks an unattributed reason of subject, a file's
 // answer or a project's share: at least one non-space character, at most
-// maxRootImpactReasonBytes bytes.
+// maxRootShareReasonBytes bytes.
 func validateRootShareReason(field, subject, reason string) []diag.Diagnostic {
 	switch {
 	case strings.TrimSpace(reason) == "":
 		return []diag.Diagnostic{diag.Errorf("required-field", field, "%s is unattributed and must say why", subject)}
-	case len(reason) > maxRootImpactReasonBytes:
+	case len(reason) > maxRootShareReasonBytes:
 		return []diag.Diagnostic{diag.Errorf("limit-exceeded", field,
-			"%s reason is %d bytes; at most %d are allowed", subject, len(reason), maxRootImpactReasonBytes)}
+			"%s reason is %d bytes; at most %d are allowed", subject, len(reason), maxRootShareReasonBytes)}
 	}
 	return nil
 }
@@ -326,6 +329,52 @@ func ValidateRootShareAnswer(request *RootShareRequest, result *RootShareResult)
 			if !slices.Contains(given, project) {
 				diags = append(diags, diag.Errorf("required-field", field+".shares",
 					"file %q answer gives no share for asked project %q", asked.Path, project))
+			}
+		}
+	}
+	return diags
+}
+
+// maxRootShareReasonBytes bounds the reason of an unattributed answer or
+// share.
+const maxRootShareReasonBytes = 4096
+
+// validRootFilePath reports whether p names one entry at the workspace root:
+// a clean relative path of one segment.
+func validRootFilePath(p string) bool {
+	return inputPathRE.MatchString(p) && !strings.Contains(p, "/")
+}
+
+// validateRootFilePath checks one root file path.
+func validateRootFilePath(field, p string) []diag.Diagnostic {
+	switch {
+	case p == "":
+		return []diag.Diagnostic{diag.Errorf("required-field", field, "file must name its path at the workspace root")}
+	case !validRootFilePath(p):
+		return []diag.Diagnostic{diag.Errorf("invalid-path", field,
+			"file %q must be one entry at the workspace root: one clean path segment", p)}
+	}
+	return nil
+}
+
+// validateRootShareProjects checks a project list: each "." or a clean
+// relative slash path, sorted, named once.
+func validateRootShareProjects(field string, projects []string) []diag.Diagnostic {
+	var diags []diag.Diagnostic
+	for k, project := range projects {
+		item := fmt.Sprintf("%s[%d]", field, k)
+		if project != ProbeRootPath && !inputPathRE.MatchString(project) {
+			diags = append(diags, diag.Errorf("invalid-path", item,
+				"project %q must be %q or a clean relative slash path inside the workspace", project, ProbeRootPath))
+			continue
+		}
+		if k > 0 {
+			switch previous := projects[k-1]; {
+			case previous == project:
+				diags = append(diags, diag.Errorf("duplicate-value", item, "project %q is listed more than once", project))
+			case previous > project:
+				diags = append(diags, diag.Errorf("invalid-order", item,
+					"project %q is listed after %q; projects are sorted", project, previous))
 			}
 		}
 	}

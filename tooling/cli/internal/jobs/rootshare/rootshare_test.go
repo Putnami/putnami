@@ -385,7 +385,7 @@ func TestDecideReadsEachShareOfTheAskedProjects(t *testing.T) {
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			got, ok := decide(tc.answer, asked)
+			got, _, ok := decide(tc.answer, asked)
 			if ok != (tc.want != nil) || !maps.Equal(got, tc.want) {
 				t.Fatalf("decide = %v, %t, want %v", got, ok, tc.want)
 			}
@@ -551,4 +551,59 @@ func TestAWatchedProjectIsAskedWithTheFirst(t *testing.T) {
 	}
 	var nilResolver *Resolver
 	nilResolver.Watch(nil)
+}
+
+// --impacted reads the shares of bytes it holds, such as a root file at the
+// diff base, through the same answers and records as the keys: one call asks
+// every project for those bytes, a project the extension cannot digest comes
+// with its reason, and the key that later reads the same bytes in the tree
+// spawns nothing.
+func TestRootFileSharesAnswerBytesTheTreeDoesNotHold(t *testing.T) {
+	spectest.Proves(t, "cli/workspace-discovery-selection", "impacted-root-file-comparison",
+		"a-root-file-change-selects-only-the-projects-whose-share-moved")
+	root := t.TempDir()
+	resolver, log := helperResolver(t, t.TempDir(), root, "share", "impl-a")
+	base := []byte(twoWorkspaces)
+	shares, err := resolver.RootFileShares("@test/lock", "bun.lock", base, []string{"apps/admin", "apps/web", "packages/ui"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := shares["apps/web"].Digest, wantShare(t, twoWorkspaces, "apps/web"); got != want {
+		t.Errorf("apps/web share = %q, want %q", got, want)
+	}
+	if got := shares["apps/admin"]; got.Digest != "" || got.Reason != "no workspace at apps/admin" {
+		t.Errorf("apps/admin share = %+v, want the whole file with the extension's reason", got)
+	}
+	if got := requests(t, log); !slices.Equal(got, []string{"apps/admin,apps/web,packages/ui"}) {
+		t.Fatalf("requests = %v, want one for every project", got)
+	}
+	raw := writeLock(t, root, twoWorkspaces)
+	if got, want := resolver.ShareRootFile(shareQuery(root, "packages/ui"), raw), wantShare(t, twoWorkspaces, "packages/ui"); got != want {
+		t.Errorf("key share = %q, want %q", got, want)
+	}
+	if again, err := resolver.RootFileShares("@test/lock", "bun.lock", base, []string{"apps/web"}); err != nil || !maps.Equal(map[string]workspace.RootShare{"apps/web": shares["apps/web"]}, again) {
+		t.Errorf("second read = %v, %v", again, err)
+	}
+	if got := requests(t, log); len(got) != 1 {
+		t.Errorf("requests = %v, want the first alone", got)
+	}
+	if _, err := resolver.RootFileShares("@test/lock", "yarn.lock", base, []string{"apps/web"}); err == nil {
+		t.Error("a file the extension does not list was answered")
+	}
+}
+
+// A call that fails answers the error for those bytes for the rest of the
+// process, and asks once.
+func TestRootFileSharesFailWithTheCall(t *testing.T) {
+	spectest.Proves(t, "cli/workspace-discovery-selection", "impacted-root-file-comparison",
+		"a-project-without-a-share-on-either-side-is-selected-and-the-run-says-why")
+	resolver, log := helperResolver(t, "", t.TempDir(), "fail", "impl-a")
+	for range 2 {
+		if _, err := resolver.RootFileShares("@test/lock", "bun.lock", []byte(twoWorkspaces), []string{"apps/web"}); err == nil {
+			t.Fatal("a failed call answered shares")
+		}
+	}
+	if got := requests(t, log); len(got) > 1 {
+		t.Errorf("requests = %v, want at most one", got)
+	}
 }

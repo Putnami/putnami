@@ -18,20 +18,21 @@ import (
 	"go.putnami.dev/tooling/cli/internal/machineproc"
 )
 
-// rootImpactFixture writes and commits a workspace of the projects named, under
+// rootShareFixture writes and commits a workspace of the projects named, under
 // an in-workspace extension whose probe answers each directory under apps
 // with deps.lock among its watchedFiles, p002 depending on p001, and whose
-// runtime answers the root-impact call with the document the workspace's
-// .answer.json holds.
-func rootImpactFixture(t *testing.T, projects ...string) string {
+// runtime answers the root-share call: a project's share of deps.lock is the
+// hex of its lines, those that start with its name, padded to a digest, and
+// a deps.lock that holds an "anything" line is unattributed as a whole.
+func rootShareFixture(t *testing.T, projects ...string) string {
 	t.Helper()
 	root := t.TempDir()
 	includes := []string{"extension"}
 	for _, project := range projects {
 		includes = append(includes, "apps/"+project)
-		writeRootImpactProject(t, root, project)
+		writeRootShareProject(t, root, project)
 	}
-	data, err := json.Marshal(rootImpactWorkspaceDocument{Name: "root-impact-fixture", Includes: includes})
+	data, err := json.Marshal(rootShareWorkspaceDocument{Name: "root-share-fixture", Includes: includes})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +49,7 @@ func rootImpactFixture(t *testing.T, projects ...string) string {
 		Name: "@fixture/lock", Version: "1.0.0", CLIContract: protocolcli.CommandKindContract,
 		Runtime: &extensionproto.RuntimeDefinition{Executable: "bin/runtime"},
 		Workspace: &extensionproto.WorkspaceAdapter{
-			Markers: []string{"src.txt"}, Inputs: []string{"src.txt"}, RootImpact: []string{"deps.lock"},
+			Markers: []string{"src.txt"}, Inputs: []string{"src.txt"}, RootShares: []string{"deps.lock"},
 		},
 		Commands: map[string]extensionproto.CommandDefinition{
 			"test": {ActivationFiles: []string{"src.txt"}, Run: []extensionproto.PipelineStep{{ID: "test", Task: "test"}}},
@@ -78,50 +79,48 @@ if [ "$1" = "__putnami" ] && [ "$2" = "workspace-probe" ]; then
   printf ']}\n'
   exit 0
 fi
-if [ "$1" = "__putnami" ] && [ "$2" = "root-impact" ]; then
-  cat >/dev/null
-  cat .answer.json
+if [ "$1" = "__putnami" ] && [ "$2" = "root-share" ]; then
+  request=$(cat)
+  content=$(printf '%%s' "$request" | sed -n 's/.*"content":"\([^"]*\)".*/\1/p' | base64 -d)
+  projects=$(printf '%%s' "$request" | sed -n 's/.*"projects":\[\([^]]*\)\].*/\1/p' | tr -d '"' | tr ',' ' ')
+  if printf '%%s\n' "$content" | grep -q '^anything$'; then
+    printf '{"version":%d,"extension":"@fixture/lock","files":[{"path":"deps.lock","unattributed":"deps.lock: an unknown member changed"}]}\n'
+    exit 0
+  fi
+  printf '{"version":%d,"extension":"@fixture/lock","files":[{"path":"deps.lock","shares":['
+  separator=""
+  for project in $projects; do
+    lines=$(printf '%%s\n' "$content" | grep "^${project#apps/} " || true)
+    hex=$(printf 'x%%s' "$lines" | od -An -tx1 | tr -d ' \n')
+    digest=$(printf '%%s%%064d' "$hex" 0 | cut -c1-64)
+    printf '%%s{"project":"%%s","digest":"%%s"}' "$separator" "$project" "$digest"
+    separator=","
+  done
+  printf ']}]}\n'
   exit 0
 fi
 exit 2
-`, runtime.GOOS, runtime.GOARCH, wsproto.ProbeProtocolVersion))
+`, runtime.GOOS, runtime.GOARCH, wsproto.ProbeProtocolVersion, wsproto.RootShareProtocolVersion, wsproto.RootShareProtocolVersion))
 	if err := os.Chmod(filepath.Join(root, "extension", "bin", "runtime"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	clitest.WriteFile(t, filepath.Join(root, "deps.lock"), "base\n")
-	clitest.WriteFile(t, filepath.Join(root, ".gitignore"), ".putnami\n.gen\n.answer.json\n")
+	clitest.WriteFile(t, filepath.Join(root, ".gitignore"), ".putnami\n.gen\n")
 	clitest.InitGitRepo(t, root)
 	return root
 }
 
-// rootImpactWorkspaceDocument is the fixture's putnami.workspace.json.
-type rootImpactWorkspaceDocument struct {
+// rootShareWorkspaceDocument is the fixture's putnami.workspace.json.
+type rootShareWorkspaceDocument struct {
 	Name     string   `json:"name"`
 	Includes []string `json:"includes"`
 }
 
-// writeRootImpactProject writes one project of the fixture under apps.
-func writeRootImpactProject(t *testing.T, root, project string) {
+// writeRootShareProject writes one project of the fixture under apps.
+func writeRootShareProject(t *testing.T, root, project string) {
 	t.Helper()
 	clitest.WriteFile(t, filepath.Join(root, "apps", project, "putnami.json"), `{"name":"`+project+`","extensions":["@fixture/lock"]}`)
 	clitest.WriteFile(t, filepath.Join(root, "apps", project, "src.txt"), project+"\n")
-}
-
-// rootImpactAnswer writes the answer the fixture runtime gives about
-// deps.lock: the projects named, or why it cannot say.
-func rootImpactAnswer(t *testing.T, root, unattributed string, projects ...string) {
-	t.Helper()
-	answer := wsproto.RootImpactAnswer{Path: "deps.lock", Unattributed: unattributed}
-	if unattributed == "" {
-		for _, project := range projects {
-			answer.Projects = append(answer.Projects, "apps/"+project)
-		}
-	}
-	data, err := json.Marshal(wsproto.RootImpactResult{Version: wsproto.RootImpactProtocolVersion, Extension: "@fixture/lock", Files: []wsproto.RootImpactAnswer{answer}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	clitest.WriteFile(t, filepath.Join(root, ".answer.json"), string(data))
 }
 
 // keyedAndRun splits the latest session's tasks into the projects it keyed
@@ -150,51 +149,47 @@ func keyedAndRun(tasks []string) (keyed, ran []string) {
 // TestARootFileChangeKeysAndRunsOnlyWhatItReaches changes a lockfile every
 // project watches, as a dependency added to one project, then a project
 // added, does: through a worker and in its own process, the impacted run keys
-// and runs only the projects the provider attributes the change to and their
-// dependents. An answer the provider cannot attribute keeps every project, and
+// and runs only the projects whose share of the lockfile moved and their
+// dependents. A file the provider cannot share out keeps every project, and
 // the run says why.
 func TestARootFileChangeKeysAndRunsOnlyWhatItReaches(t *testing.T) {
 	spectest.Proves(t, "cli/workspace-discovery-selection", "impacted-root-file-comparison",
 		"a-root-file-change-keys-and-runs-only-what-it-reaches-with-and-without-the-machine-process")
 	spectest.Proves(t, "cli/workspace-discovery-selection", "impacted-root-file-comparison",
-		"an-unattributed-root-file-change-keeps-every-project-and-says-so")
+		"a-project-without-a-share-on-either-side-is-selected-and-the-run-says-why")
 	if runtime.GOOS != "linux" && runtime.GOOS != "darwin" {
 		t.Skip("the machine process runs on Linux and macOS only")
 	}
 	clitest.RequireShell(t)
 	clitest.UnsetHostRunEnvironment(t)
 	aHomeOfItsOwn(t)
-	root := rootImpactFixture(t, "p000", "p001", "p002", "p003")
+	root := rootShareFixture(t, "p000", "p001", "p002", "p003")
 	startSupervisor(t)
 
 	rounds := []struct {
-		name         string
-		write        func(t *testing.T)
-		reached      []string
-		unattributed string
-		want         []string
-		says         string
+		name  string
+		write func(t *testing.T)
+		want  []string
+		says  string
 	}{
 		{
-			name:    "a dependency added to one project",
-			write:   func(t *testing.T) { clitest.WriteFile(t, filepath.Join(root, "deps.lock"), "base\np001 dependency\n") },
-			reached: []string{"p001"},
-			want:    []string{"p001", "p002"},
-			says:    "  --impacted: deps.lock changed: @fixture/lock attributes the change to 1 of the 4 project(s) it watches it for.",
+			name:  "a dependency added to one project",
+			write: func(t *testing.T) { clitest.WriteFile(t, filepath.Join(root, "deps.lock"), "base\np001 dependency\n") },
+			want:  []string{"p001", "p002"},
+			says:  "  --impacted: deps.lock changed: @fixture/lock finds the share of 1 of the 4 project(s) it watches it for moved.",
 		},
 		{
-			name:         "a change it cannot attribute",
-			write:        func(t *testing.T) { clitest.WriteFile(t, filepath.Join(root, "deps.lock"), "base\nanything\n") },
-			unattributed: "deps.lock: an unknown member changed",
-			want:         []string{"p000", "p001", "p002", "p003"},
-			says:         "  --impacted: deps.lock changed: @fixture/lock keeps the 4 project(s) it watches it for (deps.lock: an unknown member changed).",
+			name:  "a file it cannot share out",
+			write: func(t *testing.T) { clitest.WriteFile(t, filepath.Join(root, "deps.lock"), "base\nanything\n") },
+			want:  []string{"p000", "p001", "p002", "p003"},
+			says:  "  --impacted: deps.lock changed: @fixture/lock keeps the 4 project(s) it watches it for (deps.lock: an unknown member changed).",
 		},
 		{
 			name: "a project added",
 			write: func(t *testing.T) {
 				clitest.WriteFile(t, filepath.Join(root, "deps.lock"), "base\n")
-				writeRootImpactProject(t, root, "p004")
-				data, err := json.Marshal(rootImpactWorkspaceDocument{Name: "root-impact-fixture", Includes: []string{
+				writeRootShareProject(t, root, "p004")
+				data, err := json.Marshal(rootShareWorkspaceDocument{Name: "root-share-fixture", Includes: []string{
 					"extension", "apps/p000", "apps/p001", "apps/p002", "apps/p003", "apps/p004",
 				}})
 				if err != nil {
@@ -203,15 +198,13 @@ func TestARootFileChangeKeysAndRunsOnlyWhatItReaches(t *testing.T) {
 				clitest.WriteFile(t, filepath.Join(root, "putnami.workspace.json"), string(data))
 				clitest.WriteFile(t, filepath.Join(root, "deps.lock"), "base\np004 entry\n")
 			},
-			reached: []string{"p004"},
-			want:    []string{"p004"},
-			says:    "  --impacted: deps.lock changed: @fixture/lock attributes the change to 1 of the 5 project(s) it watches it for.",
+			want: []string{"p004"},
+			says: "  --impacted: deps.lock changed: @fixture/lock finds the share of 1 of the 5 project(s) it watches it for moved.",
 		},
 	}
 	args := []string{"test", "--impacted", "--baseline", "main", "--verbose"}
 	for _, round := range rounds {
 		round.write(t)
-		rootImpactAnswer(t, root, round.unattributed, round.reached...)
 		results := map[string][]string{}
 		for _, mode := range []string{"off", "on"} {
 			before, _ := workerRuns(t)

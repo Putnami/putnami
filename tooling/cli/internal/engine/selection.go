@@ -114,14 +114,10 @@ func selectProjects(req *Request, ws *workspacemodel.Workspace, extensions ...*e
 				return workspace.CompareToolchainPins(ws, extensions, diffBase, false,
 					toolchain.MovedRuntimeToolchains)
 			},
-			// A changed root file reaches only the projects the extensions
-			// that compare it attribute the change to.
+			// A changed root file reaches only the projects whose share of it
+			// moved.
 			CompareRootFiles: func(diffBase string, files []string) workspace.RootFileImpact {
-				ctx := req.selectionCtx
-				if ctx == nil {
-					ctx = context.Background()
-				}
-				return compareRootFiles(ctx, req, ws, extensions, diffBase, files)
+				return compareRootFiles(req, ws, extensions, diffBase, files)
 			},
 		})
 		switch {
@@ -185,8 +181,8 @@ func selectProjects(req *Request, ws *workspacemodel.Workspace, extensions ...*e
 				if note := selection.ToolchainComparisonsExplanation(); note != "" {
 					iox.Fprintln(req.stdout(), note)
 				}
-				// A root file the extensions compared says what they
-				// attributed it to, and which kept every project and why.
+				// A root file whose shares were compared says which moved,
+				// and which extensions kept every project and why.
 				for _, note := range selection.RootFileComparisonsExplanation() {
 					iox.Fprintln(req.stdout(), note)
 				}

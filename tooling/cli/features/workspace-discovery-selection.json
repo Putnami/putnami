@@ -126,9 +126,9 @@
         "verification": {
           "kind": "acceptance",
           "checks": [
-            "a-root-file-change-selects-only-the-projects-its-providers-attribute",
-            "an-unattributed-root-file-change-keeps-every-project-and-says-so",
-            "a-provider-that-does-not-compare-a-root-file-keeps-every-project",
+            "a-root-file-change-selects-only-the-projects-whose-share-moved",
+            "a-project-without-a-share-on-either-side-is-selected-and-the-run-says-why",
+            "a-provider-that-does-not-share-a-root-file-keeps-every-project",
             "a-root-file-change-keys-and-runs-only-what-it-reaches-with-and-without-the-machine-process"
           ]
         }

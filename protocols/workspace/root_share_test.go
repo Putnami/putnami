@@ -91,7 +91,7 @@ func TestRootShareResultRejectsAMalformedAnswer(t *testing.T) {
 		"a share with a blank reason": {func(r *RootShareResult) { r.Files[0].Shares[1] = RootShare{Project: "apps/web", Unattributed: " \t"} },
 			"required-field", "files[0].shares[1].unattributed"},
 		"a share with a long reason": {func(r *RootShareResult) {
-			r.Files[0].Shares[1] = RootShare{Project: "apps/web", Unattributed: strings.Repeat("x", maxRootImpactReasonBytes+1)}
+			r.Files[0].Shares[1] = RootShare{Project: "apps/web", Unattributed: strings.Repeat("x", maxRootShareReasonBytes+1)}
 		}, "limit-exceeded", "files[0].shares[1].unattributed"},
 	}
 	for name, tc := range cases {
@@ -363,11 +363,11 @@ func TestRootShareSchemaAgreesWithTheValidator(t *testing.T) {
 	if got, want := schema.Definitions.RootFile.Pattern, "^"+inputPathSegment+"$"; got != want {
 		t.Errorf("schema root file = %q, the validator applies %q", got, want)
 	}
-	if got := schema.Definitions.Answer.Properties.Unattributed.MaxLength; got != maxRootImpactReasonBytes {
-		t.Errorf("schema caps a reason at %d bytes, the validator at %d", got, maxRootImpactReasonBytes)
+	if got := schema.Definitions.Answer.Properties.Unattributed.MaxLength; got != maxRootShareReasonBytes {
+		t.Errorf("schema caps a reason at %d bytes, the validator at %d", got, maxRootShareReasonBytes)
 	}
-	if got := schema.Definitions.Share.Properties.Unattributed.MaxLength; got != maxRootImpactReasonBytes {
-		t.Errorf("schema caps a share's reason at %d bytes, the validator at %d", got, maxRootImpactReasonBytes)
+	if got := schema.Definitions.Share.Properties.Unattributed.MaxLength; got != maxRootShareReasonBytes {
+		t.Errorf("schema caps a share's reason at %d bytes, the validator at %d", got, maxRootShareReasonBytes)
 	}
 	if got := schema.Definitions.Share.Properties.Digest.Pattern; got != sha256HexPattern.String() {
 		t.Errorf("schema digest = %q, the validator applies %q", got, sha256HexPattern)
@@ -381,13 +381,13 @@ func TestIsRootShareInvocationMatchesOnlyTheReservedCall(t *testing.T) {
 	}
 	for _, args := range [][]string{
 		{RootShareControlCommand}, {ProbeControlVerb}, ProbeControlArgs(), InputResolveControlArgs(),
-		ToolchainResolveControlArgs(), RootImpactControlArgs(), {ProbeControlVerb, RootShareControlCommand, "--json"}, nil,
+		ToolchainResolveControlArgs(), {ProbeControlVerb, RootShareControlCommand, "--json"}, nil,
 	} {
 		if IsRootShareInvocation(args) {
 			t.Errorf("IsRootShareInvocation(%q) = true", args)
 		}
 	}
-	for _, other := range []func([]string) bool{IsProbeInvocation, IsInputResolveInvocation, IsToolchainResolveInvocation, IsRootImpactInvocation} {
+	for _, other := range []func([]string) bool{IsProbeInvocation, IsInputResolveInvocation, IsToolchainResolveInvocation} {
 		if other(RootShareControlArgs()) {
 			t.Fatal("another control call claims the root-share call")
 		}

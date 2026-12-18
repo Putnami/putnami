@@ -10,47 +10,22 @@ import (
 	"fmt"
 	"io"
 	"maps"
-	"os"
 	"path"
-	"reflect"
 	"slices"
-	"sort"
 	"strings"
 
 	wsproto "go.putnami.dev/protocol/workspace"
-	"go.putnami.dev/sdk/extension/rootimpact"
+	"go.putnami.dev/sdk/extension/rootshare"
 )
 
-// The TypeScript answer to the reserved root-impact call: which projects a
-// change of bun.lock, of the root package.json or of putnami.workspace.json
-// reaches. The manifest lists the same three files in workspace.rootImpact.
-// And its answer to the reserved root-share call: the digest of the part of
-// bun.lock each project installs, the file the manifest lists in
-// workspace.rootShares.
+// The TypeScript answer to the reserved root-share call: the digest of the
+// part each project reads of bun.lock, of the root package.json and of
+// putnami.workspace.json, the files the manifest lists in
+// workspace.rootShares. Core keys a task on its project's share, and
+// --impacted selects a project when its share moved.
 
 // bunLockFile is the text lockfile Bun writes.
 const bunLockFile = "bun.lock"
-
-// handleRootImpact answers core's reserved root-impact call, and reports
-// handled=false for every other argv.
-func handleRootImpact(args []string, stdin io.Reader, stdout io.Writer) (bool, error) {
-	if !wsproto.IsRootImpactInvocation(args) {
-		return false, nil
-	}
-	root, err := os.Getwd()
-	if err != nil {
-		return true, fmt.Errorf("resolve workspace root: %w", err)
-	}
-	return rootimpact.Serve(args, stdin, stdout, root, typeScriptRootComparers)
-}
-
-// typeScriptRootComparers name the comparer of each root file the manifest
-// lists in workspace.rootImpact.
-var typeScriptRootComparers = map[string]rootimpact.Comparer{
-	bunLockFile:              compareBunLock,
-	workspaceMarkerFile:      compareRootPackageJSON,
-	"putnami.workspace.json": rootimpact.WorkspaceDocument(tsExtensionName),
-}
 
 // bunLockEveryMembers are the bun.lock members every package installs under:
 // a change of one reaches every asked project.
@@ -59,56 +34,18 @@ var bunLockEveryMembers = map[string]bool{
 	"trustedDependencies": true, "catalog": true, "catalogs": true,
 }
 
-// compareBunLock reaches a project when the lock entries it installs moved:
-// its own workspace entry, the entries of the packages its dependencies
-// resolve to, transitively, and the workspace entries of the workspace
-// packages among them. A change of the root workspace, whose dependencies are
-// hoisted for every package, or of a member every package installs under,
-// reaches every project, and a project whose closure cannot be read in either
-// version, because the lock does not list it as a workspace or an entry it
-// installs has a layout the closure does not read, is reached.
-func compareBunLock(change rootimpact.Change) wsproto.RootImpactAnswer {
-	if !change.BaseExists || !change.TreeExists {
-		return rootimpact.Every(change)
-	}
-	base, err := parseBunLock(change.Base)
-	if err != nil {
-		return rootimpact.Unattributed(change, "bun.lock at the diff base does not parse: %v", err)
-	}
-	tree, err := parseBunLock(change.Tree)
-	if err != nil {
-		return rootimpact.Unattributed(change, "bun.lock does not parse: %v", err)
-	}
-	changed := rootimpact.ChangedMembers(base.others, tree.others)
-	for _, member := range changed {
-		if !bunLockEveryMembers[member] {
-			return rootimpact.Unattributed(change, "bun.lock: %q changed, and @putnami/typescript cannot tell which projects read it", member)
-		}
-	}
-	if len(changed) > 0 || !bytes.Equal(base.workspaces[""], tree.workspaces[""]) {
-		return rootimpact.Every(change)
-	}
-	reached := map[string]bool{}
-	for _, project := range change.Projects {
-		before, errBefore := base.closure(project)
-		after, errAfter := tree.closure(project)
-		if errBefore != nil || errAfter != nil || !maps.Equal(before, after) {
-			reached[project] = true
-		}
-	}
-	return rootimpact.Some(change, reached)
-}
-
 // handleRootShare answers core's reserved root-share call, and reports
 // handled=false for every other argv.
 func handleRootShare(args []string, stdin io.Reader, stdout io.Writer) (bool, error) {
-	return rootimpact.ServeShares(args, stdin, stdout, typeScriptRootSharers)
+	return rootshare.Serve(args, stdin, stdout, typeScriptRootSharers)
 }
 
 // typeScriptRootSharers name the sharer of each root file the manifest lists
 // in workspace.rootShares.
-var typeScriptRootSharers = map[string]rootimpact.Sharer{
-	bunLockFile: shareBunLock,
+var typeScriptRootSharers = map[string]rootshare.Sharer{
+	bunLockFile:              shareBunLock,
+	workspaceMarkerFile:      shareRootPackageJSON,
+	"putnami.workspace.json": rootshare.WorkspaceDocument(tsExtensionName),
 }
 
 // bunLockShareTag opens every bun.lock share digest, so a change of what a
@@ -118,22 +55,22 @@ const bunLockShareTag = "bun.lock/share/v2"
 // shareBunLock digests, for each asked project, the bun.lock entries it
 // installs: the members every package installs under, the root workspace,
 // whose dependencies are hoisted for every package, and the project's
-// closure. A digest therefore moves exactly when compareBunLock reaches its
-// project, and it reads nothing of the other asked projects. A lock that does
+// closure. A digest therefore moves when an entry the project installs moved,
+// and it reads nothing of the other asked projects. A lock that does
 // not parse or holds a member every package does not install under is
 // unattributed: core keys every asked project on the whole file. A project
 // whose closure cannot be read, because the lock does not list it as a
 // workspace or an entry it installs has a layout the closure does not read,
 // is unattributed alone: core keys that project on the whole file.
-func shareBunLock(share rootimpact.Share) wsproto.RootShareAnswer {
+func shareBunLock(share rootshare.Share) wsproto.RootShareAnswer {
 	lock, err := parseBunLock(share.Content)
 	if err != nil {
-		return rootimpact.UnattributedShare(share, "bun.lock does not parse: %v", err)
+		return rootshare.UnattributedShare(share, "bun.lock does not parse: %v", err)
 	}
 	members := slices.Sorted(maps.Keys(lock.others))
 	for _, member := range members {
 		if !bunLockEveryMembers[member] {
-			return rootimpact.UnattributedShare(share, "bun.lock: @putnami/typescript cannot tell which projects read %q", member)
+			return rootshare.UnattributedShare(share, "bun.lock: @putnami/typescript cannot tell which projects read %q", member)
 		}
 	}
 	// Every share opens with what every package installs under: the members,
@@ -152,7 +89,7 @@ func shareBunLock(share rootimpact.Share) wsproto.RootShareAnswer {
 	for _, project := range share.Projects {
 		closure, err := lock.closure(project)
 		if err != nil {
-			answer.Shares = append(answer.Shares, rootimpact.UnattributedProject(project, "%v", err))
+			answer.Shares = append(answer.Shares, rootshare.UnattributedProject(project, "%v", err))
 			continue
 		}
 		digest := sha256.New()
@@ -377,14 +314,6 @@ func packageKeyParts(key string) []string {
 	return parts
 }
 
-// rootPackageJSONEveryMembers are the root package.json members every package
-// installs or runs under.
-var rootPackageJSONEveryMembers = map[string]bool{
-	"dependencies": true, "devDependencies": true, "optionalDependencies": true, "peerDependencies": true,
-	"overrides": true, "resolutions": true, "packageManager": true, "engines": true, "trustedDependencies": true,
-	"patchedDependencies": true, "type": true, "catalog": true, "catalogs": true,
-}
-
 // rootPackageJSONMetadataMembers are the root package.json members no
 // package reads.
 var rootPackageJSONMetadataMembers = map[string]bool{
@@ -392,56 +321,56 @@ var rootPackageJSONMetadataMembers = map[string]bool{
 	"repository": true, "homepage": true, "bugs": true, "keywords": true, "funding": true, "private": true,
 }
 
-// compareRootPackageJSON attributes a change of the root package.json: a
-// workspace pattern added to `workspaces` reaches the projects it matches,
-// and one removed, or one that spans directories or negates, every project,
-// since a package that leaves the workspace leaves the graph its dependents
-// read; a member every package installs or runs under reaches
-// every project, package metadata reaches none, and the root project, when it
-// is asked, reads its whole manifest.
-func compareRootPackageJSON(change rootimpact.Change) wsproto.RootImpactAnswer {
-	if !change.BaseExists || !change.TreeExists {
-		return rootimpact.Every(change)
-	}
-	base, err := rootimpact.Members(change.Base, true)
+// rootPackageJSONShareTag opens every root package.json share digest.
+const rootPackageJSONShareTag = "package.json/share/v1"
+
+// shareRootPackageJSON digests, for each asked project, what it reads of the
+// root package.json: every member but package metadata, among them those
+// every package installs or runs under and any member this extension does not
+// know, the other members of `workspaces`, and the workspace patterns that
+// match the project. A pattern that spans directories or negates, or that
+// does not parse, reaches every project. So a pattern added or removed reaches
+// the projects it matches, a package leaving the workspace reaches its
+// dependents through bun.lock, and any other change reaches every project. A
+// manifest that does not parse is unattributed.
+func shareRootPackageJSON(share rootshare.Share) wsproto.RootShareAnswer {
+	members, err := rootshare.Members(share.Content)
 	if err != nil {
-		return rootimpact.Unattributed(change, "package.json at the diff base does not parse: %v", err)
+		return rootshare.UnattributedShare(share, "package.json does not parse: %v", err)
 	}
-	tree, err := rootimpact.Members(change.Tree, true)
-	if err != nil {
-		return rootimpact.Unattributed(change, "package.json does not parse: %v", err)
-	}
-	changed := rootimpact.ChangedMembers(base, tree)
-	reached := map[string]bool{}
-	if len(changed) > 0 {
-		reached["."] = true
-	}
-	for _, member := range changed {
+	common := &rootshare.Digest{}
+	common.Field(rootPackageJSONShareTag)
+	var patterns []string
+	for _, member := range slices.Sorted(maps.Keys(members)) {
 		switch {
 		case rootPackageJSONMetadataMembers[member]:
-		case rootPackageJSONEveryMembers[member]:
-			return rootimpact.Every(change)
 		case member == "workspaces":
-			basePatterns, baseOthers := workspacePatterns(base[member])
-			treePatterns, treeOthers := workspacePatterns(tree[member])
-			if !reflect.DeepEqual(baseOthers, treeOthers) {
-				return rootimpact.Every(change)
-			}
-			for _, pattern := range symmetricDifference(basePatterns, treePatterns) {
-				if !slices.Contains(treePatterns, pattern) || strings.Contains(pattern, "**") || strings.HasPrefix(pattern, "!") {
-					return rootimpact.Every(change)
-				}
-				for _, project := range change.Projects {
-					if matched, err := path.Match(strings.TrimPrefix(pattern, "./"), project); err != nil || matched {
-						reached[project] = true
-					}
-				}
-			}
+			list, others := workspacePatterns(members[member])
+			common.Member(member, others)
+			patterns = slices.Compact(slices.Sorted(slices.Values(list)))
 		default:
-			return rootimpact.Unattributed(change, "package.json: %q changed, and @putnami/typescript cannot tell which projects read it", member)
+			common.Member(member, members[member])
 		}
 	}
-	return rootimpact.Some(change, reached)
+	var scoped []string
+	for _, pattern := range patterns {
+		if strings.Contains(pattern, "**") || strings.HasPrefix(pattern, "!") {
+			common.Field("w:" + pattern)
+			continue
+		}
+		scoped = append(scoped, pattern)
+	}
+	answer := wsproto.RootShareAnswer{Path: share.Path}
+	for _, project := range share.Projects {
+		digest := common.Clone()
+		for _, pattern := range scoped {
+			if matched, err := path.Match(strings.TrimPrefix(pattern, "./"), project); err != nil || matched {
+				digest.Field("w:" + pattern)
+			}
+		}
+		answer.Shares = append(answer.Shares, wsproto.RootShare{Project: project, Digest: digest.Sum()})
+	}
+	return answer
 }
 
 // workspacePatterns reads `workspaces`: a list of patterns, or an object
@@ -467,25 +396,6 @@ func workspacePatterns(value any) ([]string, map[string]any) {
 		}
 	}
 	return patterns, others
-}
-
-// symmetricDifference lists, sorted, the entries only one of two lists holds.
-func symmetricDifference(a, b []string) []string {
-	count := map[string]int{}
-	for _, entry := range a {
-		count[entry] |= 1
-	}
-	for _, entry := range b {
-		count[entry] |= 2
-	}
-	var out []string
-	for entry, sides := range count {
-		if sides != 3 {
-			out = append(out, entry)
-		}
-	}
-	sort.Strings(out)
-	return out
 }
 
 // stripTrailingCommas removes each comma that closes an object or an array,

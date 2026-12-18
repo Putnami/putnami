@@ -103,15 +103,7 @@ func main() {
 		}
 		return
 	}
-	// The root-impact call is a control call of the same shape.
-	if handled, err := handleRootImpact(os.Args[1:], os.Stdin, os.Stdout); handled {
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "putnami-ts: root-impact: %v\n", err)
-			os.Exit(1)
-		}
-		return
-	}
-	// So is the root-share call.
+	// The root-share call is a control call of the same shape.
 	if handled, err := handleRootShare(os.Args[1:], os.Stdin, os.Stdout); handled {
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "putnami-ts: root-share: %v\n", err)

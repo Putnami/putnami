@@ -56,6 +56,9 @@ func invalidNameMessage(kind, name string) string {
 // ParseManifest decodes JSON data into a Manifest using strict mode.
 // Unknown fields are rejected and structured diagnostics are returned.
 func ParseManifest(data []byte) (*Manifest, []diag.Diagnostic) {
+	if err := refuseRemovedMembers(data); err != nil {
+		return nil, []diag.Diagnostic{diag.Errorf("removed-field", "workspace.rootImpact", "%v", err)}
+	}
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
 

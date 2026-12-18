@@ -59,6 +59,11 @@ resolve to, transitively. An edit of another project's part keeps the task's
 cache; an edit of its share invalidates it. A `bun.lock` the extension cannot
 share out, such as one that does not parse or does not list the project, and
 every other lockfile, `bun.lockb` included, key the task on the whole file.
+A task keys its share of the root `package.json` too, every member but package
+metadata and the workspace patterns that match its project, and its share of
+`putnami.workspace.json`, every member but `$schema` and the `includes` that
+name or hold its project. `--impacted` selects a project by the same shares:
+a change to one of these files selects only the projects whose share moved.
 
 ## Which Bun runs
 
