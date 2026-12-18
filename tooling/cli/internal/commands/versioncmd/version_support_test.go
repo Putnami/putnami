@@ -1,6 +1,8 @@
 package versioncmd
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -23,6 +25,7 @@ func TestProposedReleaseFollowsTheSupportCatalog(t *testing.T) {
 		noCatalog           bool
 		webDependsOnKit     bool
 		kitIsProtocol       bool
+		subfolder           bool
 		want                string
 	}{
 		{name: "breaking in an experimental project is a patch", last: "0.4.0",
@@ -47,12 +50,17 @@ func TestProposedReleaseFollowsTheSupportCatalog(t *testing.T) {
 			subject: "feat(kit)!: drop the flag", files: []string{"typescript/kit/src.ts"}, want: "ts/v0.5.0"},
 		{name: "a stable file outside the line does not count", last: "0.4.0",
 			subject: "feat!: drop the flag", files: []string{"typescript/lab/src.ts", "tooling/cli/main.go"}, want: "ts/v0.4.1"},
+		{name: "feat in a stable project of a subfolder workspace is a minor from 1.0", last: "1.2.0", subfolder: true,
+			subject: "feat(web): add a flag", files: []string{"typescript/web/src.ts"}, want: "ts/v1.3.0"},
 		{name: "without a catalog every commit is stable", last: "0.4.0", noCatalog: true,
 			subject: "feat(lab)!: drop the flag", files: []string{"typescript/lab/src.ts"}, want: "ts/v0.5.0"},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
 			t.Parallel()
 			dir := supportCatalogRepo(t, !testCase.noCatalog)
+			if testCase.subfolder {
+				dir = moveIntoSubfolder(t, dir, "ws")
+			}
 			if testCase.webDependsOnKit {
 				writeRepoFile(t, dir, "typescript/web/"+wsproto.ConfigFilename,
 					`{"name": "@putnami/web", "dependencies": ["@putnami/kit"]}`)
@@ -93,6 +101,27 @@ func TestProposedReleaseFollowsTheSupportCatalog(t *testing.T) {
 			}
 		})
 	}
+}
+
+// moveIntoSubfolder moves every tracked file of the repository at dir under
+// sub in one commit and returns the subfolder, a workspace that is a subfolder
+// of its repository.
+func moveIntoSubfolder(t *testing.T, dir, sub string) string {
+	t.Helper()
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(dir, sub), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range entries {
+		if entry.Name() != ".git" {
+			gitInRepo(t, dir, "mv", entry.Name(), sub+"/"+entry.Name())
+		}
+	}
+	gitInRepo(t, dir, "commit", "-m", "chore: move the workspace into "+sub)
+	return filepath.Join(dir, sub)
 }
 
 // The version lines refuse a catalog they cannot read rather than reading it as

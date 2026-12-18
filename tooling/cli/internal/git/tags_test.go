@@ -64,6 +64,47 @@ func TestCommitFilesListsBothPathsOfARename(t *testing.T) {
 	}
 }
 
+// A workspace in a subfolder of its repository reads the files of a commit
+// relative to the workspace root, so a feat commit on a stable project of
+// that workspace counts as a change to it and advances the version line past
+// a patch.
+func TestAFeatOnAStableProjectOfASubfolderWorkspaceCounts(t *testing.T) {
+	t.Parallel()
+	dir := initGitRepo(t)
+	writeCommit(t, dir, "ws/lib/a.go", "feat(lib): add")
+	writeCommit(t, dir, "other/b.go", "feat(other): add")
+	ws := filepath.Join(dir, "ws")
+	head, err := gitread.HeadSHA(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	libCommit, err := gitread.ResolveCommit(dir, "HEAD~1")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	files, err := CommitFiles(ws, libCommit, nil)
+	if err != nil || !slices.Equal(files, []string{"lib/a.go"}) {
+		t.Fatalf("CommitFiles(ws) = %q/%v, want the workspace-relative lib/a.go", files, err)
+	}
+	if scoped, err := CommitFiles(ws, libCommit, []string{"lib"}); err != nil || !slices.Equal(scoped, []string{"lib/a.go"}) {
+		t.Fatalf("CommitFiles(ws, lib) = %q/%v, want lib/a.go", scoped, err)
+	}
+	if outside, err := CommitFiles(ws, head, nil); err != nil || len(outside) != 0 {
+		t.Fatalf("CommitFiles(ws) of a commit outside the workspace = %q/%v, want none", outside, err)
+	}
+
+	stableLib := func(files []string) bool { return slices.Contains(files, "lib/a.go") }
+	test := LineStableTest(ws, LineSpec{Stable: stableLib})
+	bump, err := BumpFor([]gitread.Commit{{SHA: libCommit, Subject: "feat(lib): add"}}, false, test)
+	if err != nil {
+		t.Fatalf("BumpFor: %v", err)
+	}
+	if bump != BumpMinor {
+		t.Errorf("BumpFor(feat on a stable project of a subfolder workspace) = %v, want minor", bump)
+	}
+}
+
 func TestTreeStateReportsTheWorkingTree(t *testing.T) {
 	t.Parallel()
 	dir := initGitRepo(t)

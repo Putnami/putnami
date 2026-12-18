@@ -18,13 +18,16 @@ func TagsAtHead(repoRoot string) ([]string, error) {
 	return splitLines(output), nil
 }
 
-// CommitFiles returns the repository-relative paths one commit changes, limited
-// to pathspecs. A rename lists both of its paths, so a file moved out of a
-// project still counts as a change to that project. A root commit lists every
-// file it adds; a merge commit lists none, as it changes nothing of its own.
-// Paths are read NUL-separated, so no name is quoted or split.
+// CommitFiles returns the paths one commit changes, relative to repoRoot and
+// limited to pathspecs. A repoRoot below the repository's top level, such as a
+// workspace in a subfolder, lists the paths under it alone, so they match the
+// workspace-relative project paths. A rename lists each of its paths under
+// repoRoot, so a file moved out of a project still counts as a change to that
+// project. A root commit lists every file it adds; a merge commit lists none,
+// as it changes nothing of its own. Paths are read NUL-separated, so no name
+// is quoted or split.
 func CommitFiles(repoRoot, sha string, pathspecs []string) ([]string, error) {
-	args := []string{"diff-tree", "-r", "--root", "--no-commit-id", "--name-only", "--no-renames", "-z", "--end-of-options", sha}
+	args := []string{"diff-tree", "-r", "--root", "--no-commit-id", "--name-only", "--no-renames", "--relative", "-z", "--end-of-options", sha}
 	if len(pathspecs) > 0 {
 		args = append(args, "--")
 		args = append(args, pathspecs...)

@@ -88,7 +88,7 @@ var heldHistoryCalls = regexp.MustCompile(`^(` +
 	`for-each-ref\x00--merged=` + objectName + `\x00--format=%\(refname\) %\(objectname\)\x00refs/tags` +
 	`|rev-parse\x00--verify\x00--end-of-options\x00` + objectName + `\^\{commit\}` +
 	`|log\x00--format=%H%x00%s%x00%b\x1e\x00--no-show-signature\x00` + objectName + `\.\.HEAD` + pathspecs +
-	`|diff-tree\x00-r\x00--root\x00--no-commit-id\x00--name-only\x00--no-renames\x00-z\x00--end-of-options\x00` + objectName + pathspecs +
+	`|diff-tree\x00-r\x00--root\x00--no-commit-id\x00--name-only\x00--no-renames\x00--relative\x00-z\x00--end-of-options\x00` + objectName + pathspecs +
 	`)$`)
 
 const (
