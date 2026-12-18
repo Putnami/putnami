@@ -122,6 +122,21 @@
           }
         },
         {
+          "id": "rest-where-graphql-is-refused",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-keyed-create-asks-rest-which-numbers-discussions-hold",
+              "automerge-goes-through-the-session-proxy-route",
+              "a-refusal-of-both-apis-names-the-call-and-each-api"
+            ]
+          }
+        },
+        {
           "id": "credential-safety",
           "stage": "coded",
           "evidenceKinds": [

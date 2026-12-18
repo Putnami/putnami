@@ -53,7 +53,7 @@ compiles the runtime from this directory (`bin/prepare`).
 | Contract | Setting | Default | Meaning |
 |---|---|---|---|
 | both | `repository` | required | `owner/name` of the repository served. A request that names another repository is refused. |
-| both | `host` | `github.com` | The GitHub host. Another host is GitHub Enterprise Server, reached at `https://<host>/api/v3`; a keyed `tasks create` needs a release whose GraphQL API serves repository discussions. |
+| both | `host` | `github.com` | The GitHub host. Another host is GitHub Enterprise Server, reached at `https://<host>/api/v3`; a keyed `tasks create` needs a release whose GraphQL API serves repository discussions, or, where GraphQL is refused, whose REST API serves `discussions/{number}`. |
 | tasks | `states` | no labels | The labels of each semantic state: `open`, `in_progress`, `blocked`, `done`, `canceled`. The first label of a state is the one a transition applies; the others are recognized when reading. |
 | tasks | `stateLabelPrefix` | none | Every label with this prefix is a state label too: a transition removes it, and a task's `labels` never show it. |
 | tasks | `keyScanPages` | `3` | How many pages of 100 of the account's most recent issues a create reads for its idempotency key before it asks the search index (1 to 10). |
@@ -154,8 +154,13 @@ credential never leaves its own host or this machine.
   closed pull request, auto-merge already on with another method, and GitHub's
   refusal (the repository does not allow auto-merge, or the pull request could
   merge at once) are conflicts. Auto-merge already on with the same method, or
-  a merged pull request, answers without a write. GraphQL is required: a
-  session proxy that refuses it answers `denied`.
+  a merged pull request, answers without a write. Where GraphQL answers 403, as
+  a Claude Code cloud session's GitHub proxy does, it sends one `PUT` to
+  `pulls/{number}/ccr/auto_merge`, the route that proxy serves, with the
+  method (`merge` when none is given). That route takes no expected head: a
+  head read back as moved answers `conflict`, `head.moved`, after turning
+  auto-merge off again with a `DELETE` there; when GitHub already merged it,
+  that conflict follows a write, and its message says so.
 
 ### References, revisions and pages
 
@@ -226,7 +231,10 @@ Before it creates, `tasks create` looks for its key:
    reads every number above the list's newest one until 3 numbers in a row
    are held by nothing. The issues endpoint answers 404 for a discussion as
    for a number not given yet, so each run of 404 answers is sent to GraphQL
-   in one query that asks which of those numbers discussions hold: a
+   in one query that asks which of those numbers discussions hold. Where
+   GraphQL answers 403, the repository's `has_discussions` is read once and,
+   when it is true, the REST route `discussions/{number}` for each number
+   (404: none; 200 or 410, which may be a deleted discussion: held): a
    discussion does not end the run, and a number counts as held by nothing
    only when GitHub says no discussion holds it or the repository takes no
    discussions. It reads every number missing below the newest one, down to
@@ -264,6 +272,9 @@ sequential repeats are.
 | 401 | `denied`, `github.unauthorized` |
 | 403 | `denied`, `github.forbidden` |
 | 403 to a draft change through GraphQL | one `POST` to `pulls/{number}/ccr/ready_for_review` or `.../ccr/convert_to_draft`, the routes a Claude Code cloud session's GitHub proxy serves; a 404 there answers the GraphQL refusal |
+| 403 to auto-merge through GraphQL | one `PUT` to `pulls/{number}/ccr/auto_merge`; a 404 there answers the GraphQL refusal; a head read back as moved is `conflict`, after a `DELETE` there unless GitHub merged it |
+| 403 to the discussion query | one `GET` of the repository, then, when it takes discussions, a `GET` of `discussions/{number}` for each number of the run; each counts as a read |
+| A refusal of both APIs | the message names the call, GraphQL and the REST route |
 | 403 or 429 reporting a rate limit | `unavailable`, retryable, `github.rate_limited` |
 | 404, 410, or a reference from another source | `not_found` |
 | 409, 412, a stale revision, a moved head | `conflict` |

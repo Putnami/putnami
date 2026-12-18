@@ -9,6 +9,7 @@
     "tooling/github-collaboration#proposal-comments",
     "tooling/github-collaboration#reconciled-writes",
     "tooling/github-collaboration#reported-publication",
+    "tooling/github-collaboration#rest-where-graphql-is-refused",
     "tooling/github-collaboration#truthful-manifest"
   ]
 }

@@ -554,6 +554,12 @@ func (s *taskSession) unlisted(newest []ghIssue, more bool, served time.Time, ma
 type numberScan struct {
 	s                                   *taskSession
 	reads, unlisted, gone, moved, other int
+	// graphQLRefused is the 403 GitHub's GraphQL API gave the discussion
+	// query: the scan asks the REST API from then on.
+	graphQLRefused *github.Error
+	// discussionsOn is whether the repository takes discussions, once the
+	// REST API said so.
+	discussionsOn *bool
 }
 
 // read reads one number. Past maxKeyReads it answers why the lookup cannot
@@ -587,6 +593,9 @@ func (n *numberScan) read(number int) (*ghIssue, numberAnswer, *collab.Failure) 
 // the repository takes no discussions; when it says neither, the lookup
 // cannot finish, and nothing is created. The query counts as one read.
 func (n *numberScan) discussions(numbers []int) (map[int]bool, *collab.Failure) {
+	if n.graphQLRefused != nil {
+		return n.restDiscussions(numbers)
+	}
 	if n.reads == maxKeyReads {
 		return nil, n.exhausted()
 	}
@@ -602,8 +611,12 @@ func (n *numberScan) discussions(numbers []int) (map[int]bool, *collab.Failure) 
 		Repository map[string]json.RawMessage `json:"repository"`
 	}
 	errs, err := s.client.Query(s.ctx, query.String(), map[string]any{"owner": s.repo.owner, "name": s.repo.name}, &data)
+	if err != nil && refusedGraphQL(err) {
+		n.graphQLRefused = err
+		return n.restDiscussions(numbers)
+	}
 	if err != nil {
-		failure := fail(err, "ask whether discussions hold numbers %s of %s", numberList(numbers), s.repo.display)
+		failure := fail(err, "ask GitHub's GraphQL API whether discussions hold numbers %s of %s", numberList(numbers), s.repo.display)
 		failure.Error.Reason = reasonKeyUnverifiable
 		return nil, failure
 	}
@@ -638,6 +651,67 @@ func (n *numberScan) discussions(numbers []int) (map[int]bool, *collab.Failure) 
 			// No discussion holds the number.
 		default:
 			return nil, n.undecided(number, fieldError(errs, "repository", alias))
+		}
+	}
+	return held, nil
+}
+
+// restDiscussions asks GitHub's REST API which of numbers a discussion
+// holds, when its GraphQL API refused the question, as a Claude Code cloud
+// session's GitHub proxy does. One read of the repository says whether it
+// takes discussions at all; when it does, each number is read on the route
+// discussions/{number}. The credential reads the repository's issues, so a
+// 404 there means no discussion holds the number. A 410, which may be a
+// deleted discussion, counts as held: the scan goes on past it. Any other
+// answer leaves the lookup undecided, and the failure names both APIs. Each
+// request counts as one read.
+func (n *numberScan) restDiscussions(numbers []int) (map[int]bool, *collab.Failure) {
+	s := n.s
+	refused := func(err *github.Error, route, format string, args ...any) *collab.Failure {
+		failure := fail(err, format+": GitHub's GraphQL API refused the query (%s), then its REST route %s answered", append(args, n.graphQLRefused.Message, route)...)
+		failure.Error.Reason = reasonKeyUnverifiable
+		if err.Kind == github.Answered && err.Status == http.StatusForbidden && !err.RateLimited {
+			failure.Error.Message += "; nothing was created: give the credential read access to discussions"
+		}
+		return failure
+	}
+	held := make(map[int]bool, len(numbers))
+	if n.discussionsOn == nil {
+		if n.reads == maxKeyReads {
+			return nil, n.exhausted()
+		}
+		n.reads++
+		var repo struct {
+			HasDiscussions *bool `json:"has_discussions"`
+		}
+		if _, err := s.client.Get(s.ctx, s.repo.path(), nil, &repo); err != nil {
+			return nil, refused(err, s.repo.path(), "ask whether %s takes discussions", s.repo.display)
+		}
+		if repo.HasDiscussions == nil {
+			return nil, collab.Fail(collab.OutcomeUnavailable, reasonKeyUnverifiable,
+				"checking the idempotency key needs to know whether discussions hold numbers %s of %s: GitHub's GraphQL API refused the query (%s), and its REST API did not say whether the repository takes discussions; nothing was created",
+				numberList(numbers), s.repo.display, n.graphQLRefused.Message)
+		}
+		n.discussionsOn = repo.HasDiscussions
+	}
+	if !*n.discussionsOn {
+		return held, nil
+	}
+	for _, number := range numbers {
+		if n.reads == maxKeyReads {
+			return nil, n.exhausted()
+		}
+		n.reads++
+		_, err := s.client.Get(s.ctx, s.repo.path("discussions", strconv.Itoa(number)), nil, nil)
+		switch {
+		case err == nil:
+			held[number] = true
+		case err.Kind == github.Answered && err.Status == http.StatusNotFound:
+			// No discussion holds the number.
+		case err.Kind == github.Answered && err.Status == http.StatusGone:
+			held[number] = true
+		default:
+			return nil, refused(err, "discussions/"+strconv.Itoa(number), "ask whether a discussion holds #%d of %s", number, s.repo.display)
 		}
 	}
 	return held, nil

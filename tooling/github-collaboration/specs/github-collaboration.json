@@ -38,6 +38,10 @@
       "text": "Not found, unavailable, rate limited, denied and conflict keep their meaning, and search stops at GitHub's 1,000 results."
     },
     {
+      "id": "rest-where-graphql-is-refused",
+      "text": "Where GitHub refuses GraphQL and serves REST, a keyed create and auto-merge go through REST routes, and a refusal names the call and the API it needed."
+    },
+    {
       "id": "credential-safety",
       "text": "The credential reaches only the configured API and is removed from everything the provider writes."
     },

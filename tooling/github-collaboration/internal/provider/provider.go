@@ -3,10 +3,12 @@
 // repository, proposals are its pull requests.
 //
 // Every operation sends its requests through the GitHub REST API (and GraphQL
-// for the draft flag of a pull request and to learn which numbers
+// for the draft flag and auto-merge of a pull request and to learn which numbers
 // discussions hold) with the credential the gh CLI would use. Where a Claude
-// Code cloud session's GitHub proxy refuses GraphQL, the draft flag goes
-// through the REST routes that proxy serves under pulls/{number}/ccr/. A write is sent once. When its outcome is unknown — the connection
+// Code cloud session's GitHub proxy refuses GraphQL, the draft flag and
+// auto-merge go through the REST routes that proxy serves under
+// pulls/{number}/ccr/, and the discussion lookup reads discussions/{number}.
+// A write is sent once. When its outcome is unknown — the connection
 // broke after the request left, the deadline passed, or GitHub answered 5xx —
 // the operation reads the repository back and answers from what it finds; if
 // the read cannot establish the outcome, it answers unresolved and never
@@ -18,6 +20,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"net/url"
 	"os"
 	"regexp"
@@ -213,6 +216,13 @@ func fail(err *github.Error, format string, args ...any) *collab.Failure {
 		return collab.Fail(collab.OutcomeConflict, reasonGitHubConflict, "%s", message)
 	}
 	return collab.Fail(collab.OutcomeInvalid, reasonRejected, "%s", message)
+}
+
+// refusedGraphQL reports whether GitHub's GraphQL API refused a request
+// outright, as a Claude Code cloud session's GitHub proxy refuses every
+// GraphQL request, rather than limiting its rate.
+func refusedGraphQL(err *github.Error) bool {
+	return err != nil && err.Kind == github.Answered && err.Status == http.StatusForbidden && !err.RateLimited
 }
 
 func retryable(failure *collab.Failure) *collab.Failure {

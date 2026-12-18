@@ -70,10 +70,17 @@ type fakeGitHub struct {
 	// every discussion field answers FORBIDDEN.
 	discussionsForbidden bool
 	// sessionProxy is the GitHub proxy of a Claude Code cloud session: it
-	// answers every GraphQL request 403, and serves the draft flag of a pull
-	// request on REST routes under pulls/{number}/ccr/. Without it, those
-	// routes answer 404, as GitHub does.
+	// answers every GraphQL request 403, and serves the draft flag and
+	// auto-merge of a pull request on REST routes under pulls/{number}/ccr/.
+	// Without it, those routes answer 404, as GitHub does.
 	sessionProxy bool
+	// pushOnProxyAutoMerge moves the head of a pull request right before the
+	// session proxy turns its auto-merge on, as a push between the read and
+	// the write would.
+	pushOnProxyAutoMerge bool
+	// mergeOnProxyAutoMerge merges the pull request as soon as the session
+	// proxy turns its auto-merge on.
+	mergeOnProxyAutoMerge bool
 	// autoMergeOff is a repository that does not allow auto-merge:
 	// enablePullRequestAutoMerge answers UNPROCESSABLE.
 	autoMergeOff bool
@@ -320,6 +327,10 @@ var routes = []struct {
 	{"GET", regexp.MustCompile(`^/repos/([^/]+)/([^/]+)/issues/([0-9]+)/comments$`), (*fakeGitHub).listConversation},
 	{"PUT", regexp.MustCompile(`^/repos/([^/]+)/([^/]+)/pulls/([0-9]+)/merge$`), (*fakeGitHub).mergePull},
 	{"POST", regexp.MustCompile(`^/repos/([^/]+)/([^/]+)/pulls/([0-9]+)/ccr/(ready_for_review|convert_to_draft)$`), (*fakeGitHub).proxyDraft},
+	{"PUT", regexp.MustCompile(`^/repos/([^/]+)/([^/]+)/pulls/([0-9]+)/ccr/auto_merge$`), (*fakeGitHub).proxyAutoMerge},
+	{"DELETE", regexp.MustCompile(`^/repos/([^/]+)/([^/]+)/pulls/([0-9]+)/ccr/auto_merge$`), (*fakeGitHub).proxyAutoMergeOff},
+	{"GET", regexp.MustCompile(`^/repos/([^/]+)/([^/]+)$`), (*fakeGitHub).getRepository},
+	{"GET", regexp.MustCompile(`^/repos/([^/]+)/([^/]+)/discussions/([0-9]+)$`), (*fakeGitHub).getDiscussion},
 	{"GET", regexp.MustCompile(`^/repos/([^/]+)/([^/]+)/git/ref/heads/(.+)$`), (*fakeGitHub).getRef},
 	{"GET", regexp.MustCompile(`^/repos/([^/]+)/([^/]+)/commits/([0-9a-f]+)/check-runs$`), (*fakeGitHub).listCheckRuns},
 	{"GET", regexp.MustCompile(`^/repos/([^/]+)/([^/]+)/commits/([0-9a-f]+)/status$`), (*fakeGitHub).combinedStatus},
@@ -1055,6 +1066,85 @@ func (f *fakeGitHub) proxyDraft(w http.ResponseWriter, _ *http.Request, match []
 	f.pulls[number].draft = match[4] == "convert_to_draft"
 	f.issues[number].updated = f.tick()
 	writeJSON(w, http.StatusOK, f.pullJSON(number))
+}
+
+// proxyAutoMerge serves the auto-merge route of a session proxy, with the
+// rules of enablePullRequestAutoMerge but no expected head.
+func (f *fakeGitHub) proxyAutoMerge(w http.ResponseWriter, r *http.Request, match []string) {
+	number := f.number(match[3])
+	pull := f.pulls[number]
+	if !f.sessionProxy || pull == nil {
+		writeJSON(w, http.StatusNotFound, map[string]any{"message": "Not Found"})
+		return
+	}
+	var request struct {
+		MergeMethod string `json:"merge_method"`
+	}
+	if err := decodeBody(r, &request); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"message": "Problems parsing JSON"})
+		return
+	}
+	switch {
+	case f.autoMergeOff:
+		writeJSON(w, http.StatusUnprocessableEntity, map[string]any{"message": "Pull request Auto merge is not allowed for this repository"})
+	case pull.draft:
+		writeJSON(w, http.StatusUnprocessableEntity, map[string]any{"message": "Pull request is in draft state"})
+	default:
+		if f.pushOnProxyAutoMerge {
+			pull.sha = "fffffff"
+		}
+		pull.autoMerge = cmp.Or(request.MergeMethod, "merge")
+		if f.mergeOnProxyAutoMerge {
+			now := f.tick()
+			pull.merged = &now
+			f.issues[number].state = "closed"
+		}
+		f.issues[number].updated = f.tick()
+		writeJSON(w, http.StatusOK, f.pullJSON(number))
+	}
+}
+
+// proxyAutoMergeOff serves the route of a session proxy that turns
+// auto-merge off.
+func (f *fakeGitHub) proxyAutoMergeOff(w http.ResponseWriter, _ *http.Request, match []string) {
+	number := f.number(match[3])
+	pull := f.pulls[number]
+	if !f.sessionProxy || pull == nil {
+		writeJSON(w, http.StatusNotFound, map[string]any{"message": "Not Found"})
+		return
+	}
+	pull.autoMerge = ""
+	f.issues[number].updated = f.tick()
+	writeJSON(w, http.StatusOK, f.pullJSON(number))
+}
+
+// getRepository answers the repository read with whether it takes
+// discussions.
+func (f *fakeGitHub) getRepository(w http.ResponseWriter, _ *http.Request, match []string) {
+	if !f.ownRepository(match[1], match[2]) {
+		writeJSON(w, http.StatusNotFound, map[string]any{"message": "Not Found"})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"full_name": f.owner + "/" + f.name, "has_discussions": !f.discussionsOff})
+}
+
+// getDiscussion answers the REST discussion route the way GitHub does: 410
+// for a repository that takes no discussions, 404 for a number no
+// discussion holds.
+func (f *fakeGitHub) getDiscussion(w http.ResponseWriter, _ *http.Request, match []string) {
+	number := f.number(match[3])
+	switch {
+	case !f.ownRepository(match[1], match[2]):
+		writeJSON(w, http.StatusNotFound, map[string]any{"message": "Not Found"})
+	case f.discussionsOff:
+		writeJSON(w, http.StatusGone, map[string]any{"message": "Discussions are disabled for this repo"})
+	case f.discussionsForbidden:
+		writeJSON(w, http.StatusForbidden, map[string]any{"message": "Resource not accessible by personal access token"})
+	case f.discussions[number]:
+		writeJSON(w, http.StatusOK, map[string]any{"number": number})
+	default:
+		writeJSON(w, http.StatusNotFound, map[string]any{"message": "Not Found"})
+	}
 }
 
 func (f *fakeGitHub) graphql(w http.ResponseWriter, r *http.Request, _ []string) {

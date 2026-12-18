@@ -470,8 +470,13 @@ func (s *proposalSession) edit(pull *ghPull, in *collab.ProposalUpsertInput) (*g
 			mutation = "mutation($id: ID!) { convertPullRequestToDraft(input: {pullRequestId: $id}) { pullRequest { isDraft } } }"
 		}
 		err := s.client.GraphQL(s.ctx, mutation, map[string]any{"id": pull.NodeID}, nil)
-		if err != nil && err.Kind == github.Answered && err.Status == http.StatusForbidden && !err.RateLimited {
+		via := "GitHub's GraphQL API"
+		if refusedGraphQL(err) {
+			via = "GitHub's GraphQL API, then the REST route pulls/" + strconv.Itoa(pull.Number) + "/ccr/" + draftRoute(*in.Draft)
 			err = s.proxyDraft(pull.Number, *in.Draft, err)
+		}
+		if err != nil && err.Kind != github.Uncertain {
+			return nil, fail(err, "change the draft flag of pull request #%d of %s through %s", pull.Number, s.repo.display, via)
 		}
 		if err != nil {
 			toggled := func(current *ghPull) bool { return current.Draft == *in.Draft }
@@ -494,11 +499,48 @@ func (s *proposalSession) edit(pull *ghPull, in *collab.ProposalUpsertInput) (*g
 // that route's failure. A 404, the answer of a host that does not serve the
 // route, answers refused, the 403 GraphQL gave.
 func (s *proposalSession) proxyDraft(number int, draft bool, refused *github.Error) *github.Error {
-	route := "ready_for_review"
-	if draft {
-		route = "convert_to_draft"
+	err := s.client.Write(s.ctx, http.MethodPost, s.repo.path("pulls", strconv.Itoa(number), "ccr", draftRoute(draft)), nil, nil)
+	if err != nil && err.Kind == github.Answered && err.Status == http.StatusNotFound {
+		return refused
 	}
-	err := s.client.Write(s.ctx, http.MethodPost, s.repo.path("pulls", strconv.Itoa(number), "ccr", route), nil, nil)
+	return err
+}
+
+// unarm turns off, through the session proxy route, the auto-merge the route
+// turned on while the head of a pull request moved from expected, which
+// GitHub's GraphQL API would have refused, and answers the conflict.
+func (s *proposalSession) unarm(pull *ghPull, expected string) *collab.Failure {
+	err := s.client.Write(s.ctx, http.MethodDelete, s.repo.path("pulls", strconv.Itoa(pull.Number), "ccr", "auto_merge"), nil, nil)
+	if err != nil {
+		return unresolved("read the proposal with proposals.status and turn auto-merge off if it is on",
+			"pull request #%d moved to head %s, not %s, while auto-merge was turned on through pulls/%d/ccr/auto_merge, and turning it off again failed: %s",
+			pull.Number, pull.Head.SHA, expected, pull.Number, err.Message)
+	}
+	return collab.Fail(collab.OutcomeConflict, reasonHeadMoved,
+		"pull request #%d moved to head %s, not %s, while auto-merge was turned on through pulls/%d/ccr/auto_merge; auto-merge was turned off again",
+		pull.Number, pull.Head.SHA, expected, pull.Number)
+}
+
+// draftRoute is the session proxy route that sets the draft flag of a pull
+// request to draft.
+func draftRoute(draft bool) string {
+	if draft {
+		return "convert_to_draft"
+	}
+	return "ready_for_review"
+}
+
+// proxyAutoMerge turns auto-merge on once through the REST route a Claude
+// Code cloud session's GitHub proxy serves under pulls/{number}/ccr/, and
+// answers that route's failure. The route takes no expected head: automerge
+// reads the head back after it, and turns auto-merge off again when the head
+// moved. A 404, the answer of a host that does not serve
+// the route, answers refused, the 403 GraphQL gave.
+func (s *proposalSession) proxyAutoMerge(number int, method collab.MergeMethod, refused *github.Error) *github.Error {
+	// GraphQL merges with MERGE when no method is given; the route is sent
+	// the same default.
+	body := map[string]any{"merge_method": strings.ToLower(string(cmp.Or(method, collab.MergeMethodMerge)))}
+	err := s.client.Write(s.ctx, http.MethodPut, s.repo.path("pulls", strconv.Itoa(number), "ccr", "auto_merge"), body, nil)
 	if err != nil && err.Kind == github.Answered && err.Status == http.StatusNotFound {
 		return refused
 	}
@@ -1147,13 +1189,19 @@ func (s *proposalSession) automerge(input any) (any, *collab.Failure) {
 		variables["method"] = strings.ToUpper(string(in.Method))
 	}
 	err := s.client.GraphQL(s.ctx, enableAutoMerge, variables, nil)
+	via := "GitHub's GraphQL API (enablePullRequestAutoMerge)"
+	proxied := refusedGraphQL(err)
+	if proxied {
+		via = "GitHub's GraphQL API (enablePullRequestAutoMerge), then the REST route pulls/" + strconv.Itoa(pull.Number) + "/ccr/auto_merge"
+		err = s.proxyAutoMerge(pull.Number, in.Method, err)
+	}
 	if err != nil && err.Kind == github.Answered && err.Status == http.StatusUnprocessableEntity && !err.RateLimited {
 		// GitHub answers this when the repository does not allow auto-merge,
 		// when the pull request could merge at once, or when its head moved.
 		return nil, collab.Fail(collab.OutcomeConflict, reasonAutoMergeRefused, "auto-merge of pull request #%d: %s", pull.Number, err.Message)
 	}
 	if err != nil && err.Kind != github.Uncertain {
-		return nil, fail(err, "turn auto-merge on for pull request #%d", pull.Number)
+		return nil, fail(err, "turn auto-merge on for pull request #%d through %s", pull.Number, via)
 	}
 	var current *ghPull
 	if s.reconcile(func() (bool, *collab.Failure) {
@@ -1161,6 +1209,14 @@ func (s *proposalSession) automerge(input any) (any, *collab.Failure) {
 		current = read
 		return failure == nil && (read.AutoMerge != nil || read.MergedAt != nil), failure
 	}) {
+		if proxied && !sameCommit(current.Head.SHA, in.ExpectedHeadCommit) {
+			if current.MergedAt != nil {
+				return nil, collab.Fail(collab.OutcomeConflict, reasonHeadMoved,
+					"pull request #%d moved to head %s, not %s, while auto-merge was turned on through pulls/%d/ccr/auto_merge, and GitHub merged it",
+					current.Number, current.Head.SHA, in.ExpectedHeadCommit, current.Number)
+			}
+			return nil, s.unarm(current, in.ExpectedHeadCommit)
+		}
 		return answer(current)
 	}
 	message := "GitHub acknowledged the request"
