@@ -152,6 +152,29 @@ describe('classifyRollbackCause — secret-free rollback cause classification', 
     expect(classifyRollbackCause(new AggregateError([new Error(SECRET)], 'multi'))).toBe('AggregateError');
   });
 
+  it('labels a raw driver client code and an errno as they are', () => {
+    expect(classifyRollbackCause(Object.assign(new Error(SECRET), { code: 'ERR_POSTGRES_CONNECTION_CLOSED' }))).toBe(
+      'ERR_POSTGRES_CONNECTION_CLOSED',
+    );
+    expect(classifyRollbackCause(Object.assign(new Error(SECRET), { code: 'EPIPE' }))).toBe('EPIPE');
+  });
+
+  it('labels an error whose code has no known shape by its class name, never the code', () => {
+    for (const code of [SECRET, 'bad code', 'err_lower', 'E1', 'ERR_', '2350', 'tenant.acme', '']) {
+      const raw = Object.assign(new TypeError(SECRET), { code });
+      expect(classifyRollbackCause(raw)).toBe('TypeError');
+      const wrapped = RepositoryError.fromDatabaseError('Failed to save entity', raw);
+      expect(classifyRollbackCause(wrapped)).toBe(wrapped.code);
+      expect(classifyRollbackCause(wrapped)).not.toContain(SECRET);
+    }
+  });
+
+  it('labels an error whose name is not an identifier "error", never the name', () => {
+    const tenant = Object.assign(new Error(SECRET), { name: `TenantError:${SECRET}` });
+    expect(classifyRollbackCause(tenant)).toBe('error');
+    expect(classifyRollbackCause(Object.assign(new Error('x'), { code: `ERR_${'A'.repeat(100)}` }))).toBe('Error');
+  });
+
   it('classifies a non-error value to "unknown"', () => {
     expect(classifyRollbackCause(SECRET)).toBe('unknown');
     expect(classifyRollbackCause(42)).toBe('unknown');

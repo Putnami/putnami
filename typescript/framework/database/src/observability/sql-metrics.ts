@@ -131,8 +131,9 @@ export interface TransactionMetrics {
   /** Retries the runner performed (always 0 today — no retry loop). */
   retries?: number;
   /**
-   * The ALREADY-CLASSIFIED, secret-free rollback cause (a SQLSTATE, a
-   * repository error code, an error class, or a sentinel). Only for a
+   * The ALREADY-CLASSIFIED, secret-free rollback cause (a SQLSTATE, a driver
+   * client code such as `ERR_POSTGRES_CONNECTION_CLOSED`, an errno such as
+   * `EPIPE`, a repository error code, an error class, or a sentinel). Only for a
    * `rolled-back` outcome. The caller MUST pass a classified code (see
    * `classifyRollbackCause`), never a raw error message — this function only
    * ever emits the value verbatim, so passing a message here would leak it.

@@ -123,8 +123,11 @@ breached threshold is a field rather than part of the message.
 One record per datasource that actually opened a transaction (a read-only
 `runInTransaction` never opens one, so it has no boundary to report). The rollback
 record carries the **classified, secret-free** `rollbackCause` only — a SQLSTATE,
-a repository error code, an error class, or a sentinel such as `unknown` — and
-never an error message, a bound parameter value, or row data.
+a driver client code such as `ERR_POSTGRES_CONNECTION_CLOSED`, an errno such as
+`EPIPE`, a repository error code, an error class, or a sentinel such as `unknown` —
+and never an error message, a bound parameter value, or row data. An error whose
+`code` has none of those shapes is labeled by its class name, `error` when its
+`name` is not an identifier, and a `RepositoryError` that wraps it by its own code.
 
 ### Migration records (`database.migration` logger)
 

@@ -107,7 +107,11 @@ export function classifyOutcome(err: unknown): Outcome | undefined {
  * code for the `sql.tx.rollback.<cause>` metric and the `rollbackCause` log
  * attribute. It is the load-bearing secret-safety guard for transaction
  * telemetry: the returned string is only ever a fixed PostgreSQL
- * SQLSTATE, a {@link RepositoryErrorCode}, an error class name, or `'unknown'`.
+ * SQLSTATE, a driver client code (`ERR_` then uppercase letters, digits or
+ * underscores, such as `ERR_POSTGRES_CONNECTION_CLOSED`), an errno (`E` then
+ * uppercase letters, such as `EPIPE`), a {@link RepositoryErrorCode}, an error
+ * class name (an identifier, else `'error'`), or `'unknown'`. A `code` of any other shape is not a label: the
+ * error is classified by its class name instead.
  * It NEVER returns the error's `message`, so a bound parameter value or a row
  * datum embedded in a driver error's message can never leak into a metric name
  * or a log attribute. Returns `''` for a nullish value (a committed transaction
@@ -120,14 +124,51 @@ export function classifyRollbackCause(error: unknown): string {
   // the code of its cause (a wrapped SAVE_FAILED, a client code such as
   // ERR_POSTGRES_CONNECTION_CLOSED), else its typed RepositoryErrorCode — all
   // curated, secret-free labels.
-  if (error instanceof RepositoryError) return error.pgCode ?? pgErrorCode(error.cause) ?? error.code;
-  // A raw driver error surfaces its SQLSTATE as `code`.
-  const code = pgErrorCode(error);
+  if (error instanceof RepositoryError) {
+    return (
+      rollbackCode(error.pgCode) ??
+      rollbackCode(pgErrorCode(error.cause)) ??
+      rollbackCode(error.code) ??
+      'RepositoryError'
+    );
+  }
+  // A raw driver error surfaces its SQLSTATE, client code or errno as `code`.
+  const code = rollbackCode(pgErrorCode(error));
   if (code) return code;
   // Fall back to the error class name (e.g. "Error", "AggregateError") — a
-  // type-level label, never the message.
-  if (error instanceof Error) return error.name || 'error';
+  // type-level label, never the message. `name` is a writable instance
+  // property: one that is not an identifier is no class name, and reads 'error'.
+  if (error instanceof Error) return ERROR_NAME_PATTERN.test(error.name) ? error.name : 'error';
   return 'unknown';
+}
+
+/** A driver client code, such as `ERR_POSTGRES_CONNECTION_CLOSED`, of at most 64 characters. */
+const CLIENT_CODE_PATTERN = /^ERR_[A-Z0-9_]{1,60}$/;
+
+/** An errno, such as `EPIPE` or `ECONNRESET`, of at most 32 characters. */
+const ERRNO_PATTERN = /^E[A-Z]{1,31}$/;
+
+/** An error class name: an identifier of at most 64 characters, such as `TypeError`. */
+const ERROR_NAME_PATTERN = /^[A-Za-z_$][A-Za-z0-9_$]{0,63}$/;
+
+const REPOSITORY_ERROR_CODES: ReadonlySet<string> = new Set(Object.values(RepositoryErrorCode));
+
+/**
+ * `code` when it has the shape of a rollback cause label: a SQLSTATE, a driver
+ * client code, an errno or a {@link RepositoryErrorCode}; otherwise
+ * `undefined`, so a free-form `code` never reaches a metric name.
+ */
+function rollbackCode(code: string | undefined): string | undefined {
+  if (code === undefined) return undefined;
+  if (
+    SQLSTATE_PATTERN.test(code) ||
+    CLIENT_CODE_PATTERN.test(code) ||
+    ERRNO_PATTERN.test(code) ||
+    REPOSITORY_ERROR_CODES.has(code)
+  ) {
+    return code;
+  }
+  return undefined;
 }
 
 function asErrorCause(cause: unknown): Error {
