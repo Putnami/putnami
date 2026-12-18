@@ -74,3 +74,27 @@ export function cardStamp(post: CardFacts, publicRoot: string): CardStamp {
   for (const file of Object.values(CARD_ASSET_FILES)) digest.update(readFileSync(joinPath(publicRoot, file)));
   return { ...cardFacts(post), page: digest.digest('hex').slice(0, 16) };
 }
+
+/** How the browser view laid a card page out: its viewport in CSS pixels, and its pixel ratio. */
+export interface CardLayout {
+  width: number;
+  height: number;
+  scale: number;
+}
+
+/**
+ * Why a capture cannot become a card, or `undefined` when it can. The view
+ * must lay the page out in exactly {@link CARD_SIZE}, and capture it at that
+ * size times its pixel ratio, which is then scaled back down: any other
+ * capture would be a card cut or stretched to size.
+ */
+export function captureProblem(layout: CardLayout, capture: { width: number; height: number }): string | undefined {
+  const { width, height } = CARD_SIZE;
+  if (layout.width !== width || layout.height !== height) {
+    return `the view lays the page out in ${layout.width} by ${layout.height}, not ${width} by ${height}`;
+  }
+  if (capture.width !== width * layout.scale || capture.height !== height * layout.scale) {
+    return `the view captured ${capture.width} by ${capture.height}, not ${width * layout.scale} by ${height * layout.scale} at a pixel ratio of ${layout.scale}`;
+  }
+  return undefined;
+}

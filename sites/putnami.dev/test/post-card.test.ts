@@ -13,7 +13,7 @@ import {
   stampCard,
 } from '../src/lib/blog/card';
 import { BLOG_POSTS } from '../src/lib/blog/posts.server';
-import { CARD_ASSET_FILES, cardHtml, cardStamp } from '../scripts/card-page';
+import { CARD_ASSET_FILES, captureProblem, cardHtml, cardStamp } from '../scripts/card-page';
 
 const feature = 'putnami-dev/blog';
 const PUBLIC_DIR = joinPath(import.meta.dir, '..', 'public');
@@ -72,6 +72,22 @@ describe('a post card', () => {
       expect(cardAlt(STAMP)).toBe(`Putnami Journal: ${STAMP.title}, by ${STAMP.author}, February 3, 2026`);
     },
   );
+
+  it('draws a card only from a capture of the page at exactly its size', () => {
+    const exact = { ...CARD_SIZE, scale: 1 };
+    expect(captureProblem(exact, CARD_SIZE)).toBeUndefined();
+    expect(captureProblem({ ...CARD_SIZE, scale: 2 }, { width: 2400, height: 1260 })).toBeUndefined();
+    // Chrome on Linux sizes its window, frame included, to the card: the viewport is shorter.
+    expect(captureProblem({ width: 1200, height: 543, scale: 1 }, { width: 1200, height: 543 })).toBe(
+      'the view lays the page out in 1200 by 543, not 1200 by 630',
+    );
+    expect(captureProblem(exact, { width: 1200, height: 543 })).toBe(
+      'the view captured 1200 by 543, not 1200 by 630 at a pixel ratio of 1',
+    );
+    expect(captureProblem({ ...CARD_SIZE, scale: 2 }, CARD_SIZE)).toBe(
+      'the view captured 1200 by 630, not 2400 by 1260 at a pixel ratio of 2',
+    );
+  });
 
   it('refuses bytes that are not a whole PNG', () => {
     expect(() => readCardStamp(new TextEncoder().encode('not a png'))).toThrow('not a PNG');
