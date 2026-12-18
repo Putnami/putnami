@@ -265,3 +265,46 @@ func TestProjectsCreateRetryNamesTheChannel(t *testing.T) {
 		t.Fatalf("suggested next = %q, want %q", next, want)
 	}
 }
+
+// A template's putnamiVersion names the channel the create resolves on, and
+// latest without one, so the version a template writes follows the channel
+// its extensions and template came from.
+func TestATemplatePutnamiVersionNamesTheChannel(t *testing.T) {
+	spectest.Proves(t, "cli/init-channel", "every-resolution-reads-the-channel", "a-template-putnami-version-names-the-channel")
+	if got := projectRenderVars("web", "apps/web", candidateChannel).PutnamiVersion; got != candidateChannel {
+		t.Errorf("putnamiVersion on %s = %q", candidateChannel, got)
+	}
+	if got := projectRenderVars("web", "apps/web", "").PutnamiVersion; got != "latest" {
+		t.Errorf("putnamiVersion without a channel = %q, want latest", got)
+	}
+	vars := projectRenderVars("my-app", "apps/my-app", "")
+	if vars.ProjectModule != "my_app" || vars.WorkspaceRelativePath != "../.." || vars.ProjectPath != "apps/my-app" {
+		t.Errorf("render vars = %+v", vars)
+	}
+}
+
+// A create over a directory that exists, such as an app init --project names,
+// stops before it renders anything: the app keeps its own tsconfig.json.
+func TestACreateOverAnExistingAppKeepsItsFiles(t *testing.T) {
+	newTemplateRegistry(t, map[string]string{"latest": "0.3.0"})
+	root := emptyWorkspace(t)
+	noInstallRecord(t)
+	t.Setenv(initChannelEnv, "")
+	tsconfig := `{"compilerOptions":{"jsx":"preserve","plugins":[{"name":"next"}]}}`
+	writeRawFile(t, filepath.Join(root, "web", "tsconfig.json"), tsconfig)
+	before, _ := os.ReadFile(filepath.Join(root, "web", "tsconfig.json"))
+	recorder := &jobRecorder{outcome: WorkspaceJobOK}
+	_, err := captureStdout(t, func() error {
+		return ProjectsCreate(context.Background(), root, wsproto.Load(root), []string{"web", "--template", "starter-app"},
+			LifecycleEnv{Out: io.Discard, RunJob: recorder.run})
+	})
+	if err == nil || !strings.Contains(err.Error(), "directory already exists") {
+		t.Fatalf("ProjectsCreate = %v, want the existing directory refused", err)
+	}
+	if data, _ := os.ReadFile(filepath.Join(root, "web", "tsconfig.json")); string(data) != string(before) {
+		t.Fatalf("tsconfig.json = %s, want the app's own", data)
+	}
+	if got := len(recorder.asked()); got != 0 {
+		t.Fatalf("a refused create ran %d jobs", got)
+	}
+}

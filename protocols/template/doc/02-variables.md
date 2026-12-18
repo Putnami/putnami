@@ -33,7 +33,7 @@ The engine provides five variables:
 | `<%= projectName %>` | The new project's name | `test-project` |
 | `<%= projectPath %>` | The project's workspace-relative path | `test-project` |
 | `<%= projectModule %>` | A language-safe identifier derived from the name (lower-cased, non-alphanumerics folded to `_`) | `test_project` |
-| `<%= putnamiVersion %>` | The Putnami version to depend on | `latest` |
+| `<%= putnamiVersion %>` | The Putnami version to depend on: the release channel the create resolves on, `latest` without one | `latest` |
 | `<%= workspaceRelativePath %>` | The path from the project back to the workspace root | `..` |
 
 ## Directory names

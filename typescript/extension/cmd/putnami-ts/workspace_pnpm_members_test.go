@@ -126,3 +126,34 @@ func TestTheDefaultCatalogIsReadAsPNPMReadsIt(t *testing.T) {
 		}
 	}
 }
+
+// putnami install leaves pnpm-lock.yaml to pnpm: it runs a plain pnpm install
+// and writes the lockfile itself neither before nor after it, so an importer
+// pnpm wrote, peer suffix included, reaches pnpm as it was.
+func TestAPNPMInstallLeavesTheLockfileToPNPM(t *testing.T) {
+	lock := "lockfileVersion: '9.0'\nimporters:\n  .:\n    dependencies:\n      use-intl:\n        specifier: ^4.16.2\n        version: 4.16.2(react@19.1.0)\n"
+	ctx, dir := chatbotWorkspace(t, "packages:\n  - apps/*\ncatalog:\n  '@putnami/web': 1.0.0\n", `{"name":"chatbot","dependencies":{"@putnami/web":"catalog:"}}`)
+	writeProbeFile(t, filepath.Join(dir, "pnpm-lock.yaml"), lock)
+	var installs [][]string
+	var seen string
+	mockAllExec(t, func(_ string, args []string, _ ...exec.Option) (*exec.Result, error) {
+		if len(args) > 0 && args[0] == "install" {
+			installs = append(installs, args)
+			data, _ := os.ReadFile(filepath.Join(dir, "pnpm-lock.yaml"))
+			seen = string(data)
+		}
+		return &exec.Result{Success: true}, nil
+	})
+	if status, _, err := runWorkspaceInstall(ctx, jsonl.New(), nil); err != nil || status != "OK" {
+		t.Fatalf("runWorkspaceInstall = %q, %v; want OK", status, err)
+	}
+	if len(installs) != 1 || strings.Join(installs[0], " ") != "install" {
+		t.Fatalf("pnpm ran %v, want one plain install", installs)
+	}
+	if seen != lock {
+		t.Fatalf("pnpm-lock.yaml when pnpm install started =\n%s\nwant\n%s", seen, lock)
+	}
+	if data, _ := os.ReadFile(filepath.Join(dir, "pnpm-lock.yaml")); string(data) != lock {
+		t.Fatalf("pnpm-lock.yaml after the install =\n%s", data)
+	}
+}
