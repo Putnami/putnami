@@ -389,6 +389,11 @@ putnami deps add @types/node --projects api --dev   # a devDependencies entry
   change it.
 - **npm and Yarn read no catalog**: the version goes in the project's own
   `package.json`.
+- **A missing root `package.json` is created.** Right after
+  `putnami init --extension typescript`, the workspace has none: the edit
+  writes the one `putnami deps install` would, a private package named after
+  the workspace that lists its projects, then installs. A failed install
+  removes it again, and `--dry-run` writes none.
 - **A `@putnami/*` package joins the release set the workspace uses.** Named
   without a version, it resolves on the channel of the workspace's other
   `@putnami/*` entries (the catalog's, else the project's): the dist-tag that

@@ -495,6 +495,105 @@ func TestAFailedInstallRestoresTheEditedFiles(t *testing.T) {
 	}
 }
 
+// The first deps add after `putnami init --extension typescript` and
+// `projects create` finds no root package.json and no lockfile: the edit
+// creates the manifest `deps install` would, lists the workspace projects in
+// it and installs with bun. A failed install removes the manifest again, and a
+// dry run writes none.
+func TestAnEditCreatesAMissingRootManifestAndListsTheMembers(t *testing.T) {
+	spectest.Proves(t, depsEditFeature, depsEditRequirement, "an-edit-creates-a-missing-root-manifest-and-lists-the-members")
+	initialized := func(t *testing.T, dryRun bool) (*pctx.Context, string) {
+		t.Helper()
+		ctx, dir := depsEditWorkspace(t, map[string]string{
+			"putnami.workspace.json": `{"name":"shop"}`,
+			"lib1/package.json":      `{"name":"lib1","version":"0.0.1"}`,
+		}, depsEditAdd, []depsEditEntry{{Project: "lib1", Path: "lib1", Modules: []string{"zod"}}}, dryRun)
+		ctx.Workspace.Name = "shop"
+		ctx.WorkspaceProjects = []pctx.ProjectRef{{Name: "lib1", Path: "lib1"}}
+		stubRegistry(t, map[string]string{"zod@latest": "3.25.0"})
+		stubBun(t)
+		return ctx, dir
+	}
+
+	t.Run("the add creates the manifest and installs", func(t *testing.T) {
+		ctx, dir := initialized(t, false)
+		calls := recordCalls(t)
+
+		runDepsEditOK(t, ctx)
+
+		root := readFile(t, filepath.Join(dir, "package.json"))
+		for _, want := range []string{`"name": "shop"`, `"private": true`, `"lib1"`, `"zod": "^3.25.0"`} {
+			if !strings.Contains(root, want) {
+				t.Fatalf("the created root package.json lacks %s:\n%s", want, root)
+			}
+		}
+		if got := readFile(t, filepath.Join(dir, "lib1/package.json")); !strings.Contains(got, `"zod": "catalog:"`) {
+			t.Fatalf("lib1 does not reference zod from the catalog:\n%s", got)
+		}
+		if len(*calls) != 1 || !slices.Equal((*calls)[0].args, workspaceInstallArgs(false, false)) {
+			t.Fatalf("the add ran %v, want one bun install", *calls)
+		}
+	})
+
+	t.Run("a failed install removes the created manifest", func(t *testing.T) {
+		ctx, dir := initialized(t, false)
+		mockAllExec(t, func(_ string, _ []string, _ ...exec.Option) (*exec.Result, error) {
+			return &exec.Result{Success: false, ExitCode: 1, Stderr: "error: zod failed to resolve"}, nil
+		})
+
+		if status, _, _ := runDepsEdit(ctx, jsonl.New(), nil); status != "FAILED" {
+			t.Fatalf("runDepsEdit = %q, want FAILED", status)
+		}
+		if _, err := os.Stat(filepath.Join(dir, "package.json")); !os.IsNotExist(err) {
+			t.Fatalf("the failed add left a root package.json: %v", err)
+		}
+		assertFile(t, filepath.Join(dir, "lib1/package.json"), `{"name":"lib1","version":"0.0.1"}`)
+	})
+
+	t.Run("a dry run writes no manifest", func(t *testing.T) {
+		ctx, dir := initialized(t, true)
+		calls := recordCalls(t)
+
+		runDepsEditOK(t, ctx)
+
+		if _, err := os.Stat(filepath.Join(dir, "package.json")); !os.IsNotExist(err) {
+			t.Fatalf("the dry run wrote a root package.json: %v", err)
+		}
+		if len(*calls) != 0 {
+			t.Fatalf("a dry run ran %v", *calls)
+		}
+	})
+
+	t.Run("an edited project the created manifest cannot list fails the add", func(t *testing.T) {
+		ctx, dir := initialized(t, false)
+		ctx.WorkspaceProjects = nil
+		recordCalls(t)
+
+		if status, _, _ := runDepsEdit(ctx, jsonl.New(), nil); status != "FAILED" {
+			t.Fatalf("runDepsEdit = %q, want FAILED", status)
+		}
+		if _, err := os.Stat(filepath.Join(dir, "package.json")); !os.IsNotExist(err) {
+			t.Fatalf("the failed add left a root package.json: %v", err)
+		}
+	})
+
+	t.Run("a project at the root still needs its own package.json", func(t *testing.T) {
+		ctx, dir := initialized(t, false)
+		ctx.Params["edits"] = mustJSON(t, []depsEditEntry{{Project: "shop", Path: ".", Modules: []string{"zod"}}})
+		calls := recordCalls(t)
+
+		if status, _, _ := runDepsEdit(ctx, jsonl.New(), nil); status != "FAILED" {
+			t.Fatalf("runDepsEdit = %q, want FAILED", status)
+		}
+		if _, err := os.Stat(filepath.Join(dir, "package.json")); !os.IsNotExist(err) {
+			t.Fatalf("the refused add wrote a root package.json: %v", err)
+		}
+		if len(*calls) != 0 {
+			t.Fatalf("the refused add ran %v", *calls)
+		}
+	})
+}
+
 // A dry run reports the edit and writes no file, runs no install.
 func TestADryRunWritesNoFile(t *testing.T) {
 	spectest.Proves(t, depsEditFeature, depsEditRequirement, "a-dry-run-writes-no-file")

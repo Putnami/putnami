@@ -58,7 +58,7 @@
     },
     {
       "id": "dependency-edits",
-      "text": "Added @putnami/* packages join the release; edits keep the catalog, rolling back on failure; upgrade reinstalls, keeps unpublished packages, stops on failed lookups, shows revisions."
+      "text": "Added @putnami/* packages join the release; edits keep catalog and root manifest, undoing failures; upgrade reinstalls, keeps unpublished packages, stops on failed lookups, shows revisions."
     },
     {
       "id": "hooks",

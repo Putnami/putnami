@@ -181,10 +181,16 @@ func runDepsEdit(ctx *pctx.Context, emit *jsonl.Emitter, _ []string) (string, ma
 		return restored(err.Error()), nil, nil
 	}
 	// The member the add references must be one the package manager lists,
-	// or the install resolves its name on a registry or fails to find it.
-	if len(state.referenced) > 0 {
+	// or the install resolves its name on a registry or fails to find it. A
+	// root package.json the edit created lists every member, so the install
+	// installs the edited projects.
+	if len(state.referenced) > 0 || state.rootCreated {
 		if err := ensureWorkspaceMembership(ctx, emit, manager); err != nil {
 			return restored(err.Error()), nil, nil
+		}
+		if unlisted := state.editedProjectsUnlisted(edits); len(unlisted) > 0 {
+			return restored(fmt.Sprintf("%s does not list the edited project%s %s, so the install would leave them out; list them there",
+				state.memberListLabel(), plural(len(unlisted)), strings.Join(unlisted, ", "))), nil, nil
 		}
 		if missing := state.stillUnlisted(); len(missing) > 0 {
 			return restored(fmt.Sprintf("%s does not list the workspace package %s, so the install would look for it on a registry; list its project there",
@@ -285,6 +291,8 @@ type manifestFile struct {
 	pkg     map[string]json.RawMessage
 	order   []string
 	changed bool
+	// created records that the file did not exist: the edit writes it.
+	created bool
 }
 
 // depsEditState holds every file a deps edit reads, in memory, until the
@@ -328,7 +336,11 @@ type depsEditState struct {
 	dev bool
 	// credentialRefreshed records that the registry credential was refreshed.
 	credentialRefreshed bool
-	report              []string
+	// rootCreated records that the workspace had no root package.json, such as
+	// right after `putnami init`: the edit writes it and lists the members, so
+	// the install from the root installs the edited projects.
+	rootCreated bool
+	report      []string
 }
 
 func newDepsEditState(ctx *pctx.Context, emit *jsonl.Emitter, manager packageManager) (*depsEditState, error) {
@@ -344,6 +356,9 @@ func newDepsEditState(ctx *pctx.Context, emit *jsonl.Emitter, manager packageMan
 		projects:   projectPackages,
 		removed:    map[[2]string]bool{},
 		dev:        ctx.Params.Bool(depsEditDevParam, false),
+	}
+	if err := s.createMissingRoot(); err != nil {
+		return nil, err
 	}
 	switch manager.Name {
 	case managerBun:
@@ -363,6 +378,28 @@ func newDepsEditState(ctx *pctx.Context, emit *jsonl.Emitter, manager packageMan
 		}
 	}
 	return s, nil
+}
+
+// createMissingRoot plans the root package.json `deps install` would create,
+// when the workspace has none: the install that follows the edit runs from the
+// root, and a Bun edit keeps its catalog there.
+func (s *depsEditState) createMissingRoot() error {
+	path := filepath.Join(s.ctx.WorkspaceRoot, "package.json")
+	if _, err := os.Stat(path); err == nil || !os.IsNotExist(err) {
+		return nil
+	}
+	pkg, order, err := newRootManifest(s.ctx, s.manager)
+	if err != nil {
+		return err
+	}
+	s.manifests[path] = &manifestFile{path: path, pkg: pkg, order: order, changed: true, created: true}
+	s.rootCreated = true
+	verb := "Creating"
+	if s.ctx.Params.Bool("dry-run", false, "dryRun") {
+		verb = "Planning to create"
+	}
+	s.note(verb + " package.json for the workspace " + string(pkg["name"]))
+	return nil
 }
 
 // readsCatalog reports whether the workspace's package manager reads a
@@ -392,6 +429,9 @@ func (s *depsEditState) manifest(path string) (*manifestFile, error) {
 func (s *depsEditState) apply(action string, e depsEditEntry, dryRun bool) error {
 	dir := filepath.Join(s.ctx.WorkspaceRoot, filepath.FromSlash(e.Path))
 	m, err := s.manifest(filepath.Join(dir, "package.json"))
+	if err == nil && m.created {
+		err = os.ErrNotExist
+	}
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return fmt.Errorf("%s is not a TypeScript package: %s has no package.json", e.Project, e.Path)
@@ -736,6 +776,24 @@ func (s *depsEditState) stillUnlisted() []string {
 	}
 	sort.Strings(missing)
 	return missing
+}
+
+// editedProjectsUnlisted names, in edit order, the edited projects that the
+// root package.json the edit created does not list once the membership is
+// written, such as when the job context carries no workspace membership. It
+// names none when the edit created no root package.json.
+func (s *depsEditState) editedProjectsUnlisted(edits []depsEditEntry) []string {
+	if !s.rootCreated {
+		return nil
+	}
+	listed := memberListMatcher(s.ctx.WorkspaceRoot, s.manager)
+	var unlisted []string
+	for _, e := range edits {
+		if !listed(filepath.ToSlash(filepath.Clean(filepath.FromSlash(e.Path)))) {
+			unlisted = append(unlisted, e.Project)
+		}
+	}
+	return unlisted
 }
 
 // memberListLabel names where the package manager reads the workspace

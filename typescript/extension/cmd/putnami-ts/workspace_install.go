@@ -219,9 +219,24 @@ func ensureRootManifest(ctx *pctx.Context, emit *jsonl.Emitter, manager packageM
 	} else if !os.IsNotExist(err) {
 		return fmt.Errorf("stat package.json: %w", err)
 	}
+	pkg, order, err := newRootManifest(ctx, manager)
+	if err != nil {
+		return err
+	}
+	if err := writeRootManifest(pkgPath, pkg, order); err != nil {
+		return err
+	}
+	emit.Log("info", "created package.json for the workspace "+string(pkg["name"]))
+	return nil
+}
+
+// newRootManifest is the root package.json ensureRootManifest writes: a
+// private package named after the workspace, with an empty member list unless
+// manager lists its members in pnpm-workspace.yaml.
+func newRootManifest(ctx *pctx.Context, manager packageManager) (map[string]json.RawMessage, []string, error) {
 	name, err := marshalManifestValue(workspaceManifestName(ctx))
 	if err != nil {
-		return fmt.Errorf("marshal the workspace name: %w", err)
+		return nil, nil, fmt.Errorf("marshal the workspace name: %w", err)
 	}
 	pkg := map[string]json.RawMessage{
 		"name":    name,
@@ -232,11 +247,7 @@ func ensureRootManifest(ctx *pctx.Context, emit *jsonl.Emitter, manager packageM
 		pkg["workspaces"] = json.RawMessage("[]")
 		order = append(order, "workspaces")
 	}
-	if err := writeRootManifest(pkgPath, pkg, order); err != nil {
-		return err
-	}
-	emit.Log("info", "created package.json for the workspace "+string(name))
-	return nil
+	return pkg, order, nil
 }
 
 // workspaceManifestName is the workspace name of the job context, else the
