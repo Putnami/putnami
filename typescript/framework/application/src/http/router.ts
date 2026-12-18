@@ -37,6 +37,8 @@ type Handler<T> = {
    * as `params['*']`, and the route's own match through its `*` ranks first.
    */
   atStar?: boolean;
+  /** The route's path specificity, from {@link specificityOf}: it ranks matches before their Accept score. */
+  specificity: number;
   handler: T;
   accept: Set<string>;
   statusCode: number;
@@ -97,6 +99,8 @@ type NodeMatch<T> = {
   handler: Handler<T>;
   params?: Record<string, string>;
   score: number;
+  /** Whether the handler answers only through its own declared `*​/*`: it ranks after every other match. */
+  fallback: boolean;
 };
 
 type Context<T> = {
@@ -247,6 +251,7 @@ export class Router<T = undefined> {
     let prevChar = -1;
     let atStar = false;
     const paramNames: string[] = [];
+    const specificity = specificityOf(route);
     // Whether this route qualifies for the static fast-path index. Cleared the
     // moment a dynamic construct (wildcard, optional segment, or `[param]`) is
     // seen, and re-checked for a trailing slash after the walk.
@@ -261,6 +266,7 @@ export class Router<T = undefined> {
         n.wildcard.push({
           route,
           paramNames,
+          specificity,
           handler,
           statusCode: option.statusCode || 200,
           accept: new Set(option.accept || []),
@@ -338,6 +344,7 @@ export class Router<T = undefined> {
       route,
       paramNames,
       atStar,
+      specificity,
       handler,
       accept: new Set(option?.accept || []),
       statusCode: option?.statusCode || 200,
@@ -445,7 +452,7 @@ export class Router<T = undefined> {
       ];
     }
 
-    matches.sort((a, b) => b.score - a.score);
+    matches.sort(compareMatches);
 
     return matches.map((m) => ({
       handler: m.handler.handler,
@@ -462,6 +469,58 @@ export class Router<T = undefined> {
       maxBodySizeBytes: m.handler.maxBodySizeBytes,
     }));
   }
+}
+
+/**
+ * Best match first: a match that answers through the request's Accept before
+ * one that answers only through its own declared `*​/*`, then the more specific
+ * path, then the higher score. Content negotiation thus breaks ties only
+ * between routes of the same specificity.
+ */
+function compareMatches<T>(a: NodeMatch<T>, b: NodeMatch<T>): number {
+  if (a.fallback !== b.fallback) return a.fallback ? 1 : -1;
+  return b.handler.specificity - a.handler.specificity || b.score - a.score;
+}
+
+/** Specificity digits of a route segment, by kind; a higher digit is more specific. */
+const SEGMENT_LITERAL = 5;
+const SEGMENT_PARAM_WITH_LITERAL = 4;
+const SEGMENT_PARAM = 3;
+const SEGMENT_CATCH_ALL = 2;
+/** Past a route's last segment when it has no catch-all: it ends where the path does, ahead of a catch-all that matches nothing. */
+const SEGMENT_END = 6;
+const SPECIFICITY_BASE = 7;
+/** Segments that rank a route; deeper ones tie, and the score breaks the tie. 7^17 stays a safe integer. */
+const SPECIFICITY_DEPTH = 17;
+
+/**
+ * The path specificity of a route, comparing segment by segment from the
+ * root: a literal segment outranks a param with a literal part (`[id].json`),
+ * which outranks a param, which outranks the catch-all. Two routes that match
+ * one path compare at the first segment where they differ, so `/files/*`
+ * outranks `/*` and `/[a]/[b]/[c]`, and `/files/[id]` outranks `/files/*`.
+ * Group segments, `(name)`, match no path and count for nothing.
+ */
+export function specificityOf(route: string): number {
+  let value = 0;
+  let depth = 0;
+  const push = (digit: number) => {
+    if (depth < SPECIFICITY_DEPTH) value += digit * SPECIFICITY_BASE ** (SPECIFICITY_DEPTH - 1 - depth);
+    depth++;
+  };
+  for (const raw of route.split('/')) {
+    const segment = raw.replace(/\([^)]*\)/g, '');
+    if (segment === '') continue;
+    if (segment.includes('*')) {
+      push(SEGMENT_CATCH_ALL);
+      return value;
+    }
+    const open = segment.indexOf('[');
+    if (open === -1) push(SEGMENT_LITERAL);
+    else push(open === 0 && segment.indexOf(']') === segment.length - 1 ? SEGMENT_PARAM : SEGMENT_PARAM_WITH_LITERAL);
+  }
+  push(SEGMENT_END);
+  return value;
 }
 
 /** Counts `/` characters in a route — the slash count the trie reaches at the match node. */
@@ -699,6 +758,7 @@ function pushMatch<T>(
     route: handler.route,
     handler,
     score: slashesCounter * coef * acceptScore,
+    fallback: acceptScore === DECLARED_WILDCARD_SCORE,
   };
   const params = paramsOf(handler.paramNames, values, rest);
   if (params) {

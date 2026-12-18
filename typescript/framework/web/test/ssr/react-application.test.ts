@@ -1670,7 +1670,9 @@ describe('ReactApplication', () => {
       if (!call) throw new Error(`no handler at ${handlerRoute}`);
       const handler = call[1] as (c: unknown) => Promise<HttpResponse>;
       const ctx = createHttpContext(`http://localhost${url}`);
-      const response = (await runInContext(ctx, async () => handler(ctx))) as HttpResponse;
+      const response = (await runInContext(ctx, async () => handler(ctx))) as HttpResponse | undefined;
+      // A page handler whose page does not render the URL answers nothing: the next HTTP match answers.
+      if (response === undefined) return { status: undefined, data: false };
       return { status: response.status, data: (await response.get().text()).includes('app-secret') };
     };
 
@@ -1703,7 +1705,11 @@ describe('ReactApplication', () => {
           }
 
           const calls = httpPlugin.get.mock.calls;
-          for (const handlerRoute of ['/*', '/dashboard*']) {
+          // The root catch-all hands the URLs the dashboard's renders to the next match, which refuses them.
+          for (const [handlerRoute, status] of [
+            ['/*', undefined],
+            ['/dashboard*', 401],
+          ] as const) {
             expect({
               rootFirst,
               handlerRoute,
@@ -1711,7 +1717,7 @@ describe('ReactApplication', () => {
             }).toEqual({
               rootFirst,
               handlerRoute,
-              status: 401,
+              status,
               data: false,
             });
           }

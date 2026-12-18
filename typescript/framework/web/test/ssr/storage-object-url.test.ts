@@ -81,13 +81,15 @@ describe("a file backend object's url() in an application with pages", () => {
         expect(response.headers.get('content-type')).toBe('text/plain');
         expect(await response.text()).toBe('pixels');
       }
-      // A request that accepts only the object's type gets the object, not the
-      // page of params that matches its path too.
-      const logo = await fetch(`${base}${backend.url('web-storage-url-avatars', 'logo.txt')}`, {
-        headers: { accept: SPECIFIC_ACCEPT },
-      });
-      expect(logo.status).toBe(200);
-      expect(await logo.text()).toBe('logo');
+      // A page of params only matches the object's path too: the storage
+      // route's literal prefix ranks it first, whatever the request accepts.
+      for (const accept of [SPECIFIC_ACCEPT, '*/*', BROWSER_IMAGE_ACCEPT, BROWSER_PAGE_ACCEPT]) {
+        const logo = await fetch(`${base}${backend.url('web-storage-url-avatars', 'logo.txt')}`, {
+          headers: { accept },
+        });
+        expect(logo.status).toBe(200);
+        expect(await logo.text()).toBe('logo');
+      }
       // A path no page and no object answers still gets the not-found page.
       const missing = await fetch(`${base}/nowhere`, { headers: { accept: BROWSER_PAGE_ACCEPT } });
       expect(missing.status).toBe(404);

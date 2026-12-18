@@ -71,8 +71,8 @@ other, and answers as the framework's router would answer it, but for the
 typed parameters below. Where several
 patterns match a path, Bun picks by the first segment where they differ, a
 static segment before a parameter before a `*`; the framework's router ranks
-them by score and falls through to the next match when a handler answers
-nothing. So a route Bun matches hands the request to the framework's router
+them the same way (see "Content negotiation" below), then by `Accept`, and
+falls through to the next match when a handler answers nothing. So a route Bun matches hands the request to the framework's router
 whenever another route may also match its path: `/tasks/stats` beside
 `/tasks/[id]` runs the framework's whole match on its path, fallthrough
 included, and `/tasks/[id]` serves `/tasks/1` alone. A `*` route reads the
@@ -653,6 +653,8 @@ A JSON answer on a compiled route (see above) is built with `Response.json` and 
 ### Content negotiation
 
 An object answer takes the format the request's `Accept` header asks for: JSON for `application/json`, `*/*` or no header, YAML for `application/yaml`, `text/yaml` or `text/plain`, and HTML or XML on request. A route answers only the media types it declares.
+
+When several routes match a path, the most specific path runs first, compared segment by segment from the root: a literal segment before a param with a literal part (`[id].json`), a param before the catch-all `*`; segments past the 17th rank alike. So `/files/*` runs before `/*` and before `/[a]/[b]/[c]`, whatever their `Accept`. The `Accept` decides only between routes of the same specificity, and a route that matches only through its declared `*/*` runs after every other match.
 
 `http({ contentNegotiation: false })` reads no `Accept` header: every object answer is JSON, and every route answers whatever the client accepts. Use it for a JSON-only API. With negotiation on, each object answer reads the request's headers, and Bun builds them on that first read. The format an `Accept` value chooses is kept for the next request with the same value, for up to 64 distinct values.
 

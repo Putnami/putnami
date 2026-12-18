@@ -541,6 +541,8 @@ Examples:
 /docs/a/b/c     → matches /docs/[...path]/page.tsx
 ```
 
+When two pages match a URL, the page that renders it also answers it: its own middleware, such as `.secure()`, and its status apply, whatever the order the pages registered in. A page and a not-found page at the same route answer with the page. A URL the server's router matches to no route of the rendered page, such as one in another letter case, with a percent-encoded literal, or a catch-all's folder URL with no rest, is answered by the page the server's router chose: the layouts' `.secure()` still applies, the rendered page's own does not.
+
 ## Complete Example
 
 Here's a complete example showing various routing patterns:

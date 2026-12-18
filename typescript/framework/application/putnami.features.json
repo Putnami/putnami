@@ -1328,6 +1328,7 @@
             "kind": "acceptance",
             "checks": [
               "a-parameter-matches-exactly-one-segment",
+              "path-specificity-ranks-before-content-negotiation",
               "a-parameter-matches-only-the-segment-its-route-places-it-in",
               "a-parameter-arrives-percent-decoded",
               "a-route-without-parameters-hands-an-empty-params-object",

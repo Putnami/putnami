@@ -518,11 +518,11 @@ describe("Router catch-all routes that end at another route's param", () => {
         ['/[p]/*', { p: 'x', '*': 'y' }],
       ]);
       // No catch-all answers without `*`: the suffixed catch-all reads its own value and ranks
-      // above the plain catch-all. `/[p]/[q]`, which matches a suffixed first segment
-      // whole, ranks first by the same score as on `/x/y`.
+      // first, its first segment holding a literal part, above `/[p]/[q]`, which matches that
+      // segment whole as a plain param, and above the plain catch-all.
       expect(answers(router, '/x.json/y')).toEqual([
-        ['/[p]/[q]', { p: 'x.json', q: 'y' }],
         ['/[p].json/*', { p: 'x', '*': 'y' }],
+        ['/[p]/[q]', { p: 'x.json', q: 'y' }],
         ['/[p]/*', { p: 'x.json', '*': 'y' }],
         ['/[p]/*', { p: 'x.json', '*': 'y' }],
       ]);
@@ -629,4 +629,43 @@ describe('Router merge', () => {
     expect(left.find('/f/a/b').map((m) => m.handler)).toEqual(['rest']);
     expect(right.find('/f/a/b').map((m) => m.handler)).toEqual(['other']);
   });
+});
+
+describe('Router specificity before content negotiation', () => {
+  specTest(
+    'ranks a deeper route ahead of a root not-found catch-all whatever their Accept',
+    {
+      feature: 'typescript/http-services',
+      requirement: 'routing',
+      check: 'path-specificity-ranks-before-content-negotiation',
+    },
+    () => {
+      for (const order of [
+        ['/*', '/files/*'],
+        ['/files/*', '/*'],
+      ]) {
+        const router = new Router<string>();
+        for (const route of order) {
+          if (route === '/*') router.add(route, 'not-found', { statusCode: 404, accept: ['text/html', '*/*'] });
+          else router.add(route, 'files');
+        }
+        for (const accept of [['*/*'], ['text/html', '*/*'], ['text/html'], []]) {
+          expect(router.find('/files/a.txt', accept).map((m) => m.handler)).toEqual(['files', 'not-found']);
+        }
+      }
+
+      // A literal-prefix catch-all outranks a deeper route of params only.
+      const router = new Router<string>();
+      router.add('/[a]/[b]/[c]', 'page', { accept: ['text/html'] });
+      router.add('/_storage/*', 'storage', { accept: ['*/*'] });
+      for (const accept of [['*/*'], ['image/*', '*/*'], ['text/html', '*/*']]) {
+        expect(router.find('/_storage/b/k', accept)[0]?.handler).toBe('storage');
+      }
+      // Between routes of one specificity, the Accept still decides.
+      const negotiated = new Router<string>();
+      negotiated.add('/[a]', 'html', { accept: ['text/html'] });
+      negotiated.add('/[b]', 'json', { accept: ['application/json'] });
+      expect(negotiated.find('/x', ['application/json', '*/*']).map((m) => m.handler)).toEqual(['json', 'html']);
+    },
+  );
 });

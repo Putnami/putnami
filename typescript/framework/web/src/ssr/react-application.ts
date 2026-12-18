@@ -24,7 +24,8 @@ import {
 import type { LocaleMessages } from '../shared/i18n/messages';
 import { createPageElement } from '../shared/page-element';
 import { RouteTreeHelper, withoutRouteGroups } from '../shared/route-tree.utils';
-import { matchRoutes } from '../shared/router/route-table';
+import { matchRoutes, parseSegments, type Segment } from '../shared/router/route-table';
+import type { RouteMatch } from '../shared/router/types';
 import type { I18nRuntimeOptions } from './i18n/runtime';
 import {
   excludedRouteRedirect,
@@ -107,6 +108,10 @@ export class ReactApplication {
   private readonly layoutRoutes = new WeakMap<RouteObject, string>();
   /** The route each layout registered with, by its node's id. */
   private readonly layoutRoutesById = new Map<string, string>();
+  /** The page nodes this application registered: see {@link byRenderedLayouts}. */
+  private readonly pageNodes = new Set<RouteObject>();
+  /** The ids of {@link pageNodes}, read again once the tree changes: a layout registered later renames its pages. */
+  private pageIds: Set<string> | undefined;
   private readonly middlewareResolver: RouteMiddlewareResolver;
   private readonly cache: ReactModuleCache;
   private _basename?: string;
@@ -491,6 +496,8 @@ export class ReactApplication {
 
   /** Registers a page at `treeRoute`, rendered at `pageNode` of the route tree. */
   private addPage(treeRoute: string, options: ReactPageOptions, pageNode: RouteObject) {
+    this.pageNodes.add(pageNode);
+    this.pageIds = undefined;
     // The URL of the page; `treeRoute` places it in the route tree and keys its
     // middleware and its modules, under the layouts of its route groups.
     const route = withoutRouteGroups(treeRoute);
@@ -571,7 +578,7 @@ export class ReactApplication {
           );
           this.registerPageGet(
             localizedHttpRoute(prefix, localeRoute),
-            this.byRenderedLayouts(lazyRenderer, treeRoute),
+            this.byRenderedLayouts(lazyRenderer, treeRoute, pageNode),
             statusCode,
             prefix,
           );
@@ -594,7 +601,7 @@ export class ReactApplication {
             const renderer = createPageRenderer(this.renderContext(), `${prefix}${localeRoute}`, pageDef?.cache);
             this.registerPageGet(
               localizedHttpRoute(prefix, localeRoute),
-              this.byRenderedLayouts(applyMiddlewareSource(renderer, renderMiddleware), treeRoute),
+              this.byRenderedLayouts(applyMiddlewareSource(renderer, renderMiddleware), treeRoute, pageNode),
               statusCode,
               prefix,
             );
@@ -634,6 +641,7 @@ export class ReactApplication {
               renderMiddleware,
             ),
             treeRoute,
+            pageNode,
           ),
           statusCode,
           prefix,
@@ -741,6 +749,7 @@ export class ReactApplication {
   /** The route tree changed: its boundaries are placed again and its static handlers rebuilt. */
   private treeChanged(): void {
     this.boundariesPlaced = false;
+    this.pageIds = undefined;
     this.staticHandlers.invalidate();
   }
 
@@ -756,8 +765,18 @@ export class ReactApplication {
    * and a group's section layout can match a URL a page outside the group
    * registered. A request the router matches no route for runs the layouts the
    * page registered under.
+   *
+   * The page's own middleware and status go with the page that renders: when
+   * the router renders another page of this application for the URL, this
+   * handler answers nothing, and the request goes on to the next HTTP match,
+   * that page's own handler. The HTTP router ranks routes by path specificity,
+   * the route table as React Router does, and two pages can match one URL,
+   * such as a page and a not-found catch-all at the same path. A URL that only
+   * the route table matches to the rendered page (another letter case, a
+   * splat with no rest) stays with this handler: the HTTP router has no route
+   * of that page to go on to.
    */
-  private byRenderedLayouts(handler: RouteHandler, treeRoute: string): RouteHandler {
+  private byRenderedLayouts(handler: RouteHandler, treeRoute: string, pageNode: RouteObject): RouteHandler {
     const registered = treeRoute.endsWith('*') && !treeRoute.endsWith('/*') ? `${treeRoute.slice(0, -1)}/*` : treeRoute;
     return async (ctx) => {
       const {
@@ -767,7 +786,21 @@ export class ReactApplication {
       } = requestStaticHandler(ctx, () => new URL(ctx.url).pathname, this.renderContext());
       // A locale's translated route is a copy of its route, by the id `<id>@<locale>`.
       const translated = i18nState ? `@${i18nState.locale}` : undefined;
-      const matches = matchRoutes(staticHandler.table, new URL(ctx.req.url).pathname, basename);
+      const requestPath = new URL(ctx.req.url).pathname;
+      const matches = matchRoutes(staticHandler.table, requestPath, basename);
+      const leaf = matches?.[matches.length - 1];
+      if (leaf?.route.id !== undefined && matches !== undefined) {
+        const id = leaf.route.id;
+        const rendered = translated && id.endsWith(translated) ? id.slice(0, -translated.length) : id;
+        this.pageIds ??= new Set([...this.pageNodes].flatMap((node) => (node.id === undefined ? [] : [node.id])));
+        if (
+          rendered !== pageNode.id &&
+          this.pageIds.has(rendered) &&
+          httpRouterMatches(matches, pastBasename(requestPath, basename))
+        ) {
+          return undefined;
+        }
+      }
       let layouts: HttpMiddleware[] | undefined;
       if (matches === undefined) {
         layouts = await this.middlewareResolver.resolveLayoutMiddleware(registered);
@@ -878,4 +911,34 @@ function localizedHttpRoute(prefix: string, route: string): string {
   const httpRoute = toHttpRoute(route);
   if (!prefix) return httpRoute;
   return httpRoute === '/' ? prefix : `${prefix}${httpRoute}`;
+}
+
+/** `pathname` as the request writes it, percent-encoded, past `basename`. */
+function pastBasename(pathname: string, basename: string | undefined): string {
+  if (!basename || basename === '/') return pathname;
+  return pathname.toLowerCase().startsWith(basename.toLowerCase()) ? pathname.slice(basename.length) || '/' : pathname;
+}
+
+/**
+ * Whether the HTTP router also matches the route branch `matches` on `pathname`, the
+ * path past the basename as the request writes it: it reads a literal segment as written,
+ * percent-encoded and in its own letter case, and a splat
+ * only with a rest, but at the root, where `/*` answers `/`. An optional segment, which
+ * the HTTP router has no form for, answers false.
+ */
+function httpRouterMatches(matches: readonly RouteMatch[], pathname: string): boolean {
+  const segments: Segment[] = [];
+  for (const { route } of matches) {
+    const own = route.path ? parseSegments(route.path) : [];
+    if (route.path?.startsWith('/')) segments.length = 0;
+    segments.push(...own);
+  }
+  const parts = pathname.split('/').filter((part) => part !== '');
+  for (let i = 0; i < segments.length; i++) {
+    const [kind, value] = segments[i] as Segment;
+    if (kind === 3) return i === 0 || parts.length > i;
+    if (kind === 2 || kind === 4) return false;
+    if (kind === 0 && parts[i] !== value) return false;
+  }
+  return true;
 }

@@ -549,6 +549,8 @@
             "kind": "acceptance",
             "checks": [
               "a-handler-result-is-serialized-to-json-or-204",
+              "a-page-answers-under-the-middleware-of-the-page-that-renders",
+              "a-page-and-a-not-found-catch-all-at-one-route-answer-with-the-page",
               "a-lazy-head-contribution-reaches-the-rendered-head",
               "a-render-stops-with-its-request",
               "a-loader-stopped-with-its-request-logs-nothing",
