@@ -886,6 +886,15 @@
           }
         },
         {
+          "id": "session-secret-from-env",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["a-cookie-secret-reads-its-environment-variable", "an-unresolved-cookie-secret-is-refused"]
+          }
+        },
+        {
           "id": "authorization-decision",
           "stage": "coded",
           "evidenceKinds": ["attestation"],

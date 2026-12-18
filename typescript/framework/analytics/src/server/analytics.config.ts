@@ -9,6 +9,7 @@ import {
   OneOf,
   Optional,
   Sensitive,
+  unresolvedEnvReference,
   useRawConfigSection,
 } from '@putnami/runtime';
 import type { DeclaredEvents } from './declare';
@@ -119,11 +120,24 @@ export const MISSING_SECRET_MESSAGE =
  */
 export function resolveSecret(config: AnalyticsConfigValues): string {
   if (config.secret) {
-    return config.secret;
+    return resolvedSecret('analytics.secret', config.secret);
   }
   const sessionSecret = useRawConfigSection('session')?.['cookieSecret'];
   if (typeof sessionSecret === 'string' && sessionSecret.length > 0) {
-    return sessionSecret;
+    return resolvedSecret('session.cookieSecret', sessionSecret);
   }
   throw new Error(MISSING_SECRET_MESSAGE);
+}
+
+/**
+ * `secret`, unless it still references an unset environment variable as
+ * `${VAR}`: keying the visitor hash with that public text would let anyone
+ * recompute it.
+ */
+function resolvedSecret(key: string, secret: string): string {
+  const unset = unresolvedEnvReference(secret);
+  if (unset) {
+    throw new Error(`analytics: ${key} reads the environment variable ${unset}, which is not set`);
+  }
+  return secret;
 }

@@ -151,6 +151,15 @@
           }
         },
         {
+          "id": "env-interpolation",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["a-reference-reads-its-environment-variable", "an-unset-reference-stays-as-written"]
+          }
+        },
+        {
           "id": "config-environment",
           "stage": "coded",
           "evidenceKinds": ["attestation"],

@@ -22,6 +22,7 @@
     "typescript/typed-configuration#config-environment",
     "typescript/typed-configuration#contributed-paths",
     "typescript/typed-configuration#env-fills-gaps",
+    "typescript/typed-configuration#env-interpolation",
     "typescript/typed-configuration#fail-loud",
     "typescript/typed-configuration#fresh-read",
     "typescript/typed-configuration#secret-names-only",

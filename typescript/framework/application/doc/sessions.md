@@ -40,6 +40,15 @@ session:
 
 `cookieSecret` is sensitive: `infra/requirements.json` lists it as `session.cookieSecret`, and Cloud publish skips its value in every `conf/env*.yaml` file. Store it as a Cloud secret with `putnami cloud secrets set <app> session.cookieSecret --env <env> --from-stdin`. The app starts without it; the first cookie access fails.
 
+An app that already keeps its secret in an environment variable, such as `AUTH_SECRET`, reads it in one line of `conf/.env.yaml`, through the configuration's [`${VAR}` interpolation](../../runtime/doc/configuration.md#environment-variable-interpolation):
+
+```yaml
+session:
+  cookieSecret: ${AUTH_SECRET}
+```
+
+`putnami serve` reads the variable from the shell, and a compiled executable, which embeds `conf/.env.yaml`, from the host it runs on. A cached `putnami test` holds no variable the project does not declare in `options.test.capabilities`: give the tests their own secret in `conf/.env.test.yaml` instead, which outranks the base file. The committed line holds no secret: Cloud publish skips the field as it skips any value, and `infra/requirements.json` names the key only. When `AUTH_SECRET` is not set, the reference stays as written and the first cookie access fails with `session.cookieSecret is not set: it reads the environment variable AUTH_SECRET, which is not set`, rather than encrypting sessions under the text `${AUTH_SECRET}`.
+
 The `oAuth2()` plugin declares the `session` block in `schema/config.json`. An app that uses sessions without that plugin declares the block itself, for example with `configToken(SessionConfig)` at module level.
 
 ### Generating Secrets

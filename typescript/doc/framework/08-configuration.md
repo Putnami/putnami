@@ -242,8 +242,10 @@ oauth:
   clientSecret: ${OAUTH_CLIENT_SECRET}
 
 api:
-  key: ${API_KEY:default-key}  # With default value
+  url: ${API_URL:-http://localhost:8080}  # With a default value
 ```
+
+A reference to an unset variable without a default stays as written, and the session secret refuses it. Give a secret no `:-` default: the default would be committed text.
 
 ### In client code
 

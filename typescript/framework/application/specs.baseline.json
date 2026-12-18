@@ -62,6 +62,7 @@
     "typescript/authentication-authorization#oauth-callback-failures",
     "typescript/authentication-authorization#oauth-token-validation",
     "typescript/authentication-authorization#secret-digest-policy",
+    "typescript/authentication-authorization#session-secret-from-env",
     "typescript/authentication-authorization#shaped-refusal",
     "typescript/authentication-authorization#signing-key-lifecycle",
     "typescript/authentication-authorization#strategy-composition",

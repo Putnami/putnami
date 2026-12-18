@@ -339,7 +339,8 @@ export function getLocalSources(): ConfigSource[] {
  *
  * After merging, `${VAR}` references in string values are replaced with
  * the corresponding `process.env` value. If the env var is not set, the
- * reference is left as-is so schema validation can report it.
+ * reference is left as written: a reader of a secret refuses it through
+ * {@link unresolvedEnvReference}.
  *
  * @returns The merged config tree, or undefined if no source returned data
  */
@@ -396,7 +397,7 @@ const ENV_VAR_RE = /\$\{([^}:]+?)(?::-(.*?))?\}/g;
  *
  * When the entire string is a single reference, the raw env value is returned
  * (so YAML type coercion is preserved). Unresolved references without a
- * default are left as-is so schema validation can report them.
+ * default are left as written.
  */
 function interpolateString(value: string): string {
   // If the entire value is a single ${VAR} (optionally with default),
@@ -406,7 +407,7 @@ function interpolateString(value: string): string {
     const envVal = process.env[singleMatch[1]];
     if (envVal !== undefined) return envVal;
     if (singleMatch[2] !== undefined) return singleMatch[2];
-    return value; // leave as-is so validation reports it
+    return value; // left as written: see unresolvedEnvReference
   }
 
   // Embedded references — string interpolation
@@ -416,6 +417,27 @@ function interpolateString(value: string): string {
     if (fallback !== undefined) return fallback;
     return match; // leave unresolved
   });
+}
+
+const REFERENCE_RE = /\$\{([^}:]+?)\}/;
+
+/**
+ * The name of the environment variable `value` still references as `${VAR}`,
+ * or `undefined` when it references none. The interpolation leaves a
+ * reference as written only when its variable was unset at the read, and the
+ * read is cached, so the value alone decides: a variable set later does not
+ * make the text a secret. A secret read from such a value would be its public
+ * text, so a reader of a secret refuses it.
+ *
+ * @example
+ * ```ts
+ * const unset = unresolvedEnvReference(secret);
+ * if (unset) throw new Error(`the secret reads ${unset}, which is not set`);
+ * ```
+ */
+export function unresolvedEnvReference(value: string): string | undefined {
+  if (!value.includes('${')) return undefined;
+  return REFERENCE_RE.exec(value)?.[1];
 }
 
 /**

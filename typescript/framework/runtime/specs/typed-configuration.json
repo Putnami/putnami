@@ -23,6 +23,10 @@
       "text": "The config environment that names the conf/ files read is test under NODE_ENV=test, else APP_ENV when set (prod reads as production), else production under NODE_ENV=production or on Cloud Run, else local, so a production build run with APP_ENV=local reads conf/.env.local.yaml and conf/.secrets.local.yaml."
     },
     {
+      "id": "env-interpolation",
+      "text": "After the merge, a string's ${VAR} and ${VAR:-default} references read the environment variable, else the default, in every file source and its embedded copy; a reference to an unset variable without a default stays as written."
+    },
+    {
       "id": "env-fills-gaps",
       "text": "A field-level Env() descriptor supplies a value only when no merged source provided that key, so any file or CONFIG_DATA value overrides the environment variable."
     },

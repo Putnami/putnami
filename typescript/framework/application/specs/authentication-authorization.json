@@ -32,6 +32,10 @@
       "text": "The session cookie is encrypted, HttpOnly, Secure and SameSite; a tampered or other-key cookie reads empty, and a full OAuth session fits 4093 bytes."
     },
     {
+      "id": "session-secret-from-env",
+      "text": "cookieSecret: ${AUTH_SECRET} in conf/.env.yaml or its embedded copy encrypts sessions with that variable; an unresolved reference fails the first cookie access as an unset secret, naming the variable."
+    },
+    {
       "id": "authorization-decision",
       "text": "No identity answers 401; a missing role, scope or claim answers 403 with a body naming neither, no log holds the token, and each decision is counted."
     },

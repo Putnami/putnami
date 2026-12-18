@@ -79,6 +79,24 @@ describe('resolveSecret', () => {
     expect(resolveSecret(useConfig(AnalyticsConfig))).toBe('b'.repeat(32));
   });
 
+  it('refuses a session.cookieSecret that still references an unset variable', () => {
+    delete process.env['ANALYTICS_TEST_UNSET_SECRET'];
+    setConfig({ session: { cookieSecret: '${ANALYTICS_TEST_UNSET_SECRET}' } });
+
+    expect(() => resolveSecret(useConfig(AnalyticsConfig))).toThrow(
+      'analytics: session.cookieSecret reads the environment variable ANALYTICS_TEST_UNSET_SECRET, which is not set',
+    );
+  });
+
+  it('refuses an analytics.secret that still references an unset variable', () => {
+    delete process.env['ANALYTICS_TEST_UNSET_SECRET'];
+    setConfig({ analytics: { secret: '${ANALYTICS_TEST_UNSET_SECRET}' } });
+
+    expect(() => resolveSecret(useConfig(AnalyticsConfig))).toThrow(
+      'analytics: analytics.secret reads the environment variable ANALYTICS_TEST_UNSET_SECRET, which is not set',
+    );
+  });
+
   it('fails closed when neither secret is configured', () => {
     setConfig({});
 

@@ -10,7 +10,7 @@ export {
 export type { ConfigDefinition, ConfigParams, InferConfig } from './config';
 export { ConfigService } from './config-service';
 export type { ConfigDescription, FieldOrigin } from './config-service';
-export { registerEmbeddedConfig, registerSourceDiscoverer } from './config-source';
+export { registerEmbeddedConfig, registerSourceDiscoverer, unresolvedEnvReference } from './config-source';
 export type { ConfigSource, EmbeddedConfigFiles, SourceDiscoverer } from './config-source';
 export { configRevision, registerConfigLoaderResetHook } from './loader-hooks';
 export {

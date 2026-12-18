@@ -529,6 +529,7 @@
               "the-compile-reads-node-env-at-run-time",
               "the-generate-key-reads-the-conf-files",
               "the-compiled-executable-listens-on-the-configured-port",
+              "the-compiled-executable-reads-the-cookie-secret-from-an-environment-variable",
               "an-unbound-compile-targets-the-host",
               "the-host-platform-keys-the-compile"
             ]

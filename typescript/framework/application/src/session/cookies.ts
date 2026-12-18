@@ -1,5 +1,5 @@
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from 'node:crypto';
-import { type InferConfig, useConfig, useContext, useLogger } from '@putnami/runtime';
+import { type InferConfig, unresolvedEnvReference, useConfig, useContext, useLogger } from '@putnami/runtime';
 import type { HttpRequestContext, HttpResponse } from '../http';
 import { serializeCookie as serialize } from './cookie-serialize';
 import { SessionConfig } from './session.config';
@@ -103,7 +103,16 @@ export function cookies() {
 
   const { cookieSecret, ...settings } = useConfig(SessionConfig);
   if (!cookieSecret) {
-    throw new Error('session.cookieSecret is not set: session cookies need it to encrypt their values');
+    throw new Error(
+      'session.cookieSecret is not set: session cookies need it to encrypt their values. ' +
+        'Set it from an environment variable in conf/.env.yaml, such as cookieSecret: ${AUTH_SECRET}, or as a Cloud secret',
+    );
+  }
+  // An interpolation whose variable is unset is left as written: it would
+  // otherwise encrypt every session under that public text.
+  const unset = unresolvedEnvReference(cookieSecret);
+  if (unset) {
+    throw new Error(`session.cookieSecret is not set: it reads the environment variable ${unset}, which is not set`);
   }
   const config: ResolvedSessionConfig = { ...settings, cookieSecret };
   // A secret that holds no key is refused here, on a read as on a write, not read as an empty session.

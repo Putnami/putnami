@@ -4,6 +4,7 @@ import type { ConfigSource } from '../../src/config/config-source';
 import {
   getDefaultSources,
   getLocalSources,
+  unresolvedEnvReference,
   loadGlobalConfig,
   registerEmbeddedConfig,
 } from '../../src/config/config-source';
@@ -325,24 +326,38 @@ describe('ConfigSource', () => {
       { name: 'test', priority: 10, load: () => data },
     ];
 
-    it('replaces ${VAR} with process.env value', () => {
-      process.env['TEST_HOST'] = 'db.example.com';
-      const result = loadGlobalConfig(source({ database: { host: '${TEST_HOST}' } }));
-      expect(result).toEqual({ database: { host: 'db.example.com' } });
-      Reflect.deleteProperty(process.env, 'TEST_HOST');
+    const interpolation = (check: string) => ({
+      feature: 'typescript/typed-configuration',
+      requirement: 'env-interpolation',
+      check,
     });
 
-    it('supports ${VAR:-default} fallback', () => {
+    specTest(
+      'replaces ${VAR} with process.env value',
+      interpolation('a-reference-reads-its-environment-variable'),
+      () => {
+        process.env['TEST_HOST'] = 'db.example.com';
+        const result = loadGlobalConfig(source({ database: { host: '${TEST_HOST}' } }));
+        expect(result).toEqual({ database: { host: 'db.example.com' } });
+        Reflect.deleteProperty(process.env, 'TEST_HOST');
+      },
+    );
+
+    specTest('supports ${VAR:-default} fallback', interpolation('a-reference-reads-its-environment-variable'), () => {
       Reflect.deleteProperty(process.env, 'TEST_MISSING');
       const result = loadGlobalConfig(source({ db: { host: '${TEST_MISSING:-localhost}' } }));
       expect(result).toEqual({ db: { host: 'localhost' } });
     });
 
-    it('leaves unresolved ${VAR} as-is when no default', () => {
-      Reflect.deleteProperty(process.env, 'TEST_NOPE');
-      const result = loadGlobalConfig(source({ db: { host: '${TEST_NOPE}' } }));
-      expect(result).toEqual({ db: { host: '${TEST_NOPE}' } });
-    });
+    specTest(
+      'leaves unresolved ${VAR} as-is when no default',
+      interpolation('an-unset-reference-stays-as-written'),
+      () => {
+        Reflect.deleteProperty(process.env, 'TEST_NOPE');
+        const result = loadGlobalConfig(source({ db: { host: '${TEST_NOPE}' } }));
+        expect(result).toEqual({ db: { host: '${TEST_NOPE}' } });
+      },
+    );
 
     it('interpolates embedded references in a string', () => {
       process.env['TEST_SCHEME'] = 'https';
@@ -352,6 +367,44 @@ describe('ConfigSource', () => {
       Reflect.deleteProperty(process.env, 'TEST_SCHEME');
       Reflect.deleteProperty(process.env, 'TEST_DOMAIN');
     });
+
+    specTest(
+      'interpolates the embedded conf/.env.yaml of a compiled entrypoint',
+      interpolation('a-reference-reads-its-environment-variable'),
+      () => {
+        process.env['TEST_AUTH_SECRET'] = 'from-the-environment';
+        registerEmbeddedConfig({ base: 'session:\n  cookieSecret: ${TEST_AUTH_SECRET}\n' });
+        try {
+          const embedded = getLocalSources().filter((each) => each.name.startsWith('embedded '));
+          expect(loadGlobalConfig(embedded)).toEqual({ session: { cookieSecret: 'from-the-environment' } });
+        } finally {
+          registerEmbeddedConfig({});
+          Reflect.deleteProperty(process.env, 'TEST_AUTH_SECRET');
+        }
+      },
+    );
+
+    specTest(
+      'names the unset variable a value still references',
+      interpolation('an-unset-reference-stays-as-written'),
+      () => {
+        Reflect.deleteProperty(process.env, 'TEST_UNSET_SECRET');
+        expect(unresolvedEnvReference('${TEST_UNSET_SECRET}')).toBe('TEST_UNSET_SECRET');
+        expect(unresolvedEnvReference('prefix-${TEST_UNSET_SECRET}-suffix')).toBe('TEST_UNSET_SECRET');
+        expect(unresolvedEnvReference('a-plain-secret')).toBeUndefined();
+
+        // The config read is cached: a variable set after it does not resolve
+        // the value it left as written, which is still refused.
+        const loaded = loadGlobalConfig(source({ session: { cookieSecret: '${TEST_UNSET_SECRET}' } }));
+        process.env['TEST_UNSET_SECRET'] = 'set-too-late';
+        try {
+          const secret = (loaded as { session: { cookieSecret: string } }).session.cookieSecret;
+          expect(unresolvedEnvReference(secret)).toBe('TEST_UNSET_SECRET');
+        } finally {
+          Reflect.deleteProperty(process.env, 'TEST_UNSET_SECRET');
+        }
+      },
+    );
 
     it('does not touch non-string values', () => {
       const result = loadGlobalConfig(source({ port: 5432, debug: true }));

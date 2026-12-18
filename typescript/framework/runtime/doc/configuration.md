@@ -258,6 +258,25 @@ const ServerConfig = Config('server', {
 });
 ```
 
+### Environment Variable Interpolation
+
+A string value in any source, a conf file, its copy embedded in a compiled executable, a secrets file or `CONFIG_DATA`, can name an environment variable. After every source is merged, and before `Env()` fills the keys no source set, each reference is replaced:
+
+| Reference | Variable set | Variable unset |
+| --- | --- | --- |
+| `${VAR}` | its value | stays as written |
+| `${VAR:-default}` | its value | `default` |
+
+A value that is a single reference takes the variable's text whole; a reference inside a longer string is replaced in place, as in `https://${API_HOST}/v1`. A reference left as written still counts as a value: `Env()` does not replace it, and a `String` field accepts it, so a field that must come from the environment checks it, as the session secret does. The variable is read from the environment of the running process: `putnami serve` and a compiled executable see the shell's or the host's. A cached `putnami test` runs in a closed environment, which holds a variable only when the project declares it in `options.test.envInputs` or `options.test.capabilities`; a test-only value in `conf/.env.test.yaml` needs neither. Give a secret no `:-` default: the default would be committed text.
+
+```yaml
+# conf/.env.yaml
+session:
+  cookieSecret: ${AUTH_SECRET}
+api:
+  url: https://${API_HOST:-localhost:8080}/v1
+```
+
 ### Secret Resolution
 
 Use `Resolve()` for async secret resolution (e.g., from a secret manager):
