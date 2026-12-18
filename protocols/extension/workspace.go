@@ -125,6 +125,16 @@ type WorkspaceAdapter struct {
 	// absent member, and the authoring schema accepts it for that reason. Core
 	// records it in the workspace index.
 	Language string `json:"language,omitempty"`
+	// RootImpact are the workspace-root files the extension's runtime
+	// compares: when one of them changes, core asks the runtime which of the
+	// projects it watches the file for read a changed part, through the
+	// reserved root-impact call (workspace RootImpactRequest). Each is a
+	// literal file name at the WORKSPACE ROOT, as for InstallInputs. Core asks
+	// nothing about a root file the list does not name, and keeps every
+	// project the extension watches it for. Named by contract 41
+	// (protocolcli.RootImpactContract), which raises no floor: a reader below
+	// it drops the member and asks nothing.
+	RootImpact []string `json:"rootImpact,omitempty"`
 }
 
 // WorkspaceLanguagePattern is the grammar of WorkspaceAdapter.Language.
@@ -206,7 +216,8 @@ func ValidateWorkspaceAdapter(m *Manifest) []diag.Diagnostic {
 		}
 	}
 
-	diags = append(diags, validateInstallInputs(adapter.InstallInputs)...)
+	diags = append(diags, validateRootFileNames("workspace.installInputs", "install input", adapter.InstallInputs)...)
+	diags = append(diags, validateRootFileNames("workspace.rootImpact", "root-impact file", adapter.RootImpact)...)
 	if adapter.Language != "" && !IsWorkspaceLanguage(adapter.Language) {
 		diags = append(diags, diag.Errorf("invalid-value", "workspace.language",
 			"language %q must be lowercase letters, digits and hyphens, starting with a letter", adapter.Language))
@@ -290,22 +301,23 @@ func validatePatternSet(field, noun string, patterns []string) ([]string, []diag
 	return normalized, diags
 }
 
-// validateInstallInputs checks the install-input list: each entry is a file
-// name at the workspace root (NormalizeInstallInput), declared once.
-func validateInstallInputs(names []string) []diag.Diagnostic {
+// validateRootFileNames checks a list of workspace-root file names, the
+// install inputs or the root-impact files: each entry is a file name at the
+// workspace root (NormalizeInstallInput), declared once.
+func validateRootFileNames(field, noun string, names []string) []diag.Diagnostic {
 	var diags []diag.Diagnostic
 	seen := make(map[string]bool, len(names))
 	for i, name := range names {
-		entry := fmt.Sprintf("workspace.installInputs[%d]", i)
+		entry := fmt.Sprintf("%s[%d]", field, i)
 		clean, err := NormalizeInstallInput(name)
 		if err != nil {
 			diags = append(diags, diag.Errorf("invalid-workspace-path", entry,
-				"invalid install input %q: %v", name, err))
+				"invalid %s %q: %v", noun, name, err))
 			continue
 		}
 		if seen[clean] {
 			diags = append(diags, diag.Errorf("duplicate-value", entry,
-				"install input %q is declared more than once", name))
+				"%s %q is declared more than once", noun, name))
 			continue
 		}
 		seen[clean] = true
@@ -325,9 +337,10 @@ func NormalizeWorkspaceAdapter(m *Manifest) {
 	m.Workspace.Inputs = normalizePatternList(m.Workspace.Inputs)
 	m.Workspace.Excludes = normalizePatternList(m.Workspace.Excludes)
 	m.Workspace.InstallInputs = normalizeInstallInputList(m.Workspace.InstallInputs)
+	m.Workspace.RootImpact = normalizeInstallInputList(m.Workspace.RootImpact)
 }
 
-// normalizeInstallInputList canonicalizes and sorts the install-input set,
+// normalizeInstallInputList canonicalizes and sorts a set of root file names,
 // dropping nothing: an entry that cannot be normalized is kept as authored so
 // validation reports it. The result is a new slice.
 func normalizeInstallInputList(names []string) []string {

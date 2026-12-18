@@ -7,7 +7,7 @@
       "id": "workspace/workspace-contract",
       "type": "feature",
       "name": "Workspace contract",
-      "outcome": "The CLI, every language extension and automation read one contract for a workspace: which configuration wins, how a project is identified and scoped, what the lock pins, and how an extension answers project discovery, toolchain pins and input selectors, so one tree means the same thing to each of them",
+      "outcome": "The CLI, every language extension and automation read one contract for a workspace: which configuration wins, how a project is identified and scoped, what the lock pins, and how an extension answers project discovery, toolchain pins, input selectors and which projects a root file change reaches, so one tree means the same thing to each of them",
       "owner": "tooling",
       "target": "coded",
       "requirements": [
@@ -320,6 +320,20 @@
           }
         },
         {
+          "id": "a-root-impact-answer-names-the-projects-a-change-reaches",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-root-impact-request-and-result-are-validated",
+              "a-root-impact-answer-matches-its-request"
+            ]
+          }
+        },
+        {
           "id": "a-caller-may-answer-the-basis-file-digests",
           "stage": "coded",
           "evidenceKinds": [
@@ -388,8 +402,10 @@
               "the-go-extension-answers-the-probe",
               "the-go-extension-refuses-a-misrouted-request",
               "the-go-extension-claims-only-the-reserved-calls",
+              "the-go-extension-answers-root-impact",
               "the-typescript-extension-answers-the-probe",
               "the-typescript-extension-leaves-other-calls-to-their-owner",
+              "the-typescript-extension-answers-root-impact",
               "the-cloud-extension-answers-the-probe",
               "the-cloud-extension-claims-only-the-reserved-call",
               "the-python-extension-answers-the-probe",

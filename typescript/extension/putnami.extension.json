@@ -95,6 +95,7 @@
     "syncTask": "workspace-sync-exec",
     "dependencySources": true,
     "installInputs": ["bun.lock", "bun.lockb", "npm-shrinkwrap.json", "package-lock.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "yarn.lock"],
+    "rootImpact": ["bun.lock", "package.json", "putnami.workspace.json"],
     "language": "typescript"
   },
   "workspaceDevDependencies": {

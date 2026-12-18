@@ -56,8 +56,9 @@ type ExecProbeProvider struct {
 	Resolve func() (string, error)
 	// Args is the argv tail. Empty means the reserved control invocation of
 	// the exchange: wsproto.ProbeControlArgs for Probe,
-	// wsproto.ToolchainResolveControlArgs for ResolveToolchains and
-	// wsproto.InputResolveControlArgs for ResolveInputs.
+	// wsproto.ToolchainResolveControlArgs for ResolveToolchains,
+	// wsproto.InputResolveControlArgs for ResolveInputs and
+	// wsproto.RootImpactControlArgs for CompareRootFiles.
 	Args []string
 	// Dir is the process working directory. It must be the workspace root:
 	// every path in the exchange is repo-relative, so a provider that resolves
@@ -195,6 +196,49 @@ func (p *ExecProbeProvider) ResolveInputs(request wsproto.InputResolveRequest) (
 			"input-resolve answer rejected by the v%d contract", wsproto.InputResolveProtocolVersion)
 		failure.Diagnostics = diag.Errors(diags)
 		return wsproto.InputResolveResult{}, failure
+	}
+	return *result, nil
+}
+
+// CompareRootFiles asks the provider which projects changed root files
+// reach: it spawns the provider with the root-impact control invocation
+// (wsproto.RootImpactControlArgs) when Args is empty, writes one request, and
+// reads one result. The executable, its preparation, the repository-code
+// record, the timeout and the failure classes are Probe's.
+//
+// The result is returned only once it passes its own validation and the check
+// against the request (wsproto.ValidateRootImpactAnswer). Any other answer is
+// a ProbeFailureInvalidResult failure carrying the diagnostics.
+func (p *ExecProbeProvider) CompareRootFiles(request wsproto.RootImpactRequest) (wsproto.RootImpactResult, error) {
+	executable, err := p.executable()
+	if err != nil {
+		return wsproto.RootImpactResult{}, err
+	}
+
+	var payload bytes.Buffer
+	if err := wsproto.EncodeRootImpactRequest(&payload, request); err != nil {
+		return wsproto.RootImpactResult{}, wsproto.NewProbeFailure(wsproto.ProbeFailureTransport, p.Extension, "%v", err)
+	}
+	stdout, stderr, err := p.exchange(executable, wsproto.RootImpactControlArgs(), &payload, "root-impact", "root-impact of ")
+	if err != nil {
+		return wsproto.RootImpactResult{}, err
+	}
+
+	data, err := wsproto.DecodeRootImpactDocument(stdout)
+	if err != nil {
+		return wsproto.RootImpactResult{}, wsproto.NewProbeFailure(wsproto.ProbeFailureTransport, p.Extension,
+			"%v%s", err, formatProviderStderr(stderr))
+	}
+
+	result, diags := wsproto.ParseAndValidateRootImpactResult(data)
+	if result != nil && !diag.HasErrors(diags) {
+		diags = append(diags, wsproto.ValidateRootImpactAnswer(&request, result)...)
+	}
+	if result == nil || diag.HasErrors(diags) {
+		failure := wsproto.NewProbeFailure(wsproto.ProbeFailureInvalidResult, p.Extension,
+			"root-impact answer rejected by the v%d contract", wsproto.RootImpactProtocolVersion)
+		failure.Diagnostics = diag.Errors(diags)
+		return wsproto.RootImpactResult{}, failure
 	}
 	return *result, nil
 }

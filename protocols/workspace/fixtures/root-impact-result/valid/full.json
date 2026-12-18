@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "extension": "@putnami/typescript",
+  "files": [
+    {
+      "path": "bun.lock",
+      "projects": [
+        "apps/web",
+        "libs/ui"
+      ]
+    },
+    {
+      "path": "package.json",
+      "unattributed": "package.json: member \"pnpm\" changed, and this extension does not know which projects read it"
+    },
+    {
+      "path": "putnami.workspace.json"
+    }
+  ]
+}

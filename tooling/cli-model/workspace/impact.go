@@ -55,6 +55,14 @@ type ChangeImpactOptions struct {
 	// extension only pins seed is no seed to UnchangedRuntimes: its runtime
 	// comparison may still cut its consumer edge.
 	PinSeeds []PinSeed
+
+	// UnreachedRootFiles names, by changed workspace-root file, the projects
+	// whose providers compared the change and found that it reaches no part
+	// of the file they read. The file's root-watched-file claim on each of
+	// them is dropped; its other claims stand. The caller proves each entry:
+	// a project is named only when every provider that watches the file for it
+	// answered, and none attributed the change to it.
+	UnreachedRootFiles map[string]map[string]bool
 }
 
 // PinSeed is one project's share of a moved extension or toolchain pin.
@@ -186,6 +194,25 @@ func ProjectsForChangedFiles(ws *Workspace, changedFiles []string, opts ChangeIm
 func ChangeImpact(ws *Workspace, changedFiles []string, opts ChangeImpactOptions) ([]*Project, []string) {
 	r := TraceChangeImpact(ws, changedFiles, opts)
 	return r.Projects, r.UnownedRootFiles
+}
+
+// dropUnreachedRootFileClaims removes each root-watched-file claim the
+// providers proved reaches nothing the project reads, and the projects left
+// with no claim.
+func dropUnreachedRootFileClaims(seeds map[string][]ImpactSeed, unreached map[string]map[string]bool) {
+	if len(unreached) == 0 {
+		return
+	}
+	for id, claims := range seeds {
+		kept := slices.DeleteFunc(claims, func(claim ImpactSeed) bool {
+			return claim.Kind == ImpactSeedRootWatchedFile && unreached[claim.File][id]
+		})
+		if len(kept) == 0 {
+			delete(seeds, id)
+			continue
+		}
+		seeds[id] = kept
+	}
 }
 
 // ImpactEdgeKind names the relation that put a project into the impacted set.
@@ -404,6 +431,7 @@ func TraceChangeImpact(ws *Workspace, changedFiles []string, opts ChangeImpactOp
 	}
 
 	seeds, unownedRootFiles := classifyChangedPaths(ws, changedFiles, ownershipIncludingDeclaredInputs)
+	dropUnreachedRootFileClaims(seeds, opts.UnreachedRootFiles)
 	if file, pattern, ok := firstMatchingFilePattern(changedFiles, opts.WorkspaceInputPatterns); ok {
 		for _, p := range ws.Projects {
 			seeds[p.ID] = append(seeds[p.ID], ImpactSeed{File: filepath.ToSlash(file), Kind: ImpactSeedWorkspaceInput, Via: pattern})

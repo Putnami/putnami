@@ -226,6 +226,29 @@ func TestValidateWorkspaceAdapter_InstallInputsAndLanguage(t *testing.T) {
 		assertDiag(t, diags, "duplicate-value", "workspace.installInputs[1]")
 	})
 
+	t.Run("root-impact files", func(t *testing.T) {
+		m := adapterManifest(WorkspaceAdapter{
+			Markers:    []string{"package.json"},
+			Inputs:     []string{"package.json"},
+			RootImpact: []string{"package.json", "bun.lock"},
+		})
+		if diags := ValidateWorkspaceAdapter(m); len(diags) != 0 {
+			t.Fatalf("valid root-impact files rejected: %v", diags)
+		}
+		NormalizeWorkspaceAdapter(m)
+		if got := m.Workspace.RootImpact; len(got) != 2 || got[0] != "bun.lock" {
+			t.Fatalf("normalized root-impact files = %q, want them sorted", got)
+		}
+		for _, bad := range [][]string{{"web/bun.lock"}, {"*.lock"}, {"bun.lock", " bun.lock "}} {
+			diags := ValidateWorkspaceAdapter(adapterManifest(WorkspaceAdapter{
+				Markers: []string{"package.json"}, Inputs: []string{"package.json"}, RootImpact: bad,
+			}))
+			if !diag.HasErrors(diags) {
+				t.Errorf("root-impact files %q accepted", bad)
+			}
+		}
+	})
+
 	for _, language := range []string{"Go", "1go", "go_lang", "-go", "type script"} {
 		t.Run("language "+language, func(t *testing.T) {
 			diags := ValidateWorkspaceAdapter(adapterManifest(WorkspaceAdapter{

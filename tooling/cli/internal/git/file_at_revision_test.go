@@ -66,3 +66,23 @@ func TestFileAtRevision_AnUnsafeArgumentReadsNothing(t *testing.T) {
 		t.Error("FileAtRevision(HEAD, README.md) read nothing, want the committed README")
 	}
 }
+
+// ReadFileAtRevision tells a file the commit records, one it does not, and
+// one git cannot read apart.
+func TestReadFileAtRevision_TellsAbsentFromUnreadable(t *testing.T) {
+	dir := initGitRepo(t)
+	write(t, filepath.Join(dir, "ws", "bun.lock"), "base\n")
+	runGit(t, dir, "add", ".")
+	runGit(t, dir, "commit", "-m", "lock")
+	root := filepath.Join(dir, "ws")
+
+	if got, ok, err := ReadFileAtRevision(root, "HEAD", "bun.lock"); err != nil || !ok || string(got) != "base\n" {
+		t.Errorf("a recorded file = %q, %t, %v; want its bytes", got, ok, err)
+	}
+	if got, ok, err := ReadFileAtRevision(root, "HEAD", "package.json"); err != nil || ok || got != nil {
+		t.Errorf("an absent file = %q, %t, %v; want absent and no error", got, ok, err)
+	}
+	if _, ok, err := ReadFileAtRevision(root, "0123456789abcdef0123456789abcdef01234567", "bun.lock"); err == nil || ok {
+		t.Errorf("an unknown revision read %t with no error", ok)
+	}
+}

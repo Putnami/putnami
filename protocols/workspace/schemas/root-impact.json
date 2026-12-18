@@ -1,0 +1,176 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://putnami.dev/schemas/putnami-root-impact.json",
+  "title": "Putnami Root Impact Result",
+  "description": "Root-impact protocol v1. An extension answers the core's rootImpactRequest, sent through `<executable> __putnami root-impact` when a workspace-root file its workspace adapter lists in rootImpact changed, with this result: for each asked file, in request order, the asked projects that read a changed part, or why it cannot attribute the change. The extension reads the file as it stands in the working directory, the workspace root; the request carries its bytes at the diff base.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "extension",
+    "files"
+  ],
+  "properties": {
+    "version": {
+      "type": "integer",
+      "const": 1,
+      "description": "Root-impact protocol version. A mismatch is rejected, never guessed at."
+    },
+    "extension": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Name of the answering extension. It must be the extension the request asked."
+    },
+    "files": {
+      "type": "array",
+      "minItems": 1,
+      "description": "One answer per asked file, in request order, each with the asked file's path.",
+      "items": {
+        "$ref": "#/definitions/rootImpactAnswer"
+      }
+    }
+  },
+  "definitions": {
+    "path": {
+      "type": "string",
+      "pattern": "^(?:[^./\\\\][^/\\\\]*|\\.[^./\\\\][^/\\\\]*|\\.\\.[^/\\\\]+)(?:/(?:[^./\\\\][^/\\\\]*|\\.[^./\\\\][^/\\\\]*|\\.\\.[^/\\\\]+))*$",
+      "description": "Clean relative slash path inside its root: no empty, \".\" or \"..\" segment, no backslash and no leading slash."
+    },
+    "rootFile": {
+      "type": "string",
+      "pattern": "^(?:[^./\\\\][^/\\\\]*|\\.[^./\\\\][^/\\\\]*|\\.\\.[^/\\\\]+)$",
+      "description": "One entry at the workspace root: one clean path segment."
+    },
+    "project": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^\\.$"
+        },
+        {
+          "$ref": "#/definitions/path"
+        }
+      ],
+      "description": "Project directory relative to the workspace root: \".\" for the root, otherwise a clean relative slash path."
+    },
+    "rootImpactRequest": {
+      "type": "object",
+      "description": "The core's question to one extension: which of the projects it watches each changed root file for read a changed part. The core runs the executable with the workspace root as its working directory and the probe's timeout.",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "extension",
+        "files"
+      ],
+      "properties": {
+        "version": {
+          "type": "integer",
+          "const": 1,
+          "description": "Root-impact protocol version."
+        },
+        "extension": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Asked extension name, echoed back in the result so a misrouted answer is detectable."
+        },
+        "files": {
+          "type": "array",
+          "minItems": 1,
+          "description": "The changed root files, sorted by path, each asked once.",
+          "items": {
+            "$ref": "#/definitions/rootImpactQuery"
+          }
+        }
+      }
+    },
+    "rootImpactQuery": {
+      "type": "object",
+      "description": "One changed root file.",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "projects"
+      ],
+      "properties": {
+        "path": {
+          "$ref": "#/definitions/rootFile"
+        },
+        "base": {
+          "type": "string",
+          "contentEncoding": "base64",
+          "description": "The file's bytes at the diff base, base64-encoded. Absent when the file did not exist there or was empty."
+        },
+        "baseAbsent": {
+          "type": "boolean",
+          "description": "True when the file did not exist at the diff base; base is then absent."
+        },
+        "projects": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/definitions/project"
+          },
+          "description": "The projects the extension watches the file for, sorted."
+        }
+      },
+      "if": {
+        "properties": {
+          "baseAbsent": {
+            "const": true
+          }
+        },
+        "required": [
+          "baseAbsent"
+        ]
+      },
+      "then": {
+        "not": {
+          "required": [
+            "base"
+          ]
+        }
+      }
+    },
+    "rootImpactAnswer": {
+      "type": "object",
+      "description": "The answer for one file: the asked projects that read a changed part, or why the change cannot be attributed.",
+      "additionalProperties": false,
+      "required": [
+        "path"
+      ],
+      "properties": {
+        "path": {
+          "$ref": "#/definitions/rootFile"
+        },
+        "projects": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/definitions/project"
+          },
+          "description": "The asked projects that read a changed part, sorted. Absent when the change reaches none of them."
+        },
+        "unattributed": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "description": "Why the extension cannot attribute the change, with at least one non-space character and at most 4096 bytes. The core then keeps every asked project.",
+          "pattern": "\\S"
+        }
+      },
+      "if": {
+        "required": [
+          "unattributed"
+        ]
+      },
+      "then": {
+        "not": {
+          "required": [
+            "projects"
+          ]
+        }
+      }
+    }
+  }
+}

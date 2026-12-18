@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "extension": "",
+  "files": [
+    {
+      "path": "bun.lock",
+      "projects": [
+        "web"
+      ]
+    }
+  ]
+}

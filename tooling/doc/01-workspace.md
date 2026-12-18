@@ -258,6 +258,8 @@ Selection is task-level. A changed file selects the TASKS whose declared inputs 
 
 Impact then propagates over task edges: a project that depends on a selected one runs the tasks whose `^` step reference names a task the other runs, plus the tasks that depend on those inside it. `^generate` in a step of `build` names the `build~generate` of every dependency, so a changed source reaches every importer's `generate` and what sits behind it, while a changed `_test.go` reaches no importer — nothing references a `test` step. A claim Putnami cannot attribute to a task keeps its whole project, and every task of it runs.
 
+A workspace-root file a language extension watches for every project, such as `bun.lock`, the root `package.json`, `go.work` or `putnami.workspace.json`, selects only the projects that read its changed part: the TypeScript and Go extensions compare the file with its version at the baseline, so a dependency added to one project selects that project and its dependents, and a project added selects that project. A change an extension cannot attribute, such as an unknown member or a file that does not parse, keeps every project it watches the file for, and the run prints one line per file that says which extension kept them and why.
+
 A generated client (`generatedFrom`) is selected by a provider change only when it touches the provider's `schema/openapi.json`. A file a task reads but its project never declared as an input is in neither the cache key nor the selection: declare it (see [Declared file inputs](#declared-file-inputs)).
 
 ```bash

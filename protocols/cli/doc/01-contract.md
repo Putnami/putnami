@@ -470,6 +470,14 @@ source, location or credential) and the `setting` and `registries` task input
 ports. It raises the floor: a reader below 40 would run the extension's cached
 tasks with the whole inherited environment and key them without the
 configured settings, so a manifest that declares any of them is stamped 40.
+Contract `41` (`RootImpactContract`) names a workspace adapter's `rootImpact`:
+the workspace-root files the extension's runtime compares. When `--impacted`
+sees one of them change, the CLI asks the runtime, through the reserved
+`root-impact` call, which of the projects it watches the file for read a
+changed part, and keeps only those. It raises no floor: a reader below 41 asks
+nothing and keeps every project the extension watches the file for, so a
+manifest that declares `rootImpact` keeps the stamp its other vocabulary
+requires.
 Contract `6` was additive for `go-embed:build` and `go-embed:test` in an
 extension's project task inputs, which the CLI expanded itself. Contract 14
 retires that meaning; the number stays taken.

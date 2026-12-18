@@ -163,6 +163,7 @@
     "dependencySources": true,
     "moduleGraphEdges": true,
     "installInputs": ["go.work"],
+    "rootImpact": ["go.work", "putnami.workspace.json"],
     "language": "go"
   },
   "commands": {

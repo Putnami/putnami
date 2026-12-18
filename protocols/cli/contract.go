@@ -586,7 +586,16 @@ const DeclaredRewritesContract = DeclaredDependenciesContract
 // so RequiredCLIContract returns it for a manifest that declares any of them.
 const EnvironmentContract = 40
 
+// RootImpactContract names a workspace adapter's `rootImpact`: the
+// workspace-root files an extension's runtime compares, which --impacted asks
+// it about through the reserved root-impact call when one changes. It raises
+// no floor: a reader below it drops the member, asks nothing and keeps every
+// project the extension watches the file for, the wider selection, so
+// RequiredCLIContract never returns it and a manifest that declares the member
+// keeps the stamp its other vocabulary requires.
+const RootImpactContract = 41
+
 // LatestContract is the highest contract this CLI reads. A manifest stamped
 // above it is refused as written for a newer putnami; a manifest stamped at or
 // below it loads when the stamp covers the vocabulary the manifest uses.
-const LatestContract = EnvironmentContract
+const LatestContract = RootImpactContract

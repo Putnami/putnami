@@ -334,6 +334,7 @@
     "cli/workspace-discovery-selection#impacted-closure",
     "cli/workspace-discovery-selection#impacted-ignores-own-writes",
     "cli/workspace-discovery-selection#impacted-pin-move",
+    "cli/workspace-discovery-selection#impacted-root-file-comparison",
     "cli/workspace-discovery-selection#import-visibility-check",
     "cli/workspace-discovery-selection#nested-project-inputs",
     "cli/workspace-discovery-selection#project-inventory",

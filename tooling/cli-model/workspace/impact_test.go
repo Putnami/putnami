@@ -324,6 +324,40 @@ func TestChangeImpact_ProviderRootWatchedFilesUnionAcrossProjects(t *testing.T) 
 	}
 }
 
+// A root-watched-file claim the providers proved reaches nothing a project
+// reads is dropped; the project's other claims, the other projects' claims
+// and the dependent closure of what remains stand.
+func TestChangeImpact_UnreachedRootFileClaimsAreDropped(t *testing.T) {
+	ws := NewWorkspace("/workspace", nil, []*Project{
+		{ID: "/apps/web", Name: "web", Path: "apps/web", Dependencies: []string{"ui"}},
+		{ID: "/apps/admin", Name: "admin", Path: "apps/admin"},
+		{ID: "/packages/ui", Name: "ui", Path: "packages/ui"},
+	})
+	ws.AdoptProbeView(map[string]wsproto.MergedProject{
+		"apps/web":    {Path: "apps/web", Dependencies: []string{"packages/ui"}, WatchedFiles: []string{"bun.lock"}},
+		"apps/admin":  {Path: "apps/admin", WatchedFiles: []string{"bun.lock"}},
+		"packages/ui": {Path: "packages/ui", WatchedFiles: []string{"bun.lock"}},
+	})
+
+	unreached := map[string]map[string]bool{"bun.lock": {"/apps/admin": true, "/apps/web": true}}
+	got := ownerProjectIDs(ProjectsForChangedFiles(ws, []string{"bun.lock"}, ChangeImpactOptions{UnreachedRootFiles: unreached}))
+	if want := []string{"/apps/web", "/packages/ui"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("an attributed bun.lock change selected %v, want the reached project and its dependent %v", got, want)
+	}
+
+	got = ownerProjectIDs(ProjectsForChangedFiles(ws, []string{"bun.lock", "apps/admin/src.ts"}, ChangeImpactOptions{UnreachedRootFiles: unreached}))
+	if want := []string{"/apps/web", "/apps/admin", "/packages/ui"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("a project's own change was dropped with its root-file claim: selected %v, want %v", got, want)
+	}
+
+	got = ownerProjectIDs(ProjectsForChangedFiles(ws, []string{"bun.lock"}, ChangeImpactOptions{
+		UnreachedRootFiles: map[string]map[string]bool{"package.json": {"/apps/admin": true}},
+	}))
+	if len(got) != 3 {
+		t.Fatalf("an answer about another file narrowed bun.lock to %v", got)
+	}
+}
+
 func TestProjectsForChangedFiles_WorkspaceInputPatternsMatchRecursiveGlobs(t *testing.T) {
 	ws := changeImpactWorkspace()
 

@@ -457,6 +457,8 @@ runs it). An extension that declares no `workspace` block is never probed.
 
 Two optional members describe your ecosystem. `installInputs` lists the root files (literal names, no globs, such as `bun.lock`) whose change makes the installed tree stale and triggers the next command's auto-install; a lockfile you do not declare never does. `language` is the lowercase id of your projects' language, such as `go`, `typescript` or `python`, and `putnami context pack` lists it.
 
+`rootImpact` lists the root files your runtime compares, such as `bun.lock`. When one of them changes, `--impacted` asks your runtime, through the reserved `__putnami root-impact` call, which of the projects that watch the file read a changed part, and selects only those. A file you do not list keeps every project that watches it.
+
 ### Machine caches
 
 An extension that keeps a machine-global cache owns it end to end. The CLI hands

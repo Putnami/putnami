@@ -5,7 +5,7 @@
   "outcomes": [
     "A project's identity, scope, line and visibility resolve the same way in the CLI and every extension.",
     "An install reads one lock every reader checks alike, without rewriting it.",
-    "An extension answers discovery, toolchain and input calls over one validated, bounded exchange."
+    "An extension answers discovery, toolchain, input and root-impact calls over one validated, bounded exchange."
   ],
   "nonGoals": [
     "Running anything: the CLI plans and executes."
@@ -92,6 +92,10 @@
       "text": "The input basis digest is the same on every host."
     },
     {
+      "id": "a-root-impact-answer-names-the-projects-a-change-reaches",
+      "text": "A root-impact answer names, for each changed workspace-root file, the asked projects that read a changed part, or why it cannot attribute the change."
+    },
+    {
       "id": "a-caller-may-answer-the-basis-file-digests",
       "text": "A caller may supply the file digests of an input basis."
     },
@@ -131,6 +135,7 @@
   "decisions": [
     "protocols/workspace/doc/adr/core-owns-identity-providers-own-language.md",
     "protocols/workspace/doc/adr/lines-are-scopes-registries-by-ecosystem.md",
-    "protocols/workspace/doc/adr/extensions-answer-toolchain-pins.md"
+    "protocols/workspace/doc/adr/extensions-answer-toolchain-pins.md",
+    "protocols/workspace/doc/adr/extensions-answer-which-projects-a-root-file-change-reaches.md"
   ]
 }

@@ -174,6 +174,13 @@ func runEntrypoint(
 		}
 		return nil
 	}
+	// The root-impact call is a control call of the same shape.
+	if handled, err := handleRootImpact(args, os.Stdin, stdout); handled {
+		if err != nil {
+			return fmt.Errorf("root-impact: %w", err)
+		}
+		return nil
+	}
 
 	// The GOCACHEPROG helper is spawned by the `go` command, not by core and
 	// not by a user: toolchain.GoCommandEnv points GOCACHEPROG at this binary

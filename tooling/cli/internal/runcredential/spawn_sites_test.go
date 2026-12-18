@@ -204,6 +204,8 @@ var spawnSites = map[string]spawnSite{
 		why: "git check-attr"},
 	"git/file_at_revision.go:FileAtRevision": {spawns: 1, verdict: noRepositoryCode,
 		why: "git cat-file"},
+	"git/file_at_revision.go:ReadFileAtRevision": {spawns: 2, verdict: noRepositoryCode,
+		why: "git cat-file and git ls-tree, read verbs only"},
 	"git/fingerprint.go:FingerprintTree": {spawns: 1, verdict: noRepositoryCode,
 		why: "read verbs only, through treefingerprint.Compute: rev-parse, status, ls-files"},
 	"git/git.go:CommitReachableFromHead": {spawns: 2, verdict: noRepositoryCode,

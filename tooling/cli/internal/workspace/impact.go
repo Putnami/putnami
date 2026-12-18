@@ -82,6 +82,10 @@ type ImpactedSelection struct {
 	// toolchains the lock moved (ImpactedSelectionOptions.CompareToolchains),
 	// sorted by extension.
 	ToolchainComparisons []ToolchainComparison
+	// RootFileComparisons are what the extensions that compare a changed
+	// root file said about it (ImpactedSelectionOptions.CompareRootFiles),
+	// sorted by file and extension. Nil when none was asked.
+	RootFileComparisons []RootFileComparison
 	// Trace explains every entry of Projects: which changed file claimed each
 	// directly affected project and how, which edge reached each propagated
 	// one, and which of them run a subset of their tasks (Trace.Scopes). It is
@@ -333,6 +337,18 @@ type ImpactTraceRecord struct {
 	// RuntimeComparisons are the extensions the selection compared with the
 	// runtime the diff's base prepares, and what it found.
 	RuntimeComparisons []impactTraceRuntime `json:"runtimeComparisons,omitempty"`
+	// RootFileComparisons are what the extensions that compare a changed
+	// root file said about it.
+	RootFileComparisons []impactTraceRootFile `json:"rootFileComparisons,omitempty"`
+}
+
+// impactTraceRootFile is one RootFileComparison in the trace record.
+type impactTraceRootFile struct {
+	File      string   `json:"file"`
+	Extension string   `json:"extension"`
+	Asked     int      `json:"asked"`
+	Reached   []string `json:"reached,omitempty"`
+	Reason    string   `json:"reason,omitempty"`
 }
 
 // impactTraceRuntime is one RuntimeComparison in the trace record.
@@ -386,6 +402,9 @@ func (s ImpactedSelection) TraceRecord() ImpactTraceRecord {
 	}
 	for _, comparison := range s.RuntimeComparisons {
 		record.RuntimeComparisons = append(record.RuntimeComparisons, impactTraceRuntime(comparison))
+	}
+	for _, comparison := range s.RootFileComparisons {
+		record.RootFileComparisons = append(record.RootFileComparisons, impactTraceRootFile(comparison))
 	}
 	return record
 }
@@ -579,6 +598,12 @@ type ImpactedSelectionOptions struct {
 	// the projects that may run them. Unset, a toolchain pin move seeds
 	// nothing.
 	CompareToolchains func(diffBase string) []ToolchainComparison
+	// CompareRootFiles, when set and the diff changes files at the
+	// workspace root, asks the extensions that compare them which projects
+	// the change reaches (CompareRootFiles). A root-watched-file claim it
+	// proves reaches nothing a project reads is dropped. Unset, every project
+	// that watches a changed root file is claimed.
+	CompareRootFiles func(diffBase string, files []string) RootFileImpact
 }
 
 // PinComparison is the answer ComparePins gives for one installed extension
@@ -740,6 +765,21 @@ func ImpactedSelectionWithOptions(
 		return git.FileAtRevision(ws.Root, diff.Base, path)
 	})
 
+	// A changed root file reaches only the projects whose providers
+	// attribute the change to them.
+	var rootFiles RootFileImpact
+	if opts.CompareRootFiles != nil {
+		var changedRoot []string
+		for _, file := range diff.Files {
+			if !strings.Contains(file, "/") {
+				changedRoot = append(changedRoot, file)
+			}
+		}
+		if len(changedRoot) > 0 {
+			rootFiles = opts.CompareRootFiles(diff.Base, changedRoot)
+		}
+	}
+
 	// An index that expands input selectors asks each extension once for the
 	// projects the diff falls in, before the mapping reads them path by path.
 	if primer, ok := tasks.(interface{ PrimeChangedPaths(paths []string) }); ok {
@@ -750,7 +790,9 @@ func ImpactedSelectionWithOptions(
 	// file→project mapping, cross-project assets, and graph propagation — is the
 	// shared calculation in the model package, which the watch loop replans
 	// against too.
-	impact := model.TraceChangeImpact(ws, diff.Files, model.ChangeImpactOptions{Tasks: tasks, PinSeeds: seeds})
+	impact := model.TraceChangeImpact(ws, diff.Files, model.ChangeImpactOptions{
+		Tasks: tasks, PinSeeds: seeds, UnreachedRootFiles: rootFiles.Unreached,
+	})
 	var comparisons []RuntimeComparison
 	if opts.CompareRuntimes != nil {
 		if candidates := runtimeCandidates(impact); len(candidates) > 0 {
@@ -764,7 +806,9 @@ func ImpactedSelectionWithOptions(
 			// A second walk with the proof: the cut-off edges select nothing,
 			// and everything they alone reached leaves the selection.
 			if len(unchanged) > 0 {
-				impact = model.TraceChangeImpact(ws, diff.Files, model.ChangeImpactOptions{Tasks: tasks, UnchangedRuntimes: unchanged, PinSeeds: seeds})
+				impact = model.TraceChangeImpact(ws, diff.Files, model.ChangeImpactOptions{
+					Tasks: tasks, UnchangedRuntimes: unchanged, PinSeeds: seeds, UnreachedRootFiles: rootFiles.Unreached,
+				})
 			}
 		}
 	}
@@ -772,6 +816,7 @@ func ImpactedSelectionWithOptions(
 		RuntimeComparisons:   comparisons,
 		PinComparisons:       pins,
 		ToolchainComparisons: toolchains,
+		RootFileComparisons:  rootFiles.Comparisons,
 		Projects:             impact.Projects,
 		Baseline:             resolved.Ref,
 		BaselineSource:       resolved.Source,

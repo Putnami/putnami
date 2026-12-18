@@ -103,6 +103,14 @@ func main() {
 		}
 		return
 	}
+	// The root-impact call is a control call of the same shape.
+	if handled, err := handleRootImpact(os.Args[1:], os.Stdin, os.Stdout); handled {
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "putnami-ts: root-impact: %v\n", err)
+			os.Exit(1)
+		}
+		return
+	}
 	// The reserved cache commands are workspace-level and consume the
 	// environment (PUTNAMI_CACHE_ROOT, PUTNAMI_EXTENSION_CACHE_ROOT and the Bun
 	// cache overrides) rather than the per-job --putnamiContext contract, so

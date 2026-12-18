@@ -19,11 +19,11 @@
     },
     {
       "id": "project-inventory",
-      "text": "Project listing and description expose canonical identities, paths, tags and dependencies from the loaded workspace graph, and surface load warnings on stderr and in the result envelope."
+      "text": "Project listing and description expose canonical identities, paths, tags and dependencies from the loaded graph, and surface load warnings on stderr and in the result envelope."
     },
     {
       "id": "target-selection",
-      "text": "Target expressions and selection flags share one resolver, and an ordinary selection that matches nothing is a usage error rather than an empty run."
+      "text": "Target expressions and selection flags share one resolver, and an ordinary selection that matches nothing is a usage error, not an empty run."
     },
     {
       "id": "impacted-closure",
@@ -42,8 +42,12 @@
       "text": "A moved extension or toolchain pin selects the tasks whose keys moved, every task of the extension when the base archive is unreadable, and nothing when no key holds the move."
     },
     {
+      "id": "impacted-root-file-comparison",
+      "text": "Root file changes select only provider-attributed projects, else every watcher, saying why."
+    },
+    {
       "id": "impacted-ignores-own-writes",
-      "text": "The impacted diff leaves out paths under .gen/ or .putnami/ and the files the run itself wrote."
+      "text": "The impacted diff leaves out paths under .gen/ or .putnami/ and files the run itself wrote."
     },
     {
       "id": "safe-baseline",
@@ -63,7 +67,7 @@
     },
     {
       "id": "registry-pin-wins",
-      "text": "A workspace extensions key equal to a project manifest's name pins the published build over that manifest, and the manifest loads when the pinned build does not."
+      "text": "A workspace extensions key naming a project manifest pins the published build over it; the manifest loads when the build does not."
     },
     {
       "id": "starters-declare-their-registries",
@@ -79,7 +83,7 @@
     },
     {
       "id": "change-shape-report",
-      "text": "An impacted run reports its change's size by category and warns on authored code spanning unrelated projects an epic does not declare, never changing the exit code."
+      "text": "An impacted run reports its change's size by category and warns on authored code spanning unrelated projects no epic declares, keeping the exit code."
     },
     {
       "id": "a-client-binds-from-generated-from",
