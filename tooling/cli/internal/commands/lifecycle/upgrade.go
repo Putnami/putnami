@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"runtime"
 	"strings"
 
 	extensionmodel "go.putnami.dev/cli/model/extension"
@@ -627,8 +628,46 @@ func upgradeRemainingArgs(all bool, flags UpgradeFlags, selector upgradeSelector
 	return args
 }
 
+// completionExecutable is the running CLI's path, which completionCLI falls
+// back to; tests replace it.
+var completionExecutable = os.Executable
+
+// completionCLI returns the CLI that generates the shell completions after an
+// upgrade: binDir's putnami when it exists, which an update activates there,
+// else the running CLI: the global one in a workspace with no workspace-local
+// CLI, where a CLI already up to date installed nothing. When neither
+// can be found it returns why, so the upgrade skips the step rather than
+// reports an error for it.
+func completionCLI(binDir string) (path, skipped string) {
+	if local := versioncmd.CLIPath(binDir); fileIsExecutable(local) {
+		return local, ""
+	}
+	running, err := completionExecutable()
+	if err != nil {
+		return "", fmt.Sprintf("no CLI at %s, and the running CLI cannot be located: %v", versioncmd.CLIPath(binDir), err)
+	}
+	if !fileIsExecutable(running) {
+		return "", fmt.Sprintf("no CLI at %s or %s", versioncmd.CLIPath(binDir), running)
+	}
+	return running, ""
+}
+
+func fileIsExecutable(path string) bool {
+	info, err := os.Stat(path)
+	if err != nil || !info.Mode().IsRegular() {
+		return false
+	}
+	// Windows marks no executable bit; its .exe name is the mark.
+	return runtime.GOOS == "windows" || info.Mode().Perm()&0o111 != 0
+}
+
 func refreshCompletionsAfterCLIUpdate(ctx context.Context, binDir string) error {
-	result, err := completion.RefreshShellCompletions(ctx, versioncmd.CLIPath(binDir))
+	cli, skipped := completionCLI(binDir)
+	if skipped != "" {
+		iox.Fprintf(os.Stdout, "  Shell completions skipped: %s\n", skipped)
+		return nil
+	}
+	result, err := completion.RefreshShellCompletions(ctx, cli)
 	if err != nil {
 		return err
 	}
