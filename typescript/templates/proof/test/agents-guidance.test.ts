@@ -236,6 +236,31 @@ describe('the AGENTS.md of a rendered project', () => {
     },
   );
 
+  // Each guided AGENTS.md names `strict` and every type-check strictness flag
+  // the TypeScript extension's tsconfig turns on.
+  test('names each strictness flag the workspace tsconfig adds to strict', () => {
+    const tsconfig = JSON.parse(
+      readFileSync(join(root, 'typescript', 'extension', 'config', 'tsconfig.json'), 'utf8'),
+    ) as {
+      compilerOptions: Record<string, unknown>;
+    };
+    const flags = Object.entries(tsconfig.compilerOptions)
+      .filter(
+        ([name, value]) =>
+          value === true &&
+          /^(noImplicit|noUnused|noUnchecked|noFallthrough|noPropertyAccess|strict.|exactOptional|useUnknown)/.test(
+            name,
+          ),
+      )
+      .map(([name]) => name);
+    expect(flags.length).toBeGreaterThan(0);
+    for (const template of templates.filter((t) => GUIDED_TEMPLATES.has(t.name))) {
+      const markdown = readFileSync(join(template.dir, 'AGENTS.md'), 'utf8');
+      const missing = ['strict', ...flags].filter((flag) => !markdown.includes(`\`${flag}\``));
+      expect({ template: template.name, missing }).toEqual({ template: template.name, missing: [] });
+    }
+  });
+
   test('reads only pages the proof declares as inputs', () => {
     const patterns = new Set(
       (

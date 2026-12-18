@@ -1745,6 +1745,21 @@
     },
     {
       "match": "exact",
+      "path": "/docs/how-to/coming-from-nextjs",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
       "path": "/docs/how-to/configure-your-app",
       "methods": [
         "GET",
@@ -4984,6 +4999,21 @@
     {
       "match": "exact",
       "path": "/fr/docs/how-to/build-an-api-service",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/fr/docs/how-to/coming-from-nextjs",
       "methods": [
         "GET",
         "HEAD"

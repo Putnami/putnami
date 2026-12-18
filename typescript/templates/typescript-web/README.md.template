@@ -24,7 +24,9 @@ bun test                                    # run the tests without the CLI, fro
 ## Example pages
 
 The app's shell is plain HTML: the root layout, the home page, and the error
-and not-found pages under `src/app/`. The example pages, `/about` and
+and not-found pages under `src/app/`. `test/app.test.ts` checks the home page
+by its heading, `Welcome to Putnami`: when you replace the page, change that
+check with it. The example pages, `/about` and
 `/guestbook`, sit apart in the `src/app/(examples)/` route group, each wrapped
 in the group's own `ExamplesShell`, and are the only files that use the
 `@putnami/ui` component kit. To

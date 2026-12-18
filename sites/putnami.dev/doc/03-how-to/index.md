@@ -62,6 +62,10 @@ How-To is organized by user intent, not architecture.
 
 - [Upgrade Putnami](/docs/how-to/upgrade-putnami)
 
+### Migrate
+
+- [Coming from Next.js](/docs/how-to/coming-from-nextjs)
+
 ## Learn by Running Code
 
 If you prefer learning by running code, the TypeScript samples are a progressive learning path — 14 projects that build on each other from a minimal HTTP server to a full-stack app. Each sample is self-contained and runnable. They live in the repository under [`typescript/samples/`](https://github.com/putnami/putnami/tree/main/typescript/samples), alongside [`go/samples/`](https://github.com/putnami/putnami/tree/main/go/samples) and the experimental [`python/samples/`](https://github.com/putnami/putnami/tree/main/python/samples).

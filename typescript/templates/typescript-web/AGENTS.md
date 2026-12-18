@@ -4,7 +4,7 @@ A Putnami TypeScript server-rendered React web app, run with Bun.
 
 ## Commands
 
-One rule picks the command: inside a Putnami workspace (a `putnami.workspace.json` in a parent directory), run `putnami` (`./putnamiw` when the workspace root has it) and never `bun install`, `bun test` or `bun run build`; outside one, run the Bun scripts. `<p>` is this project's name in `putnami projects list`.
+One rule picks the command: inside a Putnami workspace (a parent holds `putnami.workspace.json`), run `putnami` (`./putnamiw` when the workspace root has it) and never `bun install`, `bun test` or `bun run build`; outside one, run the Bun scripts. `<p>` is this project's name in `putnami projects list`.
 
 | Step | In a workspace | Outside one |
 |---|---|---|
@@ -15,12 +15,12 @@ One rule picks the command: inside a Putnami workspace (a `putnami.workspace.jso
 | Type-check | `putnami build --projects <p>` | `bun run typecheck` |
 | Production executable | `putnami build --projects <p> --types --compile` | `bun run build` |
 
-Bun runs code with a type error, and its test runner does not check types: type-check after each edit. The `tsconfig.json` is strict: read `process.env['NAME']` with brackets.
+Bun runs code with a type error, tests included: type-check after each edit. The `tsconfig.json` chain adds `noImplicitOverride`, `noPropertyAccessFromIndexSignature` (read `process.env['NAME']`), `noImplicitReturns` and `noFallthroughCasesInSwitch` to `strict`; moved code can turn one off in this project's `tsconfig.json`.
 
-The production executable is `.putnami/out/<path>/~build/compile/serve.bundled-<os>-<arch>` of the workspace root, `<path>` this project's directory from it (`dist/serve.bundled-<os>-<arch>` outside one). Start it from this directory, which holds its client files, with `NODE_ENV=production PORT=8080 <executable>`.
+The production executable is `.putnami/out/<path>/~build/compile/serve.bundled-<os>-<arch>` under the workspace root, `<path>` this project's directory (`dist/serve.bundled-<os>-<arch>` outside one). Start it from here, beside its client files: `NODE_ENV=production PORT=8080 <executable>`.
 
 ## Start here
 
-Run `putnami context pack --task web-app --project <p>` first: it prints `node_modules/@putnami/web/doc/build-a-web-app.md`, which builds a server-rendered app, from a table and its form to its health check and tests, with its code, then this project's references. Without `--task` or a workspace, read it.
+Run `putnami context pack --task web-app --project <p>` first: it prints `node_modules/@putnami/web/doc/build-a-web-app.md`, which builds a server-rendered app from a table to its tests, with its code, then this project's references. Outside a workspace, read it.
 
-A workspace from `putnami init` holds a skill per step under `.agents/skills/putnami-*` and `.claude/skills/`. Each `@putnami/*` package ships an `AI.md` and guides under `doc/`: `putnami context pack --project <p>` prints where.
+Skills per step: `.agents/skills/putnami-*`. Each `@putnami/*` package ships an `AI.md` and guides under `doc/`: `putnami context pack --project <p>` prints where.

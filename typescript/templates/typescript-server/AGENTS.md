@@ -15,7 +15,7 @@ One rule picks the command: inside a Putnami workspace (a `putnami.workspace.jso
 | Type-check | `putnami build --projects <p>` | `bun run typecheck` |
 | Production executable, for this machine | `putnami build --projects <p> --types --compile`: `.putnami/out/<path>/~build/compile/serve.bundled-<os>-<arch>` under the workspace root, `<path>` being this project's directory | `bun run build`: `dist/serve.bundled-<os>-<arch>` |
 
-Bun runs code with a type error, and its test runner does not check types: type-check after an edit (`putnami build --projects <p>`, or `bun run typecheck` outside a workspace). The `tsconfig.json` is strict, and reads such as `process.env['NAME']` need the bracket form.
+Bun runs code with a type error, and its test runner does not check types: type-check after an edit (`putnami build --projects <p>`, or `bun run typecheck` outside a workspace). The `tsconfig.json` chain adds `noImplicitOverride`, `noPropertyAccessFromIndexSignature` (read `process.env['NAME']`), `noImplicitReturns` and `noFallthroughCasesInSwitch` to `strict`; moved code can turn one off in this project's `tsconfig.json`.
 
 ## Reference
 

@@ -283,6 +283,61 @@ describe('users loader', () => {
 });
 ```
 
+## Browser tests with Playwright
+
+`putnami test` runs Bun's test runner, not a browser. A Playwright suite runs beside it with the Playwright binary of the project, against the app `putnami serve` starts.
+
+Add Playwright to the project, at the version of the browsers on the machine when they are installed already:
+
+```bash
+putnami deps add @playwright/test --projects web
+```
+
+Keep the suite in the project, under `e2e/`, and name its files `*.e2e.ts`: `putnami test` runs every `*.test.ts` and `*.spec.ts` of the project, Playwright's default names included, and fails on them. The config starts the app with `putnami serve` on a fixed port:
+
+```ts nocheck
+// playwright.config.ts
+import { defineConfig } from '@playwright/test';
+
+const port = 4173;
+
+export default defineConfig({
+  testDir: './e2e',
+  testMatch: '**/*.e2e.ts',
+  use: { baseURL: `http://localhost:${port}` },
+  webServer: {
+    command: `putnami serve web --port ${port}`,
+    url: `http://localhost:${port}`,
+    reuseExistingServer: !process.env['CI'],
+    timeout: 120_000,
+  },
+});
+```
+
+```ts nocheck
+// e2e/home.e2e.ts
+import { expect, test } from '@playwright/test';
+
+test('the home page shows its heading', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+});
+```
+
+Run it from the project directory with the project's own binary, not a global `npx playwright`:
+
+```bash
+bun x playwright test
+```
+
+The `test~types` step of `putnami test` type-checks every TypeScript file of the project, the config and the suite included, and every file they import; the `include` of the tsconfig does not narrow it. With `@playwright/test` in the project they check like any other file.
+
+A suite several apps share can stay outside the project. Name its directory in `testDir` and import none of its files from the config: an `import` of a file outside the project brings that file into the check, where its own imports resolve from its folder and fail. Playwright loads such a suite from its folder too, so point Node at the project's packages:
+
+```bash
+NODE_PATH=node_modules bun x playwright test
+```
+
 ## Mocking
 
 ### Using Bun's mock

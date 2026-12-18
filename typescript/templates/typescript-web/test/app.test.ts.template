@@ -18,6 +18,7 @@ describe('<%= projectName %>', () => {
     const res = await testApp.fetch('/');
     expect(res.status).toBe(200);
 
+    // The heading of src/app/page.tsx: replace this check when you replace the page.
     const html = await res.text();
     expect(html).toContain('Welcome to Putnami');
   });

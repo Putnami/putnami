@@ -15,7 +15,7 @@ One rule picks the command: inside a Putnami workspace (a `putnami.workspace.jso
 | Type-check | `putnami build --projects <p>` | `bun run typecheck` |
 | Production executable | `putnami build --projects <p> --types --compile` | `bun run build` |
 
-Bun runs code with a type error, and its test runner does not check types: type-check after an edit.
+Bun runs code with a type error, and its test runner does not check types: type-check after an edit. The `tsconfig.json` chain adds `noImplicitOverride`, `noPropertyAccessFromIndexSignature` (read `process.env['NAME']`), `noImplicitReturns` and `noFallthroughCasesInSwitch` to `strict`; moved code can turn one off in this project's `tsconfig.json`.
 
 ## Start here
 
