@@ -118,16 +118,17 @@ func NewSession(cfg SessionConfig) *Session {
 
 // gitIgnored answers the watcher's Ignored question with `git check-ignore`
 // run in root: a log in `.context/` or `log/`, a browser snapshot in
-// `.playwright-mcp/`. A dotenv file still counts though Git ignores it: `.env`
-// and `conf/.env.local.yaml` are ignored because they hold local values, and a
-// runtime or a config-merge task reads them. A tracked path is never reported.
+// `.playwright-mcp/`. A dotenv or local secrets file still counts though Git
+// ignores it: `.env`, `conf/.env.local.yaml` and `conf/.secrets.local.yaml` are
+// ignored because they hold local values, and a runtime or a config-merge task
+// reads them. A tracked path is never reported.
 // When Git cannot answer (no repository, no git binary), nothing is ignored and
 // every change counts, as it did before.
 func gitIgnored(root string) func(paths []string) map[string]bool {
 	return func(paths []string) map[string]bool {
 		queries := make([]string, 0, len(paths))
 		for _, path := range paths {
-			if !strings.HasPrefix(filepath.Base(path), ".env") {
+			if !readsLocalValues(filepath.Base(path)) {
 				queries = append(queries, filepath.ToSlash(path))
 			}
 		}
@@ -143,6 +144,13 @@ func gitIgnored(root string) func(paths []string) map[string]bool {
 		}
 		return ignored
 	}
+}
+
+// readsLocalValues reports whether name is a file Git ignores for its local
+// values while a runtime or a config-merge task reads it: a dotenv file, or a
+// local secrets file such as .secrets.local.yaml.
+func readsLocalValues(name string) bool {
+	return strings.HasPrefix(name, ".env") || strings.HasPrefix(name, ".secrets.")
 }
 
 // gitIgnoredDir answers the watcher's OutputDirIgnored question with `git

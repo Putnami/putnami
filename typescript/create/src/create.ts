@@ -14,6 +14,7 @@ dist
 coverage
 .env.local.yaml
 .env.prod.yaml
+.secrets.*.yaml
 .DS_Store
 `;
 

@@ -309,6 +309,7 @@ __pycache__
 .DS_Store
 .env.local.yaml
 .env.prod.yaml
+.secrets.*.yaml
 `
 
 // putnamiGitignoreEntries are the directories every Putnami run writes: the

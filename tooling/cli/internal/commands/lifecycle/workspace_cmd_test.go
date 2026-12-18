@@ -517,8 +517,14 @@ func TestWorkspaceInitCreatesGitignore(t *testing.T) {
 	_ = WorkspaceInit(ctx, "", []string{"--extension", "go"}, LifecycleEnv{})
 
 	gitignorePath := filepath.Join(dir, ".gitignore")
-	if _, err := os.Stat(gitignorePath); os.IsNotExist(err) {
-		t.Error(".gitignore should have been created")
+	data, err := os.ReadFile(gitignorePath)
+	if err != nil {
+		t.Fatalf(".gitignore should have been created: %v", err)
+	}
+	// The config loaders read local secrets from conf/.secrets.<env>.yaml,
+	// which a new workspace never commits.
+	if !slices.Contains(strings.Split(string(data), "\n"), ".secrets.*.yaml") {
+		t.Errorf(".gitignore = %q, want a .secrets.*.yaml line", data)
 	}
 }
 

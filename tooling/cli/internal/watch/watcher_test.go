@@ -135,7 +135,7 @@ func ignoreRulesRepo(t *testing.T) string {
 		}
 	}
 	runGit("init", "-q")
-	writeRepoFile(t, dir, ".gitignore", ".context/\n.playwright-mcp/\nlog/*\n!log/.keep\n*.log\n.env\n.env.local.yaml\n")
+	writeRepoFile(t, dir, ".gitignore", ".context/\n.playwright-mcp/\nlog/*\n!log/.keep\n*.log\n.env\n.env.local.yaml\n.secrets.*.yaml\n")
 	writeRepoFile(t, dir, "app/main.go", "package main")
 	writeRepoFile(t, dir, "log/.keep", "")
 	writeRepoFile(t, dir, "kept.log", "tracked despite the rule")
@@ -163,7 +163,8 @@ func TestIgnoreRulesRepoIsTheSameOnAForeignMachine(t *testing.T) {
 // into an ignored directory restarted the server on every line. A change Git
 // ignores is dropped, including a `log/*` rule that ignores the files but not
 // the directory. A dotenv file still counts, such as conf/.env.local.yaml that
-// config-merge reads, and so does a tracked file that matches an ignore rule.
+// config-merge reads, and so does a local secrets file, conf/.secrets.local.yaml,
+// and a tracked file that matches an ignore rule.
 func TestWatcher_DropsGitIgnoredChanges(t *testing.T) {
 	dir := ignoreRulesRepo(t)
 	write := func(rel, content string) {
@@ -182,6 +183,7 @@ func TestWatcher_DropsGitIgnoredChanges(t *testing.T) {
 	write("app/server.log", "line")
 	write("app/.env", "PORT=3001")
 	write("app/conf/.env.local.yaml", "port: 3001")
+	write("app/conf/.secrets.local.yaml", "token: local")
 	write("app/main.go", "package main\n// edited")
 	write("kept.log", "edited")
 
@@ -190,7 +192,7 @@ func TestWatcher_DropsGitIgnoredChanges(t *testing.T) {
 		changed[i] = filepath.ToSlash(changed[i])
 	}
 	slices.Sort(changed)
-	want := []string{"app/.env", "app/conf/.env.local.yaml", "app/main.go", "kept.log"}
+	want := []string{"app/.env", "app/conf/.env.local.yaml", "app/conf/.secrets.local.yaml", "app/main.go", "kept.log"}
 	if !slices.Equal(changed, want) {
 		t.Errorf("changes = %v, want %v", changed, want)
 	}

@@ -72,6 +72,7 @@ __pycache__
 .DS_Store
 .env.local.yaml
 .env.prod.yaml
+.secrets.*.yaml
 `;
 
 /** A committed template, as its `putnami.template.json` declares it. */
