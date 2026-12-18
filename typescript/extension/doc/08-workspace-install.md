@@ -139,8 +139,9 @@ The command performs these steps:
    When the install receives a channel other than `latest` through the `putnami-channel` job option, which `putnami init` sets for the channel it resolves on, a missing `@putnami/*` entry is the exact version that channel's dist-tag names for the package on the registry the workspace declares, never the channel name. A package the channel does not name fails the install before the package manager runs; the seed does not read `latest` instead.
 5. **Declare the bun version** — in a workspace that installs with Bun, when the root `package.json` has no `packageManager` field, the command runs `bun --version` with the bun it runs (see [Which Bun runs](#which-bun-runs)) and writes `"packageManager": "bun@<version>"`. `putnami install` pins the lock's bun toolchain from that field, and TypeScript tasks then run only with a bun of that exact version. An existing field is never changed. A bun whose version is not a plain release, such as a canary build, is not declared.
 6. **Write the root configuration a job reads** — writes a root `tsconfig.json` that holds the extension's compiler options when the root holds none and a project reads it: its `tsconfig.json`, `tsconfig.app.json` or `tsconfig.lib.json` extends the root's, as the templates and an import write them, or it holds none of them and runs a build, a package with that build or a test that type-checks, whose compiler then looks up from the project. It writes a root `biome.json` from the shipped rules when the root holds none and a project lints with Biome. A lint with ESLint and `validate` read neither. In a workspace whose only TypeScript project is its root, the root's jobs decide, for these files and the devDependencies. The root `tsconfig.json` extends nothing under `.putnami`, which Git ignores, so a fresh clone type-checks after `bun install` alone; it leaves `rootDir`, `include` and `exclude` to each project's own. The file is a copy: a later change to the extension's defaults reaches a workspace only once its root `tsconfig.json` is removed and the install writes it again. An existing file is never touched, except a root `tsconfig.json` that only extends the extension's under `.putnami`, as earlier installs wrote it, which is rewritten the same way.
-7. **Refresh the private-registry credential** — see below.
-8. **Install** — runs the package manager's install in the workspace root directory: `bun install`, `npm install`, `pnpm install` or `yarn install` (`--non-interactive` on Yarn 1). The manager resolves the `workspace:` and `catalog:` references, links the workspace packages, and writes its own lockfile; no other manager's lockfile is written.
+7. **Keep a moved project's versions** — in a Bun workspace, for each TypeScript member that brings its own `pnpm-lock.yaml`, `package-lock.json`, `npm-shrinkwrap.json` or `yarn.lock` and that the root `bun.lock` does not list yet, the versions that lockfile resolved go into the root `bun.lock` before the install, so that `bun install`, which reads only the root `bun.lock`, does not resolve the member afresh from its ranges. See [A project that brings its own lockfile](#a-project-that-brings-its-own-lockfile).
+8. **Refresh the private-registry credential** — see below.
+9. **Install** — runs the package manager's install in the workspace root directory: `bun install`, `npm install`, `pnpm install` or `yarn install` (`--non-interactive` on Yarn 1). The manager resolves the `workspace:` and `catalog:` references, links the workspace packages, and writes its own lockfile; no other manager's lockfile is written.
 
 `--force` adds the manager's own reinstall flag: `--force` for Bun, npm, pnpm
 and Yarn 1. Yarn 2 and later has none and runs a plain install.
@@ -161,6 +162,46 @@ that cache with clonefiles or hardlinks. This extension owns the lifecycle of
 those caches: `putnami cache gc` fans out to its `cache-gc` command, which
 bounds each of them to 10 GiB by default. CI should persist the cache directory
 rather than `node_modules`.
+
+### A project that brings its own lockfile
+
+When a project moves into a Bun workspace with the lockfile of pnpm, npm or
+Yarn in its directory, the next install keeps every version that lockfile
+resolved, direct and transitive:
+
+1. Bun migrates the member's lockfile on its own, with `bun pm migrate`, in a
+   scratch copy of the member's `package.json`, its lockfile, and the
+   `.yarnrc.yml`, `pnpm-workspace.yaml` and `.npmrc` beside them. The
+   migration installs nothing; the `.npmrc` names the registries it may
+   read.
+2. The migrated packages join the root `bun.lock`, with the member's
+   workspace entry. A package goes to the top level when the workspace
+   resolves it the same way or not at all. It goes under the member's
+   package name, as Bun nests a member's own versions, when the workspace
+   resolves it to another version, and so does every package of the member
+   that depends on one of those, so each package still resolves its
+   dependencies to the versions the member's lockfile named.
+3. The install then runs `bun install`, which keeps the versions the
+   `bun.lock` holds and resolves only what changed since, such as the
+   devDependencies the install adds to the root `package.json`. A new
+   `bun.lock` names the root by its `name` alone, so that Bun resolves those
+   as new dependencies.
+
+The install reports each seeded member, and lists by `name@version` the
+packages of the foreign lockfile that the migration did not carry, which
+`bun install` resolves from their ranges. Overrides, patches and other
+settings of the foreign lockfile apply to the whole workspace and are not
+carried: the install names them, to declare in the root `package.json`. A
+member whose lockfile Bun cannot migrate, such as one that describes a
+workspace of several packages, is reported and resolved from its ranges, as
+without a lockfile.
+
+Once the root `bun.lock` lists the member, its own lockfile is not read
+again: delete it once the move is done. To resolve a member afresh, delete
+its lockfile before the first install; to seed it again, remove its entry
+from the `workspaces` of `bun.lock`. A workspace with a binary `bun.lockb` and
+no `bun.lock`, and a hosted install, which writes no committed file, seed
+nothing.
 
 ## Package manager settings
 

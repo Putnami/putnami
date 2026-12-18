@@ -1,0 +1,58 @@
+{
+  "lockfileVersion": 2,
+  "configVersion": 1,
+  "workspaces": {
+    "": {
+      "name": "fx",
+      "devDependencies": {
+        "@x/b": "workspace:*",
+      },
+    },
+    "apps/a": {
+      "name": "a",
+      "version": "1.0.0",
+      "bin": {
+        "a-cli": "./cli.js",
+      },
+      "dependencies": {
+        "is-number": "catalog:",
+      },
+    },
+    "apps/b": {
+      "name": "@x/b",
+      "version": "0.1.0",
+      "dependencies": {
+        "is-number": "^6.0.0",
+        "is-odd": "3.0.0",
+        "kind-of": "^6.0.3",
+      },
+      "optionalDependencies": {
+        "is-buffer": "^1.0.0",
+      },
+    },
+  },
+  "trustedDependencies": [
+    "a",
+  ],
+  "overrides": {
+    "is-buffer": "2.0.5",
+  },
+  "catalog": {
+    "is-number": "^7.0.0",
+  },
+  "packages": {
+    "@x/b": ["@x/b@workspace:apps/b"],
+
+    "a": ["a@workspace:apps/a"],
+
+    "is-buffer": ["is-buffer@2.0.5", "", {}, "sha512-i2R6zNFDwgEHJyQUtJEk0XFi1i0dPFn/oqjK3/vPCcDeJvW5NQ83V8QbicfF1SupOaB0h8ntgBC2YiE7dfyctQ=="],
+
+    "is-number": ["is-number@6.0.0", "", {}, "sha512-Wu1VHeILBK8KAWJUAiSZQX94GmOE45Rg6/538fKwiloUu21KncEkYGPqob2oSZ5mUT73vLGrHQjKw3KMPwfDzg=="],
+
+    "is-odd": ["is-odd@3.0.0", "", { "dependencies": { "is-number": "^6.0.0" } }, "sha512-204vE5IJ0Cd6pA6x1dMyLooGk6/xeKuq90imFuJN/ndMDBP4Sk9tJpBlTedHPvt6KDbtTDTsjVzzgctFqNV7FQ=="],
+
+    "kind-of": ["kind-of@6.0.3", "", {}, "sha512-dcS1ul+9tmeD95T+x28/ehLgd9mENa3LsvDTtzm3vyBEO7RPptvAD+t44WVXaUjTBRcrpFeFlC8WCruUR456hw=="],
+
+    "a/is-number": ["is-number@7.0.0", "", {}, "sha512-41Cifkg6e8TylSpdtTpeLVMqvSBEVzTttHvERD741+pnZ8ANv0004MRL43QKPDlK9cGvNp6NZWZUBlbGXYxxng=="],
+  }
+}

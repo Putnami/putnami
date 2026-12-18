@@ -22,7 +22,7 @@
     },
     {
       "id": "workspace-install",
-      "text": "Install runs the declared manager, offline after a hosted fetch; it creates a missing root manifest, keeps member globs, seeds missing @putnami/* catalog entries from the install's channel, never falling back to latest, writes a missing default Biome config and only what members need outside .putnami, reporting at most 4 KiB of a failure."
+      "text": "Install runs the declared manager, offline after a hosted fetch; creates a missing root manifest, keeps member globs, seeds missing @putnami/* catalog entries from its channel, never latest, writes only what members need outside .putnami, Biome config included, keeps a new member's locked versions, listing unmapped packages; reports at most 4 KiB of failure."
     },
     {
       "id": "serve",

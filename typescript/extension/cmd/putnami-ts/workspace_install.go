@@ -51,6 +51,15 @@ func runWorkspaceInstall(ctx *pctx.Context, emit *jsonl.Emitter, args []string) 
 		}
 	}
 
+	// A project that joins a Bun workspace with its own pnpm, npm or Yarn
+	// lockfile keeps the versions it resolved: bun install, which reads only
+	// the root bun.lock, would resolve the member afresh from its ranges.
+	if !hosted && manager.Name == managerBun {
+		if err := seedBunLockFromMembers(ctx, emit, managerBin); err != nil {
+			emit.Log("warn", "failed to seed bun.lock from the members' lockfiles: "+err.Error())
+		}
+	}
+
 	// Refresh the user's credential for the private registries the scope
 	// lines name, before the manager goes and reads from them. A hosted run
 	// installs from the cache workspace-fetch filled, and a credential file in
