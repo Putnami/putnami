@@ -13,6 +13,7 @@ import (
 
 	"go.putnami.dev/go/extension/internal/parse"
 	"go.putnami.dev/go/extension/internal/toolchain"
+	protocolcli "go.putnami.dev/protocol/cli"
 	pctx "go.putnami.dev/sdk/extension/context"
 	"go.putnami.dev/sdk/extension/jsonl"
 	"go.putnami.dev/sdk/extension/scratch"
@@ -24,7 +25,8 @@ import (
 // answers: the modules its go.mod requires, and the packages its own patterns
 // match with every package they import. A content ID names a package's
 // compiled output under the listing's flags and environment, whichever other
-// packages the listing names, and a Go workspace selects one version of each
+// packages the listing names (-pgo=off keeps a main package's profile from
+// giving them profiled copies), and a Go workspace selects one version of each
 // module for all its modules, so each member's manifest is the one its solo
 // run writes. One listing also compiles each dependency package once, where
 // concurrent solo listings compile a shared package in each go process. A
@@ -110,19 +112,20 @@ func runIdentityBatch(ctx *pctx.Context, emit *jsonl.Emitter) (string, map[strin
 			continue
 		}
 		for i, member := range group {
-			results[index[member.ref.ID]] = identityResult(member.ref, manifests[i], nil)
+			results[index[member.ref.ID]] = identityResult(emit, member.ref, manifests[i], nil)
 		}
 	}
-	identitiesAlone(goBinary, options, alone, func(member *identityMember, result batchProjectResult) {
-		results[index[member.ref.ID]] = result
+	identitiesAlone(goBinary, options, alone, func(member *identityMember, manifest IdentityManifest, err error) {
+		results[index[member.ref.ID]] = identityResult(emit, member.ref, manifest, err)
 	})
 	emit.PhaseEnd("list", "success")
 	return answer()
 }
 
 // identitiesAlone lists each member alone, a few at a time as the
-// scheduler's workers would, and hands each result to done.
-func identitiesAlone(goBinary string, options batchOptions, members []*identityMember, done func(*identityMember, batchProjectResult)) {
+// scheduler's workers would, and hands each manifest to done, one call at a
+// time.
+func identitiesAlone(goBinary string, options batchOptions, members []*identityMember, done func(*identityMember, IdentityManifest, error)) {
 	limit := max(1, min(len(members), goruntime.NumCPU()/2))
 	work := make(chan *identityMember)
 	var mu sync.Mutex
@@ -133,9 +136,8 @@ func identitiesAlone(goBinary string, options batchOptions, members []*identityM
 			defer wg.Done()
 			for member := range work {
 				manifest, err := identityOf(goBinary, member.dir, member.env, options, member.goMod, member.dependencyDirs, member.known)
-				result := identityResult(member.ref, manifest, err)
 				mu.Lock()
-				done(member, result)
+				done(member, manifest, err)
 				mu.Unlock()
 			}
 		}()
@@ -308,8 +310,9 @@ func packagesOf(listed []listedPackage, patterns []string) []listedPackage {
 }
 
 // identityResult writes a member's manifest and returns its slice of the
-// batch result: the status and data its solo run returns.
-func identityResult(ref pctx.ProjectRef, manifest IdentityManifest, err error) batchProjectResult {
+// batch result: the status and data its solo run returns. The logs of its
+// solo run go to the member's own transcript.
+func identityResult(emit *jsonl.Emitter, ref pctx.ProjectRef, manifest IdentityManifest, err error) batchProjectResult {
 	if err != nil {
 		return failedIdentity(ref.ID, err.Error())
 	}
@@ -321,6 +324,11 @@ func identityResult(ref pctx.ProjectRef, manifest IdentityManifest, err error) b
 	if err != nil {
 		return failedIdentity(ref.ID, err.Error())
 	}
+	member := map[string]any{protocolcli.BatchProjectLogContextKey: ref.ID}
+	if why := manifest.unresolvedReason(); why != "" {
+		emit.LogEvent("info", why, member, nil)
+	}
+	emit.LogEvent("info", manifest.summary(), member, nil)
 	return batchProjectResult{ProjectID: ref.ID, Status: status, Data: data}
 }
 

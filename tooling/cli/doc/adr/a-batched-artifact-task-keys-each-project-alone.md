@@ -63,6 +63,23 @@ splits the members into groups that one `go build` can serve:
   `platforms` or `target`, an `entrypoint`, an `output_path`, an
   `install`, or a target with build tags of its own.
 
+**`test~test-identity` of `@putnami/go` is batchable**, with tool
+`go-test-identity`, the same cap parameter and the same wait for its
+first-wave peers. A group shares the governing `go.work` and the Go
+environment of the test run. Per group, one `go env`, one `go list -m` and
+one `go list -trimpath -pgo=off -export -deps` run in the `go.work`
+directory.
+
+- **Each member's manifest is cut from the group's answers**: the modules
+  its `go.mod` requires, and the packages its own patterns match with every
+  package they import. It is byte for byte the solo manifest: a Go
+  workspace selects one version of each module, and a content ID names a
+  package's compiled output whatever else the listing names. `-pgo=off`
+  keeps a main package's `default.pgo` from giving its dependencies profiled
+  copies, which another project's test binaries never link.
+- **A member outside a `go.work`, a group of one, and every member of a
+  group whose shared listing fails list alone**, with the solo path.
+
 ## Consequences
 
 - A cold run starts at most two `go build` per group, one for its libraries
@@ -72,12 +89,20 @@ splits the members into groups that one `go build` can serve:
 - A neighbor can make a group fail. The cost is one solo run per member
   of that group, never a wrong result.
 - A project with `version-var` set builds alone, as before.
+- A cold run starts three go processes per Go workspace for the test
+  identities, not three per project, and each shared dependency package
+  compiles once for them.
 
 ## Checks
 
 - `TestAColdGoRunStartsTheFloorOfGoProcesses` bounds the `go build`
   processes of a cold run; `TestGoBuildCompileBatchesWithTheGoBuildTool`
   holds the batch policy.
+- `TestGoTestIdentityBatchesWithTheGoTestIdentityTool` holds the test
+  identity's batch policy. `TestABatchedIdentityWritesEachMembersSoloManifest`
+  and `TestABatchedIdentityHoldsAtTheWorkspaceRootAndUnderAProfile` hold
+  that each batched manifest equals the solo one;
+  `TestAFailedSharedListingRunsEachMemberAlone` holds the fallback.
 - The scheduler tests hold that a job whose key embeds a version does not
   batch.
 - The Go build tests hold that a failed group runs each member alone, and

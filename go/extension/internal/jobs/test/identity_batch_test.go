@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime/pprof"
 	"slices"
 	"strings"
 	"sync"
@@ -156,8 +157,7 @@ func TestABatchedIdentityWritesEachMembersSoloManifest(t *testing.T) {
 	if counts["env -json"] != 1 || counts["list -m"] != 1 || counts["list -e"] != 1 {
 		t.Errorf("go commands = %v, want one go env, one go list -m and one go list -e for the batch", counts)
 	}
-	var c IdentityManifest
-	c = decodeIdentity(t, got["/c"])
+	c := decodeIdentity(t, got["/c"])
 	for _, pkg := range []string{"example.com/a", "example.com/b", "strings"} {
 		if _, ok := c.Packages[pkg]; !ok {
 			t.Errorf("c's manifest names no %s: %v", pkg, c.Packages)
@@ -209,5 +209,82 @@ func TestACutListingMarksWhatItsOwnPatternsMatch(t *testing.T) {
 	}
 	if packagesOf(listed, nil) != nil {
 		t.Error("a member with nothing to list cuts a listing")
+	}
+}
+
+// writeProfile writes a CPU profile at path, which -pgo=auto reads as a
+// main package's default.pgo.
+func writeProfile(t *testing.T, path string) {
+	t.Helper()
+	f, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := pprof.StartCPUProfile(f); err != nil {
+		t.Fatal(err)
+	}
+	pprof.StopCPUProfile()
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestABatchedIdentityHoldsAtTheWorkspaceRootAndUnderAProfile: a dependency
+// at the go.work directory, and a main package with a default.pgo, leave
+// each member's batched manifest the one its solo run writes. x depends on
+// the root module and on cmd1, a main package with a profile, y on cmd2, a
+// main package without one, and z on lib, which cmd1 and cmd2 import.
+func TestABatchedIdentityHoldsAtTheWorkspaceRootAndUnderAProfile(t *testing.T) {
+	root := t.TempDir()
+	mustWrite(t, filepath.Join(root, "go.work"), "go 1.21\n\nuse (\n\t.\n\t./lib\n\t./cmd1\n\t./cmd2\n\t./x\n\t./y\n\t./z\n)\n")
+	mustWrite(t, filepath.Join(root, "go.mod"), "module example.com/root\n\ngo 1.21\n")
+	mustWrite(t, filepath.Join(root, "root.go"), "package root\n\nimport \"strings\"\n\nfunc Root() string { return strings.ToLower(\"R\") }\n")
+	modules := map[string][2]string{
+		"lib":  {"", "package lib\n\nimport \"strings\"\n\nfunc Lib() string { return strings.Repeat(\"l\", 2) }\n"},
+		"cmd1": {"require example.com/lib v0.0.0\n", "package main\n\nimport \"example.com/lib\"\n\nfunc main() { println(lib.Lib()) }\n"},
+		"cmd2": {"require example.com/lib v0.0.0\n", "package main\n\nimport \"example.com/lib\"\n\nfunc main() { println(lib.Lib()) }\n"},
+		"x":    {"require example.com/root v0.0.0\n", "package x\n\nimport \"example.com/root\"\n\nfunc X() string { return root.Root() }\n"},
+		"y":    {"", "package y\n\nfunc Y() {}\n"},
+		"z":    {"require example.com/lib v0.0.0\n", "package z\n\nimport \"example.com/lib\"\n\nfunc Z() string { return lib.Lib() }\n"},
+	}
+	for name, module := range modules {
+		if err := os.MkdirAll(filepath.Join(root, name), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		mustWrite(t, filepath.Join(root, name, "go.mod"), "module example.com/"+name+"\n\ngo 1.21\n\n"+module[0])
+		mustWrite(t, filepath.Join(root, name, name+".go"), module[1])
+	}
+	writeProfile(t, filepath.Join(root, "cmd1", "default.pgo"))
+	dependencies := map[string][]string{"/": nil, "/lib": nil, "/cmd1": {"/lib"}, "/cmd2": {"/lib"},
+		"/x": {"/", "/cmd1"}, "/y": {"/cmd2"}, "/z": {"/lib"}}
+	ctx := &pctx.Context{WorkspaceRoot: root}
+	for _, id := range []string{"/", "/cmd1", "/cmd2", "/lib", "/x", "/y", "/z"} {
+		rel := strings.TrimPrefix(id, "/")
+		ctx.WorkspaceProjects = append(ctx.WorkspaceProjects, pctx.ProjectRef{
+			ID: id, Path: rel, FullPath: filepath.Join(root, rel), Dependencies: dependencies[id],
+		})
+	}
+	for _, name := range []string{"x", "y", "z"} {
+		ctx.SelectedProjects = append(ctx.SelectedProjects, pctx.ProjectRef{
+			ID: "/" + name, Name: name, Path: name, FullPath: filepath.Join(root, name),
+			OutputPath: filepath.Join(t.TempDir(), name),
+		})
+	}
+	want := soloManifests(t, ctx)
+	got := batchManifests(t, ctx)
+	for id, manifest := range want {
+		if !bytes.Equal(got[id], manifest) {
+			t.Errorf("%s: batched manifest\n%s\nwant the solo one\n%s", id, got[id], manifest)
+		}
+	}
+	if _, ok := decodeIdentity(t, got["/x"]).Packages["example.com/root"]; !ok {
+		t.Errorf("x's manifest names no root package: %s", got["/x"])
+	}
+	for id, manifest := range got {
+		for pkg := range decodeIdentity(t, manifest).Packages {
+			if strings.Contains(pkg, " [") {
+				t.Errorf("%s's manifest names the profiled copy %s", id, pkg)
+			}
+		}
 	}
 }

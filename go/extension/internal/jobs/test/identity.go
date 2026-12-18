@@ -172,18 +172,33 @@ func RunIdentity(ctx *pctx.Context, emit *jsonl.Emitter, _ []string) (string, ma
 		emit.Diagnostic("error", err.Error(), "", 0)
 		return "FAILED", nil, nil
 	}
-	if manifest.cause != nil {
-		emit.Log("info", "The dependencies of the test binaries could not be listed; the test run executes and reports why: "+manifest.cause.Error())
-	} else if manifest.Unresolved != "" {
-		emit.Log("info", "A dependency of the test binaries does not compile; the test run executes and reports why")
+	if why := manifest.unresolvedReason(); why != "" {
+		emit.Log("info", why)
 	}
 	emit.PhaseEnd("list", "success")
 
 	status, data, err := writeIdentityManifest(ctx.OutputPath, manifest)
 	if err == nil {
-		emit.Summary(fmt.Sprintf("%d dependency packages, %d modules", len(manifest.Packages), len(manifest.Modules)))
+		emit.Summary(manifest.summary())
 	}
 	return status, data, err
+}
+
+// unresolvedReason says why the manifest is unresolved, or "" when it is
+// resolved.
+func (m IdentityManifest) unresolvedReason() string {
+	switch {
+	case m.cause != nil:
+		return "The dependencies of the test binaries could not be listed; the test run executes and reports why: " + m.cause.Error()
+	case m.Unresolved != "":
+		return "A dependency of the test binaries does not compile; the test run executes and reports why"
+	}
+	return ""
+}
+
+// summary counts what the manifest names.
+func (m IdentityManifest) summary() string {
+	return fmt.Sprintf("%d dependency packages, %d modules", len(m.Packages), len(m.Modules))
 }
 
 // writeIdentityManifest writes manifest into the command output at
@@ -406,7 +421,13 @@ func identityPatterns(dir string, dependencyDirs, localModules []string) []strin
 			rel = dependency
 		}
 		rel = filepath.ToSlash(rel)
-		if !strings.HasPrefix(rel, "../") && !filepath.IsAbs(rel) {
+		switch {
+		case rel == ".":
+			// The go command cleans "././..." to "./..." and reports that
+			// spelling in Match, which a batch cuts its members by.
+			patterns = append(patterns, "./...")
+			continue
+		case !strings.HasPrefix(rel, "../") && !filepath.IsAbs(rel):
 			rel = "./" + rel
 		}
 		patterns = append(patterns, rel+"/...")
@@ -440,9 +461,13 @@ func identityToolchain(goBinary, dir string, env []string) (identityToolchainFac
 
 // identityListArgs are the `go list` arguments of the listing of patterns
 // under flags: the packages they match and every package those import,
-// compiled trimmed so their content IDs name no checkout path.
+// compiled trimmed so their content IDs name no checkout path. -pgo=off:
+// under -pgo=auto, a main package with a default.pgo among the patterns
+// gives its dependencies profiled copies, which another project's test
+// binaries never link, and which a listing of several roots names
+// "pkg [main]"; their content IDs would follow what else the listing names.
 func identityListArgs(flags binaryFlags, patterns []string) []string {
-	args := []string{"list", "-e", "-trimpath", "-buildvcs=false", "-export", "-deps",
+	args := []string{"list", "-e", "-trimpath", "-buildvcs=false", "-pgo=off", "-export", "-deps",
 		"-json=" + identityListFields}
 	args = append(args, flags.args("")...)
 	return append(args, patterns...)

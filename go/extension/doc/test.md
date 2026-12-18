@@ -39,7 +39,7 @@ that depends on it.
 1. The `test-identity` step lists the packages of the project's direct Go
    dependencies, and of each module its `go.mod` replaces with a local
    directory, with
-   `go list -e -trimpath -buildvcs=false -export -deps <dir>/...`, in the
+   `go list -e -trimpath -buildvcs=false -pgo=off -export -deps <dir>/...`, in the
    environment the test step runs `go test` with, and with `-race` when the
    run passes it. It reads with `go list -m` the version the build selects of
    each other module `go.mod` requires.
@@ -79,7 +79,9 @@ root, then cuts each project's manifest from them: the modules its `go.mod`
 requires, and the packages its own patterns match with every package they
 import. The manifest is the one the project writes alone: a content ID does
 not depend on the other packages a listing names, and a Go workspace selects
-one version of each module. One listing compiles each shared dependency
+one version of each module. `-pgo=off` keeps it so: under `-pgo=auto`, a main
+package with a `default.pgo` gives its dependencies profiled copies, which
+another project's test binaries never link. One listing compiles each shared dependency
 package once, where one listing per project compiled it in each go process.
 A project outside a Go workspace, and every project of a workspace whose
 shared listing fails, lists alone.
