@@ -86,16 +86,11 @@
   ],
   "envs": {
     "prod": {
-      "channel": "latest",
+      "channel": "site",
       "workloads": [
         {
           "select": [
-            "sites/putnami.dev"
-          ],
-          "channel": "site"
-        },
-        {
-          "select": [
+            "sites/putnami.dev",
             "sites/telemetry.putnami.dev"
           ]
         }

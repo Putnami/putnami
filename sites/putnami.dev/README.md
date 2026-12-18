@@ -393,9 +393,12 @@ environment's `conf/env.<name>.yaml` is the only difference between them.
 - **prod** follows the `site` channel, claims `putnami.dev`, and is unchanged:
   `app.indexable` keeps its default `true`, so pages carry no `X-Robots-Tag`
   and `/robots.txt` is `public/robots.txt`; audience measurement is on.
-  `site` is protected and only the site follows it, so the site reaches prod
-  without a framework release, and `latest` keeps naming the released
-  framework. Promote what staging runs, or roll back to an earlier snapshot:
+  `site` is protected and only `prod` follows it, for this site and
+  `sites/telemetry.putnami.dev` together, so the sites reach prod without a
+  framework release, and `latest` keeps naming the released framework. The
+  whole environment follows `site` because Control deploys no environment
+  whose workloads follow different channels. Promote what staging runs, or
+  roll back to an earlier snapshot:
 
   ```bash
   putnami cloud channels set site --from canary

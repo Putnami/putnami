@@ -8,6 +8,10 @@ It is an ordinary Putnami Go workload — the same framework, the same
 `putnami build`/`putnami serve` workflow, the same deploy path as any other
 project in this workspace. Nothing about it is privileged.
 
+It reaches `prod` with putnami.dev: `prod` follows the protected `site`
+channel, so a person who promotes the site with
+`putnami cloud channels set site --from canary` deploys this receiver too.
+
 ## What a user needs to know
 
 Everything that decides what leaves your machine, what is stored, for how long,
