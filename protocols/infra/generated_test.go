@@ -155,11 +155,20 @@ func TestClearGeneratedRequirementSidecars(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	defaults := filepath.Join(GeneratedSidecarDir(dir), "runtime.json")
+	if err := os.WriteFile(defaults, []byte("{}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	if err := ClearGeneratedRequirementSidecars(dir); err != nil {
 		t.Fatalf("ClearGeneratedRequirementSidecars: %v", err)
 	}
 	if _, err := os.Stat(SidecarPath(dir, "events")); !os.IsNotExist(err) {
 		t.Fatalf("expected sidecar removed, stat err = %v", err)
+	}
+	// The aggregator's runtime defaults stay: a second generate run, such as
+	// the test verb's after build-infra, must not remove them.
+	if _, err := os.Stat(defaults); err != nil {
+		t.Fatalf("expected the runtime defaults kept, stat err = %v", err)
 	}
 }
 

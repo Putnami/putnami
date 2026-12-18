@@ -479,3 +479,88 @@ func TestALinkedConfigurationFileIsFollowed(t *testing.T) {
 		t.Errorf("after an edit of the linked configuration, --short HEAD answered %q, Git answers %q", got[short], want)
 	}
 }
+
+// TestAnIgnoreAnswerHoldsWhileItsAskedDirectoriesKeepTheirKind holds that the
+// ignore rules' answer about output directories a run just wrote is kept, and
+// holds while a run writes into them: Git reads only their kind. A file in
+// place of a directory is asked again.
+func TestAnIgnoreAnswerHoldsWhileItsAskedDirectoriesKeepTheirKind(t *testing.T) {
+	dir := initGitRepo(t)
+	write(t, filepath.Join(dir, ".gitignore"), "build/\n")
+	runGit(t, dir, "add", ".gitignore")
+	runGit(t, dir, "commit", "-m", "chore: ignore")
+	antedateTree(t, dir)
+	// The rules and the index are older than the record's margin; the
+	// directories it asks about are written within it, as a cold run does.
+	time.Sleep(fileindex.Margin + 100*time.Millisecond)
+	for _, name := range []string{"build", "out", "docs"} {
+		write(t, filepath.Join(dir, name, "a.txt"), "a\n")
+	}
+	path := filepath.Join(t.TempDir(), "input-record")
+	run := func() (string, int64) {
+		t.Helper()
+		forgetProcessReads()
+		record := fileindex.OpenRecordAt(path, testRecordIdentity, time.Now().UnixNano())
+		restoreRecord := fileindex.UseRecord(record)
+		restore := UseHeldReads(record)
+		before := procstat.Take().Of(procstat.Git).Starts
+		answer := ignoredAnswer(t, dir)
+		started := procstat.Take().Of(procstat.Git).Starts - before
+		restore()
+		restoreRecord()
+		if err := record.Save(); err != nil {
+			t.Fatalf("save the record: %v", err)
+		}
+		return answer, started
+	}
+	git := func() string {
+		t.Helper()
+		restore := gitread.UseHeld(nil)
+		defer restore()
+		return ignoredAnswer(t, dir)
+	}
+
+	if got, started := run(); started == 0 || got != "build" {
+		t.Fatalf("the first run started %d git process(es) and answered %q; want Git asked and %q", started, got, "build")
+	}
+	write(t, filepath.Join(dir, "build", "b.txt"), "b\n")
+	if got, started := run(); started != 0 || got != git() {
+		t.Errorf("after a write into an asked directory, the answer started %d git process(es) and answered %q; want none and %q", started, got, git())
+	}
+	if err := os.RemoveAll(filepath.Join(dir, "build")); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(dir, "build"), "a file\n")
+	if got, started := run(); started == 0 || got != git() {
+		t.Errorf("after a file replaced an asked directory, the answer started %d git process(es) and answered %q; want Git asked and %q", started, got, git())
+	}
+}
+
+// TestAnIgnoreAnswerReadWhileAnAskedDirectoryWasMadeAgainIsNotKept holds that
+// an asked path removed and made again while Git answers, the same kind before
+// and after, keeps no answer: Git may have read it absent.
+func TestAnIgnoreAnswerReadWhileAnAskedDirectoryWasMadeAgainIsNotKept(t *testing.T) {
+	dir := initGitRepo(t)
+	write(t, filepath.Join(dir, ".gitignore"), "build/\n")
+	runGit(t, dir, "add", ".gitignore")
+	runGit(t, dir, "commit", "-m", "chore: ignore")
+	write(t, filepath.Join(dir, "build", "a.txt"), "a\n")
+	antedateTree(t, dir)
+	forgetProcessReads()
+	record := fileindex.OpenRecordAt(filepath.Join(t.TempDir(), "input-record"), testRecordIdentity, time.Now().Add(time.Hour).UnixNano())
+	h := heldReads{record: record}
+	args := []string{"check-ignore", "-z", "--stdin"}
+	env := os.Environ()
+	answered := h.Asking(dir, "build\x00", env, args)
+	if answered == nil {
+		t.Fatal("the ignore rules' answer took no witness")
+	}
+	if err := os.RemoveAll(filepath.Join(dir, "build")); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(dir, "build", "a.txt"), "a\n")
+	answered("", "")
+	if _, _, ok := h.Answer(dir, "build\x00", env, args); ok {
+		t.Fatal("an answer read while an asked directory was made again was kept")
+	}
+}

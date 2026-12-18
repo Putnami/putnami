@@ -34,6 +34,8 @@ type localConfig struct {
 	// Reading is the SHA-256 of Git's whole reading, every entry with its
 	// origin: two equal readings configure Git the same way.
 	Reading [sha256.Size]byte
+	// listing is Git's whole reading, the output of configArgs.
+	listing string
 }
 
 // parseConfig reads the output of `git config -z --list --show-origin`, run

@@ -723,18 +723,16 @@ func remoteFallbackRef(repoRoot, baseline string) (string, bool) {
 // Returns nil (and no error) when git is unavailable or repoRoot is not a git
 // repository, so callers can treat "no info" the same as "nothing ignored".
 func IgnoredDirs(repoRoot string) map[string]bool {
-	// --directory collapses fully-ignored directories to a single entry with a
-	// trailing slash; partially-tracked directories are left expanded.
-	output, err := gitread.Run(repoRoot, "ls-files", "--others", "--ignored", "--exclude-standard", "--directory")
-	if err != nil {
+	// One call with IgnoredDirectories: the input record then holds one
+	// answer for both, and a name Git would quote arrives as it is.
+	list, err := IgnoredDirectories(repoRoot)
+	if err != nil || len(list) == 0 {
+		// No answer, or no repository: nothing ignored, as no information.
 		return nil
 	}
-	dirs := make(map[string]bool)
-	for _, line := range splitLines(output) {
-		if !strings.HasSuffix(line, "/") {
-			continue // only collapsed directories, not individual files
-		}
-		dirs[strings.TrimSuffix(line, "/")] = true
+	dirs := make(map[string]bool, len(list))
+	for _, dir := range list {
+		dirs[dir] = true
 	}
 	return dirs
 }

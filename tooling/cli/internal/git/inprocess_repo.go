@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"go.putnami.dev/sdk/extension/gitread"
+	"go.putnami.dev/tooling/cli/internal/fileindex"
 )
 
 // inProcessUnsupported reports whether err says the in-process reader does not read
@@ -50,11 +51,17 @@ type localRepo struct {
 // Git would refuse as owned by another user, a bare repository, a
 // core.worktree.
 func openLocal(root string) (*localRepo, error) {
+	return openLocalWith(root, fileindex.CurrentRecord())
+}
+
+// openLocalWith is openLocal with record, nil for none, as the input record
+// that may hold Git's reading of the configuration.
+func openLocalWith(root string, record *fileindex.Record) (*localRepo, error) {
 	repo, err := discover(root)
 	if err != nil {
 		return nil, err
 	}
-	config, spawned, err := readConfig(repo)
+	config, spawned, err := readConfig(repo, record)
 	repo.Spawned = spawned
 	if err != nil {
 		return nil, spawnedError{err: err, spawned: spawned}
@@ -391,7 +398,7 @@ func indexKey(path string, hashSize int) (string, bool) {
 // rewrite of the same size in the same tick of the file system's clock keeps
 // its stamp, so that reading is not kept either. A reading that is not
 // cacheable is read again each time.
-func readConfig(repo *localRepo) (*localConfig, int, error) {
+func readConfig(repo *localRepo, record *fileindex.Record) (*localConfig, int, error) {
 	// The files Git reads depend on HOME and XDG_CONFIG_HOME: a reading is
 	// kept for the ones it was made with.
 	key := repo.root + "\x00" + os.Getenv("HOME") + "\x00" + os.Getenv("XDG_CONFIG_HOME")
@@ -403,7 +410,7 @@ func readConfig(repo *localRepo) (*localConfig, int, error) {
 	known := slices.Concat(repo.configCandidates(), []string{filepath.Join(repo.gitDir, "HEAD")})
 	// A reading an earlier run kept in the input record, whose files all have
 	// the stats they had then, is Git's reading.
-	if config, files, ok := heldConfig(repo, known); ok {
+	if config, files, ok := heldConfig(record, repo, known); ok {
 		configCache.Store(key, &cachedConfig{files: files, stamp: stampFiles(files), config: config})
 		return config, 0, nil
 	}
@@ -418,6 +425,7 @@ func readConfig(repo *localRepo) (*localConfig, int, error) {
 		return nil, 1, err
 	}
 	config.Reading = sha256.Sum256([]byte(output))
+	config.listing = output
 	var learned []string
 	for _, file := range files {
 		if !slices.Contains(known, file) {
@@ -430,7 +438,7 @@ func readConfig(repo *localRepo) (*localConfig, int, error) {
 	stamp := stampFiles(watched)
 	if cacheable && stampFiles(known) == before && !modifiedSince(watched, started.Add(-time.Second)) {
 		configCache.Store(key, &cachedConfig{files: watched, stamp: stamp, config: config})
-		keepConfig(repo, output, watched, stamp)
+		keepConfig(record, repo, output, watched, stamp)
 	} else {
 		configCache.Delete(key)
 	}
@@ -486,4 +494,45 @@ func stampFiles(files []string) string {
 		stamp.WriteByte(0)
 	}
 	return stamp.String()
+}
+
+// Repository is the repository of a work tree as the in-process reader reads
+// it, for a reader outside this package that witnesses what Git reads.
+type Repository struct {
+	// GitDir is the Git directory, as `git rev-parse --absolute-git-dir`
+	// prints it: the physical path. CommonDir is the common directory.
+	GitDir, CommonDir string
+	// Linked says the Git directory is a linked worktree's.
+	Linked bool
+	// ConfigListing is Git's reading of its configuration in the work tree's
+	// root: the output of `git config -z --list --show-origin`.
+	ConfigListing []byte
+}
+
+// OpenRepository reads the repository whose work tree's root is root as the
+// engine's in-process reads do, and false for a layout the reader leaves to
+// Git (openLocal). It starts a git process only when neither this process
+// nor the input record holds a current reading of the configuration.
+func OpenRepository(root string) (Repository, bool) {
+	record := fileindex.CurrentRecord()
+	if record == nil {
+		// Outside a run, such as the machine worker's witness before its
+		// run opens the record: the workspace's record, read only, may hold
+		// the reading.
+		record = fileindex.OpenRecordReadOnly(fileindex.RecordPath(root), fileindex.RecordIdentity(), time.Now().UnixNano())
+	}
+	repo, err := openLocalWith(root, record)
+	if err != nil {
+		return Repository{}, false
+	}
+	gitDir := repo.gitDir
+	if resolved, err := filepath.EvalSymlinks(gitDir); err == nil {
+		gitDir = resolved
+	}
+	// Git prints both directories with their links resolved.
+	commonDir := repo.commonDir
+	if resolved, err := filepath.EvalSymlinks(commonDir); err == nil {
+		commonDir = resolved
+	}
+	return Repository{GitDir: gitDir, CommonDir: commonDir, Linked: repo.linked, ConfigListing: []byte(repo.config.listing)}, true
 }

@@ -424,7 +424,7 @@ func (r *Record) Put(table, k string, value []byte, parts []RecordPart) bool {
 		return false
 	}
 	for _, part := range parts {
-		if !filepath.IsAbs(part.Path) || !part.Absent() && !r.Recordable(part.Stat) && !r.recordableLink(part) {
+		if !filepath.IsAbs(part.Path) || !part.Absent() && !part.KindOnly() && !r.Recordable(part.Stat) && !r.recordableLink(part) {
 			return false
 		}
 	}
@@ -898,6 +898,12 @@ func holdsBy(parts []RecordPart, stat func(path string) (Stat, bool)) bool {
 			}
 			continue
 		}
+		if part.KindOnly() {
+			if !ok || st.Mode&linkModeMask != part.Stat.Mode {
+				return false
+			}
+			continue
+		}
 		if !ok || st != part.Stat {
 			return false
 		}
@@ -931,6 +937,22 @@ func AbsentPart(path string) RecordPart { return RecordPart{Path: path} }
 
 // Absent reports whether the part says its path is absent (AbsentPart).
 func (p RecordPart) Absent() bool { return p.Stat == Stat{} }
+
+// KindPart witnesses only the kind of the entry at path, whose lstat is st:
+// a directory, a regular file, a link and so on. It holds while an entry of
+// that kind is at path, whatever its content, owner or times, so a
+// computation that reads only the kind, such as Git's check of a path
+// against its ignore rules, is held while a run writes into that entry. Its
+// stat holds no time, so Margin does not apply to it.
+func KindPart(path string, st Stat) RecordPart {
+	return RecordPart{Path: path, Stat: Stat{Mode: st.Mode & linkModeMask}}
+}
+
+// KindOnly reports whether p is a KindPart of a present entry: an lstat
+// never has a zero inode, so no full stat reads as one.
+func (p RecordPart) KindOnly() bool {
+	return p.Stat.Mode != 0 && p.Stat == Stat{Mode: p.Stat.Mode & linkModeMask}
+}
 
 func (r *Record) heldStat(path string) (Stat, bool) {
 	exact := filepath.Clean(path)

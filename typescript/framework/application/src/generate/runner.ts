@@ -777,7 +777,11 @@ function resetGeneratedFragments(projectRoot: string): void {
   rmSync(join(genDir, ...HTTP_ROUTES_PATH.split('/')), { force: true });
   const infraDir = join(genDir, 'infra');
   if (existsSync(infraDir) && statSync(infraDir).isDirectory()) {
-    for (const entry of jsonFiles(infraDir)) rmSync(join(infraDir, entry), { force: true });
+    // runtime.json is the build aggregator's, not a fragment: a second
+    // generate run, such as the test verb's, keeps what build-infra wrote.
+    for (const entry of jsonFiles(infraDir)) {
+      if (entry !== 'runtime.json') rmSync(join(infraDir, entry), { force: true });
+    }
   }
 }
 

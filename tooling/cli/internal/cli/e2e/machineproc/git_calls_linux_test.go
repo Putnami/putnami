@@ -49,6 +49,85 @@ func countGitProcesses(t *testing.T) func() []string {
 	}
 }
 
+// TestTheRunAfterAColdRunStartsNoGitProcess counts the git processes of the
+// unchanged run right after a cold run, every process of
+// the machine included: in its own process, and as the first request of a
+// warm machine process, whose supervisor started after the cold run. Both
+// start none, and both give the same tasks. The workspace ran before, as
+// one whose dependencies were installed: its .putnami directory exists
+// before the cold run, which writes into it.
+func TestTheRunAfterAColdRunStartsNoGitProcess(t *testing.T) {
+	spectest.Proves(t, "cli/job-planning-execution", "single-engine", "the-run-after-a-cold-run-starts-no-git-process")
+	clitest.RequireShell(t)
+	clitest.UnsetHostRunEnvironment(t)
+	args := []string{"lint,test,build", "--all"}
+	settle := func() { time.Sleep(fileindex.Margin + 100*time.Millisecond) }
+	coldThenUnchanged := func(t *testing.T, served bool) []string {
+		t.Helper()
+		aHomeOfItsOwn(t)
+		root := clitest.WritingCountsFixture(t, 2)
+		clitest.WriteFile(t, filepath.Join(root, ".gitignore"), ".putnami\n.gen\n")
+		if err := os.MkdirAll(filepath.Join(root, ".putnami"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		clitest.RunGit(t, root, "add", "-A")
+		clitest.RunGit(t, root, "commit", "-m", "ignore the run's state")
+		// A status settles the index, as in a workspace committed earlier:
+		// files committed within the second Git writes its index are racily
+		// clean, and the cold run's status would rewrite the index, which the
+		// record does not keep a Git answer under within its margin.
+		settle()
+		clitest.RunGit(t, root, "status", "--porcelain")
+		gitStarts := countGitProcesses(t)
+		t.Setenv(machineproc.Env, "off")
+		// The workspace ran before: its outputs stay in the worktree. A run
+		// that creates them changes what Git lists as untracked, and the next
+		// run asks Git again, once.
+		if code, out := clitest.RunGateArgs(t, root, args...); code != 0 {
+			t.Fatalf("the first run: exit %d\n%s", code, out)
+		}
+		if code, out := clitest.RunGateArgs(t, root, "cache", "clean"); code != 0 {
+			t.Fatalf("cache clean: exit %d\n%s", code, out)
+		}
+		settle()
+		gitStarts()
+		if code, out := clitest.RunGateArgs(t, root, args...); code != 0 {
+			t.Fatalf("the cold run: exit %d\n%s", code, out)
+		}
+		// The counter sees git: the cold run reads Git's state through it.
+		if cold := gitStarts(); len(cold) == 0 {
+			t.Fatal("the cold run started no git process the wrapper saw: the counter does not count")
+		}
+		settle()
+		step := "the unchanged run in its own process"
+		if served {
+			startSupervisor(t)
+			gitStarts()
+			step = "the unchanged run, the worker's first request"
+			t.Setenv(machineproc.Env, "on")
+		}
+		code, out := clitest.RunGateArgs(t, root, args...)
+		if served {
+			if d := awaitMemoryDecision(t, step); !strings.Contains(d.Reason, "not watched before") {
+				t.Fatalf("%s: %+v, want the worker's first request", step, d)
+			}
+		}
+		if code != 0 {
+			t.Fatalf("%s: exit %d\n%s", step, code, out)
+		}
+		if calls := gitStarts(); len(calls) != 0 {
+			t.Errorf("%s started %d git processes, want none: %q", step, len(calls), calls)
+		}
+		return latestTasks(t, root)
+	}
+	var own, answered []string
+	t.Run("in its own process", func(t *testing.T) { own = coldThenUnchanged(t, false) })
+	t.Run("through a warm machine process", func(t *testing.T) { answered = coldThenUnchanged(t, true) })
+	if got, want := strings.Join(normalize(answered), "\n"), strings.Join(normalize(own), "\n"); got != want || len(own) != 6 {
+		t.Errorf("tasks differ, or are not the 6 asked\nthrough the worker:\n%s\nin its own process:\n%s", got, want)
+	}
+}
+
 // TestAnUnchangedRunAWarmWorkerAnswersStartsNoGitProcess counts the git
 // processes of an unchanged run, every process of the machine included,
 // without measuring time: in its own process, and answered by a warm worker,

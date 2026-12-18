@@ -156,12 +156,16 @@ func (h heldReads) Asking(dir, stdin string, env, args []string) func(stdout, st
 	if !ok {
 		return nil
 	}
+	// A part witnessed by kind alone is held by its kind, but Git must read
+	// it whole: its full stat is taken before Git runs and again after, so an
+	// entry removed and made again during the call keeps no answer.
+	during := fullStats(before)
 	return func(stdout, stderr string) {
 		// The witness's paths are stated again once Git answered: an answer
 		// read while a part of it moved, Git's own refresh of the index
 		// included, is not kept.
 		after := statParts(before)
-		if !slices.Equal(before, after) {
+		if !slices.Equal(before, after) || !slices.Equal(during, fullStats(before)) {
 			return
 		}
 		value := encodeHeldRead(stdout, stderr)
@@ -217,11 +221,27 @@ func heldWitness(dir string, class readClass, stdin string) ([]fileindex.RecordP
 	return parts, true
 }
 
+// fullStats is the full stat now of each part of parts witnessed by kind
+// alone, in order.
+func fullStats(parts []fileindex.RecordPart) []fileindex.RecordPart {
+	w := &witness{paths: map[string]bool{}}
+	for _, part := range parts {
+		if part.KindOnly() {
+			w.add(part.Path)
+		}
+	}
+	return w.parts()
+}
+
 // statParts is parts with each path's stat now.
 func statParts(parts []fileindex.RecordPart) []fileindex.RecordPart {
 	w := &witness{paths: map[string]bool{}}
 	for _, part := range parts {
-		w.add(part.Path)
+		if part.KindOnly() {
+			w.addKind(part.Path)
+		} else {
+			w.add(part.Path)
+		}
 	}
 	return w.parts()
 }
@@ -431,14 +451,32 @@ func keptConfigFiles(repo *localRepo) ([]string, bool) {
 type witness struct {
 	paths map[string]bool
 	list  []string
+	// kinds are the paths witnessed by their kind alone (addKind).
+	kinds map[string]bool
 }
 
 func (w *witness) add(path string) {
 	path = filepath.Clean(path)
+	delete(w.kinds, path)
 	if !w.paths[path] {
 		w.paths[path] = true
 		w.list = append(w.list, path)
 	}
+}
+
+// addKind adds path witnessed by the kind of its entry alone
+// (fileindex.KindPart), unless it is already witnessed by its whole stat.
+func (w *witness) addKind(path string) {
+	path = filepath.Clean(path)
+	if w.paths[path] {
+		return
+	}
+	if w.kinds == nil {
+		w.kinds = map[string]bool{}
+	}
+	w.kinds[path] = true
+	w.paths[path] = true
+	w.list = append(w.list, path)
 }
 
 // addFile adds path, a file Git reads outside the repository, with each link
@@ -538,8 +576,9 @@ func (w *witness) workTree(repo *localRepo) bool {
 
 // ignoreRules adds what a check of the NUL-separated paths of stdin, relative
 // to dir, against repo's ignore rules reads: the index, which keeps a tracked
-// path out of the rules, each path, the .gitignore of each directory from the
-// work tree's root down to it, info/exclude and the global ignore file.
+// path out of the rules, the kind of each path, the .gitignore of each
+// directory from the work tree's root down to it, info/exclude and the global
+// ignore file.
 func (w *witness) ignoreRules(repo *localRepo, dir, stdin string) bool {
 	w.add(filepath.Join(repo.gitDir, "index"))
 	w.add(filepath.Join(repo.commonDir, "info", "exclude"))
@@ -559,7 +598,10 @@ func (w *witness) ignoreRules(repo *localRepo, dir, stdin string) bool {
 		if err != nil || inside == ".." || strings.HasPrefix(inside, ".."+string(filepath.Separator)) {
 			return false
 		}
-		w.add(path)
+		// Git reads the kind of the path alone, which a dir-only rule
+		// matches: a run that writes into an output directory it asks
+		// about leaves the answer held.
+		w.addKind(path)
 		for current := filepath.Dir(path); ; current = filepath.Dir(current) {
 			w.add(filepath.Join(current, ".gitignore"))
 			if current == repo.root || filepath.Dir(current) == current {
@@ -655,7 +697,9 @@ var walkArgs = []string{"\x00walk"}
 func (w *witness) parts() []fileindex.RecordPart {
 	parts := make([]fileindex.RecordPart, 0, len(w.list))
 	for _, path := range w.list {
-		if st, ok := fileindex.LstatAny(path); ok {
+		if st, ok := fileindex.LstatAny(path); ok && w.kinds[path] {
+			parts = append(parts, fileindex.KindPart(path, st))
+		} else if ok {
 			parts = append(parts, fileindex.RecordPart{Path: path, Stat: st})
 		} else {
 			parts = append(parts, fileindex.AbsentPart(path))
@@ -691,8 +735,7 @@ var configArgs = []string{"config", "-z", "--list", "--show-origin"}
 // heldConfig is the configuration reading of repo an earlier run kept in the
 // input record, with the files it depends on, when every one of them, known
 // is among them, still has its recorded stat.
-func heldConfig(repo *localRepo, known []string) (*localConfig, []string, bool) {
-	record := fileindex.CurrentRecord()
+func heldConfig(record *fileindex.Record, repo *localRepo, known []string) (*localConfig, []string, bool) {
 	k, ok := heldReadKey(repo.root, "", repositoryEnvironment(), configArgs)
 	if record == nil || !ok {
 		return nil, nil, false
@@ -719,14 +762,14 @@ func heldConfig(repo *localRepo, known []string) (*localConfig, []string, bool) 
 		return nil, nil, false
 	}
 	config.Reading = sha256.Sum256([]byte(output))
+	config.listing = output
 	return config, files, true
 }
 
 // keepConfig keeps in the input record a reading the process kept (readConfig)
 // with the files it depends on, when their stats are still the ones the
 // process stamped.
-func keepConfig(repo *localRepo, output string, files []string, stamp string) {
-	record := fileindex.CurrentRecord()
+func keepConfig(record *fileindex.Record, repo *localRepo, output string, files []string, stamp string) {
 	k, ok := heldReadKey(repo.root, "", repositoryEnvironment(), configArgs)
 	if record == nil || !record.Writes() || !ok {
 		return

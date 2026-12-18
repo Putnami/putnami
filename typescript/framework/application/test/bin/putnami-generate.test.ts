@@ -292,10 +292,13 @@ describe('putnami-generate', () => {
       writeFileSync(join(project, 'schema', 'http-routes.json'), 'stale\n');
       mkdirSync(join(project, '.gen', 'infra'), { recursive: true });
       writeFileSync(join(project, '.gen', 'infra', 'old.json'), '{}');
+      // The build aggregator's runtime defaults are not a fragment: they stay.
+      writeFileSync(join(project, '.gen', 'infra', 'runtime.json'), '{}');
 
       expect(run([], project).exitCode).toBe(0);
       expect(existsSync(join(project, 'schema', 'http-routes.json'))).toBe(false);
       expect(existsSync(join(project, '.gen', 'infra', 'old.json'))).toBe(false);
+      expect(existsSync(join(project, '.gen', 'infra', 'runtime.json'))).toBe(true);
     },
   );
 

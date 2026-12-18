@@ -69,17 +69,29 @@ func GeneratedSidecarDir(projectRoot string) string {
 	return filepath.Join(projectRoot, AggregatedManifestDir, PerProjectManifestDir)
 }
 
+// runtimeDefaultsName is the name of the runtime defaults file under
+// GeneratedSidecarDir, which the build aggregator writes.
+const runtimeDefaultsName = "runtime.json"
+
 // ClearGeneratedRequirementSidecars removes the generator scratch fragments
 // under <project>/.gen/infra. Generators call this once at the start of a
 // build-generate run so producers removed from code cannot leave stale
 // requirements behind. The committed infra/requirements.json is reconciled by
 // SyncGeneratedRequirements after producers run.
+//
+// It leaves the runtime defaults file (<project>/.gen/infra/runtime.json) in
+// place: no generator writes it, and the build aggregator that does keeps it
+// in step itself. A second generate run after the aggregator, such as the
+// test verb's, would otherwise remove what the aggregator wrote.
 func ClearGeneratedRequirementSidecars(projectRoot string) error {
 	matches, err := filepath.Glob(filepath.Join(GeneratedSidecarDir(projectRoot), "*.json"))
 	if err != nil {
 		return err
 	}
 	for _, path := range matches {
+		if filepath.Base(path) == runtimeDefaultsName {
+			continue
+		}
 		if err := removeFile(path); err != nil && !os.IsNotExist(err) {
 			return err
 		}
@@ -132,7 +144,7 @@ func loadGeneratedFragments(projectRoot string) ([]generatedFragment, []diag.Dia
 	fragments := make([]generatedFragment, 0, len(matches))
 	var diags []diag.Diagnostic
 	for _, path := range matches {
-		if filepath.Base(path) == "runtime.json" {
+		if filepath.Base(path) == runtimeDefaultsName {
 			continue
 		}
 		m, d := LoadGeneratedPerProjectManifest(path)

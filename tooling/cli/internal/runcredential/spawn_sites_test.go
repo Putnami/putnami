@@ -226,8 +226,6 @@ var spawnSites = map[string]spawnSite{
 		why: "git rev-parse"},
 	"git/git.go:ReadHead": {spawns: 2, verdict: noRepositoryCode,
 		why: "git rev-parse, through gitread.IsShallow; linetag.Open returns the linetag.Tags whose reads start when a line asks: rev-parse, for-each-ref, cat-file"},
-	"git/git.go:IgnoredDirs": {spawns: 1, verdict: noRepositoryCode,
-		why: "git ls-files"},
 	"git/git.go:OnEpicBranch": {spawns: 2, verdict: noRepositoryCode,
 		why: "read verbs only, through gitread.TrunkRef and gitread.CurrentBranchName: rev-parse, symbolic-ref"},
 	"git/git.go:RemoteURL": {spawns: 1, verdict: noRepositoryCode,

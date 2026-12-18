@@ -552,3 +552,50 @@ func TestARecheckedValueIsWrittenOnlyWhileItsWitnessHolds(t *testing.T) {
 		t.Error("a run that only confirmed a rechecked value wrote the record")
 	}
 }
+
+func TestAKindPartIsRecordedWithinTheMarginAndHoldsWhileTheKindStays(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "out")
+	if err := os.Mkdir(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	st, _ := LstatAny(dir)
+	clock := st.ChangeNano + int64(Margin) // the directory moved within the margin
+	withRecordClock(t, &clock)
+	path := RecordPath(root)
+
+	part := KindPart(dir, st)
+	if !part.KindOnly() || part.Absent() || recordPartOf(t, dir).KindOnly() {
+		t.Fatalf("KindPart %+v: want a kind-only part, and a full stat not read as one", part)
+	}
+	r := OpenRecord(path, "id")
+	if !r.Put("digests", "k", []byte("v"), []RecordPart{part}) {
+		t.Fatal("a kind part was refused within the margin")
+	}
+	if err := r.Save(); err != nil {
+		t.Fatal(err)
+	}
+	// A run writes into the directory: its stat moves, its kind stays.
+	if err := os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, ok := OpenRecord(path, "id").Answer("digests", "k", OpenRecord(path, "id").Hold); !ok {
+		t.Fatal("a kind part did not hold after a write into its directory")
+	}
+	// A file in its place: another kind.
+	if err := os.RemoveAll(dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(dir, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, ok := OpenRecord(path, "id").Answer("digests", "k", OpenRecord(path, "id").Hold); ok {
+		t.Fatal("a kind part held after a file replaced its directory")
+	}
+	if err := os.Remove(dir); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, ok := OpenRecord(path, "id").Answer("digests", "k", OpenRecord(path, "id").Hold); ok {
+		t.Fatal("a kind part held after its entry was removed")
+	}
+}

@@ -1568,6 +1568,9 @@ func gitConfigFiles(root string) (paths []string, settled bool) {
 // origin of each entry. It is a variable only so a test can write a file
 // while Git lists it.
 var gitConfigListing = func(root string) ([]byte, error) {
+	if repo, ok := git.OpenRepository(root); ok {
+		return repo.ConfigListing, nil
+	}
 	return exec.Command(gitread.Executable(), "-C", root, "config", "--list", "--show-origin", "-z").Output() //nolint:gosec // fixed arguments
 }
 
@@ -1783,6 +1786,11 @@ func readGitLayout(root string) (gitLayout, bool) {
 // askGitLayout asks Git where the Git directories of root are, and where
 // root lies under the work tree's root.
 func askGitLayout(root string) (gitLayout, bool) {
+	if repo, ok := git.OpenRepository(root); ok {
+		// The engine's in-process reader reads a root that holds its .git:
+		// the prefix is empty.
+		return gitLayout{gitDir: repo.GitDir, commonDir: repo.CommonDir, linked: repo.Linked}, true
+	}
 	out, err := exec.Command(gitread.Executable(), "-C", root, "rev-parse", "--absolute-git-dir", "--git-common-dir", "--show-prefix").Output() //nolint:gosec // fixed arguments
 	if err != nil {
 		return gitLayout{}, false
@@ -2037,6 +2045,10 @@ const followedMark = "\x00followed:"
 // gitCoreWorktree is core.worktree as Git reads it in root, and false when
 // it is not set. It is a variable only so a test can count the calls.
 var gitCoreWorktree = func(root string) (string, bool) {
+	if _, ok := git.OpenRepository(root); ok {
+		// The in-process reader reads no repository with a core.worktree.
+		return "", false
+	}
 	out, err := exec.Command(gitread.Executable(), "-C", root, "config", "--get", "core.worktree").Output() //nolint:gosec // fixed arguments
 	if err != nil {
 		return "", false
