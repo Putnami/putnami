@@ -113,7 +113,7 @@
       "id": "extension-providers.verification-observations.v1",
       "version": 1,
       "status": "active",
-      "description": "The putnami-feature-verification artifacts a test run produces: which spec requirements each project's tests proved, with provenance bound to the emitting project.",
+      "description": "The proofs a test run writes in putnami-evidence.jsonl: which spec requirements each project's tests proved, with provenance bound to the emitting project.",
       "facts": [
         {
           "name": "feature_verification_observations",
