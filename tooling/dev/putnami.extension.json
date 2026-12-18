@@ -248,7 +248,7 @@
       "flags": {
         "port": {
           "type": "number",
-          "description": "Port of the one selected project's address for this run; without it the member takes its derived port, or an ephemeral one on a second run of the worktree; 0 picks an ephemeral port. Refused with several selected projects."
+          "description": "Port of the one selected project: its address answers on 127.0.0.1:<port> and localhost:<port>, which Node, curl and browsers all resolve; without it the project takes its derived port, or an ephemeral one on a second run of the worktree; 0 picks an ephemeral port. Refused with several selected projects. The front, an index of the members at localhost:<front> that routes <project>.localhost to each, keeps the port the worktree remembers, first chosen from 3000 up, and moves to another free one when --port takes it."
         },
         "watch": {
           "type": "boolean",

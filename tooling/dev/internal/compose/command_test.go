@@ -291,10 +291,12 @@ func TestRun_AResetComesFromTheCommandLineOnly(t *testing.T) {
 	}
 }
 
-// The human start output ends with the address a person opens: the shortest
-// front URL of each selected member that is ready, or its stable address on a
-// secondary run, never the port its process listens on. A member started only
-// because a selected one needs it, and a member that is down, get no line.
+// The human start output ends with the addresses a person or a program opens:
+// the stable address on 127.0.0.1 of each selected member that is ready, then
+// its shortest front URL, and a line that says the front's URL is an index, not
+// an app; a secondary run names the stable address alone. The port a member's
+// process listens on is never named. A member started only because a selected
+// one needs it, and a member that is down, get no line.
 func TestWriteStatus_EndsWithTheAddressToOpen(t *testing.T) {
 	spectest.Proves(t, "tooling/local-system", "the-start-document-names-addresses-and-urls",
 		"the-human-start-output-ends-with-the-address-to-open")
@@ -317,10 +319,12 @@ func TestWriteStatus_EndsWithTheAddressToOpen(t *testing.T) {
 		members []memberStatus
 		want    []string
 	}{
-		{"one member", "http://localhost:3000/", []memberStatus{provider, web}, []string{"  open http://web.localhost:3000/"}},
-		{"a member that is down", "http://localhost:3000/", []memberStatus{web, down}, []string{"  open http://web.localhost:3000/"}},
+		{"one member", "http://localhost:3000/", []memberStatus{provider, web}, []string{"  open http://127.0.0.1:25796  or  http://web.localhost:3000/", "  http://localhost:3000/ is an index of the members, not an app"}},
+		{"a member that is down", "http://localhost:3000/", []memberStatus{web, down},
+			[]string{"  open http://127.0.0.1:25796  or  http://web.localhost:3000/", "  http://localhost:3000/ is an index of the members, not an app"}},
 		{"several members", "http://localhost:3000/", []memberStatus{web, docs},
-			[]string{"  open http://web.localhost:3000/  (/apps/web)", "  open http://docs.localhost:3000/  (/apps/docs)"}},
+			[]string{"  open http://127.0.0.1:25796  or  http://web.localhost:3000/  (/apps/web)",
+				"  open http://127.0.0.1:28700  or  http://docs.localhost:3000/  (/apps/docs)", "  http://localhost:3000/ is an index of the members, not an app"}},
 		{"a secondary run", "", []memberStatus{secondary}, []string{"  open http://127.0.0.1:41000"}},
 		{"nothing ready", "http://localhost:3000/", []memberStatus{down}, nil},
 	} {

@@ -31,9 +31,11 @@ const GUIDED_TEMPLATES = new Set(['typescript-server', 'typescript-web', 'typesc
 /**
  * The size bound of each web template's AGENTS.md, a start here that points to
  * the learning page, and the feature whose check this proof observes for it.
+ * typescript-web's AGENTS.md is 2 224 bytes once it names the address a test
+ * runner takes.
  */
 const STARTS_HERE: Record<string, { feature: string; maxBytes: number }> = {
-  'typescript-web': { feature: 'typescript/web-template', maxBytes: 2 * 1024 },
+  'typescript-web': { feature: 'typescript/web-template', maxBytes: 2304 },
   'typescript-web-database': { feature: 'typescript/web-database-template', maxBytes: 3 * 1024 },
 };
 
@@ -42,9 +44,12 @@ const STARTS_HERE: Record<string, { feature: string; maxBytes: number }> = {
  * page: its AGENTS.md, its README and the app skills a workspace installs. The
  * learning page is the one source of the common path; the others point to its
  * sections instead of repeating them. 10 937 bytes when it was set, 20 360
- * before the guidance pointed to the page.
+ * before the guidance pointed to the page; 12 243 once the AGENTS.md named the
+ * address a test runner takes and the README linked to the page's section on
+ * it: the AGENTS.md had 7 bytes left, and a reader who opens only the project
+ * needs that address.
  */
-const WEB_APP_GUIDANCE_MAX_BYTES = 12_000;
+const WEB_APP_GUIDANCE_MAX_BYTES = 12_500;
 
 /** The learning page of a server-rendered app, and the app skills of the TypeScript extension. */
 const LEARNING_PAGE = join(root, 'typescript', 'framework', 'web', 'doc', 'build-a-web-app.md');

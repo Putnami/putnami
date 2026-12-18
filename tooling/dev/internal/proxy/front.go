@@ -63,7 +63,8 @@ type Front struct {
 }
 
 // ListenFront opens the front proxy on 127.0.0.1:port (0 picks an ephemeral
-// port) with entries.
+// port), and on [::1]:port where the machine has an IPv6 loopback, with
+// entries.
 func ListenFront(port int, entries []Entry) (*Front, error) {
 	f := &Front{}
 	f.reverse = &httputil.ReverseProxy{

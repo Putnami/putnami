@@ -267,3 +267,41 @@ func TestPortFreeSeesAnAcceptingListener(t *testing.T) {
 		}
 	}
 }
+
+// A listener answers localhost:<port> whichever loopback a client resolves
+// localhost to: on a machine with an IPv6 loopback it also listens on ::1 at
+// its port, and a chosen port whose ::1 twin another listener holds fails
+// rather than leave localhost:<port> to that listener. Without an IPv6
+// loopback it listens on 127.0.0.1 alone.
+func TestListenerAnswersLocalhostOnBothLoopbacks(t *testing.T) {
+	t.Parallel()
+	spectest.Proves(t, feature, "a-member-listener-answers-unavailable-until-bound", "a-listener-answers-localhost-on-both-loopbacks")
+	member, err := ListenMember("app", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = member.Close(context.Background()) }()
+	hosts := []string{"127.0.0.1"}
+	if ipv6Loopback() {
+		hosts = append(hosts, "::1")
+	}
+	for _, host := range hosts {
+		status, body, _ := get(t, "http://"+net.JoinHostPort(host, strconv.Itoa(member.Port()))+"/health", "localhost", "")
+		if status != http.StatusServiceUnavailable || body != BackendNotReadyBody {
+			t.Errorf("%s: %d %q, want the member listener", host, status, body)
+		}
+	}
+	if !ipv6Loopback() {
+		return
+	}
+	held, err := net.Listen("tcp6", "[::1]:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = held.Close() }()
+	port := held.Addr().(*net.TCPAddr).Port
+	if listener, err := ListenMember("app", port); err == nil {
+		_ = listener.Close(context.Background())
+		t.Errorf("port %d opened although another listener holds [::1]:%d", port, port)
+	}
+}

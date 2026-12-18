@@ -59,14 +59,18 @@ $ putnami serve webapp
     /webapp  http://127.0.0.1:25796  ready in 77ms  (no injected configuration, watch)
       http://webapp.localhost:3000/
 
-  open http://webapp.localhost:3000/
+  open http://127.0.0.1:25796  or  http://webapp.localhost:3000/
+  http://localhost:3000/ is an index of the members, not an app
 --- browser http://webapp.localhost:3000/
 Welcome to Putnami
 Your React application is up and running.
 ```
 
-Open `http://webapp.localhost:3000/`, the address on the last line that
-`putnami serve` prints: a React web app, rendered on the server, answers. `init` takes 8 s
+Open `http://webapp.localhost:3000/`, the browser address on the `open` line
+that `putnami serve` prints: a React web app, rendered on the server, answers.
+A test runner or a script uses the other one, `http://127.0.0.1:25796`, since
+Node does not resolve names under `.localhost`; `putnami serve webapp --port
+3000` puts the app on `http://localhost:3000` instead of the index. `init` takes 8 s
 to 29 s the first time, because it downloads Bun and the starter's packages.
 
 This project is TypeScript. The same CLI runs Go, Python, Java, Rust and more.

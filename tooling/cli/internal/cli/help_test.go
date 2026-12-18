@@ -10,6 +10,7 @@ import (
 	extensionmodel "go.putnami.dev/cli/model/extension"
 	protocolcli "go.putnami.dev/protocol/cli"
 	"go.putnami.dev/protocol/features/spectest"
+	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/iox"
 	"go.putnami.dev/tooling/cli/internal/runcredential"
@@ -219,7 +220,7 @@ func TestPrintJobCommandHelpForWorkspace_IncludesMergedExtensionFlags(t *testing
 
 	var err error
 	output := captureStructuredHelp(t, func() {
-		err = printDeclaredJobCommandHelp("deploy", exts, scopeOf("deploy"))
+		err = printDeclaredJobCommandHelp("deploy", nil, exts, scopeOf("deploy"))
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -327,7 +328,7 @@ func TestJobCommandHelpRefusesAnUndeclaredCommand(t *testing.T) {
 		{"build", scopeOf("lint"), "no extension of this workspace declares build;"},
 		{"lint,test,build", scopeOf("lint"), "no extension of this workspace declares test, build;"},
 	} {
-		err := printDeclaredJobCommandHelp(tc.command, nil, tc.scope)
+		err := printDeclaredJobCommandHelp(tc.command, nil, nil, tc.scope)
 		if protocolcli.ExitCodeForError(err) != protocolcli.ExitUsage || !strings.Contains(err.Error(), tc.want) ||
 			!strings.Contains(err.Error(), "putnami extensions install") {
 			t.Errorf("help of %s = %v, want a usage error containing %q", tc.command, err, tc.want)
@@ -345,7 +346,7 @@ func TestJobCommandHelpSuggestsTheClosestCommand(t *testing.T) {
 		Name: "@acme/lang",
 		Jobs: map[string]*extensionmodel.JobDefinition{"lint": {Name: "lint"}, "test": {Name: "test"}},
 	}}
-	err := printDeclaredJobCommandHelp("tset", exts, scopeOf("lint", "test"))
+	err := printDeclaredJobCommandHelp("tset", nil, exts, scopeOf("lint", "test"))
 	if err == nil || err.Error() != "unknown command tset (did you mean test?)" ||
 		protocolcli.SuggestedNext(err) != "putnami test" || protocolcli.ExitCodeForError(err) != protocolcli.ExitUsage {
 		t.Fatalf("help of tset = %v (next %q), want the unknown-command usage error suggesting putnami test",
@@ -505,5 +506,54 @@ func TestTopLevelHelpAdvertisesTheCustodyLevel(t *testing.T) {
 			t.Errorf("the top-level help (workspace scope %t) advertises custody level %d (flag listed %t), want %d",
 				scope != nil, level, listed, runcredential.CustodyLevel)
 		}
+	}
+}
+
+// TestSupervisedVerbHelpListsItsSupervisorFlags pins that the help of a verb a
+// supervisor runs describes each flag as the supervised invocation reads it:
+// the supervisor's flag wins a name a member's job also declares, so `putnami
+// serve --help` does not describe --port as a language's serve port, and a
+// workspace that disables the supervisor keeps the jobs' flags.
+func TestSupervisedVerbHelpListsItsSupervisorFlags(t *testing.T) {
+	t.Parallel()
+	spectest.Proves(t, "cli/canonical-workspace-guidance", "generated-help", "a-supervised-verb-help-lists-its-supervisor-flags")
+	exts := []*extensionmodel.ExtensionDescription{
+		{
+			Name:  "@acme/dev",
+			Verbs: []extensionmodel.VerbDefinition{{Name: "serve", Description: "Serve.", Supervisor: "serve-up"}},
+			Jobs: map[string]*extensionmodel.JobDefinition{
+				"serve-up": {Name: "serve-up", ExtensionName: "@acme/dev", Flags: map[string]extensionmodel.FlagDefinition{
+					"port": {Type: "number", Description: "Port of the selected project"},
+				}},
+			},
+		},
+		{
+			Name: "@acme/lang",
+			Jobs: map[string]*extensionmodel.JobDefinition{
+				"serve": {Name: "serve", ExtensionName: "@acme/lang", Flags: map[string]extensionmodel.FlagDefinition{
+					"port":       {Type: "number", Default: 3000, Description: "Port for the server"},
+					"entrypoint": {Type: "string", Description: "Entry point to serve"},
+				}},
+			},
+		},
+	}
+	help := func(cfg *wsproto.Config) string {
+		var err error
+		output := captureStructuredHelp(t, func() { err = printDeclaredJobCommandHelp("serve", cfg, exts, scopeOf("serve")) })
+		if err != nil {
+			t.Fatal(err)
+		}
+		return output
+	}
+	output := help(nil)
+	if !strings.Contains(output, "  --port  Port of the selected project\n") || strings.Contains(output, "Port for the server") {
+		t.Errorf("serve help does not describe --port as its supervisor reads it:\n%s", output)
+	}
+	if !strings.Contains(output, "  --entrypoint  Entry point to serve\n") {
+		t.Errorf("serve help lost a member job's flag:\n%s", output)
+	}
+	output = help(&wsproto.Config{Disable: &wsproto.DisableConfig{Extensions: []string{"@acme/dev"}}})
+	if !strings.Contains(output, "Port for the server") {
+		t.Errorf("serve help with its supervisor disabled does not give the job's --port:\n%s", output)
 	}
 }

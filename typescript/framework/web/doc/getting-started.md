@@ -74,8 +74,12 @@ putnami serve .
 the routes, then starts the `./serve` export of `package.json`
 (`src/serve.ts`), which boots that factory.
 
-Open the URL `putnami serve` prints for the project, such as
-`http://my-app.localhost:3000/`, to see your app!
+Open the browser URL `putnami serve` prints for the project, such as
+`http://my-app.localhost:3000/`, to see your app! The same line names its
+address on `127.0.0.1`, such as `http://127.0.0.1:25796`: give that one to a
+test runner, since Node does not resolve names under `.localhost`.
+`http://localhost:3000/` is an index of the members, not your app; `putnami
+serve . --port 3000` answers the app on `http://localhost:3000`.
 
 ## Understanding the File Structure
 

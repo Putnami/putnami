@@ -146,7 +146,9 @@ reads `conf/.env.local.yaml` and `conf/.secrets.local.yaml` as it does under
 
 Every member binds port `0` (`PORT=0` and the serve run's `--port 0`) and is
 reached at its address, `http://127.0.0.1:<member port>`, a listener that
-forwards to the port its serve step bound. Dependants hold the address, which
+forwards to the port its serve step bound; where the machine has an IPv6
+loopback, the listener also answers on `[::1]` at the same port, so
+`localhost:<member port>` reaches it whichever family a client tries first. Dependants hold the address, which
 stays the same across every restart of the member. While the member has no
 bound port — starting, restarting, or gone — the address answers `503` with
 the platform readiness envelope:
@@ -191,7 +193,9 @@ end, writes no record, and says `secondary` in its start document.
 `qualify --target local` always runs that way.
 
 `--port <n>` with one selected project places that member's address on `n`
-for the run, without recording it; `--port 0` picks an ephemeral port. With
+for the run, without recording it, so `http://localhost:<n>` answers the
+project from every client; when `n` is the front's port, the front moves to
+another one. `--port 0` picks an ephemeral port. With
 several selected projects `--port` is a usage error.
 
 An excluded project upstream of a member (`--exclude`) starts nowhere, but
@@ -257,9 +261,10 @@ Human output names the run, primary or secondary, and the index, then lists
 each member with its address, its state, its readiness time, its injected
 sections and its front URLs on stdout, then the excluded projects with the
 command that serves each on its address. `putnami serve` then ends with the
-address to open of each selected member that is ready: its shortest front URL,
-or its address on a secondary run, after a blank line, with its project named
-when there are several. Each member's serve run renders its
+addresses to open of each selected member that is ready, after a blank line:
+its address, then its shortest front URL on a primary run, with its project
+named when there are several, and a last line that says the index is not an
+app. Each member's serve run renders its
 serve log on stderr, as `putnami serve` does, in every output mode. With
 `--output=json` or `--output=jsonl`, stdout carries exactly two result
 documents:

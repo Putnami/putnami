@@ -716,6 +716,7 @@
             "checks": [
               "the-selected-members-receive-the-verb-flags-and-the-profile",
               "port-sets-the-port-of-the-one-selected-member",
+              "port-answers-the-project-on-localhost-before-the-front",
               "port-with-several-selected-projects-is-refused"
             ]
           }
@@ -929,7 +930,8 @@
           "verification": {
             "kind": "acceptance",
             "checks": [
-              "the-member-listener-answers-unavailable-then-forwards"
+              "the-member-listener-answers-unavailable-then-forwards",
+              "a-listener-answers-localhost-on-both-loopbacks"
             ]
           }
         },

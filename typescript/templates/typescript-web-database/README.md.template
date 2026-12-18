@@ -13,6 +13,9 @@ putnami test --projects <%= projectName %>  # run its tests on an isolated datab
 putnami lint,test,build <%= projectName %>  # check it the way CI does
 ```
 
+The address a test runner takes is in
+`node_modules/@putnami/web/doc/build-a-web-app.md#reach-the-app-from-a-test`.
+
 `putnami serve` and `putnami test` start a throwaway PostgreSQL, in Docker or
 from a local install, for the database `infra/requirements.json` declares. To
 run the tests on a PostgreSQL server you already run, name it:

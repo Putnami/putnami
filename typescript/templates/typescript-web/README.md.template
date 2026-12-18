@@ -21,6 +21,9 @@ putnami lint,test,build <%= projectName %>  # check it the way CI does
 bun test                                    # run the tests without the CLI, from this directory
 ```
 
+The address a test runner takes is in
+`node_modules/@putnami/web/doc/build-a-web-app.md#reach-the-app-from-a-test`.
+
 ## Example pages
 
 The app's shell is plain HTML: the root layout, the home page, and the error

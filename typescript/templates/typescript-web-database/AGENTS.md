@@ -15,6 +15,8 @@ One rule picks the command: inside a Putnami workspace (a `putnami.workspace.jso
 | Type-check | `putnami build --projects <p>` | `bun run typecheck` |
 | Production executable | `putnami build --projects <p> --types --compile` | `bun run build` |
 
+A test runner takes the `127.0.0.1` address `putnami serve <p>` prints: Node does not resolve `.localhost` names, and localhost:3000 is an index of the members unless `--port 3000`.
+
 Bun runs code with a type error, and its test runner does not check types: type-check after an edit. The `tsconfig.json` chain adds `noImplicitOverride`, `noPropertyAccessFromIndexSignature` (read `process.env['NAME']`), `noImplicitReturns` and `noFallthroughCasesInSwitch` to `strict`; moved code can turn one off in this project's `tsconfig.json`.
 
 ## Start here

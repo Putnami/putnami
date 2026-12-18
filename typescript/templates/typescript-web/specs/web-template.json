@@ -34,7 +34,7 @@
     },
     {
       "id": "its-agent-guidance-starts-here",
-      "text": "The AGENTS.md of a project rendered from typescript-web gives one rule for the commands and a start here under 2 KB that points to @putnami/web doc/build-a-web-app.md, the one source of the common path; every path it names exists once its packages are installed. Its README and the app skills link to the page's sections instead of repeating them: each link resolves to a heading of the page, and the guidance stays under 12 000 bytes."
+      "text": "The AGENTS.md of a project rendered from typescript-web gives one rule for the commands and a start here under 2.25 KB that points to @putnami/web doc/build-a-web-app.md, the one source of the common path; every path it names exists once its packages are installed. Its README and the app skills link to the page's sections instead of repeating them: each link resolves to a heading of the page, and the guidance stays under 12 500 bytes."
     },
     {
       "id": "its-production-executable-starts-where-its-agent-guidance-says",

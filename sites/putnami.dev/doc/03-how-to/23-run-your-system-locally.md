@@ -28,10 +28,11 @@ It prints the system once every member is ready or has failed, then keeps it run
       http://consumer-ts.service-to-service.samples.go.localhost:3000/
       http://consumer-ts.localhost:3000/
 
-  open http://consumer-ts.localhost:3000/
+  open http://127.0.0.1:28685  or  http://consumer-ts.localhost:3000/
+  http://localhost:3000/ is an index of the members, not an app
 ```
 
-The `open` lines at the end are the addresses to open: one per project you selected that is ready, its shortest name, followed by the project when there are several lines. Each member has three ways in: its address, `http://127.0.0.1:<port>`, for programs, and two names under `localhost` for people. Each member's own log, on stderr, may print the port its process listens on behind the address, or `0`: that port changes at each restart, so use the address or the names.
+The `open` lines at the end are the addresses to open: one per project you selected that is ready, its address then its shortest name, followed by the project when there are several lines; the last line says the front's own URL is an index. Each member has three ways in: its address, `http://127.0.0.1:<port>`, for programs, a test runner included, since Node does not resolve names under `localhost`, and two names under `localhost` for people in a browser. To give one project a fixed port, `putnami serve <project> --port 3000` answers it on `http://localhost:3000` from every client, and the index takes another port. Each member's own log, on stderr, may print the port its process listens on behind the address, or `0`: that port changes at each restart, so use the address or the names.
 
 A member that fails leaves the others running: its address answers `503` and the error names it. A member that watches restarts on your next edit; the others stay down until the next `putnami serve`.
 
@@ -138,7 +139,7 @@ The addresses listen on `127.0.0.1` only. A program in a Docker Desktop containe
 
 ## How the `.localhost` names work
 
-No DNS server and no file of yours is involved. RFC 6761 reserves the `localhost` name and every name under it for the machine itself, and browsers and curl send every `*.localhost` request to the machine's loopback, `127.0.0.1` or `::1`, on their own; `putnami serve` listens on `127.0.0.1` and picks only ports that are also free on `::1`, so a client that tries `::1` first falls back to `127.0.0.1`. So `consumer-ts.localhost:3000` and `service-to-service.localhost:3000` both reach the same port, the index's.
+No DNS server and no file of yours is involved. RFC 6761 reserves the `localhost` name and every name under it for the machine itself, and browsers and curl send every `*.localhost` request to the machine's loopback, `127.0.0.1` or `::1`, on their own; `putnami serve` picks only ports free on both, and listens on `::1` too where the machine has an IPv6 loopback, so a client reaches it whichever address it tries first. So `consumer-ts.localhost:3000` and `service-to-service.localhost:3000` both reach the same port, the index's.
 
 One listener on that port serves every member. A request keeps the name it was sent to in its `Host` header, and the listener reads that header to pick the member, then forwards the request to the member's address. `localhost:3000` with no name in front answers the index.
 

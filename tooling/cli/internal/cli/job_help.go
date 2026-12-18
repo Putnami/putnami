@@ -28,7 +28,7 @@ func printJobCommandHelpForWorkspace(
 	if extensions == nil {
 		extensions = discovered
 	}
-	if err := printDeclaredJobCommandHelp(command, extensions, scope); err != nil {
+	if err := printDeclaredJobCommandHelp(command, cfg, extensions, scope); err != nil {
 		printCommandError(os.Stderr, err)
 		return exitCodeForError(err)
 	}
@@ -36,11 +36,14 @@ func printJobCommandHelpForWorkspace(
 }
 
 // printDeclaredJobCommandHelp prints the help of a job command a loaded
-// extension of scope declares, with the flags extensions give it. A command
+// extension of scope declares, with the flags extensions give it: those of a
+// verb a supervisor runs are the flags its invocation reads, the supervisor's
+// winning a shared name, so `putnami serve --help` describes --port as the
+// supervisor reads it rather than as a member's serve job does. A command
 // that none declares, an alias expansion of several commands included, has no
 // help: it returns the usage error a run of it ends with
 // (engine.UndeclaredCommandsError).
-func printDeclaredJobCommandHelp(command string, extensions []*extensionmodel.ExtensionDescription, scope *helpScope) error {
+func printDeclaredJobCommandHelp(command string, cfg *wsproto.Config, extensions []*extensionmodel.ExtensionDescription, scope *helpScope) error {
 	requested := strings.Split(command, ",")
 	var undeclared []string
 	for _, name := range requested {
@@ -51,7 +54,14 @@ func printDeclaredJobCommandHelp(command string, extensions []*extensionmodel.Ex
 	if len(undeclared) > 0 {
 		return engine.UndeclaredCommandsError(requested, undeclared, slices.Sorted(maps.Keys(extensionmodel.BuildJobMap(extensions))))
 	}
-	printCommandHelp(command, jobCommandFlags(command, extensions), scope)
+	flags := jobCommandFlags(command, extensions)
+	if supervisor := supervisorOf(&ParsedArgs{Commands: []string{command}}, cfg, extensions); supervisor != nil {
+		if flags == nil {
+			flags = map[string]extensionmodel.FlagDefinition{}
+		}
+		maps.Copy(flags, supervisor.job.Flags)
+	}
+	printCommandHelp(command, flags, scope)
 	return nil
 }
 

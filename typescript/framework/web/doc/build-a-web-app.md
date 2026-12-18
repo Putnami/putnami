@@ -15,6 +15,22 @@ test; the steps below replace each file whole, and `src/db/books.ts` replaces
 `src/db/items.ts`. Paths are under `webapp/`. From `typescript-web`, remove
 the examples as its README says, then `putnami deps add @putnami/database`.
 
+## Reach the app from a test
+
+`putnami serve webapp` ends with the addresses of the app:
+
+```text
+  open http://127.0.0.1:25796  or  http://webapp.localhost:3000/
+  http://localhost:3000/ is an index of the members, not an app
+```
+
+A test runner, a script or a Playwright request context takes the first one:
+Node does not resolve names under `.localhost`, which browsers do. The front
+at `http://localhost:3000/` lists the members and serves no app. To give the
+app a fixed port, `putnami serve webapp --port 3000` answers it on
+`http://localhost:3000` from every client, and the index moves to another
+port.
+
 ## Compose the application
 
 Replace `src/main.ts`. `sql({ autoApply: true })` applies the migrations

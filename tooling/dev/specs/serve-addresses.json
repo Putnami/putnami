@@ -39,7 +39,7 @@
     },
     {
       "id": "a-member-listener-answers-unavailable-until-bound",
-      "text": "Each member is reached at 127.0.0.1 on its port through a listener that forwards to the port its serve step bound, and answers 503 while none answers."
+      "text": "Each member is reached at 127.0.0.1 on its port, and at ::1 where the machine has an IPv6 loopback, through a listener that forwards to the port its serve step bound, and answers 503 while none answers."
     },
     {
       "id": "one-front-proxy-routes-by-host",

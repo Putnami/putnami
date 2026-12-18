@@ -34,7 +34,7 @@
     },
     {
       "id": "per-project-flags-reach-the-selected-members",
-      "text": "The serve verb's per-project flags reach the selected members' runs, --port needs a single selected project, and --ready-timeout bounds each member's ready event."
+      "text": "The serve verb's per-project flags reach the selected members' runs, --port needs a single selected project, which it places on localhost:<port> ahead of the front, and --ready-timeout bounds each member's ready event."
     },
     {
       "id": "a-failed-member-keeps-the-system-running",
@@ -58,7 +58,7 @@
     },
     {
       "id": "the-start-document-names-addresses-and-urls",
-      "text": "The start document lists each member with its address, front URLs and state, the excluded and skipped projects, and whether the run is primary or secondary."
+      "text": "The start document lists each member with its address, front URLs and state, the excluded and skipped projects, and whether the run is primary or secondary; the human output ends with each selected member's address, then its front URL, and calls the front an index."
     },
     {
       "id": "an-open-page-reloads-after-a-restart",

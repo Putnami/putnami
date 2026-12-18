@@ -476,37 +476,45 @@ func resolveReadyTimeout(raw string) (time.Duration, error) {
 	return timeout, nil
 }
 
-// writeOpenLines ends the human start output with the address a person opens
-// for each selected member that is ready: its shortest front URL, the name a
-// person types, or its stable address on a secondary run, which opens no front
-// proxy. The member's own log may name the port its process listens on behind
-// that address, which changes at each restart. With several such members, each
-// line names its project.
-func writeOpenLines(w io.Writer, members []memberStatus) {
-	type target struct{ project, address string }
+// writeOpenLines ends the human start output with the addresses a person or a
+// program opens for each selected member that is ready: its stable address on
+// 127.0.0.1 first, which every client reaches, a test runner's request context
+// included, then its shortest front URL, the name a browser resolves. A front
+// URL is a name under .localhost that Node's resolver does not answer. The last
+// line says the front's own URL is an index of the members, not an app. A
+// secondary run opens no front proxy: its lines name the stable address alone.
+// The member's own log may name the port its process listens on behind that
+// address, which changes at each restart. With several such members, each line
+// names its project.
+func writeOpenLines(w io.Writer, front string, members []memberStatus) {
+	type target struct{ project, address, url string }
 	var targets []target
 	for _, member := range members {
-		if !member.Selected || member.State != StateReady {
+		if !member.Selected || member.State != StateReady || member.Address == "" {
 			continue
 		}
-		address := member.Address
+		t := target{project: member.Project, address: member.Address}
 		if len(member.URLs) > 0 {
-			address = slices.MinFunc(member.URLs, func(a, b string) int { return len(a) - len(b) })
+			t.url = slices.MinFunc(member.URLs, func(a, b string) int { return len(a) - len(b) })
 		}
-		if address != "" {
-			targets = append(targets, target{member.Project, address})
-		}
+		targets = append(targets, t)
 	}
 	if len(targets) == 0 {
 		return
 	}
 	fmt.Fprintln(w)
 	for _, target := range targets {
-		if len(targets) == 1 {
-			fmt.Fprintf(w, "  open %s\n", target.address)
-			continue
+		line := "  open " + target.address
+		if target.url != "" {
+			line += "  or  " + target.url
 		}
-		fmt.Fprintf(w, "  open %s  (%s)\n", target.address, target.project)
+		if len(targets) > 1 {
+			line += "  (" + target.project + ")"
+		}
+		fmt.Fprintln(w, line)
+	}
+	if front != "" {
+		fmt.Fprintf(w, "  %s is an index of the members, not an app\n", front)
 	}
 }
 
@@ -562,7 +570,7 @@ func writeStatus(w io.Writer, mode protocolcli.OutputMode, status Status, warnin
 		for _, skipped := range status.Skipped {
 			fmt.Fprintf(w, "    skipped %s: not serveable\n", skipped)
 		}
-		writeOpenLines(w, status.Members)
+		writeOpenLines(w, status.Front, status.Members)
 		return nil
 	}
 	fmt.Fprintf(w, "  composition %s stopped: cleanup %s\n", status.ID, status.Cleanup.State)

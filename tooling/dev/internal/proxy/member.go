@@ -35,8 +35,9 @@ const (
 // so the two never disagree about a backend that changed between them.
 type backendKey struct{}
 
-// Member is one member's stable address: a listener on 127.0.0.1 that forwards
-// to the port the member's serve step bound.
+// Member is one member's stable address: a listener on 127.0.0.1, and on ::1
+// at the same port where the machine has one, that forwards to the port the
+// member's serve step bound.
 type Member struct {
 	projectID string
 	server    *server
@@ -45,7 +46,8 @@ type Member struct {
 }
 
 // ListenMember opens the stable address of projectID on 127.0.0.1:port (0
-// picks an ephemeral port). It answers 503 with the readiness envelope until
+// picks an ephemeral port), and on [::1]:port where the machine has an IPv6
+// loopback. It answers 503 with the readiness envelope until
 // SetBackend names a port; once ReloadPages turned reloading on, it answers a
 // browser's navigation with a page that reloads once Serving is called.
 func ListenMember(projectID string, port int) (*Member, error) {
@@ -265,6 +267,13 @@ func (l trackingListener) Accept() (net.Conn, error) {
 	return tracked, nil
 }
 
+// listen opens a listener on 127.0.0.1:port (0 picks an ephemeral port) and,
+// where the machine has an IPv6 loopback, on ::1 at the same port, so
+// localhost:<port> reaches the listener whichever family a client resolves
+// localhost to first: Node tries ::1 before 127.0.0.1 where the system lists
+// it first. An ephemeral port whose ::1 twin is taken keeps 127.0.0.1 alone;
+// a port the caller chose fails when another listener holds its ::1 twin,
+// since localhost:<port> would reach that listener instead.
 func listen(name string, port int, handler http.Handler) (*server, error) {
 	listener, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
 	if err != nil {
@@ -275,6 +284,13 @@ func listen(name string, port int, handler http.Handler) (*server, error) {
 		_ = listener.Close()
 		return nil, newError(CodeProxyFailed, name, "the listener has no TCP address", nil)
 	}
+	listeners := []net.Listener{listener}
+	if v6, err := net.Listen("tcp6", net.JoinHostPort("::1", strconv.Itoa(address.Port))); err == nil {
+		listeners = append(listeners, v6)
+	} else if port != 0 && ipv6Loopback() {
+		_ = listener.Close()
+		return nil, newError(CodeProxyFailed, name, fmt.Sprintf("listen on [::1]:%d, which localhost:%d reaches", port, port), err)
+	}
 	s := &server{
 		name:  name,
 		port:  address.Port,
@@ -282,9 +298,13 @@ func listen(name string, port int, handler http.Handler) (*server, error) {
 		done:  make(chan struct{}),
 		conns: &connSet{conns: map[*trackedConn]struct{}{}},
 	}
+	var serving sync.WaitGroup
+	for _, l := range listeners {
+		serving.Go(func() { _ = s.http.Serve(trackingListener{Listener: l, set: s.conns}) })
+	}
 	go func() {
-		defer close(s.done)
-		_ = s.http.Serve(trackingListener{Listener: listener, set: s.conns})
+		serving.Wait()
+		close(s.done)
 	}()
 	return s, nil
 }

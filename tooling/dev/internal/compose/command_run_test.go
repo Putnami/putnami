@@ -5,6 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net"
+	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -423,8 +425,11 @@ func TestRun_AMemberThatExitsAfterReadyIsReportedAndTheRunExitsOne(t *testing.T)
 	if !strings.HasPrefix(url, "http://app.localhost:") {
 		t.Fatalf("url line = %q", url)
 	}
-	if blank, open := run.line(t), run.line(t); blank != "" || open != "  open "+url {
-		t.Fatalf("the start output ends with %q, %q, want the address to open %s", blank, open, url)
+	if blank, open := run.line(t), run.line(t); blank != "" || open != "  open "+proxyURL+"  or  "+url {
+		t.Fatalf("the start output ends with %q, %q, want the addresses to open %s and %s", blank, open, proxyURL, url)
+	}
+	if index := run.line(t); !strings.HasSuffix(index, "/ is an index of the members, not an app") {
+		t.Fatalf("the start output does not say the front is an index: %q", index)
 	}
 	if code, _ := get(t, proxyURL+"/exit"); code != 200 {
 		t.Fatalf("GET /exit answered %d", code)
@@ -445,6 +450,84 @@ func TestRun_AMemberThatExitsAfterReadyIsReportedAndTheRunExitsOne(t *testing.T)
 	for _, want := range []string{"[/app:serve~generate] " + fakeCLIGenerated + "\n", "last output of /app:\n", "putnami: serve.member_down: /app: down when the system stopped"} {
 		if !strings.Contains(stderr, want) {
 			t.Errorf("stderr lacks %q:\n%s", want, stderr)
+		}
+	}
+}
+
+// --port places the one selected project on localhost:<port> for every
+// client: the habit of localhost:3000 and a test runner whose request context
+// resolves localhost to ::1 or to 127.0.0.1 reach the app, not the front's
+// index. Asked for the port the worktree's front held, the front moves to
+// another one, and the start document names the project's address on that
+// port.
+func TestRun_APortAnswersTheProjectOnLocalhostBeforeTheFront(t *testing.T) {
+	spectest.Proves(t, "tooling/local-system", "per-project-flags-reach-the-selected-members",
+		"port-answers-the-project-on-localhost-before-the-front")
+	fixture := newCompositionFixture(t, fixtureProject{id: "/app", name: "app"})
+	start := func(args ...string) (Status, *commandRun) {
+		t.Helper()
+		run := startCommand(t, fixture, protocolcli.OutputJSONL, append([]string{"app", "--no-watch"}, args...)...)
+		var envelope struct {
+			Data Status `json:"data"`
+		}
+		if line := run.line(t); json.Unmarshal([]byte(line), &envelope) != nil || len(envelope.Data.Members) != 1 {
+			t.Fatalf("start document = %s\nstderr:\n%s", line, run.stderr.String())
+		}
+		return envelope.Data, run
+	}
+	stop := func(run *commandRun) {
+		t.Helper()
+		run.cancel()
+		if code, _ := run.wait(t); code != 0 {
+			t.Fatalf("exit %d\nstderr:\n%s", code, run.stderr.String())
+		}
+	}
+
+	first, run := start()
+	frontPort := portOf(strings.TrimSuffix(first.Front, "/"))
+	stop(run)
+	if frontPort == 0 {
+		t.Fatalf("the first run opened no front: %+v", first)
+	}
+
+	status, run := start("--port", fmt.Sprint(frontPort))
+	defer stop(run)
+	if want := fmt.Sprintf("http://127.0.0.1:%d", frontPort); status.Members[0].Address != want {
+		t.Fatalf("the project's address = %s, want %s", status.Members[0].Address, want)
+	}
+	if status.Front == "" || portOf(strings.TrimSuffix(status.Front, "/")) == frontPort {
+		t.Fatalf("the front = %q, want it moved off port %d", status.Front, frontPort)
+	}
+	addrs, err := net.DefaultResolver.LookupIPAddr(t.Context(), "localhost")
+	if err != nil || len(addrs) == 0 {
+		t.Fatalf("resolve localhost: %v %v", addrs, err)
+	}
+	client := http.Client{Timeout: 10 * time.Second}
+	ipv6 := false
+	if probe, err := net.Listen("tcp6", "[::1]:0"); err == nil {
+		ipv6 = true
+		_ = probe.Close()
+	}
+	for _, addr := range addrs {
+		// A host whose /etc/hosts maps localhost to ::1 without an IPv6
+		// loopback leaves no client a way to that address.
+		if !addr.IP.IsLoopback() || (addr.IP.To4() == nil && !ipv6) {
+			continue
+		}
+		req, err := http.NewRequest(http.MethodGet, "http://"+net.JoinHostPort(addr.IP.String(), fmt.Sprint(frontPort))+"/whoami", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Host = fmt.Sprintf("localhost:%d", frontPort)
+		resp, err := client.Do(req)
+		if err != nil {
+			t.Fatalf("GET localhost:%d through %s: %v", frontPort, addr.IP, err)
+		}
+		body := make([]byte, 64)
+		n, _ := resp.Body.Read(body)
+		_ = resp.Body.Close()
+		if resp.StatusCode != 200 || !strings.HasPrefix(string(body[:n]), "/app host=localhost:") {
+			t.Errorf("localhost:%d through %s answered %d %q, want the app", frontPort, addr.IP, resp.StatusCode, body[:n])
 		}
 	}
 }

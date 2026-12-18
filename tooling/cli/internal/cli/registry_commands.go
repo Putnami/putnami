@@ -948,7 +948,7 @@ func cmdHelp(env *commandEnv) error {
 			// A job command runs only in a workspace, so its help says so.
 			return env.requireWorkspace()
 		default:
-			return printDeclaredJobCommandHelp(command, extensions, scope)
+			return printDeclaredJobCommandHelp(command, env.Cfg, extensions, scope)
 		}
 	} else {
 		printHelp(env.WsRoot, env.Cfg, env.Global.All)
