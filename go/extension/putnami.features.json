@@ -56,6 +56,7 @@
             "kind": "acceptance",
             "checks": [
               "go-build-and-test-task-inputs-declare-respective-embed-selectors",
+              "a-go-work-share-holds-the-settings-the-replaces-and-the-modules-own-use",
               "go-module-packager-shares-embed-target-resolution-with-task-inputs",
               "a-test-only-embed-is-not-a-build-input",
               "go-source-inputs-exclude-the-generated-tree",

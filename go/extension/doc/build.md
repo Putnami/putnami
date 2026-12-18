@@ -282,6 +282,18 @@ a managed toolchain, `GOROOT` itself, so an inherited value of those moves no
 key and reaches no Go tool: every go command that builds or tests names the
 `go.work` at or above its project, and the key holds that file.
 
+The key holds the project's share of the workspace root's `go.work`, not its
+bytes: the `go` and `toolchain` lines, the `godebug` settings, every
+`replace`, every `use` outside the workspace root, and the project's own
+`use` entry. A `use` added or removed for another module of the workspace, a
+comment or a layout change keeps the key. A workspace module the project
+imports reaches the key through the project's `go.mod`, where
+`putnami projects sync` writes a relative `replace` for it; run it after you
+edit the `use` entries. The version selection, replaces and excludes of a newly
+used module's `go.mod` do not move other projects' keys. A `go.work` that does
+not parse, uses one directory twice or spells a backslash in a `use` keys the
+whole file. `go.work.sum` keys whole.
+
 A run whose shell sets one of these settings to another value than the
 configured one stops before it runs a task, with a diagnostic that names the
 line to write and, under it, the projects whose tasks read the setting with

@@ -18,15 +18,15 @@
     },
     {
       "id": "shared-build-cache",
-      "text": "A provider-backed run shares Go's build cache; mismatched bytes are a miss, and failures fall back locally."
+      "text": "A provider-backed run shares Go's build cache; mismatched bytes miss, and failures fall back locally."
     },
     {
       "id": "task-inputs",
-      "text": "Tasks key on the Go environment, embedded files, selectors, testdata, repository files tests read and test binaries; .gen Go files count only when embedded."
+      "text": "Tasks key on their share of go.work, the Go environment, embedded files, selectors, testdata, files tests read and test binaries; .gen Go files count only when embedded."
     },
     {
       "id": "pinned-lint-tools",
-      "text": "Lint tools run at their pinned versions."
+      "text": "Lint tools run pinned."
     },
     {
       "id": "probe",

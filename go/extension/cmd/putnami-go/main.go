@@ -181,6 +181,13 @@ func runEntrypoint(
 		}
 		return nil
 	}
+	// The root-share call is a control call of the same shape.
+	if handled, err := handleRootShare(args, os.Stdin, stdout); handled {
+		if err != nil {
+			return fmt.Errorf("root-share: %w", err)
+		}
+		return nil
+	}
 
 	// The GOCACHEPROG helper is spawned by the `go` command, not by core and
 	// not by a user: toolchain.GoCommandEnv points GOCACHEPROG at this binary

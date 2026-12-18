@@ -417,6 +417,7 @@
               "the-go-extension-refuses-a-misrouted-request",
               "the-go-extension-claims-only-the-reserved-calls",
               "the-go-extension-answers-root-impact",
+              "the-go-extension-answers-root-share",
               "the-typescript-extension-answers-the-probe",
               "the-typescript-extension-leaves-other-calls-to-their-owner",
               "the-typescript-extension-answers-root-impact",
