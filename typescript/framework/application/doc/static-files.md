@@ -254,6 +254,15 @@ ETag: "abc123def456"
 
 When a client sends an `If-None-Match` header matching the current ETag, the server responds with `304 Not Modified` instead of the full file body. This avoids unnecessary data transfer for unchanged files.
 
+### Missing Files
+
+A registered file that is not on disk answers `404`. At startup, the
+application logs one warning per folder that names the folder it looked in:
+the public folder resolves from the project root, the working directory unless
+`PUTNAMI_PROJECT_ROOT` names one, so an executable started from another
+directory finds none of its files. Start it from its project directory.
+`publicFolder()` only names the folder; it does not create it.
+
 ### MIME Type Detection
 
 Automatic MIME type detection based on file extensions:

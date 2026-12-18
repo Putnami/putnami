@@ -113,7 +113,7 @@
     },
     {
       "id": "static-assets",
-      "text": "Static files answer with type, caching and conditional headers."
+      "text": "Static files answer with type, caching, conditional headers, or 404."
     },
     {
       "id": "precompressed-files",

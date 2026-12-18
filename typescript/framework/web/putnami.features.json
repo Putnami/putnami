@@ -627,7 +627,8 @@
             "kind": "acceptance",
             "checks": [
               "a-client-script-answers-gzip-only-to-a-request-that-accepts-it",
-              "a-built-client-file-is-served-plain-to-a-request-that-refuses-gzip"
+              "a-built-client-file-is-served-plain-to-a-request-that-refuses-gzip",
+              "a-missing-client-file-answers-404-and-warns-once"
             ]
           }
         },

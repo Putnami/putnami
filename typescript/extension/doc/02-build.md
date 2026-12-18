@@ -758,7 +758,8 @@ NODE_ENV=production PORT=8080 ../.putnami/out/web/~build/compile/serve.bundled-l
 
 A web application serves its client files from `.gen/public` under the
 directory it starts from, so a start script runs the executable from the
-project's directory.
+project's directory. Started from elsewhere, it logs one warning naming the
+folder it looked in, and its client files answer 404.
 
 On the [Node runtime](#the-node-runtime), the phase writes a Node bundle in
 place of the executables: `bun build --target node --format esm` of the same

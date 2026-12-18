@@ -143,8 +143,8 @@ PORT=8080 ./dist/serve.bundled-linux-x64
 
 A web app's executable serves its client files, the scripts and stylesheets
 the browser loads, from `.gen/public` under the directory it runs from: started
-from anywhere else, its pages render but their scripts and styles answer with
-an error. To run the app on another machine, build its container image instead:
+from anywhere else, its pages render but their scripts and styles answer 404,
+and its log starts with a warning that names the folder it looked in. To run the app on another machine, build its container image instead:
 `--image` compiles for Linux and stages the client files and a `Dockerfile`
 beside the executable.
 

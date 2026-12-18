@@ -1692,7 +1692,8 @@
               "a-static-file-answers-get-and-head-whatever-the-accept-header",
               "a-static-response-carries-cache-control-and-an-etag",
               "a-matching-if-none-match-answers-304",
-              "an-unknown-extension-is-served-as-octet-stream"
+              "an-unknown-extension-is-served-as-octet-stream",
+              "a-missing-static-file-answers-404-and-warns-at-startup"
             ]
           }
         },

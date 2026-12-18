@@ -6,7 +6,7 @@ import {
   type RouteOptions,
   type RouteHandler,
 } from '@putnami/application';
-import { joinPath } from '@putnami/utils';
+import { fileExists, joinPath } from '@putnami/utils';
 
 /** The content type of a built client file, by its extension. */
 function assetContentType(route: string): string {
@@ -19,7 +19,8 @@ function assetContentType(route: string): string {
 /**
  * Serve a built client file at its route. A path that ends in `.gz` names a script or
  * stylesheet the build wrote gzipped: a request whose Accept-Encoding accepts gzip gets it as
- * it is, any other request the decompressed bytes (see {@link precompressedFile}).
+ * it is, any other request the decompressed bytes (see {@link precompressedFile}). A file that
+ * is not on disk answers 404, as an executable started outside its project directory finds.
  */
 export function registerScriptEndpoint(
   httpPlugin: HttpPlugin,
@@ -36,6 +37,6 @@ export function registerScriptEndpoint(
   const filePath = joinPath(outdir, path);
   const handler: RouteHandler = filePath.endsWith('.gz')
     ? precompressedFile(filePath, headers)
-    : () => new HttpResponse(file(filePath), { headers });
+    : () => (fileExists(filePath) ? new HttpResponse(file(filePath), { headers }) : HttpResponse.notFound());
   httpPlugin.get(route, handler, routeOptions);
 }

@@ -175,7 +175,7 @@
     },
     {
       "id": "client-file-encoding",
-      "text": "Client files are served gzipped when accepted."
+      "text": "Client files serve gzipped when accepted, or 404."
     },
     {
       "id": "react-file-cached-across-deploys",

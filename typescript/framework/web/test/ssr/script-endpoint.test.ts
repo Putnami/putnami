@@ -1,10 +1,12 @@
 import { gunzipSync, gzipSync } from 'bun';
-import { afterEach, describe, expect } from 'bun:test';
+import { afterEach, describe, expect, spyOn } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { type Application, application, http } from '@putnami/application';
+import { Logger } from '@putnami/runtime';
 import { specTest } from '@putnami/runtime/spectest';
+import { ReactScriptRegistry } from '../../src/ssr/react-script-registry';
 import { registerScriptEndpoint } from '../../src/ssr/route-endpoint.utils';
 
 const SCRIPT = 'console.log("hydrate");\n'.repeat(20);
@@ -93,6 +95,47 @@ describe('registerScriptEndpoint', () => {
         expect(res.headers.get('Content-Encoding')).toBeNull();
         expect(res.headers.get('Vary')).toBeNull();
         expect(await res.text()).toBe(FONT);
+      }
+    },
+  );
+});
+
+describe('a missing client file', () => {
+  specTest(
+    'answers 404, and the registry warns once naming the folder and the directory to start from',
+    { ...spec, check: 'a-missing-client-file-answers-404-and-warns-once' },
+    async () => {
+      // An executable started outside its project directory: the project root, the
+      // working directory, holds no .gen/public.
+      outdir = mkdtempSync(join(tmpdir(), 'putnami-missing-client-'));
+      const previousRoot = process.env['PUTNAMI_PROJECT_ROOT'];
+      process.env['PUTNAMI_PROJECT_ROOT'] = outdir;
+      const warned = spyOn(Logger.prototype, 'warn');
+      const httpPlugin = http({ port: 0 });
+      try {
+        const registry = new ReactScriptRegistry(httpPlugin, { publicFolder: 'public' } as never);
+        registry.register('/react/hydrate.abc.js', 'react/hydrate.abc.js.gz');
+        registry.register('/react/route.abc.css', 'react/route.abc.css.gz', false);
+        registry.registerReactVendor('/react/react.abc.js', 'react/react.abc.js');
+        const warnings = warned.mock.calls.map((call) => String(call[0])).filter((m) => m.startsWith('Static files:'));
+        expect(warnings).toEqual([
+          `Static files: the public folder ${join(outdir, '.gen', 'public')} does not exist, so the files it serves answer 404; ` +
+            `it resolves from the project root ${outdir}, the working directory unless PUTNAMI_PROJECT_ROOT names one: ` +
+            'start the executable from its project directory',
+        ]);
+      } finally {
+        warned.mockRestore();
+        if (previousRoot === undefined) delete process.env['PUTNAMI_PROJECT_ROOT'];
+        else process.env['PUTNAMI_PROJECT_ROOT'] = previousRoot;
+      }
+      app = application().use(httpPlugin);
+      await app.start();
+      const origin = `http://localhost:${httpPlugin.getServer()?.port}`;
+      for (const route of ['/react/hydrate.abc.js', '/react/route.abc.css', '/react/react.abc.js']) {
+        for (const acceptEncoding of ['gzip', 'identity']) {
+          const res = await fetch(`${origin}${route}`, { headers: { 'Accept-Encoding': acceptEncoding } });
+          expect([route, acceptEncoding, res.status]).toEqual([route, acceptEncoding, 404]);
+        }
       }
     },
   );

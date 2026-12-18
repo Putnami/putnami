@@ -1,5 +1,5 @@
-import type { HttpPlugin, RouteOptions } from '@putnami/application';
-import { getProjectRoot, joinPath } from '@putnami/utils';
+import { type HttpPlugin, type RouteOptions, warnMissingPublicFiles } from '@putnami/application';
+import { fileExists, getProjectRoot, joinPath } from '@putnami/utils';
 import type { ReactPluginConfig } from './react-plugin';
 import type { PutnamiReactConfigExtras } from './react-ssr.config';
 import { registerScriptEndpoint } from './route-endpoint.utils';
@@ -74,7 +74,7 @@ export class ReactScriptRegistry {
    */
   registerIslands(route: string, path: string): void {
     this._islandsScript = route;
-    registerScriptEndpoint(this.httpPlugin, route, path, this.outputDir(), this.routeOptions());
+    this.serve(route, path);
   }
 
   /**
@@ -83,7 +83,7 @@ export class ReactScriptRegistry {
    */
   registerReactVendor(route: string, path: string): void {
     this._reactVendorScript = route;
-    registerScriptEndpoint(this.httpPlugin, route, path, this.outputDir(), this.routeOptions());
+    this.serve(route, path);
   }
 
   /**
@@ -94,7 +94,20 @@ export class ReactScriptRegistry {
     if (route.endsWith('.js') && isEntry) {
       this._hydrateScript = route;
     }
-    registerScriptEndpoint(this.httpPlugin, route, path, this.outputDir(), this.routeOptions());
+    this.serve(route, path);
+  }
+
+  /**
+   * Serve a built client file, and warn once, naming its folder, when the file is not on
+   * disk: an executable started outside its project directory finds none of them.
+   */
+  private serve(route: string, path: string): void {
+    const outdir = this.outputDir();
+    registerScriptEndpoint(this.httpPlugin, route, path, outdir, this.routeOptions());
+    const filePath = joinPath(outdir, path);
+    if (!fileExists(filePath)) {
+      warnMissingPublicFiles([filePath], outdir, this.config.assetsDir !== undefined);
+    }
   }
 
   private outputDir(): string {

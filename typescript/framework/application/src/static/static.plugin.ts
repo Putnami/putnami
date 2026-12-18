@@ -27,6 +27,7 @@ import { generatedLoaderKey, generatedLoaderSlot } from '../bundled/loader-slot'
 import { getMimeFromPath } from './mime-types';
 import { StaticConfig, type StaticConfigExtras } from './static.config';
 import { publicFolder } from './static.utils';
+import { warnMissingPublicFiles } from './missing-files';
 import type { GeneratedHttpRoute } from '../http-routes/generation';
 
 /** Name of the plugin variable the generated static loader declares and default-exports. */
@@ -199,22 +200,24 @@ export class StaticPlugin implements Plugin {
     const httpPlugin = await app.ensurePlugin(HttpPlugin);
 
     // Register all static routes
+    const registered: StaticRoute[] = [];
     for (const [path, route] of this.staticRoutes) {
       const routePath = this.prefixPath(path);
       httpPlugin.route('GET', routePath, (ctx) => serveStatic(ctx, route), {
         headMeta: (ctx) => buildStaticHeadResponse(ctx, route),
       });
+      registered.push(route);
     }
 
     // Load generated static routes if they exist
     if (this.config.skipLoading) {
+      warnMissingFiles(registered);
       return;
     }
 
     const slot = this.loaderSlot(app);
     const routeLoaders = await this.resolveRouteLoaders(slot);
 
-    let loadedRouteCount = 0;
     if (routeLoaders) {
       for (const loadedPlugin of Object.values(routeLoaders)) {
         if (loadedPlugin instanceof StaticPlugin) {
@@ -224,17 +227,18 @@ export class StaticPlugin implements Plugin {
             httpPlugin.route('GET', routePath, (ctx) => serveStatic(ctx, route), {
               headMeta: (ctx) => buildStaticHeadResponse(ctx, route),
             });
-            loadedRouteCount++;
+            registered.push(route);
           }
         }
       }
     }
+    warnMissingFiles(registered);
 
     // A deployment that generated static assets but registered no routes for
     // them serves 404s for every public file — surface it instead of staying
     // silent. Typical cause: the generated static loader was not registered
     // for a bundled build and the dynamic-import fallback found nothing.
-    if (this.staticRoutes.size === 0 && loadedRouteCount === 0 && this.hasGeneratedAssets(slot)) {
+    if (registered.length === 0 && this.hasGeneratedAssets(slot)) {
       useLogger('@putnami/application').warn(
         'StaticPlugin: no static routes registered (static loader missing); files under the public folder will 404',
       );
@@ -279,8 +283,7 @@ export class StaticPlugin implements Plugin {
 
   /**
    * Whether the generated public folder contains any files to serve.
-   * `publicFolder()` creates the directory on access, so emptiness — not
-   * existence — is the meaningful signal.
+   * A missing folder has none; an empty one neither.
    */
   private hasGeneratedAssets(slot: number): boolean {
     const { publicSubdir } = slotLayout(slot);
@@ -744,6 +747,7 @@ function notModified(ctx: { headers: Headers }, body: StaticBody): HttpResponse 
 
 function buildStaticHeadResponse(ctx: { headers: Headers }, route: StaticRoute): HttpResponse | undefined {
   const body = negotiatedBody(ctx, route);
+  if (!fileExists(body.filePath)) return HttpResponse.notFound();
   const responseHeaders: Record<string, string> = {
     ...body.headers,
     'Content-Length': String(body.size),
@@ -752,9 +756,22 @@ function buildStaticHeadResponse(ctx: { headers: Headers }, route: StaticRoute):
   return notModified(ctx, body) ?? new HttpResponse(undefined, { status: 200, headers: responseHeaders });
 }
 
+/**
+ * A static file's response. A file that is not on disk answers 404, never the
+ * 500 a body read of a missing file would end with: an executable started
+ * outside its project directory, or a file deleted since the routes were
+ * registered.
+ */
 function serveStatic(ctx: { headers: Headers }, route: StaticRoute): HttpResponse {
   const body = negotiatedBody(ctx, route);
+  if (!fileExists(body.filePath)) return HttpResponse.notFound();
   return notModified(ctx, body) ?? new HttpResponse(file(body.filePath), { headers: body.headers });
+}
+
+/** Logs one warning when registered static files are not on disk: {@link warnMissingPublicFiles}. */
+function warnMissingFiles(routes: StaticRoute[]): void {
+  const missing = routes.filter((route) => !fileExists(route.plain.filePath)).map((route) => route.plain.filePath);
+  warnMissingPublicFiles(missing, publicFolder(), useConfig(PutnamiConfig).assetsDir !== undefined);
 }
 
 function copyDirRecursive(sourceDir: string, destDir: string, destRoot: string = resolve(destDir)): void {

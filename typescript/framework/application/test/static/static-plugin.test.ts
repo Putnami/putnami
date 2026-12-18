@@ -1,11 +1,14 @@
 import { gunzipSync, gzipSync } from 'bun';
-import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
+import { Logger } from '@putnami/runtime';
 import { specTest } from '@putnami/runtime/spectest';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import type { Application } from '../../src/application';
 import { application } from '../../src/application';
 import { HttpPlugin, http } from '../../src/http/http.plugin';
 import { StaticPlugin, staticFiles } from '../../src/static/static.plugin';
+import { missingStaticFilesWarning, resetMissingFileWarnings } from '../../src/static/missing-files';
+import { precompressedFile } from '../../src/static/precompressed-file';
 import { publicFolder } from '../../src/static/static.utils';
 
 describe('StaticPlugin', () => {
@@ -469,6 +472,71 @@ describe('StaticPlugin', () => {
           decompress: false,
         });
         expect(headNotModified.status).toBe(304);
+      },
+    );
+  });
+
+  describe('missing files', () => {
+    specTest(
+      'a registered file that is not on disk answers 404 to GET and HEAD, and startup warns once',
+      {
+        feature: 'typescript/http-services',
+        requirement: 'static-assets',
+        check: 'a-missing-static-file-answers-404-and-warns-at-startup',
+      },
+      async () => {
+        resetMissingFileWarnings();
+        mkdirSync(publicFolder(), { recursive: true });
+        rmSync(`${publicFolder()}/gone.css`, { force: true });
+        rmSync(`${publicFolder()}/gone.js.gz`, { force: true });
+        const plugin = new StaticPlugin({ skipLoading: true });
+        plugin.routeStatic('gone.css', 'gone.css', { gzip: false, mime: 'text/css' });
+        plugin.routeStatic('other.css', 'gone.css', { gzip: false, mime: 'text/css' });
+        app.use(plugin);
+        httpPlugin.get(
+          '/gone.js',
+          precompressedFile(`${publicFolder()}/gone.js.gz`, { 'Content-Type': 'text/javascript' }),
+        );
+        const warned = spyOn(Logger.prototype, 'warn');
+        try {
+          await app.start();
+          const warnings = warned.mock.calls
+            .map((call) => String(call[0]))
+            .filter((m) => m.startsWith('Static files:'));
+          expect(warnings).toHaveLength(1);
+          expect(warnings[0]).toContain(`1 file is missing under ${publicFolder()}`);
+          expect(warnings[0]).toContain('start the executable from its project directory');
+        } finally {
+          warned.mockRestore();
+        }
+        const baseUrl = `http://localhost:${httpPlugin.getServer()?.port}`;
+        expect((await fetch(`${baseUrl}/gone.css`)).status).toBe(404);
+        expect((await fetch(`${baseUrl}/gone.css`, { method: 'HEAD' })).status).toBe(404);
+        expect((await fetch(`${baseUrl}/gone.js`)).status).toBe(404);
+        expect((await fetch(`${baseUrl}/gone.js`, { headers: { 'Accept-Encoding': 'identity' } })).status).toBe(404);
+      },
+    );
+
+    specTest(
+      'the startup warning names the folder it looked in and the directory to start from, or assetsDir',
+      {
+        feature: 'typescript/http-services',
+        requirement: 'static-assets',
+        check: 'a-missing-static-file-answers-404-and-warns-at-startup',
+      },
+      () => {
+        expect(missingStaticFilesWarning([], '/w/.gen/public', false, '/w', false)).toBeUndefined();
+        expect(missingStaticFilesWarning(['/w/.gen/public/a.css'], '/w/.gen/public', false, '/w', false)).toBe(
+          'Static files: the public folder /w/.gen/public does not exist, so the files it serves answer 404; ' +
+            'it resolves from the project root /w, the working directory unless PUTNAMI_PROJECT_ROOT names one: ' +
+            'start the executable from its project directory',
+        );
+        expect(missingStaticFilesWarning(['/w/.gen/public/a.css'], '/w/.gen/public', true, '/w', false)).toContain(
+          '1 file is missing under /w/.gen/public, such as /w/.gen/public/a.css, and answer 404',
+        );
+        expect(missingStaticFilesWarning(['/w/dist/a.css'], '/w/dist', true, '/w', true)).toEndWith(
+          'and answer 404; assetsDir names it',
+        );
       },
     );
   });
