@@ -54,10 +54,21 @@ const CONNECTION_HEADERS = new Set([
   'content-length',
 ]);
 
+/**
+ * The entries of any `HeadersInit`, a new list: the pairs of an array, the
+ * entries of a `Headers`, each `Set-Cookie` apart as it was set, or those of a
+ * plain object.
+ */
+function headerEntries(headers: HeadersInit): [string, string][] {
+  if (Array.isArray(headers)) return headers.map(([k, v]): [string, string] => [k, v]);
+  if (headers instanceof Headers) return [...headers];
+  return Object.entries(headers);
+}
+
 type XMLHttpRequestBodyInit = Blob | BufferSource | FormData | URLSearchParams | string;
 type BodyInit = ReadableStream | XMLHttpRequestBodyInit;
 
-type HeadersInit = Record<string, string> | [string, string][];
+type HeadersInit = Headers | Record<string, string> | [string, string][];
 
 interface ResponseInit {
   headers?: HeadersInit;
@@ -92,11 +103,8 @@ export class HttpResponse {
 
   constructor(bodyInit?: BodyInit, resInit?: ResponseInit) {
     this.status = resInit?.status;
-    if (Array.isArray(resInit?.headers)) {
-      this.headers = resInit.headers.map(([k, v]) => [k, v]);
-    } else if (typeof resInit?.headers === 'object') {
-      this.headers = Object.entries(resInit?.headers || {}).map(([k, v]) => [k, v]);
-    }
+    this.statusText = resInit?.statusText;
+    if (resInit?.headers) this.headers = headerEntries(resInit.headers);
 
     this.bodyInit = bodyInit;
   }
@@ -242,7 +250,8 @@ export class HttpResponse {
     const rh = new HttpResponse(this.bodyInit, {
       headers: this.headers,
       status,
-      statusText: statusText || this.statusText,
+      // The reason phrase belongs to its status: another status takes its own.
+      statusText: statusText || (status === this.status ? this.statusText : undefined),
     });
     rh._rawData = this._rawData;
     return rh;
@@ -296,25 +305,22 @@ export class HttpResponse {
   }
 
   static json(data: unknown, init?: ResponseInit): HttpResponse {
-    if (init?.headers === undefined) {
+    if (init?.headers == null && !init?.statusText) {
       const rh = new HttpResponse(JSON.stringify(data), statusInit(init?.status ?? 200));
       // The shared list and its prebuilt template: a header change copies the list first.
       rh.useHeaderTemplate(JSON_HEADER_ENTRIES, JSON_HEADERS);
       rh._rawData = data;
       return rh;
     }
-    const initHeaders = init?.headers;
-    const merged: Record<string, string> = {};
-    if (Array.isArray(initHeaders)) {
-      for (const [k, v] of initHeaders) merged[k] = v;
-    } else if (initHeaders) {
-      Object.assign(merged, initHeaders);
-    }
-    merged['Content-Type'] = 'application/json';
+    // The caller's headers, every one kept, but the JSON Content-Type wins.
+    const headers = (init?.headers ? headerEntries(init.headers) : []).filter(
+      ([k]) => !sameHeaderName(k, 'content-type'),
+    );
+    headers.push(['Content-Type', 'application/json']);
     const rh = new HttpResponse(JSON.stringify(data), {
       status: 200,
       ...init,
-      headers: merged,
+      headers,
     });
     rh._rawData = data;
     return rh;
