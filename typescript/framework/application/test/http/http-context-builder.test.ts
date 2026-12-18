@@ -80,10 +80,11 @@ describe('buildHttpContext', () => {
     expect(params1).toBe(params2); // Same reference
   });
 
-  it('provides path accessor', () => {
-    const req = new Request('http://localhost/api/users');
-    const ctx = buildHttpContext<HttpRequestContext>({ req });
-    expect(ctx.path()).toBe('api/users');
+  it('provides path accessor, without its leading slash and query, as the guide documents it', () => {
+    const path = (url: string) => buildHttpContext<HttpRequestContext>({ req: new Request(url) }).path();
+    expect(path('http://localhost/api/users')).toBe('api/users');
+    expect(path('http://localhost/api/heartbeat?x=1')).toBe('api/heartbeat');
+    expect(path('http://localhost/')).toBe('');
   });
 
   it('provides host accessor', () => {

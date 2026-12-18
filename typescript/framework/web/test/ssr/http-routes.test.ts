@@ -7,7 +7,7 @@ import {
   serializeCanonicalHttpRoutes,
 } from '@putnami/application/http-routes';
 import { specTest } from '@putnami/runtime/spectest';
-import { buildWebAssetHttpRoutes, buildWebPageHttpRoutes } from '../../src/ssr/http-routes';
+import { buildWebAssetHttpRoutes, buildWebPageHttpRoutes, unlistedCatchAllWarnings } from '../../src/ssr/http-routes';
 
 /**
  * Stamp project identity as writeHttpRoutesFragment does, serialize the
@@ -101,6 +101,38 @@ describe('web HTTP route generation', () => {
       expect.objectContaining({ match: 'exact', path: '/docs/reference/config', methods: ['GET', 'HEAD'] }),
     ]);
   });
+
+  specTest(
+    'warns of a catch-all page whose URLs it cannot list, naming the page file and the fix',
+    {
+      feature: 'typescript/web-application-delivery',
+      requirement: 'page-mistakes-name-their-fix',
+      check: 'a-catch-all-page-without-listed-paths-names-its-fix-and-page',
+    },
+    () => {
+      const fix =
+        'a catch-all page serves URLs the route inventory cannot list: render it with page().static({ paths }) and list them';
+      expect(
+        unlistedCatchAllWarnings([
+          { route: '/', evidencePath: 'src/app/page.tsx', hasAction: false },
+          { route: '/share/:slug/*', evidencePath: 'src/app/share/[slug]/[[...path]]/page.tsx', hasAction: false },
+          // A locale's copy of the same page names it once.
+          {
+            route: '/fr/share/:slug/*',
+            evidencePath: 'src\\app\\share\\[slug]\\[[...path]]\\page.tsx',
+            hasAction: false,
+          },
+          { route: '/docs/*', evidencePath: 'src/app/docs/[...page]/page.tsx', hasAction: false, expandedPaths: [] },
+          {
+            route: '/guide/*',
+            evidencePath: 'src/app/guide/[...page]/page.tsx',
+            hasAction: false,
+            expandedPaths: ['/guide/a'],
+          },
+        ]),
+      ).toEqual([`src/app/share/[slug]/[[...path]]/page.tsx: ${fix}`, `src/app/docs/[...page]/page.tsx: ${fix}`]);
+    },
+  );
 
   it('keeps an unexpanded catch-all unsupported for the shared validator', () => {
     expect(

@@ -74,6 +74,22 @@ export function buildWebPageHttpRoutes(pages: readonly WebPageRouteFact[]): Gene
 }
 
 /**
+ * The warnings of the catch-all pages whose URLs the route inventory cannot
+ * list, one per page file: a catch-all that is not static, or whose
+ * `.static({ paths })` lists none. The inventory refuses such a page's route.
+ */
+export function unlistedCatchAllWarnings(pages: readonly WebPageRouteFact[]): string[] {
+  const files = new Set<string>();
+  for (const page of pages) {
+    if (page.route.includes('*') && !page.expandedPaths?.length) files.add(page.evidencePath.replaceAll('\\', '/'));
+  }
+  return [...files].map(
+    (file) =>
+      `${file}: a catch-all page serves URLs the route inventory cannot list: render it with page().static({ paths }) and list them`,
+  );
+}
+
+/**
  * The route inventory names evidence inside the project only: a page of a
  * pages folder outside it, such as a workspace library's, is reported without one.
  */

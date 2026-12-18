@@ -6,7 +6,8 @@ import type { HttpCacheOptions } from '../../http/cache.middleware';
 import { CacheMiddleware } from '../../http/cache.middleware';
 import type { CorsOptions } from '../../http/cors.middleware';
 import { CorsMiddleware } from '../../http/cors.middleware';
-import type { HttpMiddleware } from '../../http/http-middleware.type';
+import { answeringNatively } from '../../http/answering-natively';
+import type { HttpMiddleware, HttpMiddlewareInput } from '../../http/http-middleware.type';
 import type { RateLimitOptions } from '../../http/rate-limit.middleware';
 import { RateLimitMiddleware } from '../../http/rate-limit.middleware';
 import type { RouteHandler, RouteHandlerResult } from '../../http/route.type';
@@ -769,9 +770,10 @@ export class EndpointBuilder<S extends EndpointState = EndpointInitialState> {
    *   .handle(() => ({ ok: true }));
    * ```
    */
-  use(...middleware: HttpMiddleware[]): this {
-    this._middleware.push(...middleware);
-    this._upgradeMiddleware.push(...middleware);
+  use(...middleware: HttpMiddlewareInput[]): this {
+    const registered = middleware.map(answeringNatively);
+    this._middleware.push(...registered);
+    this._upgradeMiddleware.push(...registered);
     return this;
   }
 

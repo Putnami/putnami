@@ -171,7 +171,7 @@
     },
     {
       "id": "page-mistakes-name-their-fix",
-      "text": "A misnamed route file warns with its fix."
+      "text": "A route file mistake names its fix."
     },
     {
       "id": "client-file-encoding",

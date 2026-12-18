@@ -8,6 +8,7 @@ import { HttpPlugin, HttpResponse } from '../http';
 import { generateProto, type ProtoDocument, type ProtoOptions } from './proto';
 import { FILE_METHOD_MAP, servesRouteFile } from '../api/api-codegen';
 import { API_ROUTE_FILES } from '../bundled/missing-routes';
+import { asRoute } from '../api/api.utils';
 
 const HTTP_METHODS: HttpMethod[] = ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'];
 
@@ -218,15 +219,6 @@ export class ProtoPlugin implements Plugin {
 // ---------------------------------------------------------------------------
 // Internal helpers (mirrored from openapi.plugin.ts)
 // ---------------------------------------------------------------------------
-
-function asRoute(filePath: string): string {
-  let route = getDirectoryName(filePath);
-  const lastChar = route.charAt(route.length - 1);
-  if (lastChar === '.' || lastChar === '/') {
-    route = route.substring(0, route.length - 1);
-  }
-  return route.length === 0 ? '/' : route;
-}
 
 function extractMultiMethodRoutes(mod: Record<string, unknown>, path: string, routes: DiscoveredRoute[]): void {
   for (const m of HTTP_METHODS) {

@@ -42,14 +42,16 @@ describe('LayoutBuilder', () => {
     expect(def.middleware).toHaveLength(2);
   });
 
-  it('accepts custom middleware via use()', () => {
+  it('accepts custom middleware via use()', async () => {
     const customMiddleware = mock(async (_ctx: unknown, next: () => Promise<unknown>) => next());
     const def = layout()
       .use(customMiddleware as never)
       .render(MockComponent);
 
     expect(def.middleware).toHaveLength(1);
-    expect<unknown>(def.middleware[0]).toBe(customMiddleware);
+    // It runs the middleware it was given, whose fetch Response would answer as returned.
+    await def.middleware[0]?.({} as never, async () => undefined);
+    expect(customMiddleware).toHaveBeenCalledTimes(1);
   });
 
   it('returns a new middleware array (not shared reference)', () => {

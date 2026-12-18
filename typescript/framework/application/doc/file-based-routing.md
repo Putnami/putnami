@@ -57,6 +57,11 @@ src/api/
             └── get.ts  → GET /posts/:id/comments
 ```
 
+A folder in parentheses, such as `(admin)`, is a route group: it organizes
+files and adds no URL segment, as it does for pages. `src/api/(collect)/q/[slug]/route.ts`
+answers at `/q/:slug`. Two files whose URLs coincide once their groups are
+dropped fail the build: the route inventory reports the duplicate.
+
 ## Route Handlers
 
 ### Using `endpoint()` (Recommended)

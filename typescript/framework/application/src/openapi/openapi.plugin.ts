@@ -25,6 +25,7 @@ import { ProtoPlugin } from '../proto';
 import { generateOpenApiSpec, type OpenApiDocument, type OpenApiOptions } from './openapi';
 import { FILE_METHOD_MAP, servesRouteFile } from '../api/api-codegen';
 import { API_ROUTE_FILES } from '../bundled/missing-routes';
+import { asRoute } from '../api/api.utils';
 
 const HTTP_METHODS: HttpMethod[] = ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'];
 
@@ -517,19 +518,6 @@ function sortKeys(value: unknown): unknown {
       .sort()
       .map((key) => [key, sortKeys((value as Record<string, unknown>)[key])]),
   );
-}
-
-/**
- * Convert a file path to a route path.
- * e.g. `users/[id]/get.ts` → `users/[id]`
- */
-function asRoute(filePath: string): string {
-  let route = getDirectoryName(filePath);
-  const lastChar = route.charAt(route.length - 1);
-  if (lastChar === '.' || lastChar === '/') {
-    route = route.substring(0, route.length - 1);
-  }
-  return route.length === 0 ? '/' : route;
 }
 
 /**

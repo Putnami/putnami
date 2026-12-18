@@ -1,8 +1,16 @@
 import { getDirectoryName, toPosixPath } from '@putnami/utils';
 
+/**
+ * The URL route of a scanned route file: its folders, without its route
+ * groups, as a page's URL drops them.
+ * @example asRoute('(collect)/q/[slug]/route.ts') => 'q/[slug]'
+ */
 export const asRoute = (fileName: string) => {
   // A route key uses forward slashes whatever separator the scan yielded.
-  let route = getDirectoryName(toPosixPath(fileName));
+  let route = getDirectoryName(toPosixPath(fileName))
+    .split('/')
+    .filter((segment) => !isRouteGroup(segment))
+    .join('/');
   const lastChar = route.charAt(route.length - 1);
   if (lastChar === '.' || lastChar === '/') {
     route = route.substring(0, route.length - 1);
@@ -10,6 +18,11 @@ export const asRoute = (fileName: string) => {
 
   return route.length === 0 ? '/' : route;
 };
+
+/** Whether a folder names a route group, such as `(admin)`: it adds no URL segment. */
+function isRouteGroup(segment: string): boolean {
+  return segment.startsWith('(') && segment.endsWith(')');
+}
 
 /**
  * Apply a prefix to a route path.

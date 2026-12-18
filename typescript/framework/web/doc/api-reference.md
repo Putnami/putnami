@@ -749,7 +749,7 @@ Fluent builder returned by `page()`.
 | `.secure(options?)` | Require authentication (scopes, roles) |
 | `.rateLimit(options?)` | Apply rate limiting |
 | `.status(code)` | Set HTTP status code |
-| `.use(middleware)` | Add custom middleware |
+| `.use(middleware)` | Add custom middleware; a fetch `Response` it returns answers as returned |
 | `.render(Component)` | Set the page component and finalize the `PageDefinition` |
 
 ### `layout()`
@@ -782,7 +782,7 @@ Fluent builder returned by `layout()`.
 |--------|-------------|
 | `.secure(options?)` | Require authentication for all child pages |
 | `.rateLimit(options?)` | Apply rate limiting to all child pages |
-| `.use(middleware)` | Add custom middleware to all child pages |
+| `.use(middleware)` | Add custom middleware to all child pages; a fetch `Response` it returns answers as returned |
 | `.render(Component)` | Set the layout component and finalize the `LayoutDefinition` |
 
 ## Loader & Action Declarations
@@ -945,7 +945,7 @@ Fluent builder returned by `error()`.
 | `.secure(options?)` | Require authentication |
 | `.rateLimit(options?)` | Apply rate limiting |
 | `.status(code)` | Set HTTP status code |
-| `.use(middleware)` | Add custom middleware |
+| `.use(middleware)` | Add custom middleware; a fetch `Response` it returns answers as returned |
 | `.render(Component)` | Set the error component and finalize the `ErrorDefinition` |
 
 ### `notFound()`
@@ -977,7 +977,7 @@ Fluent builder returned by `notFound()`.
 |--------|-------------|
 | `.secure(options?)` | Require authentication |
 | `.rateLimit(options?)` | Apply rate limiting |
-| `.use(middleware)` | Add custom middleware |
+| `.use(middleware)` | Add custom middleware; a fetch `Response` it returns answers as returned |
 | `.render(Component)` | Set the not-found component and finalize the `NotFoundDefinition` |
 
 ## Middleware Composition
@@ -1014,7 +1014,7 @@ Fluent builder returned by `middleware()`.
 |--------|-------------|
 | `.secure(options?)` | Require authentication |
 | `.rateLimit(options?)` | Apply rate limiting |
-| `.use(middleware)` | Add custom middleware |
+| `.use(middleware)` | Add custom middleware; a fetch `Response` it returns answers as returned |
 | `.build()` | Finalize and return `MiddlewareDefinition` |
 
 ### `MiddlewareDefinition`

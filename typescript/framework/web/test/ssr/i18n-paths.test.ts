@@ -55,6 +55,7 @@ describe('translated paths', () => {
         layout: { default: () => null },
         loader: { loader: loaderBuilder(() => ({ help: true })) },
       })
+      .reactNotFound('/', { notFound: { default: () => 'nowhere' } as never })
       .reactNotFound('/help', { notFound: { default: () => 'missing' } as never })
       .reactPage('/pricing', {
         page: { default: Pricing },
@@ -88,6 +89,10 @@ describe('translated paths', () => {
       const moved = await get('/fr/pricing?plan=team');
       expect(moved.status).toBe(308);
       expect(moved.headers.get('location')).toBe('/fr/tarifs?plan=team');
+      // In another letter case, the untranslated path moves too, rather than rendering in place.
+      const cased = await get('/fr/PRICING?plan=team');
+      expect(cased.status).toBe(308);
+      expect(cased.headers.get('location')).toBe('/fr/tarifs?plan=team');
       expect((await get('/pricing')).status).toBe(200);
       expect((await get('/tarifs')).status).toBe(404);
       // The route data endpoint answers the translated route by the id the French tree gives it.

@@ -51,7 +51,8 @@ import type { HttpRequestContext, HttpRequestContextInternal, Server as HttpServ
 import { HttpDispatcher, isRequestStop, requestEnded } from './http-dispatcher';
 import type { HttpMethod } from './http-method.type';
 import { computeAllowHeader, HttpMethodsMiddleware, resolveHttpMethodsOptions } from './http-methods.middleware';
-import type { HttpMiddleware } from './http-middleware.type';
+import { answeringNatively } from './answering-natively';
+import type { HttpMiddleware, HttpMiddlewareInput } from './http-middleware.type';
 import { HttpResponse } from './http-response';
 import {
   type FixedJsonHeaders,
@@ -490,8 +491,8 @@ export class HttpPlugin implements Plugin {
     this.options = options;
   }
 
-  use(middleware: HttpMiddleware): this {
-    this.middlewares.push(middleware);
+  use(middleware: HttpMiddlewareInput): this {
+    this.middlewares.push(answeringNatively(middleware));
     return this;
   }
 
@@ -507,8 +508,8 @@ export class HttpPlugin implements Plugin {
     return this;
   }
 
-  prepend(middleware: HttpMiddleware): this {
-    this.middlewares.unshift(middleware);
+  prepend(middleware: HttpMiddlewareInput): this {
+    this.middlewares.unshift(answeringNatively(middleware));
     return this;
   }
 

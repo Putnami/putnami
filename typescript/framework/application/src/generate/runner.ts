@@ -31,6 +31,7 @@ import {
 import { tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join, normalize, relative, resolve } from 'node:path';
 import { robustRenameSync } from '@putnami/runtime/robustio';
+import type { HttpRouteProvenance } from '../http-routes/index';
 import { syncGeneratedRequirements } from './infra-requirements';
 
 /**
@@ -810,7 +811,9 @@ function writeIfChanged(path: string, text: string): void {
  * removed.
  */
 async function aggregateHttpRoutes(projectRoot: string): Promise<string | undefined> {
-  const { serializeCanonicalHttpRoutes, serializeCommittedHttpRoutes } = await import('../http-routes/index');
+  const { canonicalHttpRouteOrder, serializeCanonicalHttpRoutes, serializeCommittedHttpRoutes } = await import(
+    '../http-routes/index'
+  );
   const fragmentDir = join(projectRoot, '.gen', HTTP_ROUTES_FRAGMENT_DIR);
   const committedPath = join(projectRoot, ...HTTP_ROUTES_PATH.split('/'));
   if (!existsSync(fragmentDir)) {
@@ -835,8 +838,15 @@ async function aggregateHttpRoutes(projectRoot: string): Promise<string | undefi
   const input = { routes } as Parameters<typeof serializeCanonicalHttpRoutes>[0];
   const canonical = serializeCanonicalHttpRoutes(input);
   if (canonical.text === undefined) {
+    // A route's field names the source that produced it: an index alone points into a generated file.
+    const ordered = canonicalHttpRouteOrder(input.routes);
     const details = canonical.diagnostics
-      .map((d) => (d.field ? `[${d.code}] ${d.field}: ${d.message}` : `[${d.code}] ${d.message}`))
+      .map((d) => {
+        if (!d.field) return `[${d.code}] ${d.message}`;
+        const index = /^routes\[(\d+)\]/.exec(d.field)?.[1];
+        const source = index === undefined ? undefined : routeSource(ordered[Number(index)]);
+        return `[${d.code}] ${d.field}${source ? ` (${source})` : ''}: ${d.message}`;
+      })
       .join('; ');
     throw new Error(`HTTP route inventory validation failed: ${details}`);
   }
@@ -846,6 +856,13 @@ async function aggregateHttpRoutes(projectRoot: string): Promise<string | undefi
   const committed = serializeCommittedHttpRoutes(input);
   if (committed.text !== undefined) writeIfChanged(committedPath, committed.text);
   return generatedPath;
+}
+
+/** The source a route came from, as a diagnostic names it: its evidence file, else its package and kind. */
+function routeSource(route: { path: string; provenance: HttpRouteProvenance } | undefined): string | undefined {
+  if (route === undefined) return undefined;
+  const { evidencePath, package: owner, sourceKind } = route.provenance;
+  return evidencePath ?? [owner, sourceKind, route.path].filter(Boolean).join(' ');
 }
 
 /**

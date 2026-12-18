@@ -177,6 +177,35 @@ describe('generate runner', () => {
       expect(existsSync(join(project, 'schema', 'http-routes.json'))).toBe(false);
     });
 
+    it('names the source file of a route the inventory refuses', async () => {
+      writePackage(project, { '@x/a': '1' });
+      const route = (path: string, evidencePath?: string) => ({
+        match: 'exact',
+        path,
+        methods: ['GET'],
+        publicEdge: true,
+        provenance: {
+          project: 'app',
+          package: '@x/a',
+          sourceKind: 'file-route',
+          ...(evidencePath ? { evidencePath } : {}),
+        },
+      });
+      const routes = [route('/a', 'src/app/a/page.tsx'), route('/share/*', 'src/app/share/[[...path]]/page.tsx')];
+      writeHook(
+        project,
+        '@x/a',
+        [
+          "mkdirSync(join(context.projectRoot, '.gen', 'http-routes.d'), { recursive: true });",
+          `writeFileSync(join(context.projectRoot, '.gen', 'http-routes.d', 'a.json'), ${JSON.stringify(JSON.stringify({ routes }))});`,
+          `emit({ httpRoutes: ${COMPLETE} });`,
+        ].join('\n'),
+      );
+      await expect(generate({ workspaceRoot: project, projectRoot: project })).rejects.toThrow(
+        '[http_routes.unsupported_pattern] routes[1].path (src/app/share/[[...path]]/page.tsx): wildcards',
+      );
+    });
+
     it('kills a hook at its timeout and reports exit code -1', async () => {
       writePackage(project, { '@x/slow': '1' });
       writeHook(project, '@x/slow', 'await Bun.sleep(10_000);', { timeoutMs: 200 });

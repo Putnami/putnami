@@ -308,16 +308,16 @@ HTTP server plugin class.
 
 #### Methods
 
-##### `use(middleware: HttpMiddleware): this`
+##### `use(middleware: HttpMiddlewareInput): this`
 
 Register HTTP middleware.
 
 **Parameters:**
-- `middleware` - Middleware function
+- `middleware` - Middleware function. `HttpMiddlewareInput` is an `HttpMiddleware` that may also answer a fetch `Response`, which answers with its status, headers and body
 
 **Returns:** `HttpPlugin` instance for chaining
 
-##### `prepend(middleware: HttpMiddleware): this`
+##### `prepend(middleware: HttpMiddlewareInput): this`
 
 Add middleware to the beginning of the chain.
 
@@ -894,9 +894,9 @@ Get query parameters.
 
 ##### `path(): string`
 
-Get the request path.
+Get the request path, without its leading slash and query.
 
-**Returns:** URL path string
+**Returns:** the URL path, such as `api/heartbeat` for `/api/heartbeat?x=1`, and `''` for `/`
 
 ##### `host(): string`
 

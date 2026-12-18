@@ -1,0 +1,17 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-spec.json",
+  "protocolVersion": 1,
+  "feature": "typescript/api-file-routes",
+  "outcomes": [
+    "A route file scanned by api() answers at the URL its folders spell, as a page of the same folders does"
+  ],
+  "nonGoals": [
+    "Two route files whose URLs coincide once their route groups are dropped: the route inventory reports the duplicate"
+  ],
+  "requirements": [
+    {
+      "id": "route-groups-add-no-segment",
+      "text": "A route group folder, such as (admin), adds no segment to the URL of the route files under it, in the served routes, the route inventory, the OpenAPI document and the proto file."
+    }
+  ]
+}
