@@ -493,6 +493,33 @@ or loads it as a new document when it is on another origin or outside the app's
 basename. A plain HTML form POST, without JavaScript, receives the redirect
 itself. A redirect that a route middleware answers is followed the same way.
 
+### Sign In: Set a Cookie and Redirect
+
+`redirect()` throws a redirect with no other header. To set a cookie on the
+way, return or throw the redirect with the cookie on it, as an `HttpResponse`
+or as a web `Response`:
+
+```typescript
+// src/app/login/action.ts
+import { action } from '@putnami/web';
+import { HttpResponse, redirect } from '@putnami/application';
+
+export default action(async (ctx) => {
+  const session = await signIn(await ctx.body<{ email: string; password: string }>());
+  if (!session) redirect('/login?failed=1', 303);
+  const cookie = `session=${session.token}; Path=/; HttpOnly; Secure; SameSite=Lax`;
+
+  return HttpResponse.redirect('/', 303).pushHeader('Set-Cookie', cookie);
+  // or, alike: return new Response(null, { status: 303, headers: { Location: '/', 'Set-Cookie': cookie } });
+});
+```
+
+A returned or thrown web `Response` answers as an `HttpResponse`: the router
+follows a redirect with every header it carries, `Set-Cookie` included, and a
+plain HTML form POST receives the redirect and its cookies. A JSON web
+`Response` is action data, as `json()` is; any other web `Response` is sent as
+is, its body untouched.
+
 ### Delete with Confirmation
 
 ```tsx

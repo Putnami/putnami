@@ -132,3 +132,105 @@ describe('action route — redirects for the client action', () => {
     expect((thrown as HttpResponse).getHeader('Location')).toBe('/tasks');
   });
 });
+
+describe('action route — a web Response', () => {
+  const passThrough: HttpMiddleware = async (_ctx, next) => next();
+  const signIn = () =>
+    new Response(null, { status: 303, headers: { Location: '/', 'Set-Cookie': 'session=abc; Path=/; HttpOnly' } });
+
+  for (const [how, handler] of [
+    ['returned', () => signIn()],
+    [
+      'thrown',
+      () => {
+        throw signIn();
+      },
+    ],
+  ] as const) {
+    it(`answers a ${how} redirect with a 204 the client router follows, its cookie kept`, async () => {
+      const route = registerAction(handler, [passThrough]);
+
+      const result = (await route(createContext(true))) as HttpResponse;
+
+      expect(result).toBeInstanceOf(HttpResponse);
+      expect(result.status).toBe(204);
+      expect(result.getHeader(CLIENT_REDIRECT_HEADER)).toBe('/');
+      expect(result.getHeader(CLIENT_REDIRECT_STATUS_HEADER)).toBe('303');
+      expect(result.getHeaderEntries()).toContainEqual(['set-cookie', 'session=abc; Path=/; HttpOnly']);
+    });
+
+    it(`answers a ${how} redirect to a form posted without JavaScript with the redirect and its cookie`, async () => {
+      const route = registerAction(handler, [passThrough]);
+
+      const answer = await Promise.resolve(route(createContext(false))).catch((error: unknown) => error);
+
+      expect(answer).toBeInstanceOf(HttpResponse);
+      const response = (answer as HttpResponse).get();
+      expect(response.status).toBe(303);
+      expect(response.headers.get('Location')).toBe('/');
+      expect(response.headers.getSetCookie()).toEqual(['session=abc; Path=/; HttpOnly']);
+    });
+  }
+
+  it('sends a response that is no redirect as is, not as action data', async () => {
+    const route = registerAction(
+      () => new Response('signed in', { status: 200, headers: { 'Content-Type': 'text/plain' } }),
+      [passThrough],
+    );
+
+    for (const enhanced of [true, false]) {
+      const response = ((await route(createContext(enhanced))) as HttpResponse).get();
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get('Content-Type')).toBe('text/plain');
+      expect(await response.text()).toBe('signed in');
+    }
+  });
+
+  it('answers a JSON web Response as json() of its data, without its connection headers', async () => {
+    const route = registerAction(
+      () =>
+        new Response(JSON.stringify({ title: 'Taken.' }), {
+          status: 409,
+          headers: {
+            'Content-Type': 'application/problem+json',
+            Connection: 'close',
+            'Keep-Alive': 'timeout=5',
+            ETag: '"upstream"',
+            'Set-Cookie': 'tried=1; Path=/',
+          },
+        }),
+      [passThrough],
+    );
+
+    const result = (await route(createContext(true))) as HttpResponse;
+    const response = result.get();
+
+    expect(result.rawData()).toEqual({ title: 'Taken.' });
+    expect(response.status).toBe(409);
+    expect(response.headers.get('Content-Type')).toBe('application/json');
+    expect(response.headers.get('Connection')).toBeNull();
+    expect(response.headers.get('Keep-Alive')).toBeNull();
+    expect(response.headers.get('ETag')).toBeNull();
+    expect(response.headers.getSetCookie()).toEqual(['tried=1; Path=/']);
+  });
+
+  for (const [what, body, status] of [
+    ['an empty body', '', 401],
+    ['an HTML body', '<html>Bad gateway</html>', 502],
+  ] as const) {
+    it(`sends a JSON-labelled web Response with ${what} as is, with its status`, async () => {
+      const route = registerAction(
+        () => new Response(body, { status, headers: { 'Content-Type': 'application/json', Connection: 'close' } }),
+        [passThrough],
+      );
+
+      const response = ((await route(createContext(true))) as HttpResponse).get();
+
+      expect(response.status).toBe(status);
+      expect(response.headers.get('Content-Type')).toBe('application/json');
+      expect(response.headers.get('Connection')).toBeNull();
+      expect(await response.text()).toBe(body);
+    });
+  }
+});

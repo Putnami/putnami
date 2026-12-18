@@ -14,6 +14,7 @@ import RootHtml from './default.html';
 import { documentSubmissions } from './document-submission';
 import { followableRedirects } from './followable-redirect';
 import { actionHandler, loaderHandler, recordActionFailure, recordActionOutcome } from './handlers';
+import { fromWebResponse } from './loader-exceptions';
 import type { LoaderDefinition } from './loader';
 import type {
   ActionModule,
@@ -356,7 +357,7 @@ export function registerRouteAction(reg: RouteActionRegistration): void {
       const actionModule = await cache.loadModule(`action:${route}`, lazyAction);
       const actionDef = inModuleOrDefault<ActionDefinition, ActionModule>(actionModule, 'action');
       if (actionDef) {
-        return runAndEvict(async () => noContentIfEmpty(await actionDef.handler(ctx)), actionDef.evict);
+        return runAndEvict(() => answerOf(() => actionDef.handler(ctx)), actionDef.evict);
       }
       return undefined;
     };
@@ -367,12 +368,69 @@ export function registerRouteAction(reg: RouteActionRegistration): void {
 
   const actionDef = inModuleOrDefault<ActionDefinition, ActionModule>(action as ActionModule, 'action');
   if (actionDef) {
-    const actionFn: RouteHandler = (ctx) =>
-      runAndEvict(async () => noContentIfEmpty(await actionDef.handler(ctx)), actionDef.evict);
+    const actionFn: RouteHandler = (ctx) => runAndEvict(() => answerOf(() => actionDef.handler(ctx)), actionDef.evict);
     node.action = actionHandler(actionFn);
     httpPlugin.post(httpRoute, served(actionFn), postOptions);
   }
 }
+
+/**
+ * What an action answers for what its handler returned or threw. A web
+ * `Response` answers as the `HttpResponse` it stands for, returned or thrown
+ * alike (see {@link fromActionResponse}). Left a web `Response`, the route
+ * middleware would serialize it as action data (`{}`).
+ */
+async function answerOf(run: () => unknown): Promise<unknown> {
+  let result: unknown;
+  try {
+    result = await run();
+  } catch (error) {
+    throw error instanceof Response ? await fromActionResponse(error) : error;
+  }
+  return result instanceof Response ? fromActionResponse(result) : noContentIfEmpty(result);
+}
+
+/** The statuses the router follows as a redirect. */
+const REDIRECT_STATUSES: ReadonlySet<number> = new Set([301, 302, 303, 307, 308]);
+
+/**
+ * The `HttpResponse` of a web `Response` an action returned or threw: a
+ * redirect with its location, status and every other header, `Set-Cookie`
+ * included, which the router follows; a JSON response as `json()` of its data,
+ * with its status and headers, so it is action data as `json()` is, a form
+ * posted without JavaScript included; any other response, and a JSON-labelled
+ * body that does not parse, sent as `HttpResponse.from` sends a fetched
+ * response, with its status and without its connection headers.
+ */
+async function fromActionResponse(response: Response): Promise<HttpResponse> {
+  if (response.headers.has('Location') && REDIRECT_STATUSES.has(response.status)) return fromWebResponse(response);
+  if (!response.body || !JSON_TYPE.test(response.headers.get('Content-Type') ?? '')) {
+    return HttpResponse.from(response);
+  }
+  // The headers `HttpResponse.from` keeps, read from a copy without the body: the body is read here.
+  const kept = HttpResponse.from(new Response(null, { status: response.status, headers: response.headers }));
+  const headers = kept.getHeaderEntries().filter(([name]) => !REWRITTEN_BODY_HEADERS.has(name.toLowerCase()));
+  const text = await response.text();
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    const contentType = response.headers.get('Content-Type') as string;
+    return new HttpResponse(text, { status: response.status, headers: [...headers, ['Content-Type', contentType]] });
+  }
+  return HttpResponse.json(data, { status: response.status, headers });
+}
+
+/** A JSON media type: `application/json`, or a `+json` one such as `application/problem+json`. */
+const JSON_TYPE = /^\s*application\/(?:[\w.-]+\+)?json\s*(?:;|$)/i;
+
+/** The headers that describe the body as received, which the answer writes anew. */
+const REWRITTEN_BODY_HEADERS: ReadonlySet<string> = new Set([
+  'content-type',
+  'content-length',
+  'content-encoding',
+  'etag',
+]);
 
 /**
  * An action that returns nothing answers 204 No Content, on its HTTP route as

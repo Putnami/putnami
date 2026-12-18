@@ -15,7 +15,11 @@ import React from 'react';
 import { CsrfInput } from '../../src/client/form/csrf-input';
 import { useActionData } from '../../src/client/hooks/use-action-data.hook';
 import { useLoaderData } from '../../src/client/hooks/use-loader.hook';
-import { ACTION_REQUEST_HEADER } from '../../src/shared/client-redirect';
+import {
+  ACTION_REQUEST_HEADER,
+  CLIENT_REDIRECT_HEADER,
+  CLIENT_REDIRECT_STATUS_HEADER,
+} from '../../src/shared/client-redirect';
 import { action as actionBuilder, invalid } from '../../src/ssr/action';
 import { asksForHtml } from '../../src/ssr/document-submission';
 import { loader as loaderBuilder } from '../../src/ssr/loader';
@@ -85,6 +89,26 @@ beforeAll(async () => {
         const title = String(form.get('title') ?? '');
         if (title === 'go') return redirect('/tasks', 303);
         if (title === 'ok') return { title, created: 'Created.' };
+        const signIn = () =>
+          new Response(null, {
+            status: 303,
+            headers: [
+              ['Location', '/'],
+              ['Set-Cookie', 'session=abc; Path=/; HttpOnly'],
+              ['Set-Cookie', 'theme=dark; Path=/'],
+            ],
+          });
+        if (title === 'web-redirect') return signIn();
+        if (title === 'web-redirect-thrown') throw signIn();
+        if (title === 'web-json') {
+          return new Response(JSON.stringify({ title, error: 'Taken.' }), {
+            status: 409,
+            headers: { 'Content-Type': 'application/json', 'Set-Cookie': 'tried=1; Path=/' },
+          });
+        }
+        if (title === 'web-text') return new Response('plain', { headers: { 'Content-Type': 'text/plain' } });
+        if (title === 'web-text-thrown')
+          throw new Response('refused', { status: 403, headers: { 'Content-Type': 'text/plain' } });
         if (title === 'cookie') {
           return json({ title, error: 'Try again.' }, { status: 409, headers: { 'Set-Cookie': 'tried=1; Path=/' } });
         }
@@ -329,4 +353,61 @@ describe('a submission that asks for data', () => {
     expect(asksForHtml('*/*')).toBe(false);
     expect(asksForHtml(null)).toBe(false);
   });
+});
+
+describe('an action that answers a web Response', () => {
+  const cookies = ['session=abc; Path=/; HttpOnly', 'theme=dark; Path=/'];
+
+  for (const title of ['web-redirect', 'web-redirect-thrown']) {
+    it(`answers ${title} to a form posted without JavaScript with the redirect and every cookie`, async () => {
+      const response = await submit(title, { Accept: BROWSER_ACCEPT });
+
+      expect(response.status).toBe(303);
+      expect(response.headers.get('Location')).toBe('/');
+      expect(response.headers.getSetCookie()).toEqual(cookies);
+    });
+
+    it(`answers ${title} to the client action with a redirect the router follows and every cookie`, async () => {
+      const response = await submit(title, { [ACTION_REQUEST_HEADER]: '1' });
+
+      expect(response.status).toBe(204);
+      expect(response.headers.get(CLIENT_REDIRECT_HEADER)).toBe('/');
+      expect(response.headers.get(CLIENT_REDIRECT_STATUS_HEADER)).toBe('303');
+      expect(response.headers.getSetCookie()).toEqual(cookies);
+    });
+  }
+
+  it('renders the page with the data of a JSON web Response, as json() does', async () => {
+    const response = await submit('web-json', { Accept: BROWSER_ACCEPT });
+
+    expect(response.status).toBe(409);
+    expect(response.headers.get('Content-Type')).toContain('text/html');
+    expect(response.headers.getSetCookie().some((value) => value.startsWith('tried=1'))).toBe(true);
+    expect(await response.text()).toContain('<p id="error">Taken.</p>');
+  });
+
+  it('answers the client action the data of a JSON web Response', async () => {
+    const response = await submit('web-json', { [ACTION_REQUEST_HEADER]: '1' });
+
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ title: 'web-json', error: 'Taken.' });
+  });
+
+  for (const [title, status, body] of [
+    ['web-text', 200, 'plain'],
+    ['web-text-thrown', 403, 'refused'],
+  ] as const) {
+    it(`sends ${title}, a web Response that is no redirect, as is`, async () => {
+      for (const headers of [{ Accept: BROWSER_ACCEPT }, { [ACTION_REQUEST_HEADER]: '1' }] as Record<
+        string,
+        string
+      >[]) {
+        const response = await submit(title, headers);
+
+        expect(response.status).toBe(status);
+        expect(response.headers.get('Content-Type')).toContain('text/plain');
+        expect(await response.text()).toBe(body);
+      }
+    });
+  }
 });
