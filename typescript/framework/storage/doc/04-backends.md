@@ -49,7 +49,7 @@ storage:
 
 - Used in **local development**
 - Directory layout: `<dataDir>/<bucket>/<key>` + `<key>.meta.json`
-- Signed URLs point to `/_storage/` routes (served by `storageServer()` plugin)
+- `url()` and signed URLs point to `/_storage/` routes (served by `storageServer()` plugin); `url()` needs no token on a public bucket
 - Signed URLs are HMAC-signed with a per-process random secret
 - Object keys are validated against path traversal attacks
 

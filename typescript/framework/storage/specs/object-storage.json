@@ -52,6 +52,10 @@
     {
       "id": "operation-spans",
       "text": "Each operation in a sampled span records a storage span; a failure or missing object ends it in error."
+    },
+    {
+      "id": "served-url",
+      "text": "The file backend's url() is the /_storage path the storage server serves, ahead of an application's page fallback."
     }
   ],
   "decisions": ["typescript/framework/storage/doc/adr/one-bucket-contract-across-backends.md"]

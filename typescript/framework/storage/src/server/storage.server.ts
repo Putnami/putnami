@@ -112,52 +112,66 @@ export function storageServer(options?: StorageServerOptions): Plugin {
         return result;
       });
 
-      // GET /_storage/* — Handle signed download requests and public access
-      httpPlugin.route('GET', '/_storage/*', async (ctx) => {
-        // ctx.path() returns the path without leading slash (e.g., "_storage/bucket/key").
-        // Backends percent-encode each segment, so decode them back to the raw
-        // bucket/key the token was signed over.
-        const target = parseStorageTarget(ctx.path());
-        if (!target) {
-          return new HttpResponse(undefined, { status: 400 });
-        }
-        const { bucket, key } = target;
-        const queryParams = ctx.queryParams();
-        const token = queryParams['token'];
+      // GET /_storage/* — Handle signed download requests and public access.
+      // Registered twice. With `*/*`, it answers a request that accepts
+      // anything ahead of a root not-found page (`/*`, `text/html` and `*/*`):
+      // a route with no Accept scores half of one that matches the request's,
+      // and would tie with that page. With no Accept, it keeps answering a
+      // request that accepts only specific types (`image/png`), which a
+      // declared `*/*` alone ranks last. A page of params only, as deep as the
+      // object URL, still outranks it for a `*/*` request: router precedence.
+      for (const options of [{ accept: ['*/*'] }, undefined]) {
+        httpPlugin.route(
+          'GET',
+          '/_storage/*',
+          async (ctx) => {
+            // ctx.path() returns the path without leading slash (e.g., "_storage/bucket/key").
+            // Backends percent-encode each segment, so decode them back to the raw
+            // bucket/key the token was signed over.
+            const target = parseStorageTarget(ctx.path());
+            if (!target) {
+              return new HttpResponse(undefined, { status: 400 });
+            }
+            const { bucket, key } = target;
+            const queryParams = ctx.queryParams();
+            const token = queryParams['token'];
 
-        // Validate key to prevent path traversal
-        try {
-          validateKey(key);
-        } catch (e) {
-          if (e instanceof StorageError && e.code === 'PATH_TRAVERSAL') {
-            return new HttpResponse(undefined, { status: 400 });
-          }
-          throw e;
-        }
+            // Validate key to prevent path traversal
+            try {
+              validateKey(key);
+            } catch (e) {
+              if (e instanceof StorageError && e.code === 'PATH_TRAVERSAL') {
+                return new HttpResponse(undefined, { status: 400 });
+              }
+              throw e;
+            }
 
-        // Public buckets don't require a token
-        const bucketDef = bucketRegistry.getByName(bucket);
-        const isPublic = bucketDef?.options.public === true;
+            // Public buckets don't require a token
+            const bucketDef = bucketRegistry.getByName(bucket);
+            const isPublic = bucketDef?.options.public === true;
 
-        // The method is part of the signed payload: only a token minted for
-        // GET (signedDownloadUrl) authorizes this route — an upload token is rejected.
-        if (!isPublic && (!token || !backend.validateToken('GET', token, bucket, key))) {
-          return new HttpResponse(undefined, { status: 403 });
-        }
+            // The method is part of the signed payload: only a token minted for
+            // GET (signedDownloadUrl) authorizes this route — an upload token is rejected.
+            if (!isPublic && (!token || !backend.validateToken('GET', token, bucket, key))) {
+              return new HttpResponse(undefined, { status: 403 });
+            }
 
-        const result = await backend.get(bucket, key);
-        if (!result) {
-          return new HttpResponse(undefined, { status: 404 });
-        }
+            const result = await backend.get(bucket, key);
+            if (!result) {
+              return new HttpResponse(undefined, { status: 404 });
+            }
 
-        return new HttpResponse(result.body, {
-          headers: {
-            ...(result.contentType && { 'content-type': result.contentType }),
-            'content-length': String(result.size),
-            ...(result.etag && { etag: result.etag }),
+            return new HttpResponse(result.body, {
+              headers: {
+                ...(result.contentType && { 'content-type': result.contentType }),
+                'content-length': String(result.size),
+                ...(result.etag && { etag: result.etag }),
+              },
+            });
           },
-        });
-      });
+          options,
+        );
+      }
 
       // The build's warmup writes the routes only: nothing is served, so nothing to report.
       if (app.building) return;

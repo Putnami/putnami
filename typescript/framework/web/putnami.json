@@ -5,7 +5,7 @@
   "type": "library",
   "tags": ["ts"],
   "extensions": ["/typescript/extension", "/tooling/sdd-extension"],
-  "dependencies": ["/protocols/http-routes", "/protocols/i18n"],
+  "dependencies": ["/protocols/http-routes", "/protocols/i18n", "/typescript/framework/storage"],
   "options": {
     "package": {
       "npm": true,

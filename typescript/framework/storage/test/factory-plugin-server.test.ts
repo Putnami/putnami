@@ -574,9 +574,14 @@ describe('storageServer', () => {
     });
 
     expect(app.ensurePlugin).toHaveBeenCalledWith(FakeHttpPlugin);
-    expect(httpPlugin.route).toHaveBeenCalledTimes(2);
+    // GET is registered twice: once declaring `*/*`, once with no Accept.
+    expect(httpPlugin.route).toHaveBeenCalledTimes(3);
     expect(routes.has('PUT /_storage/*')).toBe(true);
     expect(routes.has('GET /_storage/*')).toBe(true);
+    const getOptions = httpPlugin.route.mock.calls
+      .filter((call: unknown[]) => call[0] === 'GET')
+      .map((call: unknown[]) => call[3]);
+    expect(getOptions).toEqual([{ accept: ['*/*'] }, undefined]);
     expect(infoMock).toHaveBeenCalledWith('Storage server ready — serving 2 bucket(s) on /_storage/');
 
     // The public bucket's bucket-wide unauthenticated-read surface is warned at startup.

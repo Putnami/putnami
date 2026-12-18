@@ -10,6 +10,7 @@
     "typescript/object-storage#one-contract",
     "typescript/object-storage#operation-spans",
     "typescript/object-storage#public-bucket-warning",
+    "typescript/object-storage#served-url",
     "typescript/object-storage#signed-url-binding",
     "typescript/object-storage#typed-shapes",
     "typescript/object-storage#upload-constraints"

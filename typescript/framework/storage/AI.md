@@ -30,7 +30,7 @@ Do not use this package for:
 | `list(options?)` | `ListResult` | Prefix and delimiter aware |
 | `exists(key)` | `boolean` | Existence check |
 | `copy(source, destination)` | `void` | In-bucket copy |
-| `url(key)` | `string` | Best for public buckets |
+| `url(key)` | `string` | Best for public buckets; the file backend answers the `/_storage/{bucket}/{key}` path `storageServer()` serves |
 | `signedUploadUrl(key, options?)` | `SignedUrl` | Browser-direct uploads; `options.contentType` must be in the bucket's MIME allowlist when it has one |
 | `signedDownloadUrl(key, options?)` | `SignedUrl` | Browser-direct downloads |
 
@@ -67,7 +67,7 @@ export const app = () =>
     .use(storageServer());
 ```
 
-Use `storageServer()` in local development when you want signed URLs against the file backend.
+Use `storageServer()` in local development when you want `url()` or signed URLs against the file backend to answer in a browser.
 
 Configuration in `conf/.env.local.yaml`:
 
@@ -141,7 +141,7 @@ const download = await avatars.signedDownloadUrl('user-123/photo.png', {
 
 Local behavior depends on backend:
 
-- `file` → signed `/_storage/...` URLs served by `storageServer()`
+- `file` → `url()` and signed URLs are `/_storage/...` paths served by `storageServer()`
 - `remote` → signed remote endpoint URLs
 
 Constraints (file backend):
@@ -184,7 +184,7 @@ const ArchiveBucket = Bucket('archive', {
 
 - local development default
 - stores objects on disk under `dataDir`
-- signed URLs require `storageServer()`
+- `url()` and signed URLs require `storageServer()`
 
 ### Remote
 
@@ -234,7 +234,8 @@ await closeAllStorage();
 
 - Do not set `public: true` on a bucket that holds anything private — it serves the **entire** bucket unauthenticated. Put public assets in a dedicated public bucket
 - Do not use `url()` for private buckets when you need temporary access; use `signedDownloadUrl()`
-- Do not forget `storageServer()` in local dev if you expect file-backend signed URLs to work in a browser
+- Do not forget `storageServer()` in local dev if you expect file-backend `url()` or signed URLs to work in a browser
+- Do not give a page only params as deep as `/_storage/<bucket>/<key>` (such as `/[org]/[project]/[doc]`): the router ranks it ahead of `storageServer()` for a browser's request of that `url()`
 - Do not assume bucket names create directories automatically in your source tree; they are runtime declarations
 - Do not put large queryable metadata into storage object metadata and expect database-like querying
 - Do not bypass bucket constraints by uploading through raw backends unless you explicitly want to skip validation

@@ -199,11 +199,19 @@ describe('FileBackend', () => {
   });
 
   describe('url', () => {
-    it('should return the local filesystem path', () => {
-      const url = backend.url('test', 'file.txt');
-      expect(url).toContain('test');
-      expect(url).toContain('file.txt');
-    });
+    specTest(
+      'should return the path the storage server serves the object at',
+      {
+        feature: 'typescript/object-storage',
+        requirement: 'served-url',
+        check: 'the-file-backend-url-is-the-served-storage-path',
+      },
+      () => {
+        expect(backend.url('test', 'file.txt')).toBe('/_storage/test/file.txt');
+        expect(backend.url('test', 'user 1/a#b?.png')).toBe('/_storage/test/user%201/a%23b%3F.png');
+        expect(() => backend.url('test', '../escape')).toThrow(StorageError);
+      },
+    );
   });
 
   describe('signedUploadUrl / signedDownloadUrl', () => {

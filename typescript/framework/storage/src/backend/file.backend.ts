@@ -300,8 +300,14 @@ export class FileBackend implements StorageBackend {
     }
   }
 
+  /**
+   * The path the local storage server serves the object at (`storageServer`):
+   * a browser fetches it as is for a public bucket; a private bucket answers
+   * 403 there, so hand out {@link signedDownloadUrl} instead.
+   */
   url(bucket: string, key: string): string {
-    return this.objectPath(bucket, key);
+    validateKey(key);
+    return `/_storage/${encodeURIComponent(bucket)}/${encodeKeyPath(key)}`;
   }
 
   async signedUploadUrl(bucket: string, key: string, options?: SignOptions): Promise<SignedUrl> {

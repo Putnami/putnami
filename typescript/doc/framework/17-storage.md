@@ -133,7 +133,7 @@ For public buckets, get a direct URL:
 ```ts
 const url = avatars.url('user-123/photo.png');
 // Production: https://storage.putnami.cloud/avatars/user-123/photo.png
-// Local dev:  .data/storage/avatars/user-123/photo.png
+// Local dev:  /_storage/avatars/user-123/photo.png (served by storageServer())
 ```
 
 ### Upload metadata

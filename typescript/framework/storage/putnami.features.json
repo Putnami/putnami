@@ -182,6 +182,18 @@
               "a-remote-object-request-records-no-http-span"
             ]
           }
+        },
+        {
+          "id": "served-url",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-file-backend-url-is-the-served-storage-path",
+              "an-application-with-pages-serves-the-file-backend-url"
+            ]
+          }
         }
       ]
     }
