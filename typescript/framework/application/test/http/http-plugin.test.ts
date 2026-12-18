@@ -283,6 +283,37 @@ describe('HttpPlugin', () => {
       expect(res.headers.get('x-content-type-options')).toBe('nosniff');
     });
 
+    it('applies the security header options a plugin contributes, under those of the server', async () => {
+      const plugin = http({ port: 0, securityHeaders: { frameOptions: 'SAMEORIGIN' } });
+      const contributor = new HttpPlugin();
+      contributor.useSecurityHeaders({
+        contentSecurityPolicy: "default-src 'self'; frame-ancestors 'none'",
+        frameOptions: 'DENY',
+        referrerPolicy: false,
+      });
+      plugin.merge(contributor);
+      const baseUrl = await startServer(plugin);
+      const res = await fetch(`${baseUrl}/text`);
+
+      expect(res.headers.get('content-security-policy')).toBe("default-src 'self'; frame-ancestors 'none'");
+      expect(res.headers.get('x-frame-options')).toBe('SAMEORIGIN');
+      expect(res.headers.get('referrer-policy')).toBeNull();
+      expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+    });
+
+    it('turns the security headers on for contributed options, unless the server turns them off', async () => {
+      const unsecured = http({ port: 0, secure: false });
+      unsecured.useSecurityHeaders({ contentSecurityPolicy: "default-src 'self'" });
+      const baseUrl = await startServer(unsecured);
+      expect((await fetch(`${baseUrl}/text`)).headers.get('content-security-policy')).toBe("default-src 'self'");
+      await app.stop();
+
+      const off = http({ port: 0, securityHeaders: false });
+      off.useSecurityHeaders({ contentSecurityPolicy: "default-src 'self'" });
+      const offUrl = await startServer(off);
+      expect((await fetch(`${offUrl}/text`)).headers.get('content-security-policy')).toBeNull();
+    });
+
     specTest(
       'applies security headers to origin-guard rejection responses',
       {

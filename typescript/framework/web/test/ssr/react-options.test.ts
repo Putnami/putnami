@@ -6,7 +6,7 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import { resetConfigLoader, resetDefaultLogger, setRootLogger } from '@putnami/runtime';
 import { specTest } from '@putnami/runtime/spectest';
 import { MemoryLogger } from '@putnami/runtime/testing';
@@ -221,3 +221,29 @@ specTest(
     expect(warnings()).toEqual([]);
   },
 );
+
+describe('react({ securityHeaders }) with header options', () => {
+  const originalConfigData = process.env['CONFIG_DATA'];
+  const headers = { contentSecurityPolicy: "default-src 'self'; script-src 'self'" };
+
+  afterEach(() => {
+    if (originalConfigData === undefined) delete process.env['CONFIG_DATA'];
+    else process.env['CONFIG_DATA'] = originalConfigData;
+    resetConfigLoader();
+  });
+
+  it('keeps the header options for the application', () => {
+    configure('');
+    expect(applicationConfig(react({ securityHeaders: headers }))['securityHeaders']).toBe(headers);
+  });
+
+  it('turns the headers off when a configuration file sets securityHeaders to false', () => {
+    configure('putnami:\n  react:\n    securityHeaders: false\n');
+    expect(applicationConfig(react({ securityHeaders: headers }))['securityHeaders']).toBe(false);
+  });
+
+  it('keeps the header options when a configuration file sets securityHeaders to true', () => {
+    configure('putnami:\n  react:\n    securityHeaders: true\n');
+    expect(applicationConfig(react({ securityHeaders: headers }))['securityHeaders']).toBe(headers);
+  });
+});

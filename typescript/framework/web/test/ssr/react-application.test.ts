@@ -2089,6 +2089,49 @@ describe('ReactApplication', () => {
       expect(response?.getHeader('content-type')).toBe('text/html;charset=utf-8');
     });
 
+    specTest(
+      'react({ securityHeaders: { contentSecurityPolicy } }) sends that policy with the nonce',
+      {
+        feature: 'typescript/web-application-delivery',
+        requirement: 'csrf-and-csp',
+        check: 'the-react-options-set-the-page-security-headers',
+      },
+      async () => {
+        const realPlugin = new HttpPlugin();
+        const contentSecurityPolicy = "default-src 'self'; script-src 'self' https://cdn.example.com";
+        const securedApp = new ReactApplication(
+          createMockReactConfig({ securityHeaders: { contentSecurityPolicy, frameOptions: 'SAMEORIGIN' } }),
+          realPlugin,
+        );
+        securedApp.reactPage('/', { page: { default: () => null } });
+
+        const response = await runThroughRootPipeline(realPlugin, 'http://localhost/');
+        expect(response?.getHeader('Content-Security-Policy')).toBe(
+          "default-src 'self'; script-src 'self' https://cdn.example.com 'nonce-test-nonce-value'",
+        );
+        expect(response?.getHeader('X-Frame-Options')).toBe('SAMEORIGIN');
+        expect(response?.getHeader('X-Content-Type-Options')).toBe('nosniff');
+      },
+    );
+
+    it('react({ securityHeaders }) omits a header set to false and yields to the options of http()', async () => {
+      const rootPlugin = new HttpPlugin({ securityHeaders: { referrerPolicy: 'no-referrer' } });
+      const securedApp = new ReactApplication(
+        createMockReactConfig({
+          securityHeaders: { contentSecurityPolicy: false, frameOptions: false, referrerPolicy: 'same-origin' },
+        }),
+        new HttpPlugin(),
+      );
+      securedApp.reactPage('/', { page: { default: () => null } });
+      rootPlugin.merge(securedApp.getHttpPlugin());
+
+      const response = await runThroughRootPipeline(rootPlugin, 'http://localhost/');
+      expect(response?.getHeader('Content-Security-Policy')).toBeUndefined();
+      expect(response?.getHeader('X-Frame-Options')).toBeUndefined();
+      expect(response?.getHeader('Referrer-Policy')).toBe('no-referrer');
+      expect(response?.getHeader('X-Content-Type-Options')).toBe('nosniff');
+    });
+
     it('opt-out: react({ securityHeaders: false }) ships no security headers', async () => {
       const realPlugin = new HttpPlugin();
       const openApp = new ReactApplication(createMockReactConfig({ securityHeaders: false }), realPlugin);

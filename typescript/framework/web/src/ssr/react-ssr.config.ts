@@ -42,7 +42,8 @@ export const PutnamiReactConfig = Config('putnami.react', {
    * per-request hydration nonce, X-Content-Type-Options: nosniff,
    * Referrer-Policy, etc.) on SSR responses. Set to `false` to opt out, e.g.
    * when you register your own `securityHeaders()` plugin or a reverse proxy
-   * adds them. Default: `true`.
+   * adds them. `react()` also takes the options of `http({ securityHeaders })`,
+   * such as `contentSecurityPolicy`. Default: `true`.
    */
   securityHeaders: Default(Boolean, true),
   /**

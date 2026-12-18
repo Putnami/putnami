@@ -203,7 +203,14 @@ export class ReactApplication {
     // The middleware is idempotent (it never clobbers headers an inner handler
     // already set unless forced), so stacking another securityHeaders() plugin
     // is safe. Guarded for the partial HttpPlugin test doubles that omit prepend.
-    if (this.config.securityHeaders !== false && typeof this.httpPlugin.prepend === 'function') {
+    // `react({ securityHeaders: { contentSecurityPolicy } })` hands its options
+    // to the server's own security headers instead, which a merge carries to
+    // the root HttpPlugin: one middleware sets every header, so the options of
+    // http() win header by header and a header set to `false` stays omitted.
+    const headers = this.config.securityHeaders;
+    if (typeof headers === 'object' && headers !== null && typeof this.httpPlugin.useSecurityHeaders === 'function') {
+      this.httpPlugin.useSecurityHeaders(headers);
+    } else if (headers !== false && typeof this.httpPlugin.prepend === 'function') {
       this.httpPlugin.prepend(SecurityHeadersMiddleware());
     }
   }

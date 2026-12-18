@@ -1,7 +1,9 @@
 /**
  * The options given to react() reach the application that serves the pages:
  * `react({ securityHeaders: false, csrf: false })` sends a page with no CSP
- * and no `_csrf` cookie, while `react()` in the same process keeps both.
+ * and no `_csrf` cookie, while `react()` in the same process keeps both, and
+ * `react({ securityHeaders: { contentSecurityPolicy } })` sends that policy
+ * with the nonce its page scripts carry.
  *
  * It runs `bun test` on a copy of the 03-web sample that holds only its
  * package.json and src/, so the pages come from the module the generate step
@@ -36,6 +38,21 @@ it('react({ securityHeaders: false, csrf: false }) sends no CSP and no _csrf coo
   expect(res.headers.get('content-security-policy')).toBeNull();
   expect(res.headers.get('x-content-type-options')).toBeNull();
   expect(res.headers.getSetCookie().filter((cookie) => cookie.startsWith('_csrf='))).toEqual([]);
+}, 120_000);
+
+it('react({ securityHeaders: { contentSecurityPolicy } }) sends that policy with the nonce of its scripts', async () => {
+  const contentSecurityPolicy = "default-src 'self'; script-src 'self' https://cdn.example.com; object-src 'none'";
+  testApp = await createTestApp({ plugins: [react({ securityHeaders: { contentSecurityPolicy } })] });
+  // /tasks renders per request, so its scripts carry a nonce; / is prerendered.
+  const res = await testApp.fetch('/tasks');
+  expect(res.status).toBe(200);
+  const policy = res.headers.get('content-security-policy') ?? '';
+  const nonce = /'nonce-([^']+)'/.exec(policy)?.[1];
+  expect(policy).toStartWith("default-src 'self'; script-src 'self' https://cdn.example.com 'nonce-");
+  expect(policy).toContain("object-src 'none'");
+  const scripts = (await res.text()).match(/<script\\b[^>]*>/g) ?? [];
+  expect(scripts.length).toBeGreaterThan(0);
+  for (const tag of scripts) expect(tag).toContain(\`nonce="\${nonce}"\`);
 }, 120_000);
 
 it('react() sends the CSP and the _csrf cookie', async () => {
@@ -73,13 +90,13 @@ describe('react() options on a generated web app', () => {
   });
 
   specTest(
-    'the react() options turn off CSRF and the security headers of the generated pages',
+    'the react() options turn off CSRF and the security headers of the generated pages, or set their policy',
     { ...SPEC, check: 'the-react-options-turn-off-csrf-and-security-headers' },
     () => {
       const run = Bun.spawnSync([process.execPath, 'test'], { cwd: project, env: { ...bareEnv(), PWD: project } });
       const output = run.stderr.toString();
       expect({ exitCode: run.exitCode, output: output.slice(-4000) }).toMatchObject({ exitCode: 0 });
-      expect(output).toContain('2 pass');
+      expect(output).toContain('3 pass');
     },
   );
 });

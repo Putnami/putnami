@@ -139,7 +139,7 @@
     },
     {
       "id": "csrf-and-csp",
-      "text": "Routes apply CSP and CSRF validation by default."
+      "text": "Routes apply CSP and CSRF by default, configurable through react()."
     },
     {
       "id": "prerendered-page-csp",

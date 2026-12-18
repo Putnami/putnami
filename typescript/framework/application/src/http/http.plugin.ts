@@ -108,7 +108,7 @@ import {
 } from './route-generation';
 import { type MiddlewareChain, RouteChains } from './route-scope';
 import { acceptScore, type HandlerResult } from './router';
-import { SecurityHeadersMiddleware } from './security-headers.middleware';
+import { SecurityHeadersMiddleware, type SecurityHeadersOptions } from './security-headers.middleware';
 import type { ServerOptions } from './server.config';
 import { tracedHandler, tracedRoutes } from './trace-ids';
 
@@ -472,6 +472,8 @@ export class HttpPlugin implements Plugin {
   private options: ServerOptions;
   private middlewares: HttpMiddleware[] = [];
   private outermostMiddlewares: HttpMiddleware[] = [];
+  /** The security header options plugins contributed, such as `react({ securityHeaders })`. */
+  private _contributedSecurityHeaders: SecurityHeadersOptions | undefined;
   private _routeEntries: RouteEntry[] = [];
   /** `METHOD route` of each route registered with `problemDetails`. */
   private readonly _problemRoutes = new Set<string>();
@@ -490,6 +492,18 @@ export class HttpPlugin implements Plugin {
 
   use(middleware: HttpMiddleware): this {
     this.middlewares.push(middleware);
+    return this;
+  }
+
+  /**
+   * Contributes security header options to every response of the server, as
+   * `http({ securityHeaders })` sets them, and turns the headers on. A header
+   * the server options set keeps their value, a header an earlier
+   * contribution set keeps its own, and `http({ securityHeaders: false })`
+   * still turns every header off. A merge carries the contribution along.
+   */
+  useSecurityHeaders(options: SecurityHeadersOptions): this {
+    this._contributedSecurityHeaders = { ...options, ...this._contributedSecurityHeaders };
     return this;
   }
 
@@ -597,6 +611,7 @@ export class HttpPlugin implements Plugin {
     this.router = this.router.merge(other.router);
     this.mergeMiddlewares(other.middlewares);
     for (const middleware of other.outermostMiddlewares) this.useOutermost(middleware);
+    if (other._contributedSecurityHeaders) this.useSecurityHeaders(other._contributedSecurityHeaders);
     this._routeEntries.push(...other._routeEntries);
     for (const route of other._problemRoutes) this._problemRoutes.add(route);
     this._nativeRoutes.push(...other._nativeRoutes);
@@ -614,6 +629,7 @@ export class HttpPlugin implements Plugin {
     }
     this.mergeMiddlewares(other.middlewares);
     for (const middleware of other.outermostMiddlewares) this.useOutermost(middleware);
+    if (other._contributedSecurityHeaders) this.useSecurityHeaders(other._contributedSecurityHeaders);
     for (const { method, path, responder } of other._nativeRoutes) {
       this._nativeRoutes.push({ method, path: prefixFn(path, prefix), responder });
     }
@@ -1608,10 +1624,17 @@ export class HttpPlugin implements Plugin {
     // CSP, etc.). Placed in front of the origin guard so the headers are applied
     // even to rejection responses; sits inside compression so they are set
     // before the body is encoded.
+    // Options a plugin contributed turn the headers on; those of the server win, header by header.
+    const contributed = this._contributedSecurityHeaders;
     const securityHeadersEnabled =
-      this.options.securityHeaders === undefined ? secureByDefault : this.options.securityHeaders !== false;
+      this.options.securityHeaders === undefined
+        ? secureByDefault || contributed !== undefined
+        : this.options.securityHeaders !== false;
     if (securityHeadersEnabled) {
-      const securityOpts = typeof this.options.securityHeaders === 'object' ? this.options.securityHeaders : {};
+      const securityOpts = {
+        ...contributed,
+        ...(typeof this.options.securityHeaders === 'object' ? this.options.securityHeaders : {}),
+      };
       middlewares.unshift(SecurityHeadersMiddleware(securityOpts));
     }
 

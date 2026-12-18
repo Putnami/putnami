@@ -7,6 +7,7 @@ import {
   type Module,
   type Plugin,
   PutnamiConfig,
+  type SecurityHeadersOptions,
   applyPrefix,
 } from '@putnami/application';
 import { useConfig, type InferConfig, useLogger, useRawConfigSection } from '@putnami/runtime';
@@ -20,7 +21,15 @@ import {
 } from './react-ssr.config';
 import { resolvePagesFolder } from './scan-roots.utils';
 
-export type ReactPluginConfig = InferConfig<typeof PutnamiConfig> & InferConfig<typeof PutnamiReactConfig>;
+/**
+ * The security headers: `true` for the defaults on the pages, `false` for
+ * none, or the options of `http({ securityHeaders })`, such as a strict
+ * Content-Security-Policy, which the server applies to every response.
+ */
+export type ReactSecurityHeaders = boolean | SecurityHeadersOptions;
+
+export type ReactPluginConfig = InferConfig<typeof PutnamiConfig> &
+  Omit<InferConfig<typeof PutnamiReactConfig>, 'securityHeaders'> & { securityHeaders: ReactSecurityHeaders };
 
 /**
  * Check if an object looks like a ReactApplication instance using duck typing.
@@ -203,18 +212,34 @@ const CONFIGURATION_FILE_ONLY_KEYS = [...PAGES_FOLDER_KEYS, 'vendorChunk'] as co
  * `vendorChunk` live in the configuration files.
  */
 export type ReactOptions = Partial<
-  Omit<InferConfig<typeof PutnamiReactConfig>, (typeof CONFIGURATION_FILE_ONLY_KEYS)[number]>
+  Omit<InferConfig<typeof PutnamiReactConfig>, (typeof CONFIGURATION_FILE_ONLY_KEYS)[number] | 'securityHeaders'>
 > &
-  PutnamiReactConfigExtras;
+  PutnamiReactConfigExtras & {
+    /**
+     * The security headers. `true` (the default) sends the defaults on the
+     * pages, `false` none. An object holds the options of
+     * `http({ securityHeaders })`, such as `contentSecurityPolicy`, and the
+     * server applies them to every response, those of `http()` winning
+     * header by header. A page rendered per request adds its nonce to the
+     * policy's `script-src`, a prerendered page the hashes of its inline
+     * scripts. A configuration file sets only `true` or `false`, as
+     * `putnami.react.securityHeaders`, and `false` there wins.
+     */
+    securityHeaders?: ReactSecurityHeaders;
+  };
 
 /** The runtime settings of the options, without a setting only the configuration files hold. */
 function runtimeSettings(options: ReactOptions | undefined): Partial<InferConfig<typeof PutnamiReactConfig>> {
   if (!options) return {};
   const configurationFileOnly: readonly string[] = CONFIGURATION_FILE_ONLY_KEYS;
   return Object.fromEntries(
-    Object.entries(options).filter(
-      ([key]) => Object.hasOwn(PutnamiReactConfig.schema, key) && !configurationFileOnly.includes(key),
-    ),
+    Object.entries(options)
+      .filter(([key]) => Object.hasOwn(PutnamiReactConfig.schema, key) && !configurationFileOnly.includes(key))
+      // The configuration holds whether the headers are on; react() keeps the header options.
+      .map(([key, value]) => [
+        key,
+        key === 'securityHeaders' && typeof value === 'object' && value !== null ? true : value,
+      ]),
   );
 }
 
@@ -242,6 +267,13 @@ export const react = (pConfig?: ReactOptions) => {
   const config = {
     ...putnami,
     ...reactConf,
+    // A configuration file that turns the headers off still wins over the options.
+    securityHeaders:
+      typeof pConfig?.securityHeaders === 'object' &&
+      pConfig.securityHeaders !== null &&
+      reactConf.securityHeaders !== false
+        ? pConfig.securityHeaders
+        : reactConf.securityHeaders,
     page: pConfig?.page,
     notFound: pConfig?.notFound,
     preloadedModule: pConfig?.preloadedModule,

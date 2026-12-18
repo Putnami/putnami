@@ -194,6 +194,61 @@ option marks React routes as CSRF-exempt, including from the root HTTP
 middleware; reserve it for applications whose protection is enforced outside
 the Putnami request pipeline.
 
+### `securityHeaders`
+
+**Type:** `boolean | SecurityHeadersOptions`
+**Default:** `true`
+
+The security headers: `Content-Security-Policy`, `X-Content-Type-Options`,
+`X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`,
+`Strict-Transport-Security` (over HTTPS) and `X-XSS-Protection`. `true` sends
+the defaults on the pages, `false` sends none. An object takes the options of
+`http({ securityHeaders })` and hands them to the server: they set the headers
+of every response the application sends, API answers included, as if
+`http()` had been given them. Each header the object names takes its value, a
+header set to `false` is omitted, and the others keep their default.
+
+The framework renders inline scripts in every page: the hydration data, the
+hydration bootstrap, the scripts React streams. A page rendered on request
+stamps each one with a nonce drawn for that request, and the headers add
+`'nonce-<value>'` to the `script-src` of the policy. A prerendered page carries
+no nonce; the headers add the hashes of its head scripts instead, as
+[Rendering Modes](rendering-modes.md) describes. A strict policy therefore
+needs no `'unsafe-inline'`:
+
+```typescript
+import { application } from '@putnami/application';
+import { react } from '@putnami/web';
+
+const contentSecurityPolicy = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data:",
+  "connect-src 'self'",
+  "object-src 'none'",
+  "frame-ancestors 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+].join('; ');
+
+export const app = () => application().use(react({ securityHeaders: { contentSecurityPolicy } }));
+```
+
+A page of this application rendered on request answers with a policy whose
+`script-src` reads `'self' 'nonce-…'`, and each of its `<script>` tags carries
+`nonce="…"` with the same value. A script your own markup renders inline is
+blocked; load it from a file under `'self'` instead. Keep `frame-ancestors` in
+the policy: it replaces the `frame-ancestors 'none'` policy JSON answers carry
+by default.
+
+Set the headers in one place. When `http({ securityHeaders })` sets a header
+too, its value wins; `http({ securityHeaders: false })` turns every header off.
+When two `react()` plugins set the same header, the first one registered wins.
+A configuration file sets only `true` or `false`, as
+`putnami.react.securityHeaders`: `false` there turns the headers of the pages
+off, and `true` keeps the object given to `react()`.
+
 ### `compression`
 
 **Type:** `boolean`
