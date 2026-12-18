@@ -91,9 +91,10 @@ binds, so its action folds what `describe` wrote, not the key of `describe`.
 
 Go projects with the same effective test flags, toolchain, workspace, and
 synthesized test environment share one multi-package `go test -json`
-invocation. A test waits for the other tests that do not depend on it, so a
-cold run compiles each package once: two concurrent `go test` processes on an
-empty build cache compile the same packages twice. Package events are
+invocation. The policy sets `waitsForPeers`: a ready test waits for the tests
+of its batch family that are not ready yet and that depend on no test. Two
+concurrent `go test` processes on an empty build cache compile the same
+packages twice; one process compiles each package of the batch once. Package events are
 attributed back to the owning module, so every project still gets its own
 status, diagnostics, metrics, cache entry, and terminal row. Without coverage,
 a package belongs to the `go.work` module whose path is its longest prefix, and

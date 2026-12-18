@@ -11,42 +11,43 @@ import (
 //
 // A batchable task's tasks do not become ready together: each waits for its
 // own project's prerequisites, and those end at different times. Grouping
-// only the peers that are ready at one moment would start one tool command
-// per wave of prerequisites. For a delegated tool, whose cache is off, one
-// call over every project of the verb is what makes a warm run as fast as the
-// tool alone. For a cached task, concurrent commands on an empty cache compile
-// the same packages: Go's build cache does not share an action between two go
-// processes that run it at once, so two concurrent `go test` batches compile
-// the same standard package twice.
+// only the peers that are ready at one moment starts one tool command per
+// wave of prerequisites. Two tasks wait for their peers:
 //
-// So a batchable task waits for its peers. A peer is a task of the same verb:
-// the same extension, task and tool. A task is of the verb's FIRST WAVE when
-// no task of its verb is among its transitive prerequisites; the first wave
-// is what one command can run, since a later task waits for an earlier one's
-// result. A ready first-wave task waits while a first-wave peer is not ready
-// yet, and the coordinator dispatches other work meanwhile. It never waits
-// when nothing else that ends is in flight: then no completion could make a
-// peer ready (takeAdmissiblePendingGroup). A serve runs until interrupted, so
-// it does not count.
+//   - A delegated tool's task, whose cache is off: one call over every
+//     project of the verb is what makes a warm run as fast as the tool alone.
+//   - A task whose policy declares waitsForPeers: its tool repeats work that
+//     a concurrent call of it does at the same time. Two concurrent `go test`
+//     processes on an empty build cache compile the same standard packages.
+//
+// A peer is a task of the same verb: the same batch family, the part of the
+// batch key that the plan fixes (batchFamilyKey). A task never waits for a
+// task it can never share a command with. A task is of the verb's FIRST WAVE
+// when no task of its verb is among its transitive prerequisites; the first
+// wave is what one command can run, since a later task waits for an earlier
+// one's result. A ready first-wave task waits while a first-wave peer is not
+// ready yet, and the coordinator dispatches other work meanwhile. It never
+// waits when nothing else that ends is in flight: then no completion could
+// make a peer ready (takeAdmissiblePendingGroup). A serve runs until
+// interrupted, so it does not count.
+//
+// A cache hit in a group ends when the worker has opened every member, before
+// the subprocess of the members that miss (executeJobGroup), so the wait never
+// ties a hit to a miss's run.
 //
 // No deadlock follows from the wait. A first-wave peer depends on no task of
 // its verb, so its readiness never needs the waiting task to run; and a wait
 // never outlives the work in flight that ends, so two verbs waiting on each
 // other's tasks run once that work is done.
 
-// batchVerb answers the verb a job's wait reads: the extension, the task and
-// the tool, for a batchable job, cached or not. A cache hit waits too: the
-// worker answers it, so the wait delays that hit only until its peers are
-// ready, never the end of the run.
-func batchVerb(job *jobmodel.ScheduledJob) (string, bool) {
-	if job == nil || job.JobDef == nil || job.Extension == nil || job.JobDef.Batchable == nil {
-		return "", false
+// waitsForPeers reports whether a job's batch waits for its first-wave peers:
+// a batchable job whose cache is off, or whose policy declares waitsForPeers.
+func waitsForPeers(job *jobmodel.ScheduledJob) bool {
+	if job == nil || job.JobDef == nil || job.Extension == nil || job.JobDef.Batchable == nil ||
+		strings.TrimSpace(job.JobDef.Batchable.Tool) == "" {
+		return false
 	}
-	tool := strings.TrimSpace(job.JobDef.Batchable.Tool)
-	if tool == "" {
-		return "", false
-	}
-	return job.Extension.Name + "\x00" + job.JobDef.Name + "\x00" + tool, true
+	return !job.JobDef.Cache || job.JobDef.Batchable.WaitsForPeers
 }
 
 // verbWaves tracks, for each batch verb, the first-wave tasks that are not
@@ -93,19 +94,31 @@ func (w *verbWaves) serves() int {
 	return w.serving
 }
 
-// newVerbWaves derives the first wave of each batch verb of the plan. A plan
-// with no batchable job answers nil, and costs one pass.
-func newVerbWaves(jobs []*jobmodel.ScheduledJob, serveSteps map[string]bool) *verbWaves {
+// newVerbWaves derives the first wave of each batch verb of the plan; family
+// answers a job's batch family, empty when it never batches. A plan with no
+// job that waits for its peers answers nil, and costs one pass.
+func newVerbWaves(jobs []*jobmodel.ScheduledJob, serveSteps map[string]bool, family func(*jobmodel.ScheduledJob) string) *verbWaves {
 	byKey := make(map[string]*jobmodel.ScheduledJob, len(jobs))
-	batchable := false
+	// verbs holds the verb of each job that waits for its peers.
+	verbs := map[string]string{}
 	for _, job := range jobs {
 		byKey[job.Key()] = job
-		if _, ok := batchVerb(job); ok {
-			batchable = true
+		if !waitsForPeers(job) {
+			continue
+		}
+		if key := family(job); key != "" {
+			verbs[job.Key()] = key
 		}
 	}
-	if !batchable {
+	if len(verbs) == 0 {
 		return nil
+	}
+	batchVerb := func(job *jobmodel.ScheduledJob) (string, bool) {
+		if job == nil {
+			return "", false
+		}
+		verb, ok := verbs[job.Key()]
+		return verb, ok
 	}
 	// ancestors memoizes, per job key, the batch verbs among the job's
 	// transitive prerequisites.

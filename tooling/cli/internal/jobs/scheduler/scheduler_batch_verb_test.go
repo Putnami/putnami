@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 	workspacemodel "go.putnami.dev/cli/model/workspace"
 	extensionproto "go.putnami.dev/protocol/extension"
 	wsproto "go.putnami.dev/protocol/workspace"
+	"go.putnami.dev/tooling/cli/internal/store"
 )
 
 // makeDelegatedVerbPlan is the plan of a delegated stack's lint over two
@@ -119,7 +121,7 @@ func TestALaterWaveOfADelegatedVerbRunsItsOwnCommand(t *testing.T) {
 	}
 	lintA.DependsOn = append(lintA.DependsOn, lintB.Key())
 
-	waves := newVerbWaves(planned, nil)
+	waves := newVerbWaves(planned, nil, delegatedVerbScheduler(ws, planned).batchFamilyKey)
 	if waves == nil || waves.verbs[lintB.Key()] == "" || waves.verbs[lintA.Key()] != "" {
 		t.Fatalf("first wave = %+v, want b's lint alone", waves)
 	}
@@ -135,25 +137,101 @@ func TestALaterWaveOfADelegatedVerbRunsItsOwnCommand(t *testing.T) {
 	}
 }
 
-// A cached batch waits for its first-wave peers as a delegated one does:
-// concurrent commands on an empty cache compile the same packages twice.
-func TestACachedBatchWaitsForItsPeersAndRunsOneCommand(t *testing.T) {
-	t.Parallel()
-	logPath := filepath.Join(t.TempDir(), "invocations.log")
+// cachedVerbPlan is the delegated plan with its lints cached in a store, and
+// their policy's waitsForPeers set as waits says.
+func cachedVerbPlan(t *testing.T, logPath string, waits bool) (*workspacemodel.Workspace, []*jobmodel.ScheduledJob) {
+	t.Helper()
 	ws, planned := makeDelegatedVerbPlan(t, logPath)
 	for _, job := range planned {
-		if job.JobDef.Batchable != nil {
-			job.JobDef.Cache = true
+		if job.JobDef.Batchable == nil {
+			continue
 		}
+		policy := *job.JobDef.Batchable
+		policy.WaitsForPeers = waits
+		job.JobDef.Batchable = &policy
+		job.JobDef.Cache = true
+		job.JobDef.TaskCachePolicy = &extensionmodel.TaskCachePolicy{NoOutput: true}
+	}
+	return ws, planned
+}
+
+func TestACachedBatchWaitsOnlyWhenItsPolicySaysSo(t *testing.T) {
+	t.Parallel()
+	ws, planned := cachedVerbPlan(t, "", false)
+	if waves := newVerbWaves(planned, nil, delegatedVerbScheduler(ws, planned).batchFamilyKey); waves != nil {
+		t.Fatalf("a plan of cached batches has verb waves %+v, want none", waves)
+	}
+}
+
+// A cached batch whose policy declares waitsForPeers waits for its
+// first-wave peers: concurrent `go test` calls on an empty cache compile the
+// same packages twice. A warm run serves each member from its own entry.
+func TestACachedBatchThatWaitsForItsPeersRunsOneCommand(t *testing.T) {
+	t.Parallel()
+	if _, err := os.Stat("/bin/sh"); err != nil {
+		t.Skip("/bin/sh unavailable")
+	}
+	logPath := filepath.Join(t.TempDir(), "invocations.log")
+	ws, planned := cachedVerbPlan(t, logPath, true)
+	cache := func() *store.CacheManager {
+		return store.NewCacheManager(store.NewLocalStore(filepath.Join(ws.Root, ".store")))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	result := delegatedVerbScheduler(ws, planned).Run(ctx)
-	if !result.Success {
-		t.Fatalf("cached verb failed: %+v", result.Results)
+	run := func() *SchedulerResult {
+		return newScheduler(ws, planned, nil, SchedulerConfig{MaxParallel: 2}, &mockRenderer{}, cache()).Run(ctx)
+	}
+	if result := run(); !result.Success {
+		t.Fatalf("cold cached verb failed: %+v", result.Results)
 	}
 	if got := invocationCount(t, logPath); got != 1 {
-		t.Fatalf("lint invocations = %d, want one for both projects", got)
+		t.Fatalf("cold lint invocations = %d, want one for both projects", got)
+	}
+	warm := run()
+	if !warm.Success {
+		t.Fatalf("warm cached verb failed: %+v", warm.Results)
+	}
+	if got := invocationCount(t, logPath); got != 1 {
+		t.Fatalf("warm lint invocations = %d, want none", got)
+	}
+	for _, job := range planned {
+		if job.JobDef.Batchable == nil {
+			continue
+		}
+		if result := warm.Results[job.Key()]; result == nil || !result.ReuseKind().CacheHit() {
+			t.Fatalf("warm %s = %+v, want its own cache hit", job.Key(), result)
+		}
+	}
+}
+
+// A task waits only for the peers it can share a command with: a project
+// whose own options change the delivered parameters is of another family.
+func TestATaskNeverWaitsForAPeerOfAnotherFamily(t *testing.T) {
+	t.Parallel()
+	ws, planned := cachedVerbPlan(t, "", true)
+	var lints []*jobmodel.ScheduledJob
+	for _, job := range planned {
+		if job.JobDef.Batchable != nil {
+			lints = append(lints, job)
+		}
+	}
+	waves := newVerbWaves(planned, nil, delegatedVerbScheduler(ws, planned).batchFamilyKey)
+	if waves == nil || waves.verbs[lints[0].Key()] != waves.verbs[lints[1].Key()] {
+		t.Fatalf("verbs = %+v, want one family for both projects", waves)
+	}
+
+	b := *lints[1].Project
+	b.Config = &wsproto.ProjectConfig{Options: map[string]map[string]any{
+		lints[1].Extension.Name: {"threshold": 80},
+	}}
+	lints[1].Project = &b
+	waves = newVerbWaves(planned, nil, delegatedVerbScheduler(ws, planned).batchFamilyKey)
+	if waves == nil || waves.verbs[lints[0].Key()] == waves.verbs[lints[1].Key()] {
+		t.Fatalf("verbs = %+v, want a family per project", waves)
+	}
+	waves.ready(lints[1])
+	if waves.waits(lints[1]) {
+		t.Fatal("b's lint waits for a's, of another family")
 	}
 }
 
@@ -161,7 +239,7 @@ func TestAWaitingTaskRunsWhenNothingIsInFlight(t *testing.T) {
 	t.Parallel()
 	ws, planned := makeDelegatedVerbPlan(t, "")
 	s := delegatedVerbScheduler(ws, planned)
-	s.verbWaves = newVerbWaves(planned, nil)
+	s.verbWaves = newVerbWaves(planned, nil, s.batchFamilyKey)
 	var lintA *jobmodel.ScheduledJob
 	for _, job := range planned {
 		if job.JobDef.Batchable != nil && job.Project.Path == "a" {
@@ -301,13 +379,13 @@ func TestTwoVerbsWaitingOnEachOtherRunWhileAServeIsInFlight(t *testing.T) {
 
 func TestAFiniteStepOfAServePipelineCountsAsWorkThatEnds(t *testing.T) {
 	t.Parallel()
-	_, planned := makeDelegatedVerbPlan(t, "")
+	ws, planned := makeDelegatedVerbPlan(t, "")
 	// A serve pipeline's finite step carries the serve trait too; only the
 	// plan's serve steps run until interrupted.
 	finite := planned[0]
 	finite.JobDef.Traits.Workload = extensionproto.WorkloadServe
 	serve := planned[2]
-	waves := newVerbWaves(planned, map[string]bool{serve.Key(): true})
+	waves := newVerbWaves(planned, map[string]bool{serve.Key(): true}, delegatedVerbScheduler(ws, planned).batchFamilyKey)
 	waves.track([]*jobmodel.ScheduledJob{finite, serve}, 1)
 	if got := waves.serves(); got != 1 {
 		t.Errorf("serves = %d, want the serve step alone", got)
@@ -315,5 +393,46 @@ func TestAFiniteStepOfAServePipelineCountsAsWorkThatEnds(t *testing.T) {
 	waves.track([]*jobmodel.ScheduledJob{finite, serve}, -1)
 	if got := waves.serves(); got != 0 {
 		t.Errorf("serves after completion = %d, want 0", got)
+	}
+}
+
+// A member of a batch that hits the cache ends before the subprocess of the
+// members that miss: the worker sends its row first, so its dependents never
+// wait for a neighbor's run.
+func TestABatchSendsItsCacheHitsBeforeItsSubprocessRuns(t *testing.T) {
+	t.Parallel()
+	if _, err := os.Stat("/bin/sh"); err != nil {
+		t.Skip("/bin/sh unavailable")
+	}
+	logPath := filepath.Join(t.TempDir(), "invocations")
+	ws, planned := makeBatchSchedulerFixture(t, logPath)
+	local := store.NewLocalStore(filepath.Join(t.TempDir(), "store"))
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	if cold := runBatchScheduler(ctx, ws, planned, SchedulerConfig{MaxParallel: 2}, store.NewCacheManager(local)); !cold.Success {
+		t.Fatalf("cold batch failed: %+v", cold.Results)
+	}
+	writeTestFile(t, filepath.Join(ws.Root, "b", "src.txt"), "b changed")
+
+	s := newScheduler(ws, planned, nil, SchedulerConfig{MaxParallel: 2}, &mockRenderer{}, store.NewCacheManager(local))
+	var mu sync.Mutex
+	var early []jobDone
+	var ranAtEarly int
+	final := s.executeJobGroup(ctx, planned, &mu, map[string]string{}, map[string]*jobmodel.JobResult{},
+		func(rows []jobDone) {
+			early = append(early, rows...)
+			ranAtEarly = invocationCount(t, logPath)
+		})
+	if len(early) != 1 || early[0].job.Project.Path != "a" || !early[0].result.ReuseKind().CacheHit() {
+		t.Fatalf("early rows = %+v, want a's cache hit alone", early)
+	}
+	if ranAtEarly != 1 {
+		t.Fatalf("invocations when a's hit was sent = %d, want the cold run's alone", ranAtEarly)
+	}
+	if len(final) != 1 || final[0].job.Project.Path != "b" || final[0].result.ReuseKind().CacheHit() {
+		t.Fatalf("final rows = %+v, want b's run alone", final)
+	}
+	if got := invocationCount(t, logPath); got != 2 {
+		t.Fatalf("invocations = %d, want one more for b", got)
 	}
 }
