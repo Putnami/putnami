@@ -72,7 +72,7 @@ import {
 } from '../src/ssr/http-routes';
 import { readPageProves } from '../src/ssr/page-proves';
 import { PutnamiReactConfig } from '../src/ssr/react-ssr.config';
-import { applyRoutePrefix, asRoute } from '../src/ssr/react-ssr.utils';
+import { applyRoutePrefix, asRoute, outermostFirst } from '../src/ssr/react-ssr.utils';
 import { assertPageExport, misnamedReactRouteFiles } from '../src/ssr/page-mistakes';
 import { resolvePagesFolder, resolveScanRoots } from '../src/ssr/scan-roots.utils';
 import { toStaticMeta } from '../src/ssr/static';
@@ -260,7 +260,9 @@ async function runGenerate(_options: unknown, context: HookContext): Promise<Hoo
       appGenerator.addError(f, options);
       clientGenerator.addError(f, options);
     }
-    for (const f of new Glob('**/not-found.tsx').scanSync(root.scanPath)) {
+    // The outermost not-found page registers first: of two whose catch-alls
+    // answer the same URLs, the first answers them, whatever the scan order.
+    for (const f of outermostFirst(new Glob('**/not-found.tsx').scanSync(root.scanPath))) {
       notFounds.push(joinPath(root.relativePath, f));
       appGenerator.addNotFound(f, options);
       clientGenerator.addNotFound(f, options);

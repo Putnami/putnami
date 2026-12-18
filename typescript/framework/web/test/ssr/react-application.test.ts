@@ -6,6 +6,7 @@ import {
   cache,
   clearCache,
   CSP_NONCE_CONTEXT_KEY,
+  evictCache,
   type CsrfOptions,
   type HttpMiddleware,
   HttpPlugin,
@@ -1400,6 +1401,501 @@ describe('ReactApplication', () => {
       const response = await runInContext(ctx, async () => pageCall?.[1](ctx));
       expect(response.status).toBe(401);
     });
+  });
+
+  describe('a route group layout', () => {
+    const rootLayout = {
+      layout: {
+        default: layout().render(() => React.createElement('div', null, 'Root', React.createElement(Outlet))),
+      },
+    };
+    const groupLayout = {
+      layout: {
+        default: layout().render(() => React.createElement('section', null, 'Chat', React.createElement(Outlet))),
+      },
+    };
+    const addPages = (subject: ReactApplication) => {
+      subject.reactPage('/(chat)/chat', { page: { default: () => 'Chat page' } });
+      subject.reactPage('/about', { page: { default: () => 'About page' } });
+    };
+    const render = async (calls: unknown[][], route: string) => {
+      const call = calls.find((c) => c[0] === route) as [string, (ctx: unknown) => Promise<HttpResponse>] | undefined;
+      expect(call).toBeDefined();
+      const ctx = createHttpContext(`http://localhost${route}`);
+      const response = await runInContext(ctx, async () => call?.[1](ctx));
+      return (response as HttpResponse).get().text();
+    };
+
+    specTest(
+      'renders inside the root layout for a page of its group, in both registration orders',
+      {
+        feature: 'typescript/web-application-delivery',
+        requirement: 'route-graph',
+        check: 'a-route-group-layout-nests-inside-the-layouts-above-it',
+      },
+      async () => {
+        for (const layoutsFirst of [true, false]) {
+          const httpPlugin = { get: mock(), post: mock() };
+          const subject = new ReactApplication(undefined, httpPlugin as unknown as HttpPlugin);
+          if (layoutsFirst) {
+            subject.reactLayout('/', rootLayout);
+            subject.reactLayout('/(chat)', groupLayout);
+            addPages(subject);
+          } else {
+            addPages(subject);
+            subject.reactLayout('/(chat)', groupLayout);
+            subject.reactLayout('/', rootLayout);
+          }
+
+          const chat = await render(httpPlugin.get.mock.calls, '/chat');
+          expect({
+            layoutsFirst,
+            nested: /<div>Root<section>Chat(<!--[^>]*-->)*Chat page(<!--[^>]*-->)*<\/section><\/div>/.test(chat),
+          }).toEqual({ layoutsFirst, nested: true });
+          const about = await render(httpPlugin.get.mock.calls, '/about');
+          expect({
+            layoutsFirst,
+            about: /<div>Root(<!--[^>]*-->)*About page(<!--[^>]*-->)*<\/div>/.test(about),
+            chat: about.includes('Chat'),
+          }).toEqual({
+            layoutsFirst,
+            about: true,
+            chat: false,
+          });
+        }
+      },
+    );
+
+    specTest(
+      'secures the pages of its group only',
+      {
+        feature: 'typescript/web-application-delivery',
+        requirement: 'security-propagation',
+        check: 'a-route-group-layout-secures-only-its-group',
+      },
+      async () => {
+        const httpPlugin = { get: mock(), post: mock() };
+        const subject = new ReactApplication(undefined, httpPlugin as unknown as HttpPlugin);
+        subject.reactLayout('/', rootLayout);
+        subject.reactLayout('/(admin)', {
+          layout: {
+            default: layout()
+              .secure({ roles: ['admin'] })
+              .render(() => React.createElement(Outlet)),
+          },
+        });
+        subject.reactPage('/(admin)/settings', { page: { default: () => 'Settings' } });
+        subject.reactPage('/about', { page: { default: () => 'About page' } });
+
+        const status = async (route: string) => {
+          const call = httpPlugin.get.mock.calls.find((c: unknown[]) => c[0] === route);
+          const ctx = createHttpContext(`http://localhost${route}`);
+          const response = await runInContext(ctx, async () => call?.[1](ctx));
+          return (response as { status?: number }).status;
+        };
+        expect(await status('/settings')).toBe(401);
+        expect(await status('/about')).toBe(200);
+      },
+    );
+
+    specTest(
+      'keeps the security of the outer layout a page of a group without a layout renders inside',
+      {
+        feature: 'typescript/web-application-delivery',
+        requirement: 'security-propagation',
+        check: 'a-route-group-layout-secures-only-its-group',
+      },
+      async () => {
+        const httpPlugin = { get: mock(), post: mock() };
+        const subject = new ReactApplication(undefined, httpPlugin as unknown as HttpPlugin);
+        subject.reactLayout('/', rootLayout);
+        subject.reactLayout('/admin', {
+          layout: {
+            default: layout()
+              .secure({ roles: ['admin'] })
+              .render(() => React.createElement(Outlet)),
+          },
+        });
+        // `(misc)` has no layout: its page nests in the admin layout, under its security.
+        subject.reactPage('/(misc)/admin/reports', { page: { default: () => 'Reports' } });
+
+        const call = httpPlugin.get.mock.calls.find((c: unknown[]) => c[0] === '/admin/reports');
+        const ctx = createHttpContext('http://localhost/admin/reports');
+        const response = await runInContext(ctx, async () => call?.[1](ctx));
+        expect((response as { status?: number }).status).toBe(401);
+      },
+    );
+
+    specTest(
+      "places a group folder's not-found page under its folder's layout, under its security",
+      {
+        feature: 'typescript/web-application-delivery',
+        requirement: 'security-propagation',
+        check: 'a-route-group-layout-secures-only-its-group',
+      },
+      async () => {
+        const httpPlugin = { get: mock(), post: mock() };
+        const subject = new ReactApplication(undefined, httpPlugin as unknown as HttpPlugin);
+        subject.reactLayout('/', rootLayout);
+        subject.reactLayout('/(app)/dashboard', {
+          layout: {
+            default: layout()
+              .secure({ roles: ['admin'] })
+              .render(() => React.createElement(Outlet)),
+          },
+        });
+        subject.reactPage('/(app)/dashboard', { page: { default: () => 'Dashboard' } });
+        subject.reactNotFound('/(app)/dashboard', { notFound: { default: notFound().render(() => 'Dash not found') } });
+
+        const call = httpPlugin.get.mock.calls.find((c: unknown[]) => c[0] === '/dashboard*');
+        expect(call).toBeDefined();
+        const ctx = createHttpContext('http://localhost/dashboard/unknown');
+        const response = await runInContext(ctx, async () => call?.[1](ctx));
+        expect((response as { status?: number }).status).toBe(401);
+      },
+    );
+
+    it("moves an index page's action with it under its group's layout, in both registration orders", () => {
+      type Node = { id?: string; action?: unknown; children?: Node[] };
+      for (const layoutFirst of [true, false]) {
+        const subject = new ReactApplication(undefined, { get: mock(), post: mock() } as unknown as HttpPlugin);
+        const addIndex = () =>
+          subject.reactPage('/(chat)', {
+            page: { default: () => 'Chat home' },
+            action: { action: actionBuilder(() => ({ ok: true })) },
+          });
+        if (layoutFirst) {
+          subject.reactLayout('/(chat)', groupLayout);
+          addIndex();
+        } else {
+          addIndex();
+          subject.reactLayout('/(chat)', groupLayout);
+        }
+        const root = (subject as unknown as { reactRouter: Node[] }).reactRouter[0] as Node;
+        const group = root.children?.find((child) => child.id === 'root-(chat)-layout');
+        expect({ layoutFirst, root: root.action !== undefined, group: group?.action !== undefined }).toEqual({
+          layoutFirst,
+          root: false,
+          group: true,
+        });
+      }
+    });
+
+    specTest(
+      'renders the first not-found page of a URL prefix outside a secured group layout whose folder declares one',
+      {
+        feature: 'typescript/web-application-delivery',
+        requirement: 'security-propagation',
+        check: 'a-route-group-layout-secures-only-its-group',
+      },
+      async () => {
+        for (const rootFirst of [true, false]) {
+          const httpPlugin = { get: mock(), post: mock() };
+          const subject = new ReactApplication(undefined, httpPlugin as unknown as HttpPlugin);
+          subject.reactLayout('/', rootLayout);
+          subject.reactLayout('/(app)', {
+            layout: {
+              default: layout()
+                .secure({ roles: ['admin'] })
+                .render(() => React.createElement('aside', null, 'App', React.createElement(Outlet))),
+            },
+            loader: { loader: loaderBuilder(() => ({ secret: 'app-secret' })) },
+          });
+          subject.reactPage('/(app)/dash', { page: { default: () => 'Dash' } });
+          const rootNotFound = () =>
+            subject.reactNotFound('/', { notFound: { default: notFound().render(() => 'Root not found') } });
+          const groupNotFound = () =>
+            subject.reactNotFound('/(app)', { notFound: { default: notFound().render(() => 'App not found') } });
+          if (rootFirst) {
+            rootNotFound();
+            groupNotFound();
+          } else {
+            groupNotFound();
+            rootNotFound();
+          }
+
+          const call = httpPlugin.get.mock.calls.find((c: unknown[]) => c[0] === '/*');
+          const ctx = createHttpContext('http://localhost/zzz');
+          const response = (await runInContext(ctx, async () => call?.[1](ctx))) as HttpResponse;
+          const html = await response.get().text();
+          // The first registered answers: the generator registers the outermost first.
+          expect({
+            rootFirst,
+            notFound: html.includes(rootFirst ? 'Root not found' : 'App not found'),
+            groupLayout: html.includes('<aside>'),
+            groupData: html.includes('app-secret'),
+          }).toEqual({ rootFirst, notFound: true, groupLayout: false, groupData: false });
+        }
+      },
+    );
+
+    it('keeps the loader cache of a group layout apart from the root layout at the same URL', async () => {
+      clearCache();
+      const httpPlugin = { get: mock(), post: mock() };
+      const subject = new ReactApplication(undefined, httpPlugin as unknown as HttpPlugin);
+      const cachedLoader = (who: string) => ({
+        loader: loaderBuilder()
+          .cache({ ttl: 60_000 })
+          .handle(() => ({ who })),
+      });
+      subject.reactLayout('/', { ...rootLayout, loader: cachedLoader('root') });
+      subject.reactLayout('/(chat)', { ...groupLayout, loader: cachedLoader('chat') });
+      addPages(subject);
+
+      const calls = httpPlugin.get.mock.calls;
+      expect((await routeDataAnswer(calls, '/chat.data', 'root-(chat)-layout')).body).toEqual({ who: 'chat' });
+      expect((await routeDataAnswer(calls, '/chat.data', 'root-layout')).body).toEqual({ who: 'root' });
+      expect((await routeDataAnswer(calls, '/about.data', 'root-layout')).body).toEqual({ who: 'root' });
+      // The key starts with the URL: a pattern that names the URL evicts the group layout's.
+      expect(await evictCache('loader:/#/(chat)*')).toBe(1);
+      expect(await evictCache('loader:/*')).toBe(1);
+      clearCache();
+    });
+
+    // The HTTP router may serve an unknown URL from the root's catch-all, whatever the
+    // layouts the route tree renders for it: those layouts' middleware runs.
+    const securedGroup = () => ({
+      layout: {
+        default: layout()
+          .secure({ roles: ['admin'] })
+          .render(() => React.createElement('aside', null, 'App', React.createElement(Outlet))),
+      },
+      loader: { loader: loaderBuilder(() => ({ secret: 'app-secret' })) },
+    });
+    const anonymousStatus = async (calls: unknown[][], handlerRoute: string, url: string) => {
+      const call = calls.find((c) => c[0] === handlerRoute);
+      if (!call) throw new Error(`no handler at ${handlerRoute}`);
+      const handler = call[1] as (c: unknown) => Promise<HttpResponse>;
+      const ctx = createHttpContext(`http://localhost${url}`);
+      const response = (await runInContext(ctx, async () => handler(ctx))) as HttpResponse;
+      return { status: response.status, data: (await response.get().text()).includes('app-secret') };
+    };
+
+    specTest(
+      'secures a nested not-found page of a group whichever catch-all serves its URLs',
+      {
+        feature: 'typescript/web-application-delivery',
+        requirement: 'security-propagation',
+        check: 'a-route-group-layout-secures-only-its-group',
+      },
+      async () => {
+        for (const rootFirst of [true, false]) {
+          const httpPlugin = { get: mock(), post: mock() };
+          const subject = new ReactApplication(undefined, httpPlugin as unknown as HttpPlugin);
+          subject.reactLayout('/', rootLayout);
+          subject.reactLayout('/(app)', securedGroup());
+          subject.reactPage('/(app)/dash', { page: { default: () => 'Dash' } });
+          const rootNotFound = () =>
+            subject.reactNotFound('/', { notFound: { default: notFound().render(() => 'Root not found') } });
+          const dashboardNotFound = () =>
+            subject.reactNotFound('/(app)/dashboard', {
+              notFound: { default: notFound().render(() => 'Dashboard not found') },
+            });
+          if (rootFirst) {
+            rootNotFound();
+            dashboardNotFound();
+          } else {
+            dashboardNotFound();
+            rootNotFound();
+          }
+
+          const calls = httpPlugin.get.mock.calls;
+          for (const handlerRoute of ['/*', '/dashboard*']) {
+            expect({
+              rootFirst,
+              handlerRoute,
+              ...(await anonymousStatus(calls, handlerRoute, '/dashboard/zzz')),
+            }).toEqual({
+              rootFirst,
+              handlerRoute,
+              status: 401,
+              data: false,
+            });
+          }
+          expect((await anonymousStatus(calls, '/*', '/zzz')).status).not.toBe(401);
+        }
+      },
+    );
+
+    specTest(
+      "secures a group's section layout that shadows a page outside the group",
+      {
+        feature: 'typescript/web-application-delivery',
+        requirement: 'security-propagation',
+        check: 'a-route-group-layout-secures-only-its-group',
+      },
+      async () => {
+        const httpPlugin = { get: mock(), post: mock() };
+        const subject = new ReactApplication(undefined, httpPlugin as unknown as HttpPlugin);
+        subject.reactLayout('/', rootLayout);
+        subject.reactLayout('/(app)', securedGroup());
+        subject.reactLayout('/(app)/docs', { layout: { default: layout().render(() => React.createElement(Outlet)) } });
+        subject.reactPage('/(app)/docs/x', { page: { default: () => 'X' } });
+        // The router matches the group's section layout for /docs, not this page.
+        subject.reactPage('/docs', { page: { default: () => 'Public docs' } });
+        subject.reactPage('/:slug', { page: { default: () => 'Slug' } });
+        subject.reactLayout('/(app)/settings', {
+          layout: { default: layout().render(() => React.createElement(Outlet)) },
+        });
+        subject.reactPage('/(app)/settings/profile', { page: { default: () => 'Profile' } });
+
+        const calls = httpPlugin.get.mock.calls;
+        expect(await anonymousStatus(calls, '/docs', '/docs')).toEqual({ status: 401, data: false });
+        expect(await anonymousStatus(calls, '/[slug]', '/settings')).toEqual({ status: 401, data: false });
+        expect((await anonymousStatus(calls, '/[slug]', '/hello')).status).toBe(200);
+      },
+    );
+
+    specTest(
+      'runs the middleware of the layouts a request renders root first, then the page, once each',
+      {
+        feature: 'typescript/web-application-delivery',
+        requirement: 'security-propagation',
+        check: 'a-declared-stack-composes-in-order',
+      },
+      async () => {
+        const order: string[] = [];
+        const step =
+          (name: string): HttpMiddleware =>
+          async (_ctx, next) => {
+            order.push(name);
+            return next();
+          };
+        const httpPlugin = { get: mock(), post: mock() };
+        const subject = new ReactApplication(undefined, httpPlugin as unknown as HttpPlugin);
+        subject.reactLayout('/', {
+          layout: {
+            default: layout()
+              .use(step('root'))
+              .render(() => React.createElement(Outlet)),
+          },
+        });
+        subject.reactLayout('/(app)', {
+          layout: {
+            default: layout()
+              .use(step('app'))
+              .render(() => React.createElement(Outlet)),
+          },
+        });
+        subject.reactLayout('/(app)/settings', {
+          layout: {
+            default: layout()
+              .use(step('settings'))
+              .render(() => React.createElement(Outlet)),
+          },
+        });
+        subject.reactPage('/(app)/settings/profile', {
+          page: {
+            default: page()
+              .use(step('page'))
+              .render(() => 'Profile'),
+          },
+        });
+        subject.reactNotFound('/', {
+          notFound: {
+            default: notFound()
+              .use(step('not-found'))
+              .render(() => 'NF'),
+          },
+        });
+
+        const calls = httpPlugin.get.mock.calls;
+        const run = async (handlerRoute: string, url: string) => {
+          order.length = 0;
+          await anonymousStatus(calls, handlerRoute, url);
+          return [...order];
+        };
+        expect(await run('/settings/profile', '/settings/profile')).toEqual(['root', 'app', 'settings', 'page']);
+        // The root's catch-all serves /settings, which renders the group's section layout.
+        expect(await run('/*', '/settings')).toEqual(['root', 'app', 'settings', 'not-found']);
+        expect(await run('/*', '/zzz')).toEqual(['root', 'not-found']);
+      },
+    );
+
+    specTest(
+      'secures a layout whose folder holds an at sign, and a lazy or static page a group layout shadows',
+      {
+        feature: 'typescript/web-application-delivery',
+        requirement: 'security-propagation',
+        check: 'a-route-group-layout-secures-only-its-group',
+      },
+      async () => {
+        const order: string[] = [];
+        const step =
+          (name: string): HttpMiddleware =>
+          async (_ctx, next) => {
+            order.push(name);
+            return next();
+          };
+        const httpPlugin = { get: mock(), post: mock() };
+        const subject = new ReactApplication(undefined, httpPlugin as unknown as HttpPlugin);
+        subject.reactLayout('/', {
+          layout: {
+            default: layout()
+              .use(step('root'))
+              .render(() => React.createElement(Outlet)),
+          },
+        });
+        subject.reactLayout('/@me', securedGroup());
+        subject.reactPage('/@me/profile', { page: { default: () => 'Me' } });
+        subject.reactLayout('/(app)', securedGroup());
+        subject.reactLayout('/(app)/docs', { layout: { default: layout().render(() => React.createElement(Outlet)) } });
+        subject.reactPage('/(app)/docs/x', { page: { default: () => 'X' } });
+        // A static page the group's section layout shadows.
+        subject.reactPage('/docs', { page: { default: () => 'Public docs' }, static: { mode: 'ssg' } });
+        // A static page renders under its layouts' middleware once.
+        subject.reactPage('/pub', {
+          page: {
+            default: page()
+              .use(step('pub'))
+              .render(() => 'Pub'),
+          },
+          static: { mode: 'ssg' },
+        });
+        // A lazy page renders under its layouts' middleware once.
+        subject.reactPage('/lazy', {
+          page: async () => ({
+            default: page()
+              .use(step('page'))
+              .render(() => 'Lazy'),
+          }),
+        });
+
+        const calls = httpPlugin.get.mock.calls;
+        expect(await anonymousStatus(calls, '/@me/profile', '/@me/profile')).toEqual({ status: 401, data: false });
+        expect(await anonymousStatus(calls, '/docs', '/docs')).toEqual({ status: 401, data: false });
+        order.length = 0;
+        expect((await anonymousStatus(calls, '/lazy', '/lazy')).status).toBe(200);
+        expect(order).toEqual(['root', 'page']);
+        order.length = 0;
+        await anonymousStatus(calls, '/pub', '/pub');
+        expect(order).toEqual(['root', 'pub']);
+      },
+    );
+
+    specTest(
+      "secures a group's section layout that has no index page",
+      {
+        feature: 'typescript/web-application-delivery',
+        requirement: 'security-propagation',
+        check: 'a-route-group-layout-secures-only-its-group',
+      },
+      async () => {
+        const httpPlugin = { get: mock(), post: mock() };
+        const subject = new ReactApplication(undefined, httpPlugin as unknown as HttpPlugin);
+        subject.reactLayout('/', rootLayout);
+        subject.reactLayout('/(app)', securedGroup());
+        subject.reactLayout('/(app)/settings', {
+          layout: { default: layout().render(() => React.createElement(Outlet)) },
+        });
+        subject.reactPage('/about', { page: { default: () => 'About' } });
+        subject.reactNotFound('/', { notFound: { default: notFound().render(() => 'Root not found') } });
+
+        const calls = httpPlugin.get.mock.calls;
+        expect(await anonymousStatus(calls, '/*', '/settings')).toEqual({ status: 401, data: false });
+        expect((await anonymousStatus(calls, '/*', '/zzz')).status).not.toBe(401);
+      },
+    );
   });
 
   describe('not found handling', () => {

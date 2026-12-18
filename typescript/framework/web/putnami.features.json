@@ -360,6 +360,7 @@
               "a-page-registers-under-its-route-id",
               "a-post-to-a-layout-address-reaches-its-index-page-action",
               "a-route-group-is-filtered-out-of-the-path",
+              "a-route-group-layout-nests-inside-the-layouts-above-it",
               "a-scan-root-prefix-is-inferred-and-normalized",
               "an-action-endpoint-is-registered-when-declared",
               "an-index-page-is-placed-at-its-parent",
@@ -484,6 +485,7 @@
               "a-declared-stack-composes-in-order",
               "a-layout-secures-its-descendants-whatever-the-registration-order",
               "a-loader-is-wrapped-by-its-declared-security-middleware",
+              "a-route-group-layout-secures-only-its-group",
               "a-route-outside-the-declaring-subtree-is-unwrapped",
               "an-action-is-wrapped-by-its-declared-security-middleware",
               "layout-and-page-middleware-merge-in-order"

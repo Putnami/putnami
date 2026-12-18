@@ -133,7 +133,7 @@ Available directives:
 - `.use(middleware)` — Add custom middleware
 - `.render(Component)` — Set the layout component and finalize the definition
 
-Layout middleware composes with page middleware and nested layouts. Middleware runs in outermost-first order: root layout → nested layout → page middleware → handler.
+Layout middleware composes with page middleware and nested layouts. Middleware runs in outermost-first order: root layout → nested layout → page middleware → handler. A page render runs the middleware of the layouts the router renders for its request, whatever page or catch-all answers its URL.
 
 Layouts nest hierarchically:
 
@@ -449,6 +449,19 @@ Route groups are useful for:
 - Organizing related routes
 - Sharing layouts within a group
 - Applying middleware to groups
+
+A group's `layout.tsx` nests inside the layouts above it and wraps the pages
+of its group only; its middleware, such as `.secure()`, guards the pages of
+its group only:
+
+```
+src/app/
+├── layout.tsx            # Root layout: wraps every page
+├── about/page.tsx        # /about — root layout only
+└── (chat)/
+    ├── layout.tsx        # Chat layout: nests inside the root layout
+    └── chat/page.tsx     # /chat — root layout → chat layout → page
+```
 
 ## Layout Hierarchy
 

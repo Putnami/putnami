@@ -9,7 +9,7 @@ import {
 } from '@putnami/utils';
 import type { LocaleSettings } from '../../shared/i18n/locale';
 import type { LocaleMessages } from '../../shared/i18n/messages';
-import { applyRoutePrefix, asRoute } from '../react-ssr.utils';
+import { applyRoutePrefix, asTreeRoute } from '../react-ssr.utils';
 import type { StaticRouteMeta } from '../static';
 import type { BundleStyles, CompilationResult } from './build';
 import { canonicalRelativePath } from './canonical-path';
@@ -66,7 +66,8 @@ export class ReactApplicationGenerator {
   }
 
   addLayout(layoutFile: string, options?: ReactGeneratorFileOptions) {
-    const route = applyRoutePrefix(asRoute(layoutFile), options?.routePrefix);
+    // The route keeps its route groups: a group's layout nests in the route tree.
+    const route = applyRoutePrefix(asTreeRoute(layoutFile), options?.routePrefix);
     const relativeGenDir = options?.relativeGenDir ?? this.relativeGenDir;
     const scannedDir = options?.scannedDir ?? this.scannedDir;
     const layoutDir = getDirectoryName(layoutFile);
@@ -90,7 +91,8 @@ export class ReactApplicationGenerator {
     const relativeGenDir = options?.relativeGenDir ?? this.relativeGenDir;
     const scannedDir = options?.scannedDir ?? this.scannedDir;
 
-    const route = applyRoutePrefix(asRoute(pageFile), options?.routePrefix);
+    // The route keeps its route groups: the page nests under its group's layout.
+    const route = applyRoutePrefix(asTreeRoute(pageFile), options?.routePrefix);
     let lazyLoader = 'undefined';
     if (fileExists(joinPath(scannedDir, pageDir, 'loader.ts'))) {
       lazyLoader = this.generator.getLazyImport(joinPath(relativeGenDir, pageDir, 'loader.ts'));
@@ -108,7 +110,8 @@ export class ReactApplicationGenerator {
   }
 
   addError(errorFile: string, options?: ReactGeneratorFileOptions) {
-    const route = applyRoutePrefix(asRoute(errorFile), options?.routePrefix);
+    // The route keeps its route groups: the page belongs to its folder's layout.
+    const route = applyRoutePrefix(asTreeRoute(errorFile), options?.routePrefix);
     const relativeGenDir = options?.relativeGenDir ?? this.relativeGenDir;
     // Error pages use eager imports to ensure proper error handling during SSR
     const moduleName = this.generator.addImportModule(joinPath(relativeGenDir, errorFile));
@@ -116,7 +119,8 @@ export class ReactApplicationGenerator {
   }
 
   addNotFound(notFoundFile: string, options?: ReactGeneratorFileOptions) {
-    const route = applyRoutePrefix(asRoute(notFoundFile), options?.routePrefix);
+    // The route keeps its route groups: the page belongs to its folder's layout.
+    const route = applyRoutePrefix(asTreeRoute(notFoundFile), options?.routePrefix);
     const relativeGenDir = options?.relativeGenDir ?? this.relativeGenDir;
     // Not-found pages use eager imports to ensure SEO metadata (like noindex) renders during SSR
     const moduleName = this.generator.addImportModule(joinPath(relativeGenDir, notFoundFile));

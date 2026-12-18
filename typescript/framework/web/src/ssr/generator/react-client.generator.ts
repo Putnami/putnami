@@ -10,8 +10,14 @@ import {
   toPosixPath,
 } from '@putnami/utils';
 import type { ClientRouteNode } from '../../shared/route.types';
-import { generatePageId, notFoundCatchAll, RouteTreeHelper } from '../../shared/route-tree.utils';
-import { applyRoutePrefix, asRoute } from '../react-ssr.utils';
+import {
+  generatePageId,
+  notFoundCatchAll,
+  notFoundCatchAllRoute,
+  RouteTreeHelper,
+  withoutRouteGroups,
+} from '../../shared/route-tree.utils';
+import { applyRoutePrefix, asRoute, asTreeRoute } from '../react-ssr.utils';
 import { type BundleStyles, buildClientBundle, type ClientBundle } from './build';
 import { canonicalPath, canonicalRelativePath } from './canonical-path';
 import type { ReactVendor } from './client-build.worker';
@@ -55,6 +61,8 @@ type ExtendedClientRouteNode = ClientRouteNode & {
 
 export class ReactClientGenerator {
   root: ClientRouteNode = { path: '/', id: 'root' };
+  /** The URL prefixes a not-found catch-all answers. */
+  private readonly catchAllRoutes = new Set<string>();
   private readonly routeHelper: RouteTreeHelper<ClientRouteNode>;
   /** Whether the project resolves `react-refresh`, the runtime Bun's dev server then registers components with. */
   readonly refreshRuntime: boolean;
@@ -108,7 +116,8 @@ export class ReactClientGenerator {
   }
 
   addLayout(layoutFile: string, options?: ReactClientGeneratorFileOptions) {
-    const route = applyRoutePrefix(asRoute(layoutFile), options?.routePrefix);
+    // The route keeps its route groups: a group's layout nests in the route tree.
+    const route = applyRoutePrefix(asTreeRoute(layoutFile), options?.routePrefix);
     const scannedDir = options?.scannedDir ?? this.scannedDir;
     const relativeGenDir = options?.relativeGenDir ?? this.relativeGenDir;
     const node = this.ensureLayoutRoute(route) as ExtendedClientRouteNode;
@@ -128,9 +137,11 @@ export class ReactClientGenerator {
 
   addPage(pageFile: string, options?: ReactClientGeneratorFileOptions) {
     const route = applyRoutePrefix(asRoute(pageFile), options?.routePrefix);
+    // The page nests under the layout of its route group, as on the server.
+    const treeRoute = applyRoutePrefix(asTreeRoute(pageFile), options?.routePrefix);
     const scannedDir = options?.scannedDir ?? this.scannedDir;
     const relativeGenDir = options?.relativeGenDir ?? this.relativeGenDir;
-    const { layout, remainingPath } = this.findNearestLayout(route);
+    const { layout, remainingPath } = this.findNearestLayout(treeRoute);
 
     layout.children ||= [];
 
@@ -159,6 +170,7 @@ export class ReactClientGenerator {
       }
     }
 
+    this.routeHelper.recordPage(pageRoute, treeRoute);
     pageRoute.element = pageFile;
     pageRoute._modulePath = joinPath(scannedDir, pageFile);
     pageRoute.isPage = true;
@@ -179,7 +191,8 @@ export class ReactClientGenerator {
   }
 
   addError(errorFile: string, options?: ReactClientGeneratorFileOptions) {
-    const route = applyRoutePrefix(asRoute(errorFile), options?.routePrefix);
+    // The route keeps its route groups: the page belongs to its folder's layout.
+    const route = applyRoutePrefix(asTreeRoute(errorFile), options?.routePrefix);
     const relativeGenDir = options?.relativeGenDir ?? this.relativeGenDir;
     const { layout } = this.findNearestLayout(route) as { layout: ExtendedClientRouteNode; remainingPath: string };
     layout.error = errorFile;
@@ -187,21 +200,30 @@ export class ReactClientGenerator {
   }
 
   addNotFound(notFoundFile: string, options?: ReactClientGeneratorFileOptions) {
-    const route = applyRoutePrefix(asRoute(notFoundFile), options?.routePrefix);
+    // The route keeps its route groups: the page belongs to its folder's layout.
+    const route = applyRoutePrefix(asTreeRoute(notFoundFile), options?.routePrefix);
     const relativeGenDir = options?.relativeGenDir ?? this.relativeGenDir;
     const { layout } = this.findNearestLayout(route) as { layout: ExtendedClientRouteNode; remainingPath: string };
     const scannedDir = options?.scannedDir ?? this.scannedDir;
-    // The server registers this not-found page at `${route}*`: its catch-all sits where the
-    // server's route tree places it, with its id (see notFoundCatchAll and ensurePageNode).
-    const { parent, path, id } = this.catchAll(route);
-    parent.children ||= [];
-    parent.children.push({
-      path,
-      id,
-      element: notFoundFile,
-      _relativeGenDir: relativeGenDir,
-      _modulePath: joinPath(scannedDir, notFoundFile),
-    } as ExtendedClientRouteNode);
+    // The server registers this not-found page at `${catchAllRoute}*`, unless another
+    // not-found page's catch-all answers its URLs: its catch-all sits where the server's
+    // route tree places it, with its id (see ReactErrorRegistry, notFoundCatchAll and
+    // ensurePageNode).
+    const catchAllRoute = notFoundCatchAllRoute(route);
+    const url = withoutRouteGroups(catchAllRoute);
+    if (!this.catchAllRoutes.has(url)) {
+      this.catchAllRoutes.add(url);
+      const { parent, path, id } = this.catchAll(catchAllRoute);
+      parent.children ||= [];
+      const node = {
+        path,
+        id,
+        element: notFoundFile,
+        _relativeGenDir: relativeGenDir,
+        _modulePath: joinPath(scannedDir, notFoundFile),
+      } as ExtendedClientRouteNode;
+      parent.children.push(node);
+    }
     // Store on layout so writeRouteObject can generate a NotFoundErrorBoundary
     layout.notFound = notFoundFile;
     layout._notFoundRelatifGenDir = relativeGenDir;
@@ -374,7 +396,10 @@ export class ReactClientGenerator {
     elemName = elemName.replace(/-|\[|\]/g, (match) => (match === '-' ? '_' : ''));
     path = rPath.startsWith('[') ? `:${rPath.slice(1, -1)}` : rPath;
 
-    generator.append(`${subIndent}path: '${path}',`);
+    // A route group's node has no path: it matches no URL of its own.
+    if (route.path !== undefined) {
+      generator.append(`${subIndent}path: '${path}',`);
+    }
     if (route.id) {
       generator.append(`${subIndent}id: '${route.id}',`);
     }

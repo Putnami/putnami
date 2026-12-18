@@ -1,7 +1,45 @@
 import { describe, expect, it } from 'bun:test';
-import { applyRoutePrefix, asRoute, inModuleOrDefault, normalizeRoutePrefix } from '../../src/ssr/react-ssr.utils';
+import { withoutRouteGroups } from '../../src/shared/route-tree.utils';
+import {
+  applyRoutePrefix,
+  asRoute,
+  asTreeRoute,
+  inModuleOrDefault,
+  normalizeRoutePrefix,
+  outermostFirst,
+} from '../../src/ssr/react-ssr.utils';
 
 describe('react-ssr.utils', () => {
+  describe('outermostFirst', () => {
+    it('sorts not-found pages outermost first, then by path, whatever the scan order', () => {
+      const sorted = ['docs/(g)/not-found.tsx', '(app)/not-found.tsx', 'not-found.tsx', 'docs/not-found.tsx'];
+      expect(outermostFirst(sorted)).toEqual([
+        'not-found.tsx',
+        '(app)/not-found.tsx',
+        'docs/not-found.tsx',
+        'docs/(g)/not-found.tsx',
+      ]);
+      expect(outermostFirst([...sorted].reverse())).toEqual(outermostFirst(sorted));
+    });
+  });
+
+  describe('asTreeRoute', () => {
+    it('keeps the route groups the route tree nests under', () => {
+      expect(asTreeRoute('(chat)/layout.tsx')).toBe('/(chat)');
+      expect(asTreeRoute('(chat)/chat/[id]/page.tsx')).toBe('/(chat)/chat/:id');
+      expect(asTreeRoute('(marketing)\\products\\page.tsx')).toBe('/(marketing)/products');
+    });
+
+    it('answers the URL route without its groups', () => {
+      expect(withoutRouteGroups(asTreeRoute('(chat)/chat/[id]/page.tsx'))).toBe(asRoute('(chat)/chat/[id]/page.tsx'));
+      expect(withoutRouteGroups('/(chat)')).toBe('/');
+      expect(withoutRouteGroups('/docs*')).toBe('/docs*');
+      expect(withoutRouteGroups('/(app)/dashboard*')).toBe('/dashboard*');
+      // A folder that opens a parenthesis leaves the URL, as asRoute drops it.
+      expect(withoutRouteGroups(asTreeRoute('(.)photo/page.tsx'))).toBe(asRoute('(.)photo/page.tsx'));
+    });
+  });
+
   describe('asRoute', () => {
     it('converts a file path to a route path', () => {
       expect(asRoute('pages/home/page.tsx')).toBe('/pages/home');

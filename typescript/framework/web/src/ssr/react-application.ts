@@ -3,6 +3,7 @@ import {
   type HttpMethod,
   HttpPlugin,
   PutnamiConfig,
+  type HttpMiddleware,
   type RouteHandler,
   type RouteOptions,
   SecurityHeadersMiddleware,
@@ -22,7 +23,8 @@ import {
 } from '../shared/i18n/locale';
 import type { LocaleMessages } from '../shared/i18n/messages';
 import { createPageElement } from '../shared/page-element';
-import { RouteTreeHelper } from '../shared/route-tree.utils';
+import { RouteTreeHelper, withoutRouteGroups } from '../shared/route-tree.utils';
+import { matchRoutes } from '../shared/router/route-table';
 import type { I18nRuntimeOptions } from './i18n/runtime';
 import {
   excludedRouteRedirect,
@@ -45,6 +47,7 @@ import type {
   NotFoundModule,
   PageModule,
 } from './module.types';
+import type { PageDefinition } from './page';
 import { ReactErrorRegistry } from './react-error-registry';
 import { type MiddlewareResolver, ReactModuleCache } from './react-module-cache';
 import type { ReactPluginConfig } from './react-plugin';
@@ -52,7 +55,8 @@ import { ReactScriptRegistry } from './react-script-registry';
 import { ReactStaticServer } from './react-static-server';
 import { PutnamiReactConfig, type PutnamiReactConfigExtras } from './react-ssr.config';
 import { RouteMiddlewareResolver } from './route-middleware-resolver';
-import { applyMiddlewareSource, type MiddlewareSource } from './route-middleware.utils';
+import { applyMiddlewareSource, type MiddlewareSource, wrapWithMiddleware } from './route-middleware.utils';
+import { requestStaticHandler } from './page.renderer';
 import { compressingPage } from './html-compression';
 import { type StaticEtagSource, withStaticEtag } from './static-etag';
 import { resolveLayoutOrDefinition, resolvePageComponent, resolvePageOrDefinition } from './route-module.utils';
@@ -98,6 +102,10 @@ class PageHttpPlugin extends HttpPlugin {
 export class ReactApplication {
   private readonly reactRouter: RouteObject[] = [{ path: '/' }];
   private readonly routeHelper: RouteTreeHelper<RouteObject>;
+  /** The route each layout node registered with, which keys its middleware. */
+  private readonly layoutRoutes = new WeakMap<RouteObject, string>();
+  /** The route each layout registered with, by its node's id. */
+  private readonly layoutRoutesById = new Map<string, string>();
   private readonly middlewareResolver: RouteMiddlewareResolver;
   private readonly cache: ReactModuleCache;
   private _basename?: string;
@@ -126,7 +134,15 @@ export class ReactApplication {
     routeHelper?: RouteTreeHelper<RouteObject>,
   ) {
     this.cache = new ReactModuleCache(this.config.moduleCacheSize);
-    this.middlewareResolver = new RouteMiddlewareResolver(this.cache);
+    // A route's middleware is that of the layouts the route tree places it
+    // under: a page of a route group runs its group layout's, and a page of a
+    // group without a layout the outer layout's it renders inside.
+    this.middlewareResolver = new RouteMiddlewareResolver(this.cache, (route) =>
+      this.routeHelper.layoutChain(route).flatMap((node) => {
+        const layoutRoute = this.layoutRoutes.get(node);
+        return layoutRoute === undefined ? [] : [layoutRoute];
+      }),
+    );
     // A node created on the path to a deeper layout (`w` for `/w/:workspace`)
     // nests the routes below it like a layout, as the client route tree does,
     // so a page under that layout renders inside it and runs its loader.
@@ -372,7 +388,9 @@ export class ReactApplication {
   /**
    * Adds a layout component to the specified route.
    *
-   * @param route - The route path (e.g., '/dashboard')
+   * @param route - The route path (e.g., '/dashboard'). A `(group)` segment
+   *   names a route group: its layout nests inside the layouts above it, wraps
+   *   the pages registered under the same group only, and adds no URL segment.
    * @param options - Layout module (lazy or eager) and optional loader module
    * @returns The ReactApplication instance for chaining
    */
@@ -380,11 +398,16 @@ export class ReactApplication {
     route: string,
     options: { layout: LayoutModule | LazyLayoutModule; loader?: LoaderModule | LazyLoaderModule },
   ) {
+    // `route` keeps its route groups: it places the layout in the route tree
+    // and keys its middleware, so a group's layout secures its group only.
+    const urlRoute = withoutRouteGroups(route);
     const node = this.ensureLayoutRoute(route);
+    this.layoutRoutes.set(node, route);
     node.id ||= 'root-layout';
     if (!node.id.endsWith('-layout')) {
       node.id += '-layout';
     }
+    this.layoutRoutesById.set(node.id, route);
     const isLazyLayout = typeof options.layout === 'function';
     const isLazyLoader = typeof options.loader === 'function';
 
@@ -422,13 +445,16 @@ export class ReactApplication {
       // The ancestor chain resolves at the first request, after every layout
       // registered, so an ancestor that registers later still secures it.
       const middleware: MiddlewareSource = () => this.middlewareResolver.resolveLayoutMiddleware(route);
-      for (const prefix of this.localePrefixes(route)) {
+      for (const prefix of this.localePrefixes(urlRoute)) {
         registerRouteLoader({
           registry: this.routeData,
           prefix,
           cache: this.cache,
           route,
-          httpRoute: `${prefix}${toHttpRoute(route)}`,
+          // It keys the loader's server cache: the URL, which eviction patterns
+          // name, then for a group layout its route, apart from the root
+          // layout's at the same URL.
+          httpRoute: `${prefix}${toHttpRoute(urlRoute)}${urlRoute === route ? '' : `#${route}`}`,
           node,
           loader: options.loader,
           isLazy: isLazyLoader,
@@ -445,12 +471,17 @@ export class ReactApplication {
   /**
    * Adds a page component to the specified route.
    *
-   * @param route - The route path (e.g., '/users/[id]')
+   * @param treeRoute - The route path (e.g., '/users/[id]'). A `(group)`
+   *   segment names a route group: the page nests under the group's layout,
+   *   and the group adds no URL segment.
    * @param options - Page options including component (lazy or eager), loader, action, and status code
    * @returns The ReactApplication instance for chaining
    */
-  reactPage(route: string, options: ReactPageOptions) {
-    const pageNode = ensurePageNode(this.routeHelper, route);
+  reactPage(treeRoute: string, options: ReactPageOptions) {
+    // The URL of the page; `treeRoute` places it in the route tree and keys its
+    // middleware and its modules, under the layouts of its route groups.
+    const route = withoutRouteGroups(treeRoute);
+    const pageNode = ensurePageNode(this.routeHelper, treeRoute);
     // Each HTTP registration below repeats once per locale, at the route as the
     // locale names it; the request's prefix becomes the router basename, and
     // a translated path matches its locale's alias in the route tree.
@@ -466,6 +497,10 @@ export class ReactApplication {
     // loading lazy layouts, composed with the page's own middleware).
     const composePageMiddleware: MiddlewareResolver = (r, pageDef, nfMw) =>
       this.middlewareResolver.resolvePageMiddleware(r, pageDef, nfMw);
+    // A page render runs the page's own middleware inside the layouts' middleware of
+    // the routes the router matches for its request (see byRenderedLayouts).
+    const ownPageMiddleware = (pageDef: PageDefinition | undefined) =>
+      this.middlewareResolver.resolveOwnPageMiddleware(pageDef, notFoundMiddleware);
 
     // For lazy pages, we can't know the statusCode until the module loads.
     // Default to 200; the renderer overrides it on first request.
@@ -474,6 +509,8 @@ export class ReactApplication {
     // shared by the page renderer, loader, and action, resolved at the first
     // request so a layout that registers after this page still wraps it.
     let pageMiddleware: MiddlewareSource;
+    // The page's own middleware, which its render runs inside its layouts'.
+    let renderMiddleware: MiddlewareSource;
     // The ETag option the page declares with `.cache()`; a static route stamps
     // that ETag once per served document.
     let pageEtag: StaticEtagSource;
@@ -483,13 +520,19 @@ export class ReactApplication {
       // Resolved on first request via the page-data cache, which composes the
       // ancestor layout chain (lazy layouts included) with the page's own.
       pageMiddleware = async () =>
-        (await resolveLazyPageData(this.cache, composePageMiddleware, route, lazyPage, notFoundMiddleware)).middleware;
+        (await resolveLazyPageData(this.cache, composePageMiddleware, treeRoute, lazyPage, notFoundMiddleware))
+          .middleware;
+      renderMiddleware = async () =>
+        ownPageMiddleware(
+          (await resolveLazyPageData(this.cache, composePageMiddleware, treeRoute, lazyPage, notFoundMiddleware))
+            .pageDef,
+        );
       pageEtag = async () =>
-        (await resolveLazyPageData(this.cache, composePageMiddleware, route, lazyPage, notFoundMiddleware)).pageDef
+        (await resolveLazyPageData(this.cache, composePageMiddleware, treeRoute, lazyPage, notFoundMiddleware)).pageDef
           ?.cache?.etag;
 
       const LazyPageComponent = React.lazy(async () => {
-        const pageModule = await this.cache.loadModule(`page:${route}`, lazyPage);
+        const pageModule = await this.cache.loadModule(`page:${treeRoute}`, lazyPage);
         const { component, pageDef } = resolvePageComponent(pageModule, `the page of ${route}`);
         // Update statusCode if defined in page definition
         if (pageDef?.statusCode) {
@@ -508,12 +551,18 @@ export class ReactApplication {
             this.renderContext(),
             this.cache,
             composePageMiddleware,
-            route,
+            treeRoute,
             lazyPage,
             notFoundMiddleware,
             `${prefix}${localeRoute}`,
+            ownPageMiddleware,
           );
-          this.registerPageGet(localizedHttpRoute(prefix, localeRoute), lazyRenderer, statusCode, prefix);
+          this.registerPageGet(
+            localizedHttpRoute(prefix, localeRoute),
+            this.byRenderedLayouts(lazyRenderer, treeRoute),
+            statusCode,
+            prefix,
+          );
         }
       }
     } else {
@@ -522,7 +571,8 @@ export class ReactApplication {
       statusCode = pageDef?.statusCode ?? options.statusCode ?? 200;
       // Resolved at the first request, after every layout registered: an
       // ancestor layout that registers after this page still secures it.
-      pageMiddleware = () => this.middlewareResolver.resolvePageMiddleware(route, pageDef, notFoundMiddleware);
+      pageMiddleware = () => this.middlewareResolver.resolvePageMiddleware(treeRoute, pageDef, notFoundMiddleware);
+      renderMiddleware = () => this.middlewareResolver.resolveOwnPageMiddleware(pageDef, notFoundMiddleware);
       pageEtag = () => pageDef?.cache?.etag;
 
       if (pageElement) {
@@ -532,7 +582,7 @@ export class ReactApplication {
             const renderer = createPageRenderer(this.renderContext(), `${prefix}${localeRoute}`, pageDef?.cache);
             this.registerPageGet(
               localizedHttpRoute(prefix, localeRoute),
-              applyMiddlewareSource(renderer, pageMiddleware),
+              this.byRenderedLayouts(applyMiddlewareSource(renderer, renderMiddleware), treeRoute),
               statusCode,
               prefix,
             );
@@ -566,9 +616,12 @@ export class ReactApplication {
         // `.secure()` and its own `.cache()`, `.use()`, `.rateLimit()`...
         this.registerPageGet(
           httpRoute,
-          applyMiddlewareSource(
-            withStaticEtag(this.statics.buildStaticServe(route, staticMeta), pageEtag),
-            pageMiddleware,
+          this.byRenderedLayouts(
+            applyMiddlewareSource(
+              withStaticEtag(this.statics.buildStaticServe(route, staticMeta), pageEtag),
+              renderMiddleware,
+            ),
+            treeRoute,
           ),
           statusCode,
           prefix,
@@ -593,7 +646,7 @@ export class ReactApplication {
           registry: this.routeData,
           prefix,
           cache: this.cache,
-          route,
+          route: treeRoute,
           httpRoute,
           node: pageNode,
           loader: options.loader,
@@ -607,7 +660,7 @@ export class ReactApplication {
         registerRouteAction({
           httpPlugin: this.httpPlugin,
           cache: this.cache,
-          route,
+          route: treeRoute,
           httpRoute,
           node: pageNode,
           action: options.action,
@@ -626,7 +679,7 @@ export class ReactApplication {
     // The route that holds an index page answers its submissions too, as in
     // the generated client: the router picks the parent of an index child
     // unless the URL carries `?index`, and a layout declares no action.
-    const { layout, remainingPath } = this.findNearestLayout(route);
+    const { layout, remainingPath } = this.findNearestLayout(treeRoute);
     if (remainingPath === '' && pageNode.action) {
       layout.action = pageNode.action;
     }
@@ -681,6 +734,50 @@ export class ReactApplication {
 
   private ensureLayoutRoute(route: string): RouteObject {
     return this.routeHelper.ensureLayoutRoute(route);
+  }
+
+  /**
+   * A page render under the middleware of the layouts the router renders for its
+   * request, root first, around the page's own: the layouts that render are the
+   * ones whose `.secure()` holds, whatever page handler the HTTP router chose for
+   * the URL. A catch-all serves unknown URLs whose layouts differ from its own,
+   * and a group's section layout can match a URL a page outside the group
+   * registered. A request the router matches no route for runs the layouts the
+   * page registered under.
+   */
+  private byRenderedLayouts(handler: RouteHandler, treeRoute: string): RouteHandler {
+    const registered = treeRoute.endsWith('*') && !treeRoute.endsWith('/*') ? `${treeRoute.slice(0, -1)}/*` : treeRoute;
+    return async (ctx) => {
+      const {
+        handler: staticHandler,
+        basename,
+        i18nState,
+      } = requestStaticHandler(ctx, () => new URL(ctx.url).pathname, this.renderContext());
+      // A locale's translated route is a copy of its route, by the id `<id>@<locale>`.
+      const translated = i18nState ? `@${i18nState.locale}` : undefined;
+      const matches = matchRoutes(staticHandler.table, new URL(ctx.req.url).pathname, basename);
+      let layouts: HttpMiddleware[] | undefined;
+      if (matches === undefined) {
+        layouts = await this.middlewareResolver.resolveLayoutMiddleware(registered);
+      } else {
+        const chain: HttpMiddleware[] = [];
+        for (const { route } of matches) {
+          if (route.id === undefined) continue;
+          // A layout keeps its own id in a locale's tree; the copy's `@<locale>` id is
+          // looked up too, so a layout that a locale copies still runs its middleware.
+          const layoutRoute =
+            this.layoutRoutesById.get(route.id) ??
+            (translated && route.id.endsWith(translated)
+              ? this.layoutRoutesById.get(route.id.slice(0, -translated.length))
+              : undefined);
+          if (layoutRoute === undefined) continue;
+          const middleware = await this.middlewareResolver.resolveOwnLayoutMiddleware(layoutRoute);
+          if (middleware) chain.push(...middleware);
+        }
+        layouts = chain.length > 0 ? chain : undefined;
+      }
+      return layouts ? wrapWithMiddleware(handler, layouts)(ctx) : handler(ctx);
+    };
   }
 
   private findNearestLayout(route: string): { layout: RouteObject; remainingPath: string } {

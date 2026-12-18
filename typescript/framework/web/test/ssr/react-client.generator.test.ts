@@ -417,6 +417,109 @@ describe('ReactClientGenerator', () => {
     }
   });
 
+  describe('a route group layout', () => {
+    const addLayouts = (g: Generator) => {
+      g.addLayout('layout.tsx');
+      g.addLayout('(chat)/layout.tsx');
+    };
+    const addPages = (g: Generator) => {
+      g.addPage('page.tsx');
+      g.addPage('(chat)/chat/page.tsx');
+      g.addPage('(chat)/chat/[id]/page.tsx');
+      g.addPage('about/page.tsx');
+    };
+    const orders = [
+      { name: 'the layouts first', add: (g: Generator) => (addLayouts(g), addPages(g)) },
+      { name: 'the pages first', add: (g: Generator) => (addPages(g), addLayouts(g)) },
+    ];
+
+    for (const order of orders) {
+      specTest(
+        `nests inside the root layout and wraps the pages of its group only, with ${order.name}`,
+        {
+          feature: 'typescript/web-application-delivery',
+          requirement: 'route-graph',
+          check: 'a-route-group-layout-nests-inside-the-layouts-above-it',
+        },
+        () => {
+          const generator = new ReactClientGenerator('/client.tsx', './src/app', '/scanned');
+          order.add(generator);
+
+          const routes = generatedRoutes(generator);
+          const matched = (href: string) => {
+            const router = createMemoryRouter(routes, { initialEntries: [href] });
+            const ids = router.state.matches.map((m) => m.route.id);
+            router.dispose();
+            return ids;
+          };
+          expect(matched('/chat')).toEqual(['root-layout', 'root-(chat)-layout', 'root-(chat)-chat-page']);
+          expect(matched('/chat/7')).toEqual(['root-layout', 'root-(chat)-layout', 'root-(chat)-chat-id-page']);
+          expect(matched('/about')).toEqual(['root-layout', 'root-about-page']);
+          // The group's node has no path: it matches no URL of its own.
+          expect(matched('/')).toEqual(['root-layout', 'root-page']);
+        },
+      );
+    }
+
+    it('answers unknown URLs with one catch-all, outside the group layout whose folder declares a not-found page', () => {
+      for (const rootFirst of [true, false]) {
+        const generator = new ReactClientGenerator('/client.tsx', './src/app', '/scanned');
+        generator.addLayout('layout.tsx');
+        generator.addLayout('(app)/layout.tsx');
+        generator.addPage('(app)/dash/page.tsx');
+        if (rootFirst) {
+          generator.addNotFound('not-found.tsx');
+          generator.addNotFound('(app)/not-found.tsx');
+        } else {
+          generator.addNotFound('(app)/not-found.tsx');
+          generator.addNotFound('not-found.tsx');
+        }
+
+        const group = generator.root.children?.find((child) => child.id === 'root-(app)-layout');
+        expect(group?.notFound).toBe('(app)/not-found.tsx');
+        // The first registered answers the URLs both catch-alls would, as on the server.
+        const catchAlls = generator.root.children?.filter((child) => child.id === 'root-*-page') ?? [];
+        expect({ rootFirst, elements: catchAlls.map((child) => child.element) }).toEqual({
+          rootFirst,
+          elements: [rootFirst ? 'not-found.tsx' : '(app)/not-found.tsx'],
+        });
+        const routes = generatedRoutes(generator);
+        const router = createMemoryRouter(routes, { initialEntries: ['/zzz'] });
+        expect({ rootFirst, ids: router.state.matches.map((m) => m.route.id) }).toEqual({
+          rootFirst,
+          ids: ['root-layout', 'root-*-page'],
+        });
+        router.dispose();
+      }
+    });
+
+    it("places the error and not-found pages of a group folder under its folder's layout", () => {
+      const generator = new ReactClientGenerator('/client.tsx', './src/app', '/scanned');
+      generator.addLayout('layout.tsx');
+      generator.addLayout('(app)/dashboard/layout.tsx');
+      generator.addError('(app)/dashboard/error.tsx');
+      generator.addNotFound('(app)/dashboard/not-found.tsx');
+      generator.addPage('(app)/dashboard/page.tsx');
+      generator.addPage('about/page.tsx');
+
+      const group = generator.root.children?.find((child) => child.id === 'root-(app)');
+      const dashboard = group?.children?.find((child) => child.id === 'root-(app)-dashboard-layout');
+      expect(dashboard?.error).toBe('(app)/dashboard/error.tsx');
+      expect(dashboard?.notFound).toBe('(app)/dashboard/not-found.tsx');
+      expect(generator.root.error).toBeUndefined();
+
+      const routes = generatedRoutes(generator);
+      const router = createMemoryRouter(routes, { initialEntries: ['/dashboard/unknown'] });
+      expect(router.state.matches.map((m) => m.route.id)).toEqual([
+        'root-layout',
+        'root-(app)',
+        'root-(app)-dashboard-layout',
+        'root-(app)-dashboard*-page',
+      ]);
+      router.dispose();
+    });
+  });
+
   describe('a layout that shares its address with a page', () => {
     // Each directory holds layout.tsx, page.tsx and action.ts, and `href` is
     // the address a form in the page posts to. Generation adds a scan root's

@@ -23,7 +23,7 @@ import type {
   LoaderModule,
   PageModule,
 } from './module.types';
-import type { PageCacheOptions } from './page';
+import type { PageCacheOptions, PageDefinition } from './page';
 import type { I18nRuntimeOptions } from './i18n/runtime';
 import { pageRenderer } from './page.renderer';
 import type { StaticHandlerCache } from './static-handlers';
@@ -85,8 +85,14 @@ export function ensurePageNode(routeHelper: RouteTreeHelper<RouteObject>, route:
   }
 
   const { layout, remainingPath } = routeHelper.findNearestLayout(route);
-  layout.children ||= [];
+  const node = placePageNode(layout, remainingPath);
+  routeHelper.recordPage(node, route);
+  return node;
+}
 
+/** The page node at `remainingPath` under `layout`, created when missing. */
+function placePageNode(layout: RouteObject, remainingPath: string): RouteObject {
+  layout.children ||= [];
   const pageId = generatePageId(layout.id || 'root', remainingPath);
   const isIndex = remainingPath === '';
 
@@ -200,6 +206,7 @@ export function createLazyPageRenderer(
   lazyPage: LazyPageModule,
   notFoundMiddleware?: HttpMiddleware[],
   cacheRoute = route,
+  renderMiddleware?: (pageDef: PageDefinition | undefined) => Promise<HttpMiddleware[] | undefined>,
 ): RouteHandler {
   let cachedRenderer: RouteHandler | undefined;
   let cachedMiddleware: HttpMiddleware[] | undefined;
@@ -214,7 +221,8 @@ export function createLazyPageRenderer(
         lazyPage,
         notFoundMiddleware,
       );
-      cachedMiddleware = middleware;
+      // A render that runs its layouts' middleware around it runs the page's own alone.
+      cachedMiddleware = renderMiddleware ? await renderMiddleware(pageDef) : middleware;
       cachedStatusCode = statusCode;
       cachedRenderer = createPageRenderer(ctx, cacheRoute, pageDef?.cache);
     }

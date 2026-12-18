@@ -166,6 +166,25 @@ describe('ReactApplicationGenerator', () => {
     });
   });
 
+  describe('route groups', () => {
+    it('keeps the route groups of layouts, pages, error and not-found pages', () => {
+      resetMocks();
+      const generator = createGenerator();
+      resetMocks();
+
+      generator.addLayout('(app)/dashboard/layout.tsx');
+      generator.addPage('(app)/dashboard/page.tsx');
+      generator.addError('(app)/dashboard/error.tsx');
+      generator.addNotFound('(app)/dashboard/not-found.tsx');
+
+      const calls = mockAppend.mock.calls.map(([line]) => String(line));
+      expect(calls.some((line) => line.startsWith("  .reactLayout('/(app)/dashboard',"))).toBe(true);
+      expect(calls.some((line) => line.startsWith("  .reactPage('/(app)/dashboard',"))).toBe(true);
+      expect(calls.some((line) => line.startsWith("  .reactError('/(app)/dashboard',"))).toBe(true);
+      expect(calls.some((line) => line.startsWith("  .reactNotFound('/(app)/dashboard',"))).toBe(true);
+    });
+  });
+
   describe('addClientScripts', () => {
     it('generates .reactScript calls with isEntry flag', () => {
       resetMocks();

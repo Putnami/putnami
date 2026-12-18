@@ -4,6 +4,18 @@
 
 The generated `.react-application.gen` module exports `createReactApplication(config)`, and `react()` builds the application from it with the options it received and the configuration it resolved. A `preloadedModule` that names only the default export, such as `{ default: reactApplication }`, serves an application built without them: `react({ compression: false })` and every other option are ignored. Pass the generated module itself (`preloadedModule: await import('./.gen/src/app/.react-application.gen')`), or at least its `createReactApplication` export. The server logs a warning naming `createReactApplication` when a module lacks it.
 
+## After 0.7.1: a route group's layout nests, and its routes' ids name the group
+
+A `layout.tsx` in a route group folder such as `(chat)/` used to replace the root layout. It now nests inside the layouts above it and wraps the pages of its group only; its `.secure()` and other middleware guard its group only, and the group's `error.tsx` and `not-found.tsx` belong to the layout of their folder.
+
+A route group that holds a layout, at any depth, now has a node of its own in the route tree, so the ids of the routes below it name the group: `(app)/dashboard/layout.tsx` is `root-(app)-dashboard-layout`, no longer `root-dashboard-layout`, and its page `root-(app)-dashboard-page`. A `useRouteLoaderData(routeId)` call that names such a route takes the new id. The not-found catch-all of a folder under a group names the group as well: `(misc)/admin/not-found.tsx` is `root-(misc)-admin*-page`, no longer `root-admin*-page`. Other ids under a group without any layout do not change.
+
+A group's `not-found.tsx` answers unknown URLs outside the group's layout when the root's, or an outer folder's, answers the same URLs: one catch-all answers a URL prefix, the outermost page's within a scan root. It still renders, inside its layout, for the 404 a loader of its group throws.
+
+A page render runs the middleware of the layouts the router renders for its request, root first, then the page's own: a group's section layout that matches a URL, such as one without an index page or one that shadows a page outside the group, runs its `.secure()` for it.
+
+The server cache key of a group layout's loader is its URL followed by `#` and its route with the group, such as `/#/(chat)`, apart from the root layout's: an eviction pattern that names the URL with a trailing `*`, such as `loader:/dashboard*`, still evicts it.
+
 This guide helps you migrate from React v1 to v2 in Putnami. The v2 release includes significant improvements to routing, SSR, and client-side features.
 
 ## Router API of its own (breaking)

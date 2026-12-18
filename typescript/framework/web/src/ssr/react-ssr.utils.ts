@@ -1,12 +1,23 @@
 import { getDirectoryName, toPosixPath } from '@putnami/utils';
 import { convertBracketToParam } from '../shared/route-tree.utils';
 
-export const asRoute = (fileName: string) => {
+/** The URL route of a route file: its directory, without its route groups. */
+export const asRoute = (fileName: string) => routeOf(fileName, false);
+
+/**
+ * The route-tree route of a layout or page file: its directory, with its route
+ * groups, so a group's layout nests inside the layouts above it and wraps the
+ * pages of its group only.
+ * @example asTreeRoute('(chat)/chat/[id]/page.tsx') => '/(chat)/chat/:id'
+ */
+export const asTreeRoute = (fileName: string) => routeOf(fileName, true);
+
+const routeOf = (fileName: string, keepGroups: boolean) => {
   // A route key uses forward slashes whatever separator the scan yielded.
   let route = getDirectoryName(toPosixPath(fileName));
   route = route
     .split('/')
-    .filter((s) => s && s.charAt(0) !== '(' && s.length > 0)
+    .filter((s) => s && (keepGroups || s.charAt(0) !== '(') && s.length > 0)
     .map(convertBracketToParam)
     .join('/');
   const lastChar = route.charAt(route.length - 1);
@@ -18,6 +29,13 @@ export const asRoute = (fileName: string) => {
   }
   return route;
 };
+
+/**
+ * Route files sorted outermost first, then by path: of two not-found pages whose
+ * catch-alls answer the same URLs, the first registered answers them.
+ */
+export const outermostFirst = (files: Iterable<string>): string[] =>
+  [...files].sort((a, b) => toPosixPath(a).split('/').length - toPosixPath(b).split('/').length || a.localeCompare(b));
 
 export const normalizeRoutePrefix = (prefix?: string): string | undefined => {
   if (!prefix) return undefined;

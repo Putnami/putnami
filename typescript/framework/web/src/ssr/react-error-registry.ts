@@ -14,6 +14,7 @@ import type { ReactModuleCache } from './react-module-cache';
 import { normalizeRoute } from './route-cache.utils';
 import { resolveErrorOrDefinition, resolveNotFoundOrDefinition } from './route-module.utils';
 import type { ReactPageOptions } from './route-registration.utils';
+import { notFoundCatchAllRoute, withoutRouteGroups } from '../shared/route-tree.utils';
 
 /** Resolves the nearest layout node for a route. */
 type FindNearestLayout = (route: string) => { layout: RouteObject; remainingPath: string };
@@ -45,6 +46,8 @@ const DEFAULT_SCOPE: BoundaryScope = { element: React.createElement(DefaultError
  */
 export class ReactErrorRegistry {
   private readonly errorMiddleware = new Map<string, HttpMiddleware[]>();
+  /** The URL prefixes a not-found catch-all answers. */
+  private readonly catchAlls = new Set<string>();
   /** The error and not-found pages declared on each layout node. */
   private readonly declared = new Map<RouteObject, DeclaredBoundaries>();
 
@@ -98,6 +101,7 @@ export class ReactErrorRegistry {
    */
   registerNotFound(route: string, options: { notFound: NotFoundModule | LazyNotFoundModule }): void {
     const isLazyNotFound = typeof options.notFound === 'function';
+    const catchAll = this.catchAllOf(route);
 
     if (isLazyNotFound) {
       const lazyNotFound = options.notFound as LazyNotFoundModule;
@@ -108,10 +112,12 @@ export class ReactErrorRegistry {
         return { default: notFoundModule.default } as PageModule;
       };
 
-      this.registerPage(`${route}*`, {
-        page: lazyPageAdapter,
-        statusCode: 404,
-      });
+      if (catchAll) {
+        this.registerPage(`${catchAll}*`, {
+          page: lazyPageAdapter,
+          statusCode: 404,
+        });
+      }
 
       const LazyNotFoundComponent = React.lazy(async () => {
         const notFoundModule = await this.cache.loadModule(`not-found:${route}`, lazyNotFound);
@@ -133,12 +139,14 @@ export class ReactErrorRegistry {
       // Register as a catch-all page route — pass the component as a ReactNode.
       // The page composes its ancestor layouts' middleware with the not-found
       // page's own at the first request.
-      this.registerPage(`${route}*`, {
-        page: notFoundElement as ReactNode,
-        statusCode: 404,
-        notFoundMiddleware:
-          notFoundDef?.middleware && notFoundDef.middleware.length > 0 ? [...notFoundDef.middleware] : undefined,
-      });
+      if (catchAll) {
+        this.registerPage(`${catchAll}*`, {
+          page: notFoundElement as ReactNode,
+          statusCode: 404,
+          notFoundMiddleware:
+            notFoundDef?.middleware && notFoundDef.middleware.length > 0 ? [...notFoundDef.middleware] : undefined,
+        });
+      }
 
       if (notFoundElement) {
         this.declare(this.findNearestLayout(route).layout, {
@@ -147,6 +155,22 @@ export class ReactErrorRegistry {
         });
       }
     }
+  }
+
+  /**
+   * The route of the catch-all page of the not-found page of `route`, or
+   * undefined when another not-found page's catch-all already answers its URLs:
+   * the first registered answers a URL prefix (the generator registers the
+   * outermost first), so the page that renders and the middleware that runs
+   * are one page's. The other page still renders for the 404s its layout's
+   * routes throw.
+   */
+  private catchAllOf(route: string): string | undefined {
+    const catchAll = notFoundCatchAllRoute(route);
+    const url = withoutRouteGroups(catchAll);
+    if (this.catchAlls.has(url)) return undefined;
+    this.catchAlls.add(url);
+    return catchAll;
   }
 
   /**
