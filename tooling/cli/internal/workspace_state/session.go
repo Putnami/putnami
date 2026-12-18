@@ -32,7 +32,7 @@ type Session struct {
 	mu     sync.Mutex
 
 	// tree is the worktree fingerprint captured by CaptureTree, or nil when the
-	// caller did not capture one or git could not answer. It is held here rather
+	// caller did not capture one, git could not answer, or DropTree withdrew it. It is held here rather
 	// than passed to FinalizeV2 because it is a START-of-run measurement and
 	// finalize runs after every task: the tree the session GATED is the tree it
 	// opened on, not whatever `lint --fix` left behind.
@@ -184,6 +184,18 @@ func (s *Session) CaptureTree(repoRoot string) {
 		Dirty:       fingerprint.Dirty,
 		HeadSHA:     fingerprint.HeadSHA,
 	}
+}
+
+// DropTree withdraws the start-of-run tree: the run did not prove it. A run
+// that warned where CI fails, on a stale committed generated output, calls it
+// (scheduler.WarnedOnFailingDrift). The session then says nothing about its
+// tree, as one that could not determine it does, so no verifier takes the
+// gate for the stale tree, nor for the tree the run left behind, which no task
+// consumed whole.
+func (s *Session) DropTree() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.tree = nil
 }
 
 // AppendMachineOutputLine appends one already-sanitized compact v2 session

@@ -911,7 +911,9 @@ learns both things at once: they match, or the run changed the tree.
 
 **Absence is the only "unknown".** A producer outside a git worktree, in a
 repository with no commit, or one whose git call failed, records no `tree` block
-at all rather than a zeroed or clean-looking one. That is why `dirty` is a plain
+at all rather than a zeroed or clean-looking one. So does a run that warned on a
+stale committed generated output whose drift policy is `fail`: it proved neither
+the tree it started on nor the one it left. That is why `dirty` is a plain
 required boolean instead of the optional one `reportGit.dirty` uses: a report
 exists whether or not its producer could inspect the tree, while this object is
 written only when the fingerprint was computed — and computing it IS the

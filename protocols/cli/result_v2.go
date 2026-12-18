@@ -1628,7 +1628,9 @@ type SessionFile struct {
 	// stood when the session opened. Absent when the producer could not compute
 	// it — outside a git worktree, in a repository with no commit, or when git
 	// failed — because a session that cannot say which tree it measured says
-	// nothing rather than claiming a clean one.
+	// nothing rather than claiming a clean one. Absent too for a run that
+	// warned on a stale committed generated output under a `fail` drift
+	// policy, which proved no tree.
 	Tree *SessionTree `json:"tree,omitempty"`
 	// Declarations identifies the declaration files the run's declared checks
 	// read, by content, separately from Tree. Absent when the producer could not

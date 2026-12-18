@@ -38,11 +38,10 @@ type GlobalFlags struct {
 	// same cache key is recorded locally, instead of replaying it. It is
 	// execution policy and never a cache-key input, exactly like --max-parallel.
 	RetryFailed bool
-	// FailOnDrift is --fail-on-drift: a terminal run whose only failures are
-	// generated-output drift fails, as it does in CI, instead of running again
-	// on the outputs it refreshed, and a serve run fails on drift instead of
-	// warning (scheduler.DriftWarnsInServe). It never reaches a task param or a
-	// cache key.
+	// FailOnDrift is --fail-on-drift: a run fails on generated-output drift, as
+	// it does in CI, instead of warning (scheduler.DriftWarnsLocally,
+	// scheduler.DriftWarnsInServe) or running again on the outputs it
+	// refreshed. It never reaches a task param or a cache key.
 	FailOnDrift     bool
 	CacheTrust      string
 	MaxParallel     int

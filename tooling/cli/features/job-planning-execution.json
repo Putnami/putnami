@@ -414,7 +414,9 @@
             "ci-a-hosted-run-and-fail-on-drift-keep-the-failure",
             "another-failure-or-machine-output-keeps-the-failure",
             "the-run-names-the-refreshed-outputs-and-their-clients",
-            "a-local-serve-warns-on-drift-and-serves"
+            "a-local-serve-warns-on-drift-and-serves",
+            "a-local-run-warns-on-drift-no-planned-client-reads",
+            "a-route-change-builds-once"
           ]
         }
       },

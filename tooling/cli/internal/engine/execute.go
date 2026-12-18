@@ -15,6 +15,7 @@ import (
 	jobmodel "go.putnami.dev/cli/model/jobs"
 	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
+	extensionproto "go.putnami.dev/protocol/extension"
 	runtimeproto "go.putnami.dev/protocol/runtime"
 	"go.putnami.dev/tooling/cli/internal/artifactstore"
 	"go.putnami.dev/tooling/cli/internal/extension"
@@ -345,6 +346,8 @@ func (e *Engine) executeSession(
 		FirstGenerationFails:       firstGenerationFails,
 		FirstGenerationTrackedOnly: firstGenerationTrackedOnly,
 		DriftWarns:                 scheduler.DriftWarnsInServe(isServeMode, cachekey.InCI(), runcredential.Hosted(), req.Global.FailOnDrift),
+		DriftWarnsLocally:          scheduler.DriftWarnsLocally(cachekey.InCI(), runcredential.Hosted(), req.Global.FailOnDrift, plansEffects(planned)),
+		ClientContracts:            plannedClientContracts(planned),
 
 		MaxParallel:       req.Global.MaxParallel,
 		MaxParallelMode:   req.Global.MaxParallelMode,
@@ -568,9 +571,23 @@ func (e *Engine) executeSession(
 	// the marker claims that everything the command covers passed at HEAD, so
 	// a later bare run, once the service answers, would select only what
 	// changed since and never run those suites.
+	// Nor does a run that warned on a stale committed generated output: HEAD
+	// holds bytes CI fails on (scheduler.WarnedOnFailingDrift).
 	unavailable := slices.ContainsFunc(slices.Collect(maps.Values(result.Results)), cachekey.ResultNamesUnavailableService)
-	if result.Success && !req.settling && shouldRecordSuccessfulBuild(req) && !unavailable {
+	staleOutputs := scheduler.WarnedOnFailingDrift(planned, result.Results)
+	if result.Success && !req.settling && shouldRecordSuccessfulBuild(req) && !unavailable && !staleOutputs {
 		recordSuccessfulBuild(sessStore, ws, wsRoot, req.Commands, req.runMarkerParams(), req.Global.Debug, remote, observedRunMarkerSHA(req))
+	}
+
+	if session != nil && staleOutputs {
+		// The run warned where CI fails: a committed generated output was
+		// stale, and the worktree now holds the refreshed bytes
+		// (scheduler.DriftWarnsLocally). The tree captured before the first task
+		// holds the stale bytes, which this run did not prove, and the tree
+		// after it holds bytes no task consumed whole: the session records
+		// neither, so no verifier takes this gate as the proof of a tree. The
+		// next run, on the committed refreshed bytes, is that proof.
+		session.DropTree()
 	}
 
 	if session != nil {
@@ -856,4 +873,33 @@ func (e *Engine) stopBeforeExecution(
 	result := e.executeSession(ctx, req, ws, projects, discovered, []*jobmodel.ScheduledJob{job}, cache, sink)
 	result.ExitCode, result.Projects = code, projects
 	return result
+}
+
+// plansEffects reports whether a planned task has side effects or external
+// effects: such a run keeps its drift failures (scheduler.DriftWarnsLocally).
+func plansEffects(planned []*jobmodel.ScheduledJob) bool {
+	for _, job := range planned {
+		if job == nil || job.JobDef == nil {
+			continue
+		}
+		if job.JobDef.Traits.SideEffects != extensionproto.SideEffectsNone || jobmodel.HasExternalEffects(job) {
+			return true
+		}
+	}
+	return false
+}
+
+// plannedClientContracts returns the workspace-relative paths of the committed
+// contracts the planned generated clients read: a drift there still fails on a
+// developer's machine, so the next run regenerates the client
+// (scheduler.SchedulerConfig.ClientContracts).
+func plannedClientContracts(planned []*jobmodel.ScheduledJob) map[string]bool {
+	contracts := map[string]bool{}
+	for _, job := range planned {
+		if job == nil || job.Project == nil || job.Project.GeneratedClient == nil || job.Project.GeneratedClient.ContractPath == "" {
+			continue
+		}
+		contracts[job.Project.GeneratedClient.ContractPath] = true
+	}
+	return contracts
 }

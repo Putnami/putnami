@@ -290,13 +290,15 @@ project nobody committed yet, such as the first `putnami serve` after
 inventory warns and asks for the commit, and fails in CI.
 
 The committed contract `schema/openapi.json` follows the same rule. On a
-developer's machine, a `putnami build`, `test` or `lint` in text output that
-stops only on the drift of either file runs once more on the refreshed files:
-the selected clients whose `generatedFrom` names the project are generated
-from the new contract and their consumers type-checked in the same command.
-`publish`, `deploy` and `serve` do not run again: `putnami serve` warns on
-the drift instead, serves the refreshed files and asks for their commit. In
-CI, or with `--fail-on-drift`, the drift fails the run.
+developer's machine, a `putnami build`, `test` or `lint` warns on the drift
+of either file instead: it passes with the refreshed files and asks for their
+commit, so a build after a route change passes the first time. When the run
+selects a client whose `generatedFrom` names the project, the drift of the
+contract still fails, and in text output the command runs once more: the
+client is generated from the new contract and its consumers type-checked in
+the same command. `putnami serve` warns on any drift, serves the refreshed
+files and asks for their commit. In CI, in a `publish` or `deploy` run, or
+with `--fail-on-drift`, the drift fails the run.
 
 A consumer tells pages from actions with the rule the protocol states: a
 `file-route` route with methods `GET` and `HEAD` is a page, and a `file-route`

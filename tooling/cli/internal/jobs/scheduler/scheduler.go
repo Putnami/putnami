@@ -83,7 +83,17 @@ type SchedulerConfig struct {
 	// failed preparation would leave every route answering an error until the
 	// next edit, though running the task again would find no drift.
 	DriftWarns bool
-	Debug      bool
+	// DriftWarnsLocally turns a `fail` drift verdict into a warning, as
+	// DriftWarns does, unless a file that differs is in ClientContracts. A run
+	// on a developer's machine sets it (DriftWarnsLocally): a route inventory
+	// or another committed sidecar is refreshed and reported in one run, and
+	// only a planned client's contract still fails, so the terminal adapter
+	// runs again to regenerate that client.
+	DriftWarnsLocally bool
+	// ClientContracts holds the workspace-relative paths of the committed
+	// contracts the run's planned generated clients read.
+	ClientContracts map[string]bool
+	Debug           bool
 	// CacheVerification enables observation-only cache checks. Verification
 	// forces singleton execution at the engine boundary and records each task's
 	// project-tree writes; it never changes cache identity or entry formats.

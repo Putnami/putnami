@@ -20,10 +20,11 @@ import (
 // A run that stops only on generated-output drift runs again outside CI.
 //
 // A task whose committed generated output drifted fails with the refreshed
-// bytes written. A provider's committed contract is such an output, and a
-// generated client reads it as the workspace load found it, so the
-// run that refreshed it cannot regenerate the client: the next run does. On a
-// developer's machine the terminal adapter runs that next run itself, once.
+// bytes written. On a developer's machine, only the drift of a contract a
+// planned generated client reads still fails (scheduler.DriftWarnsLocally): the
+// client reads it as the workspace load found it, so the run that refreshed it
+// cannot regenerate the client: the next run does. The terminal adapter runs
+// that next run itself, once.
 
 // driftRefresh is what a run that stopped only on drift refreshed: the
 // workspace-relative outputs, and the clients whose provider's contract is
