@@ -64,7 +64,7 @@
     },
     {
       "id": "library-test-database",
-      "text": "A library's build declares the datasources and writes the bundle of the migrations of the modules its entry point exports, so putnami test provisions and migrates them."
+      "text": "A library's build declares the datasources and writes the bundle of the migrations of the modules its entry point exports, built or, when it exports none, returned with no argument by an exported function whose name ends in Module, so putnami test provisions and migrates them."
     }
   ],
   "decisions": ["typescript/framework/database/doc/adr/migration-order-is-the-name-not-the-clock.md"]

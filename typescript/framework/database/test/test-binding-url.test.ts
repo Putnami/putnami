@@ -117,7 +117,7 @@ describe('a test binding from DATABASE_URL', () => {
       delete process.env['DATABASE_TEST_BINDINGS'];
       process.env['PUTNAMI_PROJECT_ROOT'] = projectRoot;
       await expect(provision({ sources: [], projectRoot })).rejects.toThrow(
-        /no test database binding: declare the database in infra\/requirements.json/,
+        /no test database binding: this project declares no database: .*modules its entry point exports.*not in the generated file/,
       );
     },
   );
@@ -133,7 +133,7 @@ describe('a test binding from DATABASE_URL', () => {
       (error: Error) => error,
     );
     expect(failure?.message).toContain('infra/requirements.json declares default, but this run provisioned no server');
-    expect(failure?.message).not.toContain('declare the database in infra/requirements.json');
+    expect(failure?.message).not.toContain('this project declares no database');
     // It names how to point the run at a server the developer already runs.
     expect(failure?.message).toContain('set PUTNAMI_TEST_PG_URL to the URL of a PostgreSQL server you already run');
   });

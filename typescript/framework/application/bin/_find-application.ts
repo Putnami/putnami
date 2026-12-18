@@ -8,6 +8,7 @@
  * receive an `Application` from a sibling realm and `instanceof` checks
  * silently fail.
  */
+import { posix } from 'node:path';
 import { fileExists, joinPath, readPackageJson } from '@putnami/utils';
 import { emitLog } from '@putnami/utils/hooks';
 import type { Application } from '../src/application/application';
@@ -44,18 +45,82 @@ export function isModuleLike(obj: unknown): obj is Module {
 }
 
 /**
- * The Module instances a loaded entry point exports. A factory is not called:
- * only a value the module already built counts. An export that throws when it
- * is read or probed, such as a getter or a proxy, is not a module.
+ * The name an exported module factory carries: `iamModule`, `identityModule`.
+ * Only such a function is called, so a library's other exported functions,
+ * such as a seed or a cleanup helper, never run at build time.
  */
-export function exportedModules(mod: Record<string, unknown>): Module[] {
+const MODULE_FACTORY_NAME = /Module$/;
+
+/**
+ * An exported `…Module` function the build read no module from: it threw when
+ * called with no argument, it returned a promise, or it was skipped because
+ * the entry points export a module instance.
+ */
+export interface ModuleFactoryFailure {
+  name: string;
+  reason: 'threw' | 'async' | 'skipped';
+  detail: string;
+}
+
+/** Whether a function is a class: calling one without `new` throws. */
+function isClass(fn: Function): boolean {
+  return /^class[\s{]/.test(Function.prototype.toString.call(fn));
+}
+
+/** An exported `…Module` function, by its export name. */
+export interface ModuleFactory {
+  name: string;
+  build: () => unknown;
+}
+
+/**
+ * The Module instances a loaded entry point exports, and, in `factories` when
+ * given, each exported function whose name ends in `Module` that is not a
+ * class, once per function. No function is called here. An export that throws
+ * when it is read or probed, such as a getter or a proxy, is neither.
+ */
+export function exportedModules(mod: Record<string, unknown>, factories?: ModuleFactory[]): Module[] {
   const modules: Module[] = [];
   for (const name of Object.keys(mod)) {
+    let value: unknown;
     try {
-      const value = mod[name];
-      if (isModuleLike(value)) modules.push(value);
+      value = mod[name];
+      if (isModuleLike(value)) {
+        modules.push(value);
+        continue;
+      }
     } catch {
       // Not a module: reading it threw.
+      continue;
+    }
+    if (typeof value !== 'function' || !MODULE_FACTORY_NAME.test(name) || isClass(value)) continue;
+    if (factories && !factories.some((factory) => factory.build === value)) {
+      factories.push({ name, build: value as () => unknown });
+    }
+  }
+  return modules;
+}
+
+/**
+ * The modules exported module factories return, each called once with no
+ * argument. A library that lets each application build its own instance is
+ * read this way. A factory that throws, or returns a promise, is recorded in
+ * `failures`, when given, and contributes nothing.
+ */
+export function modulesFromFactories(factories: ModuleFactory[], failures?: ModuleFactoryFailure[]): Module[] {
+  const modules: Module[] = [];
+  for (const { name, build } of factories) {
+    try {
+      const built = build();
+      if (built instanceof Promise) {
+        // A rejection must not surface as an unhandled one.
+        built.catch(() => {});
+        failures?.push({ name, reason: 'async', detail: 'it returned a promise' });
+      } else if (isModuleLike(built) && !modules.includes(built)) {
+        modules.push(built);
+      }
+    } catch (error) {
+      failures?.push({ name, reason: 'threw', detail: error instanceof Error ? error.message : String(error) });
     }
   }
   return modules;
@@ -150,7 +215,10 @@ export function formatEntryPointFailures(failures: EntryPointFailure[]): string 
  * {@link EntryPointFailure}), for callers that must distinguish "could not be
  * loaded" from the legitimate misses. When `modules` is provided, each entry
  * point that loads and exposes no Application adds the Module instances it
- * exports there (see {@link exportedModules}), once each.
+ * exports there (see {@link exportedModules}), once each. When none exports
+ * one, the modules its exported `…Module` factories return are added instead
+ * (see {@link modulesFromFactories}), and the factories that threw or returned
+ * a promise to `moduleFactoryFailures`.
  */
 export async function findApplication(
   projectPath: string,
@@ -158,6 +226,7 @@ export async function findApplication(
   diagnostics?: string[],
   failures?: EntryPointFailure[],
   modules?: Module[],
+  moduleFactoryFailures?: ModuleFactoryFailure[],
 ): Promise<Application | null> {
   const log = debug ? (msg: string) => emitLog('debug', msg) : undefined;
 
@@ -168,8 +237,14 @@ export async function findApplication(
   // Try common entry points (deduped: package.json main usually IS one of
   // the conventional paths, and probing it twice doubles the diagnostics).
   const entryPoints = [
-    ...new Set([mainEntry, 'src/main.ts', 'src/app.ts', 'src/index.ts'].filter(Boolean)),
-  ] as string[];
+    ...new Set(
+      ([mainEntry, 'src/main.ts', 'src/app.ts', 'src/index.ts'].filter(Boolean) as string[]).map((entry) =>
+        posix.normalize(entry),
+      ),
+    ),
+  ];
+  // The module factories the entry points export, each once.
+  const factories: ModuleFactory[] = [];
 
   log?.(`Looking for Application in entry points: ${entryPoints.join(', ')}`);
 
@@ -213,8 +288,10 @@ export async function findApplication(
       diagnostics?.push(`${entryPoint}: ${detail}`);
       failures?.push({ entryPoint, kind: 'no-application', detail });
       // A library: the modules it exports are what an application would use.
-      for (const exported of exportedModules(mod)) {
-        if (!modules?.includes(exported)) modules?.push(exported);
+      if (modules) {
+        for (const exported of exportedModules(mod, factories)) {
+          if (!modules.includes(exported)) modules.push(exported);
+        }
       }
     } catch (error) {
       log?.(`Application factory threw in ${entryPoint}: ${error}`);
@@ -223,6 +300,18 @@ export async function findApplication(
       const detail = error instanceof Error ? error.message : String(error);
       diagnostics?.push(`${entryPoint}: ${detail}`);
       failures?.push({ entryPoint, kind: 'factory-error', detail });
+    }
+  }
+
+  // A library's factories are read only when its entry points export no
+  // module they built: an exported instance is the configuration the library
+  // chose, and a factory's default would add a second copy of its plugins.
+  // A caller that collects no module, such as config-extract, runs no factory.
+  if (modules && modules.length === 0) {
+    modules.push(...modulesFromFactories(factories, moduleFactoryFailures));
+  } else if (modules) {
+    for (const { name } of factories) {
+      moduleFactoryFailures?.push({ name, reason: 'skipped', detail: 'the entry point exports a module instance' });
     }
   }
 

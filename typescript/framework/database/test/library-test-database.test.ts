@@ -167,17 +167,151 @@ describe('generate hook on a library', () => {
     },
   );
 
-  it('calls no exported factory, even one that would return a module with migrations', () => {
+  specTest(
+    'declares the database the migrations of the module an exported factory returns target',
+    { ...SPEC, check: 'a-library-module-factory-declares-the-datasources-of-its-migrations' },
+    () => {
+      writeIndex(
+        IAM_MODULE.replace(
+          "export const iamModule = module('iam').use(iam);",
+          "export function iamModule(options: { issuer?: string } = {}) { void options; return module('iam').use(iam); }",
+        ),
+      );
+      const run = runHook();
+      expect(run.stderr).toBe('');
+      expect(run.exitCode).toBe(0);
+      expect(migrationFragment()).toEqual({
+        $schema: 'https://putnami.dev/schemas/putnami-infra.json',
+        protocolVersion: 2,
+        databases: [{ name: 'iam', engine: 'postgres', schemas: ['identity'] }],
+      });
+      expect(existsSync(join(projectDir, '.gen', 'migration-bundle', 'bundle.json'))).toBe(true);
+    },
+  );
+
+  /**
+   * A module factory that builds a new plugin on each call: `mfa` adds a
+   * migration, `schema` moves the datasource.
+   */
+  const IAM_FACTORY = [
+    `import { module } from ${JSON.stringify(APPLICATION_INDEX)};`,
+    `import { sqlSourceInline } from ${JSON.stringify(DATABASE_INDEX)};`,
+    'type IamOptions = { mfa?: boolean; schema?: string };',
+    'const iamPlugin = (options: IamOptions) => ({',
+    "  name: 'iam',",
+    '  migrationSources() {',
+    '    return [',
+    '      sqlSourceInline({',
+    "        namespace: 'iam',",
+    "        datasource: { name: 'iam', schema: options.schema ?? 'identity' },",
+    '        definitions: [',
+    "          { name: '20260520120000_create_users', sql: 'CREATE TABLE users (id UUID PRIMARY KEY);' },",
+    "          ...(options.mfa ? [{ name: '20260521120000_create_mfa', sql: 'CREATE TABLE mfa (id UUID PRIMARY KEY);' }] : []),",
+    '        ],',
+    '      }),',
+    '    ];',
+    '  },',
+    '});',
+    "export const iamModule = (options: IamOptions = {}) => module('iam').use(iamPlugin(options));",
+  ].join('\n');
+
+  function bundleOperations(): Array<{ name: string; schema?: string }> {
+    return JSON.parse(readFileSync(join(projectDir, '.gen', 'migration-bundle', 'bundle.json'), 'utf8')).operations;
+  }
+
+  it('reads the instance a library exports, not its factory, when it exports both', () => {
+    writeIndex(`${IAM_FACTORY}\nexport const defaultIam = iamModule({ mfa: true });\n`);
+    const run = runHook();
+    expect(run.exitCode).toBe(0);
+    expect(run.stdout).not.toContain('were not emitted');
+    expect(bundleOperations().map((op) => op.name)).toEqual([
+      'iam/20260520120000_create_users',
+      'iam/20260521120000_create_mfa',
+    ]);
+  });
+
+  it('warns, naming each factory it skipped, when the library also exports a module instance', () => {
+    writeIndex(`${IAM_FACTORY}\n${OTHER_MODULE}\n`);
+    const run = runHook();
+    expect(run.exitCode).toBe(0);
+    expect(run.stdout).toContain('iamModule() was not called');
+    expect(migrationFragment()).toEqual(OTHER_ONLY);
+  });
+
+  it('keeps the schema of the exported instance when the factory default would put the datasource elsewhere', () => {
+    writeIndex(`${IAM_FACTORY}\nexport const customIam = iamModule({ schema: 'custom' });\n`);
+    const run = runHook();
+    expect(run.exitCode).toBe(0);
+    expect(run.stdout).not.toContain('were not emitted');
+    expect(bundleOperations().map((op) => op.schema)).toEqual(['custom']);
+  });
+
+  it('bundles a migration once when another exported module composes the factory module', () => {
+    writeIndex(`${IAM_FACTORY}\nexport const platformModule = module('platform').use(iamModule());\n`);
+    expect(runHook().exitCode).toBe(0);
+    expect(bundleOperations()).toHaveLength(1);
+  });
+
+  it('bundles a migration once when two exported factories each build the plugin', () => {
+    writeIndex(`${IAM_FACTORY}\nexport const platformModule = () => module('platform').use(iamModule());\n`);
+    expect(runHook().exitCode).toBe(0);
+    expect(bundleOperations()).toHaveLength(1);
+  });
+
+  it('calls a module factory once when package.json main names the entry point with a ./ prefix', () => {
+    writeFileSync(join(projectDir, 'package.json'), JSON.stringify({ name: '@fixture/iam', main: './src/index.ts' }));
+    writeIndex(
+      IAM_FACTORY.replace(
+        "export const iamModule = (options: IamOptions = {}) => module('iam').use(iamPlugin(options));",
+        'let calls = 0;\n' +
+          'export const iamModule = (options: IamOptions = {}) => {\n' +
+          '  calls++;\n' +
+          '  if (calls > 1) throw new Error(`called ${calls} times`);\n' +
+          "  return module('iam').use(iamPlugin(options));\n" +
+          '};',
+      ),
+    );
+    const run = runHook();
+    expect(run.exitCode).toBe(0);
+    expect(run.stdout).not.toContain('called 2 times');
+    expect(bundleOperations()).toHaveLength(1);
+  });
+
+  it('calls no exported class whose name ends in Module, and warns about an async module factory', () => {
+    writeIndex(
+      `${IAM_MODULE.replace('export const iamModule =', 'const iamModule =')}\n` +
+        'export class AuditModule { constructor(readonly name: string) {} }\n' +
+        'export const asyncModule = async () => iamModule;\n',
+    );
+    const run = runHook();
+    expect(run.exitCode).toBe(0);
+    expect(run.stdout).not.toContain('AuditModule');
+    expect(run.stdout).toContain('asyncModule() returned a promise');
+    expect(migrationFragment()).toBeUndefined();
+  });
+
+  it('warns, naming the factory, when an exported module factory throws with no argument', () => {
+    writeIndex(
+      `${IAM_MODULE.replace('export const iamModule =', 'const iamModule =')}\n` +
+        "export const iamThrowsModule = (options: { issuer: string }) => { if (!options) throw new Error('options required'); return iamModule; };\n",
+    );
+    const run = runHook();
+    expect(run.exitCode).toBe(0);
+    expect(run.stdout).toContain('iamThrowsModule() threw when called with no argument');
+    expect(run.stdout).toContain('options required');
+    expect(migrationFragment()).toBeUndefined();
+  });
+
+  it('calls no exported function whose name does not end in Module, even one that would return a module', () => {
     writeIndex(
       `${IAM_MODULE.replace('export const iamModule =', 'const iamModule =')}\n` +
         "export const iamThrows = () => { throw new Error('a factory was called'); };\n" +
-        'export const iamFactory = () => iamModule;\n' +
-        `${OTHER_MODULE}\n`,
+        'export const iamFactory = () => iamModule;\n',
     );
     const run = runHook();
     expect(run.exitCode).toBe(0);
     expect(run.stdout).not.toContain('a factory was called');
-    expect(migrationFragment()).toEqual(OTHER_ONLY);
+    expect(migrationFragment()).toBeUndefined();
   });
 
   it('takes an Application exported under another name for no library module', () => {

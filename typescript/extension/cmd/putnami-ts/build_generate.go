@@ -263,6 +263,9 @@ func capabilityManifestForBundledServe(exports, assets map[string]string) (strin
 }
 
 func syncGeneratedInfraRequirements(projectPath string, emit *jsonl.Emitter) {
+	path := infra.ProjectRequirementsPath(projectPath)
+	_, statErr := os.Stat(path)
+	existed := statErr == nil
 	diags, err := infra.SyncGeneratedRequirements(projectPath)
 	if err != nil {
 		emit.Warn(fmt.Sprintf("infra requirements: sync failed: %v", err))
@@ -270,7 +273,22 @@ func syncGeneratedInfraRequirements(projectPath string, emit *jsonl.Emitter) {
 	for _, d := range diags {
 		emit.Warn("infra requirements: " + d.String())
 	}
+	if existed && err == nil {
+		if _, statErr := os.Stat(path); os.IsNotExist(statErr) {
+			emit.Warn(removedRequirementsWarning)
+		}
+	}
 }
+
+// removedRequirementsWarning says why a build removed the committed
+// infra/requirements.json. The file is generated from what the project's
+// framework declarations contribute (databases, migrations, secrets, storage,
+// events, jobs), so the build removes it once none contributes a resource:
+// after a declaration was deleted, or when the file was written by hand, which
+// then provisions nothing.
+const removedRequirementsWarning = "infra requirements: removed infra/requirements.json: no framework declaration of this project " +
+	"contributes a resource any more. The file is generated; to declare a resource, such as the database of a library's " +
+	"migrations, declare it in the code the build reads, not in the file"
 
 // loadGenerateResult reads back the manifest a previous generate wrote (or a
 // cache hit restored) and hands callers the same absolute paths doGenerate had

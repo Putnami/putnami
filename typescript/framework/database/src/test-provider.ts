@@ -766,7 +766,14 @@ function readEnvBinding(datasources?: readonly string[], projectRoot?: string): 
 function cliRemedy(projectRoot: string): string {
   const declared = requirementsDatasources(projectRoot).map((d) => d.name);
   if (declared.length === 0) {
-    return `declare the database in infra/requirements.json so putnami test injects ${ENV_TEST_BINDING}, or set it`;
+    // The file is generated: a hand edit is removed by the next build, so the
+    // remedy names the declarations the build reads, not the file.
+    return (
+      `this project declares no database: putnami build writes infra/requirements.json from the migrations ` +
+      `of its Application, or, in a library, of the modules its entry point exports, built or returned by a ` +
+      `function whose name ends in Module, called with no argument; declare them there, not in the generated ` +
+      `file, so putnami test injects ${ENV_TEST_BINDING}, or set it`
+    );
   }
   return (
     `infra/requirements.json declares ${declared.join(', ')}, but this run provisioned no server for it: ` +

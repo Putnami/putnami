@@ -14,7 +14,9 @@ import { basename, isAbsolute, resolve as resolvePath } from 'node:path';
 import {
   emitMigrationBundle,
   emitInfraRequirements as emitMigrationInfraRequirements,
+  collectBundleContributions,
   isMigrationContributor,
+  type MigrationBundleContributor,
   type MigrationSource,
 } from '@putnami/migration';
 import { emitInfraRequirements } from '@putnami/runtime';
@@ -38,7 +40,12 @@ import {
   standardHookModel,
 } from '@putnami/utils/hooks';
 import { activateBuildTimeConfig } from './_activate-config';
-import { type EntryPointFailure, findApplication, formatEntryPointFailures } from './_find-application';
+import {
+  type EntryPointFailure,
+  findApplication,
+  formatEntryPointFailures,
+  type ModuleFactoryFailure,
+} from './_find-application';
 import type { Module } from '../src/application/module';
 import { completeHttpRoutesEvaluation, writeHttpRoutesFragment } from '../src/http-routes/generation';
 import { checkingSchemaFields } from '../src/api/route/schema-mistakes';
@@ -236,7 +243,15 @@ async function generate(_options: unknown, context: HookContext): Promise<HookRe
   emitProgress('Finding Application', 30, 'discover');
   const discoveryFailures: EntryPointFailure[] = [];
   const libraryModules: Module[] = [];
-  const app = await findApplication(projectRoot, debug, undefined, discoveryFailures, libraryModules);
+  const moduleFactoryFailures: ModuleFactoryFailure[] = [];
+  const app = await findApplication(
+    projectRoot,
+    debug,
+    undefined,
+    discoveryFailures,
+    libraryModules,
+    moduleFactoryFailures,
+  );
 
   if (app) {
     if (debug) {
@@ -373,6 +388,7 @@ async function generate(_options: unknown, context: HookContext): Promise<HookRe
   // earlier build — when the project DID have an Application — is removed before
   // the extension reconciles the committed manifest.
   emitInfraRequirements(projectRoot);
+  for (const failure of moduleFactoryFailures) emitLog('warn', moduleFactoryWarning(failure));
   await emitLibraryMigrationArtifacts(libraryModules, context.projectName, projectRoot, debug);
 
   emitProgress('Generation complete', 100, 'done');
@@ -425,7 +441,7 @@ async function emitLibraryMigrationArtifacts(
     }
     // The bundle first: a bundle the runner would refuse fails before any
     // infra fragment names its schemas.
-    await emitMigrationBundle(sources, projectName, projectRoot);
+    await emitMigrationBundle([distinctOperations(sources)], projectName, projectRoot);
   } catch (error) {
     const names = modules.map((module) => module.name).join(', ');
     const detail = error instanceof Error ? error.message : String(error);
@@ -447,6 +463,54 @@ async function emitLibraryMigrationArtifacts(
   } else if (debug && sources.length > 0) {
     emitLog('debug', `the ${sources.length} migration source(s) of the exported modules declare no database`);
   }
+}
+
+/**
+ * One bundle contributor that carries each operation of `sources` once. Two
+ * plugins can carry the same migrations, such as two exported modules that
+ * each built the library's plugin; the runner would refuse an operation that
+ * appears twice. Operations that differ, such as one migration name with two
+ * bodies, both stay, so a real conflict still fails.
+ */
+function distinctOperations(sources: MigrationSource[]): MigrationBundleContributor {
+  const { operations, payloads } = collectBundleContributions(sources);
+  const seenOperations = new Set<string>();
+  const seenPayloads = new Set<string>();
+  const contribution = {
+    operations: operations.filter((op) => {
+      const key = JSON.stringify(op);
+      if (seenOperations.has(key)) return false;
+      seenOperations.add(key);
+      return true;
+    }),
+    payloads: payloads.filter((payload) => {
+      const key = JSON.stringify(payload);
+      if (seenPayloads.has(key)) return false;
+      seenPayloads.add(key);
+      return true;
+    }),
+  };
+  return { migrationBundleOperations: () => contribution };
+}
+
+/** The warning of an exported `…Module` function the build read no module from. */
+function moduleFactoryWarning(failure: ModuleFactoryFailure): string {
+  if (failure.reason === 'skipped') {
+    return (
+      `${failure.name}() was not called, as this library exports a module instance, which the build reads instead: ` +
+      'the migrations of the module it returns do not reach its tests. Export that module as an instance too'
+    );
+  }
+  const what =
+    failure.reason === 'async' ? 'returned a promise' : `threw when called with no argument: ${failure.detail}`;
+  const remedy =
+    failure.reason === 'async'
+      ? 'Return the module synchronously, or export the module instance it builds'
+      : 'Give its parameters defaults, or export the module instance it builds';
+  return (
+    `${failure.name}() ${what}, so the migrations of the module it returns were not read and this library's ` +
+    `tests get no database from them. ${remedy}`
+  );
 }
 
 // Only run when executed directly, not when imported
