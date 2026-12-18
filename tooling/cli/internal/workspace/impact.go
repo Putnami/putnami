@@ -179,7 +179,7 @@ func (s ImpactedSelection) BaselineExplanation() string {
 	}
 	switch s.BaselineSource {
 	case git.BaselineSourceLocalTrunk:
-		return "  --impacted: baseline resolved to local '" + s.Baseline + "' — no origin/HEAD, origin/main or origin/master ref exists; a stale local trunk under-selects."
+		return "  --impacted: baseline resolved to local '" + s.Baseline + "' — no origin/HEAD, remote default branch, origin/main or origin/master ref exists; a stale local trunk under-selects."
 	case git.BaselineSourceUpstream:
 		return "  --impacted: baseline resolved to the upstream tracking ref '" + s.Baseline + "' — no trunk ref exists. Set the workspace config baseline (or epicBranches) if this ref is not the merge target."
 	}

@@ -50,11 +50,20 @@ func RunCaptureEnv(repoRoot string, env []string, args ...string) (string, strin
 }
 
 func runCaptureEnv(repoRoot string, env []string, args []string) (string, string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), Timeout)
+	return runCaptureEnvTimeout(repoRoot, env, Timeout, 0, args)
+}
+
+// runCaptureEnvTimeout is runCaptureEnv with its own deadline. A waitDelay
+// above zero bounds how long the call waits, once git exited or was killed,
+// for a child git started, such as a remote transport, that still holds its
+// output open: the call then returns, and the child is left to its own end.
+func runCaptureEnvTimeout(repoRoot string, env []string, timeout, waitDelay time.Duration, args []string) (string, string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 
 	cmd := exec.CommandContext(ctx, Executable(), args...)
 	cmd.Dir = repoRoot
+	cmd.WaitDelay = waitDelay
 	if env == nil {
 		env = os.Environ()
 	}
@@ -64,7 +73,7 @@ func runCaptureEnv(repoRoot string, env []string, args []string) (string, string
 	cmd.Stderr = &stderr
 	if err := procstat.Run(cmd, procstat.Git); err != nil {
 		if ctx.Err() == context.DeadlineExceeded {
-			return "", stderr.String(), fmt.Errorf("timed out after %s", Timeout)
+			return "", stderr.String(), fmt.Errorf("timed out after %s", timeout)
 		}
 		return "", stderr.String(), err
 	}

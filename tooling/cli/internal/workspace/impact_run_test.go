@@ -407,6 +407,76 @@ func TestImpactedProjects_SingleBranchCloneOfMasterUsesOriginMaster(t *testing.T
 	}
 }
 
+// A clone that recorded no origin/HEAD, of a repository whose default branch
+// is trunk, has neither main nor master: --impacted asks the remote for its
+// default branch and measures the branch against origin/trunk, selecting the
+// changed project only. A clone of the work branch alone has no origin/trunk:
+// the error names the fetch that adds it.
+func TestImpactedProjects_CloneWithoutOriginHeadUsesTheRemoteDefaultBranch(t *testing.T) {
+	spectest.Proves(t, "cli/workspace-discovery-selection", "safe-baseline", "a-clone-without-origin-head-compares-with-the-remote-default-branch")
+	upstream := t.TempDir()
+	gitInitWithBaseline(t, upstream)
+	runGitForImpact(t, upstream, "branch", "-M", "trunk")
+	runGitForImpact(t, upstream, "branch", "work")
+
+	clone := filepath.Join(t.TempDir(), "clone")
+	runGitForImpact(t, upstream, "clone", "-q", "--single-branch", "--branch", "trunk", upstream, clone)
+	if gittest.Command(clone, "symbolic-ref", "-q", "refs/remotes/origin/HEAD").Run() == nil {
+		runGitForImpact(t, clone, "symbolic-ref", "--delete", "refs/remotes/origin/HEAD")
+	}
+	runGitForImpact(t, clone, "checkout", "-b", "feature")
+	runGitForImpact(t, clone, "branch", "-D", "trunk")
+	libFile := filepath.Join(clone, "packages", "lib", "lib.go")
+	if err := os.MkdirAll(filepath.Dir(libFile), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(libFile, []byte("package lib\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	runGitForImpact(t, clone, "add", "-A")
+	runGitForImpact(t, clone, "commit", "-m", "lib")
+
+	projects := []*workspacemodel.Project{
+		{ID: "/packages/lib", Name: "lib", Path: "packages/lib"},
+		{ID: "/packages/other", Name: "other", Path: "packages/other"},
+	}
+	ws := &workspacemodel.Workspace{Root: clone, Config: &wsproto.Config{}, Projects: projects, Graph: workspacemodel.BuildGraph(projects)}
+	resolved, err := ResolveImpactedBaselineDetailed(ws, "")
+	if err != nil {
+		t.Fatalf("ResolveImpactedBaselineDetailed: %v", err)
+	}
+	if resolved.Ref != "origin/trunk" || resolved.Source != git.BaselineSourceTrunk {
+		t.Errorf("baseline = %q (%s), want origin/trunk (trunk)", resolved.Ref, resolved.Source)
+	}
+	got, err := ImpactedProjects(ws, resolved.Ref)
+	if err != nil {
+		t.Fatalf("ImpactedProjects: %v", err)
+	}
+	if names := impactNameSet(got); !names["lib"] || names["other"] {
+		t.Errorf("impacted = %v, want lib only", names)
+	}
+	// The line every --impacted run prints, a dry run included, names that base.
+	selection, err := ImpactedSelectionForBaseline(ws, "")
+	if err != nil {
+		t.Fatalf("ImpactedSelectionForBaseline: %v", err)
+	}
+	base, err := gittest.Command(clone, "merge-base", "origin/trunk", "HEAD").Output()
+	if err != nil || len(base) < 7 {
+		t.Fatalf("merge-base: %q %v", base, err)
+	}
+	if want := "  --impacted: diffs against origin/trunk at " + string(base[:7]) + " (the remote trunk, by default; --baseline sets another ref)."; selection.BaselineExplanation() != want {
+		t.Errorf("baseline line = %q, want %q", selection.BaselineExplanation(), want)
+	}
+
+	work := filepath.Join(t.TempDir(), "work")
+	runGitForImpact(t, upstream, "clone", "-q", "--single-branch", "--branch", "work", upstream, work)
+	wsWork := &workspacemodel.Workspace{Root: work, Config: &wsproto.Config{}, Projects: projects, Graph: workspacemodel.BuildGraph(projects)}
+	_, err = ResolveImpactedBaselineDetailed(wsWork, "")
+	if err == nil || !strings.Contains(err.Error(), "run `git fetch origin trunk:refs/remotes/origin/trunk`") {
+		t.Errorf("a clone of work alone: err = %v, want the fetch that adds origin/trunk", err)
+	}
+}
+
 func TestImpactedProjects_AssetPathTriggersConsumer(t *testing.T) {
 	spectest.Proves(t, "cli/workspace-discovery-selection", "impacted-closure", "renames-and-assets-select-every-owner")
 	tmp := t.TempDir()

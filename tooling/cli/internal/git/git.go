@@ -389,8 +389,9 @@ const (
 	// BaselineSourceEpic is a configured long-lived integration branch that sits
 	// nearer to HEAD than the trunk.
 	BaselineSourceEpic BaselineSource = "epic"
-	// BaselineSourceTrunk is the remote default branch (origin/HEAD, or
-	// origin/main, then origin/master, when the symref is unset).
+	// BaselineSourceTrunk is the remote default branch (origin/HEAD, or the
+	// branch the origin remote names as its HEAD, then origin/main, then
+	// origin/master, when the symref is unset).
 	BaselineSourceTrunk BaselineSource = "trunk"
 	// BaselineSourceLocalTrunk is a local main/master ref, reached only when no
 	// remote trunk ref exists; it can be stale relative to the remote.
@@ -420,7 +421,8 @@ type ResolvedBaseline struct {
 // review diff exists.
 //
 // Order: explicit → nearest of configured epic branches vs trunk → trunk
-// (origin/HEAD, origin/main, origin/master) → local main/master → upstream tracking ref
+// (origin/HEAD, the remote's default branch, origin/main, origin/master) →
+// local main/master → upstream tracking ref
 // (skipped when it is this branch's own remote counterpart) → error.
 func ResolveBaselineDetailed(repoRoot, explicit string, epicBranches []string) (ResolvedBaseline, error) {
 	if ref := strings.TrimSpace(explicit); ref != "" {
@@ -443,7 +445,10 @@ func ResolveBaselineDetailed(repoRoot, explicit string, epicBranches []string) (
 	if ref := gitread.UpstreamRef(repoRoot); ref != "" && !gitread.UpstreamIsSelfCounterpart(repoRoot, ref, currentBranch) {
 		return ResolvedBaseline{Ref: ref, Source: BaselineSourceUpstream}, nil
 	}
-	return ResolvedBaseline{}, fmt.Errorf("resolve git baseline: no explicit baseline, origin/HEAD, origin/main, origin/master, local main/master, or usable upstream tracking ref was found (a branch is never measured against itself) — pass --baseline or set the workspace config baseline")
+	if fetch := gitread.TrunkFetchCommand(repoRoot); fetch != "" {
+		return ResolvedBaseline{}, fmt.Errorf("resolve git baseline: the remote's default branch has no local ref; run `%s`, or pass --baseline", fetch)
+	}
+	return ResolvedBaseline{}, fmt.Errorf("resolve git baseline: no explicit baseline, origin/HEAD, remote default branch, origin/main, origin/master, local main/master, or usable upstream tracking ref was found (a branch is never measured against itself) — pass --baseline or set the workspace config baseline")
 }
 
 // ResolveTrunk chooses the repository trunk ref for automatic bare job
@@ -459,12 +464,15 @@ func ResolveTrunk(repoRoot string) (string, error) {
 	if _, err := gitread.Run(repoRoot, "for-each-ref", "--count=1", "--format=%(refname)"); err != nil {
 		return "", fmt.Errorf("resolve git trunk: %w", err)
 	}
+	if fetch := gitread.TrunkFetchCommand(repoRoot); fetch != "" {
+		return "", fmt.Errorf("%w; the remote's default branch has no local ref: run `%s`", ErrNoTrunk, fetch)
+	}
 	return "", ErrNoTrunk
 }
 
 // ErrNoTrunk reports a repository git reads that has none of the trunk refs
 // ResolveTrunk looks for.
-var ErrNoTrunk = errors.New("resolve git trunk: no origin/HEAD, origin/main, origin/master, local main, or local master ref was found")
+var ErrNoTrunk = errors.New("resolve git trunk: no origin/HEAD, remote default branch, origin/main, origin/master, local main, or local master ref was found")
 
 // nearestEpicBaseline picks the candidate whose merge-base with HEAD is the
 // most recent by ancestry, among the configured epic branches and the trunk.

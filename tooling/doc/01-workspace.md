@@ -270,7 +270,7 @@ putnami build --impacted
 putnami build --impacted --plan
 ```
 
-When `--baseline` is omitted, Putnami resolves the baseline from workspace `baseline`, the nearest `epicBranches` branch, the trunk (`origin/HEAD`, `origin/main`, `origin/master`), local `main` or `master`, then the branch upstream unless it is the branch's own counterpart. If none resolve, `--impacted` falls back to `--all`; use `--impacted-strict` to fail instead.
+When `--baseline` is omitted, Putnami resolves the baseline from workspace `baseline`, the nearest `epicBranches` branch, the trunk (`origin/HEAD`, else the remote-tracking branch of the default branch `git ls-remote --symref origin HEAD` names, asked once per command for a few seconds at most, else `origin/main`, `origin/master`), local `main` or `master`, then the branch upstream unless it is the branch's own counterpart. If none resolve, `--impacted` falls back to `--all`, and names the `git fetch` that adds the remote's default branch when only its local ref is missing; use `--impacted-strict` to fail instead.
 
 When nothing is impacted, Putnami prints `No impacted projects found against <baseline>` and exits 0.
 

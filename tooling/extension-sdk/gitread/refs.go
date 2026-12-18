@@ -1,6 +1,13 @@
 package gitread
 
-import "strings"
+import (
+	"fmt"
+	"os"
+	"regexp"
+	"strings"
+	"sync"
+	"time"
+)
 
 // CurrentBranch returns the current git branch name, and "HEAD" on a detached
 // HEAD. A branch with no commit yet is named too.
@@ -26,13 +33,19 @@ func CurrentBranchName(repoRoot string) string {
 	return branch
 }
 
-// TrunkRef finds the repository trunk: origin/HEAD, origin/main, origin/master,
-// then a local main or master. A clone of one branch, as most CI checkouts are,
-// has the remote-tracking branch and no origin/HEAD. It returns "" when none of
-// them names a commit.
+// TrunkRef finds the repository trunk: origin/HEAD; else the remote-tracking
+// branch of the default branch the origin remote names (RemoteDefaultBranch),
+// unless that is the current branch; else origin/main, origin/master, then a
+// local main or master. A clone of one branch, as most CI checkouts are, has
+// the remote-tracking branch and no origin/HEAD, and a repository whose
+// default branch is develop or trunk is measured against it. It returns ""
+// when none of them names a commit.
 func TrunkRef(repoRoot string) string {
 	if ref := OriginHeadRef(repoRoot); ref != "" {
 		return ref
+	}
+	if branch := remoteTrunkBranch(repoRoot); branch != "" && RefExists(repoRoot, "origin/"+branch) {
+		return "origin/" + branch
 	}
 	for _, ref := range []string{"origin/main", "origin/master", "main", "master"} {
 		if RefExists(repoRoot, ref) {
@@ -40,6 +53,94 @@ func TrunkRef(repoRoot string) string {
 		}
 	}
 	return ""
+}
+
+// RemoteDefaultTimeout bounds the one call that asks the origin remote for its
+// default branch: git is killed after it, and the call returns at most
+// remoteWaitDelay later, whatever its transport does.
+const RemoteDefaultTimeout = 5 * time.Second
+
+// remoteWaitDelay is how long the remote call waits for a transport that still
+// holds its output once git is gone.
+const remoteWaitDelay = time.Second
+
+// remoteDefaults holds, by repository root, the branch the origin remote named
+// as its HEAD, so a command asks the remote once.
+var remoteDefaults sync.Map
+
+// remoteBranchName is the shape of a branch name this package takes from a
+// remote: it lands in a command a person copies.
+var remoteBranchName = regexp.MustCompile(`^[A-Za-z0-9._][A-Za-z0-9._/-]*$`)
+
+// RemoteDefaultBranch returns the branch the origin remote names as its HEAD,
+// read with `git ls-remote --symref origin HEAD` once per repository root for
+// the process, or "" when the repository configures no origin URL, the remote
+// cannot be reached within RemoteDefaultTimeout, or it names none. Git asks
+// for no credential on the terminal, and ssh runs in batch mode unless the
+// person configured their own ssh command (GIT_SSH_COMMAND, GIT_SSH or
+// core.sshCommand).
+func RemoteDefaultBranch(repoRoot string) string {
+	if cached, ok := remoteDefaults.Load(repoRoot); ok {
+		branch, _ := cached.(string)
+		return branch
+	}
+	branch := ""
+	if url, err := Run(repoRoot, "config", "--get", "remote.origin.url"); err == nil && strings.TrimSpace(url) != "" {
+		// An environment of its own: the remote's answer is no function of the
+		// files a held source witnesses, so it is never held.
+		env := append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
+		if os.Getenv("GIT_SSH_COMMAND") == "" && os.Getenv("GIT_SSH") == "" {
+			if custom, err := Run(repoRoot, "config", "--get", "core.sshCommand"); err != nil || strings.TrimSpace(custom) == "" {
+				env = append(env, "GIT_SSH_COMMAND=ssh -o BatchMode=yes -o ConnectTimeout=5")
+			}
+		}
+		if output, _, err := runCaptureEnvTimeout(repoRoot, env, RemoteDefaultTimeout, remoteWaitDelay,
+			[]string{"ls-remote", "--symref", "origin", "HEAD"}); err == nil {
+			if name := symrefHead(output); remoteBranchName.MatchString(name) {
+				branch = name
+			}
+		}
+	}
+	stored, _ := remoteDefaults.LoadOrStore(repoRoot, branch)
+	branch, _ = stored.(string)
+	return branch
+}
+
+// symrefHead reads the branch of the `ref: refs/heads/<branch>\tHEAD` line
+// `git ls-remote --symref <remote> HEAD` prints.
+func symrefHead(output string) string {
+	for _, line := range strings.Split(output, "\n") {
+		target, name, ok := strings.Cut(strings.TrimSpace(line), "\t")
+		if !ok || name != "HEAD" {
+			continue
+		}
+		if branch, ok := strings.CutPrefix(target, "ref: refs/heads/"); ok && branch != "" {
+			return branch
+		}
+	}
+	return ""
+}
+
+// remoteTrunkBranch is RemoteDefaultBranch unless it names the current
+// branch: the branch's own remote counterpart is never its trunk.
+func remoteTrunkBranch(repoRoot string) string {
+	branch := RemoteDefaultBranch(repoRoot)
+	if branch == "" || branch == CurrentBranchName(repoRoot) {
+		return ""
+	}
+	return branch
+}
+
+// TrunkFetchCommand returns the git command that adds the remote-tracking
+// branch of the origin remote's default branch when the repository has none,
+// such as `git fetch origin trunk:refs/remotes/origin/trunk`, or "" when that
+// branch is unknown or already has its ref.
+func TrunkFetchCommand(repoRoot string) string {
+	branch := remoteTrunkBranch(repoRoot)
+	if branch == "" || RefExists(repoRoot, "origin/"+branch) {
+		return ""
+	}
+	return fmt.Sprintf("git fetch origin %s:refs/remotes/origin/%s", branch, branch)
 }
 
 // OriginHeadRef returns the remote-tracking branch origin/HEAD points at, such

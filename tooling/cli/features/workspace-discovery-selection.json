@@ -156,6 +156,7 @@
           "kind": "acceptance",
           "checks": [
             "a-feature-branch-compares-with-the-trunk",
+            "a-clone-without-origin-head-compares-with-the-remote-default-branch",
             "trunk-builds-use-the-last-build-or-all",
             "a-branch-without-a-trunk-selects-every-project",
             "the-workspace-configured-baseline-wins",
