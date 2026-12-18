@@ -285,8 +285,9 @@ written into the source tree.
 
 The `putnami-feature-verification` report artifact is withdrawn: no job writes
 it and no reader reads it. `VerificationReport` keeps its type, its schema and
-its strict parser, because the host RPC `verification.report` and the gate
-record still speak its wire.
+its strict parser, because `tooling/extension-sdk/specreport` merges a
+project's observations in it before it writes them as proofs, and the
+TypeScript readers of `@putnami/application` parse it.
 
 An observation carries either an acceptance `status`
 (`passed | failed | skipped | unsupported-host`) or a `measurement` with the

@@ -47,7 +47,7 @@ const (
 	JSONRPCVersion = "2.0"
 
 	// MaxFrameBytes bounds one frame, without its newline, in both
-	// directions. It holds the largest verification report the host returns
+	// directions. It holds the largest proof file the host returns
 	// (16 MiB, base64-encoded) and the largest collaboration envelope.
 	MaxFrameBytes = 32 << 20
 )
@@ -60,7 +60,7 @@ const (
 	// answers with the envelope `putnami <contract> <operation> --output=json`
 	// prints for the same request. Params: CollaborationCallParams.
 	MethodCollaborationCall = "collaboration.call"
-	// MethodVerificationReport returns the bytes of a verification report
+	// MethodVerificationReport returns the bytes of the proof file
 	// that a successful cached test run of the workspace produced. Params:
 	// VerificationReportParams. Result: VerificationReportResult.
 	MethodVerificationReport = "verification.report"
@@ -110,7 +110,7 @@ const (
 	// CodeUnavailable answers a method the launch cannot serve, such as a
 	// workspace method outside any workspace.
 	CodeUnavailable = -32002
-	// CodeNotVerified answers a verification report the cache does not
+	// CodeNotVerified answers a proof file the cache does not
 	// corroborate.
 	CodeNotVerified = -32003
 	// CodeInvalidConfig answers a request the host refuses because the

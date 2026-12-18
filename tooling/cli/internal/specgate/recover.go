@@ -56,7 +56,7 @@ import (
 // manager.
 
 // ObservationRecovery is the engine-owned half: given candidate attesting
-// projects, locate each one's captured verification report inside its own
+// projects, locate each one's captured proof file inside its own
 // task-owned cache entry, without restoring anything into the working tree.
 //
 // A nil ObservationRecovery disables recovery entirely; every unresolved check
@@ -71,7 +71,7 @@ type ObservationRecovery interface {
 	RecoverReports(candidates []*workspace.Project) Recovery
 }
 
-// RecoveredReport locates one candidate project's captured verification report.
+// RecoveredReport locates one candidate project's captured proof file.
 // Path is ABSOLUTE and points inside the cache store, never into the session
 // output tree — the bytes are read in place and nothing is materialized.
 type RecoveredReport struct {

@@ -84,7 +84,11 @@ func newGateFixture(t *testing.T, projection, report string) *gateFixture {
 			features.SpecCriteriaProjectionArtifactID, "spec-criteria.json")
 	}
 	if report != "" {
-		writeFile(t, filepath.Join(root, ".putnami", "out", "billing", "~test", "putnami-evidence.jsonl"), proofFile(t, report))
+		if !strings.HasPrefix(report, `{"protocolVersion":1,"kind"`) {
+			// A report-shaped fixture is stated as proofs; proof lines are kept.
+			report = proofFile(t, report)
+		}
+		writeFile(t, filepath.Join(root, ".putnami", "out", "billing", "~test", "putnami-evidence.jsonl"), report)
 		job := fixtureJob(project, "test", "test")
 		fixture.planned = append(fixture.planned, job)
 		fixture.results[job.Key()] = resultWithArtifact("success",

@@ -53,27 +53,27 @@ func TestCandidateOutcomeSeparatesSilenceFromUnreachability(t *testing.T) {
 		"an uncacheable report task can never be recovered": {
 			outcome:         candidateOutcome{reportTasks: 1},
 			wantUnconsulted: true,
-			wantReason: "not selected, and the test task that would write its verification report has no cache key, " +
+			wantReason: "not selected, and the test task that would write its proofs has no cache key, " +
 				"so no observation can be recovered",
 			wantCode: features.UnconsultedNotCacheable,
 		},
 		"a keyed report task with no entry was never reached": {
 			outcome:         candidateOutcome{reportTasks: 1, keyed: 1},
 			wantUnconsulted: true,
-			wantReason:      "not selected, and the test task that writes its verification report has no cache entry for these inputs",
+			wantReason:      "not selected, and the test task that writes its proofs has no cache entry for these inputs",
 			wantCode:        features.UnconsultedNoEntry,
 		},
 		"one unanswered report task among several is enough": {
 			outcome:         candidateOutcome{reportTasks: 2, keyed: 2, entries: 1},
 			wantUnconsulted: true,
-			wantReason:      "not selected, and the test task that writes its verification report has no cache entry for these inputs",
+			wantReason:      "not selected, and the test task that writes its proofs has no cache entry for these inputs",
 			wantCode:        features.UnconsultedNoEntry,
 		},
 		"a remote lookup that failed says so": {
 			outcome: candidateOutcome{reportTasks: 1, keyed: 1,
 				remoteFailure: remoteLookupFailure(errors.New("cache provider session ended"))},
 			wantUnconsulted: true,
-			wantReason: "not selected, and the remote cache lookup for the test task that writes its verification report failed: " +
+			wantReason: "not selected, and the remote cache lookup for the test task that writes its proofs failed: " +
 				"cache provider session ended",
 			wantCode: features.UnconsultedRemoteUnreachable,
 		},
@@ -81,7 +81,7 @@ func TestCandidateOutcomeSeparatesSilenceFromUnreachability(t *testing.T) {
 			outcome: candidateOutcome{reportTasks: 1, keyed: 1,
 				remoteFailure: remoteLookupFailure(context.DeadlineExceeded)},
 			wantUnconsulted: true,
-			wantReason:      "not selected, and the remote cache did not answer in time for the test task that writes its verification report",
+			wantReason:      "not selected, and the remote cache did not answer in time for the test task that writes its proofs",
 			wantCode:        features.UnconsultedRemoteTimeout,
 		},
 	}
@@ -390,7 +390,7 @@ func TestRecoverReportsWithoutAReportEntryIsUnconsulted(t *testing.T) {
 	if len(recovery.Unconsulted) != 1 || recovery.Unconsulted[0].Project != recoveryProjectID {
 		t.Fatalf("unconsulted = %+v, want the candidate", recovery.Unconsulted)
 	}
-	const want = "not selected, and the test task that writes its verification report has no cache entry for these inputs"
+	const want = "not selected, and the test task that writes its proofs has no cache entry for these inputs"
 	if got := recovery.Unconsulted[0].Reason; got != want {
 		t.Errorf("reason = %q, want %q", got, want)
 	}
@@ -624,7 +624,7 @@ func TestRecoverReportsKeepsARemoteMissUnconsulted(t *testing.T) {
 		if len(recovery.Reports) != 0 || len(recovery.Unconsulted) != 1 {
 			t.Fatalf("recovery = %+v, want the candidate unconsulted", recovery)
 		}
-		const want = "not selected, and the test task that writes its verification report has no cache entry for these inputs"
+		const want = "not selected, and the test task that writes its proofs has no cache entry for these inputs"
 		if got := recovery.Unconsulted[0].Reason; got != want {
 			t.Errorf("reason = %q, want %q", got, want)
 		}
@@ -646,11 +646,11 @@ func TestRecoverReportsSaysWhyTheRemoteCacheDidNotAnswer(t *testing.T) {
 	}{
 		"a lookup that ran out of time": {
 			err:  fmt.Errorf("provider op restore: %w", context.DeadlineExceeded),
-			want: "not selected, and the remote cache did not answer in time for the test task that writes its verification report",
+			want: "not selected, and the remote cache did not answer in time for the test task that writes its proofs",
 		},
 		"a lookup that failed": {
 			err: errors.New("cache provider session ended"),
-			want: "not selected, and the remote cache lookup for the test task that writes its verification report failed: " +
+			want: "not selected, and the remote cache lookup for the test task that writes its proofs failed: " +
 				"cache provider session ended",
 		},
 	}
@@ -690,12 +690,12 @@ func TestRecoverReportsAsksNoRemoteCacheItCannotWaitFor(t *testing.T) {
 	}{
 		"the run ended": {
 			ctx: ended, budget: specGateRemoteBudget,
-			want: "not selected, and the remote cache lookup for the test task that writes its verification report failed: " +
+			want: "not selected, and the remote cache lookup for the test task that writes its proofs failed: " +
 				"context canceled",
 		},
 		"the budget is spent": {
 			ctx: t.Context(), budget: 0,
-			want: "not selected, and the remote cache did not answer in time for the test task that writes its verification report",
+			want: "not selected, and the remote cache did not answer in time for the test task that writes its proofs",
 		},
 	}
 	for name, testCase := range cases {
