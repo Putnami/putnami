@@ -1,7 +1,7 @@
 {
   "appName": "putnami.dev",
   "version": "0.84.1",
-  "schemaHash": "sha256:0a382c4b4840e6f1",
+  "schemaHash": "sha256:7549f5a5073dd580",
   "configs": [
     {
       "path": "app",
@@ -10,6 +10,11 @@
           "name": "indexable",
           "type": "bool",
           "default": "true"
+        },
+        {
+          "name": "showScheduledPosts",
+          "type": "bool",
+          "default": "false"
         }
       ]
     },

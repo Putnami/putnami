@@ -8,6 +8,10 @@
         "indexable": {
           "type": "boolean",
           "default": true
+        },
+        "showScheduledPosts": {
+          "type": "boolean",
+          "default": false
         }
       },
       "additionalProperties": false
