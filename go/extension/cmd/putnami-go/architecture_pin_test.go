@@ -46,7 +46,7 @@ func authoredExtensionProvidersDomain() *arch.Builder {
 			arch.Concept("extension-providers.python-surface-documentation", archproto.OwnershipFact,
 				"The authored Python surface documentation tree under /python/doc/framework. The Python surface is the extension and its templates only, and this domain decides what that reference claims about it; no Putnami Python framework package family ships today."),
 			arch.Concept("extension-providers.verification-observations", archproto.OwnershipFact,
-				"Per-session feature-verification observation reports emitted by the language test jobs; the executable-spec gate consumes them, it never fabricates one."),
+				"Per-session proofs the language test jobs write in putnami-evidence.jsonl; the executable-spec gate consumes them, it never fabricates one."),
 			arch.Concept("extension-providers.probe-answers", archproto.OwnershipFact,
 				"Workspace probe answers: each provider's authoritative statement of the projects it owns and their dependency edges."),
 		).
