@@ -249,6 +249,76 @@ func TestProbe_SeparatesImportedEdgesFromDeclaredOnes(t *testing.T) {
 	}
 }
 
+// A `workspace:` devDependency a source imports is an edge like a dependency:
+// the project's tests import it, so a change to it has to reach the project
+// and move the keys its tests take on the closure. One nothing imports, such
+// as an extension request, stays out of the graph, so the declared-edge check
+// never reports it and `putnami deps prune` never removes it.
+func TestProbe_ReportsAnImportedWorkspaceDevDependencyAsAnEdge(t *testing.T) {
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "task-keys", "an-imported-workspace-dev-dependency-is-an-edge")
+	root := t.TempDir()
+	writeProbeFile(t, filepath.Join(root, "package.json"),
+		`{"name":"repo","private":true,"workspaces":["lib","testkit","unused","both"]}`)
+	writeProbeFile(t, filepath.Join(root, "lib", "package.json"), `{
+	  "name": "@acme/lib",
+	  "dependencies": {"@acme/both": "workspace:*"},
+	  "devDependencies": {"@acme/testkit": "workspace:*", "@acme/unused": "workspace:*", "@acme/both": "workspace:*", "typescript": "^5.9.3"}
+	}`)
+	writeProbeFile(t, filepath.Join(root, "lib", "test", "lib.test.ts"),
+		"import { check } from '@acme/testkit';\n\ncheck();\n")
+	writeProbeFile(t, filepath.Join(root, "testkit", "package.json"), `{"name":"@acme/testkit"}`)
+	writeProbeFile(t, filepath.Join(root, "unused", "package.json"), `{"name":"@acme/unused"}`)
+	writeProbeFile(t, filepath.Join(root, "both", "package.json"), `{"name":"@acme/both"}`)
+
+	result := probeAll(t, root, "lib", "testkit", "unused", "both")
+	lib := projectAt(t, result, "lib")
+	if !slices.Equal(lib.Dependencies, []string{"both", "testkit"}) {
+		t.Fatalf("dependencies = %v, want the dependency and the imported devDependency only", lib.Dependencies)
+	}
+	if got := lib.DependencySources["testkit"]; got != wsproto.DependencySourcePackageJSON {
+		t.Errorf("dependencySources[testkit] = %q, want %q: a test imports it", got, wsproto.DependencySourcePackageJSON)
+	}
+	if got := lib.DependencySources["both"]; got != wsproto.DependencySourceDeclared {
+		t.Errorf("dependencySources[both] = %q, want %q: nothing imports it", got, wsproto.DependencySourceDeclared)
+	}
+	if len(result.Diagnostics) != 0 {
+		t.Errorf("diagnostics = %v, want none without a cycle", result.Diagnostics)
+	}
+}
+
+// An imported devDependency whose package depends back on the project closes
+// a cycle core refuses, naming projects only. The probe's warning travels with
+// that refusal and names the devDependency, which is the entry to change.
+func TestProbe_NamesTheDevDependencyThatClosesACycle(t *testing.T) {
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "task-keys", "a-dev-dependency-cycle-names-the-dev-dependency")
+	root := t.TempDir()
+	writeProbeFile(t, filepath.Join(root, "package.json"),
+		`{"name":"repo","private":true,"workspaces":["lib","testkit"]}`)
+	writeProbeFile(t, filepath.Join(root, "lib", "package.json"), `{
+	  "name": "@acme/lib",
+	  "devDependencies": {"@acme/testkit": "workspace:*"}
+	}`)
+	writeProbeFile(t, filepath.Join(root, "lib", "test", "lib.test.ts"), "import '@acme/testkit';\n")
+	writeProbeFile(t, filepath.Join(root, "testkit", "package.json"), `{
+	  "name": "@acme/testkit",
+	  "dependencies": {"@acme/lib": "workspace:*"}
+	}`)
+	writeProbeFile(t, filepath.Join(root, "testkit", "src", "index.ts"), "export * from '@acme/lib';\n")
+
+	result := probeAll(t, root, "lib", "testkit")
+	if !slices.Equal(projectAt(t, result, "lib").Dependencies, []string{"testkit"}) {
+		t.Fatalf("lib dependencies = %v, want [testkit]", projectAt(t, result, "lib").Dependencies)
+	}
+	if len(result.Diagnostics) != 1 {
+		t.Fatalf("diagnostics = %v, want one warning naming the devDependency", result.Diagnostics)
+	}
+	got := result.Diagnostics[0]
+	if got.Code != "dev-dependency-cycle" || got.Field != "lib/package.json" ||
+		!strings.Contains(got.Message, "@acme/testkit in devDependencies") {
+		t.Errorf("diagnostic = %+v, want dev-dependency-cycle on lib/package.json, naming @acme/testkit", got)
+	}
+}
+
 // Without a `putnami` block the reported edges ARE the package's imports.
 func TestProbe_AttributesWorkspaceDependenciesToThePackageManifest(t *testing.T) {
 	root := probeFixture(t)

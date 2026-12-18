@@ -58,8 +58,9 @@ import (
 //     project imports.
 //  3. A package.json `workspace:` dependency (or `putnami.dependencies` entry)
 //     naming a workspace package no source file of the project imports.
-//     devDependencies are NOT in scope: a `workspace:` devDependency is how a
-//     project requests an EXTENSION, and the build reads it by running it.
+//     devDependencies are NOT in scope: a `workspace:` devDependency is an
+//     edge only when a source imports it, so the provider does not report an
+//     unimported one, such as an extension request the build runs.
 //  4. An orphan generatedFrom: a putnami.json `generatedFrom` whose service no
 //     single provider of this workspace declares.
 //

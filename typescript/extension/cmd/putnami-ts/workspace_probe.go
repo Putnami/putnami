@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -36,8 +37,9 @@ import (
 //     is what lets core own canonical identity without learning them.
 //
 //   - SOLE OWNER. Precedence: `putnami.dependencies` when present, else
-//     `workspace:` dependencies; `putnami.*` for type/tags/publish/runsWith;
-//     devDependencies for requested extensions. What this file answers IS what
+//     `workspace:` dependencies and the `workspace:` devDependencies a source
+//     imports; `putnami.*` for type/tags/publish/runsWith; devDependencies for
+//     requested extensions. What this file answers IS what
 //     the workspace resolves, and its digest keys the cache.
 
 // tsExtensionName is the identity this extension answers under. It keys the
@@ -160,13 +162,19 @@ func probeTypeScriptWorkspace(root string, request wsproto.ProbeRequest) (wsprot
 		}
 	}
 
+	devEdges := map[string]map[string]string{}
 	for _, candidate := range orderedPaths {
 		manifest, ok := manifests[candidate]
 		if !ok {
 			continue
 		}
-		result.Projects = append(result.Projects, probeProjectFor(root, candidate, manifest, documents[candidate], byName, workspaceRepository))
+		project, edges := probeProjectFor(root, candidate, manifest, documents[candidate], byName, workspaceRepository)
+		result.Projects = append(result.Projects, project)
+		if len(edges) > 0 {
+			devEdges[candidate] = edges
+		}
 	}
+	result.Diagnostics = append(result.Diagnostics, devDependencyCycles(result.Projects, devEdges)...)
 
 	wsproto.NormalizeProbeResult(&result)
 	return result, nil
@@ -205,8 +213,11 @@ func readProbeManifest(root, candidate string) (*probeManifest, error) {
 }
 
 // probeProjectFor renders one candidate's answer.
+//
+// It also returns the edges an imported `workspace:` devDependency alone
+// reports, keyed by target path, with the package name the manifest links.
 func probeProjectFor(root, candidate string, manifest *probeManifest, document *probeDocument,
-	byName map[string]string, workspaceRepository string) wsproto.ProbeProject {
+	byName map[string]string, workspaceRepository string) (wsproto.ProbeProject, map[string]string) {
 	project := wsproto.ProbeProject{
 		Path:       candidate,
 		SourceName: manifest.Name,
@@ -236,18 +247,37 @@ func probeProjectFor(root, candidate string, manifest *probeManifest, document *
 	// package really reads. Splitting the two here is what lets a consumer act
 	// on imports alone without re-reading this manifest — and it changes no
 	// edge, because the reported set stays exactly the one precedence picked.
+	//
+	// A `workspace:` devDependency is an edge only when a source of the
+	// project imports it, a test most often: a change to it must then reach
+	// the project, order its tasks after the package's and move the keys its
+	// tests take on the closure. One nothing imports, such as an extension
+	// request, a preload or a script bin, stays out of the graph, so it is
+	// never reported as a declared edge that `putnami deps prune` removes.
 	linked := workspaceProtocolDeps(manifest.Dependencies)
-	linkedDeps := resolveDependencyPaths(candidate, linked, byName)
+	devOnly := devOnlyWorkspaceDeps(manifest)
+	candidates := append(slices.Clone(linked), devOnly...)
+	imported := importedWorkspacePackages(root, candidate, candidates, generatedPackageImports(manifest, document), byName)
+	devEdges := map[string]string{}
+	for _, name := range imported {
+		if slices.Contains(devOnly, name) {
+			devEdges[byName[name]] = name
+		}
+	}
+	reported := append(slices.Clone(linked), sortedValues(devEdges)...)
 	if len(declaredDeps) == 0 {
-		project.Dependencies = linkedDeps
+		project.Dependencies = resolveDependencyPaths(candidate, reported, byName)
 	} else {
 		project.Dependencies = resolveDependencyPaths(candidate, declaredDeps, byName)
 	}
-	importedDeps := resolveDependencyPaths(candidate, importedWorkspacePackages(root, candidate, linked, generatedPackageImports(manifest, document), byName), byName)
+	importedDeps := resolveDependencyPaths(candidate, imported, byName)
 	project.DependencySources = tsDependencySources(project.Dependencies, importedDeps)
 	project.Extensions = workspaceProtocolDeps(manifest.DevDependencies)
 	project.Metadata = probeMetadataFor(candidate, manifest, document, byName, workspaceRepository)
-	return project
+	if len(declaredDeps) != 0 {
+		devEdges = nil
+	}
+	return project, devEdges
 }
 
 func markerPathFor(candidate string) string {
@@ -384,6 +414,75 @@ func workspaceProtocolDeps(deps map[string]string) []string {
 	}
 	sort.Strings(names)
 	return names
+}
+
+// devOnlyWorkspaceDeps returns the names the package links with the
+// `workspace:` protocol in devDependencies and not in dependencies, sorted.
+func devOnlyWorkspaceDeps(manifest *probeManifest) []string {
+	var names []string
+	for _, name := range workspaceProtocolDeps(manifest.DevDependencies) {
+		if _, inDependencies := manifest.Dependencies[name]; !inDependencies {
+			names = append(names, name)
+		}
+	}
+	return names
+}
+
+// sortedValues returns the values of m, sorted.
+func sortedValues(m map[string]string) []string {
+	values := make([]string, 0, len(m))
+	for _, value := range m {
+		values = append(values, value)
+	}
+	sort.Strings(values)
+	return values
+}
+
+// devDependencyCycles names each imported `workspace:` devDependency whose
+// edge closes a dependency cycle in this answer: its target reaches the
+// project back through reported edges. Core refuses the cycle and names only
+// projects; this warning travels with the refusal and names the manifest
+// entry to change.
+func devDependencyCycles(projects []wsproto.ProbeProject, devEdges map[string]map[string]string) []diag.Diagnostic {
+	if len(devEdges) == 0 {
+		return nil
+	}
+	graph := make(map[string][]string, len(projects))
+	for _, project := range projects {
+		graph[project.Path] = project.Dependencies
+	}
+	reaches := func(from, to string) bool {
+		seen := map[string]bool{from: true}
+		stack := []string{from}
+		for len(stack) > 0 {
+			current := stack[len(stack)-1]
+			stack = stack[:len(stack)-1]
+			if current == to {
+				return true
+			}
+			for _, next := range graph[current] {
+				if !seen[next] {
+					seen[next] = true
+					stack = append(stack, next)
+				}
+			}
+		}
+		return false
+	}
+	var diagnostics []diag.Diagnostic
+	for _, project := range projects {
+		edges := devEdges[project.Path]
+		for _, target := range slices.Sorted(maps.Keys(edges)) {
+			if !reaches(target, project.Path) {
+				continue
+			}
+			diagnostics = append(diagnostics, diag.Warningf("dev-dependency-cycle", markerPathFor(project.Path),
+				"%s links %s in devDependencies and a source imports it, so it is a graph edge, and %s depends back on %s: "+
+					"the edge closes a dependency cycle; move the code that imports %s out of %s, or drop the dependency of %s on %s",
+				project.Path, edges[target], target, project.Path, edges[target], project.Path, target, project.Path))
+		}
+	}
+	return diagnostics
 }
 
 // resolveDependencyPaths maps declared dependency NAMES onto the repo-relative

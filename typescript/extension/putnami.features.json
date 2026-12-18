@@ -363,7 +363,9 @@
               "the-bundling-keys-read-the-project-stylesheets",
               "the-generate-cache-policy-is-source-bound",
               "the-generate-key-covers-hook-implementation",
-              "the-generate-key-reads-public-across-the-dependency-closure"
+              "the-generate-key-reads-public-across-the-dependency-closure",
+              "an-imported-workspace-dev-dependency-is-an-edge",
+              "a-dev-dependency-cycle-names-the-dev-dependency"
             ]
           }
         },

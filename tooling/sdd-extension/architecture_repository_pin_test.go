@@ -324,6 +324,7 @@ func authoredPublicDocsDomain() *arch.Builder {
 				arch.Bind("/sites/putnami.dev", "/typescript/framework/analytics"),
 				arch.Bind("/sites/putnami.dev", "/typescript/framework/application"),
 				arch.Bind("/sites/putnami.dev", "/typescript/framework/runtime"),
+				arch.Bind("/sites/putnami.dev", "/typescript/framework/spectest"),
 				arch.Bind("/sites/putnami.dev", "/typescript/framework/ui"),
 				arch.Bind("/sites/putnami.dev", "/typescript/framework/utils"),
 				arch.Bind("/sites/putnami.dev", "/typescript/framework/web"),
