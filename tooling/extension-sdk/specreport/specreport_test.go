@@ -529,7 +529,7 @@ func readProofs(t *testing.T, path string) []features.VerificationObservation {
 func TestReadProofsRefusesAFindingAndAMalformedFile(t *testing.T) {
 	dir := t.TempDir()
 	finding, err := evidence.EncodeFragments([]evidence.Fragment{{
-		Kind: evidence.FragmentKindFinding, Source: evidence.FragmentSource{Format: "golangci-lint"},
+		ProtocolVersion: evidence.FragmentProtocolVersion, Kind: evidence.FragmentKindFinding, Source: evidence.FragmentSource{Format: "golangci-lint"},
 		Subject: evidence.FragmentSubject{Path: "x.go"}, Rule: "unused", Severity: "error", Message: "unused",
 	}})
 	if err != nil {
