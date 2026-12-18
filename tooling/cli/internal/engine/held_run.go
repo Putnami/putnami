@@ -30,6 +30,7 @@ import (
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/jobs/inputresolve"
 	"go.putnami.dev/tooling/cli/internal/jobs/planner"
+	"go.putnami.dev/tooling/cli/internal/jobs/rootshare"
 	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
 	"go.putnami.dev/tooling/cli/internal/jobs/toolchain"
 	"go.putnami.dev/tooling/cli/internal/lockfile"
@@ -630,6 +631,8 @@ func (e *Engine) answerHeld(ctx context.Context, req *Request, held *heldRun, si
 	// it reports. Its input selectors resolve under this run's context.
 	req.preparation, req.synchronizedExtensions = &scheduler.PreparationReport{}, run.extensions
 	req.inputResolver = inputresolve.New(ctx, run.ws, append(slices.Clone(run.extensions), run.discovered.Extensions...), req.preparation)
+	req.rootShares = rootshare.New(ctx, run.ws, append(slices.Clone(run.extensions), run.discovered.Extensions...), req.preparation)
+	req.rootShares.Watch(adoptedProbeAnswers(req))
 	iox.Fprint(os.Stderr, held.stderr.String())
 	iox.Fprint(req.stdout(), held.stdout.String())
 	// The settings a toolchain declares follow the environment and its own

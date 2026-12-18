@@ -38,7 +38,7 @@
     },
     {
       "id": "npm-publication",
-      "text": "Members are npm and declared OCI, registries write .npmrc, publish tasks declare their channels, publications report digests, managed ones only pack, uploads retry transient failures, and dry runs are read-only."
+      "text": "Members are npm and declared OCI, registries write .npmrc, publish tasks declare channels, publications report digests, managed ones only pack, uploads retry transient failures, dry runs are read-only."
     },
     {
       "id": "lint",
@@ -54,7 +54,7 @@
     },
     {
       "id": "task-keys",
-      "text": "Tasks key on the lockfile, tests on dependencies' emitted JavaScript, tsc on what it reads, generate on sources, hooks and the closure's public folders."
+      "text": "Tasks key on their share of bun.lock, other lockfiles whole, tests on dependencies' emitted JavaScript, tsc on what it reads, generate on sources, hooks and closure public folders."
     },
     {
       "id": "dependency-edits",
@@ -66,7 +66,7 @@
     },
     {
       "id": "test-runners",
-      "text": "Bun, Vitest or Jest tests type-check every file, run within the CPU budget, honor reruns and name filters, and report JUnit, coverage, counts and databases in a bounded summary."
+      "text": "Bun, Vitest or Jest tests type-check every file, run within the CPU budget, honor reruns and name filters, report JUnit, coverage, counts and databases in a bounded summary."
     },
     {
       "id": "committed-contracts",
@@ -90,7 +90,7 @@
     },
     {
       "id": "images",
-      "text": "An image packages before the first commit with one writable cache layer; a Node image ships its bundle and production dependencies on a pinned base."
+      "text": "An image packages before the first commit with one writable cache layer; a Node image ships its bundle and production dependencies on pinned bases."
     },
     {
       "id": "test-environment",

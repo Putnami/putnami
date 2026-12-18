@@ -11,7 +11,7 @@ import (
 
 // recordDirs are the store root's directories of records kept between runs
 // (package store), which GC removes once idle.
-var recordDirs = []string{store.ToolchainProbeDir, store.InputResolveDir}
+var recordDirs = []string{store.ToolchainProbeDir, store.InputResolveDir, store.RootShareDir}
 
 // sweepRecords removes each record of recordDirs that no run read or wrote
 // for longer than maxIdle, and the shard directories it empties. A record a

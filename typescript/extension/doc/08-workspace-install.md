@@ -52,7 +52,13 @@ packages from `node_modules`, which Plug'n'Play does not write.
 
 Every manager's lockfile and `pnpm-workspace.yaml` are inputs of the TypeScript
 tasks and install inputs of the workspace: a change to the lockfile in use
-invalidates the tasks' cache and makes `putnami` install again.
+makes `putnami` install again. A task keys its project's share of `bun.lock`:
+the members every package installs under, the root workspace entry, and the
+entries of the project's own workspace and of every package its dependencies
+resolve to, transitively. An edit of another project's part keeps the task's
+cache; an edit of its share invalidates it. A `bun.lock` the extension cannot
+share out, such as one that does not parse or does not list the project, and
+every other lockfile, `bun.lockb` included, key the task on the whole file.
 
 ## Which Bun runs
 

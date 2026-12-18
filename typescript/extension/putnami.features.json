@@ -366,7 +366,8 @@
               "the-generate-key-covers-hook-implementation",
               "the-generate-key-reads-public-across-the-dependency-closure",
               "an-imported-workspace-dev-dependency-is-an-edge",
-              "a-dev-dependency-cycle-names-the-dev-dependency"
+              "a-dev-dependency-cycle-names-the-dev-dependency",
+              "a-bun-lock-share-moves-exactly-when-root-impact-reaches-the-project"
             ]
           }
         },

@@ -249,6 +249,35 @@ func TestValidateWorkspaceAdapter_InstallInputsAndLanguage(t *testing.T) {
 		}
 	})
 
+	t.Run("root-share files", func(t *testing.T) {
+		m := adapterManifest(WorkspaceAdapter{
+			Markers:    []string{"package.json"},
+			Inputs:     []string{"package.json"},
+			RootShares: []string{"yarn.lock", "bun.lock"},
+		})
+		if diags := ValidateWorkspaceAdapter(m); len(diags) != 0 {
+			t.Fatalf("valid root-share files rejected: %v", diags)
+		}
+		NormalizeWorkspaceAdapter(m)
+		if got := m.Workspace.RootShares; len(got) != 2 || got[0] != "bun.lock" {
+			t.Fatalf("normalized root-share files = %q, want them sorted", got)
+		}
+		// The member raises no floor: a reader below its rung keys the whole
+		// file, so the manifest keeps the stamp its other vocabulary requires.
+		without := adapterManifest(WorkspaceAdapter{Markers: []string{"package.json"}, Inputs: []string{"package.json"}})
+		if got, want := RequiredCLIContract(m), RequiredCLIContract(without); got != want {
+			t.Fatalf("rootShares raised the required contract to %d, want %d", got, want)
+		}
+		for _, bad := range [][]string{{"web/bun.lock"}, {"*.lock"}, {"bun.lock", " bun.lock "}} {
+			diags := ValidateWorkspaceAdapter(adapterManifest(WorkspaceAdapter{
+				Markers: []string{"package.json"}, Inputs: []string{"package.json"}, RootShares: bad,
+			}))
+			if !diag.HasErrors(diags) {
+				t.Errorf("root-share files %q accepted", bad)
+			}
+		}
+	})
+
 	for _, language := range []string{"Go", "1go", "go_lang", "-go", "type script"} {
 		t.Run("language "+language, func(t *testing.T) {
 			diags := ValidateWorkspaceAdapter(adapterManifest(WorkspaceAdapter{

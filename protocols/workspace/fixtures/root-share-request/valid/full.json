@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "extension": "@putnami/typescript",
+  "files": [
+    {
+      "path": "bun.lock",
+      "content": "eyJsb2NrZmlsZVZlcnNpb24iOjF9Cg==",
+      "projects": [
+        "apps/api",
+        "apps/web",
+        "libs/ui"
+      ]
+    },
+    {
+      "path": "yarn.lock",
+      "projects": [
+        "."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "extension": "@putnami/typescript",
+  "files": [
+    {
+      "path": "bun.lock",
+      "shares": [
+        {
+          "project": "web",
+          "digest": "ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb",
+          "unattributed": "bun.lock lists no workspace at web"
+        }
+      ]
+    }
+  ]
+}

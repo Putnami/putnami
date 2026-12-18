@@ -67,6 +67,7 @@ import (
 	"go.putnami.dev/tooling/cli/internal/jobs/planner"
 	"go.putnami.dev/tooling/cli/internal/jobs/publication"
 	"go.putnami.dev/tooling/cli/internal/jobs/remotecache"
+	"go.putnami.dev/tooling/cli/internal/jobs/rootshare"
 	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
 	"go.putnami.dev/tooling/cli/internal/jobs/toolchain"
 	"go.putnami.dev/tooling/cli/internal/sessionreporter"
@@ -316,6 +317,12 @@ type Request struct {
 	// UNEXPORTED for the same reason preparation is: it is engine-internal
 	// plumbing between two of this package's own phases.
 	inputResolver *inputresolve.Resolver
+	// rootShares answers each project's share of the root files the run's
+	// extensions share out, for every cache key alike. Nil before phase 1d.
+	//
+	// UNEXPORTED for the same reason preparation is: it is engine-internal
+	// plumbing between two of this package's own phases.
+	rootShares *rootshare.Resolver
 	// specGate carries the spec-verification record from the post-session
 	// finalizer to execute's session-persistence block.
 	//
@@ -992,6 +999,8 @@ func (e *Engine) lifecycle(ctx context.Context, req *Request, sink EventSink) (S
 	// descriptions phase 1c prepared come first, so an extension it prepared
 	// is not prepared again; any other one is prepared on its first call.
 	req.inputResolver = inputresolve.New(ctx, ws, append(slices.Clone(planningExtensions), extensions...), req.preparation)
+	req.rootShares = rootshare.New(ctx, ws, append(slices.Clone(planningExtensions), extensions...), req.preparation)
+	req.rootShares.Watch(adoptedProbeAnswers(req))
 
 	// Phase 2: select and filter projects. The resolved extensions go with it:
 	// auto-selection's speculative run-marker lookup resolves its cache provider

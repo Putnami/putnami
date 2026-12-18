@@ -100,3 +100,66 @@ func TestServeReadsTheTreeAndAnswersInRequestOrder(t *testing.T) {
 		t.Fatal("Serve claimed another call")
 	}
 }
+
+func TestUnattributedShareKeepsAWholeCharacter(t *testing.T) {
+	answer := UnattributedShare(Share{Path: "a"}, "%s", strings.Repeat("é", 3000))
+	if len(answer.Unattributed) > 4096 || !utf8.ValidString(answer.Unattributed) || len(answer.Shares) != 0 {
+		t.Fatalf("reason is %d bytes, valid UTF-8 %t, shares %v", len(answer.Unattributed), utf8.ValidString(answer.Unattributed), answer.Shares)
+	}
+	share := UnattributedProject("p", "%s", strings.Repeat("é", 3000))
+	if share.Project != "p" || share.Digest != "" || len(share.Unattributed) > 4096 || !utf8.ValidString(share.Unattributed) {
+		t.Fatalf("project share = %q with a %d-byte reason, valid UTF-8 %t", share.Project, len(share.Unattributed), utf8.ValidString(share.Unattributed))
+	}
+}
+
+// ServeShares hands each sharer the bytes the request carries, never the
+// tree, answers a file no sharer is named for unattributed, in request order,
+// and carries a share a sharer answers unattributed for its project alone.
+func TestServeSharesAnswersFromTheRequestInRequestOrder(t *testing.T) {
+	t.Chdir(t.TempDir())
+	var request bytes.Buffer
+	if err := wsproto.EncodeRootShareRequest(&request, wsproto.RootShareRequest{Extension: "x", Files: []wsproto.RootShareQuery{
+		{Path: "a.lock", Content: []byte("a"), Projects: []string{"p", "q"}},
+		{Path: "b.lock", Content: []byte("b"), Projects: []string{"p"}},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	digest := strings.Repeat("0", 64)
+	var seen Share
+	var stdout bytes.Buffer
+	handled, err := ServeShares(wsproto.RootShareControlArgs(), &request, &stdout, map[string]Sharer{
+		"a.lock": func(share Share) wsproto.RootShareAnswer {
+			seen = share
+			answer := wsproto.RootShareAnswer{Path: share.Path}
+			for _, project := range share.Projects {
+				if project == "q" {
+					answer.Shares = append(answer.Shares, UnattributedProject(project, "a.lock lists no %s", project))
+					continue
+				}
+				answer.Shares = append(answer.Shares, wsproto.RootShare{Project: project, Digest: digest})
+			}
+			return answer
+		},
+	})
+	if !handled || err != nil {
+		t.Fatalf("ServeShares = (%v, %v)", handled, err)
+	}
+	if seen.Path != "a.lock" || string(seen.Content) != "a" || !reflect.DeepEqual(seen.Projects, []string{"p", "q"}) {
+		t.Fatalf("the sharer saw %+v", seen)
+	}
+	result, diags := wsproto.ParseAndValidateRootShareResult(stdout.Bytes())
+	if len(diags) != 0 {
+		t.Fatal(diags)
+	}
+	if result.Extension != "x" || len(result.Files) != 2 || result.Files[0].Path != "a.lock" || len(result.Files[0].Shares) != 2 ||
+		result.Files[1].Path != "b.lock" || !strings.Contains(result.Files[1].Unattributed, "does not share out b.lock") {
+		t.Fatalf("result = %+v", result)
+	}
+	if got := result.Files[0].Shares; got[0] != (wsproto.RootShare{Project: "p", Digest: digest}) ||
+		got[1] != (wsproto.RootShare{Project: "q", Unattributed: "a.lock lists no q"}) {
+		t.Fatalf("a.lock shares = %+v, want p's digest and q unattributed", got)
+	}
+	if handled, _ := ServeShares(wsproto.RootImpactControlArgs(), &request, &stdout, nil); handled {
+		t.Fatal("ServeShares claimed the root-impact call")
+	}
+}

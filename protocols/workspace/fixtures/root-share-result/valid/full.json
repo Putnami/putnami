@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "extension": "@putnami/typescript",
+  "files": [
+    {
+      "path": "bun.lock",
+      "shares": [
+        {
+          "project": "apps/api",
+          "digest": "ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb"
+        },
+        {
+          "project": "apps/web",
+          "digest": "3e23e8160039594a33894f6564e1b1348bbd7a0088d42c4acb73eeaed59c009d"
+        },
+        {
+          "project": "libs/ui",
+          "unattributed": "bun.lock lists no workspace at libs/ui"
+        }
+      ]
+    },
+    {
+      "path": "yarn.lock",
+      "unattributed": "@putnami/typescript does not share out yarn.lock"
+    }
+  ]
+}

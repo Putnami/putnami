@@ -1,12 +1,21 @@
 // Package rootimpact answers the reserved root-impact call
 // (wsproto.RootImpactRequest) for an extension: for each changed root file,
-// which of the asked projects read a changed part of it.
+// which of the asked projects read a changed part of it. It answers the
+// reserved root-share call (wsproto.RootShareRequest) too: for each asked
+// root file, the digest of the part each asked project installs.
 //
 // An extension names one Comparer per root file it lists in its workspace
 // adapter's rootImpact. Serve reads each asked file as it stands in the
 // working directory and hands both sides to the file's comparer. A comparer
 // errs wide: when it cannot tell which projects a change reaches, it answers
 // Unattributed, and core keeps every project.
+//
+// It names one Sharer per root file it lists in rootShares. ServeShares hands
+// each asked file's bytes, which the request carries, to the file's sharer. A
+// sharer errs wide as well: when it cannot digest one project's share, it
+// answers UnattributedProject for it, and core keys that project on the whole
+// file; when it cannot digest any, because of the file itself, it answers
+// UnattributedShare, and core keys every asked project on the whole file.
 package rootimpact
 
 import (
@@ -101,6 +110,12 @@ func Some(change Change, reached map[string]bool) wsproto.RootImpactAnswer {
 // Unattributed answers that the extension cannot tell which projects the
 // change reaches, and why.
 func Unattributed(change Change, format string, args ...any) wsproto.RootImpactAnswer {
+	return wsproto.RootImpactAnswer{Path: change.Path, Unattributed: boundedReason(format, args...)}
+}
+
+// boundedReason formats a reason and cuts it, on a character boundary, to the
+// 4096 bytes the protocol allows.
+func boundedReason(format string, args ...any) string {
 	reason := fmt.Sprintf(format, args...)
 	if len(reason) > 4096 {
 		cut := 4093
@@ -109,7 +124,61 @@ func Unattributed(change Change, format string, args ...any) wsproto.RootImpactA
 		}
 		reason = reason[:cut] + "..."
 	}
-	return wsproto.RootImpactAnswer{Path: change.Path, Unattributed: reason}
+	return reason
+}
+
+// Share is one root file core asks the shares of: its bytes and the projects
+// the extension watches it for.
+type Share struct {
+	// Path is the file's name at the workspace root.
+	Path string
+	// Content is the file's bytes, as the request carries them.
+	Content []byte
+	// Projects are the asked project directories, sorted.
+	Projects []string
+}
+
+// Sharer answers one root file: one share per asked project, each a digest
+// or UnattributedProject, or UnattributedShare. Each share is a function of
+// the file's bytes and its project alone, whatever other projects the Share
+// asks.
+type Sharer func(Share) wsproto.RootShareAnswer
+
+// ServeShares handles the reserved root-share call, and reports handled=false
+// for any other argv. A file no sharer is named for is answered
+// UnattributedShare.
+func ServeShares(args []string, stdin io.Reader, stdout io.Writer, sharers map[string]Sharer) (bool, error) {
+	return wsproto.ServeRootShare(args, stdin, stdout, func(request wsproto.RootShareRequest) (wsproto.RootShareResult, error) {
+		return AnswerShares(request, sharers), nil
+	})
+}
+
+// AnswerShares answers request from the bytes it carries.
+func AnswerShares(request wsproto.RootShareRequest, sharers map[string]Sharer) wsproto.RootShareResult {
+	result := wsproto.RootShareResult{Version: wsproto.RootShareProtocolVersion, Extension: request.Extension}
+	for _, query := range request.Files {
+		share := Share{Path: query.Path, Content: query.Content, Projects: query.Projects}
+		sharer, ok := sharers[query.Path]
+		if !ok {
+			result.Files = append(result.Files, UnattributedShare(share, "this extension does not share out %s", query.Path))
+			continue
+		}
+		result.Files = append(result.Files, sharer(share))
+	}
+	return result
+}
+
+// UnattributedShare answers that the extension cannot digest the share of any
+// asked project, for a cause of the file itself, such as bytes it cannot
+// parse, and why.
+func UnattributedShare(share Share, format string, args ...any) wsproto.RootShareAnswer {
+	return wsproto.RootShareAnswer{Path: share.Path, Unattributed: boundedReason(format, args...)}
+}
+
+// UnattributedProject answers that the extension cannot digest one asked
+// project's share, such as a project the file does not list, and why.
+func UnattributedProject(project string, format string, args ...any) wsproto.RootShare {
+	return wsproto.RootShare{Project: project, Unattributed: boundedReason(format, args...)}
 }
 
 // Members decodes a JSON object into its members. A missing file has no

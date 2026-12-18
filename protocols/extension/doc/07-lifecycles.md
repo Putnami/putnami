@@ -424,6 +424,7 @@ covers everything the answer read. The wire, its rules, and the
 | `moduleGraphEdges` | no | The probe attributes edges to `module-graph`: an edge a module graph needs and no source of the project imports, such as a Go `// indirect` require or a replace alone. It backs the edge, crosses no visibility check and is no architecture project dependency. Requires `dependencySources` and CLI contract 31 |
 | `installInputs` | no | Files whose content change makes the installed tree stale, such as a lockfile. Each is a literal file name at the **workspace root**, not a candidate-relative pattern: no `/`, no glob, each name once. Core records the set in `.putnami/workspace-index.json` |
 | `rootImpact` | no | Workspace-root files the runtime compares: when one changes, `--impacted` asks the runtime which of the projects it watches the file for read a changed part, and keeps only those. Literal file names at the **workspace root**, as for `installInputs`. CLI contract 41, which raises no floor |
+| `rootShares` | no | Workspace-root files the runtime shares out: to key a task on one, core asks the runtime the digest of the part of the file each project it watches the file for installs, and keys the task on its project's share. Literal file names at the **workspace root**, as for `installInputs`. CLI contract 42, which raises no floor |
 | `language` | no | The lowercase id of the language whose projects the adapter claims (`go`, `typescript`, `python`), matching `^[a-z][a-z0-9-]*$`. An empty value declares none. Core records it in `.putnami/workspace-index.json` |
 
 ### Paths, not modules
@@ -440,8 +441,9 @@ Those coincide in most repositories today and stop coinciding the moment one
 module hosts several projects. Keying on paths keeps that a layout choice
 instead of a protocol break.
 
-`installInputs` and `rootImpact` are the members relative to the **workspace
-root**. They name literal files there, such as a lockfile, and never a pattern.
+`installInputs`, `rootImpact` and `rootShares` are the members relative to the
+**workspace root**. They name literal files there, such as a lockfile, and
+never a pattern.
 
 ### How a root-file change is attributed
 
@@ -458,6 +460,28 @@ in request order, with the asked projects that read a changed part, or with
 the file when any extension that watches the file for it answers it, answers
 `unattributed`, fails, or was not asked, and drops it otherwise. The wire and
 the `ServeRootImpact` helper live in `protocol/workspace`.
+
+### How a task keys its share of a root file
+
+Without an answer, a task keys a watched root file whole, so a change to any
+part of a lockfile moves the key of every task that reads it. When the adapter
+lists the file in `rootShares`, core asks the runtime with the reserved control
+call `<runtime> __putnami root-share`, under the probe's transport rules: one
+`RootShareRequest` on stdin carries each asked file's bytes and the projects
+the extension watches it for. One `RootShareResult` on stdout answers each
+file, in request order, with exactly one `shares` entry per asked project:
+the lowercase hex SHA-256 of the part of the file that project installs, or
+the share's `unattributed` and the reason it cannot digest that project's
+share, such as a project the file does not list. A cause of the file itself,
+such as bytes the runtime cannot parse, answers the file's `unattributed` and
+its reason instead of any share. Each share is a function of the file's bytes
+and its project alone, whatever other projects the request asks, so core
+keeps each project's share by the file's digest and asks every project of the
+file in one call. A task keys its project's share in place of the file; a
+project's `unattributed` share keys that project on the whole file, and a
+file's `unattributed` answer, a failure, or a file the adapter does not list
+keys every project on the whole file. The wire and the `ServeRootShare`
+helper live in `protocol/workspace`.
 
 ### The markers are inputs
 

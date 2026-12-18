@@ -135,6 +135,16 @@ type WorkspaceAdapter struct {
 	// (protocolcli.RootImpactContract), which raises no floor: a reader below
 	// it drops the member and asks nothing.
 	RootImpact []string `json:"rootImpact,omitempty"`
+	// RootShares are the workspace-root files the extension's runtime shares
+	// out: to key a task on one of them, core asks the runtime, through the
+	// reserved root-share call (workspace RootShareRequest), the digest of the
+	// part of the file each project it watches the file for installs, and
+	// keys the task on its project's share. Each is a literal file name at the
+	// WORKSPACE ROOT, as for InstallInputs. Core keys a task on the whole of a
+	// root file the list does not name. Named by contract 42
+	// (protocolcli.RootSharesContract), which raises no floor: a reader below
+	// it drops the member and keys the whole file.
+	RootShares []string `json:"rootShares,omitempty"`
 }
 
 // WorkspaceLanguagePattern is the grammar of WorkspaceAdapter.Language.
@@ -218,6 +228,7 @@ func ValidateWorkspaceAdapter(m *Manifest) []diag.Diagnostic {
 
 	diags = append(diags, validateRootFileNames("workspace.installInputs", "install input", adapter.InstallInputs)...)
 	diags = append(diags, validateRootFileNames("workspace.rootImpact", "root-impact file", adapter.RootImpact)...)
+	diags = append(diags, validateRootFileNames("workspace.rootShares", "root-share file", adapter.RootShares)...)
 	if adapter.Language != "" && !IsWorkspaceLanguage(adapter.Language) {
 		diags = append(diags, diag.Errorf("invalid-value", "workspace.language",
 			"language %q must be lowercase letters, digits and hyphens, starting with a letter", adapter.Language))
@@ -302,8 +313,8 @@ func validatePatternSet(field, noun string, patterns []string) ([]string, []diag
 }
 
 // validateRootFileNames checks a list of workspace-root file names, the
-// install inputs or the root-impact files: each entry is a file name at the
-// workspace root (NormalizeInstallInput), declared once.
+// install inputs, the root-impact or the root-share files: each entry is a
+// file name at the workspace root (NormalizeInstallInput), declared once.
 func validateRootFileNames(field, noun string, names []string) []diag.Diagnostic {
 	var diags []diag.Diagnostic
 	seen := make(map[string]bool, len(names))
@@ -338,6 +349,7 @@ func NormalizeWorkspaceAdapter(m *Manifest) {
 	m.Workspace.Excludes = normalizePatternList(m.Workspace.Excludes)
 	m.Workspace.InstallInputs = normalizeInstallInputList(m.Workspace.InstallInputs)
 	m.Workspace.RootImpact = normalizeInstallInputList(m.Workspace.RootImpact)
+	m.Workspace.RootShares = normalizeInstallInputList(m.Workspace.RootShares)
 }
 
 // normalizeInstallInputList canonicalizes and sorts a set of root file names,

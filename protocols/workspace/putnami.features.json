@@ -334,6 +334,20 @@
           }
         },
         {
+          "id": "a-root-share-answer-digests-what-each-project-installs",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-root-share-request-and-result-are-validated",
+              "a-root-share-answer-matches-its-request"
+            ]
+          }
+        },
+        {
           "id": "a-caller-may-answer-the-basis-file-digests",
           "stage": "coded",
           "evidenceKinds": [
@@ -406,6 +420,7 @@
               "the-typescript-extension-answers-the-probe",
               "the-typescript-extension-leaves-other-calls-to-their-owner",
               "the-typescript-extension-answers-root-impact",
+              "the-typescript-extension-answers-root-share",
               "the-cloud-extension-answers-the-probe",
               "the-cloud-extension-claims-only-the-reserved-call",
               "the-python-extension-answers-the-probe",

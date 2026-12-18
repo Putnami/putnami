@@ -177,7 +177,7 @@ func TestUnreadFiles_AVanishedPathIsNeverRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	files := []fileEntry{{path: back, vanished: true}}
-	digests := hashFileContents(files, ProjectConfigScope{}, dir)
+	digests := hashFileContents(files, ProjectConfigScope{}, dir, nil)
 	if digests[0] != nil {
 		t.Error("a vanished path was read")
 	}

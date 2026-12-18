@@ -57,8 +57,9 @@ type ExecProbeProvider struct {
 	// Args is the argv tail. Empty means the reserved control invocation of
 	// the exchange: wsproto.ProbeControlArgs for Probe,
 	// wsproto.ToolchainResolveControlArgs for ResolveToolchains,
-	// wsproto.InputResolveControlArgs for ResolveInputs and
-	// wsproto.RootImpactControlArgs for CompareRootFiles.
+	// wsproto.InputResolveControlArgs for ResolveInputs,
+	// wsproto.RootImpactControlArgs for CompareRootFiles and
+	// wsproto.RootShareControlArgs for ShareRootFiles.
 	Args []string
 	// Dir is the process working directory. It must be the workspace root:
 	// every path in the exchange is repo-relative, so a provider that resolves
@@ -239,6 +240,50 @@ func (p *ExecProbeProvider) CompareRootFiles(request wsproto.RootImpactRequest) 
 			"root-impact answer rejected by the v%d contract", wsproto.RootImpactProtocolVersion)
 		failure.Diagnostics = diag.Errors(diags)
 		return wsproto.RootImpactResult{}, failure
+	}
+	return *result, nil
+}
+
+// ShareRootFiles asks the provider for the digest of each asked project's
+// share of root files: it spawns the provider with the root-share control
+// invocation (wsproto.RootShareControlArgs) when Args is empty, writes one
+// request, and reads one result. The executable, its preparation, the
+// repository-code record, the timeout and the failure classes are Probe's.
+//
+// The request is encoded before the executable is resolved, so a request the
+// contract refuses, such as a file too large to send, prepares no runtime.
+// The result is returned only once it passes its own validation and the check
+// against the request (wsproto.ValidateRootShareAnswer). Any other answer is a
+// ProbeFailureInvalidResult failure carrying the diagnostics.
+func (p *ExecProbeProvider) ShareRootFiles(request wsproto.RootShareRequest) (wsproto.RootShareResult, error) {
+	var payload bytes.Buffer
+	if err := wsproto.EncodeRootShareRequest(&payload, request); err != nil {
+		return wsproto.RootShareResult{}, wsproto.NewProbeFailure(wsproto.ProbeFailureTransport, p.Extension, "%v", err)
+	}
+	executable, err := p.executable()
+	if err != nil {
+		return wsproto.RootShareResult{}, err
+	}
+	stdout, stderr, err := p.exchange(executable, wsproto.RootShareControlArgs(), &payload, "root-share", "root-share of ")
+	if err != nil {
+		return wsproto.RootShareResult{}, err
+	}
+
+	data, err := wsproto.DecodeRootShareDocument(stdout)
+	if err != nil {
+		return wsproto.RootShareResult{}, wsproto.NewProbeFailure(wsproto.ProbeFailureTransport, p.Extension,
+			"%v%s", err, formatProviderStderr(stderr))
+	}
+
+	result, diags := wsproto.ParseAndValidateRootShareResult(data)
+	if result != nil && !diag.HasErrors(diags) {
+		diags = append(diags, wsproto.ValidateRootShareAnswer(&request, result)...)
+	}
+	if result == nil || diag.HasErrors(diags) {
+		failure := wsproto.NewProbeFailure(wsproto.ProbeFailureInvalidResult, p.Extension,
+			"root-share answer rejected by the v%d contract", wsproto.RootShareProtocolVersion)
+		failure.Diagnostics = diag.Errors(diags)
+		return wsproto.RootShareResult{}, failure
 	}
 	return *result, nil
 }

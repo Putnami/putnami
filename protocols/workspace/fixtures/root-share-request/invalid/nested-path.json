@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "extension": "@putnami/typescript",
+  "files": [
+    {
+      "path": "apps/bun.lock",
+      "content": "eA==",
+      "projects": [
+        "web"
+      ]
+    }
+  ]
+}

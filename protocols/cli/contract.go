@@ -595,7 +595,16 @@ const EnvironmentContract = 40
 // keeps the stamp its other vocabulary requires.
 const RootImpactContract = 41
 
+// RootSharesContract names a workspace adapter's `rootShares`: the
+// workspace-root files an extension's runtime shares out, which the CLI asks
+// it about through the reserved root-share call to key a task on its
+// project's share of one. It raises no floor: a reader below it drops the
+// member, asks nothing and keys every task on the whole file, the key that
+// moves more often, so RequiredCLIContract never returns it and a manifest
+// that declares the member keeps the stamp its other vocabulary requires.
+const RootSharesContract = 42
+
 // LatestContract is the highest contract this CLI reads. A manifest stamped
 // above it is refused as written for a newer putnami; a manifest stamped at or
 // below it loads when the stamp covers the vocabulary the manifest uses.
-const LatestContract = RootImpactContract
+const LatestContract = RootSharesContract

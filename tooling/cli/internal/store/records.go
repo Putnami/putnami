@@ -56,6 +56,10 @@ const (
 	// InputResolveDir holds input-resolve answers, one file per workspace
 	// root and request, sharded by the first two digits of its name.
 	InputResolveDir = "input-resolve"
+	// RootShareDir holds root-share answers, one file per extension
+	// implementation, root file and content digest, sharded by the first two
+	// digits of its name.
+	RootShareDir = "root-shares"
 )
 
 // recordRefresh is how old a record's modification time may grow while runs

@@ -21,7 +21,7 @@
     },
     {
       "id": "extension-manifests",
-      "text": "Named manifests declare merged vocabularies, default traits, and flags reaching each command by long name, with CI defaults."
+      "text": "Named manifests declare merged vocabularies, default traits and flags reaching commands by long name, with CI defaults."
     },
     {
       "id": "selection-before-plan",
@@ -33,15 +33,15 @@
     },
     {
       "id": "dependency-plan",
-      "text": "Plans are deterministic DAGs, failing on missing commands and undeclared cycles, where readers wait for fixers, writers and prerequisites."
+      "text": "Plans are deterministic DAGs failing on missing commands and undeclared cycles; readers wait for fixers, writers and prerequisites."
     },
     {
       "id": "preview-no-effects",
-      "text": "A preview runs and writes nothing, emits one plan marking cache hits; interactive subcommands refuse previews they cannot honor."
+      "text": "A preview runs and writes nothing, emitting one plan marking cache hits; interactive subcommands refuse unhonorable previews."
     },
     {
       "id": "single-engine",
-      "text": "Adapters and the machine process run one engine and result model, so batch members tally like solo runs."
+      "text": "Adapters and the machine process share one engine and result model; batch members tally like solo runs."
     },
     {
       "id": "an-unreachable-machine-process-stops",
@@ -53,7 +53,7 @@
     },
     {
       "id": "release-set",
-      "text": "Releases republish changed members and dependents per ecosystem, may reuse reviewed channel records, record provenance on opt-in, and hand selections to a private callback."
+      "text": "Releases republish changed members and dependents per ecosystem, may reuse reviewed channel records, record opt-in provenance, handing selections to a private callback."
     },
     {
       "id": "generated-output-drift",
@@ -65,7 +65,7 @@
     },
     {
       "id": "publish-channels",
-      "text": "Jobs publish when their traits say so, serving declared channels; runs fail on unserved channels, name a missing option, and registry runs trust only CI cache."
+      "text": "Jobs publish when traits say so, serving declared channels; runs fail on unserved channels, name missing options, and registry runs trust only CI cache."
     },
     {
       "id": "session-locks",
@@ -77,7 +77,11 @@
     },
     {
       "id": "tree-keyed-task-cache",
-      "text": "A task keys once per tree and base version, plus publish version when version-aware, on its implementation and the tree facts, baseline, cut and history it declares."
+      "text": "A task keys once per tree and base version, plus publish version if version-aware, on its implementation and declared tree facts, baseline, cut and history."
+    },
+    {
+      "id": "root-file-share-keys",
+      "text": "Shared root files key tasks on their project's share, else whole."
     },
     {
       "id": "a-verdict-policy-is-no-build-input",
@@ -97,7 +101,7 @@
     },
     {
       "id": "workload-lifecycle",
-      "text": "Serve workloads stream until interrupted, refused in hosted runs; once workloads forward their exit code."
+      "text": "Serve workloads stream until interrupted, refused in hosted runs; once workloads forward exit codes."
     },
     {
       "id": "host-rpc-methods",

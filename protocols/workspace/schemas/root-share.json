@@ -1,0 +1,202 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://putnami.dev/schemas/putnami-root-share.json",
+  "title": "Putnami Root Share Result",
+  "description": "Root-share protocol v1. An extension answers the core's rootShareRequest, sent through `<executable> __putnami root-share` for a workspace-root file its workspace adapter lists in rootShares, with this result: for each asked file, in request order, the digest of the part of the file each asked project installs, or why it cannot digest one project's share or the share of any. The request carries the file's bytes, and each share is a function of the file's bytes and its project alone, whatever other projects the request asks.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "extension",
+    "files"
+  ],
+  "properties": {
+    "version": {
+      "type": "integer",
+      "const": 1,
+      "description": "Root-share protocol version. A mismatch is rejected, never guessed at."
+    },
+    "extension": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Name of the answering extension. It must be the extension the request asked."
+    },
+    "files": {
+      "type": "array",
+      "minItems": 1,
+      "description": "One answer per asked file, in request order, each with the asked file's path.",
+      "items": {
+        "$ref": "#/definitions/rootShareAnswer"
+      }
+    }
+  },
+  "definitions": {
+    "path": {
+      "type": "string",
+      "pattern": "^(?:[^./\\\\][^/\\\\]*|\\.[^./\\\\][^/\\\\]*|\\.\\.[^/\\\\]+)(?:/(?:[^./\\\\][^/\\\\]*|\\.[^./\\\\][^/\\\\]*|\\.\\.[^/\\\\]+))*$",
+      "description": "Clean relative slash path inside its root: no empty, \".\" or \"..\" segment, no backslash and no leading slash."
+    },
+    "rootFile": {
+      "type": "string",
+      "pattern": "^(?:[^./\\\\][^/\\\\]*|\\.[^./\\\\][^/\\\\]*|\\.\\.[^/\\\\]+)$",
+      "description": "One entry at the workspace root: one clean path segment."
+    },
+    "project": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^\\.$"
+        },
+        {
+          "$ref": "#/definitions/path"
+        }
+      ],
+      "description": "Project directory relative to the workspace root: \".\" for the root, otherwise a clean relative slash path."
+    },
+    "rootShareRequest": {
+      "type": "object",
+      "description": "The core's question to one extension: the digest of the part of each root file each project it watches the file for installs. The core runs the executable with the workspace root as its working directory and the probe's timeout.",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "extension",
+        "files"
+      ],
+      "properties": {
+        "version": {
+          "type": "integer",
+          "const": 1,
+          "description": "Root-share protocol version."
+        },
+        "extension": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Asked extension name, echoed back in the result so a misrouted answer is detectable."
+        },
+        "files": {
+          "type": "array",
+          "minItems": 1,
+          "description": "The asked root files, sorted by path, each asked once.",
+          "items": {
+            "$ref": "#/definitions/rootShareQuery"
+          }
+        }
+      }
+    },
+    "rootShareQuery": {
+      "type": "object",
+      "description": "One asked root file.",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "projects"
+      ],
+      "properties": {
+        "path": {
+          "$ref": "#/definitions/rootFile"
+        },
+        "content": {
+          "type": "string",
+          "contentEncoding": "base64",
+          "description": "The file's bytes, base64-encoded. Absent when the file is empty."
+        },
+        "projects": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/definitions/project"
+          },
+          "description": "The projects the extension watches the file for, sorted."
+        }
+      }
+    },
+    "rootShareAnswer": {
+      "type": "object",
+      "description": "The answer for one file: one share per asked project, or why the extension cannot digest the share of any of them.",
+      "additionalProperties": false,
+      "required": [
+        "path"
+      ],
+      "properties": {
+        "path": {
+          "$ref": "#/definitions/rootFile"
+        },
+        "shares": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/definitions/rootShare"
+          },
+          "description": "Exactly one share per asked project, sorted by project, each project named once. Absent when the answer is unattributed."
+        },
+        "unattributed": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "description": "Why the extension cannot digest the share of any asked project, for a cause of the file itself such as bytes it cannot parse, with at least one non-space character and at most 4096 bytes. The core then keys every asked project on the whole file.",
+          "pattern": "\\S"
+        }
+      },
+      "if": {
+        "required": [
+          "unattributed"
+        ]
+      },
+      "then": {
+        "not": {
+          "required": [
+            "shares"
+          ]
+        }
+      },
+      "else": {
+        "required": [
+          "shares"
+        ]
+      }
+    },
+    "rootShare": {
+      "type": "object",
+      "description": "The answer for one asked project: the digest of the part of a root file it installs, or why the extension cannot digest it. Exactly one of digest and unattributed.",
+      "additionalProperties": false,
+      "required": [
+        "project"
+      ],
+      "properties": {
+        "project": {
+          "$ref": "#/definitions/project"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "Lowercase hex SHA-256 of the project's share: it moves exactly when that part of the file moves."
+        },
+        "unattributed": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "description": "Why the extension cannot digest this project's share, such as a project the file does not list, with at least one non-space character and at most 4096 bytes. The core then keys this project on the whole file, and every other project on its share.",
+          "pattern": "\\S"
+        }
+      },
+      "if": {
+        "required": [
+          "unattributed"
+        ]
+      },
+      "then": {
+        "not": {
+          "required": [
+            "digest"
+          ]
+        }
+      },
+      "else": {
+        "required": [
+          "digest"
+        ]
+      }
+    }
+  }
+}

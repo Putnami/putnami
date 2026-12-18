@@ -16,6 +16,7 @@ import (
 	features "go.putnami.dev/protocol/features"
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/inputresolve"
+	"go.putnami.dev/tooling/cli/internal/jobs/rootshare"
 	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
@@ -47,6 +48,7 @@ func VerifyCachedVerificationReport(root string, report features.VerificationRep
 		Commands:        jobmodel.CommandsOfKind(discovered.Extensions, extensionmodel.CommandKindVerification),
 		VersionSnapshot: snapshot}
 	req.inputResolver = inputresolve.New(context.Background(), ws, discovered.Extensions, nil)
+	req.rootShares = rootshare.New(context.Background(), ws, discovered.Extensions, nil)
 	cache := newRunCacheManager(req, ws)
 	source := newCachedObservationRecovery(req, ws, discovered.Extensions, cache)
 	return source.verifyCachedReport(report)

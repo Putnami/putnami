@@ -142,7 +142,8 @@ func discoverDeclaredExtensions(req *Request) *internalextension.DiscoveryResult
 }
 
 // newRunCacheManager builds the run's one cache manager, honoring a
-// cache-verification store override, with the run's input resolver.
+// cache-verification store override, with the run's input and root-share
+// resolvers.
 //
 // A tree state this run captured is git answering inside the workspace root,
 // so the manager starts out knowing Git manages the root: no execution key and
@@ -158,6 +159,9 @@ func newRunCacheManager(req *Request, ws *workspacemodel.Workspace) *store.Cache
 	}
 	if req.inputResolver != nil {
 		cache.SetInputResolver(req.inputResolver)
+	}
+	if req.rootShares != nil {
+		cache.SetRootShareResolver(req.rootShares)
 	}
 	return cache
 }

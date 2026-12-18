@@ -478,6 +478,14 @@ changed part, and keeps only those. It raises no floor: a reader below 41 asks
 nothing and keeps every project the extension watches the file for, so a
 manifest that declares `rootImpact` keeps the stamp its other vocabulary
 requires.
+Contract `42` (`RootSharesContract`) names a workspace adapter's `rootShares`:
+the workspace-root files the extension's runtime shares out. To key a task on
+one of them, the CLI asks the runtime, through the reserved `root-share` call,
+the digest of the part of the file each project it watches the file for
+installs, and keys the task on its project's share. It raises no floor: a
+reader below 42 asks nothing and keys every task on the whole file, so a
+manifest that declares `rootShares` keeps the stamp its other vocabulary
+requires.
 Contract `6` was additive for `go-embed:build` and `go-embed:test` in an
 extension's project task inputs, which the CLI expanded itself. Contract 14
 retires that meaning; the number stays taken.

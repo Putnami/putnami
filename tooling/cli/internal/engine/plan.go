@@ -1100,6 +1100,9 @@ func newPreviewCacheManager(req *Request, ws *workspace.Workspace) *store.CacheM
 	if req.inputResolver != nil {
 		cache.SetInputResolver(req.inputResolver)
 	}
+	if req.rootShares != nil {
+		cache.SetRootShareResolver(req.rootShares)
+	}
 	return cache
 }
 

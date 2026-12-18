@@ -41,6 +41,7 @@ var keyInputWitnesses = map[string]string{
 	"ProjectRoot":                   "recorded: part of the digest's memo key",
 	"WorkspaceFilePatterns":         "recorded: the workspace files' digest, under its witness",
 	"WorkspaceRoot":                 "recorded: part of the digest's memo key",
+	"RootShares":                    "computed: each share through the run's resolver, which keeps an answer by the file's content digest; a digest that reads one is never recorded",
 	"EnvVars":                       "computed: the run's environment",
 	"EnvValues":                     "computed: the environment the task receives, from the run's environment",
 	"ExtraFiles":                    "computed: collected every run, with no witness",

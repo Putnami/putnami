@@ -182,6 +182,7 @@ func PrecomputeKeys(
 		return nil, err
 	}
 	PrimePlanInputs(ws, planned, cache)
+	PrimePlanRootShares(ws, planned, cache)
 
 	keys := make(map[string]string, len(planned))
 	// identities holds the identity of each keyless job a cacheable key reads
@@ -310,6 +311,7 @@ func SelectionFingerprints(
 		return nil, err
 	}
 	PrimePlanInputs(ws, planned, cache)
+	PrimePlanRootShares(ws, planned, cache)
 	keys := make(map[string]string, len(planned))
 	for _, job := range order {
 		if !IsCacheEnabled(job, CacheBypass{}) {

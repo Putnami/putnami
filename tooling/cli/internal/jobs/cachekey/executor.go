@@ -888,6 +888,10 @@ func computeJobKey(
 	// extensions that list them (JobInputExpander).
 	policy.InputExpander = JobInputExpander(ws, job, commandParams, cache.InputResolver())
 
+	// A root file the job's extension shares out keys the job's project's
+	// share of it (JobRootShareScope).
+	policy.RootShares = JobRootShareScope(ws, job, cache.RootShareResolver())
+
 	// Resolve cross-project generate assets as extra files for cache key
 	policy.ExtraFiles = append(policy.ExtraFiles, GenerateAssetFiles(ws, job)...)
 

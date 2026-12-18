@@ -24,6 +24,7 @@ import (
 	"go.putnami.dev/tooling/cli/internal/iox"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/jobs/inputresolve"
+	"go.putnami.dev/tooling/cli/internal/jobs/rootshare"
 	"go.putnami.dev/tooling/cli/internal/store"
 	"go.putnami.dev/tooling/cli/internal/workspace"
 )
@@ -202,6 +203,9 @@ func buildPlanCache(ctx context.Context, ws *workspacemodel.Workspace, planned [
 		}
 	}
 	cache.SetInputResolver(inputresolve.New(ctx, ws, extensions, nil))
+	// They key a root file an extension shares out by each project's share,
+	// as the run's keys do.
+	cache.SetRootShareResolver(rootshare.New(ctx, ws, extensions, nil))
 	// The ChangePlan's keys are recomputable from the revision on any machine.
 	keys, err := cachekey.PrecomputeKeys(ws, planned, nil, versions, cache, cachekey.CacheBypass{}, cachekey.RevisionOnly())
 	if err != nil {

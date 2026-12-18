@@ -21,7 +21,7 @@ import (
 // store's store.InputResolveDir. A record answers one request
 // (answerKey) of one workspace root, and states the input-resolve protocol
 // version, the implementation identity of the extension that answered
-// (implementationIdentity) and the workspace's probe digest
+// (ImplementationIdentity) and the workspace's probe digest
 // (workspace.Workspace.ProbeDigest) it was recorded under. A later run reads
 // it as it reads a kept answer, while all three are the run's, the digest of
 // its basis holds and every file it lists is there. The probe digest moves
@@ -82,7 +82,7 @@ func newRecords(storeRoot, root string, byName map[string]*extensionmodel.Extens
 			defer mu.Unlock()
 			identity, ok := identities[name]
 			if !ok {
-				identity = implementationIdentity(root, artifacts, byName[name])
+				identity = ImplementationIdentity(root, artifacts, byName[name])
 				identities[name] = identity
 			}
 			return identity
@@ -90,13 +90,13 @@ func newRecords(storeRoot, root string, byName map[string]*extensionmodel.Extens
 	}
 }
 
-// implementationIdentity names the implementation of ext that answers its
-// input-resolve calls: the digest of the runtime this run prepared, the digest
+// ImplementationIdentity names the implementation of ext that answers its
+// control calls, input-resolve and root-share alike: the digest of the runtime this run prepared, the digest
 // of the artifact-store entry it is installed from, or the identity the
 // workspace snapshot keys a probe answer on
 // (scheduler.ExtensionImplementationIdentity). It is "" for an extension with
 // none of them, such as a local extension that prepares no runtime.
-func implementationIdentity(root string, artifacts *artifactstore.Store, ext *extensionmodel.ExtensionDescription) string {
+func ImplementationIdentity(root string, artifacts *artifactstore.Store, ext *extensionmodel.ExtensionDescription) string {
 	if ext == nil {
 		return ""
 	}

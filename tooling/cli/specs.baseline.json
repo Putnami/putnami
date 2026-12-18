@@ -235,6 +235,7 @@
     "cli/job-planning-execution#project-extension-jobs",
     "cli/job-planning-execution#publish-channels",
     "cli/job-planning-execution#release-set",
+    "cli/job-planning-execution#root-file-share-keys",
     "cli/job-planning-execution#selection-before-plan",
     "cli/job-planning-execution#session-locks",
     "cli/job-planning-execution#session-written-input-keys",

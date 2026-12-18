@@ -148,7 +148,7 @@ func (s *Store) Normalize() error {
 		}
 		return fmt.Errorf("normalize: stat %s: %w", s.root, err)
 	}
-	for _, name := range []string{tmpDirName, digestLocks, lockFile, store.ToolchainProbeDir, store.InputResolveDir} {
+	for _, name := range []string{tmpDirName, digestLocks, lockFile, store.ToolchainProbeDir, store.InputResolveDir, store.RootShareDir} {
 		if err := os.RemoveAll(filepath.Join(s.root, name)); err != nil {
 			return fmt.Errorf("normalize: drop artifact-store %s: %w", name, err)
 		}

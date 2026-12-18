@@ -2,9 +2,14 @@ package main
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/binary"
+	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path"
 	"reflect"
@@ -19,6 +24,9 @@ import (
 // The TypeScript answer to the reserved root-impact call: which projects a
 // change of bun.lock, of the root package.json or of putnami.workspace.json
 // reaches. The manifest lists the same three files in workspace.rootImpact.
+// And its answer to the reserved root-share call: the digest of the part of
+// bun.lock each project installs, the file the manifest lists in
+// workspace.rootShares.
 
 // bunLockFile is the text lockfile Bun writes.
 const bunLockFile = "bun.lock"
@@ -56,8 +64,9 @@ var bunLockEveryMembers = map[string]bool{
 // resolve to, transitively, and the workspace entries of the workspace
 // packages among them. A change of the root workspace, whose dependencies are
 // hoisted for every package, or of a member every package installs under,
-// reaches every project, and a project the lock does not list as a workspace
-// in both versions is reached.
+// reaches every project, and a project whose closure cannot be read in either
+// version, because the lock does not list it as a workspace or an entry it
+// installs has a layout the closure does not read, is reached.
 func compareBunLock(change rootimpact.Change) wsproto.RootImpactAnswer {
 	if !change.BaseExists || !change.TreeExists {
 		return rootimpact.Every(change)
@@ -81,13 +90,88 @@ func compareBunLock(change rootimpact.Change) wsproto.RootImpactAnswer {
 	}
 	reached := map[string]bool{}
 	for _, project := range change.Projects {
-		before, okBefore := base.closure(project)
-		after, okAfter := tree.closure(project)
-		if !okBefore || !okAfter || !reflect.DeepEqual(before, after) {
+		before, errBefore := base.closure(project)
+		after, errAfter := tree.closure(project)
+		if errBefore != nil || errAfter != nil || !maps.Equal(before, after) {
 			reached[project] = true
 		}
 	}
 	return rootimpact.Some(change, reached)
+}
+
+// handleRootShare answers core's reserved root-share call, and reports
+// handled=false for every other argv.
+func handleRootShare(args []string, stdin io.Reader, stdout io.Writer) (bool, error) {
+	return rootimpact.ServeShares(args, stdin, stdout, typeScriptRootSharers)
+}
+
+// typeScriptRootSharers name the sharer of each root file the manifest lists
+// in workspace.rootShares.
+var typeScriptRootSharers = map[string]rootimpact.Sharer{
+	bunLockFile: shareBunLock,
+}
+
+// bunLockShareTag opens every bun.lock share digest, so a change of what a
+// share covers is a new tag rather than a silent collision.
+const bunLockShareTag = "bun.lock/share/v2"
+
+// shareBunLock digests, for each asked project, the bun.lock entries it
+// installs: the members every package installs under, the root workspace,
+// whose dependencies are hoisted for every package, and the project's
+// closure. A digest therefore moves exactly when compareBunLock reaches its
+// project, and it reads nothing of the other asked projects. A lock that does
+// not parse or holds a member every package does not install under is
+// unattributed: core keys every asked project on the whole file. A project
+// whose closure cannot be read, because the lock does not list it as a
+// workspace or an entry it installs has a layout the closure does not read,
+// is unattributed alone: core keys that project on the whole file.
+func shareBunLock(share rootimpact.Share) wsproto.RootShareAnswer {
+	lock, err := parseBunLock(share.Content)
+	if err != nil {
+		return rootimpact.UnattributedShare(share, "bun.lock does not parse: %v", err)
+	}
+	members := slices.Sorted(maps.Keys(lock.others))
+	for _, member := range members {
+		if !bunLockEveryMembers[member] {
+			return rootimpact.UnattributedShare(share, "bun.lock: @putnami/typescript cannot tell which projects read %q", member)
+		}
+	}
+	// Every share opens with what every package installs under: the members,
+	// keyed by name with their decoded value re-encoded, which sorts its
+	// keys, and the root workspace entry.
+	var common bytes.Buffer
+	writeShareField(&common, bunLockShareTag)
+	for _, member := range members {
+		value, _ := json.Marshal(lock.others[member]) // a decoded JSON value always encodes
+		writeShareField(&common, "m:"+member)
+		writeShareField(&common, string(value))
+	}
+	writeShareField(&common, "root")
+	writeShareField(&common, string(lock.workspaces[""]))
+	answer := wsproto.RootShareAnswer{Path: share.Path}
+	for _, project := range share.Projects {
+		closure, err := lock.closure(project)
+		if err != nil {
+			answer.Shares = append(answer.Shares, rootimpact.UnattributedProject(project, "%v", err))
+			continue
+		}
+		digest := sha256.New()
+		_, _ = digest.Write(common.Bytes())
+		for _, key := range slices.Sorted(maps.Keys(closure)) {
+			writeShareField(digest, key)
+			writeShareField(digest, closure[key])
+		}
+		answer.Shares = append(answer.Shares, wsproto.RootShare{Project: project, Digest: hex.EncodeToString(digest.Sum(nil))})
+	}
+	return answer
+}
+
+// writeShareField writes one length-prefixed field of a share digest, so no
+// two field sequences write the same bytes. Neither a hash nor a buffer fails
+// a write.
+func writeShareField(w io.Writer, field string) {
+	_, _ = w.Write(binary.BigEndian.AppendUint64(nil, uint64(len(field))))
+	_, _ = io.WriteString(w, field)
 }
 
 // bunLock is the part of a text bun.lock a comparison reads: the raw entry of
@@ -141,69 +225,122 @@ type bunWorkspaceEntry struct {
 	PeerDependencies     map[string]string `json:"peerDependencies"`
 }
 
-// bunPackageInfo is the dependency part of a package entry's third element.
+// bunPackageInfo is the dependency part of a package entry's info object.
 type bunPackageInfo struct {
 	Dependencies         map[string]string `json:"dependencies"`
 	OptionalDependencies map[string]string `json:"optionalDependencies"`
 	PeerDependencies     map[string]string `json:"peerDependencies"`
 }
 
+// readBunPackage reads a package entry by the layout Bun writes for its kind:
+//
+//   - a workspace package: [ident], whose ident is name@workspace:dir;
+//   - a registry package: [ident, registry, {info}, integrity];
+//   - a root, folder (file:), symlink (link:) or tarball package:
+//     [ident, {info}];
+//   - a git or github package: [ident, {info}, tag].
+//
+// It returns the directory of a workspace package, or the dependencies the
+// info object of any other names, and an error for an entry of another layout
+// or whose info object does not decode.
+func readBunPackage(raw json.RawMessage) (dir string, workspace bool, info bunPackageInfo, err error) {
+	var fields []json.RawMessage
+	if err := json.Unmarshal(raw, &fields); err != nil {
+		return "", false, info, fmt.Errorf("not an array: %w", err)
+	}
+	var ident string
+	if len(fields) == 0 || json.Unmarshal(fields[0], &ident) != nil {
+		return "", false, info, errors.New("it does not open with its name and resolution")
+	}
+	if _, dir, ok := strings.Cut(ident, "@workspace:"); ok {
+		if len(fields) != 1 {
+			return "", false, info, fmt.Errorf("a workspace entry of %d elements", len(fields))
+		}
+		return dir, true, info, nil
+	}
+	kinds := make([]byte, len(fields))
+	for i, field := range fields {
+		if trimmed := bytes.TrimSpace(field); len(trimmed) > 0 {
+			kinds[i] = trimmed[0]
+		}
+	}
+	var at int
+	switch string(kinds) {
+	case `""{"`:
+		at = 2
+	case `"{`, `"{"`:
+		at = 1
+	default:
+		return "", false, info, fmt.Errorf("a layout of %d elements Bun does not write", len(fields))
+	}
+	if err := json.Unmarshal(fields[at], &info); err != nil {
+		return "", false, info, fmt.Errorf("its info object does not decode: %w", err)
+	}
+	return "", false, info, nil
+}
+
 // closure returns the raw entries a project installs, keyed by "w:" and its
-// workspace path or "p:" and its package key, and false when the lock lists
-// no workspace at the project's directory.
-func (l *bunLock) closure(project string) (map[string]string, bool) {
+// workspace path or "p:" and its package key. It fails when the lock lists no
+// workspace at the project's directory, and when it cannot read an entry the
+// project installs, such as a package entry of a layout readBunPackage does
+// not know, whose own dependencies it would leave out. It visits dependencies
+// in name order, so the same lock fails with the same error.
+func (l *bunLock) closure(project string) (map[string]string, error) {
 	if _, ok := l.workspaces[project]; !ok || project == "." {
-		return nil, false
+		return nil, fmt.Errorf("bun.lock lists no workspace at %s", project)
 	}
 	entries := map[string]string{}
-	var visitWorkspace func(dir string)
-	var visitPackage func(key string)
-	follow := func(from string, deps ...map[string]string) {
+	var visitWorkspace func(dir string) error
+	var visitPackage func(key string) error
+	follow := func(from string, deps ...map[string]string) error {
+		var names []string
 		for _, set := range deps {
-			for name := range set {
-				if key, ok := l.resolve(from, name); ok {
-					visitPackage(key)
+			names = append(names, slices.Collect(maps.Keys(set))...)
+		}
+		slices.Sort(names)
+		for _, name := range slices.Compact(names) {
+			if key, ok := l.resolve(from, name); ok {
+				if err := visitPackage(key); err != nil {
+					return err
 				}
 			}
 		}
+		return nil
 	}
-	visitWorkspace = func(dir string) {
+	visitWorkspace = func(dir string) error {
 		if _, seen := entries["w:"+dir]; seen {
-			return
+			return nil
 		}
 		raw := l.workspaces[dir]
 		entries["w:"+dir] = string(raw)
 		var entry bunWorkspaceEntry
-		_ = json.Unmarshal(raw, &entry)
-		follow(entry.Name, entry.Dependencies, entry.DevDependencies, entry.OptionalDependencies, entry.PeerDependencies)
+		if err := json.Unmarshal(raw, &entry); err != nil {
+			return fmt.Errorf("bun.lock: @putnami/typescript cannot read the workspace entry at %s: %w", dir, err)
+		}
+		return follow(entry.Name, entry.Dependencies, entry.DevDependencies, entry.OptionalDependencies, entry.PeerDependencies)
 	}
-	visitPackage = func(key string) {
+	visitPackage = func(key string) error {
 		if _, seen := entries["p:"+key]; seen {
-			return
+			return nil
 		}
 		raw := l.packages[key]
 		entries["p:"+key] = string(raw)
-		var fields []json.RawMessage
-		if json.Unmarshal(raw, &fields) != nil || len(fields) == 0 {
-			return
+		dir, workspace, info, err := readBunPackage(raw)
+		if err != nil {
+			return fmt.Errorf("bun.lock: @putnami/typescript cannot read the package entry %q: %w", key, err)
 		}
-		var ident string
-		_ = json.Unmarshal(fields[0], &ident)
-		if _, dir, ok := strings.Cut(ident, "@workspace:"); ok {
-			if _, listed := l.workspaces[dir]; listed {
-				visitWorkspace(dir)
+		if workspace {
+			if _, listed := l.workspaces[dir]; !listed {
+				return fmt.Errorf("bun.lock lists no workspace at %s, where the package entry %q resolves", dir, key)
 			}
-			return
+			return visitWorkspace(dir)
 		}
-		if len(fields) > 2 {
-			var info bunPackageInfo
-			if json.Unmarshal(fields[2], &info) == nil {
-				follow(key, info.Dependencies, info.OptionalDependencies, info.PeerDependencies)
-			}
-		}
+		return follow(key, info.Dependencies, info.OptionalDependencies, info.PeerDependencies)
 	}
-	visitWorkspace(project)
-	return entries, true
+	if err := visitWorkspace(project); err != nil {
+		return nil, err
+	}
+	return entries, nil
 }
 
 // resolve finds the package key a dependency name resolves to from the

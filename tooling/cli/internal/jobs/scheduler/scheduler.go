@@ -760,6 +760,9 @@ func (s *Scheduler) prepareScheduling(decision ParallelDecision) {
 	// One input-resolve call per extension answers every input selector the
 	// plan's keys read, before the batch guard below reads the first one.
 	cachekey.PrimePlanInputs(s.ws, s.planned, s.cache)
+	// The first key that reads a root file asks its extension for the share
+	// of every planned project at once.
+	cachekey.PrimePlanRootShares(s.ws, s.planned, s.cache)
 	s.taskStats = loadTaskStats(s.ws.Root)
 	s.markDryRuns()
 	applyTaskTuning(s.planned, s.taskStats)

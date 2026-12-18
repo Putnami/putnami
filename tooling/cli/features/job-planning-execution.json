@@ -614,6 +614,22 @@
         }
       },
       {
+        "id": "root-file-share-keys",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "an-unrelated-share-edit-keeps-the-key",
+            "an-own-share-edit-moves-the-key",
+            "an-unattributed-share-keys-the-whole-file",
+            "a-recorded-share-answer-spawns-nothing"
+          ]
+        }
+      },
+      {
         "id": "a-verdict-policy-is-no-build-input",
         "stage": "coded",
         "evidenceKinds": [

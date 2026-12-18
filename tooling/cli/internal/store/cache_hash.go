@@ -1649,7 +1649,7 @@ func hashFiles(dir string, patterns []string, expander InputExpander, scope Proj
 // hashFilesWith is hashFiles, listing a whole work tree's candidate cut from
 // cut when it reads one (collectGitFilesWith).
 func hashFilesWith(cut CandidateSource, dir string, patterns []string, expander InputExpander, scope ProjectConfigScope) (string, error) {
-	hash, _, err := collectAndHashFiles(cut, dir, patterns, expander, scope)
+	hash, _, err := collectAndHashFiles(cut, dir, patterns, expander, scope, RootShareScope{})
 	return hash, err
 }
 
@@ -1657,7 +1657,13 @@ func hashFilesWith(cut CandidateSource, dir string, patterns []string, expander 
 // (newSelectionWitness), nil when the names of its files alone do not decide
 // its selection.
 func witnessedHashFiles(cut CandidateSource, dir string, patterns []string, expander InputExpander, scope ProjectConfigScope) (string, *selectionWitness, error) {
-	hash, collected, err := collectAndHashFiles(cut, dir, patterns, expander, scope)
+	return witnessedSharedHashFiles(cut, dir, patterns, expander, scope, RootShareScope{})
+}
+
+// witnessedSharedHashFiles is witnessedHashFiles with the root files shares
+// names read by its project's share (RootShareScope).
+func witnessedSharedHashFiles(cut CandidateSource, dir string, patterns []string, expander InputExpander, scope ProjectConfigScope, shares RootShareScope) (string, *selectionWitness, error) {
+	hash, collected, err := collectAndHashFiles(cut, dir, patterns, expander, scope, shares)
 	if err != nil {
 		return "", nil, err
 	}
@@ -1737,12 +1743,17 @@ type collectedFiles struct {
 	facts collectionFacts
 }
 
-// collectAndHashFiles is hashFilesWith, also returning what it collected.
-func collectAndHashFiles(cut CandidateSource, dir string, patterns []string, expander InputExpander, scope ProjectConfigScope) (string, collectedFiles, error) {
+// collectAndHashFiles is hashFilesWith, also returning what it collected,
+// with the root files shares names read by its project's share.
+func collectAndHashFiles(cut CandidateSource, dir string, patterns []string, expander InputExpander, scope ProjectConfigScope, shares RootShareScope) (string, collectedFiles, error) {
 	projectDir := dir
 	dir, err := gitInputDirectory(dir, patterns)
 	if err != nil {
 		return "", collectedFiles{}, err
+	}
+	var reading *rootShareReading
+	if shares.Active() {
+		reading = &rootShareReading{scope: shares, dir: dir}
 	}
 	var files []fileEntry
 	var facts collectionFacts
@@ -1753,7 +1764,7 @@ func collectAndHashFiles(cut CandidateSource, dir string, patterns []string, exp
 			return "", collectedFiles{}, err
 		}
 		beforeKeyRead(files)
-		digests = hashFileContents(files, scope, projectDir)
+		digests = hashFileContents(files, scope, projectDir, reading)
 		again, err := unreadFiles(files, digests, attempt == selectorExpansionAttempts)
 		if err != nil {
 			return "", collectedFiles{}, err
@@ -1850,8 +1861,10 @@ func readError(file fileEntry) error {
 // line up with files. An unreadable file yields a nil digest so the caller can
 // fold in the unreadable sentinel for it. The work is spread over a bounded
 // pool of workers, each reusing a copy buffer to keep syscall count and
-// allocations down.
-func hashFileContents(files []fileEntry, scope ProjectConfigScope, projectDir string) [][]byte {
+// allocations down. A root file shares names, selected by an ordinary
+// pattern, yields what its project's share folds instead (rootShareReading);
+// nil shares read every file as before.
+func hashFileContents(files []fileEntry, scope ProjectConfigScope, projectDir string, shares *rootShareReading) [][]byte {
 	// The scope says which option blocks THIS job's extension reads in its own
 	// project's config and in a closure member's. A config a project declares
 	// ACROSS its root — `options.test.filePatterns: ["../../**/putnami.json"]`
@@ -1906,6 +1919,8 @@ func hashFileContents(files []fileEntry, scope ProjectConfigScope, projectDir st
 					digests[i] = unpinnedDigest(files[i], "", lock)
 				} else if files[i].gitCandidate {
 					digests[i] = gitCandidateDigest(files[i], buf, sourcebinding.HostStatsExecBit)
+				} else if digest, shared := shares.digest(files[i].path, buf); shared {
+					digests[i] = digest
 				} else {
 					digests[i] = fileContentDigest(files[i].path, buf, scopeFor(files[i]))
 				}

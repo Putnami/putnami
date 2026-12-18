@@ -37,6 +37,8 @@ type CacheManager struct {
 	valuesMu        sync.Mutex
 	inputResolver   InputResolver // expands the input selectors a key reads
 	inputResolverMu sync.Mutex
+	rootShares      RootShareResolver // answers the root-file shares a key reads
+	rootSharesMu    sync.Mutex
 	// readsSince is SetTreeReadsSince's instant in Unix nanoseconds, zero
 	// for the start of the process.
 	readsSince atomic.Int64
@@ -361,7 +363,13 @@ func NewCacheManager(store *LocalStore) *CacheManager {
 // The memo key holds the expander's identity when patterns name an input
 // selector: two jobs whose patterns read alike can still name a selector in
 // inputs with other patterns, and so read other files.
-func (cm *CacheManager) lookupFileHash(dir string, patterns []string, expander InputExpander, scope ProjectConfigScope) (string, error) {
+//
+// The root files an active shares scope names are read by its project's share
+// (RootShareScope). Such a digest is memoized for the run, under a key that
+// holds the scope, but never offered to the input record: the record would
+// answer it in a later run without the resolver, whose answer for this run
+// may have been the whole file only because the extension did not answer.
+func (cm *CacheManager) lookupFileHash(dir string, patterns []string, expander InputExpander, scope ProjectConfigScope, shares RootShareScope) (string, error) {
 	// The scope selects which bytes of a project config the digest reads, so two
 	// scopes are two different values and must never share one memo entry.
 	key := dir + "|" + strings.Join(patterns, ",") + "|" + strings.Join(scope.ExtensionLayers, "\x00") +
@@ -374,6 +382,11 @@ func (cm *CacheManager) lookupFileHash(dir string, patterns []string, expander I
 	}
 	if namesInputSelector(patterns) && expander != nil {
 		key += "|expander\x00" + expander.Identity()
+	}
+	// A share is the project's, so two projects never share the entry of a
+	// digest that reads one. A digest that reads none keeps its entry.
+	if shares.Active() {
+		key += "|rootShares\x00" + shares.Extension + "\x00" + shares.Project + "\x00" + strings.Join(shares.Files, "\x00")
 	}
 
 	var generation uint64
@@ -408,7 +421,7 @@ func (cm *CacheManager) lookupFileHash(dir string, patterns []string, expander I
 	// without collecting it.
 	record := fileindex.CurrentRecord()
 	recorded, recordable := "", false
-	if record != nil {
+	if record != nil && !shares.Active() {
 		recorded, recordable = recordKey(key, patterns, expander)
 	}
 	if recordable {
@@ -465,7 +478,14 @@ func (cm *CacheManager) lookupFileHash(dir string, patterns []string, expander I
 			recordable = false
 		}
 	}
-	hash, witness, err := memoizedHashFiles(cm.candidateSource(), dir, patterns, expander, scope)
+	var hash string
+	var witness *selectionWitness
+	var err error
+	if shares.Active() {
+		hash, witness, err = witnessedSharedHashFiles(cm.candidateSource(), dir, patterns, expander, scope, shares)
+	} else {
+		hash, witness, err = memoizedHashFiles(cm.candidateSource(), dir, patterns, expander, scope)
+	}
 	if err != nil {
 		return "", err
 	}
@@ -520,7 +540,7 @@ func (cm *CacheManager) HashFiles(dir string, patterns []string, expander InputE
 	if cm == nil {
 		return "", fmt.Errorf("cache manager is nil")
 	}
-	return cm.lookupFileHash(dir, patterns, expander, scope)
+	return cm.lookupFileHash(dir, patterns, expander, scope, RootShareScope{})
 }
 
 // SetCandidateSource makes the keys of the run list a whole work tree's
@@ -883,6 +903,12 @@ type CacheKey struct {
 	// WorkspaceRoot is the absolute path to the workspace directory.
 	WorkspaceRoot string
 
+	// RootShares names the workspace-root files the task's extension shares
+	// out: a file of them that WorkspaceFilePatterns select keys the task's
+	// project's share in place of the file's bytes (RootShareScope). The zero
+	// value keys every file whole.
+	RootShares RootShareScope
+
 	// EnvVars are environment variable names whose values affect the cache.
 	EnvVars []string
 	// EnvValues is the environment EnvVars are read from: the environment the
@@ -1013,11 +1039,19 @@ func (k *CacheKey) ComputeHashUsing(cm *CacheManager) (string, error) {
 		}
 		writeField(h, "configScope")
 		writeField(h, fmt.Sprintf("%v", k.ConfigScope))
+		// Written only for a task that reads a share, so no other context
+		// moves: whether a root file keys whole or by share is no file read.
+		if k.RootShares.Active() {
+			writeField(h, "rootShares")
+			for _, file := range k.RootShares.Files {
+				writeField(h, file)
+			}
+		}
 	}
 
 	// File content hash
 	if k.ProjectRoot != "" && !k.ContextOnly {
-		fileHash, err := cm.lookupFileHash(k.ProjectRoot, k.FilePatterns, k.InputExpander, k.ConfigScope)
+		fileHash, err := cm.lookupFileHash(k.ProjectRoot, k.FilePatterns, k.InputExpander, k.ConfigScope, RootShareScope{})
 		if err != nil {
 			return "", fmt.Errorf("hash files: %w", err)
 		}
@@ -1027,8 +1061,10 @@ func (k *CacheKey) ComputeHashUsing(cm *CacheManager) (string, error) {
 	if k.WorkspaceRoot != "" && len(k.WorkspaceFilePatterns) > 0 && !k.ContextOnly {
 		// Every project config under the workspace root belongs to some other
 		// project, so a workspace-scoped pattern reads it whole.
+		// A root file the task's extension shares out keys the project's
+		// share (RootShareScope).
 		workspaceHash, err := cm.lookupFileHash(k.WorkspaceRoot, k.WorkspaceFilePatterns, k.InputExpander,
-			k.ConfigScope.WholeDocuments())
+			k.ConfigScope.WholeDocuments(), k.RootShares)
 		if err != nil {
 			return "", fmt.Errorf("hash workspace files: %w", err)
 		}
@@ -1113,6 +1149,7 @@ func BuildCacheKey(
 		ProjectRoot:                   projectRoot,
 		WorkspaceFilePatterns:         cachePolicy.WorkspaceFiles,
 		WorkspaceRoot:                 workspaceRoot,
+		RootShares:                    cachePolicy.RootShares,
 		EnvVars:                       cachePolicy.Env,
 		EnvValues:                     cachePolicy.EnvValues,
 		ExtraFiles:                    cachePolicy.ExtraFiles,
@@ -1205,6 +1242,9 @@ type CacheKeyPolicy struct {
 	ConfigScope ProjectConfigScope
 	// InputExpander expands the input selectors Files and WorkspaceFiles name.
 	InputExpander InputExpander
+	// RootShares names the root files of WorkspaceFiles the task keys by its
+	// project's share (CacheKey.RootShares).
+	RootShares RootShareScope
 }
 
 // memoRegionIndex names, among the entries of an inputHashMemo, every one
