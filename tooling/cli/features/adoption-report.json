@@ -1,0 +1,61 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-feature.json",
+  "protocolVersion": 2,
+  "namespace": "cli",
+  "feature": {
+    "id": "cli/adoption-report",
+    "type": "feature",
+    "name": "Adoption reports what it does not adopt",
+    "outcome": "A team adopting an existing repository learns from putnami init, and from every later load, what Putnami did not adopt and how to adopt it",
+    "owner": "tooling",
+    "target": "coded",
+    "requirements": [
+      {
+        "id": "root-is-not-a-project",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "a-load-whose-includes-name-the-root-warns",
+            "a-root-project-config-warns",
+            "a-scope-only-root-config-raises-no-warning",
+            "a-root-name-and-type-raise-no-warning"
+          ]
+        }
+      },
+      {
+        "id": "init-names-a-root-package",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "init-names-a-root-marker-no-project-adopts",
+            "a-root-marker-beside-adopted-members-is-not-named",
+            "init-names-a-root-tsconfig-it-did-not-write"
+          ]
+        }
+      },
+      {
+        "id": "ignored-configuration-is-named",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "a-git-ignored-configuration-is-named-with-its-rule",
+            "the-negation-is-written-where-the-rule-is",
+            "committed-configuration-and-secrets-are-not-named"
+          ]
+        }
+      }
+    ]
+  }
+}

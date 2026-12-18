@@ -611,3 +611,67 @@ func TestLoad_RejectsMalformedTaskTuning(t *testing.T) {
 		})
 	}
 }
+
+// The workspace root is never a project. A load whose includes name it, or
+// whose root putnami.json declares a project, says what it did not adopt and
+// how to adopt it; a root putnami.json of scope conventions says nothing.
+func TestLoad_WarnsWhenTheRootIsNotAdopted(t *testing.T) {
+	cases := []struct {
+		name, workspace, rootConfig string
+		check                       string
+		want                        []string
+	}{
+		{name: "an include names the root", check: "a-load-whose-includes-name-the-root-warns",
+			workspace: `{"name":"ws","includes":["."]}`,
+			want:      []string{`the include "."`, "apps/<name>"}},
+		{name: "the root config declares a project", check: "a-root-project-config-warns",
+			workspace: `{"name":"ws","includes":[]}`, rootConfig: `{"name":"app","main":"src/index.ts"}`,
+			want: []string{"the project the root putnami.json declares", "apps/<name>"}},
+		{name: "the root probe's name and type", check: "a-root-name-and-type-raise-no-warning",
+			workspace: `{"name":"ws","includes":["web"]}`, rootConfig: `{"name":"app","type":"application"}`},
+		{name: "scope conventions only", check: "a-scope-only-root-config-raises-no-warning",
+			workspace: `{"name":"ws","includes":["web"]}`, rootConfig: `{"tags":["team"]}`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			spectest.Proves(t, "cli/adoption-report", "root-is-not-a-project", tc.check)
+			root := t.TempDir()
+			writeFileAt(t, filepath.Join(root, "putnami.workspace.json"), tc.workspace)
+			if tc.rootConfig != "" {
+				writeFileAt(t, filepath.Join(root, "putnami.json"), tc.rootConfig)
+			}
+			writeFileAt(t, filepath.Join(root, "web", "putnami.json"), `{"name":"web"}`)
+			InvalidateLoadCache(root)
+			t.Cleanup(func() { InvalidateLoadCache(root) })
+			ws, err := Load(root)
+			if err != nil {
+				t.Fatalf("Load: %v", err)
+			}
+			var messages []string
+			for _, w := range ws.Warnings {
+				if w.Code == workspacemodel.WarningCodeRootNotAdopted {
+					messages = append(messages, w.Message)
+				}
+			}
+			if len(tc.want) == 0 {
+				if len(messages) != 0 {
+					t.Fatalf("warned %v, want nothing", messages)
+				}
+				return
+			}
+			if len(messages) != 1 {
+				t.Fatalf("root warnings = %v, want one", messages)
+			}
+			for _, want := range tc.want {
+				if !strings.Contains(messages[0], want) {
+					t.Errorf("warning %q does not name %q", messages[0], want)
+				}
+			}
+			for _, project := range ws.Projects {
+				if project.Path == "" || project.Path == "." {
+					t.Errorf("the root became a project: %+v", project)
+				}
+			}
+		})
+	}
+}

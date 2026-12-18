@@ -56,6 +56,7 @@ func ProjectsCreate(ctx context.Context, wsRoot string, cfg *wsproto.Config, arg
 	if err != nil {
 		return err
 	}
+	printNotAdopted(os.Stdout, ignoredConfigurationLines(ctx, wsRoot, []string{created.path}))
 	if created.installErr != nil {
 		// A failed toolchain pins phase names its own next step, which deps
 		// install, which runs no such phase, cannot take.
@@ -102,6 +103,8 @@ func (e initInstallError) Unwrap() error { return e.err }
 // workspace config.
 type createdProject struct {
 	name string
+	// path is the project's workspace-relative path.
+	path string
 	// installErr is the failure of the lock step or the workspace installers
 	// the setup ran to install a toolchain it needed, after which the setup
 	// succeeded.
@@ -202,7 +205,7 @@ func createProjectFiles(ctx context.Context, wsRoot string, cfg *wsproto.Config,
 		return createdProject{}, protocolcli.WithNext(fmt.Errorf("set up project %s: %w", name, err),
 			projectsCreateRetryCommand(name, flags, projectPath))
 	}
-	created := createdProject{name: name, installErr: installErr}
+	created := createdProject{name: name, path: projectPath, installErr: installErr}
 
 	// The sync task of the template's extension lists the new project where
 	// its package manager reads the members, as an install does, so a `deps

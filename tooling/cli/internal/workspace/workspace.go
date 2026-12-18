@@ -192,6 +192,10 @@ func assembleLoaded(root string, cfg *wsproto.Config, projects []*workspacemodel
 			len(declaring), strings.Join(declaring, ", "), wsproto.ConfigFilename))
 	}
 
+	if message := rootNotAdopted(root, cfg); message != "" {
+		ws.AddWarning(workspacemodel.WarningCodeRootNotAdopted, message)
+	}
+
 	// Adopt the RECORDED provider view before any check runs.
 	// Since the core parsers were deleted, a project's language
 	// identity and its dependency edges come from the merged probe answer, and
@@ -479,4 +483,37 @@ func delegatingExtensions(root string, cfg *wsproto.Config, projectPaths []strin
 		}
 	}
 	return names
+}
+
+// rootNotAdopted is the warning of a workspace that asks for its root to be a
+// project, or "" when it does not. The root holds the workspace config and is
+// never a project: an include that names it is dropped, and a root
+// putnami.json is read as the scope conventions of every project. Either is
+// silent without this warning, and a root package an adoption expected to
+// find is missing from every listing.
+func rootNotAdopted(root string, cfg *wsproto.Config) string {
+	var ignored []string
+	if cfg != nil {
+		for _, entry := range cfg.Includes {
+			if wsproto.CleanWorkspacePath(entry) == "" {
+				ignored = append(ignored, fmt.Sprintf("the include %q", entry))
+				break
+			}
+		}
+	}
+	// The root putnami.json carries the name and type the root probe reads, as
+	// the remedy of a root identity conflict asks: neither declares a project.
+	if config := wsproto.LoadProjectConfig(root); config != nil {
+		rootOnly := *config
+		rootOnly.Name, rootOnly.Type = "", ""
+		if hasProjectSpecificConfig(&rootOnly) {
+			ignored = append(ignored, "the project the root "+wsproto.ConfigFilename+" declares")
+		}
+	}
+	if len(ignored) == 0 {
+		return ""
+	}
+	return fmt.Sprintf("the workspace root is not a project, so %s is not adopted: "+
+		"move the package under a directory, such as apps/<name>, and list that path in the includes of %s, which putnami projects sync does",
+		strings.Join(ignored, " and "), wsproto.WorkspaceConfigFilename)
 }

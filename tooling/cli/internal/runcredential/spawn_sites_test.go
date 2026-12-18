@@ -152,6 +152,8 @@ var spawnSites = map[string]spawnSite{
 		why: "zsh runs a fixed script"},
 	"commands/doctor/machine.go:NativeLoadReader": {spawns: 1, verdict: noRepositoryCode,
 		why: "fixed /usr/sbin/sysctl load probe on Darwin; unsupported systems return unknown and no PATH-selected command is run"},
+	"commands/lifecycle/adoption_report.go:gitIgnoreRules": {spawns: 2, verdict: noRepositoryCode,
+		why: "git check-ignore with core.fsmonitor off, a read verb; gitread.Executable asks /usr/bin/xcrun, a fixed program, for the git to run"},
 	"commands/lifecycle/workspace_init.go:WorkspaceInit": {spawns: 2, verdict: noRepositoryCode,
 		why: "git init in a directory without a repository; gitread.Executable asks /usr/bin/xcrun, a fixed program, for the git to run"},
 	"commands/versioncmd/version_lines.go:BoundRevision": {spawns: 1, verdict: noRepositoryCode,
