@@ -290,14 +290,14 @@ useRouteLoaderData<T = unknown>(routeId: string): T
 - `T` - The expected return type of the loader data
 
 **Parameters:**
-- `routeId` - The route ID (e.g., 'root', 'dashboard-layout')
+- `routeId` - The route ID (e.g., 'root-layout', 'root-dashboard-layout'; see [Data Sharing Between Routes](file-based-routing.md#data-sharing-between-routes))
 
 **Returns:** The loader data for the specified route
 
 **Example:**
 ```typescript nocheck
 function ChildComponent() {
-  const rootData = useRouteLoaderData<{ user: User }>('root');
+  const rootData = useRouteLoaderData<{ user: User }>('root-layout');
   return <div>{rootData.user.name}</div>;
 }
 ```

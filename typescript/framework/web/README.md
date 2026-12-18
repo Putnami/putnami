@@ -227,7 +227,7 @@ Returns loader data for a specific route by ID.
 
 ```tsx
 function ChildComponent() {
-  const rootData = useRouteLoaderData<RootData>('root');
+  const rootData = useRouteLoaderData<RootData>('root-layout');
   return <span>{rootData.user.name}</span>;
 }
 ```

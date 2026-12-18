@@ -680,17 +680,31 @@ export default loader(async (ctx) => {
 
 ### Data Sharing Between Routes
 
-Use route IDs and `useRouteLoaderData`:
+Read the loader data of a matched layout or page with `useRouteLoaderData` and the route's ID. A layout's ID answers what its `layout.loader.ts` returns, a page's what its `loader.ts` returns:
 
 ```typescript nocheck
 // In a child component
 import { useRouteLoaderData } from '@putnami/web';
 
 function ChildComponent() {
-  const rootData = useRouteLoaderData('root');
+  const rootData = useRouteLoaderData<{ user: { name: string } }>('root-layout');
   return <div>{rootData.user.name}</div>;
 }
 ```
+
+A route's ID follows its file's place under `src/app`: `root-`, then its folders joined by `-`, then `layout` or `page`. A dynamic segment drops its brackets, and a catch-all segment `[...name]` becomes `*`. A route group that holds a layout at any depth keeps its parentheses; a group without one adds nothing.
+
+| File | Route ID |
+|---|---|
+| `layout.tsx` | `root-layout` |
+| `page.tsx` | `root-page` |
+| `dashboard/layout.tsx` | `root-dashboard-layout` |
+| `users/[id]/page.tsx` | `root-users-id-page` |
+| `docs/[...slug]/page.tsx` | `root-docs-*-page` |
+| `(app)/dashboard/layout.tsx` | `root-(app)-dashboard-layout` |
+| `(marketing)/about/page.tsx`, with no layout in `(marketing)` | `root-about-page` |
+
+A localized route takes the ID of its source route with `@<locale>` added, such as `root-about-page@fr`.
 
 ## Next Steps
 

@@ -144,13 +144,13 @@ export default function FormPage() {
 
 #### `useRouteLoaderData<T>(routeId)`
 
-Access loader data from a parent route:
+Access loader data from a parent route by its route ID: `root-layout` for the root layout, `root-<folders>-layout` for a folder's (see [Data Sharing Between Routes](file-based-routing.md#data-sharing-between-routes)):
 
 ```tsx
 import { useRouteLoaderData } from '@putnami/web';
 
 export default function ChildPage() {
-  const rootData = useRouteLoaderData<{ user: User }>('root');
+  const rootData = useRouteLoaderData<{ user: User }>('root-layout');
   return <div>User: {rootData.user.name}</div>;
 }
 ```

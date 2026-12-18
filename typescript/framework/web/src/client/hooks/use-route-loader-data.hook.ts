@@ -14,7 +14,7 @@ import { useRouteLoaderData as _useRouteLoaderData } from '../bindings/route-dat
  * }
  *
  * function ChildComponent() {
- *   const rootData = useRouteLoaderData<RootData>('root');
+ *   const rootData = useRouteLoaderData<RootData>('root-layout');
  *   return <div>Welcome, {rootData.user.name}</div>;
  * }
  * ```
