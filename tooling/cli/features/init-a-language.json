@@ -139,6 +139,35 @@
             "prune-keeps-a-member-inside-a-submodule"
           ]
         }
+      },
+      {
+        "id": "init-reuses-the-enclosing-repository",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "init-inside-a-work-tree-creates-no-git-and-names-the-repository",
+            "init-outside-a-work-tree-initializes-git"
+          ]
+        }
+      },
+      {
+        "id": "a-first-sync-needs-no-project",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "a-sync-over-a-workspace-without-projects-succeeds-and-names-projects-create",
+            "a-sync-over-declared-members-without-projects-names-prune",
+            "a-sync-that-prunes-the-last-project-names-the-manifests-to-edit"
+          ]
+        }
       }
     ]
   }

@@ -69,6 +69,8 @@ Putnami discovers projects from the workspace includes: the root `putnami.worksp
 
 A directory below the workspace root that holds its own `.git` entry, a submodule or a nested clone, is another repository: `putnami init` and `projects sync` register no project in or below it, and `init` detects no language there. `projects sync --prune` keeps a member you declared there by hand, and one inside a submodule `.gitmodules` lists that a plain clone left uninitialized.
 
+`putnami init` in a folder that a Git work tree holds, at its root or below it, reuses that repository and creates no `.git`; outside any work tree it initializes Git in the workspace folder. No language sync task runs over a workspace without a project. When an installed extension declares one, `projects sync` over a workspace that declares no project yet succeeds and names `putnami projects create` as the next command; over declared members that resolve no project it fails and names `putnami projects sync --prune`; and when `--prune` removes the last project it fails and asks you to remove that project from the manifests of those extensions that still list it.
+
 ## Scopes
 
 Scopes are an organizational layer between the workspace and projects. A scope is a directory with a `putnami.json` that declares its own includes, tags, extensions, and groups. This decentralizes ownership — each subtree manages its own config instead of everything living in the root.

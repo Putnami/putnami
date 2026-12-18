@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -14,6 +15,7 @@ import (
 
 	extensionmodel "go.putnami.dev/cli/model/extension"
 	workspacemodel "go.putnami.dev/cli/model/workspace"
+	protocolcli "go.putnami.dev/protocol/cli"
 	diag "go.putnami.dev/protocol/diagnostic"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/extension"
@@ -210,8 +212,15 @@ func ProjectsSync(ctx context.Context, wsRoot string, cfg *wsproto.Config, args 
 	// command for the failure it exists for: a go.mod that lost a workspace
 	// replace changes no Putnami membership and no project name, so a
 	// membership-gated sync would report "in sync" and repair nothing.
-	if err := runWorkspaceSyncTasks(ctx, wsRoot, cfg, adapters, env); err != nil {
-		return err
+	//
+	// A workspace that resolves no project after this sync is the exception:
+	// a language sync task refuses an empty selection, since it cannot tell it
+	// from a selection core forgot to pass, so none runs (noProjectToSync).
+	empty, emptyErr := noProjectToSync(wsRoot, removed, adapters.syncExtensions())
+	if !empty {
+		if err := runWorkspaceSyncTasks(ctx, wsRoot, cfg, adapters, env); err != nil {
+			return err
+		}
 	}
 
 	// The membership edits above changed what the workspace resolves to, so the
@@ -226,7 +235,42 @@ func ProjectsSync(ctx context.Context, wsRoot string, cfg *wsproto.Config, args 
 		}
 	}
 
-	return nil
+	return emptyErr
+}
+
+// noProjectToSync reports whether a workspace whose extensions declare a sync
+// task resolves no project after the membership write, the selection that
+// task would receive, and what the sync then answers. A workspace that
+// declares no member, the one a bare `putnami init` leaves, succeeds and
+// names the command that adds its first project. One that still declares
+// members no project resolves, or whose last project this run pruned, fails:
+// the manifests of those extensions may still list what is gone, and no sync
+// task can write an empty membership. Without a sync task there is no such
+// manifest, and the sync goes on as before.
+func noProjectToSync(wsRoot string, removed, syncExtensions []string) (bool, error) {
+	if len(syncExtensions) == 0 {
+		return false, nil
+	}
+	workspace.InvalidateLoadCache(wsRoot)
+	ws, err := workspace.Load(wsRoot)
+	if err != nil || len(ws.Projects) > 0 {
+		return false, nil
+	}
+	declared := slices.Sorted(maps.Keys(allKnownProjects(wsRoot, wsproto.Load(wsRoot))))
+	switch {
+	case len(declared) > 0:
+		return true, protocolcli.WithNext(fmt.Errorf(
+			"the workspace declares %s, which resolve%s no project, so no language manifest was synced; run putnami projects sync --prune, or remove %s from the includes",
+			strings.Join(declared, ", "), plural(len(declared), "s", ""), plural(len(declared), "it", "them")), "putnami projects sync --prune")
+	case len(removed) > 0:
+		return true, fmt.Errorf(
+			"this sync pruned the last project (%s), so no language sync task ran: remove %s from the manifests of %s that still list %s, then run putnami projects create <name> --template <template>",
+			strings.Join(removed, ", "), plural(len(removed), "it", "them"), strings.Join(syncExtensions, ", "), plural(len(removed), "it", "them"))
+	default:
+		iox.Fprintln(os.Stdout, "  No project yet, so no language manifest to sync.")
+		iox.Fprintln(os.Stdout, "  Next: putnami projects create <name> --template <template>; putnami init --help names the templates of each language")
+		return true, nil
+	}
 }
 
 // keepListedMembers bounds the scanned directories by the member list of the
@@ -721,6 +765,25 @@ func (a workspaceAdapters) syncCommands() []string {
 	}
 	sort.Strings(commands)
 	return commands
+}
+
+// syncExtensions returns the names of the extensions whose adapter runs a
+// sync command, sorted: the owners of the manifests a sync writes.
+func (a workspaceAdapters) syncExtensions() []string {
+	var names []string
+	for _, adapter := range a.adapters {
+		if adapter.ext == nil || adapter.binding.Scope.SyncTask == "" || slices.Contains(names, adapter.ext.Name) {
+			continue
+		}
+		for _, job := range adapter.ext.Jobs {
+			if len(job.PipelineSteps) == 1 && job.PipelineSteps[0].Task == adapter.binding.Scope.SyncTask {
+				names = append(names, adapter.ext.Name)
+				break
+			}
+		}
+	}
+	sort.Strings(names)
+	return names
 }
 
 // runWorkspaceSyncTasks hands the native-manifest mutations to their owning

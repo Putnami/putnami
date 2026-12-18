@@ -48,6 +48,14 @@
     {
       "id": "nested-repositories-are-foreign",
       "text": "A directory below the workspace root that holds its own .git entry, a submodule or a nested clone, is another repository: init and projects sync register no project in or below it, and projects sync --prune keeps a member declared there."
+    },
+    {
+      "id": "init-reuses-the-enclosing-repository",
+      "text": "init inside a Git work tree creates no .git and names the repository it reuses; elsewhere it runs git init."
+    },
+    {
+      "id": "a-first-sync-needs-no-project",
+      "text": "No sync task runs without a project: sync names projects create, or, if one is declared, fails naming the next step when members resolve none or the last is pruned."
     }
   ]
 }

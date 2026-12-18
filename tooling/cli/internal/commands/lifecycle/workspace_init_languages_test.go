@@ -433,6 +433,14 @@ func TestInitAdoptsTheLanguagesTheRepositoryHolds(t *testing.T) {
 	t.Chdir(dir)
 	writeMarkers(t, dir, "Cargo.toml", "crates/api/Cargo.toml", "services/billing/pom.xml")
 	calls := stubInitFrom(t, false, "")
+	// The sync records the members the markers make, which the summary names.
+	recordSync := syncInitProjects
+	syncInitProjects = func(ctx context.Context, root string, cfg *wsproto.Config, env LifecycleEnv) error {
+		if err := recordSync(ctx, root, cfg, env); err != nil {
+			return err
+		}
+		return updateConfigMembership(root, nil, []string{"crates/api", "services/billing"})
+	}
 	out, err := runInit(t, "--extension", "rust,java,go")
 	if err != nil {
 		t.Fatalf("WorkspaceInit: %v\n%s", err, out)

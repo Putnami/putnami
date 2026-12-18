@@ -635,8 +635,13 @@ func WorkspaceInit(ctx context.Context, wsRoot string, args []string, env Lifecy
 	iox.Fprintf(os.Stdout, "  → Initializing workspace…\n")
 	printInitChannel(channel)
 
-	// Init git repo if git is available and no .git exists
-	if _, err := exec.LookPath("git"); err == nil {
+	// A folder that a Git work tree already holds, at its root or below it,
+	// keeps that repository: a nested .git would hide the workspace from the
+	// enclosing history. Outside any work tree, init starts one when git is
+	// available.
+	if repoRoot, err := git.WorkTreeRoot(cwd); err == nil && repoRoot != "" {
+		iox.Fprintf(os.Stdout, "  ✓ Git repository reused (%s)\n", repoRoot)
+	} else if _, err := exec.LookPath("git"); err == nil {
 		gitDir := filepath.Join(cwd, ".git")
 		if _, err := os.Stat(gitDir); os.IsNotExist(err) {
 			cmd := exec.CommandContext(ctx, gitread.Executable(), "init")
@@ -840,7 +845,10 @@ func WorkspaceInit(ctx context.Context, wsRoot string, args []string, env Lifecy
 		marker = plan.languages[0].Markers[0]
 	}
 	library := flags.project != "" && initProjectIsLibrary(filepath.Join(cwd, projectPath))
-	next := initNextSteps(cwd, flags.project, library, flags.from != "" || len(adopted) > 0, extConfig.template, marker)
+	// An adoption names the synced projects only when the sync recorded one;
+	// a repository that held a marker but no member gets the starter's steps.
+	synced := (flags.from != "" || len(adopted) > 0) && len(allKnownProjects(cwd, wsproto.Load(cwd))) > 0
+	next := initNextSteps(cwd, flags.project, library, synced, extConfig.template, marker)
 	if flags.project != "" {
 		for _, line := range initBrief(cwd, flags.project, projectPath, extConfig.template, next) {
 			iox.Fprintln(os.Stdout, line)
