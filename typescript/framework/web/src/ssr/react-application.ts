@@ -110,8 +110,10 @@ export class ReactApplication {
   private readonly layoutRoutesById = new Map<string, string>();
   /** The page nodes this application registered: see {@link byRenderedLayouts}. */
   private readonly pageNodes = new Set<RouteObject>();
-  /** The ids of {@link pageNodes}, read again once the tree changes: a layout registered later renames its pages. */
-  private pageIds: Set<string> | undefined;
+  /** {@link pageNodes} by id, read again once the tree changes: a layout registered later renames its pages. */
+  private pagesById: Map<string, RouteObject> | undefined;
+  /** The handler that serves each page node, by locale prefix, with its status: see {@link byRenderedLayouts}. */
+  private readonly pageHandlers = new Map<RouteObject, Map<string, { serve: RouteHandler; status: () => number }>>();
   private readonly middlewareResolver: RouteMiddlewareResolver;
   private readonly cache: ReactModuleCache;
   private _basename?: string;
@@ -497,7 +499,7 @@ export class ReactApplication {
   /** Registers a page at `treeRoute`, rendered at `pageNode` of the route tree. */
   private addPage(treeRoute: string, options: ReactPageOptions, pageNode: RouteObject) {
     this.pageNodes.add(pageNode);
-    this.pageIds = undefined;
+    this.pagesById = undefined;
     // The URL of the page; `treeRoute` places it in the route tree and keys its
     // middleware and its modules, under the layouts of its route groups.
     const route = withoutRouteGroups(treeRoute);
@@ -578,7 +580,7 @@ export class ReactApplication {
           );
           this.registerPageGet(
             localizedHttpRoute(prefix, localeRoute),
-            this.byRenderedLayouts(lazyRenderer, treeRoute, pageNode),
+            this.byRenderedLayouts(lazyRenderer, treeRoute, pageNode, prefix, () => statusCode),
             statusCode,
             prefix,
           );
@@ -601,7 +603,13 @@ export class ReactApplication {
             const renderer = createPageRenderer(this.renderContext(), `${prefix}${localeRoute}`, pageDef?.cache);
             this.registerPageGet(
               localizedHttpRoute(prefix, localeRoute),
-              this.byRenderedLayouts(applyMiddlewareSource(renderer, renderMiddleware), treeRoute, pageNode),
+              this.byRenderedLayouts(
+                applyMiddlewareSource(renderer, renderMiddleware),
+                treeRoute,
+                pageNode,
+                prefix,
+                () => statusCode,
+              ),
               statusCode,
               prefix,
             );
@@ -611,11 +619,10 @@ export class ReactApplication {
     }
 
     for (const prefix of this.excludedPrefixes(route)) {
-      this.httpPlugin.get(
-        localizedHttpRoute(prefix, route),
-        excludedRouteRedirect(prefix, this.i18nSettings()),
-        this.routeOptions(),
-      );
+      const redirect = excludedRouteRedirect(prefix, this.i18nSettings());
+      this.httpPlugin.get(localizedHttpRoute(prefix, route), redirect, this.routeOptions());
+      // A locale's tree keeps the excluded page: a URL it renders there redirects too.
+      this.servesPage(pageNode, prefix, redirect, () => 308);
     }
 
     // Static routes (SSG/ISR) serve pre-rendered, zero-JS HTML from the build
@@ -642,6 +649,8 @@ export class ReactApplication {
             ),
             treeRoute,
             pageNode,
+            prefix,
+            () => statusCode,
           ),
           statusCode,
           prefix,
@@ -749,7 +758,7 @@ export class ReactApplication {
   /** The route tree changed: its boundaries are placed again and its static handlers rebuilt. */
   private treeChanged(): void {
     this.boundariesPlaced = false;
-    this.pageIds = undefined;
+    this.pagesById = undefined;
     this.staticHandlers.invalidate();
   }
 
@@ -773,12 +782,19 @@ export class ReactApplication {
    * the route table as React Router does, and two pages can match one URL,
    * such as a page and a not-found catch-all at the same path. A URL that only
    * the route table matches to the rendered page (another letter case, a
-   * splat with no rest) stays with this handler: the HTTP router has no route
-   * of that page to go on to.
+   * splat with no rest, a percent-encoded literal) has no HTTP route of that
+   * page to go on to: this handler hands it to that page's own handler, with
+   * that page's status.
    */
-  private byRenderedLayouts(handler: RouteHandler, treeRoute: string, pageNode: RouteObject): RouteHandler {
+  private byRenderedLayouts(
+    handler: RouteHandler,
+    treeRoute: string,
+    pageNode: RouteObject,
+    prefix: string,
+    status: () => number,
+  ): RouteHandler {
     const registered = treeRoute.endsWith('*') && !treeRoute.endsWith('/*') ? `${treeRoute.slice(0, -1)}/*` : treeRoute;
-    return async (ctx) => {
+    const serve: RouteHandler = async (ctx) => {
       const {
         handler: staticHandler,
         basename,
@@ -792,13 +808,17 @@ export class ReactApplication {
       if (leaf?.route.id !== undefined && matches !== undefined) {
         const id = leaf.route.id;
         const rendered = translated && id.endsWith(translated) ? id.slice(0, -translated.length) : id;
-        this.pageIds ??= new Set([...this.pageNodes].flatMap((node) => (node.id === undefined ? [] : [node.id])));
-        if (
-          rendered !== pageNode.id &&
-          this.pageIds.has(rendered) &&
-          httpRouterMatches(matches, pastBasename(requestPath, basename))
-        ) {
-          return undefined;
+        this.pagesById ??= new Map(
+          [...this.pageNodes].flatMap((node) => (node.id === undefined ? [] : [[node.id, node] as const])),
+        );
+        const renderedNode = rendered === pageNode.id ? undefined : this.pagesById.get(rendered);
+        if (renderedNode !== undefined) {
+          if (httpRouterMatches(matches, pastBasename(requestPath, basename))) return undefined;
+          // A page with no handler under this prefix gets none of the other page's middleware.
+          const own = this.pageHandlers.get(renderedNode)?.get(prefix);
+          if (own === undefined) return undefined;
+          ctx.statusCode = own.status();
+          return own.serve(ctx);
         }
       }
       let layouts: HttpMiddleware[] | undefined;
@@ -823,6 +843,18 @@ export class ReactApplication {
       }
       return layouts ? wrapWithMiddleware(handler, layouts)(ctx) : handler(ctx);
     };
+    this.servesPage(pageNode, prefix, serve, status);
+    return serve;
+  }
+
+  /** Records `serve` as the handler of `pageNode` under locale `prefix`: see {@link byRenderedLayouts}. */
+  private servesPage(pageNode: RouteObject, prefix: string, serve: RouteHandler, status: () => number): void {
+    let byPrefix = this.pageHandlers.get(pageNode);
+    if (byPrefix === undefined) {
+      byPrefix = new Map();
+      this.pageHandlers.set(pageNode, byPrefix);
+    }
+    byPrefix.set(prefix, { serve, status });
   }
 
   private findNearestLayout(route: string): { layout: RouteObject; remainingPath: string } {
