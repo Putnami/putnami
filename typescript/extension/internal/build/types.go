@@ -33,7 +33,8 @@ import (
 // that emits nothing, for an application, which nothing imports. A check that
 // emits nothing widens rootDir to the filesystem root: rootDir only places
 // emitted files, and an inherited one would fail a file it does not contain
-// with TS6059.
+// with TS6059. It also turns declarations off, so it reports type errors
+// only, never the portability of a declaration nobody reads.
 //
 // When tsBuildInfoFile is non-empty, incremental compilation is enabled: tsc
 // records per-file build state in that file so a later run re-type-checks and
@@ -59,6 +60,7 @@ func buildTscArgs(outputPath, tsconfig string, sourceFiles []string, tsBuildInfo
 		)
 	} else {
 		args = append(args, "--noEmit", "--rootDir", filesystemRoot(outputPath))
+		args = append(args, noDeclarationFlags(tsconfig)...)
 	}
 	if tsconfig != "" {
 		args = append(args, projectCompilerFlags(ignoreDeprecations)...)
@@ -77,6 +79,28 @@ func buildTscArgs(outputPath, tsconfig string, sourceFiles []string, tsBuildInfo
 		args = append(args, sourceFiles...)
 	}
 	return args
+}
+
+// noDeclarationFlags turn declarations off in a check that emits nothing, with
+// every option that requires them. tsc reports declaration portability errors
+// (TS2742, TS2883 on later releases) under --noEmit when declaration is on, as
+// the shipped base config sets it, and a declaration nobody reads is no error
+// worth failing on. declarationDir is reset too, and isolatedDeclarations when
+// the tsconfig chain turns it on: tsc refuses either without declaration
+// (TS5069). isolatedDeclarations is passed only then, since a TypeScript
+// before 5.5 does not know the option.
+func noDeclarationFlags(tsconfig string) []string {
+	flags := []string{
+		"--declaration", "false",
+		"--declarationMap", "false",
+		"--emitDeclarationOnly", "false",
+		"--composite", "false",
+		"--declarationDir", "null",
+	}
+	if tsconfig != "" && project.ReadTsConfigChain(tsconfig).True("isolatedDeclarations") {
+		flags = append(flags, "--isolatedDeclarations", "false")
+	}
+	return flags
 }
 
 // filesystemRoot returns the root of the filesystem path lies on, "/" on Unix

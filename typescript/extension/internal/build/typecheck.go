@@ -119,6 +119,9 @@ func RunTypeCheck(bunBin, projectPath, buildInfoDir string, projectTypes bool, c
 	if projectTypes || tsconfig != "" {
 		flags = projectCompilerFlags(ignoreDeprecations)
 	}
+	// The check emits nothing, so a declaration a base config turns on is
+	// no error of a test (noDeclarationFlags).
+	flags = append(noDeclarationFlags(tsconfig), flags...)
 	var args []string
 	if checker == TypeCheckerBun {
 		if err := requireBunCheck(bunBin, projectPath); err != nil {

@@ -75,6 +75,7 @@
               "serve-run-and-package-run-after-the-tsc-steps",
               "the-types-step-keeps-the-project-tsconfig-compiler-options",
               "an-application-type-checks-without-emitting-declarations",
+              "an-application-check-reports-no-declaration-portability-error",
               "a-multi-line-tsc-diagnostic-keeps-its-whole-message"
             ]
           }

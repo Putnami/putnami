@@ -75,9 +75,16 @@ func TestRunTypeCheck_ChecksEveryProjectFileWithoutEmitting(t *testing.T) {
 		}
 	}
 	// The project's tsconfig sets its own strictness.
-	for _, unwanted := range []string{"--outDir", "--declaration", "--emitDeclarationOnly", "--strict"} {
+	for _, unwanted := range []string{"--outDir", "--strict"} {
 		if slices.Contains(args, unwanted) {
 			t.Errorf("tsc args %v hold %s", args, unwanted)
+		}
+	}
+	// The check emits nothing: declarations are off, so a declaration error
+	// of a base config's declaration: true fails no test.
+	for _, flag := range []string{"--declaration", "--emitDeclarationOnly", "--composite"} {
+		if i := slices.Index(args, flag); i < 0 || args[i+1] != "false" {
+			t.Errorf("tsc args %v: want %s false", args, flag)
 		}
 	}
 	if got := args[slices.Index(args, "--tsBuildInfoFile")+1]; filepath.Dir(got) != scratch {
@@ -286,7 +293,7 @@ func TestRunTypeCheck_BunRunsBunCheckOnTheScratchTsconfig(t *testing.T) {
 			t.Errorf("bun check args %v lack %s", args, want)
 		}
 	}
-	for _, unwanted := range []string{"x", "tsc", "--noEmit", "--pretty", "false", "--incremental", "--tsBuildInfoFile", "--strict"} {
+	for _, unwanted := range []string{"x", "tsc", "--noEmit", "--pretty", "--incremental", "--tsBuildInfoFile", "--strict"} {
 		if slices.Contains(args, unwanted) {
 			t.Errorf("bun check args %v hold %s", args, unwanted)
 		}
@@ -313,7 +320,7 @@ func TestRunTypeCheck_BunKeepsTheProjectsCompilerOptions(t *testing.T) {
 		t.Fatal(err)
 	}
 	fsRoot := filepath.VolumeName(abs) + string(filepath.Separator)
-	want := []string{"check", "--no-pretty", "--all", "--no-script", "--rootDir", fsRoot, "--skipLibCheck", "true", "-p"}
+	want := append(append([]string{"check", "--no-pretty", "--all", "--no-script", "--rootDir", fsRoot}, noDeclarationFlags(filepath.Join(dir, "tsconfig.json"))...), "--skipLibCheck", "true", "-p")
 	if len(args) != len(want)+1 || !slices.Equal(args[:len(want)], want) {
 		t.Errorf("args %v, want %v and the scratch tsconfig", args, want)
 	}
@@ -368,5 +375,26 @@ func TestRunTypeCheck_ACheckScriptNeverChoosesBunCheck(t *testing.T) {
 	}
 	if len(args) < 2 || args[0] != "x" || args[1] != "tsc" {
 		t.Errorf("args %v, want x tsc on a Bun without bun check: a script that runs bun check does not choose the checker", args)
+	}
+}
+
+// The test check of a project whose tsconfig turns isolatedDeclarations on
+// turns it off with declarations, which tsc requires (TS5069).
+func TestRunTypeCheck_ResetsIsolatedDeclarationsWhereTheTsconfigSetsIt(t *testing.T) {
+	dir := t.TempDir()
+	writeProjectFiles(t, dir, "src/sum.test.ts")
+	if err := os.WriteFile(filepath.Join(dir, "tsconfig.json"), []byte(`{"compilerOptions":{"declaration":true,"isolatedDeclarations":true}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var args []string
+	withMockExec(t, func(_ string, a []string, _ ...exec.Option) (*exec.Result, error) {
+		args = a
+		return &exec.Result{Success: true}, nil
+	})
+	if _, err := RunTypeCheck("bun", dir, "", false, TypeCheckerTsc); err != nil {
+		t.Fatal(err)
+	}
+	if i := slices.Index(args, "--isolatedDeclarations"); i < 0 || args[i+1] != "false" {
+		t.Errorf("tsc args %v: want --isolatedDeclarations false", args)
 	}
 }

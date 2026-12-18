@@ -917,9 +917,18 @@ func TestBuildTscArgs_AnApplicationEmitsNothing(t *testing.T) {
 	if !argsHaveFlag(args, "--noEmit") || argValueOf(args, "--noEmit") == "false" {
 		t.Errorf("args %v: want a bare --noEmit", args)
 	}
-	for _, flag := range []string{"--declaration", "--emitDeclarationOnly", "--declarationMap", "--outDir"} {
-		if argsHaveFlag(args, flag) {
-			t.Errorf("args %v hold %s", args, flag)
+	if argsHaveFlag(args, "--outDir") {
+		t.Errorf("args %v hold --outDir", args)
+	}
+	if got := argValueOf(args, "--declarationDir"); got != "null" {
+		t.Errorf("--declarationDir = %q, want null", got)
+	}
+	if argsHaveFlag(args, "--isolatedDeclarations") {
+		t.Errorf("args %v pass --isolatedDeclarations, which a TypeScript before 5.5 refuses, for a tsconfig that does not set it", args)
+	}
+	for _, flag := range []string{"--declaration", "--emitDeclarationOnly", "--declarationMap", "--composite"} {
+		if got := argValueOf(args, flag); got != "false" {
+			t.Errorf("%s = %q, want false: an application's check reports no declaration error", flag, got)
 		}
 	}
 	if got, want := argValueOf(args, "--rootDir"), filesystemRoot("/out"); got != want {
@@ -962,7 +971,7 @@ func TestRunTypes_AnApplicationKeepsNoDeclarationAndReportsEveryError(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !argsHaveFlag(args, "--noEmit") || argsHaveFlag(args, "--declaration") {
+	if !argsHaveFlag(args, "--noEmit") || argValueOf(args, "--declaration") != "false" {
 		t.Errorf("args %v: want a check that emits nothing", args)
 	}
 	if res.Success || len(res.Diagnostics) != 2 {
@@ -976,5 +985,33 @@ func TestRunTypes_AnApplicationKeepsNoDeclarationAndReportsEveryError(t *testing
 	}
 	if _, err := os.Stat(filepath.Join(warmDir, "mirror")); !os.IsNotExist(err) {
 		t.Errorf("the mirror survived an application check: %v", err)
+	}
+}
+
+// A tsconfig chain that turns isolatedDeclarations on gets it turned off with
+// declarations, which tsc requires (TS5069); one that does not never gets the
+// option, which a TypeScript before 5.5 refuses.
+func TestNoDeclarationFlags_ResetIsolatedDeclarationsOnlyWhereSet(t *testing.T) {
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "build-output", "an-application-check-reports-no-declaration-portability-error")
+	dir := t.TempDir()
+	base := filepath.Join(dir, "tsconfig.base.json")
+	if err := os.WriteFile(base, []byte(`{"compilerOptions":{"declaration":true,"isolatedDeclarations":true}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	withIt := filepath.Join(dir, "tsconfig.json")
+	if err := os.WriteFile(withIt, []byte(`{"extends":"./tsconfig.base.json"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := noDeclarationFlags(withIt); argValueOf(got, "--isolatedDeclarations") != "false" || argValueOf(got, "--declarationDir") != "null" {
+		t.Errorf("flags %v, want isolatedDeclarations false and declarationDir null", got)
+	}
+	without := filepath.Join(dir, "tsconfig.plain.json")
+	if err := os.WriteFile(without, []byte(`{"compilerOptions":{"declaration":true}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, tsconfig := range []string{without, ""} {
+		if got := noDeclarationFlags(tsconfig); argsHaveFlag(got, "--isolatedDeclarations") {
+			t.Errorf("tsconfig %q: flags %v pass isolatedDeclarations", tsconfig, got)
+		}
 	}
 }

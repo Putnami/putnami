@@ -3,6 +3,7 @@
 package main
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"slices"
@@ -95,6 +96,76 @@ func TestBuildTypesKeepsTheProjectTsconfigAndEmitsNoDeclarationsForAnApplication
 			}
 			if !tc.declarations && len(got) != 0 {
 				t.Errorf("an application emitted declarations %v", got)
+			}
+		})
+	}
+}
+
+// pnpmLayoutFiles is a project laid out as pnpm installs it: `maker` is
+// linked at node_modules/maker from the .pnpm store, and its dependency
+// `shape`, whose type maker returns, is reached only through .pnpm. The base
+// tsconfig the project extends turns declarations on, with a declarationDir,
+// so the exported constant, whose inferred type names shape, is not portable
+// (TS2742).
+var pnpmLayoutFiles = map[string]string{
+	"package.json": `{"name":"types-project","private":true,"dependencies":{"maker":"1.0.0"}}` + "\n",
+	"tsconfig.base.json": `{"compilerOptions": {"strict": true, "declaration": true, "declarationMap": true,` +
+		` "declarationDir": "types", "target": "esnext", "module": "esnext", "moduleResolution": "bundler", "types": []}}` + "\n",
+	"tsconfig.json": `{"extends": "./tsconfig.base.json", "include": ["src"]}` + "\n",
+	"src/index.ts":  "import { make } from \"maker\";\n\nexport const made = make();\n",
+	"node_modules/.pnpm/maker@1.0.0/node_modules/maker/package.json": `{"name":"maker","version":"1.0.0","types":"index.d.ts"}`,
+	"node_modules/.pnpm/maker@1.0.0/node_modules/maker/index.d.ts":   "import type { Shape } from \"shape\";\nexport declare function make(): Shape;\n",
+	"node_modules/.pnpm/maker@1.0.0/node_modules/shape/package.json": `{"name":"shape","version":"1.0.0","types":"index.d.ts"}`,
+	"node_modules/.pnpm/maker@1.0.0/node_modules/shape/index.d.ts":   "export interface Shape {\n  readonly sides: number;\n}\n",
+}
+
+// TestBuildTypesReportsNoDeclarationPortabilityErrorForAnApplication runs
+// build~types with the real bun and TypeScript on a pnpm layout whose exported
+// inferred type names a package reached only through .pnpm: an application,
+// which nothing imports, passes; a library, whose declarations others read,
+// still fails with TS2742 (TS2883 on later TypeScript releases).
+func TestBuildTypesReportsNoDeclarationPortabilityErrorForAnApplication(t *testing.T) {
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "build-output", "an-application-check-reports-no-declaration-portability-error")
+	requireBun(t)
+	for _, tc := range []struct {
+		projectType string
+		ok          bool
+	}{
+		{"application", true},
+		{"library", false},
+	} {
+		t.Run("type="+tc.projectType, func(t *testing.T) {
+			root, err := filepath.EvalSymlinks(t.TempDir())
+			if err != nil {
+				t.Fatal(err)
+			}
+			for name, content := range pnpmLayoutFiles {
+				writeProbeFile(t, filepath.Join(root, filepath.FromSlash(name)), content)
+			}
+			if err := os.Symlink(".pnpm/maker@1.0.0/node_modules/maker", filepath.Join(root, "node_modules", "maker")); err != nil {
+				t.Fatal(err)
+			}
+			linkPackage(t, installedNodeModules(t), filepath.Join(root, "node_modules"), "typescript")
+			var status string
+			err = nil
+			events := captureEvents(t, func() {
+				status, _, err = runBuildTypes(typesJob(root, tc.projectType), jsonl.New(), nil)
+			})
+			if tc.ok {
+				expectJobOK(t, "build~types", status, err)
+				// test~types emits nothing either, and reports no
+				// declaration error, whatever the project's type.
+				ctx := typesJob(root, tc.projectType)
+				ctx.CacheRoot = t.TempDir()
+				status, _, err = runTestTypes(withParams(ctx, map[string]any{"type-checker": "tsc"}), jsonl.New(), nil)
+				expectJobOK(t, "test~types", status, err)
+				return
+			}
+			out, _ := json.Marshal(events)
+			// TypeScript 5 reports TS2742, later releases TS2883, for the same
+			// declaration that cannot be named.
+			if status == "OK" || !strings.Contains(string(out), "cannot be named without a reference to") {
+				t.Fatalf("a library's build~types = %q, %v; want a declaration portability failure, got:\n%s", status, err, out)
 			}
 		})
 	}
