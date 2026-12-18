@@ -802,7 +802,10 @@
             "a-lifecycle-run-prints-an-always-visible-summary",
             "deps-add-and-remove-forward-dry-run-to-the-deps-edit-job",
             "deps-add-and-remove-run-the-deps-edit-job-of-the-project",
-            "deps-refuses-a-project-whose-extensions-declare-no-deps-edit"
+            "deps-refuses-a-project-whose-extensions-declare-no-deps-edit",
+            "deps-add-forwards-dev-to-the-deps-edit-job",
+            "a-deps-edit-refreshes-the-workspace-index",
+            "two-deps-adds-in-a-row-leave-both-edges-in-the-graph"
           ]
         }
       },

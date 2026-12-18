@@ -389,6 +389,10 @@
       "path": "deps add",
       "flags": [
         {
+          "long": "--dev",
+          "type": "bool"
+        },
+        {
           "long": "--dry-run",
           "type": "bool"
         },

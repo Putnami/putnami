@@ -799,6 +799,8 @@ func TestDepsEditRefusesWhatItCannotEdit(t *testing.T) {
 	t.Parallel()
 	spectest.Proves(t, "go/deps-edit", "deps-run-the-pinned-go",
 		"edit-refuses-a-hosted-run-before-any-go-command")
+	spectest.Proves(t, "go/deps-edit", "deps-run-the-pinned-go",
+		"add-refuses-dev-before-any-go-command")
 	tests := []struct {
 		name   string
 		params string
@@ -819,6 +821,8 @@ func TestDepsEditRefusesWhatItCannotEdit(t *testing.T) {
 			"web is not a Go module: web has no go.mod"},
 		{"offline dependencies", `{"action":"remove","edits":[{"project":"api","path":"api","modules":["example.com/lib"]}]}`,
 			[]string{"PUTNAMI_OFFLINE_DEPENDENCIES=1"}, "deps remove reaches the network"},
+		{"a dev add", `{"action":"add","dev":true,"edits":[{"project":"api","path":"api","modules":["example.com/lib"]}]}`, nil,
+			"deps add --dev: a Go module has no development dependencies"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

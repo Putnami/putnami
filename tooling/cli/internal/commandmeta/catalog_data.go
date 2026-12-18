@@ -732,8 +732,9 @@ var catalog = []Command{
 		Kind:        KindStructured,
 		Summary:     "Add a dependency to a project",
 		Description: "Add a dependency to one project's language manifest through the deps-edit job of the project's extension",
-		Usage:       "putnami deps add <module>[@version] [--projects <name>] [--dry-run] [--no-cache]",
+		Usage:       "putnami deps add <module>[@version] [--projects <name>] [--dev] [--dry-run] [--no-cache]",
 		Flags: []Flag{
+			{Long: "--dev", Description: "Add the dependencies as development dependencies, such as devDependencies in a package.json; a language with none refuses it"},
 			{Long: "--dry-run", Description: "Print the planned edit and change nothing"},
 			{Long: "--projects", Type: FlagValue, ValueName: "<name>", Description: "The project to edit, by name or ID; default is the sole project whose extension edits dependencies"},
 			{Long: "--no-cache", Description: "Run the workspace install jobs without the task cache"},
@@ -742,6 +743,7 @@ var catalog = []Command{
 			"putnami deps add golang.org/x/text@latest",
 			"putnami deps add golang.org/x/text@latest --projects api --dry-run",
 			"putnami deps add @putnami/database --projects web",
+			"putnami deps add @types/node --projects web --dev",
 		},
 		Related:   []string{"deps install"},
 		Workspace: requiredWorkspace(),

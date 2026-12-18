@@ -30,7 +30,8 @@ import (
 //
 // The CLI sends the same params it sends the Go extension's deps-edit job:
 // action (add, remove or prune), edits (one {project, path, modules} per
-// project) and dry-run.
+// project), dry-run and, for deps add --dev, dev: the add writes
+// devDependencies.
 
 const (
 	depsEditAdd    = "add"
@@ -55,6 +56,12 @@ var npmDistTag = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9._-]*$`)
 
 // npmVersionPrefix matches a v-prefixed version or range, such as v1 or v1.2.
 var npmVersionPrefix = regexp.MustCompile(`^v[0-9]`)
+
+// depsEditDevParam is the param of deps add --dev.
+const depsEditDevParam = "dev"
+
+// depsEditDevField is the field a dev add writes.
+const depsEditDevField = "devDependencies"
 
 // depsEditLatestTag is the dist-tag an add resolves when the spec names no
 // version.
@@ -317,6 +324,8 @@ type depsEditState struct {
 	// removed are the catalog entries a remove or prune stopped referencing,
 	// by catalog and name.
 	removed map[[2]string]bool
+	// dev records that an add writes devDependencies (deps add --dev).
+	dev bool
 	// credentialRefreshed records that the registry credential was refreshed.
 	credentialRefreshed bool
 	report              []string
@@ -334,6 +343,7 @@ func newDepsEditState(ctx *pctx.Context, emit *jsonl.Emitter, manager packageMan
 		referenced: map[string]string{},
 		projects:   projectPackages,
 		removed:    map[[2]string]bool{},
+		dev:        ctx.Params.Bool(depsEditDevParam, false),
 	}
 	switch manager.Name {
 	case managerBun:
@@ -433,7 +443,9 @@ func (s *depsEditState) packageAt(dir string) (string, error) {
 	return name, nil
 }
 
-// add plans one package spec into the project's manifest m.
+// add plans one package spec into the project's manifest m: into the field
+// that already lists the package, else dependencies, or devDependencies for a
+// dev add, which moves an entry another field holds there.
 func (s *depsEditState) add(project string, m *manifestFile, spec string) error {
 	name, version := splitPackageSpec(spec)
 	if !npmPackageName.MatchString(name) {
@@ -445,11 +457,19 @@ func (s *depsEditState) add(project string, m *manifestFile, spec string) error 
 		return fmt.Errorf("deps add: %s is the package of %s itself", name, project)
 	}
 	field, current := "dependencies", ""
-	for _, f := range depsEditFields {
+	fields := depsEditFields
+	if s.dev {
+		fields = append([]string{depsEditDevField}, depsEditFields...)
+	}
+	for _, f := range fields {
 		if value, ok := catalog.UnmarshalStringMap(m.pkg[f])[name]; ok {
 			field, current = f, value
 			break
 		}
+	}
+	target := field
+	if s.dev {
+		target = depsEditDevField
 	}
 
 	var want string
@@ -470,8 +490,11 @@ func (s *depsEditState) add(project string, m *manifestFile, spec string) error 
 	case version == "" && current != "" && !strings.HasPrefix(current, catalog.Protocol) && !strings.HasPrefix(current, "workspace:"):
 		// The spec names no version and the project already pins one: keep it
 		// rather than move the project to whatever latest is now.
-		s.note(fmt.Sprintf("%s already lists %s: %s in %s; name a version to change it", project, name, current, field))
-		return nil
+		if target == field {
+			s.note(fmt.Sprintf("%s already lists %s: %s in %s; name a version to change it", project, name, current, field))
+			return nil
+		}
+		want = current
 	case s.readsCatalog():
 		selected := ""
 		if c, ok := catalog.NameFromSpec(current); ok {
@@ -503,13 +526,32 @@ func (s *depsEditState) add(project string, m *manifestFile, spec string) error 
 		}
 		want = resolved
 	}
-	if current == want {
+	if current == want && target == field {
 		s.note(fmt.Sprintf("%s already lists %s: %s in %s", project, name, want, field))
 		return nil
 	}
-	setDependency(m, field, name, want)
-	s.note(fmt.Sprintf("%s %s %s: %s → %s", project, field, name, valueOrDash(current), want))
+	if target != field && current != "" {
+		dropDependency(m, field, name)
+		s.note(fmt.Sprintf("%s %s %s: %s → -", project, field, name, current))
+		current = ""
+	}
+	setDependency(m, target, name, want)
+	s.note(fmt.Sprintf("%s %s %s: %s → %s", project, target, name, valueOrDash(current), want))
 	return nil
+}
+
+// dropDependency removes name from field of m, and the field when it is
+// left empty.
+func dropDependency(m *manifestFile, field, name string) {
+	deps := catalog.UnmarshalStringMap(m.pkg[field])
+	delete(deps, name)
+	if len(deps) == 0 {
+		delete(m.pkg, field)
+	} else {
+		raw, _ := marshalManifestValue(deps)
+		m.pkg[field] = raw
+	}
+	m.changed = true
 }
 
 // remove plans dropping name from every dependency field of m. aliases are

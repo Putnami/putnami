@@ -92,7 +92,13 @@ func DepsPrune(ctx context.Context, wsRoot, projectSelector string, dryRun bool,
 	if err != nil {
 		return err
 	}
-	return prunePlan(ctx, wsRoot, ws, editors, projectSelector, dryRun, env.out(), env)
+	if err := prunePlan(ctx, wsRoot, ws, editors, projectSelector, dryRun, env.out(), env); err != nil {
+		return err
+	}
+	if !dryRun {
+		refreshGraph(ctx, env)
+	}
+	return nil
 }
 
 // requireFreshProviderView refuses a provider view that predates the tree.
@@ -411,7 +417,7 @@ func pruneManifests(ctx context.Context, wsRoot string, ws *workspacemodel.Works
 	}
 	sort.Strings(editors)
 	for _, editor := range editors {
-		if err := runDepsEdit(ctx, wsRoot, editor, "prune", byEditor[editor], false, env); err != nil {
+		if err := runDepsEdit(ctx, wsRoot, editor, "prune", byEditor[editor], false, false, env); err != nil {
 			return err
 		}
 	}

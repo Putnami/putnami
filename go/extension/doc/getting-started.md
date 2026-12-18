@@ -499,7 +499,8 @@ steps in this extension, as two lifecycle jobs:
   `go.mod` and `go.sum` the run edited is put back. With `--dry-run`, it makes
   the edit and the tidy on a copy of `go.mod` and `go.sum`, prints each
   requirement and `replace` directive that would be added, dropped or changed,
-  and the number of `go.sum` lines, and writes no file.
+  and the number of `go.sum` lines, and writes no file. `deps add --dev` is
+  refused before any go command: `go.mod` has no development requirements.
 
 #### Adding a module before the code that imports it
 

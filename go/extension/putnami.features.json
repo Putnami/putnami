@@ -768,6 +768,7 @@
             "checks": [
               "edit-names-putnami-install-without-go",
               "edit-refuses-a-hosted-run-before-any-go-command",
+              "add-refuses-dev-before-any-go-command",
               "edit-runs-every-go-command-with-the-go-the-extension-resolves"
             ]
           }

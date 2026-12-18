@@ -36,6 +36,9 @@ putnami deps add @workspace/shared --projects <app>
 
 For a TypeScript project this writes `"@workspace/shared": "workspace:*"` in
 the app's `package.json` (with npm or Yarn 1, a version range) and installs.
+Add `--dev` to write it in `devDependencies` instead, as for a package only
+the app's tests use. The project graph records the edge as soon as the
+command ends: `putnami projects deps <app>` lists it.
 
 Register the service in your application entry point (`src/main.ts`):
 

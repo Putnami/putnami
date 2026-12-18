@@ -54,6 +54,11 @@ func lifecycleEnv(env *commandEnv) lifecycle.LifecycleEnv {
 			}
 		},
 		NoCache: env.Global.NoCacheExplicit,
+		// A deps edit writes a manifest after its run synchronized the graph:
+		// refresh it, so the next command reads the edges of the edit.
+		RefreshGraph: func(ctx context.Context) error {
+			return synchronizeWorkspaceGraph(ctx, env.WsRoot, env.Cfg)
+		},
 	}
 }
 

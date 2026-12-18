@@ -178,6 +178,31 @@ func TestAnNPMAddWritesTheVersionInTheProject(t *testing.T) {
 	}
 }
 
+// A dev add (deps add --dev) writes a new package in devDependencies, and
+// moves there a package dependencies already lists, keeping its version.
+func TestADevAddWritesDevDependencies(t *testing.T) {
+	spectest.Proves(t, depsEditFeature, depsEditRequirement, "a-dev-add-writes-dev-dependencies")
+	ctx, dir := depsEditWorkspace(t, map[string]string{
+		"package.json":          `{"name":"shop","private":true,"workspaces":["apps/*"]}`,
+		"package-lock.json":     "{}",
+		"apps/api/package.json": `{"name":"api","dependencies":{"vitest":"^3.0.0","zod":"^3.24.1"}}`,
+	}, depsEditAdd, []depsEditEntry{{Project: "api", Path: "apps/api", Modules: []string{"@types/node", "vitest"}}}, false)
+	ctx.Params[depsEditDevParam] = []byte("true")
+	asked := stubRegistry(t, map[string]string{"@types/node@latest": "24.1.0"})
+	mockLookPath(t, map[string]string{"npm": "/usr/bin/npm"})
+	calls := recordCalls(t)
+
+	runDepsEditOK(t, ctx)
+
+	assertFile(t, filepath.Join(dir, "apps/api/package.json"), "{\n  \"name\": \"api\",\n  \"dependencies\": {\n    \"zod\": \"^3.24.1\"\n  },\n  \"devDependencies\": {\n    \"@types/node\": \"^24.1.0\",\n    \"vitest\": \"^3.0.0\"\n  }\n}\n")
+	if !slices.Equal(*asked, []string{"@types/node@latest"}) {
+		t.Errorf("the add looked up %v, want only @types/node: vitest keeps its version", *asked)
+	}
+	if len(*calls) != 1 || (*calls)[0].bin != "/usr/bin/npm" {
+		t.Fatalf("the add ran %v, want one npm install", *calls)
+	}
+}
+
 // A package another workspace member publishes is written as workspace:*,
 // with no registry lookup and no catalog entry.
 func TestAnAddOfAMemberPackageWritesWorkspace(t *testing.T) {

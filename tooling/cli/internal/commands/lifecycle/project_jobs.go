@@ -34,6 +34,10 @@ const (
 	// depsEditDryRunParam is the deps-edit param that asks the job to report
 	// the edit and to write no file. It is the param deps-upgrade reads.
 	depsEditDryRunParam = "dry-run"
+	// depsEditDevParam is the deps-edit param of deps add --dev: the job adds
+	// the modules as development dependencies. An add without --dev sends no
+	// dev param.
+	depsEditDevParam = "dev"
 )
 
 // projectSetupPrepareStage is the params.stage of the project-setup run that
@@ -250,9 +254,9 @@ type depsEditEntry struct {
 // runDepsEdit runs the deps-edit job of editor, the extension of every project
 // edits names, with action and one {project, path, modules} entry per edit.
 // dryRun adds the param dry-run, under which the job reports the edit and
-// writes no file. A run in which no deps-edit job matched a project edited
-// nothing, and fails.
-func runDepsEdit(ctx context.Context, wsRoot, editor, action string, edits []depsEdit, dryRun bool, env LifecycleEnv) error {
+// writes no file, and dev the param dev of deps add --dev. A run in which no
+// deps-edit job matched a project edited nothing, and fails.
+func runDepsEdit(ctx context.Context, wsRoot, editor, action string, edits []depsEdit, dryRun, dev bool, env LifecycleEnv) error {
 	ids := make([]string, 0, len(edits))
 	entries := make([]depsEditEntry, 0, len(edits))
 	for _, edit := range edits {
@@ -264,6 +268,9 @@ func runDepsEdit(ctx context.Context, wsRoot, editor, action string, edits []dep
 		})
 	}
 	params := map[string]any{"action": action, "edits": entries}
+	if dev {
+		params[depsEditDevParam] = true
+	}
 	if dryRun {
 		params[depsEditDryRunParam] = true
 	}

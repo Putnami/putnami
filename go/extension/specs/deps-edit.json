@@ -23,7 +23,7 @@
     },
     {
       "id": "deps-run-the-pinned-go",
-      "text": "Every go command runs with the go the extension's tasks resolve. With no go, nothing is edited and one error names putnami install. A hosted run with offline dependencies, a missing or unknown action, no edits, no module, a path outside the workspace or a project without go.mod fails before any go command, with go.mod unchanged."
+      "text": "Every go command runs with the go the extension's tasks resolve. With no go, nothing is edited and one error names putnami install. A hosted run with offline dependencies, a missing or unknown action, an add with --dev (go.mod has no dev requirements), no edits, no module, a path outside the workspace or a project without go.mod fails before any go command, with go.mod unchanged."
     },
     {
       "id": "deps-add-keeps-a-module-nothing-imports-yet",

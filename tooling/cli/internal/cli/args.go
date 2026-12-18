@@ -210,6 +210,9 @@ func parseArgs(args []string, aliases commandAliases, extensionGroups map[string
 		if result.Err == nil && structured && !extensionGroups[commands[0]] {
 			result.Err = validateStructuredFlags(commands[0], result.Subcommand, result.RawJobArgs, supplied)
 		}
+		if result.Err == nil && structured && !extensionGroups[commands[0]] {
+			result.Err = refuseSwitchValues(commands[0], result.Subcommand, rest)
+		}
 	}
 
 	// --help and --version must keep working on a malformed invocation: a user

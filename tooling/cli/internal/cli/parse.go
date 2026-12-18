@@ -242,6 +242,22 @@ func suppliedFlag(args []string, spellings ...string) bool {
 	return false
 }
 
+// withoutFlag returns args without each occurrence of the boolean flag
+// spelling before the passthrough separator, and whether it held one.
+func withoutFlag(args []string, spelling string) ([]string, bool) {
+	cut := passthroughCut(args)
+	rest := make([]string, 0, len(args))
+	found := false
+	for i, arg := range args {
+		if i < cut && arg == spelling {
+			found = true
+			continue
+		}
+		rest = append(rest, arg)
+	}
+	return rest, found
+}
+
 // firstPositionalArg returns the first non-flag argument, or "" if there is
 // none (e.g. the <name> in `cli use <name>`).
 func firstPositionalArg(args []string) string {
@@ -306,6 +322,30 @@ func validateStructuredFlags(root, sub string, rawArgs, supplied []string) error
 		}
 		return usageErrorf("`putnami %s` does not take %s: job commands, and the core commands whose help lists it, read it%s\n  Run `putnami help %s` for the accepted flags.",
 			path, long, acceptedFlagHint(declared), path)
+	}
+	return nil
+}
+
+// refuseSwitchValues refuses a value written inline on a switch a built-in
+// structured command declares, such as `deps add --dev=true`: the switch
+// takes no value, and the split of rawArgs, which are the arguments before
+// splitInlineValues, would hand the value to the command as a positional.
+func refuseSwitchValues(root, sub string, rawArgs []string) error {
+	path := commandmeta.CanonicalPath(root, sub)
+	declared, known := commandmeta.ResolveFlags(path)
+	if !known {
+		return nil
+	}
+	for _, arg := range rawArgs[:passthroughCut(rawArgs)] {
+		spelling, _, inline := strings.Cut(arg, "=")
+		if !inline || !isFlagToken(spelling) || isGlobalFlag(spelling) {
+			continue
+		}
+		for _, flag := range declared {
+			if flag.Type == commandmeta.FlagBool && (flag.Long == spelling || flag.Short == spelling) {
+				return usageErrorf("%s takes no value: write %s alone, not %s", spelling, spelling, arg)
+			}
+		}
 	}
 	return nil
 }

@@ -78,6 +78,13 @@ func run(j *workspacejob.Job, params map[string]json.RawMessage, contextFile str
 			j.Emit.Diagnostic("error", problem, "", 0)
 			return statusFailed
 		}
+		// deps add --dev asks for a development dependency, which go.mod
+		// cannot hold: every requirement builds the module.
+		if dev, _ := workspacejob.Param(params, "dev"); string(dev) == "true" {
+			j.Emit.Diagnostic("error", "deps add --dev: a Go module has no development dependencies, since go.mod lists every requirement; "+
+				"run deps add without --dev", "", 0)
+			return statusFailed
+		}
 	}
 	// An edit resolves module versions and tidy downloads modules.
 	if j.OfflineDependencies() {

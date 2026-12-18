@@ -375,6 +375,7 @@ putnami deps add zod@^3.23.0 --projects api         # a version or a range
 putnami deps add @acme/shared --projects api        # a workspace package
 putnami deps remove zod --projects api
 putnami deps add hono --projects api --dry-run      # print the edit, write nothing
+putnami deps add @types/node --projects api --dev   # a devDependencies entry
 ```
 
 - **Shared versions live in the workspace catalog.** With Bun the entry goes to
@@ -409,7 +410,9 @@ putnami deps add hono --projects api --dry-run      # print the edit, write noth
   `"workspace:*"`, with no registry lookup; npm and Yarn 1, which do not read
   that protocol, get `^` and the package's version, or `*` when it has none.
 - **A package already listed** stays in its field, such as `devDependencies`;
-  a new one goes to `dependencies`.
+  a new one goes to `dependencies`. With `--dev`, the package goes to
+  `devDependencies`, and an entry another field holds moves there with its
+  version.
 - **remove** drops the package from every dependency field of the project and
   from the `dependencies` of its `putnami` section, and drops its catalog entry
   when no member and none of the root's `overrides` or `resolutions`

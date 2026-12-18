@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -445,7 +446,7 @@ func TestDepsAddAndRemoveRunTheDepsEditJobOfTheProject(t *testing.T) {
 	apiID := projectIDAt(t, root, "api")
 	recorder := &jobRecorder{outcome: WorkspaceJobOK}
 	env := LifecycleEnv{Out: &bytes.Buffer{}, RunJob: recorder.run}
-	if err := DepsAdd(context.Background(), root, []string{"example.com/x@v1.2.3"}, "", false, env); err != nil {
+	if err := DepsAdd(context.Background(), root, []string{"example.com/x@v1.2.3"}, "", false, false, env); err != nil {
 		t.Fatalf("deps add: %v", err)
 	}
 	if err := DepsRemove(context.Background(), root, []string{"example.com/y"}, "api", false, env); err != nil {
@@ -466,11 +467,11 @@ func TestDepsAddAndRemoveRunTheDepsEditJobOfTheProject(t *testing.T) {
 	}
 
 	failing := LifecycleEnv{Out: &bytes.Buffer{}, RunJob: (&jobRecorder{outcome: WorkspaceJobFailed}).run}
-	if err := DepsAdd(context.Background(), root, []string{"example.com/x"}, "api", false, failing); err == nil ||
+	if err := DepsAdd(context.Background(), root, []string{"example.com/x"}, "api", false, false, failing); err == nil ||
 		!strings.Contains(err.Error(), "the deps-edit job of @acme/go failed") {
 		t.Fatalf("deps add with a failed job = %v, want the failure of the @acme/go job", err)
 	}
-	if err := DepsAdd(context.Background(), root, []string{"example.com/x"}, "web", false, env); err == nil ||
+	if err := DepsAdd(context.Background(), root, []string{"example.com/x"}, "web", false, false, env); err == nil ||
 		!strings.Contains(err.Error(), "cannot edit web") {
 		t.Fatalf("deps add for web = %v, want web refused", err)
 	}
@@ -485,7 +486,7 @@ func TestDepsAddAndRemoveForwardDryRunToTheDepsEditJob(t *testing.T) {
 	root := editorWorkspace(t)
 	recorder := &jobRecorder{outcome: WorkspaceJobOK}
 	env := LifecycleEnv{Out: &bytes.Buffer{}, RunJob: recorder.run}
-	if err := DepsAdd(context.Background(), root, []string{"example.com/x@v1.2.3"}, "api", true, env); err != nil {
+	if err := DepsAdd(context.Background(), root, []string{"example.com/x@v1.2.3"}, "api", true, false, env); err != nil {
 		t.Fatalf("deps add --dry-run: %v", err)
 	}
 	if err := DepsRemove(context.Background(), root, []string{"example.com/y"}, "api", true, env); err != nil {
@@ -505,6 +506,83 @@ func TestDepsAddAndRemoveForwardDryRunToTheDepsEditJob(t *testing.T) {
 	}
 }
 
+// deps add --dev hands the deps-edit job the param dev, true, beside the
+// action and the edit; an add without it sends no dev param.
+func TestDepsAddForwardsDevToTheDepsEditJob(t *testing.T) {
+	t.Parallel()
+	spectest.Proves(t, "cli/job-planning-execution", "project-extension-jobs",
+		"deps-add-forwards-dev-to-the-deps-edit-job")
+	root := editorWorkspace(t)
+	recorder := &jobRecorder{outcome: WorkspaceJobOK}
+	env := LifecycleEnv{Out: &bytes.Buffer{}, RunJob: recorder.run}
+	if err := DepsAdd(context.Background(), root, []string{"example.com/x"}, "api", false, true, env); err != nil {
+		t.Fatalf("deps add --dev: %v", err)
+	}
+	asked := recorder.asked()
+	if len(asked) != 1 {
+		t.Fatalf("deps add --dev ran %d jobs, want one: %+v", len(asked), asked)
+	}
+	want := `{"action":"add","dev":true,"edits":[{"modules":["example.com/x"],"path":"api","project":"api"}]}`
+	if got := paramsJSON(t, asked[0]); got != want {
+		t.Errorf("deps add --dev params = %s, want %s", got, want)
+	}
+}
+
+// A deps add or remove that wrote refreshes the workspace graph once, after
+// its job; a dry run, and an edit whose job failed, refresh nothing. A
+// refresh that fails keeps the edit and warns.
+func TestADepsEditRefreshesTheWorkspaceIndex(t *testing.T) {
+	t.Parallel()
+	spectest.Proves(t, "cli/job-planning-execution", "project-extension-jobs",
+		"a-deps-edit-refreshes-the-workspace-index")
+	root := editorWorkspace(t)
+	var order []string
+	recorder := &jobRecorder{outcome: WorkspaceJobOK}
+	out := &bytes.Buffer{}
+	env := LifecycleEnv{
+		Out: out,
+		RunJob: func(ctx context.Context, req WorkspaceJobRequest) (WorkspaceJobResult, error) {
+			order = append(order, "job")
+			return recorder.run(ctx, req)
+		},
+		RefreshGraph: func(context.Context) error {
+			order = append(order, "refresh")
+			return nil
+		},
+	}
+	if err := DepsAdd(context.Background(), root, []string{"example.com/x"}, "api", false, false, env); err != nil {
+		t.Fatalf("deps add: %v", err)
+	}
+	if err := DepsRemove(context.Background(), root, []string{"example.com/x"}, "api", false, env); err != nil {
+		t.Fatalf("deps remove: %v", err)
+	}
+	if err := DepsAdd(context.Background(), root, []string{"example.com/x"}, "api", true, false, env); err != nil {
+		t.Fatalf("deps add --dry-run: %v", err)
+	}
+	if got, want := strings.Join(order, ","), "job,refresh,job,refresh,job"; got != want {
+		t.Errorf("deps add, remove and a dry-run add ran %s, want %s", got, want)
+	}
+
+	order = nil
+	failing := env
+	failing.RunJob = (&jobRecorder{outcome: WorkspaceJobFailed}).run
+	if err := DepsAdd(context.Background(), root, []string{"example.com/x"}, "api", false, false, failing); err == nil {
+		t.Fatal("deps add with a failed job succeeded")
+	}
+	if len(order) != 0 {
+		t.Errorf("a failed edit ran %v, want no refresh", order)
+	}
+
+	broken := env
+	broken.RefreshGraph = func(context.Context) error { return errors.New("no provider answered") }
+	if err := DepsAdd(context.Background(), root, []string{"example.com/x"}, "api", false, false, broken); err != nil {
+		t.Fatalf("deps add with a failed refresh = %v, want the edit kept", err)
+	}
+	if !strings.Contains(out.String(), "warning: the workspace graph was not refreshed after the edit: no provider answered") {
+		t.Errorf("output = %q, want a warning naming the failed refresh", out.String())
+	}
+}
+
 // deps add refuses a spec at the version none with a usage error before any
 // job runs, and suggests the deps remove command for that module with the
 // selector it was given.
@@ -518,7 +596,7 @@ func TestDepsAddRefusesTheVersionNoneBeforeAnyJob(t *testing.T) {
 		"":    "putnami deps remove example.com/lib",
 	} {
 		recorder := &jobRecorder{outcome: WorkspaceJobOK}
-		err := DepsAdd(context.Background(), root, []string{"example.com/lib@none", "example.com/other@v1.0.0"}, selector, false,
+		err := DepsAdd(context.Background(), root, []string{"example.com/lib@none", "example.com/other@v1.0.0"}, selector, false, false,
 			LifecycleEnv{Out: &bytes.Buffer{}, RunJob: recorder.run})
 		if code := protocolcli.ExitCodeForError(err); code != protocolcli.ExitUsage {
 			t.Fatalf("deps add example.com/lib@none = %v (exit %d), want a usage error", err, code)

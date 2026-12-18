@@ -159,6 +159,11 @@ type LifecycleEnv struct {
 	// receives the run credential. Nil does nothing. An error fails the command
 	// before any repository code runs.
 	BeforeRepositoryCode func(context.Context) error
+	// RefreshGraph brings the recorded workspace graph up to date with the
+	// tree once a deps add, remove or prune has edited a manifest, so the next
+	// command, a read-only one such as `projects deps` included, reads the
+	// edges of the edit. Nil does nothing.
+	RefreshGraph func(context.Context) error
 	// fetched records that Install already ran the hosted fetch steps and
 	// BeforeRepositoryCode, so DepsInstall runs none of them again.
 	fetched bool
@@ -308,12 +313,14 @@ func depsFetch(ctx context.Context, wsRoot string, cfg *wsproto.Config, filterTa
 // adding, not just installing. A project whose extensions declare no
 // deps-edit job is refused, naming them (depsEditTarget). A spec at the
 // version none is refused before any job runs (refuseDropOnAdd). dryRun asks
-// the job to report the edit and to write no file.
-func DepsAdd(ctx context.Context, wsRoot string, modules []string, projectSelector string, dryRun bool, env LifecycleEnv) error {
+// the job to report the edit and to write no file. dev asks the job to add the
+// modules as development dependencies, through the param dev; an extension
+// whose language has none refuses it.
+func DepsAdd(ctx context.Context, wsRoot string, modules []string, projectSelector string, dryRun, dev bool, env LifecycleEnv) error {
 	if err := refuseDropOnAdd(modules, projectSelector); err != nil {
 		return err
 	}
-	return editDeps(ctx, wsRoot, "add", modules, projectSelector, dryRun, env)
+	return editDeps(ctx, wsRoot, "add", modules, projectSelector, dryRun, dev, env)
 }
 
 // refuseDropOnAdd fails `deps add` with a usage error for a spec whose version
@@ -352,12 +359,13 @@ func splitSpecVersion(spec string) (path, version string, ok bool) {
 // DepsRemove drops one or more dependencies from a project's manifest through
 // the deps-edit job of the project's extension. See DepsAdd.
 func DepsRemove(ctx context.Context, wsRoot string, modules []string, projectSelector string, dryRun bool, env LifecycleEnv) error {
-	return editDeps(ctx, wsRoot, "remove", modules, projectSelector, dryRun, env)
+	return editDeps(ctx, wsRoot, "remove", modules, projectSelector, dryRun, false, env)
 }
 
 // editDeps selects the project and its editor (depsEditTarget), then runs the
-// editor's deps-edit job with action on modules.
-func editDeps(ctx context.Context, wsRoot, action string, modules []string, projectSelector string, dryRun bool, env LifecycleEnv) error {
+// editor's deps-edit job with action on modules, and refreshes the workspace
+// graph after an edit that wrote (refreshGraph).
+func editDeps(ctx context.Context, wsRoot, action string, modules []string, projectSelector string, dryRun, dev bool, env LifecycleEnv) error {
 	if len(modules) == 0 {
 		return cmderr.Usagef("deps %s requires at least one dependency: putnami deps %s <dependency>... [--projects <name>]", action, action)
 	}
@@ -373,7 +381,27 @@ func editDeps(ctx context.Context, wsRoot, action string, modules []string, proj
 	if err != nil {
 		return err
 	}
-	return runDepsEdit(ctx, wsRoot, editors[project.ID], action, []depsEdit{{project: project, modules: modules}}, dryRun, env)
+	if err := runDepsEdit(ctx, wsRoot, editors[project.ID], action, []depsEdit{{project: project, modules: modules}}, dryRun, dev, env); err != nil {
+		return err
+	}
+	if !dryRun {
+		refreshGraph(ctx, env)
+	}
+	return nil
+}
+
+// refreshGraph runs env.RefreshGraph after a deps edit wrote a manifest: the
+// deps-edit job runs after its run synchronized the graph, and a read-only
+// command such as `projects deps` reads the recorded graph without
+// synchronizing it. A refresh that fails keeps the edit and warns; the next
+// command that runs a job synchronizes the graph.
+func refreshGraph(ctx context.Context, env LifecycleEnv) {
+	if env.RefreshGraph == nil {
+		return
+	}
+	if err := env.RefreshGraph(ctx); err != nil {
+		iox.Fprintf(env.out(), "  warning: the workspace graph was not refreshed after the edit: %v; the next command that runs a job refreshes it\n", err)
+	}
 }
 
 // depsEditTarget selects the single project a deps add or remove edits. A
