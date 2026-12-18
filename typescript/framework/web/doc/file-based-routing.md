@@ -431,6 +431,8 @@ src/app/
         └── page.tsx   → /shop, /shop/electronics, /shop/electronics/phones
 ```
 
+An optional catch-all renders its folder's URL as that folder's index page, unless another page answers it: `[[...slug]]/page.tsx` renders `/` unless a root `page.tsx` exists. There, the `*` param is absent, in a loader's `ctx.params` and in `useParams()`: read it as `params['*'] ?? ''`. A required `[...slug]/page.tsx` needs at least one segment: at the root, `/` renders the root layout alone.
+
 ### Route Groups
 
 Use parentheses `(group)` for organization without affecting the URL:

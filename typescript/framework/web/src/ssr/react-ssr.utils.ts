@@ -30,6 +30,31 @@ const routeOf = (fileName: string, keepGroups: boolean) => {
   return route;
 };
 
+/** An optional catch-all folder, `[[...name]]`, as its last route segment. */
+const OPTIONAL_CATCH_ALL = /^\[\[\.\.\.[^\]]+\]\]$/;
+
+/**
+ * The pages, among `pages`, of an optional catch-all (`[[...slug]]/page.tsx`) that also
+ * render the URL of their folder, as its index page, unless another page answers that
+ * URL. A splat child does not match its folder's URL ahead of a layout there, the root's
+ * always, and the HTTP router matches `/shop/*` on `/shop/...` only: the index answers
+ * `/shop` on both. A required catch-all does not.
+ *
+ * @param pages - Every page of the application, across its scan roots, with its URL route (prefix included)
+ */
+export function optionalCatchAllIndexes<T extends { file: string; route: string }>(pages: readonly T[]): T[] {
+  // Two routes answer the same URLs whatever their params are named: `/blog/:id` is `/blog/:slug`.
+  const shape = (route: string) => route.replace(/:[^/]+/g, ':');
+  const urls = new Set(pages.map((page) => shape(page.route)));
+  return pages.filter(({ file, route }) => {
+    const segments = getDirectoryName(toPosixPath(file)).split('/').filter(Boolean);
+    return OPTIONAL_CATCH_ALL.test(segments.at(-1) ?? '') && !urls.has(shape(folderIndexRoute(route)));
+  });
+}
+
+/** The route of a page registered as its folder's index: `route` without its final `*`. */
+export const folderIndexRoute = (route: string): string => route.replace(/\/?\*$/, '') || '/';
+
 /**
  * Route files sorted outermost first, then by path: of two not-found pages whose
  * catch-alls answer the same URLs, the first registered answers them.

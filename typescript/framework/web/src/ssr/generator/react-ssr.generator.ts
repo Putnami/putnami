@@ -9,7 +9,7 @@ import {
 } from '@putnami/utils';
 import type { LocaleSettings } from '../../shared/i18n/locale';
 import type { LocaleMessages } from '../../shared/i18n/messages';
-import { applyRoutePrefix, asTreeRoute } from '../react-ssr.utils';
+import { applyRoutePrefix, asTreeRoute, folderIndexRoute } from '../react-ssr.utils';
 import type { StaticRouteMeta } from '../static';
 import type { BundleStyles, CompilationResult } from './build';
 import { canonicalRelativePath } from './canonical-path';
@@ -20,6 +20,8 @@ interface ReactGeneratorFileOptions {
   scannedDir?: string;
   /** Static render metadata, emitted as the `static` option on `.reactPage()`. */
   staticMeta?: StaticRouteMeta;
+  /** Register the page as its folder's index too: see optionalCatchAllIndexes. */
+  folderIndex?: boolean;
 }
 
 /** The module, beside the generated application, that gives each CSS Module the client's class names. */
@@ -92,7 +94,8 @@ export class ReactApplicationGenerator {
     const scannedDir = options?.scannedDir ?? this.scannedDir;
 
     // The route keeps its route groups: the page nests under its group's layout.
-    const route = applyRoutePrefix(asTreeRoute(pageFile), options?.routePrefix);
+    const pageRoute = applyRoutePrefix(asTreeRoute(pageFile), options?.routePrefix);
+    const route = options?.folderIndex ? folderIndexRoute(pageRoute) : pageRoute;
     let lazyLoader = 'undefined';
     if (fileExists(joinPath(scannedDir, pageDir, 'loader.ts'))) {
       lazyLoader = this.generator.getLazyImport(joinPath(relativeGenDir, pageDir, 'loader.ts'));

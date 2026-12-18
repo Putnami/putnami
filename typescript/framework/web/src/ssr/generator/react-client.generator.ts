@@ -18,7 +18,7 @@ import {
   RouteTreeHelper,
   withoutRouteGroups,
 } from '../../shared/route-tree.utils';
-import { applyRoutePrefix, asRoute, asTreeRoute } from '../react-ssr.utils';
+import { applyRoutePrefix, asRoute, asTreeRoute, folderIndexRoute } from '../react-ssr.utils';
 import { type BundleStyles, buildClientBundle, type ClientBundle } from './build';
 import { canonicalPath, canonicalRelativePath } from './canonical-path';
 import type { ReactVendor } from './client-build.worker';
@@ -50,6 +50,8 @@ interface ReactClientGeneratorFileOptions {
   routePrefix?: string;
   relativeGenDir?: string;
   scannedDir?: string;
+  /** Register the page as its folder's index too: see optionalCatchAllIndexes. */
+  folderIndex?: boolean;
 }
 
 type ExtendedClientRouteNode = ClientRouteNode & {
@@ -137,9 +139,10 @@ export class ReactClientGenerator {
   }
 
   addPage(pageFile: string, options?: ReactClientGeneratorFileOptions) {
-    const route = applyRoutePrefix(asRoute(pageFile), options?.routePrefix);
+    const asIndex = options?.folderIndex ? folderIndexRoute : (route: string) => route;
+    const route = asIndex(applyRoutePrefix(asRoute(pageFile), options?.routePrefix));
     // The page nests under the layout of its route group, as on the server.
-    const treeRoute = applyRoutePrefix(asTreeRoute(pageFile), options?.routePrefix);
+    const treeRoute = asIndex(applyRoutePrefix(asTreeRoute(pageFile), options?.routePrefix));
     const scannedDir = options?.scannedDir ?? this.scannedDir;
     const relativeGenDir = options?.relativeGenDir ?? this.relativeGenDir;
     const { layout, remainingPath } = this.findNearestLayout(treeRoute);

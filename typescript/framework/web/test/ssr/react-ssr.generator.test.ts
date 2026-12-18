@@ -137,6 +137,22 @@ describe('ReactApplicationGenerator', () => {
       expect(mockAppend).toHaveBeenCalledWith(expectedCall);
     });
 
+    it("registers an optional catch-all page as its folder's index", () => {
+      resetMocks();
+      const generator = createGenerator();
+      resetMocks();
+
+      generator.addPage('[[...slug]]/page.tsx', { folderIndex: true });
+      generator.addPage('(g)/docs/[[...slug]]/page.tsx', { folderIndex: true });
+
+      expect(mockAppend).toHaveBeenCalledWith(
+        `  .reactPage('/', { page: () => import('./src/app/[[...slug]]/page'), loader: undefined, action: undefined})`,
+      );
+      expect(mockAppend).toHaveBeenCalledWith(
+        `  .reactPage('/(g)/docs', { page: () => import('./src/app/(g)/docs/[[...slug]]/page'), loader: undefined, action: undefined})`,
+      );
+    });
+
     it('emits the static option when a page declares .static()', () => {
       resetMocks();
       const generator = createGenerator();

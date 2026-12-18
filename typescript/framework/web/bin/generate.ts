@@ -72,7 +72,13 @@ import {
 } from '../src/ssr/http-routes';
 import { readPageProves } from '../src/ssr/page-proves';
 import { PutnamiReactConfig } from '../src/ssr/react-ssr.config';
-import { applyRoutePrefix, asRoute, outermostFirst } from '../src/ssr/react-ssr.utils';
+import {
+  applyRoutePrefix,
+  asRoute,
+  folderIndexRoute,
+  optionalCatchAllIndexes,
+  outermostFirst,
+} from '../src/ssr/react-ssr.utils';
 import { assertPageExport, misnamedReactRouteFiles } from '../src/ssr/page-mistakes';
 import { resolvePagesFolder, resolveScanRoots } from '../src/ssr/scan-roots.utils';
 import { toStaticMeta } from '../src/ssr/static';
@@ -205,8 +211,21 @@ async function runGenerate(_options: unknown, context: HookContext): Promise<Hoo
     }
   }
 
-  for (const { root, options, layoutLoaders } of roots) {
-    for (const f of new Glob('**/page.tsx').scanSync(root.scanPath)) {
+  // An optional catch-all renders its folder's URL too, as its index page, unless a page of
+  // any scan root answers that URL.
+  const scannedPages = roots.map((entry) => ({
+    ...entry,
+    pageFiles: [...new Glob('**/page.tsx').scanSync(entry.root.scanPath)],
+  }));
+  const folderIndexes = new Set(
+    optionalCatchAllIndexes(
+      scannedPages.flatMap(({ root, pageFiles }) =>
+        pageFiles.map((file) => ({ file, route: applyRoutePrefix(asRoute(file), root.routePrefix), root })),
+      ),
+    ).map(({ file, root }) => joinPath(root.scanPath, file)),
+  );
+  for (const { root, options, layoutLoaders, pageFiles } of scannedPages) {
+    for (const f of pageFiles) {
       pages.push(joinPath(root.relativePath, f));
       await assertPageExport(joinPath(root.scanPath, f), joinPath(root.relativePath, f));
       // Detect `.static()` so the route is registered as SSG/ISR and pre-rendered.
@@ -214,16 +233,23 @@ async function runGenerate(_options: unknown, context: HookContext): Promise<Hoo
       const staticMeta = staticConfig ? toStaticMeta(staticConfig) : undefined;
       appGenerator.addPage(f, { ...options, staticMeta });
       clientGenerator.addPage(f, options);
+      const folderIndex = folderIndexes.has(joinPath(root.scanPath, f));
+      if (folderIndex) {
+        appGenerator.addPage(f, { ...options, staticMeta, folderIndex: true });
+        clientGenerator.addPage(f, { ...options, folderIndex: true });
+      }
       const route = applyRoutePrefix(asRoute(f), root.routePrefix);
       const evidencePath = joinPath(root.relativePath, f);
       // A malformed `proves` export fails the build before any artifact is written.
       const proves = await readPageProves(joinPath(root.scanPath, f), evidencePath);
-      httpPageRoutes.push({
-        route,
+      const fact = {
         evidencePath,
         hasAction: fileExists(joinPath(root.scanPath, getDirectoryName(f), 'action.ts')),
         ...(proves ? { proves } : {}),
-      });
+      };
+      httpPageRoutes.push({ route, ...fact });
+      // A static page's pre-rendered paths already list its folder's URL.
+      if (folderIndex && !staticConfig) httpPageRoutes.push({ route: folderIndexRoute(route), ...fact });
       if (staticConfig) {
         staticSpecs.push({ route, staticConfig });
         // DI-graph static-safety proof. The web build subprocess has no
@@ -251,6 +277,8 @@ async function runGenerate(_options: unknown, context: HookContext): Promise<Hoo
       } else {
         manifestRoutes.set(route, { route, mode: 'ssr', hydration: 'full' });
       }
+      const row = manifestRoutes.get(route);
+      if (folderIndex && row) manifestRoutes.set(folderIndexRoute(route), { ...row, route: folderIndexRoute(route) });
     }
   }
 

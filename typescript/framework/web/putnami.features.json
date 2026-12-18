@@ -360,6 +360,7 @@
               "a-nested-page-id-is-derived-deterministically",
               "a-page-nests-inside-a-layout-whose-parent-path-has-none",
               "a-page-registers-under-its-route-id",
+              "a-root-optional-catch-all-page-renders-at-the-root",
               "a-post-to-a-layout-address-reaches-its-index-page-action",
               "a-route-group-is-filtered-out-of-the-path",
               "a-route-group-layout-nests-inside-the-layouts-above-it",

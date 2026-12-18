@@ -175,6 +175,43 @@ describe('bin/generate.ts route evaluation', () => {
     expect(fragment.routes.every((route) => route.provenance.package === '@putnami/web')).toBe(true);
   }, 120_000);
   specTest(
+    'registers a root optional catch-all page as the root index on the server and the client',
+    {
+      feature: 'typescript/web-application-delivery',
+      requirement: 'route-graph',
+      check: 'a-root-optional-catch-all-page-renders-at-the-root',
+    },
+    async () => {
+      const { projectRoot, contextPath } = createProject();
+      linkConsumerDependencies(projectRoot);
+      mkdirSync(join(projectRoot, 'src', 'app', '[[...slug]]'), { recursive: true });
+      writeFileSync(
+        join(projectRoot, 'src', 'app', '[[...slug]]', 'page.tsx'),
+        `export default function Docs() {
+  return <h1>Docs</h1>;
+}
+`,
+      );
+
+      await runHook(projectRoot, contextPath);
+
+      const application = readFileSync(join(projectRoot, '.gen', 'src', 'app', '.react-application.gen.tsx'), 'utf8');
+      expect(application).toMatch(/\.reactPage\('\/\*', \{ page: [^\n]*\[\[\.\.\.slug\]\]\/page/);
+      expect(application).toMatch(/\.reactPage\('\/', \{ page: [^\n]*\[\[\.\.\.slug\]\]\/page/);
+      const client = readFileSync(join(projectRoot, '.gen', 'src', 'app', '.react-client.gen.tsx'), 'utf8');
+      expect(client).toContain(`id: 'root-page'`);
+      expect(client).toContain(`id: 'root-*-page'`);
+      const fragment = JSON.parse(readFileSync(join(projectRoot, '.gen', 'http-routes.d', 'web.json'), 'utf8')) as {
+        routes: FragmentRoute[];
+      };
+      expect(
+        fragment.routes.filter((route) => route.provenance.sourceKind === 'file-route').map((r) => r.path),
+      ).toContain('/');
+    },
+    120_000,
+  );
+
+  specTest(
     'under putnami-dev, writes the development client, registers no production script and lists the stylesheets',
     {
       feature: 'typescript/web-application-delivery',
