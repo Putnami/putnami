@@ -23,7 +23,7 @@
       "text": [
         "When the root holds a marker of a language init adopts and the sync adopts no project, init names that marker as not adopted and how to adopt it.",
         "A root marker beside adopted members, such as a workspace manifest, is not named.",
-        "When a TypeScript project is declared, a root tsconfig.json that was there before init is named: projects extend it as their base instead of the Putnami one."
+        "When init renders a TypeScript starter project, outside --force, a root tsconfig.json that was there before init is named: the starter extends it as its base instead of the Putnami one."
       ]
     },
     {
