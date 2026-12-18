@@ -19,7 +19,7 @@
     },
     {
       "id": "every-resolution-reads-the-channel",
-      "text": "On a candidate channel every stage of init resolves on it: both extensions, the fallback template install, and the installers and project-setup job, which receive it as a job option. A candidate resolves only its release set while latest is older or empty, and a template the channel does not serve fails the install instead of reading latest."
+      "text": "On a candidate channel every stage of init resolves on it: both extensions, the fallback template install, and the installers and project-setup job, which receive it as a job option, and the putnamiVersion a template renders names it. A candidate resolves only its release set while latest is older or empty, and a template the channel does not serve fails the install instead of reading latest."
     },
     {
       "id": "no-choice-is-unchanged",

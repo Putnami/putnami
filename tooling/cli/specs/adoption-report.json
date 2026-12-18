@@ -1,0 +1,36 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-spec.json",
+  "protocolVersion": 1,
+  "feature": "cli/adoption-report",
+  "outcomes": [
+    "A team adopting an existing repository learns from putnami init, and from every later load, what Putnami did not adopt and how to adopt it"
+  ],
+  "nonGoals": [
+    "Moving a root package under a directory: the integration of its framework does that",
+    "Editing a .gitignore the repository owns"
+  ],
+  "requirements": [
+    {
+      "id": "root-is-not-a-project",
+      "text": [
+        "The workspace root is never a project.",
+        "A load whose includes name the root, or whose root putnami.json declares a project, warns with the code workspace.root_not_adopted, names what it ignored, and says to move the package under a directory, such as apps/<name>, and list that path in includes.",
+        "A root putnami.json that only declares scope conventions raises no warning."
+      ]
+    },
+    {
+      "id": "init-names-a-root-package",
+      "text": [
+        "When the root holds a marker of a language init adopts and the sync adopts no project, init names that marker as not adopted and how to adopt it.",
+        "A root marker beside adopted members, such as a workspace manifest, is not named."
+      ]
+    },
+    {
+      "id": "ignored-configuration-is-named",
+      "text": [
+        "After init and projects create, each committed configuration file Putnami reads that Git ignores, conf/.env.yaml and every conf/.env.<environment>.yaml present, is named with the ignore rule that hides it and the negation that commits it.",
+        "conf/.secrets.<environment>.yaml files, meant to be ignored, are not named, nor is anything outside a Git work tree."
+      ]
+    }
+  ]
+}
