@@ -38,9 +38,10 @@ export function buildConditionFragment(sql: SqlClient, columnName: string, opera
 
   switch (operator) {
     case '=':
-      return sql`${col} = ${value as never}`;
+      // A nullable column holds null: comparing to null is a NULL test, never `= NULL`.
+      return value === null ? sql`${col} IS NULL` : sql`${col} = ${value as never}`;
     case '!=':
-      return sql`${col} != ${value as never}`;
+      return value === null ? sql`${col} IS NOT NULL` : sql`${col} != ${value as never}`;
     case '>':
       return sql`${col} > ${value as never}`;
     case '<':

@@ -106,9 +106,9 @@ describe('exists()', () => {
       await new Repository(Members).exists({ orgId: 'o1', userId: null as never });
       return statementOf(sent[0]);
     })();
-    // `user_id = NULL` is never true in SQL, so the answer is false for any stored row.
-    expect(text).toBe('SELECT 1 FROM ? WHERE ? = ? AND ? = ? LIMIT 1');
-    expect(values.filter((value) => typeof value !== 'object' || value === null)).toEqual(['o1', null]);
+    // A null tests `user_id IS NULL`, which a key column never is: the answer is false for any stored row.
+    expect(text).toBe('SELECT 1 FROM ? WHERE ? = ? AND ? IS NULL LIMIT 1');
+    expect(values.filter((value) => typeof value !== 'object' || value === null)).toEqual(['o1']);
   });
 
   it('sends no query and answers false without a key property', async () => {

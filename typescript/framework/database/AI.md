@@ -29,7 +29,7 @@ nowhere; the others are exports of `@putnami/database`:
 | `Email` | `@putnami/database` | `string`, an email address |
 | `Url` | `@putnami/database` | `string`, a URL |
 | `DateIso` | `@putnami/database` | `string`, an ISO 8601 date |
-| `Optional(T)` | `@putnami/database` | `T \| undefined`, a nullable column |
+| `Optional(T)` | `@putnami/database` | `T \| null`, a nullable column |
 | `ArrayOf(T)` | `@putnami/database` | `T[]` |
 | `Default(T, value)` | `@putnami/database` | `T` |
 | `OneOf(...values)` | `@putnami/database` | the union of `values` |
@@ -37,8 +37,9 @@ nowhere; the others are exports of `@putnami/database`:
 
 A table definition creates no SQL: the migration owns the table, its types,
 constraints and defaults (`read BOOLEAN NOT NULL DEFAULT false`). `save()`
-writes the properties the row holds, `undefined` as NULL: leave a column out
-of the row and its `DEFAULT` fills it.
+writes the properties the row holds, `null` or `undefined` as NULL: leave a
+column out of the row and its `DEFAULT` fills it. A nullable column reads back
+`null`, never `undefined`, and a `{ col: null }` filter tests `col IS NULL`.
 A web app with a table, forms and tests: `@putnami/web` `doc/build-a-web-app.md`.
 
 | `Repository<typeof T>` | Returns | Description |

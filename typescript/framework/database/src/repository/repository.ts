@@ -388,7 +388,7 @@ export class Repository<T extends TableDefinition> {
    * Whether a row with the primary key of `partials` exists. Only the key
    * properties are read: every other property is ignored, a key property
    * left out is not matched, and one set to `null` matches no row
-   * (`key = NULL`). Without a key property, no query is sent and the
+   * (`key IS NULL`, which a key never is). Without a key property, no query is sent and the
    * answer is `false`. To check a row by other columns, use {@link findOne}.
    */
   async exists(partials: Partial<Entity<T>>): Promise<boolean> {

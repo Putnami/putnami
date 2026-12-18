@@ -223,7 +223,7 @@ describe('the statement of a find', () => {
     ]);
   });
 
-  it('skips an undefined filter value and binds null, a date and an object as values', async () => {
+  it('skips an undefined filter value and binds a date and an object as values', async () => {
     const repository = new Repository(Items);
     await repository.find({ ownerId: undefined, id: 'i1' } as never, { limit: 1 });
     expect(sentTemplate(sent[0]).strings).toEqual([
@@ -234,16 +234,15 @@ describe('the statement of a find', () => {
 
     const at = new Date('2026-05-05T00:00:00Z');
     const json = { nested: true };
-    await repository.find({ label: null, createdAt: at, ownerId: json } as never);
+    await repository.find({ createdAt: at, ownerId: json } as never);
     expect(sentTemplate(sent[1])).toEqual({
       strings: [
-        'SELECT "id", "owner_id" AS "ownerId", "is_done" AS "isDone", "label", "created_at" AS "createdAt" FROM "find_items" WHERE "label" = ',
-        ' AND "created_at" = ',
+        'SELECT "id", "owner_id" AS "ownerId", "is_done" AS "isDone", "label", "created_at" AS "createdAt" FROM "find_items" WHERE "created_at" = ',
         ' AND "owner_id" = ',
         ' LIMIT ',
         '',
       ],
-      values: [null, at, json, 1000],
+      values: [at, json, 1000],
     });
   });
 
@@ -255,6 +254,12 @@ describe('the statement of a find', () => {
     await repository.find({ label: { equals: 'x' } } as never);
     expect(sent).toHaveLength(4);
     for (const query of sent) expect(hasFragment(query)).toBe(true);
+  });
+
+  it('composes a find on a null value, which tests NULL instead of binding it', async () => {
+    await new Repository(Items).find({ ownerId: 'o1', label: null });
+    expect(sent).toHaveLength(1);
+    expect(hasFragment(sent[0])).toBe(true);
   });
 
   it('refuses an unknown filter property before anything is sent, as the composed path does', async () => {

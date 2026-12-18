@@ -133,6 +133,7 @@ describe.skipIf(!dockerAvailable)('Repository', () => {
       const entity: TestAsset = {
         id: 'TEST-2',
         name: 'Test Asset 2',
+        symbol: null,
         currentPrice: 200.0,
         currency: 'USD',
       };
@@ -269,6 +270,7 @@ describe.skipIf(!dockerAvailable)('Repository', () => {
       const entity: TestAsset = {
         id: 'TEST-GET-1',
         name: 'Get Test 1',
+        symbol: null,
         currentPrice: 150.0,
         currency: 'USD',
       };
@@ -279,6 +281,29 @@ describe.skipIf(!dockerAvailable)('Repository', () => {
       expect(found).toBeDefined();
       expect(found?.id).toBe('TEST-GET-1');
       expect(found?.name).toBe('Get Test 1');
+      // A NULL column reads back as null, its key present.
+      expect(found?.symbol).toBeNull();
+      expect(found && Object.hasOwn(found, 'symbol')).toBe(true);
+    });
+
+    it('reads NULL back as null, finds it with a null filter, and writes null over a value', async () => {
+      await repository.save({ id: 'TEST-NULL-1', name: 'Null 1', symbol: 'N1', currentPrice: 1, currency: 'USD' });
+      // A partial save that leaves symbol out does not write it.
+      await repository.save({ id: 'TEST-NULL-1', name: 'Null 1 renamed' });
+      expect((await repository.get({ id: 'TEST-NULL-1' }))?.symbol).toBe('N1');
+      await repository.save({ id: 'TEST-NULL-1', symbol: null });
+      const found = await repository.findOne({ id: 'TEST-NULL-1' });
+      expect(found).toEqual({
+        id: 'TEST-NULL-1',
+        name: 'Null 1 renamed',
+        symbol: null,
+        currentPrice: 1,
+        currency: 'USD',
+      });
+      const nulls = await repository.find({ id: 'TEST-NULL-1', symbol: null });
+      expect(nulls.map((item) => item.id)).toEqual(['TEST-NULL-1']);
+      const values = await repository.find({ id: 'TEST-NULL-1', symbol: { not: null } });
+      expect(values).toEqual([]);
     });
 
     it('should return undefined for non-existent entity', async () => {
@@ -502,6 +527,7 @@ describe.skipIf(!dockerAvailable)('Repository', () => {
       const entity: TestAsset = {
         id: 'TEST-EXISTS-1',
         name: 'Exists Test 1',
+        symbol: null,
         currentPrice: 100,
         currency: 'USD',
       };
@@ -527,6 +553,7 @@ describe.skipIf(!dockerAvailable)('Repository', () => {
       const entity: TestAsset = {
         id: 'TEST-DELETE-1',
         name: 'Delete Test 1',
+        symbol: null,
         currentPrice: 100,
         currency: 'USD',
       };

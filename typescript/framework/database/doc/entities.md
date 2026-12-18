@@ -250,9 +250,10 @@ const UsersTable = Table("users", {
 > createdAt: Column(DateIso, { columnName: "created_at" }), // Just works — Date → string
 > ```
 
-### Optional Columns
+### Nullable Columns
 
-Use `Optional()` to mark a column as nullable:
+Use `Optional()` to mark a column as nullable. In a table, the column's
+property is required and typed `T | null`, as PostgreSQL stores `NULL`:
 
 ```typescript
 import { Table, Column, Key, Uuid, Optional } from "@putnami/database";
@@ -263,7 +264,19 @@ const UsersTable = Table("users", {
 });
 
 type User = InferTable<typeof UsersTable>;
-// User.bio is string | undefined
+// User.bio is string | null
+```
+
+A row read through the repository holds `null` for a `NULL` value, never
+`undefined` or a missing key, so an entity serializes as is (`"bio": null`).
+A save takes `null` and writes `NULL`; a partial save that leaves the property
+out does not write the column. A column's `fromDatabase` receives `null` for
+`NULL`: return `null` to keep that shape. `Optional()` keeps its meaning outside tables:
+an endpoint body or query field declared `Optional(String)` stays
+`string | undefined`.
+
+```typescript
+await userRepo.save({ id, bio: null }); // bio becomes NULL
 ```
 
 ## Type Inference
@@ -287,7 +300,7 @@ type User = InferTable<typeof UsersTable>;
 //   id: string;
 //   email: string;
 //   name: string;
-//   bio?: string | undefined;
+//   bio: string | null;
 // }
 
 // TypeScript knows the structure
@@ -295,6 +308,7 @@ const user: User = {
   id: "550e8400-e29b-41d4-a716-446655440000",
   email: "john@example.com",
   name: "John Doe",
+  bio: null,
 };
 ```
 
@@ -341,7 +355,7 @@ type User = InferTable<typeof UsersTable>;
 
 1. **Always define at least one `Key`** - Primary keys are required for repository operations
 2. **Use descriptive table names** - Pass an explicit table name as the first argument to `Table`
-3. **Use `Optional()` for nullable fields** - Wrap the schema primitive with `Optional()` instead of separate nullable options
+3. **Use `Optional()` for nullable fields** - Wrap the schema primitive with `Optional()`; the entity types the field `T | null`
 4. **Group related configuration** - Use table-level options for `db` and `schema`
 5. **Document complex transformations** - Add comments for custom `toDatabase`/`fromDatabase` functions
 6. **Leverage `InferTable`** - Derive entity types from the table definition instead of maintaining separate type declarations
