@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { formatMistake, mistakeOf } from '@putnami/runtime';
 import { specTest } from '@putnami/runtime/spectest';
+// putnami:allow-import white-box: reads the source module, not the package entry
 import { runInContext } from '../../../runtime/src/context/context.utils';
 import { assertPageExport, misnamedReactRouteFiles, PageWithoutExportError } from '../../src/ssr/page-mistakes';
 import { ReactApplication } from '../../src/ssr/react-application';

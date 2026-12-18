@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { clearCache, type HttpPlugin, type HttpResponse, type RouteHandler } from '@putnami/application';
 import { specTest } from '@putnami/runtime/spectest';
+// putnami:allow-import white-box: reads the source module, not the package entry
 import { runInContext } from '../../../runtime/src/context/context.utils';
 import { layout } from '../../src/ssr/layout';
 import { page } from '../../src/ssr/page';

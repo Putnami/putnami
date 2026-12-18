@@ -12,6 +12,7 @@ import (
 	"go.putnami.dev/sdk/extension/runtimeinfo"
 	"go.putnami.dev/typescript/extension/internal/apicheck"
 	"go.putnami.dev/typescript/extension/internal/cachepolicy"
+	"go.putnami.dev/typescript/extension/internal/importcheck"
 	"go.putnami.dev/typescript/extension/internal/toolchain"
 )
 
@@ -36,7 +37,9 @@ var commands = map[string]cli.JobFunc{
 	"lint-format":   runLintFormat,
 	"lint-check":    runLintCheck,
 	// The API check holds the breaking-change marker for a stable package.
-	"validate-api":      apicheck.Run,
+	"validate-api": apicheck.Run,
+	// The import check holds the boundaries between workspace projects.
+	"validate-imports":  importcheck.Run,
 	"serve":             runServe,
 	"run":               runRun,
 	"package-npm":       runPackageNpm,

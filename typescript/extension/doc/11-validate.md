@@ -23,6 +23,9 @@ The split is deliberate. A wrong failure can only be cleared with a marker,
 and a marker forces a release that announces a break nobody suffers. A missed
 break only leaves the package where it was before the check existed.
 
+`validate` also holds the boundaries between workspace projects: see
+[Import boundaries](#import-boundaries).
+
 **Activation:** Any project containing `package.json`. Other extensions
 contribute their own steps to the same `validate` command.
 
@@ -372,3 +375,99 @@ reaches a cached verdict once another input of the key moves.
 - **A moved package** is found by its `name`. A package that moved and was
   renamed in one release has no baseline; the check warns.
 - **Commands.** The `bin` entries of a package are not part of the check.
+
+## Import boundaries
+
+A package's public surface is its `package.json` `exports`. In a workspace,
+the package manager links every member under the root `node_modules`, so
+nothing stops one project from importing any file of another. The `imports`
+step of `validate` stops it: for every project with a `package.json`, it reads
+each `import`, `export ... from`, dynamic `import()` and `require()` of its
+source files, and fails on an import that crosses into another workspace
+project:
+
+| Import | Fails when |
+|---|---|
+| `@acme/lib/src/internal/x` | `@acme/lib` does not export `./src/internal/x` |
+| `@acme/lib` | neither the project graph nor a `workspace:` specifier in a dependency field of the importer's `package.json` declares `@acme/lib` |
+| `../../lib/src/x` | the path resolves inside another project's directory |
+
+A dependency counts as declared when the project graph holds the edge, or when
+the importer's `package.json` links the package with a `workspace:` specifier
+in `dependencies`, `devDependencies`, `peerDependencies` or
+`optionalDependencies`. A registry range such as `^1.0.0` names a published
+release, not the workspace project, so it does not declare the edge.
+
+A subpath is exported the way Node resolves `exports`: an exact key, else the
+matching pattern with one `*` whose prefix is the longest (then the longest
+key), where `*` matches at least one character. A `null` target exports
+nothing. Folder keys ending in `/`, which Node no longer resolves, export
+nothing. A project that declares no `exports`, or whose `exports` is a string,
+an array or an object of conditions, exports its root alone; an empty `exports`
+object exports nothing. Declare `exports` to publish more:
+
+```json
+{
+  "name": "@acme/lib",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts"
+  }
+}
+```
+
+Each failure names the file, the line, the specifier and the fix:
+
+```text
+src/main.ts:2: error: "@acme/lib/src/internal/x" imports ./src/internal/x, which @acme/lib does not export; import what its package.json exports declare (., ./testing), or mark a reviewed exception with // putnami:allow-import <reason>
+```
+
+Link an undeclared dependency with `putnami deps add <package> --projects <project>`.
+
+The scan reads `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs` and `.cjs`
+files, tests included. It skips every `node_modules`, the project's own
+`dist`, `build` and `coverage` directories (a `build` directory deeper in the
+sources is read), every file and directory whose name starts with `.` (generated sources), and
+every nested directory with its own `package.json` or `putnami.json`, which is
+another project or a fixture. An import written in a comment, a string, a
+template literal or a regular expression is not read. A package's import of
+itself is not a boundary.
+
+### Reviewed exceptions
+
+An import that crosses a boundary on purpose, such as a white-box test of
+another project's internals, carries a reviewed exception on its line or on a
+comment line just above its statement:
+
+```ts
+// putnami:allow-import reads the real module, which mock.module replaces for every test file of the run
+const realUtils = require('../../utils/src/index');
+```
+
+The exception keeps `validate` green and is reported as a warning, so the
+review stays visible. An exception without a reason is an error.
+
+### Adopting the check
+
+A workspace that already imports across its projects fails `validate` on its
+first run with the check. For each failure, export the subpath from the library,
+import what it exports, link the dependency, or mark a reviewed exception. To
+adopt it in steps, turn the check off under `options` in
+`putnami.workspace.json`, and turn it back on once the imports are fixed:
+
+```json
+{
+  "options": {
+    "@putnami/typescript:validate": { "imports": false }
+  }
+}
+```
+
+`putnami validate --no-imports` turns it off for one run.
+
+### Caching
+
+The step is cached on the project's source files, every `package.json` of the
+workspace, which names each project's package, `exports` and dependencies, and
+`putnami.workspace.json` with every `putnami.json`, which make the project
+graph.

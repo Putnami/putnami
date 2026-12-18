@@ -20,8 +20,11 @@ let projectRoot = '/tmp/putnami-storage-factory-tests';
 let generatedHeads: string[] = [];
 let generatedFiles: Array<{ fileName: string; lines: string[] }> = [];
 
+// putnami:allow-import reads the real module, which mock.module replaces for every test file of the run
 const realRuntime = require('../../runtime/src/index');
+// putnami:allow-import reads the real module, which mock.module replaces for every test file of the run
 const realApplication = require('../../application/src/index');
+// putnami:allow-import reads the real module, which mock.module replaces for every test file of the run
 const realUtils = require('../../utils/src/index');
 
 // Subclass instead of fake from scratch: Bun keeps mock.module installs global

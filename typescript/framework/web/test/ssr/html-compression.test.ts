@@ -19,7 +19,9 @@ import {
 } from '@putnami/application';
 import { createTestApp, type TestApp } from '@putnami/application/testing';
 import { specTest } from '@putnami/runtime/spectest';
+// putnami:allow-import white-box: reads the source module, not the package entry
 import { buildHttpContext } from '../../../application/src/http/http-context.builder';
+// putnami:allow-import white-box: reads the source module, not the package entry
 import { runInContext } from '../../../runtime/src/context/context.utils';
 import RootHtml from '../../src/ssr/default.html';
 import { codedEtag, compressedStream, compressHtml, compressingPage } from '../../src/ssr/html-compression';

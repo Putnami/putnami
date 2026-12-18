@@ -39,7 +39,11 @@ my-lib/
 └── package.json
 ```
 
-**package.json:** Sets `main: "src/index.ts"`. No external dependencies.
+**package.json:** Sets `main: "src/index.ts"` and `exports: { ".": "./src/index.ts" }`.
+No external dependencies. `exports` is the library's public surface: another
+project imports the root alone, and `putnami validate` fails an import of any
+other path. Add a key to `exports` to publish a subpath; see
+[Import boundaries](11-validate.md#import-boundaries).
 
 **Use case:** Shared utilities, domain models, or any reusable code consumed by other workspace projects via `workspace:*` dependencies.
 

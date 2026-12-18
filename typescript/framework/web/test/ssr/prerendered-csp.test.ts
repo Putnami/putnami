@@ -20,6 +20,7 @@ import {
 import { runInContext } from '@putnami/runtime';
 import { specTest } from '@putnami/runtime/spectest';
 import React from 'react';
+// putnami:allow-import white-box: reads the source module, not the package entry
 import { composeMiddlewareChain } from '../../../application/src/http/route-scope';
 import { Script } from '../../src/client/document/script';
 import { prerenderStaticRoutes } from '../../src/ssr/generator/static-prerender';

@@ -153,6 +153,9 @@
       },
       "validate~api": {
         "reason": "Checks the package's exported API against its version line's last release."
+      },
+      "validate~imports": {
+        "reason": "Fails an import of another workspace project that names a path it does not export or a project the importer does not declare; planned unless the imports flag is off."
       }
     },
     "@putnami/sdd": {
@@ -222,7 +225,8 @@
         "test~generate",
         "test~test",
         "test~types",
-        "validate~api"
+        "validate~api",
+        "validate~imports"
       ],
       "go-library-with-decisions": [
         "build~generate",
@@ -270,7 +274,8 @@
         "test~generate",
         "test~test",
         "test~types",
-        "validate~api"
+        "validate~api",
+        "validate~imports"
       ],
       "go-library-with-decisions": [
         "build~generate",

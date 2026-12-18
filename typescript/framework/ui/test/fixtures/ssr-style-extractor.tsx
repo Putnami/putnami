@@ -4,6 +4,7 @@ import { Suspense, use } from 'react';
 import { renderToReadableStream } from 'react-dom/server';
 // The provider `@putnami/web` exports through `useDocumentMeta`, by its source path: the package
 // entry does not export it, and both paths resolve to the same module.
+// putnami:allow-import white-box: reads the source module, not the package entry
 import { DocumentMetaProvider } from '../../../web/src/client/document/document-context';
 import { ThemeProvider } from '../../src/theme/provider';
 import type { Theme } from '../../src/theme/theme';

@@ -94,10 +94,11 @@ export default page().render(function StaticIdsPage() {
 
 /**
  * The checks a template declares beyond the steps: those agents-guidance.test.ts
- * and production-executable.test.ts observe, and the dependency check below, by
- * the template that declares them.
+ * and production-executable.test.ts observe, and the dependency and exports
+ * checks below, by the template that declares them.
  */
 const GUIDANCE_CHECKS: Record<string, string[]> = {
+  'typescript-library': ['its-public-surface-is-its-exports#its-package-json-exports-its-entry'],
   'typescript-web': [
     'its-agent-guidance-starts-here#every-path-its-agents-md-names-exists',
     'its-agent-guidance-starts-here#its-guidance-links-the-learning-page-by-section',
@@ -107,6 +108,12 @@ const GUIDANCE_CHECKS: Record<string, string[]> = {
     'its-agent-guidance-starts-here#every-path-its-agents-md-names-exists',
     'it-ships-no-examples-and-no-ui-kit#the-rendered-project-holds-no-examples-and-no-ui-kit',
   ],
+};
+
+/** The check of a library template whose public surface is its exports. */
+const EXPORTS_ITS_ENTRY: StepCheck = {
+  requirement: 'its-public-surface-is-its-exports',
+  check: 'its-package-json-exports-its-entry',
 };
 
 /** The check of a template that ships no example pages and no component kit. */
@@ -366,6 +373,19 @@ for (const template of templates) {
         expect(existsSync(join(current().project, 'src', 'app', '(examples)'))).toBe(false);
         expect(Object.keys(declaredDependencies(readPackageJson(current().project)))).not.toContain('@putnami/ui');
         expect(filesImporting(current(), '@putnami/ui')).toEqual([]);
+      });
+    }
+
+    if (declaredChecks(template).includes(`${EXPORTS_ITS_ENTRY.requirement}#${EXPORTS_ITS_ENTRY.check}`)) {
+      step(template, 'exports its entry, the main its putnami.json names', EXPORTS_ITS_ENTRY, async () => {
+        const project = current().project;
+        const manifest = readPackageJson(project) as { exports?: unknown };
+        const config = JSON.parse(readFileSync(join(project, 'putnami.json'), 'utf8')) as { main?: string };
+        expect(typeof manifest.exports).toBe('object');
+        const exports = manifest.exports as Record<string, unknown>;
+        expect(config.main).toBeDefined();
+        expect(exports['.']).toBe(`./${config.main}`);
+        expect(existsSync(join(project, config.main ?? ''))).toBe(true);
       });
     }
 

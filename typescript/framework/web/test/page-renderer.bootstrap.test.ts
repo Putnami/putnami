@@ -2,7 +2,9 @@ import React from 'react';
 import { describe, expect, it } from 'bun:test';
 import type { HttpRequestContext, HttpResponse } from '@putnami/application';
 import type { StaticContext } from '../src/shared/router/static-handler';
+// putnami:allow-import white-box: reads the source module, not the package entry
 import { buildHttpContext } from '../../application/src/http/http-context.builder';
+// putnami:allow-import white-box: reads the source module, not the package entry
 import { runInContext } from '../../runtime/src/context/context.utils';
 import RootHtml from '../src/ssr/default.html';
 import { pageRenderer, wrapInHtmlDocument } from '../src/ssr/page.renderer';

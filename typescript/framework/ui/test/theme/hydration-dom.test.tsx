@@ -5,6 +5,7 @@ import { hydrateRoot, type Root } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 // The serializer the document of `@putnami/web` writes the extracted styles with, by its source path:
 // the package entry does not export it.
+// putnami:allow-import white-box: reads the source module, not the package entry
 import { asHtml } from '../../../web/src/client/document/tag.utils';
 import { createTheme } from '../../src/theme/default';
 import { GlobalStyles, globalStylesheet } from '../../src/theme/global-style';

@@ -20,6 +20,7 @@
     "typescript/typescript-project-toolchain#generated-client-runtime-edge",
     "typescript/typescript-project-toolchain#hooks",
     "typescript/typescript-project-toolchain#images",
+    "typescript/typescript-project-toolchain#import-boundaries",
     "typescript/typescript-project-toolchain#lint",
     "typescript/typescript-project-toolchain#node-runtime",
     "typescript/typescript-project-toolchain#npm-packages",

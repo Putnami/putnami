@@ -55,6 +55,19 @@
               "bun-test-passes"
             ]
           }
+        },
+        {
+          "id": "its-public-surface-is-its-exports",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "its-package-json-exports-its-entry"
+            ]
+          }
         }
       ]
     }

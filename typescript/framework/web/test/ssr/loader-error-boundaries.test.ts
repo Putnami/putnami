@@ -4,6 +4,7 @@ import { HttpException, NotFoundException, shouldExposeErrorStack } from '@putna
 import { specTest } from '@putnami/runtime/spectest';
 import React from 'react';
 import { Outlet } from '../../src/client/bindings/provider';
+// putnami:allow-import white-box: reads the source module, not the package entry
 import { runInContext } from '../../../runtime/src/context/context.utils';
 import { error } from '../../src/ssr/error';
 import { layout } from '../../src/ssr/layout';

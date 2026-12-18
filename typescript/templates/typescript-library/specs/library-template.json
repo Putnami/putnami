@@ -22,6 +22,10 @@
     {
       "id": "a-rendered-project-passes-its-tests",
       "text": "A project rendered from typescript-library ships a test beside an exported function, and bun test passes in it against the packages it declares."
+    },
+    {
+      "id": "its-public-surface-is-its-exports",
+      "text": "A project rendered from typescript-library declares exports in its package.json, whose root entry is the module its putnami.json names as main, so another project imports it only through what it exports."
     }
   ]
 }

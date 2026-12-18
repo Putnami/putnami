@@ -4,6 +4,7 @@
   "executableRequirements": [
     "typescript/library-template#a-rendered-project-passes-its-tests",
     "typescript/library-template#a-rendered-project-passes-lint",
-    "typescript/library-template#a-rendered-project-type-checks"
+    "typescript/library-template#a-rendered-project-type-checks",
+    "typescript/library-template#its-public-surface-is-its-exports"
   ]
 }

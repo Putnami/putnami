@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'bun:test';
 import { specTest } from '@putnami/runtime/spectest';
+// putnami:allow-import white-box: reads the source module, not the package entry
 import type { Provider, Token } from '../../../runtime/src/inject/inject.type';
+// putnami:allow-import white-box: reads the source module, not the package entry
 import { provide } from '../../../runtime/src/inject/provider';
+// putnami:allow-import white-box: reads the source module, not the package entry
 import { named } from '../../../runtime/src/inject/token';
 import { isStaticRenderViolation, StaticRenderViolation } from '../../src/ssr/static';
 import { proveStaticRouteSafety } from '../../src/ssr/static-di';

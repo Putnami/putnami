@@ -42,7 +42,7 @@
     },
     {
       "id": "lint",
-      "text": "Lint, by option or script, covers the project but not nested ones, reports ESLint messages, fixes safely by default; check-only writes nothing, skipping Putnami's files."
+      "text": "Lint covers the project but not nested ones, reports ESLint messages, fixes safely by default; check-only writes nothing, skipping Putnami's files."
     },
     {
       "id": "bun-toolchain",
@@ -66,7 +66,7 @@
     },
     {
       "id": "test-runners",
-      "text": "Bun, Vitest or Jest tests type-check every file with tsc or Bun, run within the CPU budget, honor reruns and name filters, and report JUnit, coverage, counts and databases in a bounded summary."
+      "text": "Bun, Vitest or Jest tests type-check every file, run within the CPU budget, honor reruns and name filters, and report JUnit, coverage, counts and databases in a bounded summary."
     },
     {
       "id": "committed-contracts",
@@ -79,6 +79,10 @@
     {
       "id": "api-compatibility-marker",
       "text": "Validate fails an unmarked removed export since the last release."
+    },
+    {
+      "id": "import-boundaries",
+      "text": "Validate fails deep or undeclared imports between projects."
     },
     {
       "id": "node-runtime",

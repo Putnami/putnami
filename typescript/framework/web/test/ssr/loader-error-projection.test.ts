@@ -16,7 +16,9 @@ import { useRouteError } from '../../src/client/bindings/route-data';
 import { data, ErrorResponse } from '../../src/shared/router/responses';
 import type { RouteObject } from '../../src/shared/router.types';
 import { routeLoaderHandler } from '../../src/client/form/loader.handler';
+// putnami:allow-import white-box: reads the source module, not the package entry
 import { buildHttpContext } from '../../../application/src/http/http-context.builder';
+// putnami:allow-import white-box: reads the source module, not the package entry
 import { runInContext } from '../../../runtime/src/context/context.utils';
 import RootHtml from '../../src/ssr/default.html';
 import { CLIENT_REDIRECT_HEADER, LOADER_REQUEST_HEADER, LOADER_THROWN_HEADER } from '../../src/shared/client-redirect';

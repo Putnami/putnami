@@ -1,7 +1,10 @@
 import { describe, expect, it, mock } from 'bun:test';
 import { specTest } from '@putnami/runtime/spectest';
+// putnami:allow-import white-box: reads the source module, not the package entry
 import { ContainerContext } from '../../../runtime/src/inject/container-context';
+// putnami:allow-import white-box: reads the source module, not the package entry
 import { provide } from '../../../runtime/src/inject/provider';
+// putnami:allow-import white-box: reads the source module, not the package entry
 import { tagged } from '../../../runtime/src/inject/token';
 import { LoaderBuilder, isLoaderDefinition, loader } from '../../src/ssr/loader';
 

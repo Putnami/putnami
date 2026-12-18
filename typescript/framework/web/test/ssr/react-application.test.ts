@@ -17,8 +17,11 @@ import {
 import { resolve } from 'node:path';
 import React from 'react';
 import { Outlet } from '../../src/client/bindings/provider';
+// putnami:allow-import white-box: reads the source module, not the package entry
 import { nativeEndpoints, type RegisteredRoute } from '../../../application/src/http/native-endpoints';
+// putnami:allow-import white-box: reads the source module, not the package entry
 import { composeMiddlewareChain } from '../../../application/src/http/route-scope';
+// putnami:allow-import white-box: reads the source module, not the package entry
 import { runInContext } from '../../../runtime/src/context/context.utils';
 import { CsrfInput } from '../../src/client/form/csrf-input';
 import { action as actionBuilder } from '../../src/ssr/action';

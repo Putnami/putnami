@@ -16,8 +16,10 @@ import { ForbiddenException, HttpException, NotFoundException } from '@putnami/r
 import { specTest } from '@putnami/runtime/spectest';
 import { MemoryLogger } from '@putnami/runtime/testing';
 import { restoreEnv } from '@putnami/utils';
+// putnami:allow-import white-box: reads the source module, not the package entry
 import { buildHttpContext } from '../../../application/src/http/http-context.builder';
 import type { StaticContext } from '../../src/shared/router/static-handler';
+// putnami:allow-import white-box: reads the source module, not the package entry
 import { runInContext, useContext } from '../../../runtime/src/context/context.utils';
 import RootHtml from '../../src/ssr/default.html';
 import { DefaultErrorBoundary, NotFoundErrorBoundary } from '../../src/ssr/error-boundaries';

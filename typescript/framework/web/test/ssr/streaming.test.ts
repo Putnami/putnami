@@ -8,7 +8,9 @@ import {
   type HttpResponse,
 } from '@putnami/application';
 import { specTest } from '@putnami/runtime/spectest';
+// putnami:allow-import white-box: reads the source module, not the package entry
 import { buildHttpContext } from '../../../application/src/http/http-context.builder';
+// putnami:allow-import white-box: reads the source module, not the package entry
 import { runInContext } from '../../../runtime/src/context/context.utils';
 import { useDocumentMeta } from '../../src/client/document/document-context';
 import { SsrDocumentHelper } from '../../src/client/document/document-ssr.helper';

@@ -539,6 +539,25 @@
           }
         },
         {
+          "id": "import-boundaries",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-deep-import-of-a-non-exported-path-fails-naming-the-import",
+              "an-exported-subpath-or-pattern-passes",
+              "a-package-without-exports-exposes-only-its-root",
+              "an-import-of-a-project-the-graph-does-not-declare-fails",
+              "a-relative-import-into-another-project-fails",
+              "an-import-inside-a-comment-or-a-string-is-not-read",
+              "a-reviewed-exception-allows-the-import-and-a-bare-one-fails"
+            ]
+          }
+        },
+        {
           "id": "node-runtime",
           "stage": "coded",
           "evidenceKinds": [

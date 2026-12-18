@@ -99,6 +99,18 @@ Commit a deliberate break with the marker, and put the marker in the pull
 request title too when the branch is squash-merged. Do not work around the
 check. See [doc/11-validate.md](doc/11-validate.md).
 
+## Import boundaries
+
+A package's public surface is its `package.json` `exports`. `validate` fails an
+import of another workspace project that names a subpath it does not export (a
+project without `exports` exports its root alone), a project neither the
+project graph nor a `workspace:` specifier of the importer's `package.json`
+declares, or a relative path into another project's directory. Fix it by importing what the package exports,
+adding the dependency with `putnami deps add`, or exporting the subpath from
+the library. A deliberate crossing, such as a white-box test, carries
+`// putnami:allow-import <reason>` on its line or just above, and is reported
+as a warning. See [doc/11-validate.md](doc/11-validate.md#import-boundaries).
+
 ## Serve and run
 
 Serve resolves its entrypoint from the project's `"./serve"` export unless one

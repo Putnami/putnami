@@ -3,6 +3,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 import { CSP_NONCE_CONTEXT_KEY, type HttpPlugin } from '@putnami/application';
 import { specTest } from '@putnami/runtime/spectest';
+// putnami:allow-import white-box: reads the source module, not the package entry
 import { runInContext } from '../../../runtime/src/context/context.utils';
 import { ReactClientGenerator } from '../../src/ssr/generator/react-client.generator';
 import { ReactApplication } from '../../src/ssr/react-application';

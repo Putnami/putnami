@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import { specTest } from '@putnami/runtime/spectest';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+// putnami:allow-import white-box: reads the source module, not the package entry
 import { runInContext } from '../../../runtime/src/context/context.utils';
 import { BrowserDocumentHelper } from '../../src/client/document/document-browser.helper';
 import { DocumentMetaProvider, useDocumentMeta } from '../../src/client/document/document-context';

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import { specTest } from '@putnami/runtime/spectest';
 import { HttpResponse } from '@putnami/application';
 import { HttpException } from '@putnami/runtime';
+// putnami:allow-import white-box: reads the source module, not the package entry
 import { runInContext } from '../../../runtime/src/context/context.utils';
 import { actionHandler } from '../../src/ssr/handlers/action.handler';
 import { loaderHandler } from '../../src/ssr/handlers/loader.handler';

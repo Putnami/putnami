@@ -2,9 +2,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { application, HttpPlugin, type HttpRequestContext, type HttpResponse } from '@putnami/application';
 import { resolve } from 'node:path';
 import React from 'react';
+// putnami:allow-import white-box: reads the source module, not the package entry
 import { buildHttpContext } from '../../../application/src/http/http-context.builder';
 import { Outlet } from '../../src/client/bindings/provider';
 import type { RouteObject } from '../../src/shared/router.types';
+// putnami:allow-import white-box: reads the source module, not the package entry
 import { runInContext } from '../../../runtime/src/context/context.utils';
 import RootHtml from '../../src/ssr/default.html';
 import { pageRenderer } from '../../src/ssr/page.renderer';

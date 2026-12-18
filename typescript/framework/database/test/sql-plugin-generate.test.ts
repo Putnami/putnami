@@ -12,11 +12,13 @@ let currentProject: { name: string } = { name: 'app' };
 let projectRoot = '';
 let dependencyGraph = new Map<string, string[]>();
 
+// putnami:allow-import reads the real module, which mock.module replaces for every test file of the run
 const realRuntime = require('../../runtime/src/index');
 
 mock.module('@putnami/runtime', () => realRuntime);
 
 mock.module('@putnami/utils', () => {
+  // putnami:allow-import reads the real module, which mock.module replaces for every test file of the run
   const real = require('../../utils/src/index');
   return {
     ...real,

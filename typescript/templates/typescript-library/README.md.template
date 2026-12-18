@@ -8,6 +8,12 @@ A TypeScript library, created from Putnami's `typescript-library` template.
 putnami lint,test,build <%= projectName %>  # check it the way CI does
 ```
 
+## Public surface
+
+Other projects import this library through what `package.json` `exports`
+declares: the root, `src/index.ts`, alone. `putnami validate` fails an import
+of any other path. Add a key to `exports` to publish a subpath.
+
 ## Documentation
 
 This README is the project's entry point. Put longer pages under `doc/` and

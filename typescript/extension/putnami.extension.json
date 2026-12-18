@@ -1076,9 +1076,19 @@
     },
     "validate": {
       "dependsOn": ["client-generate", "^client-generate"],
-      "description": "Hold the breaking-change marker: for a TypeScript package the root putnami.support.json lists as stable, or every TypeScript package when the workspace has no catalog, compare what the entry points of its package.json export with the last release of the project's version line. An incompatible change fails unless a commit since that release declares a breaking change with \"!\" or a BREAKING CHANGE: footer.",
+      "description": "Hold the breaking-change marker: for a TypeScript package the root putnami.support.json lists as stable, or every TypeScript package when the workspace has no catalog, compare what the entry points of its package.json export with the last release of the project's version line. An incompatible change fails unless a commit since that release declares a breaking change with \"!\" or a BREAKING CHANGE: footer. Hold the boundaries between workspace projects: an import of another workspace project fails when it names a subpath that project's package.json exports do not export (a project without exports exports its root alone), when neither the project graph nor a workspace: specifier of the importer's package.json declares that project, or when a relative path reaches into it.",
       "activationFiles": ["package.json"],
-      "run": [{ "id": "api", "task": "validate-api" }]
+      "flags": {
+        "imports": {
+          "type": "boolean",
+          "default": true,
+          "description": "Hold the import boundaries between workspace projects. Set \"@putnami/typescript:validate\": { \"imports\": false } under options in putnami.workspace.json to turn the check off while a workspace adopts exports."
+        }
+      },
+      "run": [
+        { "id": "api", "task": "validate-api" },
+        { "id": "imports", "task": "validate-imports", "if": "params.imports" }
+      ]
     },
     "lint": {
       "dependsOn": ["client-generate", "^client-generate"],
@@ -2778,6 +2788,50 @@
           { "ecosystem": "npm", "input": "parser", "lockfile": "yarn.lock" }
         ]
       }
+    },
+    "validate-imports": {
+      "extensionPins": "none",
+      "description": "Import boundary check of one TypeScript project: every import, export-from, dynamic import and require of its source files that names another workspace project must name a subpath that project's package.json exports, as Node resolves exports (an exact key, or a single-* pattern whose * matches at least one character, the longest prefix winning as in Node; a target of null exports nothing; a project with no exports, or with a string, array or condition-object exports, exports its root alone, and an empty exports object exports nothing), and a project the project graph or a workspace: specifier of any dependency field of the importer's package.json declares; a relative import must not resolve into another project's directory. Each crossing fails with the file, the line, the specifier and the fix. The scan reads the project's .ts, .tsx, .mts, .cts, .js, .jsx, .mjs and .cjs files outside node_modules, the project's own dist, build and coverage directories, files and directories whose name starts with a dot and nested projects (a directory with its own package.json or putnami.json), and skips text in comments, strings, template literals and regular expressions. Cached on those sources, every package.json of the workspace, which name each project's package, exports and dependencies, and the project graph, which the CLI passes as the workspace membership: every putnami.json and the membership of putnami.workspace.json, without its extension pins, which the task does not read.",
+      "kind": "command",
+      "command": "{extensionRuntime}",
+      "args": ["validate-imports"],
+      "cwd": "{projectRoot}",
+      "timeoutMs": 120000,
+      "inputs": {
+        "sources": {
+          "from": "project",
+          "files": [
+            "**/*.ts",
+            "**/*.tsx",
+            "**/*.mts",
+            "**/*.cts",
+            "**/*.js",
+            "**/*.jsx",
+            "**/*.mjs",
+            "**/*.cjs",
+            "!**/.*/**/*",
+            "!**/.*",
+            "!**/node_modules/**",
+            "!dist/**",
+            "!build/**",
+            "!coverage/**"
+          ]
+        },
+        "manifests": {
+          "from": "workspace",
+          "files": ["**/package.json", "**/putnami.json", "!**/node_modules/**", "!**/.*/**"]
+        },
+        "membership": {
+          "from": "workspace",
+          "files": ["git:putnami.workspace.json"]
+        }
+      },
+      "outputs": {
+        "data": { "description": "Import boundary result: the number of source files read, the number of imports that cross a project boundary and the number of reviewed exceptions" }
+      },
+      "reads": ["sources"],
+      "cache": { "enabled": true, "noOutput": true, "deterministic": true },
+      "declares": {}
     },
     "lint-check": {
       "kind": "command",
