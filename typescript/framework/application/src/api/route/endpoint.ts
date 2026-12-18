@@ -22,6 +22,7 @@ import type {
   EndpointState,
   EndpointStateUpdate,
   InjectMap,
+  MergeInject,
   StandardSchemas,
   StreamHandlerContext,
   StreamHandlerReturn,
@@ -713,6 +714,8 @@ export class EndpointBuilder<S extends EndpointState = EndpointInitialState> {
    * Declare dependencies to resolve from the current DI scope.
    *
    * Resolved values are exposed on `ctx.deps`, typed by the inject token map.
+   * A second call adds its entries to the first, such as a preset's, and an
+   * entry of the same key replaces the earlier one.
    *
    * @example
    * ```ts
@@ -722,9 +725,11 @@ export class EndpointBuilder<S extends EndpointState = EndpointInitialState> {
    *   .handle(async (ctx) => ctx.deps.userService.getUser(ctx.params.id));
    * ```
    */
-  inject<M extends InjectMap>(tokens: M): EndpointBuilder<EndpointStateUpdate<S, { inject: M }>> {
-    this._inject = tokens;
-    return this as unknown as EndpointBuilder<EndpointStateUpdate<S, { inject: M }>>;
+  inject<M extends InjectMap>(
+    tokens: M,
+  ): EndpointBuilder<EndpointStateUpdate<S, { inject: MergeInject<S['inject'], M> }>> {
+    this._inject = this._inject ? { ...this._inject, ...tokens } : tokens;
+    return this as unknown as EndpointBuilder<EndpointStateUpdate<S, { inject: MergeInject<S['inject'], M> }>>;
   }
 
   /**

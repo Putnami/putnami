@@ -10,7 +10,7 @@ import type {
   ValidationIssue,
   ValidationResult,
 } from './inject.type';
-import { useLogger } from '../logger';
+import { type Logger, useLogger } from '../logger';
 import { createScopeProxy } from './proxy';
 import { useContainer } from './scope';
 import { tokenName } from './token';
@@ -44,7 +44,20 @@ export class Container {
   private closing?: Promise<void>;
   /** Set as a close starts, before its first await, so its children see it. */
   private closeStarted = false;
-  private closeHooks: Array<{ token: Token; hook: (instance: unknown) => void | Promise<void> }> = [];
+  /**
+   * The onClose hooks, in construction order. The module containers of a root
+   * that {@link exportFrom} links share the root's list, so a root provider
+   * built on a module provider closes before it, as one construction order.
+   */
+  private closeHooks: CloseHook[] = [];
+  /** False when the hooks this container records run with its parent's. */
+  private ownsCloseHooks = true;
+  /**
+   * The containers whose public providers a root container also resolves,
+   * once its own providers miss: the modules an application mounts. Set by
+   * {@link exportFrom}, on a root only.
+   */
+  private exporters?: () => readonly Container[];
   /** @internal */
   debugLogger?: DiDebugLogger;
 
@@ -55,7 +68,40 @@ export class Container {
       parent.children ??= new Set();
       parent.children.add(this);
       this.debugLogger = parent.debugLogger;
+      // A request scope closes on its own, before the root.
+      if (parent.exporters && !(this instanceof ScopedContainer)) {
+        this.closeHooks = parent.closeHooks;
+        this.ownsCloseHooks = false;
+      }
     }
+  }
+
+  /**
+   * Lets this root container resolve the public providers of the given
+   * containers, once its own providers miss: a root provider can then depend
+   * on a provider a mounted module exposes. Only a resolution that starts in
+   * this container, or in a request scope over it, reaches them; a module
+   * walking up to this root does not, so a module still reaches a sibling
+   * module only through a composition.
+   *
+   * @internal Used by {@link ContainerContext} for its module containers.
+   */
+  exportFrom(containers: () => readonly Container[]): void {
+    this.exporters = containers;
+  }
+
+  /**
+   * The container among the exporters that exposes the token to this
+   * resolution, when the resolution may reach them: it started here
+   * (`fromChild` false) or in a request scope over this root.
+   */
+  private exporterOf(token: Token, fromChild: boolean, origin?: Container): Container | undefined {
+    if (!this.exporters) return undefined;
+    if (fromChild && !(origin instanceof ScopedContainer)) return undefined;
+    for (const container of this.exporters()) {
+      if (container.hasPublic(token)) return container;
+    }
+    return undefined;
   }
 
   /**
@@ -164,6 +210,12 @@ export class Container {
       return this.parent.resolveToken(token, true, from);
     }
 
+    // A root resolves what its mounted modules expose.
+    const exporter = this.exporterOf(token, fromChild, from);
+    if (exporter) {
+      return exporter.get(token);
+    }
+
     throw new NotRegisteredError(token, this.name, [...from.resolving]);
   }
 
@@ -221,6 +273,7 @@ export class Container {
 
       if (provider.onClose) {
         this.closeHooks.push({
+          container: this,
           token: provider.token,
           hook: provider.onClose as (instance: unknown) => void | Promise<void>,
         });
@@ -275,6 +328,7 @@ export class Container {
 
       if (provider.onClose) {
         this.closeHooks.push({
+          container: this,
           token: provider.token,
           hook: provider.onClose as (instance: unknown) => void | Promise<void>,
         });
@@ -390,10 +444,10 @@ export class Container {
    * Checks if a token is available in this container or its parents.
    */
   has(token: Token): boolean {
-    return this.hasToken(token, false);
+    return this.hasToken(token, false, this);
   }
 
-  private hasToken(token: Token, fromChild: boolean): boolean {
+  private hasToken(token: Token, fromChild: boolean, origin: Container): boolean {
     const provider = this.providers.get(token);
     if (provider) {
       if (provider.visibility === 'private' && fromChild) {
@@ -403,9 +457,9 @@ export class Container {
       }
     }
     if (this.parent) {
-      return this.parent.hasToken(token, true);
+      return this.parent.hasToken(token, true, origin);
     }
-    return false;
+    return this.exporterOf(token, fromChild, origin) !== undefined;
   }
 
   /**
@@ -419,14 +473,18 @@ export class Container {
    * Finds a provider in this container or its parent chain.
    */
   findProvider(token: Token): Provider | undefined {
+    return this.findProviderFrom(token, false, this);
+  }
+
+  private findProviderFrom(token: Token, fromChild: boolean, origin: Container): Provider | undefined {
     const provider = this.providers.get(token);
     if (provider) {
       return provider;
     }
     if (this.parent) {
-      return this.parent.findProvider(token);
+      return this.parent.findProviderFrom(token, true, origin);
     }
-    return undefined;
+    return this.exporterOf(token, fromChild, origin)?.findPublicProvider(token);
   }
 
   /**
@@ -436,18 +494,32 @@ export class Container {
    * from a child to a parent. It does not instantiate the provider.
    */
   findVisibleProvider(token: Token): Provider | undefined {
-    return this.findVisibleProviderFrom(token, false);
+    return this.findVisibleOwner(token, false, this)?.providers.get(token);
   }
 
-  private findVisibleProviderFrom(token: Token, fromChild: boolean): Provider | undefined {
+  /**
+   * The container whose provider a resolution of the token from here would
+   * use, by the same visibility rules as {@link get}.
+   *
+   * @internal Used by the context's cross-container cycle detection.
+   */
+  resolveOwner(token: Token): Container | undefined {
+    return this.findVisibleOwner(token, false, this);
+  }
+
+  /**
+   * The container whose provider a resolution of the token from here would
+   * use, by the same visibility rules as {@link get}.
+   */
+  private findVisibleOwner(token: Token, fromChild: boolean, origin: Container): Container | undefined {
     const provider = this.providers.get(token);
     if (provider && !(provider.visibility === 'private' && fromChild)) {
-      return provider;
+      return this;
     }
     if (this.parent) {
-      return this.parent.findVisibleProviderFrom(token, true);
+      return this.parent.findVisibleOwner(token, true, origin);
     }
-    return undefined;
+    return this.exporterOf(token, fromChild, origin);
   }
 
   /**
@@ -482,7 +554,7 @@ export class Container {
     const issues = validateProviders(
       this.providers,
       this.name,
-      (token, fromChild) => this.hasToken(token, fromChild),
+      (token, fromChild) => this.hasToken(token, fromChild, this),
       (token) => this.findProvider(token),
     );
     for (const child of this.children ?? []) {
@@ -510,7 +582,7 @@ export class Container {
    * re-entered, so resolution never loops forever.
    */
   async resolveAll(): Promise<void> {
-    const inProgress = new Set<Token>();
+    const inProgress = new Set<Provider>();
     for (const [token] of this.providers) {
       await this.resolveEager(token, inProgress);
     }
@@ -522,27 +594,29 @@ export class Container {
   }
 
   /**
-   * Eagerly resolves a single non-lazy singleton, resolving its same-container
-   * singleton dependencies first (depth-first / topological order).
+   * Eagerly resolves a single non-lazy singleton, resolving its singleton
+   * dependencies first (depth-first / topological order), each in the
+   * container that holds it: the same container, a parent, or a module a
+   * root resolves through {@link exportFrom}.
    *
    * @param token - The provider token to resolve eagerly.
-   * @param inProgress - Tokens currently on the resolution stack, used to break
-   *   dependency cycles so the traversal cannot recurse forever.
+   * @param inProgress - Providers currently on the resolution stack, used to
+   *   break dependency cycles so the traversal cannot recurse forever.
    */
-  private async resolveEager(token: Token, inProgress: Set<Token>): Promise<void> {
+  private async resolveEager(token: Token, inProgress: Set<Provider>): Promise<void> {
     const provider = this.providers.get(token);
-    if (!provider) return; // Cross-container dep — resolved lazily via the parent chain.
+    if (!provider) return;
     if (provider.scope !== 'singleton') return;
     if (provider.lazy) return;
     if (this.instances.has(token)) return;
-    if (inProgress.has(token)) return; // Cycle guard: leave it to instantiate()'s detection.
+    if (inProgress.has(provider)) return; // Cycle guard: leave it to instantiate()'s detection.
 
-    inProgress.add(token);
+    inProgress.add(provider);
     try {
-      // Resolve same-container singleton dependencies first so they are cached
-      // before this provider's factory runs.
+      // Resolve singleton dependencies first so they are cached before this
+      // provider's factory runs, wherever they are held.
       for (const dep of provider.deps) {
-        await this.resolveEager(dep, inProgress);
+        await this.findVisibleOwner(dep, false, this)?.resolveEager(dep, inProgress);
       }
 
       if (this.instances.has(token)) return; // A dep cycle may have resolved it.
@@ -553,7 +627,7 @@ export class Container {
         this.instantiate(provider);
       }
     } finally {
-      inProgress.delete(token);
+      inProgress.delete(provider);
     }
   }
 
@@ -606,41 +680,45 @@ export class Container {
     return this.closing;
   }
 
+  /** @internal Whether this container's onClose hooks run when it closes, not with its parent's. */
+  runsOwnCloseHooks(): boolean {
+    return this.ownsCloseHooks;
+  }
+
   private async runClose(): Promise<void> {
     this.closeStarted = true;
     const logger = useLogger('putnami:di');
 
     // Close children first (reverse order), from a snapshot since each child
     // leaves the set as it closes. A single child's failure must not abort
-    // closing the remaining children.
-    const children = this.children ? [...this.children] : [];
-    for (let i = children.length - 1; i >= 0; i--) {
-      try {
-        await children[i].close();
-      } catch (err) {
-        logger.error(`[close] child container '${children[i].name}' failed to close`, err);
-      }
-    }
+    // closing the remaining children. A child whose hooks run with this
+    // container's closes after them, so their instances are still there.
+    // A request scope has no children: it pays for none of this.
+    const children = this.children ? [...this.children] : undefined;
+    if (children) await closeChildren(children, true, logger);
 
     // Run close hooks in reverse registration order. Each hook is isolated so a
     // single throwing/rejecting hook can't strand earlier-registered cleanup
     // (DB pools, connections) or leave the container half-open.
-    for (let i = this.closeHooks.length - 1; i >= 0; i--) {
-      const { token, hook } = this.closeHooks[i];
-      const instance = this.instances.get(token);
-      if (instance !== undefined) {
-        try {
-          await hook(instance);
-        } catch (err) {
-          logger.error(`[close] onClose hook for '${tokenName(token)}' failed`, err);
+    if (this.ownsCloseHooks) {
+      for (let i = this.closeHooks.length - 1; i >= 0; i--) {
+        const { container, token, hook } = this.closeHooks[i];
+        const instance = container.instances.get(token);
+        if (instance !== undefined) {
+          try {
+            await hook(instance);
+          } catch (err) {
+            logger.error(`[close] onClose hook for '${tokenName(token)}' failed`, err);
+          }
         }
       }
     }
+    if (children) await closeChildren(children, false, logger);
 
     this.closed = true;
     this.instances.clear();
     this.pendingAsync.clear();
-    this.closeHooks = [];
+    if (this.ownsCloseHooks) this.closeHooks.length = 0;
     if (this.parent?.closeStarted === false) this.parent.children?.delete(this);
   }
 
@@ -708,6 +786,29 @@ export class Container {
       all: <D>(filter: FilterOptions): D[] => this.list(filter),
     });
   }
+}
+
+/**
+ * Closes, in reverse order, the children whose hooks run on their own
+ * (`ownHooks`) or with their parent's.
+ */
+async function closeChildren(children: Container[], ownHooks: boolean, logger: Logger): Promise<void> {
+  for (let i = children.length - 1; i >= 0; i--) {
+    const child = children[i];
+    if (child.runsOwnCloseHooks() !== ownHooks) continue;
+    try {
+      await child.close();
+    } catch (err) {
+      logger.error(`[close] child container '${child.name}' failed to close`, err);
+    }
+  }
+}
+
+/** An onClose hook, with the container that holds its instance. */
+interface CloseHook {
+  container: Container;
+  token: Token;
+  hook: (instance: unknown) => void | Promise<void>;
 }
 
 /**

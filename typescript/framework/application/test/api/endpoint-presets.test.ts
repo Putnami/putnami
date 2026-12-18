@@ -137,4 +137,34 @@ describe('endpoint presets and request-scoped context', () => {
       expect(await two.json()).toEqual({ tenant: 'globex' });
     },
   );
+
+  specTest(
+    'adds the tokens of a second .inject() to those a preset injected',
+    {
+      feature: 'typescript/http-services',
+      requirement: 'request-scoped-providers-carry-per-request-data',
+      check: 'a-second-inject-adds-to-the-tokens-a-preset-injected',
+    },
+    async () => {
+      const tenantScoped = () => endpoint().inject({ tenant: Tenant });
+      const route = tenantScoped()
+        .inject({ clock: Clock })
+        .handle((ctx) => ({ tenant: ctx.deps.tenant.id, at: ctx.deps.clock() }));
+      // The same key in a later call replaces the earlier token.
+      const replaced = tenantScoped()
+        .inject({ tenant: Clock })
+        .handle((ctx) => ({ at: ctx.deps.tenant() }));
+
+      const served = await serve((plugin) => {
+        plugin.register('/both', { GET: route }, 'GET');
+        plugin.register('/replaced', { GET: replaced }, 'GET');
+      });
+
+      const both = await fetch(`${served.base}/both`, { headers: { 'x-tenant': 'acme' } });
+      expect(await both.json()).toEqual({ tenant: 'acme', at: 42 });
+      const other = await fetch(`${served.base}/replaced`, { headers: { 'x-tenant': 'acme' } });
+      expect(await other.json()).toEqual({ at: 42 });
+      expect(served.built()).toBe(1);
+    },
+  );
 });

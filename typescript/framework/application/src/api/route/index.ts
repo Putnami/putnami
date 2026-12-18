@@ -19,6 +19,7 @@ export type {
   EndpointInitialState,
   EndpointState,
   EndpointStateUpdate,
+  MergeInject,
   InjectMap,
   StandardSchemas,
   DeclaredCookies,

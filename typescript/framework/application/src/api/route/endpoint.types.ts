@@ -69,6 +69,14 @@ export interface EndpointInitialState {
   errors: Record<never, never>;
 }
 
+/**
+ * The inject map after a further `.inject(M)`: the earlier entries, each
+ * replaced by an entry of `M` of the same key, and the entries of `M`.
+ */
+export type MergeInject<TPrevious, M extends InjectMap> = TPrevious extends InjectMap
+  ? Omit<TPrevious, keyof M> & M
+  : M;
+
 /** Update a subset of slots in the state, keeping the rest as-is. */
 export type EndpointStateUpdate<S extends EndpointState, U extends Partial<EndpointState>> = {
   [K in keyof EndpointState]: K extends keyof U ? U[K] : S[K];

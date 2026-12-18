@@ -1766,7 +1766,8 @@
             "kind": "acceptance",
             "checks": [
               "a-request-scoped-provider-is-built-once-per-request-where-injected",
-              "a-preset-gives-each-route-a-fresh-builder"
+              "a-preset-gives-each-route-a-fresh-builder",
+              "a-second-inject-adds-to-the-tokens-a-preset-injected"
             ]
           }
         }

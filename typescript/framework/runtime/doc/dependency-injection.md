@@ -133,8 +133,8 @@ const hasDb = ctx.has(Database);            // Check availability
 
 ```typescript
 await ctx.close();
-// Runs onClose hooks in reverse registration order
-// Children close before parents
+// Request scopes close first, then every onClose hook of the root and its
+// modules, in reverse construction order
 ```
 
 ### Auto-dispose with `await using`
@@ -265,6 +265,10 @@ ctx.register(provide(Database));
 // Mount a ContainerHolder — validates requirements, creates child container
 ctx.mount(authModule, 'auth');
 ```
+
+A root provider resolves the public providers of the mounted holders; a holder
+reaches only the root, never a sibling holder. A scoped provider of a holder
+resolves its dependencies in that holder, its private providers included.
 
 ## Tags and Multi-Resolution
 

@@ -31,6 +31,10 @@
       "text": "A provider registered as private resolves only inside the container that declared it and is not reachable from a parent or sibling container."
     },
     {
+      "id": "module-provider-reach",
+      "text": "A provider of the application root resolves a public provider of a mounted module, and a scoped provider declared in a module resolves its dependencies in that module, its private providers included; a module reaches a sibling module's provider only when the two are composed, so a sibling's provider never satisfies a module requirement on its own."
+    },
+    {
       "id": "disposal-order",
       "text": "Closing a context runs onClose hooks in reverse construction order, and resolving a token after close fails instead of returning a disposed instance."
     },

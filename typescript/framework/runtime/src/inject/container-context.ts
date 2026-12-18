@@ -9,6 +9,7 @@ import {
 } from './container';
 import type { ContainerContextFork } from './container-context-fork';
 import { applyTracing, collectScopedProviders, createDiDebugLogger } from './container-context-helpers';
+import { detectCrossContainerCycles } from './container-validation';
 import { ContainerClosedError, ContainerValidationError, NotRegisteredError, RequirementNotMetError } from './errors';
 import type {
   ContainerContextOptions,
@@ -57,6 +58,8 @@ export class ContainerContext {
   constructor(name: string, options: ContainerContextOptions = {}) {
     this.options = options;
     this.root = new Container(name);
+    // A root provider can depend on what a mounted module exposes.
+    this.root.exportFrom(() => this.moduleContainers);
 
     // Wire debug logger when enabled (no-op in production)
     this.diDebugLogger = createDiDebugLogger(options.debug);
@@ -82,13 +85,18 @@ export class ContainerContext {
    * @param holder - The ContainerHolder to mount
    * @param name - The name for the child container
    * @returns The child container (for introspection)
-   * @throws {RequirementNotMetError} if a required token is not available
+   * @throws {RequirementNotMetError} if a required token is not available;
+   *   a sibling module that exposes it is named, since a module reaches a
+   *   sibling's provider only through a composition
    */
   mount(holder: ContainerHolder, name: string): Container {
     // Validate requirements
     for (const token of holder.getRequirements()) {
-      if (!this.root.has(token)) {
-        throw new RequirementNotMetError(token, name);
+      // What the root itself exposes to a child: a sibling module's provider
+      // does not satisfy a requirement, a composition of the two does.
+      if (!this.root.hasPublic(token)) {
+        const providedBy = this.moduleContainers.filter((c) => c.hasPublic(token)).map((c) => c.name);
+        throw new RequirementNotMetError(token, name, providedBy);
       }
     }
 
@@ -113,11 +121,14 @@ export class ContainerContext {
       throw new Error(`ContainerContext cannot start: current state is '${this.state}'`);
     }
 
-    // Validate entire container tree
-    const result = this.root.validate();
-    if (!result.valid) {
-      const errors = result.issues.filter((i) => i.type !== 'scope-violation');
-      const scopeViolations = result.issues.filter((i) => i.type === 'scope-violation');
+    // Validate entire container tree, and the cycles that cross containers
+    const issues = [
+      ...this.root.validate().issues,
+      ...detectCrossContainerCycles([this.root, ...this.moduleContainers]),
+    ];
+    if (issues.length > 0) {
+      const errors = issues.filter((i) => i.type !== 'scope-violation');
+      const scopeViolations = issues.filter((i) => i.type === 'scope-violation');
       if (scopeViolations.length > 0) {
         const logger = useLogger('putnami:di');
         for (const violation of scopeViolations) {
@@ -439,6 +450,10 @@ export class ContainerContext {
         return lookupRoot(token);
       }
       if (context.from.scope === 'scoped') {
+        // A module's scoped provider resolves in the module that declares it;
+        // a root one in the request scope, as before.
+        const home = owner.get(context.from);
+        if (home && home !== this.root) return home.findVisibleProvider(token);
         return lookupFromScope(token);
       }
       return owner.get(context.from)?.findVisibleProvider(token);

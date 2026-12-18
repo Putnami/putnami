@@ -60,6 +60,19 @@
           }
         },
         {
+          "id": "module-provider-reach",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-root-provider-resolves-a-mounted-module-public-provider",
+              "a-module-scoped-provider-resolves-in-its-module",
+              "a-sibling-module-provider-does-not-satisfy-a-requirement"
+            ]
+          }
+        },
+        {
           "id": "disposal-order",
           "stage": "coded",
           "evidenceKinds": ["attestation"],
@@ -106,6 +119,7 @@
               "a-missing-dependency-names-its-fix-and-page",
               "an-unregistered-token-names-its-fix-and-page",
               "an-unmet-module-requirement-names-its-fix-and-page",
+              "an-unmet-requirement-a-sibling-provides-names-the-composition",
               "a-mistake-reads-as-a-structured-value"
             ]
           }

@@ -309,8 +309,28 @@ const app = application()
 
 ### Module visibility
 
-- `'public'` (default): Accessible from the app and sibling modules
+- `'public'` (default): Accessible from the app, its root providers included, and from the sibling modules it is composed with by `composeModules()`
 - `'private'`: Only accessible within the module itself
+
+A root provider can depend on a public provider of a mounted module:
+
+```ts
+import { application, module } from '@putnami/application';
+
+class Database {}
+class ArticleService {
+  constructor(readonly db: Database) {}
+}
+class Feed {
+  constructor(readonly articles: ArticleService) {}
+}
+
+const articlesModule = module('articles').require(Database).provide(ArticleService, { deps: [Database] });
+
+application().provide(Database).provide(Feed, { deps: [ArticleService] }).use(articlesModule);
+```
+
+A scoped provider declared in a module resolves its dependencies in that module, its private providers included, once per scope. A missing dependency fails at start, not at the first request.
 
 ### Module requirements
 
@@ -341,6 +361,8 @@ const authModule = composeModules([databaseModule, usersModule], {
 
 application().use(authModule);
 ```
+
+A sibling module mounted on its own does not satisfy a requirement: the `RequirementNotMetError` names the module, the token and the sibling that provides it, with the fix to compose the two or to provide the token in the application.
 
 ## Tags and multi-resolution
 
@@ -709,7 +731,7 @@ idle → start() → started → close() → closed
          └─ Apply tracing (if enabled)
 ```
 
-`onClose` hooks run in reverse registration order. Children close before parents.
+`onClose` hooks run in reverse construction order across the application and its modules: a root provider built on a module provider closes before it. Open request scopes close first.
 
 ## Config integration
 

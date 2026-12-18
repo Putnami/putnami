@@ -1,3 +1,4 @@
+import type { Container } from './container';
 import type { Provider, Token, ValidationIssue } from './inject.type';
 import { tokenName } from './token';
 
@@ -86,4 +87,55 @@ function detectCycles(providers: Map<Token, Provider>, containerName: string, is
   for (const [token] of providers) {
     visit(token, []);
   }
+}
+
+/**
+ * Detects the dependency cycles that cross containers: a root provider that
+ * depends on a module provider which depends back on the root. Each container
+ * reports its own cycles; this follows each dependency to the container a
+ * resolution would take it from, and reports only the cycles that span more
+ * than one.
+ */
+export function detectCrossContainerCycles(containers: readonly Container[]): ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
+  const visited = new Set<Provider>();
+  const stack: Array<{ provider: Provider; container: Container }> = [];
+  const onStack = new Set<Provider>();
+
+  const visit = (provider: Provider, container: Container): void => {
+    if (visited.has(provider)) return;
+    if (onStack.has(provider)) {
+      const start = stack.findIndex((entry) => entry.provider === provider);
+      const cycle = stack.slice(start);
+      if (new Set(cycle.map((entry) => entry.container)).size > 1) {
+        const tokens = [...cycle.map((entry) => entry.provider.token), provider.token];
+        issues.push({
+          type: 'circular-dependency',
+          message: `Circular dependency across containers: ${cycle
+            .map((entry) => `${tokenName(entry.provider.token)} ('${entry.container.name}')`)
+            .join(' → ')} → ${tokenName(provider.token)}`,
+          tokens,
+          container: container.name,
+        });
+      }
+      return;
+    }
+    stack.push({ provider, container });
+    onStack.add(provider);
+    for (const dep of provider.deps) {
+      const owner = container.resolveOwner(dep);
+      const depProvider = owner?.getProviders().get(dep);
+      if (owner && depProvider) visit(depProvider, owner);
+    }
+    stack.pop();
+    onStack.delete(provider);
+    visited.add(provider);
+  };
+
+  for (const container of containers) {
+    for (const [, provider] of container.getProviders()) {
+      visit(provider, container);
+    }
+  }
+  return issues;
 }

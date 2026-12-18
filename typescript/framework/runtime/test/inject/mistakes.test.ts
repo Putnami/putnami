@@ -98,6 +98,34 @@ describe('DI mistakes name their fix and page', () => {
   );
 
   specTest(
+    'a requirement a mounted sibling provides names the sibling and the composition',
+    check('an-unmet-requirement-a-sibling-provides-names-the-composition'),
+    () => {
+      class Users {}
+      const users: ContainerHolder = { getRegistrations: () => [provide(Users)], getRequirements: () => [] };
+      const articles: ContainerHolder = { getRegistrations: () => [], getRequirements: () => [Users] };
+      const ctx = new ContainerContext('app');
+      ctx.mount(users, 'users');
+
+      let error: unknown;
+      try {
+        ctx.mount(articles, 'articles');
+      } catch (e) {
+        error = e;
+      }
+      expect(error).toBeInstanceOf(RequirementNotMetError);
+      expect((error as RequirementNotMetError).providedBy).toEqual(['users']);
+      expect((error as Error).message).toContain(
+        "Module 'articles' requires Users, which module 'users' provides, but the two are not composed.",
+      );
+      expect(mistakeOf(error)?.fix).toBe(
+        'compose them with composeModules([users, articles]) and .use() the result, or add .provide(Users) to your application before .use(articles)',
+      );
+      expect(mistakeOf(error)?.docs).toBe(`${DI_DOCS}#module-requirements`);
+    },
+  );
+
+  specTest(
     'a mistake is one structured value the terminal text is rendered from',
     check('a-mistake-reads-as-a-structured-value'),
     () => {

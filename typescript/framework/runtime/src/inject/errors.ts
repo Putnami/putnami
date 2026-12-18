@@ -171,15 +171,33 @@ export class DuplicateProviderError extends DiError implements FrameworkMistakeE
 export class RequirementNotMetError extends DiError implements FrameworkMistakeError {
   readonly mistake: FrameworkMistake;
 
+  /**
+   * @param providedBy - The sibling modules that expose the token: a module
+   *   reaches a sibling's provider only when the two are composed, so the fix
+   *   then names `composeModules`.
+   * @param enclosedBy - The module the requiring module is nested in, when it
+   *   provides the token: a nested module reaches only the application's
+   *   providers, so the fix composes it with a module that holds the token.
+   */
   constructor(
     public readonly token: Token,
     public readonly moduleName: string,
+    public readonly providedBy: readonly string[] = [],
+    public readonly enclosedBy?: string,
   ) {
     const name = tokenName(token);
     const mistake: FrameworkMistake = {
       code: 'di.requirement-not-met',
-      message: `Module '${moduleName}' requires ${name} but it is not available in the parent container.`,
-      fix: `add .provide(${name}) to your application before .use(${moduleName})`,
+      message: enclosedBy
+        ? `Module '${moduleName}' requires ${name}, which module '${enclosedBy}' around it provides, but a nested module reaches only the application's providers.`
+        : providedBy.length > 0
+          ? `Module '${moduleName}' requires ${name}, which module '${providedBy[0]}' provides, but the two are not composed.`
+          : `Module '${moduleName}' requires ${name} but it is not available in the parent container.`,
+      fix: enclosedBy
+        ? `move .provide(${name}) from ${enclosedBy} to your application before .use(${enclosedBy}), or, when ${enclosedBy} itself does not use ${name}, move it into a module of its own composed with ${moduleName}, as ${enclosedBy}.use(composeModules([<module that provides ${name}>, ${moduleName}]))`
+        : providedBy.length > 0
+          ? `compose them with composeModules([${providedBy[0]}, ${moduleName}]) and .use() the result, or add .provide(${name}) to your application before .use(${moduleName})`
+          : `add .provide(${name}) to your application before .use(${moduleName}), or compose ${moduleName} with the module that provides ${name} using composeModules()`,
       docs: frameworkDocs(DI_PAGE, 'module-requirements'),
     };
     super(formatMistake(mistake));

@@ -495,7 +495,7 @@ See [WebSockets & Streaming](/docs/frameworks/typescript/websockets) for protoco
 Routes that share options, such as the same guard, the same injected services or the same rate limit, share a preset: a function that returns a configured `endpoint()` builder. A route calls the preset and goes on with the builder, which keeps every type the preset declared.
 
 ```ts
-import { endpoint, type InjectMap, Uuid } from '@putnami/application';
+import { endpoint, Uuid } from '@putnami/application';
 
 class AuditLog {
   record(event: string, subject: string) {
@@ -510,14 +510,15 @@ class UserStore {
 }
 
 // src/presets.ts: the options every admin route shares
-export const adminOnly = <M extends InjectMap>(tokens: M) =>
+export const adminOnly = () =>
   endpoint()
     .secure({ roles: ['admin'] })
     .rateLimit({ max: 30, windowMs: 60_000 })
-    .inject({ audit: AuditLog, ...tokens });
+    .inject({ audit: AuditLog });
 
 // src/api/users/[id]/delete.ts: the route starts from the preset
-export default adminOnly({ users: UserStore })
+export default adminOnly()
+  .inject({ users: UserStore })
   .params({ id: Uuid })
   .handle(async (ctx) => {
     await ctx.deps.users.remove(ctx.params.id);
@@ -526,7 +527,7 @@ export default adminOnly({ users: UserStore })
 ```
 
 - A preset is a function, never a shared builder value: `endpoint()` records each call on itself, so one builder shared by two routes would carry the options of both.
-- A second `.inject()` replaces the first one's tokens: a preset that injects takes the route's own tokens as its argument, as `adminOnly` does. A preset that injects nothing is just `() => endpoint().secure()`.
+- A second `.inject()` adds its tokens to those the preset injected, as the route's `users` joins the preset's `audit`; a token under a key the preset already injects replaces it.
 - Data computed from the request, such as the tenant or the caller's feature set, is not a preset's job, and no application middleware adds typed members to `ctx` beyond the framework's `ctx.user`, which its identity resolver sets: declare it as a [request-scoped provider](/docs/frameworks/typescript/dependency-injection#request-scoped-context) and read it with `.inject()`.
 
 ## Schema validation
