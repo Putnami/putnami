@@ -189,3 +189,35 @@ func TestResolveBiomeConfig_RelativeExtensionRootIsWorkspaceRelative(t *testing.
 		t.Errorf("expected %q, got %q", expected, got)
 	}
 }
+
+func TestResolveBiomeConfig_AProjectBiomeJSONCIsTheLintConfig(t *testing.T) {
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "lint", "a-project-biome-jsonc-is-the-lint-config")
+	workspaceDir := t.TempDir()
+	projectDir := filepath.Join(workspaceDir, "apps", "chat")
+	extensionDir := filepath.Join(workspaceDir, "extension")
+	if err := os.MkdirAll(projectDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// The workspace's own configuration is a biome.jsonc too: it is chosen
+	// over the extension default.
+	if err := os.WriteFile(filepath.Join(workspaceDir, "biome.jsonc"), []byte("{}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := ResolveBiomeConfig(projectDir, workspaceDir, extensionDir), filepath.Join(workspaceDir, "biome.jsonc"); got != want {
+		t.Fatalf("workspace biome.jsonc: got %q, want %q", got, want)
+	}
+	// The project's biome.jsonc wins over the workspace's configuration.
+	if err := os.WriteFile(filepath.Join(projectDir, "biome.jsonc"), []byte("{}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := ResolveBiomeConfig(projectDir, workspaceDir, extensionDir), filepath.Join(projectDir, "biome.jsonc"); got != want {
+		t.Fatalf("project biome.jsonc: got %q, want %q", got, want)
+	}
+	// Beside a biome.json, Biome itself prefers the biome.json.
+	if err := os.WriteFile(filepath.Join(projectDir, "biome.json"), []byte("{}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := ResolveBiomeConfig(projectDir, workspaceDir, extensionDir), filepath.Join(projectDir, "biome.json"); got != want {
+		t.Fatalf("both files: got %q, want %q", got, want)
+	}
+}

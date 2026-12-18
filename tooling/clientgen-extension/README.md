@@ -327,7 +327,8 @@ TypeScript target also keys on the workspace root `package.json`, which decides
 whether the client depends on `@putnami/client` through `catalog:`, a pinned
 version or `workspace:*`, and on the Biome configuration, its `extends` chain
 and the EditorConfig beside it, because the emitter canonicalizes every file it
-writes with Biome. The chain may reach the configuration an installed extension
+writes with Biome. The configuration is the client project's `biome.json` or
+`biome.jsonc`, else the workspace root's, the file the TypeScript lint reads. The chain may reach the configuration an installed extension
 ships in its `config` folder, such as
 `.putnami/bin/extensions/putnami-typescript/config/biome.json`: the key folds
 it, so an upgrade that changes it regenerates the client. Before the emitter

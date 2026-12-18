@@ -72,3 +72,18 @@ func TestParseESLintOutput_AFixMakesAMessageFixable(t *testing.T) {
 		}
 	}
 }
+
+func TestParseESLintOutput_AFileWithOutputIsRewritten(t *testing.T) {
+	root := filepath.FromSlash("/ws")
+	report, err := ParseESLintOutput(`[
+		{"filePath":"`+filepath.ToSlash(filepath.Join(root, "b.js"))+`","messages":[],"output":"const b = 1;\n"},
+		{"filePath":"`+filepath.ToSlash(filepath.Join(root, "c.js"))+`","messages":[]},
+		{"filePath":"`+filepath.ToSlash(filepath.Join(root, "a.js"))+`","messages":[],"output":"const a = 1;\n"}
+	]`, root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := report.Rewritten, []string{"a.js", "b.js"}; len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
+		t.Fatalf("rewritten = %v, want %v", got, want)
+	}
+}

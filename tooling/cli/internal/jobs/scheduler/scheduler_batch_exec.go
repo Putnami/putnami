@@ -682,6 +682,22 @@ func canonicalTaskEvents(job *jobmodel.ScheduledJob, task jobmodel.TaskResult, d
 			"action": "start",
 		},
 	})
+	// A member's visible summary, whatever its kind and status, is the event
+	// a solo task emits with visibility "always", read through the parser a
+	// solo stream goes through, so it carries the same fields. It comes first,
+	// as in a solo stream, so no diagnostic count crowds it out of the
+	// retained events.
+	if summary, _ := data[batchVisibleSummaryKey].(string); summary != "" {
+		line, err := json.Marshal(struct {
+			Version    int    `json:"v"`
+			Type       string `json:"type"`
+			Message    string `json:"message"`
+			Visibility string `json:"visibility"`
+		}{runtimeproto.MaxKnownProtocolVersion, jobmodel.EventTypeSummary, summary, "always"})
+		if event, ok := jobmodel.ParseRawEvent(string(line)); err == nil && ok {
+			events = append(events, event)
+		}
+	}
 
 	for _, diagnostic := range task.Diagnostics {
 		data := map[string]any{
@@ -867,6 +883,12 @@ func batchKind(job *jobmodel.ScheduledJob) string {
 	}
 	return job.JobDef.Batchable.Kind
 }
+
+// batchVisibleSummaryKey is the member data key whose string the member's
+// stream carries as a summary every output mode prints, as a solo task's
+// summary with visibility "always": a lint that rewrote files names them
+// there.
+const batchVisibleSummaryKey = "visibleSummary"
 
 // lintSummaryText renders the lint summary line from the CANONICAL metrics
 // (lint-errors / lint-warnings), not from the wire summary those metrics were

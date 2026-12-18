@@ -65,6 +65,7 @@ func runESLint(ctx *pctx.Context, emit *jsonl.Emitter, fix bool) (string, map[st
 		emit.PhaseEnd("lint", "failed")
 		return "FAILED", nil, err
 	}
+	emitRewrittenSummary(emit, ctx.Project.Name, report.Rewritten)
 	emitBiomeDiagnostics(emit, capDiagnostics(report, maxDiagnostics))
 	scriptWarnings := 0
 	if warning, ok := ignoredScriptWarning(ctx.WorkspaceRoot, ctx.Project.Path); ok {
@@ -151,6 +152,7 @@ func eslintBatchResult(workspaceRoot string, project pctx.ProjectRef, fix bool, 
 	for _, diagnostic := range report.Diagnostics {
 		appendBatchDiagnostic(&result, diagnostic, maxDiagnostics)
 	}
+	result.rewritten = report.Rewritten
 	if warning, ok := ignoredScriptWarning(workspaceRoot, project.Path); ok {
 		appendBatchDiagnostic(&result, warning, maxDiagnostics)
 	}

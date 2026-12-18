@@ -113,6 +113,7 @@ func Format(biomeBin, projectPath, configPath string, fix bool) (parse.BiomeRepo
 }
 
 // FormatProjects runs one Biome formatter invocation over all selected roots.
+// With fix, the report names the files it rewrote.
 func FormatProjects(biomeBin string, projectPaths []string, workspaceRoot, configPath string, fix bool) (parse.BiomeReport, bool, error) {
 	args := []string{"format", "--config-path=" + configPath, "--reporter=json"}
 	if fix {
@@ -133,12 +134,19 @@ func FormatProjects(biomeBin string, projectPaths []string, workspaceRoot, confi
 	}
 	args = append(args, targets...)
 
+	var before fileStates
+	if fix {
+		before = statTargets(runDir, targets)
+	}
 	result, err := runBiome(biomeBin, args, biomeExecOptions(runDir)...)
 	if err != nil {
 		return parse.EmptyBiomeReport(), false, err
 	}
 
 	report := parse.ParseBiomeOutput(result.Stdout)
+	if fix {
+		report.Rewritten = rewrittenFiles(runDir, workspaceRoot, before, statTargets(runDir, targets))
+	}
 	if !result.Success && len(report.Diagnostics) == 0 && strings.TrimSpace(result.Stderr) != "" {
 		return report, false, fmt.Errorf("biome format failed (exit %d): %s", result.ExitCode, strings.TrimSpace(result.Stderr))
 	}

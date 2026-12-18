@@ -608,18 +608,36 @@ func extendsOnlyUnderPutnamiDir(root string, data []byte) bool {
 	return err == nil && rel != "." && !strings.HasPrefix(rel, "..")
 }
 
+// codeBiomeConfigShadowed is the diagnostic code of the warning that a root
+// biome.json hides the root biome.jsonc beside it.
+const codeBiomeConfigShadowed = "typescript.biome_config_shadowed"
+
 // ensureWorkspaceBiomeConfig projects the extension-owned nested default into
 // a workspace-root configuration when a member lints with Biome
-// (devDependencyNeed.needsBiomeConfig). A workspace-authored configuration is
-// always preserved, and a workspace whose lints run another tool gets none:
-// a tool such as ultracite picks its linter from the first configuration it
-// finds.
+// (devDependencyNeed.needsBiomeConfig). A workspace-authored configuration,
+// biome.json or biome.jsonc, is always preserved and gets no second file
+// beside it, and a workspace whose lints run another tool gets none: a tool
+// such as ultracite picks its linter from the first configuration it finds.
+//
+// A root that holds both files reads the biome.json alone, as Biome does: the
+// install then warns, since an earlier install wrote a biome.json beside a
+// biome.jsonc, which still hides it.
 func ensureWorkspaceBiomeConfig(ctx *pctx.Context, emit *jsonl.Emitter) error {
 	workspaceConfig := filepath.Join(ctx.WorkspaceRoot, "biome.json")
-	if _, err := os.Stat(workspaceConfig); err == nil {
+	var present []string
+	for _, name := range toolchain.BiomeConfigNames {
+		if _, err := os.Stat(filepath.Join(ctx.WorkspaceRoot, name)); err == nil {
+			present = append(present, name)
+		} else if !os.IsNotExist(err) {
+			return fmt.Errorf("stat workspace %s: %w", name, err)
+		}
+	}
+	if len(present) == len(toolchain.BiomeConfigNames) {
+		emit.DiagnosticWithCode("warning", "the workspace root holds both biome.json and biome.jsonc: Biome and the lint read biome.json and ignore biome.jsonc. "+
+			"An earlier install wrote a biome.json beside a biome.jsonc; remove the file whose rules you do not use", "biome.json", 0, 0, codeBiomeConfigShadowed)
+	}
+	if len(present) > 0 {
 		return nil
-	} else if !os.IsNotExist(err) {
-		return fmt.Errorf("stat workspace biome.json: %w", err)
 	}
 	if !devDependencyNeeds(ctx).needsBiomeConfig() {
 		return nil

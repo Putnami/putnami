@@ -65,21 +65,16 @@ type ConventionWrite struct {
 // moves in a project that holds no Biome configuration and the root holds
 // none: the lint then keeps Biome's defaults, which its script ran with,
 // where the TypeScript install would write Putnami's configuration. The
-// TypeScript lint reads biome.json alone: a biome.jsonc such a lint would
-// read gives a warning, and no file.
+// TypeScript lint reads a biome.json or a biome.jsonc, as Biome does, so a
+// configuration of either name stays the one the lint reads.
 func ImportConventions(root string, projects []ConventionProject) ([]ConventionWrite, []string, error) {
 	var writes []ConventionWrite
 	var warnings []string
 	rootBiome := false
 	for _, p := range projects {
 		dir := filepath.Join(root, filepath.FromSlash(p.Dir))
-		if p.BiomeLint {
-			switch biomeConfig(dir) {
-			case "":
-				rootBiome = true
-			case biomeJSONC:
-				warnings = append(warnings, biomeJSONCWarning(path.Join(p.Dir, biomeJSONC)))
-			}
+		if p.BiomeLint && biomeConfig(dir) == "" {
+			rootBiome = true
 		}
 		manifest := path.Join(p.Dir, "package.json")
 		data, err := os.ReadFile(filepath.Join(dir, "package.json")) //nolint:gosec // a project manifest under the workspace root
@@ -105,19 +100,14 @@ func ImportConventions(root string, projects []ConventionProject) ([]ConventionW
 			writes = append(writes, ConventionWrite{File: path.Join(p.Dir, rootTSConfig), After: []byte(body), What: "written, extending the root's"})
 		}
 	}
-	if rootBiome {
-		switch biomeConfig(root) {
-		case "":
-			writes = append(writes, ConventionWrite{File: biomeJSON, After: []byte("{}\n"), What: "written with no setting, so the lint that moved keeps Biome's defaults"})
-		case biomeJSONC:
-			warnings = append(warnings, biomeJSONCWarning(biomeJSONC))
-		}
+	if rootBiome && biomeConfig(root) == "" {
+		writes = append(writes, ConventionWrite{File: biomeJSON, After: []byte("{}\n"), What: "written with no setting, so the lint that moved keeps Biome's defaults"})
 	}
 	return writes, warnings, nil
 }
 
-// biomeJSON and biomeJSONC are the configuration files Biome reads in a
-// directory; the TypeScript lint and install read biomeJSON alone.
+// biomeJSON and biomeJSONC are the configuration files Biome, and the
+// TypeScript lint and install, read in a directory.
 const (
 	biomeJSON  = "biome.json"
 	biomeJSONC = "biome.jsonc"
@@ -132,12 +122,6 @@ func biomeConfig(dir string) string {
 		}
 	}
 	return ""
-}
-
-// biomeJSONCWarning is the warning for a biome.jsonc a moved Biome lint
-// would read.
-func biomeJSONCWarning(file string) string {
-	return fmt.Sprintf("%s: the lint of %s reads %s alone, so the lint that moved does not check with this configuration; rename it %s, in place of the one the install writes", file, TypeScriptExtension, biomeJSON, biomeJSON)
 }
 
 // PackagePublished answers what publishes the package in dir: its

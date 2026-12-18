@@ -108,7 +108,7 @@ func TestESLint_SkipsNestedProjects(t *testing.T) {
 		t.Fatal(err)
 	}
 	args := strings.Join((*runs)[0].args, " ")
-	for _, want := range []string{"--ignore-pattern packages/inner/**", "--ignore-pattern .gen/**"} {
+	for _, want := range []string{"--ignore-pattern packages/inner/**", "--ignore-pattern .gen/**", "--ignore-pattern schema/http-routes.json"} {
 		if !strings.Contains(args, want) {
 			t.Errorf("args %q miss %q", args, want)
 		}

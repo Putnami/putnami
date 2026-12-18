@@ -67,6 +67,7 @@
     ],
     "inputs": [
       "biome.json",
+      "biome.jsonc",
       "bun.lock",
       "bun.lockb",
       "npm-shrinkwrap.json",
@@ -1120,7 +1121,7 @@
           "type": "boolean",
           "default": true,
           "ciDefault": false,
-          "description": "Auto-fix issues: format the code and apply the linter's safe fixes, which never change what the code means. Off by default when CI is set: lint then writes no source and names the command that applies the fixes."
+          "description": "Auto-fix issues, on by default: format the code and apply the linter's safe fixes, which never change what the code means, then name each file rewritten in a summary. Off by default when CI is set: lint then writes no source and names the command that applies the fixes."
         },
         "unsafe-fixes": {
           "type": "boolean",
@@ -2516,6 +2517,7 @@
           "from": "project",
           "files": [
             "biome.json",
+            "biome.jsonc",
             "package.json",
             "eslint.config.js",
             "eslint.config.mjs",
@@ -2556,6 +2558,7 @@
             "tsconfig.json",
             "tsconfig.base.json",
             "biome.json",
+            "biome.jsonc",
             "eslint.config.js",
             "eslint.config.mjs",
             "eslint.config.cjs",
@@ -2589,7 +2592,9 @@
         "phase": "lint",
         "configFiles": [
           "{projectRoot}/biome.json",
+          "{projectRoot}/biome.jsonc",
           "{workspaceRoot}/biome.json",
+          "{workspaceRoot}/biome.jsonc",
           "{extensionRoot}/config/biome.json"
         ]
       },
@@ -2655,6 +2660,7 @@
           "from": "project",
           "files": [
             "biome.json",
+            "biome.jsonc",
             "package.json",
             "eslint.config.js",
             "eslint.config.mjs",
@@ -2689,6 +2695,7 @@
             "tsconfig.json",
             "tsconfig.base.json",
             "biome.json",
+            "biome.jsonc",
             "eslint.config.js",
             "eslint.config.mjs",
             "eslint.config.cjs",
@@ -2721,7 +2728,9 @@
         "tool": "biome",
         "configFiles": [
           "{projectRoot}/biome.json",
+          "{projectRoot}/biome.jsonc",
           "{workspaceRoot}/biome.json",
+          "{workspaceRoot}/biome.jsonc",
           "{extensionRoot}/config/biome.json"
         ]
       },
@@ -2882,6 +2891,7 @@
           "from": "project",
           "files": [
             "biome.json",
+            "biome.jsonc",
             "package.json",
             "eslint.config.js",
             "eslint.config.mjs",
@@ -2928,6 +2938,7 @@
             "tsconfig.json",
             "tsconfig.base.json",
             "biome.json",
+            "biome.jsonc",
             "eslint.config.js",
             "eslint.config.mjs",
             "eslint.config.cjs",
@@ -2961,7 +2972,9 @@
         "phase": "lint",
         "configFiles": [
           "{projectRoot}/biome.json",
+          "{projectRoot}/biome.jsonc",
           "{workspaceRoot}/biome.json",
+          "{workspaceRoot}/biome.jsonc",
           "{extensionRoot}/config/biome.json"
         ]
       },

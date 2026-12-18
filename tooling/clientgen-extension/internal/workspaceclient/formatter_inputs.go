@@ -8,15 +8,18 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"go.putnami.dev/sdk/extension/tscscript"
 )
 
 // The TypeScript emitter formats every file it writes with Biome, from the
-// client project's biome.json or else the workspace root's, with the
-// EditorConfig beside that file. So the configuration, every file its
+// client project's biome.json or biome.jsonc, or else the workspace root's,
+// with the EditorConfig beside that file. So the configuration, every file its
 // `extends` chain reaches and that EditorConfig decide the emitted bytes, and
 // the cache key of client-generate-ts must fold each of them.
 const (
 	biomeConfigFile  = "biome.json"
+	biomeConfigCFile = "biome.jsonc"
 	editorConfigFile = ".editorconfig"
 	// maxExtendsDepth bounds an `extends` chain, so a cycle through distinct
 	// spellings of one path ends.
@@ -25,7 +28,11 @@ const (
 
 // formatterKeyProjectFiles are the client-generate-ts key globs relative to the
 // client project that fold a formatter input.
-var formatterKeyProjectFiles = []string{editorConfigFile, biomeConfigFile}
+var formatterKeyProjectFiles = []string{editorConfigFile, biomeConfigFile, biomeConfigCFile}
+
+// biomeConfigNames are the names of a Biome configuration in one directory, in
+// the order Biome, the emitter and the TypeScript lint prefer them.
+var biomeConfigNames = []string{biomeConfigFile, biomeConfigCFile}
 
 // formatterKeyWorkspaceFiles are the client-generate-ts key globs relative to
 // the workspace root that fold a formatter input. An installed extension lives
@@ -35,6 +42,7 @@ var formatterKeyProjectFiles = []string{editorConfigFile, biomeConfigFile}
 var formatterKeyWorkspaceFiles = []string{
 	editorConfigFile,
 	biomeConfigFile,
+	biomeConfigCFile,
 	".putnami/bin/extensions/*/config/" + biomeConfigFile,
 }
 
@@ -56,12 +64,16 @@ func FormatterKeyPatterns() (projectFiles, workspaceFiles []string) {
 // exist. A silently unhashed formatter input is the cache lie the key exists
 // to prevent.
 func FormatterInputs(workspaceRoot, projectRel string) ([]string, error) {
-	configRel := path.Join(projectRel, biomeConfigFile)
-	if !regularWorkspaceFile(workspaceRoot, configRel) {
-		configRel = biomeConfigFile
-		if !regularWorkspaceFile(workspaceRoot, configRel) {
-			return nil, nil
+	configRel := ""
+	for _, dir := range []string{projectRel, "."} {
+		for _, name := range biomeConfigNames {
+			if candidate := path.Join(dir, name); configRel == "" && regularWorkspaceFile(workspaceRoot, candidate) {
+				configRel = candidate
+			}
 		}
+	}
+	if configRel == "" {
+		return nil, nil
 	}
 	inputs := map[string]bool{}
 	if err := collectBiomeConfigChain(workspaceRoot, configRel, inputs, 0); err != nil {
@@ -163,7 +175,7 @@ func collectBiomeConfigChain(workspaceRoot, configRel string, inputs map[string]
 		return fmt.Errorf("read biome configuration %q: %w", configRel, err)
 	}
 	var config biomeExtends
-	if err := json.Unmarshal(data, &config); err != nil {
+	if err := json.Unmarshal(tscscript.StripJSONC(data), &config); err != nil {
 		return fmt.Errorf("parse biome configuration %q: %w", configRel, err)
 	}
 	base := path.Dir(configRel)

@@ -22,9 +22,14 @@ type lintBatchProjectResult struct {
 	Status      string                  `json:"status"`
 	Diagnostics []parse.BiomeDiagnostic `json:"diagnostics,omitempty"`
 	Summary     parse.BiomeSummary      `json:"summary,omitempty"`
+	// Data carries visibleSummary, the files a fixing lint rewrote in the
+	// project, which every output mode prints.
+	Data map[string]any `json:"data,omitempty"`
 	// fixable records that a fixing lint applies a fix for one of the
 	// project's diagnostics, those past the display cap included.
 	fixable bool
+	// rewritten names the files a fixing lint rewrote in the project.
+	rewritten []string
 }
 
 func runLintBatch(ctx *pctx.Context, mode string) (string, map[string]any, error) {
@@ -93,6 +98,11 @@ func runLintBatch(ctx *pctx.Context, mode string) (string, map[string]any, error
 				results[i].Diagnostics = append(results[i].Diagnostics,
 					parse.BiomeDiagnostic{Severity: "info", Description: fixHint(projects[i].Name)})
 			}
+		}
+	}
+	for i := range results {
+		if summary := rewrittenSummary(projects[i].Name, results[i].rewritten); summary != "" {
+			results[i].Data = map[string]any{"visibleSummary": summary}
 		}
 	}
 	// The subprocess itself succeeded in producing the split protocol. Per-job
@@ -194,20 +204,22 @@ func splitBiomeBatchReport(
 		return len(prefixes[i].path) > len(prefixes[j].path)
 	})
 
+	// projectOf returns the selected project a workspace-relative file lies
+	// in, the deepest one, or "" for none.
+	projectOf := func(file string) string {
+		for _, prefix := range prefixes {
+			if file == prefix.path || strings.HasPrefix(file, prefix.path+"/") {
+				return prefix.id
+			}
+		}
+		return rootProjectID
+	}
+
 	unattributedFailure := false
 	for _, diagnostic := range report.Diagnostics {
 		file := batchWorkspacePath(workspaceRoot, diagnostic.File)
 		diagnostic.File = file
-		projectID := ""
-		for _, prefix := range prefixes {
-			if file == prefix.path || strings.HasPrefix(file, prefix.path+"/") {
-				projectID = prefix.id
-				break
-			}
-		}
-		if projectID == "" {
-			projectID = rootProjectID
-		}
+		projectID := projectOf(file)
 		if projectID == "" {
 			if diagnostic.Severity == "error" {
 				unattributedFailure = true
@@ -218,6 +230,15 @@ func splitBiomeBatchReport(
 			continue
 		}
 		appendBatchDiagnostic(&results[indexByID[projectID]], diagnostic, maxDiagnostics)
+	}
+	// Each rewritten file is named on its project, whatever the display cap:
+	// a batch gives Biome only the selected projects' files.
+	for _, rewritten := range report.Rewritten {
+		file := batchWorkspacePath(workspaceRoot, rewritten)
+		if projectID := projectOf(file); projectID != "" {
+			i := indexByID[projectID]
+			results[i].rewritten = append(results[i].rewritten, file)
+		}
 	}
 
 	anyAttributedError := false

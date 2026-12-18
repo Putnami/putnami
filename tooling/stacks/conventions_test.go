@@ -118,9 +118,8 @@ func TestAMovedBiomeLintKeepsBiomesDefaults(t *testing.T) {
 	if got := files(ConventionProject{Dir: "web", Name: "web"}, ConventionProject{Dir: "api", Name: "api", BiomeLint: true}); got != nil {
 		t.Errorf("no project reads the root's configuration, yet the import writes %q", got)
 	}
-	// The repository's own configuration stays. The TypeScript lint does
-	// not read a biome.jsonc: the import warns about each one a moved lint
-	// would read.
+	// The repository's own configuration stays, biome.json or biome.jsonc,
+	// both of which the TypeScript lint reads: no file and no warning.
 	for _, name := range []string{"biome.json", "biome.jsonc"} {
 		writeFile(t, root, name, "{\"formatter\": {\"indentStyle\": \"space\"}}\n")
 		if got := files(web); got != nil {
@@ -130,12 +129,8 @@ func TestAMovedBiomeLintKeepsBiomesDefaults(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		want := []string{"api/biome.jsonc: the lint of @putnami/typescript reads biome.json alone, so the lint that moved does not check with this configuration; rename it biome.json, in place of the one the install writes"}
-		if name == "biome.jsonc" {
-			want = append(want, strings.Replace(want[0], "api/", "", 1))
-		}
-		if !reflect.DeepEqual(warnings, want) {
-			t.Errorf("with a root %s the warnings = %q, want %q", name, warnings, want)
+		if len(warnings) != 0 {
+			t.Errorf("with a root %s the warnings = %q, want none", name, warnings)
 		}
 		if err := os.Remove(filepath.Join(root, name)); err != nil {
 			t.Fatal(err)

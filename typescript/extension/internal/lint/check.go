@@ -43,7 +43,8 @@ func FixApplies(d parse.BiomeDiagnostic) bool {
 // fix, Biome writes its safe fixes, which never change what the code means.
 // Its unsafe fixes can: the one for noNonNullAssertion turns `x!` into `x?.`,
 // which changes the type of the expression and can break the type check of a
-// file the lint reports as fixed. They apply only with unsafe as well.
+// file the lint reports as fixed. They apply only with unsafe as well. With
+// fix, the report names the files the pass rewrote.
 func CheckProjects(
 	biomeBin string,
 	projectPaths []string,
@@ -77,12 +78,19 @@ func CheckProjects(
 	}
 	args = append(args, targets...)
 
+	var before fileStates
+	if fix {
+		before = statTargets(runDir, targets)
+	}
 	result, err := runBiome(biomeBin, args, biomeExecOptions(runDir)...)
 	if err != nil {
 		return parse.EmptyBiomeReport(), false, err
 	}
 
 	report := parse.ParseBiomeOutput(result.Stdout)
+	if fix {
+		report.Rewritten = rewrittenFiles(runDir, workspaceRoot, before, statTargets(runDir, targets))
+	}
 	if !result.Success && len(report.Diagnostics) == 0 && strings.TrimSpace(result.Stderr) != "" {
 		return report, false, fmt.Errorf("biome lint failed (exit %d): %s", result.ExitCode, strings.TrimSpace(result.Stderr))
 	}

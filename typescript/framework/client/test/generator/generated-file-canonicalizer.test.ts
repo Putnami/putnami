@@ -100,6 +100,28 @@ describe('canonicalizeGeneratedFiles', () => {
     ).toThrow(/^clientgen_format_config_missing:/);
   });
 
+  test('formats with the biome.jsonc the lint reads', () => {
+    const root = setupProject({
+      'putnami.workspace.json': '{}\n',
+      'biome.jsonc': [
+        '{',
+        '  // the rules of a migrated project, which the lint formats with too',
+        '  "root": true,',
+        '  "vcs": { "enabled": false },',
+        '  "formatter": { "enabled": true, "indentStyle": "tab" },',
+        '}',
+        '',
+      ].join('\n'),
+      'clients/ts/package.json': JSON.stringify({ private: true }),
+    });
+
+    expect(
+      canonicalizeGeneratedFiles(join(root, 'clients/ts'), join(root, 'clients/ts'), [
+        { path: 'src/client.ts', content: 'export function a() {\n  return 1;\n}\n' },
+      ]),
+    ).toEqual([{ path: 'src/client.ts', content: 'export function a() {\n\treturn 1;\n}\n' }]);
+  });
+
   test('maps a positive scheduler budget without overriding an explicit Rayon setting', () => {
     expect(resolveBiomeEnvironment({ PUTNAMI_CPU_BUDGET: '3' })).toEqual({
       PUTNAMI_CPU_BUDGET: '3',

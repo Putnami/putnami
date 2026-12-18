@@ -126,3 +126,41 @@ func TestFormatterKeyPatternsAreCopies(t *testing.T) {
 		t.Fatal("FormatterKeyPatterns returns the guard's own slices")
 	}
 }
+
+func TestFormatterInputsReadABiomeJSONC(t *testing.T) {
+	root := t.TempDir()
+	writeWorkspaceFile(t, root, "biome.jsonc", "{\n  // the migrated rules\n  \"formatter\": { \"lineWidth\": 100 },\n}\n")
+
+	// The workspace's biome.jsonc is the input the emitter formats with.
+	got, err := FormatterInputs(root, "clients/web")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"biome.jsonc"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("workspace inputs = %v, want %v", got, want)
+	}
+
+	// A project biome.jsonc wins, its comments and trailing commas parse, and
+	// its extends chain is followed and keyed.
+	writeWorkspaceFile(t, root, "clients/web/biome.jsonc", "{\n  /* the client's rules */\n  \"extends\": [\"../../biome.jsonc\"],\n}\n")
+	got, err = FormatterInputs(root, "clients/web")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"biome.jsonc", "clients/web/biome.jsonc"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("project inputs = %v, want %v", got, want)
+	}
+	if err := RequireKeyedFormatterInputs(root, "clients/web"); err != nil {
+		t.Fatalf("a biome.jsonc input is not keyed: %v", err)
+	}
+
+	// Beside a biome.json, the biome.json wins, as in Biome.
+	writeWorkspaceFile(t, root, "clients/web/biome.json", `{"formatter":{"lineWidth":80}}`)
+	got, err = FormatterInputs(root, "clients/web")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"clients/web/biome.json"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("inputs with both files = %v, want %v", got, want)
+	}
+}

@@ -38,6 +38,9 @@ type BiomeReport struct {
 	Summary     BiomeSummary      `json:"summary"`
 	Diagnostics []BiomeDiagnostic `json:"diagnostics"`
 	Command     string            `json:"command,omitempty"`
+	// Rewritten names the files a fixing pass wrote, in slash form, relative
+	// to the directory the diagnostics' paths are relative to, sorted.
+	Rewritten []string `json:"rewritten,omitempty"`
 }
 
 // EmptyBiomeReport returns a report with zero counts.

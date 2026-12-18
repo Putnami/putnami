@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"path/filepath"
+	"sort"
 	"strings"
 )
 
@@ -15,6 +16,8 @@ const ESLintCategory = "eslint"
 type rawESLintFile struct {
 	FilePath string             `json:"filePath"`
 	Messages []rawESLintMessage `json:"messages"`
+	// Output is the fixed source, present only on a file --fix rewrote.
+	Output *string `json:"output"`
 }
 
 type rawESLintMessage struct {
@@ -34,7 +37,8 @@ type rawESLintMessage struct {
 // lint job emits. Each message becomes one diagnostic: severity 2 is an
 // error, severity 1 a warning; its category is the rule, or ESLintCategory for
 // a message no rule reports; a message that carries a fix is fixable. A file
-// path is made relative to base, in slash form, when it lies under base.
+// that carries the output --fix wrote is listed as rewritten. A file path is
+// made relative to base, in slash form, when it lies under base.
 // Output that is not ESLint's JSON array is an error.
 func ParseESLintOutput(output, base string) (BiomeReport, error) {
 	report := EmptyBiomeReport()
@@ -48,6 +52,9 @@ func ParseESLintOutput(output, base string) (BiomeReport, error) {
 	}
 	for _, file := range files {
 		path := relativeTo(base, file.FilePath)
+		if file.Output != nil {
+			report.Rewritten = append(report.Rewritten, path)
+		}
 		for _, m := range file.Messages {
 			category := ESLintCategory
 			if m.RuleID != nil && *m.RuleID != "" {
@@ -76,6 +83,7 @@ func ParseESLintOutput(output, base string) (BiomeReport, error) {
 			})
 		}
 	}
+	sort.Strings(report.Rewritten)
 	return report, nil
 }
 

@@ -6,7 +6,7 @@ The lint command formats and lints TypeScript code using [Biome](https://biomejs
 
 - Formats code with Biome (consistent style, import ordering)
 - Lints code with Biome (correctness, complexity, performance, security, style rules)
-- Auto-fixes issues by default outside CI (`--fix`), with safe fixes only; unsafe fixes take `--unsafe-fixes`
+- Auto-fixes issues by default outside CI (`--fix`), with safe fixes only, and names each file it rewrote; unsafe fixes take `--unsafe-fixes`
 - Writes no source when the `CI` environment variable is set: `--fix` then defaults to `false`, and a failure that reports a fix names `putnami lint --fix --projects <project>`, which applies it
 - Ships a zero-config Biome preset with sensible defaults
 - Supports project-level and workspace-level config overrides
@@ -60,7 +60,7 @@ A configuration file never chooses: an `eslint.config.js` alone leaves a project
 A project that lints with ESLint keeps its ESLint release, configuration and plugins, under Putnami's runner and cache:
 
 - **Runner**: the nearest `node_modules/.bin/eslint`, from the project up to the workspace root; an `eslint` on `PATH` is never used. ESLint runs on the `node` on `PATH`, and lint fails with a message that names Node when there is none, or names ESLint when no `node_modules/.bin/eslint` exists.
-- **Files**: ESLint runs from the project directory over `.`, so it resolves the flat (`eslint.config.*`) or legacy (`.eslintrc*`) configuration that applies there and its own ignores. A nested project and Putnami's `.gen` and `.putnami` directories are passed as `--ignore-pattern` and never linted.
+- **Files**: ESLint runs from the project directory over `.`, so it resolves the flat (`eslint.config.*`) or legacy (`.eslintrc*`) configuration that applies there and its own ignores. A nested project, Putnami's `.gen` and `.putnami` directories and the schema files a build commits are passed as `--ignore-pattern` and never linted.
 - **Diagnostics**: the `--format json` result becomes diagnostics with the workspace-relative file, the line, the column and the rule. A message ESLint reports without a rule, such as a parsing error, has the category `eslint`. `--diagnostic-level error` passes `--quiet`, and `--max-diagnostics` caps what is shown.
 - **Fixes**: `--fix` (the default outside CI) passes ESLint's `--fix` and reports what remains; `--fix false`, the default when `CI` is set, only reports, and a failure on a message that carries a fix names `putnami lint --fix --projects <project>`. The format phase runs no formatter: Prettier, or any other formatter, stays the project's own.
 - **Cache**: the lint tasks key `eslint.config.{js,mjs,cjs,ts,mts,cts}`, `.eslintrc`, `.eslintrc.{js,cjs,json,yaml,yml}` and `.eslintignore`, in the project and at the workspace root, besides the project's sources, which include the `.vue`, `.svelte`, `.astro`, `.md`, `.mdx`, `.yml` and `.yaml` files ESLint plugins lint. A configuration in a directory between the project and the workspace root, or a file a configuration imports from outside the project, is not keyed: keep the configuration in the project or at the root. An `eslint.config.*` in a directory above the workspace root, which ESLint's search can reach, is a machine file: its content is in the key of every lint task.
@@ -109,7 +109,12 @@ root, and neither the Biome nor the ESLint tasks key them: other tasks write
 them, and a lint that
 rewrote them would move their outputs after they ran, so the next run of the
 unchanged workspace would run again. The workspace's `.gitignore` lists `.gen`,
-as `putnami init` writes it. An import
+as `putnami init` writes it. For the same reason, no lint, Biome or ESLint,
+reads or rewrites the files a build commits into the project at their default
+place: `schema/http-routes.json`, `schema/capabilities.json`,
+`schema/openapi.json`, `schema/config.json` and `schema/config.jsonschema.json`.
+The build writes them in its own layout, and a lint that formatted them with
+another rule set would rewrite them after every build. An import
 from Nx, Turborepo, Rush or moon writes `fix: false` in
 `options["@putnami/typescript:lint"]` of each project whose lint script it
 moves and that passes no write flag, so that the moved lint only checks, as
@@ -127,6 +132,23 @@ lint phases separate:
    includes `undefined`, and a call that type-checked no longer does. They
    apply only with `--unsafe-fixes` (`biome lint --write --unsafe`). An ESLint
    project's `--fix` has no unsafe class and ignores the flag.
+
+Each phase names the files it rewrote, whatever `--max-diagnostics` says, in
+a summary that every output mode prints, even when the lint passes, and in a
+batch of several projects as in a run of one. It names the first 500 and
+counts the others:
+
+```text
+lint --fix rewrote 1 file in web; review the change and commit it:
+  packages/web/src/index.ts
+```
+
+Biome reports how many files it wrote, not which, so the phase compares the
+size and modification time of the files it gives Biome before and after the
+run. It does not watch `node_modules`, `.git` or `.putnami`, nor follow a
+symbolic link, and a run that Biome does not finish, such as one that times
+out, names nothing. An ESLint project's names come from ESLint's own report
+of the files it fixed.
 
 In one run, the tasks that read the project's sources, such as `test` and
 `build`, run after this writer path, so `putnami lint,test,build` checks the
@@ -281,13 +303,13 @@ to run separately.
 
 Biome configuration is resolved in this order:
 
-1. **Project root** — `biome.json` in the project root
-2. **Workspace root** — `biome.json` in the workspace root
+1. **Project root** — `biome.json`, else `biome.jsonc`, in the project root
+2. **Workspace root** — `biome.json`, else `biome.jsonc`, in the workspace root
 3. **Extension default** — `config/biome.json` in the installed TypeScript extension
 
-The first `biome.json` found wins. To customize, place a `biome.json` in your project or workspace root.
+The first file found wins; in one directory, `biome.json` wins over `biome.jsonc`, as in Biome itself. To customize, place a `biome.json` or a `biome.jsonc` in your project or workspace root. A project migrated with its own `biome.jsonc` keeps linting with it.
 
-When a project lints with Biome, `putnami deps install` materializes a missing workspace `biome.json` with the rules shipped by the resolved TypeScript extension and marks it as the workspace-root configuration. It keeps the shipped file's layout, which is Biome's own, so the workspace's `biome check .` passes it unchanged. It preserves an existing workspace configuration byte-for-byte and stops with an explicit error if the installed extension default cannot be read, so every project resolves one stable workspace configuration.
+When a project lints with Biome, `putnami deps install` materializes a workspace `biome.json` with the rules shipped by the resolved TypeScript extension when the workspace root holds neither a `biome.json` nor a `biome.jsonc`, and marks it as the workspace-root configuration. It keeps the shipped file's layout, which is Biome's own, so the workspace's `biome check .` passes it unchanged. It preserves an existing workspace configuration byte-for-byte, writes no `biome.json` beside a `biome.jsonc`, and stops with an explicit error if the installed extension default cannot be read, so every project resolves one stable workspace configuration.
 
 ## Biome Resolution
 
@@ -365,4 +387,4 @@ The pass emits structured diagnostics with:
 - **Scope**: Formatting and linting TypeScript, JavaScript, JSON, CSS, HTML, and GraphQL files within a project
 - **Out of scope**: Type checking (see [Build](./02-build.md) types phase), custom Biome plugins. Test rules other than the [skip guard](#skip-guard) come from Biome overrides
 - **Dependencies**: Bun, and Biome resolved from `node_modules` (walks up the directory tree) or `PATH`; see [Biome Resolution](#biome-resolution). Node.js is needed only by a project that lints with [ESLint](#eslint), which also needs `eslint` in `node_modules/.bin`
-- **Extension points**: Override Biome configuration by placing `biome.json` in project root or workspace root. Use `extends` to inherit the default config.
+- **Extension points**: Override Biome configuration by placing `biome.json` or `biome.jsonc` in project root or workspace root. Use `extends` to inherit the default config.

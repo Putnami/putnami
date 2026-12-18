@@ -199,3 +199,30 @@ func TestARootOnlyWorkspaceReadsTheJobsOfItsRoot(t *testing.T) {
 		})
 	}
 }
+
+// A member that lints with Biome from its own root configuration, biome.json
+// or biome.jsonc, reads no workspace configuration: the install writes no root
+// biome.json, which Biome would refuse as a second root. A member whose own
+// configuration declares "root": false reads the workspace's and gets it.
+func TestAMemberWithItsOwnBiomeRootGetsNoSecondRoot(t *testing.T) {
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install",
+		"a-workspace-biome-jsonc-gets-no-second-config")
+	lintsWithBiome := `{"extensions":["@putnami/typescript"],"disable":{"jobs":["build","test"]},"options":{"@putnami/typescript":{"lint":{"linter":"biome"}}}}`
+	for _, c := range []struct {
+		name, file, content string
+		rootWritten         bool
+	}{
+		{name: "biome.jsonc", file: "biome.jsonc", content: "{\n  // the migrated rules\n  \"formatter\": { \"lineWidth\": 88 },\n}\n"},
+		{name: "biome.json", file: "biome.json", content: `{"root": true}`},
+		{name: "nested configuration", file: "biome.jsonc", content: "{ \"root\": false, /* extends the root */ \"extends\": \"//\" }", rootWritten: true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			root, install := importedConfigsWorkspace(t, lintsWithBiome)
+			writeProbeFile(t, filepath.Join(root, "web", c.file), c.content)
+			install()
+			if got := exists(t, filepath.Join(root, "biome.json")); got != c.rootWritten {
+				t.Fatalf("root biome.json written = %v, want %v", got, c.rootWritten)
+			}
+		})
+	}
+}

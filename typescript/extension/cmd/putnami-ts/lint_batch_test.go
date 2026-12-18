@@ -1,9 +1,11 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	pctx "go.putnami.dev/sdk/extension/context"
@@ -69,6 +71,45 @@ func TestRunLintBatchOneInvocationSplitsStatusesAndDiagnostics(t *testing.T) {
 	}
 	if root == "" {
 		t.Fatal("fixture root unexpectedly empty")
+	}
+}
+
+func TestRunLintCheckBatchNamesEachRewrittenFileOnItsProject(t *testing.T) {
+	mockBiomeResolution(t)
+	ctx, root := makeLintBatchContext(t)
+	for _, file := range []string{"packages/a/src/a.ts", "packages/b/src/b.ts"} {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(root, file)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(root, file), []byte("let a=1\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mockAllExec(t, func(_ string, _ []string, _ ...exec.Option) (*exec.Result, error) {
+		if err := os.WriteFile(filepath.Join(root, "packages/b/src/b.ts"), []byte("const a = 1;\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return &exec.Result{Success: true, Stdout: `{"command":"lint","diagnostics":[],"summary":{"errors":0,"warnings":0,"infos":0}}`}, nil
+	})
+
+	_, data, err := runLintBatch(ctx, lintBatchCheck)
+	if err != nil {
+		t.Fatalf("runLintBatch: %v", err)
+	}
+	results := data["batchResults"].([]lintBatchProjectResult)
+	if len(results[0].Diagnostics) != 0 {
+		t.Fatalf("project a names %+v", results[0].Diagnostics)
+	}
+	if len(results[1].Diagnostics) != 0 || results[1].Status != "OK" {
+		t.Fatalf("project b result = %+v, want no diagnostic", results[1])
+	}
+	// The names reach a summary every output mode prints.
+	wantSummary := "lint --fix rewrote 1 file in b; review the change and commit it:\n  packages/b/src/b.ts"
+	if got, _ := results[1].Data["visibleSummary"].(string); got != wantSummary {
+		t.Fatalf("project b visible summary = %q, want %q", got, wantSummary)
+	}
+	if results[0].Data != nil {
+		t.Fatalf("project a data = %v, want none", results[0].Data)
 	}
 }
 
@@ -139,4 +180,25 @@ func makeLintBatchContext(t *testing.T) (*pctx.Context, string) {
 		"max-diagnostics": []byte("10"),
 	}
 	return ctx, root
+}
+
+func TestRewrittenSummaryNamesTheFirstFilesAndCountsTheRest(t *testing.T) {
+	files := make([]string, rewrittenSummaryMaxFiles+7)
+	for i := range files {
+		files[i] = fmt.Sprintf("web/src/f%04d.ts", i)
+	}
+	summary := rewrittenSummary("web", files)
+	lines := strings.Split(summary, "\n")
+	if want := rewrittenSummaryMaxFiles + 2; len(lines) != want {
+		t.Fatalf("summary has %d lines, want %d", len(lines), want)
+	}
+	if lines[0] != fmt.Sprintf("lint --fix rewrote %d files in web; review the change and commit it:", len(files)) {
+		t.Fatalf("first line = %q", lines[0])
+	}
+	if last := lines[len(lines)-1]; last != "  and 7 more" {
+		t.Fatalf("last line = %q, want the count of the files it does not name", last)
+	}
+	if rewrittenSummary("web", nil) != "" {
+		t.Fatal("a lint that rewrote nothing has a summary")
+	}
 }

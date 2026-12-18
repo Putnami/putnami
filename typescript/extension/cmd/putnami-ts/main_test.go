@@ -1461,6 +1461,57 @@ func TestEnsureWorkspaceBiomeConfig_PreservesExistingConfig(t *testing.T) {
 	}
 }
 
+func TestEnsureWorkspaceBiomeConfig_AWorkspaceBiomeJSONCGetsNoSecondConfig(t *testing.T) {
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install", "a-workspace-biome-jsonc-gets-no-second-config")
+	wsDir := t.TempDir()
+	extDir := t.TempDir()
+	configDir := filepath.Join(extDir, "config")
+	if err := os.MkdirAll(configDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(configDir, "biome.json"), []byte(`{"formatter":{"lineWidth":120}}`), 0644); err != nil {
+		t.Fatal(err)
+	}
+	existing := []byte("{\n  // the migrated project's own rules\n  \"formatter\": { \"lineWidth\": 88 }\n}\n")
+	if err := os.WriteFile(filepath.Join(wsDir, "biome.jsonc"), existing, 0644); err != nil {
+		t.Fatal(err)
+	}
+	ctx := &pctx.Context{WorkspaceRoot: wsDir, Extension: pctx.Extension{Root: extDir}}
+
+	if err := ensureWorkspaceBiomeConfig(ctx, jsonl.New()); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(wsDir, "biome.json")); !os.IsNotExist(err) {
+		t.Fatalf("install wrote a biome.json beside the workspace biome.jsonc, stat error = %v", err)
+	}
+	got, err := os.ReadFile(filepath.Join(wsDir, "biome.jsonc"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(got, existing) {
+		t.Fatalf("existing workspace biome.jsonc changed: %q", got)
+	}
+
+	// A biome.json an earlier install wrote beside the biome.jsonc still hides
+	// it: the install names it and leaves both files.
+	written := []byte("{\"root\":true}\n")
+	if err := os.WriteFile(filepath.Join(wsDir, "biome.json"), written, 0644); err != nil {
+		t.Fatal(err)
+	}
+	emit := jsonl.New()
+	var messages []string
+	emit.Observe(func(message string) { messages = append(messages, message) })
+	if err := ensureWorkspaceBiomeConfig(ctx, emit); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(messages) != 1 || !strings.Contains(messages[0], "ignore biome.jsonc") {
+		t.Fatalf("install messages = %q, want the one warning that biome.json hides biome.jsonc", messages)
+	}
+	if got, err := os.ReadFile(filepath.Join(wsDir, "biome.json")); err != nil || !bytes.Equal(got, written) {
+		t.Fatalf("biome.json = %q, %v; want it left as it was", got, err)
+	}
+}
+
 func TestEnsureWorkspaceBiomeConfig_FailsWhenExtensionDefaultIsUnavailable(t *testing.T) {
 	wsDir := t.TempDir()
 	ctx := &pctx.Context{WorkspaceRoot: wsDir, Extension: pctx.Extension{Root: t.TempDir()}}

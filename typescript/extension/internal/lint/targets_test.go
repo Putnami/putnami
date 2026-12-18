@@ -161,6 +161,36 @@ func TestBiomeTargets_BatchCoversEachProject(t *testing.T) {
 	}
 }
 
+func TestBiomeTargets_TheGeneratedSchemaFilesAreNeverLinted(t *testing.T) {
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "lint", "the-generated-schema-files-are-never-linted")
+	root := t.TempDir()
+	writeFixtureFile(t, root, "apps/web/putnami.json", "{}\n")
+	writeFixtureFile(t, root, "apps/web/src/index.ts", "export const a = 1;\n")
+	for _, file := range generatedFiles {
+		writeFixtureFile(t, root, "apps/web/"+file, "{}\n")
+	}
+	// A file of the project's own under schema/ stays a target.
+	writeFixtureFile(t, root, "apps/web/schema/fixtures.json", "{}\n")
+	// The same name below the project root is the project's own file.
+	writeFixtureFile(t, root, "apps/web/src/schema/http-routes.json", "{}\n")
+	projects := []string{filepath.Join(root, "apps/web")}
+	config := filepath.Join(root, "biome.jsonc")
+
+	for _, checkOnly := range []bool{true, false} {
+		_, targets, err := biomeTargets(root, projects, config, checkOnly)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := []string{"apps/web/putnami.json", "apps/web/schema/fixtures.json", "apps/web/src"}
+		if checkOnly {
+			want = want[1:]
+		}
+		if !reflect.DeepEqual(targets, want) {
+			t.Fatalf("checkOnly=%v: targets = %v, want %v", checkOnly, targets, want)
+		}
+	}
+}
+
 func TestBiomeTargets_ACheckOnlyLintLeavesOutWhatPutnamiWrites(t *testing.T) {
 	spectest.Proves(t, "typescript/typescript-project-toolchain", "lint", "a-check-only-lint-names-no-file-putnami-writes")
 	root := t.TempDir()

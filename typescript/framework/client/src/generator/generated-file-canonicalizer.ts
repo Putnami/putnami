@@ -178,19 +178,27 @@ export function resolveBiomeEnvironment(inherited: ProcessEnvironment): ProcessE
   return { ...environment, RAYON_NUM_THREADS: String(budget) };
 }
 
+/**
+ * The names of a Biome configuration file, in the order Biome itself prefers
+ * them in one directory: the TypeScript lint resolves the same files.
+ */
+const BIOME_CONFIG_NAMES = ['biome.json', 'biome.jsonc'];
+
+function biomeConfigIn(dir: string): string | undefined {
+  return BIOME_CONFIG_NAMES.map((name) => joinPath(dir, name)).find((path) => existsSync(path));
+}
+
 function resolveBiomeConfig(projectRoot: string): string {
-  const projectConfig = joinPath(projectRoot, 'biome.json');
-  if (existsSync(projectConfig)) return projectConfig;
+  const projectConfig = biomeConfigIn(projectRoot);
+  if (projectConfig) return projectConfig;
 
   const workspaceRoot = findWorkspaceRoot(projectRoot);
-  if (workspaceRoot) {
-    const workspaceConfig = joinPath(workspaceRoot, 'biome.json');
-    if (existsSync(workspaceConfig)) return workspaceConfig;
-  }
+  const workspaceConfig = workspaceRoot ? biomeConfigIn(workspaceRoot) : undefined;
+  if (workspaceConfig) return workspaceConfig;
 
   throw new GeneratedFileCanonicalizationError(
     'clientgen_format_config_missing',
-    'no project or workspace biome.json was found; create one or run `putnami deps install`',
+    'no project or workspace biome.json or biome.jsonc was found; create one or run `putnami deps install`',
   );
 }
 

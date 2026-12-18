@@ -24,24 +24,34 @@ func resolveBiomeOn(p platform, projectRoot, workspaceRoot string) (string, erro
 	return path, nil
 }
 
-// ResolveBiomeConfig resolves the biome configuration file.
-// Resolution: project biome.json → workspace biome.json → extension default.
+// BiomeConfigNames are the names of a Biome configuration file, in the order
+// Biome itself prefers them when a directory holds both.
+var BiomeConfigNames = []string{"biome.json", "biome.jsonc"}
+
+// BiomeConfigIn returns the Biome configuration file directly in dir, or ""
+// when dir holds none.
+func BiomeConfigIn(dir string) string {
+	for _, name := range BiomeConfigNames {
+		if path := filepath.Join(dir, name); fileExists(path) {
+			return path
+		}
+	}
+	return ""
+}
+
+// ResolveBiomeConfig resolves the biome configuration file: the project's
+// biome.json or biome.jsonc, else the workspace's, else the extension default.
 func ResolveBiomeConfig(projectRoot, workspaceRoot, extensionRoot string) string {
 	projectRoot = absolutePath(projectRoot, workspaceRoot)
 	workspaceRoot = absolutePath(workspaceRoot, "")
 	extensionRoot = absolutePath(extensionRoot, workspaceRoot)
 
-	// Check project-level biome.json
-	projectConfig := filepath.Join(projectRoot, "biome.json")
-	if fileExists(projectConfig) {
-		return projectConfig
+	if config := BiomeConfigIn(projectRoot); config != "" {
+		return config
 	}
-	// Check workspace-level biome.json
-	workspaceConfig := filepath.Join(workspaceRoot, "biome.json")
-	if fileExists(workspaceConfig) {
-		return workspaceConfig
+	if config := BiomeConfigIn(workspaceRoot); config != "" {
+		return config
 	}
-	// Fall back to extension default config
 	return filepath.Join(extensionRoot, "config", "biome.json")
 }
 

@@ -2,6 +2,7 @@ package scheduler
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"slices"
@@ -1417,4 +1418,68 @@ func TestSchedulerClassCeilingLiftsWithCriticalPathPolicy(t *testing.T) {
 				job.Key(), got)
 		}
 	}
+}
+
+func TestBatchMemberCarriesItsVisibleSummary(t *testing.T) {
+	message := "lint --fix rewrote 1 file in a:\n  a/src/index.ts"
+	// The writing lint tasks declare no kind, the read-only one diagnostics;
+	// a member that rewrote files and then failed names them too.
+	for _, kind := range []string{"", extensionproto.CommandKindDiagnostics} {
+		for _, status := range []string{"OK", "FAILED"} {
+			ws, planned := makeBatchSchedulerFixture(t, "")
+			job := planned[0]
+			declareBatchKind(job, kind)
+
+			// The member's data, as the wire carries it.
+			var wire batchWireResult
+			if err := json.Unmarshal([]byte(`{"projectId":"`+job.Project.ID+`","status":"`+status+`","data":{"`+batchVisibleSummaryKey+`":"lint --fix rewrote 1 file in a:\n  a/src/index.ts"}}`), &wire); err != nil {
+				t.Fatal(err)
+			}
+			result := jobResultFromBatchWire(ws.Root, job, wire, &jobmodel.JobResult{Duration: time.Second}, nil)
+
+			var visible []string
+			for _, event := range result.Events {
+				if event.Type != jobmodel.EventTypeSummary {
+					continue
+				}
+				if visibility, _ := event.Data["visibility"].(string); visibility == "always" {
+					got, _ := event.Data["message"].(string)
+					visible = append(visible, got)
+				}
+			}
+			if !slices.Equal(visible, []string{message}) {
+				t.Fatalf("kind %q, status %s: visible summaries = %q, want the member's %q", kind, status, visible, message)
+			}
+
+			// A member without one gets no visible summary.
+			result = jobResultFromBatchWire(ws.Root, job, batchWireResult{ProjectID: job.Project.ID, Status: status},
+				&jobmodel.JobResult{Duration: time.Second}, nil)
+			for _, event := range result.Events {
+				if event.Type == jobmodel.EventTypeSummary && event.Data["visibility"] == "always" {
+					t.Fatalf("kind %q, status %s: a member without a visible summary got %+v", kind, status, event)
+				}
+			}
+		}
+	}
+}
+
+func TestBatchMemberVisibleSummaryOutlivesManyDiagnostics(t *testing.T) {
+	ws, planned := makeBatchSchedulerFixture(t, "")
+	job := planned[0]
+	wire := batchWireResult{ProjectID: job.Project.ID, Status: "OK"}
+	if err := json.Unmarshal([]byte(`{"data":{"`+batchVisibleSummaryKey+`":"lint --fix rewrote 1 file in a:\n  a/src/index.ts"}}`), &wire); err != nil {
+		t.Fatal(err)
+	}
+	// More diagnostics than a task retains: the summary, which comes first,
+	// is kept.
+	for i := 0; i < 1100; i++ {
+		wire.Diagnostics = append(wire.Diagnostics, batchWireDiagnostic{Severity: "warning", Description: "ordinary"})
+	}
+	result := jobResultFromBatchWire(ws.Root, job, wire, &jobmodel.JobResult{Duration: time.Second}, nil)
+	for _, event := range result.Events {
+		if event.Type == jobmodel.EventTypeSummary && event.Data["visibility"] == "always" {
+			return
+		}
+	}
+	t.Fatal("the visible summary did not survive 1100 diagnostics")
 }

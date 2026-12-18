@@ -29,9 +29,10 @@ var errNoSharedRoot = errors.New("selected projects do not share workspace root"
 // lints.
 //
 // Each project leaves out the directories Putnami generates at its root
-// (generatedDirectories), whether the lint fixes or only checks: other tasks
-// write them, and a lint that rewrote them would change their outputs after
-// they ran, so the next run would find its own sources moved and run again.
+// (generatedDirectories) and the files a build writes into its committed tree
+// (generatedFiles), whether the lint fixes or only checks: other tasks write
+// them, and a lint that rewrote them would change their outputs after they
+// ran, so the next run would find its own sources moved and run again.
 // With checkOnly set, the lint writes nothing, and each project also leaves
 // out the other files Putnami writes at its root (writtenByPutnami): the
 // repository's Biome configuration never formatted those files, and a lint
@@ -61,7 +62,7 @@ func biomeTargets(workspaceRoot string, projectPaths []string, configPath string
 // and no left-out file is covered by target itself, so Biome keeps one
 // directory argument for it.
 func projectCover(runDir, target string, checkOnly bool) ([]string, error) {
-	kind, paths, err := coverDirectory(filepath.Join(runDir, filepath.FromSlash(target)), target, true, checkOnly)
+	kind, paths, err := coverDirectory(filepath.Join(runDir, filepath.FromSlash(target)), target, "", checkOnly)
 	if err != nil {
 		return nil, err
 	}
@@ -105,10 +106,12 @@ var unscannedDirectories = map[string]bool{
 // rewrite what this process cannot read, and it applies its own ignore rules
 // to it. A symbolic link is passed by name and never followed; a link whose
 // target is missing is left out, because Biome reports it as an error when it
-// is named explicitly. The directories Putnami generates at a project root are
-// left out, and with checkOnly set, every entry of a project root that Putnami
-// writes.
-func coverDirectory(dir, rel string, root, checkOnly bool) (coverage, []string, error) {
+// is named explicitly. The directories Putnami generates at a project root and
+// the files a build writes into the project are left out, and with checkOnly
+// set, every entry of a project root that Putnami writes. projectRel is the
+// path of dir from the project root, in slash form, "" for the root itself.
+func coverDirectory(dir, rel, projectRel string, checkOnly bool) (coverage, []string, error) {
+	root := projectRel == ""
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		if root {
@@ -124,7 +127,9 @@ func coverDirectory(dir, rel string, root, checkOnly bool) (coverage, []string, 
 	for _, entry := range entries {
 		name := entry.Name()
 		entryRel := path.Join(rel, name)
-		if root && (generatedDirectory(entry) || checkOnly && writtenByPutnami(dir, entry)) {
+		entryProjectRel := path.Join(projectRel, name)
+		if root && (generatedDirectory(entry) || checkOnly && writtenByPutnami(dir, entry)) ||
+			!entry.IsDir() && slices.Contains(generatedFiles, entryProjectRel) {
 			kind = coverPartial
 			continue
 		}
@@ -138,7 +143,7 @@ func coverDirectory(dir, rel string, root, checkOnly bool) (coverage, []string, 
 			paths = append(paths, entryRel)
 			continue
 		}
-		childKind, childPaths, err := coverDirectory(filepath.Join(dir, name), entryRel, false, checkOnly)
+		childKind, childPaths, err := coverDirectory(filepath.Join(dir, name), entryRel, entryProjectRel, checkOnly)
 		if err != nil {
 			return coverWhole, nil, err
 		}

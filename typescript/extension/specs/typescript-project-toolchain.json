@@ -42,7 +42,7 @@
     },
     {
       "id": "lint",
-      "text": "Lint covers the project but not nested ones, reports ESLint messages, fixes safely by default; check-only writes nothing, skipping Putnami's files."
+      "text": "Lint uses its Biome config, skips nested projects and Putnami's files, reports ESLint messages, fixes safely by default, naming rewritten files."
     },
     {
       "id": "bun-toolchain",

@@ -27,6 +27,21 @@ const eslintTimeout = 4 * time.Minute
 // write them, and the Biome and ESLint tasks leave .gen out of their cache key.
 var generatedDirectories = []string{".gen", ".putnami"}
 
+// generatedFiles are the project-relative paths, in slash form, of the files
+// a build writes into a project's committed tree at their default place: the
+// route inventory, the capability manifest, the OpenAPI contract and the
+// configuration schema. Neither ESLint nor Biome lints or formats them: the
+// next build writes them again in its own layout, which another rule set than
+// the shipped one need not keep, and a lint that rewrote them would loop with
+// the build.
+var generatedFiles = []string{
+	"schema/capabilities.json",
+	"schema/config.json",
+	"schema/config.jsonschema.json",
+	"schema/http-routes.json",
+	"schema/openapi.json",
+}
+
 // ESLint runs eslintBin on node over the files of the project at projectPath,
 // from that directory, so ESLint resolves the flat or legacy configuration
 // that applies there. A nested project, a subdirectory that holds its own
@@ -50,6 +65,9 @@ func ESLint(eslintBin, node, projectPath, workspaceRoot string, fix bool, diagno
 	}
 	for _, dir := range append(append([]string(nil), generatedDirectories...), nested...) {
 		args = append(args, "--ignore-pattern", dir+"/**")
+	}
+	for _, file := range generatedFiles {
+		args = append(args, "--ignore-pattern", file)
 	}
 	args = append(args, ".")
 

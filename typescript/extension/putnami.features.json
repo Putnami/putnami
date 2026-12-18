@@ -107,6 +107,7 @@
               "the-installed-biome-is-the-release-the-shipped-rules-name",
               "the-shipped-rules-keep-a-specs-baseline-expanded",
               "a-workspace-whose-lints-stay-on-the-tool-gets-no-biome-config",
+              "a-workspace-biome-jsonc-gets-no-second-config",
               "the-members-are-listed-before-bun-install",
               "the-list-is-the-one-projects-sync-writes",
               "a-context-without-the-membership-changes-nothing",
@@ -266,6 +267,8 @@
             "checks": [
               "lint-covers-every-biome-writable-project-file",
               "a-nested-project-is-never-linted-by-its-parent",
+              "a-project-biome-jsonc-is-the-lint-config",
+              "the-generated-schema-files-are-never-linted",
               "the-workspace-configuration-resolves-from-the-config-root",
               "an-external-configuration-stays-anchored-at-the-project-root",
               "the-scheduler-cpu-budget-is-bound-to-the-linter",
@@ -289,7 +292,8 @@
               "unsafe-fixes-apply-only-when-asked",
               "with-ci-set-lint-schedules-no-step-that-writes-sources",
               "a-read-only-lint-failure-names-the-command-that-applies-the-fixes",
-              "a-failure-with-nothing-to-fix-names-no-command"
+              "a-failure-with-nothing-to-fix-names-no-command",
+              "a-fixing-lint-names-each-file-it-rewrote"
             ]
           }
         },

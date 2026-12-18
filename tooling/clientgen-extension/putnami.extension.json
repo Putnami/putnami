@@ -218,11 +218,12 @@
         "enabled": true,
         "deterministic": true,
         "key": {
-          "files": [".editorconfig", "biome.json", "package.json", "putnami.json"],
+          "files": [".editorconfig", "biome.json", "biome.jsonc", "package.json", "putnami.json"],
           "workspaceFiles": [
             ".editorconfig",
             ".putnami/bin/extensions/*/config/biome.json",
             "biome.json",
+            "biome.jsonc",
             "bun.lock",
             "bun.lockb",
             "common/config/rush/npm-shrinkwrap.json",

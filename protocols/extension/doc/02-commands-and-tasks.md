@@ -1019,7 +1019,10 @@ diagnostics (`category`, `severity`, `description`, optional `file`, `line`, and
 a transpile that returns nil data) still replay its counters —
 `transpiled-files`, `type-declarations`, `generate-hash`,
 `compiled-executables` — into the reconstructed terminal row so it matches a
-singleton run. Set `timedOut: true` on a `FAILED` item whose failure is a
+singleton run. Any item, whatever its task's kind and status, may set the
+string `data.visibleSummary`: its project's stream carries it as a summary
+with visibility `always`, which every output mode prints, as a singleton run's
+summary emitted with that visibility, such as the files a lint rewrote. Set `timedOut: true` on a `FAILED` item whose failure is a
 deadline the tool enforced, such as a test binary that exceeded its timeout:
 it is the batch form of `error.timedOut` on a result event, and the CLI does
 not record that project's failure for replay. Omit it otherwise.

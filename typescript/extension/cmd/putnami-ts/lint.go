@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	pctx "go.putnami.dev/sdk/extension/context"
 	"go.putnami.dev/sdk/extension/jsonl"
@@ -108,6 +109,9 @@ func runLintFormat(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (strin
 		emit.PhaseEnd("format", "failed")
 		return "FAILED", nil, err
 	}
+	// The summary goes first: a run that reports many diagnostics keeps it
+	// within the task's retained events.
+	emitRewrittenSummary(emit, ctx.Project.Name, report.Rewritten)
 	emitBiomeDiagnostics(emit, report)
 
 	status := "success"
@@ -154,6 +158,9 @@ func runLintCheck(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string
 		emit.PhaseEnd("lint", "failed")
 		return "FAILED", nil, err
 	}
+	// The summary goes first: a run that reports many diagnostics keeps it
+	// within the task's retained events.
+	emitRewrittenSummary(emit, ctx.Project.Name, report.Rewritten)
 	emitBiomeDiagnostics(emit, report)
 	if skipGuardEnabled(ctx.Params) {
 		if failures, _ := runSkipGuard(emit, ctx.WorkspaceRoot, projectPath); failures > 0 {
@@ -207,6 +214,35 @@ func reportsAFix(diagnostics []parse.BiomeDiagnostic) bool {
 func emitFixHint(emit *jsonl.Emitter, project string, report parse.BiomeReport) {
 	if reportsAFix(report.Diagnostics) {
 		emit.Diagnostic("info", fixHint(project), "", 0)
+	}
+}
+
+// rewrittenSummaryMaxFiles is the number of rewritten files a summary names;
+// it counts the others, so the summary stays within a task's retained events.
+const rewrittenSummaryMaxFiles = 500
+
+// rewrittenSummary names, in a summary every output mode prints, the files a
+// fixing lint of project rewrote, the first rewrittenSummaryMaxFiles of them,
+// or is "" when it rewrote none.
+func rewrittenSummary(project string, files []string) string {
+	if len(files) == 0 {
+		return ""
+	}
+	lines := []string{fmt.Sprintf("lint --fix rewrote %d file%s in %s; review the change and commit it:", len(files), plural(len(files)), project)}
+	for _, file := range files[:min(len(files), rewrittenSummaryMaxFiles)] {
+		lines = append(lines, "  "+file)
+	}
+	if more := len(files) - rewrittenSummaryMaxFiles; more > 0 {
+		lines = append(lines, fmt.Sprintf("  and %d more", more))
+	}
+	return strings.Join(lines, "\n")
+}
+
+// emitRewrittenSummary emits rewrittenSummary with visibility "always", which
+// prints it even when the task succeeds.
+func emitRewrittenSummary(emit *jsonl.Emitter, project string, files []string) {
+	if summary := rewrittenSummary(project, files); summary != "" {
+		emit.SummaryWithData(summary, map[string]any{"visibility": "always"})
 	}
 }
 
