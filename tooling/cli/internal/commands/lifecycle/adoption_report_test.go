@@ -102,6 +102,11 @@ func TestInitNamesARootTSConfigItDidNotWrite(t *testing.T) {
 	if output := initAdopting(t, monorepo, "packages/app"); strings.Contains(output, "tsconfig.json at the root") {
 		t.Errorf("an adoption without a starter named the base its projects extend:\n%s", output)
 	}
+	goStarter := t.TempDir()
+	writeAdoptionFile(t, filepath.Join(goStarter, "tsconfig.json"), `{"compilerOptions":{"strict":true}}`+"\n")
+	if output := initWith(t, goStarter, []string{"--workspace", "adopted", "--extension", "go,ts", "--project", "api"}); strings.Contains(output, "tsconfig.json at the root") {
+		t.Errorf("a Go starter named the root tsconfig.json it does not extend:\n%s", output)
+	}
 	if line := rootTSConfigLine(dir, true, false); line != "" {
 		t.Errorf("a rebuild without a starter named %q", line)
 	}

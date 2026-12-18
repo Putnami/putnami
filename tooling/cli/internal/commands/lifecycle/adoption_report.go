@@ -71,7 +71,7 @@ func rootTSConfigLine(root string, existedBefore, renderedStarter bool) string {
 	if !slices.Contains(wsproto.Load(root).Extensions.Names(), typeScriptExtension) {
 		return ""
 	}
-	return rootTSConfig + " at the root: it was there before init, and the new project extends it as its base instead of Putnami's; to take the Putnami base, fold its options into the tsconfig.json of the app it configures and remove it, then run putnami install, which writes the Putnami base"
+	return rootTSConfig + " at the root: it was there before init, and the new project extends it as its base instead of Putnami's; if it configures one app rather than the workspace, fold it into that app's tsconfig.json and remove it, then run putnami install, which writes the Putnami base"
 }
 
 // rootTSConfig is the configuration the TypeScript projects of a workspace
