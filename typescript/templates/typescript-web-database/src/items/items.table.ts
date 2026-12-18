@@ -1,7 +1,7 @@
 import type { InferTable } from '@putnami/database';
 import { Column, DateIso, Key, sqlSourceInline, Table, Uuid } from '@putnami/database';
 
-/** The items table: its migration below creates it, and its repository reads and writes it. */
+/** The items table: its migration below creates it, and ItemService reads and writes it. */
 export const ItemsTable = Table('items', {
   id: Key(Uuid),
   title: Column(String),

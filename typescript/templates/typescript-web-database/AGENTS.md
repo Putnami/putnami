@@ -1,6 +1,6 @@
 # AGENTS.md
 
-This is a Putnami TypeScript server-rendered React web application with a Postgres table, run with Bun.
+This is a Putnami TypeScript server-rendered React web application with Postgres tables, organized by domain, run with Bun.
 
 ## Commands
 
@@ -23,4 +23,6 @@ Bun runs code with a type error, and its test runner does not check types: type-
 
 Read `node_modules/@putnami/web/doc/build-a-web-app.md` first: it builds this kind of app, a table, its page, its form and their tests, with the code of each file. `putnami context pack --project <p>` prints where the guides of each `@putnami/*` package it depends on are.
 
-The `items` table is a placeholder: rename it in `src/db/items.ts` (the table, its migration and its type), in the repository its loader and action inject (`src/app/loader.ts`, `src/app/action.ts`), on its page (`src/app/page.tsx`) and in its test (`test/app.test.ts`).
+## Layout
+
+Keep business code by domain; `src/app/` only holds routes, as src/api/ does once the app serves endpoints. A domain folder holds its table and migration (`src/items/items.table.ts`) and the service that reads and writes it through its repository (`src/items/items.service.ts`); `src/main.ts` registers both, and a route's loader or action injects the service. `items` and `tags` are placeholders: rename one, or copy it for the next table, with its pages (`src/app/`, `src/app/tags/`) and its test (`test/app.test.ts`). The learning page still declares its table under src/db/: give it a domain folder instead.

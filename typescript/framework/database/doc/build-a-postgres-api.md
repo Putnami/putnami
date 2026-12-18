@@ -2,7 +2,7 @@
 
 You will build an HTTP API in TypeScript that stores items in Postgres, test it against a real database, and run it as a Docker image.
 
-Steps 2 to 5 are the persistence quick start of `@putnami/database`: a table, its repository, its migration, the SQL plugin and the routes that use them. This page ships in the package, at `node_modules/@putnami/database/doc/build-a-postgres-api.md`, and putnami.dev publishes it.
+Steps 2 to 5 are the persistence quick start of `@putnami/database`: a domain that keeps its table, its migration, its repository and its service together, the SQL plugin and the routes that call the service. This page ships in the package, at `node_modules/@putnami/database/doc/build-a-postgres-api.md`, and putnami.dev publishes it.
 
 ## Where the docs are
 
@@ -28,23 +28,19 @@ The `typescript-server` template creates the project in `api/`: `src/main.ts` co
 putnami deps add @putnami/database --projects api
 ```
 
-### 3) Declare the table and its migration
+### 3) Declare the items domain
 
-Create `api/src/db/items.ts`:
+Keep business code by domain: `src/api/` only holds routes, and each domain folder keeps its table, its migration, its repository and its service together. A second table gets a folder of its own beside `src/items/`.
+
+Create `api/src/items/items.table.ts`, the table and its migration:
 
 ```ts
-import { Column, Key, Repository, Table, Uuid, sqlSourceInline } from '@putnami/database';
+import { Column, Key, Table, Uuid, sqlSourceInline } from '@putnami/database';
 
 export const ItemsTable = Table('items', {
   id: Key(Uuid),
   name: Column(String),
 });
-
-export class ItemRepository extends Repository<typeof ItemsTable> {
-  constructor() {
-    super(ItemsTable);
-  }
-}
 
 export const itemsMigrations = {
   name: 'items-migrations',
@@ -66,35 +62,66 @@ export const itemsMigrations = {
 
 A table definition creates no SQL: the migration owns the table. TypeScript declares migrations inline; it has no loader for `.sql` files.
 
+Create `api/src/items/items.service.ts`, the service the routes call. Its repository arrives from dependency injection, so the composition names the table it reads and writes:
+
+```ts
+import type { Repository } from '@putnami/database';
+import type { ItemsTable } from './items.table';
+
+export class ItemService {
+  constructor(private readonly items: Repository<typeof ItemsTable>) {}
+
+  get(id: string) {
+    return this.items.get({ id });
+  }
+
+  create(name: string) {
+    return this.items.save({ id: crypto.randomUUID(), name });
+  }
+
+  async delete(id: string) {
+    await this.items.delete({ id });
+  }
+}
+```
+
 ### 4) Connect the service
 
-Replace `api/src/main.ts`. With `autoApply`, the service applies its migrations at startup, before it listens:
+Replace `api/src/main.ts`. With `autoApply`, the service applies its migrations at startup, before it listens. `provideRepository()` registers the table's repository, and `.provide()` the service that takes it:
 
 ```ts
 import { api, application, http, logger } from '@putnami/application';
-import { sql } from '@putnami/database';
-import { itemsMigrations } from './db/items';
+import { provideRepository, repositoryToken, sql } from '@putnami/database';
+import { ItemService } from './items/items.service';
+import { ItemsTable, itemsMigrations } from './items/items.table';
 
 export const app = () =>
-  application().use(http()).use(logger()).use(sql({ autoApply: true })).use(itemsMigrations).use(api());
+  application()
+    .use(http())
+    .use(logger())
+    .use(sql({ autoApply: true }))
+    .use(itemsMigrations)
+    .register(provideRepository(ItemsTable))
+    .provide(ItemService, { deps: [repositoryToken(ItemsTable)] })
+    .use(api());
 ```
 
 The service reads its connection from `DATABASE_URL`, or from `database.default.url` in a `conf/` file such as `api/conf/.env.local.yaml`. A binding that a deploy target or `provision()` injects wins over both. Add `?sslmode=disable` for a server without TLS other than `localhost`. Once `infra/requirements.json` declares the database (step 6), `putnami serve api` creates a database for the service on the PostgreSQL server the tests use, the shared Docker server by default, and hands the service its connection, ahead of `DATABASE_URL` and `conf/`. The database is kept for the worktree: the next `putnami serve` finds its data again as long as that server lives, and `putnami serve api --reset-databases` starts from an empty one. With `PUTNAMI_TEST_PG_URL` set, the service uses the database of that server instead, nothing is created or dropped, and `--reset-databases` is refused.
 
 ### 5) Add the routes
 
-Create `api/src/api/items/post.ts`:
+Each route validates its input and calls the domain's service, which it injects. Create `api/src/api/items/post.ts`:
 
 ```ts
 import { endpoint, json, MinLength } from '@putnami/application';
-import { ItemRepository } from '../../db/items';
+import { ItemService } from '../../items/items.service';
 
 export default endpoint()
   .body({ name: MinLength(1) })
+  .inject({ items: ItemService })
   .handle(async (ctx) => {
     const { name } = await ctx.body();
-    const item = await new ItemRepository().save({ id: crypto.randomUUID(), name });
-    return json(item, { status: 201 });
+    return json(await ctx.deps.items.create(name), { status: 201 });
   });
 ```
 
@@ -102,12 +129,13 @@ Create `api/src/api/items/[id]/get.ts`:
 
 ```ts
 import { endpoint, NotFoundException, Uuid } from '@putnami/application';
-import { ItemRepository } from '../../../db/items';
+import { ItemService } from '../../../items/items.service';
 
 export default endpoint()
   .params({ id: Uuid })
+  .inject({ items: ItemService })
   .handle(async (ctx) => {
-    const item = await new ItemRepository().get({ id: ctx.params.id });
+    const item = await ctx.deps.items.get(ctx.params.id);
     if (!item) throw new NotFoundException(`item ${ctx.params.id}`);
     return item;
   });
@@ -117,12 +145,13 @@ Create `api/src/api/items/[id]/delete.ts`. A handler that returns nothing answer
 
 ```ts
 import { endpoint, Uuid } from '@putnami/application';
-import { ItemRepository } from '../../../db/items';
+import { ItemService } from '../../../items/items.service';
 
 export default endpoint()
   .params({ id: Uuid })
+  .inject({ items: ItemService })
   .handle(async (ctx) => {
-    await new ItemRepository().delete({ id: ctx.params.id });
+    await ctx.deps.items.delete(ctx.params.id);
   });
 ```
 

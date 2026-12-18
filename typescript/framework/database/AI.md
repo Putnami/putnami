@@ -4,8 +4,8 @@ PostgreSQL integration: declarative tables, repositories, inline migrations
 and request-scoped transactions, on `Bun.SQL`.
 
 [Build a Postgres API in TypeScript, steps 2 to 5](doc/build-a-postgres-api.md) is the
-quick start: the connection, a table, its repository, its migration, the SQL
-plugin and a route.
+quick start: the connection, a domain folder with its table, its migration, its
+repository and its service, the SQL plugin and the routes that call the service.
 
 ## Methods
 
