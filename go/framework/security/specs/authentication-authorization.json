@@ -22,6 +22,7 @@
       "id": "credential-validation",
       "text": [
         "JWT and JWKS identities require valid signatures and configured expiry, issuer, and audience policy;",
+        "an HS256 JWT is read under its configured Authorization scheme word, compared case-insensitively, and verifies under any one of its configured secrets;",
         "opaque-token introspection is bounded and inactive, failed, or mismatched results do not produce an identity."
       ]
     },

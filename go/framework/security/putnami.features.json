@@ -48,8 +48,10 @@
               "jwks-rejects-forged-signature",
               "jwks-rejects-issuer-mismatch",
               "jwks-rejects-missing-expiry-by-default",
+              "jwt-is-read-under-the-configured-scheme-word",
               "jwt-rejects-bad-signature",
-              "jwt-rejects-expired-token"
+              "jwt-rejects-expired-token",
+              "jwt-verifies-under-any-rotation-secret"
             ]
           }
         },

@@ -45,6 +45,15 @@ server.Use(security.JWT(security.JWTConfig{
     Issuer:   "https://auth.example.com",
 }))
 
+// Another scheme word (compared case-insensitively, Bearer by default) and a
+// key rotation: a token signed with Secret or any of Secrets verifies. An
+// empty entry in Secrets fails closed, so add a key only when it is set.
+cfg := security.JWTConfig{Scheme: "Token", Secret: os.Getenv("JWT_SECRET")}
+if previous := os.Getenv("JWT_SECRET_PREVIOUS"); previous != "" {
+    cfg.Secrets = []string{previous}
+}
+server.Use(security.JWT(cfg))
+
 // JWKS / OIDC (RS256, ES256, ES384). https is required for key endpoints
 // unless AllowInsecure is set (loopback is always allowed). exp is required by
 // default; set AllowMissingExpiration to accept tokens without it.

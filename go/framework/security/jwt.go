@@ -122,12 +122,55 @@ func extractBearerToken(ctx *phttp.Context) string {
 	return strings.TrimPrefix(auth, "Bearer ")
 }
 
+// extractSchemeToken extracts the token that follows scheme in the
+// Authorization header, the scheme word compared case-insensitively, the way
+// extractAuthorizationToken of the TypeScript framework reads it.
+func extractSchemeToken(ctx *phttp.Context, scheme string) string {
+	auth := ctx.Header("Authorization")
+	word, token, ok := strings.Cut(auth, " ")
+	// isSchemeWord keeps the comparison to ASCII: EqualFold alone would match
+	// "Baſic" to "Basic" through Unicode folding.
+	if !ok || !isSchemeWord(word) || !strings.EqualFold(word, scheme) {
+		return ""
+	}
+	return strings.TrimSpace(token)
+}
+
+// isSchemeWord reports whether s is one RFC 9110 token, such as Bearer or
+// Token, the only form an Authorization scheme word takes.
+func isSchemeWord(s string) bool {
+	if s == "" {
+		return false
+	}
+	for _, c := range s {
+		switch {
+		case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z', c >= '0' && c <= '9':
+		case strings.ContainsRune("!#$%&'*+-.^_`|~", c):
+		default:
+			return false
+		}
+	}
+	return true
+}
+
 // --- HS256 JWT (existing) ---
 
 // JWTConfig configures JWT bearer token authentication.
 type JWTConfig struct {
 	// Secret is the HMAC-SHA256 key used to validate token signatures.
 	Secret string
+
+	// Secrets holds further HMAC-SHA256 keys, for a rotation: a token signed
+	// with Secret or with any one of Secrets verifies. Every key is compared,
+	// without short-circuit, so the timing does not reveal which one matched.
+	// Secret may stay empty when Secrets is set; an empty entry fails closed.
+	Secrets []string
+
+	// Scheme is the word that precedes the token in the Authorization
+	// header, compared case-insensitively. It defaults to "Bearer"; a service
+	// whose clients send "Authorization: Token <jwt>" sets "Token". A value
+	// that is not one word fails closed.
+	Scheme string
 
 	// Audience, if set, requires the "aud" claim to contain this value.
 	Audience string
@@ -143,12 +186,14 @@ type JWTConfig struct {
 }
 
 // JWT returns an identity resolver middleware that authenticates requests
-// using a JWT bearer token in the Authorization header.
+// using a JWT in the Authorization header, under the scheme word Scheme
+// ("Bearer" by default). Go twin of hmacJwtStrategy in
+// typescript/framework/application/src/security/strategies/hmac-jwt.strategy.ts.
 //
 // Only HMAC-SHA256 (HS256) tokens are supported. The middleware validates:
 //   - Token structure (three base64url-encoded segments)
 //   - Algorithm header (must be HS256)
-//   - HMAC signature
+//   - HMAC signature, against Secret and every key of Secrets
 //   - Expiration ("exp" claim; required unless AllowMissingExpiration is set)
 //   - Audience ("aud" claim) when Audience is set
 //   - Issuer ("iss" claim) when Issuer is set
@@ -164,25 +209,31 @@ type JWTConfig struct {
 //	    Issuer:   "https://auth.example.com",
 //	}))
 func JWT(cfg JWTConfig) phttp.Middleware {
-	secretBytes := []byte(cfg.Secret)
-	if len(secretBytes) == 0 {
+	secrets, ok := jwtSecrets(cfg)
+	if !ok {
 		// Fail closed on an empty secret. An empty HMAC key is not a secret:
 		// anyone can compute a valid HS256 signature under it and forge
 		// arbitrary claims, so validating with it is a silent authentication
 		// bypass. Mirror plugin.go's unconfigured path — log an error and
 		// return a resolver that authenticates no one — instead of the
 		// otherwise fail-closed module accepting forged tokens.
-		decisionLogger().Error("security.JWT configured with an empty Secret — failing closed; all bearer tokens will be rejected (set a non-empty JWT secret)", nil)
-		return IdentityResolver(func(ctx *phttp.Context) *phttp.Claims {
-			return nil
-		})
+		decisionLogger().Error("security.JWT configured without a key, or with an empty entry in Secrets — failing closed; all tokens will be rejected (set a non-empty Secret or Secrets)", nil)
+		return refuseEveryToken()
+	}
+	scheme := cfg.Scheme
+	if scheme == "" {
+		scheme = "Bearer"
+	}
+	if !isSchemeWord(scheme) {
+		decisionLogger().Error("security.JWT configured with a Scheme that is not one word — failing closed; all tokens will be rejected (set a scheme such as Bearer or Token)", nil)
+		return refuseEveryToken()
 	}
 	return IdentityResolver(func(ctx *phttp.Context) *phttp.Claims {
-		token := extractBearerToken(ctx)
+		token := extractSchemeToken(ctx, scheme)
 		if token == "" {
 			return nil
 		}
-		claims, err := validateHMAC(token, secretBytes, cfg)
+		claims, err := validateHMAC(token, secrets, cfg)
 		if err != nil {
 			return nil
 		}
@@ -190,8 +241,33 @@ func JWT(cfg JWTConfig) phttp.Middleware {
 	})
 }
 
+// jwtSecrets returns the keys of cfg, Secret first when set, then Secrets. It
+// reports false when there is no key or when an entry of Secrets is empty.
+func jwtSecrets(cfg JWTConfig) ([][]byte, bool) {
+	secrets := make([][]byte, 0, len(cfg.Secrets)+1)
+	if cfg.Secret != "" {
+		secrets = append(secrets, []byte(cfg.Secret))
+	}
+	for _, secret := range cfg.Secrets {
+		if secret == "" {
+			return nil, false
+		}
+		secrets = append(secrets, []byte(secret))
+	}
+	return secrets, len(secrets) > 0
+}
+
+// refuseEveryToken returns a resolver that authenticates no one.
+func refuseEveryToken() phttp.Middleware {
+	return IdentityResolver(func(*phttp.Context) *phttp.Claims {
+		return nil
+	})
+}
+
 // validateHMAC validates an HMAC-SHA256 (HS256) JWT and returns claims.
-func validateHMAC(token string, secret []byte, cfg JWTConfig) (*phttp.Claims, error) {
+// The signature verifies when it matches any one of secrets; every key is
+// compared, without short-circuit, so the timing does not reveal which matched.
+func validateHMAC(token string, secrets [][]byte, cfg JWTConfig) (*phttp.Claims, error) {
 	header, parts, err := parseJWTHeader(token)
 	if err != nil {
 		return nil, err
@@ -205,12 +281,17 @@ func validateHMAC(token string, secret []byte, cfg JWTConfig) (*phttp.Claims, er
 	if err != nil {
 		return nil, errInvalidToken
 	}
-	mac := hmac.New(sha256.New, secret)
-	mac.Write([]byte(parts[0]))
-	mac.Write([]byte("."))
-	mac.Write([]byte(parts[1]))
-	expected := mac.Sum(nil)
-	if !hmac.Equal(sig, expected) {
+	verified := 0
+	for _, secret := range secrets {
+		mac := hmac.New(sha256.New, secret)
+		mac.Write([]byte(parts[0]))
+		mac.Write([]byte("."))
+		mac.Write([]byte(parts[1]))
+		if hmac.Equal(sig, mac.Sum(nil)) {
+			verified |= 1
+		}
+	}
+	if verified == 0 {
 		return nil, errInvalidSignature
 	}
 
