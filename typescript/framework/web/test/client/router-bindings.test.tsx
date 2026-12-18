@@ -20,6 +20,7 @@ import {
 } from '../../src/client/bindings';
 import { submissionOf } from '../../src/client/bindings/form';
 import { resolveFrom } from '../../src/client/bindings/resolve';
+import { layoutWithoutLoaderMessage } from '../../src/client/bindings/route-data';
 import { I18nContext, type I18nState } from '../../src/shared/i18n/context';
 import { createStaticHandler, type StaticContext } from '../../src/shared/router/static-handler';
 import type { RouteObject } from '../../src/shared/router/types';
@@ -296,5 +297,65 @@ describe('path resolution and matching of the React bindings', () => {
       pattern: { path: '/posts', end: false },
     });
     expect(matchPattern({ path: '/posts/:id' }, '/users/7')).toBeNull();
+  });
+});
+
+/** Runs `run` with the variables that decide development set as given, then restores them. */
+async function withEnv(values: Record<string, string | undefined>, run: () => Promise<void>): Promise<void> {
+  const previous = Object.fromEntries(Object.keys(values).map((name) => [name, process.env[name]]));
+  const assign = (entries: Record<string, string | undefined>) => {
+    for (const [name, value] of Object.entries(entries)) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  };
+  assign(values);
+  try {
+    await run();
+  } finally {
+    assign(previous);
+  }
+}
+
+describe('a layout that reads loader data', () => {
+  function SessionLayout(): React.ReactNode {
+    const { user } = useLoaderData<{ user: string }>() ?? { user: 'nobody' };
+    return (
+      <main>
+        {user}
+        <Outlet />
+      </main>
+    );
+  }
+  const layoutRoutes = (loader?: () => unknown): RouteObject[] => [
+    {
+      id: 'root-layout',
+      path: '/',
+      loader,
+      Component: SessionLayout,
+      children: [{ id: 'index-page', index: true, loader: () => ({ user: 'page data' }), element: <p>index</p> }],
+    },
+  ];
+
+  it('throws in development a message that names layout.loader.ts when the layout has no loader', async () => {
+    await withEnv({ NODE_ENV: 'development', K_SERVICE: undefined, PUTNAMI_DEV_ERRORS: undefined }, async () => {
+      await expect(render(layoutRoutes(), '/')).rejects.toThrow(layoutWithoutLoaderMessage('root-layout'));
+    });
+    expect(layoutWithoutLoaderMessage('root-layout')).toContain('layout.loader.ts');
+  });
+
+  it('reads the data of its layout.loader.ts', async () => {
+    expect(
+      await render(
+        layoutRoutes(() => ({ user: 'ada' })),
+        '/',
+      ),
+    ).toContain('<main>ada<p>index</p></main>');
+  });
+
+  it('reads nothing, and throws nothing, outside development', async () => {
+    await withEnv({ NODE_ENV: 'production', K_SERVICE: undefined, PUTNAMI_DEV_ERRORS: undefined }, async () => {
+      expect(await render(layoutRoutes(), '/')).toContain('<main>nobody<p>index</p></main>');
+    });
   });
 });

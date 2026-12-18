@@ -68,6 +68,21 @@ page beside a template one.
 
 ## Route File Conventions
 
+| File | What it is |
+|------|------------|
+| `page.tsx` | The page of the folder's route |
+| `layout.tsx` | The layout that wraps the folder's routes |
+| `loader.ts` | The server data of the folder's page, read with `useLoaderData()` in `page.tsx` |
+| `layout.loader.ts` | The server data of the folder's layout, read with `useLoaderData()` in `layout.tsx` |
+| `action.ts` | The POST handler of the folder's page |
+| `error.tsx` | The error boundary of the folder's segment |
+| `not-found.tsx` | The 404 page of the folder's segment |
+
+A `loader.ts` beside a `layout.tsx` is the loader of that folder's index page,
+not of the layout: a layout's loader is `layout.loader.ts`. A layout that
+calls `useLoaderData()` with no `layout.loader.ts` throws in development with a
+message that names the missing file.
+
 ### Page Components (`page.tsx`)
 
 Every `page.tsx` file creates a route. The file path determines the URL.

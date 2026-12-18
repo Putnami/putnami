@@ -1,5 +1,6 @@
 import { useContext } from 'react';
 import type { ActionFailure, ActionResult } from '../hooks/use-action-data.hook';
+import { shouldExposeClientErrors } from '../error/expose-errors';
 import { RouteContext, useRouterState } from './contexts';
 
 /**
@@ -17,8 +18,30 @@ function useRouteId(): string {
   return id;
 }
 
-/** Returns the loader data of the current route, typed by the reader. */
-export const useLoaderData = <R = unknown>(): R => useRouterState().loaderData[useRouteId()] as R;
+/**
+ * Returns the loader data of the current route, typed by the reader. In
+ * development, a layout that has no loader throws a message that names
+ * `layout.loader.ts`: a `loader.ts` beside a layout is its index page's loader,
+ * and the layout would otherwise read `undefined` and fail further on.
+ */
+export function useLoaderData<R = unknown>(): R {
+  const { loaderData } = useRouterState();
+  const { matches } = useContext(RouteContext);
+  const id = useRouteId();
+  if (!(id in loaderData) && id.endsWith('-layout') && shouldExposeClientErrors()) {
+    const route = matches[matches.length - 1]?.route;
+    if (route && !route.loader && !route.lazy) throw new Error(layoutWithoutLoaderMessage(id));
+  }
+  return loaderData[id] as R;
+}
+
+/** The development error of a layout that reads loader data it has no loader for. */
+export function layoutWithoutLoaderMessage(id: string): string {
+  return (
+    `The layout '${id}' calls useLoaderData(), but it has no loader: put its loader in layout.loader.ts ` +
+    "beside its layout.tsx. A loader.ts beside a layout is the loader of that folder's index page."
+  );
+}
 
 /** Returns the loader data of the route `id`, when it is on the page. */
 export const useRouteLoaderData = <R = unknown>(id: string): R => useRouterState().loaderData[id] as R;

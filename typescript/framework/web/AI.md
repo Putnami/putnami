@@ -18,7 +18,7 @@ a table and its migration, the configuration, a health check and the tests.
 | `.static(options?)` | SSG, or ISR with `{ revalidate }`, or `{ paths }` for dynamic routes (`page()` only) |
 | `.render(Component)` | **Required, last**; a layout renders its children through `<Outlet />` |
 
-| `loader()` (`loader.ts`) / `action()` (`action.ts`) | Purpose |
+| `loader()` (`loader.ts`, `layout.loader.ts`) / `action()` (`action.ts`) | Purpose |
 |--------|---------|
 | `.params(schema)`, `.query(schema)` | Typed path and query parameters |
 | `.body(schema)` | Validated form or JSON body (`action()` only) |
@@ -70,7 +70,9 @@ export const app = () => application().use(http()).use(react());
 ```
 src/app/
   layout.tsx              -> root layout (wraps all pages)
+  layout.loader.ts        -> server data for the layout
   page.tsx                -> /
+  loader.ts               -> server data for / (not the layout)
   error.tsx               -> error boundary of the segment
   not-found.tsx           -> 404 page
   posts/
@@ -80,6 +82,8 @@ src/app/
       page.tsx            -> /posts/:id
       action.ts           -> POST handler for /posts/:id
 ```
+
+A layout without `layout.loader.ts` that calls `useLoaderData()` throws in development.
 
 ## Canonical example
 
@@ -160,7 +164,7 @@ export default action()
   });
 ```
 
-Read the body with `ctx.body()`. `ctx.req.formData()`, `text()`, `json()` and `arrayBuffer()` read the raw request under the same bound: the server's `maxBodySizeBytes` (1 MiB), 413 over it.
+`ctx.body()`, and `ctx.req.formData()`, `text()`, `json()`, `arrayBuffer()`, read under `maxBodySizeBytes` (1 MiB, 413 over).
 
 ```tsx
 import { Form, useActionData } from '@putnami/web';
@@ -178,10 +182,9 @@ export default function ContactPage() {
 }
 ```
 
-Without JavaScript, the browser posts the form itself: when the action returns
-data (a plain object, `json(data, { status })` or `invalid(data)`), the action route answers the
-page's HTML, with that data as `useActionData()` and the action's status; a
-redirect answers the redirect. See `doc/forms-and-actions.md`.
+Without JavaScript, an action that returns data answers the page's HTML, with
+that data as `useActionData()` and the action's status; a redirect answers the
+redirect. See `doc/forms-and-actions.md`.
 
 ### Error boundary and layout
 
@@ -296,7 +299,7 @@ translation. The full guide is
 | Middleware, streaming, auth, plugin seams (`mergeClientBootstrap`, `pushClientScript`, `onNavigation`) | `doc/advanced-patterns.md` |
 | React plugin options | `doc/configuration.md` |
 | Hot updates under `putnami-dev`: state-keeping edits, loader revalidation, errors in the page | `doc/hot-updates.md` |
-| The browser / server entry boundary, for contributors | [doc/contributing/browser-server-boundary.md](doc/contributing/browser-server-boundary.md), in the repository |
+| Browser / server entry boundary (contributors, in the repository) | `doc/contributing/browser-server-boundary.md` |
 
 ## Support and feature ownership
 
