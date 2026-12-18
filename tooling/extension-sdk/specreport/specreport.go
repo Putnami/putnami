@@ -458,18 +458,19 @@ func (a *Attribution) OwnedBy(fragment spectest.Fragment, projectRoot string) bo
 // skips the announcement (batch adapters return artifacts through their wire
 // struct instead). Returns the absolute path.
 func EmitProofs(emit *jsonl.Emitter, report *features.VerificationReport, outDir string) (string, error) {
+	destination := filepath.Join(outDir, ProofsFilename)
+	// A failed encode or write leaves no file, never an earlier run's proofs: a
+	// missing required file refuses the run, and the cache never stores old
+	// proofs.
+	if err := os.Remove(destination); err != nil && !os.IsNotExist(err) {
+		return "", fmt.Errorf("remove the earlier spec proofs: %w", err)
+	}
 	encoded, err := evidence.EncodeFragments(Proofs(report, evidence.FragmentSource{Format: proofFormat}))
 	if err != nil {
 		return "", fmt.Errorf("encode the spec proofs: %w", err)
 	}
 	if err := os.MkdirAll(outDir, 0o755); err != nil {
 		return "", fmt.Errorf("prepare the spec proofs output: %w", err)
-	}
-	destination := filepath.Join(outDir, ProofsFilename)
-	// A failed write leaves no file, never an earlier run's proofs: a missing
-	// required file refuses the run, and the cache never stores old proofs.
-	if err := os.Remove(destination); err != nil && !os.IsNotExist(err) {
-		return "", fmt.Errorf("remove the earlier spec proofs: %w", err)
 	}
 	if err := os.WriteFile(destination, encoded, 0o644); err != nil {
 		_ = os.Remove(destination)

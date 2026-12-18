@@ -396,6 +396,27 @@ func TestRecoverReportsWithoutAReportEntryIsUnconsulted(t *testing.T) {
 	}
 }
 
+// TestRecoverReportsNamesAnExtensionThatWritesTheWithdrawnReport pins that a
+// candidate whose extension still declares only the withdrawn report is named
+// and told to upgrade, never read as consulted and silent.
+func TestRecoverReportsNamesAnExtensionThatWritesTheWithdrawnReport(t *testing.T) {
+	t.Parallel()
+	fixture := newRecoveryPlanFixture(t, true)
+	fixture.source.extensions[0].Tasks["lang-test"].Declares.Outputs = map[string]extension.DeclaredOutput{
+		"featureVerification": {Kind: extension.OutputKindFile, Root: extension.OutputRootCommandOutput,
+			Path: jobmodel.WithdrawnReportFilename},
+	}
+
+	recovery := fixture.source.RecoverReports(fixture.ws.Projects)
+	if len(recovery.Reports) != 0 || len(recovery.Unconsulted) != 0 {
+		t.Errorf("reports %+v, unconsulted %+v, want neither", recovery.Reports, recovery.Unconsulted)
+	}
+	if len(recovery.Diagnostics) != 1 || !strings.Contains(recovery.Diagnostics[0].Message, "@acme/lang") ||
+		!strings.Contains(recovery.Diagnostics[0].Message, "upgrade it") {
+		t.Fatalf("diagnostics = %+v, want one that names @acme/lang and says to upgrade it", recovery.Diagnostics)
+	}
+}
+
 // TestRecoverReportsIgnoresAPrerequisiteWithoutAnEntry isolates the second
 // half of that: with no test-env step in the plan, the only thing missing is
 // the generate prerequisite's entry. The store may evict it while keeping the

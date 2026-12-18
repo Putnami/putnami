@@ -308,6 +308,12 @@ func (source *cachedObservationRecovery) RecoverReports(candidates []*workspace.
 			// test-environment steps are cache:false by contract and a generation
 			// entry can be evicted on its own; counting either read a candidate whose
 			// report entry was recorded EMPTY as unreachable, which excused its gap.
+			if job != nil && job.Project != nil && outcomes[job.Project.ID] != nil && jobmodel.DeclaresWithdrawnReport(job) {
+				// A candidate whose extension still declares the withdrawn report
+				// is named, not read as consulted and silent.
+				recovery.Diagnostics = append(recovery.Diagnostics, specgate.WithdrawnReportDiagnostic(job, job.Key()))
+				continue
+			}
 			if job == nil || job.Project == nil || !jobmodel.ProducesProofs(job) {
 				continue
 			}

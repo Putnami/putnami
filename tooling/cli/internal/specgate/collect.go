@@ -204,6 +204,9 @@ func evaluateGroup(projectID string, criteria features.SpecCriteriaGroup, mode f
 
 	observations, reporters, rejected := admitObservations(projectID, criteria, session, scope)
 	group.Diagnostics = append(group.Diagnostics, rejected...)
+	// An in-scope project whose extension still declares the withdrawn report
+	// is named on the group, where the sanction prints it.
+	group.Diagnostics = append(group.Diagnostics, unread.staleIn(criteria.Spec, scope)...)
 
 	specRequirements := make([]features.SpecRequirement, 0, len(criteria.SpecRequirements))
 	for _, id := range criteria.SpecRequirements {
@@ -253,7 +256,7 @@ func evaluateGroup(projectID string, criteria features.SpecCriteriaGroup, mode f
 		if moved := reclassifyUnobserved(verdicts, recovered.unconsulted); moved > 0 {
 			group.Diagnostics = append(group.Diagnostics,
 				unobservedDiagnostic(projectID, criteria.Feature, criteria.Spec, moved, recovered.unconsulted))
-		} else if stalled := len(unobservedRequirements(verdicts)); stalled > 0 {
+		} else if stalled := len(unobservedRequirements(verdicts)); stalled > 0 && !namesStaleExtension(group.Diagnostics) {
 			// Every source answered and still nobody reported the check. The
 			// verdict stays blocking — that is a requirement no test proves —
 			// but the reader is told the gate looked everywhere, instead of
@@ -504,10 +507,10 @@ func collectObservations(wsRoot string, ordered []*jobs.ScheduledJob, results ma
 
 	for _, job := range ordered {
 		if jobs.DeclaresWithdrawnReport(job) {
-			diagnostics = append(diagnostics, diag.Errorf(features.ErrorCodeInvalidObservation, job.Key(),
-				"%s declares the withdrawn verification report %s; upgrade it to a version that writes proofs in %s",
-				extensionName(job), jobs.WithdrawnReportFilename, jobs.ProofFragmentFilename))
+			stale := WithdrawnReportDiagnostic(job, job.Key())
+			diagnostics = append(diagnostics, stale)
 			unread.refuse(job.Project.ID)
+			unread.stale(job.Project.ID, stale.Message)
 			continue
 		}
 		if !jobs.ProducesProofs(job) {
@@ -807,6 +810,21 @@ var operatorWords = map[features.VerificationOperator]string{
 	features.OperatorEq:  "exactly",
 }
 
+// WithdrawnReportDiagnostic is the error that names the extension of job, a
+// verification task that declares only the withdrawn report file, and says to
+// upgrade it: its project's evidence is refused, never read as silent.
+func WithdrawnReportDiagnostic(job *jobs.ScheduledJob, field string) diag.Diagnostic {
+	return diag.Errorf(features.ErrorCodeInvalidObservation, field,
+		"%s declares the withdrawn verification report %s; upgrade it to a version that writes proofs in %s",
+		extensionName(job), jobs.WithdrawnReportFilename, jobs.ProofFragmentFilename)
+}
+
+// isWithdrawnReportDiagnostic reports whether finding is a
+// WithdrawnReportDiagnostic.
+func isWithdrawnReportDiagnostic(finding diag.Diagnostic) bool {
+	return finding.Severity == diag.Error && strings.Contains(finding.Message, "declares the withdrawn verification report")
+}
+
 // extensionName names the extension that provides job, or the job when none
 // does.
 func extensionName(job *jobs.ScheduledJob) string {
@@ -814,4 +832,16 @@ func extensionName(job *jobs.ScheduledJob) string {
 		return "the extension " + job.Extension.Name
 	}
 	return "the task " + job.Key()
+}
+
+// namesStaleExtension reports whether findings name an extension that still
+// declares the withdrawn report: the gap is then that extension's, and the
+// advice to add a spectest.Proves call would mislead.
+func namesStaleExtension(findings []diag.Diagnostic) bool {
+	for _, finding := range findings {
+		if isWithdrawnReportDiagnostic(finding) {
+			return true
+		}
+	}
+	return false
 }

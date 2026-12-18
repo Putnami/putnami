@@ -8,6 +8,7 @@ import (
 
 	"go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/cli/model/jobs"
+	diag "go.putnami.dev/protocol/diagnostic"
 	"go.putnami.dev/protocol/evidence"
 	features "go.putnami.dev/protocol/features"
 	"go.putnami.dev/protocol/features/spectest"
@@ -107,14 +108,27 @@ func TestAnExtensionThatWritesTheWithdrawnReportIsNamed(t *testing.T) {
 	if !group.Blocked {
 		t.Fatalf("group = %+v, want blocked", group)
 	}
+	// The group carries the error, because the sanction and specs verify print
+	// group diagnostics only.
 	named := false
-	for _, diagnostic := range record.Diagnostics {
-		if strings.Contains(diagnostic.Message, "@acme/old-go") && strings.Contains(diagnostic.Message, "upgrade it") {
+	for _, diagnostic := range group.Diagnostics {
+		if diagnostic.Severity == diag.Error && strings.Contains(diagnostic.Message, "@acme/old-go") &&
+			strings.Contains(diagnostic.Message, "upgrade it") {
 			named = true
+		}
+		if strings.Contains(diagnostic.Message, "spectest.Proves") {
+			t.Errorf("the group advises a new test, yet the gap is the stale extension's: %s", diagnostic.Message)
 		}
 	}
 	if !named {
-		t.Fatalf("diagnostics = %+v, want one that names @acme/old-go and says to upgrade it", record.Diagnostics)
+		t.Fatalf("group diagnostics = %+v, want an error that names @acme/old-go and says to upgrade it", group.Diagnostics)
+	}
+	sanctioned := false
+	for _, sanction := range Sanctions(record) {
+		sanctioned = sanctioned || strings.Contains(sanction.Message, "@acme/old-go")
+	}
+	if !sanctioned {
+		t.Errorf("sanctions = %+v, want one that names @acme/old-go", Sanctions(record))
 	}
 }
 

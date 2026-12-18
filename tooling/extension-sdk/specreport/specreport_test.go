@@ -489,10 +489,9 @@ func TestEmitNoProofsReplacesAnEarlierRunsProofsWithAnEmptyFile(t *testing.T) {
 	}
 }
 
-func TestEmitProofsThatCannotWriteLeavesNoFile(t *testing.T) {
+func TestEmitProofsThatCannotRemoveTheEarlierFileFails(t *testing.T) {
 	outDir := t.TempDir()
-	// A directory at the file's name refuses the write; nothing must remain
-	// that a reader could take for this run's proofs.
+	// A non-empty directory at the file's name cannot be removed.
 	blocked := filepath.Join(outDir, ProofsFilename)
 	if err := os.MkdirAll(filepath.Join(blocked, "child"), 0o755); err != nil {
 		t.Fatal(err)
@@ -500,7 +499,23 @@ func TestEmitProofsThatCannotWriteLeavesNoFile(t *testing.T) {
 	if _, err := EmitProofs(nil, nil, outDir); err == nil {
 		t.Fatal("EmitProofs wrote over a directory")
 	}
-	EmitNoProofs(nil, outDir)
+}
+
+func TestEmitProofsThatCannotWriteLeavesNoFile(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root writes in a read-only directory")
+	}
+	outDir := t.TempDir()
+	if err := os.Chmod(outDir, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(outDir, 0o755) })
+	if _, err := EmitProofs(nil, nil, outDir); err == nil {
+		t.Fatal("EmitProofs wrote in a read-only directory")
+	}
+	if _, err := os.Stat(filepath.Join(outDir, ProofsFilename)); !os.IsNotExist(err) {
+		t.Fatalf("a failed write left a proofs file: %v", err)
+	}
 }
 
 func TestEmitProofsWritesEmptyForNilAndAnnouncesWrites(t *testing.T) {
