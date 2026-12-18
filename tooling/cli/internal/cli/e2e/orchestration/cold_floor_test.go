@@ -72,25 +72,27 @@ func coldFloorFiles() map[string]string {
 // projects starts, by subcommand, each with its reason:
 //
 //   - env: once per run, the Go toolchain's settings command of the engine;
-//     and once per project, the test identity's toolchain and platform
-//     (go env -json GOVERSION GOOS GOARCH, in the test environment).
+//     and once per test identity batch, its toolchain and platform (go env
+//     -json GOVERSION GOOS GOARCH, in the test environment).
 //   - mod: go mod tidy, once per project: tidy brings go.mod and go.sum in
 //     step with the sources in a local run.
 //   - build: go build, twice per Go workspace: one for its libraries, one for
 //     its applications (doc/adr/a-batched-artifact-task-keys-each-project-alone.md).
 //     Every compile waits for its first-wave peers, so one batch holds them.
-//   - list: the test identity's two listings, once per project that has a Go
-//     dependency, which the chain gives every project but the first: go list
-//     -m of the modules its go.mod requires, and go list -export -deps of its
-//     dependencies' packages, which names them by content. The identity lists
-//     no package of the project itself.
+//   - list: the test identity's two listings, once per Go workspace: every
+//     identity waits for its first-wave peers, so one batch holds the three
+//     projects and lists, in the workspace root, go list -m of the modules
+//     their go.mod files require, and go list -export -deps of their
+//     dependencies' packages, which names them by content. Each project's
+//     manifest is cut from those. The identity lists no package of a project
+//     itself.
 //   - test: go test, once: every test waits for its first-wave peers, so
 //     one batch holds the three projects and compiles each package once.
 //
 // No job asks a go command its release: the extension reads it from the
 // binary or its Go root. No test batch lists packages without coverage.
 func coldFloorGoCalls(n int) map[string]int {
-	return map[string]int{"env": 1 + n, "mod": n, "build": 2, "list": 2 * (n - 1), "test": 1}
+	return map[string]int{"env": 2, "mod": n, "build": 2, "list": 2, "test": 1}
 }
 
 // TestAColdGoRunStartsTheFloorOfGoProcesses holds the go processes of a cold

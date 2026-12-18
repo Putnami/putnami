@@ -71,6 +71,19 @@ the cache: the run compiles that project once for `build` and once for `test`.
 The identity names every package of each dependency, not only the ones the
 project imports, because the import list follows the project's own sources.
 
+The `test-identity` steps ready together share one runtime process, as tests
+do, with the same `batch-max-projects` cap and the same wait for the peers of
+their first wave. Per Go workspace and environment, the process runs one
+`go env`, one `go list -m` and one `go list -export -deps` in the workspace
+root, then cuts each project's manifest from them: the modules its `go.mod`
+requires, and the packages its own patterns match with every package they
+import. The manifest is the one the project writes alone: a content ID does
+not depend on the other packages a listing names, and a Go workspace selects
+one version of each module. One listing compiles each shared dependency
+package once, where one listing per project compiled it in each go process.
+A project outside a Go workspace, and every project of a workspace whose
+shared listing fails, lists alone.
+
 An end-of-line comment in `go/framework/errors` re-runs 1 of the 24
 `go/framework` test runs, its own, against 21 before.
 

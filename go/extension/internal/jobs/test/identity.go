@@ -80,8 +80,12 @@ type IdentityManifest struct {
 }
 
 // listedPackage is the part of a `go list -json` entry the identity reads.
+// Match and Deps let a batch cut a member's listing from its group's: the
+// patterns that matched the package, and every package it imports.
 type listedPackage struct {
 	ImportPath string
+	Match      []string
+	Deps       []string
 	BuildID    string
 	GoFiles    []string
 	CgoFiles   []string
@@ -107,7 +111,7 @@ type listedError struct {
 }
 
 // identityListFields are the fields RunIdentity asks `go list -json` for.
-const identityListFields = "ImportPath,BuildID,GoFiles,CgoFiles,DepOnly,Standard,Module,Error,DepsErrors"
+const identityListFields = "ImportPath,Match,Deps,BuildID,GoFiles,CgoFiles,DepOnly,Standard,Module,Error,DepsErrors"
 
 // identityNonce returns the random value of an unresolved manifest. Tests
 // replace it.
@@ -136,6 +140,9 @@ var identityNonce = func() (string, error) {
 // publishes the manifest's digest to test-exec. The test run then executes
 // under a key no other run shares and reports the failure itself.
 func RunIdentity(ctx *pctx.Context, emit *jsonl.Emitter, _ []string) (string, map[string]any, error) {
+	if len(ctx.SelectedProjects) > 0 {
+		return runIdentityBatch(ctx, emit)
+	}
 	goBinary, err := toolchain.ResolveGo()
 	if err != nil {
 		return "FAILED", nil, err
@@ -172,17 +179,27 @@ func RunIdentity(ctx *pctx.Context, emit *jsonl.Emitter, _ []string) (string, ma
 	}
 	emit.PhaseEnd("list", "success")
 
+	status, data, err := writeIdentityManifest(ctx.OutputPath, manifest)
+	if err == nil {
+		emit.Summary(fmt.Sprintf("%d dependency packages, %d modules", len(manifest.Packages), len(manifest.Modules)))
+	}
+	return status, data, err
+}
+
+// writeIdentityManifest writes manifest into the command output at
+// outputPath and returns the task's status and data: a skip for an
+// unresolved manifest, which the engine stores for no later run.
+func writeIdentityManifest(outputPath string, manifest IdentityManifest) (string, map[string]any, error) {
 	data, err := encodeIdentityManifest(manifest)
 	if err != nil {
 		return "FAILED", nil, err
 	}
-	if err := os.MkdirAll(ctx.OutputPath, 0o755); err != nil {
+	if err := os.MkdirAll(outputPath, 0o755); err != nil {
 		return "FAILED", nil, err
 	}
-	if err := os.WriteFile(filepath.Join(ctx.OutputPath, IdentityManifestFile), data, 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(outputPath, IdentityManifestFile), data, 0o644); err != nil {
 		return "FAILED", nil, err
 	}
-	emit.Summary(fmt.Sprintf("%d dependency packages, %d modules", len(manifest.Packages), len(manifest.Modules)))
 	status := "OK"
 	if manifest.Unresolved != "" {
 		status = "SKIP"
@@ -235,19 +252,49 @@ func identityDependencyDirs(ctx *pctx.Context) ([]string, bool) {
 
 // identityOf returns the manifest of the project in dir, whose go.mod holds
 // goMod and whose workspace dependencies are the modules at dependencyDirs,
-// which known reports the job context named. It fails only when the toolchain does not answer `go env`; a listing that
-// fails returns an unresolved manifest.
+// which known reports the job context named. It fails only when the
+// toolchain does not answer `go env`; a listing that fails returns an
+// unresolved manifest.
 func identityOf(goBinary, dir string, env []string, options batchOptions, goMod []byte, dependencyDirs []string, known bool) (IdentityManifest, error) {
+	facts, err := identityToolchain(goBinary, dir, env)
+	if err != nil {
+		return IdentityManifest{}, err
+	}
 	flags := binaryFlags{race: options.race}
+	return identityFrom(facts, flags, goMod, dependencyDirs, known, identityLister{
+		modules: func(required []string) ([]listedModule, error) {
+			return listRequiredModules(goBinary, dir, env, required)
+		},
+		packages: func(dependencyDirs, localModules []string) ([]listedPackage, error) {
+			patterns := identityPatterns(dir, dependencyDirs, localModules)
+			if len(patterns) == 0 {
+				return nil, nil
+			}
+			return listDependencyPackages(goBinary, dir, env, flags, patterns)
+		},
+	})
+}
+
+// identityLister answers the two listings of a manifest: the modules a
+// go.mod requires, and the packages of the dependency directories and of the
+// locally replaced modules with every package they import. A solo run asks
+// the go command in the project; a batch answers from one listing of its
+// group (identity_batch.go).
+type identityLister struct {
+	modules  func(required []string) ([]listedModule, error)
+	packages func(dependencyDirs, localModules []string) ([]listedPackage, error)
+}
+
+// identityFrom builds the manifest of a project whose toolchain answered
+// facts, whose go.mod holds goMod and whose workspace dependencies are the
+// modules at dependencyDirs, from the answers of list. A listing that fails,
+// or a package that does not resolve, leaves the manifest unresolved.
+func identityFrom(facts identityToolchainFacts, flags binaryFlags, goMod []byte, dependencyDirs []string, known bool, list identityLister) (IdentityManifest, error) {
 	manifest := IdentityManifest{
 		Version:  identityManifestVersion,
 		Flags:    append([]string{}, flags.args("")...),
 		Packages: map[string]string{},
 		Modules:  map[string]string{},
-	}
-	facts, err := identityToolchain(goBinary, dir, env)
-	if err != nil {
-		return IdentityManifest{}, err
 	}
 	manifest.Go, manifest.GOOS, manifest.GOARCH = facts.GOVERSION, facts.GOOS, facts.GOARCH
 
@@ -256,17 +303,16 @@ func identityOf(goBinary, dir string, env []string, options batchOptions, goMod 
 	var local []string
 	if err == nil && len(required) > 0 {
 		var modules []listedModule
-		modules, err = listRequiredModules(goBinary, dir, env, required)
+		modules, err = list.modules(required)
 		if err == nil {
 			var ok bool
 			manifest.Modules, local, ok = selectedVersions(modules)
 			resolved = resolved && ok
 		}
 	}
-	patterns := identityPatterns(dir, dependencyDirs, local)
-	if err == nil && len(patterns) > 0 {
+	if err == nil {
 		var listed []listedPackage
-		listed, err = listDependencyPackages(goBinary, dir, env, flags, patterns)
+		listed, err = list.packages(dependencyDirs, local)
 		if err == nil {
 			var ok bool
 			manifest.Packages, ok = dependencyContentIDs(listed, ownModule)

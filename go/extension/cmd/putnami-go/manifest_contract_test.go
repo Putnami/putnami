@@ -3105,3 +3105,18 @@ func TestGoBuildCompileBatchesWithTheGoBuildTool(t *testing.T) {
 			policy.MaxProjects, policy.MaxProjectsParam, batchMaxProjectsParam)
 	}
 }
+
+// test-identity-exec batches as build-compile does: the identities ready
+// together share one runtime process, which lists once per Go workspace, and
+// the same workspace option caps a batch.
+func TestGoTestIdentityBatchesWithTheGoTestIdentityTool(t *testing.T) {
+	m := loadExtensionManifest(t)
+	policy := m.Tasks["test-identity-exec"].Batchable
+	if policy == nil || policy.Tool != "go-test-identity" || !policy.WaitsForPeers {
+		t.Fatalf("test-identity-exec batch policy = %+v, want the go-test-identity tool waiting for its peers", policy)
+	}
+	if policy.MaxProjectsParam != batchMaxProjectsParam || policy.MaxProjects != 0 {
+		t.Errorf("test-identity-exec batch cap = %d from %q, want unbounded from %q",
+			policy.MaxProjects, policy.MaxProjectsParam, batchMaxProjectsParam)
+	}
+}
