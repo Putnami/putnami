@@ -469,6 +469,7 @@
             "a-third-party-producer-command-gates-the-run",
             "a-proof-a-task-states-is-an-observation",
             "proofs-of-one-check-from-two-tasks-block-as-a-duplicate",
+            "an-extension-that-writes-the-withdrawn-report-is-named",
             "a-restored-fragment-file-gives-its-proofs"
           ]
         }
