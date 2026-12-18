@@ -90,8 +90,8 @@ binds, so its action folds what `describe` wrote, not the key of `describe`.
 ### Workspace batching
 
 Go projects with the same effective test flags, toolchain, workspace, and
-synthesized test environment share one multi-package `go test -json`
-invocation. The policy sets `waitsForPeers`: a ready test waits for the tests
+synthesized test environment may share one multi-package `go test -json`
+invocation, within the batch cap. The policy sets `waitsForPeers`: a ready test waits for the tests
 of its batch family that are not ready yet and that depend on no test. Two
 concurrent `go test` processes on an empty build cache compile the same
 packages twice; one process compiles each package of the batch once. Package events are

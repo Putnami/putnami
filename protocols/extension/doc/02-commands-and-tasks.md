@@ -959,7 +959,7 @@ effective parameters (for a delegated task, all but the project's own layers
 of its extension, below), synthesized execution environment, and policy
 bounds.
 
-Two batches wait for their peers: a task whose cache is off, and a task whose
+Two kinds of task wait for their peers: a task whose cache is off, and a task whose
 policy sets `waitsForPeers` (contract 43). Set it for a tool whose concurrent
 calls repeat each other's work. A peer has the same batch family: the part of
 the batch key that the plan fixes, all of it but the config file content and

@@ -31,9 +31,11 @@ import (
 // make a peer ready (takeAdmissiblePendingGroup). A serve runs until
 // interrupted, so it does not count.
 //
-// A cache hit in a group ends when the worker has opened every member, before
-// the subprocess of the members that miss (executeJobGroup), so the wait never
-// ties a hit to a miss's run.
+// A cache hit waits for its peers like any member, but once its group is
+// dispatched it ends when the worker has opened every member, before the
+// subprocess of the members that miss (executeJobGroup): a hit never waits
+// for its group's run. Its named resource claims stay with the group until
+// the group ends.
 //
 // No deadlock follows from the wait. A first-wave peer depends on no task of
 // its verb, so its readiness never needs the waiting task to run; and a wait
