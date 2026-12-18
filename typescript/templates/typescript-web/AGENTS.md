@@ -21,7 +21,7 @@ Bun runs code with a type error, tests included: type-check after each edit. The
 
 The production executable is `.putnami/out/<path>/~build/compile/serve.bundled-<os>-<arch>` under the workspace root, `<path>` this project's directory (`dist/serve.bundled-<os>-<arch>` outside one). Start it from here, beside its client files: `NODE_ENV=production PORT=8080 <executable>`.
 
-Files under `public/` are served only once `src/main.ts` adds `staticFiles()` from `@putnami/application`, as `.use(staticFiles())`.
+Files of the project's `public` folder are served only once `src/main.ts` adds `staticFiles()` from `@putnami/application`, as `.use(staticFiles())`.
 
 ## Start here
 

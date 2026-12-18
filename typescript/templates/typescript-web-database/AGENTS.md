@@ -19,7 +19,7 @@ A test runner takes the `127.0.0.1` address `putnami serve <p>` prints: Node doe
 
 Bun runs code with a type error, and its test runner does not check types: type-check after an edit. The `tsconfig.json` chain adds `noImplicitOverride`, `noPropertyAccessFromIndexSignature` (read `process.env['NAME']`), `noImplicitReturns` and `noFallthroughCasesInSwitch` to `strict`; moved code can turn one off in this project's `tsconfig.json`.
 
-Files under `public/` are served only once `src/main.ts` adds `staticFiles()` from `@putnami/application`, as `.use(staticFiles())`.
+Files of the project's `public` folder are served only once `src/main.ts` adds `staticFiles()` from `@putnami/application`, as `.use(staticFiles())`.
 
 ## Start here
 
