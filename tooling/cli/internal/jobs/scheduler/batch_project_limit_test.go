@@ -201,4 +201,36 @@ func TestGoTestBatchesHonourTheWorkspaceProjectCap(t *testing.T) {
 	if err := planner.ValidateBatchProjectLimits(planned, ws, nil); err != nil {
 		t.Fatalf("valid cap refused: %v", err)
 	}
+
+	setGoTestOptions(ws, nil)
+	t.Run("a job whose key embeds a version runs alone", func(t *testing.T) {
+		assertAJobWhoseKeyEmbedsAVersionRunsAlone(t, ws, scheduler, a)
+	})
+}
+
+// assertAJobWhoseKeyEmbedsAVersionRunsAlone holds that a batch never groups a
+// job that stamps its own version: the batch's one job context carries the
+// leader's version only.
+func assertAJobWhoseKeyEmbedsAVersionRunsAlone(t *testing.T, ws *workspacemodel.Workspace, scheduler *Scheduler, a *jobmodel.ScheduledJob) {
+	t.Helper()
+	scheduler.pendingBatches = nil
+	if key, _ := scheduler.readyBatch(a); key == "" {
+		t.Fatal("fixture does not batch; the assertions below would be vacuous")
+	}
+
+	a.JobDef.TaskCachePolicy = &extensionmodel.TaskCachePolicy{VersionAware: true}
+	if key, _ := scheduler.readyBatch(a); key != "" {
+		t.Errorf("a version-aware job batches under key %s, want it alone", key)
+	}
+
+	a.JobDef.TaskCachePolicy = &extensionmodel.TaskCachePolicy{Key: &extensionmodel.TaskCacheKey{Params: []string{"version-var"}}}
+	if key, _ := scheduler.readyBatch(a); key == "" {
+		t.Error("a job that reads an unset version-var runs alone, want it batched")
+	}
+	ws.Config.Options = map[string]extensionmodel.ParamMap{"@putnami/go:test": {"version-var": "main.version"}}
+	if key, _ := scheduler.readyBatch(a); key != "" {
+		t.Errorf("a job that reads a set version-var batches under key %s, want it alone", key)
+	}
+	ws.Config.Options = nil
+	a.JobDef.TaskCachePolicy = nil
 }

@@ -1667,6 +1667,10 @@
       "outputs": {
         "data": { "description": "Compilation result: binary paths and the resolved platform set" }
       },
+      "batchable": {
+        "tool": "go-build",
+        "maxProjectsParam": "batch-max-projects"
+      },
       "reads": ["gen", "sources"],
       "cache": {
         "enabled": true,

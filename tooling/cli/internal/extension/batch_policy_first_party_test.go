@@ -21,6 +21,7 @@ import (
 // member a different tally or phase than its solo run reports.
 var firstPartyBatchPolicies = map[string]map[string]proto.TaskBatchPolicy{
 	filepath.Join("go", "extension"): {
+		"build-compile":          {},
 		"lint-golangci-fix":      {Kind: proto.CommandKindDiagnostics, Phase: "lint"},
 		"lint-golangci-readonly": {Kind: proto.CommandKindDiagnostics, Phase: "lint"},
 		"lint-staticcheck":       {Kind: proto.CommandKindDiagnostics, Phase: "lint"},

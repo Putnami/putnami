@@ -3090,3 +3090,18 @@ func TestATaskKeysALockfileOnlyWhenItDeclaresWhatTheLockfileVerifies(t *testing.
 		}
 	}
 }
+
+// build-compile batches as test-exec does: the Go compiles ready together
+// share one runtime process, which runs one go build per Go workspace, and
+// the same workspace option caps a batch.
+func TestGoBuildCompileBatchesWithTheGoBuildTool(t *testing.T) {
+	m := loadExtensionManifest(t)
+	policy := m.Tasks["build-compile"].Batchable
+	if policy == nil || policy.Tool != "go-build" {
+		t.Fatalf("build-compile batch policy = %+v, want the go-build tool", policy)
+	}
+	if policy.MaxProjectsParam != batchMaxProjectsParam || policy.MaxProjects != 0 {
+		t.Errorf("build-compile batch cap = %d from %q, want unbounded from %q",
+			policy.MaxProjects, policy.MaxProjectsParam, batchMaxProjectsParam)
+	}
+}

@@ -492,3 +492,21 @@ func TestEmitter_ObserveSeesEveryLogAndDiagnosticMessage(t *testing.T) {
 		t.Fatalf("an observer removed with Observe(nil) still saw %q", seen[len(want):])
 	}
 }
+
+// An emitter made with NewWriter writes to its writer and never to stdout.
+func TestNewWriterWritesToItsWriterAndNotToStdout(t *testing.T) {
+	var buf bytes.Buffer
+	stdout := captureStdout(t, func() {
+		NewWriter(&buf).Diagnostic("error", "broken", "main.go", 3)
+	})
+	if stdout != "" {
+		t.Errorf("stdout = %q, want nothing", stdout)
+	}
+	var event runtime.Event
+	if err := json.Unmarshal(bytes.TrimSpace(buf.Bytes()), &event); err != nil {
+		t.Fatalf("writer holds %q: %v", buf.String(), err)
+	}
+	if event.Type != runtime.EventDiagnostic || event.Message != "broken" {
+		t.Errorf("event = %+v, want the diagnostic", event)
+	}
+}

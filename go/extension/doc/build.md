@@ -607,6 +607,31 @@ the project's files, and kept until one of them changes.
      the workload's deployment declaration (see
      [Package](package.md#deployment-channel))
 
+### Batched compile
+
+The compile step of projects that are ready together runs in one
+runtime process, with one `go build` for the libraries of a Go workspace
+and one for its applications. Each `go` process probes its tools and
+compiles the standard library it needs, so fewer processes do less work.
+The members of one `go build` share their `go.work` and their Go
+settings.
+
+- **Libraries** compile-check in one `go build` of their own, with the
+  pattern `./<project>/...` of each member, which stops at a nested module
+  as a solo `./...` does.
+- **Applications** link into a scratch directory, and each binary moves
+  to its own project's `bin/`. Two entrypoints of one package name, such
+  as two `cmd/server`, go to two `go build` runs, because `go build -o`
+  names a binary by its package.
+- **A failed `go build`** runs each of its projects alone, a few at a
+  time, so each project reports its own errors.
+- **A project builds alone** when it sets `version-var`, `platforms`,
+  `target`, `entrypoint`, `output_path` or `install`, or when an
+  entrypoint has build tags of its own.
+
+Set `batch-max-projects` in `options["@putnami/go:build"]` to cap how
+many projects share one `go build`, as for [tests](test.md#batch-size).
+
 ## Usage
 
 ### Basic

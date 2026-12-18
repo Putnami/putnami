@@ -24,9 +24,11 @@ import (
 	runtime "go.putnami.dev/protocol/runtime"
 )
 
-// Emitter writes JSONL events to stdout.
+// Emitter writes JSONL events to stdout, or to the writer NewWriter names.
 type Emitter struct {
 	version int
+	// out, when set, receives the events in place of os.Stdout.
+	out io.Writer
 	// timedOut is set by MarkTimedOut and read by Result.
 	timedOut atomic.Bool
 	// hostUnsupported is set by MarkHostUnsupported and read by Result.
@@ -46,6 +48,16 @@ func New() *Emitter { return NewForVersion(runtime.NegotiatedVersionFromEnv(os.G
 // runtime.ProtocolVersion.
 func NewForVersion(version int) *Emitter {
 	return &Emitter{version: runtime.NewEmitterForVersion(io.Discard, version).Version()}
+}
+
+// NewWriter creates a JSONL emitter that writes its events to w in place of
+// os.Stdout, in the protocol version the invoking CLI advertised. A job that
+// runs another job in its own process reads that job's events from w. Each
+// event is one Write of one line; w serializes concurrent writes itself.
+func NewWriter(w io.Writer) *Emitter {
+	e := New()
+	e.out = w
+	return e
 }
 
 // Observe registers fn to receive the message of every log and diagnostic event
@@ -72,9 +84,13 @@ func (e *Emitter) observe(message string) {
 // Version reports the protocol version this emitter stamps on every event.
 func (e *Emitter) Version() int { return e.version }
 
-// rt binds a protocol emitter to the current os.Stdout at emit time so
-// callers (and tests) that swap os.Stdout see events on the new writer.
+// rt binds a protocol emitter to the emitter's writer, else to the current
+// os.Stdout at emit time so callers (and tests) that swap os.Stdout see
+// events on the new writer.
 func (e *Emitter) rt() *runtime.Emitter {
+	if e.out != nil {
+		return runtime.NewEmitterForVersion(e.out, e.version)
+	}
 	return runtime.NewEmitterForVersion(os.Stdout, e.version)
 }
 

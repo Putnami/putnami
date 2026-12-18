@@ -76,15 +76,16 @@ func coldFloorFiles() map[string]string {
 //     (go env -json GOVERSION GOOS GOARCH, in the test environment).
 //   - mod: go mod tidy, once per project: tidy brings go.mod and go.sum in
 //     step with the sources in a local run.
-//   - build: go build, once per project: the build itself.
+//   - build: go build, once per batch: the projects ready together share
+//     one, in one Go workspace (doc/adr/a-batched-artifact-task-keys-each-project-alone.md).
 //   - list: the test identity's listing, once per project: it names the test
 //     binaries' packages by content.
 //   - test: go test, once per batch: the projects ready together share one.
 //
 // No job asks a go command its release: the extension reads it from the
 // binary or its Go root. No test batch lists packages without coverage.
-func coldFloorGoCalls(n, batches int) map[string]int {
-	return map[string]int{"env": 1 + n, "mod": n, "build": n, "list": n, "test": batches}
+func coldFloorGoCalls(n, buildBatches, testBatches int) map[string]int {
+	return map[string]int{"env": 1 + n, "mod": n, "build": buildBatches, "list": n, "test": testBatches}
 }
 
 // TestAColdGoRunStartsTheFloorOfGoProcesses holds the go processes of a cold
@@ -142,11 +143,14 @@ func TestAColdGoRunStartsTheFloorOfGoProcesses(t *testing.T) {
 		}
 		got[subcommand] = append(got[subcommand], strings.Join(record.Args, " "))
 	}
-	batches := len(got["test"])
-	if batches < 1 || batches > len(coldFloorProjects) {
-		t.Errorf("go test ran %d times for %d projects", batches, len(coldFloorProjects))
+	batches := map[string]int{}
+	for _, subcommand := range []string{"build", "test"} {
+		batches[subcommand] = len(got[subcommand])
+		if batches[subcommand] < 1 || batches[subcommand] > len(coldFloorProjects) {
+			t.Errorf("go %s ran %d times for %d projects", subcommand, batches[subcommand], len(coldFloorProjects))
+		}
 	}
-	want := coldFloorGoCalls(len(coldFloorProjects), batches)
+	want := coldFloorGoCalls(len(coldFloorProjects), batches["build"], batches["test"])
 	var problems []string
 	for subcommand, calls := range got {
 		if len(calls) > want[subcommand] {

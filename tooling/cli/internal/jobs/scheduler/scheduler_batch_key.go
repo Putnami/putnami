@@ -50,6 +50,14 @@ func (s *Scheduler) readyBatch(job *jobmodel.ScheduledJob) (string, int) {
 	if job.SharedExecutionID != "" {
 		return "", 0
 	}
+	// A job whose key embeds a version never batches: a batch is one job
+	// context, which carries the leader's version only, so a member would
+	// stamp the leader's version into its own output
+	// (doc/adr/a-batched-artifact-task-keys-each-project-alone.md).
+	if cachekey.KeyEmbedsVersion(job, cachekey.ParamHasVersionVar(
+		cachekey.TaskCacheParamsWith(s.ws, job, s.commandParams, false))) {
+		return "", 0
+	}
 	if maxWorkers := job.JobDef.Batchable.MaxWorkers; maxWorkers > 0 &&
 		s.workerCount > maxWorkers {
 		return "", 0

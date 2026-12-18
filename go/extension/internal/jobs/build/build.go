@@ -105,6 +105,12 @@ func Run(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, map[str
 		}
 	}
 
+	// A batch of compiles: the scheduler runs one leader with every member
+	// in the selection (build_batch.go).
+	if phase == phaseCompile && len(ctx.SelectedProjects) > 0 {
+		return runCompileBatch(ctx, emit, args, flags)
+	}
+
 	goBinary, err := toolchain.ResolveGo()
 	if err != nil {
 		return "FAILED", nil, err
