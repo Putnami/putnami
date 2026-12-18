@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -142,19 +143,7 @@ func DiscoverPythonProjects(workspaceRoot string) []string {
 	rels := parseWorkspaceConfigProjects(workspaceRoot)
 	members := make([]string, 0, len(rels))
 	for _, rel := range rels {
-		projectDir := filepath.Join(workspaceRoot, rel)
-		if projectDir == workspaceRoot {
-			continue
-		}
-		pyproject := filepath.Join(projectDir, "pyproject.toml")
-		data, err := os.ReadFile(pyproject)
-		if err != nil {
-			continue
-		}
-		if !strings.Contains(string(data), "[project]") {
-			continue
-		}
-		if templateProject(string(data)) {
+		if !UVMember(workspaceRoot, rel) {
 			continue
 		}
 		// uv reads members as slash-separated globs, and a backslash in the
@@ -164,6 +153,21 @@ func DiscoverPythonProjects(workspaceRoot string) []string {
 	}
 	sort.Strings(members)
 	return dedupe(members)
+}
+
+// UVMember reports whether the project at rel, relative to the workspace
+// root, is a uv workspace member: a directory below the root whose
+// pyproject.toml has a [project] table and is no template's.
+func UVMember(workspaceRoot, rel string) bool {
+	projectDir := filepath.Join(workspaceRoot, rel)
+	if projectDir == filepath.Clean(workspaceRoot) {
+		return false
+	}
+	data, err := os.ReadFile(filepath.Join(projectDir, "pyproject.toml"))
+	if err != nil {
+		return false
+	}
+	return strings.Contains(string(data), "[project]") && !templateProject(string(data))
 }
 
 // projectNameKey is the name key of a [project] table, with its raw value.
@@ -210,27 +214,7 @@ func SyncUVWorkspace(workspaceRoot string) (bool, []string, error) {
 		return false, nil, nil
 	}
 
-	// Collect project names for sources
-	var projectNames []string
-	seen := make(map[string]bool)
-	for _, member := range members {
-		name, err := ParsePyprojectName(filepath.Join(workspaceRoot, member, "pyproject.toml"))
-		if err != nil {
-			continue
-		}
-		if !seen[name] {
-			projectNames = append(projectNames, name)
-			seen[name] = true
-		}
-	}
-	sort.Strings(projectNames)
-
-	workspaceSection := fmt.Sprintf("[tool.uv.workspace]\nmembers = [%s]", formatTOMLArray(members))
-
-	sourcesSection := "[tool.uv.sources]"
-	for _, name := range projectNames {
-		sourcesSection += fmt.Sprintf("\n%s = { workspace = true }", name)
-	}
+	workspaceSection, sourcesSection := uvMembershipSections(workspaceRoot, members)
 
 	pyprojectPath := filepath.Join(workspaceRoot, "pyproject.toml")
 
@@ -257,19 +241,7 @@ func SyncUVWorkspace(workspaceRoot string) (bool, []string, error) {
 		return true, members, nil
 	}
 
-	content := string(data)
-
-	workspacePattern := regexp.MustCompile(`\[tool\.uv\.workspace\][\s\S]*?members\s*=\s*\[[^\]]*\]`)
-	updated, membersChanged := replaceOrAppendSection(content, workspacePattern, workspaceSection)
-
-	// The table ends where the next table starts, or at the end of the file.
-	// The white space and the "[" of the next header are captured and written
-	// back, so a table after [tool.uv.sources], such as a [tool.uv] that holds
-	// required-version, keeps its header.
-	sourcesPattern := regexp.MustCompile(`\[tool\.uv\.sources\][\s\S]*?(\s*(?:\n\[|$))`)
-	updated, sourcesChanged := replaceOrAppendSection(updated, sourcesPattern, sourcesSection)
-
-	changed := membersChanged || sourcesChanged
+	updated, changed := withUVMembership(string(data), workspaceSection, sourcesSection)
 	if changed {
 		if err := os.WriteFile(pyprojectPath, []byte(updated), 0644); err != nil {
 			return false, nil, err
@@ -277,6 +249,218 @@ func SyncUVWorkspace(workspaceRoot string) (bool, []string, error) {
 	}
 
 	return changed, members, nil
+}
+
+// uvWorkspacePattern matches the members list of [tool.uv.workspace].
+var uvWorkspacePattern = regexp.MustCompile(`\[tool\.uv\.workspace\][\s\S]*?members\s*=\s*\[[^\]]*\]`)
+
+// uvSourcesPattern matches the [tool.uv.sources] table. The table ends where
+// the next table starts, or at the end of the file. The white space and the
+// "[" of the next header are captured and written back, so a table after
+// [tool.uv.sources], such as a [tool.uv] that holds required-version, keeps
+// its header.
+var uvSourcesPattern = regexp.MustCompile(`\[tool\.uv\.sources\][\s\S]*?(\s*(?:\n\[|$))`)
+
+// withUVMembership writes the members list and the sources table into the
+// content of a root pyproject.toml, and reports whether it changed.
+func withUVMembership(content, workspaceSection, sourcesSection string) (string, bool) {
+	updated, membersChanged := replaceOrAppendSection(content, uvWorkspacePattern, workspaceSection)
+	updated, sourcesChanged := replaceOrAppendSection(updated, uvSourcesPattern, sourcesSection)
+	return updated, membersChanged || sourcesChanged
+}
+
+// uvMembershipSections renders the [tool.uv.workspace] members and the
+// [tool.uv.sources] table of members, the workspace-relative directories of the
+// Python projects, each source named by the project's pyproject.toml.
+func uvMembershipSections(workspaceRoot string, members []string) (string, string) {
+	var projectNames []string
+	seen := make(map[string]bool)
+	for _, member := range members {
+		name, err := ParsePyprojectName(filepath.Join(workspaceRoot, member, "pyproject.toml"))
+		if err != nil || seen[name] {
+			continue
+		}
+		projectNames = append(projectNames, name)
+		seen[name] = true
+	}
+	sort.Strings(projectNames)
+	workspaceSection := fmt.Sprintf("[tool.uv.workspace]\nmembers = [%s]", formatTOMLArray(members))
+	sourcesSection := "[tool.uv.sources]"
+	for _, name := range projectNames {
+		sourcesSection += fmt.Sprintf("\n%s = { workspace = true }", name)
+	}
+	return workspaceSection, sourcesSection
+}
+
+// SyncUVWorkspaceMembers writes members, the workspace-relative directories of
+// the resolved Python projects, as the members list of [tool.uv.workspace]
+// and the workspace entries of [tool.uv.sources] in an existing root
+// pyproject.toml, an empty list included, and reports whether it changed the
+// file; dryRun writes nothing. Every other key of those tables, such as an
+// exclude list or a git or index source, is kept. It creates no root
+// pyproject.toml, which `putnami deps install` writes, and writes no empty
+// membership into one that declares no uv workspace.
+func SyncUVWorkspaceMembers(workspaceRoot string, members []string, dryRun bool) (bool, error) {
+	pyprojectPath := filepath.Join(workspaceRoot, "pyproject.toml")
+	data, err := os.ReadFile(pyprojectPath)
+	if os.IsNotExist(err) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	content := string(data)
+	if len(members) == 0 && !uvMembersPattern.MatchString(content) {
+		return false, nil
+	}
+	updated := withUVMembersKept(workspaceRoot, content, members)
+	if updated == content {
+		return false, nil
+	}
+	if !dryRun {
+		if err := writeFileAtomic(pyprojectPath, []byte(updated), 0o644); err != nil {
+			return false, err
+		}
+	}
+	return true, nil
+}
+
+// uvMembersPattern matches the members list of [tool.uv.workspace].
+var uvMembersPattern = uvWorkspacePattern
+
+// uvWorkspaceSource matches the inline table of a workspace entry of
+// [tool.uv.sources], in a line read through tomlCode.
+var uvWorkspaceSource = regexp.MustCompile(`=\s*\{[^}]*\bworkspace\s*=\s*true\b[^}]*\}\s*$`)
+
+// tomlCode is a TOML line without its comment and with the contents of its
+// quoted strings blanked, so the brackets, braces and keys left are syntax.
+func tomlCode(line string) string {
+	var out strings.Builder
+	var quote rune
+	for _, r := range line {
+		switch {
+		case quote != 0:
+			if r == quote {
+				quote = 0
+				out.WriteRune(r)
+			} else {
+				out.WriteRune(' ')
+			}
+		case r == '"' || r == '\'':
+			quote = r
+			out.WriteRune(r)
+		case r == '#':
+			return out.String()
+		default:
+			out.WriteRune(r)
+		}
+	}
+	return out.String()
+}
+
+// tomlHeader is the table header a line opens, such as [tool.uv.sources],
+// or "" for any other line.
+func tomlHeader(line string) string {
+	code := strings.TrimSpace(tomlCode(line))
+	if strings.HasPrefix(code, "[") && strings.HasSuffix(code, "]") {
+		return code
+	}
+	return ""
+}
+
+// withTableKey replaces, in the table whose header line is header, the
+// assignment of key, a value that may span lines up to the line that closes
+// its array, with line. It keeps every other line, and reports false when the
+// table or the key is missing.
+func withTableKey(content, header, key, line string) (string, bool) {
+	lines := strings.Split(content, "\n")
+	inTable := false
+	for i := 0; i < len(lines); i++ {
+		if h := tomlHeader(lines[i]); h != "" {
+			inTable = h == header
+			continue
+		}
+		if !inTable {
+			continue
+		}
+		name, value, found := strings.Cut(tomlCode(lines[i]), "=")
+		if !found || strings.TrimSpace(name) != key {
+			continue
+		}
+		end := i
+		if strings.HasPrefix(strings.TrimSpace(value), "[") {
+			depth := strings.Count(value, "[") - strings.Count(value, "]")
+			for depth > 0 && end+1 < len(lines) {
+				end++
+				code := tomlCode(lines[end])
+				depth += strings.Count(code, "[") - strings.Count(code, "]")
+			}
+		}
+		out := append(append(slices.Clone(lines[:i]), line), lines[end+1:]...)
+		return strings.Join(out, "\n"), true
+	}
+	return content, false
+}
+
+// withUVMembersKept is content with the members list of [tool.uv.workspace]
+// set to members, appending the table when it has none, and the workspace
+// entries of [tool.uv.sources] set to those of members, keeping every other
+// line of both tables.
+func withUVMembersKept(workspaceRoot, content string, members []string) string {
+	list := fmt.Sprintf("members = [%s]", formatTOMLArray(members))
+	if replaced, ok := withTableKey(content, "[tool.uv.workspace]", "members", list); ok {
+		content = replaced
+	} else {
+		content, _ = replaceOrAppendSection(content, uvWorkspacePattern, "[tool.uv.workspace]\n"+list)
+	}
+	_, sourcesSection := uvMembershipSections(workspaceRoot, members)
+	entries := strings.Split(sourcesSection, "\n")[1:]
+	lines := strings.Split(content, "\n")
+	start := -1
+	for i, line := range lines {
+		if tomlHeader(line) == "[tool.uv.sources]" {
+			start = i
+			break
+		}
+	}
+	if start < 0 {
+		if len(entries) == 0 {
+			return content
+		}
+		updated, _ := replaceOrAppendSection(content, uvSourcesPattern, sourcesSection)
+		return updated
+	}
+	end := len(lines)
+	for i := start + 1; i < len(lines); i++ {
+		if tomlHeader(lines[i]) != "" {
+			end = i
+			break
+		}
+	}
+	// A workspace entry is rewritten, and so is any line of a key the new
+	// entries name, so no key is written twice.
+	written := map[string]bool{}
+	for _, entry := range entries {
+		name, _, _ := strings.Cut(entry, "=")
+		written[strings.TrimSpace(name)] = true
+	}
+	var kept []string
+	for _, line := range lines[start+1 : end] {
+		name, _, _ := strings.Cut(line, "=")
+		if uvWorkspaceSource.MatchString(tomlCode(line)) || written[strings.Trim(strings.TrimSpace(name), `"'`)] {
+			continue
+		}
+		kept = append(kept, line)
+	}
+	// The table's own lines first, then the workspace entries, before the
+	// blank lines that separate it from the next table.
+	trailing := 0
+	for trailing < len(kept) && strings.TrimSpace(kept[len(kept)-1-trailing]) == "" {
+		trailing++
+	}
+	body := append(append(slices.Clone(kept[:len(kept)-trailing]), entries...), kept[len(kept)-trailing:]...)
+	out := append(append(slices.Clone(lines[:start+1]), body...), lines[end:]...)
+	return strings.Join(out, "\n")
 }
 
 // EnsureUVRequiredVersion declares version as the uv release of the workspace,

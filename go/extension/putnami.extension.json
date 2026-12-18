@@ -542,7 +542,7 @@
       "run": [{ "id": "workspace-fetch", "task": "workspace-fetch-exec" }]
     },
     "workspace-sync": {
-      "description": "Synchronize Go-owned workspace state (go.mod workspace-replace closure).",
+      "description": "Synchronize Go-owned workspace state (go.work uses, go.mod workspace-replace closure).",
       "visibility": "internal",
       "quiet": true,
       "activation": "workspace-once",

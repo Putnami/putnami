@@ -81,10 +81,30 @@ func runWorkspaceSync(ctx *pctx.Context, emit *jsonl.Emitter, _ []string) (strin
 	// the go.work coverage check below — the one that tells a new Go project it
 	// is invisible to module-mode tidy — would silently pass by checking
 	// nothing. Stopping loudly, having written nothing, is the only safe answer.
-	if len(ctx.SelectedProjects) == 0 {
+	//
+	// A RESOLVED empty selection is not that: core says the workspace holds no
+	// project, such as after `projects sync --prune` removed the last one, and
+	// the task writes that empty membership into go.work.
+	if len(ctx.SelectedProjects) == 0 && !resolvedEmptySelection(ctx) {
 		return "FAILED", nil, errors.New(
 			"workspace-sync received no resolved project selection; refusing to rewrite go.mod workspace " +
 				"replaces from an unknown membership (the task must run with activation: workspace-once)")
+	}
+
+	// go.work uses the selected Go projects first, so the replace closure
+	// below reads the membership this sync settles. Only a selection of the
+	// whole workspace drops a use.
+	useChange, err := syncGoWorkUses(ctx.WorkspaceRoot, ctx.SelectedProjects, wholeWorkspaceSelection(ctx), dryRun)
+	if err != nil {
+		return "FAILED", nil, err
+	}
+	if useChange != nil {
+		if len(useChange.Added) > 0 {
+			emit.Log("info", fmt.Sprintf("go.work: +%d use (%s)", len(useChange.Added), strings.Join(useChange.Added, ", ")))
+		}
+		if len(useChange.Removed) > 0 {
+			emit.Log("info", fmt.Sprintf("go.work: -%d use (%s)", len(useChange.Removed), strings.Join(useChange.Removed, ", ")))
+		}
 	}
 
 	changes, err := syncGoWorkspace(ctx.WorkspaceRoot, dryRun)
@@ -118,7 +138,10 @@ func runWorkspaceSync(ctx *pctx.Context, emit *jsonl.Emitter, _ []string) (strin
 		}
 	}
 
-	encoded := make([]any, 0, len(changes))
+	encoded := make([]any, 0, len(changes)+1)
+	if useChange != nil {
+		encoded = append(encoded, *useChange)
+	}
 	for _, change := range changes {
 		encoded = append(encoded, change)
 	}

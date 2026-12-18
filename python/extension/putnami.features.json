@@ -41,6 +41,20 @@
           }
         },
         {
+          "id": "workspace-sync-writes-the-membership",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-resolved-empty-selection-empties-the-uv-members",
+              "an-unresolved-selection-fails-closed"
+            ]
+          }
+        },
+        {
           "id": "native-tools",
           "stage": "coded",
           "evidenceKinds": [

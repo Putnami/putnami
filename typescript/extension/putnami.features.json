@@ -115,6 +115,7 @@
               "a-pnpm-workspace-lists-its-members-in-pnpm-workspace-yaml",
               "projects-sync-writes-the-pnpm-members-too",
               "the-repository-globs-and-exclusions-are-kept",
+              "a-resolved-empty-selection-writes-an-empty-member-list",
               "a-pnpm-workspace-without-packages-gains-no-list",
               "an-adopted-repository-without-a-list-gains-none",
               "a-workspace-whose-tasks-need-no-package-keeps-its-manifest",

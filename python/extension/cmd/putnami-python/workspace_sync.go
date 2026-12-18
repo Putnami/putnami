@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 
+	pyworkspace "go.putnami.dev/python/extension/internal/workspace"
 	pctx "go.putnami.dev/sdk/extension/context"
 	"go.putnami.dev/sdk/extension/jsonl"
 )
@@ -27,11 +28,12 @@ import (
 // directories are projects — that would be a second discovery, disagreeing with
 // the first the moment a scope's namePattern changed.
 //
-// The uv workspace member list is NOT written here. It is the `workspace-install`
-// job's business (SyncUVWorkspace), which owns the root pyproject.toml's
-// `[tool.uv.workspace]`/`[tool.uv.sources]` tables and then locks against them;
-// splitting one file's tables across two tasks is how two writers start flipping
-// it on alternate runs.
+// The task also writes the uv workspace member list, the `[tool.uv.workspace]`
+// members and the workspace entries of `[tool.uv.sources]`, as the TypeScript
+// and Go sync tasks write theirs, so a pruned project leaves it even when no
+// install runs. `workspace-install` writes the same tables (SyncUVWorkspace)
+// before it locks; both pick the members with pyworkspace.UVMember, so the
+// two writers agree and never flip the file on alternate runs.
 //
 // Idempotence is a requirement, not a nicety: `projects sync` runs on every
 // membership change and the tree must converge. A run that changes nothing
@@ -65,7 +67,12 @@ func runWorkspaceSync(ctx *pctx.Context, emit *jsonl.Emitter, _ []string) (strin
 	// reaches it; if it did not, that is a wiring bug. Renaming distributions
 	// from a membership nobody supplied is not a repair, and stopping loudly
 	// having written nothing is the only safe answer.
-	if len(ctx.SelectedProjects) == 0 {
+	//
+	// A RESOLVED empty selection is not that: core says the workspace holds no
+	// project, such as after `projects sync --prune` removed the last one, and
+	// the task writes that empty membership.
+	resolvedEmpty := ctx.Selection != nil && !ctx.Selection.Scoped && len(ctx.Selection.ProjectIDs) == 0
+	if len(ctx.SelectedProjects) == 0 && !resolvedEmpty {
 		return "FAILED", nil, errors.New(
 			"workspace-sync received no resolved project selection; refusing to rewrite pyproject.toml " +
 				"identities from an unknown membership (the task must run with activation: workspace-once)")
@@ -74,6 +81,27 @@ func runWorkspaceSync(ctx *pctx.Context, emit *jsonl.Emitter, _ []string) (strin
 	changes, err := syncPythonWorkspace(ctx.WorkspaceRoot, ctx.SelectedProjects, dryRun)
 	if err != nil {
 		return "FAILED", nil, err
+	}
+	// The uv workspace lists the selected Python projects, so a pruned one
+	// leaves [tool.uv.workspace] members and [tool.uv.sources]. Only a
+	// selection of the whole workspace says which projects are members.
+	memberPaths := []string{}
+	for _, member := range pythonMembers(ctx.WorkspaceRoot, ctx.SelectedProjects) {
+		if pyworkspace.UVMember(ctx.WorkspaceRoot, member.Path) {
+			memberPaths = append(memberPaths, member.Path)
+		}
+	}
+	membershipChanged := false
+	if ctx.Selection != nil && !ctx.Selection.Scoped {
+		membershipChanged, err = pyworkspace.SyncUVWorkspaceMembers(ctx.WorkspaceRoot, memberPaths, dryRun)
+		if err != nil {
+			return "FAILED", nil, fmt.Errorf("write the uv workspace members: %w", err)
+		}
+	}
+	if membershipChanged {
+		changes = append(changes, workspaceSyncChange{
+			Path: pythonWorkspaceMarker, Field: "tool.uv.workspace.members", After: "[" + strings.Join(memberPaths, ", ") + "]",
+		})
 	}
 	for _, change := range changes {
 		emit.Log("info", fmt.Sprintf("%s: %s %q → %q", change.Path, change.Field, change.Before, change.After))

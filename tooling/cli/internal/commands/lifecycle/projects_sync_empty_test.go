@@ -27,9 +27,8 @@ func emptyAdapterWorkspace(t *testing.T) string {
 	return root
 }
 
-// A language sync task refuses an empty selection, since it cannot tell it
-// from one core forgot to pass. A first sync before any project exists runs
-// none, succeeds, and names the command that adds the first project.
+// A first sync before any project exists runs no sync task, succeeds, and
+// names the command that adds the first project.
 func TestProjectsSync_AWorkspaceWithoutProjectsRunsNoSyncTask(t *testing.T) {
 	spectest.Proves(t, initLanguageFeature, "a-first-sync-needs-no-project", "a-sync-over-a-workspace-without-projects-succeeds-and-names-projects-create")
 	root := emptyAdapterWorkspace(t)
@@ -103,11 +102,11 @@ func TestProjectsSync_DeclaredMembersWithoutProjectsNamePrune(t *testing.T) {
 	}
 }
 
-// Pruning the last project leaves the language manifests that list it as they
-// are, since no sync task writes an empty membership: the sync fails and names
-// what is left to edit.
-func TestProjectsSync_PruningTheLastProjectNamesTheManifestsToEdit(t *testing.T) {
-	spectest.Proves(t, initLanguageFeature, "a-first-sync-needs-no-project", "a-sync-that-prunes-the-last-project-names-the-manifests-to-edit")
+// Pruning the last project runs the sync tasks, whose selection the engine
+// resolves to the empty membership, so each language manifest drops what is
+// gone, and the sync succeeds.
+func TestProjectsSync_PruningTheLastProjectSyncsAnEmptyMembership(t *testing.T) {
+	spectest.Proves(t, initLanguageFeature, "a-first-sync-needs-no-project", "a-sync-that-prunes-the-last-project-syncs-an-empty-membership")
 	root := emptyAdapterWorkspace(t)
 	writeProjectFile(t, filepath.Join(root, "putnami.workspace.json"), `{"extensions":["/ts-extension"],"includes":["web"]}`)
 	workspace.InvalidateLoadCache(root)
@@ -115,19 +114,37 @@ func TestProjectsSync_PruningTheLastProjectNamesTheManifestsToEdit(t *testing.T)
 	var ran []string
 	env := LifecycleEnv{Out: os.Stdout, RunJob: func(_ context.Context, req WorkspaceJobRequest) (WorkspaceJobResult, error) {
 		ran = append(ran, req.Job)
-		return WorkspaceJobResult{Outcome: WorkspaceJobFailed}, nil
+		return WorkspaceJobResult{Outcome: WorkspaceJobOK}, nil
 	}}
 	out, err := captureStdout(t, func() error {
 		return ProjectsSync(context.Background(), root, wsproto.Load(root), []string{"--skip-install", "--prune"}, false, env)
 	})
-	if err == nil || !strings.Contains(err.Error(), "pruned the last project (web)") || !strings.Contains(err.Error(), "manifests of @fixture/ts") {
-		t.Fatalf("ProjectsSync error = %v, want one that names the pruned web and the manifests of @fixture/ts\n%s", err, out)
+	if err != nil {
+		t.Fatalf("ProjectsSync: %v\n%s", err, out)
 	}
-	if len(ran) != 0 {
-		t.Errorf("workspace jobs run = %v, want none once the last project is pruned", ran)
+	if !slices.Contains(ran, "workspace-sync") {
+		t.Errorf("workspace jobs run = %v, want the adapter's sync command once the last project is pruned", ran)
 	}
 	if cfg := readText(t, filepath.Join(root, "putnami.workspace.json")); strings.Contains(cfg, `"web"`) {
 		t.Errorf("the prune kept web in the workspace config:\n%s", cfg)
+	}
+}
+
+// A sync task that does not run once the last project is pruned leaves its
+// manifest listing what is gone, so the sync fails instead of succeeding.
+func TestProjectsSync_PruningTheLastProjectFailsWhenNoSyncTaskRan(t *testing.T) {
+	root := emptyAdapterWorkspace(t)
+	writeProjectFile(t, filepath.Join(root, "putnami.workspace.json"), `{"extensions":["/ts-extension"],"includes":["web"]}`)
+	workspace.InvalidateLoadCache(root)
+
+	env := LifecycleEnv{Out: os.Stdout, RunJob: func(_ context.Context, _ WorkspaceJobRequest) (WorkspaceJobResult, error) {
+		return WorkspaceJobResult{Outcome: WorkspaceJobNoMatches}, nil
+	}}
+	out, err := captureStdout(t, func() error {
+		return ProjectsSync(context.Background(), root, wsproto.Load(root), []string{"--skip-install", "--prune"}, false, env)
+	})
+	if err == nil || !strings.Contains(err.Error(), "pruned the last project") || !strings.Contains(err.Error(), "workspace-sync") {
+		t.Fatalf("ProjectsSync error = %v, want one that names the sync task that did not run\n%s", err, out)
 	}
 }
 

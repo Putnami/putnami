@@ -213,12 +213,14 @@ func ProjectsSync(ctx context.Context, wsRoot string, cfg *wsproto.Config, args 
 	// replace changes no Putnami membership and no project name, so a
 	// membership-gated sync would report "in sync" and repair nothing.
 	//
-	// A workspace that resolves no project after this sync is the exception:
-	// a language sync task refuses an empty selection, since it cannot tell it
-	// from a selection core forgot to pass, so none runs (noProjectToSync).
-	empty, emptyErr := noProjectToSync(wsRoot, removed, adapters.syncExtensions())
+	// A workspace that resolves no project after this sync is the exception
+	// (noProjectToSync): one that never had a project, or whose declared
+	// members resolve none, runs no sync task. One whose last project this run
+	// pruned runs them: the engine tells each its selection is resolved and
+	// empty, and each writes the empty membership.
+	empty, prunedToEmpty, emptyErr := noProjectToSync(wsRoot, removed, adapters.syncExtensions())
 	if !empty {
-		if err := runWorkspaceSyncTasks(ctx, wsRoot, cfg, adapters, env); err != nil {
+		if err := runWorkspaceSyncTasks(ctx, wsRoot, cfg, adapters, env, prunedToEmpty); err != nil {
 			return err
 		}
 	}
@@ -239,37 +241,38 @@ func ProjectsSync(ctx context.Context, wsRoot string, cfg *wsproto.Config, args 
 }
 
 // noProjectToSync reports whether a workspace whose extensions declare a sync
-// task resolves no project after the membership write, the selection that
-// task would receive, and what the sync then answers. A workspace that
-// declares no member, the one a bare `putnami init` leaves, succeeds and
-// names the command that adds its first project. One that still declares
-// members no project resolves, or whose last project this run pruned, fails:
-// the manifests of those extensions may still list what is gone, and no sync
-// task can write an empty membership. Without a sync task there is no such
-// manifest, and the sync goes on as before.
-func noProjectToSync(wsRoot string, removed, syncExtensions []string) (bool, error) {
+// task resolves no project after the membership write and so runs no sync
+// task, and what the sync then answers. A workspace that declares no member,
+// the one a bare `putnami init` leaves, succeeds and names the command that
+// adds its first project. One that still declares members no project resolves
+// fails and names the prune that drops them. One whose last project this run
+// pruned is not such a workspace: its sync tasks run over the resolved, empty
+// selection and write the empty membership. Without a sync task there is no
+// such manifest, and the sync goes on as before.
+//
+// prunedToEmpty reports that last case, where each sync task must run: one
+// that does not leaves a manifest listing what is gone.
+func noProjectToSync(wsRoot string, removed, syncExtensions []string) (empty, prunedToEmpty bool, err error) {
 	if len(syncExtensions) == 0 {
-		return false, nil
+		return false, false, nil
 	}
 	workspace.InvalidateLoadCache(wsRoot)
-	ws, err := workspace.Load(wsRoot)
-	if err != nil || len(ws.Projects) > 0 {
-		return false, nil
+	ws, loadErr := workspace.Load(wsRoot)
+	if loadErr != nil || len(ws.Projects) > 0 {
+		return false, false, nil
 	}
 	declared := slices.Sorted(maps.Keys(allKnownProjects(wsRoot, wsproto.Load(wsRoot))))
 	switch {
 	case len(declared) > 0:
-		return true, protocolcli.WithNext(fmt.Errorf(
+		return true, false, protocolcli.WithNext(fmt.Errorf(
 			"the workspace declares %s, which resolve%s no project, so no language manifest was synced; run putnami projects sync --prune, or remove %s from the includes",
 			strings.Join(declared, ", "), plural(len(declared), "s", ""), plural(len(declared), "it", "them")), "putnami projects sync --prune")
 	case len(removed) > 0:
-		return true, fmt.Errorf(
-			"this sync pruned the last project (%s), so no language sync task ran: remove %s from the manifests of %s that still list %s, then run putnami projects create <name> --template <template>",
-			strings.Join(removed, ", "), plural(len(removed), "it", "them"), strings.Join(syncExtensions, ", "), plural(len(removed), "it", "them"))
+		return false, true, nil
 	default:
 		iox.Fprintln(os.Stdout, "  No project yet, so no language manifest to sync.")
 		iox.Fprintln(os.Stdout, "  Next: putnami projects create <name> --template <template>; putnami init --help names the templates of each language")
-		return true, nil
+		return true, false, nil
 	}
 }
 
@@ -801,6 +804,7 @@ func runWorkspaceSyncTasks(
 	cfg *wsproto.Config,
 	adapters workspaceAdapters,
 	env LifecycleEnv,
+	required bool,
 ) error {
 	commands := adapters.syncCommands()
 	if len(commands) == 0 {
@@ -825,6 +829,12 @@ func runWorkspaceSyncTasks(
 		case WorkspaceJobFailed:
 			return fmt.Errorf("workspace sync (%s) failed", command)
 		case WorkspaceJobMissing, WorkspaceJobNoMatches:
+			// After the last project was pruned, a sync task that did not run
+			// left its manifest listing what is gone, such as an extension
+			// release that does not read the resolved empty selection.
+			if required {
+				return fmt.Errorf("this sync pruned the last project, but no extension ran %s, so a language manifest may still list it; upgrade the language extensions with putnami upgrade, then run putnami projects sync again", command)
+			}
 			iox.Fprintf(os.Stdout, "  note: no extension ran %s\n", command)
 		}
 	}

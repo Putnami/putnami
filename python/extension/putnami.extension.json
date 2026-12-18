@@ -593,7 +593,7 @@
       ]
     },
     "workspace-sync": {
-      "description": "Synchronize Python-owned workspace state (pyproject.toml project identities).",
+      "description": "Synchronize Python-owned workspace state (pyproject.toml project identities, uv workspace members).",
       "visibility": "internal",
       "quiet": true,
       "activation": "workspace-once",

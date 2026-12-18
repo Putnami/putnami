@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -660,5 +661,33 @@ func TestSyncTypeScriptWorkspace_AddsNoListAnAdoptedRepositoryKeepsNone(t *testi
 				t.Errorf("%s: a native workspace got %+v, want the list in %s", tc.name, changes, tc.listFile)
 			}
 		}
+	}
+}
+
+// A resolved empty selection, the one core passes once `projects sync --prune`
+// removed the last project, writes the empty member list instead of failing
+// closed; a scoped empty selection still fails closed.
+func TestRunWorkspaceSync_AResolvedEmptySelectionWritesAnEmptyMemberList(t *testing.T) {
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-install",
+		"a-resolved-empty-selection-writes-an-empty-member-list")
+	root := t.TempDir()
+	writeProbeFile(t, filepath.Join(root, "package.json"), "{\n  \"name\": \"shop\",\n  \"private\": true,\n  \"workspaces\": [\n    \"web\"\n  ]\n}\n")
+	ctx := &pctx.Context{WorkspaceRoot: root, Selection: &pctx.Selection{Mode: pctx.SelectionModeAll, ProjectIDs: []string{}}}
+
+	status, _, err := runWorkspaceSync(ctx, jsonl.New(), nil)
+	if err != nil || status != "OK" {
+		t.Fatalf("runWorkspaceSync = (%q, %v), want OK over a resolved empty selection", status, err)
+	}
+	if got := readTextFile(t, filepath.Join(root, "package.json")); strings.Contains(got, `"web"`) {
+		t.Fatalf("the pruned web is still a member:\n%s", got)
+	}
+
+	before := readTextFile(t, filepath.Join(root, "package.json"))
+	ctx.Selection = &pctx.Selection{Mode: pctx.SelectionModeProjects, Scoped: true, ProjectIDs: []string{}}
+	if status, _, err := runWorkspaceSync(ctx, jsonl.New(), nil); err == nil || status != "FAILED" {
+		t.Fatalf("runWorkspaceSync = (%q, %v) over a scoped empty selection, want FAILED", status, err)
+	}
+	if after := readTextFile(t, filepath.Join(root, "package.json")); after != before {
+		t.Fatalf("the refused sync wrote the root manifest:\n%s", after)
 	}
 }

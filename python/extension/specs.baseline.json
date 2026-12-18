@@ -26,6 +26,7 @@
     "python/experimental-workspace-integration#tool-uv-settings-are-refused",
     "python/experimental-workspace-integration#uv-answers-its-toolchain-pin",
     "python/experimental-workspace-integration#uv-reads-only-the-workspace-configuration",
-    "python/experimental-workspace-integration#workspace-scope"
+    "python/experimental-workspace-integration#workspace-scope",
+    "python/experimental-workspace-integration#workspace-sync-writes-the-membership"
   ]
 }

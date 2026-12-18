@@ -48,7 +48,12 @@ func runWorkspaceSync(ctx *pctx.Context, emit *jsonl.Emitter, _ []string) (strin
 	// forgot to say what it was. The task declares `activation: workspace-once`
 	// precisely so the resolved selection reaches it; if it did not, that is a
 	// wiring bug and the right answer is to stop, loudly, having written nothing.
-	if len(ctx.SelectedProjects) == 0 {
+	//
+	// A RESOLVED empty selection is not that: core says the workspace holds no
+	// project, such as after `projects sync --prune` removed the last one, and
+	// the task writes that empty membership.
+	resolvedEmpty := ctx.Selection != nil && !ctx.Selection.Scoped && len(ctx.Selection.ProjectIDs) == 0
+	if len(ctx.SelectedProjects) == 0 && !resolvedEmpty {
 		return "FAILED", nil, errors.New(
 			"workspace-sync received no resolved project selection; refusing to rewrite package workspaces " +
 				"from an unknown membership (the task must run with activation: workspace-once)")

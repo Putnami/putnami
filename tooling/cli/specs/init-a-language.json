@@ -55,7 +55,7 @@
     },
     {
       "id": "a-first-sync-needs-no-project",
-      "text": "No sync task runs without a project: sync names projects create, or, if one is declared, fails naming the next step when members resolve none or the last is pruned."
+      "text": "Without a project, sync names projects create, or fails naming the prune when declared members resolve none; pruning the last project syncs an empty membership."
     }
   ]
 }

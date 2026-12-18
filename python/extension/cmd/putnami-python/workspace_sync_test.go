@@ -6,7 +6,9 @@ import (
 	"slices"
 	"testing"
 
+	"go.putnami.dev/protocol/features/spectest"
 	pctx "go.putnami.dev/sdk/extension/context"
+	"go.putnami.dev/sdk/extension/jsonl"
 )
 
 // The Python workspace-sync task's contract, as tests.
@@ -202,6 +204,7 @@ func TestSyncPythonWorkspace_LeavesAManifestWithoutAProjectNameAlone(t *testing.
 // FAIL CLOSED on an empty selection: "nobody named any projects" and "this
 // workspace has no Python members" are indistinguishable from here.
 func TestRunWorkspaceSync_RefusesAnEmptySelection(t *testing.T) {
+	spectest.Proves(t, "python/experimental-workspace-integration", "workspace-sync-writes-the-membership", "an-unresolved-selection-fails-closed")
 	status, _, err := runWorkspaceSync(&pctx.Context{WorkspaceRoot: t.TempDir()}, nil, nil)
 	if status != "FAILED" || err == nil {
 		t.Fatalf("status=%q err=%v, want a hard failure on an empty selection", status, err)
@@ -262,4 +265,85 @@ func splitLines(content string) []string {
 		current += string(r)
 	}
 	return append(out, current)
+}
+
+// A resolved empty selection, the one core passes once `projects sync --prune`
+// removed the last project, empties [tool.uv.workspace] members and
+// [tool.uv.sources] and keeps the rest of the root pyproject.toml; a scoped
+// empty selection still fails closed.
+func TestRunWorkspaceSync_AResolvedEmptySelectionEmptiesTheUVMembers(t *testing.T) {
+	spectest.Proves(t, "python/experimental-workspace-integration", "workspace-sync-writes-the-membership", "a-resolved-empty-selection-empties-the-uv-members")
+	root := t.TempDir()
+	pyproject := filepath.Join(root, "pyproject.toml")
+	if err := os.WriteFile(pyproject, []byte("[project]\nname = \"ws\"\n\n[tool.uv.workspace]\nexclude = [\"vendor/*\"]\nmembers = [\n  \"api\",\n]\n\n[tool.uv.sources]\napi = { workspace = true }\nhttpx = { git = \"https://example.com/httpx\" }\n\n[tool.uv]\nrequired-version = \"==0.9.0\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	ctx := &pctx.Context{WorkspaceRoot: root, Selection: &pctx.Selection{Mode: pctx.SelectionModeAll, ProjectIDs: []string{}}}
+
+	status, _, err := runWorkspaceSync(ctx, jsonl.New(), nil)
+	if err != nil || status != "OK" {
+		t.Fatalf("runWorkspaceSync = (%q, %v), want OK over a resolved empty selection", status, err)
+	}
+	data, err := os.ReadFile(pyproject)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "[project]\nname = \"ws\"\n\n[tool.uv.workspace]\nexclude = [\"vendor/*\"]\nmembers = []\n\n[tool.uv.sources]\nhttpx = { git = \"https://example.com/httpx\" }\n\n[tool.uv]\nrequired-version = \"==0.9.0\"\n"
+	if string(data) != want {
+		t.Fatalf("pyproject.toml =\n%s\nwant\n%s", data, want)
+	}
+
+	ctx.Selection = &pctx.Selection{Mode: pctx.SelectionModeProjects, Scoped: true, ProjectIDs: []string{}}
+	if status, _, err := runWorkspaceSync(ctx, jsonl.New(), nil); err == nil || status != "FAILED" {
+		t.Fatalf("runWorkspaceSync = (%q, %v) over a scoped empty selection, want FAILED", status, err)
+	}
+}
+
+// The selected Python projects are the uv members: a new project joins them
+// and its source is declared, a template is no member, a scoped selection
+// writes no membership, and a workspace without a root pyproject.toml gets
+// none from the sync.
+func TestRunWorkspaceSync_WritesTheSelectedPythonProjectsAsUVMembers(t *testing.T) {
+	root := t.TempDir()
+	write := func(rel, content string) {
+		t.Helper()
+		path := filepath.Join(root, rel)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("api/pyproject.toml", "[project]\nname = \"api\"\n")
+	write("tpl/pyproject.toml", "[project]\nname = {{ name }}\n")
+	selected := []pctx.ProjectRef{{ID: "/api", Name: "api", SourceName: "api", Path: "api"}, {ID: "/tpl", Name: "tpl", Path: "tpl"}}
+	whole := &pctx.Selection{Mode: pctx.SelectionModeAll, ProjectIDs: []string{"/api", "/tpl"}}
+	ctx := &pctx.Context{WorkspaceRoot: root, SelectedProjects: selected, Selection: whole}
+	if status, _, err := runWorkspaceSync(ctx, jsonl.New(), nil); err != nil || status != "OK" {
+		t.Fatalf("runWorkspaceSync = (%q, %v), want OK", status, err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "pyproject.toml")); !os.IsNotExist(err) {
+		t.Fatalf("the sync created a root pyproject.toml: %v", err)
+	}
+
+	write("pyproject.toml", "[project]\nname = \"ws\"\n\n[tool.uv.workspace]\nmembers = []\n")
+	ctx.Selection = &pctx.Selection{Mode: pctx.SelectionModeProjects, Scoped: true, ProjectIDs: []string{"/api", "/tpl"}}
+	if status, _, err := runWorkspaceSync(ctx, jsonl.New(), nil); err != nil || status != "OK" {
+		t.Fatalf("runWorkspaceSync = (%q, %v), want OK", status, err)
+	}
+	if got, _ := os.ReadFile(filepath.Join(root, "pyproject.toml")); string(got) != "[project]\nname = \"ws\"\n\n[tool.uv.workspace]\nmembers = []\n" {
+		t.Fatalf("a scoped sync wrote the membership:\n%s", got)
+	}
+	ctx.Selection = whole
+	if status, _, err := runWorkspaceSync(ctx, jsonl.New(), nil); err != nil || status != "OK" {
+		t.Fatalf("runWorkspaceSync = (%q, %v), want OK", status, err)
+	}
+	data, err := os.ReadFile(filepath.Join(root, "pyproject.toml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := string(data); got != "[project]\nname = \"ws\"\n\n[tool.uv.workspace]\nmembers = [\"api\"]\n\n[tool.uv.sources]\napi = { workspace = true }\n" {
+		t.Fatalf("pyproject.toml =\n%s", got)
+	}
 }

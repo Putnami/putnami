@@ -758,3 +758,51 @@ func TestTemplateProject(t *testing.T) {
 		}
 	}
 }
+
+// SyncUVWorkspaceMembers rewrites the workspace entries of [tool.uv.sources]
+// by key, whatever their comment or extra keys, keeps every other source and
+// table, and reads brackets inside comments and strings as text.
+func TestSyncUVWorkspaceMembersRewritesWorkspaceSourcesByKey(t *testing.T) {
+	root := t.TempDir()
+	write := func(rel, content string) {
+		t.Helper()
+		path := filepath.Join(root, rel)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("api/pyproject.toml", "[project]\nname = \"api\"\n")
+	write("pyproject.toml", "[project]\nname = \"ws\"\n\n"+
+		"[tool.uv.workspace]  # members below\n"+
+		"members = [\n  \"gone\",  # [ unbalanced\n  \"api\",\n]\n\n"+
+		"[tool.uv.sources]  # local\n"+
+		"api = { workspace = true }  # local\n"+
+		"gone = { workspace = true, marker = \"sys_platform == 'linux'\" }\n"+
+		"httpx = { git = \"https://example.com/httpx\" }\n\n"+
+		"[tool.ruff]\nline-length = 100\n")
+
+	changed, err := SyncUVWorkspaceMembers(root, []string{"api"}, false)
+	if err != nil || !changed {
+		t.Fatalf("SyncUVWorkspaceMembers = %v, %v; want a change", changed, err)
+	}
+	data, err := os.ReadFile(filepath.Join(root, "pyproject.toml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "[project]\nname = \"ws\"\n\n" +
+		"[tool.uv.workspace]  # members below\n" +
+		"members = [\"api\"]\n\n" +
+		"[tool.uv.sources]  # local\n" +
+		"httpx = { git = \"https://example.com/httpx\" }\n" +
+		"api = { workspace = true }\n\n" +
+		"[tool.ruff]\nline-length = 100\n"
+	if string(data) != want {
+		t.Fatalf("pyproject.toml =\n%s\nwant\n%s", data, want)
+	}
+	if changed, err := SyncUVWorkspaceMembers(root, []string{"api"}, false); err != nil || changed {
+		t.Fatalf("second sync = %v, %v; want no change", changed, err)
+	}
+}

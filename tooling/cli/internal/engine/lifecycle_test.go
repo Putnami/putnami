@@ -9,12 +9,14 @@ import (
 	"testing"
 
 	"go.putnami.dev/protocol/features/spectest"
+	protocoljob "go.putnami.dev/protocol/job"
 
 	extensionmodel "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/cli/model/jobs"
 	workspacemodel "go.putnami.dev/cli/model/workspace"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/extension"
+	"go.putnami.dev/tooling/cli/internal/jobs/planner"
 	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
@@ -467,5 +469,65 @@ func TestEphemeralSession_KeepsARunOutOfTheLatestRotation(t *testing.T) {
 	}
 	if !(&Request{EphemeralSession: true}).EphemeralSession {
 		t.Fatal("EphemeralSession must be settable")
+	}
+}
+
+// A lifecycle run over a workspace that holds no project resolves its
+// selection to the empty membership, which the engine stamps on every planned
+// task, so a workspace-once sync task writes the empty membership instead of
+// refusing; a filtered run that matches nothing, or a workspace that holds
+// projects, stamps no such selection.
+func TestSelectProjects_ALifecycleRunOverNoProjectResolvesAnEmptySelection(t *testing.T) {
+	t.Parallel()
+	spectest.Proves(t, "cli/init-a-language", "a-first-sync-needs-no-project", "a-lifecycle-run-over-no-project-resolves-an-empty-selection")
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "putnami.workspace.json"), []byte(`{"name":"empty"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	workspace.InvalidateLoadCache(root)
+	t.Cleanup(func() { workspace.InvalidateLoadCache(root) })
+	ws, err := workspace.Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ws.Projects) != 0 {
+		t.Fatalf("fixture holds %d projects, want none", len(ws.Projects))
+	}
+	newReq := func(lifecycle bool, filterTag string) *Request {
+		req := &Request{
+			WorkspaceRoot:      root,
+			Config:             &wsproto.Config{},
+			Commands:           []string{"workspace-sync"},
+			WorkspaceLifecycle: lifecycle,
+			Stdout:             io.Discard,
+			stageOut:           io.Discard,
+		}
+		req.Global.Projects = "*"
+		req.Global.FilterTag = filterTag
+		return req
+	}
+
+	req := newReq(true, "")
+	if _, code := selectProjects(req, ws); code != ExitSuccess {
+		t.Fatalf("lifecycle selection exit code = %d, want %d", code, ExitSuccess)
+	}
+	selection := req.selection
+	if selection == nil || selection.Mode != protocoljob.SelectionModeAll || selection.Scoped ||
+		selection.ProjectIDs == nil || len(selection.ProjectIDs) != 0 {
+		t.Fatalf("selection = %+v, want a resolved, unscoped, empty selection", selection)
+	}
+	sync := &jobs.ScheduledJob{}
+	planner.AttachRunSelection([]*jobs.ScheduledJob{sync}, selection)
+	if sync.Selection != selection {
+		t.Fatal("the planned sync task does not carry the resolved selection")
+	}
+
+	filtered := newReq(true, "web")
+	if _, code := selectProjects(filtered, ws); code != ExitSuccess || filtered.selection != nil {
+		t.Fatalf("filtered lifecycle selection = %+v (%d); a filter resolves no membership", filtered.selection, code)
+	}
+	build := newReq(false, "")
+	if _, code := selectProjects(build, ws); code == ExitSuccess || build.selection != nil {
+		t.Fatalf("an ordinary run over no project = %d with %+v, want a usage error and no selection", code, build.selection)
 	}
 }

@@ -265,6 +265,14 @@ func selectProjects(req *Request, ws *workspacemodel.Workspace, extensions ...*e
 		// empty or fully tag-excluded workspace has always exited 0
 		// (Request.WorkspaceLifecycle note 3).
 		if req.Global.Impacted || req.WorkspaceLifecycle {
+			// A lifecycle run over a workspace that holds no project, with no
+			// filter, has resolved its membership, and it is empty. Its
+			// workspace-scoped tasks are told so: a sync task writes the empty
+			// membership instead of refusing a selection it cannot tell from
+			// one core forgot to pass, which has no Selection at all.
+			if req.WorkspaceLifecycle && len(ws.Projects) == 0 && selectionMode == protocoljob.SelectionModeAll {
+				req.selection = planner.ResolvedRunSelection(protocoljob.SelectionModeAll, "", "", nil)
+			}
 			return nil, ExitSuccess
 		}
 		// The notice above is the HUMAN presentation, and it lands on stdout,

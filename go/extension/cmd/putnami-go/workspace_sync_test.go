@@ -932,3 +932,97 @@ func TestGoPrunesModuleGraph(t *testing.T) {
 		}
 	}
 }
+
+// A resolved empty selection, the one core passes once `projects sync --prune`
+// removed the last project, drops the go.work uses whose directory holds no
+// go.mod any more and keeps every other directive, where a missing selection
+// still fails closed.
+func TestRunWorkspaceSync_AResolvedEmptySelectionEmptiesTheGoWorkUseList(t *testing.T) {
+	spectest.Proves(t, "go/go-project-toolchain", "replace-closure", "a-resolved-empty-selection-empties-the-go-work-use-list")
+	ws := t.TempDir()
+	writeProbeFile(t, filepath.Join(ws, "go.work"), "go 1.26\n\ntoolchain go1.26.0\n\nuse (\n\t./apps/api\n) // members\n\nuse ./libs/core\n\nreplace example.com/x => ./x\n")
+	ctx := &pctx.Context{WorkspaceRoot: ws, Selection: &pctx.Selection{Mode: pctx.SelectionModeAll, ProjectIDs: []string{}}}
+
+	status, _, err := runWorkspaceSync(ctx, jsonl.New(), nil)
+	if err != nil || status != "OK" {
+		t.Fatalf("runWorkspaceSync = (%q, %v), want OK over a resolved empty selection", status, err)
+	}
+	got := readTextFileGo(t, filepath.Join(ws, "go.work"))
+	uses, err := toolchain.ParseGoWorkUses(filepath.Join(ws, "go.work"))
+	if err != nil || len(uses) != 0 {
+		t.Fatalf("go.work uses = %v, %v; want none:\n%s", uses, err, got)
+	}
+	for _, want := range []string{"go 1.26", "toolchain go1.26.0", "replace example.com/x => ./x"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("go.work lost %q:\n%s", want, got)
+		}
+	}
+
+	// A scoped selection that holds no project is not the workspace's.
+	ctx.Selection = &pctx.Selection{Mode: pctx.SelectionModeProjects, Scoped: true, ProjectIDs: []string{}}
+	if status, _, err := runWorkspaceSync(ctx, jsonl.New(), nil); err == nil || status != "FAILED" {
+		t.Fatalf("runWorkspaceSync = (%q, %v) over a scoped empty selection, want FAILED", status, err)
+	}
+}
+
+// go.work keeps step with the workspace as the TypeScript member list does: a
+// selected Go project joins it, a use whose directory lost its go.mod leaves
+// it, a module that is no selected project stays, a scoped selection drops nothing,
+// and a go.work in step is not rewritten.
+func TestSyncGoWorkUses_AddsTheSelectedGoProjectsAndDropsOnlyWhatIsGone(t *testing.T) {
+	ws := t.TempDir()
+	writeProbeFile(t, filepath.Join(ws, "go.work"), "go 1.26\n\n// members\nuse (\n\t./apps/gone\n\t./libs/core // core\n\t./tools/gen\n)\n")
+	writeProbeFile(t, filepath.Join(ws, "libs", "core", "go.mod"), "module example.com/core\n\ngo 1.26\n")
+	writeProbeFile(t, filepath.Join(ws, "apps", "api", "go.mod"), "module example.com/api\n\ngo 1.26\n")
+	writeProbeFile(t, filepath.Join(ws, "tools", "gen", "go.mod"), "module example.com/gen\n\ngo 1.26\n")
+	outside := t.TempDir()
+	writeProbeFile(t, filepath.Join(outside, "go.mod"), "module example.com/outside\n\ngo 1.26\n")
+	writeProbeFile(t, filepath.Join(ws, "go.work"), "go 1.26\n\n// members\nuse (\n\t./apps/gone\n\t./libs/core // core\n\t./tools/gen\n\t"+filepath.ToSlash(outside)+"\n\t../elsewhere\n)\n")
+	writeProbeFile(t, filepath.Join(ws, "web", "package.json"), `{"name":"web"}`)
+	selected := []pctx.ProjectRef{{Path: "libs/core"}, {Path: "apps/api"}, {Path: "web"}}
+
+	change, err := syncGoWorkUses(ws, selected, false, true)
+	if err != nil || change == nil || !slices.Equal(change.Added, []string{"apps/api"}) || len(change.Removed) != 0 {
+		t.Fatalf("scoped dry run change = %+v, %v; want +apps/api and no drop", change, err)
+	}
+	if got := readTextFileGo(t, filepath.Join(ws, "go.work")); strings.Contains(got, "apps/api") {
+		t.Fatalf("the dry run wrote go.work:\n%s", got)
+	}
+
+	change, err = syncGoWorkUses(ws, selected, true, false)
+	if err != nil || change == nil || !slices.Equal(change.Added, []string{"apps/api"}) || !slices.Equal(change.Removed, []string{"apps/gone"}) {
+		t.Fatalf("change = %+v, %v; want +apps/api -apps/gone", change, err)
+	}
+	got := readTextFileGo(t, filepath.Join(ws, "go.work"))
+	uses, err := toolchain.ParseGoWorkUses(filepath.Join(ws, "go.work"))
+	slices.Sort(uses)
+	wantUses := []string{"../elsewhere", "apps/api", "libs/core", "tools/gen", filepath.ToSlash(outside)}
+	slices.Sort(wantUses)
+	if err != nil || !slices.Equal(uses, wantUses) {
+		t.Fatalf("go.work uses = %v, %v:\n%s", uses, err, got)
+	}
+	if !strings.Contains(got, "// members") || !strings.Contains(got, "// core") {
+		t.Fatalf("go.work lost a comment:\n%s", got)
+	}
+	if change, err := syncGoWorkUses(ws, selected, true, false); err != nil || change != nil {
+		t.Fatalf("second sync = %+v, %v; want no change", change, err)
+	}
+
+	// No go.work: the sync creates none.
+	bare := t.TempDir()
+	if change, err := syncGoWorkUses(bare, selected, true, false); err != nil || change != nil {
+		t.Fatalf("sync without go.work = %+v, %v; want no change", change, err)
+	}
+	if _, err := os.Stat(filepath.Join(bare, "go.work")); !os.IsNotExist(err) {
+		t.Fatalf("the sync created a go.work: %v", err)
+	}
+}
+
+func readTextFileGo(t *testing.T, path string) string {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}

@@ -24,6 +24,10 @@
       "text": "The extension delegates to uv, Ruff, pytest and the application entrypoint, and reports their results as Putnami jobs."
     },
     {
+      "id": "workspace-sync-writes-the-membership",
+      "text": "workspace-sync writes the [tool.uv.workspace] members and sources of the resolved selection, an empty one included, and refuses an unresolved one."
+    },
+    {
       "id": "pinned-uv",
       "text": "Every task that runs uv runs the release the workspace lock pins, and never another."
     },

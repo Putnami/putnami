@@ -142,6 +142,7 @@
               "a-missing-replace-joins-the-existing-replaces",
               "a-block-form-replace-already-satisfies-the-closure",
               "a-run-with-no-resolved-project-selection-fails-closed",
+              "a-resolved-empty-selection-empties-the-go-work-use-list",
               "the-committed-repository-closure-is-complete",
               "sync-writes-no-replace-the-import-graph-does-not-reach",
               "sync-removes-a-replace-it-wrote-that-no-import-reaches",

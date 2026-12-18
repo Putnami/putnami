@@ -165,7 +165,8 @@
           "checks": [
             "a-sync-over-a-workspace-without-projects-succeeds-and-names-projects-create",
             "a-sync-over-declared-members-without-projects-names-prune",
-            "a-sync-that-prunes-the-last-project-names-the-manifests-to-edit"
+            "a-sync-that-prunes-the-last-project-syncs-an-empty-membership",
+            "a-lifecycle-run-over-no-project-resolves-an-empty-selection"
           ]
         }
       }
