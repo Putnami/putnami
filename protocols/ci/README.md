@@ -437,7 +437,8 @@ clean worktree: `--head` defaults to the checked-out `HEAD` and, when given,
 must resolve to it, and `--base` must be an ancestor of it. Changed files are
 the direct `base..head` commit diff, never staged or untracked files, with
 rename detection disabled so a move contributes both its source and its
-destination. A plan whose planning changed the checkout is refused. Without
+destination. Their paths are relative to the workspace root: a workspace that
+is a subfolder of its repository lists the paths under it alone. A plan whose planning changed the checkout is refused. Without
 `--output`, the command prints a short summary.
 
 `cache.status` is `available` when every cacheable task has a key and a local

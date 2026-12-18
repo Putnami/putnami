@@ -436,3 +436,50 @@ func TestCompareExtensionRuntimes_AHostedRunAnswersEqualDigestsUnchanged(t *test
 		t.Errorf("the hosted comparison prepared the head runtime: %q", ext.RuntimeDigest)
 	}
 }
+
+// A workspace that is a subfolder of its repository reads the diff's paths
+// relative to its own root, and finds its extensions in the base checkout at
+// that same subfolder: a change under the extension prepares the head's and
+// the base's runtime.
+func TestPrepareReachedComparisonRuntimes_ASubfolderWorkspaceReachesItsExtension(t *testing.T) {
+	spectest.Proves(t, "cli/workspace-discovery-selection", "a-hosted-run-compares-runtimes-prepared-before-it",
+		"extensions-prepare-prepares-only-what-the-diff-reaches")
+	if runtime.GOOS == "windows" {
+		t.Skip("shell runtime fixture")
+	}
+	t.Setenv("PUTNAMI_ARTIFACT_DIR", t.TempDir())
+	repo, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := filepath.Join(repo, "app")
+	extDir := filepath.Join(root, "ext")
+	writeRuntimeFixture(t, extDir, "@putnami/test", "1.2.3")
+	writeRuntimeFile(t, extDir, extensionmodel.ManifestFilename, "{}\n")
+	writeRuntimeFile(t, root, "putnami.lock.json", `{"version":5,"cli":{"source":"workspace"}}`+"\n")
+	writeRuntimeFile(t, repo, "README.md", "outside the workspace\n")
+	commitRuntimeRepo(t, repo, "base")
+	base := gitOutput(t, repo, "rev-parse", "HEAD")
+	ext := runtimeTestExtension(extDir)
+	ext.RelPath = "ext"
+	ws := &workspacemodel.Workspace{Root: root, Projects: []*workspacemodel.Project{{ID: "/ext", Name: "ext", Path: "ext"}}}
+
+	baseRoot, cleanup, err := checkoutBase(root, base)
+	if err != nil {
+		t.Fatalf("checkoutBase: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(baseRoot, "ext", extensionmodel.ManifestFilename)); err != nil {
+		t.Errorf("the base checkout has no extension at the workspace's subfolder: %v", err)
+	}
+	cleanup()
+
+	writeRuntimeFile(t, extDir, "cmd/source", "source, edited")
+	notes, err := PrepareReachedComparisonRuntimes(context.Background(), ws, []*extensionmodel.ExtensionDescription{ext}, base, []string{"ext/cmd/source"})
+	if err != nil || len(notes) != 0 {
+		t.Fatalf("PrepareReachedComparisonRuntimes: notes %v, err %v", notes, err)
+	}
+	inner, _ := os.ReadDir(filepath.Join(os.Getenv("PUTNAMI_ARTIFACT_DIR"), "sha256"))
+	if len(inner) != 2 {
+		t.Fatalf("a diff under the extension prepared %d runtimes, want the head's and the base's", len(inner))
+	}
+}

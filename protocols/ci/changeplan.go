@@ -43,7 +43,9 @@ type ChangePlan struct {
 	// admits.
 	HeadSHA string `json:"headSHA"`
 	// ChangedFiles is the base..head commit diff, every path byte for byte,
-	// sorted and without duplicates. A rename contributes both paths.
+	// sorted and without duplicates. A rename contributes both paths. Paths
+	// are relative to the workspace root, and a workspace that is a subfolder
+	// of its repository lists the paths under it alone.
 	ChangedFiles []string `json:"changedFiles"`
 	// Impact is the project closure the changed files reach.
 	Impact ChangePlanImpact `json:"impact"`

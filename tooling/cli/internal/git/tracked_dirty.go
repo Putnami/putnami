@@ -27,7 +27,7 @@ func TrackedDirtyDigests(repoRoot string) (map[string]string, error) {
 	if _, err := gitread.Run(repoRoot, "rev-parse", "--git-dir"); err != nil {
 		return nil, nil
 	}
-	dirty, err := gitread.Run(repoRoot, "diff", "--no-ext-diff", "--no-renames", "--name-only", "-z", "HEAD")
+	dirty, err := gitread.Run(repoRoot, "diff", "--no-ext-diff", "--no-renames", "--relative", "--name-only", "-z", "HEAD")
 	if err != nil {
 		return nil, err
 	}

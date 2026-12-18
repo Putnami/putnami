@@ -272,9 +272,16 @@ func sourcePreparedExtensionsByProject(
 }
 
 // checkoutBase writes the files diffBase holds into a fresh directory and
-// returns it with the function that removes it. It reads raw blobs
-// (putnamigit.WriteFilesAtCommit): no hook, filter or repository code runs.
+// returns the workspace root in it, with the function that removes it. It
+// reads raw blobs (putnamigit.WriteFilesAtCommit): no hook, filter or
+// repository code runs. The whole work tree is written, so a local module
+// replacement outside the workspace is there too; a workspace that is a
+// subfolder of its repository sits at the same subfolder of the copy.
 func checkoutBase(root, diffBase string) (string, func(), error) {
+	prefix, err := workTreePrefix(root)
+	if err != nil {
+		return "", nil, err
+	}
 	parent, err := os.MkdirTemp("", "putnami-base-runtime-")
 	if err != nil {
 		return "", nil, err
@@ -285,7 +292,27 @@ func checkoutBase(root, diffBase string) (string, func(), error) {
 		cleanup()
 		return "", nil, err
 	}
-	return dir, cleanup, nil
+	return filepath.Join(dir, prefix), cleanup, nil
+}
+
+// workTreePrefix is the path of root below the root of the Git work tree that
+// holds it: "." when root is that root.
+func workTreePrefix(root string) (string, error) {
+	top, err := putnamigit.WorkTreeRoot(root)
+	if err != nil {
+		return "", fmt.Errorf("locate %s in its repository: %w", root, err)
+	}
+	if resolved, err := dirlink.Resolve(top); err == nil {
+		top = resolved
+	}
+	if resolved, err := dirlink.Resolve(root); err == nil {
+		root = resolved
+	}
+	prefix, err := filepath.Rel(top, root)
+	if err != nil || prefix == ".." || strings.HasPrefix(prefix, ".."+string(filepath.Separator)) {
+		return "", fmt.Errorf("locate %s in its repository: it is not under the work tree %s", root, top)
+	}
+	return prefix, nil
 }
 
 // sameRuntimeContents reports whether two prepared runtime directories hold the
@@ -360,8 +387,8 @@ func runtimeContentsDigest(dir string) (string, error) {
 
 // PrepareReachedComparisonRuntimes is prepareComparisonRuntimes for the
 // extensions a diff can reach: changed lists the paths
-// the diff from diffBase changes, relative to the root of the Git work tree
-// that holds the workspace. The runtime input digest of an extension reads
+// the diff from diffBase changes, relative to the workspace root, as
+// putnamigit.DiffWorkingTree lists them. The runtime input digest of an extension reads
 // only files under its directory and under the directories of the local
 // module replacements it reaches, with no link out of them, and the prepare
 // toolchains its lock pins. An extension none of whose directories holds a
@@ -537,22 +564,15 @@ func prepareLocked(ctx context.Context, jobs []lockedPreparation) []string {
 const workspaceLockFilename = "putnami.lock.json"
 
 // reachedByDiff keeps the extensions of candidates whose runtime input digest
-// a change to one of changed can move: every extension when the workspace
-// lock, which pins the prepare toolchains, changed or when the Git work tree
-// cannot be read; otherwise each extension with a changed path at or under
-// its directory or a directory of the local module replacements it reaches.
+// a change to one of changed, paths relative to root, can move: every
+// extension when the workspace lock, which pins the prepare toolchains,
+// changed; otherwise each extension with a changed path at or under its
+// directory or a directory of the local module replacements it reaches.
 // An extension whose replacements cannot be read is kept.
 func reachedByDiff(root string, candidates []*extensionmodel.ExtensionDescription, changed []string) []*extensionmodel.ExtensionDescription {
-	top, err := putnamigit.WorkTreeRoot(root)
-	if err != nil {
-		return candidates
-	}
-	if resolved, err := dirlink.Resolve(top); err == nil {
-		top = resolved
-	}
 	paths := make([]string, 0, len(changed))
 	for _, rel := range changed {
-		paths = append(paths, filepath.Join(top, filepath.FromSlash(rel)))
+		paths = append(paths, filepath.Join(root, filepath.FromSlash(rel)))
 	}
 	lock := filepath.Join(root, workspaceLockFilename)
 	for _, path := range paths {

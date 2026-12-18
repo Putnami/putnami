@@ -250,7 +250,9 @@ func WorktreeClean(repoRoot string) (bool, error) {
 // immutable commits. Unlike DiffWorkingTree it deliberately excludes staged and
 // untracked worktree changes, making its answer reproducible from base and
 // head alone. Rename detection is disabled so Git configuration cannot change
-// which source and destination paths are reported.
+// which source and destination paths are reported. Paths are relative to
+// repoRoot, and a repoRoot below the repository's top level lists the paths
+// under it alone.
 func DiffCommitFiles(repoRoot, base, head string) ([]string, error) {
 	base, err := gitread.ResolveCommit(repoRoot, base)
 	if err != nil {
@@ -260,7 +262,7 @@ func DiffCommitFiles(repoRoot, base, head string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	output, err := gitread.Run(repoRoot, "diff", "--no-ext-diff", "--no-renames", "--name-only", "-z", base, head)
+	output, err := gitread.Run(repoRoot, "diff", "--no-ext-diff", "--no-renames", "--relative", "--name-only", "-z", base, head)
 	if err != nil {
 		return nil, fmt.Errorf("diff commits %s..%s: %w", base, head, err)
 	}
@@ -581,8 +583,16 @@ type WorkingTreeDiff struct {
 	Uncommitted []string
 }
 
+// The diffs below that list paths pass --relative: git prints a diff's paths
+// relative to the repository's top level, and ls-files prints them relative to
+// the directory it runs in. A workspace that is a subfolder of its repository
+// reads both as workspace-relative, so a diff without --relative would name
+// `app/libs/articles/a.ts` where the workspace has `libs/articles/a.ts`, and
+// would list the paths outside the workspace too.
+
 // DiffWorkingTree returns the files changed between HEAD and the given baseline
-// branch, with the evidence for them. Rename detection is disabled for the
+// branch, with the evidence for them, relative to repoRoot: a repoRoot below
+// the repository's top level lists the paths under it alone. Rename detection is disabled for the
 // committed and staged diffs so the path set follows the same policy as
 // DiffCommitFiles regardless of Git config. The evidence lets a selection
 // computed on one machine be compared with one computed on another: the
@@ -600,7 +610,7 @@ func DiffWorkingTree(repoRoot, baseline string) (WorkingTreeDiff, error) {
 		return WorkingTreeDiff{}, err
 	}
 
-	output, err := gitread.Run(repoRoot, "diff", "--no-ext-diff", "--no-renames", "--name-only", "-z", diffBase)
+	output, err := gitread.Run(repoRoot, "diff", "--no-ext-diff", "--no-renames", "--relative", "--name-only", "-z", diffBase)
 	if err != nil {
 		return WorkingTreeDiff{}, fmt.Errorf("git diff baseline %q: %w", baseline, err)
 	}
@@ -608,7 +618,7 @@ func DiffWorkingTree(repoRoot, baseline string) (WorkingTreeDiff, error) {
 	files := gitread.SplitNUL(output)
 
 	// Also include untracked and staged files
-	staged, _ := gitread.Run(repoRoot, "diff", "--no-ext-diff", "--no-renames", "--name-only", "-z", "--cached")
+	staged, _ := gitread.Run(repoRoot, "diff", "--no-ext-diff", "--no-renames", "--relative", "--name-only", "-z", "--cached")
 	files = append(files, gitread.SplitNUL(staged)...)
 
 	untracked, _ := gitread.Run(repoRoot, "ls-files", "-z", "--others", "--exclude-standard")
@@ -618,7 +628,7 @@ func DiffWorkingTree(repoRoot, baseline string) (WorkingTreeDiff, error) {
 	// The index and the working tree against HEAD, staged changes included:
 	// together with the untracked files, exactly what a clean checkout of HEAD
 	// would not have.
-	dirty, _ := gitread.Run(repoRoot, "diff", "--no-ext-diff", "--no-renames", "--name-only", "-z", "HEAD")
+	dirty, _ := gitread.Run(repoRoot, "diff", "--no-ext-diff", "--no-renames", "--relative", "--name-only", "-z", "HEAD")
 	local := make(map[string]bool)
 	for _, path := range append(gitread.SplitNUL(dirty), gitread.SplitNUL(untracked)...) {
 		local[path] = true
@@ -645,7 +655,7 @@ func DiffWorkingTree(repoRoot, baseline string) (WorkingTreeDiff, error) {
 // not ignore. It is the local part of a DiffWorkingTree, read on its own so a
 // caller can record it before anything in the process writes to the tree.
 func UncommittedPaths(repoRoot string) ([]string, error) {
-	dirty, err := gitread.Run(repoRoot, "diff", "--no-ext-diff", "--no-renames", "--name-only", "-z", "HEAD")
+	dirty, err := gitread.Run(repoRoot, "diff", "--no-ext-diff", "--no-renames", "--relative", "--name-only", "-z", "HEAD")
 	if err != nil {
 		return nil, fmt.Errorf("git diff HEAD: %w", err)
 	}

@@ -30,7 +30,7 @@ func DiffLineCounts(repoRoot, base string) (map[string]LineCount, error) {
 	if base == "" {
 		return nil, fmt.Errorf("git diff line counts: empty base")
 	}
-	output, err := gitread.Run(repoRoot, "diff", "--no-ext-diff", "--no-renames", "--numstat", "-z", base)
+	output, err := gitread.Run(repoRoot, "diff", "--no-ext-diff", "--no-renames", "--relative", "--numstat", "-z", base)
 	if err != nil {
 		return nil, fmt.Errorf("git diff line counts against %q: %w", base, err)
 	}
