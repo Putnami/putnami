@@ -3,7 +3,6 @@ package test
 import (
 	"bytes"
 	"crypto/rand"
-	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -13,6 +12,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"golang.org/x/mod/modfile"
 
 	"go.putnami.dev/go/extension/internal/toolchain"
 	pctx "go.putnami.dev/sdk/extension/context"
@@ -24,39 +25,42 @@ import (
 // the artifact test-exec folds in place of the project's dependency closure.
 const IdentityManifestFile = "test-identity.json"
 
-// identityManifestVersion is the version of the manifest's shape and of the
-// closure digest. A change to either changes it, so a manifest of one shape
-// never equals a manifest of another.
-const identityManifestVersion = 1
+// identityManifestVersion is the version of the manifest's shape. A change
+// of the shape changes it, so a manifest of one shape never equals a
+// manifest of another.
+const identityManifestVersion = 2
 
-// identityDigestDomain opens every closure digest.
-const identityDigestDomain = "go-test-identity-v1\n"
-
-// unresolvedIdentity is the closure digest of an entry whose link closure
-// holds a package without a content ID: a package that does not compile, or
-// one go list could not load.
-const unresolvedIdentity = "unresolved"
-
-// IdentityManifest is what test-identity-exec writes: the identity of every
-// binary `go test ./...` builds for the project under the run's compile
-// flags, as the Go toolchain names its compile actions.
+// IdentityManifest is what test-identity-exec writes: what the project's test
+// binaries link from outside the project, as the Go toolchain compiles it.
 //
-// Tests maps each test main package (`<pkg>.test`) to the digest of its link
-// closure: the sorted (import path, content ID) pairs of the main package and
-// of every package it links, the test variants (`<dep> [<pkg>.test]`)
-// included. Packages maps each package `./...` matches to the digest of its
-// own link closure, so a test that builds one of the project's packages at
-// run time is keyed on what it builds. A content ID is the part of the
-// package's build ID after the last "/": the hash of the compiled output, so
-// an edit that compiles to the same bytes, such as a comment within a line,
-// leaves it unchanged.
+// test-exec keys on the project's own files directly, its Go sources
+// included, so the manifest names only what lies outside them:
+//
+//   - Packages maps each package the project's workspace dependencies hold,
+//     and each package those packages import, to its content ID: the part of
+//     its build ID after the last "/", the hash of its compiled output. An
+//     edit of a dependency that compiles to the same bytes, such as a comment
+//     within a line, leaves it unchanged.
+//   - Modules maps each module the project's go.mod requires outside the
+//     workspace to the version the build selects: a package the project
+//     alone imports from it is named by that version.
+//
+// The listing names packages of the dependencies' whole modules, not only the
+// ones the project imports: the import list follows the project's own
+// sources, and a key that followed them would list again on every edit of the
+// project. A dependency package the project does not import moves the
+// manifest only when it compiles to other bytes.
 //
 // The listing runs with -trimpath, which keeps the checkout path out of every
 // content ID: two machines whose workspace roots differ list the same
 // identity for the same sources. The run itself builds untrimmed binaries,
-// whose only difference is the embedded paths.
+// whose only difference is the embedded paths. The listing passes -race when
+// the run does, which changes every compile. It passes no coverage flag:
+// coverage adds counters to the packages -coverpkg names, a dependency in the
+// same batch among them, for the run's report; the counters change no
+// behavior, and the project's profile counts its own packages alone.
 //
-// Unresolved is set when an entry could not be resolved, or the listing
+// Unresolved is set when a package could not be resolved, or the listing
 // failed: a random value, so the manifest never equals another and the test
 // run executes and reports the failure itself. Such a manifest is reported as
 // a skip (RunIdentity), which the engine never stores for a task that is not
@@ -67,8 +71,8 @@ type IdentityManifest struct {
 	GOOS       string            `json:"goos"`
 	GOARCH     string            `json:"goarch"`
 	Flags      []string          `json:"flags"`
-	Tests      map[string]string `json:"tests"`
 	Packages   map[string]string `json:"packages"`
+	Modules    map[string]string `json:"modules"`
 	Unresolved string            `json:"unresolved,omitempty"`
 
 	// cause is why a listing that failed left the manifest unresolved.
@@ -78,16 +82,24 @@ type IdentityManifest struct {
 // listedPackage is the part of a `go list -json` entry the identity reads.
 type listedPackage struct {
 	ImportPath string
-	Name       string
 	BuildID    string
 	GoFiles    []string
 	CgoFiles   []string
-	Deps       []string
 	DepOnly    bool
-	ForTest    string
 	Standard   bool
+	Module     *listedModule
 	Error      *listedError
 	DepsErrors []*listedError
+}
+
+// listedModule is the part of a `go list -m -json` entry, or of a package's
+// module, the identity reads.
+type listedModule struct {
+	Path    string
+	Version string
+	Main    bool
+	Replace *listedModule
+	Error   *listedError
 }
 
 type listedError struct {
@@ -95,7 +107,7 @@ type listedError struct {
 }
 
 // identityListFields are the fields RunIdentity asks `go list -json` for.
-const identityListFields = "ImportPath,Name,BuildID,GoFiles,CgoFiles,Deps,DepOnly,ForTest,Standard,Error,DepsErrors"
+const identityListFields = "ImportPath,BuildID,GoFiles,CgoFiles,DepOnly,Standard,Module,Error,DepsErrors"
 
 // identityNonce returns the random value of an unresolved manifest. Tests
 // replace it.
@@ -108,14 +120,17 @@ var identityNonce = func() (string, error) {
 }
 
 // RunIdentity writes the test identity manifest of the project into the
-// command output (IdentityManifestFile). It lists the binaries with
-// `go list -e -trimpath -export -deps -test` over `./...`, in the
-// environment and with the compile flags test-exec runs `go test` with
-// (testCompileEnv, projectBinaryFlags), and with -buildvcs=false, since
-// `go test` stamps no test binary.
+// command output (IdentityManifestFile). It lists the packages of the
+// project's direct workspace dependencies, and of the modules its go.mod
+// replaces with a local directory, with
+// `go list -e -trimpath -buildvcs=false -export -deps`, in the environment
+// test-exec runs `go test` with (testCompileEnv) and with -race when the run
+// passes it. It reads the version the build selects of every other module the
+// go.mod requires with `go list -m`. A project without such a dependency or
+// such a module makes no listing.
 //
 // A project without go.mod skips, as test-exec does. A listing that fails, or
-// an entry that does not resolve, writes an unresolved manifest and reports a
+// a package that does not resolve, writes an unresolved manifest and reports a
 // skip: test-identity-exec is not deterministic, so the engine stores no entry
 // for the skip and replays its manifest to no other run, and it still
 // publishes the manifest's digest to test-exec. The test run then executes
@@ -126,7 +141,8 @@ func RunIdentity(ctx *pctx.Context, emit *jsonl.Emitter, _ []string) (string, ma
 		return "FAILED", nil, err
 	}
 	dir := ctx.Project.FullPath
-	if _, err := os.Stat(filepath.Join(dir, "go.mod")); err != nil {
+	goMod, err := os.ReadFile(filepath.Join(dir, "go.mod"))
+	if err != nil {
 		emit.Log("info", "No go.mod found, skipping the test identity")
 		return "SKIP", nil, nil
 	}
@@ -142,16 +158,17 @@ func RunIdentity(ctx *pctx.Context, emit *jsonl.Emitter, _ []string) (string, ma
 	}
 
 	emit.PhaseStart("list")
-	manifest, err := identityOf(goBinary, dir, env, options)
+	dependencyDirs, known := identityDependencyDirs(ctx)
+	manifest, err := identityOf(goBinary, dir, env, options, goMod, dependencyDirs, known)
 	if err != nil {
 		emit.PhaseEnd("list", "failed")
 		emit.Diagnostic("error", err.Error(), "", 0)
 		return "FAILED", nil, nil
 	}
 	if manifest.cause != nil {
-		emit.Log("info", "The test binaries could not be listed; the test run executes and reports why: "+manifest.cause.Error())
+		emit.Log("info", "The dependencies of the test binaries could not be listed; the test run executes and reports why: "+manifest.cause.Error())
 	} else if manifest.Unresolved != "" {
-		emit.Log("info", "A package of the test binaries does not compile; the test run executes and reports why")
+		emit.Log("info", "A dependency of the test binaries does not compile; the test run executes and reports why")
 	}
 	emit.PhaseEnd("list", "success")
 
@@ -165,28 +182,68 @@ func RunIdentity(ctx *pctx.Context, emit *jsonl.Emitter, _ []string) (string, ma
 	if err := os.WriteFile(filepath.Join(ctx.OutputPath, IdentityManifestFile), data, 0o644); err != nil {
 		return "FAILED", nil, err
 	}
-	emit.Summary(fmt.Sprintf("%d test binaries, %d packages", len(manifest.Tests), len(manifest.Packages)))
+	emit.Summary(fmt.Sprintf("%d dependency packages, %d modules", len(manifest.Packages), len(manifest.Modules)))
 	status := "OK"
 	if manifest.Unresolved != "" {
 		status = "SKIP"
 	}
 	return status, map[string]any{
-		"tests":      len(manifest.Tests),
 		"packages":   len(manifest.Packages),
+		"modules":    len(manifest.Modules),
 		"unresolved": manifest.Unresolved != "",
 		"manifest":   IdentityManifestFile,
 	}, nil
 }
 
-// identityOf lists the project's test binaries in dir and returns their
-// manifest. It fails only when the toolchain does not answer `go env`; a
-// listing that fails returns an unresolved manifest.
-func identityOf(goBinary, dir string, env []string, options batchOptions) (IdentityManifest, error) {
+// identityDependencyDirs returns the directory of each direct dependency of
+// the project that holds a Go module, from the dependency closure the job
+// context gives, sorted, and whether the context names them. The step's key
+// folds the keys of these projects' generate steps, which fold their Go
+// sources, so the identity lists again when one of them moves, and when the
+// project gains or loses one. A closure that does not hold the project, or
+// whose other members are no dependency of it, does not say which projects it
+// depends on: a missing list means that nobody said, not that there is none.
+func identityDependencyDirs(ctx *pctx.Context) ([]string, bool) {
+	closure := ctx.Project.DependencyClosure
+	var direct []string
+	found := false
+	for _, member := range closure {
+		if member.FullPath == ctx.Project.FullPath || (member.FullPath == "" && member.Path == ctx.Project.Path) {
+			direct, found = member.Dependencies, true
+			break
+		}
+	}
+	if !found || (len(direct) == 0 && len(closure) > 1) {
+		return nil, false
+	}
+	var dirs []string
+	for _, member := range closure {
+		if !slices.Contains(direct, member.ID) {
+			continue
+		}
+		dir := member.FullPath
+		if dir == "" {
+			dir = filepath.Join(ctx.WorkspaceRoot, member.Path)
+		}
+		if _, err := os.Stat(filepath.Join(dir, "go.mod")); err == nil {
+			dirs = append(dirs, filepath.Clean(dir))
+		}
+	}
+	slices.Sort(dirs)
+	return slices.Compact(dirs), true
+}
+
+// identityOf returns the manifest of the project in dir, whose go.mod holds
+// goMod and whose workspace dependencies are the modules at dependencyDirs,
+// which known reports the job context named. It fails only when the toolchain does not answer `go env`; a listing that
+// fails returns an unresolved manifest.
+func identityOf(goBinary, dir string, env []string, options batchOptions, goMod []byte, dependencyDirs []string, known bool) (IdentityManifest, error) {
+	flags := binaryFlags{race: options.race}
 	manifest := IdentityManifest{
 		Version:  identityManifestVersion,
-		Flags:    []string{},
-		Tests:    map[string]string{},
+		Flags:    append([]string{}, flags.args("")...),
 		Packages: map[string]string{},
+		Modules:  map[string]string{},
 	}
 	facts, err := identityToolchain(goBinary, dir, env)
 	if err != nil {
@@ -194,17 +251,29 @@ func identityOf(goBinary, dir string, env []string, options batchOptions) (Ident
 	}
 	manifest.Go, manifest.GOOS, manifest.GOARCH = facts.GOVERSION, facts.GOOS, facts.GOARCH
 
-	flags, err := projectBinaryFlags(options, goBinary, dir, env)
-	if err == nil {
-		manifest.Flags = append(manifest.Flags, flags.args("")...)
-		var listed []listedPackage
-		listed, err = listTestBinaries(goBinary, dir, env, flags)
+	ownModule, required, err := identityRequirements(goMod)
+	resolved := err == nil && known
+	var local []string
+	if err == nil && len(required) > 0 {
+		var modules []listedModule
+		modules, err = listRequiredModules(goBinary, dir, env, required)
 		if err == nil {
-			manifest.Tests, manifest.Packages = binaryIdentities(listed)
+			var ok bool
+			manifest.Modules, local, ok = selectedVersions(modules)
+			resolved = resolved && ok
 		}
 	}
-	if err != nil || slices.Contains(mapValues(manifest.Tests), unresolvedIdentity) ||
-		slices.Contains(mapValues(manifest.Packages), unresolvedIdentity) {
+	patterns := identityPatterns(dir, dependencyDirs, local)
+	if err == nil && len(patterns) > 0 {
+		var listed []listedPackage
+		listed, err = listDependencyPackages(goBinary, dir, env, flags, patterns)
+		if err == nil {
+			var ok bool
+			manifest.Packages, ok = dependencyContentIDs(listed, ownModule)
+			resolved = resolved && ok
+		}
+	}
+	if err != nil || !resolved {
 		nonce, nonceErr := identityNonce()
 		if nonceErr != nil {
 			return IdentityManifest{}, fmt.Errorf("draw the identity of unresolved test binaries: %w", nonceErr)
@@ -213,6 +282,93 @@ func identityOf(goBinary, dir string, env []string, options batchOptions) (Ident
 		manifest.cause = err
 	}
 	return manifest, nil
+}
+
+// identityRequirements returns the module path go.mod declares and the
+// modules it requires, sorted.
+func identityRequirements(goMod []byte) (string, []string, error) {
+	file, err := modfile.ParseLax("go.mod", goMod, nil)
+	if err != nil {
+		return "", nil, fmt.Errorf("read go.mod: %w", err)
+	}
+	if file.Module == nil {
+		return "", nil, errors.New("read go.mod: no module directive")
+	}
+	var required []string
+	for _, requirement := range file.Require {
+		required = append(required, requirement.Mod.Path)
+	}
+	slices.Sort(required)
+	return file.Module.Mod.Path, slices.Compact(required), nil
+}
+
+// listRequiredModules runs `go list -m -e -json` over the required modules in
+// dir and decodes its entries.
+func listRequiredModules(goBinary, dir string, env []string, required []string) ([]listedModule, error) {
+	args := append([]string{"list", "-m", "-e", "-json=Path,Version,Main,Replace,Error"}, required...)
+	output, err := runGoCommand(goBinary, args, dir, env)
+	if err != nil {
+		return nil, fmt.Errorf("go list -m in %s: %w\n%s", dir, err, strings.TrimSpace(string(output)))
+	}
+	var modules []listedModule
+	decoder := json.NewDecoder(bytes.NewReader(output))
+	for {
+		var module listedModule
+		if err := decoder.Decode(&module); errors.Is(err, io.EOF) {
+			return modules, nil
+		} else if err != nil {
+			return nil, fmt.Errorf("read go list -m in %s: %w", dir, err)
+		}
+		modules = append(modules, module)
+	}
+}
+
+// selectedVersions returns the version the build selects of each module that
+// is neither a workspace module nor replaced with a local directory, the
+// paths of the modules replaced with a local directory, whose packages the
+// listing names instead, and whether every module resolved. A workspace
+// module is a main module: the project's dependencies name its packages.
+func selectedVersions(modules []listedModule) (map[string]string, []string, bool) {
+	versions := map[string]string{}
+	var local []string
+	resolved := true
+	for _, module := range modules {
+		switch {
+		case module.Error != nil:
+			resolved = false
+		case module.Main:
+		case module.Replace != nil && module.Replace.Version == "":
+			local = append(local, module.Path)
+		case module.Replace != nil:
+			versions[module.Path] = module.Replace.Path + "@" + module.Replace.Version
+		default:
+			versions[module.Path] = module.Version
+		}
+	}
+	slices.Sort(local)
+	return versions, local, resolved
+}
+
+// identityPatterns are the package patterns of the listing in dir: each
+// dependency directory, relative to dir, and each locally replaced module,
+// with "/..." appended.
+func identityPatterns(dir string, dependencyDirs, localModules []string) []string {
+	var patterns []string
+	for _, dependency := range dependencyDirs {
+		rel, err := filepath.Rel(dir, dependency)
+		if err != nil {
+			rel = dependency
+		}
+		rel = filepath.ToSlash(rel)
+		if !strings.HasPrefix(rel, "../") && !filepath.IsAbs(rel) {
+			rel = "./" + rel
+		}
+		patterns = append(patterns, rel+"/...")
+	}
+	for _, module := range localModules {
+		patterns = append(patterns, module+"/...")
+	}
+	return patterns
 }
 
 // identityToolchainFacts are the toolchain facts the manifest names.
@@ -236,19 +392,20 @@ func identityToolchain(goBinary, dir string, env []string) (identityToolchainFac
 	return facts, nil
 }
 
-// identityListArgs are the `go list` arguments of the identity of a run with
-// flags: the packages `go test ./...` builds, their dependencies and test
-// variants, compiled trimmed so their content IDs name no checkout path.
-func identityListArgs(flags binaryFlags) []string {
-	args := []string{"list", "-e", "-trimpath", "-buildvcs=false", "-export", "-deps", "-test",
+// identityListArgs are the `go list` arguments of the listing of patterns
+// under flags: the packages they match and every package those import,
+// compiled trimmed so their content IDs name no checkout path.
+func identityListArgs(flags binaryFlags, patterns []string) []string {
+	args := []string{"list", "-e", "-trimpath", "-buildvcs=false", "-export", "-deps",
 		"-json=" + identityListFields}
 	args = append(args, flags.args("")...)
-	return append(args, "./...")
+	return append(args, patterns...)
 }
 
-// listTestBinaries runs the identity listing in dir and decodes its entries.
-func listTestBinaries(goBinary, dir string, env []string, flags binaryFlags) ([]listedPackage, error) {
-	output, err := runGoCommand(goBinary, identityListArgs(flags), dir, env)
+// listDependencyPackages runs the identity listing in dir and decodes its
+// entries.
+func listDependencyPackages(goBinary, dir string, env []string, flags binaryFlags, patterns []string) ([]listedPackage, error) {
+	output, err := runGoCommand(goBinary, identityListArgs(flags, patterns), dir, env)
 	if err != nil {
 		return nil, fmt.Errorf("go list in %s: %w\n%s", dir, err, strings.TrimSpace(string(output)))
 	}
@@ -265,62 +422,44 @@ func listTestBinaries(goBinary, dir string, env []string, flags binaryFlags) ([]
 	}
 }
 
-// binaryIdentities returns the closure digest of each test main package and
-// of each package the listing's pattern matched. A test main is a matched
-// `main` package named after a matched package with ".test". A matched
-// package without a Go file to compile, one that holds tests alone, builds
-// nothing: no binary links it and no test can build it, so it has no entry,
-// and its tests are named by their test main.
-func binaryIdentities(listed []listedPackage) (tests, packages map[string]string) {
-	byPath := make(map[string]listedPackage, len(listed))
-	matched := make(map[string]bool)
+// dependencyContentIDs returns the content ID of each listed package, and
+// whether every one resolved. A package that did not load or compile has
+// none, and a package of the project's own module, ownModule, does not
+// resolve either: a dependency that imports the project compiles against the
+// project's sources, which the identity's key does not fold. A package of
+// the project's module that a module pattern matched, and that no listed
+// package imports, is no dependency: the pattern of a replaced module whose
+// path is a prefix of the project's module path also matches the project. A
+// standard pseudo-package such as unsafe compiles to nothing and has an empty one. A
+// matched package without a Go file to compile, one that holds tests alone,
+// builds nothing and no package imports it: it has no entry.
+func dependencyContentIDs(listed []listedPackage, ownModule string) (map[string]string, bool) {
+	ids := make(map[string]string, len(listed))
+	resolved := true
 	for _, entry := range listed {
-		byPath[entry.ImportPath] = entry
-		if !entry.DepOnly && entry.ForTest == "" {
-			matched[entry.ImportPath] = true
-		}
-	}
-	tests, packages = map[string]string{}, map[string]string{}
-	for path := range matched {
-		entry := byPath[path]
-		if root, ok := strings.CutSuffix(path, ".test"); ok && entry.Name == "main" && matched[root] {
-			tests[path] = closureDigest(entry, byPath)
+		if !entry.DepOnly && !entry.Standard && len(entry.GoFiles) == 0 && len(entry.CgoFiles) == 0 {
 			continue
 		}
-		if len(entry.GoFiles) == 0 && len(entry.CgoFiles) == 0 {
+		if entry.Module != nil && entry.Module.Path == ownModule {
+			if entry.DepOnly {
+				resolved = false
+			}
 			continue
 		}
-		packages[path] = closureDigest(entry, byPath)
-	}
-	return tests, packages
-}
-
-// closureDigest is the digest of the sorted (import path, content ID) pairs
-// of entry and every package it links, or unresolvedIdentity when one of them
-// has no content ID.
-func closureDigest(entry listedPackage, byPath map[string]listedPackage) string {
-	members := append([]string{entry.ImportPath}, entry.Deps...)
-	slices.Sort(members)
-	members = slices.Compact(members)
-	h := sha256.New()
-	h.Write([]byte(identityDigestDomain))
-	for _, path := range members {
-		id, ok := contentID(byPath, path)
+		id, ok := contentID(entry)
 		if !ok {
-			return unresolvedIdentity
+			resolved = false
+			continue
 		}
-		fmt.Fprintf(h, "%s\x00%s\n", path, id)
+		ids[entry.ImportPath] = id
 	}
-	return hex.EncodeToString(h.Sum(nil))
+	return ids, resolved
 }
 
-// contentID returns the content ID of the listed package at path: the part of
-// its build ID after the last "/". A package that did not load or compile has
-// none; a standard pseudo-package such as unsafe compiles to nothing and has
-// an empty one.
-func contentID(byPath map[string]listedPackage, path string) (string, bool) {
-	entry, ok := byPath[path]
-	if !ok || entry.Error != nil || len(entry.DepsErrors) > 0 {
+// contentID returns the content ID of a listed package: the part of its
+// build ID after the last "/".
+func contentID(entry listedPackage) (string, bool) {
+	if entry.Error != nil || len(entry.DepsErrors) > 0 {
 		return "", false
 	}
 	if entry.BuildID == "" {
@@ -337,57 +476,4 @@ func encodeIdentityManifest(manifest IdentityManifest) ([]byte, error) {
 		return nil, err
 	}
 	return append(data, '\n'), nil
-}
-
-func mapValues(m map[string]string) []string {
-	values := make([]string, 0, len(m))
-	for _, value := range m {
-		values = append(values, value)
-	}
-	return values
-}
-
-// identityBinaryFlags returns the binary flags of the identity manifest at
-// path, and whether that manifest answers for options. It answers when it is
-// of this version and resolved, coverage is on, and its flags are exactly the
-// ones projectBinaryFlags derives from options with the packages its -coverpkg
-// names: the identity then listed the project's packages with
-// listModulePackages, in the compile environment test-exec runs with
-// (testCompileEnv), so test-exec need not list them again. The engine runs
-// test-identity-exec before test-exec, which binds its manifest, and restores
-// the manifest on a cache hit, so it is the one test-exec keys on. With
-// coverage off the identity lists no package, and test-exec lists them itself
-// when it needs them.
-func identityBinaryFlags(path string, options batchOptions) (binaryFlags, bool) {
-	if !coverageEnabled(options) {
-		return binaryFlags{}, false
-	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return binaryFlags{}, false
-	}
-	var manifest IdentityManifest
-	if err := json.Unmarshal(data, &manifest); err != nil ||
-		manifest.Version != identityManifestVersion || manifest.Unresolved != "" {
-		return binaryFlags{}, false
-	}
-	var packages []string
-	if i := slices.Index(manifest.Flags, "-coverpkg"); i >= 0 && i+1 < len(manifest.Flags) {
-		packages = strings.Split(manifest.Flags[i+1], ",")
-	}
-	flags := binaryFlags{cover: true, coverPackages: packages, covermode: options.covermode, race: options.race}
-	if !slices.Equal(flags.args(""), manifest.Flags) {
-		return binaryFlags{}, false
-	}
-	return flags, true
-}
-
-// identityManifestPath is where test-identity-exec wrote the manifest of a
-// batch member: the member's own command output.
-func identityManifestPath(ctx *pctx.Context, project pctx.ProjectRef) string {
-	dir := project.OutputPath
-	if dir == "" {
-		dir = projectOutputDir(ctx, project, "")
-	}
-	return filepath.Join(dir, IdentityManifestFile)
 }

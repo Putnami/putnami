@@ -40,20 +40,15 @@
     "test~test-identity": {
       "env": [
         {
-          "reason": "go env -json GOVERSION GOOS GOARCH in the test environment: the toolchain and platform the identity manifest names."
-        }
-      ],
-      "list": [
-        {
-          "reason": "go list ./...: the packages of the module, which -coverpkg names, so coverage stops at the module boundary; test~test reads them from the identity manifest instead of listing them again."
-        },
-        {
-          "reason": "The identity listing: go list -export -deps -test over ./..., which compiles the test binaries' packages trimmed and names each by its content ID, so test~test keys on what it runs."
+          "reason": "go env -json GOVERSION GOOS GOARCH in the test environment: the toolchain and platform the identity manifest names. The witness has no Go dependency and its go.mod requires no module, so the identity lists no package."
         }
       ]
     },
     "test~test": {
       "list": [
+        {
+          "reason": "go list ./...: the packages of the module, which -coverpkg names, so coverage stops at the module boundary. The identity manifest names no package of the project, so the run lists them itself."
+        },
         {
           "reason": "go list of the covered packages, which go tool cover -html starts to find their sources."
         }

@@ -150,15 +150,9 @@ func Run(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, map[str
 	// `go test` runs under. `./...` selects the tests below but must not
 	// instrument: it would also reach a module nested under this one and
 	// charge its statements here. An empty module keeps -cover alone and
-	// `go test` reports the empty selection itself. The test identity derives
-	// the same flags (projectBinaryFlags), so it names these binaries, and its
-	// manifest, in this command's output, gives them without a second listing.
+	// `go test` reports the empty selection itself.
 	options := readBatchOptions(ctx)
-	flags, fromIdentity := identityBinaryFlags(filepath.Join(ctx.OutputPath, IdentityManifestFile), options)
-	var listErr error
-	if !fromIdentity {
-		flags, listErr = projectBinaryFlags(options, goBinary, ctx.Project.FullPath, testEnv)
-	}
+	flags, listErr := projectBinaryFlags(options, goBinary, ctx.Project.FullPath, testEnv)
 	if listErr != nil {
 		emit.PhaseEnd("run", "failed")
 		emit.Diagnostic("error", listErr.Error(), "", 0)

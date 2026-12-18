@@ -59,38 +59,3 @@ func TestAnUnresolvedIdentityIsReportedAsASkip(t *testing.T) {
 		t.Fatalf("manifest = %+v, want it resolved", manifest)
 	}
 }
-
-// A matched package that holds tests alone has no Go file to compile, and go
-// list reports it with an error: it builds nothing, so it leaves the identity
-// resolved, and its tests are named by their test main. A package that has a
-// file to compile and does not compile still leaves it unresolved.
-func TestATestOnlyPackageLeavesTheIdentityResolved(t *testing.T) {
-	listing := append(identityFixture(),
-		listedPackage{ImportPath: "example.com/a/scripts", Name: "scripts",
-			Error: &listedError{Err: "no non-test Go files in /work/a/scripts"}},
-		listedPackage{ImportPath: "example.com/a/scripts [example.com/a/scripts.test]", Name: "scripts",
-			ForTest: "example.com/a/scripts", BuildID: "stAction/stContent", Deps: []string{"fmt", "testing"}},
-		listedPackage{ImportPath: "example.com/a/scripts.test", Name: "main", BuildID: "smAction/smContent",
-			Deps: []string{"example.com/a/scripts [example.com/a/scripts.test]", "fmt", "testing"}},
-	)
-	g := &identityGo{listing: encodeListing(t, listing)}
-	g.install(t)
-	manifest := decodeIdentity(t, runIdentityAs(t, identityProject(t, nil), "OK"))
-	if manifest.Unresolved != "" {
-		t.Fatalf("manifest = %+v, want a test-only package to leave it resolved", manifest)
-	}
-	if _, listed := manifest.Packages["example.com/a/scripts"]; listed {
-		t.Fatalf("packages = %v, want no entry for a package that builds nothing", manifest.Packages)
-	}
-	if manifest.Tests["example.com/a/scripts.test"] == "" || manifest.Tests["example.com/a/scripts.test"] == unresolvedIdentity {
-		t.Fatalf("tests = %v, want the test-only package's test main named", manifest.Tests)
-	}
-
-	broken := append(identityFixture(), listedPackage{ImportPath: "example.com/a/y", Name: "y", GoFiles: []string{"y.go"},
-		Error: &listedError{Err: "y.go:1:1: expected 'package', found 'EOF'"}})
-	g = &identityGo{listing: encodeListing(t, broken)}
-	g.install(t)
-	if manifest := decodeIdentity(t, runIdentityAs(t, identityProject(t, nil), "SKIP")); manifest.Unresolved == "" {
-		t.Fatalf("manifest = %+v, want a package that does not compile to leave it unresolved", manifest)
-	}
-}

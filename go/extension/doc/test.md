@@ -30,52 +30,68 @@ The `config-merge`, `generate`, `describe` and `test-identity` steps of `test` d
 
 ### Test identity
 
-The `test` step keys on the identity of the binaries it tests, not on the keys
-of the steps before it.
+The `test` step keys on the identity of what its binaries link from outside
+the project, not on the keys of the steps before it.
 Those keys move with every Go source of the dependency closure, so without the
 identity an end-of-line comment in a library re-ran the tests of every project
 that depends on it.
 
-1. The `test-identity` step lists the binaries with
-   `go list -e -trimpath -buildvcs=false -export -deps -test ./...`, in the
-   environment and with the compile flags the test step derives for the run:
-   coverage (`-cover`, `-coverpkg` over the packages the module owns,
-   `-covermode`) and `-race`.
+1. The `test-identity` step lists the packages of the project's direct Go
+   dependencies, and of each module its `go.mod` replaces with a local
+   directory, with
+   `go list -e -trimpath -buildvcs=false -export -deps <dir>/...`, in the
+   environment the test step runs `go test` with, and with `-race` when the
+   run passes it. It reads with `go list -m` the version the build selects of
+   each other module `go.mod` requires.
 2. It writes `test-identity.json` into the command output: the Go version,
-   `GOOS`, `GOARCH`, the flags, and, for each test main package
-   (`<pkg>.test`) and each package `./...` matches that has a Go file to
-   compile, the SHA-256 of the sorted import paths and content IDs of its link
-   closure. A content ID is the hash
-   of a package's compiled output.
+   `GOOS`, `GOARCH`, the flags, the content ID of each listed package, and the
+   selected version of each such module. A content ID is the hash of a
+   package's compiled output.
 3. The test step folds that file instead of the keys of `generate`,
    `describe` and `test-identity` (an artifact input, CLI contract 32). It
    also folds the `.gen` tree its project's `generate` wrote and the outputs
    its `describe` declares, the emitted feature evidence left out of the
    `.gen/schema` tree, and keeps its own inputs: the project's Go sources and
    `testdata`, its modules, config, parameters and environment.
-4. The test step reads the packages `-coverpkg` names from that file when it
-   was written under the flags the run derives, so it does not list them
-   again; without such a file it lists them itself.
 
-| Edit in a dependency | Its content ID | The dependent's tests |
+The identity names no package of the project: the test step keys on the
+project's own files. So the `test-identity` step keys on no Go source of the
+project either. It folds the keys of the dependencies' `generate` steps, the
+project's modules, the workspace modules, the Go settings, `-race` and the host
+platform. An edit in a project that nothing depends on serves its identity from
+the cache: the run compiles that project once for `build` and once for `test`.
+
+| Edit | Its content ID | The dependent's tests |
 |---|---|---|
-| A comment within a line | Unchanged | Served from the cache |
-| A line-shifting edit, such as a comment on a line of its own | Changes, and so does the content ID of a package that inlines from it | Run |
-| A change of a body or a signature | Changes | Run |
+| A comment within a line of a dependency | Unchanged | Served from the cache |
+| A line-shifting edit of a dependency, such as a comment on a line of its own | Changes, and so does the content ID of a package that inlines from it | Run |
+| A change of a body or a signature in a dependency | Changes | Run |
+| A change in a package of a dependency that the project does not import | Changes | Run |
+
+The identity names every package of each dependency, not only the ones the
+project imports, because the import list follows the project's own sources.
 
 An end-of-line comment in `go/framework/errors` re-runs 1 of the 24
 `go/framework` test runs, its own, against 21 before.
 
-The listing compiles a trimmed variant of each package into the Go build
-cache: about 2 s cold and 0.15 s warm for `go/framework/app`. `-trimpath` keeps
-the checkout path out of every content ID, so two machines whose workspace
-roots differ write the same identity; the test step still runs untrimmed
-binaries, which differ from the listed ones by their embedded paths alone. A
-listing that fails, or a package that does not compile, writes an identity no
-other run shares and reports the step skipped, which the cache never stores,
-and the test step runs and reports the failure. The
-identity folds the host platform, so a test result is not served to another
-operating system or architecture.
+The listing compiles a trimmed variant of each dependency package into the Go
+build cache. No coverage flag applies: coverage adds counters to the packages
+`-coverpkg` names, a dependency in the same batch among them, for the run's
+report; the counters change no behaviour. `-trimpath` keeps the checkout path
+out of every content ID, so two machines whose workspace roots differ write
+the same identity; the test step still runs untrimmed binaries, which differ
+from the listed ones by their embedded paths alone.
+
+A listing that fails, a package that does not compile, a module the build
+cannot select, a job context that does not name the project's dependencies,
+or a dependency that imports the project writes an identity no other run
+shares and reports the step skipped, which the cache never stores, and the
+test step runs and reports the failure. The identity folds the host platform,
+so a test result is not served to another operating system or architecture.
+
+A module that `go.mod` or `go.work` replaces with a local directory that is
+no project is in no key: its packages are listed, but an edit there does not
+list again. Make that directory a project the project depends on.
 
 The test step keeps the project's own files as inputs. A dependency's source
 that a test reads or compiles at run time, outside the binaries it links, is
@@ -671,9 +687,8 @@ entry into one `test:case` record of the session stream. With
 ## Coverage Details
 
 Coverage is measured using Go's native coverage tool. Before `go test`, the
-`test-identity` step lists the packages the module owns with `go list ./...`,
-and the job passes that list, read from its manifest, as
-`-coverpkg` (`-cover -coverpkg=example.com/a,example.com/a/x,...`); `./...`
+job lists the packages the module owns with `go list ./...` and passes that
+list as `-coverpkg` (`-cover -coverpkg=example.com/a,example.com/a/x,...`); `./...`
 still selects the tests to run:
 
 - **Profile format**: `pkg:file.go:start.column,end.column:statements:execCount`

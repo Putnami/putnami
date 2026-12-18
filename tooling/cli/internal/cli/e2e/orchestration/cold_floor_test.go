@@ -78,14 +78,17 @@ func coldFloorFiles() map[string]string {
 //     step with the sources in a local run.
 //   - build: go build, once per batch: the projects ready together share
 //     one, in one Go workspace (doc/adr/a-batched-artifact-task-keys-each-project-alone.md).
-//   - list: the test identity's listing, once per project: it names the test
-//     binaries' packages by content.
+//   - list: the test identity's two listings, once per project that has a Go
+//     dependency, which the chain gives every project but the first: go list
+//     -m of the modules its go.mod requires, and go list -export -deps of its
+//     dependencies' packages, which names them by content. The identity lists
+//     no package of the project itself.
 //   - test: go test, once per batch: the projects ready together share one.
 //
 // No job asks a go command its release: the extension reads it from the
 // binary or its Go root. No test batch lists packages without coverage.
 func coldFloorGoCalls(n, buildBatches, testBatches int) map[string]int {
-	return map[string]int{"env": 1 + n, "mod": n, "build": buildBatches, "list": n, "test": testBatches}
+	return map[string]int{"env": 1 + n, "mod": n, "build": buildBatches, "list": 2 * (n - 1), "test": testBatches}
 }
 
 // TestAColdGoRunStartsTheFloorOfGoProcesses holds the go processes of a cold
@@ -108,7 +111,7 @@ func TestAColdGoRunStartsTheFloorOfGoProcesses(t *testing.T) {
 	t.Setenv("GOPACKAGESDRIVER", "off")
 	root := prepareExtensionCase(t, t.TempDir(), tc)
 	logPath := filepath.Join(t.TempDir(), "go-calls.jsonl")
-	fakeRoot := writeFakeGoRoot(t, goRoot(t), logPath)
+	fakeRoot := writeFakeGoRoot(t, goRoot(t), logPath, false)
 	t.Setenv("GOROOT", fakeRoot)
 	t.Setenv("PATH", filepath.Join(fakeRoot, "bin")+string(os.PathListSeparator)+os.Getenv("PATH"))
 

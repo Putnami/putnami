@@ -165,7 +165,9 @@ tests.
 - `internal/cli/e2e/nxdelegation.TestAnNxPnpmWorkspaceImportsAndRunsItsOwnNodeTools`
 - `internal/cli/e2e/nxdelegation.TestTheWorkspaceAdoptsOnlyTheProjectsTheNxGraphLists`
 - `internal/cli/e2e/orchestration.TestAColdGoRunStartsTheFloorOfGoProcesses`
+- `internal/cli/e2e/orchestration.TestADependencyEditReachesItsDependentsTestsByItsBytes`
 - `internal/cli/e2e/orchestration.TestAGoWorkWorkspaceWithANestedClientRunTwiceExecutesNoTask`
+- `internal/cli/e2e/orchestration.TestALeafGoChangeCompilesOncePerNeed`
 - `internal/cli/e2e/orchestration.TestARunInARowReadsNoMachineFileANullDeviceNames`
 - `internal/cli/e2e/orchestration.TestATidyRunTwiceOnAnUncommittedTreeExecutesNoTask`
 - `internal/cli/e2e/orchestration.TestATidyThatRewritesItsModuleSettlesInOneRun`
