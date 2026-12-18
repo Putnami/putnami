@@ -33,6 +33,10 @@ const (
 	// WarningCodeJobsIgnored means a project declares `jobs`, which the
 	// workspace parses and ignores.
 	WarningCodeJobsIgnored WarningCode = "workspace.jobs_ignored"
+	// WarningCodeRootNotAdopted means the workspace config includes the
+	// workspace root, or the root putnami.json declares a project: the root is
+	// never a project, so neither is adopted.
+	WarningCodeRootNotAdopted WarningCode = "workspace.root_not_adopted"
 	// WarningCodeSharedExecutionsDropped means the plan of a run found nodes
 	// several commands could share but could not order them, so each node runs
 	// on its own. It is a code a plan records rather than a load.

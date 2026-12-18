@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -850,6 +851,13 @@ func WorkspaceInit(ctx context.Context, wsRoot string, args []string, env Lifecy
 	// a repository that held a marker but no member gets the starter's steps.
 	synced := (flags.from != "" || len(adopted) > 0) && len(allKnownProjects(cwd, wsproto.Load(cwd))) > 0
 	next := initNextSteps(cwd, flags.project, library, synced, extConfig.template, marker)
+	known := allKnownProjects(cwd, wsproto.Load(cwd))
+	var notAdopted []string
+	if line := rootNotAdoptedLine(cwd, adopted, len(known)); line != "" {
+		notAdopted = append(notAdopted, line)
+	}
+	notAdopted = append(notAdopted, ignoredConfigurationLines(ctx, cwd, slices.Sorted(maps.Keys(known)))...)
+	printNotAdopted(os.Stdout, notAdopted)
 	if flags.project != "" {
 		for _, line := range initBrief(cwd, flags.project, projectPath, extConfig.template, next) {
 			iox.Fprintln(os.Stdout, line)
