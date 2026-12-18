@@ -29,7 +29,8 @@
     {
       "id": "ignored-configuration-is-named",
       "text": [
-        "After init and projects create, each committed configuration file Putnami reads that Git ignores, conf/.env.yaml and every conf/.env.<environment>.yaml present, is named with the ignore rule that hides it and the negation that commits it, written in the .gitignore that holds the rule; a rule on a parent directory is named as one to narrow.",
+        "After init and projects create, each committed configuration file Putnami reads that Git ignores, conf/.env.yaml and every conf/.env.<environment>.yaml present, is named with the ignore rule that hides it.",
+        "Its negation is written in the .gitignore that holds the rule; a rule on a parent directory is named as one to narrow.",
         "The machine-local conf/.env.local.yaml and conf/.env.prod.yaml and conf/.secrets.<environment>.yaml files, meant to be ignored, are not named, nor is anything outside a Git work tree."
       ]
     }
