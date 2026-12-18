@@ -62,7 +62,7 @@
     },
     {
       "id": "hooks",
-      "text": "Build hooks run in fixed order through the framework runner, log to the task output, and fail on missing dependencies."
+      "text": "Hooks run in order through the framework runner, logging to the task, and fail on missing dependencies or invalid generate.assets."
     },
     {
       "id": "test-runners",

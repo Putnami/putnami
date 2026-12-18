@@ -10,7 +10,7 @@
  */
 
 import { copyFileSync, mkdirSync, readdirSync, statSync } from 'node:fs';
-import { basename } from 'node:path';
+import { basename, isAbsolute, resolve as resolvePath } from 'node:path';
 import {
   emitMigrationBundle,
   emitInfraRequirements as emitMigrationInfraRequirements,
@@ -62,10 +62,11 @@ type BuildAssetCopy = {
  */
 function copyPackageAssets(projectPath: string): Record<string, string> {
   const projectConfig = readProjectConfigFile(projectPath);
-  const configuredAssets =
-    projectConfig?.options?.['generate']?.['assets'] ||
-    projectConfig?.options?.['@putnami/application:generate']?.['assets'];
-  const optionAssets = Array.isArray(configuredAssets) ? (configuredAssets as BuildAssetCopy[]) : undefined;
+  const declared = projectConfig?.options?.['generate']?.['assets'];
+  const optionAssets =
+    declared === undefined
+      ? optionalAssetList(projectConfig?.options?.['@putnami/application:generate']?.['assets'])
+      : parseGenerateAssets(declared, projectPath);
 
   const projectJson = readPackageJson(joinPath(projectPath, 'package.json')) as
     | {
@@ -77,6 +78,8 @@ function copyPackageAssets(projectPath: string): Record<string, string> {
     | undefined;
   const legacyAssets = projectJson?.putnami?.application?.assets || projectJson?.putnami?.build?.assets;
   const configAssets = optionAssets || legacyAssets;
+  // The option is bounded as the CLI's copy bounds it; the older keys keep their reading.
+  const bounded = declared !== undefined;
 
   if (!Array.isArray(configAssets) || configAssets.length === 0) {
     return {};
@@ -93,6 +96,7 @@ function copyPackageAssets(projectPath: string): Record<string, string> {
     const toSpec = entry.to.replace(/^\/+/, '');
     const sourceRoot = fromSpec.startsWith('/') ? getWorkspaceRoot() : projectPath;
     const sourcePath = joinPath(sourceRoot, fromSpec.replace(/^\/+/, ''));
+    if (bounded) assertGenerateAssetBounds(entry, sourcePath, joinPath(generatedRoot, toSpec), generatedRoot);
 
     if (!fileExists(sourcePath)) {
       emitLog('warn', `skip asset copy (missing): ${sourcePath}`);
@@ -112,6 +116,72 @@ function copyPackageAssets(projectPath: string): Record<string, string> {
   }
 
   return assets;
+}
+
+/** The shape `options.generate.assets` takes, as the error of a value of another shape names it. */
+export const GENERATE_ASSETS_SHAPE =
+  'an array of {"from": "<file or folder; a leading / starts at the workspace root, otherwise at the project>", ' +
+  '"to": "<path under .gen/, such as public/styles.css>"} objects';
+
+/**
+ * Reads `options.generate.assets`: a value that is not an array of objects
+ * whose `from` and `to` are non-empty strings, and nothing else, fails
+ * generate with the expected shape, as the CLI's copy does. A copy that
+ * silently does nothing is found only once a file 404s in production.
+ */
+export function parseGenerateAssets(value: unknown, projectPath: string): BuildAssetCopy[] {
+  const invalid = (detail: string) =>
+    new Error(
+      `${joinPath(projectPath, 'putnami.json')}: options.generate.assets ${detail}; it takes ${GENERATE_ASSETS_SHAPE}`,
+    );
+  if (!Array.isArray(value)) throw invalid('is not an array');
+  return value.map((entry: unknown, index) => {
+    if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) {
+      throw invalid(`entry ${index} is not an object`);
+    }
+    const fields = entry as Record<string, unknown>;
+    for (const name of ['from', 'to']) {
+      const field = fields[name];
+      if (typeof field !== 'string' || field.trim() === '') throw invalid(`entry ${index} has no "${name}" string`);
+    }
+    const unknown = Object.keys(fields).find((name) => name !== 'from' && name !== 'to');
+    if (unknown !== undefined) throw invalid(`entry ${index} has the unknown member "${unknown}"`);
+    return { from: fields['from'] as string, to: fields['to'] as string };
+  });
+}
+
+/**
+ * Fails an `options.generate.assets` entry whose source resolves outside the
+ * workspace, which the build's cache key does not read, or whose destination
+ * resolves outside `.gen/`, as the CLI's copy does.
+ */
+function assertGenerateAssetBounds(
+  entry: BuildAssetCopy,
+  sourcePath: string,
+  destPath: string,
+  generatedRoot: string,
+): void {
+  const within = (path: string, dir: string) => {
+    const relative = relativePath(resolvePath(dir), resolvePath(path));
+    return relative !== '' && relative.split(/[\\/]/)[0] !== '..' && !isAbsolute(relative);
+  };
+  if (!within(sourcePath, getWorkspaceRoot())) {
+    throw new Error(
+      `options.generate.assets source "${entry.from}" resolves outside the workspace (${resolvePath(sourcePath)}); ` +
+        'move the file into the workspace, or name it from the workspace root with a leading /',
+    );
+  }
+  if (!within(destPath, generatedRoot)) {
+    throw new Error(
+      `options.generate.assets destination "${entry.to}" resolves outside .gen/; ` +
+        `name a path under it, such as public/${basename(entry.from)}`,
+    );
+  }
+}
+
+/** An older key's list, read as it always was: anything but an array declares nothing. */
+function optionalAssetList(value: unknown): BuildAssetCopy[] | undefined {
+  return Array.isArray(value) ? (value as BuildAssetCopy[]) : undefined;
 }
 
 function copyDirToGenerated(

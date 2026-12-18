@@ -415,7 +415,10 @@
               "a-hook-log-reaches-the-task-in-order-even-when-the-hook-fails",
               "a-batched-hook-log-names-its-member",
               "hooks-run-through-the-framework-runner",
-              "an-unread-runner-protocol-runs-each-hook"
+              "an-unread-runner-protocol-runs-each-hook",
+              "a-declared-generate-asset-is-copied-under-gen",
+              "an-invalid-generate-assets-value-fails-generate-with-its-shape",
+              "a-generate-asset-outside-the-workspace-fails-generate"
             ]
           }
         },

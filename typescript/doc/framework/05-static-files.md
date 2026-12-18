@@ -175,26 +175,30 @@ installed package, are read by the key too. See
 
 ## Build-time assets
 
-### Configuring assets in package.json
+### Copy files from outside the project
+
+List them under `options.generate.assets` in the project's `putnami.json`, as
+an array of `{ "from", "to" }` objects. A leading `/` in `from` starts at the
+workspace root; any other path starts at the project. `to` names the copy
+under `.gen/`, and the plugin serves what lands under `public/`:
 
 ```json
 {
-  "putnami": {
-    "application": {
+  "options": {
+    "generate": {
       "assets": [
-        {
-          "from": "/apps/my-app/doc",
-          "to": "public/docs"
-        },
-        {
-          "from": "/LICENSE.md",
-          "to": "public/LICENSE.md"
-        }
+        { "from": "/apps/my-app/doc", "to": "public/docs" },
+        { "from": "/LICENSE.md", "to": "public/LICENSE.md" }
       ]
     }
   }
 }
 ```
+
+The project needs no `public/` folder for these files to be served. A value of
+another shape, or a path outside the workspace or `.gen/`, fails the build with
+the shape the option takes. See
+[serve a file from outside the project](../../framework/application/doc/static-files.md#serve-a-file-from-outside-the-project).
 
 ### Generated assets
 

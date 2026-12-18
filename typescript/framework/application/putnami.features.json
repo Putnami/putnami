@@ -46,6 +46,7 @@
               "build-runs-generate-on-every-plugin",
               "generate-runs-during-build",
               "post-generate-assets-and-exports-reach-the-build-result",
+              "an-invalid-generate-assets-option-fails-generate-with-its-shape",
               "post-generate-runs-only-after-the-generate-barrier",
               "start-never-invokes-generate"
             ]
@@ -350,7 +351,9 @@
               "a-scan-root-outside-the-project-is-served-from-a-loader-under-gen",
               "every-loading-static-plugin-exports-its-own-route-loader",
               "a-single-static-plugin-keeps-its-historical-loader",
-              "each-static-plugin-serves-its-own-files-in-a-package"
+              "each-static-plugin-serves-its-own-files-in-a-package",
+              "a-static-plugin-without-a-public-folder-serves-the-generated-public-folder",
+              "a-public-folder-added-after-the-plugin-was-made-is-staged"
             ]
           }
         },

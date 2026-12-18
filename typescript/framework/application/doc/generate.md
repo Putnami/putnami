@@ -92,7 +92,7 @@ writes none of them:
 - the bundled serve entry of a packaged workload, `.gen/src/serve.bundled.ts`
   and the modules beside it;
 - the copies of `options.generate.assets` that the CLI makes before the hooks
-  run. The `@putnami/application` hook copies the same entries, so a project
+  run ([its shape](static-files.md#serve-a-file-from-outside-the-project)). The `@putnami/application` hook copies the same entries, so a project
   that depends on it gets them on both paths; a project that does not gets
   them only from the CLI.
 

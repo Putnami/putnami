@@ -7,10 +7,12 @@ import {
   GeneratorHelper,
   getDirectoryName,
   getProjectRoot,
+  getWorkspaceRoot,
   isAbsolutePath,
   joinPath,
   joinPosixPath,
   readFileContent,
+  readProjectConfigFile,
   relativePath,
   toPosixPath,
 } from '@putnami/utils';
@@ -289,6 +291,12 @@ export class StaticPlugin implements Plugin {
     }
   }
 
+  /** The project's public folder as it is now, or undefined when the project has none. */
+  private projectPublicFolder(projectRoot: string): string | undefined {
+    const projectPublic = joinPath(projectRoot, this.config.publicFolder);
+    return fileExists(projectPublic) ? projectPublic : undefined;
+  }
+
   /**
    * Generate: Scan for static files, copy/compress to .gen, and create route loader.
    *
@@ -297,9 +305,14 @@ export class StaticPlugin implements Plugin {
    * 2. Copies and optionally compresses files to .gen/public/
    * 3. Generates a route loader TypeScript file
    * 4. Returns assets map for Phase 3 copy task to copy to dist
+   *
+   * Every loading plugin writes its loader. Without a `scanPath`, it scans the
+   * project's public folder as it is when generate runs, so a folder added
+   * after the plugin was made is staged; without that folder, it serves the
+   * files `options.generate.assets` copied under `.gen/public/`.
    */
   async generate(owner?: Module): Promise<GenerateResult> {
-    if (this.config.skipLoading || !this.config.scanPath) {
+    if (this.config.skipLoading) {
       return {};
     }
 
@@ -316,12 +329,21 @@ export class StaticPlugin implements Plugin {
     mkdirSync(joinPath(projectRoot, genSrcDir), { recursive: true });
     mkdirSync(joinPath(projectRoot, genPublicDir), { recursive: true });
 
-    const sourcePath = isAbsolutePath(this.config.scanPath)
-      ? this.config.scanPath
-      : joinPath(projectRoot, this.config.scanPath);
     const generatedPublicPath = joinPath(projectRoot, genPublicDir);
+    const scanPath = this.config.scanPath ?? this.projectPublicFolder(projectRoot);
+    const sourcePath =
+      scanPath === undefined
+        ? generatedPublicPath
+        : isAbsolutePath(scanPath)
+          ? scanPath
+          : joinPath(projectRoot, scanPath);
+    // Without a folder to scan, the plugin serves the files options.generate.assets
+    // declared under public/, and nothing else other hooks wrote into .gen/public/.
+    const declaredFiles = scanPath === undefined ? (slot === 0 ? declaredPublicAssets(projectRoot) : []) : undefined;
 
-    const source = discoverStaticSource(sourcePath);
+    const source = declaredFiles
+      ? { exists: true, isDirectory: true, files: declaredFiles }
+      : discoverStaticSource(sourcePath);
     const stagesSource =
       source.exists && sourcePath !== generatedPublicPath && !sourcePath.startsWith(generatedPublicPath);
     if (stagesSource) {
@@ -361,7 +383,8 @@ export class StaticPlugin implements Plugin {
     // separators; the paths become route keys and asset names in generated
     // source, so they take the forward-slash form on every platform.
     const scanner = new Glob('**/*.*');
-    for (const fileRelativePath of [...scanner.scanSync({ cwd: generatedPublicPath })].map(toPosixPath).sort()) {
+    const stagedFiles = declaredFiles ?? [...scanner.scanSync({ cwd: generatedPublicPath })].map(toPosixPath).sort();
+    for (const fileRelativePath of stagedFiles) {
       if (fileRelativePath.endsWith('.gz')) {
         continue;
       }
@@ -436,6 +459,48 @@ export class StaticPlugin implements Plugin {
       },
     };
   }
+}
+
+/**
+ * The files the project's `options.generate.assets` copied under `.gen/public/`,
+ * relative to it, sorted: what a plugin without a public folder serves. Each
+ * entry's files are listed from its source, then placed under its destination,
+ * and kept only when the copy is staged. So a copy whose source is gone, and
+ * what other hooks wrote into `.gen/public/` (the web framework's client
+ * scripts and sitemap, which it serves itself), are not served, even under a
+ * destination of `public` itself.
+ */
+function declaredPublicAssets(projectRoot: string): string[] {
+  const declared = readProjectConfigFile(projectRoot)?.options?.['generate']?.['assets'];
+  if (!Array.isArray(declared)) return [];
+  const generatedPublic = joinPath(projectRoot, '.gen', 'public');
+  const files = new Set<string>();
+  for (const entry of declared as Array<{ from?: unknown; to?: unknown }>) {
+    if (typeof entry?.from !== 'string' || typeof entry.to !== 'string') continue;
+    const to = toPosixPath(entry.to).replace(/^\/+/, '');
+    if (to !== 'public' && to !== 'public/' && !to.startsWith('public/')) continue;
+    const destination = to.slice('public'.length).replace(/^\/+/, '');
+    const source = entry.from.startsWith('/')
+      ? joinPath(getWorkspaceRoot(false, projectRoot), entry.from.replace(/^\/+/, ''))
+      : joinPath(projectRoot, entry.from);
+    if (!fileExists(source)) continue;
+    const listed: string[] = [];
+    if (statSync(source).isDirectory()) {
+      const base = destination.replace(/\/+$/, '');
+      for (const file of new Glob('**/*.*').scanSync({ cwd: source })) {
+        listed.push(base ? `${base}/${toPosixPath(file)}` : toPosixPath(file));
+      }
+    } else if (destination === '' || destination.endsWith('/')) {
+      // A file copied into a folder keeps its name, as the generate hook copies it.
+      listed.push(`${destination}${basename(source)}`);
+    } else {
+      listed.push(destination);
+    }
+    for (const file of listed) {
+      if (!file.endsWith('.gz') && fileExists(joinPath(generatedPublic, file))) files.add(file);
+    }
+  }
+  return [...files].sort();
 }
 
 /** The folder of a project whose files the build-generate key reads, in every project of the dependency closure. */

@@ -178,4 +178,122 @@ describe('static scan roots', () => {
       expect(existsSync(join(workload, '.gen', 'src', 'static', '.static.gen.ts'))).toBe(true);
     },
   );
+
+  const loaderPath = () => join(workload, '.gen', 'src', 'static', '.static.gen.ts');
+
+  specTest(
+    'writes its loader without a public/ folder and serves what generate.assets copied into .gen/public',
+    {
+      feature: 'typescript/application-lifecycle',
+      requirement: 'route-loader-activation',
+      check: 'a-static-plugin-without-a-public-folder-serves-the-generated-public-folder',
+    },
+    async () => {
+      // As options.generate.assets copies a file from outside the project before the hooks run.
+      writeFile(
+        join(workload, 'putnami.json'),
+        JSON.stringify({ options: { generate: { assets: [{ from: '/theme/styles.css', to: 'public/styles.css' }] } } }),
+      );
+      writeFile(join(workspace, 'theme', 'styles.css'), 'body{}');
+      writeFile(staged('styles.css'), 'body{}');
+      // What another hook wrote there is its own to serve, as the web framework's
+      // client scripts and sitemap are: declaring it again duplicates its routes.
+      writeFile(staged('sitemap.xml'), '<urlset/>');
+      writeFile(staged('react/chunk.js'), 'chunk');
+
+      const result = await new StaticPlugin({ compress: 0 }).generate();
+
+      expect(result.exports?.['static-loader']).toBe(loaderPath());
+      expect(result.assets).toEqual({ 'public/styles.css': staged('styles.css') });
+      expect(readFileSync(loaderPath(), 'utf8')).toContain(
+        "staticPlugin.routeStatic('styles.css', 'styles.css', { gzip: false, mime: 'text/css' });",
+      );
+      expect(result.httpRoutes?.map((route) => route.path)).toEqual(['/styles.css']);
+      expect(readFileSync(loaderPath(), 'utf8')).not.toContain('sitemap.xml');
+      expect(readFileSync(loaderPath(), 'utf8')).not.toContain('react/');
+    },
+  );
+
+  specTest(
+    'serves a declared folder copied under .gen/public',
+    {
+      feature: 'typescript/application-lifecycle',
+      requirement: 'route-loader-activation',
+      check: 'a-static-plugin-without-a-public-folder-serves-the-generated-public-folder',
+    },
+    async () => {
+      writeFile(
+        join(workload, 'putnami.json'),
+        JSON.stringify({ options: { generate: { assets: [{ from: '/theme/fonts', to: '/public/fonts/' }] } } }),
+      );
+      writeFile(join(workspace, 'theme', 'fonts', 'inter.woff2'), 'inter');
+      writeFile(staged('fonts/inter.woff2'), 'inter');
+      // A copy whose source is gone is not served.
+      writeFile(staged('fonts/removed.woff2'), 'removed');
+
+      const result = await new StaticPlugin({ compress: 0 }).generate();
+
+      expect(Object.keys(result.assets ?? {})).toEqual(['public/fonts/inter.woff2']);
+      expect(result.httpRoutes?.map((route) => `${route.match} ${route.path}`)).toEqual(['prefix /fonts/']);
+    },
+  );
+
+  specTest(
+    'serves only the copied files of a folder declared at public itself',
+    {
+      feature: 'typescript/application-lifecycle',
+      requirement: 'route-loader-activation',
+      check: 'a-static-plugin-without-a-public-folder-serves-the-generated-public-folder',
+    },
+    async () => {
+      writeFile(
+        join(workload, 'putnami.json'),
+        JSON.stringify({ options: { generate: { assets: [{ from: '/shared/site', to: 'public' }] } } }),
+      );
+      writeFile(join(workspace, 'shared', 'site', 'about.html'), 'about');
+      writeFile(staged('about.html'), 'about');
+      writeFile(staged('sitemap.xml'), '<urlset/>');
+      writeFile(staged('react/chunk.js'), 'chunk');
+
+      const result = await new StaticPlugin({ compress: 0 }).generate();
+
+      expect(result.httpRoutes?.map((route) => route.path)).toEqual(['/about.html', '/about']);
+      expect(Object.keys(result.assets ?? {})).toEqual(['public/about.html']);
+    },
+  );
+
+  specTest(
+    'writes an empty loader for a project with neither a public/ folder nor staged files',
+    {
+      feature: 'typescript/application-lifecycle',
+      requirement: 'route-loader-activation',
+      check: 'a-static-plugin-without-a-public-folder-serves-the-generated-public-folder',
+    },
+    async () => {
+      const result = await new StaticPlugin({ compress: 0 }).generate();
+
+      expect(result.assets).toEqual({});
+      expect(result.httpRoutes).toEqual([]);
+      expect(readFileSync(loaderPath(), 'utf8')).not.toContain('routeStatic(');
+    },
+  );
+
+  specTest(
+    'stages a public/ folder added after the plugin was made',
+    {
+      feature: 'typescript/application-lifecycle',
+      requirement: 'route-loader-activation',
+      check: 'a-public-folder-added-after-the-plugin-was-made-is-staged',
+    },
+    async () => {
+      const plugin = new StaticPlugin({ compress: 0 });
+      writeFile(join(workload, 'public', 'robots.txt'), 'robots');
+
+      const result = await plugin.generate();
+
+      expect(readFileSync(staged('robots.txt'), 'utf8')).toBe('robots');
+      expect(readFileSync(loaderPath(), 'utf8')).toContain("staticPlugin.routeStatic('robots.txt', 'robots.txt'");
+      expect(result.httpRoutes?.map((route) => route.path)).toEqual(['/robots.txt']);
+    },
+  );
 });

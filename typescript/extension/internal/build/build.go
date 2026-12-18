@@ -429,17 +429,18 @@ func normalizeImportPath(p string) string {
 }
 
 // CopyProjectGenerateAssets copies assets from project config options.generate.assets.
-// It returns the first copy that fails, so a declared asset is never missing
-// from a green generate.
+// A value of another shape, a source outside the workspace and a destination
+// outside genDir fail the copy: each would otherwise publish nothing in
+// silence. It returns the first copy that fails, so a declared asset is never
+// missing from a green generate.
 func CopyProjectGenerateAssets(workspaceRoot, projectPath, genDir string, emit *jsonl.Emitter) error {
 	rcPath := resolveProjectConfig(projectPath)
-	assets := project.GetGenerateAssets(rcPath)
+	assets, err := project.ParseGenerateAssets(rcPath)
+	if err != nil {
+		return err
+	}
 
 	for _, entry := range assets {
-		if entry.From == "" || entry.To == "" {
-			continue
-		}
-
 		sourcePath := entry.From
 		if strings.HasPrefix(sourcePath, "/") {
 			sourcePath = filepath.Join(workspaceRoot, sourcePath)
@@ -447,17 +448,20 @@ func CopyProjectGenerateAssets(workspaceRoot, projectPath, genDir string, emit *
 			sourcePath = filepath.Join(projectPath, sourcePath)
 		}
 
-		// Sanitize source path to prevent traversal outside workspace
+		// The source must lie in the workspace: the cache key of the build
+		// reads only workspace files, and a CI checkout must not read outside it.
 		sourcePath = filepath.Clean(sourcePath)
 		if !strings.HasPrefix(sourcePath, filepath.Clean(workspaceRoot)+string(filepath.Separator)) {
-			continue
+			return fmt.Errorf("options.generate.assets source %q resolves outside the workspace (%s); "+
+				"move the file into the workspace, or name it from the workspace root with a leading /", entry.From, sourcePath)
 		}
 
-		// Sanitize the destination too: `To` comes from project config (untrusted
-		// in a CI checkout) and must not escape genDir, mirroring the source check.
+		// `To` comes from project config (untrusted in a CI checkout) and must
+		// not escape genDir, mirroring the source check.
 		destPath := filepath.Clean(filepath.Join(genDir, entry.To))
 		if !strings.HasPrefix(destPath, filepath.Clean(genDir)+string(filepath.Separator)) {
-			continue
+			return fmt.Errorf("options.generate.assets destination %q resolves outside .gen/; "+
+				"name a path under it, such as public/%s", entry.To, filepath.Base(entry.From))
 		}
 
 		if !project.FileExists(sourcePath) {

@@ -398,6 +398,7 @@ func TestComputeContentHash_IgnoresNonSourceFiles(t *testing.T) {
 // ---- CopyProjectGenerateAssets path traversal ----
 
 func TestCopyProjectGenerateAssets_BlocksPathTraversal(t *testing.T) {
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "hooks", "a-generate-asset-outside-the-workspace-fails-generate")
 	workspace := t.TempDir()
 	projectPath := filepath.Join(workspace, "projects", "myapp")
 	genDir := filepath.Join(projectPath, ".gen")
@@ -414,7 +415,10 @@ func TestCopyProjectGenerateAssets_BlocksPathTraversal(t *testing.T) {
 	rcContent := `{"options":{"generate":{"assets":[{"from":"../../../outside-` + filepath.Base(workspace) + `/secret.txt","to":"stolen.txt"}]}}}`
 	os.WriteFile(filepath.Join(projectPath, "putnami.json"), []byte(rcContent), 0644)
 
-	CopyProjectGenerateAssets(workspace, projectPath, genDir, nil)
+	err := CopyProjectGenerateAssets(workspace, projectPath, genDir, nil)
+	if err == nil || !strings.Contains(err.Error(), "resolves outside the workspace") {
+		t.Errorf("a source outside the workspace must fail the copy, got %v", err)
+	}
 
 	// The file should NOT have been copied because it resolves outside workspace
 	if _, err := os.Stat(filepath.Join(genDir, "stolen.txt")); err == nil {
@@ -423,6 +427,7 @@ func TestCopyProjectGenerateAssets_BlocksPathTraversal(t *testing.T) {
 }
 
 func TestCopyProjectGenerateAssets_BlocksDestPathTraversal(t *testing.T) {
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "hooks", "a-generate-asset-outside-the-workspace-fails-generate")
 	workspace := t.TempDir()
 	projectPath := filepath.Join(workspace, "projects", "myapp")
 	genDir := filepath.Join(projectPath, ".gen")
@@ -435,13 +440,72 @@ func TestCopyProjectGenerateAssets_BlocksDestPathTraversal(t *testing.T) {
 	rcContent := `{"options":{"generate":{"assets":[{"from":"asset.txt","to":"../../../escaped.txt"}]}}}`
 	os.WriteFile(filepath.Join(projectPath, "putnami.json"), []byte(rcContent), 0644)
 
-	CopyProjectGenerateAssets(workspace, projectPath, genDir, nil)
+	err := CopyProjectGenerateAssets(workspace, projectPath, genDir, nil)
+	if err == nil || !strings.Contains(err.Error(), "resolves outside .gen/") {
+		t.Errorf("a destination outside .gen/ must fail the copy, got %v", err)
+	}
 
 	// The destination resolves above genDir and must not be written.
 	escaped := filepath.Clean(filepath.Join(genDir, "../../../escaped.txt"))
 	if _, err := os.Stat(escaped); err == nil {
 		os.Remove(escaped)
 		t.Errorf("dest path traversal should have been blocked — file written outside genDir at %s", escaped)
+	}
+}
+
+func TestCopyProjectGenerateAssets_CopiesDeclaredFilesAndFolders(t *testing.T) {
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "hooks", "a-declared-generate-asset-is-copied-under-gen")
+	workspace := t.TempDir()
+	projectPath := filepath.Join(workspace, "apps", "web")
+	genDir := filepath.Join(projectPath, ".gen")
+	os.MkdirAll(filepath.Join(workspace, "assets", "theme", "fonts"), 0755)
+	os.MkdirAll(projectPath, 0755)
+	os.WriteFile(filepath.Join(workspace, "assets", "theme", "styles.css"), []byte("body{}"), 0644)
+	os.WriteFile(filepath.Join(workspace, "assets", "theme", "fonts", "inter.woff2"), []byte("inter"), 0644)
+	os.WriteFile(filepath.Join(projectPath, "putnami.json"), []byte(`{"options":{"generate":{"assets":[
+		{"from":"/assets/theme/styles.css","to":"public/styles.css"},
+		{"from":"../../assets/theme/fonts","to":"public/fonts"}
+	]}}}`), 0644)
+
+	if err := CopyProjectGenerateAssets(workspace, projectPath, genDir, nil); err != nil {
+		t.Fatalf("copy: %v", err)
+	}
+	for path, want := range map[string]string{"public/styles.css": "body{}", "public/fonts/inter.woff2": "inter"} {
+		got, err := os.ReadFile(filepath.Join(genDir, path))
+		if err != nil || string(got) != want {
+			t.Errorf(".gen/%s = %q, %v; want %q", path, got, err, want)
+		}
+	}
+}
+
+func TestCopyProjectGenerateAssets_FailsOnAnInvalidShape(t *testing.T) {
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "hooks", "an-invalid-generate-assets-value-fails-generate-with-its-shape")
+	for name, assets := range map[string]string{
+		"a map of destinations":  `{"public/styles.css":"/assets/styles.css"}`,
+		"a string":               `"/assets"`,
+		"null":                   `null`,
+		"an entry not an object": `["/assets/styles.css"]`,
+		"an entry without to":    `[{"from":"/assets/styles.css"}]`,
+		"an empty from":          `[{"from":"","to":"public/styles.css"}]`,
+		"a numeric to":           `[{"from":"/assets/styles.css","to":1}]`,
+		"an unknown member":      `[{"src":"/assets/styles.css","from":"/assets/styles.css","to":"public/styles.css"}]`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			workspace := t.TempDir()
+			projectPath := filepath.Join(workspace, "app")
+			os.MkdirAll(filepath.Join(workspace, "assets"), 0755)
+			os.MkdirAll(projectPath, 0755)
+			os.WriteFile(filepath.Join(workspace, "assets", "styles.css"), []byte("body{}"), 0644)
+			os.WriteFile(filepath.Join(projectPath, "putnami.json"), []byte(`{"options":{"generate":{"assets":`+assets+`}}}`), 0644)
+
+			err := CopyProjectGenerateAssets(workspace, projectPath, filepath.Join(projectPath, ".gen"), nil)
+			if err == nil {
+				t.Fatal("an invalid options.generate.assets must fail the copy")
+			}
+			if !strings.Contains(err.Error(), "options.generate.assets") || !strings.Contains(err.Error(), `{"from": `) {
+				t.Errorf("the error must name the option and its shape, got %v", err)
+			}
+		})
 	}
 }
 

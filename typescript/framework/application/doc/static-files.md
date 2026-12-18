@@ -40,6 +40,46 @@ Files are served at their relative paths:
 - `public/styles.css` → `/styles.css`
 - `public/images/logo.png` → `/images/logo.png`
 
+A project without a `public/` folder still gets its route loader: the plugin
+serves the files `options.generate.assets` copies under `.gen/public/`, and
+nothing else another build step wrote there. A `public/` folder added later is staged by the next build, with
+nothing else to change.
+
+## Serve a file from outside the project
+
+Copy it into `.gen/public/` with `options.generate.assets` in the project's
+`putnami.json`. The value is an array of `{ "from", "to" }` objects:
+
+```json
+{
+  "options": {
+    "generate": {
+      "assets": [
+        { "from": "/assets/theme/styles.css", "to": "public/styles.css" },
+        { "from": "../shared/fonts", "to": "public/fonts" }
+      ]
+    }
+  }
+}
+```
+
+- `from` names a file or a folder. A leading `/` starts at the workspace root;
+  any other path starts at the project. A folder is copied with its content.
+- `to` names the copy under `.gen/`. Under `public/`, the plugin serves it:
+  `public/styles.css` answers at `/styles.css`, `public/fonts/inter.woff2` at
+  `/fonts/inter.woff2`.
+
+The build reads the files `from` names, so a change to them rebuilds the
+project. A value of another shape, an entry without a `from` or `to` string or
+with another member, a `from` outside the workspace and a `to` outside `.gen/`
+fail the build with the shape the option takes:
+
+```
+putnami.json: options.generate.assets is not an array; it takes an array of {"from": "<file or folder; a leading / starts at the workspace root, otherwise at the project>", "to": "<path under .gen/, such as public/styles.css>"} objects
+```
+
+A `from` that does not exist copies nothing and warns.
+
 ## Where a static folder lives
 
 The build stages a static folder into `.gen/public/` and caches the result. The

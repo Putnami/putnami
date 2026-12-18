@@ -55,6 +55,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
+import { specTest } from '@putnami/runtime/spectest';
 
 const HOOK_SCRIPT = resolve(import.meta.dir, '../../bin/generate.ts');
 // Absolute path to the runtime entry the hook itself resolves via
@@ -262,6 +263,61 @@ describe('generate hook (subprocess)', () => {
       .at(-1);
     return typeof event?.message === 'string' ? event.message : '';
   }
+
+  specTest(
+    'fails on an options.generate.assets value of another shape, naming the shape it takes',
+    {
+      feature: 'typescript/application-lifecycle',
+      requirement: 'build-only-generation',
+      check: 'an-invalid-generate-assets-option-fails-generate-with-its-shape',
+    },
+    () => {
+      writeMain('export const notAnApp = 1;\n');
+      mkdirSync(join(workloadDir, 'theme'), { recursive: true });
+      writeFileSync(join(workloadDir, 'theme', 'styles.css'), 'body{}');
+
+      // The map of destinations a reader guesses from GenerateResult.assets.
+      writeFileSync(
+        join(workloadDir, 'putnami.json'),
+        JSON.stringify({ options: { generate: { assets: { 'public/styles.css': 'theme/styles.css' } } } }),
+      );
+      const run = runHook();
+      expect(run.exitCode).not.toBe(0);
+      const output = run.stdout + run.stderr;
+      expect(output).toContain('options.generate.assets is not an array');
+      expect(output).toContain('it takes an array of {');
+      expect(existsSync(join(workloadDir, '.gen', 'public', 'styles.css'))).toBe(false);
+
+      const failure = (assets: unknown): string => {
+        writeFileSync(join(workloadDir, 'putnami.json'), JSON.stringify({ options: { generate: { assets } } }));
+        const failed = runHook();
+        expect(failed.exitCode).not.toBe(0);
+        return failed.stdout + failed.stderr;
+      };
+      expect(failure(null)).toContain('options.generate.assets is not an array');
+      expect(failure([{ from: 'theme/styles.css' }])).toContain('entry 0 has no \\"to\\" string');
+      expect(failure([{ from: 'theme/styles.css', to: 'public/styles.css', src: 'x' }])).toContain(
+        'entry 0 has the unknown member',
+      );
+      // A source outside the workspace, which the build's key does not read, and a
+      // destination outside .gen/ fail too.
+      expect(failure([{ from: '../outside.css', to: 'public/outside.css' }])).toContain(
+        'resolves outside the workspace',
+      );
+      expect(failure([{ from: 'theme/styles.css', to: '../escaped.css' }])).toContain('resolves outside .gen/');
+      expect(existsSync(join(workloadDir, 'escaped.css'))).toBe(false);
+
+      // The shape it takes copies the file.
+      writeFileSync(
+        join(workloadDir, 'putnami.json'),
+        JSON.stringify({ options: { generate: { assets: [{ from: 'theme/styles.css', to: 'public/styles.css' }] } } }),
+      );
+      const copied = runHook();
+      expect(copied.exitCode).toBe(0);
+      expect(readFileSync(join(workloadDir, '.gen', 'public', 'styles.css'), 'utf8')).toBe('body{}');
+    },
+    30_000,
+  );
 });
 
 /**

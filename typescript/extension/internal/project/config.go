@@ -2,6 +2,7 @@ package project
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -100,25 +101,74 @@ type GenerateAsset struct {
 	To   string `json:"to"`
 }
 
+// GenerateAssetsShape is the shape options.generate.assets takes, as the
+// error of a value of another shape names it.
+const GenerateAssetsShape = `an array of {"from": "<file or folder; a leading / starts at the workspace root, otherwise at the project>", "to": "<path under .gen/, such as public/styles.css>"} objects`
+
 // GetGenerateAssets reads options.generate.assets from a project config file.
+// A file that cannot be read and a value of another shape answer nil: the
+// generate step, which runs first, reports them with ParseGenerateAssets.
 func GetGenerateAssets(rcPath string) []GenerateAsset {
-	rc, err := readPutnamiRC(rcPath)
+	assets, err := ParseGenerateAssets(rcPath)
 	if err != nil {
 		return nil
 	}
+	return assets
+}
 
+// ParseGenerateAssets reads options.generate.assets from a project config
+// file. A missing file, a missing generate block and a missing assets member
+// answer nil. A value that is not an array of objects whose from and to are
+// non-empty strings is an error that names the expected shape: a copy that
+// silently does nothing is found only once a file is missing in production.
+func ParseGenerateAssets(rcPath string) ([]GenerateAsset, error) {
+	rc, err := readPutnamiRC(rcPath)
+	if err != nil {
+		return nil, nil
+	}
 	genRaw, ok := rc.Options["generate"]
 	if !ok {
-		return nil
+		return nil, nil
 	}
-
-	var genOpts struct {
-		Assets []GenerateAsset `json:"assets"`
-	}
+	var genOpts map[string]json.RawMessage
 	if json.Unmarshal(genRaw, &genOpts) != nil {
-		return nil
+		return nil, nil
 	}
-	return genOpts.Assets
+	assetsRaw, ok := genOpts["assets"]
+	if !ok {
+		return nil, nil
+	}
+	invalid := func(detail string) error {
+		return fmt.Errorf("%s: options.generate.assets %s; it takes %s", rcPath, detail, GenerateAssetsShape)
+	}
+	var entries []json.RawMessage
+	if json.Unmarshal(assetsRaw, &entries) != nil || entries == nil {
+		return nil, invalid("is not an array")
+	}
+	assets := make([]GenerateAsset, 0, len(entries))
+	for i, entryRaw := range entries {
+		var entry map[string]json.RawMessage
+		if json.Unmarshal(entryRaw, &entry) != nil || entry == nil {
+			return nil, invalid(fmt.Sprintf("entry %d is not an object", i))
+		}
+		var asset GenerateAsset
+		for _, field := range []struct {
+			name string
+			dest *string
+		}{{"from", &asset.From}, {"to", &asset.To}} {
+			raw, present := entry[field.name]
+			if !present || json.Unmarshal(raw, field.dest) != nil || strings.TrimSpace(*field.dest) == "" {
+				return nil, invalid(fmt.Sprintf("entry %d has no %q string", i, field.name))
+			}
+		}
+		for name := range entry {
+			if name != "from" && name != "to" {
+				return nil, invalid(fmt.Sprintf("entry %d has the unknown member %q", i, name))
+			}
+		}
+		assets = append(assets, asset)
+	}
+	return assets, nil
 }
 
 // ResolveTsConfig finds the appropriate tsconfig.json for a project.
