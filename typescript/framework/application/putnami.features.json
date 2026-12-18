@@ -2064,6 +2064,25 @@
       ]
     },
     {
+      "id": "typescript/native-responses",
+      "type": "feature",
+      "name": "TypeScript native responses",
+      "outcome": "A TypeScript endpoint that returns a fetch Response answers it as returned, streamed body included",
+      "owner": "typescript",
+      "target": "coded",
+      "requirements": [
+        {
+          "id": "returned-response-answers-as-returned",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["a-returned-response-answers-as-returned"]
+          }
+        }
+      ]
+    },
+    {
       "id": "typescript/service-telemetry",
       "type": "feature",
       "name": "TypeScript service telemetry",

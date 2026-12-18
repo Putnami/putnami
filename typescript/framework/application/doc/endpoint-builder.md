@@ -567,6 +567,7 @@ What the handler returns decides the answer:
 | Object or array | 200, serialized for the `Accept` header (see [Content Negotiation](#content-negotiation)) |
 | String | 200 `text/plain` |
 | `HttpResponse` | Sent as is |
+| Fetch `Response` | Its status, headers and body as returned; a streamed body streams as it is produced |
 | `undefined` | 204 No Content with no body, or the status set on `ctx.statusCode` when it is not 200; over Connect or gRPC, the empty message |
 
 ```typescript
@@ -583,6 +584,15 @@ export const DELETE = endpoint()
 ```
 
 The empty answer passes through the endpoint's middleware, so `.cors()` or `.cache()` still apply to it.
+
+A library that hands back a standard `Response`, such as the AI SDK's `toUIMessageStreamResponse()` or a proxied `fetch`, is returned as is: the client reads its status, its headers and its body as the library built them, and a streamed body reaches the client as it is produced. The endpoint's middleware decorates it like any other answer, a header it sets replacing the response's own whatever its case, and compression leaves a streamed body unbuffered. A proxied `fetch` is answered with the body `fetch` decoded, without the upstream's `Content-Encoding`. The framework does not read the body, so a `.returns()` schema is not checked against it.
+
+```typescript
+import { endpoint } from '@putnami/application';
+
+// GET /upstream/status → the upstream's own status, headers and body
+export const GET = endpoint().handle(() => fetch('https://example.com/status'));
+```
 
 ### Streaming with `Stream()`
 
@@ -847,7 +857,7 @@ Content-Type: application/xml; charset=utf-8
 <root><id>1</id><name>John</name></root>
 ```
 
-Handlers that return a `HttpResponse` or a plain string bypass content negotiation — they are sent as-is.
+Handlers that return a `HttpResponse`, a fetch `Response` or a plain string bypass content negotiation — they are sent as-is.
 
 ## OpenAPI Spec Generation
 

@@ -4,6 +4,7 @@ import type { HttpResponse } from './http-response';
 /**
  * Route handler can return:
  * - HttpResponse: Used as-is
+ * - Response: answered as returned by an `endpoint()`, its body streamed
  * - string: Wrapped as text response
  * - object/array: Wrapped as JSON response
  * - undefined: No response (try next handler)

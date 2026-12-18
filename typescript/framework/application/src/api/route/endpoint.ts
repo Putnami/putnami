@@ -1136,6 +1136,11 @@ export type { ResolvedMap };
  * });
  * ```
  *
+ * The handler returns an object or array (serialized for the `Accept` header),
+ * a string, an `HttpResponse`, a fetch `Response` (answered with its status,
+ * headers and body as returned, a streamed body included), or `undefined`
+ * (204 No Content).
+ *
  * **Builder mode** — chain validation, docs, and more:
  * ```ts
  * export default endpoint()

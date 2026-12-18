@@ -76,8 +76,9 @@ export function buildDefinition(
  * handler returns `undefined` answers 204 No Content, or the status the handler set
  * on the context when it is not 200: a raw HTTP route that returns nothing
  * falls through to the next match, but an endpoint is the operation its path
- * names, so nothing is the answer, not a miss. The empty answer sits inside the
- * middleware chain, so a middleware such as CORS decorates it. The Connect and
+ * names, so nothing is the answer, not a miss. A fetch `Response` the handler
+ * returns answers as returned, its body streamed. Both answers sit inside the
+ * middleware chain, so a middleware such as CORS decorates them. The Connect and
  * gRPC bridge, which serves this same handler, reads it back as no result
  * through {@link isEmptyEndpointAnswer}.
  *
@@ -262,6 +263,7 @@ export function isEmptyEndpointAnswer(result: unknown): boolean {
 
 function answeringNoContent(handler: RouteHandler): RouteHandler {
   const answer = (ctx: HttpRequestContext, result: RouteHandlerResult): RouteHandlerResult => {
+    if (result instanceof Response) return HttpResponse.from(result);
     if (result !== undefined) return result;
     const status = ctx.statusCode && ctx.statusCode !== 200 ? ctx.statusCode : 204;
     const empty = new HttpResponse(undefined, { status });
@@ -327,6 +329,7 @@ function wrapWithMiddleware(handler: RouteHandler, middleware: readonly HttpMidd
       if (result instanceof HttpResponse) {
         return result;
       }
+      if (result instanceof Response) return HttpResponse.from(result);
       if (typeof result === 'string') {
         return new HttpResponse(result, {
           status: ctx.statusCode || 200,
@@ -375,7 +378,9 @@ function wrapWithValidation(
   return async (ctx: HttpRequestContext) => {
     applyInputValidation(ctx, schemas, aot, prepared);
 
-    const result = await handler(ctx);
+    const handled = await handler(ctx);
+    // A fetch Response answers as returned: what follows reads it as the HttpResponse it gives.
+    const result = handled instanceof Response ? HttpResponse.from(handled) : handled;
     if (schemas?.returnsBinary?.streamed && (!(result instanceof HttpResponse) || (result.status ?? 200) < 300)) {
       const contentType =
         result instanceof HttpResponse

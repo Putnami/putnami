@@ -97,7 +97,7 @@ An endpoint handler takes one `ctx`, its deps on `ctx.deps`:
 ### What an endpoint answers
 
 - An object or array: 200, serialized for the `Accept` header (JSON by default).
-- A string: 200 `text/plain`. An `HttpResponse`: sent as is.
+- A string: 200 `text/plain`. An `HttpResponse` or `Response`: sent as is.
 - `undefined`: 204 No Content, or `ctx.statusCode` when set to another status.
 - A thrown `HttpException` (`BadRequestException`, …, from `@putnami/application`): its status.
 - A body that does not parse or fails its schema (`Constrained(MinLength(1), MaxLength(80))`): 400;

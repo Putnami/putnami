@@ -768,6 +768,15 @@ interface SessionStore {
 
 Class for building HTTP responses. Also available as standalone factory functions.
 
+##### `HttpResponse.from(response: Response): HttpResponse`
+
+The answer a fetch `Response` gives: its status, its headers and its body, unread, so a streamed body streams. Its connection headers (`Connection`, `Transfer-Encoding`, …) and its `Content-Length` are left to the server. A response `fetch()` received carries its body decoded, so its `Content-Encoding` is dropped too; a `fetch` made with `decompress: false` keeps the body encoded, so set the header again on the answer. An `endpoint()` that returns a `Response` answers through it, so a handler needs it only to change the answer first, such as adding a header.
+
+**Parameters:**
+- `response` - The fetch `Response`; its body is handed over, not copied
+
+**Returns:** `HttpResponse` instance
+
 #### Standalone Factory Functions
 
 ##### `json(data: any, options?: ResponseInit): HttpResponse`

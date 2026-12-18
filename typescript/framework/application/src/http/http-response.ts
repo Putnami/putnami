@@ -18,6 +18,42 @@ function statusInit(status: number): ResponseInit {
   return init;
 }
 
+/**
+ * Whether two header names are the same name: HTTP compares them ignoring
+ * ASCII case. Equal strings answer at once, and others are compared code by
+ * code, so no lowercase copy is allocated.
+ */
+function sameHeaderName(a: string, b: string): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    const x = a.charCodeAt(i);
+    const y = b.charCodeAt(i);
+    if (x === y) continue;
+    // ASCII letters differ by 0x20 between cases.
+    const lower = x | 0x20;
+    if (lower !== (y | 0x20) || lower < 0x61 || lower > 0x7a) return false;
+  }
+  return true;
+}
+
+/**
+ * The headers a fetch `Response` carries that describe its own connection or
+ * its encoded size, not its content: the server writes its own.
+ */
+const CONNECTION_HEADERS = new Set([
+  'connection',
+  'keep-alive',
+  'proxy-authenticate',
+  'proxy-authorization',
+  'proxy-connection',
+  'te',
+  'trailer',
+  'transfer-encoding',
+  'upgrade',
+  'content-length',
+]);
+
 type XMLHttpRequestBodyInit = Blob | BufferSource | FormData | URLSearchParams | string;
 type BodyInit = ReadableStream | XMLHttpRequestBodyInit;
 
@@ -92,11 +128,11 @@ export class HttpResponse {
   }
 
   getHeader(name: string): string | undefined {
-    return this.headers?.find(([n]) => n === name)?.[1];
+    return this.headers?.find(([n]) => sameHeaderName(n, name))?.[1];
   }
 
   getHeaders(name: string): string[] {
-    return this.headers?.filter(([n]) => n === name).map(([_, v]) => v) || [];
+    return this.headers?.filter(([n]) => sameHeaderName(n, name)).map(([_, v]) => v) || [];
   }
 
   getHeaderEntries(): [string, string][] {
@@ -160,7 +196,7 @@ export class HttpResponse {
     // Remove existing entries with this name, then append
     let writeIdx = 0;
     for (let i = 0; i < this.headers.length; i++) {
-      if (this.headers[i][0] !== name) {
+      if (!sameHeaderName(this.headers[i][0], name)) {
         this.headers[writeIdx] = this.headers[i];
         writeIdx++;
       }
@@ -236,6 +272,27 @@ export class HttpResponse {
         Location: url,
       },
     });
+  }
+
+  /**
+   * The answer a fetch `Response` gives: its status, its headers, each
+   * `Set-Cookie` apart, and its body unread, so a streamed body streams as
+   * it is produced. The response's body is handed over, not copied: read it
+   * no more.
+   *
+   * The headers of its own connection and its `Content-Length` are left to
+   * the server. A response `fetch()` received (its `url` is set) carries its
+   * body decoded, as `fetch` decodes it by default, so its `Content-Encoding`
+   * is left too: the body is answered as it is read.
+   */
+  static from(response: Response): HttpResponse {
+    const fetched = response.url !== '';
+    const headers: [string, string][] = [];
+    for (const [name, value] of response.headers) {
+      if (CONNECTION_HEADERS.has(name) || (fetched && name === 'content-encoding')) continue;
+      headers.push([name, value]);
+    }
+    return new HttpResponse(response.body ?? undefined, { status: response.status, headers });
   }
 
   static json(data: unknown, init?: ResponseInit): HttpResponse {

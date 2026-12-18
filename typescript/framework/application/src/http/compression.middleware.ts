@@ -69,6 +69,8 @@ export const CompressionMiddleware = (options: CompressionOptions = {}): HttpMid
     // A raw HTTP stream owns its reader; compression's whole-body read would
     // turn an unbounded stream into an unbounded buffer.
     if ((ctx as HttpRequestContextInternal).__rawHttpStreamResponse) return res;
+    // So would a streamed body, such as a fetch Response an endpoint returns: it streams as produced.
+    if (res.getBodyInit() instanceof ReadableStream) return res;
 
     const contentType = res.getHeader('Content-Type');
     if (!isCompressibleType(contentType)) return res;
