@@ -1,0 +1,160 @@
+# Authentication
+
+`authenticate()` turns the credentials of a request into one typed principal on `ctx.user`. It composes **strategies**: small functions that each read one kind of credential and resolve a principal, or nothing. `.secure()` then decides what that principal may do (see [Security](./security.md#access-control-secure)).
+
+## Quick start
+
+Register `authenticate()` before every route, so each endpoint only declares what it requires. In `src/main.ts`:
+
+```ts
+import { application, authenticate, hmacJwtStrategy, http } from '@putnami/application';
+
+export const app = () =>
+  application().use(
+    http({ port: 3000 }).prepend(
+      authenticate({ anyOf: [hmacJwtStrategy({ secret: process.env.JWT_SECRET ?? '' })] }),
+    ),
+  );
+```
+
+Then in `src/app/me/get.ts`:
+
+```ts
+import { endpoint } from '@putnami/application';
+
+export default endpoint()
+  .secure()
+  .handle((ctx) => ({ user: ctx.user?.sub }));
+```
+
+A request without a valid token reaches `/me` with `ctx.user` unset, and `.secure()` answers `401`.
+
+## How `authenticate()` composes strategies
+
+`authenticate()` takes exactly one of two combinators:
+
+| Option | Behavior |
+| --- | --- |
+| `anyOf` | Strategies run in order; the first that resolves a principal wins and the rest are skipped. |
+| `allOf` | Every strategy must resolve a principal; the principals are merged in declaration order, a later one winning on a claim collision. If one resolves nothing, the request has no identity. |
+
+It never rejects a request: an unauthenticated request proceeds with `ctx.user` unset, and authorization stays with `.secure()`. It is first-win at the chain level: when an earlier resolver already set `ctx.user`, it does nothing. A strategy that throws counts as "did not authenticate". It throws at startup when neither combinator holds a strategy, or when both do.
+
+Register it with `authenticate()` rather than a hand-written middleware: `authenticate()` records itself on the request, so a first-party WebSocket replays it against the request it rebuilds from its init frame.
+
+## Built-in strategies
+
+| Strategy | Credential | Verifies with |
+| --- | --- | --- |
+| `hmacJwtStrategy(options)` | `Authorization: <scheme> <jwt>`, HS256 | A shared HMAC key |
+| `bearerJwtStrategy(options?)` | `Authorization: Bearer <jwt>`, RS256 or ES256 | The JWKS of the active [OAuth](./oauth.md) service |
+| `apiKeyStrategy(options)` | A static key in a header, `X-Api-Key` by default | A constant-time comparison with the configured keys |
+| `introspectionStrategy(options)` | `Authorization: Bearer <token>`, opaque | An RFC 7662 introspection endpoint |
+
+Every strategy fails closed: a missing, malformed or invalid credential resolves nothing.
+
+### HS256 JWTs: `hmacJwtStrategy`
+
+For an application that signs its own tokens with a shared secret, such as an existing API that sends `Authorization: Token <jwt>`:
+
+```ts
+import { authenticate, hmacJwtStrategy } from '@putnami/application';
+
+export const identity = authenticate({
+  anyOf: [hmacJwtStrategy({ secret: process.env.JWT_SECRET ?? '', scheme: 'Token' })],
+});
+```
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `secret` | required | The HMAC-SHA256 key, or several keys during a rotation: a token signed with any one verifies. An empty key throws at startup. |
+| `scheme` | `'Bearer'` | The word before the token in `Authorization`, compared case-insensitively. A value that is not one word throws at startup. |
+| `issuer` | none | When set, the `iss` claim must be one of these. |
+| `audience` | none | When set, the `aud` claim must contain one of these. |
+| `allowMissingExpiration` | `false` | Accepts a token without `exp`. By default such a token is refused, so a leaked token cannot be replayed forever. |
+| `clockToleranceSeconds` | `0` | Clock skew tolerated on `exp` and `nbf`. A value that is not a finite number, 0 or more, throws at startup. |
+
+Only `HS256` is accepted: a token whose header names `none` or another algorithm resolves nothing. The verified claims become the principal, of kind `user` unless the token carries its own `kind` claim. It is the TypeScript twin of `security.JWT` in the Go framework.
+
+The OpenAPI document still announces a bearer scheme, and the first-party generated clients send `Authorization: Bearer`. To serve them alongside clients that send `Token`, compose two strategies over the same key:
+
+```ts
+import { authenticate, hmacJwtStrategy } from '@putnami/application';
+
+const secret = process.env.JWT_SECRET ?? '';
+
+export const identity = authenticate({
+  anyOf: [hmacJwtStrategy({ secret, scheme: 'Token' }), hmacJwtStrategy({ secret })],
+});
+```
+
+### JWKS JWTs: `bearerJwtStrategy`
+
+Verifies an RS256 or ES256 bearer token through the active OAuth service and its cached JWKS; it never accepts HS256. Without an active OAuth service it resolves nothing.
+
+```ts
+import { authenticate, bearerJwtStrategy } from '@putnami/application';
+
+export const identity = authenticate({
+  anyOf: [bearerJwtStrategy({ issuer: 'https://auth.example.com', audience: 'orders-api' })],
+});
+```
+
+### API keys: `apiKeyStrategy`
+
+```ts
+import { apiKeyStrategy, authenticate } from '@putnami/application';
+
+export const identity = authenticate({
+  anyOf: [apiKeyStrategy({ keys: [process.env.INGEST_KEY ?? ''], header: 'X-Api-Key', scopes: ['ingest'] })],
+});
+```
+
+A match resolves a principal of kind `apikey` with the configured `subject` (default `apikey`) and `scopes`.
+
+### Opaque tokens: `introspectionStrategy`
+
+Sends the bearer token to an RFC 7662 endpoint, given by `endpoint` or discovered from `issuer`, and trusts only an active answer. It caches active results under a SHA-256 key when given a `cache`, bounds each call with `timeoutMs`, and can shed load through a circuit `breaker`.
+
+```ts
+import { authenticate, introspectionStrategy, MemoryIntrospectionCache } from '@putnami/application';
+
+export const identity = authenticate({
+  anyOf: [
+    introspectionStrategy({
+      issuer: 'https://auth.example.com',
+      clientId: 'orders-api',
+      clientSecret: process.env.INTROSPECTION_SECRET,
+      cache: new MemoryIntrospectionCache(),
+    }),
+  ],
+});
+```
+
+## Writing a strategy
+
+A strategy is a function of the request context that returns a `Principal`, `undefined`, or a promise of either:
+
+```ts
+import { type AuthStrategy, authenticate, extractAuthorizationToken, timingSafeEqual } from '@putnami/application';
+
+const SERVICE_TOKEN = process.env.SERVICE_TOKEN ?? '';
+
+const serviceTokenStrategy: AuthStrategy = (ctx) => {
+  const token = extractAuthorizationToken(ctx, 'Service');
+  if (!SERVICE_TOKEN || !token || !timingSafeEqual(token, SERVICE_TOKEN)) {
+    return undefined;
+  }
+  return { sub: 'reporting-service' };
+};
+
+export const identity = authenticate({ anyOf: [serviceTokenStrategy] });
+```
+
+Return `undefined` for a missing or invalid credential rather than throwing, and compare secrets in constant time, as `timingSafeEqual` does.
+
+## See also
+
+- [Security](./security.md) — `.secure()`, CSRF, CORS and rate limiting
+- [OAuth](./oauth.md) — the OAuth2 client and the JWKS `bearerJwtStrategy` verifies with
+- [Go parity](./contributing/go-parity.md) — the Go counterparts of each strategy

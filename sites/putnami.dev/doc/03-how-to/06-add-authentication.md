@@ -52,6 +52,8 @@ export default endpoint(async () => {
 
 Visit `/login` to sign in, then load `/me`.
 
+An API that signs its own tokens, rather than delegating to an OAuth2 provider, composes a strategy instead: `authenticate({ anyOf: [hmacJwtStrategy({ secret, scheme: 'Token' })] })` verifies HS256 JWTs sent as `Authorization: Token <jwt>`. [The authentication guide](https://github.com/putnami/putnami/blob/main/typescript/framework/application/doc/authentication.md) documents `authenticate()` and every strategy.
+
 ## Result
 
 You now have a protected route behind authentication.

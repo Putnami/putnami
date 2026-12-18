@@ -28,3 +28,21 @@ export function extractBearerToken(ctx: HttpRequestContext): string | undefined 
   }
   return header.slice('Bearer '.length).trim() || undefined;
 }
+
+/**
+ * Extracts the token from an `Authorization: <scheme> <token>` header, or
+ * `undefined` when the header is absent or uses another scheme. The scheme word
+ * is compared case-insensitively, as RFC 9110 §11.1 requires, so `Token`,
+ * `token` and `TOKEN` all match the scheme `Token`.
+ */
+export function extractAuthorizationToken(ctx: HttpRequestContext, scheme: string): string | undefined {
+  const header = ctx.req.headers.get('Authorization');
+  if (!header) {
+    return undefined;
+  }
+  const separator = header.indexOf(' ');
+  if (separator <= 0 || header.slice(0, separator).toLowerCase() !== scheme.toLowerCase()) {
+    return undefined;
+  }
+  return header.slice(separator + 1).trim() || undefined;
+}

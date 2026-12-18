@@ -227,6 +227,8 @@ export default endpoint()
 
 `.secure()` is the recommended way to enforce authentication and access rules on endpoints.
 
+An API that verifies its own tokens rather than delegating to an OAuth2 provider resolves `ctx.user` with `authenticate()` and its strategies: HS256 JWTs under any scheme word, such as `Authorization: Token <jwt>`, JWKS JWTs, API keys and token introspection. The `@putnami/application` guide `doc/authentication.md` documents each.
+
 For APIs that should return `401` instead of redirecting to login, use `useUser({ redirect: false })`
 or `accessToken({ redirect: false })` in custom middleware.
 

@@ -413,7 +413,7 @@ Middleware executes in registration order. The **origin guard** runs automatical
 
 ## Access Control (`.secure()`)
 
-The `.secure()` builder step enforces authentication and authorization on endpoints, loaders, and actions. It works with the **global identity resolver** added by the OAuth plugin — `ctx.user` is already populated before `.secure()` runs.
+The `.secure()` builder step enforces authentication and authorization on endpoints, loaders, and actions. It works with the **global identity resolver** added by the OAuth plugin, or with the one [`authenticate()`](./authentication.md) composes from strategies — `ctx.user` is already populated before `.secure()` runs.
 
 ### Require any authenticated user
 

@@ -149,6 +149,7 @@ Comprehensive guides to help you build applications:
 - **[File-based Routing](doc/file-based-routing.md)** - Automatic route discovery
 - **[Sessions](doc/sessions.md)** - Session management with multiple storage backends
 - **[Scheduled Jobs](doc/scheduled-jobs.md)** - Recurring cron jobs that run once across replicas
+- **[Authentication](doc/authentication.md)** - `authenticate()` and its JWT, API-key and introspection strategies
 - **[OAuth](doc/oauth.md)** - OAuth2 authentication flows
 - **[Static Files](doc/static-files.md)** - Serving static files with caching
 - **[WebSockets](doc/websockets.md)** - Real-time communication

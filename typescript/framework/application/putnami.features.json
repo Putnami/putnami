@@ -899,7 +899,9 @@
               "all-of-requires-and-merges-every-strategy",
               "an-identified-request-is-not-resolved-again",
               "an-api-key-matches-only-a-configured-key",
-              "a-bearer-jwt-resolves-only-a-verified-token"
+              "a-bearer-jwt-resolves-only-a-verified-token",
+              "an-hs256-jwt-resolves-only-a-verified-token",
+              "a-jwt-is-read-under-the-configured-scheme-word"
             ]
           }
         },
