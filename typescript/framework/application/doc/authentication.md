@@ -4,20 +4,38 @@
 
 ## Quick start
 
-Register `authenticate()` before every route, so each endpoint only declares what it requires. In `src/main.ts`:
+Register `authenticate()` before every route, so each endpoint only declares what it requires. The secret lives in one module, `src/jwt.ts`, so the strategy and the signer cannot drift:
+
+```ts
+export const JWT_SECRET = process.env.JWT_SECRET ?? '';
+```
+
+In `src/main.ts`:
 
 ```ts
 import { application, authenticate, hmacJwtStrategy, http } from '@putnami/application';
+import { JWT_SECRET } from './jwt';
 
 export const app = () =>
-  application().use(
-    http({ port: 3000 }).prepend(
-      authenticate({ anyOf: [hmacJwtStrategy({ secret: process.env.JWT_SECRET ?? '' })] }),
-    ),
-  );
+  application().use(http({ port: 3000 }).prepend(authenticate({ anyOf: [hmacJwtStrategy({ secret: JWT_SECRET })] })));
 ```
 
-Then in `src/app/me/get.ts`:
+Sign-in issues the token with `signHmacJwt` and the same secret, in `src/app/login/post.ts`:
+
+```ts
+import { endpoint, signHmacJwt } from '@putnami/application';
+import { JWT_SECRET } from '../../jwt';
+
+export default endpoint()
+  .body({ username: String })
+  .handle(async (ctx) => {
+    const { username } = await ctx.body();
+    // Check the credentials first.
+    return { token: signHmacJwt({ secret: JWT_SECRET, claims: { sub: username }, expiresIn: 3600 }) };
+  });
+```
+
+The next request sends `Authorization: Bearer <token>` to `src/app/me/get.ts`:
 
 ```ts
 import { endpoint } from '@putnami/application';
@@ -27,7 +45,7 @@ export default endpoint()
   .handle((ctx) => ({ user: ctx.user?.sub }));
 ```
 
-A request without a valid token reaches `/me` with `ctx.user` unset, and `.secure()` answers `401`.
+A request without a valid token reaches `/me` with `ctx.user` unset, and `.secure()` answers `401`. `signHmacJwt({ secret, claims, expiresIn, issuer?, audience? })` sets `iat` and an `exp` of `expiresIn` seconds, and the `iss` and `aud` the strategy's `issuer` and `audience` check; given the several secrets of a rotation, it signs with the first. A token past its `exp` resolves nothing.
 
 ## Shaping the 401 and 403
 
@@ -95,7 +113,7 @@ export const identity = authenticate({
 | `allowMissingExpiration` | `false` | Accepts a token without `exp`. By default such a token is refused, so a leaked token cannot be replayed forever. |
 | `clockToleranceSeconds` | `0` | Clock skew tolerated on `exp` and `nbf`. A value that is not a finite number, 0 or more, throws at startup. |
 
-Only `HS256` is accepted: a token whose header names `none` or another algorithm resolves nothing. The verified claims become the principal, of kind `user` unless the token carries its own `kind` claim. It is the TypeScript twin of `security.JWT` in the Go framework.
+`signHmacJwt` issues such a token from the same `secret`, `issuer` and `audience` (see the [quick start](#quick-start)). Only `HS256` is accepted: a token whose header names `none` or another algorithm resolves nothing. The verified claims become the principal, of kind `user` unless the token carries its own `kind` claim. It is the TypeScript twin of `security.JWT` in the Go framework.
 
 The OpenAPI document still announces a bearer scheme, and the first-party generated clients send `Authorization: Bearer`. To serve them alongside clients that send `Token`, compose two strategies over the same key:
 

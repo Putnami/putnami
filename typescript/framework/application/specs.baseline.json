@@ -57,6 +57,7 @@
     "typescript/authentication-authorization#bounded-introspection",
     "typescript/authentication-authorization#cross-site-request-forgery",
     "typescript/authentication-authorization#encrypted-cookie-sessions",
+    "typescript/authentication-authorization#hmac-token-issuance",
     "typescript/authentication-authorization#oauth-authorization-code-flow",
     "typescript/authentication-authorization#oauth-callback-failures",
     "typescript/authentication-authorization#oauth-token-validation",

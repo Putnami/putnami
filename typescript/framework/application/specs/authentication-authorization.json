@@ -24,6 +24,10 @@
       "text": "verify accepts a token only when its signature verifies against the JWKS, refetched once for an unknown kid; expired, wrong-issuer, wrong-audience, HS256 or mismatched-algorithm tokens are refused."
     },
     {
+      "id": "hmac-token-issuance",
+      "text": "signHmacJwt signs, with the first of its secrets, an HS256 token that hmacJwtStrategy accepts under the same secret, issuer and audience until it expires."
+    },
+    {
       "id": "encrypted-cookie-sessions",
       "text": "The session cookie is encrypted, HttpOnly, Secure and SameSite; a tampered or other-key cookie reads empty, and a full OAuth session fits 4093 bytes."
     },

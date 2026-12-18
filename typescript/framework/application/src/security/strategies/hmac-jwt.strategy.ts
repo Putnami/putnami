@@ -33,6 +33,18 @@ export interface HmacJwtStrategyOptions {
 
 const TEXT_DECODER = new TextDecoder();
 
+/**
+ * The HMAC keys of `secret`, in order. Throws when there is none, or one is
+ * empty, since anyone can sign under an empty HMAC key.
+ */
+function hmacSecrets(caller: string, secret: string | string[]): Buffer[] {
+  const secrets = (Array.isArray(secret) ? secret : [secret]).map((key) => Buffer.from(key ?? '', 'utf8'));
+  if (secrets.length === 0 || secrets.some((key) => key.length === 0)) {
+    throw new Error(`${caller}() requires a non-empty secret`);
+  }
+  return secrets;
+}
+
 function decodeSegment(segment: string): Buffer | undefined {
   if (!/^[A-Za-z0-9_-]*$/.test(segment)) {
     return undefined;
@@ -78,12 +90,7 @@ function decodeJson(segment: string): Record<string, unknown> | undefined {
  * ```
  */
 export const hmacJwtStrategy = (options: HmacJwtStrategyOptions): AuthStrategy => {
-  const secrets = (Array.isArray(options.secret) ? options.secret : [options.secret]).map((secret) =>
-    Buffer.from(secret ?? '', 'utf8'),
-  );
-  if (secrets.length === 0 || secrets.some((secret) => secret.length === 0)) {
-    throw new Error('hmacJwtStrategy() requires a non-empty secret');
-  }
+  const secrets = hmacSecrets('hmacJwtStrategy', options.secret);
   const scheme = options.scheme ?? 'Bearer';
   if (!/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/.test(scheme)) {
     throw new Error('hmacJwtStrategy() requires a scheme of one word, such as Bearer or Token');
@@ -153,3 +160,53 @@ export const hmacJwtStrategy = (options: HmacJwtStrategyOptions): AuthStrategy =
     return { kind: PrincipalKind.User, ...claims } as Principal;
   };
 };
+
+/** Configures {@link signHmacJwt}. */
+export interface SignHmacJwtOptions {
+  /**
+   * The HMAC-SHA256 key, or the keys of a rotation as {@link hmacJwtStrategy}
+   * takes them: the token is signed with the first, so passing the strategy's
+   * own `secret` keeps the two in step.
+   */
+  secret: HmacJwtStrategyOptions['secret'];
+  /** The claims of the token, such as `sub`. `exp` and `iat` are always set, `iss` and `aud` when the options give them. */
+  claims?: Record<string, unknown>;
+  /** Seconds from now until the token expires: its `exp` claim. A finite number, 1 or more. */
+  expiresIn: number;
+  /** The `iss` claim, which the strategy's `issuer` checks. */
+  issuer?: string;
+  /** The `aud` claim, which the strategy's `audience` checks. */
+  audience?: string | string[];
+}
+
+const HS256_HEADER = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
+
+/**
+ * Signs the HS256 JWT that {@link hmacJwtStrategy} verifies: an application
+ * that verifies its own tokens issues them with the same `secret`, `issuer`
+ * and `audience`. The token carries `iat` and an `exp` of `expiresIn` seconds
+ * from now, and is signed with the first secret during a rotation.
+ *
+ * Throws when no key, or an empty key, is given, and when `expiresIn` is not a
+ * finite number of seconds, 1 or more.
+ *
+ * @example
+ * ```ts
+ * const token = signHmacJwt({ secret: process.env.JWT_SECRET ?? '', claims: { sub: user.id }, expiresIn: 3600 });
+ * ```
+ */
+export function signHmacJwt(options: SignHmacJwtOptions): string {
+  const [secret] = hmacSecrets('signHmacJwt', options.secret);
+  if (!Number.isFinite(options.expiresIn) || options.expiresIn < 1) {
+    throw new Error('signHmacJwt() requires expiresIn to be a finite number of seconds, 1 or more');
+  }
+  const now = Math.floor(Date.now() / 1000);
+  const claims: Record<string, unknown> = { ...options.claims, iat: now, exp: now + Math.floor(options.expiresIn) };
+  if (options.issuer !== undefined) claims['iss'] = options.issuer;
+  if (options.audience !== undefined) claims['aud'] = options.audience;
+  const payload = Buffer.from(JSON.stringify(claims)).toString('base64url');
+  const signature = createHmac('sha256', secret as Buffer)
+    .update(`${HS256_HEADER}.${payload}`)
+    .digest('base64url');
+  return `${HS256_HEADER}.${payload}.${signature}`;
+}

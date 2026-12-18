@@ -857,6 +857,19 @@
           }
         },
         {
+          "id": "hmac-token-issuance",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-signed-token-verifies-under-the-same-options",
+              "an-expired-signed-token-is-refused",
+              "a-rotation-signs-with-the-first-secret"
+            ]
+          }
+        },
+        {
           "id": "encrypted-cookie-sessions",
           "stage": "coded",
           "evidenceKinds": ["attestation"],
