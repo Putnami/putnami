@@ -61,7 +61,7 @@ func emitBatchTestTranscript(
 		var event parse.TestEvent
 		var lines []string
 		if json.Unmarshal([]byte(encoded), &event) == nil && event.Action != "" {
-			if projectID := owners[event.Package]; projectID != "" {
+			if projectID := owners.of(event.Package); projectID != "" {
 				contextData = map[string]any{protocolcli.BatchProjectLogContextKey: projectID}
 			}
 			if event.Output != "" {

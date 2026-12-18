@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"go.putnami.dev/go/extension/internal/toolchain"
+	pctx "go.putnami.dev/sdk/extension/context"
 )
 
 // TestListModulePackagesSortsWhatGoListOwns pins the listing's contract: the
@@ -135,5 +136,85 @@ func TestListModulePackagesStartsNoGitForAnApplication(t *testing.T) {
 	}
 	if data, err := os.ReadFile(calls); err == nil {
 		t.Fatalf("listing an application started git: %q", data)
+	}
+}
+
+// Without coverage a member lists no package: a package is charged to the
+// workspace module whose path is the longest prefix of its import path, so a
+// module nested under a member, member or not, stays its own.
+func TestPackageOwnersWithoutCoverageFollowTheModulePaths(t *testing.T) {
+	root := t.TempDir()
+	write := func(rel, content string) {
+		t.Helper()
+		path := filepath.Join(root, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("go.work", "go 1.26\n\nuse (\n\t./a\n\t./a/nested\n\t./b\n)\n")
+	write("a/go.mod", "module example.com/a\n\ngo 1.26\n")
+	write("a/nested/go.mod", "module example.com/a/nested\n\ngo 1.26\n")
+	write("b/go.mod", "module example.com/b\n\ngo 1.26\n")
+	member := func(id, module string) *batchProject {
+		return &batchProject{ref: pctx.ProjectRef{ID: id}, modulePath: module, groupRoot: root}
+	}
+	owners := packageOwners([]*batchProject{member("a", "example.com/a"), member("b", "example.com/b")})
+	for importPath, want := range map[string]string{
+		"example.com/a":           "a",
+		"example.com/a/x/y":       "a",
+		"example.com/a/nested":    "",
+		"example.com/a/nested/z":  "",
+		"example.com/b":           "b",
+		"example.com/bb":          "",
+		"example.com/other/thing": "",
+		"command-line-arguments":  "",
+	} {
+		if got := owners.of(importPath); got != want {
+			t.Errorf("owner of %s = %q, want %q", importPath, got, want)
+		}
+	}
+}
+
+// A member under coverage owns exactly the packages it listed.
+func TestPackageOwnersUnderCoverageAreTheListedPackages(t *testing.T) {
+	owners := packageOwners([]*batchProject{
+		{ref: pctx.ProjectRef{ID: "a"}, modulePath: "example.com/a", listed: true, packages: []string{"example.com/a", "example.com/a/x"}},
+	})
+	if got := owners.of("example.com/a/x"); got != "a" {
+		t.Errorf("owner of a listed package = %q, want a", got)
+	}
+	if got := owners.of("example.com/a/unlisted"); got != "" {
+		t.Errorf("owner of an unlisted package = %q, want none", got)
+	}
+}
+
+// A batch member without coverage starts no go command to prepare: nothing
+// names its packages, and its output is charged by its module path.
+func TestABatchMemberWithoutCoverageListsNoPackage(t *testing.T) {
+	t.Setenv(envDatabaseTestBindings, "")
+	mockGoCommandRaw(t, func(_ string, args []string, _ string, _ []string) ([]byte, error) {
+		t.Errorf("unexpected go %v", args)
+		return nil, errors.New("unexpected go command")
+	})
+	root := t.TempDir()
+	dir := filepath.Join(root, "a")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	mustWrite(t, filepath.Join(dir, "go.mod"), "module example.com/a\n\ngo 1.25.7\n")
+	ref := pctx.ProjectRef{ID: "a", Name: "a", Path: "a", FullPath: dir, OutputPath: filepath.Join(root, "out", "a")}
+	ctx := &pctx.Context{WorkspaceRoot: root, Params: pctx.Params{}}
+	project, diagnostic := prepareBatchProject(ctx, ref, batchOptions{useJSON: true}, "go")
+	if diagnostic != nil {
+		t.Fatalf("prepareBatchProject: %+v", diagnostic)
+	}
+	if project.listed || project.packages != nil {
+		t.Fatalf("member listed=%t packages=%q, want no listing", project.listed, project.packages)
+	}
+	if got := packageOwners([]*batchProject{project}).of("example.com/a/x"); got != "a" {
+		t.Fatalf("owner of example.com/a/x = %q, want a", got)
 	}
 }

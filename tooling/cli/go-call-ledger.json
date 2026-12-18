@@ -11,10 +11,6 @@
     "lint~golangci-lint": {
       "env": [
         {
-          "count": 6,
-          "reason": "go env GOVERSION, the version probe of the go command the job selects (toolchain.ResolveGo and localGoVersion), asked again each time the job selects Go or checks the tool it runs against it."
-        },
-        {
           "count": 11,
           "reason": "golangci-lint's own go env calls while it loads the packages (go/packages) and resolves its build context."
         }
@@ -27,12 +23,6 @@
       ]
     },
     "lint~staticcheck": {
-      "env": [
-        {
-          "count": 6,
-          "reason": "go env GOVERSION, the version probe of the go command the job selects (toolchain.ResolveGo and localGoVersion), asked again each time the job selects Go or checks the tool it runs against it."
-        }
-      ],
       "list": [
         {
           "count": 3,
@@ -41,11 +31,6 @@
       ]
     },
     "build~tidy": {
-      "env": [
-        {
-          "reason": "go env GOVERSION, the version probe of the go command the job selects (toolchain.ResolveGo)."
-        }
-      ],
       "mod": [
         {
           "reason": "go mod tidy: the step brings go.mod and go.sum in step with the sources; planned when tidy and fix are on, as in a local run."
@@ -54,9 +39,6 @@
     },
     "test~test-identity": {
       "env": [
-        {
-          "reason": "go env GOVERSION, the version probe of the go command the job selects (toolchain.ResolveGo)."
-        },
         {
           "reason": "go env -json GOVERSION GOOS GOARCH in the test environment: the toolchain and platform the identity manifest names."
         }
@@ -71,11 +53,6 @@
       ]
     },
     "test~test": {
-      "env": [
-        {
-          "reason": "go env GOVERSION, the version probe of the go command the job selects (toolchain.ResolveGo)."
-        }
-      ],
       "list": [
         {
           "reason": "go list of the covered packages, which go tool cover -html starts to find their sources."

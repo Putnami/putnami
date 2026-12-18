@@ -94,7 +94,10 @@ flags, toolchain, workspace, and synthesized test environment may share one
 multi-package `go test -json` invocation. The scheduler groups only projects
 that are already ready; it never waits for a batch to fill. Package events are
 attributed back to the owning module, so every project still gets its own
-status, diagnostics, metrics, cache entry, and terminal row.
+status, diagnostics, metrics, cache entry, and terminal row. Without coverage,
+a package belongs to the `go.work` module whose path is its longest prefix, and
+no member lists its packages. With coverage, each member lists its packages,
+which `-coverpkg` names.
 
 The extension derives the subprocess environment through `WorkspaceTestEnv`,
 the build environment without the `-buildvcs=false` a worktree adds: `go test`

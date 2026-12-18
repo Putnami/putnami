@@ -5,6 +5,8 @@ import (
 	"path"
 	"slices"
 	"strings"
+
+	"go.putnami.dev/go/extension/internal/toolchain"
 )
 
 // listModulePackages names the packages of the module rooted at dir: the
@@ -64,19 +66,60 @@ func unionPackages(projects []*batchProject) []string {
 	return slices.Compact(union)
 }
 
-// packageOwners maps every package the members own to the member that owns
-// it. Instrumentation membership and attribution membership are the same
-// lists, so a package is charged to the project that listed it and to no
-// other, whatever prefix its import path shares with another member's module
-// path.
-func packageOwners(projects []*batchProject) map[string]string {
-	owners := make(map[string]string)
+// packageOwnership charges a package to the member that owns it.
+type packageOwnership struct {
+	// listed maps every package a member listed to that member: the members
+	// under coverage, whose -coverpkg names the same list.
+	listed map[string]string
+	// modules maps the module path of every module of the members' Go
+	// workspace to the member it is, or "" for a module of no member.
+	modules map[string]string
+}
+
+// packageOwners returns the ownership of the members' packages. A member
+// that listed its packages owns exactly them: instrumentation membership and
+// attribution membership are the same lists, so a package is charged to the
+// project that listed it and to no other, whatever prefix its import path
+// shares with another member's module path. A member that lists none, in a
+// run without coverage, owns the packages of its module: a package belongs to the
+// workspace module whose path is the longest prefix of its import path, as Go
+// resolves it, so a module nested under a member stays its own. That needs no
+// listing: the module paths are read from go.work and the go.mod files.
+func packageOwners(projects []*batchProject) packageOwnership {
+	ownership := packageOwnership{listed: map[string]string{}, modules: map[string]string{}}
+	roots := map[string]bool{}
 	for _, project := range projects {
 		for _, pkg := range project.packages {
-			owners[pkg] = project.ref.ID
+			ownership.listed[pkg] = project.ref.ID
+		}
+		if !project.listed && project.groupRoot != "" && !roots[project.groupRoot] {
+			roots[project.groupRoot] = true
+			for _, module := range toolchain.WorkspaceGoModules(project.groupRoot) {
+				if _, ok := ownership.modules[module]; !ok {
+					ownership.modules[module] = ""
+				}
+			}
 		}
 	}
-	return owners
+	for _, project := range projects {
+		if !project.listed && project.modulePath != "" {
+			ownership.modules[project.modulePath] = project.ref.ID
+		}
+	}
+	return ownership
+}
+
+// of returns the member that owns the package at importPath, or "".
+func (o packageOwnership) of(importPath string) string {
+	if owner, ok := o.listed[importPath]; ok {
+		return owner
+	}
+	for module := importPath; module != "." && module != "/" && module != ""; module = path.Dir(module) {
+		if owner, ok := o.modules[module]; ok {
+			return owner
+		}
+	}
+	return ""
 }
 
 // coverageBlockPackage returns the import path of the package one profile

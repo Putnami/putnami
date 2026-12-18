@@ -37,8 +37,10 @@ type coldRunProgramRow struct {
 }
 
 // coldRunHolders are what a row may name as holding it: the plan ledger,
-// the go-call ledger, the engine's counts, or nothing.
-var coldRunHolders = []string{"plan", "go-calls", "engine-counts", "none"}
+// the go-call ledger, the engine's counts, the floor of the go processes of a
+// cold run of several Go projects (TestAColdGoRunStartsTheFloorOfGoProcesses),
+// or nothing.
+var coldRunHolders = []string{"plan", "go-calls", "engine-counts", "cold-floor", "none"}
 
 // TestTheColdRunProgramsRecordHoldsItsSteps holds the record of a cold run's
 // programs against the ledgers, without measuring anything: its rows sum to

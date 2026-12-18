@@ -88,7 +88,10 @@ type batchProject struct {
 	// packages are the import paths the member's module owns, the one set
 	// its -coverpkg names and its profile lines and test events are charged
 	// against.
-	packages  []string
+	packages []string
+	// listed reports a member whose packages were listed, under coverage. A
+	// member without coverage lists none and owns its module's packages.
+	listed    bool
 	outputDir string
 	coverFile string
 	env       []string
@@ -243,17 +246,22 @@ func prepareBatchProject(
 	if err != nil {
 		return nil, failedPreparation(err.Error())
 	}
-	// The member's own packages, listed in its directory with its env: what
-	// its -coverpkg names and what its output is attributed by. Its test
-	// identity already listed them under the same flags; without an identity
-	// that answers, they are listed here. A listing failure is this member's
-	// alone.
-	flags, listed := identityBinaryFlags(identityManifestPath(ctx, ref), options)
-	packages := flags.coverPackages
-	if !listed {
-		packages, err = listModulePackages(goBinary, fullPath, env)
-		if err != nil {
-			return nil, failedPreparation(err.Error())
+	// Under coverage, the member's own packages, listed in its directory with
+	// its env: what its -coverpkg names and what its output is attributed by.
+	// Its test identity already listed them under the same flags; without an
+	// identity that answers, they are listed here. A listing failure is this
+	// member's alone. Without coverage nothing names them: its output is
+	// attributed by its module path (packageOwners), and no listing runs.
+	listed := coverageEnabled(options)
+	var packages []string
+	if listed {
+		flags, answered := identityBinaryFlags(identityManifestPath(ctx, ref), options)
+		packages = flags.coverPackages
+		if !answered {
+			packages, err = listModulePackages(goBinary, fullPath, env)
+			if err != nil {
+				return nil, failedPreparation(err.Error())
+			}
 		}
 	}
 
@@ -280,6 +288,7 @@ func prepareBatchProject(
 		fullPath:   fullPath,
 		modulePath: modulePath,
 		packages:   packages,
+		listed:     listed,
 		outputDir:  outputDir,
 		coverFile:  coverFile,
 		env:        env,
@@ -683,7 +692,7 @@ func splitBatchTestOutput(
 			}
 			continue
 		}
-		projectID := owners[event.Package]
+		projectID := owners.of(event.Package)
 		if projectID == "" {
 			unattributed = append(unattributed, line)
 			continue
@@ -753,7 +762,7 @@ func splitBatchCoverage(combinedPath string, projects []*batchProject) error {
 			continue
 		}
 		pkg := coverageBlockPackage(line)
-		projectID := owners[pkg]
+		projectID := owners.of(pkg)
 		if projectID == "" {
 			return fmt.Errorf("coverage package %q does not belong to a selected project", pkg)
 		}

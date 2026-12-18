@@ -22,6 +22,70 @@ func TestLocalGoVersion_ReportsInstalledToolchain(t *testing.T) {
 	}
 }
 
+// The go command's release is read from its build information, with no
+// process, and it is the release `go env GOVERSION` reports.
+func TestGoCommandReleaseReadsTheBinaryAsGoEnvAnswers(t *testing.T) {
+	goBinary, err := exec.LookPath("go")
+	if err != nil {
+		t.Skip("go not found on PATH")
+	}
+	cmd := exec.Command(goBinary, "env", "GOVERSION")
+	cmd.Env = append(os.Environ(), "GOTOOLCHAIN=local")
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("go env GOVERSION: %v", err)
+	}
+	release, ok := goCommandRelease(goBinary)
+	if !ok {
+		t.Skipf("%s is not a go command of a Go root, such as a version manager's shim", goBinary)
+	}
+	if want := strings.TrimSpace(string(out)); release != want {
+		t.Errorf("goCommandRelease = %q, go env GOVERSION = %q", release, want)
+	}
+}
+
+// A program that is not a go command built from cmd/go, outside a Go root
+// that names its release, such as a shim, is asked.
+func TestGoCommandReleaseLeavesOtherProgramsToTheProbe(t *testing.T) {
+	self, err := os.Executable()
+	if err != nil {
+		t.Skip("cannot resolve test binary path")
+	}
+	if release, ok := goCommandRelease(self); ok {
+		t.Errorf("goCommandRelease(test binary) = %q, want no release", release)
+	}
+	script := filepath.Join(t.TempDir(), "go")
+	writeTextFile(t, script, "#!/bin/sh\necho go1.99.0\n")
+	if release, ok := goCommandRelease(script); ok {
+		t.Errorf("goCommandRelease(script) = %q, want no release", release)
+	}
+	fake := writeFakeGoCompiler(t, filepath.Join(t.TempDir(), goBinaryName()), "go1.25.7")
+	if got, err := probeLocalGoVersion(fake); err != nil || got != "go1.25.7" {
+		t.Errorf("probeLocalGoVersion(fake) = %q, %v, want the fake's answer go1.25.7", got, err)
+	}
+}
+
+// A wrapper at <root>/bin/go is read as the go command of its Go root, from
+// the release the root's VERSION file names; a root with no release, or with
+// no distribution's tools, is asked.
+func TestGoCommandReleaseReadsTheGoRootOfAWrapper(t *testing.T) {
+	root := t.TempDir()
+	wrapper := filepath.Join(root, "bin", "go")
+	writeTextFile(t, wrapper, "#!/bin/sh\nexit 41\n")
+	writeTextFile(t, filepath.Join(root, "VERSION"), "go1.25.7\ntime 2026-01-01T00:00:00Z\n")
+	if release, ok := goCommandRelease(wrapper); ok {
+		t.Errorf("goCommandRelease(wrapper of a root with no pkg/tool) = %q, want no release", release)
+	}
+	writeTextFile(t, filepath.Join(root, "pkg", "tool", "README"), "")
+	if release, ok := goCommandRelease(wrapper); !ok || release != "go1.25.7" {
+		t.Errorf("goCommandRelease(wrapper) = %q, %v, want go1.25.7", release, ok)
+	}
+	writeTextFile(t, filepath.Join(root, "VERSION"), "devel +abc\n")
+	if release, ok := goCommandRelease(wrapper); ok {
+		t.Errorf("goCommandRelease(wrapper of a devel root) = %q, want no release", release)
+	}
+}
+
 func TestToolBuildMatchesCurrentGoVersion_SelfMatches(t *testing.T) {
 	if _, err := exec.LookPath("go"); err != nil {
 		t.Skip("go not found on PATH")

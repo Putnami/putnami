@@ -439,7 +439,40 @@ func effectiveGoRequirement(goDirective, toolchainDirective string) (string, err
 	return required, nil
 }
 
+// goCommandRelease returns the Go release a go command runs as under
+// GOTOOLCHAIN=local, with no process: `go env GOVERSION` starts one per call.
+// The go command's GOVERSION is the version of the toolchain that built it,
+// which the binary records in its build information. A program that is not
+// built from cmd/go, such as a wrapper, is read as the go command of the Go
+// root it sits in, <root>/bin/go, when that root holds a distribution's
+// tools (pkg/tool) and its VERSION file names a release: a Go distribution
+// writes the release it built there. It reports
+// false for any other program, such as a version manager's shim: only running
+// it tells which release it runs.
+func goCommandRelease(binary string) (string, bool) {
+	if info, err := buildinfo.ReadFile(binary); err == nil && info.Path == "cmd/go" {
+		return info.GoVersion, goversion.IsValid(info.GoVersion)
+	}
+	root := filepath.Dir(filepath.Dir(binary))
+	if filepath.Base(filepath.Dir(binary)) != "bin" {
+		return "", false
+	}
+	if info, err := os.Stat(filepath.Join(root, "pkg", "tool")); err != nil || !info.IsDir() {
+		return "", false
+	}
+	data, err := os.ReadFile(filepath.Join(root, "VERSION"))
+	if err != nil {
+		return "", false
+	}
+	release, _, _ := strings.Cut(string(data), "\n")
+	release = strings.TrimSpace(release)
+	return release, goversion.IsValid(release)
+}
+
 func probeLocalGoVersion(binary string) (string, error) {
+	if release, ok := goCommandRelease(binary); ok {
+		return release, nil
+	}
 	// ResolveGo enumerates candidates only from explicit GOROOT/PATH/managed
 	// roots and verifies each is executable immediately before this direct,
 	// no-shell probe.
@@ -521,6 +554,9 @@ func (e *errGoNotFound) Error() string {
 // masking that made version guards always pass in remote sandboxes. It
 // falls back to the version that built this process only when the probe fails.
 func localGoVersion(goBinary string) string {
+	if release, ok := goCommandRelease(goBinary); ok {
+		return release
+	}
 	cmd := exec.Command(goBinary, "env", "GOVERSION")
 	cmd.Env = GoCommandEnv(os.Environ(), goBinary)
 	out, err := procstat.Output(cmd)
