@@ -98,7 +98,9 @@ func runProjectTestSuite(
 		return failTestBatchProject(result, proj.Name, "Test discovery failed", err, errs.CodeTestsFailed.String())
 	}
 	if !hasTests {
-		// Matches the solo contract for an empty project: OK with no payload.
+		// Matches the solo contract for an empty project: OK with an empty
+		// proof file, which the task declares required.
+		attachBatchSpecVerification(&result, ctx, "", projectPath, outputPath)
 		return result
 	}
 

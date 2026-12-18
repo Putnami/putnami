@@ -147,7 +147,7 @@ func Test(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, map[st
 	case specErr == nil:
 		specreport.MergeSolo(emit, spec.fragmentsDir, projectRoot, ctx.OutputPath)
 	default:
-		specreport.EmitNoProofs(emit, ctx.OutputPath, nil)
+		specreport.EmitNoProofs(emit, ctx.OutputPath)
 	}
 
 	if counts.Total > 0 {

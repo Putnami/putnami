@@ -466,7 +466,13 @@ func EmitProofs(emit *jsonl.Emitter, report *features.VerificationReport, outDir
 		return "", fmt.Errorf("prepare the spec proofs output: %w", err)
 	}
 	destination := filepath.Join(outDir, ProofsFilename)
+	// A failed write leaves no file, never an earlier run's proofs: a missing
+	// required file refuses the run, and the cache never stores old proofs.
+	if err := os.Remove(destination); err != nil && !os.IsNotExist(err) {
+		return "", fmt.Errorf("remove the earlier spec proofs: %w", err)
+	}
 	if err := os.WriteFile(destination, encoded, 0o644); err != nil {
+		_ = os.Remove(destination)
 		return "", fmt.Errorf("write the spec proofs: %w", err)
 	}
 	if emit != nil {
@@ -547,14 +553,12 @@ func MergeSoloObserving(emit *jsonl.Emitter, directory, projectRoot, outDir stri
 	return ObservingTests(fragments, projectRoot)
 }
 
-// EmitNoProofs writes the empty evidence fragment file of a run whose
-// fragments could not be collected, and surfaces why as a warning: the task
-// declares the file required, and no proof is the fail-closed answer.
-func EmitNoProofs(emit *jsonl.Emitter, outDir string, cause error) {
-	if cause != nil {
-		emit.Diagnostic("warning", cause.Error(), "", 0)
-	}
-	if _, err := EmitProofs(emit, nil, outDir); err != nil {
+// EmitNoProofs writes the empty evidence fragment file of a run that states
+// no proof, such as one whose fragments could not be collected: the task
+// declares the file required, and no proof is the fail-closed answer. A
+// failed write is a warning on emit when emit is not nil.
+func EmitNoProofs(emit *jsonl.Emitter, outDir string) {
+	if _, err := EmitProofs(emit, nil, outDir); err != nil && emit != nil {
 		emit.Diagnostic("warning", err.Error(), "", 0)
 	}
 }

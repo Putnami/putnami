@@ -23,6 +23,7 @@ import (
 	pctx "go.putnami.dev/sdk/extension/context"
 	"go.putnami.dev/sdk/extension/exec"
 	"go.putnami.dev/sdk/extension/jsonl"
+	"go.putnami.dev/sdk/extension/specreport"
 	"go.putnami.dev/typescript/extension/internal/build"
 	"go.putnami.dev/typescript/extension/internal/hooks"
 	"go.putnami.dev/typescript/extension/internal/lint"
@@ -1642,6 +1643,12 @@ func TestRunTest_NoTestFiles(t *testing.T) {
 	}
 	if status != "OK" {
 		t.Errorf("expected OK for project with no test files, got %q", status)
+	}
+	// The task declares the proof file required, so even a project with no
+	// test file writes it, empty.
+	data, err := os.ReadFile(filepath.Join(ctx.OutputPath, specreport.ProofsFilename))
+	if err != nil || len(data) != 0 {
+		t.Errorf("proof file = %q (err %v), want an empty file", data, err)
 	}
 }
 

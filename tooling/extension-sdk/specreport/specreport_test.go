@@ -3,7 +3,6 @@ package specreport
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -472,18 +471,36 @@ func TestMergeSoloWritesAnEmptyFileWithoutObservations(t *testing.T) {
 	}
 }
 
-func TestEmitNoProofsWritesAnEmptyFileAndSaysWhy(t *testing.T) {
+func TestEmitNoProofsReplacesAnEarlierRunsProofsWithAnEmptyFile(t *testing.T) {
 	spectest.Proves(t, "features/feature-contracts", "one-proof-file-per-project", "the-merge-writes-strictly-readable-proofs-or-an-empty-file")
 	outDir := t.TempDir()
+	earlier := filepath.Join(outDir, ProofsFilename)
+	if err := os.WriteFile(earlier, []byte(`{"protocolVersion":1,"kind":"proof"}`+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	events := captureEvents(t, func(emit *jsonl.Emitter) {
-		EmitNoProofs(emit, outDir, errors.New("create spec fragment directory: disk full"))
+		EmitNoProofs(emit, outDir)
 	})
-	if proofs := readProofs(t, filepath.Join(outDir, ProofsFilename)); len(proofs) != 0 {
+	if proofs := readProofs(t, earlier); len(proofs) != 0 {
 		t.Fatalf("proofs = %+v, want none", proofs)
 	}
-	if !eventsMention(events, "disk full") {
-		t.Fatalf("the cause was not surfaced: %v", events)
+	if !eventsMention(events, evidence.FragmentArtifactID) {
+		t.Fatalf("the empty file was not announced: %v", events)
 	}
+}
+
+func TestEmitProofsThatCannotWriteLeavesNoFile(t *testing.T) {
+	outDir := t.TempDir()
+	// A directory at the file's name refuses the write; nothing must remain
+	// that a reader could take for this run's proofs.
+	blocked := filepath.Join(outDir, ProofsFilename)
+	if err := os.MkdirAll(filepath.Join(blocked, "child"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := EmitProofs(nil, nil, outDir); err == nil {
+		t.Fatal("EmitProofs wrote over a directory")
+	}
+	EmitNoProofs(nil, outDir)
 }
 
 func TestEmitProofsWritesEmptyForNilAndAnnouncesWrites(t *testing.T) {
