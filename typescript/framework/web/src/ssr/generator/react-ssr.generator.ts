@@ -139,6 +139,16 @@ export class ReactApplicationGenerator {
   }
 
   /**
+   * Register the client modules of the bundle a server-rendered page preloads: each route's, by
+   * route id, and the entry's. Their files are registered with {@link addClientScripts}.
+   */
+  addRouteScripts(byRoute: Record<string, string[]>, entry: string[]) {
+    if (Object.keys(byRoute).length > 0 || entry.length > 0) {
+      this.generator.append(`  .reactRouteScripts(${JSON.stringify(byRoute)}, ${JSON.stringify(entry)})`);
+    }
+  }
+
+  /**
    * Register the stylesheets of the client bundle: their files, the stylesheets of each route
    * (by route id), the entry's, and the class names of each CSS Module, which the styles module
    * gives the server's copy of the module.

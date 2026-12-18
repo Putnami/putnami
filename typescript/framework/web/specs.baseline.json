@@ -34,6 +34,7 @@
     "typescript/web-application-delivery#react-options-have-an-effect-or-warn",
     "typescript/web-application-delivery#redirect-outside-the-router",
     "typescript/web-application-delivery#render-manifest",
+    "typescript/web-application-delivery#route-chunks-preloaded",
     "typescript/web-application-delivery#route-graph",
     "typescript/web-application-delivery#router-api",
     "typescript/web-application-delivery#security-propagation",

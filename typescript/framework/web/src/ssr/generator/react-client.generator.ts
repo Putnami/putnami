@@ -320,6 +320,19 @@ export class ReactClientGenerator {
    * module each route loads. A route whose module imports no CSS has no entry.
    */
   routeStylesheetMap(byModule: Record<string, string[]>): Record<string, string[]> {
+    return this.routeMap(byModule);
+  }
+
+  /**
+   * The client modules of each route, by route id, from the bundle's scripts of the module each
+   * route loads: what a page that matches the route preloads.
+   */
+  routeScriptMap(byModule: Record<string, string[]>): Record<string, string[]> {
+    return this.routeMap(byModule);
+  }
+
+  /** A route's values, by route id, from the values of the module the route loads. */
+  private routeMap(byModule: Record<string, string[]>): Record<string, string[]> {
     // The bundle names each module by its resolved path, and a route by the path under the
     // project root: both meet in their canonical form.
     const byCanonicalModule = new Map(Object.entries(byModule).map(([path, hrefs]) => [canonicalPath(path), hrefs]));

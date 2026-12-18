@@ -309,6 +309,7 @@ export class ReactApplication {
       hydrateScript: () => this.scripts.hydrateScript || '/hydrate.main.js',
       reactVendorScript: () => this.scripts.reactVendorScript,
       stylesheets: () => this.scripts.stylesheets,
+      routeScripts: () => this.scripts.routeScripts,
       i18n: () => this._i18n,
       staticHandlers: this.staticHandlers,
     };
@@ -738,6 +739,16 @@ export class ReactApplication {
    */
   reactStylesheets(byRoute: Record<string, string[]>, entry: string[] = []) {
     this.scripts.setStylesheets(byRoute, entry);
+    return this;
+  }
+
+  /**
+   * Registers the client modules the client build wrote: each route's, by route id, and the
+   * entry's. A server-rendered page preloads the entry's and those of the routes it matches.
+   * Their files are served with {@link reactScript}.
+   */
+  reactRouteScripts(byRoute: Record<string, string[]>, entry: string[] = []) {
+    this.scripts.setRouteScripts(byRoute, entry);
     return this;
   }
 }

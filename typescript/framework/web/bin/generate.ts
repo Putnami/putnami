@@ -351,6 +351,13 @@ async function runGenerate(_options: unknown, context: HookContext): Promise<Hoo
 
   emitProgress('Writing SSR generator', 80, 'generate');
   appGenerator.addClientScripts(addClientScripts);
+  // A page preloads the modules its hydration loads, which only a production bundle serves.
+  if (!devClient) {
+    appGenerator.addRouteScripts(
+      clientGenerator.routeScriptMap(clientBundle.modules.byModule),
+      clientBundle.modules.entry,
+    );
+  }
   if (reactVendor) appGenerator.addReactVendorScript(reactVendor.script);
   appGenerator.addStylesheets(
     clientBundle.assets,

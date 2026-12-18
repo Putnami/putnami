@@ -36,8 +36,21 @@ export interface BundleStyles {
   cssModules: Record<string, Record<string, string>>;
 }
 
+/**
+ * The client modules of a bundle a page preloads: the chunk each lazily loaded module starts,
+ * with the chunks it imports statically, and the entry with the chunks it imports statically.
+ */
+export interface BundleScripts {
+  /** The module URLs of each lazily loaded module, by its absolute path, its own chunk first. */
+  byModule: Record<string, string[]>;
+  /** The entry's URL and those of the chunks it imports statically: every page preloads them. */
+  entry: string[];
+}
+
 export interface ClientBundle {
   scripts: CompilationResult[];
+  /** The modules a page preloads, by the module that loads them. */
+  modules: BundleScripts;
   /** The stylesheets and the files they reference (fonts, images), served beside the scripts. */
   assets: CompilationResult[];
   styles: BundleStyles;
@@ -145,6 +158,7 @@ export const buildClientBundle = async (
 
   const targetBase = targetFile.replace(/\.js$/, '');
   const styles = bundleStyles(metafile, workspaceRoot, subdir, targetBase, report);
+  const modules = bundleScripts(metafile, workspaceRoot, subdir, targetBase);
   // A stylesheet no page links stays out of the public folder: Bun's entry stylesheet, which holds
   // every CSS of the bundle, and the stylesheet of a chunk whose module's CSS the eager ones hold.
   const linked = new Set([...Object.values(styles.byModule).flat(), ...styles.entry]);
@@ -171,12 +185,62 @@ export const buildClientBundle = async (
     }
   }
 
-  return { scripts, assets, styles };
+  return { scripts, assets, styles, modules };
 };
 
-/** The part of a Bun metafile that says which stylesheet each module's chunk has. */
+/** The part of a Bun metafile that says which stylesheet each module's chunk has, and what it imports. */
 interface StyleMetafile {
-  outputs?: Record<string, { inputs?: Record<string, unknown>; entryPoint?: string; cssBundle?: string }>;
+  outputs?: Record<
+    string,
+    {
+      inputs?: Record<string, unknown>;
+      entryPoint?: string;
+      cssBundle?: string;
+      imports?: { path: string; kind: string; external?: boolean }[];
+    }
+  >;
+}
+
+/**
+ * Which scripts each lazily loaded module needs, from the metafile: the chunk its dynamic import
+ * starts, then every chunk that chunk imports statically, in import order, each once. The entry
+ * gets the same closure. A dynamic import is left out, as is an import outside the bundle, such as
+ * the React file, which the page preloads on its own.
+ */
+export function bundleScripts(
+  metafile: StyleMetafile,
+  workspaceRoot: string,
+  subdir: string,
+  targetBase: string,
+): BundleScripts {
+  const outputs = metafile.outputs ?? {};
+  const name = (output: string) => output.replace(/^\.\//, '');
+  const byName = new Map(Object.entries(outputs).map(([output, entry]) => [name(output), entry]));
+  const closure = (start: string): string[] => {
+    const seen: string[] = [];
+    const visit = (output: string) => {
+      if (seen.includes(output) || !byName.has(output)) return;
+      seen.push(output);
+      for (const imported of byName.get(output)?.imports ?? []) {
+        if (imported.external || imported.kind !== 'import-statement') continue;
+        visit(name(imported.path));
+      }
+    };
+    visit(start);
+    return seen.map((output) => `/${subdir}/${output}`);
+  };
+  const root = canonicalPath(workspaceRoot);
+  const byModule: Record<string, string[]> = {};
+  let entry: string[] = [];
+  for (const [output, record] of byName) {
+    if (!output.endsWith('.js') || !record.entryPoint) continue;
+    if (output.startsWith(`${targetBase}.`)) {
+      entry = closure(output);
+      continue;
+    }
+    byModule[canonicalPath(resolvePath(root, record.entryPoint))] = closure(output);
+  }
+  return { byModule, entry };
 }
 
 /**

@@ -41,6 +41,7 @@ import {
 import { projectedLoaderErrors } from './loader-exceptions';
 import type { RouteDataRegistry } from './route-data';
 import { applyMiddlewareSource, type MiddlewareSource, wrapWithMiddleware } from './route-middleware.utils';
+import type { RouteScripts } from './route-scripts';
 import type { RouteStylesheets } from './route-stylesheets';
 import type { StaticRouteMeta } from './static';
 import { serving } from './i18n/negotiation';
@@ -123,6 +124,8 @@ export interface PageRenderContext {
   reactVendorScript?: () => string | undefined;
   /** The stylesheets of the application's routes, when its client bundle has any. */
   stylesheets?: () => RouteStylesheets | undefined;
+  /** The client modules of the entry and of each route, when the client bundle registered them. */
+  routeScripts?: () => RouteScripts | undefined;
   /** The application's locales and catalogs, when it is localized. */
   i18n?: () => I18nRuntimeOptions | undefined;
   /** The application's static handlers, invalidated when its route tree changes. */
@@ -158,6 +161,7 @@ export function createPageRenderer(
     ctx.staticHandlers,
     ctx.stylesheets,
     ctx.reactVendorScript,
+    ctx.routeScripts,
   );
   // A localized page renders its links and router basename for the origin it
   // is served at, so each origin caches its own HTML.

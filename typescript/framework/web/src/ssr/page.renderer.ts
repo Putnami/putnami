@@ -46,6 +46,7 @@ import {
   seedDocumentLocale,
 } from './i18n/runtime';
 import { serving } from './i18n/negotiation';
+import type { RouteScripts } from './route-scripts';
 import { type RouteStylesheets, withStylesheetLinks } from './route-stylesheets';
 import { safeJsonForScript } from './safe-json';
 import { PutnamiReactConfig } from './react-ssr.config';
@@ -120,6 +121,8 @@ export const pageRenderer = (
   stylesheets?: () => RouteStylesheets | undefined,
   /** URL of the React file the hydration script imports, when React is a file of its own. */
   reactVendorScript?: () => string | undefined,
+  /** The client modules of the entry and of each route, when the client bundle registered them. */
+  routeScripts?: () => RouteScripts | undefined,
 ): RouteHandler => {
   // The development rule, decided once when the renderer is built, as the HTTP
   // dispatcher decides it when the server starts: a page and its loader
@@ -288,6 +291,7 @@ export const pageRenderer = (
         bootstrap: readClientBootstrap(reqContext),
         clientScripts: readClientScripts(reqContext),
         stylesheets: stylesheets?.(),
+        routeScripts: routeScripts?.(),
         i18n: i18nState ? { options: i18n?.() as I18nRuntimeOptions, state: i18nState, documentMeta } : undefined,
         // A response a shared cache stores (CacheMiddleware, on the page or a
         // layout) is served to crawlers too.
@@ -419,6 +423,8 @@ export async function wrapInHtmlDocument(
     clientScripts?: readonly string[];
     /** The stylesheets of the application's routes: the head links those of the matched routes. */
     stylesheets?: RouteStylesheets;
+    /** The client modules of the entry and of each route: the head preloads those of the matched routes. */
+    routeScripts?: RouteScripts;
     /** The locale of the render, when the application is localized. */
     i18n?: { options: I18nRuntimeOptions; state: I18nState; documentMeta: DocumentMeta };
     /**
@@ -519,8 +525,14 @@ export async function wrapInHtmlDocument(
       const reactPreload = options.reactVendorScript
         ? `<link rel="modulepreload"${nonceAttr} href="${escapeHtml(options.reactVendorScript)}">`
         : '';
+      // The entry imports a route's module only once it runs: the head starts the download of the
+      // entry and of the modules of the matched routes, so hydration waits on no second round trip.
+      const routeIds = options.context.matches.map((match) => match.route.id);
+      // The stylesheets, which block the first paint, go first.
       const headLinks =
-        reactPreload + (stylesheets?.links(options.context.matches.map((match) => match.route.id)) ?? '');
+        (stylesheets?.links(routeIds) ?? '') +
+        reactPreload +
+        (options.routeScripts?.links(routeIds, options.nonce) ?? '');
       const headHtml = headLinks ? withStylesheetLinks(docHelper.headHtml || '', headLinks) : docHelper.headHtml || '';
       const i18nScript = i18n ? i18nPayloadScript(i18n.options, i18n.state, true) : '';
 

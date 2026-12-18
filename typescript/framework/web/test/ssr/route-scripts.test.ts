@@ -1,0 +1,220 @@
+/**
+ * A server-rendered page preloads, in its head, the client modules its
+ * hydration loads: the entry with the chunks it imports statically, and the
+ * chunk of each matched route with the chunks that chunk imports statically.
+ * The browser requests them with the HTML, not one round trip after the entry
+ * runs and matches the route.
+ */
+import { afterAll, beforeAll, describe, expect, it, setDefaultTimeout } from 'bun:test';
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { gunzipSync } from 'bun';
+import { specTest } from '@putnami/runtime/spectest';
+import { SsrDocumentHelper } from '../../src/client/document/document-ssr.helper';
+import type { StaticContext } from '../../src/shared/router/static-handler';
+import { bundleScripts } from '../../src/ssr/generator/build';
+import { wrapInHtmlDocument } from '../../src/ssr/page.renderer';
+import { RouteScripts } from '../../src/ssr/route-scripts';
+import type { BuiltHydrationReport } from '../fixtures/route-scripts/hydrate-built';
+import {
+  generateStylesheetApp,
+  packageRoot,
+  readGenerated,
+  type ServedStylesheetApp,
+  serveStylesheetApp,
+} from '../stylesheets/stylesheet-app';
+
+// The project is built by the web build hook in a child process, and served by another.
+setDefaultTimeout(120_000);
+
+const SPEC = { feature: 'typescript/web-application-delivery', requirement: 'route-chunks-preloaded' } as const;
+
+const context = (routeIds: string[]): StaticContext => ({
+  basename: '/',
+  location: { pathname: '/', search: '', hash: '', state: null, key: 'default' },
+  matches: routeIds.map((id) => ({ route: { id } })) as never,
+  loaderData: {},
+  actionData: null,
+  errors: null,
+  statusCode: 200,
+  loaderHeaders: {},
+  actionHeaders: {},
+});
+
+/** A rendered page: the document around a React body, for the matched route ids. */
+async function renderPage(routeIds: string[], routeScripts?: RouteScripts, nonce?: string): Promise<string> {
+  const chunks = ['<main>Body</main>'];
+  const readable = await wrapInHtmlDocument(
+    {
+      allReady: Promise.resolve(),
+      getReader: () => ({
+        read: async () =>
+          chunks.length > 0
+            ? { done: false, value: new TextEncoder().encode(chunks.shift()) }
+            : { done: true, value: undefined },
+      }),
+    } as never,
+    new SsrDocumentHelper(),
+    {
+      release: () => {},
+      context: context(routeIds),
+      hydrateScript: '/react/hydrate.main.abc.js',
+      reactVendorScript: '/react-vendor/react.0123456789ab.js',
+      routeScripts,
+      nonce,
+    },
+  );
+  return new Response(readable).text();
+}
+
+const head = (html: string) => html.slice(0, html.indexOf('</head>'));
+const preloads = (html: string) =>
+  [...head(html).matchAll(/<link rel="modulepreload"(?: nonce="[^"]*")? href="([^"]+)">/g)].map((m) => m[1] ?? '');
+
+describe('the module closure of a bundle', () => {
+  it('gives each lazily loaded module its chunk, then the chunks it imports statically, each once', () => {
+    const scripts = bundleScripts(
+      {
+        outputs: {
+          './hydrate.main.abc.js': {
+            entryPoint: 'app/.react-client.gen.tsx',
+            imports: [
+              { path: '/react-vendor/react.0123456789ab.js', kind: 'import-statement', external: true },
+              { path: './chunk.shared.js', kind: 'import-statement' },
+              { path: './chunk.layout.js', kind: 'dynamic-import' },
+              { path: './chunk.page.js', kind: 'dynamic-import' },
+            ],
+          },
+          './chunk.shared.js': { imports: [] },
+          './chunk.layout.js': {
+            entryPoint: 'app/layout.tsx',
+            imports: [{ path: './chunk.shared.js', kind: 'import-statement' }],
+          },
+          './chunk.page.js': {
+            entryPoint: 'app/page.tsx',
+            imports: [
+              { path: './chunk.lib.js', kind: 'import-statement' },
+              { path: './chunk.shared.js', kind: 'import-statement' },
+              { path: './chunk.later.js', kind: 'dynamic-import' },
+            ],
+          },
+          './chunk.lib.js': { imports: [{ path: './chunk.shared.js', kind: 'import-statement' }] },
+          './chunk.later.js': { entryPoint: 'app/later.tsx', imports: [] },
+          './chunk.page.css': {},
+        },
+      },
+      '/workspace',
+      'react',
+      'hydrate.main',
+    );
+    expect(scripts.entry).toEqual(['/react/hydrate.main.abc.js', '/react/chunk.shared.js']);
+    expect(scripts.byModule[resolve('/workspace/app/layout.tsx')]).toEqual([
+      '/react/chunk.layout.js',
+      '/react/chunk.shared.js',
+    ]);
+    expect(scripts.byModule[resolve('/workspace/app/page.tsx')]).toEqual([
+      '/react/chunk.page.js',
+      '/react/chunk.lib.js',
+      '/react/chunk.shared.js',
+    ]);
+    expect(scripts.byModule[resolve('/workspace/app/later.tsx')]).toEqual(['/react/chunk.later.js']);
+  });
+});
+
+describe('the module preloads of a server-rendered page', () => {
+  const routeScripts = new RouteScripts(
+    {
+      'root-layout': ['/react/chunk.layout.js', '/react/chunk.shared.js'],
+      'root-page': ['/react/chunk.page.js', '/react/chunk.shared.js'],
+      'root-about-page': ['/react/chunk.about.js'],
+      'root-@me-page': ['/react/chunk.me.js'],
+    },
+    ['/react/hydrate.main.abc.js', '/react/chunk.shared.js'],
+  );
+
+  specTest(
+    'preloads in its head the entry and the chunks of its matched layout and page, each once, with its nonce',
+    { ...SPEC, check: 'a-server-rendered-page-preloads-the-chunks-of-its-matched-routes' },
+    async () => {
+      const html = await renderPage(['root-layout', 'root-page'], routeScripts, 'nonce-1');
+      expect(preloads(html)).toEqual([
+        '/react-vendor/react.0123456789ab.js',
+        '/react/hydrate.main.abc.js',
+        '/react/chunk.shared.js',
+        '/react/chunk.layout.js',
+        '/react/chunk.page.js',
+      ]);
+      expect(head(html)).toContain('<link rel="modulepreload" nonce="nonce-1" href="/react/chunk.page.js">');
+      // A localized route keeps its source route's modules.
+      expect(preloads(await renderPage(['root-layout', 'root-about-page@fr'], routeScripts))).toContain(
+        '/react/chunk.about.js',
+      );
+      // A route whose own id holds an `@` keeps its modules.
+      expect(preloads(await renderPage(['root-layout', 'root-@me-page'], routeScripts))).toContain(
+        '/react/chunk.me.js',
+      );
+    },
+  );
+
+  it('preloads only the React file when the bundle registered no route modules', async () => {
+    expect(preloads(await renderPage(['root-layout', 'root-page']))).toEqual(['/react-vendor/react.0123456789ab.js']);
+  });
+});
+
+describe('the hydration of a built application', () => {
+  const projectRoot = join(packageRoot, 'node_modules', '.putnami-test', 'route-scripts-app');
+  const publicFolder = join(projectRoot, 'served');
+  let served: ServedStylesheetApp;
+
+  beforeAll(async () => {
+    generateStylesheetApp(projectRoot);
+    served = await serveStylesheetApp(projectRoot);
+    // The built files, plain, at their URL paths: what the page's module loader reads.
+    const built = join(projectRoot, '.gen', 'public');
+    for (const dir of ['react', 'react-vendor']) {
+      mkdirSync(join(publicFolder, dir), { recursive: true });
+      for (const name of readdirSync(join(built, dir))) {
+        if (!name.endsWith('.js.gz')) continue;
+        writeFileSync(join(publicFolder, dir, name.slice(0, -3)), gunzipSync(readFileSync(join(built, dir, name))));
+      }
+    }
+  }, 180_000);
+
+  afterAll(async () => {
+    await served?.stop();
+    rmSync(projectRoot, { recursive: true, force: true });
+  });
+
+  specTest(
+    'loads, until the page settles, no module its HTML did not preload',
+    { ...SPEC, check: 'hydration-starts-without-a-module-request-discovered-at-runtime' },
+    async () => {
+      expect(readGenerated(projectRoot, 'src/app/.react-application.gen.tsx')).toContain('.reactRouteScripts(');
+      for (const path of ['/', '/about']) {
+        const html = await (await fetch(`${served.origin}${path}`)).text();
+        const htmlFile = join(projectRoot, `page${path.replaceAll('/', '_')}.html`);
+        writeFileSync(htmlFile, html);
+        const run = Bun.spawnSync(
+          [
+            process.execPath,
+            join(packageRoot, 'test', 'fixtures', 'route-scripts', 'hydrate-built.ts'),
+            `http://localhost${path}`,
+            htmlFile,
+            publicFolder,
+          ],
+          { cwd: projectRoot, stdout: 'pipe', stderr: 'pipe', timeout: 60_000 },
+        );
+        const out = run.stdout.toString().trim().split('\n').at(-1) ?? '';
+        if (run.exitCode !== 0 || !out.startsWith('{')) {
+          throw new Error(`the page ${path} did not run:\n${run.stderr.toString()}${run.stdout.toString()}`);
+        }
+        const report = JSON.parse(out) as BuiltHydrationReport;
+        const preloaded = new Set(preloads(html));
+        // The measure is not empty: the page loaded the chunk of its matched page beyond the entry.
+        expect(report.modules.length).toBeGreaterThan(2);
+        expect(report.errors).toEqual([]);
+        expect(report.modules.filter((module) => !preloaded.has(module))).toEqual([]);
+      }
+    },
+  );
+});

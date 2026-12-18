@@ -3,6 +3,7 @@ import { getProjectRoot, joinPath } from '@putnami/utils';
 import type { ReactPluginConfig } from './react-plugin';
 import type { PutnamiReactConfigExtras } from './react-ssr.config';
 import { registerScriptEndpoint } from './route-endpoint.utils';
+import { RouteScripts } from './route-scripts';
 import { RouteStylesheets } from './route-stylesheets';
 
 type ReactRuntimeConfig = ReactPluginConfig & PutnamiReactConfigExtras;
@@ -16,6 +17,7 @@ export class ReactScriptRegistry {
   private _islandsScript?: string;
   private _reactVendorScript?: string;
   private _stylesheets?: RouteStylesheets;
+  private _routeScripts?: RouteScripts;
 
   constructor(
     private readonly httpPlugin: HttpPlugin,
@@ -40,6 +42,20 @@ export class ReactScriptRegistry {
   /** The stylesheets of the application's routes, when its client bundle has any. */
   get stylesheets(): RouteStylesheets | undefined {
     return this._stylesheets;
+  }
+
+  /** The client modules a page preloads, when the client bundle registered them. */
+  get routeScripts(): RouteScripts | undefined {
+    return this._routeScripts;
+  }
+
+  /**
+   * Record the client modules each route loads, by route id, and those of the entry, which every
+   * page preloads.
+   */
+  setRouteScripts(byRoute: Record<string, string[]>, entry: string[] = []): void {
+    const scripts = new RouteScripts(byRoute, entry);
+    this._routeScripts = scripts.isEmpty ? undefined : scripts;
   }
 
   /**

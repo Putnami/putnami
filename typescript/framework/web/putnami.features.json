@@ -652,6 +652,18 @@
           }
         },
         {
+          "id": "route-chunks-preloaded",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-server-rendered-page-preloads-the-chunks-of-its-matched-routes",
+              "hydration-starts-without-a-module-request-discovered-at-runtime"
+            ]
+          }
+        },
+        {
           "id": "stylesheets-compile-at-build-time",
           "stage": "coded",
           "evidenceKinds": ["attestation"],

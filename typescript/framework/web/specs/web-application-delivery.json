@@ -186,6 +186,10 @@
       "text": "Page HTML is compressed as the request allows, unless compression is turned off."
     },
     {
+      "id": "route-chunks-preloaded",
+      "text": "A server-rendered page preloads the client modules of its entry and its matched routes."
+    },
+    {
       "id": "stylesheets-compile-at-build-time",
       "text": "Imported stylesheets compile at build time."
     },

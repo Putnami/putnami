@@ -22,6 +22,17 @@ sequenceDiagram
     React->>Client: Interactive App
 ```
 
+### Module preloads
+
+A server-rendered page lists in its `<head>` the client modules its hydration
+loads, each as a `<link rel="modulepreload">`: the hydration script and the
+chunks it imports, then the chunk of each route the URL matches (layouts, then
+the page) and the chunks that chunk imports. The browser downloads them with
+the HTML, so hydration does not wait for the hydration script to run before it
+requests the page's chunk. The build derives the list from the client bundle;
+there is nothing to configure. A page served by the development server lists
+none.
+
 ### Hydration Data
 
 The server embeds hydration data in the HTML:
