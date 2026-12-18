@@ -168,7 +168,7 @@ func RunTranspile(bunBin, projectPath, outputPath string, params TranspileParams
 		return nil
 	})
 
-	if errors := findLocalChunkRequires(outputPath, files); len(errors) > 0 {
+	if errors := findLocalChunkRequires(outputPath, files, chunkSources(metaDir)); len(errors) > 0 {
 		return nil, errors, nil
 	}
 
@@ -184,10 +184,70 @@ var localChunkRequire = regexp.MustCompile(`import\.meta\.require\(\s*["'](\.{1,
 // chunkHashSuffix is the content hash Bun appends to a chunk file name.
 var chunkHashSuffix = regexp.MustCompile(`-[0-9a-z]+\.m?js$`)
 
+// chunkSources returns, by output file name, the source modules bun's JSON
+// metafiles under metaDir list for each output, as the metafile names them.
+// A missing or unreadable metafile adds nothing.
+func chunkSources(metaDir string) map[string][]string {
+	sources := map[string][]string{}
+	metafiles, _ := filepath.Glob(filepath.Join(metaDir, "*.json"))
+	for _, metafile := range metafiles {
+		data, err := os.ReadFile(metafile)
+		if err != nil {
+			continue
+		}
+		var meta struct {
+			Outputs map[string]struct {
+				Inputs map[string]json.RawMessage `json:"inputs"`
+			} `json:"outputs"`
+		}
+		if json.Unmarshal(data, &meta) != nil {
+			continue
+		}
+		for output, entry := range meta.Outputs {
+			name := filepath.Base(filepath.FromSlash(output))
+			for input := range entry.Inputs {
+				sources[name] = append(sources[name], filepath.ToSlash(input))
+			}
+			sort.Strings(sources[name])
+		}
+	}
+	return sources
+}
+
+// dependencyPackages returns, sorted, the installed packages that hold the
+// source modules of a chunk when every one of them lies under node_modules,
+// or nil when one is the project's own, or when no source is known.
+func dependencyPackages(inputs []string) []string {
+	seen := map[string]bool{}
+	for _, input := range inputs {
+		i := strings.LastIndex(input, "node_modules/")
+		if i < 0 {
+			return nil
+		}
+		parts := strings.SplitN(input[i+len("node_modules/"):], "/", 3)
+		name := parts[0]
+		if strings.HasPrefix(name, "@") && len(parts) > 1 {
+			name += "/" + parts[1]
+		}
+		seen[name] = true
+	}
+	packages := make([]string, 0, len(seen))
+	for name := range seen {
+		packages = append(packages, name)
+	}
+	sort.Strings(packages)
+	if len(packages) == 0 {
+		return nil
+	}
+	return packages
+}
+
 // findLocalChunkRequires returns one error per import.meta.require of a local
 // chunk in the transpiled output. Each names the output file, the chunk it
-// loads, and the source module whose require() produced that chunk.
-func findLocalChunkRequires(outputPath string, files []string) []string {
+// loads, and the source module whose require() produced that chunk; sources,
+// by chunk file name, tells a chunk of a dependency's package apart, whose
+// source the project cannot change.
+func findLocalChunkRequires(outputPath string, files []string, sources map[string][]string) []string {
 	var errors []string
 	for _, path := range files {
 		if ext := filepath.Ext(path); ext != ".js" && ext != ".mjs" {
@@ -212,6 +272,18 @@ func findLocalChunkRequires(outputPath string, files []string) []string {
 			module := strings.TrimSuffix(filepath.Base(target), filepath.Ext(target))
 			if loc := chunkHashSuffix.FindStringIndex(filepath.Base(target)); loc != nil {
 				module = filepath.Base(target)[:loc[0]]
+			}
+			if packages := dependencyPackages(sources[filepath.Base(target)]); packages != nil {
+				quoted := make([]string, len(packages))
+				for i, name := range packages {
+					quoted[i] = strconv.Quote(name)
+				}
+				errors = append(errors, fmt.Sprintf(
+					"Transpile emitted a lazy chunk load: %s calls import.meta.require(%q), the chunk of the installed package %s, which a require() loads lazily, such as a `try { require(...) } catch {}` probe of a dependency. "+
+						"bun build --compile never embeds an import.meta.require target, so an executable built with this library fails at startup. "+
+						"Add the package that require() names to the dependencies in package.json, which keeps it external and the require() as written; a build with --bundle bundled keeps no dependency external, so replace the require() or drop that build mode.",
+					filepath.ToSlash(rel), target, strings.Join(quoted, ", ")))
+				continue
 			}
 			errors = append(errors, fmt.Sprintf(
 				"Transpile emitted a lazy chunk load: %s calls import.meta.require(%q), the chunk of a require() of %q in the source. "+

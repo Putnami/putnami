@@ -147,7 +147,7 @@ func ProjectsSync(ctx context.Context, wsRoot string, cfg *wsproto.Config, args 
 
 	if dryRun {
 		iox.Fprintln(os.Stdout, "  (dry-run: no changes written)")
-		refreshWorkspaceSnapshot(ctx, wsRoot, adapters, discovered, dryRun, nameChanges)
+		refreshWorkspaceSnapshot(ctx, wsRoot, adapters, discovered, dryRun, nameChanges, env.Display.Verbose || env.Display.Debug)
 		return nil
 	}
 
@@ -227,7 +227,7 @@ func ProjectsSync(ctx context.Context, wsRoot string, cfg *wsproto.Config, args 
 
 	// The membership edits above changed what the workspace resolves to, so the
 	// snapshot is refreshed from a re-read tree before the installers run.
-	refreshWorkspaceSnapshot(ctx, wsRoot, adapters, discovered, dryRun, nameChanges)
+	refreshWorkspaceSnapshot(ctx, wsRoot, adapters, discovered, dryRun, nameChanges, env.Display.Verbose || env.Display.Debug)
 
 	// Run workspace installers
 	if !skipInstall && (len(added) > 0 || len(removed) > 0) {
@@ -859,7 +859,8 @@ func runWorkspaceSyncTasks(
 // including a probe failure — warns and continues: `projects sync` is the
 // command that REPAIRS a broken workspace, so it must never be the command a
 // broken extension takes down.
-// Every diagnostic the synchronization produced is printed. The outcome
+// Every warning the synchronization produced is printed, and its information
+// with verbose alone. The outcome
 // carries the reason a run kept a stale index or refused a recorded view, so
 // this prints it.
 //
@@ -873,6 +874,7 @@ func refreshWorkspaceSnapshot(
 	candidates []string,
 	dryRun bool,
 	reported []string,
+	verbose bool,
 ) {
 	workspace.InvalidateLoadCache(wsRoot)
 	ws, err := workspace.Load(wsRoot)
@@ -912,6 +914,13 @@ func refreshWorkspaceSnapshot(
 	for _, d := range outcome.Diagnostics {
 		if d.Severity == diag.Error {
 			continue // an error-severity finding only travels with a failure, handled above
+		}
+		if d.Severity == diag.Info {
+			// Information names nothing to change: only --verbose prints it.
+			if verbose {
+				iox.Fprintf(os.Stdout, "  %s\n", d.String())
+			}
+			continue
 		}
 		iox.Fprintf(os.Stdout, "  warning: %s\n", d.String())
 	}

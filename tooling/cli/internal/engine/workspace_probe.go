@@ -280,6 +280,13 @@ func reportProbeDiagnostics(req *Request, ws *workspacemodel.Workspace, outcome 
 		if d.Severity == diag.Error {
 			continue // errors are only produced with a failure, handled above
 		}
+		if d.Severity == diag.Info {
+			// Information names nothing to change: only --verbose prints it.
+			if req.Global.Verbose || req.Global.Debug {
+				iox.Fprintf(out, "putnami: %s\n", d.String())
+			}
+			continue
+		}
 		iox.Fprintf(out, "putnami: warning: %s\n", d.String())
 	}
 	for _, warning := range workspacemodel.NameDivergences(ws) {

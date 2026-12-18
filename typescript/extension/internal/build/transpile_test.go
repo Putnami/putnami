@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -949,7 +950,7 @@ func TestFindLocalChunkRequires_NamesTheModuleOfAParentDirectoryChunk(t *testing
 	os.MkdirAll(filepath.Dir(path), 0o755)
 	os.WriteFile(path, []byte(`import.meta.require( "../../exceptions-1a2b3c4d.mjs" )`), 0o644)
 
-	errors := findLocalChunkRequires(outDir, []string{path})
+	errors := findLocalChunkRequires(outDir, []string{path}, nil)
 	if len(errors) != 1 {
 		t.Fatalf("expected 1 error, got %v", errors)
 	}
@@ -962,8 +963,49 @@ func TestFindLocalChunkRequires_NamesTheModuleOfAParentDirectoryChunk(t *testing
 
 func TestFindLocalChunkRequires_ReportsAnUnreadableFile(t *testing.T) {
 	outDir := t.TempDir()
-	errors := findLocalChunkRequires(outDir, []string{filepath.Join(outDir, "missing.js")})
+	errors := findLocalChunkRequires(outDir, []string{filepath.Join(outDir, "missing.js")}, nil)
 	if len(errors) != 1 || !strings.Contains(errors[0], "missing.js") {
 		t.Fatalf("expected one error naming the unreadable file, got %v", errors)
+	}
+}
+
+// A lazy chunk of a dependency's package, such as the supports-color probe of
+// debug, names that package and the dependency to add, not a source the
+// project cannot change.
+func TestFindLocalChunkRequires_NamesTheDependencyPackageOfAChunk(t *testing.T) {
+	outDir := t.TempDir()
+	path := filepath.Join(outDir, "src", "index.js")
+	os.MkdirAll(filepath.Dir(path), 0o755)
+	os.WriteFile(path, []byte(`try{import.meta.require("../index-7k2m9q1x.js")}catch{}`), 0o644)
+	metaDir := t.TempDir()
+	os.WriteFile(filepath.Join(metaDir, "server.json"), []byte(`{"outputs":{
+  "lib/index-7k2m9q1x.js":{"inputs":{"../../node_modules/supports-color/index.js":{},"../../node_modules/supports-color/browser.js":{}}},
+  "lib/src/index.js":{"inputs":{"src/index.ts":{},"../../node_modules/debug/src/node.js":{}}}
+}}`), 0o644)
+
+	errors := findLocalChunkRequires(outDir, []string{path}, chunkSources(metaDir))
+	if len(errors) != 1 {
+		t.Fatalf("expected 1 error, got %v", errors)
+	}
+	for _, part := range []string{`the installed package "supports-color"`, "Add the package that require() names to the dependencies in package.json", "--bundle bundled"} {
+		if !strings.Contains(errors[0], part) {
+			t.Errorf("error does not say %q: %s", part, errors[0])
+		}
+	}
+	if strings.Contains(errors[0], "in the source") {
+		t.Errorf("error points at the project's source: %s", errors[0])
+	}
+}
+
+func TestDependencyPackages_NamesEveryPackageOfAChunkWhollyInsideNodeModules(t *testing.T) {
+	got := dependencyPackages([]string{"node_modules/supports-color/index.js", "node_modules/has-flag/index.js", "node_modules/@scope/pkg/lib/b.js"})
+	if want := []string{"@scope/pkg", "has-flag", "supports-color"}; !slices.Equal(got, want) {
+		t.Errorf("dependencyPackages = %v, want %v", got, want)
+	}
+	if got := dependencyPackages([]string{"src/a.ts", "node_modules/x/a.js"}); got != nil {
+		t.Errorf("a chunk with a project source named %v", got)
+	}
+	if got := dependencyPackages(nil); got != nil {
+		t.Errorf("no source named %v", got)
 	}
 }

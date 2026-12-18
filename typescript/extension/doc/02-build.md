@@ -396,6 +396,15 @@ Replace that `require()` with a static import. When the `require()` avoided
 an import cycle, break the cycle instead. Requires of a package or a `node:`
 builtin are not affected.
 
+A chunk whose every module lies under `node_modules`, such as the
+`supports-color` that `debug` probes with `try { require('supports-color') } catch {}`,
+is an installed package that the `require()` loads lazily, often from a
+dependency's source the project cannot change: the diagnostic names the
+packages the chunk holds and says to add the one that `require()` names to the
+dependencies in `package.json`, which keeps it external and the `require()` as
+written. A build with `--bundle bundled` keeps no dependency external, so
+there the `require()` has to go, or the build mode.
+
 **Stylesheets**: when an entry's module graph imports CSS, CSS Modules and
 plain stylesheets alike, Bun writes each CSS Module's class names into the
 JavaScript and all the CSS into one stylesheet, which its metafile names as

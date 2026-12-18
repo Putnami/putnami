@@ -25,11 +25,8 @@ examples as its README says, then `putnami deps add @putnami/database`.
 ```
 
 A test runner, a script or a Playwright request context takes the first one:
-Node does not resolve names under `.localhost`, which browsers do. The front
-at `http://localhost:3000/` lists the members and serves no app. To give the
-app a fixed port, `putnami serve webapp --port 3000` answers it on
-`http://localhost:3000` from every client, and the index moves to another
-port.
+Node does not resolve names under `.localhost`. `putnami serve webapp --port
+3000` gives the app the fixed address `http://localhost:3000`.
 
 ## Compose the application
 
@@ -54,6 +51,9 @@ export const app = () =>
     .use(api())
     .use(react());
 ```
+
+`putnami build` imports this file, the pages and the API, and calls `app()`:
+a module that throws on import, such as a `DATABASE_URL` check, fails it.
 
 ## Declare the table and its migration
 
