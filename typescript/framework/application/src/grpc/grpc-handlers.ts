@@ -1,3 +1,4 @@
+import { keepProtocolRefusal } from '../security/protocol-refusal';
 import { HttpException, runInContext, useLogger } from '@putnami/runtime';
 import type { DiscoveredRoute } from '../api';
 import type { StreamEndpointDefinition } from '../api/route/stream-endpoint';
@@ -66,6 +67,7 @@ async function refusedByEndpointChain(
   streamDef: StreamEndpointDefinition,
   ctx: HttpRequestContext,
 ): Promise<HttpException | undefined> {
+  keepProtocolRefusal(ctx);
   const accepted = new HttpResponse(undefined, { status: 204 });
   const chain = [...(streamDef.middleware ?? [])].reduceRight<() => Promise<HttpResponse | undefined>>(
     (next, middleware) => () => middleware(ctx, next),

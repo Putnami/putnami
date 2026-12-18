@@ -833,6 +833,8 @@ Content-Type: application/json
 
 `onError` runs for every route the server answers, before the default answer, so a route under `api({ client })` would lose the `{ code, error, message }` envelope its generated client reads: when the server mixes both, test the request path in `onError` and return `undefined` for the others. Declare the new answer with `.throws(422, 'Validation failed', { errors: MapOf(String, ArrayOf(String)) })` so the OpenAPI document matches.
 
+The 401 and 403 of `.secure()` reshape the same way: see [Shaping the 401 and 403](./authentication.md#shaping-the-401-and-403).
+
 ## Content Negotiation
 
 Responses are automatically serialized based on the request's `Accept` header. When a handler returns an object or array, the framework picks the best format:

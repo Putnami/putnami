@@ -29,6 +29,27 @@ export default endpoint()
 
 A request without a valid token reaches `/me` with `ctx.user` unset, and `.secure()` answers `401`.
 
+## Shaping the 401 and 403
+
+By default `.secure()` answers `401 {"error":"Unauthorized"}` and `403 {"error":"Forbidden"}`, or problem details under `problemDetails`. An API with a fixed error format keeps `.secure()` and reshapes the refusal in the global [`onError`](./http-server.md#global-error-handler-onerror) of `http()`, as the 422 recipe of the [endpoint builder](./endpoint-builder.md) does for a rejected input. The handler receives a bare `UnauthorizedException` or `ForbiddenException`, which names no scope, role or client; the decision is still logged and counted. Only a response it returns, such as `json(body, { status })`, replaces the refusal: when it returns `undefined`, a plain value or throws, the default body answers, so a catch-all handler never turns a refusal into a 500:
+
+```ts
+import { application, ForbiddenException, http, json, UnauthorizedException } from '@putnami/application';
+
+export const app = () =>
+  application().use(
+    http({
+      onError: (error) => {
+        if (error instanceof UnauthorizedException) return json({ errors: { token: ['is missing'] } }, { status: 401 });
+        if (error instanceof ForbiddenException) return json({ errors: { token: ['is not allowed'] } }, { status: 403 });
+        return undefined;
+      },
+    }),
+  );
+```
+
+A request to `/me` without a valid token then answers `401 {"errors":{"token":["is missing"]}}`. The handler also sees the exceptions a route throws, and it runs before problem details. A gRPC or Connect call and a first-party WebSocket admission keep their protocol's refusal: the handler does not see it.
+
 ## How `authenticate()` composes strategies
 
 `authenticate()` takes exactly one of two combinators:

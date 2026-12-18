@@ -313,6 +313,24 @@ export class HttpDispatcher {
     return this.handleError(e, context);
   }
 
+  /**
+   * The response the error handler answers to a refusal the framework writes
+   * itself, such as the 401 or 403 of `.secure()`, or `undefined` when there is
+   * no handler, or it answers anything but an `HttpResponse`, or it throws: the
+   * refusal then keeps its default body. A catch-all handler that returns a
+   * plain body for every error therefore never turns a refusal into a 500.
+   */
+  async answerRefusal(e: unknown, context: HttpRequestContext): Promise<HttpResponse | undefined> {
+    if (!this.errorHandler) return undefined;
+    try {
+      const result = await this.errorHandler(e, context);
+      return result instanceof HttpResponse ? result : undefined;
+    } catch (handlerError) {
+      useLogger().error('Error handler threw:', handlerError);
+      return undefined;
+    }
+  }
+
   private async handleError(e: unknown, context: HttpRequestContext): Promise<HttpResponse> {
     // The request ended (it passed its timeout or its client left): the HTTP
     // plugin answers 408. Work that stopped with it did not fail; any other

@@ -425,7 +425,7 @@ export default endpoint()
   .handle((ctx) => ({ user: ctx.user }));
 ```
 
-Returns `401 Unauthorized` when `ctx.user` is `undefined`.
+Returns `401 Unauthorized` when `ctx.user` is `undefined`. The global `onError` of `http()` can answer another body for the 401 and 403: see [Shaping the 401 and 403](./authentication.md#shaping-the-401-and-403).
 
 ### Declarative options
 

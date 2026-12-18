@@ -935,6 +935,8 @@ Register a global error handler via the `http()` options. The handler is called 
 
 The handler may be synchronous or asynchronous — async handlers are properly awaited.
 
+A 401 or 403 that `.secure()` writes on an HTTP route reaches the handler too, as a bare `UnauthorizedException` or `ForbiddenException`; only an `HttpResponse` the handler returns replaces its default body: see [Shaping the 401 and 403](./authentication.md#shaping-the-401-and-403).
+
 ```typescript
 import { http } from '@putnami/application';
 

@@ -125,7 +125,10 @@ export type HttpRequestContextInternal = HttpRequestContext & {
   __firstPartyErrors?: boolean;
 
   /** The dispatcher serving the request: {@link answerRouteError} answers an error through it. */
-  __dispatcher?: { answerError(e: unknown, context: HttpRequestContext): Promise<HttpResponse> };
+  __dispatcher?: {
+    answerError(e: unknown, context: HttpRequestContext): Promise<HttpResponse>;
+    answerRefusal(e: unknown, context: HttpRequestContext): Promise<HttpResponse | undefined>;
+  };
 
   /**
    * The request's body limit in bytes, `0` for none: the server's, or the

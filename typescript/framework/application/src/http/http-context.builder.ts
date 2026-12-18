@@ -328,7 +328,10 @@ class HttpContext implements AbortHookProtocol {
   /** Set by the dispatcher on every request a route matched. */
   __firstPartyErrors?: boolean;
   /** Set by the dispatcher on every request it serves. */
-  __dispatcher?: { answerError(e: unknown, context: HttpRequestContext): Promise<HttpResponse> };
+  __dispatcher?: {
+    answerError(e: unknown, context: HttpRequestContext): Promise<HttpResponse>;
+    answerRefusal(e: unknown, context: HttpRequestContext): Promise<HttpResponse | undefined>;
+  };
   /** The request's body limit; see `HttpRequestContextInternal.__maxBodySizeBytes`. */
   __maxBodySizeBytes?: number;
   user?: Record<string, unknown>;

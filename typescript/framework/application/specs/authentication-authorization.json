@@ -32,6 +32,10 @@
       "text": "No identity answers 401; a missing role, scope or claim answers 403 with a body naming neither, no log holds the token, and each decision is counted."
     },
     {
+      "id": "shaped-refusal",
+      "text": "onError receives a .secure() refusal of an HTTP route as a bare UnauthorizedException or ForbiddenException and may answer its response; answering none keeps the default body, and gRPC, Connect and first-party WebSocket refusals keep their protocol."
+    },
+    {
       "id": "strategy-composition",
       "text": "anyOf keeps the first resolved principal, allOf requires all, a throwing strategy resolves nothing, and API keys and JWTs resolve only when they verify."
     },

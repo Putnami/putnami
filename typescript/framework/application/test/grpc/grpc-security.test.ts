@@ -4,6 +4,8 @@ import { specTest } from '@putnami/runtime/spectest';
 import { api, endpoint } from '../../src/api';
 import { type Application, application } from '../../src/application';
 import { grpc } from '../../src/grpc/grpc.plugin';
+import type { ErrorHandler } from '../../src/http/http-dispatcher';
+import { HttpResponse } from '../../src/http/http-response';
 import { http, type HttpPlugin } from '../../src/http/http.plugin';
 import { proto } from '../../src/proto';
 
@@ -21,8 +23,8 @@ describe('gRPC security', () => {
   });
 
   /** An application whose two routes require an authenticated caller. */
-  async function securedApp(): Promise<string> {
-    httpPlugin = http({ port: 0 });
+  async function securedApp(onError?: ErrorHandler): Promise<string> {
+    httpPlugin = http({ port: 0, ...(onError ? { onError } : {}) });
     const apiPlugin = api({ autoScan: false });
 
     apiPlugin.register(
@@ -118,6 +120,49 @@ describe('gRPC security', () => {
       // the guarded stream was produced at all.
       expect(frames[0]?.flags).toBe(2);
       expect(JSON.parse(frames[0]?.text ?? '{}')).toMatchObject({ error: { code: 'unauthenticated' } });
+    },
+  );
+
+  specTest(
+    'keeps the Connect refusal of a unary call and a stream when onError answers refusals',
+    {
+      feature: 'typescript/authentication-authorization',
+      requirement: 'shaped-refusal',
+      check: 'a-protocol-refusal-keeps-its-protocol',
+    },
+    async () => {
+      const seen: unknown[] = [];
+      const baseUrl = await securedApp((error) => {
+        seen.push(error);
+        return HttpResponse.json({ errors: { token: ['is missing'] } }, { status: 200 });
+      });
+
+      const unary = await fetch(`${baseUrl}/test.v1.SecretsService/ListSecrets`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'connect-protocol-version': '1' },
+        body: JSON.stringify({}),
+      });
+      expect(unary.status).toBe(401);
+      expect(await unary.json()).toMatchObject({ code: 'unauthenticated' });
+
+      const payload = new TextEncoder().encode(JSON.stringify({}));
+      const frame = new Uint8Array(5 + payload.length);
+      new DataView(frame.buffer).setUint32(1, payload.length);
+      frame.set(payload, 5);
+      const stream = await fetch(`${baseUrl}/test.v1.SecretsService/ListSecretsFeed`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/connect+json', 'connect-protocol-version': '1' },
+        body: frame,
+      });
+      const bytes = new Uint8Array(await stream.arrayBuffer());
+      const size = new DataView(bytes.buffer, bytes.byteOffset).getUint32(1);
+      expect(bytes[0]).toBe(2);
+      expect(JSON.parse(new TextDecoder().decode(bytes.slice(5, 5 + size)))).toMatchObject({
+        error: { code: 'unauthenticated' },
+      });
+
+      // The handler never saw either refusal.
+      expect(seen).toHaveLength(0);
     },
   );
 });

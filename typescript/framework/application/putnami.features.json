@@ -890,6 +890,19 @@
           }
         },
         {
+          "id": "shaped-refusal",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "on-error-shapes-a-secure-refusal",
+              "an-unanswered-refusal-keeps-the-default-body",
+              "a-protocol-refusal-keeps-its-protocol"
+            ]
+          }
+        },
+        {
           "id": "strategy-composition",
           "stage": "coded",
           "evidenceKinds": ["attestation"],

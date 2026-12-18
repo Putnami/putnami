@@ -1,3 +1,4 @@
+import { keepProtocolRefusal } from '../../security/protocol-refusal';
 import type { ServerWebSocket } from 'bun';
 import { useLogger } from '@putnami/runtime';
 import type { ClientSecurityPolicy, ClientServiceContract, ClientTransportContract } from '../client-contract';
@@ -207,6 +208,7 @@ async function admitFirstPartyStream(
   let rejection: FirstPartyStreamError | undefined;
   try {
     admitted = admissionContext(ws, init, admission.contract);
+    keepProtocolRefusal(admitted);
     await runIdentityResolvers(ws, admitted);
     rejection = await runEndpointMiddleware(def, admitted);
     if (!rejection) validateStreamContext(admitted, def.schemas);
