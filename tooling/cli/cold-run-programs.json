@@ -134,7 +134,7 @@
       ],
       "program": "compile, asm, link and vet -V=full",
       "count": 142,
-      "reason": "The go command asks each tool it runs for its version once per process, to key its build cache. They follow the number of go processes, which TestAColdGoRunStartsTheFloorOfGoProcesses holds: 137 compile, 2 asm, 2 link, 1 vet.",
+      "reason": "The go command asks each tool it runs for its version once per process that runs it, to key its build cache. They follow the number of go processes, which TestAColdGoRunStartsTheFloorOfGoProcesses holds: 137 compile (134 identity listings, 2 go build, 1 go test), 2 asm, 2 link, 1 vet.",
       "heldBy": [
         "cold-floor"
       ]
