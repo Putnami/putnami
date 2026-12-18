@@ -178,6 +178,43 @@ describe('LoaderBuilder', () => {
     },
   );
 
+  it('adds the tokens of a second .inject() to those of the first', async () => {
+    class Repository {
+      list() {
+        return ['alpha'];
+      }
+    }
+    class Clock {
+      now() {
+        return 42;
+      }
+    }
+
+    const container = new ContainerContext('loader-inject-twice');
+    container.register(provide(Repository));
+    container.register(provide(Clock));
+    await container.start();
+
+    try {
+      await container.scope(async () => {
+        const preset = () => loader().inject({ repo: Repository });
+        const both = preset()
+          .inject({ clock: Clock })
+          .handle((deps) => ({ items: deps.repo.list(), at: deps.clock.now() }));
+        expect(both.handler(createMockContext())).toEqual({ items: ['alpha'], at: 42 });
+        expect(both.inject).toEqual({ tokens: [Repository, Clock], dynamic: false });
+
+        // The same key in a later call replaces the earlier token.
+        const replaced = preset()
+          .inject({ repo: Clock })
+          .handle((deps) => ({ at: deps.repo.now() }));
+        expect(replaced.handler(createMockContext())).toEqual({ at: 42 });
+      });
+    } finally {
+      await container.close();
+    }
+  });
+
   it('surfaces injected DI tokens for static-safety analysis', () => {
     class UserService {}
     const def = loader()

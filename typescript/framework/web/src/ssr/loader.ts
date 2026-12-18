@@ -5,6 +5,7 @@ import {
   type HttpMiddleware,
   type HttpRequestContext,
   type InferSchema,
+  type MergeInject,
   type SchemaDefinition,
   type SecurityGuard,
   SecurityMiddleware,
@@ -196,11 +197,15 @@ export class LoaderBuilder<
 
   /**
    * Declare dependencies to resolve from the current DI scope. See the
-   * `loader()` entry-point doc for a worked example.
+   * `loader()` entry-point doc for a worked example. A second call adds its
+   * entries to the first, such as a preset's, and an entry of the same key
+   * replaces the earlier one.
    */
-  inject<M extends Record<string, Token | TagSelector>>(tokens: M): LoaderBuilder<TParams, TQuery, M> {
-    this._inject = tokens;
-    return this as unknown as LoaderBuilder<TParams, TQuery, M>;
+  inject<M extends Record<string, Token | TagSelector>>(
+    tokens: M,
+  ): LoaderBuilder<TParams, TQuery, MergeInject<TInject, M>> {
+    this._inject = this._inject ? { ...this._inject, ...tokens } : tokens;
+    return this as unknown as LoaderBuilder<TParams, TQuery, MergeInject<TInject, M>>;
   }
 
   /**

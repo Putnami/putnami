@@ -20,7 +20,7 @@ request/response use `@putnami/application`.
 |--------|---------|
 | `.options(opts)` | `distribution` (`competing` \| `broadcast`), `group`, `maxRetries` (total attempts), `maxBackoff`, `timeout`, `concurrency`, `queueLimit`, `overflow`, `dlq`, `ack` (`auto` \| `manual`) |
 | `.filter(filter)` | Attribute-based server-side filtering |
-| `.inject(tokens)` | DI dependencies, resolved per invocation in its own scope |
+| `.inject(tokens)` | DI dependencies, resolved per invocation in its own scope; a second call adds its entries, and the same key replaces the earlier token |
 | `.handle(fn)` | **Required, last**: `(msg) => ...`, or `(deps, msg) => ...` after `.inject()` |
 
 | `msg` member | Value |

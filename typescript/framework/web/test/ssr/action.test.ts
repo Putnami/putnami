@@ -191,6 +191,42 @@ describe('ActionBuilder', () => {
     },
   );
 
+  it('adds the tokens of a second .inject() to those of the first', async () => {
+    class Greeter {
+      greet() {
+        return 'hello';
+      }
+    }
+    class Clock {
+      now() {
+        return 42;
+      }
+    }
+
+    const container = new ContainerContext('action-inject-twice');
+    container.register(provide(Greeter));
+    container.register(provide(Clock));
+    await container.start();
+
+    try {
+      await container.scope(async () => {
+        const preset = () => action().inject({ greeter: Greeter });
+        const both = preset()
+          .inject({ clock: Clock })
+          .handle((deps) => ({ message: deps.greeter.greet(), at: deps.clock.now() }));
+        await expect(both.handler(createMockContext())).resolves.toEqual({ message: 'hello', at: 42 });
+
+        // The same key in a later call replaces the earlier token.
+        const replaced = preset()
+          .inject({ greeter: Clock })
+          .handle((deps) => ({ at: deps.greeter.now() }));
+        await expect(replaced.handler(createMockContext())).resolves.toEqual({ at: 42 });
+      });
+    } finally {
+      await container.close();
+    }
+  });
+
   specTest(
     'wraps handlers with security middleware',
     {

@@ -1,3 +1,4 @@
+import type { MergeInject } from '@putnami/application';
 import type { ResolvedMap, SchemaDefinition, TagSelector, Token } from '@putnami/runtime';
 import { tokenName } from '@putnami/runtime';
 import { getExternalCaller, getProjectRoot } from '@putnami/utils';
@@ -112,10 +113,13 @@ export class HandlerBuilder<
    *     await notifier.send(user, msg.payload);
    *   });
    * ```
+   *
+   * A second call adds its entries to the first, such as a preset's, and an
+   * entry of the same key replaces the earlier one.
    */
-  inject<M extends Record<string, Token | TagSelector>>(tokens: M): HandlerBuilder<S, T, M> {
-    this._inject = tokens;
-    return this as unknown as HandlerBuilder<S, T, M>;
+  inject<M extends Record<string, Token | TagSelector>>(tokens: M): HandlerBuilder<S, T, MergeInject<TInject, M>> {
+    this._inject = this._inject ? { ...this._inject, ...tokens } : tokens;
+    return this as unknown as HandlerBuilder<S, T, MergeInject<TInject, M>>;
   }
 
   /**

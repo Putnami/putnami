@@ -5,6 +5,7 @@ import {
   type HttpMiddleware,
   type HttpRequestContext,
   type InferSchema,
+  type MergeInject,
   type RouteHandlerResult,
   type SchemaDefinition,
   type SecurityGuard,
@@ -126,11 +127,15 @@ export class ActionBuilder<
 
   /**
    * Declare dependencies to resolve from the current DI scope. See the
-   * `action()` entry-point doc for a worked example.
+   * `action()` entry-point doc for a worked example. A second call adds its
+   * entries to the first, such as a preset's, and an entry of the same key
+   * replaces the earlier one.
    */
-  inject<M extends Record<string, Token | TagSelector>>(tokens: M): ActionBuilder<TParams, TQuery, TBody, M> {
-    this._inject = tokens;
-    return this as unknown as ActionBuilder<TParams, TQuery, TBody, M>;
+  inject<M extends Record<string, Token | TagSelector>>(
+    tokens: M,
+  ): ActionBuilder<TParams, TQuery, TBody, MergeInject<TInject, M>> {
+    this._inject = this._inject ? { ...this._inject, ...tokens } : tokens;
+    return this as unknown as ActionBuilder<TParams, TQuery, TBody, MergeInject<TInject, M>>;
   }
 
   /**

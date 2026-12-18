@@ -101,6 +101,23 @@ export default handler(UserCreated)
 
 When running through `Application + events()`, each handler invocation gets its own DI scope automatically.
 
+Handlers that share dependencies can share a preset: a function that returns a `handler(topic).inject(...)` builder. A second `.inject()` adds its entries to the preset's, and an entry of the same key replaces the earlier token:
+
+```typescript
+import { handler } from '@putnami/events';
+import { UserCreated } from '../shared/topics/user';
+import { AuditLog, WelcomeMailer } from '../services';
+
+const audited = () => handler(UserCreated).inject({ audit: AuditLog });
+
+export default audited()
+  .inject({ mailer: WelcomeMailer })
+  .handle(async ({ audit, mailer }, msg) => {
+    audit.record('welcome', msg.payload.id);
+    await mailer.send(msg.payload.id);
+  });
+```
+
 ## Attribute Filtering
 
 Filter messages server-side by attributes:

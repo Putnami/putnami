@@ -833,7 +833,7 @@ Fluent builder returned by `loader()`.
 |--------|-------------|
 | `.params(schema)` | Declare and validate path parameters |
 | `.query(schema)` | Declare and validate query string parameters |
-| `.inject(tokens)` | Declare DI dependencies to resolve from the current scope |
+| `.inject(tokens)` | Declare DI dependencies to resolve from the current scope; a second call, such as after a preset's, adds its entries, and the same key replaces the earlier token |
 | `.cache(options)` | Cache the loader's result on the server (`ttl`, `key`) |
 | `.secure(options?)` | Require authentication and enforce access rules |
 | `.handle(handler)` | Provide the handler function and finalize the definition |
@@ -888,7 +888,7 @@ Fluent builder returned by `action()`.
 | `.query(schema)` | Declare and validate query string parameters |
 | `.body(schema)` | Declare and validate request body |
 | `.evict(...patterns)` | Evict cache patterns after successful action execution |
-| `.inject(tokens)` | Declare DI dependencies to resolve from the current scope |
+| `.inject(tokens)` | Declare DI dependencies to resolve from the current scope; a second call, such as after a preset's, adds its entries, and the same key replaces the earlier token |
 | `.secure(options?)` | Require authentication and enforce access rules |
 | `.handle(handler)` | Provide the handler function and finalize the definition |
 

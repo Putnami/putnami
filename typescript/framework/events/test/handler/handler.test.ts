@@ -105,4 +105,55 @@ describe('handler()', () => {
 
     expect(def.inject).toEqual({ dependency: token });
   });
+
+  it('adds the tokens of a second .inject() to those of the first', async () => {
+    class First {
+      name = 'first';
+    }
+    class Second {
+      count = 2;
+    }
+    const scope = {
+      get(value: unknown) {
+        return value === First ? new First() : new Second();
+      },
+      list() {
+        return [];
+      },
+    };
+    const seen: unknown[] = [];
+
+    const preset = () => handler(TestTopic).inject({ a: First });
+    const both = preset()
+      .inject({ b: Second })
+      .handle(async ({ a, b }) => {
+        seen.push(a.name, b.count);
+      });
+    // The same key in a later call replaces the earlier token.
+    const replaced = preset()
+      .inject({ a: Second })
+      .handle(async ({ a }) => {
+        seen.push(a.count);
+      });
+
+    const message = () => ({
+      id: 'message-2',
+      topic: TestTopic.name,
+      payload: { id: crypto.randomUUID(), value: 'hello' },
+      timestamp: new Date(),
+      attributes: {},
+      attempt: 1,
+      signal: new AbortController().signal,
+      ack() {},
+      nack() {},
+    });
+    await runInContext({ [SCOPE_CONTAINER_KEY]: scope }, async () => {
+      await both.handler(message());
+      await replaced.handler(message());
+    });
+
+    expect(seen).toEqual(['first', 2, 2]);
+    expect(both.inject).toEqual({ a: First, b: Second });
+    expect(replaced.inject).toEqual({ a: Second });
+  });
 });
