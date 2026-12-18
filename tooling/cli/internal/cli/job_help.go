@@ -55,10 +55,73 @@ func printDeclaredJobCommandHelp(command string, extensions []*extensionmodel.Ex
 	return nil
 }
 
+// jobCommandFlags is the flag surface of command across the extensions that
+// declare it. When several extensions declare the command, the help says
+// which of them reads each flag: a flag not all of them declare names the ones
+// that do, and a flag they describe differently gives one line per extension,
+// so no description is shown as true for an extension it does not hold for.
 func jobCommandFlags(command string, extensions []*extensionmodel.ExtensionDescription) map[string]extensionmodel.FlagDefinition {
 	if extensions == nil {
 		return nil
 	}
-	jobMap := extensionmodel.BuildJobMap(extensions)
-	return extensionmodel.CollectCommandFlags(jobMap[command])
+	jobs := extensionmodel.BuildJobMap(extensions)[command]
+	merged := extensionmodel.CollectCommandFlags(jobs)
+	// declarers lists, by flag, each extension that declares it with its
+	// description, in extension order.
+	declarers := map[string][]flagDeclarer{}
+	contributors := map[string]bool{}
+	for _, job := range jobs {
+		contributors[job.ExtensionName] = true
+		for name, flag := range job.Flags {
+			if !slices.ContainsFunc(declarers[name], func(d flagDeclarer) bool { return d.extension == job.ExtensionName }) {
+				declarers[name] = append(declarers[name], flagDeclarer{job.ExtensionName, flag.Description})
+			}
+		}
+	}
+	if len(contributors) < 2 {
+		return merged
+	}
+	for name, flag := range merged {
+		flag.Description = attributedFlagDescription(name, declarers[name], len(contributors))
+		merged[name] = flag
+	}
+	return merged
+}
+
+// flagDeclarer is one extension that declares a flag of a command, with the
+// description it gives the flag.
+type flagDeclarer struct {
+	extension   string
+	description string
+}
+
+// attributedFlagDescription is the help description of the flag name that
+// declarers declare, out of contributors extensions that declare its command.
+// A description that holds for every declarer reads as written, prefixed with
+// the declarers' names when not every contributor declares the flag; other
+// descriptions give one "extension: description" line each.
+func attributedFlagDescription(name string, declarers []flagDeclarer, contributors int) string {
+	slices.SortFunc(declarers, func(a, b flagDeclarer) int { return strings.Compare(a.extension, b.extension) })
+	describe := func(d flagDeclarer) string {
+		if d.description == "" {
+			return name
+		}
+		return d.description
+	}
+	same := !slices.ContainsFunc(declarers, func(d flagDeclarer) bool { return describe(d) != describe(declarers[0]) })
+	if !same {
+		lines := make([]string, len(declarers))
+		for i, d := range declarers {
+			lines[i] = d.extension + ": " + describe(d)
+		}
+		return strings.Join(lines, "\n")
+	}
+	if len(declarers) == contributors {
+		return describe(declarers[0])
+	}
+	names := make([]string, len(declarers))
+	for i, d := range declarers {
+		names[i] = d.extension
+	}
+	return strings.Join(names, ", ") + ": " + describe(declarers[0])
 }

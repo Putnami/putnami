@@ -15,7 +15,7 @@
   "requirements": [
     {
       "id": "generated-help",
-      "text": "Top-level, command, Markdown, man-page, completion and structured help derive from the command catalog, cover every public command, and include structured and extension flags."
+      "text": "Top-level, command, Markdown, man-page, completion and structured help derive from the command catalog, cover every public command, and include structured and extension flags; command help names the extensions that read a flag when several declare its command."
     },
     {
       "id": "a-bare-cache-runs-nothing",

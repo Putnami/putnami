@@ -236,6 +236,83 @@ func TestPrintJobCommandHelpForWorkspace_IncludesMergedExtensionFlags(t *testing
 	}
 }
 
+// TestMergedJobCommandHelpNamesTheExtensionsOfEachFlag pins that the help of
+// a command the Go and TypeScript extensions both declare says which of them
+// reads each flag: a flag one declares names it, a flag both describe
+// differently gives one line per extension, and a flag both describe alike
+// keeps its one description.
+func TestMergedJobCommandHelpNamesTheExtensionsOfEachFlag(t *testing.T) {
+	t.Parallel()
+	spectest.Proves(t, "cli/canonical-workspace-guidance", "generated-help", "merged-command-help-names-the-extensions-of-each-flag")
+	lint := func(extension string, flags map[string]extensionmodel.FlagDefinition) *extensionmodel.ExtensionDescription {
+		return &extensionmodel.ExtensionDescription{
+			Name: extension,
+			Jobs: map[string]*extensionmodel.JobDefinition{
+				"lint": {Name: "lint", ExtensionName: extension, Flags: flags},
+			},
+		}
+	}
+	// helpLines renders the command flag lines `putnami lint --help` prints.
+	helpLines := func(exts []*extensionmodel.ExtensionDescription) string {
+		flags := jobCommandFlags("lint", exts)
+		var out strings.Builder
+		for _, name := range sortedExtensionFlags(flags) {
+			out.WriteString(extensionFlagHelpLine(name, flags[name]) + "\n")
+		}
+		return out.String()
+	}
+	exts := []*extensionmodel.ExtensionDescription{
+		lint("@putnami/typescript", map[string]extensionmodel.FlagDefinition{
+			"fix":          {Type: "boolean", Default: true, Description: "Format the code and apply the linter's safe fixes"},
+			"unsafe-fixes": {Type: "boolean", Default: false, Description: "Also apply Biome's unsafe fixes"},
+			"remote-cache": {Type: "boolean", Description: "Use the shared cache"},
+			"max":          {Type: "number", Description: "Max diagnostics to show"},
+		}),
+		lint("@putnami/go", map[string]extensionmodel.FlagDefinition{
+			"fix":          {Type: "boolean", Default: true, Description: "Auto-fix issues where possible (golangci-lint only)"},
+			"new":          {Type: "boolean", Default: false, Description: "Only lint new/changed code"},
+			"remote-cache": {Type: "boolean", Description: "Use the shared cache"},
+			"max":          {Type: "number", Description: "Max issues per linter"},
+		}),
+	}
+
+	output := helpLines(exts)
+	indent := "\n" + strings.Repeat(" ", len("  --fix, --no-fix  "))
+	for _, want := range []string{
+		"  --fix, --no-fix  @putnami/go: Auto-fix issues where possible (golangci-lint only)" + indent +
+			"@putnami/typescript: Format the code and apply the linter's safe fixes (default: true)\n",
+		"  --new  @putnami/go: Only lint new/changed code (default: false)\n",
+		"  --unsafe-fixes  @putnami/typescript: Also apply Biome's unsafe fixes (default: false)\n",
+		"  --remote-cache  Use the shared cache\n",
+	} {
+		if !strings.Contains(output, want) {
+			t.Errorf("lint help lacks %q:\n%s", want, output)
+		}
+	}
+
+	// With a third extension, a flag two of them declare alike names both,
+	// and one two of them describe differently gives a line to each.
+	output = helpLines(append(exts, lint("@putnami/python", map[string]extensionmodel.FlagDefinition{
+		"fix": {Type: "boolean", Default: true, Description: "Apply Ruff fixes"},
+	})))
+	maxIndent := "\n" + strings.Repeat(" ", len("  --max  "))
+	for _, want := range []string{
+		"  --remote-cache  @putnami/go, @putnami/typescript: Use the shared cache\n",
+		"  --max  @putnami/go: Max issues per linter" + maxIndent + "@putnami/typescript: Max diagnostics to show\n",
+		indent + "@putnami/python: Apply Ruff fixes" + indent + "@putnami/typescript: ",
+	} {
+		if !strings.Contains(output, want) {
+			t.Errorf("three-extension lint help lacks %q:\n%s", want, output)
+		}
+	}
+
+	// A command one extension declares keeps its descriptions as written.
+	output = helpLines(exts[1:2])
+	if strings.Contains(output, "@putnami/") || !strings.Contains(output, "  --new  Only lint new/changed code (default: false)\n") {
+		t.Errorf("the help of a command one extension declares names it:\n%s", output)
+	}
+}
+
 // TestJobCommandHelpRefusesAnUndeclaredCommand pins that the help of a
 // command no loaded extension declares is the usage error a run of it ends
 // with, an alias expansion of several commands included.

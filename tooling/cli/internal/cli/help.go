@@ -305,6 +305,9 @@ func extensionFlagHelpLine(name string, flag extension.FlagDefinition) string {
 	if desc == "" {
 		desc = name
 	}
+	// A description of several lines, one per extension, continues under the
+	// column its first line starts at.
+	desc = strings.ReplaceAll(desc, "\n", "\n"+strings.Repeat(" ", len("  "+spelling+"  ")))
 	return fmt.Sprintf("  %s  %s%s", spelling, desc, def)
 }
 
