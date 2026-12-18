@@ -208,6 +208,10 @@ export default function Page() {
 
 ### Adding Styles
 
+`<Style href>` with no inline CSS adds a `<link rel="stylesheet">` that loads
+the file; `<Style>` with CSS children adds a `<style>` element. The helper's
+`addStyle` does the same.
+
 ```tsx
 import { Style } from '@putnami/web';
 

@@ -257,4 +257,54 @@ describe('document runtime helpers', () => {
     expect(fakeDocument.head.querySelector('script[src="/bundle.js"]')?.getAttribute('type')).toBe('module');
     expect(fakeDocument.head.querySelectorAll('style')).toHaveLength(1);
   });
+
+  it('renders <Style href> as a stylesheet link in the server head', () => {
+    let head = '';
+    runInContext({} as never, () => {
+      renderToStaticMarkup(
+        <>
+          <Style href='/styles.css' media='print' />
+          <Style>{'body { margin: 0; }'}</Style>
+        </>,
+      );
+      head = new SsrDocumentHelper().headHtml;
+    });
+
+    expect(head).toContain('<link media="print" rel="stylesheet" href="/styles.css"/>');
+    expect(head).toContain('<style>body { margin: 0; }</style>');
+    expect(head.match(/<style/g)).toHaveLength(1);
+  });
+
+  it('adds a stylesheet link for a server style with an href and no CSS', () => {
+    const helper = new SsrDocumentHelper({});
+    helper.addStyle({ href: '/custom.css', precedence: 'default' });
+    helper.addStyle({ href: 'theme', precedence: 'default', children: 'body { color: red; }' });
+
+    const head = helper.headHtml;
+    expect(head).toContain('<link rel="stylesheet" href="/custom.css"/>');
+    expect(head).toContain('<style href="theme" precedence="default">body { color: red; }</style>');
+  });
+
+  it('adds a stylesheet link for <Style href> in the browser head', () => {
+    const fakeDocument = withBrowserDocument();
+
+    Style({ href: '/styles.css' });
+
+    const link = fakeDocument.head.querySelector('link[href="/styles.css"]');
+    expect(link?.getAttribute('rel')).toBe('stylesheet');
+    expect(fakeDocument.head.querySelectorAll('style')).toHaveLength(0);
+  });
+
+  it('adds a stylesheet link for a browser style with an href and no CSS', () => {
+    const fakeDocument = withBrowserDocument();
+    const helper = new BrowserDocumentHelper();
+
+    helper.addStyle({ href: '/custom.css', precedence: 'default' });
+    helper.addStyle({ href: 'theme', children: 'body { color: red; }' });
+
+    const link = fakeDocument.head.querySelector('link[href="/custom.css"]');
+    expect(link?.getAttribute('rel')).toBe('stylesheet');
+    expect(link?.getAttribute('precedence')).toBeNull();
+    expect(fakeDocument.head.querySelectorAll('style')).toHaveLength(1);
+  });
 });

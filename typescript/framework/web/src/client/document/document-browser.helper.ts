@@ -1,6 +1,6 @@
 import type { LinkHTMLAttributes, MetaHTMLAttributes, ScriptHTMLAttributes, StyleHTMLAttributes } from 'react';
 import type { DocumentHelper } from './document.types';
-import { escapeCssAttrValue, htmlAttributeName } from './tag.utils';
+import { escapeCssAttrValue, htmlAttributeName, stylesheetLink } from './tag.utils';
 
 export class BrowserDocumentHelper implements DocumentHelper {
   get title() {
@@ -88,10 +88,16 @@ export class BrowserDocumentHelper implements DocumentHelper {
   }
 
   /**
-   * Adds a style element, deduplicating by text content.
+   * Adds a style element, deduplicating by text content, or, for a style with
+   * an `href` and no CSS, the stylesheet link that loads it.
    * Skips if an identical style element already exists.
    */
   addStyle(style: StyleHTMLAttributes<HTMLStyleElement>) {
+    const link = stylesheetLink(style);
+    if (link) {
+      this.addLink(link);
+      return;
+    }
     if (typeof style.children === 'string') {
       const existing = Array.from(document.head.querySelectorAll('style')).find(
         (el) => el.textContent === style.children,

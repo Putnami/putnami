@@ -2,7 +2,7 @@ import type { LinkHTMLAttributes, MetaHTMLAttributes, ScriptHTMLAttributes, Styl
 import { tryContext } from '@putnami/runtime';
 import type { DocumentHelper, DocumentMeta } from './document.types';
 import { ensureDocumentMeta } from '../../shared/context-slots';
-import { asHtml, elementContent, escapeCssAttrValue, escapeHtml } from './tag.utils';
+import { asHtml, elementContent, escapeCssAttrValue, escapeHtml, stylesheetLink } from './tag.utils';
 import { safeJsonForScript } from '../../ssr/safe-json';
 
 export class SsrDocumentHelper implements DocumentHelper {
@@ -105,10 +105,16 @@ export class SsrDocumentHelper implements DocumentHelper {
   }
 
   /**
-   * Adds a style element, deduplicating by text content.
+   * Adds a style element, deduplicating by text content, or, for a style with
+   * an `href` and no CSS, the stylesheet link that loads it.
    * Skips if an identical style element already exists.
    */
   addStyle(style: StyleHTMLAttributes<HTMLStyleElement>) {
+    const link = stylesheetLink(style);
+    if (link) {
+      this.addLink(link);
+      return;
+    }
     this.documentMeta.styles ||= [];
     if (typeof style.children === 'string') {
       const exists = this.documentMeta.styles.some((s) => s.children === style.children);

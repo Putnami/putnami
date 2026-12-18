@@ -1,5 +1,5 @@
 import { escapeHtml } from '@putnami/utils';
-import type { AllHTMLAttributes } from 'react';
+import type { AllHTMLAttributes, LinkHTMLAttributes, StyleHTMLAttributes } from 'react';
 
 // Re-exported for existing call sites and tests that import the escaper from
 // this module; backed by the shared `Bun.escapeHTML`-accelerated helper.
@@ -92,4 +92,17 @@ const emitContent = (tag: string, content: string, isRawHtml: boolean): string =
     return escapeRawText(content);
   }
   return isRawHtml ? content : escapeHtml(content);
+};
+
+/**
+ * The stylesheet link a style element stands for: one with an `href` and no
+ * inline CSS loads that file. A style with CSS keeps its `<style>` element,
+ * `href` included, as React's keyed `<style href precedence>` does.
+ */
+export const stylesheetLink = (
+  style: StyleHTMLAttributes<HTMLStyleElement>,
+): LinkHTMLAttributes<HTMLLinkElement> | undefined => {
+  const { href, children, dangerouslySetInnerHTML, precedence: _precedence, scoped: _scoped, ...rest } = style;
+  if (!href || children != null || dangerouslySetInnerHTML != null) return undefined;
+  return { ...rest, rel: 'stylesheet', href };
 };
