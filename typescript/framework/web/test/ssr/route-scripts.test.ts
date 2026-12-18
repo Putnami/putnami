@@ -15,6 +15,7 @@ import type { StaticContext } from '../../src/shared/router/static-handler';
 import { bundleScripts } from '../../src/ssr/generator/build';
 import { wrapInHtmlDocument } from '../../src/ssr/page.renderer';
 import { RouteScripts } from '../../src/ssr/route-scripts';
+import { RouteStylesheets } from '../../src/ssr/route-stylesheets';
 import type { BuiltHydrationReport } from '../fixtures/route-scripts/hydrate-built';
 import {
   generateStylesheetApp,
@@ -42,7 +43,12 @@ const context = (routeIds: string[]): StaticContext => ({
 });
 
 /** A rendered page: the document around a React body, for the matched route ids. */
-async function renderPage(routeIds: string[], routeScripts?: RouteScripts, nonce?: string): Promise<string> {
+async function renderPage(
+  routeIds: string[],
+  routeScripts?: RouteScripts,
+  nonce?: string,
+  stylesheets?: RouteStylesheets,
+): Promise<string> {
   const chunks = ['<main>Body</main>'];
   const readable = await wrapInHtmlDocument(
     {
@@ -61,6 +67,7 @@ async function renderPage(routeIds: string[], routeScripts?: RouteScripts, nonce
       hydrateScript: '/react/hydrate.main.abc.js',
       reactVendorScript: '/react-vendor/react.0123456789ab.js',
       routeScripts,
+      stylesheets,
       nonce,
     },
   );
@@ -159,6 +166,33 @@ describe('the module preloads of a server-rendered page', () => {
   it('preloads only the React file when the bundle registered no route modules', async () => {
     expect(preloads(await renderPage(['root-layout', 'root-page']))).toEqual(['/react-vendor/react.0123456789ab.js']);
   });
+});
+
+describe('the stylesheet links of a server-rendered page', () => {
+  specTest(
+    'links in its head the stylesheets of a matched route whose own id holds an @, and of a localized route',
+    {
+      feature: 'typescript/web-application-delivery',
+      requirement: 'stylesheets-compile-at-build-time',
+      check: 'a-route-links-the-stylesheets-its-modules-import',
+    },
+    async () => {
+      const stylesheets = new RouteStylesheets({
+        'root-layout': ['/react/layout.css'],
+        'root-@me-page': ['/react/me.css'],
+        'root-about-page': ['/react/about.css'],
+      });
+      const links = (html: string) =>
+        [...head(html).matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map((m) => m[1] ?? '');
+      expect(links(await renderPage(['root-layout', 'root-@me-page'], undefined, undefined, stylesheets))).toEqual([
+        '/react/layout.css',
+        '/react/me.css',
+      ]);
+      expect(links(await renderPage(['root-layout', 'root-about-page@fr'], undefined, undefined, stylesheets))).toEqual(
+        ['/react/layout.css', '/react/about.css'],
+      );
+    },
+  );
 });
 
 describe('the hydration of a built application', () => {

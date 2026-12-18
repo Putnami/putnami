@@ -32,9 +32,11 @@ export class RouteStylesheets {
   hrefs(routeIds: readonly string[]): string[] {
     const hrefs = new Set(this.entry);
     for (const id of routeIds) {
-      // A localized route copies its source route's id with an `@<locale>` suffix.
+      // A localized route copies its source route's id with an `@<locale>` suffix; a route's own
+      // id may hold an `@` too, such as `/@me`, so the exact id goes first.
       const at = id.lastIndexOf('@');
-      for (const href of this.byRoute[at > 0 ? id.slice(0, at) : id] ?? []) hrefs.add(href);
+      const own = this.byRoute[id] ?? (at > 0 ? this.byRoute[id.slice(0, at)] : undefined);
+      for (const href of own ?? []) hrefs.add(href);
     }
     return [...hrefs];
   }
