@@ -580,9 +580,11 @@ describe('stylesheet links', () => {
     'links the entry stylesheet first, then each route stylesheet once, with localized routes',
     { ...feature, check: 'a-route-links-the-stylesheets-its-modules-import' },
     () => {
-      const stylesheets = new RouteStylesheets({ 'root-layout': ['/a.css'], 'root-page': ['/b.css', '/a.css'] }, [
-        '/entry.css',
-      ]);
+      const stylesheets = new RouteStylesheets(
+        { 'root-layout': ['/a.css'], 'root-page': ['/b.css', '/a.css'] },
+        ['/entry.css'],
+        ['en', 'fr'],
+      );
       expect(stylesheets.hrefs(['root-layout', 'root-page@fr'])).toEqual(['/entry.css', '/a.css', '/b.css']);
       expect(stylesheets.links(['root-layout'])).toBe(
         '<link rel="stylesheet" href="/entry.css"><link rel="stylesheet" href="/a.css">',

@@ -16,6 +16,7 @@ export class RouteScripts {
   constructor(
     private readonly byRoute: Readonly<Record<string, readonly string[]>>,
     private readonly entry: readonly string[] = [],
+    private readonly locales: readonly string[] = [],
   ) {}
 
   /** Whether any route, or the entry, has a module to preload. */
@@ -30,11 +31,7 @@ export class RouteScripts {
     if (hrefs === undefined) {
       const found = new Set(this.entry);
       for (const id of routeIds) {
-        // A localized route copies its source route's id with an `@<locale>` suffix; a route's own
-        // id may hold an `@` too, such as `/@me`, so the exact id goes first.
-        const at = id.lastIndexOf('@');
-        const own = this.byRoute[id] ?? (at > 0 ? this.byRoute[id.slice(0, at)] : undefined);
-        for (const href of own ?? []) found.add(href);
+        for (const href of routeAssets(this.byRoute, id, this.locales) ?? []) found.add(href);
       }
       hrefs = [...found];
       this.hrefsByMatch.set(key, hrefs);
@@ -52,4 +49,21 @@ export class RouteScripts {
       .map((href) => `<link rel="modulepreload"${nonceAttr} href="${escapeHtml(href)}">`)
       .join('');
   }
+}
+
+/**
+ * The assets of the route `id` in `byRoute`. A localized route copies its source route's id with
+ * an `@<locale>` suffix, one of `locales`, and falls back to that route's assets; a route's own id
+ * may hold an `@` too, such as `/@me` or `/foo-page@x`, so the exact id goes first, and any other
+ * suffix falls back to nothing.
+ */
+export function routeAssets<T>(
+  byRoute: Readonly<Record<string, T>>,
+  id: string,
+  locales: readonly string[],
+): T | undefined {
+  const own = byRoute[id];
+  if (own !== undefined) return own;
+  const at = id.lastIndexOf('@');
+  return at > 0 && locales.includes(id.slice(at + 1)) ? byRoute[id.slice(0, at)] : undefined;
 }

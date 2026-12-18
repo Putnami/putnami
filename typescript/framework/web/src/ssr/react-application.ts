@@ -163,7 +163,7 @@ export class ReactApplication {
           return node;
         },
       });
-    this.scripts = new ReactScriptRegistry(this.httpPlugin, this.config);
+    this.scripts = new ReactScriptRegistry(this.httpPlugin, this.config, () => this._i18n?.settings.locales ?? []);
     this.statics = new ReactStaticServer(
       this.config,
       () => this.renderedRoutes(),

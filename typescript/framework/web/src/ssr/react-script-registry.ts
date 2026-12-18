@@ -16,12 +16,14 @@ export class ReactScriptRegistry {
   private _hydrateScript?: string;
   private _islandsScript?: string;
   private _reactVendorScript?: string;
-  private _stylesheets?: RouteStylesheets;
-  private _routeScripts?: RouteScripts;
+  private _stylesheets?: () => RouteStylesheets | undefined;
+  private _routeScripts?: () => RouteScripts | undefined;
 
+  /** `locales` answers the application's configured locales, read at the first page render. */
   constructor(
     private readonly httpPlugin: HttpPlugin,
     private readonly config: ReactRuntimeConfig,
+    private readonly locales: () => readonly string[] = () => [],
   ) {}
 
   /** URL of the hydration entry script, when one has been registered. */
@@ -41,30 +43,35 @@ export class ReactScriptRegistry {
 
   /** The stylesheets of the application's routes, when its client bundle has any. */
   get stylesheets(): RouteStylesheets | undefined {
-    return this._stylesheets;
+    return this._stylesheets?.();
   }
 
   /** The client modules a page preloads, when the client bundle registered them. */
   get routeScripts(): RouteScripts | undefined {
-    return this._routeScripts;
+    return this._routeScripts?.();
   }
 
   /**
    * Record the client modules each route loads, by route id, and those of the entry, which every
-   * page preloads.
+   * page preloads. A route copied for a configured locale loads its source route's.
    */
   setRouteScripts(byRoute: Record<string, string[]>, entry: string[] = []): void {
-    const scripts = new RouteScripts(byRoute, entry);
-    this._routeScripts = scripts.isEmpty ? undefined : scripts;
+    this._routeScripts = once(() => {
+      const scripts = new RouteScripts(byRoute, entry, this.locales());
+      return scripts.isEmpty ? undefined : scripts;
+    });
   }
 
   /**
    * Record the stylesheets each route links, by route id, and the entry's stylesheets every
-   * page links. An application whose bundle has no CSS records none.
+   * page links. An application whose bundle has no CSS records none. A route copied for a
+   * configured locale links its source route's.
    */
   setStylesheets(byRoute: Record<string, string[]>, entry: string[] = []): void {
-    const stylesheets = new RouteStylesheets(byRoute, entry);
-    this._stylesheets = stylesheets.isEmpty ? undefined : stylesheets;
+    this._stylesheets = once(() => {
+      const stylesheets = new RouteStylesheets(byRoute, entry, this.locales());
+      return stylesheets.isEmpty ? undefined : stylesheets;
+    });
   }
 
   /**
@@ -117,4 +124,13 @@ export class ReactScriptRegistry {
   private routeOptions(): RouteOptions {
     return this.config.securityHeaders === false ? { securityHeaders: false } : {};
   }
+}
+
+/** `make`, run at its first call only: its answer serves every later call. */
+function once<T>(make: () => T): () => T {
+  let made: { value: T } | undefined;
+  return () => {
+    made ??= { value: make() };
+    return made.value;
+  };
 }

@@ -135,8 +135,10 @@ describe('the module preloads of a server-rendered page', () => {
       'root-page': ['/react/chunk.page.js', '/react/chunk.shared.js'],
       'root-about-page': ['/react/chunk.about.js'],
       'root-@me-page': ['/react/chunk.me.js'],
+      'root-foo-page': ['/react/chunk.foo.js'],
     },
     ['/react/hydrate.main.abc.js', '/react/chunk.shared.js'],
+    ['en', 'fr'],
   );
 
   specTest(
@@ -160,6 +162,10 @@ describe('the module preloads of a server-rendered page', () => {
       expect(preloads(await renderPage(['root-layout', 'root-@me-page'], routeScripts))).toContain(
         '/react/chunk.me.js',
       );
+      // An `@` that names no locale is part of the route's own id: `/foo-page@x` is not `/foo`.
+      expect(preloads(await renderPage(['root-layout', 'root-foo-page@x-page'], routeScripts))).not.toContain(
+        '/react/chunk.foo.js',
+      );
     },
   );
 
@@ -177,11 +183,16 @@ describe('the stylesheet links of a server-rendered page', () => {
       check: 'a-route-links-the-stylesheets-its-modules-import',
     },
     async () => {
-      const stylesheets = new RouteStylesheets({
-        'root-layout': ['/react/layout.css'],
-        'root-@me-page': ['/react/me.css'],
-        'root-about-page': ['/react/about.css'],
-      });
+      const stylesheets = new RouteStylesheets(
+        {
+          'root-layout': ['/react/layout.css'],
+          'root-@me-page': ['/react/me.css'],
+          'root-about-page': ['/react/about.css'],
+          'root-foo-page': ['/react/foo.css'],
+        },
+        [],
+        ['en', 'fr'],
+      );
       const links = (html: string) =>
         [...head(html).matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map((m) => m[1] ?? '');
       expect(links(await renderPage(['root-layout', 'root-@me-page'], undefined, undefined, stylesheets))).toEqual([
@@ -191,6 +202,10 @@ describe('the stylesheet links of a server-rendered page', () => {
       expect(links(await renderPage(['root-layout', 'root-about-page@fr'], undefined, undefined, stylesheets))).toEqual(
         ['/react/layout.css', '/react/about.css'],
       );
+      // An `@` that names no locale is part of the route's own id: `/foo-page@x` is not `/foo`.
+      expect(
+        links(await renderPage(['root-layout', 'root-foo-page@x-page'], undefined, undefined, stylesheets)),
+      ).toEqual(['/react/layout.css']);
     },
   );
 });
