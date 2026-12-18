@@ -7,7 +7,7 @@
       "id": "features/feature-contracts",
       "type": "feature",
       "name": "Feature, spec and verification contracts",
-      "outcome": "Every runtime and tool reads feature declarations, specs, evidence and verification reports through one strict wire, judges each requirement by the same rules, and trusts only what a test or a producer actually observed",
+      "outcome": "Every runtime and tool reads feature declarations, specs, evidence and proofs through one strict wire, judges each requirement by the same rules, and trusts only what a test or a producer actually observed",
       "owner": "tooling",
       "target": "coded",
       "requirements": [
@@ -161,7 +161,7 @@
           }
         },
         {
-          "id": "one-report-per-project",
+          "id": "one-proof-file-per-project",
           "stage": "coded",
           "evidenceKinds": [
             "attestation"
@@ -172,12 +172,12 @@
               "the-merge-sets-foreign-declarations-aside-and-lets-a-failure-win",
               "a-fragment-with-a-verdict-and-a-measurement-keeps-only-its-verdict",
               "agreeing-observations-reduce-silently-and-a-skip-never-erases-a-pass",
-              "the-merge-writes-a-strictly-readable-report-or-nothing",
-              "the-go-test-job-publishes-the-report-of-a-bound-test",
-              "the-go-batch-gives-each-member-its-own-report",
-              "the-python-batch-gives-each-member-its-own-report",
-              "the-python-batch-writes-no-report-without-fragments",
-              "the-report-states-each-observation-as-a-proof"
+              "the-merge-writes-strictly-readable-proofs-or-an-empty-file",
+              "the-go-test-job-states-the-proof-of-a-bound-test",
+              "the-go-batch-gives-each-member-its-own-proofs",
+              "the-python-batch-gives-each-member-its-own-proofs",
+              "the-python-batch-writes-an-empty-proof-file-without-fragments",
+              "the-typescript-batch-gives-each-member-its-own-proofs"
             ]
           }
         },
