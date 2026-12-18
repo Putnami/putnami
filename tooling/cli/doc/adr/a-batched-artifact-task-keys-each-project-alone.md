@@ -22,6 +22,13 @@ cache key is computed from that member alone, as for a job that runs
 alone. A member's result and outputs must be the ones its solo run gives,
 whatever its batch neighbors are.
 
+**A batchable job waits for its first-wave peers.** Two concurrent `go`
+processes on an empty build cache compile the same packages: Go does not
+share an action between processes that run it at once. So a ready job
+waits while a peer of its task, which does not depend on it, is not ready
+yet and other work is in flight. The wait changes when a member runs,
+never its key or its result.
+
 **A job whose key embeds a version runs alone.** A batch is one
 subprocess with one job context, which carries the leader's version only.
 A task that declares `cache.versionAware`, or reads a `version-var`

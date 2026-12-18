@@ -426,9 +426,9 @@ type Scheduler struct {
 	// becomes ready: see pendingBatch.
 	pendingBatchMu sync.Mutex
 	pendingBatches map[*jobmodel.ScheduledJob]readyBatchResult
-	// verbWaves holds a delegated verb's ready tasks for its first-wave peers,
+	// verbWaves holds a batch verb's ready tasks for its first-wave peers,
 	// so the verb runs as one tool command (scheduler_batch_verb.go). Nil when
-	// the plan holds no delegated batchable task.
+	// the plan holds no batchable task.
 	verbWaves *verbWaves
 	// resourcePlanByJob fixes each task's subprocess ceiling, which admission
 	// charges, before workers exist. resources is coordinator-owned and accounts

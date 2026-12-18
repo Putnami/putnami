@@ -135,11 +135,25 @@ func TestALaterWaveOfADelegatedVerbRunsItsOwnCommand(t *testing.T) {
 	}
 }
 
-func TestACachedBatchNeverWaitsForItsPeers(t *testing.T) {
+// A cached batch waits for its first-wave peers as a delegated one does:
+// concurrent commands on an empty cache compile the same packages twice.
+func TestACachedBatchWaitsForItsPeersAndRunsOneCommand(t *testing.T) {
 	t.Parallel()
-	_, planned := makeBatchSchedulerFixture(t, "")
-	if waves := newVerbWaves(planned, nil); waves != nil {
-		t.Fatalf("a plan of cached batches has verb waves %+v, want none", waves)
+	logPath := filepath.Join(t.TempDir(), "invocations.log")
+	ws, planned := makeDelegatedVerbPlan(t, logPath)
+	for _, job := range planned {
+		if job.JobDef.Batchable != nil {
+			job.JobDef.Cache = true
+		}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	result := delegatedVerbScheduler(ws, planned).Run(ctx)
+	if !result.Success {
+		t.Fatalf("cached verb failed: %+v", result.Results)
+	}
+	if got := invocationCount(t, logPath); got != 1 {
+		t.Fatalf("lint invocations = %d, want one for both projects", got)
 	}
 }
 

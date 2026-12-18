@@ -609,9 +609,10 @@ the project's files, and kept until one of them changes.
 
 ### Batched compile
 
-The compile step of projects that are ready together runs in one
-runtime process, with one `go build` for the libraries of a Go workspace
-and one for its applications. Each `go` process probes its tools and
+The compile step of the projects of one wave runs in one runtime process:
+a compile waits for the other compiles that do not depend on it. It runs
+one `go build` for the libraries of a Go workspace and one for its
+applications. Each `go` process probes its tools and
 compiles the standard library it needs, so fewer processes do less work.
 The members of one `go build` share their `go.work` and their Go
 settings.

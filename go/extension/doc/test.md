@@ -89,10 +89,11 @@ binds, so its action folds what `describe` wrote, not the key of `describe`.
 
 ### Workspace batching
 
-Go projects that are ready at the same moment and have the same effective test
-flags, toolchain, workspace, and synthesized test environment may share one
-multi-package `go test -json` invocation. The scheduler groups only projects
-that are already ready; it never waits for a batch to fill. Package events are
+Go projects with the same effective test flags, toolchain, workspace, and
+synthesized test environment share one multi-package `go test -json`
+invocation. A test waits for the other tests that do not depend on it, so a
+cold run compiles each package once: two concurrent `go test` processes on an
+empty build cache compile the same packages twice. Package events are
 attributed back to the owning module, so every project still gets its own
 status, diagnostics, metrics, cache entry, and terminal row. Without coverage,
 a package belongs to the `go.work` module whose path is its longest prefix, and

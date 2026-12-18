@@ -429,7 +429,7 @@ A task is an atomic executable unit — a subprocess with defined inputs, output
 | `inputs` | no | Input port declarations |
 | `outputs` | no | Output port declarations |
 | `cache` | no | Cache policy |
-| `batchable` | no | Same-key batching policy for per-project tasks: opportunistic for a cached task, one command per verb for a task whose cache is off |
+| `batchable` | no | Same-key batching policy for per-project tasks: one command per wave of the verb |
 | `declares` | no | Task contract v3: exact outputs, effects, the publish channels a publish task serves, and source mutation |
 | `nativeRegistryCredential` | no | `{"registry": "go", "endpoint": "origin"}`: the job reads the native credential (`.netrc`, `.npmrc`) of that endpoint of the project's effective `registries`. The engine materializes it once per host for 4 minutes before the first job that needs it and tells the job in `PUTNAMI_NATIVE_REGISTRY_CREDENTIALS`, which `registrycred.EnsureNativeCredential` reads. Never part of cache keys |
 | `selection` | no | `none`: the task reads no run selection. The CLI hands it no `selection` and no `selectedProjects` in its job context, so no `PUTNAMI_SELECTED_*` variable and no selection template variable, and keys it on no selected project, so one cache entry serves every selection. Absent, the task may read the selection, and a task that runs once for the workspace is keyed on the projects the run selected. A batchable task does not declare it. Requires contract 30 |
@@ -957,15 +957,19 @@ The scheduler groups only jobs that are already ready and share the tool,
 resolved configuration file and content, toolchain version, task identity,
 effective parameters (for a delegated task, all but the project's own layers
 of its extension, below), synthesized execution environment, and policy
-bounds. It never waits for more jobs to join a cached batch.
+bounds.
 
-A task whose cache is off may declare `batchable` too: a delegated stack's
-task, whose tool keeps its own cache, runs a verb as one tool command. Such a
-batch waits for its peers. While a task of the same extension, task and tool
-is not ready yet, and no task of that verb is among its transitive
+A batch waits for its peers. While a task of the same extension, task and
+tool is not ready yet, and no task of that verb is among its transitive
 prerequisites, the ready ones wait, as long as other work is in flight; with
 nothing in flight they run at once. A task of that verb that waits for another
-one's result joins a later command. Its batch key leaves out the project's own
+one's result joins a later command. For a cached task, two concurrent commands
+on an empty cache compile the same packages twice; a cache hit waits only
+until its peers are ready.
+
+A task whose cache is off may declare `batchable` too: a delegated stack's
+task, whose tool keeps its own cache, runs a verb as one tool command. Its
+batch key leaves out the project's own
 `options["<extension>"]` and `options["<extension>:<command>"]` layers: the
 stack reads each member's own from the project. Each member still returns its
 own result in `batchResults`, and nothing is cached.
