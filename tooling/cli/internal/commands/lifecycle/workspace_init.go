@@ -860,7 +860,7 @@ func WorkspaceInit(ctx context.Context, wsRoot string, args []string, env Lifecy
 	if line := rootNotAdoptedLine(cwd, adopted, len(known)); line != "" {
 		notAdopted = append(notAdopted, line)
 	}
-	if line := rootTSConfigLine(cwd, rootTSConfigBefore); line != "" {
+	if line := rootTSConfigLine(cwd, rootTSConfigBefore, flags.project != "" && !flags.force); line != "" {
 		notAdopted = append(notAdopted, line)
 	}
 	notAdopted = append(notAdopted, ignoredConfigurationLines(ctx, cwd, slices.Sorted(maps.Keys(known)))...)

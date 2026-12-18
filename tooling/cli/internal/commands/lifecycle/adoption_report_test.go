@@ -15,6 +15,12 @@ import (
 // initAdopting runs init --extension ts in dir with every stage stubbed, and a
 // sync that lists members as the adopted projects.
 func initAdopting(t *testing.T, dir string, members ...string) string {
+	return initWith(t, dir, []string{"--workspace", "adopted", "--extension", "ts"}, members...)
+}
+
+// initWith runs init with args in dir, every stage stubbed, and a sync that
+// lists members as the adopted projects.
+func initWith(t *testing.T, dir string, args []string, members ...string) string {
 	t.Helper()
 	stubWorkspaceInitStages(t, "", 0)
 	syncInitProjects = func(_ context.Context, root string, _ *wsproto.Config, _ LifecycleEnv) error {
@@ -25,7 +31,7 @@ func initAdopting(t *testing.T, dir string, members ...string) string {
 	}
 	t.Chdir(dir)
 	output, err := captureStdout(t, func() error {
-		return WorkspaceInit(context.Background(), "", []string{"--workspace", "adopted", "--extension", "ts"}, LifecycleEnv{})
+		return WorkspaceInit(context.Background(), "", args, LifecycleEnv{})
 	})
 	if err != nil {
 		t.Fatalf("WorkspaceInit: %v\n%s", err, output)
@@ -71,22 +77,33 @@ func TestInitNamesNoRootMarkerBesideAdoptedMembers(t *testing.T) {
 }
 
 // A root tsconfig.json the repository held before init is the base the
-// TypeScript projects extend: init names it and the step that adopts the
-// Putnami base.
+// starter project init renders extends: init names it and the step that
+// adopts the Putnami base. An adoption without a starter keeps the base its
+// projects extend, and a rebuilt workspace may hold the file an earlier
+// install wrote: neither is named.
 func TestInitNamesARootTSConfigItDidNotWrite(t *testing.T) {
 	spectest.Proves(t, "cli/adoption-report", "init-names-a-root-package", "init-names-a-root-tsconfig-it-did-not-write")
+	starter := []string{"--workspace", "adopted", "--extension", "ts", "--project", "web", "--project-path", "apps/web"}
 	dir := t.TempDir()
 	writeAdoptionFile(t, filepath.Join(dir, "tsconfig.json"), `{"compilerOptions":{"jsx":"preserve","plugins":[{"name":"next"}]}}`+"\n")
-	writeAdoptionFile(t, filepath.Join(dir, "apps", "web", "package.json"), `{"name":"web"}`+"\n")
-	output := initAdopting(t, dir, "apps/web")
+	output := initWith(t, dir, starter)
 	if !strings.Contains(output, "tsconfig.json at the root: it was there before init") || !strings.Contains(output, "putnami install") {
 		t.Errorf("init does not name the root tsconfig.json:\n%s", output)
 	}
 
 	fresh := t.TempDir()
-	writeAdoptionFile(t, filepath.Join(fresh, "apps", "web", "package.json"), `{"name":"web"}`+"\n")
-	if output := initAdopting(t, fresh, "apps/web"); strings.Contains(output, "tsconfig.json at the root") {
+	if output := initWith(t, fresh, starter); strings.Contains(output, "tsconfig.json at the root") {
 		t.Errorf("init named a root tsconfig.json the repository did not hold:\n%s", output)
+	}
+
+	monorepo := t.TempDir()
+	writeAdoptionFile(t, filepath.Join(monorepo, "tsconfig.json"), `{"compilerOptions":{"strict":true}}`+"\n")
+	writeAdoptionFile(t, filepath.Join(monorepo, "packages", "app", "package.json"), `{"name":"app"}`+"\n")
+	if output := initAdopting(t, monorepo, "packages/app"); strings.Contains(output, "tsconfig.json at the root") {
+		t.Errorf("an adoption without a starter named the base its projects extend:\n%s", output)
+	}
+	if line := rootTSConfigLine(dir, true, false); line != "" {
+		t.Errorf("a rebuild without a starter named %q", line)
 	}
 }
 
@@ -117,8 +134,8 @@ func TestTheNegationIsWrittenWhereTheRuleIs(t *testing.T) {
 
 	lines := ignoredConfigurationLines(context.Background(), root, []string{"apps/dir", "apps/nested"})
 	want := []string{
-		"apps/dir/conf/.env.yaml: Git ignores its directory (ws/apps/dir/.gitignore:1 conf/), and Putnami reads it as committed configuration; narrow that rule in ws/apps/dir/.gitignore, since Git commits no file under an ignored directory",
-		"apps/nested/conf/.env.yaml: Git ignores it (ws/apps/nested/.gitignore:1 .env*), and Putnami reads it as committed configuration; commit it by adding the line !/conf/.env.yaml to ws/apps/nested/.gitignore, after that rule",
+		"apps/dir/conf/.env.yaml: Git ignores its directory (apps/dir/.gitignore:1 conf/), and Putnami reads it as committed configuration; narrow that rule in apps/dir/.gitignore, since Git commits no file under an ignored directory",
+		"apps/nested/conf/.env.yaml: Git ignores it (apps/nested/.gitignore:1 .env*), and Putnami reads it as committed configuration; commit it by adding the line !/conf/.env.yaml to apps/nested/.gitignore, after that rule",
 	}
 	if strings.Join(lines, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("lines =\n%s\nwant\n%s", strings.Join(lines, "\n"), strings.Join(want, "\n"))
@@ -131,7 +148,7 @@ func TestTheNegationIsWrittenWhereTheRuleIs(t *testing.T) {
 	writeAdoptionFile(t, filepath.Join(repo, ".gitignore"), "node_modules\n.env.*\n")
 	writeAdoptionFile(t, filepath.Join(root, "apps", "web", "conf", ".env.yaml"), "app: {}\n")
 	lines = ignoredConfigurationLines(context.Background(), root, []string{"apps/web"})
-	if len(lines) != 1 || !strings.Contains(lines[0], "the line !/ws/apps/web/conf/.env.yaml to .gitignore") {
+	if len(lines) != 1 || !strings.Contains(lines[0], "Git ignores it (../.gitignore:2 .env.*)") || !strings.Contains(lines[0], "the line !/ws/apps/web/conf/.env.yaml to ../.gitignore") {
 		t.Fatalf("lines from a workspace below the work tree root = %q", lines)
 	}
 	writeAdoptionFile(t, filepath.Join(repo, ".gitignore"), "node_modules\n.env.*\n!/ws/apps/web/conf/.env.yaml\n")

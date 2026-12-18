@@ -58,18 +58,20 @@ func rootNotAdoptedLine(root string, adopted []initDetection, adoptedProjects in
 var machineLocalEnvironments = map[string]bool{"local": true, "prod": true}
 
 // rootTSConfigLine is the report line of a root tsconfig.json that was there
-// before init, in a workspace that declares the TypeScript extension: the
-// projects extend the root tsconfig.json, which install writes from the
-// extension's defaults only when there is none, so they take that file's
-// compiler options instead of Putnami's. "" when there is nothing to name.
-func rootTSConfigLine(root string, existedBefore bool) string {
-	if !existedBefore || !holdsAny(root, []string{rootTSConfig}) {
+// before init, when init rendered a TypeScript starter project: the starter
+// extends the root tsconfig.json, which install writes from the extension's
+// defaults only when there is none, so it takes that file's compiler options
+// instead of Putnami's. A rebuilt workspace (--force) may hold the file an
+// earlier install wrote, and an adoption without a starter keeps the base its
+// projects already extend: neither is named. "" when there is nothing to name.
+func rootTSConfigLine(root string, existedBefore, renderedStarter bool) string {
+	if !existedBefore || !renderedStarter || !holdsAny(root, []string{rootTSConfig}) {
 		return ""
 	}
 	if !slices.Contains(wsproto.Load(root).Extensions.Names(), typeScriptExtension) {
 		return ""
 	}
-	return rootTSConfig + " at the root: it was there before init, and the TypeScript projects extend it as their base instead of Putnami's; move it under the app it configures, then run putnami install, which writes the Putnami base"
+	return rootTSConfig + " at the root: it was there before init, and the new project extends it as its base instead of Putnami's; to take the Putnami base, fold its options into the tsconfig.json of the app it configures and remove it, then run putnami install, which writes the Putnami base"
 }
 
 // rootTSConfig is the configuration the TypeScript projects of a workspace
@@ -170,21 +172,36 @@ func workTreePrefix(root string) string {
 // is named as one to narrow: Git re-includes no file under an ignored
 // directory.
 func ignoredConfigurationLine(file, prefix string, rule ignoreRule) string {
-	where := fmt.Sprintf("%s:%s %s", rule.source, rule.line, rule.pattern)
+	source := workspacePath(rule.source, prefix)
+	where := fmt.Sprintf("%s:%s %s", source, rule.line, rule.pattern)
 	pattern := strings.TrimSuffix(rule.pattern, "/")
 	if matched, _ := path.Match(path.Base(pattern), path.Base(file)); strings.HasSuffix(rule.pattern, "/") || !matched {
-		return fmt.Sprintf("%s: Git ignores its directory (%s), and Putnami reads it as committed configuration; narrow that rule in %s, since Git commits no file under an ignored directory", file, where, rule.source)
+		return fmt.Sprintf("%s: Git ignores its directory (%s), and Putnami reads it as committed configuration; narrow that rule in %s, since Git commits no file under an ignored directory", file, where, source)
 	}
 	inTree := prefix + file
-	gitignore, negation := ".gitignore", "!/"+inTree
+	gitignore, negation := workspacePath(".gitignore", prefix), "!/"+inTree
 	if path.Base(rule.source) == ".gitignore" && !path.IsAbs(rule.source) && !strings.HasPrefix(rule.source, "..") {
 		dir := path.Dir(rule.source)
-		gitignore = rule.source
+		gitignore = source
 		if dir != "." {
 			negation = "!/" + strings.TrimPrefix(inTree, dir+"/")
 		}
 	}
 	return fmt.Sprintf("%s: Git ignores it (%s), and Putnami reads it as committed configuration; commit it by adding the line %s to %s, after that rule", file, where, negation, gitignore)
+}
+
+// workspacePath is rel, a path relative to the root of the work tree, as a
+// path relative to the workspace root that lies at prefix below it, the
+// frame of every other path the report names. A path outside the work tree,
+// such as a global excludes file, is kept as Git gave it.
+func workspacePath(rel, prefix string) string {
+	if prefix == "" || path.IsAbs(rel) || filepath.IsAbs(rel) {
+		return rel
+	}
+	if trimmed, ok := strings.CutPrefix(rel, prefix); ok {
+		return trimmed
+	}
+	return strings.Repeat("../", strings.Count(prefix, "/")) + rel
 }
 
 // gitIgnoreRules asks Git, in one call, which of paths its ignore rules
