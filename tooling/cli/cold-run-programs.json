@@ -1,29 +1,26 @@
 {
-  "description": "The programs a cold run starts, and the reason each is required. The cold run is the empty-cache scenario of the scale bench of the run-speed work, its spec version 2: `putnami build,test --all --exclude-tag extension` on 200 generated projects, 140 Go (100 libraries, 40 applications) and 60 TypeScript, with the task cache, Go's build cache and every output deleted, signed out, without the machine process. measured is the bench's own count: process accounting records of the run's PID namespace, the mean of the rounds measured.bench names; Bun's and the runtimes' named threads add records there, so two rounds of one commit differ by up to 180, and only a change larger than that, or a deterministic one such as gitCalls, reads from it. programs breaks down one cold run traced with strace, by the steps that started each program: traced.processes is its total without the shell that starts the command, with the machine process off: 4,188 for this change against 4,043 at main 81177acae, both in one container (traced.before gives why). Compile counts move by about 400 between runs, because parallel go processes on an empty cache compile the same package, and batch counts follow when each job becomes ready. On a host with a C compiler, the engine's go env also starts the C toolchain of cgo's probe (gcc, cc1, as, collect2, ld: 17 programs), which nothing counts; the traced container has none. steps names plan ledger steps (* for every executed task) or engine. heldBy names what fails when a step or a call is added or gone: plan for tooling/cli/plan-ledger.json (TestThePlanHoldsOnlyLedgeredTasks), go-calls for tooling/cli/go-call-ledger.json (TestTheColdRunGoCallsHoldTheirLedger, whose witness is one library run with coverage), engine-counts for the engine's Git calls that TestTheExtensionCounts pins. cold-floor for TestAColdGoRunStartsTheFloorOfGoProcesses, which holds the go processes of a cold build and test of three Go projects at their floor. A program nothing counts says none: Go's VCS stamp of an application build. No job asks a go command its release, and no test batch without coverage lists packages. TestTheColdRunProgramsRecordHoldsItsSteps (@putnami/cli-repository) fails when the rows do not sum to traced.processes, a step is in no ledger, a heldBy is unknown, a go-calls row names a step the go-call ledger does not hold, a build, test or engine entry of the go-call ledger has no go-calls row, or engine-counts holds a row that is not the engine's. The decision cold-run-programs-are-recorded-with-their-reasons reads traced.processes: a change that moves the programs updates the rows, the total and the decision with a new trace.",
+  "description": "The programs a cold run starts, and the reason each is required. The cold run is the empty-cache scenario of the scale bench of the run-speed work, its spec version 2: `putnami build,test --all --exclude-tag extension` on 200 generated projects, 140 Go (100 libraries, 40 applications) and 60 TypeScript, with the task cache, Go's build cache and every output deleted, signed out, without the machine process. measured is the bench's own count: process accounting records of the run's PID namespace, the mean of the rounds measured.bench names; Bun's and the runtimes' named threads add records there, so two rounds of one commit differ by up to 180, and only a change larger than that, or a deterministic one such as gitCalls, reads from it. programs breaks down one cold run traced with strace, by the steps that started each program: traced.processes is its total without the shell that starts the command, with the machine process off: 3,301 for this change against 4,371 at main ec1e6f9ee, both in one container (traced.before gives why). Every Go compile and test waits for its first-wave peers of the same batch family, so the batch counts do not follow when each job becomes ready; 18 compiles repeat an action of another go process (programs gives them). On a host with a C compiler, the engine's go env also starts the C toolchain of cgo's probe (gcc, cc1, as, collect2, ld: 17 programs), which nothing counts; the traced container has none. steps names plan ledger steps (* for every executed task) or engine. heldBy names what fails when a step or a call is added or gone: plan for tooling/cli/plan-ledger.json (TestThePlanHoldsOnlyLedgeredTasks), go-calls for tooling/cli/go-call-ledger.json (TestTheColdRunGoCallsHoldTheirLedger, whose witness is one library run with coverage), engine-counts for the engine's Git calls that TestTheExtensionCounts pins. cold-floor for TestAColdGoRunStartsTheFloorOfGoProcesses, which holds the go processes of a cold build and test of three Go projects at their floor. A program nothing counts says none: Go's VCS stamp of an application build. No job asks a go command its release, and no test batch without coverage lists packages. TestTheColdRunProgramsRecordHoldsItsSteps (@putnami/cli-repository) fails when the rows do not sum to traced.processes, a step is in no ledger, a heldBy is unknown, a go-calls row names a step the go-call ledger does not hold, a build, test or engine entry of the go-call ledger has no go-calls row, or engine-counts holds a row that is not the engine's. The decision cold-run-programs-are-recorded-with-their-reasons reads traced.processes: a change that moves the programs updates the rows, the total and the decision with a new trace.",
   "traced": {
-    "commit": "this change on main 81177acae",
-    "processes": 4188,
+    "commit": "this change on main ec1e6f9ee",
+    "processes": 3301,
     "before": {
-      "commit": "81177acae",
-      "processes": 4043,
-      "buildBatches": 2,
-      "testBatches": 4,
-      "steps": {
-        "test~test-identity": 1428
-      },
-      "reason": "Both traced in one Linux arm64 container, 10 CPUs, with the machine process off. The identity drops from 1,428 to 633 processes. The cheaper identity frees workers sooner, so compile and test jobs start as each becomes ready: 47 go build and 21 go test batches against 2 and 4. Each batch starts its own runtime, go command, VCS stamp and vet of shared packages, which outweighs the identity's saving by 145 processes; the batch-size policy is the cold-compile work that follows."
+      "commit": "ec1e6f9ee",
+      "processes": 4371,
+      "buildBatches": 13,
+      "testBatches": 51,
+      "reason": "Both traced in one Linux arm64 container, 8 CPUs, with the machine process off. On main, each compile and test job starts as soon as it is ready, so 13 go build and 51 go test batches run, and concurrent go processes on an empty cache compile 325 packages a second time. Here every Go compile and test waits for its first-wave peers: 2 go build, 1 go test, 18 repeated compiles."
     }
   },
   "measured": {
     "bench": "the scale bench, spec version 2, run on 2026-12-18: 2 rounds of each commit",
-    "commit": "this change on main 97b10fa00",
-    "machine": "Docker container, 8 CPUs, arm64, Linux; host load 20 to 40",
-    "programs": 5406,
+    "commit": "this change on main ec1e6f9ee",
+    "machine": "Docker container, 8 CPUs, arm64, Linux; host load 15 to 20",
+    "programs": 3874,
     "gitCalls": 17,
     "before": {
-      "commit": "97b10fa00",
-      "programs": 6623,
-      "gitCalls": 94
+      "commit": "ec1e6f9ee",
+      "programs": 4807,
+      "gitCalls": 22
     },
     "nx": {
       "version": "24.0.7",
@@ -38,8 +35,8 @@
         "*"
       ],
       "program": "the extension runtime: putnami-go, putnami-go-codegen, putnami-ts",
-      "count": 774,
-      "reason": "Each task runs as a subprocess of its extension's runtime, with its own context file, environment, deadline and resource reservation (tooling/cli/doc/01-internals.md, Boot sequence). A task that shares another's execution (test~generate with build~generate) starts none, and build~compile and test~test run their projects in batches: as many processes as the batches the scheduler forms: 47 for the 140 Go compiles and 21 for their tests in this trace.",
+      "count": 720,
+      "reason": "Each task runs as a subprocess of its extension's runtime, with its own context file, environment, deadline and resource reservation (tooling/cli/doc/01-internals.md, Boot sequence). A task that shares another's execution (test~generate with build~generate) starts none, and build~compile and test~test run their projects in batches: as many processes as the batches the scheduler forms: 2 for the 140 Go compiles and 1 for their tests in this trace.",
       "heldBy": [
         "plan"
       ]
@@ -86,8 +83,8 @@
         "build~compile"
       ],
       "program": "go build",
-      "count": 47,
-      "reason": "Compiles the projects ready together: one go build for the libraries of a Go workspace, without -o, and one per binary name round for its applications, each binary moved to its own project's output. A failed go build runs each of its projects alone.",
+      "count": 2,
+      "reason": "Compiles the Go projects of one wave: every compile waits for its first-wave peers of the same batch family. One go build for the libraries of a Go workspace, without -o, and one per binary name round for its applications, each binary moved to its own project's output. A failed go build runs each of its projects alone.",
       "heldBy": [
         "plan",
         "cold-floor"
@@ -98,7 +95,7 @@
         "build~compile"
       ],
       "program": "git status --porcelain, git log -1 (the go command's VCS stamp)",
-      "count": 62,
+      "count": 2,
       "reason": "go build stamps each application binary with the repository's state, which the binary then reports (runtime/debug.ReadBuildInfo); one go build reads that state once for all its binaries. Nx's 80 Git calls are the same stamp, once per application.",
       "heldBy": [
         "none"
@@ -109,8 +106,8 @@
         "test~test"
       ],
       "program": "go test",
-      "count": 21,
-      "reason": "Runs the tests, one go test for each batch of projects ready together: 21 batches in this trace.",
+      "count": 1,
+      "reason": "Runs the tests: one go test for the batch, because every test waits for its first-wave peers of the same batch family.",
       "heldBy": [
         "go-calls",
         "cold-floor"
@@ -123,8 +120,8 @@
         "test~test"
       ],
       "program": "compile, asm, link, vet and the test binaries the go commands start",
-      "count": 1912,
-      "reason": "The work itself: 872 compile, 206 asm, 180 link, 514 vet and 140 test binaries. They share Go's build cache, so a package one step compiles another reuses. Above the floor: the identity compiles each dependency package trimmed and the build and test untrimmed, and concurrent go processes on an empty cache compile the same package; each test batch vets the packages it shares with another.",
+      "count": 1327,
+      "reason": "The work itself: 638 compile, 66 asm, 180 link, 303 vet and 140 test binaries. They share Go's build cache, so a package one step compiles another reuses. Above the floor: the identity compiles each dependency package trimmed and the build and test untrimmed. 18 compiles repeat an action of another go process, because Go's build cache does not share an action in flight: 8 between identity listings that run at once, 10 between the go build and the go test, which run at once to keep the workers busy.",
       "heldBy": [
         "plan"
       ]
@@ -136,8 +133,8 @@
         "test~test"
       ],
       "program": "compile, asm, link and vet -V=full",
-      "count": 327,
-      "reason": "The go command asks each tool it runs for its version once per process, to key its build cache. They follow the number of go processes, which TestAColdGoRunStartsTheFloorOfGoProcesses holds: 202 compile, 52 asm, 52 link, 21 vet.",
+      "count": 142,
+      "reason": "The go command asks each tool it runs for its version once per process, to key its build cache. They follow the number of go processes, which TestAColdGoRunStartsTheFloorOfGoProcesses holds: 137 compile, 2 asm, 2 link, 1 vet.",
       "heldBy": [
         "cold-floor"
       ]
@@ -151,7 +148,7 @@
         "test~test"
       ],
       "program": "bun, node and tsc",
-      "count": 480,
+      "count": 543,
       "reason": "The tools each TypeScript task runs: Bun's transpiler and test runner, and tsc for the declarations and the type check.",
       "heldBy": [
         "plan"
@@ -162,7 +159,7 @@
         "engine"
       ],
       "program": "putnami, git, go env",
-      "count": 17,
+      "count": 16,
       "reason": "The command itself; its reads of the repository (branch, head, status, untracked and ignored files), which the input record answers on later runs; and the go env of the variables that change what Go builds, once per run. The go-call ledger holds the go env; the engine counts hold the Git reads.",
       "heldBy": [
         "go-calls",
