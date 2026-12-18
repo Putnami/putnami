@@ -10,14 +10,14 @@
   },
   "measured": {
     "bench": "the scale bench, spec version 2, run on 2026-12-18: 2 rounds of each commit",
-    "commit": "this change on main 97b10fa00",
-    "machine": "Docker container, 8 CPUs, arm64, Linux; host load 20 to 40",
-    "programs": 5406,
+    "commit": "this change on main fb706d2c2",
+    "machine": "Docker container, 8 CPUs, arm64, Linux; host load 12 to 17",
+    "programs": 4716,
     "gitCalls": 17,
     "before": {
-      "commit": "97b10fa00",
-      "programs": 6623,
-      "gitCalls": 94
+      "commit": "81177acae",
+      "programs": 5485,
+      "gitCalls": 19
     },
     "nx": {
       "version": "24.0.7",
