@@ -151,7 +151,7 @@ describe('build-time stylesheets', () => {
       expect(eagerHrefs(head(nope))).toEqual([eager]);
       // Its CSS is linked once, by the eager stylesheet: its catch-all route links none of its own.
       expect(linkedHrefs(head(nope))).toEqual([layout]);
-      expect(pages['/']).not.toContain('"root-*-page"');
+      expect(pages['/']).not.toContain('"root*-page"');
     },
   );
 

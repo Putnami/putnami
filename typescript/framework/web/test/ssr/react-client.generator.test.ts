@@ -478,7 +478,7 @@ describe('ReactClientGenerator', () => {
         const group = generator.root.children?.find((child) => child.id === 'root-(app)-layout');
         expect(group?.notFound).toBe('(app)/not-found.tsx');
         // The first registered answers the URLs both catch-alls would, as on the server.
-        const catchAlls = generator.root.children?.filter((child) => child.id === 'root-*-page') ?? [];
+        const catchAlls = generator.root.children?.filter((child) => child.id === 'root*-page') ?? [];
         expect({ rootFirst, elements: catchAlls.map((child) => child.element) }).toEqual({
           rootFirst,
           elements: [rootFirst ? 'not-found.tsx' : '(app)/not-found.tsx'],
@@ -487,7 +487,7 @@ describe('ReactClientGenerator', () => {
         const router = createMemoryRouter(routes, { initialEntries: ['/zzz'] });
         expect({ rootFirst, ids: router.state.matches.map((m) => m.route.id) }).toEqual({
           rootFirst,
-          ids: ['root-layout', 'root-*-page'],
+          ids: ['root-layout', 'root*-page'],
         });
         router.dispose();
       }

@@ -12,6 +12,7 @@ import {
 import type { ClientRouteNode } from '../../shared/route.types';
 import {
   generatePageId,
+  insertPageNode,
   notFoundCatchAll,
   notFoundCatchAllRoute,
   RouteTreeHelper,
@@ -151,10 +152,11 @@ export class ReactClientGenerator {
     // Check if this is an index page (no remaining path)
     const isIndex = remainingPath === '';
 
-    // Find or create the page route
-    let pageRoute = layout.children.find((c: ClientRouteNode) => c.path === remainingPath && !c.isLayout) as
-      | ExtendedClientRouteNode
-      | undefined;
+    // Find or create the page route. A not-found catch-all at the same path stays a node of its
+    // own, as on the server (see ensurePageNode): its id is not the one its position derives.
+    let pageRoute = layout.children.find(
+      (c: ClientRouteNode) => c.path === remainingPath && !c.isLayout && (c.id === undefined || c.id === pageId),
+    ) as ExtendedClientRouteNode | undefined;
 
     if (!pageRoute) {
       pageRoute = {
@@ -162,7 +164,7 @@ export class ReactClientGenerator {
         id: pageId,
         index: isIndex,
       };
-      layout.children.push(pageRoute);
+      insertPageNode(layout.children, pageRoute);
     } else {
       pageRoute.id = pageId;
       if (isIndex) {
@@ -208,7 +210,7 @@ export class ReactClientGenerator {
     // The server registers this not-found page at `${catchAllRoute}*`, unless another
     // not-found page's catch-all answers its URLs: its catch-all sits where the server's
     // route tree places it, with its id (see ReactErrorRegistry, notFoundCatchAll and
-    // ensurePageNode).
+    // ensureNotFoundNode).
     const catchAllRoute = notFoundCatchAllRoute(route);
     const url = withoutRouteGroups(catchAllRoute);
     if (!this.catchAllRoutes.has(url)) {
@@ -229,15 +231,11 @@ export class ReactClientGenerator {
     layout._notFoundRelatifGenDir = relativeGenDir;
   }
 
-  /** Where the catch-all page the server registers at `${route}*` sits, as ensurePageNode places it. */
+  /** Where the catch-all page the server registers at `${route}*` sits, as ensureNotFoundNode places it. */
   private catchAll(route: string): { parent: ClientRouteNode; path: string; id: string } {
     const catchAll = notFoundCatchAll(`${route}*`);
-    const { layout, remainingPath } = this.findNearestLayout(catchAll?.treeRoute ?? `${route}*`);
-    return {
-      parent: layout,
-      path: remainingPath,
-      id: catchAll?.id ?? generatePageId(layout.id || 'root', remainingPath),
-    };
+    const { layout, remainingPath } = this.findNearestLayout(catchAll.treeRoute);
+    return { parent: layout, path: remainingPath, id: catchAll.id };
   }
 
   write() {

@@ -8,7 +8,7 @@ import {
 import type { ReactNode } from 'react';
 import type { LoaderFunction, RouteObject } from '../shared/router.types';
 import { ACTION_REQUEST_HEADER } from '../shared/client-redirect';
-import { generatePageId, notFoundCatchAll, type RouteTreeHelper } from '../shared/route-tree.utils';
+import { generatePageId, insertPageNode, notFoundCatchAll, type RouteTreeHelper } from '../shared/route-tree.utils';
 import type { ActionDefinition } from './action';
 import RootHtml from './default.html';
 import { documentSubmissions } from './document-submission';
@@ -68,22 +68,25 @@ export interface ReactPageOptions {
 }
 
 /**
+ * Find or create the catch-all node of a not-found page, registered at `route`
+ * (`${notFoundRoute}*`): it sits where the client route table places it (see
+ * ReactClientGenerator.addNotFound), apart from any page at the same path.
+ */
+export function ensureNotFoundNode(routeHelper: RouteTreeHelper<RouteObject>, route: string): RouteObject {
+  const catchAll = notFoundCatchAll(route);
+  const { layout, remainingPath } = routeHelper.findNearestLayout(catchAll.treeRoute);
+  layout.children ||= [];
+  const existing = layout.children.find((c: RouteObject) => c.id === catchAll.id && c.path === remainingPath);
+  if (existing) return existing;
+  const node: RouteObject = { path: remainingPath, id: catchAll.id, index: false };
+  layout.children.push(node);
+  return node;
+}
+
+/**
  * Find or create a page route node within the nearest layout for `route`.
  */
 export function ensurePageNode(routeHelper: RouteTreeHelper<RouteObject>, route: string): RouteObject {
-  const catchAll = notFoundCatchAll(route);
-  if (catchAll) {
-    // A nested not-found catch-all sits where the client route table places it (see
-    // ReactClientGenerator.addNotFound), apart from any page at the same path.
-    const { layout, remainingPath } = routeHelper.findNearestLayout(catchAll.treeRoute);
-    layout.children ||= [];
-    const existing = layout.children.find((c: RouteObject) => c.id === catchAll.id && c.path === remainingPath);
-    if (existing) return existing;
-    const node: RouteObject = { path: remainingPath, id: catchAll.id, index: false };
-    layout.children.push(node);
-    return node;
-  }
-
   const { layout, remainingPath } = routeHelper.findNearestLayout(route);
   const node = placePageNode(layout, remainingPath);
   routeHelper.recordPage(node, route);
@@ -112,7 +115,7 @@ function placePageNode(layout: RouteObject, remainingPath: string): RouteObject 
   }
 
   const pageNode: RouteObject = { path: remainingPath, id: pageId, index: isIndex };
-  layout.children.push(pageNode);
+  insertPageNode(layout.children, pageNode);
   return pageNode;
 }
 

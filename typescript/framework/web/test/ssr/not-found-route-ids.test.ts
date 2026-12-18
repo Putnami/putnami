@@ -1,4 +1,12 @@
-import { describe, expect, it } from 'bun:test';
+import { describe, expect, it, mock } from 'bun:test';
+import type { HttpPlugin } from '@putnami/application';
+import { runInContext } from '@putnami/runtime';
+import { specTest } from '@putnami/runtime/spectest';
+import React from 'react';
+import { Outlet } from '../../src/client/bindings/provider';
+import { layout as layoutBuilder } from '../../src/ssr/layout';
+import { notFound as notFoundBuilder } from '../../src/ssr/not-found';
+import { page as pageBuilder } from '../../src/ssr/page';
 import { matchRoutes } from '../../src/shared/router/route-table';
 import type { RouteObject } from '../../src/shared/router.types';
 import type { ClientRouteNode } from '../../src/shared/route.types';
@@ -70,8 +78,8 @@ const LAYOUT_SETS: Record<string, string[]> = {
 };
 
 const UNKNOWN_URLS: Record<string, string> = {
-  '/nope': 'root-*-page',
-  '/a/b/c': 'root-*-page',
+  '/nope': 'root*-page',
+  '/a/b/c': 'root*-page',
   '/docs/nope': 'root-docs*-page',
   '/docs/a/b': 'root-docs*-page',
   '/docs/guide/nope': 'root-docs-guide*-page',
@@ -144,4 +152,93 @@ describe('a nested not-found catch-all beside a catch-all page', () => {
     const all = ids((server as unknown as { reactRouter: RouteObject[] }).reactRouter);
     expect(all.filter((id) => id.includes('*')).sort()).toEqual(['root-blog-slug*-page', 'root-blog-slug-*-page']);
   });
+});
+
+describe('a root optional catch-all page beside the root not-found page', () => {
+  const ORDERS = { 'page first': false, 'not-found page first': true };
+  const URLS = ['/nope', '/a/b/c'];
+  const routeGraph = {
+    feature: 'typescript/web-application-delivery',
+    requirement: 'route-graph',
+    check: 'the-route-graph-does-not-depend-on-the-registration-order',
+  };
+
+  /** The server, with a mocked HTTP plugin, and the generated client routes for the same files. */
+  function rootCatchAll(notFoundFirst: boolean) {
+    const httpPlugin = { get: mock(), post: mock() };
+    const server = new ReactApplication(undefined, httpPlugin as unknown as HttpPlugin);
+    const client = new ReactClientGenerator('/client.tsx', './src/app', '/scanned');
+    server.reactLayout('/', {
+      layout: { default: layoutBuilder().render(() => React.createElement('main', null, React.createElement(Outlet))) },
+      loader: undefined,
+    });
+    client.addLayout('layout.tsx');
+    const register = [
+      () => {
+        server.reactPage('/*', { page: { default: pageBuilder().render(() => 'catch-all page') } });
+        client.addPage('[[...slug]]/page.tsx');
+      },
+      () => {
+        server.reactNotFound('/', { notFound: { default: notFoundBuilder().render(() => 'not found') } });
+        client.addNotFound('not-found.tsx');
+      },
+    ];
+    for (const step of notFoundFirst ? register.reverse() : register) step();
+    const serverRoutes = (server as unknown as { reactRouter: RouteObject[] }).reactRouter;
+    return { httpPlugin, server: serverRoutes, client: [client.root] as RouteObject[], generator: client };
+  }
+
+  for (const [order, notFoundFirst] of Object.entries(ORDERS)) {
+    specTest(`gives the page and the not-found catch-all distinct ids, ${order}`, routeGraph, () => {
+      const { server, client } = rootCatchAll(notFoundFirst);
+      for (const routes of [server, client]) {
+        const all = ids(routes);
+        expect(all.filter((id) => id.includes('*')).sort()).toEqual(['root*-page', 'root-*-page']);
+        expect(new Set(all).size).toBe(all.length);
+      }
+    });
+
+    it(`keeps the not-found page and the catch-all page in their own client routes, ${order}`, () => {
+      const { generator } = rootCatchAll(notFoundFirst);
+      const elements = (generator.root.children ?? [])
+        .map((node) => `${node.id}:${(node as { element?: string }).element}`)
+        .sort();
+      expect(elements).toEqual(['root*-page:not-found.tsx', 'root-*-page:[[...slug]]/page.tsx']);
+    });
+
+    for (const url of URLS) {
+      specTest(`matches the catch-all page on the server and the client, ${order}: ${url}`, routeGraph, () => {
+        const { server, client } = rootCatchAll(notFoundFirst);
+        expect(matchedIds(server, url)).toEqual(['root-layout', 'root-*-page']);
+        expect(matchedIds(client, url)).toEqual(['root-layout', 'root-*-page']);
+      });
+    }
+  }
+
+  for (const url of URLS) {
+    it(`renders the catch-all page on the server, with its status, in the generated registration order: ${url}`, async () => {
+      // The generated application registers its pages before its not-found pages, and the HTTP
+      // router serves the first route registered at a path: here the page's.
+      const { httpPlugin } = rootCatchAll(false);
+      const [, handler, options] = httpPlugin.get.mock.calls.find((call: unknown[]) => call[0] === '/*') ?? [];
+      expect(options.statusCode).toBe(200);
+      const target = `http://localhost${url}`;
+      const ctx = {
+        url: target,
+        req: new Request(target),
+        method: 'GET',
+        headers: new Headers(),
+        params: {},
+        queryParams: () => ({}),
+        body: async () => undefined,
+        path: () => url,
+        statusCode: options.statusCode,
+      } as never;
+      const response = await runInContext(ctx, async () => handler(ctx));
+      expect(response.status).toBe(200);
+      const html = await response.get().text();
+      expect(html).toMatch(/<main>(<!--\$-->)?catch-all page/);
+      expect(html).not.toContain('not found');
+    });
+  }
 });

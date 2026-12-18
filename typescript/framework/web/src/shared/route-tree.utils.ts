@@ -293,6 +293,17 @@ export class RouteTreeHelper<T extends BaseRouteNode> {
 }
 
 /**
+ * Add a page node to `siblings`, before a not-found catch-all at the same path: of two routes
+ * that rank alike, the router matches the first, so the route tree matches the page at its URLs
+ * whatever the order in which the two registered.
+ */
+export function insertPageNode<T extends { path?: string }>(siblings: T[], page: T): void {
+  const at = siblings.findIndex((sibling) => sibling.path === page.path);
+  if (at === -1) siblings.push(page);
+  else siblings.splice(at, 0, page);
+}
+
+/**
  * The route of the catch-all page of the not-found page declared at `route`:
  * `route` without its trailing route groups, so the not-found page of
  * `(app)/` answers the URLs of the root's, under the same layouts, and the not-found
@@ -326,22 +337,20 @@ export function generatePageId(layoutId: string, remainingPath: string): string 
 }
 
 /**
- * Where the catch-all page of a nested not-found page sits in a route tree, and its id. The
- * server registers the not-found page of `/docs` at `/docs*`; in the route tree it sits at
- * `/docs/*`, under the nearest layout of `/docs`, so the server and the client match a nested
- * unknown URL to the same routes whatever layouts exist. Its id does not depend on the layouts:
- * `root-docs*-page`, unlike a `docs/[...path]` page's `root-docs-*-page`.
+ * Where the catch-all page of a not-found page sits in a route tree, and its id. The server
+ * registers the not-found page of `/docs` at `/docs*`; in the route tree it sits at `/docs/*`,
+ * under the nearest layout of `/docs`, so the server and the client match a nested unknown URL
+ * to the same routes whatever layouts exist. Its id does not depend on the layouts:
+ * `root-docs*-page`, unlike a `docs/[...path]` page's `root-docs-*-page`. The root not-found
+ * page's, registered at `/*`, is `root*-page`, unlike a root `[...path]` page's `root-*-page`.
  *
- * @param route - The catch-all route, `${notFoundRoute}*` (e.g. '/docs*')
- * @returns undefined for a route that is not a nested not-found catch-all
+ * @param route - The catch-all route of a not-found page, `${notFoundRoute}*` (e.g. '/docs*', '/*')
  */
-export function notFoundCatchAll(route: string): { treeRoute: string; id: string } | undefined {
-  if (!route.endsWith('*') || route.endsWith('/*')) {
-    return undefined;
-  }
-  const base = route.slice(0, -1);
+export function notFoundCatchAll(route: string): { treeRoute: string; id: string } {
+  const base = route.slice(0, -1).replace(/\/$/, '');
   // A route group stays in the id: the not-found page of `(chat)/` and the root's
   // answer the same URLs from two nodes.
   const segments = parseRouteSegments(base).map(convertBracketToParam);
-  return { treeRoute: `${base}/*`, id: generatePageId('root', `${segments.join('/')}*`) };
+  const id = segments.length > 0 ? generatePageId('root', `${segments.join('/')}*`) : 'root*-page';
+  return { treeRoute: `${base}/*`, id };
 }

@@ -63,6 +63,7 @@ import { resolveLayoutOrDefinition, resolvePageComponent, resolvePageOrDefinitio
 import {
   createLazyPageRenderer,
   createPageRenderer,
+  ensureNotFoundNode,
   ensurePageNode,
   type PageRenderContext,
   type ReactPageOptions,
@@ -172,7 +173,7 @@ export class ReactApplication {
       this.cache,
       (route) => this.findNearestLayout(route),
       (route, options) => {
-        this.reactPage(route, options);
+        this.addPage(route, options, ensureNotFoundNode(this.routeHelper, route));
       },
     );
 
@@ -485,10 +486,14 @@ export class ReactApplication {
    * @returns The ReactApplication instance for chaining
    */
   reactPage(treeRoute: string, options: ReactPageOptions) {
+    return this.addPage(treeRoute, options, ensurePageNode(this.routeHelper, treeRoute));
+  }
+
+  /** Registers a page at `treeRoute`, rendered at `pageNode` of the route tree. */
+  private addPage(treeRoute: string, options: ReactPageOptions, pageNode: RouteObject) {
     // The URL of the page; `treeRoute` places it in the route tree and keys its
     // middleware and its modules, under the layouts of its route groups.
     const route = withoutRouteGroups(treeRoute);
-    const pageNode = ensurePageNode(this.routeHelper, treeRoute);
     // Each HTTP registration below repeats once per locale, at the route as the
     // locale names it; the request's prefix becomes the router basename, and
     // a translated path matches its locale's alias in the route tree.
