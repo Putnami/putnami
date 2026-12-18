@@ -59,6 +59,10 @@ sites/telemetry.putnami.dev/telemetry.putnami.dev
 !.env*.yaml
 .env.local.yaml
 .env.prod.yaml
+# The authentication sample commits its local configuration: placeholders for
+# its external OAuth provider and its session secret, so it serves and
+# qualifies locally from a clean checkout.
+!typescript/samples/07-authentication/conf/.env.local.yaml
 
 # Putnami samples
 *.types.json

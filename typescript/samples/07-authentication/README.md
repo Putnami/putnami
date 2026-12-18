@@ -13,13 +13,13 @@ OAuth2 + sessions + protected routes.
 
 ## Prerequisites
 
-**1. Session secrets** — Cookie encryption requires `session.cookieSecret`. The committed `conf/.env.test.yaml` ships an obvious test-only placeholder (never a real secret). For any other environment, generate a real value and supply it via the matching `conf/.env.<env>.yaml` (kept out of version control):
+**1. Session secrets** — Cookie encryption requires `session.cookieSecret`. The committed `conf/.env.test.yaml` and `conf/.env.local.yaml` ship obvious test-only and local-only placeholders (never a real secret). For any deployed environment, generate a real value and supply it via the matching `conf/.env.<env>.yaml` (kept out of version control):
 
 ```bash
 openssl rand -hex 32  # cookieSecret
 ```
 
-**2. OAuth credentials** — Set via environment variables before you serve the sample:
+**2. OAuth credentials** — A real login through `/login` needs them; set them via environment variables before you serve the sample:
 
 ```bash
 export OAUTH_CLIENT_ID=your-client-id
@@ -31,6 +31,13 @@ runtime configuration, and a higher-priority config source can supply them
 instead. The application requires both when it starts, in
 `src/oauth-credentials.ts`, so `putnami build` needs no credential. A value that
 is blank, or still a `${...}` reference to an unset variable, counts as missing.
+
+Locally (the runtime's default environment, which `putnami serve` and
+`putnami qualify --target local` run and which loads `conf/.env.local.yaml`), placeholder credentials stand in for the external
+OAuth provider when the variables are unset: the application starts and answers
+its routes, and only a real login through `/login` needs real credentials.
+`conf/.env.local.yaml` is tracked by Git: never write a real credential in it;
+pass real ones through the variables.
 
 ## Routes
 
@@ -144,9 +151,14 @@ authorization redirect, both protected endpoints return 401 without an
 authenticated session, and the session inspection endpoint reports anonymous
 state without disclosing credentials. The `app()` factory builds without OAuth
 credentials, so generation can evaluate it and list its routes, and runtime
-startup refuses a missing `OAUTH_CLIENT_ID` or `OAUTH_CLIENT_SECRET`, with the
-committed `conf/.env.yaml` loaded, and a credential left as an unresolved
-`${...}` reference, instead of substituting committed secrets.
+startup outside the local environment refuses a missing `OAUTH_CLIENT_ID` or
+`OAUTH_CLIENT_SECRET`, with the committed `conf/.env.yaml` loaded, and a
+credential left as an unresolved `${...}` reference, instead of substituting
+committed secrets. The local environment alone substitutes the placeholders of
+`conf/.env.local.yaml`: it is the runtime's default environment, used when
+neither `APP_ENV`, `NODE_ENV=production` nor `K_SERVICE` names another;
+`putnami serve` runs it, and `putnami qualify --target local` sets
+`APP_ENV=local`.
 
 OAuth identity, encrypted sessions, and API `.secure()` middleware are owned by
 [`@putnami/application`](../../framework/application/README.md), outside the
