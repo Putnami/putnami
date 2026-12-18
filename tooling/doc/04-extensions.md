@@ -457,7 +457,7 @@ runs it). An extension that declares no `workspace` block is never probed.
 
 Two optional members describe your ecosystem. `installInputs` lists the root files (literal names, no globs, such as `bun.lock`) whose change makes the installed tree stale and triggers the next command's auto-install; a lockfile you do not declare never does. `language` is the lowercase id of your projects' language, such as `go`, `typescript` or `python`, and `putnami context pack` lists it.
 
-`rootImpact` lists the root files your runtime compares, such as `bun.lock`. When one of them changes, `--impacted` asks your runtime, through the reserved `__putnami root-impact` call, which of the projects that watch the file read a changed part, and selects only those. A file you do not list keeps every project that watches it.
+`rootShares` lists the root files your runtime shares out, such as `bun.lock`. Through the reserved `__putnami root-share` call, the CLI asks your runtime the digest of the part of the file each project that watches it reads. A task keys on its project's share, and `--impacted` selects a project when its share at the baseline differs from its share in the tree, so both read the same digest. The workspace root project reads the whole file. A file you do not list keys every task on the whole file and selects every project that watches it. The Go SDK's `rootshare` package serves the call and ships a sharer for `putnami.workspace.json`. The former `rootImpact` member is refused at load.
 
 ### Machine caches
 

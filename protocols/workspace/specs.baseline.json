@@ -13,7 +13,6 @@
     "workspace/workspace-contract#a-project-names-what-a-command-waits-for",
     "workspace/workspace-contract#a-reserved-call-exchanges-one-bounded-document",
     "workspace/workspace-contract#a-retired-extension-names-its-successor",
-    "workspace/workspace-contract#a-root-impact-answer-names-the-projects-a-change-reaches",
     "workspace/workspace-contract#a-root-share-answer-digests-what-each-project-installs",
     "workspace/workspace-contract#a-toolchain-answer-pins-only-what-was-asked",
     "workspace/workspace-contract#a-written-file-keeps-the-repository-layout",

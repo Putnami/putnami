@@ -2,26 +2,51 @@
   "protocolVersion": 1,
   "recipes": [
     {
+      "intention": "Organize an application's business code by domain",
+      "sample": "typescript/templates/typescript-web-database",
+      "primitives": [
+        "a folder per domain under src/, such as src/items/, whose items.table.ts holds its Table() and its sqlSourceInline() migration",
+        "@putnami/database: a service class in items.service.ts that takes Repository<typeof ItemsTable> in its constructor",
+        "@putnami/database: provideRepository(ItemsTable) and .provide(ItemService, { deps: [repositoryToken(ItemsTable)] }) in src/main.ts",
+        "@putnami/web: a route under src/app/, or an endpoint under src/api/, that injects the service with .inject({ items: ItemService })"
+      ],
+      "antiPatterns": [
+        "A db/, server/ or repositories layer that holds the tables, repositories or services of every feature",
+        "A route file that declares a table, a migration or a repository instead of calling its domain's service",
+        "One service file or one types.ts for the whole application"
+      ],
+      "since": "0.0.0-20261218183019-fb706d2c2",
+      "files": [
+        "src/items/items.table.ts",
+        "src/items/items.service.ts",
+        "src/main.ts",
+        "src/app/loader.ts"
+      ],
+      "references": [
+        "node_modules/@putnami/application/AI.md",
+        "node_modules/@putnami/database/AI.md",
+        "node_modules/@putnami/web/AI.md"
+      ]
+    },
+    {
       "intention": "Add an endpoint that validates its body and writes a table",
       "sample": "typescript/samples/06-database",
       "primitives": [
-        "@putnami/database: Table('users', { id: Key(Uuid), email: Column(Email) }) declares the table",
+        "@putnami/database: Table('users', { id: Key(Uuid), email: Column(Email) }) in the domain folder, src/users/users.table.ts, as the recipe \"Organize an application's business code by domain\" lays out",
+        "the sample predates that layout: it keeps its table in src/tables/ and builds its Repository in the handler",
         "@putnami/application: a file under src/api/ exporting endpoint().body({ ... }).handle(), whose body is validated before the handler runs",
         "@putnami/runtime: Email, Int and Uuid as body and column types",
-        "@putnami/database: new Repository(Users).save(row)",
+        "@putnami/application: endpoint().inject({ users: UserService }), whose service saves the row through the table's Repository",
         "@putnami/application: json(value, { status: 201 })",
         "@putnami/database: the table's migration, as the recipe \"Add a database migration\" adds it"
       ],
       "antiPatterns": [
         "Body validation written by hand in the handler instead of endpoint().body()",
         "A raw SQL insert for a row a Repository saves",
-        "A route registered by hand instead of a file under src/api/"
+        "A route registered by hand instead of a file under src/api/",
+        "A Repository built in the handler instead of the domain's service"
       ],
       "since": "0.0.0-20260917065345-3cc91b658",
-      "files": [
-        "src/tables/users.ts",
-        "src/api/users/post.ts"
-      ],
       "references": [
         "node_modules/@putnami/application/AI.md",
         "node_modules/@putnami/database/AI.md"

@@ -1,7 +1,7 @@
 # <%= projectName %>
 
-A React web application with server-side rendering and a Postgres table,
-created from Putnami's `typescript-web-database` template.
+A React web application with server-side rendering and Postgres tables,
+organized by domain, created from Putnami's `typescript-web-database` template.
 
 ## Commands
 
@@ -34,14 +34,17 @@ bun run typecheck           # type-check it: Bun runs a type error, tsc reports 
 bun run build               # type-check it, then build it
 ```
 
-## The table to rename
+## The domains to rename
 
-The home page lists the rows of one table, `items`, and its form adds one.
-Rename the table to your own: `src/db/items.ts` declares it, its migration and
-its type; `src/app/loader.ts` and `src/app/action.ts` read and write it through
-its repository; `src/app/page.tsx` renders it; `test/app.test.ts` tests it.
-Rename its migration too, before it reaches a database you keep: a database
-records each migration it applied by name.
+Business code is kept by domain; `src/app/` only holds routes, as `src/api/`
+does once the app serves endpoints. The home page lists the rows of the `items` table and its form adds
+one; `/tags` does the same for `tags`. Each domain keeps its table and
+migration (`src/items/items.table.ts`) and the service that reads and writes
+it through its repository (`src/items/items.service.ts`); `src/main.ts`
+registers them, the pages' loaders and actions call the services, and
+`test/app.test.ts` tests both pages. Rename a domain to your own, or copy one
+for the next table. Rename its migration too, before it reaches a database you
+keep: a database records each migration it applied by name.
 
 ## Documentation
 

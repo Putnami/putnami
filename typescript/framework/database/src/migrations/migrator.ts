@@ -312,9 +312,9 @@ export class Migrator {
       executedAt: row['executedAt'] ?? row['executed_at'],
       executionTimeMs: row['executionTimeMs'] ?? row['execution_time_ms'],
       success: row['success'],
-      errorMessage: row['errorMessage'] ?? row['error_message'] ?? undefined,
-      downSql: row['downSql'] ?? row['down_sql'] ?? undefined,
-      downHash: row['downHash'] ?? row['down_hash'] ?? undefined,
+      errorMessage: row['errorMessage'] ?? row['error_message'] ?? null,
+      downSql: row['downSql'] ?? row['down_sql'] ?? null,
+      downHash: row['downHash'] ?? row['down_hash'] ?? null,
       db: this.datasource,
     }));
   }
@@ -376,9 +376,10 @@ export class Migrator {
         executedAt,
         executionTimeMs,
         success: 1,
-        downSql: downSql ?? undefined,
-        downHash: downHash ?? undefined,
-      } as Migration;
+        errorMessage: null,
+        downSql,
+        downHash,
+      } satisfies Migration;
     } catch (e) {
       try {
         await sql`ROLLBACK`;

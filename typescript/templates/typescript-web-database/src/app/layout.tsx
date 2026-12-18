@@ -8,6 +8,10 @@ export default layout().render(function RootLayout() {
         <a href='/' className='site-name'>
           Putnami
         </a>
+        <nav className='site-nav'>
+          <a href='/'>Items</a>
+          <a href='/tags'>Tags</a>
+        </nav>
       </header>
       <main className='site-main'>
         <Outlet />

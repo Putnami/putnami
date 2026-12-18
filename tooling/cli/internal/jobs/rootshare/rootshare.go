@@ -2,7 +2,9 @@
 // workspace-root file, such as bun.lock: it asks the extension that lists the
 // file in its workspace adapter's rootShares, through the workspace protocol's
 // root-share call, and keeps each answer for the length of the process, and in
-// a record for the next runs, by the file's content digest.
+// a record for the next runs, by the file's content digest. The task keys read
+// the share of the file in the tree (ShareRootFile), and --impacted compares
+// the shares of its bytes at the diff base and in the tree (RootFileShares).
 //
 // Each share is a function of the file's bytes and its project alone,
 // whatever other projects a request asks (wsproto.RootShareRequest), so a
@@ -16,9 +18,13 @@
 package rootshare
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
+	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -80,11 +86,14 @@ type fileAnswers struct {
 	// shares holds each answered project's share digest, "" for a project
 	// that keys the whole file.
 	shares map[string]string
+	// reasons holds why the extension could not digest a project's share,
+	// for the answers of this process.
+	reasons map[string]string
 	// loaded says the record was read.
 	loaded bool
-	// failed says the extension did not answer during this process: every
-	// project keys the whole file until the process ends.
-	failed bool
+	// failed says why the extension did not answer during this process:
+	// every project keys the whole file until the process ends.
+	failed error
 }
 
 // New returns the resolver for the workspace ws and the extensions a run
@@ -164,13 +173,17 @@ func runtimeResolver(ctx context.Context, ws *workspacemodel.Workspace, ext *ext
 // valid reports whether the resolver may ask about query: an extension that
 // lists the file, a file at the workspace root and a project below it.
 func (r *Resolver) valid(query store.RootShareQuery) bool {
-	if !slices.Contains(r.listed[query.Extension], query.Path) || query.Root == "" {
+	return query.Root != "" && r.shares(query.Extension, query.Path) && askable(query.Project)
+}
+
+// shares reports whether extension lists path, a file at the workspace root,
+// in rootShares.
+func (r *Resolver) shares(extension, path string) bool {
+	if !slices.Contains(r.listed[extension], path) {
 		return false
 	}
-	if cleaned, ok := wsproto.NormalizeProbePath(query.Path); !ok || cleaned != query.Path || filepath.Base(query.Path) != query.Path {
-		return false
-	}
-	return askable(query.Project)
+	cleaned, ok := wsproto.NormalizeProbePath(path)
+	return ok && cleaned == path && filepath.Base(path) == path
 }
 
 // askable reports whether project names a project the request may carry: a
@@ -279,7 +292,7 @@ func (r *Resolver) answered(key fileKey, project string) (string, bool) {
 	if answers == nil {
 		return "", false
 	}
-	if answers.failed {
+	if answers.failed != nil {
 		return "", true
 	}
 	share, ok := answers.shares[project]
@@ -290,7 +303,7 @@ func (r *Resolver) answered(key fileKey, project string) (string, bool) {
 func (r *Resolver) answersLocked(key fileKey) *fileAnswers {
 	answers := r.files[key]
 	if answers == nil {
-		answers = &fileAnswers{shares: make(map[string]string)}
+		answers = &fileAnswers{shares: make(map[string]string), reasons: make(map[string]string)}
 		r.files[key] = answers
 	}
 	return answers
@@ -321,10 +334,11 @@ func (r *Resolver) load(key fileKey) {
 }
 
 // ask asks the extension, in one call, for query.Project's share of the file
-// and that of every other project of interest it holds no answer for, keeps
-// and records the answer, and returns query.Project's share. The caller holds
-// the extension's call lock. A file whose bytes no longer have the asked
-// digest is keyed whole by the key that read them, and nothing is kept.
+// in the tree and that of every other project of interest it holds no answer
+// for, keeps and records the answer, and returns query.Project's share. The
+// caller holds the extension's call lock. A file whose bytes no longer have
+// the asked digest is keyed whole by the key that read them, and nothing is
+// kept.
 func (r *Resolver) ask(key fileKey, query store.RootShareQuery) string {
 	content, err := os.ReadFile(filepath.Join(query.Root, query.Path)) //nolint:gosec // a root file the extension lists
 	if err != nil {
@@ -333,71 +347,142 @@ func (r *Resolver) ask(key fileKey, query store.RootShareQuery) string {
 	if sum := sha256.Sum256(content); hex.EncodeToString(sum[:]) != key.digest {
 		return ""
 	}
-	p := r.provider(query.Extension)
+	r.askContent(key, content, query.Project)
+	share, _ := r.answered(key, query.Project)
+	return share
+}
+
+// askContent asks the extension, in one call, for project's share of
+// content, the bytes key names, and that of every other project of interest
+// it holds no answer for, and keeps and records the answer. A call that fails
+// or an answer core rejects keys every project of key whole for the rest of
+// the process. The caller holds the extension's call lock.
+func (r *Resolver) askContent(key fileKey, content []byte, project string) {
+	p := r.provider(key.extension)
 	if p == nil {
-		r.fail(key)
-		return ""
+		r.fail(key, errors.New("its runtime cannot be started"))
+		return
 	}
-	projects := r.batch(key, query.Project)
+	projects := r.batch(key, project)
 	result, err := p.ShareRootFiles(wsproto.RootShareRequest{
 		Version:   wsproto.RootShareProtocolVersion,
-		Extension: query.Extension,
-		Files:     []wsproto.RootShareQuery{{Path: query.Path, Content: content, Projects: projects}},
+		Extension: key.extension,
+		Files:     []wsproto.RootShareQuery{{Path: key.path, Content: content, Projects: projects}},
 	})
-	if err != nil || len(result.Files) != 1 || result.Files[0].Path != query.Path {
-		r.fail(key)
-		return ""
+	if err == nil && (len(result.Files) != 1 || result.Files[0].Path != key.path) {
+		err = fmt.Errorf("it answered %d files, not %s alone", len(result.Files), key.path)
 	}
-	decided, ok := decide(result.Files[0], projects)
+	if err != nil {
+		r.fail(key, err)
+		return
+	}
+	decided, reasons, ok := decide(result.Files[0], projects)
 	if !ok {
-		r.fail(key)
-		return ""
+		r.fail(key, errors.New("its answer does not give exactly the asked shares"))
+		return
 	}
 	r.mu.Lock()
 	answers := r.answersLocked(key)
 	for project, share := range decided {
 		answers.shares[project] = share
 	}
-	all := make(map[string]string, len(answers.shares))
-	for project, share := range answers.shares {
-		all[project] = share
-	}
+	maps.Copy(answers.reasons, reasons)
+	all := maps.Clone(answers.shares)
 	r.mu.Unlock()
 	r.records.write(key, all)
-	return decided[query.Project]
+}
+
+// RootFileShares returns each of projects' share of the root file path whose
+// bytes are content, as extension shares it out (workspace.RootShareSource):
+// its digest, or, for a project that keys the whole file, why. It reads the
+// answers this process and the records hold for the same bytes, and asks the
+// extension, in one call, for the projects they lack. It fails when the
+// extension does not list path or a project cannot be asked, and when the
+// extension did not answer for these bytes during this process.
+func (r *Resolver) RootFileShares(extension, path string, content []byte, projects []string) (map[string]workspace.RootShare, error) {
+	if r == nil {
+		return nil, errors.New("no share resolver")
+	}
+	r.mu.Lock()
+	if !r.shares(extension, path) {
+		r.mu.Unlock()
+		return nil, fmt.Errorf("%s does not share out %s", extension, path)
+	}
+	for _, project := range projects {
+		if !askable(project) {
+			r.mu.Unlock()
+			return nil, fmt.Errorf("project %q cannot be asked", project)
+		}
+		r.interestedLocked(store.RootShareQuery{Extension: extension, Path: path, Project: project})
+	}
+	r.mu.Unlock()
+	sum := sha256.Sum256(content)
+	key := fileKey{extension: extension, path: path, digest: hex.EncodeToString(sum[:])}
+	call := r.call(extension)
+	call.Lock()
+	defer call.Unlock()
+	r.load(key)
+	for _, project := range projects {
+		if _, ok := r.answered(key, project); !ok {
+			r.askContent(key, content, project)
+			break
+		}
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	answers := r.answersLocked(key)
+	if answers.failed != nil {
+		return nil, answers.failed
+	}
+	shares := make(map[string]workspace.RootShare, len(projects))
+	for _, project := range projects {
+		digest, ok := answers.shares[project]
+		if !ok {
+			return nil, fmt.Errorf("it gave no share for %s", project)
+		}
+		share := workspace.RootShare{Digest: digest}
+		if digest == "" {
+			share.Reason = cmp.Or(answers.reasons[project], "a recorded answer keys it on the whole file")
+		}
+		shares[project] = share
+	}
+	return shares, nil
 }
 
 // decide returns what answer gives each of the asked projects: its share
 // digest, or "" when the answer is unattributed as a whole or for that
-// project, which then keys the whole file. It reports false for an answer
-// that does not give exactly the asked projects or gives a share no answer
-// could give; the provider checks an answer against its request, so a
-// rejected one keys the whole file for this process alone.
-func decide(answer wsproto.RootShareAnswer, projects []string) (map[string]string, bool) {
+// project, which then keys the whole file, with the reason. It reports false
+// for an answer that does not give exactly the asked projects or gives a
+// share no answer could give; the provider checks an answer against its
+// request, so a rejected one keys the whole file for this process alone.
+func decide(answer wsproto.RootShareAnswer, projects []string) (map[string]string, map[string]string, bool) {
 	decided := make(map[string]string, len(projects))
+	reasons := make(map[string]string)
 	if answer.Unattributed != "" {
 		for _, project := range projects {
 			decided[project] = ""
+			reasons[project] = answer.Unattributed
 		}
-		return decided, true
+		return decided, reasons, true
 	}
 	for _, share := range answer.Shares {
 		if !slices.Contains(projects, share.Project) {
-			return nil, false
+			return nil, nil, false
 		}
 		switch {
 		case share.Unattributed != "":
 			decided[share.Project] = ""
+			reasons[share.Project] = share.Unattributed
 		case shareDigest(share.Digest):
 			decided[share.Project] = share.Digest
 		default:
-			return nil, false
+			return nil, nil, false
 		}
 	}
 	if len(decided) != len(projects) || len(answer.Shares) != len(projects) {
-		return nil, false
+		return nil, nil, false
 	}
-	return decided, true
+	return decided, reasons, true
 }
 
 // batch returns the projects to ask about key with project: project and every
@@ -417,11 +502,12 @@ func (r *Resolver) batch(key fileKey, project string) []string {
 	return projects
 }
 
-// fail keys every project of key whole for the rest of the process.
-func (r *Resolver) fail(key fileKey) {
+// fail keys every project of key whole for the rest of the process, for
+// cause.
+func (r *Resolver) fail(key fileKey, cause error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.answersLocked(key).failed = true
+	r.answersLocked(key).failed = cause
 }
 
 // call returns the lock that serializes the calls to one extension.

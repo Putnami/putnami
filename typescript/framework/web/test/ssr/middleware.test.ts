@@ -41,14 +41,16 @@ describe('MiddlewareBuilder', () => {
     expect(def.stack).toHaveLength(2);
   });
 
-  it('accepts custom middleware via use()', () => {
+  it('accepts custom middleware via use()', async () => {
     const customMw = mock(async (_ctx: unknown, next: () => Promise<unknown>) => next());
     const def = middleware()
       .use(customMw as never)
       .build();
 
     expect(def.stack).toHaveLength(1);
-    expect<unknown>(def.stack[0]).toBe(customMw);
+    // It runs the middleware it was given, whose fetch Response would answer as returned.
+    await def.stack[0]?.({} as never, async () => undefined);
+    expect(customMw).toHaveBeenCalledTimes(1);
   });
 
   specTest(

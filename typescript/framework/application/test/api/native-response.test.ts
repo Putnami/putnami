@@ -231,3 +231,87 @@ describe('HttpResponse.from', () => {
     expect(answer.setHeader('X-KEPT', '2').getHeaders('x-kept')).toEqual(['2']);
   });
 });
+
+const middlewareSpec = {
+  feature: 'typescript/native-responses',
+  requirement: 'middleware-response-answers-as-returned',
+  check: 'a-middleware-response-answers-as-returned',
+};
+
+describe('a middleware that returns a fetch Response', () => {
+  let app: Application | undefined;
+
+  afterEach(async () => {
+    await app?.stop();
+    app = undefined;
+  });
+
+  const refusal = () => Response.json({ error: 'teapot' }, { status: 418, headers: { 'X-Refused-By': 'middleware' } });
+
+  async function serve(configure: (server: ReturnType<typeof http>, plugin: ReturnType<typeof api>) => void) {
+    const httpPlugin = http({ port: 0 });
+    const plugin = api({ autoScan: false });
+    configure(httpPlugin, plugin);
+    app = application().use(httpPlugin).use(plugin);
+    await app.start();
+    return `http://localhost:${httpPlugin.getServer()?.port}`;
+  }
+
+  async function expectRefusal(url: string) {
+    const res = await fetch(url);
+    expect(res.status).toBe(418);
+    expect(res.headers.get('x-refused-by')).toBe('middleware');
+    expect(res.headers.get('content-type')).toContain('application/json');
+    expect(await res.json()).toEqual({ error: 'teapot' });
+    return res;
+  }
+
+  specTest(
+    'of the server answers its status, headers and body, under the security headers',
+    middlewareSpec,
+    async () => {
+      const baseUrl = await serve((server, plugin) => {
+        server.use(async () => refusal());
+        plugin.register('/items', { default: endpoint().handle(() => ({ ok: true })) }, 'GET');
+      });
+
+      const res = await expectRefusal(`${baseUrl}/items`);
+      // The security headers middleware around it reads the Response as any other answer.
+      expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+    },
+  );
+
+  specTest(
+    "of an endpoint answers its status, headers and body, and the endpoint's handler does not run",
+    middlewareSpec,
+    async () => {
+      let handled = false;
+      const baseUrl = await serve((_server, plugin) => {
+        plugin.register(
+          '/items',
+          {
+            default: endpoint()
+              .use(async () => refusal())
+              .handle(() => {
+                handled = true;
+                return { ok: true };
+              }),
+          },
+          'GET',
+        );
+      });
+
+      await expectRefusal(`${baseUrl}/items`);
+      expect(handled).toBe(false);
+    },
+  );
+
+  specTest('keeps the markers of the middleware it registers', middlewareSpec, () => {
+    const marker = Symbol('marker');
+    const middleware = Object.assign(async () => refusal(), { [marker]: 'kept', named: 'kept' });
+    const server = http({ port: 0 }).use(middleware);
+    const [registered] = (server as unknown as { middlewares: Record<string | symbol, unknown>[] }).middlewares;
+    expect(registered?.[marker]).toBe('kept');
+    expect(registered?.['named']).toBe('kept');
+  });
+});

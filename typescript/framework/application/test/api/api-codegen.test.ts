@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'bun:test';
+import { specTest } from '@putnami/runtime/spectest';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -168,5 +169,39 @@ describe('asRoute', () => {
     expect(asRoute('users\\[id]\\get.ts')).toBe('users/[id]');
     expect(asRoute('users/[id]/get.ts')).toBe('users/[id]');
     expect(asRoute('get.ts')).toBe('/');
+  });
+});
+
+const routeGroups = {
+  feature: 'typescript/api-file-routes',
+  requirement: 'route-groups-add-no-segment',
+  check: 'a-route-group-adds-no-url-segment',
+};
+
+describe('a route group folder', () => {
+  specTest('adds no segment to the route key of the files under it', routeGroups, () => {
+    expect(asRoute('(collect)/q/[slug]/route.ts')).toBe('q/[slug]');
+    expect(asRoute('(admin)\\(users)\\users\\get.ts')).toBe('users');
+    expect(asRoute('(collect)/get.ts')).toBe('/');
+    // A folder that only holds parentheses inside its name is a URL segment.
+    expect(asRoute('v(2)/get.ts')).toBe('v(2)');
+  });
+
+  specTest('adds no segment to the registered route and its inventory entry', routeGroups, async () => {
+    const projectRoot = mkdtempSync(join(tmpdir(), 'putnami-api-route-groups-'));
+    tempDirs.push(projectRoot);
+    process.env['PUTNAMI_PROJECT_ROOT'] = projectRoot;
+
+    const scanPath = join(projectRoot, 'src', 'api', '(collect)', 'q', '[slug]');
+    mkdirSync(scanPath, { recursive: true });
+    const routeModule = join(import.meta.dir, '../../src/api/route/index.ts');
+    writeFileSync(
+      join(scanPath, 'route.ts'),
+      `import { endpoint } from ${JSON.stringify(routeModule)};\nexport const GET = endpoint().handle(() => ({ ok: true }));\n`,
+    );
+
+    const { apiLoaderPath, result } = await generateApiLoader(join(projectRoot, 'src', 'api'), '/api');
+    expect(readFileSync(apiLoaderPath, 'utf8')).toContain(".register('q/[slug]'");
+    expect(result.httpRoutes?.map((route) => route.path)).toEqual(['/api/q/{slug}']);
   });
 });

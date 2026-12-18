@@ -1,7 +1,9 @@
 import {
+  answeringNatively,
   CorsMiddleware,
   type CorsOptions,
   type HttpMiddleware,
+  type HttpMiddlewareInput,
   RateLimitMiddleware,
   type RateLimitOptions,
   SecurityMiddleware,
@@ -71,9 +73,9 @@ export function withMiddleware<
       return this;
     }
 
-    /** Add a custom middleware. */
-    use(middleware: HttpMiddleware): this {
-      this._middleware.push(middleware);
+    /** Add a custom middleware; a fetch `Response` it answers answers as returned. */
+    use(middleware: HttpMiddlewareInput): this {
+      this._middleware.push(answeringNatively(middleware));
       return this;
     }
   };

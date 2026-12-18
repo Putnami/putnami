@@ -8,6 +8,7 @@ The Repository covers CRUD and filtering. For JOINs, subqueries, CTEs, and aggre
 - [Getting a connection](#getting-a-connection)
 - [The SQL client](#the-sql-client)
 - [JOINs](#joins)
+- [Typed joins](#typed-joins)
 - [Subqueries](#subqueries)
 - [Common Table Expressions (CTEs)](#common-table-expressions-ctes)
 - [Aggregations](#aggregations)
@@ -90,6 +91,7 @@ value is a bound parameter, and a query runs when you await it.
 | `sql(row, ...columns)`, `sql(rows, ...columns)` | The column list and values of an `INSERT`, or the assignments of an `UPDATE`: keys in snake_case, an `undefined` field sent as `NULL` |
 | `sql([1, 2, 3])` | An `IN` list |
 | `sql.json(value)` | A parameter sent as JSON |
+| `sql.columns(Table, 'a')`, `sql.nested('author', Table, 'u')`, `sql.alias('total', Int)` | Typed columns of a joined query, read as the table reads its entities: see [Typed joins](#typed-joins) |
 | `sql.unsafe(text, parameters)` | A statement given as text, with `$1` parameters |
 | ``sql`...`.values()`` | Each row as an array of its values, untransformed |
 | ``sql`...`.driverRows()`` | The driver's rows as they are: no camelCase step |
@@ -239,6 +241,78 @@ async findEmployeesWithManagers() {
   `;
 }
 ```
+
+## Typed joins
+
+A join stays the SQL you write. Three builders type its columns from your
+table definitions and read them back as the tables read their entities:
+
+| Builder | Writes | Reads back |
+|---|---|---|
+| `sql.columns(Table, 'a', properties?)` | `"a"."created_at" AS "createdAt"`, for every property or the ones named | The table's columns at the top level of the row |
+| `sql.nested('author', Table, 'u', properties?, { optional? })` | `"u"."username" AS "author.username"`, … | One object, the row's `author` field; with `optional: true`, `null` when the joined row is absent |
+| `sql.alias('favorited', Boolean)` | `"favorited"`, the name of a column you compute | That column, typed by the schema type you give |
+
+`'a'` and `'u'` are the aliases your `FROM` and `JOIN` give the tables, as
+PostgreSQL folds them: write them in lowercase. Each
+selected column is read the way a `Repository` reads it: a `DateIso` column as
+an ISO string, a `fromDatabase` converter applied, a `NUMERIC` column declared
+as a number as a number, and `NULL` as `null`. The rows are typed from the
+tables, with no row interface to write and no prefixed columns to fold back:
+
+```ts
+import { Column, DateIso, Key, Optional, Table, database } from "@putnami/database";
+
+const UsersTable = Table("users", {
+  id: Key(String),
+  username: Column(String),
+  bio: Column(Optional(String)),
+  image: Column(Optional(String)),
+});
+
+const ArticlesTable = Table("articles", {
+  id: Key(String),
+  slug: Column(String),
+  title: Column(String),
+  authorId: Column(String, { columnName: "author_id" }),
+  createdAt: Column(DateIso, { columnName: "created_at" }),
+});
+
+export async function feed(viewerId: string) {
+  const sql = await database();
+  const rows = await sql`
+    SELECT ${sql.columns(ArticlesTable, "a", ["slug", "title", "createdAt"])},
+           ${sql.nested("author", UsersTable, "u", ["username", "bio", "image"])},
+           EXISTS (
+             SELECT 1 FROM favorites f WHERE f.article_id = a.id AND f.user_id = ${viewerId}
+           ) AS ${sql.alias("favorited", Boolean)}
+    FROM articles a
+    INNER JOIN users u ON u.id = a.author_id
+    ORDER BY a.created_at DESC
+    LIMIT 20
+  `;
+  // rows[0].createdAt is an ISO string, rows[0].author.username a string,
+  // rows[0].favorited a boolean.
+  return rows;
+}
+```
+
+For a `LEFT JOIN`, pass `{ optional: true }`: the nested field is typed
+`| null` and reads `null` when the joined row is absent, that is when its
+table's key is `NULL`, before any converter runs. It reads that key through
+the alias, adds one boolean column to the query, the last of the group in a
+`.values()` row, and a table with no key reads `null` when every selected
+column is `NULL`. Without it, the nested object of a missing row holds each
+field read from `NULL`.
+
+A column the builders do not select, such as `count(*) AS total` written
+without `sql.alias`, is in the row with its camelCase key, but not in the row
+type. Two selections that give one row field, such as the `id` of both
+tables, fail before the query is sent: name the columns you need, or nest one
+of the tables. Put the builders in the template of the query you await: a
+fragment built with them is written, not read. `.driverRows()` refuses a
+query that holds them. The builders know no relation and load nothing: each
+join, filter and order is in your SQL.
 
 ## Subqueries
 
@@ -557,7 +631,7 @@ async findUsersWithStats(): Promise<UserWithStats[]> {
 }
 ```
 
-For queries that return entities from a single table, use `helper.toEntity()` to map rows back to the inferred type:
+For a join, type the rows from your tables with [typed joins](#typed-joins). For queries that return entities from a single table, `helper.toEntity()` maps rows back to the inferred type:
 
 ```ts
 async findActiveByJoin(): Promise<User[]> {

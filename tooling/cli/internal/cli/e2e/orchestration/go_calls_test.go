@@ -88,7 +88,7 @@ func TestTheColdRunGoCallsHoldTheirLedger(t *testing.T) {
 	t.Setenv("GOPACKAGESDRIVER", "off")
 	root := prepareExtensionCase(t, t.TempDir(), tc)
 	logPath := filepath.Join(t.TempDir(), "go-calls.jsonl")
-	fakeRoot := writeFakeGoRoot(t, goRoot(t), logPath)
+	fakeRoot := writeFakeGoRoot(t, goRoot(t), logPath, false)
 	t.Setenv("GOROOT", fakeRoot)
 	t.Setenv("PATH", filepath.Join(fakeRoot, "bin")+string(os.PathListSeparator)+os.Getenv("PATH"))
 
@@ -227,22 +227,12 @@ func readGoCalls(t *testing.T, path string) []goCallRecord {
 // but bin/go, a copy of this test binary that runs as the fake go command
 // (runAsFakeGo), recording each call in logPath. A copy, not a link: the
 // engine records a toolchain executable with one link once it probed it, as
-// it records the real go.
-func writeFakeGoRoot(t *testing.T, realRoot, logPath string) string {
+// it records the real go. With tools, the fake root also records the calls of
+// fakeTools: each is a copy of this test binary too (runAsFakeTool).
+func writeFakeGoRoot(t *testing.T, realRoot, logPath string, tools bool) string {
 	t.Helper()
 	fakeRoot := t.TempDir()
-	entries, err := os.ReadDir(realRoot)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, entry := range entries {
-		if entry.Name() == "bin" {
-			continue
-		}
-		if err := os.Symlink(filepath.Join(realRoot, entry.Name()), filepath.Join(fakeRoot, entry.Name())); err != nil {
-			t.Fatal(err)
-		}
-	}
+	linkEntries(t, realRoot, fakeRoot, "bin", "pkg")
 	bin := filepath.Join(fakeRoot, "bin")
 	if err := os.Mkdir(bin, 0o755); err != nil {
 		t.Fatal(err)
@@ -255,12 +245,51 @@ func writeFakeGoRoot(t *testing.T, realRoot, logPath string) string {
 		t.Fatal(err)
 	}
 	copyExecutable(t, self, filepath.Join(bin, "go"))
-	config, err := json.Marshal(fakeGoConfig{Real: filepath.Join(realRoot, "bin", "go"), Log: logPath, Test: os.Getpid()})
+	config := fakeGoConfig{Real: filepath.Join(realRoot, "bin", "go"), Log: logPath, Test: os.Getpid()}
+	if !tools {
+		if err := os.Symlink(filepath.Join(realRoot, "pkg"), filepath.Join(fakeRoot, "pkg")); err != nil {
+			t.Fatal(err)
+		}
+	} else {
+		// pkg and pkg/tool are directories of links, and so is the tool
+		// directory of this platform, but for the recorded tools.
+		platform := runtime.GOOS + "_" + runtime.GOARCH
+		config.Tools = filepath.Join(realRoot, "pkg", "tool", platform)
+		toolDir := filepath.Join(fakeRoot, "pkg", "tool", platform)
+		if err := os.MkdirAll(toolDir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		linkEntries(t, filepath.Join(realRoot, "pkg"), filepath.Join(fakeRoot, "pkg"), "tool")
+		linkEntries(t, filepath.Join(realRoot, "pkg", "tool"), filepath.Join(fakeRoot, "pkg", "tool"), platform)
+		linkEntries(t, config.Tools, toolDir, fakeTools...)
+		for _, tool := range fakeTools {
+			copyExecutable(t, self, filepath.Join(toolDir, tool))
+		}
+	}
+	data, err := json.Marshal(config)
 	if err != nil {
 		t.Fatal(err)
 	}
-	clitest.WriteFile(t, filepath.Join(fakeRoot, fakeGoConfigFile), string(config))
+	clitest.WriteFile(t, filepath.Join(fakeRoot, fakeGoConfigFile), string(data))
 	return fakeRoot
+}
+
+// linkEntries links each entry of dir from into the existing directory to,
+// but the ones skip names.
+func linkEntries(t *testing.T, from, to string, skip ...string) {
+	t.Helper()
+	entries, err := os.ReadDir(from)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range entries {
+		if slices.Contains(skip, entry.Name()) {
+			continue
+		}
+		if err := os.Symlink(filepath.Join(from, entry.Name()), filepath.Join(to, entry.Name())); err != nil {
+			t.Fatal(err)
+		}
+	}
 }
 
 // copyExecutable copies the file at from to a new executable file at to.

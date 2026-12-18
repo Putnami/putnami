@@ -435,6 +435,17 @@ export default loader(async (ctx) => {
 });
 ```
 
+A catch-all page, required or optional, must be static and list its URLs with
+`page().static({ paths })` (see [rendering modes](rendering-modes.md)): the
+build records each listed URL in the route inventory. For a catch-all page
+that is not static, or whose `paths` lists none, generation warns with its file
+and this fix, then the route inventory refuses its route, naming the same file:
+
+```
+src/app/share/[slug]/[[...path]]/page.tsx: a catch-all page serves URLs the route inventory cannot list: render it with page().static({ paths }) and list them
+HTTP route inventory validation failed: [http_routes.unsupported_pattern] routes[53].path (src/app/share/[slug]/[[...path]]/page.tsx): wildcards, catch-alls, ... are unsupported
+```
+
 ### Optional Catch-all
 
 Use `[[...param]]` for optional catch-all (matches the segment itself too):

@@ -68,6 +68,7 @@ import type { ReactApplication } from '../src/ssr/react-application';
 import {
   buildWebAssetHttpRoutes,
   buildWebPageHttpRoutes,
+  unlistedCatchAllWarnings,
   buildWebSitemapHttpRoutes,
   type WebPageRouteFact,
 } from '../src/ssr/http-routes';
@@ -488,6 +489,7 @@ async function runGenerate(_options: unknown, context: HookContext): Promise<Hoo
     (projectConfig as { name?: string } | undefined)?.name ||
     projectJson?.name ||
     basename(projectRoot);
+  for (const warning of unlistedCatchAllWarnings(httpPageRoutes)) emitLog('warn', warning);
   const httpRoutesFragment = writeHttpRoutesFragment(projectRoot, 'web', projectName, [
     ...buildWebPageHttpRoutes([
       ...localizeRows(i18n?.settings, httpPageRoutes),

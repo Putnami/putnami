@@ -10,6 +10,7 @@ import {
   isTemplateStringsArray,
   type QueryTemplate,
 } from '../postgres/sql-query';
+import { selectAlias, selectColumns, selectNested } from '../postgres/selection';
 import type { SqlClient, TransactionSqlClient } from '../sql-client';
 import { activeTransactionOf, assertTransactionOpen } from '../transaction';
 
@@ -129,6 +130,9 @@ export function repositorySql(connections: RepositoryConnections): SqlClient {
     file: (path: string, parameters?: readonly unknown[]) => capture({ kind: 'file', path, parameters }),
     json: (value: unknown) => open().json(value),
     array: (values: readonly unknown[], type?: string | number) => open().array(values, type),
+    columns: selectColumns,
+    nested: selectNested,
+    alias: selectAlias,
     notify: (channel: string, payload: string) => viaConnection((client) => client.notify(channel, payload)),
     listen: (channel: string, onnotify: (payload: string) => void, onlisten?: () => void) =>
       viaConnection((client) => client.listen(channel, onnotify, onlisten)),

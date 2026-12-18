@@ -236,10 +236,10 @@ export class SQLRunner implements MigrationRunner {
       name: row.name,
       status,
       hash: row.hash,
-      downHash: row.downHash,
+      downHash: row.downHash ?? undefined,
       executedAt: row.executedAt,
       durationMs: row.executionTimeMs,
-      error: row.errorMessage,
+      error: row.errorMessage ?? undefined,
       source: def?.source,
       target,
     };

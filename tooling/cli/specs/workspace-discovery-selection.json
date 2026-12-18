@@ -43,7 +43,7 @@
     },
     {
       "id": "impacted-root-file-comparison",
-      "text": "Root file changes select only provider-attributed projects, else every watcher, saying why."
+      "text": "Root file changes select watchers whose share moved or is unknown, explained."
     },
     {
       "id": "impacted-ignores-own-writes",

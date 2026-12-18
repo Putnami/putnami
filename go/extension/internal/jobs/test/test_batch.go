@@ -248,20 +248,15 @@ func prepareBatchProject(
 	}
 	// Under coverage, the member's own packages, listed in its directory with
 	// its env: what its -coverpkg names and what its output is attributed by.
-	// Its test identity already listed them under the same flags; without an
-	// identity that answers, they are listed here. A listing failure is this
-	// member's alone. Without coverage nothing names them: its output is
-	// attributed by its module path (packageOwners), and no listing runs.
+	// A listing failure is this member's alone. Without coverage nothing names
+	// them: its output is attributed by its module path (packageOwners), and
+	// no listing runs.
 	listed := coverageEnabled(options)
 	var packages []string
 	if listed {
-		flags, answered := identityBinaryFlags(identityManifestPath(ctx, ref), options)
-		packages = flags.coverPackages
-		if !answered {
-			packages, err = listModulePackages(goBinary, fullPath, env)
-			if err != nil {
-				return nil, failedPreparation(err.Error())
-			}
+		packages, err = listModulePackages(goBinary, fullPath, env)
+		if err != nil {
+			return nil, failedPreparation(err.Error())
 		}
 	}
 
@@ -622,9 +617,9 @@ func batchTestArgs(
 	if options.benchtime != "" {
 		args = append(args, "-benchtime", options.benchtime)
 	}
-	// The flags that decide the binaries' bytes are the ones a solo run and
-	// the test identity derive (binaryFlags); only -coverpkg is the
-	// invocation's, the union of the group under coverage-scope batch.
+	// The flags that decide the binaries' bytes are the ones a solo run
+	// derives (binaryFlags); only -coverpkg is the invocation's, the union of
+	// the group under coverage-scope batch.
 	args = append(args, binaryFlags{
 		cover:         coverageEnabled(options),
 		coverPackages: coverPackages,

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -24,6 +25,9 @@ type fakeGoConfig struct {
 	// up the process tree stops there, below the runtimes of any run that
 	// started the test itself.
 	Test int `json:"test"`
+	// Tools is the real root's tool directory, pkg/tool/<GOOS>_<GOARCH>,
+	// when the fake root also records the tools it names (runAsFakeTool).
+	Tools string `json:"tools,omitempty"`
 }
 
 // goCallRecord is one call of the fake go command.
@@ -39,7 +43,10 @@ type goCallRecord struct {
 	// Detached reports a call that descends neither from a task nor from
 	// the test process, such as a background process of an earlier run.
 	Detached bool `json:"detached,omitempty"`
-	// Args are the go command's arguments.
+	// Tool names the Go tool the call started, such as compile or link, for a
+	// record of runAsFakeTool. Empty for a go call.
+	Tool string `json:"tool,omitempty"`
+	// Args are the go command's or the tool's arguments.
 	Args []string `json:"args"`
 }
 
@@ -59,6 +66,43 @@ func runAsFakeGo() bool {
 		fakeGoFail(err)
 	}
 	root := filepath.Dir(filepath.Dir(exe))
+	config := recordFakeCall(root, goCallRecord{Args: os.Args[1:]})
+	env := os.Environ()
+	if os.Getenv("GOROOT") == "" {
+		env = append(env, "GOROOT="+root)
+	}
+	fakeGoFail(execProgram(config.Real, append([]string{config.Real}, os.Args[1:]...), env))
+	return true
+}
+
+// fakeTools are the Go tools a fake root records when asked: the compiler and
+// the linker, the processes a build starts for each package and each binary.
+var fakeTools = []string{"compile", "link"}
+
+// runAsFakeTool is a recorded Go tool of a fake root: the test binary, copied
+// as pkg/tool/<GOOS>_<GOARCH>/<tool>. It records the call and execs the real
+// tool, which answers -V=full as it does, so the go command keys its build
+// cache as with the real root. It reports false when the binary is not
+// started as one of fakeTools.
+func runAsFakeTool() bool {
+	name := filepath.Base(os.Args[0])
+	if !slices.Contains(fakeTools, name) {
+		return false
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		fakeGoFail(err)
+	}
+	root := filepath.Dir(filepath.Dir(filepath.Dir(filepath.Dir(exe))))
+	config := recordFakeCall(root, goCallRecord{Tool: name, Args: os.Args[1:]})
+	real := filepath.Join(config.Tools, name)
+	fakeGoFail(execProgram(real, append([]string{real}, os.Args[1:]...), os.Environ()))
+	return true
+}
+
+// recordFakeCall reads the configuration of the fake root at root, names the
+// task the call descends from and appends the record to the log.
+func recordFakeCall(root string, record goCallRecord) fakeGoConfig {
 	data, err := os.ReadFile(filepath.Join(root, fakeGoConfigFile))
 	if err != nil {
 		fakeGoFail(err)
@@ -67,7 +111,6 @@ func runAsFakeGo() bool {
 	if err := json.Unmarshal(data, &config); err != nil {
 		fakeGoFail(err)
 	}
-	record := goCallRecord{Args: os.Args[1:]}
 	record.Command, record.Runtime, record.Detached = taskAncestor(os.Getppid(), config.Test)
 	line, err := json.Marshal(record)
 	if err != nil {
@@ -84,12 +127,7 @@ func runAsFakeGo() bool {
 	if err := log.Close(); err != nil {
 		fakeGoFail(err)
 	}
-	env := os.Environ()
-	if os.Getenv("GOROOT") == "" {
-		env = append(env, "GOROOT="+root)
-	}
-	fakeGoFail(execProgram(config.Real, append([]string{config.Real}, os.Args[1:]...), env))
-	return true
+	return config
 }
 
 // taskAncestor walks the process tree up from pid to the nearest extension

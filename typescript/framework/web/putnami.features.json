@@ -313,7 +313,8 @@
               "a-misnamed-page-file-names-its-fix-and-page",
               "a-page-without-export-names-its-fix-and-page",
               "a-page-module-without-export-fails-its-first-render-with-the-fix",
-              "a-component-with-a-route-like-name-is-left-alone"
+              "a-component-with-a-route-like-name-is-left-alone",
+              "a-catch-all-page-without-listed-paths-names-its-fix-and-page"
             ]
           }
         },

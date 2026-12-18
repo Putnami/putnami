@@ -299,7 +299,7 @@ URL (the `X-Forwarded-Proto` header) and `host()` on a relative URL.
 | `body<T>()` | `Promise<T>` | Parse the JSON, form or multipart body; a JSON body that does not parse throws a 400 Bad Request |
 | `formData()` | `Promise<FormData>` | Parse form data |
 | `queryParams()` | `URLSearchParams` | Query parameters |
-| `path()` | `string` | URL path |
+| `path()` | `string` | URL path without its leading slash and query: `api/heartbeat` for `/api/heartbeat?x=1`, `''` for `/` |
 | `host()` | `string` | Request host |
 | `secured()` | `boolean` | Is HTTPS? |
 | `signal` | `AbortSignal` | Aborts when the request ends: its client left or it passed `requestTimeoutMs` |
@@ -743,6 +743,19 @@ const loggingMiddleware: HttpMiddleware = async (ctx, next) => {
 };
 
 httpPlugin.use(loggingMiddleware);
+```
+
+A middleware that answers without calling `next()` can return an
+`HttpResponse` or a fetch `Response`, such as `Response.json(...)`: either
+answers with its status, headers and body, and the middlewares around it read
+it as any other answer. A middleware written for `use()` takes the
+`HttpMiddlewareInput` type, which allows the `Response`.
+
+```typescript
+httpPlugin.use(async (ctx, next) => {
+  if (!ctx.headers.get('x-api-key')) return Response.json({ error: 'missing key' }, { status: 401 });
+  return next();
+});
 ```
 
 ### Middleware Order

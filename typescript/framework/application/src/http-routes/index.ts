@@ -211,17 +211,7 @@ export function validateHttpRoutesManifest(manifest: HttpRoutesManifestInput): H
  * uppercased and sorted before strict validation.
  */
 export function canonicalizeHttpRoutes(routes: readonly HttpRouteInput[]): ParseHttpRoutesResult {
-  const normalized = routes.map(
-    (route): HttpRoute => ({
-      match: route.match,
-      path: route.path,
-      methods: route.methods.map((method) => method.toUpperCase()).sort(compareStrings) as HttpRouteMethod[],
-      publicEdge: route.publicEdge,
-      provenance: canonicalProvenance(route.provenance),
-      ...(route.proves !== undefined ? { proves: canonicalProves(route.proves) } : {}),
-    }),
-  );
-  normalized.sort(compareRoutes);
+  const normalized = canonicalHttpRouteOrder(routes);
   const diagnostics = validateHttpRoutes(normalized);
   if (diagnostics.length > 0) return { diagnostics };
   const digest = computeDigest(normalized);
@@ -234,6 +224,25 @@ export function canonicalizeHttpRoutes(routes: readonly HttpRouteInput[]): Parse
     },
     diagnostics: [],
   };
+}
+
+/**
+ * The routes normalized and in the canonical order, the one the `routes[i]`
+ * field of a diagnostic of {@link canonicalizeHttpRoutes} counts in.
+ */
+export function canonicalHttpRouteOrder(routes: readonly HttpRouteInput[]): HttpRoute[] {
+  const normalized = routes.map(
+    (route): HttpRoute => ({
+      match: route.match,
+      path: route.path,
+      methods: route.methods.map((method) => method.toUpperCase()).sort(compareStrings) as HttpRouteMethod[],
+      publicEdge: route.publicEdge,
+      provenance: canonicalProvenance(route.provenance),
+      ...(route.proves !== undefined ? { proves: canonicalProves(route.proves) } : {}),
+    }),
+  );
+  normalized.sort(compareRoutes);
+  return normalized;
 }
 
 /** Render the exact cross-language byte form, including one trailing newline. */

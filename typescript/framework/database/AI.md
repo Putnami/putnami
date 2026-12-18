@@ -4,8 +4,8 @@ PostgreSQL integration: declarative tables, repositories, inline migrations
 and request-scoped transactions, on `Bun.SQL`.
 
 [Build a Postgres API in TypeScript, steps 2 to 5](doc/build-a-postgres-api.md) is the
-quick start: the connection, a table, its repository, its migration, the SQL
-plugin and a route.
+quick start: the connection, a domain folder with its table, its migration, its
+repository and its service, the SQL plugin and the routes that call the service.
 
 ## Methods
 
@@ -29,7 +29,7 @@ nowhere; the others are exports of `@putnami/database`:
 | `Email` | `@putnami/database` | `string`, an email address |
 | `Url` | `@putnami/database` | `string`, a URL |
 | `DateIso` | `@putnami/database` | `string`, an ISO 8601 date |
-| `Optional(T)` | `@putnami/database` | `T \| undefined`, a nullable column |
+| `Optional(T)` | `@putnami/database` | `T \| null`, a nullable column |
 | `ArrayOf(T)` | `@putnami/database` | `T[]` |
 | `Default(T, value)` | `@putnami/database` | `T` |
 | `OneOf(...values)` | `@putnami/database` | the union of `values` |
@@ -37,8 +37,9 @@ nowhere; the others are exports of `@putnami/database`:
 
 A table definition creates no SQL: the migration owns the table, its types,
 constraints and defaults (`read BOOLEAN NOT NULL DEFAULT false`). `save()`
-writes the properties the row holds, `undefined` as NULL: leave a column out
-of the row and its `DEFAULT` fills it.
+writes the properties the row holds, `null` or `undefined` as NULL: leave a
+column out of the row and its `DEFAULT` fills it. A nullable column reads back
+`null`, never `undefined`, and a `{ col: null }` filter tests `col IS NULL`.
 A web app with a table, forms and tests: `@putnami/web` `doc/build-a-web-app.md`.
 
 | `Repository<typeof T>` | Returns | Description |
@@ -183,6 +184,12 @@ database share one pool. See `doc/connections.md`.
 - Rows from `this.sql` and `this.conn()` come back camelCase; a server error's `code` is the
   SQLSTATE. The client needs Bun 1.4.5 or later and has no `cursor()`,
   `forEach()` or COPY streams.
+- A join stays raw SQL: `sql.columns(T, 'a', props?)` selects a table's columns,
+  `sql.nested('author', T, 'u', props?, { optional? })` a joined row as one object
+  (`null` when absent, with `optional`) and
+  `sql.alias('total', Int)` a computed column; the rows are typed from the tables
+  and read as their entities are (ISO dates, converters, `null`). No relation, no
+  lazy loading: `doc/advanced-queries.md`.
 - Rollback telemetry carries a classified cause code only: never add an error
   message, bound parameter or row value to a transaction record.
 - In a sampled trace, each query and transaction records a span with the

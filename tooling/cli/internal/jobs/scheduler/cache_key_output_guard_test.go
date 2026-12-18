@@ -118,7 +118,6 @@ var keyOutputAllowlist = map[keyOutputConflict]string{
 	{"@putnami/go lint-golangci-readonly", "**/*.go", "@putnami/clientgen client-generate-go", "client.gen.go"}:                             generatedClientSourceReason,
 	{"@putnami/go lint-staticcheck", "**/*.go", "@putnami/clientgen client-generate-go", "client.gen.go"}:                                   generatedClientSourceReason,
 	{"@putnami/go test-exec", "**/*.go", "@putnami/clientgen client-generate-go", "client.gen.go"}:                                          generatedClientSourceReason,
-	{"@putnami/go test-identity-exec", "**/*.go", "@putnami/clientgen client-generate-go", "client.gen.go"}:                                 generatedClientSourceReason,
 	{"@putnami/go test-race-exec", "**/*.go", "@putnami/clientgen client-generate-go", "client.gen.go"}:                                     generatedClientSourceReason,
 	{"@putnami/go validate-api", "**/*.go", "@putnami/clientgen client-generate-go", "client.gen.go"}:                                       generatedClientSourceReason,
 	{"@putnami/java package-docker", "**/*", "@putnami/clientgen client-generate-go", "client.gen.go"}:                                      generatedClientSourceReason,

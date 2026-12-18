@@ -1,5 +1,5 @@
 import { CsrfInput, Form, page, useActionData, useLoaderData } from '@putnami/web';
-import type { Item } from '../db/items';
+import type { Item } from '../items/items.table';
 import type { AddItemFailure } from './action';
 
 export default page().render(function ItemsPage() {

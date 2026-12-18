@@ -7,7 +7,7 @@
       "id": "typescript/web-database-template",
       "type": "feature",
       "name": "TypeScript web application with a database template",
-      "outcome": "A project created from the typescript-web-database template is the smallest server-rendered React application with a Postgres table that works: one page lists and adds the rows of one table through its repository and migration, and a test on an isolated database passes putnami lint, the type-check and its tests as created, with no example to remove",
+      "outcome": "A project created from the typescript-web-database template is the smallest server-rendered React application with Postgres tables that works, organized by domain: two small domains, items and tags, each keep their table, migration, repository and service together, thin pages list and add their rows, and a test on an isolated database passes putnami lint, the type-check and its tests as created, with no example to remove",
       "owner": "typescript",
       "target": "coded",
       "relations": [
@@ -80,6 +80,19 @@
             "kind": "acceptance",
             "checks": [
               "the-rendered-project-holds-no-examples-and-no-ui-kit"
+            ]
+          }
+        },
+        {
+          "id": "its-business-code-is-organized-by-domain",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "route-files-call-the-domains"
             ]
           }
         },

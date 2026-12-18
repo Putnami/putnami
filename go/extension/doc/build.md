@@ -290,7 +290,8 @@ comment or a layout change keeps the key. A workspace module the project
 imports reaches the key through the project's `go.mod`, where
 `putnami projects sync` writes a relative `replace` for it; run it after you
 edit the `use` entries. The version selection, replaces and excludes of a newly
-used module's `go.mod` do not move other projects' keys. A `go.work` that does
+used module's `go.mod` do not move other projects' keys, and `--impacted`,
+which compares the same shares, does not select those projects either. A `go.work` that does
 not parse, uses one directory twice or spells a backslash in a `use` keys the
 whole file. `go.work.sum` keys whole.
 

@@ -130,16 +130,18 @@ export type Product = InferTable<typeof ProductsTable>;
 - **columnName** - Database column name for the primary key
 - **autoGenerate** - Makes the key optional under strict validation. `save()` still needs a key value: generate the id in code (`crypto.randomUUID()`), or insert with SQL and `RETURNING` (see [Direct database access](#direct-database-access)).
 
-### Optional columns
+### Nullable columns
 
-Use `Optional()` to mark a column as nullable:
+Use `Optional()` to mark a column as nullable. Its property is required and
+typed `T | null`: a `NULL` reads back as `null`, and `null` writes `NULL`.
+Outside tables, `Optional()` keeps its `T | undefined` meaning:
 
 ```ts
 import { Optional } from '@putnami/database';
 
 const UsersTable = Table('users', {
   id:  Key(Uuid),
-  bio: Column(Optional(String)), // Nullable -- inferred as string | undefined
+  bio: Column(Optional(String)), // Nullable -- inferred as string | null
 });
 ```
 
@@ -376,8 +378,8 @@ const midRange = await repo.find({
 
 | Operator | Description |
 |---|---|
-| `equals` | Equal (explicit form of direct value) |
-| `not` | Not equal |
+| `equals` | Equal (explicit form of direct value); `null` tests IS NULL |
+| `not` | Not equal; `null` tests IS NOT NULL |
 | `gt` | Greater than |
 | `lt` | Less than |
 | `gte` | Greater than or equal |

@@ -1,8 +1,9 @@
 # Quick Start Patterns
 
 [Build a Postgres API in TypeScript, steps 2 to 5](./build-a-postgres-api.md) is the quick start: it adds the package and a
-connection, declares a table, its repository and its migration, enables the SQL
-plugin, and writes a route. This page gathers the patterns and fixes that
+connection, keeps a table, its migration, its repository and its service together
+in a domain folder, enables the SQL plugin, and writes the routes that call the
+service. This page gathers the patterns and fixes that
 follow it.
 
 ## Next Steps

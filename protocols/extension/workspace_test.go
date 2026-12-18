@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
+	"strings"
 	"testing"
 
 	protocolcli "go.putnami.dev/protocol/cli"
@@ -224,29 +225,6 @@ func TestValidateWorkspaceAdapter_InstallInputsAndLanguage(t *testing.T) {
 			t.Fatalf("a duplicate install input was accepted: %v", diags)
 		}
 		assertDiag(t, diags, "duplicate-value", "workspace.installInputs[1]")
-	})
-
-	t.Run("root-impact files", func(t *testing.T) {
-		m := adapterManifest(WorkspaceAdapter{
-			Markers:    []string{"package.json"},
-			Inputs:     []string{"package.json"},
-			RootImpact: []string{"package.json", "bun.lock"},
-		})
-		if diags := ValidateWorkspaceAdapter(m); len(diags) != 0 {
-			t.Fatalf("valid root-impact files rejected: %v", diags)
-		}
-		NormalizeWorkspaceAdapter(m)
-		if got := m.Workspace.RootImpact; len(got) != 2 || got[0] != "bun.lock" {
-			t.Fatalf("normalized root-impact files = %q, want them sorted", got)
-		}
-		for _, bad := range [][]string{{"web/bun.lock"}, {"*.lock"}, {"bun.lock", " bun.lock "}} {
-			diags := ValidateWorkspaceAdapter(adapterManifest(WorkspaceAdapter{
-				Markers: []string{"package.json"}, Inputs: []string{"package.json"}, RootImpact: bad,
-			}))
-			if !diag.HasErrors(diags) {
-				t.Errorf("root-impact files %q accepted", bad)
-			}
-		}
 	})
 
 	t.Run("root-share files", func(t *testing.T) {
@@ -500,5 +478,25 @@ func TestWorkspaceSectionMakesAManifestV3(t *testing.T) {
 	m.Workspace = nil
 	if got := ManifestProtocolVersion(m); got != ProtocolVersionV2 {
 		t.Errorf("without the section the same manifest reports v%d, want v%d", got, ProtocolVersionV2)
+	}
+}
+
+// A manifest that still declares workspace.rootImpact, the member contract
+// 41 named and the share digests replaced, is refused at load and by the
+// strict parser, with a message that names rootShares.
+func TestAManifestThatDeclaresRootImpactIsRefused(t *testing.T) {
+	spectest.Proves(t, "extension/manifest-contract", "lifecycles-validate-and-fail-in-closed-vocabularies", "the-workspace-adapter-validates")
+	data := []byte(`{"name":"@test/lock","version":"1.0.0","cliContract":42,"runtime":{"executable":"bin/x"},` +
+		`"workspace":{"markers":["package.json"],"inputs":["package.json"],"rootImpact":["bun.lock"]},` +
+		`"commands":{"build":{"run":[{"id":"build","task":"build"}]}},"tasks":{"build":{"kind":"command","command":"true"}}}`)
+	if _, err := NegotiateManifest("putnami.extension.json", data); err == nil || !strings.Contains(err.Error(), "rootShares") {
+		t.Errorf("NegotiateManifest = %v, want a refusal that names rootShares", err)
+	}
+	if _, diags := ParseManifest(data); !diag.HasErrors(diags) || !strings.Contains(diags[0].Message, "rootShares") {
+		t.Errorf("ParseManifest = %v, want a refusal that names rootShares", diags)
+	}
+	clean := []byte(strings.Replace(string(data), `,"rootImpact":["bun.lock"]`, `,"rootShares":["bun.lock"]`, 1))
+	if _, diags := ParseManifest(clean); diag.HasErrors(diags) {
+		t.Errorf("ParseManifest refused rootShares: %v", diags)
 	}
 }

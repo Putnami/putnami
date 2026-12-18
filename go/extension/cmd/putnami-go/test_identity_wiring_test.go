@@ -127,8 +127,8 @@ func TestTestIdentityStepNamesTheBinariesBeforeTheTestStep(t *testing.T) {
 		t.Fatalf("test steps = %v, want test-identity before test", order)
 	}
 	step := testSteps(t, m)["test-identity"]
-	if step.Task != "test-identity-exec" || !slices.Equal(step.DependsOn, []string{"generate"}) || step.ReadsCommandLayer() {
-		t.Fatalf("test-identity step = %+v, want test-identity-exec after generate, reading no command option layer", step)
+	if step.Task != "test-identity-exec" || !slices.Equal(step.DependsOn, []string{"^generate"}) || step.ReadsCommandLayer() {
+		t.Fatalf("test-identity step = %+v, want test-identity-exec after the dependencies' generate, reading no command option layer", step)
 	}
 
 	task := m.Tasks["test-identity-exec"]
@@ -143,23 +143,31 @@ func TestTestIdentityStepNamesTheBinariesBeforeTheTestStep(t *testing.T) {
 		t.Fatal("test-identity-exec is not cacheable; its listing is cheap, but a hit is cheaper")
 	}
 
-	// Its key: the project's Go sources and embeds, its modules, the
-	// workspace modules, the platform the binaries are built for, and the
-	// parameters projectBinaryFlags derives the compile flags from. Its key
-	// also folds generate's, which covers the closure: the identity moves
-	// freely, test-exec does not.
-	for _, name := range []string{"coverage", "coverprofile", "covermode", "coverhtml", "race"} {
-		if input, ok := task.Inputs[name]; !ok || input.From != proto.TaskInputFromParams {
-			t.Errorf("test-identity-exec input %s = %+v, want the compile parameter it derives the flags from", name, input)
+	// Its key: the project's modules, the workspace modules, the platform the
+	// binaries are built for and -race, the one compile flag it lists with. It
+	// folds the dependencies' generate keys, which cover their Go sources, and
+	// no Go source of the project: an edit of the project serves the identity
+	// from the cache, and test-exec keys on the project's own files.
+	if input, ok := task.Inputs["race"]; !ok || input.From != proto.TaskInputFromParams {
+		t.Errorf("test-identity-exec input race = %+v, want the compile parameter it lists with", input)
+	}
+	for _, name := range []string{"sources", "coverage", "coverprofile", "covermode", "coverhtml"} {
+		if _, ok := task.Inputs[name]; ok {
+			t.Errorf("test-identity-exec input %s is in its key; the identity lists no project source and no coverage flag", name)
 		}
 	}
 	if input := task.Inputs["hostPlatform"]; input.From != proto.TaskInputFromRuntime {
 		t.Errorf("test-identity-exec hostPlatform = %+v, want the runtime host platform: the binaries are built for it", input)
 	}
 	derived := proto.DeriveTaskCacheKey(task.Inputs)
-	for _, pattern := range []string{"**/*.go", "go-embed:test", "go.mod", "go.sum"} {
+	for _, pattern := range []string{"go.mod", "go.sum"} {
 		if !containsString(derived.Files, pattern) {
 			t.Errorf("test-identity-exec derived key files = %v, missing %s", derived.Files, pattern)
+		}
+	}
+	for _, pattern := range []string{"**/*.go", "go-embed:test"} {
+		if containsString(derived.Files, pattern) {
+			t.Errorf("test-identity-exec derived key files = %v, hold %s: a project edit must leave the identity", derived.Files, pattern)
 		}
 	}
 }

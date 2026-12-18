@@ -54,7 +54,7 @@
     },
     {
       "id": "task-keys",
-      "text": "Tasks key on their share of bun.lock, other lockfiles whole, tests on dependencies' emitted JavaScript, tsc on what it reads, generate on sources, hooks and closure public folders."
+      "text": "Tasks key on shares of root bun.lock, package.json, putnami.workspace.json; other lockfiles whole; tests on emitted dependency JavaScript; tsc on its reads; generate on sources, hooks, closure public folders."
     },
     {
       "id": "dependency-edits",

@@ -268,7 +268,7 @@ session:
 - `Uuid` - UUID type
 - `Email` - Email string type
 - `DateIso` - ISO date string type
-- `Optional(Type)` - Nullable wrapper
+- `Optional(Type)` - Nullable column, typed `Type | null`
 
 ## Requirements
 

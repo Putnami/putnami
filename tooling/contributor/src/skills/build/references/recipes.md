@@ -6,68 +6,138 @@ Start a delivery plan from the recipe whose intention matches the request, and n
 
 ## TypeScript
 
+### Organize an application's business code by domain
+
+- Sample: `typescript/templates/typescript-web-database`
+- Primitives:
+  - `a folder per domain under src/, such as src/items/, whose items.table.ts holds its Table() and its sqlSourceInline() migration`
+  - `@putnami/database: a service class in items.service.ts that takes Repository<typeof ItemsTable> in its constructor`
+  - `@putnami/database: provideRepository(ItemsTable) and .provide(ItemService, { deps: [repositoryToken(ItemsTable)] }) in src/main.ts`
+  - `@putnami/web: a route under src/app/, or an endpoint under src/api/, that injects the service with .inject({ items: ItemService })`
+- Replaces:
+  - A db/, server/ or repositories layer that holds the tables, repositories or services of every feature
+  - A route file that declares a table, a migration or a repository instead of calling its domain's service
+  - One service file or one types.ts for the whole application
+- Reference:
+  - `node_modules/@putnami/application/AI.md`
+  - `node_modules/@putnami/database/AI.md`
+  - `node_modules/@putnami/web/AI.md`
+
+`src/items/items.table.ts`:
+
+```ts
+import type { InferTable } from '@putnami/database';
+import { Column, DateIso, Key, sqlSourceInline, Table, Uuid } from '@putnami/database';
+
+/** The items table: its migration below creates it, and ItemService reads and writes it. */
+export const ItemsTable = Table('items', {
+  id: Key(Uuid),
+  title: Column(String),
+  createdAt: Column(DateIso, { default: 'now()' }),
+});
+
+export type Item = InferTable<typeof ItemsTable>;
+
+/** The migrations of the items table, applied at startup and by provision() in the tests. */
+export const itemsMigrations = {
+  name: 'items-migrations',
+  migrationSources: () => [
+    sqlSourceInline({
+      namespace: 'items',
+      datasource: { name: 'default', schema: 'public' },
+      definitions: [
+        {
+          name: '20260101000000-create-items',
+          sql: `CREATE TABLE items (
+            id UUID PRIMARY KEY,
+            title TEXT NOT NULL,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+          );`,
+          down: 'DROP TABLE items;',
+        },
+      ],
+    }),
+  ],
+};
+```
+
+`src/items/items.service.ts`:
+
+```ts
+import type { Repository } from '@putnami/database';
+import type { Item, ItemsTable } from './items.table';
+
+/** The items domain: the pages call it, and it reads and writes the items table through its repository. */
+export class ItemService {
+  constructor(private readonly items: Repository<typeof ItemsTable>) {}
+
+  /** The latest items, newest first. */
+  list(): Promise<Item[]> {
+    return this.items.find({}, { orderBy: 'createdAt DESC', limit: 100 });
+  }
+
+  /** Adds an item with this title. */
+  add(title: string): Promise<Item> {
+    return this.items.save({ id: crypto.randomUUID(), title });
+  }
+}
+```
+
+`src/main.ts`:
+
+```ts
+import { application, http, logger } from '@putnami/application';
+import { provideRepository, repositoryToken, sql } from '@putnami/database';
+import { react } from '@putnami/web';
+import { ItemService } from './items/items.service';
+import { ItemsTable, itemsMigrations } from './items/items.table';
+import { TagService } from './tags/tags.service';
+import { TagsTable, tagsMigrations } from './tags/tags.table';
+
+export const app = () =>
+  application()
+    .use(logger())
+    .use(http())
+    .use(sql({ autoApply: true }))
+    .use(itemsMigrations)
+    .use(tagsMigrations)
+    .register(provideRepository(ItemsTable))
+    .provide(ItemService, { deps: [repositoryToken(ItemsTable)] })
+    .register(provideRepository(TagsTable))
+    .provide(TagService, { deps: [repositoryToken(TagsTable)] })
+    .use(react());
+```
+
+`src/app/loader.ts`:
+
+```ts
+import { loader } from '@putnami/web';
+import { ItemService } from '../items/items.service';
+
+export default loader()
+  .inject({ items: ItemService })
+  .handle(async ({ items }) => ({ items: await items.list() }));
+```
+
 ### Add an endpoint that validates its body and writes a table
 
 - Sample: `typescript/samples/06-database`
 - Primitives:
-  - `@putnami/database: Table('users', { id: Key(Uuid), email: Column(Email) }) declares the table`
+  - `@putnami/database: Table('users', { id: Key(Uuid), email: Column(Email) }) in the domain folder, src/users/users.table.ts, as the recipe "Organize an application's business code by domain" lays out`
+  - `the sample predates that layout: it keeps its table in src/tables/ and builds its Repository in the handler`
   - `@putnami/application: a file under src/api/ exporting endpoint().body({ ... }).handle(), whose body is validated before the handler runs`
   - `@putnami/runtime: Email, Int and Uuid as body and column types`
-  - `@putnami/database: new Repository(Users).save(row)`
+  - `@putnami/application: endpoint().inject({ users: UserService }), whose service saves the row through the table's Repository`
   - `@putnami/application: json(value, { status: 201 })`
   - `@putnami/database: the table's migration, as the recipe "Add a database migration" adds it`
 - Replaces:
   - Body validation written by hand in the handler instead of endpoint().body()
   - A raw SQL insert for a row a Repository saves
   - A route registered by hand instead of a file under src/api/
+  - A Repository built in the handler instead of the domain's service
 - Reference:
   - `node_modules/@putnami/application/AI.md`
   - `node_modules/@putnami/database/AI.md`
-
-`src/tables/users.ts`:
-
-```ts
-import { Column, Key, Table } from '@putnami/database';
-import { Email, Int, Uuid } from '@putnami/runtime';
-
-export const Users = Table('users', {
-  id: Key(Uuid),
-  email: Column(Email),
-  name: Column(String),
-  age: Column(Int),
-  createdAt: Column(String, { columnName: 'created_at', default: 'NOW()' }),
-});
-```
-
-`src/api/users/post.ts`:
-
-```ts
-import { endpoint, json } from '@putnami/application';
-import { Email, Int } from '@putnami/runtime';
-import { Repository } from '@putnami/database';
-import { Users } from '../../tables/users';
-
-// POST /users — Create a new user
-export const POST = endpoint()
-  .body({
-    email: Email,
-    name: String,
-    age: Int,
-  })
-  .handle(async (ctx) => {
-    const body = await ctx.body();
-    const repo = new Repository(Users);
-
-    const user = await repo.save({
-      id: crypto.randomUUID(),
-      email: body.email,
-      name: body.name,
-      age: body.age,
-    });
-
-    return json({ user }, { status: 201 });
-  });
-```
 
 ### Serve a page with a loader and an action
 

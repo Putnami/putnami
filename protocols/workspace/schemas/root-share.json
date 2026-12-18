@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://putnami.dev/schemas/putnami-root-share.json",
   "title": "Putnami Root Share Result",
-  "description": "Root-share protocol v1. An extension answers the core's rootShareRequest, sent through `<executable> __putnami root-share` for a workspace-root file its workspace adapter lists in rootShares, with this result: for each asked file, in request order, the digest of the part of the file each asked project installs, or why it cannot digest one project's share or the share of any. The request carries the file's bytes, and each share is a function of the file's bytes and its project alone, whatever other projects the request asks.",
+  "description": "Root-share protocol v1. An extension answers the core's rootShareRequest, sent through `<executable> __putnami root-share` for a workspace-root file its workspace adapter lists in rootShares, with this result: for each asked file, in request order, the digest of the part of the file each asked project reads, or why it cannot digest one project's share or the share of any. The core keys a task on its project's share, and --impacted selects a project when its share at the diff base differs from its share in the tree. The request carries the file's bytes, and each share is a function of the file's bytes and its project alone, whatever other projects the request asks.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -55,7 +55,7 @@
     },
     "rootShareRequest": {
       "type": "object",
-      "description": "The core's question to one extension: the digest of the part of each root file each project it watches the file for installs. The core runs the executable with the workspace root as its working directory and the probe's timeout.",
+      "description": "The core's question to one extension: the digest of the part of each root file each project it watches the file for reads. The core runs the executable with the workspace root as its working directory and the probe's timeout.",
       "additionalProperties": false,
       "required": [
         "version",
@@ -158,7 +158,7 @@
     },
     "rootShare": {
       "type": "object",
-      "description": "The answer for one asked project: the digest of the part of a root file it installs, or why the extension cannot digest it. Exactly one of digest and unattributed.",
+      "description": "The answer for one asked project: the digest of the part of a root file it reads, or why the extension cannot digest it. Exactly one of digest and unattributed.",
       "additionalProperties": false,
       "required": [
         "project"

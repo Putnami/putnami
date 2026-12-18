@@ -108,7 +108,7 @@ var sharedGoCache, sharedArtifacts string
 func TestMain(m *testing.M) {
 	// Started as go, the binary is the fake go command of the cold-run test
 	// and never runs a test.
-	if runAsFakeGo() {
+	if runAsFakeGo() || runAsFakeTool() {
 		return
 	}
 	clitest.AnswerRegistryTokenSeam()

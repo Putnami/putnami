@@ -107,8 +107,18 @@ const GUIDANCE_CHECKS: Record<string, string[]> = {
   'typescript-web-database': [
     'its-agent-guidance-starts-here#every-path-its-agents-md-names-exists',
     'it-ships-no-examples-and-no-ui-kit#the-rendered-project-holds-no-examples-and-no-ui-kit',
+    'its-business-code-is-organized-by-domain#route-files-call-the-domains',
   ],
 };
+
+/** The check of a template whose business code is kept by domain, and whose routes call it. */
+const BY_DOMAIN: StepCheck = {
+  requirement: 'its-business-code-is-organized-by-domain',
+  check: 'route-files-call-the-domains',
+};
+
+/** The domains of a template organized by domain: each folder under src/ holds its table and its service. */
+const DOMAINS = ['items', 'tags'];
 
 /** The check of a library template whose public surface is its exports. */
 const EXPORTS_ITS_ENTRY: StepCheck = {
@@ -373,6 +383,36 @@ for (const template of templates) {
         expect(existsSync(join(current().project, 'src', 'app', '(examples)'))).toBe(false);
         expect(Object.keys(declaredDependencies(readPackageJson(current().project)))).not.toContain('@putnami/ui');
         expect(filesImporting(current(), '@putnami/ui')).toEqual([]);
+      });
+    }
+
+    if (declaredChecks(template).includes(`${BY_DOMAIN.requirement}#${BY_DOMAIN.check}`)) {
+      step(template, 'keeps each table in its domain, and its routes call the domain', BY_DOMAIN, async () => {
+        const database = filesImporting(current(), '@putnami/database');
+        // A route declares no table, migration or repository: it injects a domain's service.
+        expect(database.filter((file) => file.startsWith('src/app/'))).toEqual([]);
+        for (const domain of DOMAINS) {
+          expect(database).toContain(`src/${domain}/${domain}.table.ts`);
+          expect(database).toContain(`src/${domain}/${domain}.service.ts`);
+          const table = readFileSync(join(current().project, 'src', domain, `${domain}.table.ts`), 'utf8');
+          expect(table).toContain(`Table('${domain}'`);
+          expect(table).toContain('sqlSourceInline(');
+          const service = readFileSync(join(current().project, 'src', domain, `${domain}.service.ts`), 'utf8');
+          expect(service).toContain('Repository<');
+        }
+        // Each domain's service is what a route injects.
+        for (const route of [
+          'src/app/loader.ts',
+          'src/app/action.ts',
+          'src/app/tags/loader.ts',
+          'src/app/tags/action.ts',
+        ]) {
+          const text = readFileSync(join(current().project, route), 'utf8');
+          expect({ route, callsAService: /from '(?:\.\.\/)+\w+\/\w+\.service'/.test(text) }).toEqual({
+            route,
+            callsAService: true,
+          });
+        }
       });
     }
 

@@ -20,6 +20,7 @@ export type { FormBody, RequestFollower } from './http-context.builder';
 export * from './http-dispatcher';
 export * from './http-method.type';
 export * from './http-middleware.type';
+export { answeringNatively } from './answering-natively';
 export { buildTrustedProxyMatcher, type TrustedProxyMatcher } from './ip-prefix';
 export * from './logger.middleware';
 export { OriginGuardMiddleware, type OriginGuardOptions } from './origin-guard.middleware';

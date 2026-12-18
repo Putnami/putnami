@@ -246,6 +246,19 @@ describe('buildWhere', () => {
     expect(frag(result.fragment).params).toEqual(['Alice']);
   });
 
+  it('tests NULL for a null value, never compares to NULL', () => {
+    const sql = makeSqlStub();
+    const columns = columnMapper(['name', 'currency']);
+    for (const filter of [{ currency: null }, { currency: { equals: null } }]) {
+      const f = frag(buildWhere(sql, { name: 'Alice', ...filter } as never, columns).fragment);
+      expect(f.sql).toBe('"name" = ? AND "currency" IS NULL');
+      expect(f.params).toEqual(['Alice']);
+    }
+    const not = frag(buildWhere(sql, { currency: { not: null } } as never, columns).fragment);
+    expect(not.sql).toBe('"currency" IS NOT NULL');
+    expect(not.params).toEqual([]);
+  });
+
   it('rejects an unknown filter key via the column mapper (injection guard)', () => {
     const sql = makeSqlStub();
     expect(() => buildWhere(sql, { evil: 1 } as never, columnMapper(['name']))).toThrow(/Unknown property "evil"/);

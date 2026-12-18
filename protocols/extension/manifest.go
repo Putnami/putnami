@@ -2,6 +2,7 @@ package extension
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -92,6 +93,9 @@ func NegotiateManifest(path string, data []byte) (*Manifest, error) {
 	var m Manifest
 	if err := json.Unmarshal(data, &m); err != nil {
 		return nil, fmt.Errorf("parse extension manifest %s: %w", path, err)
+	}
+	if err := refuseRemovedMembers(data); err != nil {
+		return nil, fmt.Errorf("extension manifest %s: %w", path, err)
 	}
 	required := RequiredLoadContract(&m)
 	switch {
@@ -253,4 +257,26 @@ func BuildTemplateVars(workspaceRoot, projectRoot, extensionRoot, outputRoot str
 		// content-addressed store; see ResolveScratchRoot in the CLI store package.
 		"cacheRoot": filepath.Join(workspaceRoot, ".putnami", "cache"),
 	}
+}
+
+// removedMembers is the part of a manifest that names members the contract
+// removed, so a manifest that still declares one is refused with its
+// successor rather than silently loaded without it or refused as unknown.
+type removedMembers struct {
+	Workspace *struct {
+		RootImpact json.RawMessage `json:"rootImpact"`
+	} `json:"workspace"`
+}
+
+// refuseRemovedMembers refuses a manifest that declares a member the contract
+// removed: workspace.rootImpact, which contract 41 named, gave way to the
+// share digests of workspace.rootShares, which --impacted reads too. A
+// manifest that does not decode is left to the caller's own parse.
+func refuseRemovedMembers(data []byte) error {
+	var removed removedMembers
+	if json.Unmarshal(data, &removed) != nil || removed.Workspace == nil || removed.Workspace.RootImpact == nil {
+		return nil
+	}
+	return errors.New("workspace.rootImpact was removed: list the root file in workspace.rootShares and answer the root-share call; " +
+		"--impacted selects a project when its share of the file moved")
 }

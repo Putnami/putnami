@@ -59,7 +59,7 @@ const exists = await userRepo.exists({ id: "user-123" });
 other property: `exists({ id: "user-123", email: "a@b.c" })` is true when the
 row `user-123` exists, whatever its email. With a composite key, only the key
 properties set are matched, and a key property left `undefined` matches any
-value, while one set to `null` matches no row (`key = NULL` is never true).
+value, while one set to `null` matches no row (a key is never NULL).
 Without a key property, it sends no query and returns `false`. To check a row
 by other columns, use `findOne(filters)`.
 
@@ -442,8 +442,8 @@ const users = await userRepo.find({
 
 | Operator | Description |
 |---|---|
-| `equals` | Equal (explicit form of direct value) |
-| `not` | Not equal |
+| `equals` | Equal (explicit form of direct value); `null` tests IS NULL |
+| `not` | Not equal; `null` tests IS NOT NULL |
 | `gt` | Greater than |
 | `lt` | Less than |
 | `gte` | Greater than or equal |
@@ -640,9 +640,10 @@ class UserRepository extends Repository<typeof UsersTable> {
 }
 ```
 
-### 2. Handle Optional Fields
+### 2. Handle Nullable Fields
 
-Use TypeScript's optional chaining and nullish coalescing:
+A nullable column reads back `null`. Use nullish coalescing; a `null` filter
+value tests `IS NULL`, and `{ not: null }` tests `IS NOT NULL`.
 
 ```typescript
 const user = await userRepo.findOne({ email });
@@ -650,7 +651,8 @@ if (!user) {
   throw new Error("User not found");
 }
 
-const name = user.name ?? "Anonymous";
+const bio = user.bio ?? "No bio yet"; // user.bio is string | null
+const withoutBio = await userRepo.find({ bio: null }); // WHERE bio IS NULL
 ```
 
 ### 3. Use Transactions for Multiple Operations
@@ -825,8 +827,12 @@ class UserRepository extends Repository<typeof UsersTable> {
     });
   }
 
+  async restore(id: string): Promise<void> {
+    await this.save({ id, deletedAt: null });
+  }
+
   async findActive(): Promise<User[]> {
-    return this.find({ deletedAt: undefined });
+    return this.find({ deletedAt: null });
   }
 }
 ```

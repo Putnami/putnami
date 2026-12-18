@@ -10,6 +10,9 @@
  * store) never exposed the driver in the first place.
  */
 
+import type { InferPrimitive, SchemaPrimitive } from '@putnami/runtime';
+import type { InferTable, TableDefinition } from './table';
+
 /** A single result row, keyed by column name in camelCase. */
 // biome-ignore lint/suspicious/noExplicitAny: a row's column values are untyped
 export type SqlRow = Record<string, any>;
@@ -31,6 +34,52 @@ export type SqlResult<T extends readonly any[] = SqlRow[]> = T & {
  * array parameter. It is meaningful only as a value of a query's template.
  */
 export type SqlFragment = object;
+
+/** The type of the row a selection contributes; it exists only for the compiler. */
+declare const SELECTED_ROW: unique symbol;
+
+/**
+ * A selection built by `sql.columns`, `sql.nested` or `sql.alias`: a fragment
+ * that writes a column list and types and decodes the columns it selects. A
+ * row query whose template holds selections reads them as their tables read
+ * their entities, and types its rows as the intersection of what they select.
+ */
+export interface SqlSelection<R extends object = object> {
+  /** Never set: it brands the selection with its row type for the compiler. */
+  readonly [SELECTED_ROW]: R;
+}
+
+/** Flatten an intersection to a clean object type. */
+type Flatten<T> = { [K in keyof T]: T[K] } & {};
+
+/** The row of a template whose values are `P`: what its selections select, or {@link SqlRow} without one. */
+export type SelectedRow<P extends readonly unknown[], Row = unknown, Hit = false> = P extends readonly [
+  infer Head,
+  ...infer Rest,
+]
+  ? Head extends SqlSelection<infer R>
+    ? SelectedRow<Rest, Row & R, true>
+    : SelectedRow<Rest, Row, Hit>
+  : Hit extends true
+    ? Flatten<Row>
+    : SqlRow;
+
+/** Whether the values `P` of a template hold a selection. */
+type HoldsSelection<P extends readonly unknown[]> = P extends readonly [infer Head, ...infer Rest]
+  ? Head extends SqlSelection
+    ? true
+    : HoldsSelection<Rest>
+  : false;
+
+/**
+ * The values of a template typed by its selections: `P` itself when it holds
+ * one, else `never`, so that a template with no selection takes the untyped
+ * signature, whose row type is {@link SqlRow} or the one given.
+ */
+export type SelectionValues<P extends readonly unknown[]> = HoldsSelection<P> extends true ? P : never;
+
+/** The properties of a table a selection names: all of them by default. */
+type TableProperty<T extends TableDefinition> = keyof InferTable<T> & string;
 
 /**
  * A pending tagged-template query. It runs when first awaited or executed;
@@ -87,6 +136,10 @@ export type SqlTransactionResult<T> = T extends readonly unknown[]
  * the assignments of an `UPDATE`), `sql([1, 2])` an `IN` list.
  */
 export interface SqlClient {
+  <P extends readonly unknown[]>(
+    strings: TemplateStringsArray,
+    ...parameters: SelectionValues<P>
+  ): SqlQuery<SelectedRow<P>[]>;
   // biome-ignore lint/suspicious/noExplicitAny: mirrors the row-tuple bound of the query
   <T extends readonly any[] = SqlRow[]>(strings: TemplateStringsArray, ...parameters: readonly unknown[]): SqlQuery<T>;
   (identifierOrList: string | readonly unknown[]): SqlFragment;
@@ -97,6 +150,40 @@ export interface SqlClient {
   /** A statement read from a file, with `$1`-style parameters. */
   // biome-ignore lint/suspicious/noExplicitAny: mirrors the row-tuple bound of the query
   file<T extends readonly any[] = SqlRow[]>(path: string, parameters?: readonly unknown[]): SqlQuery<T>;
+  /**
+   * The columns of `table` under the query's alias `alias` (`"a"."created_at"
+   * AS "createdAt"`), all of them or the `properties` named, read as the table
+   * reads its entities: dates as ISO strings, `fromDatabase` converters applied.
+   */
+  columns<T extends TableDefinition, K extends TableProperty<T> = TableProperty<T>>(
+    table: T,
+    alias: string,
+    properties?: readonly K[],
+  ): SqlSelection<Pick<InferTable<T>, K>>;
+  /**
+   * The columns of `table` under `alias`, read as {@link columns} reads them
+   * into one object, the row's `name` field: a joined row in the same query.
+   * With `optional`, for a `LEFT JOIN`, the field is `null` when the joined
+   * row is absent: its first key is NULL (every selected column, for a table
+   * with no key).
+   */
+  nested<
+    N extends string,
+    T extends TableDefinition,
+    K extends TableProperty<T> = TableProperty<T>,
+    O extends boolean = false,
+  >(
+    name: N,
+    table: T,
+    alias: string,
+    properties?: readonly K[],
+    options?: { readonly optional?: O },
+  ): SqlSelection<{ [F in N]: Flatten<Pick<InferTable<T>, K>> | (O extends true ? null : never) }>;
+  /**
+   * The name of a computed column (`count(*) AS ${sql.alias('total', Int)}`),
+   * typed and read as a table column of `type` is.
+   */
+  alias<N extends string, P extends SchemaPrimitive>(name: N, type: P): SqlSelection<{ [F in N]: InferPrimitive<P> }>;
   /** A parameter sent as JSON, whatever its JavaScript type. */
   json(value: unknown): SqlFragment;
   /** A parameter sent as a PostgreSQL array of the given element type. */

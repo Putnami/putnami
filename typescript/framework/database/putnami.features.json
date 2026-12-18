@@ -146,6 +146,15 @@
           }
         },
         {
+          "id": "nullable-column-reads-null",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["a-nullable-column-infers-t-or-null-and-round-trips-null"]
+          }
+        },
+        {
           "id": "compiled-find-reads-rows-in-place",
           "stage": "coded",
           "evidenceKinds": ["attestation"],
@@ -435,6 +444,25 @@
               "a-plugin-two-exported-modules-reach-contributes-once",
               "a-library-without-a-module-declares-no-database"
             ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "typescript/typed-sql-selections",
+      "type": "feature",
+      "name": "Typed selections for raw SQL joins",
+      "outcome": "A TypeScript workload writes its joins in raw SQL and reads typed rows, nested objects included, decoded by its table definitions",
+      "owner": "typescript",
+      "target": "coded",
+      "requirements": [
+        {
+          "id": "typed-selections",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["a-join-reads-typed-rows-with-a-nested-object-iso-dates-and-null"]
           }
         }
       ]

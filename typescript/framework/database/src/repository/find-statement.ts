@@ -183,7 +183,9 @@ function conditionsOf<T extends TableDefinition>(
     if (!Object.hasOwn(record, prop)) continue;
     const value = record[prop];
     if (value === undefined) continue;
-    if (typeof value === 'object' && value !== null && !isEquality(value)) return undefined;
+    // A null is a NULL test: the composed path writes it as IS NULL.
+    if (value === null) return undefined;
+    if (typeof value === 'object' && !isEquality(value)) return undefined;
     let next = node.next.get(prop);
     if (next === undefined) {
       const columnName = helper.columnName(prop);

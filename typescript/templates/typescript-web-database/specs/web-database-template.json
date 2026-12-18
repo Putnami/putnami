@@ -3,8 +3,8 @@
   "protocolVersion": 1,
   "feature": "typescript/web-database-template",
   "outcomes": [
-    "A new server-rendered React application with a Postgres table starts from one page that lists and adds the rows of that table, its repository, its migration and a test on an isolated database, and putnami lint and putnami test report nothing to fix before the user edits a line",
-    "A user who builds an application with a table renames the table rather than removing examples and adding the database",
+    "A new server-rendered React application with a Postgres table starts from two small domains, items and tags, each keeping its table, its migration, its repository and its service together, thin pages that list and add their rows, and a test on an isolated database, and putnami lint and putnami test report nothing to fix before the user edits a line",
+    "A user who builds an application with tables renames a domain or copies one for the next table, rather than removing examples, adding the database and choosing where business code goes",
     "A change to the template or to the framework it uses that breaks this promise fails the template proof, before a user creates a project from it"
   ],
   "nonGoals": [
@@ -24,7 +24,7 @@
     },
     {
       "id": "a-rendered-project-passes-its-tests",
-      "text": "A project rendered from typescript-web-database ships a test that serves the application with createTestApp on an isolated, migrated database that provision() creates, adds a row through the page's form and reads it back on the page; bun test passes in it against the packages it declares and a PostgreSQL server."
+      "text": "A project rendered from typescript-web-database ships a test that serves the application with createTestApp on an isolated, migrated database that provision() creates, adds a row through the form of each domain's page and reads it back on that page; bun test passes in it against the packages it declares and a PostgreSQL server."
     },
     {
       "id": "a-server-rendered-form-keeps-static-ids",
@@ -35,8 +35,12 @@
       "text": "A project rendered from typescript-web-database holds no (examples) route group, and neither its package.json nor any file under src/ or test/ names @putnami/ui."
     },
     {
+      "id": "its-business-code-is-organized-by-domain",
+      "text": "A project rendered from typescript-web-database keeps each of its two domains, items and tags, in its own folder under src/, with its table, its migration and the service that reads and writes it through its repository. Its route files under src/app/ call a domain's service and declare no table, no migration and no repository."
+    },
+    {
       "id": "its-agent-guidance-starts-here",
-      "text": "The AGENTS.md of a project rendered from typescript-web-database gives one rule for the commands, putnami inside a Putnami workspace and the package.json scripts outside one, points to the learning page of a server-rendered app with a table and names the files to rename; every path it names exists once its packages are installed. It stays under 3 KB."
+      "text": "The AGENTS.md of a project rendered from typescript-web-database gives one rule for the commands, putnami inside a Putnami workspace and the package.json scripts outside one, points to the learning page of a server-rendered app with a table, states where business code and routes go and names the domains to rename; every path it names exists once its packages are installed. It stays under 3 KB."
     }
   ]
 }

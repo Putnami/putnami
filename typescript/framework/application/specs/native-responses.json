@@ -3,13 +3,17 @@
   "protocolVersion": 1,
   "feature": "typescript/native-responses",
   "outcomes": [
-    "A library that hands back a fetch Response, such as an AI SDK stream or a proxied fetch, is served from an endpoint without a wrapper"
+    "A library that hands back a fetch Response, such as an AI SDK stream or a proxied fetch, is served from an endpoint or a middleware without a wrapper"
   ],
   "nonGoals": ["Validating or publishing the body of a returned Response against a declared .returns() schema"],
   "requirements": [
     {
       "id": "returned-response-answers-as-returned",
       "text": "An endpoint handler that returns a fetch Response answers its status, headers and body as returned, a streamed body included, and its endpoint middleware still decorates it."
+    },
+    {
+      "id": "middleware-response-answers-as-returned",
+      "text": "A middleware of the server, of an endpoint or of a page that returns a fetch Response answers its status, headers and body as returned, and the middlewares around it read it as any other answer."
     }
   ]
 }

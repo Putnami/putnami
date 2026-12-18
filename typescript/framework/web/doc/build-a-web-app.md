@@ -10,10 +10,10 @@ putnami init webapp --template typescript-web-database
 putnami serve webapp
 ```
 
-It creates `webapp/` with an `items` table, its page, loader, action and
-test; the steps below replace each file whole, and `src/db/books.ts` replaces
-`src/db/items.ts`. Paths are under `webapp/`. From `typescript-web`, remove
-the examples as its README says, then `putnami deps add @putnami/database`.
+It creates `webapp/` with two domains; the steps below replace each file
+whole, and `src/db/books.ts` replaces `src/items/`, `src/tags/` and
+`src/app/tags/`. Paths are under `webapp/`. From `typescript-web`, remove the
+examples as its README says, then `putnami deps add @putnami/database`.
 
 ## Reach the app from a test
 

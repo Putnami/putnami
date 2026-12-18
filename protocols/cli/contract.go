@@ -586,22 +586,18 @@ const DeclaredRewritesContract = DeclaredDependenciesContract
 // so RequiredCLIContract returns it for a manifest that declares any of them.
 const EnvironmentContract = 40
 
-// RootImpactContract names a workspace adapter's `rootImpact`: the
-// workspace-root files an extension's runtime compares, which --impacted asks
-// it about through the reserved root-impact call when one changes. It raises
-// no floor: a reader below it drops the member, asks nothing and keeps every
-// project the extension watches the file for, the wider selection, so
-// RequiredCLIContract never returns it and a manifest that declares the member
-// keeps the stamp its other vocabulary requires.
-const RootImpactContract = 41
+// Contract 41 named a workspace adapter's `rootImpact`, which the share
+// digests of RootSharesContract replaced: a manifest that declares it is
+// refused at load, whatever its stamp, so no constant names it.
 
 // RootSharesContract names a workspace adapter's `rootShares`: the
 // workspace-root files an extension's runtime shares out, which the CLI asks
 // it about through the reserved root-share call to key a task on its
-// project's share of one. It raises no floor: a reader below it drops the
-// member, asks nothing and keys every task on the whole file, the key that
-// moves more often, so RequiredCLIContract never returns it and a manifest
-// that declares the member keeps the stamp its other vocabulary requires.
+// project's share of one, and to select a project under --impacted when its
+// share moved. It raises no floor: a reader below it drops the member, asks
+// nothing, keys every task on the whole file and selects every project that
+// watches it, so RequiredCLIContract never returns it and a manifest that
+// declares the member keeps the stamp its other vocabulary requires.
 const RootSharesContract = 42
 
 // BatchPeersContract names a task batch policy's `waitsForPeers`: a cached

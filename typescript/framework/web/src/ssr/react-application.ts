@@ -114,6 +114,8 @@ export class ReactApplication {
   private pagesById: Map<string, RouteObject> | undefined;
   /** The handler that serves each page node, by locale prefix, with its status: see {@link byRenderedLayouts}. */
   private readonly pageHandlers = new Map<RouteObject, Map<string, { serve: RouteHandler; status: () => number }>>();
+  /** The 308 to its translated path that each translated page answers its untranslated one with, by locale prefix. */
+  private readonly translatedMoves = new Map<RouteObject, Map<string, RouteHandler>>();
   private readonly middlewareResolver: RouteMiddlewareResolver;
   private readonly cache: ReactModuleCache;
   private _basename?: string;
@@ -630,11 +632,14 @@ export class ReactApplication {
     for (const { prefix, route: localeRoute } of pages) {
       // The path a locale translates answers its untranslated one with a 308.
       if (localeRoute !== route) {
-        this.httpPlugin.get(
-          localizedHttpRoute(prefix, route),
-          movedTo(localizedHttpRoute(prefix, localeRoute), this.i18nSettings()),
-          this.routeOptions(),
-        );
+        const moved = movedTo(localizedHttpRoute(prefix, localeRoute), this.i18nSettings());
+        this.httpPlugin.get(localizedHttpRoute(prefix, route), moved, this.routeOptions());
+        let byPrefix = this.translatedMoves.get(pageNode);
+        if (byPrefix === undefined) {
+          byPrefix = new Map();
+          this.translatedMoves.set(pageNode, byPrefix);
+        }
+        byPrefix.set(prefix, moved);
       }
       const httpRoute = localizedHttpRoute(prefix, localeRoute);
       if (staticMeta) {
@@ -784,7 +789,8 @@ export class ReactApplication {
    * the route table matches to the rendered page (another letter case, a
    * splat with no rest, a percent-encoded literal) has no HTTP route of that
    * page to go on to: this handler hands it to that page's own handler, with
-   * that page's status.
+   * that page's status, or, for the untranslated path of a page its locale
+   * translates, to the 308 that path answers.
    */
   private byRenderedLayouts(
     handler: RouteHandler,
@@ -814,6 +820,10 @@ export class ReactApplication {
         const renderedNode = rendered === pageNode.id ? undefined : this.pagesById.get(rendered);
         if (renderedNode !== undefined) {
           if (httpRouterMatches(matches, pastBasename(requestPath, basename))) return undefined;
+          // The untranslated path of a page its locale translates, in another letter case,
+          // moves to the translated path as the untranslated path itself does.
+          const moved = rendered === id ? this.translatedMoves.get(renderedNode)?.get(prefix) : undefined;
+          if (moved !== undefined) return moved(ctx);
           // A page with no handler under this prefix gets none of the other page's middleware.
           const own = this.pageHandlers.get(renderedNode)?.get(prefix);
           if (own === undefined) return undefined;

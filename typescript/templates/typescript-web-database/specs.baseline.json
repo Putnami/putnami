@@ -7,6 +7,7 @@
     "typescript/web-database-template#a-rendered-project-type-checks",
     "typescript/web-database-template#a-server-rendered-form-keeps-static-ids",
     "typescript/web-database-template#it-ships-no-examples-and-no-ui-kit",
-    "typescript/web-database-template#its-agent-guidance-starts-here"
+    "typescript/web-database-template#its-agent-guidance-starts-here",
+    "typescript/web-database-template#its-business-code-is-organized-by-domain"
   ]
 }

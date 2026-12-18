@@ -14,7 +14,7 @@ import { type DesignBuilder, type DesignEdgeKind, designServiceNode } from '../f
 import { HttpPlugin } from '../http/http.plugin';
 import type { HttpRequestContext } from '../http/http-context.type';
 import type { HttpMethod } from '../http/http-method.type';
-import type { HttpMiddleware } from '../http/http-middleware.type';
+import type { HttpMiddlewareInput } from '../http/http-middleware.type';
 import type { SourceDesc } from '../http/source-description';
 import { SecurityMiddleware } from '../security/security.middleware';
 import type { SecurityOptions } from '../security/security.types';
@@ -176,8 +176,9 @@ export class ApiPlugin implements Plugin {
    *   .use('/internal/*', RateLimitMiddleware({ max: 10 }))
    * ```
    */
-  use(pattern: string, middleware: HttpMiddleware): this {
+  use(pattern: string, middleware: HttpMiddlewareInput): this {
     const matchPath = compilePathPattern(this.prefixPath(pattern));
+    // A fetch Response the middleware answers answers as returned: HttpPlugin.use reads it.
     this.httpPlugin.use(async (ctx, next) => {
       if (!matchPath(ctx.path())) {
         return next();
