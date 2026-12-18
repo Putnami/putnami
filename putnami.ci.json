@@ -23,6 +23,10 @@
         "visibility": "private",
         "protected": true
       },
+      "site": {
+        "visibility": "private",
+        "protected": true
+      },
       "stable": {
         "visibility": "private"
       }
@@ -86,7 +90,12 @@
       "workloads": [
         {
           "select": [
-            "sites/putnami.dev",
+            "sites/putnami.dev"
+          ],
+          "channel": "site"
+        },
+        {
+          "select": [
             "sites/telemetry.putnami.dev"
           ]
         }

@@ -214,8 +214,8 @@ a moved page fails them.
 
 The journal stays English, like the docs (`/blog/**` is in the i18n `exclude`
 list), and the site header and footer link it next to GitHub, outside the
-product surfaces. A post reaches `putnami.dev` with the release that carries
-it: `prod` follows the `latest` channel.
+product surfaces. A post reaches `putnami.dev` when a person moves the `site`
+channel, which the site's `prod` follows (see [Environments](#environments)).
 
 ## Endpoints
 
@@ -390,9 +390,21 @@ if the site tracks a name it never declared.
 `prod`, `staging` and `dev` run one artifact: the build is the same, and the
 environment's `conf/env.<name>.yaml` is the only difference between them.
 
-- **prod** follows the `latest` channel, claims `putnami.dev`, and is unchanged:
+- **prod** follows the `site` channel, claims `putnami.dev`, and is unchanged:
   `app.indexable` keeps its default `true`, so pages carry no `X-Robots-Tag`
   and `/robots.txt` is `public/robots.txt`; audience measurement is on.
+  `site` is protected and only the site follows it, so the site reaches prod
+  without a framework release, and `latest` keeps naming the released
+  framework. Promote what staging runs, or roll back to an earlier snapshot:
+
+  ```bash
+  putnami cloud channels set site --from canary
+  putnami cloud channels set site --from rs_<64 hex>
+  ```
+
+  The docs pages are built from the framework docs of the same snapshot, so a
+  promotion from `canary` can document a change that `latest` does not carry
+  yet.
 - **staging** follows the `canary` channel and admits workspace members only
   (`putnami.ci.json`: `access: members`). It claims no custom domain
   (`domains: []`). `conf/env.staging.yaml` sets `app.indexable: false` and
