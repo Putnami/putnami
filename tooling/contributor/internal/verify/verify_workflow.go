@@ -294,11 +294,15 @@ func (r *verifyRun) workflowVerdicts(record *features.SpecVerificationRecord, se
 				require(produced[report.Task], "workflow proof report has no successful producer task: "+report.Task)
 				data, _ = r.workflowBytes(obj([]string{"path", "sha256"}, report.Path, strings.TrimPrefix(report.Digest, "sha256:")), "workflow producer report")
 			}
-			parsed, diagnostics := features.ParseAndValidateVerificationReport(data)
+			fragments, diagnostics := evidence.ParseFragments(data)
 			if len(diagnostics) > 0 {
 				workflowNativeError("producer report", diagnostics)
 			}
-			for _, observation := range parsed.Observations {
+			for _, fragment := range fragments {
+				if fragment.Kind != evidence.FragmentKindProof {
+					continue
+				}
+				observation := fragment.Observation()
 				if observation.Feature != featureID {
 					continue
 				}

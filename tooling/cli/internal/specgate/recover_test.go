@@ -10,6 +10,7 @@ import (
 	"go.putnami.dev/cli/model/jobs"
 	"go.putnami.dev/cli/model/workspace"
 	diag "go.putnami.dev/protocol/diagnostic"
+	"go.putnami.dev/protocol/evidence"
 	features "go.putnami.dev/protocol/features"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
@@ -108,7 +109,7 @@ func testStep(project *workspace.Project, step string, reports bool) *jobs.Sched
 	if reports {
 		declaration.Outputs["featureVerification"] = extension.DeclaredOutput{
 			Kind: extension.OutputKindFile, Root: extension.OutputRootCommandOutput,
-			Path: features.VerificationReportFilename, OptionalEmpty: true}
+			Path: evidence.FragmentFilename, OptionalEmpty: true}
 	}
 	task := step + "-exec"
 	return &jobs.ScheduledJob{Project: project,
@@ -410,9 +411,9 @@ func TestGreenGroupNeverConsultsTheCache(t *testing.T) {
 	// closes the group by itself.
 	writeFile(t, filepath.Join(fixture.root, "billing", "invoice_test.go"), "package billing\n")
 	writeFile(t, filepath.Join(fixture.root, ".putnami", "out", "billing", "~test",
-		"putnami-feature-verification.json"), attestingReport("passed", "invoice_test.go"))
+		"putnami-evidence.jsonl"), proofFile(t, attestingReport("passed", "invoice_test.go")))
 	fixture.results["/billing:test~test"] = resultWithArtifact("success",
-		features.VerificationReportArtifactID, "putnami-feature-verification.json")
+		evidence.FragmentArtifactID, "putnami-evidence.jsonl")
 
 	stub := &stubRecovery{}
 	record := fixture.collect(t, stub)

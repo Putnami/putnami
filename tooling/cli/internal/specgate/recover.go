@@ -86,9 +86,6 @@ type RecoveredReport struct {
 	// Field is the rendered, workspace-relative form of Path used in report
 	// references and diagnostics.
 	Field string
-	// Fragments is true when the file is the task's evidence fragment file,
-	// whose proofs are its observations, rather than its verification report.
-	Fragments bool
 }
 
 // UnconsultedProject is one candidate no observation source could be reached
@@ -171,7 +168,7 @@ func newEvidenceSource(ws *workspace.Workspace, planned []*jobs.ScheduledJob, re
 	// those dropped every dependency from the candidate set.
 	tested := make(map[string]bool)
 	for _, job := range planned {
-		if job != nil && job.Project != nil && jobs.ProducesVerificationReport(job) {
+		if job != nil && job.Project != nil && jobs.ProducesProofs(job) {
 			tested[job.Project.ID] = true
 		}
 	}
@@ -223,7 +220,7 @@ func (source *evidenceSource) resolve(projectID string, owned map[string]bool) *
 			evidence.unread.refuse(candidate.ID)
 			continue
 		}
-		observed, parseFindings := readObservations(report.Fragments, data)
+		observed, parseFindings := readObservations(data)
 		if diag.HasErrors(parseFindings) {
 			evidence.diagnostics = append(evidence.diagnostics, diag.Errorf(features.ErrorCodeInvalidObservation,
 				report.Field, "restored observations of task %s failed their strict reader", report.Task))
@@ -264,7 +261,7 @@ func (source *evidenceSource) resolve(projectID string, owned map[string]bool) *
 // project's missing evidence: its TRANSITIVE dependency closure, its DIRECT
 // dependents, and every project whose featureAuthority.owner names a feature in
 // owned, minus every project whose report producer this session already
-// planned (see jobs.ProducesVerificationReport).
+// planned (see jobs.ProducesProofs).
 //
 // The asymmetry between the first two is the whole graph rule, and it is not a
 // compromise between two arbitrary radii — the two directions attest for two

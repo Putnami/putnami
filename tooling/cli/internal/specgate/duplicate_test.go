@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"go.putnami.dev/protocol/evidence"
 	features "go.putnami.dev/protocol/features"
 	"go.putnami.dev/protocol/features/spectest"
 )
@@ -25,13 +26,13 @@ func newDuplicatedFixture(t *testing.T, mode string) *attestedFixture {
 		{"/ledger", "ledger", "ledger_test.go"},
 	} {
 		writeFile(t, filepath.Join(fixture.root, ".putnami", "out", reporter.path, "~test",
-			features.VerificationReportFilename), attestingReport("passed", reporter.provenance))
+			evidence.FragmentFilename), proofFile(t, attestingReport("passed", reporter.provenance)))
 		job := testStep(fixture.ws.ProjectByID(reporter.id), "test", true)
 		if reporter.id == "/ledger" {
 			fixture.planned = append(fixture.planned, job)
 		}
 		fixture.results[job.Key()] = resultWithArtifact("success",
-			features.VerificationReportArtifactID, features.VerificationReportFilename)
+			evidence.FragmentArtifactID, evidence.FragmentFilename)
 	}
 	return fixture
 }
@@ -77,9 +78,9 @@ func TestARestoredDuplicateNamesTheProjectItsReportCameFrom(t *testing.T) {
         {"id": "record", "stage": "coded", "evidenceKinds": ["attestation"],
          "verification": {"kind": "acceptance", "checks": ["record-check"]}},`, 1))
 	writeFile(t, filepath.Join(fixture.root, ".putnami", "out", "billing", "~test",
-		features.VerificationReportFilename), attestingReport("passed", "invoice_test.go"))
+		evidence.FragmentFilename), proofFile(t, attestingReport("passed", "invoice_test.go")))
 	fixture.results[testStep(fixture.ws.ProjectByID("/billing"), "test", true).Key()] = resultWithArtifact(
-		"success", features.VerificationReportArtifactID, features.VerificationReportFilename)
+		"success", evidence.FragmentArtifactID, evidence.FragmentFilename)
 
 	report := fixture.writeCachedReport(t, attestingReport("passed", "ledger_test.go"))
 	record := fixture.collect(t, &stubRecovery{answer: Recovery{Reports: []RecoveredReport{report}}})

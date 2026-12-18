@@ -44,7 +44,7 @@ func TestTheSpecGateReplaysTheReductionCorpus(t *testing.T) {
 					refusals = append(refusals, Refusal{Project: task.Project, Task: task.Task, Diagnostics: diags})
 					continue
 				}
-				observed, _ := readObservations(true, file)
+				observed, _ := readObservations(file)
 				observations = append(observations, observed...)
 				for _, fragment := range fragments {
 					if fragment.Kind == evidence.FragmentKindFinding {

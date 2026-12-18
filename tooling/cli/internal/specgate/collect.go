@@ -487,7 +487,7 @@ func outOfScopeDiagnostic(projectID string, criteria features.SpecCriteriaGroup,
 }
 
 // collectObservations reads every observation report the session's report
-// producers emitted (jobs.ProducesVerificationReport): the jobs of its
+// producers emitted (jobs.ProducesProofs): the jobs of its
 // verification commands that can write the report. Observations survive only
 // with trusted provenance: the declaration they name must be a regular,
 // contained file of the REPORTING task's own project, so a report can never
@@ -503,7 +503,7 @@ func collectObservations(wsRoot string, ordered []*jobs.ScheduledJob, results ma
 	readPaths := make(map[string]bool)
 
 	for _, job := range ordered {
-		if !jobs.ProducesVerificationReport(job) {
+		if !jobs.ProducesProofs(job) {
 			continue
 		}
 		result := results[job.Key()]
@@ -527,7 +527,7 @@ func collectObservations(wsRoot string, ordered []*jobs.ScheduledJob, results ma
 				unread.refuse(job.Project.ID)
 				continue
 			}
-			observed, parseFindings := readObservations(artifact.ID == evidence.FragmentArtifactID, data)
+			observed, parseFindings := readObservations(data)
 			if diag.HasErrors(parseFindings) {
 				diagnostics = append(diagnostics, diag.Errorf(features.ErrorCodeInvalidObservation, artifactField(wsRoot, resolved),
 					"observations from task %s failed their strict reader", job.Key()))

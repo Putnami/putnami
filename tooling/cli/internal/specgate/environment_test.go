@@ -9,6 +9,7 @@ import (
 	"time"
 
 	diag "go.putnami.dev/protocol/diagnostic"
+	"go.putnami.dev/protocol/evidence"
 	features "go.putnami.dev/protocol/features"
 	"go.putnami.dev/protocol/features/spectest"
 )
@@ -109,9 +110,9 @@ func environmentAttested(t *testing.T) *attestedFixture {
 		environmentProjection(true))
 	writeFile(t, filepath.Join(fixture.root, "billing", "invoice_test.go"), "package billing\n")
 	writeFile(t, filepath.Join(fixture.root, ".putnami", "out", "billing", "~test",
-		features.VerificationReportFilename), verificationReport(issuePassed))
+		evidence.FragmentFilename), proofFile(t, verificationReport(issuePassed)))
 	fixture.results[testStep(fixture.ws.ProjectByID("/billing"), "test", true).Key()] = resultWithArtifact(
-		"success", features.VerificationReportArtifactID, features.VerificationReportFilename)
+		"success", evidence.FragmentArtifactID, evidence.FragmentFilename)
 	return fixture
 }
 

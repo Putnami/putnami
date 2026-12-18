@@ -56,10 +56,13 @@ if [ -f "$source" ]; then
   mkdir -p "$PUTNAMI_OUTPUT_PATH"
   cp "$source" "$PUTNAMI_OUTPUT_PATH/$1"
   printf '%s\n' "{\"v\":2,\"type\":\"artifact\",\"id\":\"$2\",\"name\":\"$2\",\"kind\":\"report\",\"path\":\"$PUTNAMI_OUTPUT_PATH/$1\"}"
+elif [ "$2" = "putnami-evidence" ]; then
+  mkdir -p "$PUTNAMI_OUTPUT_PATH"
+  : > "$PUTNAMI_OUTPUT_PATH/$1"
 else
   rm -f "$PUTNAMI_OUTPUT_PATH/$1"
 fi
-if [ -f "$PUTNAMI_PROJECT_ROOT/fail.marker" ] && [ "$2" = "putnami-feature-verification" ]; then
+if [ -f "$PUTNAMI_PROJECT_ROOT/fail.marker" ] && [ "$2" = "putnami-evidence" ]; then
   exit 1
 fi
 exit 0
@@ -80,7 +83,7 @@ exit 0
       "run": [{"id": "specs", "task": "criteria-exec"}]
     },
     "test": {
-      "description": "Emit the observation report",
+      "description": "Emit the proofs",
       "activationFiles": ["gate.project"],
       "traits": {"kind": "verification"},
       "run": [{"id": "test", "task": "test-exec"}]
@@ -99,15 +102,15 @@ exit 0
       "declares": {"outputs": {"criteria": {"kind": "file", "root": "command-output", "path": "spec-criteria.json", "optionalEmpty": true}}}
     },
     "test-exec": {
-      "description": "Copy the project's report fixture to command output.",
+      "description": "Copy the project's proof fixture to command output.",
       "kind": "command",
       "command": "{extensionRoot}/emit.sh",
-      "args": ["putnami-feature-verification.json", "putnami-feature-verification"],
+      "args": ["putnami-evidence.jsonl", "putnami-evidence"],
       "cwd": "{projectRoot}",
       "timeoutMs": -1,
       "inputs": {"sources": {"from": "project", "files": ["*.json", "*.txt", "*.marker", "gate.project"]}},
       "cache": {"enabled": true},
-      "declares": {"outputs": {"report": {"kind": "file", "root": "command-output", "path": "putnami-feature-verification.json", "optionalEmpty": true}}}
+      "declares": {"outputs": {"evidence": {"kind": "file", "root": "command-output", "path": "putnami-evidence.jsonl"}}}
     }
   }
 }`)
@@ -138,14 +141,14 @@ exit 0
 // removes the report entirely (the check goes missing).
 func setGateReport(t *testing.T, wsRoot, project, status string) {
 	t.Helper()
-	path := filepath.Join(wsRoot, project, "putnami-feature-verification.json.src.json")
+	path := filepath.Join(wsRoot, project, "putnami-evidence.jsonl.src.json")
 	if status == "" {
 		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
 			t.Fatal(err)
 		}
 		return
 	}
-	clitest.WriteFile(t, path, `{
+	clitest.WriteFile(t, path, clitest.ProofLines(t, `{
   "protocolVersion": 1,
   "observations": [{
     "feature": "gate/`+project+`",
@@ -154,7 +157,7 @@ func setGateReport(t *testing.T, wsRoot, project, status string) {
     "status": "`+status+`",
     "provenance": {"path": "`+project+`_check.txt", "symbol": "FixtureCheck"}
   }]
-}`)
+}`))
 }
 
 func setGatePolicy(t *testing.T, wsRoot, project, mode string) {
@@ -562,7 +565,7 @@ func setGateMeasurement(t *testing.T, wsRoot, project string, metric, aggregatio
 		envField = `,
     "environment": "` + environment + `"`
 	}
-	clitest.WriteFile(t, filepath.Join(wsRoot, project, "putnami-feature-verification.json.src.json"), `{
+	clitest.WriteFile(t, filepath.Join(wsRoot, project, "putnami-evidence.jsonl.src.json"), clitest.ProofLines(t, `{
   "protocolVersion": 1,
   "observations": [{
     "feature": "gate/`+project+`",
@@ -572,7 +575,7 @@ func setGateMeasurement(t *testing.T, wsRoot, project string, metric, aggregatio
     "window": {"start": "`+start.UTC().Format(time.RFC3339)+`", "end": "`+windowEnd.UTC().Format(time.RFC3339)+`"}`+envField+`,
     "provenance": {"path": "`+project+`_check.txt", "symbol": "FixtureBenchmark"}
   }]
-}`)
+}`))
 }
 
 // TestSpecGateMatrix_Thresholds is the synthetic KPI/SLO matrix: the
@@ -728,7 +731,7 @@ func attesterFixture(t *testing.T, wsRoot string) {
 	// The declaration the observation names. Provenance containment resolves it
 	// against the REPORTING project's root, so it has to be a real file here.
 	clitest.WriteFile(t, filepath.Join(dir, "library_check.txt"), "fixture declaration\n")
-	clitest.WriteFile(t, filepath.Join(dir, "putnami-feature-verification.json.src.json"), `{
+	clitest.WriteFile(t, filepath.Join(dir, "putnami-evidence.jsonl.src.json"), clitest.ProofLines(t, `{
   "protocolVersion": 1,
   "observations": [{
     "feature": "gate/alpha",
@@ -737,7 +740,7 @@ func attesterFixture(t *testing.T, wsRoot string) {
     "status": "passed",
     "provenance": {"path": "library_check.txt", "symbol": "FixtureCheck"}
   }]
-}`)
+}`))
 	// alpha itself proves nothing: its only attesting evidence is the library's.
 	setGateReport(t, wsRoot, "alpha", "")
 	withGeneratePrerequisite(t, wsRoot)
@@ -891,7 +894,7 @@ func TestSpecGateEvidenceScope_EndToEnd(t *testing.T) {
 		// the narrowed run has to re-run the library... it is not selected, so
 		// it cannot: the previous entry is gone from this key and nothing
 		// answers. Warm the new entry first, exactly as a real branch would.
-		clitest.WriteFile(t, filepath.Join(wsRoot, "library", "putnami-feature-verification.json.src.json"), `{
+		clitest.WriteFile(t, filepath.Join(wsRoot, "library", "putnami-evidence.jsonl.src.json"), clitest.ProofLines(t, `{
   "protocolVersion": 1,
   "observations": [{
     "feature": "gate/alpha",
@@ -900,7 +903,7 @@ func TestSpecGateEvidenceScope_EndToEnd(t *testing.T) {
     "status": "failed",
     "provenance": {"path": "library_check.txt", "symbol": "FixtureCheck"}
   }]
-}`)
+}`))
 		workspace.InvalidateLoadCache(wsRoot)
 		if code, output := clitest.RunGateArgs(t, wsRoot, "validate,test", "--all"); code != cli.ExitError {
 			t.Fatalf("the whole-workspace run exited %d, want the contradiction's %d:\n%s",
@@ -925,7 +928,7 @@ func TestSpecGateEvidenceScope_EndToEnd(t *testing.T) {
 		// because it is not cacheable. Only the report producer decides whether
 		// the library was reached, so the prerequisite must not turn that
 		// answer into "unconsulted" and excuse the gap.
-		if err := os.Remove(filepath.Join(wsRoot, "library", "putnami-feature-verification.json.src.json")); err != nil {
+		if err := os.Remove(filepath.Join(wsRoot, "library", "putnami-evidence.jsonl.src.json")); err != nil {
 			t.Fatal(err)
 		}
 		workspace.InvalidateLoadCache(wsRoot)

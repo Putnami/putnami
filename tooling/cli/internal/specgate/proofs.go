@@ -7,24 +7,15 @@ import (
 )
 
 // observationArtifact reports whether an artifact a producer reports carries
-// observations: its verification report, or its evidence fragment file, whose
-// proofs are observations.
+// observations: its evidence fragment file, whose proofs are observations.
 func observationArtifact(id string) bool {
-	return id == features.VerificationReportArtifactID || id == evidence.FragmentArtifactID
+	return id == evidence.FragmentArtifactID
 }
 
-// readObservations reads the observations of one producer file strictly: a
-// fragment file gives its proofs and nothing of its findings, which the
-// evidence verdict reads; otherwise the file is a verification report. A file
-// its reader refuses gives no observation.
-func readObservations(fragments bool, data []byte) ([]features.VerificationObservation, []diag.Diagnostic) {
-	if !fragments {
-		report, findings := features.ParseAndValidateVerificationReport(data)
-		if report == nil || diag.HasErrors(findings) {
-			return nil, findings
-		}
-		return report.Observations, nil
-	}
+// readObservations reads the proofs of one producer's fragment file strictly,
+// and nothing of its findings, which the evidence verdict reads. A file its
+// reader refuses gives no observation.
+func readObservations(data []byte) ([]features.VerificationObservation, []diag.Diagnostic) {
 	parsed, findings := evidence.ParseFragments(data)
 	if findings != nil {
 		return nil, findings

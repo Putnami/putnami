@@ -27,6 +27,8 @@ import (
 	"strings"
 	"testing"
 
+	"go.putnami.dev/protocol/evidence"
+	"go.putnami.dev/protocol/features"
 	"go.putnami.dev/tooling/cli/internal/repotest"
 
 	protocolcli "go.putnami.dev/protocol/cli"
@@ -333,4 +335,27 @@ func ProjectPaths(t *testing.T, wsRoot string) []string {
 	}
 	sort.Strings(paths)
 	return paths
+}
+
+// ProofLines states the observations of a report-shaped fixture, a JSON
+// object with an "observations" array, as the proof lines of an evidence
+// fragment file, one per observation.
+func ProofLines(t testing.TB, report string) string {
+	t.Helper()
+	var parsed struct {
+		Observations []features.VerificationObservation `json:"observations"`
+	}
+	if err := json.Unmarshal([]byte(report), &parsed); err != nil {
+		t.Fatalf("fixture %q is not report-shaped: %v", report, err)
+	}
+	var lines strings.Builder
+	for _, observation := range parsed.Observations {
+		line, err := json.Marshal(evidence.ProofOf(evidence.FragmentSource{Format: "putnami-spectest"}, observation))
+		if err != nil {
+			t.Fatal(err)
+		}
+		lines.Write(line)
+		lines.WriteByte('\n')
+	}
+	return lines.String()
 }

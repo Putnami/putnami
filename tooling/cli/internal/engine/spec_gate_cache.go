@@ -224,7 +224,7 @@ func runObservationRecovery(ctx context.Context, req *Request, ws *workspace.Wor
 		}
 	}
 	for _, job := range planned {
-		if job != nil && job.Project != nil && jobmodel.ProducesVerificationReport(job) {
+		if job != nil && job.Project != nil && jobmodel.ProducesProofs(job) {
 			coverage.producers[job.Project.ID]++
 		}
 	}
@@ -236,7 +236,7 @@ func runObservationRecovery(ctx context.Context, req *Request, ws *workspace.Wor
 // candidates the run's own plan does not already answer (runObservationRecovery), and
 // reports where each candidate's captured verification report lives, or why it
 // could not be consulted. Only the tasks that can
-// write the report are asked (see jobs.ProducesVerificationReport); the other
+// write the report are asked (see jobs.ProducesProofs); the other
 // steps of those commands cannot answer for it.
 func (source *cachedObservationRecovery) RecoverReports(candidates []*workspace.Project) specgate.Recovery {
 	recovery := specgate.Recovery{}
@@ -308,7 +308,7 @@ func (source *cachedObservationRecovery) RecoverReports(candidates []*workspace.
 			// test-environment steps are cache:false by contract and a generation
 			// entry can be evicted on its own; counting either read a candidate whose
 			// report entry was recorded EMPTY as unreachable, which excused its gap.
-			if job == nil || job.Project == nil || !jobmodel.ProducesVerificationReport(job) {
+			if job == nil || job.Project == nil || !jobmodel.ProducesProofs(job) {
 				continue
 			}
 			outcome := outcomes[job.Project.ID]
@@ -501,16 +501,15 @@ func reportsInEntry(wsRoot string, job *jobmodel.ScheduledJob, entry *store.Task
 	for _, output := range entry.Outputs {
 		if !output.Present() || output.Kind != extensionproto.OutputKindFile ||
 			output.Root != extensionproto.OutputRootCommandOutput ||
-			(output.Path != features.VerificationReportFilename && output.Path != jobmodel.ProofFragmentFilename) {
+			output.Path != jobmodel.ProofFragmentFilename {
 			continue
 		}
 		path := filepath.Join(entry.FilesDir, output.ID)
 		reports = append(reports, specgate.RecoveredReport{
-			Project:   job.Project.ID,
-			Task:      job.Key(),
-			Path:      path,
-			Field:     relativeToWorkspace(wsRoot, path),
-			Fragments: output.Path == jobmodel.ProofFragmentFilename,
+			Project: job.Project.ID,
+			Task:    job.Key(),
+			Path:    path,
+			Field:   relativeToWorkspace(wsRoot, path),
 		})
 	}
 	return reports

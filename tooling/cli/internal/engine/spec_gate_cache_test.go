@@ -145,16 +145,16 @@ const (
 	recoveryReportTask   = "/billing:test~test"
 	recoveryGenerateTask = "/billing:test~generate"
 	recoveryTestEnvTask  = "/billing:test~test-env"
-	recoveryReportBytes  = `{"protocolVersion":1,"observations":[]}`
+	recoveryReportBytes  = `{"protocolVersion":1,"kind":"proof","source":{"format":"junit"},"subject":{"path":"billing_test.go"},"feature":"billing/invoicing","requirement":"issue","check":"issue-check","status":"passed"}` + "\n"
 )
 
-// recoveryReportOutput is the report output as the test task declares it,
+// recoveryReportOutput is the proof file as the test task declares it,
 // resolved the way the executor hands it to the store's ingest.
 var recoveryReportOutput = store.DeclaredEntryOutput{
-	ID:       "featureVerification",
+	ID:       "evidence",
 	Kind:     extension.OutputKindFile,
 	Root:     extension.OutputRootCommandOutput,
-	Path:     features.VerificationReportFilename,
+	Path:     jobmodel.ProofFragmentFilename,
 	Optional: true,
 }
 
@@ -259,10 +259,10 @@ func recoveryTestExtension() *extension.ExtensionDescription {
 				Kind: "command", Command: "lang", Inputs: sources,
 				Cache: &extension.TaskCachePolicy{Enabled: &enabled},
 				Declares: &extension.TaskDeclaration{Outputs: map[string]extension.DeclaredOutput{
-					"featureVerification": {
+					"evidence": {
 						Kind:          extension.OutputKindFile,
 						Root:          extension.OutputRootCommandOutput,
-						Path:          features.VerificationReportFilename,
+						Path:          jobmodel.ProofFragmentFilename,
 						OptionalEmpty: true,
 					},
 				}},
@@ -369,7 +369,7 @@ func TestRecoverReportsReturnsAPresentReportInPlace(t *testing.T) {
 		t.Errorf("report bytes = %q (err %v), want the captured report", got, err)
 	}
 	if _, err := os.Stat(filepath.Join(fixture.ws.Root, ".putnami", "out", "billing", "~test",
-		features.VerificationReportFilename)); !os.IsNotExist(err) {
+		jobmodel.ProofFragmentFilename)); !os.IsNotExist(err) {
 		t.Errorf("recovery materialized the report into the session output tree (stat err %v)", err)
 	}
 }
@@ -769,25 +769,4 @@ func decodedResult(t *testing.T, entry *store.TaskEntry) *store.EntryResult {
 		t.Fatalf("decode the entry's result: %v", err)
 	}
 	return result
-}
-
-// TestRecoverReportsReturnsAPresentFragmentFile pins that a report task whose
-// entry captured the evidence fragment file answers with it, marked as
-// fragments, so the gate reads its proofs.
-func TestRecoverReportsReturnsAPresentFragmentFile(t *testing.T) {
-	t.Parallel()
-	fixture := newRecoveryPlanFixture(t, true)
-	fixture.requirePlanShape(t, true)
-	fragments := store.DeclaredEntryOutput{ID: "evidence", Kind: extension.OutputKindFile,
-		Root: extension.OutputRootCommandOutput, Path: jobmodel.ProofFragmentFilename}
-	entry := fixture.publish(t, recoveryReportTask, []store.DeclaredEntryOutput{fragments},
-		`{"protocolVersion":1,"kind":"proof","source":{"format":"junit"},"subject":{"path":"billing_test.go"},"feature":"billing/invoicing","requirement":"issue","check":"issue-check","status":"passed"}`+"\n")
-
-	recovery := fixture.source.RecoverReports(fixture.ws.Projects)
-	if len(recovery.Reports) != 1 || !recovery.Reports[0].Fragments {
-		t.Fatalf("reports = %+v, want the candidate's fragment file", recovery.Reports)
-	}
-	if want := filepath.Join(entry.FilesDir, fragments.ID); recovery.Reports[0].Path != want {
-		t.Errorf("path = %s, want the entry's own copy at %s", recovery.Reports[0].Path, want)
-	}
 }

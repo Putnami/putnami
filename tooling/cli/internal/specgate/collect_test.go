@@ -11,6 +11,7 @@ import (
 	"go.putnami.dev/cli/model/jobs"
 	"go.putnami.dev/cli/model/workspace"
 	diag "go.putnami.dev/protocol/diagnostic"
+	"go.putnami.dev/protocol/evidence"
 	features "go.putnami.dev/protocol/features"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
@@ -83,11 +84,11 @@ func newGateFixture(t *testing.T, projection, report string) *gateFixture {
 			features.SpecCriteriaProjectionArtifactID, "spec-criteria.json")
 	}
 	if report != "" {
-		writeFile(t, filepath.Join(root, ".putnami", "out", "billing", "~test", "putnami-feature-verification.json"), report)
+		writeFile(t, filepath.Join(root, ".putnami", "out", "billing", "~test", "putnami-evidence.jsonl"), proofFile(t, report))
 		job := fixtureJob(project, "test", "test")
 		fixture.planned = append(fixture.planned, job)
 		fixture.results[job.Key()] = resultWithArtifact("success",
-			features.VerificationReportArtifactID, "putnami-feature-verification.json")
+			evidence.FragmentArtifactID, "putnami-evidence.jsonl")
 	}
 	return fixture
 }
@@ -218,7 +219,7 @@ func TestCollectJoinsProjectionAndObservations(t *testing.T) {
 		t.Error("enforce did not block over the unmapped and unexecutable requirements")
 	}
 	if len(group.Reports) != 1 || !strings.HasPrefix(group.Reports[0].Digest, "sha256:") ||
-		group.Reports[0].Path != ".putnami/out/billing/~test/putnami-feature-verification.json" {
+		group.Reports[0].Path != ".putnami/out/billing/~test/putnami-evidence.jsonl" {
 		t.Errorf("report refs = %+v", group.Reports)
 	}
 	if group.Counts.SpecRequirements != 3 || group.Counts.Verified != 1 ||
@@ -315,7 +316,7 @@ func TestCollectRejectsUntrustedInputsDeterministically(t *testing.T) {
 	t.Run("symlinked report", func(t *testing.T) {
 		fixture := newGateFixture(t, fixtureProjection, fixtureReport("passed"))
 		fixture.setPolicy("project", "enforce")
-		reportPath := filepath.Join(fixture.ws.Root, ".putnami", "out", "billing", "~test", "putnami-feature-verification.json")
+		reportPath := filepath.Join(fixture.ws.Root, ".putnami", "out", "billing", "~test", "putnami-evidence.jsonl")
 		outside := filepath.Join(fixture.ws.Root, "outside.json")
 		writeFile(t, outside, fixtureReport("passed"))
 		if err := os.Remove(reportPath); err != nil {
@@ -382,7 +383,7 @@ func TestCollectAcceptsBatchNormalizedArtifactPaths(t *testing.T) {
 	fixture.setPolicy("project", "enforce")
 	testJob := fixture.planned[1]
 	fixture.results[testJob.Key()] = resultWithArtifact("success",
-		features.VerificationReportArtifactID, ".putnami/out/billing/~test/putnami-feature-verification.json")
+		evidence.FragmentArtifactID, ".putnami/out/billing/~test/putnami-evidence.jsonl")
 
 	group := soleGroup(t, collect(t, fixture))
 	if got := requirementState(t, group, "issue"); got != features.RequirementVerified {
@@ -413,8 +414,8 @@ func TestCollectReadsReusedAndBatchProjectedResults(t *testing.T) {
 	testJob := fixture.planned[1]
 	fixture.results[testJob.Key()] = &jobs.JobResult{Status: "success", Canonical: &jobs.TaskResult{
 		Artifacts: []jobs.TaskArtifact{{
-			ID: features.VerificationReportArtifactID, Name: "report", Kind: "report",
-			Path: ".putnami/out/billing/~test/putnami-feature-verification.json",
+			ID: evidence.FragmentArtifactID, Name: "report", Kind: "report",
+			Path: ".putnami/out/billing/~test/putnami-evidence.jsonl",
 		}},
 	}}
 	group := soleGroup(t, collect(t, fixture))

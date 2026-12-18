@@ -2,8 +2,8 @@
  * Binds ordinary `bun:test` tests to the executable-spec verification wire:
  * a test that protects a declared check is registered through
  * `specTest`, and the check's verdict is written as a process-local fragment
- * the Putnami test adapter merges into the project's
- * `putnami-feature-verification` report artifact.
+ * the Putnami test adapter merges into the project's proofs, in
+ * `putnami-evidence.jsonl`.
  *
  * Threshold checks have a measured producer beside that acceptance one:
  * `observeMeasurement` registers a test whose body returns the aggregate it

@@ -686,6 +686,9 @@ if [ -f "$source" ]; then
   mkdir -p "$PUTNAMI_OUTPUT_PATH"
   cp "$source" "$PUTNAMI_OUTPUT_PATH/$1"
   printf '%s\n' "{\"v\":2,\"type\":\"artifact\",\"id\":\"$2\",\"name\":\"$2\",\"kind\":\"report\",\"path\":\"$PUTNAMI_OUTPUT_PATH/$1\"}"
+elif [ "$2" = "putnami-evidence" ]; then
+  mkdir -p "$PUTNAMI_OUTPUT_PATH"
+  : > "$PUTNAMI_OUTPUT_PATH/$1"
 else
   rm -f "$PUTNAMI_OUTPUT_PATH/$1"
 fi
@@ -694,11 +697,16 @@ fi
 		t.Fatal(err)
 	}
 	task := func(file, artifact, activation string) string {
+		// The proof file is written on every run, empty when nothing is proven.
+		optionalEmpty := `, "optionalEmpty": true`
+		if artifact == "putnami-evidence" {
+			optionalEmpty = ""
+		}
 		return `{"kind": "command", "command": "{extensionRoot}/emit.sh", "args": ["` + file + `", "` + artifact + `"],
       "cwd": "{projectRoot}", "timeoutMs": -1,
       "inputs": {"sources": {"from": "project", "files": ["*.json", "*.txt", "` + activation + `"]}},
       "cache": {"enabled": true},
-      "declares": {"outputs": {"out": {"kind": "file", "root": "command-output", "path": "` + file + `", "optionalEmpty": true}}}}`
+      "declares": {"outputs": {"out": {"kind": "file", "root": "command-output", "path": "` + file + `"` + optionalEmpty + `}}}}`
 	}
 	clitest.WriteFile(t, filepath.Join(ext, "putnami.extension.json"), `{
   "name": "@fixture/gate", "version": "0.1.0", "cliContract": 11,
@@ -708,7 +716,7 @@ fi
   },
   "tasks": {
     "criteria": `+task("spec-criteria.json", "putnami-spec-criteria", "gate.specs")+`,
-    "report": `+task("putnami-feature-verification.json", "putnami-feature-verification", "gate.project")+`
+    "report": `+task("putnami-evidence.jsonl", "putnami-evidence", "gate.project")+`
   }
 }`)
 	for _, project := range []string{"alpha", "beta"} {
@@ -722,9 +730,9 @@ fi
   "requirements": [{"id": "holds", "stage": "coded", "evidenceKinds": ["attestation"],
     "verification": {"kind": "acceptance", "checks": ["`+project+`-check"]}}]}]}`)
 	}
-	clitest.WriteFile(t, filepath.Join(root, "alpha", "putnami-feature-verification.json.src.json"), `{"protocolVersion": 1, "observations": [{
+	clitest.WriteFile(t, filepath.Join(root, "alpha", "putnami-evidence.jsonl.src.json"), clitest.ProofLines(t, `{"protocolVersion": 1, "observations": [{
   "feature": "gate/alpha", "requirement": "holds", "check": "alpha-check", "status": "passed",
-  "provenance": {"path": "alpha_check.txt", "symbol": "FixtureCheck"}}]}`)
+  "provenance": {"path": "alpha_check.txt", "symbol": "FixtureCheck"}}]}`))
 	clitest.WriteFile(t, filepath.Join(root, ".gitignore"), ".putnami\n")
 	clitest.InitGitRepo(t, root)
 	return root
@@ -868,9 +876,9 @@ func TestAnUnchangedGateRunReplaysTheHeldSpecGate(t *testing.T) {
 		t.Fatalf("the unchanged request again: %+v, want its finalizers replayed", again.decision)
 	}
 
-	clitest.WriteFile(t, filepath.Join(root, "beta", "putnami-feature-verification.json.src.json"), `{"protocolVersion": 1, "observations": [{
+	clitest.WriteFile(t, filepath.Join(root, "beta", "putnami-evidence.jsonl.src.json"), clitest.ProofLines(t, `{"protocolVersion": 1, "observations": [{
   "feature": "gate/beta", "requirement": "holds", "check": "beta-check", "status": "failed",
-  "provenance": {"path": "beta_check.txt", "symbol": "FixtureCheck"}}]}`)
+  "provenance": {"path": "beta_check.txt", "symbol": "FixtureCheck"}}]}`))
 	written := served("after a write")
 	if d := written.decision; d.Answerable || d.PlanSkipped || d.VersionsHeld || d.FinalizersHeld || d.DispatchHeld {
 		t.Fatalf("after a write: %+v, want nothing held", d)

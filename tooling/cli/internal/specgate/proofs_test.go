@@ -1,7 +1,9 @@
 package specgate
 
 import (
+	"encoding/json"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"go.putnami.dev/cli/model/extension"
@@ -64,15 +66,15 @@ func TestAProofInTheSessionVerifiesItsCheck(t *testing.T) {
 	findDiagnostic(t, record.Diagnostics, features.ErrorCodeInvalidObservation)
 }
 
-func TestAProofAndAReportOfOneCheckAreADuplicate(t *testing.T) {
+func TestProofsOfOneCheckFromTwoTasksAreADuplicate(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "spec-gate", "a-proof-and-a-report-of-one-check-block-as-a-duplicate")
+	spectest.Proves(t, "cli/job-planning-execution", "spec-gate", "proofs-of-one-check-from-two-tasks-block-as-a-duplicate")
 	fixture := newAttestedFixture(t)
 	writeFile(t, filepath.Join(fixture.root, "billing", "invoice_test.go"), "package billing\n")
-	writeFile(t, filepath.Join(fixture.root, ".putnami", "out", "billing", "~test", features.VerificationReportFilename),
-		attestingReport("passed", "invoice_test.go"))
+	writeFile(t, filepath.Join(fixture.root, ".putnami", "out", "billing", "~test", evidence.FragmentFilename),
+		attestingProof("passed", "invoice_test.go"))
 	fixture.results[fixture.planned[1].Key()] = resultWithArtifact("success",
-		features.VerificationReportArtifactID, features.VerificationReportFilename)
+		evidence.FragmentArtifactID, evidence.FragmentFilename)
 	ledger := proofStep(fixture, "/ledger")
 	fixture.planned = append(fixture.planned, ledger)
 	writeFile(t, filepath.Join(fixture.root, ".putnami", "out", "ledger", "~test", evidence.FragmentFilename),
@@ -95,7 +97,7 @@ func TestARestoredFragmentFileGivesItsProofs(t *testing.T) {
 	path := filepath.Join(fixture.root, ".putnami", "cache", "blobs", "ab", "entry", "files", "evidence")
 	writeFile(t, path, attestingProof("passed", "ledger_test.go"))
 	recovered := RecoveredReport{Project: "/ledger", Task: "/ledger:test~test", Path: path,
-		Field: ".putnami/cache/blobs/ab/entry/files/evidence", Fragments: true}
+		Field: ".putnami/cache/blobs/ab/entry/files/evidence"}
 	group := soleGroup(t, fixture.collect(t, &stubRecovery{answer: Recovery{Reports: []RecoveredReport{recovered}}}))
 	if got := requirementState(t, group, "issue"); got != features.RequirementVerified {
 		t.Fatalf("issue = %s, want verified by the restored proof", got)
@@ -103,4 +105,26 @@ func TestARestoredFragmentFileGivesItsProofs(t *testing.T) {
 	if len(group.Reports) != 1 || !group.Reports[0].Restored {
 		t.Fatalf("reports = %+v, want the restored fragment file", group.Reports)
 	}
+}
+
+// proofFile states the observations of a report-shaped fixture as the proofs
+// file a test job writes, so a fixture keeps its observations readable.
+func proofFile(t *testing.T, report string) string {
+	t.Helper()
+	var parsed struct {
+		Observations []features.VerificationObservation `json:"observations"`
+	}
+	if err := json.Unmarshal([]byte(report), &parsed); err != nil {
+		t.Fatalf("fixture %q is not report-shaped: %v", report, err)
+	}
+	var lines strings.Builder
+	for _, observation := range parsed.Observations {
+		line, err := json.Marshal(evidence.ProofOf(evidence.FragmentSource{Format: "putnami-spectest"}, observation))
+		if err != nil {
+			t.Fatal(err)
+		}
+		lines.Write(line)
+		lines.WriteByte('\n')
+	}
+	return lines.String()
 }

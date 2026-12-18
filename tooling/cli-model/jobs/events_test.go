@@ -88,8 +88,8 @@ func TestBoundedJobEventsKeepsArtifactsAfterOrdinaryPartitionIsFull(t *testing.T
 		t.Fatal("ordinary fixture did not parse")
 	}
 	artifact, ok := ParseRawEvent(
-		`{"v":2,"type":"artifact","data":{"id":"putnami-feature-verification","kind":"report",` +
-			`"path":".putnami/out/p/~test/putnami-feature-verification.json"}}`)
+		`{"v":2,"type":"artifact","data":{"id":"putnami-evidence","kind":"report",` +
+			`"path":".putnami/out/p/~test/putnami-evidence.jsonl"}}`)
 	if !ok {
 		t.Fatal("artifact fixture did not parse")
 	}
@@ -109,7 +109,7 @@ func TestBoundedJobEventsKeepsArtifactsAfterOrdinaryPartitionIsFull(t *testing.T
 	if len(artifacts) != 1 {
 		t.Fatalf("recovered %d artifacts from the bounded projection, want the late artifact to survive", len(artifacts))
 	}
-	if artifacts[0].ID != "putnami-feature-verification" {
+	if artifacts[0].ID != "putnami-evidence" {
 		t.Fatalf("artifact ID = %q, want the declared output preserved", artifacts[0].ID)
 	}
 }

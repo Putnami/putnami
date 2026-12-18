@@ -17,27 +17,27 @@ func ofKind(kind string, job *ScheduledJob) *ScheduledJob {
 	return job
 }
 
-// TestProducesVerificationReportFollowsTheKindAndTheDeclaration pins the one
+// TestProducesProofsFollowsTheKindAndTheDeclaration pins the one
 // rule both halves of the spec gate share. Only a job of a verification
-// command writes the report, whatever the command is called. Within it a v3
+// command writes proofs, whatever the command is called. Within it a v3
 // declaration is a closed footprint: only a command-output FILE at the
-// reserved filename writes the report, and every near miss does not. Without
+// reserved filename writes proofs, and every near miss does not. Without
 // a declaration the job's shape decides: the whole verification command
 // counts, a pipeline step that declares nothing does not.
-func TestProducesVerificationReportFollowsTheKindAndTheDeclaration(t *testing.T) {
+func TestProducesProofsFollowsTheKindAndTheDeclaration(t *testing.T) {
 	spectest.Proves(t, "cli/job-model", "declared-verification-producers",
 		"a-producer-is-a-declaring-task-of-a-command-of-its-kind")
 	t.Parallel()
 	verification := extension.CommandKindVerification
-	report := func(output extension.DeclaredOutput) map[string]extension.DeclaredOutput {
-		return map[string]extension.DeclaredOutput{"featureVerification": output}
+	proofs := func(output extension.DeclaredOutput) map[string]extension.DeclaredOutput {
+		return map[string]extension.DeclaredOutput{"evidence": output}
 	}
-	reportFile := extension.DeclaredOutput{Kind: extension.OutputKindFile,
-		Root: extension.OutputRootCommandOutput, Path: features.VerificationReportFilename, OptionalEmpty: true}
+	proofFile := extension.DeclaredOutput{Kind: extension.OutputKindFile,
+		Root: extension.OutputRootCommandOutput, Path: ProofFragmentFilename}
 	near := func(edit func(*extension.DeclaredOutput)) map[string]extension.DeclaredOutput {
-		output := reportFile
+		output := proofFile
 		edit(&output)
-		return report(output)
+		return proofs(output)
 	}
 	undeclaredStep := ofKind(verification, declaredCaptureJob("test", "test", nil))
 	undeclaredStep.Extension.Tasks["test"] = extension.TaskDefinition{}
@@ -46,11 +46,11 @@ func TestProducesVerificationReportFollowsTheKindAndTheDeclaration(t *testing.T)
 		job  *ScheduledJob
 		want bool
 	}{
-		"the declared report file": {
-			job: ofKind(verification, declaredCaptureJob("test", "test", report(reportFile))), want: true},
-		"the report beside the other test outputs": {
+		"the declared proof file": {
+			job: ofKind(verification, declaredCaptureJob("test", "test", proofs(proofFile))), want: true},
+		"the proof file beside the other test outputs": {
 			job: ofKind(verification, declaredCaptureJob("test", "test", map[string]extension.DeclaredOutput{
-				"featureVerification": reportFile,
+				"evidence": proofFile,
 				"coverage": {Kind: extension.OutputKindFile, Root: extension.OutputRootCommandOutput,
 					Path: "coverage.out"},
 			})), want: true},
@@ -62,7 +62,7 @@ func TestProducesVerificationReportFollowsTheKindAndTheDeclaration(t *testing.T)
 		"the reserved name under the workspace root": {
 			job: ofKind(verification, declaredCaptureJob("test", "test",
 				near(func(o *extension.DeclaredOutput) { o.Root = extension.OutputRootWorkspace })))},
-		"an invocation-scoped report": {
+		"an invocation-scoped proof file": {
 			job: ofKind(verification, declaredCaptureJob("test", "test", near(func(o *extension.DeclaredOutput) {
 				o.Root, o.Scope = "", extensionproto.OutputScopeInvocation
 			})))},
@@ -72,12 +72,12 @@ func TestProducesVerificationReportFollowsTheKindAndTheDeclaration(t *testing.T)
 		"another command-output file": {
 			job: ofKind(verification, declaredCaptureJob("test", "test",
 				near(func(o *extension.DeclaredOutput) { o.Path = "coverage.out" })))},
-		"the report file declared under a verification command of another name": {
-			job: ofKind(verification, declaredCaptureJob("check", "run", report(reportFile))), want: true},
-		"the report file declared under a test command without the verification kind": {
-			job: declaredCaptureJob("test", "test", report(reportFile))},
-		"the report file declared under a criteria command": {
-			job: ofKind(extension.CommandKindCriteria, declaredCaptureJob("validate", "specs", report(reportFile)))},
+		"the proof file declared under a verification command of another name": {
+			job: ofKind(verification, declaredCaptureJob("check", "run", proofs(proofFile))), want: true},
+		"the proof file declared under a test command without the verification kind": {
+			job: declaredCaptureJob("test", "test", proofs(proofFile))},
+		"the proof file declared under a criteria command": {
+			job: ofKind(extension.CommandKindCriteria, declaredCaptureJob("validate", "specs", proofs(proofFile)))},
 		"a pipeline step whose task declares nothing": {
 			job: undeclaredStep},
 		"a verification command job with no pipeline step": {
@@ -92,8 +92,8 @@ func TestProducesVerificationReportFollowsTheKindAndTheDeclaration(t *testing.T)
 	for name, testCase := range cases {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			if got := ProducesVerificationReport(testCase.job); got != testCase.want {
-				t.Errorf("ProducesVerificationReport = %v, want %v", got, testCase.want)
+			if got := ProducesProofs(testCase.job); got != testCase.want {
+				t.Errorf("ProducesProofs = %v, want %v", got, testCase.want)
 			}
 		})
 	}
@@ -190,8 +190,8 @@ func TestCommandsOfKindFollowTheResolvedTraits(t *testing.T) {
 		},
 		Tasks: map[string]extension.TaskDefinition{
 			"generate":   {Declares: &extension.TaskDeclaration{}},
-			"run-tests":  {Declares: file(features.VerificationReportFilename)},
-			"run-checks": {Declares: file(features.VerificationReportFilename)},
+			"run-tests":  {Declares: file(ProofFragmentFilename)},
+			"run-checks": {Declares: file(ProofFragmentFilename)},
 			"compile":    {Declares: file("bin")},
 		}}
 	sdd := &extension.ExtensionDescription{Name: "@acme/sdd",
@@ -287,23 +287,37 @@ func TestCommandWorkloadFollowsTheResolvedTraits(t *testing.T) {
 	}
 }
 
-// TestProducesVerificationReportCountsAProofFragmentFile pins that a
+// TestProducesProofsCountsAProofFragmentFile pins that a
 // verification task stating its observations as proofs, in the evidence
-// fragment file of its command output, is a producer as a report writer is,
-// and that a validation task declaring the same file for its findings is not.
-func TestProducesVerificationReportCountsAProofFragmentFile(t *testing.T) {
+// fragment file of its command output, is a producer, and that a validation
+// task declaring the same file for its findings is not.
+func TestProducesProofsCountsAProofFragmentFile(t *testing.T) {
 	spectest.Proves(t, "cli/job-model", "declared-verification-producers",
 		"a-verification-task-that-declares-the-fragment-file-is-a-producer")
 	t.Parallel()
 	fragments := map[string]extension.DeclaredOutput{"evidence": {Kind: extension.OutputKindFile,
 		Root: extension.OutputRootCommandOutput, Path: ProofFragmentFilename}}
-	if !ProducesVerificationReport(ofKind(extension.CommandKindVerification, declaredCaptureJob("test", "test-run", fragments))) {
+	if !ProducesProofs(ofKind(extension.CommandKindVerification, declaredCaptureJob("test", "test-run", fragments))) {
 		t.Fatal("a verification task that declares the fragment file is no producer")
 	}
-	if ProducesVerificationReport(ofKind(extension.CommandKindCriteria, declaredCaptureJob("validate", "features", fragments))) {
+	if ProducesProofs(ofKind(extension.CommandKindCriteria, declaredCaptureJob("validate", "features", fragments))) {
 		t.Fatal("a criteria task that declares the fragment file is a producer")
 	}
-	if ProducesVerificationReport(declaredCaptureJob("lint", "lint", fragments)) {
+	if ProducesProofs(declaredCaptureJob("lint", "lint", fragments)) {
 		t.Fatal("a task of a command without the verification kind is a producer")
+	}
+}
+
+// TestATaskThatDeclaresOnlyTheReportFileIsNoProducer pins that the withdrawn
+// verification report file names no producer any more: a verification task
+// that declares only it writes no proofs the spec gate reads.
+func TestATaskThatDeclaresOnlyTheReportFileIsNoProducer(t *testing.T) {
+	spectest.Proves(t, "cli/job-model", "declared-verification-producers",
+		"a-task-that-declares-only-the-report-file-is-no-producer")
+	t.Parallel()
+	withdrawn := map[string]extension.DeclaredOutput{"featureVerification": {Kind: extension.OutputKindFile,
+		Root: extension.OutputRootCommandOutput, Path: "putnami-feature-verification.json", OptionalEmpty: true}}
+	if ProducesProofs(ofKind(extension.CommandKindVerification, declaredCaptureJob("test", "test", withdrawn))) {
+		t.Fatal("a verification task that declares only the withdrawn report file is a producer")
 	}
 }

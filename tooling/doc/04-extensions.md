@@ -281,7 +281,7 @@ From CLI contract 11, a command declares `traits`, and the core reads them inste
 
 | Trait | Value | What the core reads |
 |---|---|---|
-| `kind` | `verification` | The verification report, coverage and the spec gate |
+| `kind` | `verification` | The proofs, coverage and the spec gate |
 | `kind` | `criteria` | The criteria projection. A task scope never narrows the command |
 | `kind` | `diagnostics` | A tally of errors and warnings |
 | `kind` | `files` | A count of produced files |

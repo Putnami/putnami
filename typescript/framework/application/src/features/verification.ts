@@ -9,13 +9,6 @@ import type {
 export const FEATURE_VERIFICATION_SCHEMA_URL = 'https://putnami.dev/schemas/putnami-feature-verification.json';
 export const FEATURE_VERIFICATION_PROTOCOL_VERSION = 1 as const;
 
-/**
- * Reserved declared-artifact identity a task publishes one project's report
- * under. The report is retained with the session; it is never written into the
- * source tree as authored evidence.
- */
-export const FEATURE_VERIFICATION_ARTIFACT_ID = 'putnami-feature-verification';
-
 /** Bound on one run-scoped report, kept in step with the Go reader. */
 export const FEATURE_VERIFICATION_MAX_OBSERVATIONS = 10_000;
 
