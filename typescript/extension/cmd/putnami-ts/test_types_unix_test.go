@@ -264,3 +264,39 @@ func projectFiles(t *testing.T, root string) []string {
 	}
 	return files
 }
+
+// A root config file the project's tsconfig.json leaves out with exclude is
+// not checked, and a diagnostic in a file its include does not list explains
+// that the step checks every TypeScript file and names that exclude.
+func TestTestTypesHonorsTheTsconfigExcludeAndExplainsAnUnlistedFile(t *testing.T) {
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "test-runners", "the-type-check-leaves-out-what-the-tsconfig-excludes")
+	config := "import { defineConfig } from '@playwright/test';\n\nexport default defineConfig({});\n"
+	for _, tc := range []struct {
+		name, tsconfig string
+		ok             bool
+	}{
+		{"excluded", `{ "extends": "../tsconfig.json", "include": ["src/**", "test/**"], "exclude": ["playwright.config.ts"] }`, true},
+		{"included elsewhere", `{ "extends": "../tsconfig.json", "include": ["src/**", "test/**"] }`, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := typeCheckStarter(t, map[string]string{"tsconfig.json": tc.tsconfig + "\n", "playwright.config.ts": config})
+			var status string
+			var err error
+			events := captureEvents(t, func() { status, _, err = runTestTypes(ctx, jsonl.New(), nil) })
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.ok {
+				if status != "OK" {
+					t.Fatalf("test~types ended %s with the config excluded: %v", status, events)
+				}
+				return
+			}
+			out, _ := json.Marshal(events)
+			if status != "FAILED" || !strings.Contains(string(out), "checks every TypeScript file of the project") ||
+				!strings.Contains(string(out), "playwright.config.ts is not listed there") || !strings.Contains(string(out), "exclude of the project's tsconfig.json") {
+				t.Fatalf("test~types = %s, want a failure that explains playwright.config.ts:\n%s", status, out)
+			}
+		})
+	}
+}

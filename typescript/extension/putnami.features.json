@@ -478,6 +478,7 @@
               "a-type-error-in-a-test-file-fails-the-test-command",
               "an-unused-ts-expect-error-in-a-test-file-fails-the-test-command",
               "the-type-check-emits-nothing",
+              "the-type-check-leaves-out-what-the-tsconfig-excludes",
               "a-nested-project-is-never-type-checked-by-its-parent",
               "the-type-checker-is-the-parameter-else-bun-check-on-a-bun-that-runs-it",
               "bun-check-reports-the-findings-tsc-reports",

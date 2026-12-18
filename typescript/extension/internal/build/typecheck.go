@@ -67,7 +67,9 @@ type TypeCheckResult struct {
 }
 
 // RunTypeCheck type-checks every TypeScript file of the project, tests,
-// fixtures and benchmarks included, and emits nothing. It uses the tsconfig the
+// fixtures and benchmarks included, except the files other than tests that
+// the exclude of the project's tsconfig.json lists (TsConfigScope.Excludes),
+// and emits nothing. A project left with no file to check passes. It uses the tsconfig the
 // types phase resolves and the same compiler options, so a test is judged the
 // way a source file is. A nested project, a subdirectory with its own
 // putnami.json, is left to its own check.
@@ -87,7 +89,8 @@ type TypeCheckResult struct {
 // bun check keeps no build info, so buildInfoDir only holds its scratch
 // tsconfig.
 func RunTypeCheck(bunBin, projectPath, buildInfoDir string, projectTypes bool, checker string) (*TypeCheckResult, error) {
-	scope, err := typeCheckScope(projectPath)
+	tsScope := ReadProjectTsConfigScope(projectPath)
+	scope, err := typeCheckScope(projectPath, tsScope)
 	if err != nil {
 		return nil, err
 	}
@@ -101,6 +104,11 @@ func RunTypeCheck(bunBin, projectPath, buildInfoDir string, projectTypes bool, c
 		exclude = append(exclude, dir, "**/"+dir)
 	}
 	exclude = append(exclude, nested...)
+	// The project's tsconfig.json can leave a file out, such as a root
+	// playwright.config.ts that imports a config outside the workspace. Each
+	// such file is excluded by its path, so a pattern that also matches test
+	// files leaves them checked.
+	exclude = append(exclude, scope.excluded...)
 	tsconfig := project.ResolveTsConfig(projectPath, filepath.Dir(projectPath))
 	include := slices.Concat(typeCheckPatterns, scope.dotIncludes)
 	scratch, err := writeScratchTsConfig(buildInfoDir, "tsconfig.typecheck.*.json", projectPath, tsconfig, include, exclude)
@@ -191,14 +199,17 @@ type typeCheckScopeResult struct {
 	// dotIncludes holds the include patterns that reach the checked files
 	// typeCheckPatterns miss: those under a dot-directory.
 	dotIncludes []string
+	// excluded holds the project-relative paths of the files the exclude of
+	// the project's tsconfig.json leaves out (TsConfigScope.Excludes).
+	excluded []string
 	// found reports whether any TypeScript file to check lies outside the
-	// nested projects and the skipped directories.
+	// nested projects, the skipped directories and the excluded files.
 	found bool
 }
 
 // typeCheckScope walks the project and returns its nested projects, the
 // patterns its dot-directories need, and whether it holds a file to check.
-func typeCheckScope(projectPath string) (typeCheckScopeResult, error) {
+func typeCheckScope(projectPath string, tsScope TsConfigScope) (typeCheckScopeResult, error) {
 	skipped := make(map[string]bool, len(typeCheckSkippedDirectories))
 	for _, dir := range typeCheckSkippedDirectories {
 		skipped[dir] = true
@@ -231,6 +242,10 @@ func typeCheckScope(projectPath string) (typeCheckScopeResult, error) {
 			return nil
 		}
 		if strings.HasPrefix(d.Name(), ".") || !isTypeScriptFile(d.Name()) {
+			return nil
+		}
+		if tsScope.Excludes(rel) {
+			scope.excluded = append(scope.excluded, rel)
 			return nil
 		}
 		// A declaration file only feeds the check, so it never makes a project
