@@ -36,7 +36,7 @@
     {
       "id": "extension-providers.verification-observations",
       "kind": "fact",
-      "description": "Per-session feature-verification observation reports emitted by the language test jobs; the executable-spec gate consumes them, it never fabricates one."
+      "description": "Per-session proofs the language test jobs write in putnami-evidence.jsonl; the executable-spec gate consumes them, it never fabricates one."
     }
   ],
   "exports": [
