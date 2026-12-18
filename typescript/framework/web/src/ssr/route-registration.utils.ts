@@ -271,6 +271,8 @@ export function registerRouteLoader(reg: RouteLoaderRegistration): void {
   const { registry, prefix, cache, route, httpRoute, node, loader, isLazy, cacheKeyPrefix, middleware } = reg;
   const served = (handler: RouteHandler): RouteHandler =>
     applyMiddlewareSource(projectedLoaderErrors(handler), middleware);
+  // A layout and its index page answer one URL: the node id keeps their cached data apart.
+  const owner = { route: httpRoute, id: node.id as string };
 
   if (isLazy) {
     const lazyLoader = loader as LazyLoaderModule;
@@ -287,7 +289,7 @@ export function registerRouteLoader(reg: RouteLoaderRegistration): void {
         const loaderDef = await loadDefinition();
         if (!loaderDef) return HttpResponse.json(null, { status: 200 });
         return buildJsonResponseWithCache(
-          await executeLoaderWithCache(loaderDef.handler, ctx, httpRoute, loaderDef.cache),
+          await executeLoaderWithCache(loaderDef.handler, ctx, owner, loaderDef.cache),
           ctx,
         );
       }),
@@ -303,7 +305,7 @@ export function registerRouteLoader(reg: RouteLoaderRegistration): void {
       prefix,
       node.id as string,
       served(async (ctx) =>
-        buildJsonResponseWithCache(await executeLoaderWithCache(loaderFn, ctx, httpRoute, loaderDef.cache), ctx),
+        buildJsonResponseWithCache(await executeLoaderWithCache(loaderFn, ctx, owner, loaderDef.cache), ctx),
       ),
     );
   }

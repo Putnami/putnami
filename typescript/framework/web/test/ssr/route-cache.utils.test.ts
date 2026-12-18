@@ -126,8 +126,8 @@ describe('route-cache.utils', () => {
         const loader = mock(() => ({ value: Math.random() }));
         const ctx = createMockContext();
 
-        await executeLoaderWithCache(loader, ctx, '/users');
-        await executeLoaderWithCache(loader, ctx, '/users');
+        await executeLoaderWithCache(loader, ctx, { route: '/users', id: 'page' });
+        await executeLoaderWithCache(loader, ctx, { route: '/users', id: 'page' });
 
         expect(loader).toHaveBeenCalledTimes(2);
       },
@@ -137,8 +137,8 @@ describe('route-cache.utils', () => {
       const loader = mock(() => ({ value: Date.now() }));
       const ctx = createMockContext({ params: { id: '42' } });
 
-      const first = await executeLoaderWithCache(loader, ctx, '/users/[id]', { ttl: 60_000 });
-      const second = await executeLoaderWithCache(loader, ctx, '/users/[id]', { ttl: 60_000 });
+      const first = await executeLoaderWithCache(loader, ctx, { route: '/users/[id]', id: 'page' }, { ttl: 60_000 });
+      const second = await executeLoaderWithCache(loader, ctx, { route: '/users/[id]', id: 'page' }, { ttl: 60_000 });
 
       expect(loader).toHaveBeenCalledTimes(1);
       expect(second).toEqual(first);
@@ -158,9 +158,15 @@ describe('route-cache.utils', () => {
         const page2 = createMockContext({ queryParams: () => ({ page: '2' }) });
         const page3 = createMockContext({ queryParams: () => ({ page: '3' }) });
 
-        expect(await executeLoaderWithCache(loader, page2, '/tasks', { ttl: 60_000 })).toEqual({ page: '2' });
-        expect(await executeLoaderWithCache(loader, page3, '/tasks', { ttl: 60_000 })).toEqual({ page: '3' });
-        expect(await executeLoaderWithCache(loader, page2, '/tasks', { ttl: 60_000 })).toEqual({ page: '2' });
+        expect(await executeLoaderWithCache(loader, page2, { route: '/tasks', id: 'page' }, { ttl: 60_000 })).toEqual({
+          page: '2',
+        });
+        expect(await executeLoaderWithCache(loader, page3, { route: '/tasks', id: 'page' }, { ttl: 60_000 })).toEqual({
+          page: '3',
+        });
+        expect(await executeLoaderWithCache(loader, page2, { route: '/tasks', id: 'page' }, { ttl: 60_000 })).toEqual({
+          page: '2',
+        });
         expect(loader).toHaveBeenCalledTimes(2);
       },
     );
@@ -169,14 +175,24 @@ describe('route-cache.utils', () => {
       const loader = mock(() => ({ cached: true }));
       const ctx = createMockContext({ params: { id: 'abc' } });
 
-      await executeLoaderWithCache(loader, ctx, '/users/[id]', {
-        ttl: 60_000,
-        key: (requestContext) => `user:${requestContext.params?.['id']}`,
-      });
-      await executeLoaderWithCache(loader, ctx, '/users/[id]', {
-        ttl: 60_000,
-        key: (requestContext) => `user:${requestContext.params?.['id']}`,
-      });
+      await executeLoaderWithCache(
+        loader,
+        ctx,
+        { route: '/users/[id]', id: 'page' },
+        {
+          ttl: 60_000,
+          key: (requestContext) => `user:${requestContext.params?.['id']}`,
+        },
+      );
+      await executeLoaderWithCache(
+        loader,
+        ctx,
+        { route: '/users/[id]', id: 'page' },
+        {
+          ttl: 60_000,
+          key: (requestContext) => `user:${requestContext.params?.['id']}`,
+        },
+      );
 
       expect(loader).toHaveBeenCalledTimes(1);
     });

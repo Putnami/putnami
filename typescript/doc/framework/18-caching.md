@@ -28,7 +28,7 @@ export default loader()
   });
 ```
 
-Cache keys are auto-generated from the route, its parameters and its query string. For custom keys:
+Cache keys are auto-generated from the route, its parameters, its query string and the id of the route that owns the loader, so a layout's loader and its index page's loader, which answer one URL, cache apart. For custom keys:
 
 ```ts
 import { loader } from '@putnami/web';

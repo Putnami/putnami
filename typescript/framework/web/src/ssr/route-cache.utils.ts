@@ -66,22 +66,32 @@ export function buildJsonResponseWithCache(
   return response;
 }
 
+/** The route a loader serves: its HTTP route and the id of the route node that owns the loader. */
+export interface LoaderOwner {
+  /** HTTP route the loader answers, such as `/docs`. */
+  readonly route: string;
+  /** Id of the route node that owns the loader, such as `root-docs-layout`. */
+  readonly id: string;
+}
+
 /**
  * Execute a loader with optional server-side caching.
  *
- * The default cache key is the route, its params and its query string: a
- * loader that reads `?page=2` caches apart from `?page=3`.
+ * The default cache key is the route, its params, its query string and the
+ * id of the route that owns the loader: a loader that reads `?page=2`
+ * caches apart from `?page=3`, and a layout's loader apart from the loader of
+ * its index page, which answers the same URL. A custom `key` is used as given.
  */
 export async function executeLoaderWithCache(
   loader: (ctx: HttpRequestContext) => unknown,
   ctx: HttpRequestContext,
-  route: string,
+  owner: LoaderOwner,
   cacheOpts?: LoaderCacheOptions,
 ): Promise<unknown> {
   if (cacheOpts?.ttl) {
     const cacheKey = cacheOpts.key
       ? cacheOpts.key(ctx)
-      : `${route}:${serializeParams(ctx.params)}:${serializeParams(ctx.queryParams())}`;
+      : `${owner.route}:${serializeParams(ctx.params)}:${serializeParams(ctx.queryParams())}:${owner.id}`;
     return cache('loader')
       .ttl(cacheOpts.ttl)
       .for(cacheKey)

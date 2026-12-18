@@ -35,7 +35,9 @@ export interface LoaderCacheOptions extends HttpCacheOptions {
 
   /**
    * Custom cache key generator.
-   * When not provided, defaults to: `loader:{route}:{params}:{contentHash}`
+   * When not provided, defaults to the route, its params, its query string and
+   * the id of the route that owns the loader, so a layout's loader and its index
+   * page's loader cache apart.
    * @example
    * key: (ctx) => `user:${ctx.params['id']}`
    */

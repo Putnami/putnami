@@ -33,6 +33,7 @@
             "checks": [
               "a-cached-page-carries-the-csrf-token-of-its-visitor",
               "a-cache-hit-serves-the-frozen-page-without-a-copy",
+              "a-layout-loader-and-its-index-page-loader-cache-apart",
               "a-loader-cache-key-serializes-its-params-in-a-stable-order",
               "a-loader-is-not-cached-without-a-ttl",
               "a-per-user-page-stays-in-the-memory-layer",
