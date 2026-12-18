@@ -123,15 +123,26 @@ describe('graceful stop', () => {
       check: 'a-request-whose-head-completes-as-the-stop-begins-is-served',
     },
     async () => {
-      const { port } = await started();
+      const { server, port } = await started();
       const connection = await rawConnection(port);
       // One request answered, then the head of a second one on the same connection, in two parts.
       connection.socket.write('GET /plain HTTP/1.1\r\nHost: localhost\r\n\r\n');
       await connection.answers(1);
       connection.socket.write('GET /plain HTTP/1.1\r\nHost: localhost\r\n');
-      // The server has read the first part when the stop begins; the rest follows within the quiet window.
+      // One event-loop turn lets the server read the first part before the stop begins; 20 ms is margin,
+      // and waiting longer only helps.
       await Bun.sleep(20);
-      setTimeout(() => connection.socket.write('\r\n'), 25);
+      // The rest of the head is sent the moment the stop begins, when the server stops accepting
+      // connections and before it starts measuring the quiet window: synchronized with the stop
+      // itself, not with a timer a loaded machine can delay past the window.
+      const bun = server.getServer();
+      if (!bun) throw new Error('the server is not running');
+      const stop = bun.stop.bind(bun);
+      bun.stop = (closeActiveConnections?: boolean) => {
+        const stopped = stop(closeActiveConnections);
+        if (!closeActiveConnections) connection.socket.write('\r\n');
+        return stopped;
+      };
       await app?.stop();
       app = undefined;
       await Promise.race([connection.closed, Bun.sleep(500)]);
