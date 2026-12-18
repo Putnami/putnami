@@ -390,7 +390,7 @@ OAuth tokens are stored in the session. Configure session storage:
 session:
   store: 'cookie'           # 'cookie', 'memory', or 'database'
   cookieName: 'session'
-  cookieSecret: 'your-32-char-secret-key-here!!'
+  cookieSecret: ${SESSION_SECRET}  # openssl rand -base64 32
   ttl: 604800               # 7 days in seconds
   secure: true              # HTTPS only
   sameSite: 'lax'           # 'strict', 'lax', or 'none'

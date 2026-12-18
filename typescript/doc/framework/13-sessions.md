@@ -12,7 +12,7 @@ Configure sessions in `.env.local.yaml`:
 session:
   store: 'cookie'
   cookieName: 'session'
-  cookieSecret: 'your-32-character-secret-key!!!'
+  cookieSecret: ${SESSION_SECRET}  # openssl rand -base64 32
   ttl: 604800
   secure: true
   sameSite: 'lax'
@@ -22,11 +22,11 @@ session:
 
 - **store** - Storage backend: `'cookie'`, `'memory'`, or `'database'`
 - **cookieName** - Name of the session cookie (default: `'session'`)
-- **cookieSecret** - Encryption key (32+ characters, required)
+- **cookieSecret** - Encryption secret, required: a 64-character hex key, or any random secret of 32+ characters from which HKDF-SHA256 derives the key
 - **ttl** - Session lifetime in seconds (default: 604800 = 7 days)
 - **secure** - HTTPS-only cookies (default: `true` in production)
 - **sameSite** - Cookie SameSite policy: `'strict'`, `'lax'`, or `'none'`
-- **algorithm** - Encryption algorithm (default: `'aes-256-cbc'`)
+- **algorithm** - Encryption algorithm (default: `'aes-256-gcm'`)
 
 ## Basic usage
 
@@ -95,7 +95,7 @@ Session data is encrypted and stored directly in the cookie. Best for small amou
 ```yaml
 session:
   store: 'cookie'
-  cookieSecret: 'your-32-character-secret-key!!!'
+  cookieSecret: ${SESSION_SECRET}  # openssl rand -base64 32
 ```
 
 **Pros:**
@@ -117,7 +117,7 @@ Session data stored in server memory. Best for development or single-server depl
 ```yaml
 session:
   store: 'memory'
-  cookieSecret: 'your-32-character-secret-key!!!'
+  cookieSecret: ${SESSION_SECRET}  # openssl rand -base64 32
 ```
 
 **Pros:**
@@ -139,7 +139,7 @@ Session data stored in PostgreSQL. Best for production with multiple server inst
 ```yaml
 session:
   store: 'database'
-  cookieSecret: 'your-32-character-secret-key!!!'
+  cookieSecret: ${SESSION_SECRET}  # openssl rand -base64 32
 
 database:
   default:
@@ -330,7 +330,7 @@ session:
 Generate strong secrets:
 
 ```bash
-# Generate a 32-character secret
+# Generate a random secret of 32 bytes (44 characters)
 openssl rand -base64 32
 ```
 

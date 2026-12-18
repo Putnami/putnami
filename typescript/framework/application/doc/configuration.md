@@ -347,7 +347,7 @@ Session management is configured via YAML:
 session:
   store: 'cookie'           # 'cookie' | 'memory' | 'database'
   cookieName: 'session'
-  cookieSecret: '...'       # Required: crypto.randomBytes(32).toString('hex')
+  cookieSecret: '...'       # Required: a 64-character hex key or any random secret of 32+ characters
   ttl: 604800               # 1 week in seconds
 ```
 

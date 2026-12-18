@@ -34,7 +34,7 @@ Configure sessions via YAML:
 session:
   store: 'cookie'           # 'cookie' | 'memory' | 'database'
   cookieName: 'session'
-  cookieSecret: '...'        # Required to use sessions: crypto.randomBytes(32).toString('hex')
+  cookieSecret: '...'        # Required to use sessions: a 64-character hex key or any secret of 32+ characters
   ttl: 604800                # 1 week in seconds
 ```
 
@@ -44,11 +44,16 @@ The `oAuth2()` plugin declares the `session` block in `schema/config.json`. An a
 
 ### Generating Secrets
 
-Generate secure secrets:
+`cookieSecret` takes either form:
+
+- A hex key of exactly the cipher's key length, 64 characters for the default `aes-256-gcm`: the key itself.
+- Any other secret of at least 32 characters, such as an existing base64 `AUTH_SECRET`: the key is derived from it with HKDF-SHA256, so an app moving its secret keeps it as it is.
+
+HKDF does not slow down guessing: the secret must be random, never a passphrase. A hex key of any other length, or with a stray character, is no key: it is derived like any other secret, into a different key. A shorter secret is refused at the first cookie access. Changing the secret, its form or the algorithm makes the cookies already issued read as empty sessions.
 
 ```bash
 # Generate cookieSecret (32 bytes)
-node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
 ```
 
 ## Store Types

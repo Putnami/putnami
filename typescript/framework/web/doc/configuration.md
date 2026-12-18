@@ -383,6 +383,17 @@ export const app = () => application().use(
 );
 ```
 
+### Environment variables in client code
+
+The browser has no `process`. Of the `process.env` reads, a client bundle replaces only `process.env.NODE_ENV`, with its value at build time:
+
+| Bundle | `process.env.NODE_ENV` |
+|---|---|
+| The production client build | `"production"` |
+| The development client of `putnami-dev`, served by Bun's dev server | The dev server's own `NODE_ENV`, `"development"` when it is unset |
+
+A library that reads `process.env.NODE_ENV`, such as React or a state library, runs unchanged, and the code it guards with `process.env.NODE_ENV !== 'production'` drops out of the production bundle. Any other `process.env` read, such as `process.env.API_URL` or `process.env.PLAYWRIGHT`, stays as written and throws `process is not defined` in the browser: no other server variable reaches the bundle. Client code that needs a value reads it from a loader's data, which the server reads from its configuration.
+
 ### Shared Configuration
 
 The `publicFolder`, `assetsDir`, `port` and `skipLoading` settings belong to `PutnamiConfig` from `@putnami/application`. They live under the `putnami:` YAML path of a configuration file (not under `putnami.react:`), which the generate step, the client build and the server all read. `react()`, `putnami.json` and `package.json#putnami` do not set them, and `PUTNAMI_ASSETS_DIR` sets `assetsDir` too:

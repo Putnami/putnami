@@ -339,7 +339,7 @@ database:
 session:
   store: 'cookie'
   cookieName: 'session'
-  cookieSecret: 'your-32-character-secret-key!!!'
+  cookieSecret: ${SESSION_SECRET}  # openssl rand -base64 32
   ttl: 604800
   secure: true
   sameSite: 'lax'

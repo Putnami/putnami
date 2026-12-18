@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
+import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from 'node:crypto';
 import { type InferConfig, useConfig, useContext, useLogger } from '@putnami/runtime';
 import type { HttpRequestContext, HttpResponse } from '../http';
 import { serializeCookie as serialize } from './cookie-serialize';
@@ -106,6 +106,8 @@ export function cookies() {
     throw new Error('session.cookieSecret is not set: session cookies need it to encrypt their values');
   }
   const config: ResolvedSessionConfig = { ...settings, cookieSecret };
+  // A secret that holds no key is refused here, on a read as on a write, not read as an empty session.
+  getKey(config);
   const cookieString = context.req.headers.get('Cookie');
   if (!cookieString) {
     return initCookies(context, config);
@@ -265,7 +267,7 @@ function encrypt(_data: unknown, config: ResolvedSessionConfig) {
   return `${V2_PREFIX}${iv.toString('base64url')}.${authTag.toString('base64url')}.${ciphertext.toString('base64url')}`;
 }
 
-let _cachedKey: { secret: string; key: Buffer } | undefined;
+let _cachedKey: { secret: string; algorithm: string; key: Buffer } | undefined;
 
 /** Required key length, in bytes, for an `aes-<128|192|256>-...` cipher (e.g. 32 for aes-256-gcm). */
 const requiredKeyBytes = (algorithm: string): number => {
@@ -276,23 +278,39 @@ const requiredKeyBytes = (algorithm: string): number => {
   return Number(match[1]) / 8;
 };
 
+/** The fewest characters a session secret holds that is not a hex key: 32 bytes of entropy encoded as text, or more. */
+const MIN_SECRET_CHARS = 32;
+
+/** What the derived key is for: a secret shared with another use derives a key of its own here. */
+const KEY_INFO = 'putnami session cookie';
+
+/**
+ * The cipher key of a session secret. A hex string of exactly the key's length is the key itself,
+ * so a key generated with `randomBytes(n).toString('hex')` and the cookies it encrypted keep working.
+ * Any other secret of at least {@link MIN_SECRET_CHARS} characters, such as a base64 `AUTH_SECRET`,
+ * is derived into the key with HKDF-SHA256, which stretches nothing: the secret must be random. A shorter secret is refused with an actionable message,
+ * rather than an opaque crypto error at the first cookie write.
+ */
 const getKey = (config: ResolvedSessionConfig) => {
-  if (_cachedKey && _cachedKey.secret === config.cookieSecret) {
+  if (_cachedKey && _cachedKey.secret === config.cookieSecret && _cachedKey.algorithm === config.algorithm) {
     return _cachedKey.key;
   }
-  // Validate the secret up front: `Buffer.from(secret, 'hex')` silently truncates
-  // a non-hex or wrong-length value, which later surfaces as an opaque crypto
-  // error on the first cookie write. Fail with an actionable message instead.
+  const secret = config.cookieSecret;
   const expectedBytes = requiredKeyBytes(config.algorithm);
-  const isHex = config.cookieSecret.length === expectedBytes * 2 && /^[0-9a-f]+$/i.test(config.cookieSecret);
-  const key = isHex ? Buffer.from(config.cookieSecret, 'hex') : Buffer.alloc(0);
-  if (key.length !== expectedBytes) {
+  let key: Buffer;
+  if (secret.length === expectedBytes * 2 && /^[0-9a-f]+$/i.test(secret)) {
+    key = Buffer.from(secret, 'hex');
+  } else if (secret.length >= MIN_SECRET_CHARS) {
+    key = Buffer.from(
+      hkdfSync('sha256', secret, new Uint8Array(0), `${KEY_INFO} ${config.algorithm.toLowerCase()}`, expectedBytes),
+    );
+  } else {
     throw new Error(
-      `Invalid session cookieSecret for ${config.algorithm}: expected a ${expectedBytes * 2}-character hex ` +
-        `string (${expectedBytes} bytes), received ${config.cookieSecret.length} characters. ` +
-        `Generate one with: crypto.randomBytes(${expectedBytes}).toString('hex')`,
+      `Invalid session cookieSecret for ${config.algorithm}: expected a ${expectedBytes * 2}-character hex key ` +
+        `(${expectedBytes} bytes) or any secret of at least ${MIN_SECRET_CHARS} characters, received ` +
+        `${secret.length} characters. Generate one with: crypto.randomBytes(32).toString('base64url')`,
     );
   }
-  _cachedKey = { secret: config.cookieSecret, key };
+  _cachedKey = { secret, algorithm: config.algorithm, key };
   return key;
 };

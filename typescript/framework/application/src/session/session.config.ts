@@ -16,7 +16,7 @@ export type SessionStoreType = 'cookie' | 'memory' | 'database';
  * session:
  *   store: 'cookie'
  *   cookieName: 'session'
- *   cookieSecret: '...' # crypto.randomBytes(32).toString('hex')
+ *   cookieSecret: '...' # a 64-character hex key, or any secret of 32+ characters
  *   ttl: 604800         # 1 week in seconds
  * ```
  */
@@ -27,7 +27,8 @@ export const SessionConfig = Config('session', {
   secure: Default(Boolean, true),
   algorithm: Default(String, 'aes-256-gcm'),
   /**
-   * Hex key that encrypts the session cookies. Optional in the schema so an app
+   * Secret that encrypts the session cookies: a hex key of the cipher's length, used as is,
+   * or any random secret of at least 32 characters, from which HKDF-SHA256 derives the key. Optional in the schema so an app
    * that never touches a session starts without it; the first cookie access
    * fails when it is missing.
    */

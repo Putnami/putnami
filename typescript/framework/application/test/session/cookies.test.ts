@@ -1,4 +1,4 @@
-import { createCipheriv, randomBytes as legacyRandomBytes } from 'node:crypto';
+import { createCipheriv, createDecipheriv, hkdfSync, randomBytes as legacyRandomBytes } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import { specTest } from '@putnami/runtime/spectest';
 import { resetConfigLoader, resetLoggerConfig, runInContext, useConfig } from '@putnami/runtime';
@@ -147,6 +147,23 @@ function issueSessionCookie(session: Record<string, unknown>): string {
   }) as string;
 }
 
+/** The key HKDF-SHA256 derives from a secret that is no hex key, for the default cipher. */
+function deriveKey(secret: string): Buffer {
+  return Buffer.from(hkdfSync('sha256', secret, new Uint8Array(0), 'putnami session cookie aes-256-gcm', 32));
+}
+
+/** The plaintext of a v2 session cookie pair, decrypted with the given key outside the framework. */
+function openSessionCookie(cookiePair: string, key: Buffer): string {
+  const value = decodeURIComponent(cookiePair.slice(cookiePair.indexOf('=') + 1));
+  const [, iv, tag, ciphertext] = value.split('.') as [string, string, string, string];
+  const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(iv, 'base64url')) as ReturnType<
+    typeof createDecipheriv
+  > & { setAuthTag(tag: Buffer): void };
+  decipher.setAuthTag(Buffer.from(tag, 'base64url'));
+  const plain = Buffer.concat([decipher.update(Buffer.from(ciphertext, 'base64url')), decipher.final()]);
+  return plain.toString('utf8');
+}
+
 beforeEach(() => {
   delete process.env.CONFIG_DATA;
   resetConfigLoader();
@@ -282,7 +299,7 @@ describe('cookies()', () => {
   });
 
   specTest(
-    'rejects a wrong-length cookieSecret with an actionable error instead of an opaque crypto failure',
+    'rejects a short cookieSecret with an actionable error instead of an opaque crypto failure',
     secretRefusal,
     () => {
       setSessionConfig({ cookieSecret: 'not-a-valid-hex-key' });
@@ -293,9 +310,45 @@ describe('cookies()', () => {
           cookies().set('session', JSON.stringify({ userId: 1 }));
           applyCallbacks(context);
         }),
-      ).toThrow(/64-character hex string \(32 bytes\)/);
+      ).toThrow(/64-character hex key \(32 bytes\) or any secret of at least 32 characters, received 19 characters/);
     },
   );
+
+  specTest('refuses a secret of 31 characters and accepts one of 32', secretRefusal, () => {
+    setSessionConfig({ cookieSecret: 'x'.repeat(31) });
+    expect(() => issueSessionCookie({ userId: 1 })).toThrow(/at least 32 characters, received 31 characters/);
+
+    setSessionConfig({ cookieSecret: 'x'.repeat(32) });
+    expect(openSessionCookie(issueSessionCookie({ userId: 1 }), deriveKey('x'.repeat(32)))).toBe(
+      JSON.stringify({ userId: 1 }),
+    );
+  });
+
+  specTest('refuses a short secret on a read too, rather than reading an empty session', secretRefusal, () => {
+    setSessionConfig();
+    const cookiePair = issueSessionCookie({ userId: 1 });
+    setSessionConfig({ cookieSecret: 'x'.repeat(31) });
+
+    expect(() => runInContext(createContext({ cookie: cookiePair }), () => cookies())).toThrow(
+      /at least 32 characters, received 31 characters/,
+    );
+  });
+
+  specTest('keys the cipher on the secret and the algorithm together', encryptedCookie, () => {
+    const secret = Buffer.alloc(32, 9).toString('base64');
+    setSessionConfig({ cookieSecret: secret, algorithm: 'aes-256-gcm' });
+    const wide = issueSessionCookie({ userId: 1 });
+    setSessionConfig({ cookieSecret: secret, algorithm: 'aes-128-gcm' });
+    const narrow = issueSessionCookie({ userId: 2 });
+    setSessionConfig({ cookieSecret: secret, algorithm: 'AES-256-GCM' });
+
+    expect(openSessionCookie(wide, deriveKey(secret))).toBe(JSON.stringify({ userId: 1 }));
+    expect(narrow.startsWith('session=')).toBe(true);
+    // The algorithm's case names the same cipher, and so the same key.
+    runInContext(createContext({ cookie: wide }), () => {
+      expect<unknown>(new CookieSessionStore().getAll('__cookie__')).toEqual({ userId: 1 });
+    });
+  });
 
   specTest(
     'keeps the Secure flag behind a TLS-terminating proxy (http URL + x-forwarded-proto)',
@@ -435,6 +488,32 @@ describe('cookie payload format', () => {
     // Every character of the v2 alphabet (base64url + ".") is URI-safe, so the
     // on-the-wire size equals the payload size — no percent-encoding blowup.
     expect(encodedValue).toBe(decodeURIComponent(encodedValue));
+  });
+
+  specTest("uses a hex key of the cipher's length as the key itself", encryptedCookie, () => {
+    setSessionConfig();
+    const cookiePair = issueSessionCookie({ userId: 42 });
+
+    expect(openSessionCookie(cookiePair, Buffer.from(PRIMARY_SECRET, 'hex'))).toBe(JSON.stringify({ userId: 42 }));
+  });
+
+  specTest('derives the key from any other secret of 32 characters or more', encryptedCookie, () => {
+    // An Auth.js AUTH_SECRET: `openssl rand -base64 32`, 44 characters.
+    const authSecret = Buffer.alloc(32, 7).toString('base64');
+    setSessionConfig({ cookieSecret: authSecret });
+    const cookiePair = issueSessionCookie({ userId: 42 });
+
+    expect(openSessionCookie(cookiePair, deriveKey(authSecret))).toBe(JSON.stringify({ userId: 42 }));
+    const nextContext = createContext({ cookie: cookiePair });
+    runInContext(nextContext, () => {
+      expect<unknown>(new CookieSessionStore().getAll('__cookie__')).toEqual({ userId: 42 });
+    });
+
+    // A cookie the derived key encrypted reads empty under another secret.
+    setSessionConfig({ cookieSecret: `${authSecret}x` });
+    runInContext(createContext({ cookie: cookiePair }), () => {
+      expect<unknown>(new CookieSessionStore().getAll('__cookie__')).toEqual({});
+    });
   });
 
   it('still decrypts legacy hex-format cookies issued before the v2 rollout', () => {
