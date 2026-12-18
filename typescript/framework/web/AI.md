@@ -293,7 +293,7 @@ translation. The full guide is
 | Loaders and data fetching | `doc/data-loading.md` |
 | Forms, actions, progressive enhancement | `doc/forms-and-actions.md` |
 | Hooks and navigation | `doc/client-side-features.md` |
-| A whole app: table, forms, configuration, health, tests | `doc/build-a-web-app.md` |
+| From Next.js | https://putnami.dev/docs/how-to/coming-from-nextjs |
 | Head, meta and scripts | `doc/document-management.md` |
 | CSS imports, CSS Modules, Tailwind | `doc/styling.md` |
 | Middleware, streaming, auth, plugin seams (`mergeClientBootstrap`, `pushClientScript`, `onNavigation`) | `doc/advanced-patterns.md` |

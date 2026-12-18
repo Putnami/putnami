@@ -274,6 +274,7 @@ src/
 - Explore [Data Loading](data-loading.md) for complex data fetching scenarios
 - Read about [Forms & Actions](forms-and-actions.md) for form handling best practices
 - Check out [Configuration](configuration.md) for customization options
+- Moving a Next.js app? Follow [Coming from Next.js](https://putnami.dev/docs/how-to/coming-from-nextjs), which maps each Next.js concept to its Putnami counterpart
 
 ## Common Questions
 
