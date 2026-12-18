@@ -362,11 +362,19 @@ bound, because pgx defers the round trip and any error to the subsequent `Scan`.
 `"transaction committed"` with
 `database:{datasource, outcome: "success", durationMs, durationUs, retries}`, or
 Warn `"transaction rolled back"` with `outcome: "failure"` plus
-`rollbackCause`. The cause is the **classified, secret-free** code only (a
-SQLSTATE, an error class, or a sentinel such as `panic` / `unknown`) — never an
-error message, a bound parameter value, or row data. The record carries no
-`error` field for that reason. `TxObserver` forwards the same measurement to a
-metrics backend.
+`rollbackCause`. The cause is the **classified, secret-free** code only — never
+an error message, a bound parameter value, or row data. The error of a failed
+callback, commit or request is classified, checked in this order: the error's
+SQLSTATE (such as `40001`, even when wrapped in a framework error); `canceled`
+or `timeout` for a canceled context or an exceeded deadline; the framework
+error code the error carries (such as `db.transaction`, or `http.scope` for a
+live request unit whose handler panicked or answered a 5xx), unless that code
+is `unknown`; otherwise `unknown`. Three sentinels name the other rollbacks: `panic` when the callback
+of a `WithTx` that began its own transaction panicked; `rollback-only` when a
+`UnitOfWork` marked with `SetRollbackOnly()` is committed, which a successful
+request does; and `explicit-rollback` when code calls `UnitOfWork.Rollback`
+directly. The record carries no `error` field for that reason. `TxObserver`
+forwards the same measurement to a metrics backend.
 
 **Spans.** When a query's context carries a sampled trace (under
 `go.putnami.dev/telemetry`, the request's server span), the pool records the
