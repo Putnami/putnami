@@ -40,7 +40,6 @@
             "the-typescript-installer-receives-the-channel-and-its-registries",
             "project-setup-receives-the-channel",
             "the-fallback-template-install-resolves-on-the-channel",
-            "a-template-putnami-version-names-the-channel",
             "a-candidate-channel-resolves-only-its-release-set-while-latest-is-older",
             "a-candidate-channel-resolves-while-latest-is-empty"
           ]
