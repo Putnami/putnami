@@ -8,6 +8,15 @@ import {
   startTransactionSpan,
 } from '../observability/database-tracing';
 import type { MemberSharer, SharedMember } from './driver-pool';
+import {
+  readSelectedRows,
+  Selection,
+  type SelectionPlan,
+  selectAlias,
+  selectColumns,
+  selectionPlan,
+  selectNested,
+} from './selection';
 import { type CancelGate, cancelStatement, isDriverCancel } from './statement-cancel';
 import type {
   ReservedSqlClient,
@@ -483,7 +492,12 @@ export function statementText(template: QueryTemplate, counter = { n: 0 }): stri
       let text = template.strings[0] ?? '';
       for (let i = 0; i < template.values.length; i++) {
         const value = template.values[i];
-        text += value instanceof CapturedQuery ? statementText(value.template, counter) : `$${++counter.n}`;
+        text +=
+          value instanceof CapturedQuery
+            ? statementText(value.template, counter)
+            : value instanceof Selection
+              ? value.text
+              : `$${++counter.n}`;
         text += template.strings[i + 1] ?? '';
       }
       return text;
@@ -495,7 +509,7 @@ function parameterCount(template: QueryTemplate): number {
   if (template.kind === 'template') {
     let n = 0;
     for (const value of template.values) {
-      n += value instanceof CapturedQuery ? parameterCount(value.template) : 1;
+      n += value instanceof CapturedQuery ? parameterCount(value.template) : value instanceof Selection ? 0 : 1;
     }
     return n;
   }
@@ -612,6 +626,8 @@ type Fused = 'no' | 'pending' | 'fulfilled' | 'rejected';
 export class CapturedQuery implements SqlQuery {
   #mode: Mode = 'rows';
   #simple = false;
+  /** How its rows are read when its template holds selections; set when its driver query is built. */
+  #selections: SelectionPlan | undefined;
   #cancelled = false;
   #driver: DriverQuery | undefined;
   /** The cancel gate of the pool member its driver query runs on, when it runs on one. */
@@ -771,8 +787,20 @@ export class CapturedQuery implements SqlQuery {
       case 'template': {
         let values = template.values;
         for (let i = 0; i < values.length; i++) {
-          if (values[i] instanceof CapturedQuery) {
-            values = values.map((value) => (value instanceof CapturedQuery ? value.build(conn) : value));
+          const value = values[i];
+          if (value instanceof CapturedQuery || value instanceof Selection) {
+            // Two selections that give one row field fail here, unsent.
+            this.#selections = selectionPlan(values);
+            if (this.#selections !== undefined && this.#mode === 'driver') {
+              throw new Error("database: driverRows() does not read selections; read the query's rows, or drop them");
+            }
+            values = values.map((each) =>
+              each instanceof CapturedQuery
+                ? each.build(conn)
+                : each instanceof Selection
+                  ? (conn.unsafe(each.text) as unknown)
+                  : each,
+            );
             break;
           }
         }
@@ -852,6 +880,7 @@ export class CapturedQuery implements SqlQuery {
         try {
           member?.release();
           value = queryResult(result, mode, statement);
+          if (this.#selections !== undefined && mode === 'rows') value = readSelectedRows(this.#selections, value);
         } catch (error) {
           if (!fused) throw error;
           return this.#settle(false, error, onfulfilled, onrejected);
@@ -931,6 +960,9 @@ export function createSqlClient<C extends SqlClient = SqlClient>(parts: ClientPa
     json: (value: unknown) => (parts.pool as unknown as { json(value: unknown): SqlFragment }).json(value),
     array: (values: readonly unknown[], type?: string | number) =>
       (parts.pool as unknown as { array(values: unknown[], type?: unknown): SqlFragment }).array([...values], type),
+    columns: selectColumns,
+    nested: selectNested,
+    alias: selectAlias,
     notify: async (channel: string, payload: string): Promise<void> => {
       await capture({ kind: 'unsafe', text: NOTIFY_SQL, parameters: [channel, `${payload}`] });
     },

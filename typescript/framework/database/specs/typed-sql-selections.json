@@ -1,0 +1,16 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-spec.json",
+  "protocolVersion": 1,
+  "feature": "typescript/typed-sql-selections",
+  "outcomes": [
+    "A raw SQL join reads typed rows from the table definitions, with no row interface written by hand",
+    "A joined row reads as a nested object in the same query"
+  ],
+  "nonGoals": ["A relation model", "Lazy loading"],
+  "requirements": [
+    {
+      "id": "typed-selections",
+      "text": "sql.columns and sql.nested select table columns in raw SQL, decoded as the table's entities, nested included; an optional nested row reads null when absent."
+    }
+  ]
+}

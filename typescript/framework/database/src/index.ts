@@ -51,12 +51,15 @@ export { PostgresScheduleLock, scheduleLockKey } from './schedule-lock';
 export * from './session';
 export type {
   ReservedSqlClient,
+  SelectedRow,
+  SelectionValues,
   SqlClient,
   SqlFragment,
   SqlListener,
   SqlQuery,
   SqlResult,
   SqlRow,
+  SqlSelection,
   SqlTransactionResult,
   TransactionSqlClient,
 } from './sql-client';

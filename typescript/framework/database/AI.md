@@ -183,6 +183,12 @@ database share one pool. See `doc/connections.md`.
 - Rows from `this.sql` and `this.conn()` come back camelCase; a server error's `code` is the
   SQLSTATE. The client needs Bun 1.4.5 or later and has no `cursor()`,
   `forEach()` or COPY streams.
+- A join stays raw SQL: `sql.columns(T, 'a', props?)` selects a table's columns,
+  `sql.nested('author', T, 'u', props?, { optional? })` a joined row as one object
+  (`null` when absent, with `optional`) and
+  `sql.alias('total', Int)` a computed column; the rows are typed from the tables
+  and read as their entities are (ISO dates, converters, `null`). No relation, no
+  lazy loading: `doc/advanced-queries.md`.
 - Rollback telemetry carries a classified cause code only: never add an error
   message, bound parameter or row value to a transaction record.
 - In a sampled trace, each query and transaction records a span with the

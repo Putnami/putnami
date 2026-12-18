@@ -438,6 +438,25 @@
           }
         }
       ]
+    },
+    {
+      "id": "typescript/typed-sql-selections",
+      "type": "feature",
+      "name": "Typed selections for raw SQL joins",
+      "outcome": "A TypeScript workload writes its joins in raw SQL and reads typed rows, nested objects included, decoded by its table definitions",
+      "owner": "typescript",
+      "target": "coded",
+      "requirements": [
+        {
+          "id": "typed-selections",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["a-join-reads-typed-rows-with-a-nested-object-iso-dates-and-null"]
+          }
+        }
+      ]
     }
   ]
 }
