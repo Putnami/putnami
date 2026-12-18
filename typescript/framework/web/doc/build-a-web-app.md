@@ -36,9 +36,6 @@ port.
 Replace `src/main.ts`. `sql({ autoApply: true })` applies the migrations
 before the app listens; `provideRepository()` lets a loader or an action
 inject the repository; `api()` serves `src/api/`, `react()` `src/app/`.
-The files of `public/`, such as images and `robots.txt`, are served only
-once the app adds `staticFiles()` from `@putnami/application`:
-`.use(staticFiles())` after `react()`.
 
 ```ts
 // src/main.ts

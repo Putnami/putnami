@@ -73,7 +73,7 @@ Available variables:
 | `<%= projectName %>` | The project name passed to `create` |
 | `<%= projectPath %>` | Path to the project relative to workspace root |
 | `<%= projectModule %>` | Normalized module name (e.g., `my-lib` becomes `my_lib` for Python) |
-| `<%= putnamiVersion %>` | The release channel the create resolves on (`--channel`), `latest` without one |
+| `<%= putnamiVersion %>` | The Putnami version to depend on: `latest` |
 | `<%= workspaceRelativePath %>` | Relative path from project to workspace root |
 
 Directory and file **names** support one substitution: the literal segment

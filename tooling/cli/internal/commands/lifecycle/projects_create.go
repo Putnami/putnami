@@ -163,7 +163,13 @@ func createProjectFiles(ctx context.Context, wsRoot string, cfg *wsproto.Config,
 	}
 
 	// Compute template variables
-	vars := projectRenderVars(name, projectPath, env.channel)
+	vars := template.RenderVars{
+		ProjectName:           name,
+		ProjectPath:           projectPath,
+		ProjectModule:         template.NormalizeProjectModule(name),
+		PutnamiVersion:        "latest",
+		WorkspaceRelativePath: workspaceRelativePath(projectPath),
+	}
 	// Copy template files
 	if err := template.RenderDir(foundTemplate.Path, targetDir, vars); err != nil {
 		return createdProject{}, fmt.Errorf("copy template: %w", err)
@@ -409,22 +415,4 @@ func addProjectToWorkspaceConfig(wsRoot, projectPath string) error {
 	}
 	raw.Set(field, append(includes, projectPath))
 	return jsonutil.WriteFile(cfgPath, raw)
-}
-
-// projectRenderVars are the variables a template renders for the project name
-// at projectPath. putnamiVersion is the release channel the create resolves on,
-// latest when it resolves on none, so a template that depends on Putnami
-// through it follows the channel its extensions and template came from.
-func projectRenderVars(name, projectPath, channel string) template.RenderVars {
-	version := channel
-	if version == "" {
-		version = latestChannel
-	}
-	return template.RenderVars{
-		ProjectName:           name,
-		ProjectPath:           projectPath,
-		ProjectModule:         template.NormalizeProjectModule(name),
-		PutnamiVersion:        version,
-		WorkspaceRelativePath: workspaceRelativePath(projectPath),
-	}
 }

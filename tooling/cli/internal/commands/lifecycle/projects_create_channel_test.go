@@ -266,23 +266,6 @@ func TestProjectsCreateRetryNamesTheChannel(t *testing.T) {
 	}
 }
 
-// A template's putnamiVersion names the channel the create resolves on, and
-// latest without one, so the version a template writes follows the channel
-// its extensions and template came from.
-func TestATemplatePutnamiVersionNamesTheChannel(t *testing.T) {
-	spectest.Proves(t, "cli/init-channel", "every-resolution-reads-the-channel", "a-template-putnami-version-names-the-channel")
-	if got := projectRenderVars("web", "apps/web", candidateChannel).PutnamiVersion; got != candidateChannel {
-		t.Errorf("putnamiVersion on %s = %q", candidateChannel, got)
-	}
-	if got := projectRenderVars("web", "apps/web", "").PutnamiVersion; got != "latest" {
-		t.Errorf("putnamiVersion without a channel = %q, want latest", got)
-	}
-	vars := projectRenderVars("my-app", "apps/my-app", "")
-	if vars.ProjectModule != "my_app" || vars.WorkspaceRelativePath != "../.." || vars.ProjectPath != "apps/my-app" {
-		t.Errorf("render vars = %+v", vars)
-	}
-}
-
 // A create over a directory that exists, such as an app init --project names,
 // stops before it renders anything: the app keeps its own tsconfig.json.
 func TestACreateOverAnExistingAppKeepsItsFiles(t *testing.T) {

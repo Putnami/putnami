@@ -625,8 +625,10 @@ func TestLoad_WarnsWhenTheRootIsNotAdopted(t *testing.T) {
 			workspace: `{"name":"ws","includes":["."]}`,
 			want:      []string{`the include "."`, "apps/<name>"}},
 		{name: "the root config declares a project", check: "a-root-project-config-warns",
-			workspace: `{"name":"ws","includes":[]}`, rootConfig: `{"name":"app","type":"application"}`,
+			workspace: `{"name":"ws","includes":[]}`, rootConfig: `{"name":"app","main":"src/index.ts"}`,
 			want: []string{"the project the root putnami.json declares", "apps/<name>"}},
+		{name: "the root probe's name and type", check: "a-root-name-and-type-raise-no-warning",
+			workspace: `{"name":"ws","includes":["web"]}`, rootConfig: `{"name":"app","type":"application"}`},
 		{name: "scope conventions only", check: "a-scope-only-root-config-raises-no-warning",
 			workspace: `{"name":"ws","includes":["web"]}`, rootConfig: `{"tags":["team"]}`},
 	}

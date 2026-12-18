@@ -501,13 +501,19 @@ func rootNotAdopted(root string, cfg *wsproto.Config) string {
 			}
 		}
 	}
-	if hasProjectSpecificConfig(wsproto.LoadProjectConfig(root)) {
-		ignored = append(ignored, "the project the root "+wsproto.ConfigFilename+" declares")
+	// The root putnami.json carries the name and type the root probe reads, as
+	// the remedy of a root identity conflict asks: neither declares a project.
+	if config := wsproto.LoadProjectConfig(root); config != nil {
+		rootOnly := *config
+		rootOnly.Name, rootOnly.Type = "", ""
+		if hasProjectSpecificConfig(&rootOnly) {
+			ignored = append(ignored, "the project the root "+wsproto.ConfigFilename+" declares")
+		}
 	}
 	if len(ignored) == 0 {
 		return ""
 	}
 	return fmt.Sprintf("the workspace root is not a project, so %s is not adopted: "+
-		"move the package under a directory, such as apps/<name>, and list that path in the includes of %s",
+		"move the package under a directory, such as apps/<name>, and list that path in the includes of %s, which putnami projects sync does",
 		strings.Join(ignored, " and "), wsproto.WorkspaceConfigFilename)
 }

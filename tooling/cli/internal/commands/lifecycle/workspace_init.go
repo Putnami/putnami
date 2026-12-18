@@ -633,6 +633,10 @@ func WorkspaceInit(ctx context.Context, wsRoot string, args []string, env Lifecy
 		}
 	}
 
+	// A root tsconfig.json the repository held before init is the base its
+	// TypeScript projects extend, which the summary names.
+	rootTSConfigBefore := holdsAny(cwd, []string{rootTSConfig})
+
 	// --- Phase 1: Initialize workspace ---
 	iox.Fprintf(os.Stdout, "  → Initializing workspace…\n")
 	printInitChannel(channel)
@@ -854,6 +858,9 @@ func WorkspaceInit(ctx context.Context, wsRoot string, args []string, env Lifecy
 	known := allKnownProjects(cwd, wsproto.Load(cwd))
 	var notAdopted []string
 	if line := rootNotAdoptedLine(cwd, adopted, len(known)); line != "" {
+		notAdopted = append(notAdopted, line)
+	}
+	if line := rootTSConfigLine(cwd, rootTSConfigBefore); line != "" {
 		notAdopted = append(notAdopted, line)
 	}
 	notAdopted = append(notAdopted, ignoredConfigurationLines(ctx, cwd, slices.Sorted(maps.Keys(known)))...)

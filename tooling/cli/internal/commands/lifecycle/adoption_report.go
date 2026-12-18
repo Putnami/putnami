@@ -10,11 +10,14 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
+	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/sdk/extension/gitread"
 	"go.putnami.dev/sdk/extension/procstat"
+	"go.putnami.dev/tooling/cli/internal/git"
 	"go.putnami.dev/tooling/cli/internal/iox"
 )
 
@@ -41,17 +44,45 @@ func rootNotAdoptedLine(root string, adopted []initDetection, adoptedProjects in
 		}
 		for _, marker := range detection.language.Markers {
 			if holdsAny(root, []string{marker}) {
-				return fmt.Sprintf("%s at the root: the workspace root is not a project; move the package under a directory, such as apps/<name>, then run putnami projects sync", marker)
+				return fmt.Sprintf("%s at the root: the workspace root is not a project; move the package under a directory, such as apps/<name>, and list that path in the includes of %s, which putnami projects sync does", marker, wsproto.WorkspaceConfigFilename)
 			}
 		}
 	}
 	return ""
 }
 
+// machineLocalEnvironments are the environments whose configuration file
+// overrides a machine's own settings and may hold credentials, as the
+// TypeScript build's machine-local environments: their conf/.env.<environment>.yaml
+// is meant to stay out of Git.
+var machineLocalEnvironments = map[string]bool{"local": true, "prod": true}
+
+// rootTSConfigLine is the report line of a root tsconfig.json that was there
+// before init, in a workspace that declares the TypeScript extension: the
+// projects extend the root tsconfig.json, which install writes from the
+// extension's defaults only when there is none, so they take that file's
+// compiler options instead of Putnami's. "" when there is nothing to name.
+func rootTSConfigLine(root string, existedBefore bool) string {
+	if !existedBefore || !holdsAny(root, []string{rootTSConfig}) {
+		return ""
+	}
+	if !slices.Contains(wsproto.Load(root).Extensions.Names(), typeScriptExtension) {
+		return ""
+	}
+	return rootTSConfig + " at the root: it was there before init, and the TypeScript projects extend it as their base instead of Putnami's; move it under the app it configures, then run putnami install, which writes the Putnami base"
+}
+
+// rootTSConfig is the configuration the TypeScript projects of a workspace
+// extend.
+const rootTSConfig = "tsconfig.json"
+
+// typeScriptExtension is the extension that reads rootTSConfig.
+const typeScriptExtension = "@putnami/typescript"
+
 // projectConfigurationFiles are the committed configuration files of the
-// project at rel that exist: conf/.env.yaml and each conf/.env.<environment>.yaml.
-// conf/.secrets.<environment>.yaml files are meant to stay out of Git and are
-// not among them.
+// project at rel that exist: conf/.env.yaml and each conf/.env.<environment>.yaml
+// of an environment that is not machine-local. conf/.secrets.<environment>.yaml
+// files are meant to stay out of Git and are not among them.
 func projectConfigurationFiles(root, rel string) []string {
 	entries, err := os.ReadDir(filepath.Join(root, filepath.FromSlash(rel), configurationDir))
 	if err != nil {
@@ -61,6 +92,9 @@ func projectConfigurationFiles(root, rel string) []string {
 	for _, entry := range entries {
 		name := entry.Name()
 		if entry.IsDir() || !strings.HasPrefix(name, ".env.") || !strings.HasSuffix(name, ".yaml") {
+			continue
+		}
+		if environment := strings.TrimSuffix(strings.TrimPrefix(name, ".env."), ".yaml"); machineLocalEnvironments[environment] {
 			continue
 		}
 		files = append(files, path.Join(rel, configurationDir, name))
@@ -86,24 +120,77 @@ func ignoredConfigurationLines(ctx context.Context, root string, projects []stri
 		return nil
 	}
 	rules, err := gitIgnoreRules(ctx, root, candidates)
-	if err != nil {
+	if err != nil || len(rules) == 0 {
 		return nil
 	}
+	prefix := workTreePrefix(root)
 	var lines []string
 	for _, file := range candidates {
 		rule, ok := rules[file]
 		if !ok {
 			continue
 		}
-		lines = append(lines, fmt.Sprintf("%s: Git ignores it (%s), and Putnami reads it as committed configuration; commit it by adding the line !/%s to .gitignore", file, rule, file))
+		lines = append(lines, ignoredConfigurationLine(file, prefix, rule))
 	}
 	return lines
 }
 
+// ignoreRule is the rule Git answers for an ignored path: the file that holds
+// it, relative to the root of the work tree unless it lies outside it, its
+// line and its pattern.
+type ignoreRule struct {
+	source, line, pattern string
+}
+
+// workTreePrefix is the path of root below the root of its Git work tree,
+// "" at the work tree root, with a trailing slash otherwise.
+func workTreePrefix(root string) string {
+	top, err := git.WorkTreeRoot(root)
+	if err != nil || top == "" {
+		return ""
+	}
+	resolvedTop, err1 := filepath.EvalSymlinks(top)
+	resolvedRoot, err2 := filepath.EvalSymlinks(root)
+	if err1 != nil || err2 != nil {
+		return ""
+	}
+	rel, err := filepath.Rel(resolvedTop, resolvedRoot)
+	if err != nil || rel == "." || strings.HasPrefix(rel, "..") {
+		return ""
+	}
+	return filepath.ToSlash(rel) + "/"
+}
+
+// ignoredConfigurationLine is the report line of file, relative to the
+// workspace root, which Git ignores by rule. prefix is the workspace root below
+// the work tree root. The negation goes in the .gitignore that holds the
+// rule, relative to that file's directory, since a deeper .gitignore wins over
+// a shallower one; a rule from outside the work tree's .gitignore files is
+// overridden by the work tree root's. A rule that ignores a parent directory
+// is named as one to narrow: Git re-includes no file under an ignored
+// directory.
+func ignoredConfigurationLine(file, prefix string, rule ignoreRule) string {
+	where := fmt.Sprintf("%s:%s %s", rule.source, rule.line, rule.pattern)
+	pattern := strings.TrimSuffix(rule.pattern, "/")
+	if matched, _ := path.Match(path.Base(pattern), path.Base(file)); strings.HasSuffix(rule.pattern, "/") || !matched {
+		return fmt.Sprintf("%s: Git ignores its directory (%s), and Putnami reads it as committed configuration; narrow that rule in %s, since Git commits no file under an ignored directory", file, where, rule.source)
+	}
+	inTree := prefix + file
+	gitignore, negation := ".gitignore", "!/"+inTree
+	if path.Base(rule.source) == ".gitignore" && !path.IsAbs(rule.source) && !strings.HasPrefix(rule.source, "..") {
+		dir := path.Dir(rule.source)
+		gitignore = rule.source
+		if dir != "." {
+			negation = "!/" + strings.TrimPrefix(inTree, dir+"/")
+		}
+	}
+	return fmt.Sprintf("%s: Git ignores it (%s), and Putnami reads it as committed configuration; commit it by adding the line %s to %s, after that rule", file, where, negation, gitignore)
+}
+
 // gitIgnoreRules asks Git, in one call, which of paths its ignore rules
-// exclude, and answers each excluded path with the rule that excludes it, as
-// "<source>:<line> <pattern>". A path a negated rule matches is not excluded.
-func gitIgnoreRules(ctx context.Context, root string, paths []string) (map[string]string, error) {
+// exclude, and answers each excluded path with the rule that excludes it. A
+// path a negated rule matches is not excluded.
+func gitIgnoreRules(ctx context.Context, root string, paths []string) (map[string]ignoreRule, error) {
 	var stdin bytes.Buffer
 	for _, p := range paths {
 		stdin.WriteString(p)
@@ -114,7 +201,7 @@ func gitIgnoreRules(ctx context.Context, root string, paths []string) (map[strin
 	cmd.Env = gitread.RepositoryEnvironment(os.Environ())
 	cmd.Stdin = &stdin
 	out, err := procstat.Output(cmd, procstat.Git)
-	rules := map[string]string{}
+	rules := map[string]ignoreRule{}
 	if err != nil {
 		var exit *exec.ExitError
 		// Exit 1 is Git's documented "none of the paths are ignored".
@@ -130,7 +217,7 @@ func gitIgnoreRules(ctx context.Context, root string, paths []string) (map[strin
 		if strings.HasPrefix(pattern, "!") {
 			continue
 		}
-		rules[file] = fmt.Sprintf("%s:%s %s", source, line, pattern)
+		rules[file] = ignoreRule{source: source, line: line, pattern: pattern}
 	}
 	return rules, nil
 }

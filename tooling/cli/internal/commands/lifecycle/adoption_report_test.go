@@ -70,6 +70,76 @@ func TestInitNamesNoRootMarkerBesideAdoptedMembers(t *testing.T) {
 	}
 }
 
+// A root tsconfig.json the repository held before init is the base the
+// TypeScript projects extend: init names it and the step that adopts the
+// Putnami base.
+func TestInitNamesARootTSConfigItDidNotWrite(t *testing.T) {
+	spectest.Proves(t, "cli/adoption-report", "init-names-a-root-package", "init-names-a-root-tsconfig-it-did-not-write")
+	dir := t.TempDir()
+	writeAdoptionFile(t, filepath.Join(dir, "tsconfig.json"), `{"compilerOptions":{"jsx":"preserve","plugins":[{"name":"next"}]}}`+"\n")
+	writeAdoptionFile(t, filepath.Join(dir, "apps", "web", "package.json"), `{"name":"web"}`+"\n")
+	output := initAdopting(t, dir, "apps/web")
+	if !strings.Contains(output, "tsconfig.json at the root: it was there before init") || !strings.Contains(output, "putnami install") {
+		t.Errorf("init does not name the root tsconfig.json:\n%s", output)
+	}
+
+	fresh := t.TempDir()
+	writeAdoptionFile(t, filepath.Join(fresh, "apps", "web", "package.json"), `{"name":"web"}`+"\n")
+	if output := initAdopting(t, fresh, "apps/web"); strings.Contains(output, "tsconfig.json at the root") {
+		t.Errorf("init named a root tsconfig.json the repository did not hold:\n%s", output)
+	}
+}
+
+func checkIgnored(t *testing.T, dir, file string) bool {
+	t.Helper()
+	cmd := exec.Command("git", "check-ignore", "-q", file)
+	cmd.Dir = dir
+	return cmd.Run() == nil
+}
+
+// The negation goes in the .gitignore that holds the rule, relative to its
+// directory, and from a workspace below the work tree root; a rule on a
+// parent directory is named as one to narrow. Each negation it gives commits
+// the file once it is added after the rule.
+func TestTheNegationIsWrittenWhereTheRuleIs(t *testing.T) {
+	spectest.Proves(t, "cli/adoption-report", "ignored-configuration-is-named", "the-negation-is-written-where-the-rule-is")
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is not installed")
+	}
+	repo := t.TempDir()
+	gitIn(t, repo, "init", "-q")
+	writeAdoptionFile(t, filepath.Join(repo, ".gitignore"), "node_modules\n")
+	root := filepath.Join(repo, "ws")
+	writeAdoptionFile(t, filepath.Join(root, "apps", "nested", ".gitignore"), ".env*\n")
+	writeAdoptionFile(t, filepath.Join(root, "apps", "nested", "conf", ".env.yaml"), "app: {}\n")
+	writeAdoptionFile(t, filepath.Join(root, "apps", "dir", ".gitignore"), "conf/\n")
+	writeAdoptionFile(t, filepath.Join(root, "apps", "dir", "conf", ".env.yaml"), "app: {}\n")
+
+	lines := ignoredConfigurationLines(context.Background(), root, []string{"apps/dir", "apps/nested"})
+	want := []string{
+		"apps/dir/conf/.env.yaml: Git ignores its directory (ws/apps/dir/.gitignore:1 conf/), and Putnami reads it as committed configuration; narrow that rule in ws/apps/dir/.gitignore, since Git commits no file under an ignored directory",
+		"apps/nested/conf/.env.yaml: Git ignores it (ws/apps/nested/.gitignore:1 .env*), and Putnami reads it as committed configuration; commit it by adding the line !/conf/.env.yaml to ws/apps/nested/.gitignore, after that rule",
+	}
+	if strings.Join(lines, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("lines =\n%s\nwant\n%s", strings.Join(lines, "\n"), strings.Join(want, "\n"))
+	}
+	writeAdoptionFile(t, filepath.Join(root, "apps", "nested", ".gitignore"), ".env*\n!/conf/.env.yaml\n")
+	if checkIgnored(t, root, "apps/nested/conf/.env.yaml") {
+		t.Fatal("the negation the report gives does not commit the file")
+	}
+
+	writeAdoptionFile(t, filepath.Join(repo, ".gitignore"), "node_modules\n.env.*\n")
+	writeAdoptionFile(t, filepath.Join(root, "apps", "web", "conf", ".env.yaml"), "app: {}\n")
+	lines = ignoredConfigurationLines(context.Background(), root, []string{"apps/web"})
+	if len(lines) != 1 || !strings.Contains(lines[0], "the line !/ws/apps/web/conf/.env.yaml to .gitignore") {
+		t.Fatalf("lines from a workspace below the work tree root = %q", lines)
+	}
+	writeAdoptionFile(t, filepath.Join(repo, ".gitignore"), "node_modules\n.env.*\n!/ws/apps/web/conf/.env.yaml\n")
+	if checkIgnored(t, root, "apps/web/conf/.env.yaml") {
+		t.Fatal("the negation given below the work tree root does not commit the file")
+	}
+}
+
 func gitIn(t *testing.T, dir string, args ...string) {
 	t.Helper()
 	cmd := exec.Command("git", append([]string{"-c", "user.email=test@example.com", "-c", "user.name=test"}, args...)...)
@@ -90,7 +160,9 @@ func TestAdoptionNamesGitIgnoredConfiguration(t *testing.T) {
 	gitIn(t, dir, "init", "-q")
 	writeAdoptionFile(t, filepath.Join(dir, ".gitignore"), "node_modules\n.env.*\n.secrets.*\n")
 	writeAdoptionFile(t, filepath.Join(dir, "apps", "web", "conf", ".env.yaml"), "app: {}\n")
-	writeAdoptionFile(t, filepath.Join(dir, "apps", "web", "conf", ".env.prod.yaml"), "app: {}\n")
+	writeAdoptionFile(t, filepath.Join(dir, "apps", "web", "conf", ".env.staging.yaml"), "app: {}\n")
+	writeAdoptionFile(t, filepath.Join(dir, "apps", "web", "conf", ".env.local.yaml"), "password: x\n")
+	writeAdoptionFile(t, filepath.Join(dir, "apps", "web", "conf", ".env.prod.yaml"), "password: x\n")
 	writeAdoptionFile(t, filepath.Join(dir, "apps", "web", "conf", ".secrets.prod.yaml"), "token: x\n")
 	writeAdoptionFile(t, filepath.Join(dir, "apps", "api", "conf", ".env.yaml"), "app: {}\n")
 	gitIn(t, dir, "add", "-f", "apps/api/conf/.env.yaml")
@@ -101,8 +173,8 @@ func TestAdoptionNamesGitIgnoredConfiguration(t *testing.T) {
 		spectest.Proves(t, "cli/adoption-report", "ignored-configuration-is-named", "a-git-ignored-configuration-is-named-with-its-rule")
 		lines := ignoredConfigurationLines(context.Background(), dir, []string{"apps/web"})
 		want := []string{
-			"apps/web/conf/.env.prod.yaml: Git ignores it (.gitignore:2 .env.*), and Putnami reads it as committed configuration; commit it by adding the line !/apps/web/conf/.env.prod.yaml to .gitignore",
-			"apps/web/conf/.env.yaml: Git ignores it (.gitignore:2 .env.*), and Putnami reads it as committed configuration; commit it by adding the line !/apps/web/conf/.env.yaml to .gitignore",
+			"apps/web/conf/.env.staging.yaml: Git ignores it (.gitignore:2 .env.*), and Putnami reads it as committed configuration; commit it by adding the line !/apps/web/conf/.env.staging.yaml to .gitignore, after that rule",
+			"apps/web/conf/.env.yaml: Git ignores it (.gitignore:2 .env.*), and Putnami reads it as committed configuration; commit it by adding the line !/apps/web/conf/.env.yaml to .gitignore, after that rule",
 		}
 		if strings.Join(lines, "\n") != strings.Join(want, "\n") {
 			t.Fatalf("lines =\n%s\nwant\n%s", strings.Join(lines, "\n"), strings.Join(want, "\n"))
@@ -125,8 +197,10 @@ func TestAdoptionNamesGitIgnoredConfiguration(t *testing.T) {
 		if !strings.Contains(output, "Not adopted:") || !strings.Contains(output, "apps/web/conf/.env.yaml: Git ignores it") {
 			t.Errorf("init does not name the ignored configuration:\n%s", output)
 		}
-		if strings.Contains(output, ".secrets.prod.yaml") {
-			t.Errorf("init named a secrets file:\n%s", output)
+		for _, local := range []string{".secrets.prod.yaml", ".env.local.yaml", ".env.prod.yaml"} {
+			if strings.Contains(output, local) {
+				t.Errorf("init named the machine-local %s:\n%s", local, output)
+			}
 		}
 	})
 }
