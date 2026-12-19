@@ -26,6 +26,7 @@ var firstPartyBatchPolicies = map[string]map[string]proto.TaskBatchPolicy{
 		"lint-golangci-readonly": {Kind: proto.CommandKindDiagnostics, Phase: "lint"},
 		"lint-staticcheck":       {Kind: proto.CommandKindDiagnostics, Phase: "lint"},
 		"test-exec":              {Kind: proto.CommandKindVerification},
+		"test-identity-exec":     {},
 	},
 	filepath.Join("typescript", "extension"): {
 		"build-compile":   {},
@@ -49,12 +50,13 @@ var firstPartyBatchPolicies = map[string]map[string]proto.TaskBatchPolicy{
 // firstPartyStepPhases is the phase a batch member reports when its task
 // declares none: the id of every step that runs the task.
 var firstPartyStepPhases = map[string]string{
-	"build-compile":   "compile",
-	"build-generate":  "generate",
-	"build-transpile": "transpile",
-	"build-types":     "types",
-	"lint-format":     "format",
-	"lint-format-fix": "format",
+	"build-compile":      "compile",
+	"build-generate":     "generate",
+	"build-transpile":    "transpile",
+	"build-types":        "types",
+	"test-identity-exec": "test-identity",
+	"lint-format":        "format",
+	"lint-format-fix":    "format",
 }
 
 // TestTheFirstPartyBatchableTasksKeepTheirTallyAndPhase pins the batch kind and

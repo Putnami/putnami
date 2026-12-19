@@ -39,7 +39,7 @@ that depends on it.
 1. The `test-identity` step lists the packages of the project's direct Go
    dependencies, and of each module its `go.mod` replaces with a local
    directory, with
-   `go list -e -trimpath -buildvcs=false -export -deps <dir>/...`, in the
+   `go list -e -trimpath -buildvcs=false -pgo=off -export -deps <dir>/...`, in the
    environment the test step runs `go test` with, and with `-race` when the
    run passes it. It reads with `go list -m` the version the build selects of
    each other module `go.mod` requires.
@@ -71,6 +71,21 @@ the cache: the run compiles that project once for `build` and once for `test`.
 The identity names every package of each dependency, not only the ones the
 project imports, because the import list follows the project's own sources.
 
+The `test-identity` steps ready together share one runtime process, as tests
+do, with the same `batch-max-projects` cap and the same wait for the peers of
+their first wave. Per Go workspace and environment, the process runs one
+`go env`, one `go list -m` and one `go list -export -deps` in the workspace
+root, then cuts each project's manifest from them: the modules its `go.mod`
+requires, and the packages its own patterns match with every package they
+import. The manifest is the one the project writes alone: a content ID does
+not depend on the other packages a listing names, and a Go workspace selects
+one version of each module. `-pgo=off` keeps it so: under `-pgo=auto`, a main
+package with a `default.pgo` gives its dependencies profiled copies, which
+another project's test binaries never link. One listing compiles each shared dependency
+package once, where one listing per project compiled it in each go process.
+A project outside a Go workspace, and every project of a workspace whose
+shared listing fails, lists alone.
+
 An end-of-line comment in `go/framework/errors` re-runs 1 of the 24
 `go/framework` test runs, its own, against 21 before.
 
@@ -80,7 +95,10 @@ build cache. No coverage flag applies: coverage adds counters to the packages
 report; the counters change no behaviour. `-trimpath` keeps the checkout path
 out of every content ID, so two machines whose workspace roots differ write
 the same identity; the test step still runs untrimmed binaries, which differ
-from the listed ones by their embedded paths alone.
+from the listed ones by their embedded paths and by a profile. The identity
+lists with `-pgo=off`, so a profile, from a `default.pgo` or from `-pgo` in
+`GOFLAGS`, moves no content ID: a profile changes how the compiler optimizes,
+never what the code does.
 
 A listing that fails, a package that does not compile, a module the build
 cannot select, a job context that does not name the project's dependencies,
