@@ -81,6 +81,14 @@ func taskDigestView(task TaskDefinition) ([]byte, error) {
 	// The native registry credential says how the job is run, not what it
 	// produces, like the registry endpoints it reads.
 	copied.NativeRegistryCredential = nil
+	// waitsForPeers decides only when a batch member runs, never what it
+	// produces, and a reader below its contract drops it: two readers keep
+	// one key for the same task.
+	if copied.Batchable != nil {
+		batchable := *copied.Batchable
+		batchable.WaitsForPeers = false
+		copied.Batchable = &batchable
+	}
 	for id, port := range copied.Outputs {
 		if port.Description != "" {
 			port.Description = ""

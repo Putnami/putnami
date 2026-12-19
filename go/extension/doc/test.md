@@ -105,10 +105,12 @@ binds, so its action folds what `describe` wrote, not the key of `describe`.
 
 ### Workspace batching
 
-Go projects that are ready at the same moment and have the same effective test
-flags, toolchain, workspace, and synthesized test environment may share one
-multi-package `go test -json` invocation. The scheduler groups only projects
-that are already ready; it never waits for a batch to fill. Package events are
+Go projects with the same effective test flags, toolchain, workspace, and
+synthesized test environment may share one multi-package `go test -json`
+invocation, within the batch cap. The policy sets `waitsForPeers`: a ready test waits for the tests
+of its batch family that are not ready yet and that depend on no test. Two
+concurrent `go test` processes on an empty build cache compile the same
+packages twice; one process compiles each package of the batch once. Package events are
 attributed back to the owning module, so every project still gets its own
 status, diagnostics, metrics, cache entry, and terminal row. Without coverage,
 a package belongs to the `go.work` module whose path is its longest prefix, and

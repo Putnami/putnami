@@ -491,6 +491,11 @@ the answer under that witness; a later run whose witness holds starts no
 settings command. It raises no floor: a reader below 43 drops the member and
 runs the command on every run, as before, so a manifest that declares `witness`
 keeps the stamp its other vocabulary requires.
+Contract `44` (`BatchPeersContract`) names a task batch policy's
+`waitsForPeers`: a cached task's batch waits for its first-wave peers of the
+same batch family. It raises no floor: a reader below 44 groups the members
+that are ready at one moment, with the same keys and results, so a manifest
+that declares `waitsForPeers` keeps the stamp its other vocabulary requires.
 Contract `6` was additive for `go-embed:build` and `go-embed:test` in an
 extension's project task inputs, which the CLI expanded itself. Contract 14
 retires that meaning; the number stays taken.

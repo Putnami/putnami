@@ -7,46 +7,52 @@ import (
 	jobmodel "go.putnami.dev/cli/model/jobs"
 )
 
-// A delegated verb runs as one tool command.
+// A batch verb runs as one tool command.
 //
-// A batchable task whose cache is off is a delegated tool's task: the tool
-// keeps its own cache, and one call of the tool over every project of the verb
-// is what makes a warm run as fast as the tool alone. Its tasks do not become
-// ready together: each waits for its own project's graph step, and those end
-// at different times. Grouping only the peers that are ready at one moment, as
-// cached batches do, would start one tool command per wave of graph steps.
+// A batchable task's tasks do not become ready together: each waits for its
+// own project's prerequisites, and those end at different times. Grouping
+// only the peers that are ready at one moment starts one tool command per
+// wave of prerequisites. Two tasks wait for their peers:
 //
-// So a delegated task waits for its peers. A peer is a task of the same verb:
-// the same extension, task and tool. A task is of the verb's FIRST WAVE when
-// no task of its verb is among its transitive prerequisites; the first wave
-// is what one command can run, since a later task waits for an earlier one's
-// result. A ready first-wave task waits while a first-wave peer is not ready
-// yet, and the coordinator dispatches other work meanwhile. It never waits
-// when nothing else that ends is in flight: then no completion could make a
-// peer ready (takeAdmissiblePendingGroup). A serve runs until interrupted, so
-// it does not count.
+//   - A delegated tool's task, whose cache is off: one call over every
+//     project of the verb is what makes a warm run as fast as the tool alone.
+//   - A task whose policy declares waitsForPeers: its tool repeats work that
+//     a concurrent call of it does at the same time. Two concurrent `go test`
+//     processes on an empty build cache compile the same standard packages.
+//
+// A peer is a task of the same verb: the same batch family, the part of the
+// batch key that the plan fixes (batchFamilyKey). A task never waits for a
+// task it can never share a command with. A task is of the verb's FIRST WAVE
+// when no task of its verb is among its transitive prerequisites; the first
+// wave is what one command can run, since a later task waits for an earlier
+// one's result. A ready first-wave task waits while a first-wave peer is not
+// ready yet, and the coordinator dispatches other work meanwhile. It never
+// waits when nothing else that ends is in flight: then no completion could
+// make a peer ready (takeAdmissiblePendingGroup). A serve runs until
+// interrupted, so it does not count.
+//
+// A cache hit waits for its peers like any member, but once its group is
+// dispatched it ends when the worker has opened every member, before the
+// subprocess of the members that miss (executeJobGroup): a hit never waits
+// for its group's run. Its named resource claims stay with the group until
+// the group ends.
 //
 // No deadlock follows from the wait. A first-wave peer depends on no task of
 // its verb, so its readiness never needs the waiting task to run; and a wait
 // never outlives the work in flight that ends, so two verbs waiting on each
 // other's tasks run once that work is done.
 
-// delegatedVerb answers the verb a job's wait reads: the extension, the task
-// and the tool, for a batchable job whose cache is off. A cached batchable job
-// never waits for its peers, and answers false.
-func delegatedVerb(job *jobmodel.ScheduledJob) (string, bool) {
-	if job == nil || job.JobDef == nil || job.Extension == nil ||
-		job.JobDef.Batchable == nil || job.JobDef.Cache {
-		return "", false
+// waitsForPeers reports whether a job's batch waits for its first-wave peers:
+// a batchable job whose cache is off, or whose policy declares waitsForPeers.
+func waitsForPeers(job *jobmodel.ScheduledJob) bool {
+	if job == nil || job.JobDef == nil || job.Extension == nil || job.JobDef.Batchable == nil ||
+		strings.TrimSpace(job.JobDef.Batchable.Tool) == "" {
+		return false
 	}
-	tool := strings.TrimSpace(job.JobDef.Batchable.Tool)
-	if tool == "" {
-		return "", false
-	}
-	return job.Extension.Name + "\x00" + job.JobDef.Name + "\x00" + tool, true
+	return !job.JobDef.Cache || job.JobDef.Batchable.WaitsForPeers
 }
 
-// verbWaves tracks, for each delegated verb, the first-wave tasks that are not
+// verbWaves tracks, for each batch verb, the first-wave tasks that are not
 // ready yet. Only the coordinator mutates it; the lock keeps a test or a
 // future reader safe.
 type verbWaves struct {
@@ -90,21 +96,33 @@ func (w *verbWaves) serves() int {
 	return w.serving
 }
 
-// newVerbWaves derives the first wave of each delegated verb of the plan. A
-// plan with no delegated batchable job answers nil, and costs one pass.
-func newVerbWaves(jobs []*jobmodel.ScheduledJob, serveSteps map[string]bool) *verbWaves {
+// newVerbWaves derives the first wave of each batch verb of the plan; family
+// answers a job's batch family, empty when it never batches. A plan with no
+// job that waits for its peers answers nil, and costs one pass.
+func newVerbWaves(jobs []*jobmodel.ScheduledJob, serveSteps map[string]bool, family func(*jobmodel.ScheduledJob) string) *verbWaves {
 	byKey := make(map[string]*jobmodel.ScheduledJob, len(jobs))
-	delegated := false
+	// verbs holds the verb of each job that waits for its peers.
+	verbs := map[string]string{}
 	for _, job := range jobs {
 		byKey[job.Key()] = job
-		if _, ok := delegatedVerb(job); ok {
-			delegated = true
+		if !waitsForPeers(job) {
+			continue
+		}
+		if key := family(job); key != "" {
+			verbs[job.Key()] = key
 		}
 	}
-	if !delegated {
+	if len(verbs) == 0 {
 		return nil
 	}
-	// ancestors memoizes, per job key, the delegated verbs among the job's
+	batchVerb := func(job *jobmodel.ScheduledJob) (string, bool) {
+		if job == nil {
+			return "", false
+		}
+		verb, ok := verbs[job.Key()]
+		return verb, ok
+	}
+	// ancestors memoizes, per job key, the batch verbs among the job's
 	// transitive prerequisites.
 	ancestors := make(map[string]map[string]bool, len(jobs))
 	var verbsAbove func(key string) map[string]bool
@@ -122,7 +140,7 @@ func newVerbWaves(jobs []*jobmodel.ScheduledJob, serveSteps map[string]bool) *ve
 		}
 		for _, pred := range job.SchedulingPredecessors() {
 			above := verbsAbove(pred)
-			verb, isVerb := delegatedVerb(byKey[pred])
+			verb, isVerb := batchVerb(byKey[pred])
 			if len(above) == 0 && !isVerb {
 				continue
 			}
@@ -141,7 +159,7 @@ func newVerbWaves(jobs []*jobmodel.ScheduledJob, serveSteps map[string]bool) *ve
 	}
 	w := &verbWaves{verbs: map[string]string{}, unready: map[string]map[string]bool{}, serveSteps: serveSteps}
 	for _, job := range jobs {
-		verb, ok := delegatedVerb(job)
+		verb, ok := batchVerb(job)
 		if !ok || verbsAbove(job.Key())[verb] {
 			continue
 		}

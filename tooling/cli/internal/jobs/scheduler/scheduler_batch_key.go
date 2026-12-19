@@ -19,10 +19,7 @@ import (
 )
 
 // readyBatch returns the content identity used to group already-ready jobs,
-// cached or not: a batchable task whose cache is off is a delegated tool's,
-// which runs a verb as one command and waits for its peers
-// (scheduler_batch_verb.go),
-// together with the project cap that key folds (0 is unbounded). An empty key
+// cached or not, together with the project cap that key folds (0 is unbounded). An empty key
 // means the job keeps the historical singleton dispatch path. Returning both
 // from one computation is what makes the cap a group is filled to the cap its
 // key was computed with: a group only admits peers sharing the leader's key,
@@ -32,34 +29,8 @@ import (
 // content of its config files. Dispatch reads it through pendingBatch, which
 // captures it when the job becomes ready.
 func (s *Scheduler) readyBatch(job *jobmodel.ScheduledJob) (string, int) {
-	if s.cfg.CacheVerification {
-		return "", 0
-	}
-	if job == nil || job.JobDef == nil || job.Extension == nil ||
-		job.Project == nil || job.JobDef.Batchable == nil ||
-		strings.TrimSpace(job.JobDef.Batchable.Tool) == "" {
-		return "", 0
-	}
-	// A member of a plan-level shared node never batches. A batch opens
-	// every member's task BEFORE running any of them, so a
-	// follower and its leader landing in one dispatch group would park the
-	// follower on a leader that cannot start until the follower's own open
-	// returns. Two members of one shared node share a project and would already
-	// be rejected by batchProjectOverlaps; this states the rule where the
-	// grouping decision is made instead of relying on that coincidence.
-	if job.SharedExecutionID != "" {
-		return "", 0
-	}
-	// A job whose key embeds a version never batches: a batch is one job
-	// context, which carries the leader's version only, so a member would
-	// stamp the leader's version into its own output
-	// (doc/adr/a-batched-artifact-task-keys-each-project-alone.md).
-	if cachekey.KeyEmbedsVersion(job, cachekey.ParamHasVersionVar(
-		cachekey.TaskCacheParamsWith(s.ws, job, s.commandParams, false))) {
-		return "", 0
-	}
-	if maxWorkers := job.JobDef.Batchable.MaxWorkers; maxWorkers > 0 &&
-		s.workerCount > maxWorkers {
+	fields, maxProjects, ok := s.batchFamily(job)
+	if !ok {
 		return "", 0
 	}
 	if len(job.JobDef.FilePatterns) > 0 {
@@ -71,6 +42,79 @@ func (s *Scheduler) readyBatch(job *jobmodel.ScheduledJob) (string, int) {
 		if err != nil || !hasInputs {
 			return "", 0
 		}
+	}
+	configDigest, ok := s.batchConfigDigest(job)
+	if !ok {
+		// Batchability is tolerant: an unreadable declared config must never
+		// make a previously valid singleton task fail.
+		return "", 0
+	}
+	// The config digest keeps its place before the parameters, so the key
+	// stays byte for byte the one a dispatch group was formed by.
+	last := len(fields) - 1
+	key := hashBatchFields(append(append(fields[:last:last], configDigest), fields[last]))
+	if s.cfg.Debug {
+		slog.Debug("scheduler batch candidate", "job", job.Key(), "batchKey", key, "maxProjects", maxProjects)
+	}
+	return key, maxProjects
+}
+
+// batchFamilyKey is the part of a job's batch key that the plan fixes: every
+// field but the content of its config files and the presence of its inputs.
+// Two jobs with different family keys never share a batch, so a job waits
+// only for the peers of its family (scheduler_batch_verb.go). Empty means the
+// job never batches.
+func (s *Scheduler) batchFamilyKey(job *jobmodel.ScheduledJob) string {
+	fields, _, ok := s.batchFamily(job)
+	if !ok {
+		return ""
+	}
+	return hashBatchFields(fields)
+}
+
+// hashBatchFields hashes the fields of a batch key, each one closed by a zero
+// byte.
+func hashBatchFields(fields []string) string {
+	h := sha256.New()
+	for _, field := range fields {
+		_, _ = h.Write([]byte(field))
+		_, _ = h.Write([]byte{0})
+	}
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+// batchFamily returns the fields of a job's batch key that the plan fixes,
+// with the project cap they fold, and whether the job batches at all.
+func (s *Scheduler) batchFamily(job *jobmodel.ScheduledJob) ([]string, int, bool) {
+	if s.cfg.CacheVerification {
+		return nil, 0, false
+	}
+	if job == nil || job.JobDef == nil || job.Extension == nil ||
+		job.Project == nil || job.JobDef.Batchable == nil ||
+		strings.TrimSpace(job.JobDef.Batchable.Tool) == "" {
+		return nil, 0, false
+	}
+	// A member of a plan-level shared node never batches. A batch opens
+	// every member's task BEFORE running any of them, so a
+	// follower and its leader landing in one dispatch group would park the
+	// follower on a leader that cannot start until the follower's own open
+	// returns. Two members of one shared node share a project and would already
+	// be rejected by batchProjectOverlaps; this states the rule where the
+	// grouping decision is made instead of relying on that coincidence.
+	if job.SharedExecutionID != "" {
+		return nil, 0, false
+	}
+	// A job whose key embeds a version never batches: a batch is one job
+	// context, which carries the leader's version only, so a member would
+	// stamp the leader's version into its own output
+	// (doc/adr/a-batched-artifact-task-keys-each-project-alone.md).
+	if cachekey.KeyEmbedsVersion(job, cachekey.ParamHasVersionVar(
+		cachekey.TaskCacheParamsWith(s.ws, job, s.commandParams, false))) {
+		return nil, 0, false
+	}
+	if maxWorkers := job.JobDef.Batchable.MaxWorkers; maxWorkers > 0 &&
+		s.workerCount > maxWorkers {
+		return nil, 0, false
 	}
 
 	// The parameter bag the job context delivers (BuildJobContext assigns the
@@ -97,7 +141,7 @@ func (s *Scheduler) readyBatch(job *jobmodel.ScheduledJob) (string, int) {
 	delivered := cachekey.DeliveredJobParams(paramsJob, s.taskParams, cachekey.JobConfigDefaults(s.ws, job))
 	params, err := json.Marshal(delivered)
 	if err != nil {
-		return "", 0
+		return nil, 0, false
 	}
 	// A workspace may replace the manifest's static cap through the parameter
 	// the policy names. The key folds the resolved cap in the static cap's
@@ -106,18 +150,10 @@ func (s *Scheduler) readyBatch(job *jobmodel.ScheduledJob) (string, int) {
 	// singleton dispatch. planner.ValidateBatchProjectLimits reads the same bag.
 	maxProjects, batches, err := cachekey.BatchProjectLimit(job.JobDef.Batchable, delivered)
 	if err != nil || !batches {
-		return "", 0
+		return nil, 0, false
 	}
 
-	configDigest, ok := s.batchConfigDigest(job)
-	if !ok {
-		// Batchability is tolerant: an unreadable declared config must never
-		// make a previously valid singleton task fail.
-		return "", 0
-	}
-
-	h := sha256.New()
-	for _, field := range []string{
+	return []string{
 		job.Extension.Name,
 		job.Extension.Version,
 		cachekey.CacheTaskName(job),
@@ -131,17 +167,8 @@ func (s *Scheduler) readyBatch(job *jobmodel.ScheduledJob) (string, int) {
 		stringMapKey(job.JobDef.Env),
 		invocationBatchKey(job),
 		toolchain.CacheToolchainVersion(job),
-		configDigest,
 		string(params),
-	} {
-		_, _ = h.Write([]byte(field))
-		_, _ = h.Write([]byte{0})
-	}
-	key := hex.EncodeToString(h.Sum(nil))
-	if s.cfg.Debug {
-		slog.Debug("scheduler batch candidate", "job", job.Key(), "batchKey", key, "maxProjects", maxProjects)
-	}
-	return key, maxProjects
+	}, maxProjects, true
 }
 
 // readyBatchResult is a pending job's batch key and the project cap it folds.

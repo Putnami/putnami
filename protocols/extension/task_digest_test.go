@@ -348,3 +348,19 @@ func TestTaskContractDigest_IgnoresTheNativeRegistryCredential(t *testing.T) {
 		t.Fatal("declaring a native registry credential moves the task contract digest")
 	}
 }
+
+func TestTaskContractDigest_IgnoresWaitsForPeers(t *testing.T) {
+	task := TaskDefinition{Kind: "command", Command: "go", Batchable: &TaskBatchPolicy{Tool: "go-test"}}
+	declared := task
+	declared.Batchable = &TaskBatchPolicy{Tool: "go-test", WaitsForPeers: true}
+	if TaskContractDigest(task) != TaskContractDigest(declared) {
+		t.Fatal("declaring waitsForPeers moves the task contract digest")
+	}
+	// The member raises no floor: a reader below its rung groups the members
+	// ready at one moment, with the same keys and results.
+	without := &Manifest{Tasks: map[string]TaskDefinition{"test": task}}
+	with := &Manifest{Tasks: map[string]TaskDefinition{"test": declared}}
+	if got, want := RequiredCLIContract(with), RequiredCLIContract(without); got != want {
+		t.Fatalf("waitsForPeers raised the required contract to %d, want %d", got, want)
+	}
+}
