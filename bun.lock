@@ -38,6 +38,17 @@
         "@putnami/runtime": "workspace:*",
       },
     },
+    "integrations/next/tools": {
+      "name": "@putnami/next-tools",
+      "version": "0.0.0",
+      "devDependencies": {
+        "@putnami/application": "workspace:*",
+        "@putnami/spectest": "workspace:*",
+        "@putnami/web": "workspace:*",
+        "@types/react": "^19.2.3",
+        "typescript": "^6.0.2",
+      },
+    },
     "sites/putnami.dev": {
       "name": "putnami.dev",
       "version": "0.0.0",
@@ -602,6 +613,8 @@
     "@putnami/events": ["@putnami/events@workspace:typescript/framework/events"],
 
     "@putnami/migration": ["@putnami/migration@workspace:typescript/framework/migration"],
+
+    "@putnami/next-tools": ["@putnami/next-tools@workspace:integrations/next/tools"],
 
     "@putnami/runtime": ["@putnami/runtime@workspace:typescript/framework/runtime"],
 

@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Runs the engine of putnami next plan and migrate with Bun: the version the
+# workspace pins in the packageManager of its root package.json, installed by
+# Putnami under its home or on PATH; else the Bun on PATH; else the newest
+# that Putnami installed, which a workspace with @putnami/typescript pins.
+# The task runs in the workspace root.
+set -euo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+home="${PUTNAMI_HOME:-$HOME/.putnami}"
+bun_bin=""
+pinned=""
+if [ -f package.json ]; then
+  pinned="$(sed -n 's/.*"packageManager"[[:space:]]*:[[:space:]]*"bun@\([0-9][^"+]*\).*/\1/p' package.json | head -n 1)"
+fi
+if [ -n "$pinned" ]; then
+  for candidate in "$home"/toolchains/bun/bun-"$pinned"/*/bun; do
+    if [ -x "$candidate" ]; then
+      bun_bin="$candidate"
+      break
+    fi
+  done
+  if [ -z "$bun_bin" ] && command -v bun >/dev/null 2>&1 && [ "$(bun --version 2>/dev/null)" = "$pinned" ]; then
+    bun_bin="$(command -v bun)"
+  fi
+fi
+if [ -z "$bun_bin" ]; then
+  bun_bin="$(command -v bun || true)"
+fi
+if [ -z "$bun_bin" ]; then
+  bun_bin="$(ls -1 "$home"/toolchains/bun/bun-*/*/bun 2>/dev/null | sort -V | tail -n 1 || true)"
+fi
+if [ -z "$bun_bin" ]; then
+  echo "putnami next: plan and migrate run with Bun, which is neither on PATH nor installed by Putnami: create the Putnami project first (putnami projects create <name> --template typescript-web), whose extension installs it, or install Bun" >&2
+  exit 1
+fi
+exec "$bun_bin" run "$here/../next.ts" "$@"

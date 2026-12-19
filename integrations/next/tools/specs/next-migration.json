@@ -1,0 +1,38 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-spec.json",
+  "protocolVersion": 1,
+  "feature": "migration/next-migration",
+  "outcomes": [
+    "putnami next plan maps a Next.js app to a Putnami project, and putnami next migrate moves it there one route or file at a time, with the codemods applied and what is left by hand listed."
+  ],
+  "nonGoals": [
+    "Migrating the constructs with no Putnami counterpart, which the plan lists",
+    "Shipping a TypeScript compiler: the engine reads the app with the app's own"
+  ],
+  "requirements": [
+    {
+      "id": "plan-maps-each-file",
+      "text": "The plan lists each route, page, layout, server action, middleware, auth and shared module of the app with its Putnami path, rule and whether its counterpart exists, in the order to port them."
+    },
+    {
+      "id": "plan-lists-what-has-no-counterpart",
+      "text": "The plan lists what has no counterpart, the keys of the config next.config exports and the route handlers outside /api beside those under it included."
+    },
+    {
+      "id": "plan-says-when-done",
+      "text": "The plan says when no page, route handler, Pages Router source or generated metadata route is left on Next.js."
+    },
+    {
+      "id": "migrate-previews-then-applies",
+      "text": "Migrate without --apply prints the moves and the diff and writes nothing; with --apply it writes only into the project, which --to names inside the workspace, and deletes only the moved files of the app."
+    },
+    {
+      "id": "migrate-moves-and-transforms",
+      "text": "Migrate moves the route handlers and pages it names, copies the other entries it names and the app modules they import that the project lacks, rewrites the relative and alias imports the move breaks, and runs the codemods on what it wrote, whose output type-checks."
+    },
+    {
+      "id": "migrate-lists-what-is-left",
+      "text": "Migrate lists each guided step left, with the reference that ports it."
+    }
+  ]
+}

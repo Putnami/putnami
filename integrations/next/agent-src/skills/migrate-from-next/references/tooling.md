@@ -11,12 +11,16 @@
   naming the project, when one is still missing.
 - Dependencies of the moved code go to the project's `package.json` with
   the versions of the old one: `putnami deps add <package>@<version>
-  --projects <name>`.
+  --projects <name>`. `migrate` does not add them: after a few moves, copy
+  every package the moved code imports from the app's `package.json` at once.
 
 ## TypeScript
 
-- The project's `tsconfig.json` maps the app's alias on `src/`:
-  `"paths": { "@/*": ["./src/*"] }`, so imports of moved code do not change.
+- The project's `tsconfig.json` maps the app's alias on the same directory
+  under `src/`: `"paths": { "@/*": ["./src/*"] }` when the app maps `@/*` on
+  `./*`. An import through it keeps working when its target keeps its path;
+  `migrate` rewrites, through the same alias, one whose target lands
+  elsewhere, such as a module of `app/`, which lands under `src/lib/`.
 - The workspace config adds `noImplicitOverride`,
   `noPropertyAccessFromIndexSignature`, `noImplicitReturns` and
   `noFallthroughCasesInSwitch` to `strict`. Code written under Next.js's
@@ -25,7 +29,11 @@
   sources. Turn each flag back on once the code passes it.
 - The template uses React 19 types. Code written for `@types/react` 18
   fails on `useRef<T>()` without an argument and on
-  `RefObject<T | null>` props, which the type-check lists.
+  `RefObject<T | null>` props, which the type-check lists. While both apps
+  share the workspace, its install may resolve the app's `@types/react` 18
+  for moved code: pin `@types/react` and `@types/react-dom` to 19 for the
+  workspace, in the version pins of the root `package.json` that its
+  package manager reads.
 
 ## Lint
 

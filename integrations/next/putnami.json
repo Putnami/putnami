@@ -48,7 +48,8 @@
       "filePatterns": [
         "putnami.extension.json",
         "profile.json",
-        "agent-src/**"
+        "agent-src/**",
+        "tools/bin/next"
       ]
     }
   }

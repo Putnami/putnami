@@ -1,0 +1,12 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-specs-baseline.json",
+  "protocolVersion": 2,
+  "executableRequirements": [
+    "migration/next-migration#migrate-lists-what-is-left",
+    "migration/next-migration#migrate-moves-and-transforms",
+    "migration/next-migration#migrate-previews-then-applies",
+    "migration/next-migration#plan-lists-what-has-no-counterpart",
+    "migration/next-migration#plan-maps-each-file",
+    "migration/next-migration#plan-says-when-done"
+  ]
+}

@@ -1,0 +1,75 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-features.json",
+  "protocolVersion": 2,
+  "namespace": "migration",
+  "features": [
+    {
+      "id": "migration/next-migration",
+      "type": "feature",
+      "name": "Migrate a Next.js app to Putnami",
+      "outcome": "A team moving a Next.js app gets its migration plan and moves it to a Putnami project one route or file at a time, with the mechanical rewrites done and the guided steps listed",
+      "owner": "tooling",
+      "target": "coded",
+      "requirements": [
+        {
+          "id": "plan-maps-each-file",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["the-plan-lists-each-route-with-its-counterpart-in-order"]
+          }
+        },
+        {
+          "id": "plan-lists-what-has-no-counterpart",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["the-plan-lists-the-constructs-with-no-counterpart"]
+          }
+        },
+        {
+          "id": "plan-says-when-done",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["the-plan-is-done-when-no-page-or-route-is-left"]
+          }
+        },
+        {
+          "id": "migrate-previews-then-applies",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["a-migrate-without-apply-writes-nothing", "a-migrate-writes-only-into-the-project"]
+          }
+        },
+        {
+          "id": "migrate-moves-and-transforms",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-migrated-route-handler-is-an-endpoint-at-its-putnami-path",
+              "a-migrate-moves-route-handlers-and-pages-and-copies-the-rest",
+              "the-migrated-code-type-checks-against-the-framework"
+            ]
+          }
+        },
+        {
+          "id": "migrate-lists-what-is-left",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["a-migrate-lists-the-guided-steps-left"]
+          }
+        }
+      ]
+    }
+  ]
+}

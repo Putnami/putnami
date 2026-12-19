@@ -1158,3 +1158,64 @@ func archiveEntryMode(t *testing.T, archivePath, name string) int64 {
 		}
 	}
 }
+
+// An engine under tools/ is a project of its own: its installed dependencies
+// link into the workspace, which an installed archive cannot follow, and its
+// tests and fixtures serve only its own checks, so none of them ship.
+func TestCreateExtensionArchivesLeavesAnEngineDevelopmentFilesBehind(t *testing.T) {
+	workspaceRoot := t.TempDir()
+	projectRoot := filepath.Join(workspaceRoot, "integrations", "testext")
+	outputRoot := t.TempDir()
+	mustWrite(t, filepath.Join(projectRoot, "putnami.extension.json"), conformingManifest)
+	mustWrite(t, filepath.Join(projectRoot, "package.json"), `{"name":"@putnami/testext"}`)
+	mustWrite(t, filepath.Join(projectRoot, "tools", "putnami.json"), "{}\n")
+	mustWrite(t, filepath.Join(projectRoot, "tools", "src", "test", "helper.ts"), "export {};\n")
+	mustWrite(t, filepath.Join(projectRoot, "tools", "src", "cli.ts"), "export {};\n")
+	mustWrite(t, filepath.Join(projectRoot, "tools", "test", "cli.test.ts"), "export {};\n")
+	mustWrite(t, filepath.Join(projectRoot, "tools", "testdata", "app.txtar"), "-- a --\n")
+	mustWrite(t, filepath.Join(projectRoot, "tools", ".gen", "types.d.ts"), "export {};\n")
+	mustWrite(t, filepath.Join(workspaceRoot, "node_modules", "typescript", "package.json"), "{}\n")
+	if err := os.MkdirAll(filepath.Join(projectRoot, "tools", "node_modules"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("../../../../node_modules/typescript", filepath.Join(projectRoot, "tools", "node_modules", "typescript")); err != nil {
+		t.Fatal(err)
+	}
+	ctx := &pctx.Context{
+		WorkspaceRoot: workspaceRoot,
+		OutputPath:    filepath.Join(outputRoot, "build"),
+		Project:       pctx.Project{Name: "@putnami/testext", FullPath: projectRoot},
+		Params:        pctx.Params{"platforms": []byte(`["linux/amd64"]`)},
+	}
+	if ok := createExtensionArchives(ctx, jsonl.New(), "@putnami/testext", "1.2.3", outputRoot, false); !ok {
+		t.Fatal("createExtensionArchives failed")
+	}
+	archivePath := filepath.Join(outputRoot, "archives", "putnami-testext-linux-x64.tar.gz")
+	entries := readArchiveEntries(t, archivePath)
+	want := []string{"package.json", "putnami.extension.json", "tools/putnami.json", "tools/src/cli.ts", "tools/src/test/helper.ts"}
+	if got := archiveLayout(entries); !reflect.DeepEqual(got, want) {
+		t.Errorf("archive layout = %v, want %v", got, want)
+	}
+	file, err := os.Open(archivePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	gz, err := gzip.NewReader(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr := tar.NewReader(gz)
+	for {
+		header, err := tr.Next()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(header.Name, "node_modules") || header.Typeflag == tar.TypeSymlink {
+			t.Errorf("archive carries %s", header.Name)
+		}
+	}
+}

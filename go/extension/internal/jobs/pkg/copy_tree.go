@@ -21,6 +21,12 @@ import (
 // it: each directory is created with every owner permission and receives its
 // own bits after its content is copied.
 func copyTree(src, dst string) error {
+	return copyTreeSkipping(src, dst, nil)
+}
+
+// copyTreeSkipping is copyTree without the entries skip names: a skipped
+// directory is not entered. skip receives the slash-separated path under src.
+func copyTreeSkipping(src, dst string, skip func(relSlash string, entry fs.DirEntry) bool) error {
 	type directory struct {
 		path string // slash-separated, under the destination root
 		perm fs.FileMode
@@ -56,6 +62,12 @@ func copyTree(src, dst string) error {
 	err = fs.WalkDir(srcRoot.FS(), ".", func(relSlash string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
+		}
+		if skip != nil && relSlash != "." && skip(relSlash, entry) {
+			if entry.IsDir() {
+				return fs.SkipDir
+			}
+			return nil
 		}
 		path := src
 		if relSlash != "." {

@@ -1,0 +1,58 @@
+// The commands: plan prints the migration plan and writes it under
+// .putnami/next/; migrate moves one route or file.
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { booleanFlag, type JobContext, positionals, stringFlag, stringFlags, workspacePath } from './context';
+import { migrate, renderResult } from './migrate';
+import { buildPlan, renderPlan } from './plan';
+
+/** Where plan writes its JSON, workspace-relative. */
+export const PLAN_FILE = '.putnami/next/plan.json';
+
+const VALUED = ['app', 'to', 'md', 'codemod'];
+
+export function run(root: string, app: string, args: readonly string[], context: JobContext): number {
+  // biome-ignore lint/suspicious/noConsole: CLI report output
+  const out = (text: string) => console.log(text.trimEnd());
+  const [verb, ...rest] = positionals(args, VALUED);
+  const to = stringFlag(args, context, 'to');
+  const project = to === undefined ? '' : workspacePath(root, 'to', to);
+  if (project === '.') throw new Error('--to names the workspace root, which is never a project: name its directory');
+  if (project !== '' && project === app) throw new Error(`--to names the Next.js app ${app}: name the Putnami project`);
+  if (verb === 'plan') {
+    const md = stringFlag(args, context, 'md');
+    const mdPath = md === undefined ? undefined : workspacePath(root, 'md', md);
+    const plan = buildPlan(root, app, project || '<project>');
+    mkdirSync(dirname(join(root, PLAN_FILE)), { recursive: true });
+    writeFileSync(join(root, PLAN_FILE), `${JSON.stringify(plan, null, 2)}\n`);
+    const markdown = renderPlan(plan);
+    if (mdPath) {
+      mkdirSync(dirname(join(root, mdPath)), { recursive: true });
+      writeFileSync(join(root, mdPath), markdown);
+    }
+    out(markdown);
+    out(`Wrote ${PLAN_FILE}${mdPath ? ` and ${mdPath}` : ''}.`);
+    if (plan.done)
+      out('No route is left on Next.js: remove the extension with putnami extensions remove @putnami/next.');
+    return 0;
+  }
+  if (verb === 'migrate') {
+    const selector = rest[0];
+    if (!selector || !project) {
+      out('Usage: putnami next migrate <route-or-file> --to <project> [--apply] [--codemod <name>...]');
+      return 2;
+    }
+    if (!existsSync(join(root, project, 'putnami.json')))
+      throw new Error(
+        `--to ${to} holds no putnami.json: name the directory of the Putnami project, such as apps/web, or create it first`,
+      );
+    const apply = booleanFlag(args, context, 'apply');
+    const result = migrate(root, app, project, selector, { apply, codemods: stringFlags(args, context, 'codemod') });
+    out(renderResult(result, apply));
+    return 0;
+  }
+  out(
+    'Usage: putnami next plan [--to <project>] [--md <file>] | putnami next migrate <route-or-file> --to <project> [--apply]',
+  );
+  return 2;
+}

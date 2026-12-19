@@ -213,6 +213,28 @@
           "task": "next-adopt-root-exec"
         }
       ]
+    },
+    "next-plan": {
+      "description": "Read the Next.js app and write its migration plan: each route and file with its Putnami counterpart, in the order to move them, and what has no counterpart.",
+      "visibility": "internal",
+      "activation": "workspace-once",
+      "run": [
+        {
+          "id": "next-plan",
+          "task": "next-plan-exec"
+        }
+      ]
+    },
+    "next-migrate": {
+      "description": "Move one route handler or page of the Next.js app into the Putnami project, or copy another of its files, run the codemods on it, and list what is left by hand; without --apply, print the diff and write nothing.",
+      "visibility": "internal",
+      "activation": "workspace-once",
+      "run": [
+        {
+          "id": "next-migrate",
+          "task": "next-migrate-exec"
+        }
+      ]
     }
   },
   "tasks": {
@@ -421,10 +443,107 @@
           "workspace-files"
         ]
       }
+    },
+    "next-plan-exec": {
+      "description": "Write .putnami/next/plan.json, and the Markdown --md names, from the app's App Router tree, route handlers, server actions, middleware, next.config and imports, read with the app's own TypeScript.",
+      "kind": "command",
+      "command": "{extensionRoot}/tools/bin/next",
+      "args": [
+        "plan"
+      ],
+      "cwd": "{workspaceRoot}",
+      "cache": false,
+      "timeoutMs": 600000,
+      "declares": {
+        "effects": [
+          "workspace-files"
+        ]
+      }
+    },
+    "next-migrate-exec": {
+      "description": "Move the route handler or page the first argument names into the project --to names, or copy any other file it names, copy the app modules they import that the project lacks, rewrite the relative and alias imports the move breaks and run the codemods; write only with --apply, and only into the project.",
+      "kind": "command",
+      "command": "{extensionRoot}/tools/bin/next",
+      "args": [
+        "migrate"
+      ],
+      "cwd": "{workspaceRoot}",
+      "cache": false,
+      "timeoutMs": 600000,
+      "declares": {
+        "effects": [
+          "workspace-files"
+        ]
+      }
     }
   },
   "agentContent": {
     "path": "agent-content",
     "source": "agent-src"
+  },
+  "commandGroups": {
+    "next": {
+      "description": "Plan and migrate a Next.js app to a Putnami project.",
+      "subcommands": {
+        "plan": {
+          "description": "Write the migration plan of the Next.js app.",
+          "command": "next-plan",
+          "interactive": true,
+          "flags": {
+            "app": {
+              "type": "string",
+              "description": "The Next.js app's directory, when the workspace holds several."
+            },
+            "to": {
+              "type": "string",
+              "description": "The Putnami project's directory inside the workspace, such as apps/web."
+            },
+            "md": {
+              "type": "string",
+              "description": "Also write the plan as Markdown to this file."
+            }
+          },
+          "examples": [
+            {
+              "command": "putnami next plan --to apps/web --md migration-plan.md"
+            }
+          ]
+        },
+        "migrate": {
+          "description": "Move one route handler or page of the Next.js app into the Putnami project, or copy another of its files.",
+          "command": "next-migrate",
+          "interactive": true,
+          "positionals": [
+            {
+              "name": "route|file",
+              "required": true
+            }
+          ],
+          "flags": {
+            "app": {
+              "type": "string",
+              "description": "The Next.js app's directory, when the workspace holds several."
+            },
+            "to": {
+              "type": "string",
+              "description": "The Putnami project's directory inside the workspace, such as apps/web."
+            },
+            "apply": {
+              "type": "boolean",
+              "description": "Write the move; without it, print the diff and write nothing."
+            },
+            "codemod": {
+              "type": "string",
+              "description": "Run only these codemods: repeat the flag, or separate the names with commas."
+            }
+          },
+          "examples": [
+            {
+              "command": "putnami next migrate /api/history --to apps/web --apply"
+            }
+          ]
+        }
+      }
+    }
   }
 }

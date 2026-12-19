@@ -85,13 +85,75 @@ Next.js config fails the sync, naming the file.
 such as after a script is added: run `putnami projects sync` and commit the
 result.
 
+## Plan and migrate
+
+Both commands run with Bun: the version the root `package.json` pins in its
+`packageManager`, installed by Putnami or on `PATH`, else the one on `PATH`,
+else the newest Putnami installed for `@putnami/typescript`, which the Putnami
+project you migrate to declares. They read the app with its own TypeScript,
+so install its dependencies first. `--app` names the app when the workspace
+holds several. `--app`, `--to` and `--md` name paths inside the workspace, and
+`--to` names the directory of a Putnami project, which holds a `putnami.json`.
+
+```bash
+putnami next plan --to apps/web --md migration-plan.md
+putnami next migrate /api/history --to apps/web
+putnami next migrate /api/history --to apps/web --apply
+```
+
+`putnami next plan` writes `.putnami/next/plan.json`, and the Markdown `--md`
+names: each route handler with its methods, page, layout, server action,
+middleware, auth module and shared module of the app, with its path in the
+project, the rule of the skill's mapping that ports it and whether it is
+ported, in the order to port them; then what has no counterpart, such as the
+Pages Router, a parallel route, the `rewrites` key of the config
+`next.config` exports, or a route handler outside `/api` beside route
+handlers under it. When no page, route handler, Pages Router source or
+generated `sitemap`, `robots` or `manifest` is left on Next.js, it says so.
+
+`putnami next migrate` takes a file of the app, a directory of it, or the URL
+of a page or route handler, such as `/`, `/api/history` or `/chat/:id`; a
+layout is named by its file. A route handler or a page moves: it leaves the
+Next.js app, a route handler under `src/api/` without its route groups and its
+leading `api` segment, a page under `src/app/`. Every other entry, a shared,
+auth or server action module, the middleware or a layout, is copied, since the
+routes left on Next.js still use it: a module of `app/` under `src/lib/`, a
+layout under `src/app/`, any other file of the app under `src/`. The plan then
+reads it ported, and its Next.js copy is deleted at the end of the migration.
+Migrate also copies the app modules they import that the project lacks, and
+leaves a module outside the app where it is. It rewrites the imports the move
+breaks: a relative import, and an import through the app's alias whose target
+lands elsewhere, such as `@/app/(auth)/auth`, which becomes `@/lib/auth/auth`.
+In the project's `tsconfig.json`, map the alias on the same directory under
+`./src/`: `@/*` on `./src/*` when the app maps it on `./*`. Then it runs the
+codemods on what it wrote:
+
+| Codemod | What it does |
+|---|---|
+| `route-handlers` | Each exported handler, one of a local export list included, becomes an endpoint that calls it with the request, and with the route params as its signature types them, a promise or an object; `NextResponse` and `NextRequest` become `Response` and `Request`; route segment config goes |
+| `pages` | The default export of a page, `error.tsx` or `not-found.tsx` becomes `page()`, `error()` or `notFound().render()`; awaited `params` and `searchParams` read with hooks, with their declared types |
+| `next-imports` | `next/link` becomes `Link` of `@putnami/web` with `to`, `next/image` an `<img>`, `next/form` a `<form>`, `next/script` `Script` |
+| `client-env` | A `process.env` read of a `"use client"` module is guarded |
+| `fetch-cache` | `fetch(url, { next: { revalidate } })` becomes `fetchWithRevalidate(url, seconds)` |
+| `server-only` | `import "server-only"` goes |
+| `react-types` | `useRef<T>()` gets an initial value |
+
+`--codemod` runs only the ones it names: repeat it, or separate the names
+with commas. Without `--apply`, the command prints the moves and the diff and
+writes nothing; with it, it writes only into the project and deletes only the
+files it moved. It ends with what is left by hand, each line with the
+reference of the skill that ports it: a layout to wrap, the middleware to
+register, a `metadata` export to render, among others.
+
 ## Migrate the app
 
 The `migrate-from-next` skill gives the order of work: write characterization
-tests against the Next.js app first, create the Putnami project, move the
-routes, then run the same tests against the Putnami app. Its references map
+tests against the Next.js app first, create the Putnami project, plan, port
+each entry with `putnami next migrate`, then run the same tests against the
+Putnami app. Its references map
 each Next.js construct to its Putnami counterpart for the current release, and
 list what has none.
 
-When no route is left on Next.js, delete the Next.js files and remove the
-extension with `putnami extensions remove @putnami/next`.
+When no route is left on Next.js, delete the Next.js files, the copied
+entries included, and remove the extension with `putnami extensions remove
+@putnami/next`.

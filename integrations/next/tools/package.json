@@ -1,0 +1,14 @@
+{
+  "name": "@putnami/next-tools",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The engine of putnami next plan and putnami next migrate, which @putnami/next ships under tools/ and runs with Bun",
+  "devDependencies": {
+    "@putnami/application": "workspace:*",
+    "@putnami/spectest": "workspace:*",
+    "@putnami/web": "workspace:*",
+    "@types/react": "^19.2.3",
+    "typescript": "^6.0.2"
+  }
+}

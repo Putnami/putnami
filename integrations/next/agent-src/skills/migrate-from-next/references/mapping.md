@@ -1,8 +1,9 @@
 # Mapping, Next.js App Router to Putnami TypeScript
 
-One row per construct. Kind: **mechanical**, a rule with no judgment, the
-same edit in every file; **guided**, a rule that needs a judgment;
-**rewrite**, a module written once per app.
+One row per construct. Kind: **mechanical**, a codemod of `putnami next
+migrate` does it; **guided**, a rule that needs a judgment, which `migrate`
+lists as left by hand; **rewrite**, a module written once per app. `putnami
+next plan` names the row of each file it lists.
 
 | Construct | Kind | Rule |
 |---|---|---|
@@ -14,13 +15,16 @@ same edit in every file; **guided**, a rule that needs a judgment;
 | Pages, `error.tsx`, `not-found.tsx` | mechanical | [pages.md](pages.md) |
 | Async pages, `params`, `searchParams`, `next/headers` | guided | [pages.md](pages.md) |
 | Root, group and nested layouts, metadata | guided | [pages.md](pages.md) |
-| Server actions (`"use server"` modules) | mechanical | [Server actions](#server-actions) |
+| Server actions (`"use server"` modules) | guided | [Server actions](#server-actions) |
 | next-auth | rewrite | [auth.md](auth.md) |
 | Middleware with a matcher | guided | [middleware.md](middleware.md) |
-| `next/navigation`, `next/link`, `next/image`, `next/form`, `next/script` | mechanical | [next/navigation](#nextnavigation-nextlink-and-friends) |
-| `process.env` in client modules, a base path | mechanical | [Client process.env](#client-processenv-and-base-path) |
+| `next/link`, `next/image`, `next/form`, `next/script` | mechanical | [next/navigation](#nextnavigation-nextlink-and-friends) |
+| `next/navigation` | guided | [next/navigation](#nextnavigation-nextlink-and-friends) |
+| `process.env` in client modules | mechanical | [Client process.env](#client-processenv-and-base-path) |
+| A base path | guided | [Client process.env](#client-processenv-and-base-path) |
 | `fetch(url, { next: { revalidate } })` | mechanical | [fetch cache](#fetch-cache) |
-| Imports through the `@/*` alias, cwd-relative paths | mechanical | [tooling.md](tooling.md) |
+| Imports a move breaks, relative or through the app's alias | mechanical | `migrate` rewrites them ([tooling.md](tooling.md)) |
+| Paths read from the working directory | guided | [services.md](services.md#build-time-database-migrations) |
 | `useRef<T>()` with no argument | mechanical | [tooling.md](tooling.md) |
 | `import "server-only"` | mechanical | [services.md](services.md) |
 | Vercel and Next.js services | guided | [services.md](services.md) |
@@ -50,19 +54,27 @@ Tailwind, Sass, image optimization, the React Compiler.
   its status and headers.
 - `NextRequest` → `Request`; `request.nextUrl` → `new URL(request.url)`;
   `NextResponse.json` → `Response.json`; `new NextResponse` → `new
-  Response`. A handler that takes a second argument gets `{ params:
-  Promise.resolve(ctx.params) }`, so its `await params` keeps working.
+  Response`. A handler that takes a second argument gets the route params as
+  its signature types them, cast to that type: `{ params:
+  Promise.resolve(ctx.params) }` for the promise of Next.js 15, so its `await
+  params` keeps working, or `{ params: ctx.params }` for the object of
+  Next.js 14. A handler a local list exports (`export { handler as GET }`)
+  becomes an endpoint the same way.
 - Route segment config is dropped: a long-running server has no function
   timeout, edge runtime or ISR. When `revalidate` cached something that
   matters, cache it explicitly.
 - A module beside a route that is not a route (`schema.ts`, `queries.ts`)
-  moves to `src/lib/`, so the router does not see it.
+  is copied to `src/lib/`, so the router does not see it.
+- A route handler outside `/api`, in an app with route handlers under it,
+  would be served under `/api` too: the plan lists it under "No
+  counterpart". Keep its URL by hand.
 - Traps: the body limit is 1 MiB. A handler whose own validation expects a
   larger body (an upload) gets `endpoint().maxBodySize(bytes)` above that
   limit, or it answers 413 before the handler runs. `request.cookies` has
   no equivalent: parse the `cookie` header or read the session. A handler
-  re-exported from another module, or built by a factory, is left as is:
-  wrap it by hand. API routes skip the CSRF token check.
+  re-exported from another module, built by a factory, or destructured
+  (`export const { GET, POST } = handlers`), is left as is: wrap it by
+  hand. API routes skip the CSRF token check.
 
 ## Redirects
 

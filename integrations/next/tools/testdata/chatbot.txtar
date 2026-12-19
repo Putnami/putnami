@@ -1,0 +1,2000 @@
+The Vercel AI Chatbot, a Next.js App Router app, under the Apache License 2.0,
+Copyright 2024 Vercel, Inc.: its app/ sources, proxy.ts, next.config.ts,
+tsconfig.json, three lib modules and package.json reduced to its scripts and
+a few dependencies. The tests unpack it into a temporary directory.
+-- app/(auth)/actions.ts --
+"use server";
+
+import { z } from "zod";
+
+import { createUser, getUser } from "@/lib/db/queries";
+
+import { signIn } from "./auth";
+
+const authFormSchema = z.object({
+  email: z.email(),
+  password: z.string().min(6),
+});
+
+export type LoginActionState = {
+  status: "idle" | "in_progress" | "success" | "failed" | "invalid_data";
+};
+
+export const login = async (
+  _: LoginActionState,
+  formData: FormData
+): Promise<LoginActionState> => {
+  try {
+    const validatedData = authFormSchema.parse({
+      email: formData.get("email"),
+      password: formData.get("password"),
+    });
+
+    await signIn("credentials", {
+      email: validatedData.email,
+      password: validatedData.password,
+      redirect: false,
+    });
+
+    return { status: "success" };
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return { status: "invalid_data" };
+    }
+
+    return { status: "failed" };
+  }
+};
+
+export type RegisterActionState = {
+  status:
+    | "idle"
+    | "in_progress"
+    | "success"
+    | "failed"
+    | "user_exists"
+    | "invalid_data";
+};
+
+export const register = async (
+  _: RegisterActionState,
+  formData: FormData
+): Promise<RegisterActionState> => {
+  try {
+    const validatedData = authFormSchema.parse({
+      email: formData.get("email"),
+      password: formData.get("password"),
+    });
+
+    const [user] = await getUser(validatedData.email);
+
+    if (user) {
+      return { status: "user_exists" } as RegisterActionState;
+    }
+    await createUser(validatedData.email, validatedData.password);
+    await signIn("credentials", {
+      email: validatedData.email,
+      password: validatedData.password,
+      redirect: false,
+    });
+
+    return { status: "success" };
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return { status: "invalid_data" };
+    }
+
+    return { status: "failed" };
+  }
+};
+-- app/(auth)/api/auth/[...nextauth]/route.ts --
+export { GET, POST } from "@/app/(auth)/auth";
+-- app/(auth)/api/auth/guest/route.ts --
+import { NextResponse } from "next/server";
+import { getToken } from "next-auth/jwt";
+import { signIn } from "@/app/(auth)/auth";
+import { isDevelopmentEnvironment } from "@/lib/constants";
+
+export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url);
+  const rawRedirect = searchParams.get("redirectUrl") || "/";
+  const redirectUrl =
+    rawRedirect.startsWith("/") && !rawRedirect.startsWith("//")
+      ? rawRedirect
+      : "/";
+
+  const token = await getToken({
+    req: request,
+    secret: process.env.AUTH_SECRET,
+    secureCookie: !isDevelopmentEnvironment,
+  });
+
+  if (token) {
+    const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+    return NextResponse.redirect(new URL(`${base}/`, request.url));
+  }
+
+  return signIn("guest", { redirect: true, redirectTo: redirectUrl });
+}
+-- app/(auth)/auth.config.ts --
+import type { NextAuthConfig } from "next-auth";
+
+const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+
+export const authConfig = {
+  basePath: "/api/auth",
+  callbacks: {},
+  pages: {
+    newUser: `${base}/`,
+    signIn: `${base}/login`,
+  },
+  providers: [],
+  trustHost: true,
+} satisfies NextAuthConfig;
+-- app/(auth)/auth.ts --
+import { compare } from "bcrypt-ts";
+import NextAuth, { type DefaultSession } from "next-auth";
+import type { DefaultJWT } from "next-auth/jwt";
+import Credentials from "next-auth/providers/credentials";
+import { DUMMY_PASSWORD } from "@/lib/constants";
+import { createGuestUser, getUser } from "@/lib/db/queries";
+import { authConfig } from "./auth.config";
+
+export type UserType = "guest" | "regular";
+
+declare module "next-auth" {
+  interface Session extends DefaultSession {
+    user: {
+      id: string;
+      type: UserType;
+    } & DefaultSession["user"];
+  }
+
+  interface User {
+    email?: string | null;
+    id?: string;
+    type: UserType;
+  }
+}
+
+declare module "next-auth/jwt" {
+  interface JWT extends DefaultJWT {
+    id: string;
+    type: UserType;
+  }
+}
+
+export const {
+  handlers: { GET, POST },
+  auth,
+  signIn,
+  signOut,
+} = NextAuth({
+  ...authConfig,
+  callbacks: {
+    jwt({ token, user }) {
+      if (user) {
+        token.id = user.id as string;
+        token.type = user.type;
+      }
+
+      return token;
+    },
+    session({ session, token }) {
+      if (session.user) {
+        session.user.id = token.id;
+        session.user.type = token.type;
+      }
+
+      return session;
+    },
+  },
+  providers: [
+    Credentials({
+      async authorize(credentials) {
+        const email = String(credentials.email ?? "");
+        const password = String(credentials.password ?? "");
+        const users = await getUser(email);
+
+        if (users.length === 0) {
+          await compare(password, DUMMY_PASSWORD);
+          return null;
+        }
+
+        const [user] = users;
+
+        if (!user.password) {
+          await compare(password, DUMMY_PASSWORD);
+          return null;
+        }
+
+        const passwordsMatch = await compare(password, user.password);
+
+        if (!passwordsMatch) {
+          return null;
+        }
+
+        return { ...user, type: "regular" };
+      },
+      credentials: {
+        email: { label: "Email", type: "email" },
+        password: { label: "Password", type: "password" },
+      },
+    }),
+    Credentials({
+      async authorize() {
+        const [guestUser] = await createGuestUser();
+        return { ...guestUser, type: "guest" };
+      },
+      credentials: {},
+      id: "guest",
+    }),
+  ],
+});
+-- app/(auth)/layout.tsx --
+import { ArrowLeftIcon } from "lucide-react";
+import Link from "next/link";
+import { SparklesIcon, VercelIcon } from "@/components/chat/icons";
+import { Preview } from "@/components/chat/preview";
+
+export default function AuthLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex h-dvh w-screen bg-sidebar">
+      <div className="flex w-full flex-col bg-background p-8 xl:w-[600px] xl:shrink-0 xl:rounded-r-2xl xl:border-r xl:border-border/40 md:p-16">
+        <Link
+          className="flex w-fit items-center gap-1.5 text-[13px] text-muted-foreground transition-colors hover:text-foreground"
+          href="/"
+        >
+          <ArrowLeftIcon className="size-3.5" />
+          Back
+        </Link>
+        <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-10">
+          <div className="flex flex-col gap-2">
+            <div className="mb-2 flex size-9 items-center justify-center rounded-lg bg-muted/60 text-muted-foreground ring-1 ring-border/50">
+              <SparklesIcon size={14} />
+            </div>
+            {children}
+          </div>
+        </div>
+      </div>
+
+      <div className="hidden flex-1 flex-col overflow-hidden pl-12 xl:flex">
+        <div className="flex items-center gap-1.5 pt-8 text-[13px] text-muted-foreground/50">
+          Powered by
+          <VercelIcon size={14} />
+          <span className="font-medium text-muted-foreground">AI Gateway</span>
+        </div>
+        <div className="flex-1 pt-4">
+          <Preview />
+        </div>
+      </div>
+    </div>
+  );
+}
+-- app/(auth)/login/page.tsx --
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useSession } from "next-auth/react";
+import { useActionState, useEffect, useState } from "react";
+
+import { AuthForm } from "@/components/chat/auth-form";
+import { SubmitButton } from "@/components/chat/submit-button";
+import { toast } from "@/components/chat/toast";
+import { type LoginActionState, login } from "../actions";
+
+export default function Page() {
+  const router = useRouter();
+  const [email, setEmail] = useState("");
+  const [isSuccessful, setIsSuccessful] = useState(false);
+
+  const [state, formAction] = useActionState<LoginActionState, FormData>(
+    login,
+    { status: "idle" }
+  );
+
+  const { update: updateSession } = useSession();
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: router and updateSession are stable refs
+  useEffect(() => {
+    if (state.status === "failed") {
+      toast({ description: "Invalid credentials!", type: "error" });
+    } else if (state.status === "invalid_data") {
+      toast({
+        description: "Failed validating your submission!",
+        type: "error",
+      });
+    } else if (state.status === "success") {
+      setIsSuccessful(true);
+      updateSession();
+      router.refresh();
+    }
+  }, [state.status]);
+
+  const handleSubmit = (formData: FormData) => {
+    setEmail(formData.get("email") as string);
+    formAction(formData);
+  };
+
+  return (
+    <>
+      <h1 className="text-2xl font-semibold tracking-tight">Welcome back</h1>
+      <p className="text-sm text-muted-foreground">
+        Sign in to your account to continue
+      </p>
+      <AuthForm action={handleSubmit} defaultEmail={email}>
+        <SubmitButton isSuccessful={isSuccessful}>Sign in</SubmitButton>
+        <p className="text-center text-[13px] text-muted-foreground">
+          {"No account? "}
+          <Link
+            className="text-foreground underline-offset-4 hover:underline"
+            href="/register"
+          >
+            Sign up
+          </Link>
+        </p>
+      </AuthForm>
+    </>
+  );
+}
+-- app/(auth)/register/page.tsx --
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useSession } from "next-auth/react";
+import { useActionState, useEffect, useState } from "react";
+import { AuthForm } from "@/components/chat/auth-form";
+import { SubmitButton } from "@/components/chat/submit-button";
+import { toast } from "@/components/chat/toast";
+import { type RegisterActionState, register } from "../actions";
+
+export default function Page() {
+  const router = useRouter();
+  const [email, setEmail] = useState("");
+  const [isSuccessful, setIsSuccessful] = useState(false);
+
+  const [state, formAction] = useActionState<RegisterActionState, FormData>(
+    register,
+    { status: "idle" }
+  );
+
+  const { update: updateSession } = useSession();
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: router and updateSession are stable refs
+  useEffect(() => {
+    if (state.status === "user_exists") {
+      toast({ description: "Account already exists!", type: "error" });
+    } else if (state.status === "failed") {
+      toast({ description: "Failed to create account!", type: "error" });
+    } else if (state.status === "invalid_data") {
+      toast({
+        description: "Failed validating your submission!",
+        type: "error",
+      });
+    } else if (state.status === "success") {
+      toast({ description: "Account created!", type: "success" });
+      setIsSuccessful(true);
+      updateSession();
+      router.refresh();
+    }
+  }, [state.status]);
+
+  const handleSubmit = (formData: FormData) => {
+    setEmail(formData.get("email") as string);
+    formAction(formData);
+  };
+
+  return (
+    <>
+      <h1 className="text-2xl font-semibold tracking-tight">Create account</h1>
+      <p className="text-sm text-muted-foreground">Get started for free</p>
+      <AuthForm action={handleSubmit} defaultEmail={email}>
+        <SubmitButton isSuccessful={isSuccessful}>Sign up</SubmitButton>
+        <p className="text-center text-[13px] text-muted-foreground">
+          {"Have an account? "}
+          <Link
+            className="text-foreground underline-offset-4 hover:underline"
+            href="/login"
+          >
+            Sign in
+          </Link>
+        </p>
+      </AuthForm>
+    </>
+  );
+}
+-- app/(chat)/actions.ts --
+"use server";
+
+import { cookies } from "next/headers";
+import { auth } from "@/app/(auth)/auth";
+import type { VisibilityType } from "@/components/chat/visibility-selector";
+import {
+  deleteMessagesByChatIdAfterTimestamp,
+  getChatById,
+  getMessageById,
+  updateChatVisibilityById,
+} from "@/lib/db/queries";
+
+export async function saveChatModelAsCookie(model: string) {
+  const cookieStore = await cookies();
+  cookieStore.set("chat-model", model);
+}
+
+export async function deleteTrailingMessages({ id }: { id: string }) {
+  const session = await auth();
+  if (!session?.user?.id) {
+    throw new Error("Unauthorized");
+  }
+
+  const [message] = await getMessageById({ id });
+  if (!message) {
+    throw new Error("Message not found");
+  }
+
+  const chat = await getChatById({ id: message.chatId });
+  if (!chat || chat.userId !== session.user.id) {
+    throw new Error("Unauthorized");
+  }
+
+  await deleteMessagesByChatIdAfterTimestamp({
+    chatId: message.chatId,
+    timestamp: message.createdAt,
+  });
+}
+
+export async function updateChatVisibility({
+  chatId,
+  visibility,
+}: {
+  chatId: string;
+  visibility: VisibilityType;
+}) {
+  const session = await auth();
+  if (!session?.user?.id) {
+    throw new Error("Unauthorized");
+  }
+
+  const chat = await getChatById({ id: chatId });
+  if (!chat || chat.userId !== session.user.id) {
+    throw new Error("Unauthorized");
+  }
+
+  await updateChatVisibilityById({ chatId, visibility });
+}
+-- app/(chat)/api/chat/[id]/stream/route.ts --
+export function GET() {
+  return new Response(null, { status: 204 });
+}
+-- app/(chat)/api/chat/route.ts --
+import { geolocation, ipAddress } from "@vercel/functions";
+import {
+  convertToModelMessages,
+  createUIMessageStream,
+  createUIMessageStreamResponse,
+  generateId,
+  isStepCount,
+  streamText,
+  toUIMessageStream,
+} from "ai";
+import { checkBotId } from "botid/server";
+import { after } from "next/server";
+import { createResumableStreamContext } from "resumable-stream";
+import { auth, type UserType } from "@/app/(auth)/auth";
+import { entitlementsByUserType } from "@/lib/ai/entitlements";
+import { generateTitleFromUserMessage } from "@/lib/ai/generate-title";
+import {
+  allowedModelIds,
+  chatModels,
+  DEFAULT_CHAT_MODEL,
+  getCapabilities,
+  getModelAvailability,
+} from "@/lib/ai/models";
+import { type RequestHints, systemPrompt } from "@/lib/ai/prompts";
+import { getLanguageModel } from "@/lib/ai/providers";
+import { createDocument } from "@/lib/ai/tools/create-document";
+import { editDocument } from "@/lib/ai/tools/edit-document";
+import { getWeather } from "@/lib/ai/tools/get-weather";
+import { requestSuggestions } from "@/lib/ai/tools/request-suggestions";
+import { updateDocument } from "@/lib/ai/tools/update-document";
+import { isProductionEnvironment } from "@/lib/constants";
+import {
+  createStreamId,
+  deleteChatById,
+  getChatById,
+  getMessageCountByUserId,
+  getMessagesByChatId,
+  saveChat,
+  saveMessages,
+  updateChatTitleById,
+  updateMessage,
+} from "@/lib/db/queries";
+import type { DBMessage } from "@/lib/db/schema";
+import { ChatbotError } from "@/lib/errors";
+import { checkIpRateLimit } from "@/lib/ratelimit";
+import type { ChatMessage, WaitingStatusData } from "@/lib/types";
+import { convertToUIMessages, generateUUID } from "@/lib/utils";
+import { type PostRequestBody, postRequestBodySchema } from "./schema";
+
+export const maxDuration = 60;
+
+const HEALTH_CHECK_DELAY_MS = 9000;
+
+function isModelStreamActivity(chunk: { type: string }) {
+  return !["start", "start-step", "finish-step", "finish", "raw"].includes(
+    chunk.type
+  );
+}
+
+function getStreamContext() {
+  try {
+    return createResumableStreamContext({ waitUntil: after });
+  } catch {
+    return null;
+  }
+}
+
+export { getStreamContext };
+
+export async function POST(request: Request) {
+  let requestBody: PostRequestBody;
+
+  try {
+    const json = await request.json();
+    requestBody = postRequestBodySchema.parse(json);
+  } catch {
+    return new ChatbotError("bad_request:api").toResponse();
+  }
+
+  try {
+    const { id, message, messages, selectedChatModel, selectedVisibilityType } =
+      requestBody;
+
+    const [botIdResult, session] = await Promise.all([
+      checkBotId().catch(() => null),
+      auth(),
+    ]);
+
+    if (botIdResult?.isBot) {
+      return new ChatbotError("forbidden:api").toResponse();
+    }
+
+    if (!session?.user) {
+      return new ChatbotError("unauthorized:chat").toResponse();
+    }
+
+    const chatModel = allowedModelIds.has(selectedChatModel)
+      ? selectedChatModel
+      : DEFAULT_CHAT_MODEL;
+
+    await checkIpRateLimit(ipAddress(request));
+
+    const userType: UserType = session.user.type;
+
+    const messageCount = await getMessageCountByUserId({
+      differenceInHours: 1,
+      id: session.user.id,
+    });
+
+    if (messageCount > entitlementsByUserType[userType].maxMessagesPerHour) {
+      return new ChatbotError("rate_limit:chat").toResponse();
+    }
+
+    const isToolApprovalFlow = Boolean(messages);
+
+    const chat = await getChatById({ id });
+    let messagesFromDb: DBMessage[] = [];
+    let titlePromise: Promise<string> | null = null;
+
+    if (chat) {
+      if (chat.userId !== session.user.id) {
+        return new ChatbotError("forbidden:chat").toResponse();
+      }
+      messagesFromDb = await getMessagesByChatId({ id });
+    } else if (message?.role === "user") {
+      await saveChat({
+        id,
+        title: "New chat",
+        userId: session.user.id,
+        visibility: selectedVisibilityType,
+      });
+      titlePromise = generateTitleFromUserMessage({ message });
+    }
+
+    let uiMessages: ChatMessage[];
+
+    if (isToolApprovalFlow && messages) {
+      const dbMessages = convertToUIMessages(messagesFromDb);
+      const approvalStates = new Map(
+        messages.flatMap(
+          (m) =>
+            m.parts
+              ?.filter(
+                (p: Record<string, unknown>) =>
+                  p.state === "approval-responded" ||
+                  p.state === "output-denied"
+              )
+              .map((p: Record<string, unknown>) => [
+                String(p.toolCallId ?? ""),
+                p,
+              ]) ?? []
+        )
+      );
+      uiMessages = dbMessages.map((msg) => ({
+        ...msg,
+        parts: msg.parts.map((part) => {
+          if (
+            "toolCallId" in part &&
+            approvalStates.has(String(part.toolCallId))
+          ) {
+            return { ...part, ...approvalStates.get(String(part.toolCallId)) };
+          }
+          return part;
+        }),
+      })) as ChatMessage[];
+    } else {
+      uiMessages = [
+        ...convertToUIMessages(messagesFromDb),
+        message as ChatMessage,
+      ];
+    }
+
+    const { longitude, latitude, city, country } = geolocation(request);
+
+    const requestHints: RequestHints = {
+      city,
+      country,
+      latitude,
+      longitude,
+    };
+
+    if (message?.role === "user") {
+      await saveMessages({
+        messages: [
+          {
+            attachments: [],
+            chatId: id,
+            createdAt: new Date(),
+            id: message.id,
+            parts: message.parts,
+            role: "user",
+          },
+        ],
+      });
+    }
+
+    const modelConfig = chatModels.find((m) => m.id === chatModel);
+    const modelCapabilities = await getCapabilities();
+    const capabilities = modelCapabilities[chatModel];
+    const isReasoningModel = capabilities?.reasoning === true;
+    const supportsTools = capabilities?.tools === true;
+
+    const modelMessages = await convertToModelMessages(uiMessages);
+
+    const stream = createUIMessageStream({
+      execute: async ({ writer: dataStream }) => {
+        const modelName = modelConfig?.name ?? chatModel;
+        let hasModelActivity = false;
+        let healthCheckTimer: ReturnType<typeof setTimeout> | undefined;
+
+        const clearHealthCheckTimer = () => {
+          if (healthCheckTimer) {
+            clearTimeout(healthCheckTimer);
+          }
+        };
+
+        const writeWaitingStatus = (
+          phase: WaitingStatusData["phase"],
+          messageText: string
+        ) => {
+          if (hasModelActivity && phase !== "thinking") {
+            return;
+          }
+          dataStream.write({
+            data: {
+              message: messageText,
+              modelId: chatModel,
+              modelName,
+              phase,
+            },
+            transient: true,
+            type: "data-waiting-status",
+          });
+        };
+
+        writeWaitingStatus("waiting", "Waiting...");
+
+        healthCheckTimer = setTimeout(() => {
+          getModelAvailability(chatModel)
+            .then((availability) => {
+              if (availability === "impacted") {
+                writeWaitingStatus(
+                  "health",
+                  `${modelName} may be slow or unavailable right now...`
+                );
+              } else {
+                writeWaitingStatus("still-waiting", "Still waiting...");
+              }
+            })
+            .catch(() => {
+              writeWaitingStatus("still-waiting", "Still waiting...");
+            });
+        }, HEALTH_CHECK_DELAY_MS);
+
+        const markModelActive = () => {
+          if (hasModelActivity) {
+            return;
+          }
+          hasModelActivity = true;
+          clearHealthCheckTimer();
+          writeWaitingStatus("thinking", "Thinking...");
+        };
+
+        const stopWaitingStatus = () => {
+          hasModelActivity = true;
+          clearHealthCheckTimer();
+        };
+
+        const result = streamText({
+          activeTools:
+            isReasoningModel && !supportsTools
+              ? []
+              : [
+                  "getWeather",
+                  "createDocument",
+                  "editDocument",
+                  "updateDocument",
+                  "requestSuggestions",
+                ],
+          instructions: systemPrompt({ requestHints, supportsTools }),
+          messages: modelMessages,
+          model: getLanguageModel(chatModel),
+          onAbort() {
+            stopWaitingStatus();
+          },
+          onChunk({ chunk }) {
+            if (isModelStreamActivity(chunk)) {
+              markModelActive();
+            }
+          },
+          onEnd() {
+            stopWaitingStatus();
+          },
+          onError() {
+            stopWaitingStatus();
+          },
+          providerOptions: {
+            ...(modelConfig?.gatewayOrder && {
+              gateway: { order: modelConfig.gatewayOrder },
+            }),
+            ...(modelConfig?.reasoningEffort && {
+              openai: { reasoningEffort: modelConfig.reasoningEffort },
+            }),
+          },
+          stopWhen: isStepCount(5),
+          telemetry: {
+            functionId: "stream-text",
+            isEnabled: isProductionEnvironment,
+          },
+          tools: {
+            createDocument: createDocument({
+              dataStream,
+              modelId: chatModel,
+              session,
+            }),
+            editDocument: editDocument({ dataStream, session }),
+            getWeather,
+            requestSuggestions: requestSuggestions({
+              dataStream,
+              modelId: chatModel,
+              session,
+            }),
+            updateDocument: updateDocument({
+              dataStream,
+              modelId: chatModel,
+              session,
+            }),
+          },
+        });
+
+        dataStream.merge(
+          toUIMessageStream({
+            sendReasoning: isReasoningModel,
+            stream: result.stream,
+          })
+        );
+
+        if (titlePromise) {
+          try {
+            const title = await titlePromise;
+            dataStream.write({ data: title, type: "data-chat-title" });
+            updateChatTitleById({ chatId: id, title });
+          } catch {
+            /* non-fatal */
+          }
+        }
+      },
+      generateId: generateUUID,
+      onEnd: async ({ messages: finishedMessages }) => {
+        if (isToolApprovalFlow) {
+          await Promise.all(
+            finishedMessages.map(async (finishedMsg) => {
+              const existingMsg = uiMessages.find(
+                (m) => m.id === finishedMsg.id
+              );
+              if (existingMsg) {
+                await updateMessage({
+                  id: finishedMsg.id,
+                  parts: finishedMsg.parts,
+                });
+                return;
+              }
+
+              await saveMessages({
+                messages: [
+                  {
+                    attachments: [],
+                    chatId: id,
+                    createdAt: new Date(),
+                    id: finishedMsg.id,
+                    parts: finishedMsg.parts,
+                    role: finishedMsg.role,
+                  },
+                ],
+              });
+            })
+          );
+        } else if (finishedMessages.length > 0) {
+          await saveMessages({
+            messages: finishedMessages.map((currentMessage) => ({
+              attachments: [],
+              chatId: id,
+              createdAt: new Date(),
+              id: currentMessage.id,
+              parts: currentMessage.parts,
+              role: currentMessage.role,
+            })),
+          });
+        }
+      },
+      onError: (error) => {
+        if (
+          error instanceof Error &&
+          error.message?.includes(
+            "AI Gateway requires a valid credit card on file to service requests"
+          )
+        ) {
+          return "AI Gateway requires a valid credit card on file to service requests. Please visit https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fai%3Fmodal%3Dadd-credit-card to add a card and unlock your free credits.";
+        }
+        return "Oops, an error occurred!";
+      },
+      originalMessages: isToolApprovalFlow ? uiMessages : undefined,
+    });
+
+    return createUIMessageStreamResponse({
+      async consumeSseStream({ stream: sseStream }) {
+        if (!process.env.REDIS_URL) {
+          return;
+        }
+        try {
+          const streamContext = getStreamContext();
+          if (streamContext) {
+            const streamId = generateId();
+            await createStreamId({ chatId: id, streamId });
+            await streamContext.createNewResumableStream(
+              streamId,
+              () => sseStream
+            );
+          }
+        } catch {
+          /* non-critical */
+        }
+      },
+      stream,
+    });
+  } catch (error) {
+    const vercelId = request.headers.get("x-vercel-id");
+
+    if (error instanceof ChatbotError) {
+      return error.toResponse();
+    }
+
+    if (
+      error instanceof Error &&
+      error.message?.includes(
+        "AI Gateway requires a valid credit card on file to service requests"
+      )
+    ) {
+      return new ChatbotError("bad_request:activate_gateway").toResponse();
+    }
+
+    console.error("Unhandled error in chat API:", error, { vercelId });
+    return new ChatbotError("offline:chat").toResponse();
+  }
+}
+
+export async function DELETE(request: Request) {
+  const { searchParams } = new URL(request.url);
+  const id = searchParams.get("id");
+
+  if (!id) {
+    return new ChatbotError("bad_request:api").toResponse();
+  }
+
+  const session = await auth();
+
+  if (!session?.user) {
+    return new ChatbotError("unauthorized:chat").toResponse();
+  }
+
+  const chat = await getChatById({ id });
+
+  if (chat?.userId !== session.user.id) {
+    return new ChatbotError("forbidden:chat").toResponse();
+  }
+
+  const deletedChat = await deleteChatById({ id });
+
+  return Response.json(deletedChat, { status: 200 });
+}
+-- app/(chat)/api/chat/schema.ts --
+import { z } from "zod";
+
+const textPartSchema = z.object({
+  text: z.string().min(1).max(2000),
+  type: z.enum(["text"]),
+});
+
+const filePartSchema = z.object({
+  mediaType: z.enum(["image/jpeg", "image/png"]),
+  name: z.string().min(1).max(100),
+  type: z.enum(["file"]),
+  url: z.url(),
+});
+
+const partSchema = z.union([textPartSchema, filePartSchema]);
+
+const userMessageSchema = z.object({
+  id: z.uuid(),
+  parts: z.array(partSchema),
+  role: z.enum(["user"]),
+});
+
+const toolApprovalMessageSchema = z.object({
+  id: z.string(),
+  parts: z.array(z.record(z.string(), z.unknown())),
+  role: z.enum(["user", "assistant"]),
+});
+
+export const postRequestBodySchema = z.object({
+  id: z.uuid(),
+  message: userMessageSchema.optional(),
+  messages: z.array(toolApprovalMessageSchema).optional(),
+  selectedChatModel: z.string(),
+  selectedVisibilityType: z.enum(["public", "private"]),
+});
+
+export type PostRequestBody = z.infer<typeof postRequestBodySchema>;
+-- app/(chat)/api/document/route.ts --
+import { z } from "zod";
+import { auth } from "@/app/(auth)/auth";
+import type { ArtifactKind } from "@/components/chat/artifact";
+import {
+  deleteDocumentsByIdAfterTimestamp,
+  getDocumentsById,
+  saveDocument,
+  updateDocumentContent,
+} from "@/lib/db/queries";
+import { ChatbotError } from "@/lib/errors";
+
+const documentSchema = z.object({
+  content: z.string(),
+  isManualEdit: z.boolean().optional(),
+  kind: z.enum(["text", "code", "image", "sheet"]),
+  title: z.string(),
+});
+
+export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url);
+  const id = searchParams.get("id");
+
+  if (!id) {
+    return new ChatbotError(
+      "bad_request:api",
+      "Parameter id is missing"
+    ).toResponse();
+  }
+
+  const session = await auth();
+
+  if (!session?.user) {
+    return new ChatbotError("unauthorized:document").toResponse();
+  }
+
+  const documents = await getDocumentsById({ id });
+
+  const [document] = documents;
+
+  if (!document) {
+    return new ChatbotError("not_found:document").toResponse();
+  }
+
+  if (document.userId !== session.user.id) {
+    return new ChatbotError("forbidden:document").toResponse();
+  }
+
+  return Response.json(documents, { status: 200 });
+}
+
+export async function POST(request: Request) {
+  const { searchParams } = new URL(request.url);
+  const id = searchParams.get("id");
+
+  if (!id) {
+    return new ChatbotError(
+      "bad_request:api",
+      "Parameter id is required."
+    ).toResponse();
+  }
+
+  const session = await auth();
+
+  if (!session?.user) {
+    return new ChatbotError("not_found:document").toResponse();
+  }
+
+  let content: string;
+  let title: string;
+  let kind: ArtifactKind;
+  let isManualEdit: boolean | undefined;
+
+  try {
+    ({ content, isManualEdit, kind, title } = documentSchema.parse(
+      await request.json()
+    ));
+  } catch {
+    return new ChatbotError(
+      "bad_request:api",
+      "Invalid request body."
+    ).toResponse();
+  }
+
+  const documents = await getDocumentsById({ id });
+
+  if (documents.length > 0) {
+    const [doc] = documents;
+
+    if (doc.userId !== session.user.id) {
+      return new ChatbotError("forbidden:document").toResponse();
+    }
+  }
+
+  if (isManualEdit && documents.length > 0) {
+    const result = await updateDocumentContent({ content, id });
+    return Response.json(result, { status: 200 });
+  }
+
+  const document = await saveDocument({
+    content,
+    id,
+    kind,
+    title,
+    userId: session.user.id,
+  });
+
+  return Response.json(document, { status: 200 });
+}
+
+export async function DELETE(request: Request) {
+  const { searchParams } = new URL(request.url);
+  const id = searchParams.get("id");
+  const timestamp = searchParams.get("timestamp");
+
+  if (!id) {
+    return new ChatbotError(
+      "bad_request:api",
+      "Parameter id is required."
+    ).toResponse();
+  }
+
+  if (!timestamp) {
+    return new ChatbotError(
+      "bad_request:api",
+      "Parameter timestamp is required."
+    ).toResponse();
+  }
+
+  const session = await auth();
+
+  if (!session?.user) {
+    return new ChatbotError("unauthorized:document").toResponse();
+  }
+
+  const documents = await getDocumentsById({ id });
+
+  const [document] = documents;
+
+  if (document.userId !== session.user.id) {
+    return new ChatbotError("forbidden:document").toResponse();
+  }
+
+  const parsedTimestamp = new Date(timestamp);
+
+  if (Number.isNaN(parsedTimestamp.getTime())) {
+    return new ChatbotError(
+      "bad_request:api",
+      "Invalid timestamp."
+    ).toResponse();
+  }
+
+  const documentsDeleted = await deleteDocumentsByIdAfterTimestamp({
+    id,
+    timestamp: parsedTimestamp,
+  });
+
+  return Response.json(documentsDeleted, { status: 200 });
+}
+-- app/(chat)/api/files/upload/route.ts --
+import { put } from "@vercel/blob";
+import { NextResponse } from "next/server";
+import { z } from "zod";
+
+import { auth } from "@/app/(auth)/auth";
+
+const FileSchema = z.object({
+  file: z
+    .instanceof(Blob)
+    .refine((file) => file.size <= 5 * 1024 * 1024, {
+      message: "File size should be less than 5MB",
+    })
+    .refine((file) => ["image/jpeg", "image/png"].includes(file.type), {
+      message: "File type should be JPEG or PNG",
+    }),
+});
+
+export async function POST(request: Request) {
+  const session = await auth();
+
+  if (!session) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  if (request.body === null) {
+    return new Response("Request body is empty", { status: 400 });
+  }
+
+  try {
+    const formData = await request.formData();
+    const file = formData.get("file") as Blob;
+
+    if (!file) {
+      return NextResponse.json({ error: "No file uploaded" }, { status: 400 });
+    }
+
+    const validatedFile = FileSchema.safeParse({ file });
+
+    if (!validatedFile.success) {
+      const errorMessage = validatedFile.error.issues
+        .map((error) => error.message)
+        .join(", ");
+
+      return NextResponse.json({ error: errorMessage }, { status: 400 });
+    }
+
+    const filename = (formData.get("file") as File).name;
+    const safeName = filename.replace(/[^a-zA-Z0-9._-]/g, "_");
+    const fileBuffer = await file.arrayBuffer();
+
+    try {
+      const data = await put(`${safeName}`, fileBuffer, {
+        access: "public",
+      });
+
+      return NextResponse.json(data);
+    } catch {
+      return NextResponse.json({ error: "Upload failed" }, { status: 500 });
+    }
+  } catch {
+    return NextResponse.json(
+      { error: "Failed to process request" },
+      { status: 500 }
+    );
+  }
+}
+-- app/(chat)/api/history/route.ts --
+import type { NextRequest } from "next/server";
+import { auth } from "@/app/(auth)/auth";
+import { deleteAllChatsByUserId, getChatsByUserId } from "@/lib/db/queries";
+import { ChatbotError } from "@/lib/errors";
+
+export async function GET(request: NextRequest) {
+  const { searchParams } = request.nextUrl;
+
+  const limit = Math.min(
+    Math.max(Number.parseInt(searchParams.get("limit") || "10", 10), 1),
+    50
+  );
+  const startingAfter = searchParams.get("starting_after");
+  const endingBefore = searchParams.get("ending_before");
+
+  if (startingAfter && endingBefore) {
+    return new ChatbotError(
+      "bad_request:api",
+      "Only one of starting_after or ending_before can be provided."
+    ).toResponse();
+  }
+
+  const session = await auth();
+
+  if (!session?.user) {
+    return new ChatbotError("unauthorized:chat").toResponse();
+  }
+
+  const chats = await getChatsByUserId({
+    endingBefore,
+    id: session.user.id,
+    limit,
+    startingAfter,
+  });
+
+  return Response.json(chats);
+}
+
+export async function DELETE() {
+  const session = await auth();
+
+  if (!session?.user) {
+    return new ChatbotError("unauthorized:chat").toResponse();
+  }
+
+  const result = await deleteAllChatsByUserId({ userId: session.user.id });
+
+  return Response.json(result, { status: 200 });
+}
+-- app/(chat)/api/messages/route.ts --
+import { auth } from "@/app/(auth)/auth";
+import { getChatById, getMessagesByChatId } from "@/lib/db/queries";
+import { convertToUIMessages } from "@/lib/utils";
+
+export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url);
+  const chatId = searchParams.get("chatId");
+
+  if (!chatId) {
+    return Response.json({ error: "chatId required" }, { status: 400 });
+  }
+
+  const [session, chat, messages] = await Promise.all([
+    auth(),
+    getChatById({ id: chatId }),
+    getMessagesByChatId({ id: chatId }),
+  ]);
+
+  if (!chat) {
+    return Response.json({
+      isReadonly: false,
+      messages: [],
+      userId: null,
+      visibility: "private",
+    });
+  }
+
+  if (
+    chat.visibility === "private" &&
+    (!session?.user || session.user.id !== chat.userId)
+  ) {
+    return Response.json({ error: "forbidden" }, { status: 403 });
+  }
+
+  const isReadonly = !session?.user || session.user.id !== chat.userId;
+
+  return Response.json({
+    isReadonly,
+    messages: convertToUIMessages(messages),
+    userId: chat.userId,
+    visibility: chat.visibility,
+  });
+}
+-- app/(chat)/api/models/route.ts --
+import { getAllGatewayModels, getCapabilities, isDemo } from "@/lib/ai/models";
+
+export async function GET() {
+  const headers = {
+    "Cache-Control": "public, max-age=86400, s-maxage=86400",
+  };
+
+  const curatedCapabilities = await getCapabilities();
+
+  if (isDemo) {
+    const models = await getAllGatewayModels();
+    const capabilities = Object.fromEntries(
+      models.map((m) => [m.id, curatedCapabilities[m.id] ?? m.capabilities])
+    );
+
+    return Response.json({ capabilities, models }, { headers });
+  }
+
+  return Response.json(curatedCapabilities, { headers });
+}
+-- app/(chat)/api/suggestions/route.ts --
+import { auth } from "@/app/(auth)/auth";
+import { getSuggestionsByDocumentId } from "@/lib/db/queries";
+import { ChatbotError } from "@/lib/errors";
+
+export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url);
+  const documentId = searchParams.get("documentId");
+
+  if (!documentId) {
+    return new ChatbotError(
+      "bad_request:api",
+      "Parameter documentId is required."
+    ).toResponse();
+  }
+
+  const session = await auth();
+
+  if (!session?.user) {
+    return new ChatbotError("unauthorized:suggestions").toResponse();
+  }
+
+  const suggestions = await getSuggestionsByDocumentId({
+    documentId,
+  });
+
+  const [suggestion] = suggestions;
+
+  if (!suggestion) {
+    return Response.json([], { status: 200 });
+  }
+
+  if (suggestion.userId !== session.user.id) {
+    return new ChatbotError("forbidden:api").toResponse();
+  }
+
+  return Response.json(suggestions, { status: 200 });
+}
+-- app/(chat)/api/vote/route.ts --
+import { z } from "zod";
+import { auth } from "@/app/(auth)/auth";
+import {
+  getChatById,
+  getMessageById,
+  getVotesByChatId,
+  voteMessage,
+} from "@/lib/db/queries";
+import { ChatbotError } from "@/lib/errors";
+
+const voteSchema = z.object({
+  chatId: z.string(),
+  messageId: z.string(),
+  type: z.enum(["up", "down"]),
+});
+
+export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url);
+  const chatId = searchParams.get("chatId");
+
+  if (!chatId) {
+    return new ChatbotError(
+      "bad_request:api",
+      "Parameter chatId is required."
+    ).toResponse();
+  }
+
+  const session = await auth();
+
+  if (!session?.user) {
+    return new ChatbotError("unauthorized:vote").toResponse();
+  }
+
+  const chat = await getChatById({ id: chatId });
+
+  if (!chat) {
+    return new ChatbotError("not_found:chat").toResponse();
+  }
+
+  if (chat.userId !== session.user.id) {
+    return new ChatbotError("forbidden:vote").toResponse();
+  }
+
+  const votes = await getVotesByChatId({ id: chatId });
+
+  return Response.json(votes, { status: 200 });
+}
+
+export async function PATCH(request: Request) {
+  let chatId: string;
+  let messageId: string;
+  let type: "up" | "down";
+
+  try {
+    ({ chatId, messageId, type } = voteSchema.parse(await request.json()));
+  } catch {
+    return new ChatbotError(
+      "bad_request:api",
+      "Parameters chatId, messageId, and type are required."
+    ).toResponse();
+  }
+
+  const session = await auth();
+
+  if (!session?.user) {
+    return new ChatbotError("unauthorized:vote").toResponse();
+  }
+
+  const chat = await getChatById({ id: chatId });
+
+  if (!chat) {
+    return new ChatbotError("not_found:vote").toResponse();
+  }
+
+  if (chat.userId !== session.user.id) {
+    return new ChatbotError("forbidden:vote").toResponse();
+  }
+
+  const [message] = await getMessageById({ id: messageId });
+
+  if (!message || message.chatId !== chatId) {
+    return new ChatbotError("not_found:vote").toResponse();
+  }
+
+  await voteMessage({
+    chatId,
+    messageId,
+    type,
+  });
+
+  return new Response("Message voted", { status: 200 });
+}
+-- app/(chat)/chat/[id]/page.tsx --
+export default function Page() {
+  return null;
+}
+-- app/(chat)/layout.tsx --
+import { cookies } from "next/headers";
+import Script from "next/script";
+import { Suspense } from "react";
+import { Toaster } from "sonner";
+import { AppSidebar } from "@/components/chat/app-sidebar";
+import { DataStreamProvider } from "@/components/chat/data-stream-provider";
+import { ChatShell } from "@/components/chat/shell";
+import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import { ActiveChatProvider } from "@/hooks/use-active-chat";
+import { auth } from "../(auth)/auth";
+
+export default function Layout({ children }: { children: React.ReactNode }) {
+  return (
+    <>
+      <Script
+        src="https://cdn.jsdelivr.net/pyodide/v0.23.4/full/pyodide.js"
+        strategy="lazyOnload"
+      />
+      <DataStreamProvider>
+        <Suspense fallback={<div className="flex h-dvh bg-sidebar" />}>
+          <SidebarShell>{children}</SidebarShell>
+        </Suspense>
+      </DataStreamProvider>
+    </>
+  );
+}
+
+async function SidebarShell({ children }: { children: React.ReactNode }) {
+  const [session, cookieStore] = await Promise.all([auth(), cookies()]);
+  const isCollapsed = cookieStore.get("sidebar_state")?.value !== "true";
+
+  return (
+    <SidebarProvider defaultOpen={!isCollapsed}>
+      <AppSidebar user={session?.user} />
+      <SidebarInset>
+        <Toaster
+          position="top-center"
+          theme="system"
+          toastOptions={{
+            className:
+              "!bg-card !text-foreground !border-border/50 !shadow-[var(--shadow-float)]",
+          }}
+        />
+        <Suspense fallback={<div className="flex h-dvh" />}>
+          <ActiveChatProvider>
+            <ChatShell />
+          </ActiveChatProvider>
+        </Suspense>
+        {children}
+      </SidebarInset>
+    </SidebarProvider>
+  );
+}
+-- app/(chat)/page.tsx --
+export default function Page() {
+  return null;
+}
+-- app/layout.tsx --
+import type { Metadata } from "next";
+import { Geist, Geist_Mono } from "next/font/google";
+import { ThemeProvider } from "@/components/theme-provider";
+import { TooltipProvider } from "@/components/ui/tooltip";
+
+import "./globals.css";
+import { SessionProvider } from "next-auth/react";
+
+export const metadata: Metadata = {
+  description: "Next.js chatbot template using the AI SDK.",
+  metadataBase: new URL("https://chat.vercel.ai"),
+  title: "Next.js Chatbot Template",
+};
+
+export const viewport = {
+  maximumScale: 1,
+};
+
+const geist = Geist({
+  display: "swap",
+  subsets: ["latin"],
+  variable: "--font-geist",
+});
+
+const geistMono = Geist_Mono({
+  display: "swap",
+  subsets: ["latin"],
+  variable: "--font-geist-mono",
+});
+
+const LIGHT_THEME_COLOR = "hsl(0 0% 100%)";
+const DARK_THEME_COLOR = "hsl(240deg 10% 3.92%)";
+const THEME_COLOR_SCRIPT = `\
+(function() {
+  var html = document.documentElement;
+  var meta = document.querySelector('meta[name="theme-color"]');
+  if (!meta) {
+    meta = document.createElement('meta');
+    meta.setAttribute('name', 'theme-color');
+    document.head.appendChild(meta);
+  }
+  function updateThemeColor() {
+    var isDark = html.classList.contains('dark');
+    meta.setAttribute('content', isDark ? '${DARK_THEME_COLOR}' : '${LIGHT_THEME_COLOR}');
+  }
+  var observer = new MutationObserver(updateThemeColor);
+  observer.observe(html, { attributes: true, attributeFilter: ['class'] });
+  updateThemeColor();
+})();`;
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  return (
+    <html
+      className={`${geist.variable} ${geistMono.variable}`}
+      lang="en"
+      suppressHydrationWarning
+    >
+      <head>
+        <script
+          // biome-ignore lint/security/noDangerouslySetInnerHtml: "Required"
+          dangerouslySetInnerHTML={{
+            __html: THEME_COLOR_SCRIPT,
+          }}
+        />
+      </head>
+      <body className="antialiased">
+        <ThemeProvider
+          attribute="class"
+          defaultTheme="system"
+          disableTransitionOnChange
+          enableSystem
+        >
+          <SessionProvider
+            basePath={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/api/auth`}
+          >
+            <TooltipProvider>{children}</TooltipProvider>
+          </SessionProvider>
+        </ThemeProvider>
+      </body>
+    </html>
+  );
+}
+-- proxy.ts --
+import { type NextRequest, NextResponse } from "next/server";
+import { getToken } from "next-auth/jwt";
+import { guestRegex, isDevelopmentEnvironment } from "./lib/constants";
+
+export async function proxy(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+
+  if (pathname.startsWith("/ping")) {
+    return new Response("pong", { status: 200 });
+  }
+
+  if (pathname.startsWith("/api/auth")) {
+    return NextResponse.next();
+  }
+
+  const token = await getToken({
+    req: request,
+    secret: process.env.AUTH_SECRET,
+    secureCookie: !isDevelopmentEnvironment,
+  });
+
+  const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+
+  if (!token) {
+    const redirectUrl = encodeURIComponent(new URL(request.url).pathname);
+
+    return NextResponse.redirect(
+      new URL(`${base}/api/auth/guest?redirectUrl=${redirectUrl}`, request.url)
+    );
+  }
+
+  const isGuest = guestRegex.test(token?.email ?? "");
+
+  if (token && !isGuest && ["/login", "/register"].includes(pathname)) {
+    return NextResponse.redirect(new URL(`${base}/`, request.url));
+  }
+
+  return NextResponse.next();
+}
+
+export const config = {
+  matcher: [
+    "/",
+    "/chat/:id",
+    "/api/:path*",
+    "/login",
+    "/register",
+
+    "/((?!_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt).*)",
+  ],
+};
+-- next.config.ts --
+import { withBotId } from "botid/next/config";
+import type { NextConfig } from "next";
+
+const basePath = process.env.IS_DEMO === "1" ? "/demo" : "";
+
+const nextConfig: NextConfig = {
+  ...(basePath
+    ? {
+        assetPrefix: "/demo-assets",
+        basePath,
+        redirects: async () => [
+          {
+            basePath: false,
+            destination: basePath,
+            permanent: false,
+            source: "/",
+          },
+        ],
+      }
+    : {}),
+  cacheComponents: true,
+  devIndicators: false,
+  env: {
+    NEXT_PUBLIC_BASE_PATH: basePath,
+  },
+  experimental: {
+    appNewScrollHandler: true,
+    cachedNavigations: true,
+    inlineCss: true,
+    prefetchInlining: true,
+    turbopackFileSystemCacheForDev: true,
+  },
+  images: {
+    remotePatterns: [
+      {
+        hostname: "avatar.vercel.sh",
+      },
+      {
+        hostname: "*.public.blob.vercel-storage.com",
+        protocol: "https",
+      },
+    ],
+  },
+  logging: {
+    fetches: {
+      fullUrl: false,
+    },
+    incomingRequests: false,
+  },
+  poweredByHeader: false,
+  reactCompiler: true,
+};
+
+export default withBotId(nextConfig);
+-- tsconfig.json --
+{
+  "compilerOptions": {
+    "target": "ESNext",
+    "lib": ["dom", "dom.iterable", "esnext"],
+    "allowJs": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "noEmit": true,
+    "esModuleInterop": true,
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "jsx": "react-jsx",
+    "incremental": true,
+    "plugins": [
+      {
+        "name": "next"
+      }
+    ],
+    "paths": {
+      "@/*": ["./*"]
+    },
+    "strictNullChecks": true
+  },
+  "include": [
+    "next-env.d.ts",
+    "**/*.ts",
+    "**/*.tsx",
+    ".next/types/**/*.ts",
+    "next.config.js",
+    ".next/dev/types/**/*.ts"
+  ],
+  "exclude": ["node_modules"]
+}
+-- lib/errors.ts --
+export type ErrorType =
+  | "bad_request"
+  | "unauthorized"
+  | "forbidden"
+  | "not_found"
+  | "rate_limit"
+  | "offline";
+
+export type Surface =
+  | "chat"
+  | "auth"
+  | "api"
+  | "stream"
+  | "database"
+  | "history"
+  | "vote"
+  | "document"
+  | "suggestions"
+  | "activate_gateway";
+
+export type ErrorCode = `${ErrorType}:${Surface}`;
+
+export type ErrorVisibility = "response" | "log" | "none";
+
+export const visibilityBySurface: Record<Surface, ErrorVisibility> = {
+  activate_gateway: "response",
+  api: "response",
+  auth: "response",
+  chat: "response",
+  database: "log",
+  document: "response",
+  history: "response",
+  stream: "response",
+  suggestions: "response",
+  vote: "response",
+};
+
+export class ChatbotError extends Error {
+  type: ErrorType;
+  surface: Surface;
+  statusCode: number;
+
+  constructor(errorCode: ErrorCode, cause?: string | ErrorOptions) {
+    const message = getMessageByErrorCode(errorCode);
+    const options = typeof cause === "string" ? undefined : cause;
+
+    super(message, options);
+
+    const [type, surface] = errorCode.split(":");
+
+    this.type = type as ErrorType;
+    if (typeof cause === "string") {
+      this.cause = cause;
+    }
+    this.surface = surface as Surface;
+    this.statusCode = getStatusCodeByType(this.type);
+  }
+
+  toResponse() {
+    const code: ErrorCode = `${this.type}:${this.surface}`;
+    const visibility = visibilityBySurface[this.surface];
+
+    const { message, cause, statusCode } = this;
+
+    if (visibility === "log") {
+      console.error({
+        cause,
+        code,
+        message,
+      });
+
+      return Response.json(
+        { code: "", message: "Something went wrong. Please try again later." },
+        { status: statusCode }
+      );
+    }
+
+    return Response.json({ cause, code, message }, { status: statusCode });
+  }
+}
+
+export function getMessageByErrorCode(errorCode: ErrorCode): string {
+  if (errorCode.includes("database")) {
+    return "An error occurred while executing a database query.";
+  }
+
+  switch (errorCode) {
+    case "bad_request:api":
+      return "The request couldn't be processed. Please check your input and try again.";
+
+    case "bad_request:activate_gateway":
+      return "AI Gateway requires a valid credit card on file to service requests. Please visit https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fai%3Fmodal%3Dadd-credit-card to add a card and unlock your free credits.";
+
+    case "unauthorized:auth":
+      return "You need to sign in before continuing.";
+    case "forbidden:auth":
+      return "Your account does not have access to this feature.";
+
+    case "rate_limit:chat":
+      return "You've reached the message limit. Come back in 1 hour to continue chatting.";
+    case "not_found:chat":
+      return "The requested chat was not found. Please check the chat ID and try again.";
+    case "forbidden:chat":
+      return "This chat belongs to another user. Please check the chat ID and try again.";
+    case "unauthorized:chat":
+      return "You need to sign in to view this chat. Please sign in and try again.";
+    case "offline:chat":
+      return "We're having trouble sending your message. Please check your internet connection and try again.";
+
+    case "not_found:document":
+      return "The requested document was not found. Please check the document ID and try again.";
+    case "forbidden:document":
+      return "This document belongs to another user. Please check the document ID and try again.";
+    case "unauthorized:document":
+      return "You need to sign in to view this document. Please sign in and try again.";
+    case "bad_request:document":
+      return "The request to create or update the document was invalid. Please check your input and try again.";
+
+    default:
+      return "Something went wrong. Please try again later.";
+  }
+}
+
+function getStatusCodeByType(type: ErrorType) {
+  switch (type) {
+    case "bad_request":
+      return 400;
+    case "unauthorized":
+      return 401;
+    case "forbidden":
+      return 403;
+    case "not_found":
+      return 404;
+    case "rate_limit":
+      return 429;
+    case "offline":
+      return 503;
+    default:
+      return 500;
+  }
+}
+-- lib/utils.ts --
+import type {
+  UIMessage,
+  UIMessagePart,
+} from 'ai';
+import { type ClassValue, clsx } from 'clsx';
+import { formatISO } from 'date-fns';
+import { twMerge } from 'tailwind-merge';
+import type { DBMessage, Document } from '@/lib/db/schema';
+import { ChatbotError, type ErrorCode } from './errors';
+import type { ChatMessage, ChatTools, CustomUIDataTypes } from './types';
+
+export function cn(...inputs: ClassValue[]) {
+  return twMerge(clsx(inputs));
+}
+
+export const fetcher = async (url: string) => {
+  const response = await fetch(url);
+
+  if (!response.ok) {
+    const { code, cause } = await response.json();
+    throw new ChatbotError(code as ErrorCode, cause);
+  }
+
+  return response.json();
+};
+
+export async function fetchWithErrorHandlers(
+  input: RequestInfo | URL,
+  init?: RequestInit,
+) {
+  try {
+    const response = await fetch(input, init);
+
+    if (!response.ok) {
+      const { code, cause } = await response.json();
+      throw new ChatbotError(code as ErrorCode, cause);
+    }
+
+    return response;
+  } catch (error: unknown) {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      throw new ChatbotError('offline:chat');
+    }
+
+    throw error;
+  }
+}
+
+export function generateUUID(): string {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    const v = c === 'x' ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}
+
+export function getDocumentTimestampByIndex(
+  documents: Document[],
+  index: number,
+) {
+  if (!documents) { return new Date(); }
+  if (index > documents.length) { return new Date(); }
+
+  return documents[index].createdAt;
+}
+
+export function sanitizeText(text: string) {
+  return text.replace('<has_function_call>', '');
+}
+
+export function convertToUIMessages(messages: DBMessage[]): ChatMessage[] {
+  return messages.map((message) => ({
+    id: message.id,
+    role: message.role as 'user' | 'assistant' | 'system',
+    parts: message.parts as UIMessagePart<CustomUIDataTypes, ChatTools>[],
+    metadata: {
+      createdAt: formatISO(message.createdAt),
+    },
+  }));
+}
+
+export function getTextFromMessage(message: ChatMessage | UIMessage): string {
+  return message.parts
+    .filter((part) => part.type === 'text')
+    .map((part) => (part as { type: 'text'; text: string}).text)
+    .join('');
+}
+-- lib/constants.ts --
+import { generateDummyPassword } from "./db/utils";
+
+export const isProductionEnvironment = process.env.NODE_ENV === "production";
+export const isDevelopmentEnvironment = process.env.NODE_ENV === "development";
+export const isTestEnvironment = Boolean(
+  process.env.PLAYWRIGHT_TEST_BASE_URL ||
+    process.env.PLAYWRIGHT ||
+    process.env.CI_PLAYWRIGHT
+);
+
+export const guestRegex = /^guest-\d+$/;
+
+export const DUMMY_PASSWORD = generateDummyPassword();
+
+export const suggestions = [
+  "What are the advantages of using Next.js?",
+  "Write code to demonstrate Dijkstra's algorithm",
+  "Help me write an essay about Silicon Valley",
+  "What is the weather in San Francisco?",
+];
+-- package.json --
+{"name":"chatbot","private":true,"packageManager":"pnpm@12.17.0","scripts":{"build":"tsx lib/db/migrate && next build","test":"pnpm exec playwright test"},"dependencies":{"next":"16.2.10","next-auth":"5.0.0-beta.25","react":"19.0.1"},"devDependencies":{"typescript":"5.8.2"}}

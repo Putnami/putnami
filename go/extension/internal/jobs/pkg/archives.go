@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -728,6 +729,31 @@ func stageFrameworkDocs(workspaceRoot, stageDir string, emit *jsonl.Emitter) {
 	}
 }
 
+// stagedSkip names what an archive leaves out of a staged directory: the
+// installed dependencies anywhere, whose links point into the workspace, and,
+// when the directory is a project of its own such as an engine under tools/,
+// its tests, fixtures and generated files, which only its own checks read.
+func stagedSkip(dir string) func(relSlash string, entry fs.DirEntry) bool {
+	_, err := os.Stat(filepath.Join(dir, "putnami.json"))
+	ownProject := err == nil
+	return func(relSlash string, entry fs.DirEntry) bool {
+		if !entry.IsDir() {
+			return false
+		}
+		if entry.Name() == "node_modules" {
+			return true
+		}
+		if !ownProject || strings.Contains(relSlash, "/") {
+			return false
+		}
+		switch entry.Name() {
+		case ".gen", "test", "testdata":
+			return true
+		}
+		return false
+	}
+}
+
 func copyRel(src, dest, rel string) error {
 	srcPath := filepath.Join(src, rel)
 	destPath := filepath.Join(dest, rel)
@@ -736,7 +762,7 @@ func copyRel(src, dest, rel string) error {
 		return err
 	}
 	if info.IsDir() {
-		if err := copyTree(srcPath, destPath); err != nil {
+		if err := copyTreeSkipping(srcPath, destPath, stagedSkip(srcPath)); err != nil {
 			return fmt.Errorf("copy directory %s: %w", rel, err)
 		}
 	} else {

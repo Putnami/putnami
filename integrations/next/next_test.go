@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -327,4 +328,97 @@ func emitter() (*jsonl.Emitter, *strings.Builder) {
 	emit := jsonl.New()
 	emit.Observe(func(message string) { buf.WriteString(message + "\n") })
 	return emit, &buf
+}
+
+// The next plan and next migrate tasks run the engine's launcher, which the
+// archive carries under tools/ and which is executable.
+func TestTheEngineTasksRunTheShippedLauncher(t *testing.T) {
+	data, err := os.ReadFile("putnami.extension.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m struct {
+		Tasks map[string]struct {
+			Command string   `json:"command"`
+			Args    []string `json:"args"`
+		} `json:"tasks"`
+	}
+	if err := json.Unmarshal(data, &m); err != nil {
+		t.Fatal(err)
+	}
+	for task, verb := range map[string]string{"next-plan-exec": "plan", "next-migrate-exec": "migrate"} {
+		got := m.Tasks[task]
+		if got.Command != "{extensionRoot}/tools/bin/next" || !reflect.DeepEqual(got.Args, []string{verb}) {
+			t.Errorf("task %s runs %s %v", task, got.Command, got.Args)
+		}
+	}
+	info, err := os.Stat("tools/bin/next")
+	if err != nil || info.Mode()&0o111 == 0 {
+		t.Errorf("tools/bin/next: %v, mode %v: want an executable launcher", err, info)
+	}
+}
+
+// The launcher runs the Bun the workspace pins in the packageManager of its
+// root package.json, then the one on PATH, then the newest Putnami installed,
+// by version.
+func TestTheLauncherRunsTheWorkspaceBun(t *testing.T) {
+	launcher, err := filepath.Abs("tools/bin/next")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// PATH holds only the tools the launcher calls, and a bun when asked
+	tools := t.TempDir()
+	for _, name := range []string{"bash", "sed", "ls", "sort", "tail", "head", "dirname"} {
+		path, err := exec.LookPath(name)
+		if err != nil {
+			t.Skipf("the launcher needs %s: %v", name, err)
+		}
+		if err := os.Symlink(path, filepath.Join(tools, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fakeBun := func(path, name, version string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		script := "#!/bin/sh\nif [ \"$1\" = --version ]; then echo " + version + "; else echo " + name + "; fi\n"
+		if err := os.WriteFile(path, []byte(script), 0o755); err != nil { //nolint:gosec // an executable test double
+			t.Fatal(err)
+		}
+	}
+	home := t.TempDir()
+	for _, version := range []string{"1.4.5", "1.9.0", "1.10.0"} {
+		fakeBun(filepath.Join(home, "toolchains", "bun", "bun-"+version, "bun-linux-x64", "bun"), version, version)
+	}
+	onPath := t.TempDir()
+	fakeBun(filepath.Join(onPath, "bun"), "path", "1.4.4")
+	workspace := t.TempDir()
+	if err := os.WriteFile(filepath.Join(workspace, "package.json"), []byte(`{"packageManager": "bun@1.4.5"}`), 0o644); err != nil { //nolint:gosec // a test fixture
+		t.Fatal(err)
+	}
+	run := func(path string) string {
+		t.Helper()
+		cmd := exec.Command(launcher, "plan")
+		cmd.Dir = workspace
+		cmd.Env = []string{"HOME=" + home, "PUTNAMI_HOME=" + home, "PATH=" + path}
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("launcher: %v\n%s", err, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	withBun := onPath + string(os.PathListSeparator) + tools
+	if got := run(withBun); got != "1.4.5" {
+		t.Errorf("with the pinned Bun installed, the launcher ran %q, want the pinned 1.4.5", got)
+	}
+	if err := os.RemoveAll(filepath.Join(home, "toolchains", "bun", "bun-1.4.5")); err != nil {
+		t.Fatal(err)
+	}
+	if got := run(withBun); got != "path" {
+		t.Errorf("without the pinned Bun, the launcher ran %q, want the Bun on PATH", got)
+	}
+	if got := run(tools); got != "1.10.0" {
+		t.Errorf("without a Bun on PATH, the launcher ran %q, want the newest installed, 1.10.0", got)
+	}
 }

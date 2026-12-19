@@ -208,7 +208,7 @@ putnami package . --deployment
 
 1. Stage common files: `putnami.extension.json`, `package.json`, `bin/`, `templates/`, `tools/`, `README.md`, `AI.md`, `LICENSE.md`, `config/`, `doc/`, `specs/`
    — each one only when the project has it, byte for byte, with no substitute for an absent file; `AI.md` is the only agent guidance file staged
-   at the root. `doc/` and `specs/` travel because `README.md` and `AI.md` link them
+   at the root. `doc/` and `specs/` travel because `README.md` and `AI.md` link them. No `node_modules/` ships, and a `tools/` that is a project of its own (it holds a `putnami.json`) ships without its `test/`, `testdata/` and `.gen/`
 2. For `@putnami/go` only, stage each `go/framework/{module}/AI.md` from the workspace as `framework-docs/{module}/AI.md`; no other extension archive carries the Go framework guidance
 3. Check the links of the staged `README.md` and `AI.md` with the staged archive as their whole tree, by the
    [documentation link rule](lint.md#documentation-links) of the extension SDK: a relative link to a file the archive

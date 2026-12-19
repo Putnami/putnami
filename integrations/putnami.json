@@ -5,6 +5,7 @@
     "bazel",
     "moon",
     "next",
+    "next/tools",
     "nx",
     "pants",
     "rush",

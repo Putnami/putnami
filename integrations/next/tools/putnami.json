@@ -1,0 +1,17 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-project.json",
+  "name": "@putnami/next-tools",
+  "type": "library",
+  "tags": ["ts"],
+  "extensions": ["/typescript/extension", "/tooling/sdd-extension"],
+  "options": {
+    "sdd": {
+      "verification": {
+        "specs": "enforce"
+      }
+    },
+    "test": {
+      "filePatterns": ["testdata/**"]
+    }
+  }
+}
