@@ -1,4 +1,4 @@
-import { ArrayOf, Config, Default, Int, Optional, shouldExposeErrorStack } from '@putnami/runtime';
+import { ArrayOf, Config, Default, Int, MapOf, Optional, shouldExposeErrorStack } from '@putnami/runtime';
 import type { ReactElement, ReactNode } from 'react';
 import { DEFAULT_CRAWLER_USER_AGENTS } from './crawlers';
 
@@ -73,6 +73,15 @@ export const PutnamiReactConfig = Config('putnami.react', {
    * does not take it. Default: `true`.
    */
   vendorChunk: Default(Boolean, true),
+  /**
+   * The public settings: values client code reads as `process.env.<name>`, at
+   * module scope too. The production client build inlines each one, the
+   * development server sets it before any client module, and the server
+   * render reads the same value. A value is the build's: a new value needs a
+   * new build. No variable the block does not list reaches the bundle. The
+   * generate step reads it; `react()` does not take it.
+   */
+  public: Optional(MapOf(String, String)),
 });
 
 const PAGES_FOLDER_SETTING =

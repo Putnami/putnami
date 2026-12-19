@@ -528,6 +528,21 @@
           }
         },
         {
+          "id": "a-toolchain-settings-answer-may-name-its-witness",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "settings-witness-is-validated",
+              "settings-witness-raises-no-stamp",
+              "the-settings-witness-exchange-is-validated"
+            ]
+          }
+        },
+        {
           "id": "a-task-that-records-its-skips-requires-rung-37",
           "stage": "coded",
           "evidenceKinds": [

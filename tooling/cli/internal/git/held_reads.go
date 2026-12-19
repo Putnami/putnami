@@ -126,18 +126,24 @@ func (h heldReads) Answer(dir, stdin string, env, args []string) (string, string
 		return "", "", false
 	}
 	if class == classIgnoredListing {
-		stdout, stderr, ok := h.answerIgnoredListing(k)
+		stdout, stderr, ok := h.answerIgnoredListing(dir, k, args[len(args)-1] == "-z")
 		return stdout, stderr, ok
+	}
+	switch class {
+	case classWorkTree:
+		// The work tree's answers read the index's entries, and stand while
+		// its directories gain only names Git ignores (held_reconcile.go).
+		return h.answerByIndex(dir, k, args, indexEntries, true)
+	case classIgnore:
+		// The ignore rules read the index's entries: a tracked path is not
+		// ignored, and a skip-worktree rule file is read from its object.
+		return h.answerByIndex(dir, k, args, indexEntries, false)
 	}
 	value, _, ok := h.record.Answer(gitReadTable, k, holdsNow)
 	if !ok {
 		return "", "", false
 	}
-	stdout, stderr, ok := decodeHeldRead(value)
-	if class == classWorkTree {
-		stdout, stderr, ok = workTreeAnswer(value, args)
-	}
-	return stdout, stderr, ok
+	return decodeHeldRead(value)
 }
 
 func (h heldReads) Asking(dir, stdin string, env, args []string) func(stdout, stderr string) {
@@ -156,29 +162,24 @@ func (h heldReads) Asking(dir, stdin string, env, args []string) func(stdout, st
 	if !ok {
 		return nil
 	}
+	switch class {
+	case classWorkTree:
+		return h.askingByIndex(dir, k, args, before, indexEntries)
+	case classIgnore:
+		return h.askingByIndex(dir, k, args, before, indexEntries)
+	}
 	// A part witnessed by kind alone is held by its kind, but Git must read
 	// it whole: its full stat is taken before Git runs and again after, so an
 	// entry removed and made again during the call keeps no answer.
 	during := fullStats(before)
 	return func(stdout, stderr string) {
 		// The witness's paths are stated again once Git answered: an answer
-		// read while a part of it moved, Git's own refresh of the index
-		// included, is not kept.
+		// read while a part of it moved is not kept.
 		after := statParts(before)
 		if !slices.Equal(before, after) || !slices.Equal(during, fullStats(before)) {
 			return
 		}
-		value := encodeHeldRead(stdout, stderr)
-		if class == classWorkTree {
-			// The work tree's answers share one entry and one witness: the
-			// answers already kept under the same witness stay beside this one.
-			var kept []byte
-			if earlier, parts, found := h.record.Answer(gitReadTable, k, holdsNow); found && slices.Equal(parts, after) {
-				kept = earlier
-			}
-			value = withWorkTreeAnswer(kept, args, stdout, stderr)
-		}
-		h.record.Put(gitReadTable, k, value, after)
+		h.record.Put(gitReadTable, k, encodeHeldRead(stdout, stderr), after)
 	}
 }
 

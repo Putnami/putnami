@@ -4,6 +4,7 @@
   "includes": [
     "bazel",
     "moon",
+    "next",
     "nx",
     "pants",
     "rush",

@@ -161,7 +161,7 @@ func checkDeclaredEdges(req SyncRequest, outcome *SyncOutcome) (*SyncOutcome, er
 	if len(findings) == 0 {
 		return outcome, nil
 	}
-	if mode == DeclaredEdgesModeEnforce {
+	if mode == DeclaredEdgesModeEnforce && diag.HasErrors(findings) {
 		return nil, declaredEdgesRefusal(findings)
 	}
 	outcome.Diagnostics = append(outcome.Diagnostics, findings...)

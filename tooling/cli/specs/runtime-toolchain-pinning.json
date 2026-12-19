@@ -55,6 +55,10 @@
     {
       "id": "settings-key-results",
       "text": "The digest of a toolchain's settings answer, or of its failure, keys every task that uses the toolchain, and a failure does not fail the run."
+    },
+    {
+      "id": "a-settings-answer-is-held-under-its-witness",
+      "text": "A witnessed settings answer is recorded under the executable's identity, the arguments, the whole environment and the extension (name, version, a local one's runtime digest), only when the extension marks it holdable and answers the same, and every witnessed part is older than the command's start minus 2 s; a later run whose witness holds runs no settings command, and one whose witness moved runs it again."
     }
   ]
 }

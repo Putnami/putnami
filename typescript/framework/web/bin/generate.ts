@@ -81,11 +81,13 @@ import {
   optionalCatchAllIndexes,
   outermostFirst,
 } from '../src/ssr/react-ssr.utils';
+import { CACHED_TASK_ENV, outsidePagesError, outsidePagesFolders, webResolutionError } from '../src/ssr/outside-pages';
 import { assertPageExport, misnamedReactRouteFiles } from '../src/ssr/page-mistakes';
 import { resolvePagesFolder, resolveScanRoots } from '../src/ssr/scan-roots.utils';
 import { toStaticMeta } from '../src/ssr/static';
 import { proveStaticRouteSafety } from '../src/ssr/static-di';
 import { resolveGenerationConfig } from './generate-config';
+import { readPublicSettings, writePublicSettingsModule } from '../src/ssr/generator/public-settings';
 
 const generateModel = standardHookModel.extend({
   name: 'generate',
@@ -131,6 +133,22 @@ async function runGenerate(_options: unknown, context: HookContext): Promise<Hoo
     return { exports: {}, assets: {}, data: { httpRoutes: completeHttpRoutesEvaluation() } };
   }
 
+  // A pages folder outside the project is read by no input the extension
+  // declares. Under a cached task of the CLI the project declares it, or a
+  // cache hit would replay a stale result and a dev server would not rebuild
+  // on an edit there; a run without the CLI keys and watches nothing.
+  const outsideFolders = outsidePagesFolders(
+    projectRoot,
+    scanRoots.map((root) => root.scanPath),
+  );
+  if (outsideFolders.length > 0 && context.mode !== 'config-extract') {
+    const keyed = process.env[CACHED_TASK_ENV] === 'true';
+    const outsideError =
+      (keyed ? outsidePagesError(context.workspaceRoot, projectRoot, outsideFolders, projectConfig) : undefined) ??
+      webResolutionError(projectRoot, outsideFolders);
+    if (outsideError) throw new Error(outsideError);
+  }
+
   const outputScanPath = resolvePagesFolder(projectRoot, config.scanPath);
   const outputRelatifScanDir = relativePath(projectRoot, outputScanPath);
 
@@ -160,6 +178,14 @@ async function runGenerate(_options: unknown, context: HookContext): Promise<Hoo
   // A client bundle of an application without locales drops the locale code it never runs.
   clientGenerator.localized = Boolean(i18n);
   islandGenerator.localized = Boolean(i18n);
+  // The public settings: the client bundles inline them, and the module the server and the
+  // development client import first sets them in process.env.
+  const publicSettings = readPublicSettings(projectRoot, config.public, generationConfig.react.public);
+  // The pages this step loads, to check them and to prerender them, read the values the client reads.
+  Object.assign(process.env, publicSettings);
+  clientGenerator.publicSettings = publicSettings;
+  islandGenerator.publicSettings = publicSettings;
+  emitArtifact('write', relativePath(projectRoot, writePublicSettingsModule(genScanDirAbsolute, publicSettings)));
 
   // Scan for React files
   const layouts: string[] = [];
@@ -364,7 +390,7 @@ async function runGenerate(_options: unknown, context: HookContext): Promise<Hoo
     emitArtifact('write', asset.path, `Built stylesheet asset: ${asset.path}`);
   }
   clientGenerator.writeDevStylesheets(clientBundle.styles);
-  warnClientEnvReads(clientBundle.envReads);
+  warnClientEnvReads(clientBundle.envReads, new Set(Object.keys(publicSettings)));
 
   for (const script of addClientScripts) {
     emitArtifact('write', script.path, `Built ${script.isEntry ? 'entry' : 'chunk'}: ${script.path}`);

@@ -71,9 +71,16 @@ func coldFloorFiles() map[string]string {
 // coldFloorGoCalls is the floor of the go processes a cold `build,test` of n Go
 // projects starts, by subcommand, each with its reason:
 //
-//   - env: once per run, the Go toolchain's settings command of the engine;
-//     and once per project, the test identity's toolchain and platform
-//     (go env -json GOVERSION GOOS GOARCH, in the test environment).
+//   - env: 2 + n, call by call. First, once per run, the Go toolchain's
+//     settings command of the engine, go env GOOS GOARCH CGO_ENABLED: a cold
+//     run finds no settings record to hold its answer. Second, once per run
+//     that ran the settings command and prepared putnami-go, putnami-go's
+//     settings witness: one go env -json of the settings variables, GOROOT,
+//     GOENV, GOFIPS140, GOFLAGS, GOHOSTOS, GOHOSTARCH, GOVERSION and CC gives
+//     the answer it names, the files that answer read and the default C
+//     compiler cgo looks up, so the next run holds the answer and starts no
+//     go env. Then, once per project, the test identity's toolchain and
+//     platform: go env -json GOVERSION GOOS GOARCH, in the test environment.
 //   - mod: go mod tidy, once per project: tidy brings go.mod and go.sum in
 //     step with the sources in a local run.
 //   - build: go build, twice per Go workspace: one for its libraries, one for
@@ -90,7 +97,7 @@ func coldFloorFiles() map[string]string {
 // No job asks a go command its release: the extension reads it from the
 // binary or its Go root. No test batch lists packages without coverage.
 func coldFloorGoCalls(n int) map[string]int {
-	return map[string]int{"env": 1 + n, "mod": n, "build": 2, "list": 2 * (n - 1), "test": 1}
+	return map[string]int{"env": 2 + n, "mod": n, "build": 2, "list": 2 * (n - 1), "test": 1}
 }
 
 // TestAColdGoRunStartsTheFloorOfGoProcesses holds the go processes of a cold
@@ -124,6 +131,11 @@ func TestAColdGoRunStartsTheFloorOfGoProcesses(t *testing.T) {
 	}
 	clitest.ForgetTaskHistory(t, root)
 	clitest.SettleWorkTree(t, root)
+	// The counted run is cold: it finds no settings record of the fake go,
+	// as the first run after the go command changed. So it runs the settings
+	// command and asks putnami-go, whose runtime it prepares, what the answer
+	// read; the record the first run may leave would hold the answer instead.
+	forgetSettingsRecords(t, root, fakeRoot)
 	goCache := t.TempDir()
 	chmodCleanup(t, goCache)
 	t.Setenv("PUTNAMI_GO_CACHE_DIR", goCache)

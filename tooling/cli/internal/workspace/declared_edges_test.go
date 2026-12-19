@@ -176,8 +176,12 @@ func TestSynchronizeReportsADeclaredEdgeAndEnforceRefusesIt(t *testing.T) {
 		t.Fatalf("report produced %d diagnostics, want one per finding plus the attribution notice", len(warnings))
 	}
 	for _, warning := range warnings {
-		if warning.Severity != diag.Warning || warning.Code != declaredEdgeDiagnosticCode {
-			t.Fatalf("diagnostic = %+v, want a warning under the declared-edge code", warning)
+		want := diag.Warning
+		if strings.Contains(warning.Message, "attribution unavailable") {
+			want = diag.Info
+		}
+		if warning.Severity != want || warning.Code != declaredEdgeDiagnosticCode {
+			t.Fatalf("diagnostic = %+v, want a %s under the declared-edge code", warning, want)
 		}
 	}
 	if muted := declaredEdgeDiagnostics(ws, DeclaredEdgesModeOff); len(muted) != 0 {
@@ -241,7 +245,8 @@ func asProbeFailure(err error, target **wsproto.ProbeFailure) bool {
 
 // TestUnknownAttributionIsReportedOnceAndNeverAsAViolation: a project whose
 // provider attributes nothing is outside the check, and saying so is what keeps
-// a workspace from reading silence as a clean bill of health.
+// a workspace from reading silence as a clean bill of health. It is
+// information, which --verbose prints: no edit of the workspace removes it.
 func TestUnknownAttributionIsReportedOnceAndNeverAsAViolation(t *testing.T) {
 	spectest.Proves(t, "cli/workspace-discovery-selection", "declared-edge-check",
 		"a-declared-input-backs-an-edge-and-unattributed-projects-are-skipped")
@@ -258,9 +263,9 @@ func TestUnknownAttributionIsReportedOnceAndNeverAsAViolation(t *testing.T) {
 			continue
 		}
 		notices++
-		if d.Severity != diag.Warning {
-			t.Errorf("severity = %q, want a warning even under enforce: a check that could not run is not a violation",
-				d.Severity)
+		if d.Severity != diag.Info {
+			t.Errorf("severity = %q, want information even under enforce: a check that could not run is not a violation, "+
+				"and nothing in the workspace can act on it", d.Severity)
 		}
 	}
 	if notices != 1 {
@@ -369,5 +374,50 @@ func TestAnEntryNamingNoWorkspaceProjectRaisesNoAttributionNotice(t *testing.T) 
 	ws = workspacemodel.NewWorkspace(ws.Root, nil, append(ws.Projects, external))
 	if unattributed := unattributedProjects(ws); len(unattributed) != 1 || unattributed[0] != "acme/py-app" {
 		t.Fatalf("unattributed = %v, want only the project whose entry names a workspace project", unattributed)
+	}
+}
+
+// A project no provider answers about raises an attribution notice, never a
+// warning on every command nor a refusal: under enforce, a workspace whose
+// only declared-edge diagnostic is that notice synchronizes, and the notice is
+// information, which only --verbose prints.
+func TestTheAttributionNoticeAloneIsInformationEvenUnderEnforce(t *testing.T) {
+	root := t.TempDir()
+	writeFileAt(t, filepath.Join(root, "putnami.workspace.json"),
+		`{"includes":["libs/a","apps/u"],"options":{"workspace":{"declaredEdges":"enforce"}}}`)
+	writeFileAt(t, filepath.Join(root, "libs", "a", "go.mod"), "module example.com/a\n\ngo 1.25\n")
+	writeFileAt(t, filepath.Join(root, "libs", "a", "putnami.json"), `{"name":"libs/a"}`)
+	writeFileAt(t, filepath.Join(root, "apps", "u", "putnami.json"), `{"name":"apps/u","dependencies":["/libs/a"]}`)
+	InvalidateLoadCache(root)
+	t.Cleanup(func() { InvalidateLoadCache(root) })
+	ws, err := Load(root)
+	if err != nil {
+		t.Fatalf("load workspace: %v", err)
+	}
+	provider := &countingProvider{
+		name: "@acme/go",
+		answer: func(wsproto.ProbeRequest) wsproto.ProbeResult {
+			return wsproto.ProbeResult{
+				Version:   wsproto.ProbeProtocolVersion,
+				Extension: "@acme/go",
+				Projects: []wsproto.ProbeProject{{
+					Path: "libs/a", SourceName: "example.com/a", SourceFile: "libs/a/go.mod",
+					DependencySources: map[string]wsproto.DependencySource{},
+				}},
+			}
+		},
+	}
+	bindings := []ProviderBinding{{
+		Scope:    scopeFor(t, "@acme/go", []string{"go.mod"}, []string{"**/go.mod"}),
+		Provider: provider,
+	}}
+
+	outcome, err := Synchronize(SyncRequest{Workspace: ws, Providers: bindings, Reason: wsproto.ProbeReasonLoad})
+	if err != nil {
+		t.Fatalf("Synchronize refused the attribution notice alone: %v", err)
+	}
+	found := declaredEdgeDiagnosticsIn(outcome.Diagnostics)
+	if len(found) != 1 || found[0].Severity != diag.Info || !strings.Contains(found[0].Message, "attribution unavailable for apps/u") {
+		t.Fatalf("diagnostics = %+v, want apps/u's attribution notice as information", found)
 	}
 }

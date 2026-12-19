@@ -2,8 +2,10 @@ package toolchain
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -26,6 +28,9 @@ const fakeParentEnv = "PUTNAMI_TOOLCHAIN_FAKE_PARENT"
 
 // fakeProgram is what a fake program does when it runs.
 type fakeProgram struct {
+	// Record is a file the program appends its arguments to each time it
+	// runs, one JSON array per line, before it answers; none when empty.
+	Record string `json:"record,omitempty"`
 	// RequireEnv maps a variable to the only value the program accepts. Any
 	// other value prints "<name> must be <value>" and exits 40.
 	RequireEnv map[string]string `json:"requireEnv,omitempty"`
@@ -39,14 +44,21 @@ type fakeProgram struct {
 type fakeAnswer struct {
 	// Args start the arguments the answer matches, or are all of them when
 	// Exact is set.
-	Args   []string `json:"args,omitempty"`
-	Exact  bool     `json:"exact,omitempty"`
-	Stdout string   `json:"stdout,omitempty"`
-	Stderr string   `json:"stderr,omitempty"`
-	Exit   int      `json:"exit,omitempty"`
+	Args  []string `json:"args,omitempty"`
+	Exact bool     `json:"exact,omitempty"`
+	// When maps a variable to the value the answer requires, "" for unset.
+	When   map[string]string `json:"when,omitempty"`
+	Stdout string            `json:"stdout,omitempty"`
+	Stderr string            `json:"stderr,omitempty"`
+	Exit   int               `json:"exit,omitempty"`
 }
 
 func (a fakeAnswer) matches(args []string) bool {
+	for name, want := range a.When {
+		if os.Getenv(name) != want {
+			return false
+		}
+	}
 	if a.Exact {
 		return slices.Equal(args, a.Args)
 	}
@@ -99,6 +111,12 @@ func runFakeProgram(args []string, stdout, stderr io.Writer) (int, bool) {
 		fmt.Fprintf(stderr, "fake program %s: %v\n", self, err)
 		return 2, true
 	}
+	if program.Record != "" {
+		if err := recordFakeCall(program.Record, args); err != nil {
+			fmt.Fprintf(stderr, "fake program %s: %v\n", self, err)
+			return 2, true
+		}
+	}
 	for name, want := range program.RequireEnv {
 		if os.Getenv(name) != want {
 			fmt.Fprintf(stderr, "%s must be %s\n", name, want)
@@ -115,6 +133,48 @@ func runFakeProgram(args []string, stdout, stderr io.Writer) (int, bool) {
 	_, _ = io.WriteString(stdout, answer.Stdout)
 	_, _ = io.WriteString(stderr, answer.Stderr)
 	return answer.Exit, true
+}
+
+// recordFakeCall appends args to path as one JSON line, in one write.
+func recordFakeCall(path string, args []string) error {
+	line, err := json.Marshal(args)
+	if err != nil {
+		return err
+	}
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o644)
+	if err != nil {
+		return err
+	}
+	if _, err := file.Write(append(line, '\n')); err != nil {
+		_ = file.Close()
+		return err
+	}
+	return file.Close()
+}
+
+// fakeCalls returns the arguments of each run a fake program recorded in
+// path, in order; none when it never ran.
+func fakeCalls(t *testing.T, path string) [][]string {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(data) == 0 {
+		return nil
+	}
+	var calls [][]string
+	for _, line := range strings.Split(strings.TrimSuffix(string(data), "\n"), "\n") {
+		var args []string
+		if err := json.Unmarshal([]byte(line), &args); err != nil {
+			t.Fatalf("fake call record %q: %v", line, err)
+		}
+		calls = append(calls, args)
+	}
+	return calls
 }
 
 // writeFakeProgram places a fake program at path and returns path. Unix gets a
@@ -160,7 +220,9 @@ func printing(stdout string) fakeProgram {
 // instead of running this suite again.
 func TestFakeProgramAnswersFromItsSpec(t *testing.T) {
 	dir := t.TempDir()
+	record := filepath.Join(dir, "calls.jsonl")
 	program := writeFakeProgram(t, filepath.Join(dir, goBinaryName()), fakeProgram{
+		Record:     record,
 		RequireEnv: map[string]string{"GOTOOLCHAIN": "local"},
 		Answers: []fakeAnswer{
 			{Args: []string{"env", "GOVERSION"}, Stdout: "go1.26.1\n"},
@@ -176,6 +238,10 @@ func TestFakeProgramAnswersFromItsSpec(t *testing.T) {
 		return string(out), cmd.ProcessState.ExitCode()
 	}
 	local := []string{"GOTOOLCHAIN=local"}
+	if calls := fakeCalls(t, record); len(calls) != 0 {
+		t.Fatalf("a fake that never ran recorded %q", calls)
+	}
+	var ran [][]string
 	for _, tc := range []struct {
 		env  []string
 		args []string
@@ -191,6 +257,11 @@ func TestFakeProgramAnswersFromItsSpec(t *testing.T) {
 		if out, exit := run(tc.env, tc.args...); out != tc.out || exit != tc.exit {
 			t.Errorf("%v %q = (%q, %d), want (%q, %d)", tc.env, tc.args, out, exit, tc.out, tc.exit)
 		}
+		ran = append(ran, tc.args)
+	}
+	// Every run is recorded, in order, a refused one included.
+	if calls := fakeCalls(t, record); !slices.EqualFunc(calls, ran, slices.Equal) {
+		t.Errorf("the fake recorded %q, want %q", calls, ran)
 	}
 
 	if err := os.Remove(program + fakeSpecSuffix); err != nil {

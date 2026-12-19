@@ -99,9 +99,9 @@ func TestInitFromRefusesWhatItCannotAdopt(t *testing.T) {
 	}{
 		"no pants.toml":   {[]string{"--from", "pants"}, false, "holds no pants.toml"},
 		"no Bazel root":   {[]string{"--from", "bazel"}, true, "holds no MODULE.bazel, WORKSPACE, WORKSPACE.bazel"},
-		"no tool":         {[]string{"--from"}, true, "--from needs a tool (choose: bazel, moon, nx, pants, rush, turbo)"},
-		"an empty tool":   {[]string{"--from="}, true, "--from needs a tool (choose: bazel, moon, nx, pants, rush, turbo)"},
-		"an unknown tool": {[]string{"--from", "gradle"}, true, `unknown --from tool "gradle" (choose: bazel, moon, nx, pants, rush, turbo)`},
+		"no tool":         {[]string{"--from"}, true, "--from needs a tool (choose: bazel, moon, next, nx, pants, rush, turbo)"},
+		"an empty tool":   {[]string{"--from="}, true, "--from needs a tool (choose: bazel, moon, next, nx, pants, rush, turbo)"},
+		"an unknown tool": {[]string{"--from", "gradle"}, true, `unknown --from tool "gradle" (choose: bazel, moon, next, nx, pants, rush, turbo)`},
 		"a project":       {[]string{"--from", "pants", "--project", "web"}, true, "does not combine with --project"},
 		"an extension":    {[]string{"--from", "pants", "--extension", "go"}, true, "does not combine with --project, --project-path, --template or --extension"},
 	} {

@@ -25,11 +25,8 @@ examples as its README says, then `putnami deps add @putnami/database`.
 ```
 
 A test runner, a script or a Playwright request context takes the first one:
-Node does not resolve names under `.localhost`, which browsers do. The front
-at `http://localhost:3000/` lists the members and serves no app. To give the
-app a fixed port, `putnami serve webapp --port 3000` answers it on
-`http://localhost:3000` from every client, and the index moves to another
-port.
+Node does not resolve names under `.localhost`. `putnami serve webapp --port
+3000` gives the app the fixed address `http://localhost:3000`.
 
 ## Compose the application
 
@@ -54,6 +51,9 @@ export const app = () =>
     .use(api())
     .use(react());
 ```
+
+`putnami build` imports this file, the pages and the API, and calls `app()`:
+a module that throws on import, such as a `DATABASE_URL` check, fails it.
 
 ## Declare the table and its migration
 
@@ -114,13 +114,16 @@ Replace `conf/.env.yaml`, the defaults; `PORT` wins over `putnami.port`.
 # conf/.env.yaml
 putnami:
   port: 3000
+  react:
+    public:
+      siteName: Books # process.env.siteName
 database:
   default:
     poolSize: 10
 ```
 
 Once `putnami build` wrote `infra/requirements.json`, `putnami serve` gives
-the app a database; outside it, the connection
+the app a database; else the connection
 is `DATABASE_URL`, or `database.default.url` in `conf/.env.local.yaml`, which
 Git ignores.
 
@@ -151,7 +154,7 @@ export default layout().render(function RootLayout() {
 
 ## Answer an unknown path
 
-`src/app/not-found.tsx`, which the template has, renders with status 404 a
+The template's `src/app/not-found.tsx` renders with status 404 a
 path no route matches or a loader that throws `NotFoundException`:
 
 ```tsx
@@ -274,7 +277,7 @@ export default page().render(function BooksPage() {
 ## Show one row
 
 A folder `[id]` is a route parameter: `src/app/books/[id]/` answers
-`/books/<id>`. `.params({ id: Uuid })` types `ctx.params.id` and answers 400 for an id that is not a UUID.
+`/books/<id>`. `.params({ id: Uuid })` types `ctx.params.id` and answers 400 for a non-UUID id.
 
 ```ts
 // src/app/books/[id]/loader.ts

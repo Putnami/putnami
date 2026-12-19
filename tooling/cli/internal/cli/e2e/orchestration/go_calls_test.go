@@ -99,6 +99,12 @@ func TestTheColdRunGoCallsHoldTheirLedger(t *testing.T) {
 	}
 	clitest.ForgetTaskHistory(t, root)
 	clitest.SettleWorkTree(t, root)
+	// The counted run finds no settings record of the fake go, as the first
+	// run after the go command changed: the first run records the settings
+	// answer only when its parts were older than the file index's margin as
+	// it started. So the counted run runs the settings command, and asks
+	// putnami-go, whose runtime it prepares, what the answer read.
+	forgetSettingsRecords(t, root, fakeRoot)
 	// Cold: the Go build and module caches, and the caches golangci-lint and
 	// staticcheck keep under the user cache directory, are empty.
 	goCache := t.TempDir()

@@ -230,9 +230,47 @@ the standard output, or of the failure when the command fails, keys every task
 that uses the toolchain, beside its identity. The answer reads what the
 toolchain itself reads, its configuration files included: Go's `go env`
 answers a `GOFLAGS` set with `go env -w` as well as one set in the environment.
-A failure does not fail the run, and the answer is never recorded between runs.
-The toolchain's identity and the prepared runtime's digest do not read it. The
-member requires CLI contract 34: an older reader would key the tasks without it.
+A failure does not fail the run. The toolchain's identity and the prepared
+runtime's digest do not read the answer. The member requires CLI contract 34:
+an older reader would key the tasks without it.
+
+Without `settings.witness`, the answer is never recorded between runs. With
+`"witness": true`, the extension names what the answer read, and the CLI
+records the answer under that witness:
+
+1. After a run whose settings command exited 0, and whose extension runtime
+   the run prepared, the CLI starts that runtime with
+   `__putnami toolchain-settings-witness`, in an empty directory of its own,
+   with the environment the settings command ran with. It writes one request,
+   `{"version":1,"toolchain":"<alias>","executable":"<path>","args":[...]}`,
+   and reads one answer: `answer`, the trimmed standard output the extension
+   got when it ran the same command; `holdable`, with a `reason` when false;
+   `files`, absolute paths the answer read, present or not; and `lookups`,
+   program names the toolchain looks up on `PATH`, or absolute paths it
+   checks. A failed call records nothing and does not fail the run. A
+   hosted run does not ask a runtime that is repository code: the call would
+   cost the custody of the run's credential.
+2. The CLI records the answer only when the extension marks it holdable, its
+   `answer` is the CLI's own, and every witnessed file that exists, the
+   nearest existing directory above each file, the executable, each place a
+   lookup tries up to the program it resolves (the link and its target) and
+   each absolute `PATH` directory has a modification and a status-change time
+   older than the settings command's start minus 2 s. A symbolic link to
+   nothing is never held, nor is a lookup that meets, before it resolves, a
+   relative `PATH` entry that climbs out with `..`. The record is keyed by
+   the resolved executable's path and file identity, the settings arguments,
+   the whole environment of the command, and the extension's name and
+   version; for a local extension, also the digest of its runtime sources,
+   so an edit to its witness never reads an older record. A script
+   executable is never recorded.
+3. A later run under the same key stats each witnessed file and looks each
+   program up again, as `exec.LookPath` does on the command's `PATH`, skipping
+   relative entries, which resolve in the empty directory. When every part is
+   unchanged, the recorded answer keys the tasks and no settings command
+   starts; otherwise the command runs.
+
+The member raises no stamp: a reader below CLI contract 43 drops it and runs the
+command on every run, as before.
 
 A candidate comes `from` one of five sources:
 

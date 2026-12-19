@@ -110,7 +110,11 @@ func RunTypeCheck(bunBin, projectPath, buildInfoDir string, projectTypes bool, c
 	// files leaves them checked.
 	exclude = append(exclude, scope.excluded...)
 	tsconfig := project.ResolveTsConfig(projectPath, filepath.Dir(projectPath))
-	include := slices.Concat(typeCheckPatterns, scope.dotIncludes)
+	declarations, err := includedDeclarations(projectPath, tsconfig)
+	if err != nil {
+		return nil, err
+	}
+	include := slices.Concat(typeCheckPatterns, scope.dotIncludes, declarations)
 	scratch, err := writeScratchTsConfig(buildInfoDir, "tsconfig.typecheck.*.json", projectPath, tsconfig, include, exclude)
 	if err != nil {
 		return nil, err

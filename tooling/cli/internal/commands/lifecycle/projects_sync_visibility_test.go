@@ -53,7 +53,7 @@ func TestRefreshWorkspaceSnapshotListsEveryRefusedImport(t *testing.T) {
 	}}}
 
 	out, err := captureStdout(t, func() error {
-		refreshWorkspaceSnapshot(context.Background(), root, adapters, nil, false, nil)
+		refreshWorkspaceSnapshot(context.Background(), root, adapters, nil, false, nil, false)
 		return nil
 	})
 	if err != nil {

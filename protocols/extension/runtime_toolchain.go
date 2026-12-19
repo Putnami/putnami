@@ -57,6 +57,15 @@ type RuntimeToolchain struct {
 // protocol/cli.RuntimeToolchainSettingsContract.
 type RuntimeToolchainSettings struct {
 	Args []string `json:"args"`
+	// Witness says the extension's runtime answers the reserved
+	// toolchain-settings-witness call (go.putnami.dev/protocol/workspace) with
+	// what the settings answer read: files by absolute path and programs
+	// looked up on PATH, or that the answer cannot be held. The CLI asks it
+	// after a run whose settings command ran and records the answer under
+	// that witness, so a later run whose witness holds starts no settings
+	// command. It raises no stamp (protocol/cli.ToolchainSettingsWitnessContract):
+	// a reader below it drops the member and runs the command on every run.
+	Witness bool `json:"witness,omitempty"`
 }
 
 // DeclaresRuntimeToolchainSettings reports whether a runtime toolchain of the

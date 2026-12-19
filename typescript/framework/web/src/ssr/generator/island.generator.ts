@@ -2,6 +2,7 @@ import { GeneratorHelper, joinPath, relativePath, getProjectRoot, toPosixPath } 
 import { type IslandStrategy, isIslandComponent } from '../../client/island/island-types';
 import { buildEntrypoint, type CompilationResult } from './build';
 import type { ReactVendor } from './client-build.worker';
+import { type PublicSettings, publicSettingsDefine } from './public-settings';
 
 /**
  * Load a `*.island.tsx` module at build time and return its hydration strategy.
@@ -37,6 +38,8 @@ export class IslandClientGenerator {
   localized?: boolean;
   /** The React file the islands bundle imports React from; absent, the bundle holds React itself. */
   reactVendor?: ReactVendor;
+  /** The application's public settings, which the bundle inlines (see `public-settings.ts`). */
+  publicSettings: PublicSettings = {};
 
   constructor(
     private islandsEntryPath: string,
@@ -70,6 +73,13 @@ export class IslandClientGenerator {
   }
 
   build(): Promise<CompilationResult[]> {
-    return buildEntrypoint(this.islandsEntryPath, 'islands.js', 'react-islands', this.localized, this.reactVendor);
+    return buildEntrypoint(
+      this.islandsEntryPath,
+      'islands.js',
+      'react-islands',
+      this.localized,
+      this.reactVendor,
+      publicSettingsDefine(this.publicSettings),
+    );
   }
 }

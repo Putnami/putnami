@@ -1,0 +1,3 @@
+name: migrate-from-next
+description: Migrate a Next.js App Router app to a Putnami TypeScript project with @putnami/next, route by route, behind characterization tests written against Next.js first, when asked to move a Next.js app to Putnami
+allowed-tools: Bash, Read, Edit, Write, Grep, Glob

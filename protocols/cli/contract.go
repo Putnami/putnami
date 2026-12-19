@@ -600,12 +600,22 @@ const EnvironmentContract = 40
 // declares the member keeps the stamp its other vocabulary requires.
 const RootSharesContract = 42
 
+// ToolchainSettingsWitnessContract names a runtime toolchain's
+// `settings.witness`: the extension answers the reserved
+// toolchain-settings-witness call with what the settings answer read, and a
+// reader at this contract records the answer under that witness, so a later
+// run whose witness holds starts no settings command. It raises no floor: a
+// reader below it drops the member and runs the command on every run, as
+// before, so RequiredCLIContract never returns it and a manifest that declares
+// the member keeps the stamp its other vocabulary requires.
+const ToolchainSettingsWitnessContract = 43
+
 // BatchPeersContract names a task batch policy's `waitsForPeers`: a cached
 // task's batch waits for its first-wave peers. It raises no floor: a reader
 // below it drops the member and groups the members that are ready at one
 // moment, with the same keys and results, so RequiredCLIContract never returns
 // it.
-const BatchPeersContract = 43
+const BatchPeersContract = 44
 
 // LatestContract is the highest contract this CLI reads. A manifest stamped
 // above it is refused as written for a newer putnami; a manifest stamped at or

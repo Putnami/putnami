@@ -1398,3 +1398,49 @@ func TestCacheKeyIgnoresTheRunSelection(t *testing.T) {
 		}
 	}
 }
+
+// A web application adopted in place reads pages outside its directory, such
+// as the repository's src/app. Declared in the extension layer, they key the
+// generate step that builds them: an edit there is a cache miss, and the same
+// edit without the declaration is not.
+func TestCacheKeyOfAGenerateStepCoversADeclaredFolderOutsideTheProject(t *testing.T) {
+	ws := makeExecutorTestWorkspace(t)
+	extPath := filepath.Join(ws.Root, "typescript", "extension")
+	mkJob := func(options string) *jobmodel.ScheduledJob {
+		config := &wsproto.ProjectConfig{}
+		if err := json.Unmarshal([]byte(`{"options": `+options+`}`), config); err != nil {
+			t.Fatal(err)
+		}
+		return &jobmodel.ScheduledJob{
+			Project:   &workspacemodel.Project{ID: "/apps/web", Name: "web", Path: "apps/web", Config: config},
+			Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/typescript", Path: extPath},
+			JobDef: &extensionmodel.JobDefinition{
+				Name: "build~generate", ExtensionName: "@putnami/typescript", Cache: true,
+				FilePatterns: []string{"src/**/*"}, NoCommandLayerInputs: true,
+			},
+		}
+	}
+	hashFor := func(job *jobmodel.ScheduledJob) string {
+		t.Helper()
+		cm := store.NewCacheManager(store.NewLocalStore(filepath.Join(ws.Root, ".putnami", "store")))
+		h, err := ComputeJobCacheHash(ws, job, nil, nil, cm, nil)
+		if err != nil {
+			t.Fatalf("compute cache key: %v", err)
+		}
+		return h
+	}
+	writeTestFile(t, filepath.Join(ws.Root, "apps", "web", "src", "main.ts"), "export {}\n")
+	page := filepath.Join(ws.Root, "src", "app", "page.tsx")
+	writeTestFile(t, page, "export default () => 1\n")
+
+	declared := mkJob(`{"@putnami/typescript": {"filePatterns": ["../../src/app/**"]}}`)
+	bare := mkJob(`{}`)
+	declaredKey, bareKey := hashFor(declared), hashFor(bare)
+	writeTestFile(t, page, "export default () => 2\n")
+	if hashFor(declared) == declaredKey {
+		t.Error("an edit under the declared outside folder left the generate step's key unchanged")
+	}
+	if hashFor(bare) != bareKey {
+		t.Error("without the declaration an edit outside the project moved the key")
+	}
+}

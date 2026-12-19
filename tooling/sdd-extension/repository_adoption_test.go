@@ -146,6 +146,7 @@ var excludedProjects = map[string]string{
 	"/integrations/rush":                                   reasonStackExtension,
 	"/integrations/pants":                                  reasonStackExtension,
 	"/integrations/turbo":                                  reasonStackExtension,
+	"/integrations/next":                                   reasonStackExtension,
 	"/dotnet/extension":                                    reasonStackExtension,
 	"/typescript/samples/01-hello-world":                   reasonSample,
 	"/typescript/samples/02-rest-api":                      reasonSample,

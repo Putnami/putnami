@@ -66,8 +66,9 @@ export const buildEntrypoint = async (
   subdir = 'react',
   localized?: boolean,
   reactVendor?: ReactVendor,
+  publicDefine?: Record<string, string>,
 ): Promise<CompilationResult[]> =>
-  (await buildClientBundle(entrypoint, targetFile, subdir, localized, reactVendor)).scripts;
+  (await buildClientBundle(entrypoint, targetFile, subdir, localized, reactVendor, publicDefine)).scripts;
 
 /** The folder of the React file under the public folder, and the start of its URL. */
 export const REACT_VENDOR_DIR = 'react-vendor';
@@ -125,6 +126,7 @@ export const buildClientBundle = async (
   subdir = 'react',
   localized?: boolean,
   reactVendor?: ReactVendor,
+  publicDefine?: Record<string, string>,
 ): Promise<ClientBundle> => {
   const conf = useConfig(PutnamiConfig);
   const outdir = joinPath(getProjectRoot(), '.gen', conf.publicFolder, subdir);
@@ -150,6 +152,7 @@ export const buildClientBundle = async (
     projectRoot,
     localized,
     reactVendor,
+    publicDefine,
   };
   const { report, workspaceRoot } = await runClientWorker<ClientBuildReport>(
     request,

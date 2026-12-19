@@ -141,7 +141,8 @@
         },
         "prependPath": true,
         "settings": {
-          "args": ["env", "GOOS", "GOARCH", "CGO_ENABLED"]
+          "args": ["env", "GOOS", "GOARCH", "CGO_ENABLED"],
+          "witness": true
         }
       }
     },

@@ -25,6 +25,7 @@ import type { BunPlugin } from 'bun';
 import { canonicalPath } from './canonical-path';
 import { localizedBuildDefine } from './localized-build';
 import { productionBuildsPlugin } from './production-builds';
+import { installedOverBuiltinPlugin } from './installed-over-builtin';
 import {
   formatServerImportError,
   explainedByChains,
@@ -48,6 +49,8 @@ export interface ClientBuildRequest {
   localized?: boolean;
   /** The React file the bundle imports React from; absent, the bundle holds React itself. */
   reactVendor?: ReactVendor;
+  /** The `define` entries of the application's public settings (see `public-settings.ts`). */
+  publicDefine?: Record<string, string>;
 }
 
 /**
@@ -383,6 +386,8 @@ export function reactVendorPlugin(vendor: ReactVendor): BunPlugin {
 export async function runClientBuild(request: ClientBuildRequest): Promise<ClientBuildReport> {
   const tailwind = await tailwindPlugin(request.projectRoot);
   const plugins = tailwind ? [tailwind] : [];
+  // An installed package wins over Bun's browser polyfill of the builtin it is named after.
+  const installed = installedOverBuiltinPlugin(request.projectRoot);
   // The React file goes first: React's modules resolve to it before any other plugin reads them.
   const vendor = request.reactVendor ? [reactVendorPlugin(request.reactVendor)] : [];
   const config: Bun.BuildConfig & { metafile: true } = {
@@ -394,7 +399,11 @@ export async function runClientBuild(request: ClientBuildRequest): Promise<Clien
     format: 'esm',
     // What `bun build --production` did: minified, with NODE_ENV folded to production.
     minify: true,
-    define: { 'process.env.NODE_ENV': '"production"', ...localizedBuildDefine(request.localized) },
+    define: {
+      ...request.publicDefine,
+      'process.env.NODE_ENV': '"production"',
+      ...localizedBuildDefine(request.localized),
+    },
     banner: '"use client"',
     splitting: true,
     sourcemap: 'none',
@@ -403,7 +412,7 @@ export async function runClientBuild(request: ClientBuildRequest): Promise<Clien
     conditions: ['browser'],
     metafile: true,
     // A package whose exports name only its development build gets its production build.
-    plugins: [...vendor, productionBuildsPlugin(), ...plugins],
+    plugins: [...vendor, ...(installed ? [installed] : []), productionBuildsPlugin(), ...plugins],
   };
   // The browser build fails at its link step too when a server module imports a name the browser
   // export of a package lacks, so the analysis builds for Bun, whose builtins are no error, without

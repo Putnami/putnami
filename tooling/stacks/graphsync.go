@@ -88,6 +88,11 @@ type GraphSync struct {
 	// Retract, when set, removes from a former package's putnami.json the
 	// members its packages' Edit wrote.
 	Retract func(doc map[string]any)
+	// EmptyRetracts makes an empty package list retract every former package,
+	// for a stack whose packages come from the repository's own files, where
+	// no filter can empty the list: the last package that goes is retracted.
+	// Unset, an empty list writes nothing and answers EmptyExport.
+	EmptyRetracts bool
 }
 
 // GraphResult is what one graph sync did.
@@ -145,7 +150,7 @@ func (g GraphSync) Apply(root string, packages []GraphPackage, dry bool) (GraphR
 	if err != nil {
 		return GraphResult{}, err
 	}
-	if len(current) == 0 && len(former) > 0 {
+	if len(current) == 0 && len(former) > 0 && !g.EmptyRetracts {
 		return GraphResult{EmptyExport: true}, nil
 	}
 	components := map[string]bool{}

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-spec.json",
+  "protocolVersion": 1,
+  "feature": "cli/init-from-next",
+  "outcomes": [
+    "One command adopts a Next.js app with the extension that delegates to its scripts and the skill that migrates it"
+  ],
+  "nonGoals": [
+    "Knowing Next.js in the CLI beyond the names of its config files"
+  ],
+  "requirements": [
+    {
+      "id": "init-from-next",
+      "text": "init --from next declares @putnami/next, opts into its agent content, runs its adoption task, then syncs; no Next.js config is a usage error."
+    },
+    {
+      "id": "next-delegates-to-the-app-scripts",
+      "text": "A Next.js app's build, lint and test run its own scripts through its package manager, uncached; a script it lacks runs nothing."
+    }
+  ]
+}

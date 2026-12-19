@@ -167,6 +167,13 @@ func runEntrypoint(
 		}
 		return nil
 	}
+	// The toolchain-settings-witness call is a control call of the same shape.
+	if handled, err := handleToolchainSettingsWitness(args, os.Stdin, stdout); handled {
+		if err != nil {
+			return fmt.Errorf("toolchain-settings-witness: %w", err)
+		}
+		return nil
+	}
 	// The input-resolve call is a control call of the same shape.
 	if handled, err := handleInputResolve(args, os.Stdin, stdout); handled {
 		if err != nil {

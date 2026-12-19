@@ -426,6 +426,50 @@ func TestCopyProjectGenerateAssets_BlocksPathTraversal(t *testing.T) {
 	}
 }
 
+// A link inside the workspace to a file outside it is refused like the file
+// itself: the source must resolve inside the workspace once its links are
+// followed. A link to a file inside the workspace still copies.
+func TestCopyProjectGenerateAssets_ResolvesSymlinksBeforeTheWorkspaceRule(t *testing.T) {
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "hooks", "a-generate-asset-outside-the-workspace-fails-generate")
+	workspace := t.TempDir()
+	projectPath := filepath.Join(workspace, "projects", "myapp")
+	genDir := filepath.Join(projectPath, ".gen")
+	os.MkdirAll(genDir, 0755)
+	outside := t.TempDir()
+	os.WriteFile(filepath.Join(outside, "logo.svg"), []byte("<svg/>"), 0644)
+	os.WriteFile(filepath.Join(workspace, "shared.svg"), []byte("<svg/>"), 0644)
+	if err := os.Symlink(filepath.Join(outside, "logo.svg"), filepath.Join(projectPath, "logo.svg")); err != nil {
+		t.Skipf("symbolic links unavailable: %v", err)
+	}
+	os.Symlink(filepath.Join(workspace, "shared.svg"), filepath.Join(projectPath, "shared.svg"))
+
+	os.WriteFile(filepath.Join(projectPath, "putnami.json"), []byte(`{"options":{"generate":{"assets":[{"from":"logo.svg","to":"public/logo.svg"}]}}}`), 0644)
+	err := CopyProjectGenerateAssets(workspace, projectPath, genDir, nil)
+	if err == nil || !strings.Contains(err.Error(), "resolves outside the workspace") {
+		t.Fatalf("a link to a file outside the workspace must fail the copy, got %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(genDir, "public", "logo.svg")); err == nil {
+		t.Error("the linked file outside the workspace was copied")
+	}
+
+	// A link inside a folder asset answers to the same rule.
+	os.MkdirAll(filepath.Join(projectPath, "icons"), 0755)
+	os.Symlink(filepath.Join(outside, "logo.svg"), filepath.Join(projectPath, "icons", "logo.svg"))
+	os.WriteFile(filepath.Join(projectPath, "putnami.json"), []byte(`{"options":{"generate":{"assets":[{"from":"icons","to":"public/icons"}]}}}`), 0644)
+	err = CopyProjectGenerateAssets(workspace, projectPath, genDir, nil)
+	if err == nil || !strings.Contains(err.Error(), "resolves outside the workspace") {
+		t.Fatalf("a folder asset holding a link outside the workspace must fail the copy, got %v", err)
+	}
+
+	os.WriteFile(filepath.Join(projectPath, "putnami.json"), []byte(`{"options":{"generate":{"assets":[{"from":"shared.svg","to":"public/shared.svg"}]}}}`), 0644)
+	if err := CopyProjectGenerateAssets(workspace, projectPath, genDir, nil); err != nil {
+		t.Fatalf("a link to a workspace file must copy: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(genDir, "public", "shared.svg")); err != nil {
+		t.Errorf("the linked workspace file was not copied: %v", err)
+	}
+}
+
 func TestCopyProjectGenerateAssets_BlocksDestPathTraversal(t *testing.T) {
 	spectest.Proves(t, "typescript/typescript-project-toolchain", "hooks", "a-generate-asset-outside-the-workspace-fails-generate")
 	workspace := t.TempDir()

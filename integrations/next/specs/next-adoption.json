@@ -1,0 +1,64 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-spec.json",
+  "protocolVersion": 1,
+  "feature": "migration/next-adoption",
+  "outcomes": [
+    "A Next.js app is a Putnami project whose build, lint and test run its own scripts, so it keeps working before any route moves.",
+    "The workspace receives the migrate-from-next skill, written for the current release."
+  ],
+  "nonGoals": [
+    "Caching a Next.js result in Putnami's cache",
+    "Rewriting next.config or package.json scripts",
+    "Adopting the other packages of a monorepo, which the monorepo tool's extension does"
+  ],
+  "requirements": [
+    {
+      "id": "apps-become-projects",
+      "text": "Each directory below the workspace root with a Next.js config, a next dependency and a build, lint or test script is an application project."
+    },
+    {
+      "id": "a-root-app-moves-under-apps",
+      "text": "The adoption task moves an app at the workspace root, which is never a project, under apps/<name>; a dry run only reports the move."
+    },
+    {
+      "id": "tasks-run-the-app-scripts",
+      "text": "Build, lint and test run the app's script of that name through its package manager, with Putnami's cache off."
+    },
+    {
+      "id": "a-missing-script-passes",
+      "text": "A task whose script the app lacks runs nothing and passes."
+    },
+    {
+      "id": "package-manager-detected",
+      "text": "The package manager comes from packageManager, else the nearest lockfile, else npm."
+    },
+    {
+      "id": "moved-projects-are-left-alone",
+      "text": "A directory whose putnami.json names other extensions is not adopted."
+    },
+    {
+      "id": "sync-writes-the-app-project",
+      "text": "The sync writes each app's putnami.json, and retracts the extension from an app that went; a dry run prints the diff and writes nothing."
+    },
+    {
+      "id": "validate-fails-on-a-stale-project",
+      "text": "Validate fails when a sync would change an app's putnami.json."
+    },
+    {
+      "id": "manifest-follows-the-profile",
+      "text": "The manifest passes the stack core's conformance kit."
+    },
+    {
+      "id": "delegated-tasks-stay-uncached",
+      "text": "No delegated task is cached or binds another task's output."
+    },
+    {
+      "id": "agent-content-ships-the-skill",
+      "text": "The extension ships the migrate-from-next skill and its references."
+    },
+    {
+      "id": "agent-content-describes-the-current-release",
+      "text": "The agent content names no workaround the current release no longer needs."
+    }
+  ]
+}

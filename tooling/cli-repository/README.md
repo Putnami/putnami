@@ -158,6 +158,8 @@ tests.
 - `internal/cli/e2e/moonadoption.TestAnImportWhoseInstallFailsFailsInit`
 - `internal/cli/e2e/moonadoption.TestInitFromMoonInImportModeMapsTheProjectsAndPassesLintTestBuild`
 - `internal/cli/e2e/moonadoption.TestTheWorkspaceAdoptsOnlyTheProjectsMoonLists`
+- `internal/cli/e2e/nextdelegation.TestANextAppKeepsBuildingThroughItsOwnScripts`
+- `internal/cli/e2e/nextdelegation.TestInitFromNextMovesARootAppUnderApps`
 - `internal/cli/e2e/nxdelegation.TestAChangeToOneNxProjectRunsItAndItsDependentsThroughNx`
 - `internal/cli/e2e/nxdelegation.TestADelegatedNxWorkspaceImportsPricingAndPassesLintTestBuild`
 - `internal/cli/e2e/nxdelegation.TestAnImportedNxProjectTakesItsPackageName`
@@ -184,6 +186,7 @@ tests.
 - `internal/cli/e2e/orchestration.TestEveryExtensionBuiltHereIsCounted`
 - `internal/cli/e2e/orchestration.TestTheColdRunGoCallsHoldTheirLedger`
 - `internal/cli/e2e/orchestration.TestTheExtensionCounts`
+- `internal/cli/e2e/orchestration.TestTheGoSettingsAnswerIsHeldUntilItsWitnessMoves`
 - `internal/cli/e2e/orchestration.TestTheHostedCIEnvironmentRunsPHP`
 - `internal/cli/e2e/orchestration.TestTheRunAfterAColdRunDoesTheWorkOfARunInARow`
 - `internal/cli/e2e/orchestration.TestThisRepositoryStartsAtItsPrecomputedKeys`

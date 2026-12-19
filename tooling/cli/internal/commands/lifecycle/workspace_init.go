@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -77,6 +78,14 @@ type initSource struct {
 	// importList reports that the extension reads options import, the
 	// projects a delegated workspace imports, which --import adds to.
 	importList bool
+	// belowMarkers are fs.Glob patterns of markers below the root, such as an
+	// app in apps/web, that --from accepts too; the detection that proposes a
+	// tool to a bare init reads the root markers alone.
+	belowMarkers []string
+	// adoptJob, when set, is a workspace job of the extension that init runs
+	// before its first sync, such as the move of an app that sits at the
+	// workspace root, which is never a project, under a directory of its own.
+	adoptJob string
 	// syncExtensions are the extensions the tool's sync declares for the
 	// projects it imports, each only when a target moves to it: init
 	// installs them after the sync, so an import
@@ -84,7 +93,7 @@ type initSource struct {
 	syncExtensions []string
 }
 
-// initSources are the tools --from accepts, by name.
+// initSources are the tools and frameworks --from accepts, by name.
 var initSources = map[string]initSource{
 	"bazel": {starter: initExtensionConfig{packageName: "@putnami/bazel"}, markers: []string{"MODULE.bazel", "WORKSPACE", "WORKSPACE.bazel"}, modes: []string{initModeDelegate}},
 	"nx": {
@@ -102,6 +111,17 @@ var initSources = map[string]initSource{
 		markers:        []string{".moon/workspace.yml"},
 		modes:          []string{initModeImport, initModeDelegate},
 		syncExtensions: []string{"@putnami/go", "@putnami/php", "@putnami/python", "@putnami/ruby", "@putnami/rust", "@putnami/typescript"},
+	},
+	// A Next.js app delegates its build, lint and test to its own scripts
+	// while its routes move to a Putnami project; the extension's agent
+	// content holds the skill that moves them. An app at the repository root
+	// moves under apps/<name> first.
+	"next": {
+		starter:      initExtensionConfig{packageName: "@putnami/next", agentContent: "@putnami/next"},
+		markers:      []string{"next.config.js", "next.config.mjs", "next.config.cjs", "next.config.ts", "next.config.mts"},
+		belowMarkers: []string{"*/next.config.*", "*/*/next.config.*"},
+		modes:        []string{initModeDelegate},
+		adoptJob:     "next-adopt-root",
 	},
 	"pants": {starter: initExtensionConfig{packageName: "@putnami/pants"}, markers: []string{"pants.toml"}, modes: []string{initModeDelegate}},
 	// Turborepo's import mode moves a TypeScript package's task to
@@ -130,6 +150,25 @@ func holdsAny(dir string, files []string) bool {
 		}
 	}
 	return false
+}
+
+// holdsMatch reports whether a file under dir matches one of the
+// slash-separated fs.Glob patterns, read relative to dir so that its own name
+// is no pattern.
+func holdsMatch(dir string, patterns []string) bool {
+	fsys := os.DirFS(dir)
+	for _, p := range patterns {
+		if matches, err := fs.Glob(fsys, p); err == nil && len(matches) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// holdsSource reports whether dir holds a marker of the source, at its root or
+// where its below-root patterns name one.
+func holdsSource(dir string, source initSource) bool {
+	return holdsAny(dir, source.markers) || holdsMatch(dir, source.belowMarkers)
 }
 
 // initSourceNames lists the tools --from accepts, sorted.
@@ -166,6 +205,27 @@ var (
 	refreshInitLockMetadata = versioncmd.RefreshLockMetadataWithResult
 	syncInitProjects        = func(ctx context.Context, root string, cfg *wsproto.Config, env LifecycleEnv) error {
 		return ProjectsSync(ctx, root, cfg, nil, false, env)
+	}
+	// runInitAdoptJob runs the adoption job of a --from source, when it names
+	// one, before its first sync; with dry set the job reports what it would
+	// do and writes nothing.
+	runInitAdoptJob = func(ctx context.Context, root string, cfg *wsproto.Config, env LifecycleEnv, from string, dry bool) error {
+		job := initSources[from].adoptJob
+		if job == "" {
+			return nil
+		}
+		req := WorkspaceJobRequest{WorkspaceRoot: root, Config: cfg, Job: job, Out: env.out(), DryRun: dry}
+		if dry {
+			req.Params = initPreviewParams("", nil, nil)
+		}
+		result, err := runWorkspaceJob(ctx, env, req)
+		if err == nil && result.Outcome == WorkspaceJobFailed {
+			err = fmt.Errorf("%s failed", job)
+		}
+		if err != nil {
+			return protocolcli.WithNext(fmt.Errorf("adopt the %s repository (%s): %w", from, job, err), "putnami init --from "+from)
+		}
+		return nil
 	}
 )
 
@@ -567,8 +627,8 @@ func WorkspaceInit(ctx context.Context, wsRoot string, args []string, env Lifecy
 	// A rerun of init --from previews the adoption, and writes only with
 	// --apply.
 	if source, ok := initSources[flags.from]; ok && wsRoot != "" && !flags.force {
-		if !holdsAny(wsRoot, source.markers) {
-			return cmderr.Usagef("putnami init --from %s runs at the root of a %s repository, and %s holds no %s", flags.from, flags.from, wsRoot, strings.Join(source.markers, ", "))
+		if !holdsSource(wsRoot, source) {
+			return cmderr.Usagef("putnami init --from %s runs at the root of a %s repository, and %s holds no %s", flags.from, flags.from, wsRoot, strings.Join(append(slices.Clone(source.markers), source.belowMarkers...), ", "))
 		}
 		return rerunInitFrom(ctx, wsRoot, flags, source, env)
 	}
@@ -613,8 +673,8 @@ func WorkspaceInit(ctx context.Context, wsRoot string, args []string, env Lifecy
 	var fromMode string
 	var fromImports []string
 	if source, ok := initSources[flags.from]; ok {
-		if !holdsAny(cwd, source.markers) {
-			return cmderr.Usagef("putnami init --from %s runs at the root of a %s repository, and %s holds no %s", flags.from, flags.from, cwd, strings.Join(source.markers, ", "))
+		if !holdsSource(cwd, source) {
+			return cmderr.Usagef("putnami init --from %s runs at the root of a %s repository, and %s holds no %s", flags.from, flags.from, cwd, strings.Join(append(slices.Clone(source.markers), source.belowMarkers...), ", "))
 		}
 		mode, err := resolveInitMode(flags, source, "")
 		if err != nil {
@@ -795,6 +855,9 @@ func WorkspaceInit(ctx context.Context, wsRoot string, args []string, env Lifecy
 		iox.Fprintln(os.Stdout)
 		iox.Fprintf(os.Stdout, "  → Synchronizing the %s packages…\n", flags.from)
 		before := initDeclaredNames(cwd, wsproto.Load(cwd))
+		if err := runInitAdoptJob(ctx, cwd, wsproto.Load(cwd), env, flags.from, false); err != nil {
+			return err
+		}
 		if err := syncInitProjects(ctx, cwd, wsproto.Load(cwd), env); err != nil {
 			return protocolcli.WithNext(fmt.Errorf("synchronize the %s packages: %w", flags.from, err), "putnami projects sync")
 		}

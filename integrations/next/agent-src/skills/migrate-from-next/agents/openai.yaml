@@ -1,0 +1,6 @@
+interface:
+  display_name: "Migrate from Next.js"
+  short_description: "Move a Next.js App Router app to Putnami, route by route"
+  default_prompt: "Use $migrate-from-next to migrate this Next.js app to Putnami."
+policy:
+  allow_implicit_invocation: true

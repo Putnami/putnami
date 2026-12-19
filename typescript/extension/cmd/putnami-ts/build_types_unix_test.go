@@ -190,3 +190,46 @@ func TestBuildTypesKeyReadsWhatTheStepReads(t *testing.T) {
 		}
 	}
 }
+
+// TestBuildTypesSeesADeclarationFileTheTsconfigIncludesAboveTheProject runs
+// build~types and test~types with the real bun and TypeScript on an
+// application adopted in place: its tsconfig includes a declaration file of
+// the repository, above the project, that adds a global to Window. Once the
+// project declares it, both programs see it, as tsc run on that tsconfig does.
+func TestBuildTypesSeesADeclarationFileTheTsconfigIncludesAboveTheProject(t *testing.T) {
+	requireBun(t)
+	repo, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := filepath.Join(repo, "apps", "web")
+	files := map[string]string{
+		"types/window.d.ts":     "interface Window {\n  umami?: { track(event: string): void };\n}\n",
+		"apps/web/package.json": `{"name":"types-project","private":true}` + "\n",
+		"apps/web/tsconfig.json": `{"compilerOptions": {"strict": true, "target": "esnext", "module": "esnext",` +
+			` "moduleResolution": "bundler", "lib": ["esnext", "dom"], "types": []},` +
+			` "include": ["src", "../../types"]}` + "\n",
+		"apps/web/src/track.ts": "export function track(event: string): void {\n  window.umami?.track(event);\n}\n",
+	}
+	for name, content := range files {
+		writeProbeFile(t, filepath.Join(repo, filepath.FromSlash(name)), content)
+	}
+	linkPackage(t, installedNodeModules(t), filepath.Join(root, "node_modules"), "typescript")
+
+	// Undeclared, the file is in no cache key: the step refuses it.
+	status, _, err := runBuildTypes(typesJob(root, "application"), jsonl.New(), nil)
+	if err == nil && status == "OK" {
+		t.Fatalf("build~types read an undeclared declaration file above the project: %s", status)
+	}
+
+	writeProbeFile(t, filepath.Join(root, "putnami.json"),
+		`{"options": {"@putnami/typescript": {"filePatterns": ["../../types/**"]}}}`+"\n")
+	ctx := typesJob(root, "application")
+	status, _, err = runBuildTypes(ctx, jsonl.New(), nil)
+	expectJobOK(t, "build~types", status, err)
+
+	check := typesJob(root, "application")
+	check.CacheRoot = t.TempDir()
+	status, _, err = runTestTypes(withParams(check, map[string]any{"type-checker": "tsc"}), jsonl.New(), nil)
+	expectJobOK(t, "test~types", status, err)
+}

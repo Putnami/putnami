@@ -143,6 +143,7 @@ func TestStoreNormalize_StripsHostLocalBookkeeping(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeFile(t, filepath.Join(root, store.ToolchainProbeDir, "key"), "{}", 0o600)
+	writeFile(t, filepath.Join(root, store.ToolchainSettingsDir, "key"), "{}", 0o600)
 	writeFile(t, filepath.Join(root, store.InputResolveDir, "ke", "key"), "{}", 0o600)
 	writeFile(t, filepath.Join(root, store.RootShareDir, "ke", "key"), "{}", 0o600)
 
@@ -150,7 +151,7 @@ func TestStoreNormalize_StripsHostLocalBookkeeping(t *testing.T) {
 		t.Fatalf("Normalize: %v", err)
 	}
 
-	for _, leftover := range []string{tmpDirName, digestLocks, lockFile, store.ToolchainProbeDir, store.InputResolveDir, store.RootShareDir} {
+	for _, leftover := range []string{tmpDirName, digestLocks, lockFile, store.ToolchainProbeDir, store.ToolchainSettingsDir, store.InputResolveDir, store.RootShareDir} {
 		if _, err := os.Lstat(filepath.Join(root, leftover)); !os.IsNotExist(err) {
 			t.Errorf("%s survived Normalize (err=%v)", leftover, err)
 		}

@@ -386,6 +386,9 @@ func rerunInitFrom(ctx context.Context, wsRoot string, flags initFlags, source i
 		if slices.Contains(declared, ext) {
 			iox.Fprintln(os.Stdout)
 			iox.Fprintf(os.Stdout, "  → Previewing the %s sync (nothing is written)…\n", flags.from)
+			if err := runInitAdoptJob(ctx, wsRoot, cfg, env, flags.from, true); err != nil {
+				return err
+			}
 			if err := previewInitSync(ctx, wsRoot, cfg, mode, missing, previewImports, env); err != nil {
 				return protocolcli.WithNext(fmt.Errorf("preview the %s sync: %w", flags.from, err), "putnami projects sync --dry-run")
 			}
@@ -421,6 +424,9 @@ func rerunInitFrom(ctx context.Context, wsRoot string, flags initFlags, source i
 	iox.Fprintln(os.Stdout)
 	iox.Fprintf(os.Stdout, "  → Synchronizing the %s projects…\n", flags.from)
 	before := initDeclaredNames(wsRoot, cfg)
+	if err := runInitAdoptJob(ctx, wsRoot, cfg, env, flags.from, false); err != nil {
+		return err
+	}
 	if err := syncInitProjects(ctx, wsRoot, cfg, env); err != nil {
 		return protocolcli.WithNext(fmt.Errorf("synchronize the %s projects: %w", flags.from, err), "putnami projects sync")
 	}

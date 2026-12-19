@@ -9,8 +9,10 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
 
 	"go.putnami.dev/tooling/cli/internal/cli/clitest"
+	"go.putnami.dev/tooling/cli/internal/fileindex"
 	"go.putnami.dev/tooling/cli/internal/repotest"
 )
 
@@ -47,11 +49,11 @@ var leafCommand = []string{"build,test", "--all", "--max-parallel", "1"}
 // project, and the dependencies' generate keys did not move.
 var leafTasks = []string{"build~compile", "build~generate", "build~infra", "test~test"}
 
-// leafFloor is what each task of that run starts, by task, and what the
-// engine starts. Each process is physically needed:
+// leafFloor is what each task of that run starts, by task. The engine starts
+// no go call: the warm run kept the toolchain's settings answer under the
+// witness putnami-go names, and the comment line moves no part of it. Each
+// process is physically needed:
 //
-//   - engine: go env GOOS GOARCH CGO_ENABLED, the toolchain's settings,
-//     once per run.
 //   - build~compile: go build, 1 compile of the edited package and 1 link of
 //     the binary. lib's compiled package comes from the Go build
 //     cache.
@@ -61,7 +63,6 @@ var leafTasks = []string{"build~compile", "build~generate", "build~infra", "test
 //     binary, and go tool cover -html with the go list it starts for the
 //     coverage report, a declared output.
 var leafFloor = map[string]leafCounts{
-	"engine":        {goCalls: 1},
 	"build~compile": {goCalls: 1, compiles: 1, links: 1},
 	"test~test":     {goCalls: 4, compiles: 3, links: 1},
 }
@@ -102,6 +103,9 @@ func TestALeafGoChangeCompilesOncePerNeed(t *testing.T) {
 	goCache := t.TempDir()
 	chmodCleanup(t, goCache)
 	t.Setenv("PUTNAMI_GO_CACHE_DIR", goCache)
+	// The fake Go root is a margin old before the warm run, as an installed
+	// one is: the warm run keeps the settings answer it witnesses.
+	time.Sleep(fileindex.Margin + 100*time.Millisecond)
 
 	// Warm: every task ran once and the Go build cache holds the packages.
 	if code, out := clitest.RunGateArgs(t, root, leafCommand...); code != 0 {

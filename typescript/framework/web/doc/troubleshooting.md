@@ -236,6 +236,10 @@ browser, so what it imports must not reach the database or any other server code
    `src/lib/`, and import them from there in the page and in the server module.
 3. Read data in the page's `loader.ts` and return it: the page gets it with `useLoaderData()`.
 
+A bare import named after a Node.js builtin, such as `import { toUnicode } from 'punycode'`,
+resolves to the installed npm package of that name when the project installs one, and to Bun's
+browser polyfill of the builtin otherwise; `node:punycode` always names the builtin.
+
 ### Issue: Routes not generated
 
 **Solutions:**

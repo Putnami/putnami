@@ -141,6 +141,14 @@ func TestTheGraphSyncRetractsAFormerPackage(t *testing.T) {
 	if err != nil || !empty.EmptyExport || len(empty.Retracted) != 0 {
 		t.Errorf("an empty export = %+v, %v", empty, err)
 	}
+
+	// A stack whose packages come from the repository's own files retracts
+	// the last one when it goes.
+	g.EmptyRetracts = true
+	empty, err = g.Apply(root, nil, false)
+	if err != nil || empty.EmptyExport || !reflect.DeepEqual(empty.Retracted, []string{"api/putnami.json", "legacy/putnami.json"}) {
+		t.Errorf("an empty list with EmptyRetracts = %+v, %v", empty, err)
+	}
 }
 
 func TestTheGraphSyncFailsOnAProjectFileThatIsNoObject(t *testing.T) {

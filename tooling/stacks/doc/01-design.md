@@ -639,7 +639,9 @@ it.
 
 A delegated stack is an integration with a third-party tool, so it lives in
 `integrations/<tool>`, not in a language root.
-`@putnami/pants` and `@putnami/bazel` delegate alone. `@putnami/nx`,
+`@putnami/pants` and `@putnami/bazel` delegate alone, and so does
+`@putnami/next`, which runs a Next.js app's own scripts through its package
+manager while the app moves to Putnami. `@putnami/nx`,
 `@putnami/moon`, `@putnami/turbo` and `@putnami/rush` delegate too, and also
 offer import mode: each has a sync of its own that reads the adoption mode
 and, in import mode, moves to a Putnami language extension what that
