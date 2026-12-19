@@ -656,6 +656,7 @@
           "values": [
             "bazel",
             "moon",
+            "next",
             "nx",
             "pants",
             "rush",
@@ -1218,6 +1219,7 @@
           "values": [
             "bazel",
             "moon",
+            "next",
             "nx",
             "pants",
             "rush",

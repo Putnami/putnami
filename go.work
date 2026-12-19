@@ -134,6 +134,7 @@ use (
 	./tooling/memory-store
 	./tooling/observe
 	./integrations/pants
+	./integrations/next
 	./integrations/turbo
 	./tooling/repository-checks
 	./tooling/scaffold

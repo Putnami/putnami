@@ -218,6 +218,8 @@
     "cli/init-from-a-monorepo-tool#rush-import-runs-through-putnami",
     "cli/init-from-a-monorepo-tool#turbo-delegate-impact",
     "cli/init-from-a-monorepo-tool#turbo-import-graph",
+    "cli/init-from-next#init-from-next",
+    "cli/init-from-next#next-delegates-to-the-app-scripts",
     "cli/job-planning-execution#a-background-job-is-never-held-by-its-terminal",
     "cli/job-planning-execution#a-verdict-policy-is-no-build-input",
     "cli/job-planning-execution#an-unreachable-machine-process-stops",

@@ -457,6 +457,22 @@ var extensionCases = []extensionCase{
 		everyRun: []string{"counts:validate~@putnami/turbo~turbo-graph-check"},
 	},
 	{
+		name:       "next",
+		extensions: []string{"@putnami/next"},
+		links:      map[string]string{".ext/next": "integrations/next", ".ext/dev": "tooling/dev"},
+		toolchains: []string{"go"},
+		files:      nextFiles,
+		setup:      [][]string{{"projects", "sync"}},
+		command:    []string{"validate", "--all", "--max-parallel", "1"},
+		// job 2: the check of the apps' putnami.json and the version pin check of @putnami/dev.
+		cold:    "engine job 2 · git 14 | engine git config 1 · diff 1 · for-each-ref 1 · ls-files 1 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
+		plan:    "engine none | engine git none | jobs none | jobs git none",
+		settles: true,
+		// The check is planned, since the workspace holds a Next.js config,
+		// and uncached by verdict (uncachedByVerdict).
+		everyRun: []string{"counts:validate~@putnami/next~next-graph-check"},
+	},
+	{
 		name:       "nx",
 		extensions: []string{"@putnami/nx"},
 		links:      map[string]string{".ext/nx": "integrations/nx", ".ext/dev": "tooling/dev"},

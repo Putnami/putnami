@@ -30,7 +30,8 @@ already uses, and read the repository the way `putnami observe` does:
 
 Six more run a repository on the monorepo tool it already uses: `@putnami/bazel`,
 `@putnami/moon`, `@putnami/nx`, `@putnami/pants`, `@putnami/rush` and
-`@putnami/turbo`. See [Monorepo tools](/docs/labs/monorepo-tools). Every language and
+`@putnami/turbo`. See [Monorepo tools](/docs/labs/monorepo-tools). `@putnami/next` adopts a
+Next.js app the same way, delegating to its own scripts while it moves to Putnami. Every language and
 tool, with the support status of its extension, is on
 [Languages and monorepo tools](/docs/labs/languages).
 

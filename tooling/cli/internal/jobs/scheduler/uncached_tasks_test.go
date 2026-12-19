@@ -29,6 +29,8 @@ var uncachedByVerdict = map[string]string{
 	"integrations/nx/putnami.extension.json:graph-run":                   "it runs nothing, and a delegated stack's run stores no cache entry",
 	"integrations/moon/putnami.extension.json:moon-graph-check-exec":     "it compares tracked files with what a sync would write in the recorded mode, from the moon project graph",
 	"integrations/moon/putnami.extension.json:graph-run":                 "it runs nothing, and a delegated stack's run stores no cache entry",
+	"integrations/next/putnami.extension.json:next-graph-check-exec":     "it compares tracked files with what the apps' package.json files answer now, which it reads outside any cache key",
+	"integrations/next/putnami.extension.json:graph-run":                 "it runs nothing, and a delegated stack's run stores no cache entry",
 	"integrations/turbo/putnami.extension.json:turbo-graph-check-exec":   "it compares tracked files with what the package manifests answer now, which it reads outside any cache key",
 	"integrations/turbo/putnami.extension.json:graph-run":                "it runs nothing, and a delegated stack's run stores no cache entry",
 	"integrations/rush/putnami.extension.json:rush-graph-check-exec":     "it compares tracked files with what rush.json and the project manifests state now",

@@ -411,6 +411,7 @@ detectors need; the next stack extensions join the same section until then.
 | `/dotnet/extension` | Stack extension | `tooling` |
 | `/integrations/bazel` | Delegated stack extension | `tooling` |
 | `/integrations/moon` | Delegated stack extension | `tooling` |
+| `/integrations/next` | Delegated stack extension | `tooling` |
 | `/integrations/nx` | Delegated stack extension | `tooling` |
 | `/integrations/pants` | Delegated stack extension | `tooling` |
 | `/integrations/rush` | Delegated stack extension | `tooling` |

@@ -1,0 +1,173 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-features.json",
+  "protocolVersion": 2,
+  "namespace": "migration",
+  "features": [
+    {
+      "id": "migration/next-adoption",
+      "type": "feature",
+      "name": "Adopt a Next.js app",
+      "outcome": "A team with a Next.js app makes it a Putnami project that keeps running its own build, lint and test scripts, and gets the skill that moves it to Putnami route by route",
+      "owner": "tooling",
+      "target": "coded",
+      "requirements": [
+        {
+          "id": "apps-become-projects",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-next-app-becomes-an-application-project"
+            ]
+          }
+        },
+        {
+          "id": "a-root-app-moves-under-apps",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-adoption-task-moves-a-root-app-under-apps-and-a-dry-run-lists-it"
+            ]
+          }
+        },
+        {
+          "id": "tasks-run-the-app-scripts",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-task-runs-the-app-script-with-its-package-manager"
+            ]
+          }
+        },
+        {
+          "id": "a-missing-script-passes",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-task-without-its-script-runs-nothing"
+            ]
+          }
+        },
+        {
+          "id": "package-manager-detected",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-package-manager-comes-from-packagemanager-then-the-lockfile"
+            ]
+          }
+        },
+        {
+          "id": "moved-projects-are-left-alone",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-directory-that-names-other-extensions-is-not-adopted"
+            ]
+          }
+        },
+        {
+          "id": "sync-writes-the-app-project",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-sync-writes-each-app-putnami-json"
+            ]
+          }
+        },
+        {
+          "id": "validate-fails-on-a-stale-project",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-stale-app-project-fails-validate"
+            ]
+          }
+        },
+        {
+          "id": "manifest-follows-the-profile",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-manifest-conforms-to-the-stack-core"
+            ]
+          }
+        },
+        {
+          "id": "delegated-tasks-stay-uncached",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "no-task-is-cached-or-bound"
+            ]
+          }
+        },
+        {
+          "id": "agent-content-ships-the-skill",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-extension-ships-the-migrate-from-next-skill"
+            ]
+          }
+        },
+        {
+          "id": "agent-content-describes-the-current-release",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-agent-content-names-no-fixed-workaround"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

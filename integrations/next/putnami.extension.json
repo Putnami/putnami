@@ -1,0 +1,430 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-extension.json",
+  "name": "@putnami/next",
+  "cliContract": 14,
+  "extensionDependencies": {
+    "@putnami/dev": ""
+  },
+  "runtime": {
+    "executable": "compiled/putnami-next",
+    "toolchains": {
+      "runtimeCompiler": {
+        "lock": "go",
+        "candidates": [
+          {
+            "from": "environment",
+            "environment": "GOROOT",
+            "path": "bin/go"
+          },
+          {
+            "from": "path",
+            "path": "go"
+          },
+          {
+            "from": "putnami-home",
+            "path": "toolchains/go/go-{version}/go/bin/go"
+          }
+        ],
+        "probe": {
+          "args": [
+            "env",
+            "GOVERSION"
+          ],
+          "expect": "go{version}",
+          "unset": [
+            "GOROOT"
+          ],
+          "environment": {
+            "GOTOOLCHAIN": "local"
+          },
+          "self": {
+            "args": [
+              "env",
+              "GOROOT"
+            ],
+            "path": "bin/go"
+          }
+        },
+        "environment": {
+          "GOROOT": {
+            "from": "ancestor",
+            "levels": 2
+          },
+          "GOTOOLCHAIN": {
+            "from": "literal",
+            "value": "local"
+          }
+        },
+        "prependPath": true
+      }
+    },
+    "prepare": {
+      "command": "{extensionRoot}/bin/prepare",
+      "args": [
+        "--output",
+        "{runtimeOutput}"
+      ],
+      "inputs": [
+        "bin/prepare",
+        "cmd/**",
+        "go.mod",
+        "go.sum",
+        "*.go",
+        "profile.json"
+      ],
+      "toolchains": [
+        "runtimeCompiler"
+      ]
+    },
+    "inputSelectors": [
+      "next:build",
+      "next:lint",
+      "next:test"
+    ]
+  },
+  "workspace": {
+    "markers": [
+      "next.config.js",
+      "next.config.mjs",
+      "next.config.cjs",
+      "next.config.ts",
+      "next.config.mts"
+    ],
+    "inputs": [
+      "next.config.js",
+      "next.config.mjs",
+      "next.config.cjs",
+      "next.config.ts",
+      "next.config.mts",
+      "package.json",
+      "pnpm-lock.yaml",
+      "yarn.lock",
+      "bun.lock",
+      "bun.lockb",
+      "package-lock.json",
+      "npm-shrinkwrap.json",
+      "putnami.workspace.json"
+    ],
+    "excludes": [
+      "node_modules",
+      ".next",
+      "out"
+    ],
+    "syncTask": "workspace-sync-exec"
+  },
+  "commands": {
+    "lint": {
+      "description": "Lint each Next.js app with its own lint script, run by its package manager.",
+      "run": [
+        {
+          "id": "graph",
+          "task": "graph-run",
+          "dependsOn": [
+            "^graph"
+          ]
+        },
+        {
+          "id": "lint",
+          "task": "lint-run",
+          "dependsOn": [
+            "graph"
+          ]
+        }
+      ]
+    },
+    "test": {
+      "description": "Test each Next.js app with its own test script, run by its package manager.",
+      "run": [
+        {
+          "id": "graph",
+          "task": "graph-run",
+          "dependsOn": [
+            "^graph"
+          ]
+        },
+        {
+          "id": "test",
+          "heavy": true,
+          "task": "test-run",
+          "dependsOn": [
+            "graph"
+          ]
+        }
+      ]
+    },
+    "build": {
+      "description": "Build each Next.js app with its own build script, run by its package manager; Next.js keeps its own cache.",
+      "run": [
+        {
+          "id": "graph",
+          "task": "graph-run",
+          "dependsOn": [
+            "^graph"
+          ]
+        },
+        {
+          "id": "build",
+          "heavy": true,
+          "task": "build-run",
+          "dependsOn": [
+            "graph"
+          ]
+        }
+      ]
+    },
+    "validate": {
+      "description": "Fail when a Next.js app's putnami.json no longer matches its package.json, such as after the app gains or loses a build, lint or test script.",
+      "activation": "workspace-once",
+      "run": [
+        {
+          "id": "next-graph-check",
+          "task": "next-graph-check-exec",
+          "activation": {
+            "files": [
+              "package.json",
+              "next.config.js",
+              "next.config.mjs",
+              "next.config.cjs",
+              "next.config.ts",
+              "next.config.mts"
+            ]
+          }
+        }
+      ]
+    },
+    "workspace-sync": {
+      "description": "Write each Next.js app's putnami.json from its package.json.",
+      "visibility": "internal",
+      "activation": "workspace-once",
+      "run": [
+        {
+          "id": "workspace-sync",
+          "task": "workspace-sync-exec"
+        }
+      ]
+    },
+    "next-adopt-root": {
+      "description": "Move the Next.js app at the workspace root, which is never a project, under apps/<name>; init --from next runs it before its first sync.",
+      "visibility": "internal",
+      "activation": "workspace-once",
+      "run": [
+        {
+          "id": "next-adopt-root",
+          "task": "next-adopt-root-exec"
+        }
+      ]
+    }
+  },
+  "tasks": {
+    "graph-run": {
+      "description": "Carry the project graph: each lint, test and build step depends on the graph step of its own app, so a change selects the apps that depend on it while a dependency runs no script. Runs nothing and passes.",
+      "kind": "command",
+      "command": "{extensionRuntime}",
+      "args": [
+        "graph"
+      ],
+      "cwd": "{projectRoot}",
+      "timeoutMs": 60000,
+      "inputs": {
+        "sources": {
+          "from": "project",
+          "files": [
+            "next:test"
+          ],
+          "nestedProjects": true
+        }
+      },
+      "cache": {
+        "enabled": false
+      }
+    },
+    "lint-run": {
+      "description": "Run the app's lint script with its package manager (the packageManager field of package.json, else the manager of the nearest lockfile, else npm), in the app's directory, after the node --version check. An app without a lint script passes with nothing run. Putnami's cache is off: Next.js keeps its own.",
+      "kind": "command",
+      "command": "{extensionRuntime}",
+      "args": [
+        "lint",
+        "--report-dir",
+        "{outputRoot}"
+      ],
+      "cwd": "{projectRoot}",
+      "timeoutMs": 1800000,
+      "inputs": {
+        "sources": {
+          "from": "project",
+          "files": [
+            "next:lint"
+          ],
+          "nestedProjects": true
+        },
+        "extensionVersion": {
+          "from": "runtime"
+        }
+      },
+      "outputs": {
+        "data": {
+          "description": "The task result: delegatedTo next."
+        }
+      },
+      "cache": {
+        "enabled": false
+      },
+      "declares": {
+        "outputs": {
+          "reports": {
+            "kind": "directory",
+            "root": "command-output",
+            "path": "lint",
+            "optionalEmpty": true,
+            "description": "The reports the task copied; a script writes none Putnami reads."
+          }
+        },
+        "effects": [
+          "network",
+          "toolchain-cache"
+        ]
+      }
+    },
+    "test-run": {
+      "description": "Run the app's test script with its package manager (the packageManager field of package.json, else the manager of the nearest lockfile, else npm), in the app's directory, after the node --version check. An app without a test script passes with nothing run. Putnami's cache is off: Next.js keeps its own.",
+      "kind": "command",
+      "command": "{extensionRuntime}",
+      "args": [
+        "test",
+        "--report-dir",
+        "{outputRoot}"
+      ],
+      "cwd": "{projectRoot}",
+      "timeoutMs": 1800000,
+      "inputs": {
+        "sources": {
+          "from": "project",
+          "files": [
+            "next:test"
+          ],
+          "nestedProjects": true
+        },
+        "extensionVersion": {
+          "from": "runtime"
+        }
+      },
+      "outputs": {
+        "data": {
+          "description": "The task result: delegatedTo next."
+        }
+      },
+      "cache": {
+        "enabled": false
+      },
+      "declares": {
+        "outputs": {
+          "reports": {
+            "kind": "directory",
+            "root": "command-output",
+            "path": "test",
+            "optionalEmpty": true,
+            "description": "The reports the task copied; a script writes none Putnami reads."
+          }
+        },
+        "effects": [
+          "network",
+          "toolchain-cache"
+        ]
+      }
+    },
+    "build-run": {
+      "description": "Run the app's build script with its package manager (the packageManager field of package.json, else the manager of the nearest lockfile, else npm), in the app's directory, after the node --version check. An app without a build script passes with nothing run. Putnami's cache is off: Next.js keeps its own.",
+      "kind": "command",
+      "command": "{extensionRuntime}",
+      "args": [
+        "build",
+        "--report-dir",
+        "{outputRoot}"
+      ],
+      "cwd": "{projectRoot}",
+      "timeoutMs": 1800000,
+      "inputs": {
+        "sources": {
+          "from": "project",
+          "files": [
+            "next:build"
+          ],
+          "nestedProjects": true
+        },
+        "extensionVersion": {
+          "from": "runtime"
+        }
+      },
+      "outputs": {
+        "data": {
+          "description": "The task result: delegatedTo next."
+        }
+      },
+      "cache": {
+        "enabled": false
+      },
+      "declares": {
+        "outputs": {
+          "reports": {
+            "kind": "directory",
+            "root": "command-output",
+            "path": "build",
+            "optionalEmpty": true,
+            "description": "The reports the task copied; a script writes none Putnami reads."
+          }
+        },
+        "effects": [
+          "network",
+          "toolchain-cache"
+        ]
+      }
+    },
+    "workspace-sync-exec": {
+      "description": "Write in each Next.js app's putnami.json the extension, the next tag, in disable.jobs each of build, lint and test its package.json has no script for, and the root lockfile as a file pattern of an app below the root. The dry-run parameter prints the diffs and writes nothing. Declares no outputs: it rewrites tracked project files, which the workspace-files effect states.",
+      "kind": "command",
+      "command": "{extensionRuntime}",
+      "args": [
+        "workspace-sync"
+      ],
+      "cwd": "{workspaceRoot}",
+      "cache": false,
+      "timeoutMs": 600000,
+      "declares": {
+        "effects": [
+          "workspace-files"
+        ]
+      }
+    },
+    "next-graph-check-exec": {
+      "description": "Compare each Next.js app's putnami.json with what the sync would write from its package.json, and fail with next.sync_stale when a sync would change one. Writes nothing.",
+      "kind": "command",
+      "command": "{extensionRuntime}",
+      "args": [
+        "next-graph-check"
+      ],
+      "cwd": "{workspaceRoot}",
+      "cache": false,
+      "timeoutMs": 600000
+    },
+    "next-adopt-root-exec": {
+      "description": "Move every root entry of the Next.js app at the workspace root, but the repository's own files, the lockfiles and the workspace files, under apps/<name>, and write a root package.json, and pnpm-workspace.yaml under pnpm, that list it. The dry-run parameter reports the move and writes nothing. A root without an app passes.",
+      "kind": "command",
+      "command": "{extensionRuntime}",
+      "args": [
+        "next-adopt-root"
+      ],
+      "cwd": "{workspaceRoot}",
+      "cache": false,
+      "timeoutMs": 600000,
+      "declares": {
+        "effects": [
+          "workspace-files"
+        ]
+      }
+    }
+  },
+  "agentContent": {
+    "path": "agent-content",
+    "source": "agent-src"
+  }
+}

@@ -158,6 +158,8 @@ tests.
 - `internal/cli/e2e/moonadoption.TestAnImportWhoseInstallFailsFailsInit`
 - `internal/cli/e2e/moonadoption.TestInitFromMoonInImportModeMapsTheProjectsAndPassesLintTestBuild`
 - `internal/cli/e2e/moonadoption.TestTheWorkspaceAdoptsOnlyTheProjectsMoonLists`
+- `internal/cli/e2e/nextdelegation.TestANextAppKeepsBuildingThroughItsOwnScripts`
+- `internal/cli/e2e/nextdelegation.TestInitFromNextMovesARootAppUnderApps`
 - `internal/cli/e2e/nxdelegation.TestAChangeToOneNxProjectRunsItAndItsDependentsThroughNx`
 - `internal/cli/e2e/nxdelegation.TestADelegatedNxWorkspaceImportsPricingAndPassesLintTestBuild`
 - `internal/cli/e2e/nxdelegation.TestAnImportedNxProjectTakesItsPackageName`

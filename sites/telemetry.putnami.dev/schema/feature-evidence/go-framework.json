@@ -15,7 +15,7 @@
       "source": {
         "root": "project",
         "ownerProject": "telemetry.putnami.dev",
-        "binding": "source-v1:sha256:9dae6f49a0bbe09c020ddde364d02e640d09302454862ce9698166feeea00681"
+        "binding": "source-v1:sha256:9cde2b49c3be85e37aa5319408f2b07138dafc0211447c7482df06bb87544bda"
       },
       "subject": {
         "kind": "capability",
@@ -45,7 +45,7 @@
       "source": {
         "root": "project",
         "ownerProject": "telemetry.putnami.dev",
-        "binding": "source-v1:sha256:9dae6f49a0bbe09c020ddde364d02e640d09302454862ce9698166feeea00681"
+        "binding": "source-v1:sha256:9cde2b49c3be85e37aa5319408f2b07138dafc0211447c7482df06bb87544bda"
       },
       "subject": {
         "kind": "capability",
@@ -75,7 +75,7 @@
       "source": {
         "root": "project",
         "ownerProject": "telemetry.putnami.dev",
-        "binding": "source-v1:sha256:9dae6f49a0bbe09c020ddde364d02e640d09302454862ce9698166feeea00681"
+        "binding": "source-v1:sha256:9cde2b49c3be85e37aa5319408f2b07138dafc0211447c7482df06bb87544bda"
       },
       "subject": {
         "kind": "capability",
@@ -105,7 +105,7 @@
       "source": {
         "root": "project",
         "ownerProject": "telemetry.putnami.dev",
-        "binding": "source-v1:sha256:9dae6f49a0bbe09c020ddde364d02e640d09302454862ce9698166feeea00681"
+        "binding": "source-v1:sha256:9cde2b49c3be85e37aa5319408f2b07138dafc0211447c7482df06bb87544bda"
       },
       "subject": {
         "kind": "capability",
