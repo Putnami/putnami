@@ -89,11 +89,12 @@ func countRun(t *testing.T, root string, args ...string) runWork {
 //     each to check that the work tree still holds what the cache entry
 //     restored; a stat recorded in the tick of the write could hide a
 //     rewrite of the same size in that tick.
-//   - git status and ls-files: the cold run's tasks write their outputs in
-//     directories Git ignores, inside the project's directory. That moves
-//     the project directory's stat, which witnesses the work tree's status,
-//     and adds a name to the directories the ignored listing walks, so both
-//     answers are read again once, and kept from then on.
+//
+// It starts no process: the cold run's tasks write their outputs in entries
+// Git ignores, inside the project's directory, which moves the directory's
+// stat and adds names to it, and the run reconciles them in process (the
+// held Git reads of internal/git): the work tree's answers stand, and the
+// listing of the ignored directories gains the new entries.
 var afterColdRunLedger = struct {
 	keys  int64
 	reads []string
@@ -107,7 +108,7 @@ var afterColdRunLedger = struct {
 		"lib/.gen/generate-result.json",
 		"lib/.gen/version.json",
 	},
-	git: "engine git 4 · other 1 | engine git ls-files 2 · status 2 | jobs none | jobs git none",
+	git: "engine none | engine git none | jobs none | jobs git none",
 }
 
 // TestTheRunAfterAColdRunDoesTheWorkOfARunInARow holds, without the machine
@@ -151,7 +152,7 @@ func TestTheRunAfterAColdRunDoesTheWorkOfARunInARow(t *testing.T) {
 	if len(second.read) != 0 {
 		t.Errorf("an unchanged run in a row read %v, want nothing", second.read)
 	}
-	holdCeiling(t, "an unchanged run in a row", second.ledger, "engine other 1 | engine git none | jobs none | jobs git none")
+	holdCeiling(t, "an unchanged run in a row", second.ledger, "engine none | engine git none | jobs none | jobs git none")
 	holdCeiling(t, "the run after the cold run", first.ledger, afterColdRunLedger.git)
 	for _, rel := range first.read {
 		if !slices.Contains(afterColdRunLedger.reads, rel) {

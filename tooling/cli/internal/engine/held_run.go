@@ -638,7 +638,7 @@ func (e *Engine) answerHeld(ctx context.Context, req *Request, held *heldRun, si
 	// The settings a toolchain declares follow the environment and its own
 	// configuration files, which no witness of the hold sees: ask them again
 	// before phase 4 keys the held plan.
-	toolchain.RefreshRuntimeToolchainSettings(ctx, run.extensions, run.planned, os.Environ())
+	toolchain.RefreshRuntimeToolchainSettings(ctx, run.ws.Root, run.extensions, run.planned, os.Environ())
 	return e.executePlanned(ctx, req, run, newRunCacheManager(req, run.ws), sink), nil
 }
 

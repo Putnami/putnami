@@ -201,14 +201,14 @@ func TestRefreshRuntimeToolchainSettingsAsksAgain(t *testing.T) {
 	}
 	before := settingsKey(ext)
 
-	RefreshRuntimeToolchainSettings(context.Background(), nil, []*jobs.ScheduledJob{{Extension: ext}}, base)
+	RefreshRuntimeToolchainSettings(context.Background(), workspaceRoot, nil, []*jobs.ScheduledJob{{Extension: ext}}, base)
 	if settingsKey(ext) != before {
 		t.Fatalf("a refresh under an unchanged configuration moved the key: %q, then %q", before, settingsKey(ext))
 	}
 	if err := os.WriteFile(config, []byte("FLAGS=-tags=b\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	RefreshRuntimeToolchainSettings(context.Background(), []*model.ExtensionDescription{ext}, nil, base)
+	RefreshRuntimeToolchainSettings(context.Background(), workspaceRoot, []*model.ExtensionDescription{ext}, nil, base)
 	if settingsKey(ext) == before {
 		t.Fatal("a refresh after the configuration file changed kept the key of the earlier answer")
 	}

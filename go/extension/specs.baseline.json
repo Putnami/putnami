@@ -16,6 +16,7 @@
     "go/go-environment#registries-key-the-tidy",
     "go/go-environment#settings-re-key-the-go-tasks",
     "go/go-environment#test-database-mode-is-a-parameter",
+    "go/go-environment#the-settings-witness-names-what-go-env-reads",
     "go/go-environment#tidy-check-runs-offline",
     "go/go-project-toolchain#a-check-run-writes-no-source",
     "go/go-project-toolchain#batched-tests",

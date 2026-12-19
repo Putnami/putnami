@@ -177,6 +177,24 @@
             "the-toolchain-identity-does-not-read-the-settings"
           ]
         }
+      },
+      {
+        "id": "a-settings-answer-is-held-under-its-witness",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "an-unchanged-run-after-a-cold-run-runs-no-settings-command",
+            "a-moved-witnessed-file-runs-the-settings-command-again",
+            "a-moved-looked-up-program-runs-the-settings-command-again",
+            "a-part-younger-than-the-margin-is-not-recorded",
+            "an-unholdable-or-different-witness-answer-is-not-recorded",
+            "an-unchanged-go-workspace-run-after-a-cold-run-starts-no-go"
+          ]
+        }
       }
     ]
   }

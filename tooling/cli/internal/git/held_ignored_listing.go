@@ -4,14 +4,10 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
-	"errors"
-	"io/fs"
-	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
-	"syscall"
 
 	"go.putnami.dev/tooling/cli/internal/fileindex"
 )
@@ -177,32 +173,20 @@ func trackedPathsDigest(index *localIndex) (string, bool) {
 	return hex.EncodeToString(paths.Sum(nil)), true
 }
 
-// directoryEntriesDigest is the digest of the name and type of each entry of
-// each of dirs, a missing directory, or a path that is no directory, by its
-// absence, false when one cannot be read.
+// directoryEntriesDigest is, for each of dirs in order, the digest of the
+// name and type of each of its entries, or of its absence when it is missing
+// or no directory (entriesDigest), false when one cannot be read. One digest
+// per directory tells the next run which directory changed (reconcile).
 func directoryEntriesDigest(dirs []string) (string, bool) {
-	digest := sha256.New()
+	digests := make([]byte, 0, len(dirs)*sha256.Size)
 	for _, dir := range dirs {
-		digest.Write([]byte(dir))
-		digest.Write([]byte{0})
-		entries, err := os.ReadDir(dir)
-		if errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR) {
-			digest.Write([]byte{2})
-			continue
-		}
-		if err != nil {
+		entries, absent, ok := readEntries(dir)
+		if !ok {
 			return "", false
 		}
-		for _, entry := range entries {
-			var kind [4]byte
-			binary.LittleEndian.PutUint32(kind[:], uint32(entry.Type()))
-			digest.Write([]byte(entry.Name()))
-			digest.Write([]byte{0})
-			digest.Write(kind[:])
-		}
-		digest.Write([]byte{1})
+		digests = append(digests, entriesDigest(dir, entries, absent)...)
 	}
-	return hex.EncodeToString(digest.Sum(nil)), true
+	return string(digests), true
 }
 
 // encodeIgnoredListing is the record's value of an ignored listing: its
@@ -264,18 +248,34 @@ func decodeFields(value []byte) ([]string, bool) {
 	return fields, true
 }
 
-// answerIgnoredListing is the kept answer of an ignored listing at k, when
-// its stat parts and its content witness hold.
-func (h heldReads) answerIgnoredListing(k string) (string, string, bool) {
-	value, _, ok := h.record.Answer(gitReadTable, k, holdsNow)
+// answerIgnoredListing is the kept answer of an ignored listing asked in dir
+// at k, when its stat parts and its content witness hold, or the answer
+// reconciled from it when its directories gained only names Git ignores
+// (held_reconcile.go), which the record keeps in its place.
+func (h heldReads) answerIgnoredListing(dir, k string, nul bool) (string, string, bool) {
+	value, parts, ok := h.record.Answer(gitReadTable, k, holdsNow)
 	if !ok {
 		return "", "", false
 	}
 	listing, stdout, stderr, ok := decodeIgnoredListing(value)
-	if !ok || !listing.holds() {
+	if !ok {
 		return "", "", false
 	}
-	return stdout, stderr, true
+	if listing.holds() {
+		return stdout, stderr, true
+	}
+	// Only the NUL-ended listing is reconciled.
+	if !nul {
+		return "", "", false
+	}
+	reconciled, now, ok := listing.reconcile(dir, stdout)
+	if !ok {
+		return "", "", false
+	}
+	if h.record.Writes() {
+		h.record.Put(gitReadTable, k, encodeIgnoredListing(now, reconciled, stderr), parts)
+	}
+	return reconciled, stderr, true
 }
 
 // askingIgnoredListing takes the listing's witness before Git answers, and

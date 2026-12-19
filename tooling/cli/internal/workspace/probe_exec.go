@@ -59,10 +59,13 @@ type ExecProbeProvider struct {
 	// wsproto.ToolchainResolveControlArgs for ResolveToolchains,
 	// wsproto.InputResolveControlArgs for ResolveInputs and
 	// wsproto.RootShareControlArgs for ShareRootFiles.
+	// wsproto.ToolchainSettingsWitnessControlArgs for WitnessToolchainSettings.
 	Args []string
 	// Dir is the process working directory. It must be the workspace root:
 	// every path in the exchange is repo-relative, so a provider that resolves
-	// them against a different directory answers about a different tree.
+	// them against a different directory answers about a different tree. The
+	// one exception is WitnessToolchainSettings, whose paths are absolute and
+	// which runs where the settings command ran.
 	Dir string
 	// Env is the child environment. Nil inherits the parent's.
 	Env []string
@@ -242,6 +245,38 @@ func (p *ExecProbeProvider) ShareRootFiles(request wsproto.RootShareRequest) (ws
 		return wsproto.RootShareResult{}, failure
 	}
 	return *result, nil
+}
+
+// WitnessToolchainSettings asks the provider what a toolchain settings answer
+// read: it spawns the provider with the toolchain-settings-witness control
+// invocation (wsproto.ToolchainSettingsWitnessControlArgs) when Args is empty,
+// writes one request, and reads one result. The executable, its preparation,
+// the repository-code record, the timeout and the failure classes are
+// Probe's. Dir and Env are the settings command's own: an empty directory and
+// the environment it ran with.
+//
+// The result is returned only once it passes its own validation. Any other
+// answer is a ProbeFailureTransport failure.
+func (p *ExecProbeProvider) WitnessToolchainSettings(request wsproto.ToolchainSettingsWitnessRequest) (wsproto.ToolchainSettingsWitnessResult, error) {
+	executable, err := p.executable()
+	if err != nil {
+		return wsproto.ToolchainSettingsWitnessResult{}, err
+	}
+
+	var payload bytes.Buffer
+	if err := wsproto.EncodeToolchainSettingsWitnessRequest(&payload, request); err != nil {
+		return wsproto.ToolchainSettingsWitnessResult{}, wsproto.NewProbeFailure(wsproto.ProbeFailureTransport, p.Extension, "%v", err)
+	}
+	stdout, stderr, err := p.exchange(executable, wsproto.ToolchainSettingsWitnessControlArgs(), &payload, "toolchain-settings-witness", "toolchain-settings-witness of ")
+	if err != nil {
+		return wsproto.ToolchainSettingsWitnessResult{}, err
+	}
+	result, err := wsproto.DecodeToolchainSettingsWitnessResult(stdout)
+	if err != nil {
+		return wsproto.ToolchainSettingsWitnessResult{}, wsproto.NewProbeFailure(wsproto.ProbeFailureTransport, p.Extension,
+			"%v%s", err, formatProviderStderr(stderr))
+	}
+	return result, nil
 }
 
 // exchange runs executable once with payload on its stdin and returns what it

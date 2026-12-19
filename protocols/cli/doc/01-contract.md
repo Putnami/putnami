@@ -483,6 +483,14 @@ diff base differs from its share in the tree. It raises no floor: a reader
 below 42 asks nothing, keys every task on the whole file and selects every
 project that watches it, so a manifest that declares `rootShares` keeps the
 stamp its other vocabulary requires.
+Contract `43` (`ToolchainSettingsWitnessContract`) names a runtime toolchain's
+`settings.witness`. After a run whose settings command ran, the CLI asks the
+extension's runtime, through the reserved `toolchain-settings-witness` call,
+which files and which programs looked up on `PATH` the answer read, and records
+the answer under that witness; a later run whose witness holds starts no
+settings command. It raises no floor: a reader below 43 drops the member and
+runs the command on every run, as before, so a manifest that declares `witness`
+keeps the stamp its other vocabulary requires.
 Contract `6` was additive for `go-embed:build` and `go-embed:test` in an
 extension's project task inputs, which the CLI expanded itself. Contract 14
 retires that meaning; the number stays taken.

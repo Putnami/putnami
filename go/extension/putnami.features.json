@@ -885,6 +885,20 @@
           }
         },
         {
+          "id": "the-settings-witness-names-what-go-env-reads",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-witness-names-the-env-files-and-the-c-compilers",
+              "an-answer-the-witness-cannot-express-is-not-holdable"
+            ]
+          }
+        },
+        {
           "id": "registries-key-the-tidy",
           "stage": "coded",
           "evidenceKinds": [

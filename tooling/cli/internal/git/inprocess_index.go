@@ -25,6 +25,8 @@ type indexEntry struct {
 	SkipWorktree bool
 	// IntentToAdd is the extended flag `git add -N` sets.
 	IntentToAdd bool
+	// AssumeValid is the flag `git update-index --assume-unchanged` sets.
+	AssumeValid bool
 }
 
 // The mode of a gitlink, a submodule's commit.
@@ -56,6 +58,7 @@ const (
 	ceStageMask    = 0x3000
 	ceStageShift   = 12
 	ceExtended     = 0x4000
+	ceValid        = 0x8000
 	ceSkipWorktree = 1 << 30
 	ceIntentToAdd  = 1 << 29
 	ceExtendedMask = ceSkipWorktree | ceIntentToAdd
@@ -256,6 +259,7 @@ func parseEntry(body []byte, offset int, version uint32, hashSize int, previous 
 		Stage:        int((flags & ceStageMask) >> ceStageShift),
 		SkipWorktree: flags&ceSkipWorktree != 0,
 		IntentToAdd:  flags&ceIntentToAdd != 0,
+		AssumeValid:  flags&ceValid != 0,
 	}, name, size, nil
 }
 

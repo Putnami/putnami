@@ -24,6 +24,7 @@
 //	  tmp/                               staging (same volume → intra-device rename)
 //	  locks/<digest>.lock                per-digest computation ownership
 //	  toolchain-probes/<key>             runtime toolchain probe answer, by binary identity
+//	  toolchain-settings/<key>           runtime toolchain settings answer and its witness, by command
 //	  input-resolve/<k[:2]>/<key>        input-resolve answer, by workspace, implementation and request
 //	  .lock                              advisory flock (admit=shared, GC=exclusive)
 package artifactstore

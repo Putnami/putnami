@@ -74,8 +74,9 @@ type extensionCase struct {
 	// unchanged workspace executes no task but everyRun.
 	settles bool
 	// settings is how many settings commands the case's runtime toolchains
-	// declare: each runs once per run, planning an unchanged workspace
-	// included, as an engine process of kind other.
+	// declare: each runs at most once per run, planning an unchanged workspace
+	// included, as an engine process of kind other, and a witnessed one not
+	// while the answer it recorded holds.
 	settings int
 	// everyRun are the keys of the tasks that execute on every run of the
 	// unchanged workspace, each named with the reason it is never served from
@@ -219,7 +220,7 @@ var extensionCases = []extensionCase{
 		setup:       [][]string{{"projects", "sync"}},
 		command:     []string{"lint,test,build", "--all", "--max-parallel", "1"},
 		// ls-files 2: each run lists the directories Git ignores itself; no memo of an earlier invocation answers it.
-		// other 1: the Go toolchain's settings command, go env, once per run: its answer follows the environment and Go's env file.
+		// other 1: at most the Go toolchain's settings command, go env, in a run that holds no answer of it; 0 once the first run recorded the answer under the witness putnami-go names. TestTheGoSettingsAnswerIsHeldUntilItsWitnessMoves proves the 0.
 		cold:     "engine job 9 · cli 1 · git 14 · other 1 | engine git config 1 · for-each-ref 1 · ls-files 2 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
 		plan:     "engine other 1 | engine git none | jobs none | jobs git none",
 		settles:  true,
