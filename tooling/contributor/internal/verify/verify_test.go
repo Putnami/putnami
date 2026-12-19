@@ -25,6 +25,7 @@ import (
 	"sync"
 	"testing"
 
+	"go.putnami.dev/protocol/evidence"
 	features "go.putnami.dev/protocol/features"
 	"go.putnami.dev/sdk/extension/gittest"
 )
@@ -239,11 +240,22 @@ func (f *verifyFixture) git(args ...string) string {
 	return strings.TrimSpace(string(out))
 }
 
-// write stores a string or bytes as is and any other value as compact JSON.
+// write stores a string or bytes as is, a report-shaped value at a .jsonl path
+// as proof lines, and any other value as compact JSON.
 func (f *verifyFixture) write(relative string, value any) {
 	f.t.Helper()
 	var data []byte
 	switch value := value.(type) {
+	case fxObj:
+		if strings.HasSuffix(relative, ".jsonl") {
+			data = proofLines(f.t, value)
+			break
+		}
+		encoded, err := json.Marshal(value)
+		if err != nil {
+			f.t.Fatalf("encode %s: %v", relative, err)
+		}
+		data = encoded
 	case string:
 		data = []byte(value)
 	case []byte:
@@ -270,11 +282,62 @@ func (f *verifyFixture) readJSON(relative string) fxObj {
 	if err != nil {
 		f.t.Fatalf("read %s: %v", relative, err)
 	}
+	if strings.HasSuffix(relative, ".jsonl") {
+		return reportOfProofs(f.t, data)
+	}
 	var value fxObj
 	if err := json.Unmarshal(data, &value); err != nil {
 		f.t.Fatalf("decode %s: %v", relative, err)
 	}
 	return value
+}
+
+// reportOfProofs reads proof lines back as a report-shaped object, so a test
+// edits one observation and writes the file again.
+func reportOfProofs(t testing.TB, data []byte) fxObj {
+	t.Helper()
+	fragments, diagnostics := evidence.ParseFragments(data)
+	if len(diagnostics) != 0 {
+		t.Fatalf("decode proofs: %v", diagnostics)
+	}
+	observations := []features.VerificationObservation{}
+	for _, fragment := range fragments {
+		observations = append(observations, fragment.Observation())
+	}
+	encoded, err := json.Marshal(fxObj{"protocolVersion": 1, "observations": observations})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var value fxObj
+	if err := json.Unmarshal(encoded, &value); err != nil {
+		t.Fatal(err)
+	}
+	return value
+}
+
+// proofLines states a report-shaped fixture, an object with an
+// "observations" array, as the proof lines of an evidence fragment file.
+func proofLines(t testing.TB, value any) []byte {
+	t.Helper()
+	encoded, err := json.Marshal(value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var parsed struct {
+		Observations []features.VerificationObservation `json:"observations"`
+	}
+	if err := json.Unmarshal(encoded, &parsed); err != nil {
+		t.Fatalf("fixture is not report-shaped: %v", err)
+	}
+	var lines []byte
+	for _, observation := range parsed.Observations {
+		line, err := json.Marshal(evidence.ProofOf(evidence.FragmentSource{Format: "putnami-spectest"}, observation))
+		if err != nil {
+			t.Fatal(err)
+		}
+		lines = append(append(lines, line...), '\n')
+	}
+	return lines
 }
 
 func (f *verifyFixture) remove(relative string) {

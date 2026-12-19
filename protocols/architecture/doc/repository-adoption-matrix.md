@@ -81,7 +81,7 @@ other project in the repository may reinterpret it.
 | `/protocols/events` | `go.putnami.dev/protocol/events` | The event/messaging resource contract. |
 | `/protocols/evidence` | `go.putnami.dev/protocol/evidence` | The change evidence document: one self-reported change in a repository that keeps its own CI. |
 | `/protocols/extension` | `go.putnami.dev/protocol/extension` | `putnami.extension.json`: what an extension may declare. |
-| `/protocols/features` | `go.putnami.dev/protocol/features` | Feature manifests, specs, criteria, and verification reports. |
+| `/protocols/features` | `go.putnami.dev/protocol/features` | Feature manifests, specs, criteria, and verification observations. |
 | `/protocols/gomod` | `go.putnami.dev/protocol/gomod` | The Go module registry write protocol. |
 | `/protocols/grpc-services` | `go.putnami.dev/protocol/grpc-services` | The build-time inventory of the gRPC and Connect services an application registered. |
 | `/protocols/http-routes` | `go.putnami.dev/protocol/http-routes` | The deterministic public-route inventory. |

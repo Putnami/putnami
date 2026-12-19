@@ -231,12 +231,15 @@ func TestRunBatchSplitsCoverageAndAppliesPerProjectGate(t *testing.T) {
 	bProfile := filepath.Join(ctx.WorkspaceRoot, ".putnami", "out", "b", "~test", "coverage.out")
 	assertProfileOwnership(t, aProfile, "example.com/a/", "example.com/b/")
 	assertProfileOwnership(t, bProfile, "example.com/b/", "example.com/a/")
-	if got := results[0].Artifacts; len(got) != 1 ||
-		got[0].Path != ".putnami/out/a/~test/coverage.out" {
+	// Each member also writes its proofs file, empty when it binds no check.
+	if got := results[0].Artifacts; len(got) != 2 ||
+		got[0].Path != ".putnami/out/a/~test/coverage.out" ||
+		got[1].Path != ".putnami/out/a/~test/putnami-evidence.jsonl" {
 		t.Fatalf("project a artifacts = %+v", got)
 	}
-	if got := results[1].Artifacts; len(got) != 1 ||
-		got[0].Path != ".putnami/out/b/~test/coverage.out" {
+	if got := results[1].Artifacts; len(got) != 2 ||
+		got[0].Path != ".putnami/out/b/~test/coverage.out" ||
+		got[1].Path != ".putnami/out/b/~test/putnami-evidence.jsonl" {
 		t.Fatalf("project b artifacts = %+v", got)
 	}
 }

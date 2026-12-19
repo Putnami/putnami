@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	featureproto "go.putnami.dev/protocol/features"
+	"go.putnami.dev/protocol/features/spectest"
 	"go.putnami.dev/sdk/extension/jsonl"
 	"go.putnami.dev/sdk/extension/specreport"
 )
@@ -73,23 +74,20 @@ func spectestResolves(t *testing.T) bool {
 	}
 }
 
-func readVerificationReport(t *testing.T, outputDir string) *featureproto.VerificationReport {
+// readProofs reads the proofs a test job wrote in an evidence fragment file,
+// as the observations they carry.
+func readProofs(t *testing.T, outputDir string) *featureproto.VerificationReport {
 	t.Helper()
-	written, err := os.ReadFile(filepath.Join(outputDir, specreport.ReportFilename))
+	observations, err := specreport.ReadProofs(filepath.Join(outputDir, specreport.ProofsFilename))
 	if err != nil {
-		t.Fatalf("no verification report was published: %v", err)
+		t.Fatalf("the proofs file does not read: %v", err)
 	}
-	report, findings := featureproto.ParseAndValidateVerificationReport(written)
-	if report == nil || len(findings) > 0 {
-		t.Fatalf("published report fails its own strict reader: %v", findings)
-	}
-	return report
+	return &featureproto.VerificationReport{Observations: observations}
 }
 
 // TestRunTest_EndToEndSpecVerification is the whole solo loop through a real
 // bun run: a project whose test binds itself with specTest, executed by
-// runTest, must publish the reserved report artifact with the passing
-// observation resolved to project-relative provenance.
+// runTest, must write the proof of the passing observation, resolved to project-relative provenance.
 func TestRunTest_EndToEndSpecVerification(t *testing.T) {
 	if _, err := resolveBunBin(); err != nil {
 		t.Skipf("bun unavailable: %v", err)
@@ -107,7 +105,7 @@ func TestRunTest_EndToEndSpecVerification(t *testing.T) {
 		t.Fatalf("runTest = (%q, %v); events %v", status, err, events)
 	}
 
-	report := readVerificationReport(t, ctx.OutputPath)
+	report := readProofs(t, ctx.OutputPath)
 	if len(report.Observations) != 1 {
 		t.Fatalf("observations = %+v", report.Observations)
 	}
@@ -120,19 +118,20 @@ func TestRunTest_EndToEndSpecVerification(t *testing.T) {
 
 	artifactSeen := false
 	for _, event := range events {
-		if event["type"] == "artifact" && event["id"] == featureproto.VerificationReportArtifactID {
+		if event["type"] == "artifact" && event["id"] == specreport.ProofsArtifactID {
 			artifactSeen = true
 		}
 	}
 	if !artifactSeen {
-		t.Fatalf("no %s artifact event: %v", featureproto.VerificationReportArtifactID, events)
+		t.Fatalf("no %s artifact event: %v", specreport.ProofsArtifactID, events)
 	}
 }
 
 // TestRunTestBatch_KeepsPerProjectSpecAttribution runs two real suites through
-// the batched path and asserts each member's report carries exactly its own
+// the batched path and asserts each member's proofs carry exactly its own
 // observation at its own output path, with the artifact row on the batch wire.
 func TestRunTestBatch_KeepsPerProjectSpecAttribution(t *testing.T) {
+	spectest.Proves(t, "features/feature-contracts", "one-proof-file-per-project", "the-typescript-batch-gives-each-member-its-own-proofs")
 	if _, err := resolveBunBin(); err != nil {
 		t.Skipf("bun unavailable: %v", err)
 	}
@@ -162,14 +161,14 @@ func TestRunTestBatch_KeepsPerProjectSpecAttribution(t *testing.T) {
 			t.Fatalf("project %s = %+v", member, result)
 		}
 		outputDir := filepath.Join(root, ".putnami", "out", "packages", member, "~test")
-		report := readVerificationReport(t, outputDir)
+		report := readProofs(t, outputDir)
 		if len(report.Observations) != 1 || report.Observations[0].Feature != "gate/"+member ||
 			report.Observations[0].Check != member+"-check" {
 			t.Fatalf("%s observations = %+v; attribution leaked across members", member, report.Observations)
 		}
-		row := findBatchArtifact(result, featureproto.VerificationReportArtifactID)
+		row := findBatchArtifact(result, specreport.ProofsArtifactID)
 		if row == nil {
-			t.Fatalf("%s carries no verification artifact row: %+v", member, result.Artifacts)
+			t.Fatalf("%s carries no proofs artifact row: %+v", member, result.Artifacts)
 		}
 		if strings.HasPrefix(row.Path, "/") || !strings.Contains(row.Path, filepath.Join("packages", member)) {
 			t.Fatalf("%s artifact path %q is not this member's workspace-relative report", member, row.Path)

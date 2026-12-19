@@ -45,14 +45,10 @@ func newSpecGateFixture(t *testing.T, observationStatus string) *specGateFixture
     }]
   }]
 }`)
-	writeSpecGateFile(t, filepath.Join(root, ".putnami", "out", "billing", "~test", "putnami-feature-verification.json"), `{
-  "protocolVersion": 1,
-  "observations": [{
-    "feature": "billing/invoicing", "requirement": "issue", "check": "issue-check",
-    "status": "`+observationStatus+`",
-    "provenance": {"path": "invoice_test.go", "symbol": "TestInvoiceIssued"}
-  }]
-}`)
+	writeSpecGateFile(t, filepath.Join(root, ".putnami", "out", "billing", "~test", jobs.ProofFragmentFilename),
+		`{"protocolVersion":1,"kind":"proof","source":{"format":"putnami-spectest"},`+
+			`"subject":{"path":"invoice_test.go","symbol":"TestInvoiceIssued"},`+
+			`"feature":"billing/invoicing","requirement":"issue","check":"issue-check","status":"`+observationStatus+`"}`+"\n")
 
 	validate := &jobs.ScheduledJob{Project: project,
 		Extension: &extension.ExtensionDescription{Name: "@putnami/sdd"},
@@ -67,7 +63,7 @@ func newSpecGateFixture(t *testing.T, observationStatus string) *specGateFixture
 		planned: []*jobs.ScheduledJob{validate, test},
 		results: map[string]*jobs.JobResult{
 			validate.Key(): specGateResult("success", features.SpecCriteriaProjectionArtifactID, "spec-criteria.json"),
-			test.Key():     specGateResult("success", features.VerificationReportArtifactID, "putnami-feature-verification.json"),
+			test.Key():     specGateResult("success", "putnami-evidence", jobs.ProofFragmentFilename),
 		},
 	}
 }
@@ -413,8 +409,8 @@ func reportCommandExtension() *extension.ExtensionDescription {
 			"check-run": {
 				Kind: "command", Command: "check",
 				Declares: &extension.TaskDeclaration{Outputs: map[string]extension.DeclaredOutput{
-					"report": {Kind: extension.OutputKindFile, Root: extension.OutputRootCommandOutput,
-						Path: features.VerificationReportFilename, OptionalEmpty: true},
+					"evidence": {Kind: extension.OutputKindFile, Root: extension.OutputRootCommandOutput,
+						Path: jobs.ProofFragmentFilename},
 				}},
 			},
 		},
@@ -463,8 +459,8 @@ func TestSpecGateFinalizer_AVerificationKindCommandCarriesTheGate(t *testing.T) 
 				Step: &ext.Jobs["check"].PipelineSteps[0]}
 			delete(fixture.results, fixture.planned[1].Key())
 			fixture.planned[1] = check
-			fixture.results[check.Key()] = specGateResult("success", features.VerificationReportArtifactID,
-				features.VerificationReportFilename)
+			fixture.results[check.Key()] = specGateResult("success", "putnami-evidence",
+				jobs.ProofFragmentFilename)
 
 			if specGateFinalizer(&Request{Commands: []string{"validate", "build"}}, fixture.ws, fixture.planned,
 				verification, nil, nil, &specGateOutcome{}) != nil {

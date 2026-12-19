@@ -246,7 +246,7 @@ func TestDeclaredOutputOwnerTable(t *testing.T) {
 		{task: "test-env-up", id: "bindings", kind: "runtime-file", root: "invocation", path: "database/bindings.json", optionalEmpty: true},
 		{task: "test-env-up", id: "lease", kind: "file", root: "invocation", path: "database/lease.json", optionalEmpty: true},
 		{task: "test-run", id: "coverage", kind: "file", root: "command-output", path: "lcov.info", optionalEmpty: true},
-		{task: "test-run", id: "featureVerification", kind: "file", root: "command-output", path: "putnami-feature-verification.json", optionalEmpty: true},
+		{task: "test-run", id: "evidence", kind: "file", root: "command-output", path: "putnami-evidence.jsonl"},
 		{task: "test-run", id: "junit", kind: "file", root: "command-output", path: "results.junit.xml", optionalEmpty: true},
 	}
 

@@ -13,7 +13,7 @@ import (
 
 // runPlanRecoveryFixture is the recovery fixture with a second project,
 // /notes, that no extension serves: a run that selects it plans no task for
-// it, so nothing can write its verification report.
+// it, so nothing can write its proofs.
 func runPlanRecoveryFixture(t *testing.T) (*recoveryPlanFixture, *workspacemodel.Project) {
 	t.Helper()
 	fixture := newRecoveryPlanFixture(t, false)

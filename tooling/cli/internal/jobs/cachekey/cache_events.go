@@ -239,14 +239,13 @@ const (
 // Most artifacts cannot be reconstructed from a filesystem declaration alone:
 // its output id, display name and kind are runtime result data. The evidence
 // fragment file is different because protocols/evidence reserves its identity
-// and filename, and the evidence verdict reads it after the scheduler finishes. The other two are different because protocols/features
-// reserves their identity and filename,
-// and the producer rule (jobmodel.ProducesVerificationReport,
-// jobmodel.ProducesSpecCriteriaProjection) names the task that writes each: a
-// task of a verification or criteria command that declares the file. They are
-// also correctness inputs: the spec gate reads them after the scheduler
-// finishes, and losing either on a warm hit can fail closed on valid evidence
-// (or silently omit the criteria to enforce).
+// and filename, and the evidence verdict and the spec gate read it after the
+// scheduler finishes. The criteria projection is different because
+// protocols/features reserves its identity and filename, and the producer
+// rule (jobmodel.ProducesSpecCriteriaProjection) names the task that writes
+// it: a task of a criteria command that declares the file. Both are
+// correctness inputs: losing either on a warm hit can fail closed on valid
+// evidence (or silently omit the criteria to enforce).
 func RestoreReservedDeclaredArtifactEvents(job *jobmodel.ScheduledJob, entry *store.TaskEntry, result *jobmodel.JobResult) {
 	if job == nil || entry == nil || result == nil {
 		return
@@ -259,9 +258,6 @@ func RestoreReservedDeclaredArtifactEvents(job *jobmodel.ScheduledJob, entry *st
 
 		var id, name string
 		switch {
-		case output.Path == features.VerificationReportFilename && jobmodel.ProducesVerificationReport(job):
-			id = features.VerificationReportArtifactID
-			name = "Feature Verification Report"
 		case output.Path == features.SpecCriteriaProjectionFilename && jobmodel.ProducesSpecCriteriaProjection(job):
 			id = features.SpecCriteriaProjectionArtifactID
 			name = "Executable criteria projection"

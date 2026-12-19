@@ -487,12 +487,12 @@ func TestDeclaredRestoreRecoversReservedArtifactsWithoutCachedEvents(t *testing.
 		artifactID string
 	}{
 		{
-			name:       "feature verification report",
+			name:       "evidence fragments",
 			job:        "test~run",
 			kind:       verification,
-			outputID:   "featureVerification",
-			path:       features.VerificationReportFilename,
-			artifactID: features.VerificationReportArtifactID,
+			outputID:   "evidence",
+			path:       cachekey.EvidenceFragmentFilename,
+			artifactID: cachekey.EvidenceFragmentArtifactID,
 		},
 		{
 			name:       "spec criteria projection",
@@ -503,12 +503,12 @@ func TestDeclaredRestoreRecoversReservedArtifactsWithoutCachedEvents(t *testing.
 			artifactID: features.SpecCriteriaProjectionArtifactID,
 		},
 		{
-			name:       "feature verification report under another command",
+			name:       "evidence fragments under another command",
 			job:        "check~run",
 			kind:       verification,
-			outputID:   "featureVerification",
-			path:       features.VerificationReportFilename,
-			artifactID: features.VerificationReportArtifactID,
+			outputID:   "evidence",
+			path:       cachekey.EvidenceFragmentFilename,
+			artifactID: cachekey.EvidenceFragmentArtifactID,
 		},
 		{
 			name:       "spec criteria projection under another command",
@@ -519,10 +519,11 @@ func TestDeclaredRestoreRecoversReservedArtifactsWithoutCachedEvents(t *testing.
 			artifactID: features.SpecCriteriaProjectionArtifactID,
 		},
 		{
-			name:     "feature verification report under a test command without the kind",
-			job:      "test~run",
-			outputID: "featureVerification",
-			path:     features.VerificationReportFilename,
+			name:       "evidence fragments under a test command without the kind",
+			job:        "test~run",
+			outputID:   "evidence",
+			path:       cachekey.EvidenceFragmentFilename,
+			artifactID: cachekey.EvidenceFragmentArtifactID,
 		},
 		{
 			name:     "spec criteria projection under a validate command without the kind",
@@ -574,15 +575,15 @@ func TestDeclaredRestoreRecoversReservedArtifactsWithoutCachedEvents(t *testing.
 func TestDeclaredRestoreDoesNotRecoverStaleEmptyReservedArtifact(t *testing.T) {
 	job := declaredJob("test~run", "run", &extensionmodel.TaskDeclaration{
 		Outputs: map[string]extensionmodel.DeclaredOutput{
-			"featureVerification": fileDeclaration(
-				extensionmodel.OutputRootCommandOutput, features.VerificationReportFilename, true),
+			"evidence": fileDeclaration(
+				extensionmodel.OutputRootCommandOutput, cachekey.EvidenceFragmentFilename, true),
 		},
 	})
 	f := newCaptureFixture(t, job)
 	if !f.sched.storeDeclaredCapture(job, capturedResult(nil), captureHashA) {
 		t.Fatal("declared capture did not publish an empty entry")
 	}
-	writeFileAt(t, filepath.Join(f.commandDir("test"), features.VerificationReportFilename), "stale\n")
+	writeFileAt(t, filepath.Join(f.commandDir("test"), cachekey.EvidenceFragmentFilename), "stale\n")
 
 	result := f.hitOrFail(t, job, captureHashA)
 	if artifacts := jobmodel.TaskResultOf(job, result).Artifacts; len(artifacts) != 0 {

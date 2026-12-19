@@ -16,7 +16,7 @@ import (
 )
 
 var restoredRef = features.VerificationReportRef{Project: "/application", Task: "/application:test",
-	Path: ".context/verification-report.json", Digest: "sha256:" + strings.Repeat("a", 64), Restored: true}
+	Path: ".context/putnami-evidence.jsonl", Digest: "sha256:" + strings.Repeat("a", 64), Restored: true}
 
 // reportsFor returns a Channel on socket with token that counts its dials.
 func reportsFor(socket, token string, dials *atomic.Int32) *Channel {

@@ -124,7 +124,7 @@ func (b hostRPCBinding) collaborationCall(ctx context.Context, call hostrpcproto
 func (b hostRPCBinding) verificationReport(_ context.Context, ref hostrpcproto.VerificationReportParams) ([]byte, error) {
 	if b.root == "" {
 		return nil, &hostrpcproto.Error{Code: hostrpcproto.CodeUnavailable,
-			Message: "this command runs outside any workspace, so there is no cache to read a verification report from"}
+			Message: "this command runs outside any workspace, so there is no cache to read a proof file from"}
 	}
 	report, err := engine.VerifyCachedVerificationReport(b.root, features.VerificationReportRef{
 		Project: ref.Project,

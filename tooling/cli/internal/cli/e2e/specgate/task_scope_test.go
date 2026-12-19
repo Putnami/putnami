@@ -22,6 +22,9 @@ if [ -f "$source" ]; then
   mkdir -p "$PUTNAMI_OUTPUT_PATH"
   cp "$source" "$PUTNAMI_OUTPUT_PATH/$1"
   printf '%s\n' "{\"v\":2,\"type\":\"artifact\",\"id\":\"$2\",\"name\":\"$2\",\"kind\":\"report\",\"path\":\"$PUTNAMI_OUTPUT_PATH/$1\"}"
+elif [ "$2" = "putnami-evidence" ]; then
+  mkdir -p "$PUTNAMI_OUTPUT_PATH"
+  : > "$PUTNAMI_OUTPUT_PATH/$1"
 else
   rm -f "$PUTNAMI_OUTPUT_PATH/$1"
 fi
@@ -41,6 +44,11 @@ func taskScopeFixture(t *testing.T, wsRoot string) {
 	clitest.WriteFile(t, filepath.Join(wsRoot, "putnami.workspace.json"),
 		`{"name":"task-scope-gate","includes":["gate-criteria","gate-tester","alpha"]}`)
 	extension := func(dir, name, command, kind, activation, artifact, artifactID string) {
+		// The proof file is written on every run, empty when nothing is proven.
+		optionalEmpty := `, "optionalEmpty": true`
+		if artifactID == "putnami-evidence" {
+			optionalEmpty = ""
+		}
 		clitest.WriteFile(t, filepath.Join(wsRoot, dir, "putnami.json"), `{"name":"`+name+`"}`)
 		clitest.WriteFile(t, filepath.Join(wsRoot, dir, "emit.sh"), taskScopeEmitScript)
 		if err := os.Chmod(filepath.Join(wsRoot, dir, "emit.sh"), 0o755); err != nil {
@@ -66,7 +74,7 @@ func taskScopeFixture(t *testing.T, wsRoot string) {
       "timeoutMs": -1,
       "inputs": {"sources": {"from": "project", "files": ["*.src.json", "*_check.txt", "`+activation+`"]}},
       "cache": {"enabled": true},
-      "declares": {"outputs": {"file": {"kind": "file", "root": "command-output", "path": "`+artifact+`", "optionalEmpty": true}}}
+      "declares": {"outputs": {"file": {"kind": "file", "root": "command-output", "path": "`+artifact+`"`+optionalEmpty+`}}}
     }
   }
 }`)
@@ -75,7 +83,7 @@ func taskScopeFixture(t *testing.T, wsRoot string) {
 		features.SpecCriteriaProjectionFilename, "putnami-spec-criteria")
 	clitest.WriteFile(t, filepath.Join(wsRoot, "gate-criteria", "implementation.txt"), "v1\n")
 	extension("gate-tester", "@putnami/gate-tester", "test", "verification", "gate.project",
-		features.VerificationReportFilename, "putnami-feature-verification")
+		"putnami-evidence.jsonl", "putnami-evidence")
 
 	alpha := filepath.Join(wsRoot, "alpha")
 	clitest.WriteFile(t, filepath.Join(alpha, "putnami.json"),

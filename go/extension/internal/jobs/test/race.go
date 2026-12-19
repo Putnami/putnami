@@ -48,8 +48,8 @@ var raceRuntimeReports = []string{"WARNING: DATA RACE", "race: limit on "}
 // holds a changed testdata directory. The CLI binds those files,
 // project-relative, as the changed-files input and keys the step on them, so a
 // stored verdict answers the same change only. The step runs after the test
-// step, and reports no test counts, test cases, coverage or feature
-// verification report: the test step owns them, and the race verdict is the
+// step, and reports no test counts, test cases, coverage or proofs: the test
+// step owns them, and the race verdict is the
 // step's status and its failure diagnostics. A refusal of `go list -race`,
 // a C compiler check that fails, and a failed run in which no test ran, the
 // race runtime printed nothing, the go test timeout did not fire and no signal

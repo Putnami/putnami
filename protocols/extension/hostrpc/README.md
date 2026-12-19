@@ -7,8 +7,8 @@ that launched it. It does not start a second `putnami` process.
 ## Why
 
 An extension command sometimes needs an answer that only the core has: the
-envelope of a collaboration contract operation, or a verification report the
-cache can corroborate. Before this channel, the only way to get one was to run
+envelope of a collaboration contract operation, or the proof file of a test run
+the cache can corroborate. Before this channel, the only way to get one was to run
 `putnami` again as a subprocess. That second process loads the workspace again,
 resolves the extensions again and can disagree with its parent. The channel
 lets the extension ask the process that already holds that state.
@@ -169,7 +169,7 @@ returns.
 | `-32603` | The host failed. |
 | `-32001` | The token is not this launch's. |
 | `-32002` | This launch cannot serve the method, for example `collaboration.call` outside a workspace that declares `options.collaboration`, or `workspace.owners` and `version.lines` outside any workspace. `workspace.probe` answers outside a workspace too. |
-| `-32003` | The cache does not corroborate the requested verification report. |
+| `-32003` | The cache does not corroborate the requested proof file. |
 | `-32004` | The workspace's configuration or the host's environment is invalid, for example `version.lines` with an unparsable `putnami.support.json` or a malformed `PUTNAMI_SOURCE_REVISION`. The message is the one the core prints, and the core exits 2 for it where it exits 1 for `-32603`. |
 
 An operation that fails at the provider is not an error: the envelope reports

@@ -243,7 +243,8 @@
             "kind": "acceptance",
             "checks": [
               "a-producer-is-a-declaring-task-of-a-command-of-its-kind",
-              "a-verification-task-that-declares-the-fragment-file-is-a-producer"
+              "a-verification-task-that-declares-the-fragment-file-is-a-producer",
+              "a-task-that-declares-only-the-report-file-is-no-producer"
             ]
           }
         }

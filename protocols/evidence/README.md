@@ -132,7 +132,7 @@ whole file, naming the line as `fragments[<index>]`. A file holds at most
 the CLI's bounded file reader refuses a larger file before it parses it). A
 value that breaks its kind's rules, such as a line or column of 0, or a proof
 that states a rule, is `evidence.invalid_fragment`; a proof whose observation
-breaks the verification report's rules gets that reader's code, such as
+breaks the rules of an observation gets that reader's code, such as
 `features.invalid_observation`. `EncodeFragments` reads its own output back, so it
 never writes a file the reader refuses.
 

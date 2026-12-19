@@ -431,7 +431,7 @@ func TestNarrowToTaskScopes_AKeptSpecGateKeepsNoUnscopedTest(t *testing.T) {
 	http := &workspacemodel.Project{ID: "/libs/http", Name: "http", Path: "libs/http"}
 	core := &workspacemodel.Project{ID: "/libs/core", Name: "core", Path: "libs/core"}
 	ws := workspacemodel.NewWorkspace("/ws", nil, []*workspacemodel.Project{sdd, http, core})
-	report := declaresFile(features.VerificationReportFilename)
+	report := declaresFile(modeljobs.ProofFragmentFilename)
 	projection := declaresFile(features.SpecCriteriaProjectionFilename)
 	verification, criteria := extensionproto.CommandKindVerification, extensionproto.CommandKindCriteria
 	plan := func(project *workspacemodel.Project, withSpecs bool) []*modeljobs.ScheduledJob {
@@ -770,7 +770,7 @@ func TestRunStartsNoTestOfAConsumerReachedThroughItsSpecGate(t *testing.T) {
 	write("sdd/putnami.extension.json", manifest("@fixture/sdd", "validate", extensionproto.CommandKindCriteria, features.SpecCriteriaProjectionFilename))
 	write("sdd/implementation.txt", "v1\n")
 	write("tester/putnami.json", `{"name":"@fixture/tester"}`)
-	write("tester/putnami.extension.json", manifest("@fixture/tester", "test", extensionproto.CommandKindVerification, features.VerificationReportFilename))
+	write("tester/putnami.extension.json", manifest("@fixture/tester", "test", extensionproto.CommandKindVerification, modeljobs.ProofFragmentFilename))
 	initCLISelectionGitRepo(t, root)
 	runCLISelectionGit(t, root, "update-ref", "refs/remotes/origin/main", "HEAD")
 	runCLISelectionGit(t, root, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")

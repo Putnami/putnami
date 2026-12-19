@@ -498,8 +498,8 @@ subset cannot prove. See [03-commands.md](03-commands.md#selected-projections).
 The projection above says what a run is expected to prove. Core's post-session
 gate says what it observed, and it reads from two places.
 
-**The session.** Every `test` job planned in the run contributes the
-`putnami-feature-verification` report it declared. An observation counts for a
+**The session.** Every `test` job planned in the run contributes the proofs
+of the `putnami-evidence.jsonl` file it declared. An observation counts for a
 feature only when the project that reported it is in the evidence scope of the
 project that owns the feature: see
 [When a proof is outside the scope](#when-a-proof-is-outside-the-scope).

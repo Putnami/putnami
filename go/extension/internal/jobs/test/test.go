@@ -290,6 +290,8 @@ func Run(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, map[str
 	var observing []featureproto.ObservationProvenance
 	if fragErr == nil {
 		observing = specreport.MergeSoloObserving(emit, fragmentsDir, ctx.Project.FullPath, ctx.OutputPath)
+	} else {
+		specreport.EmitNoProofs(emit, ctx.OutputPath)
 	}
 
 	// Emit one deterministic recap. Raw output has already been retained as

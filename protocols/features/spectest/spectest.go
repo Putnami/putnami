@@ -2,8 +2,8 @@
 // verification wire: a test that protects a declared acceptance
 // check calls Proves, a test that measures a declared threshold check calls
 // ObserveMeasurement, and the observation is written as a process-local
-// fragment the Putnami test adapter merges into the project's
-// putnami-feature-verification report artifact.
+// fragment the Putnami test adapter merges into the project's proofs, in
+// putnami-evidence.jsonl.
 //
 // The package is deliberately inert outside a Putnami-provided fragment
 // directory: `go test` without the adapter runs every test exactly as before,

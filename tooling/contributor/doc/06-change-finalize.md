@@ -341,7 +341,7 @@ command takes no project selection, and refuses `--projects`, `--all`,
 
 putnami launches the command interactively and opens a host RPC channel for
 it. The executable reaches the providers, the owners of changed paths and
-restored verification reports through that one channel. A build job, a
+restored proof files through that one channel. A build job, a
 provider tool, a hosted run and a process putnami did not launch have no
 channel, so the command fails there and names the launch it needs. No Git
 command it starts receives the channel.

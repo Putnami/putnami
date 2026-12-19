@@ -10,7 +10,7 @@ a Unix socket. It does not start `putnami` again.
 |---|---|---|
 | `host.hello` | `Hello(ctx)` | The protocol version and the methods the host serves. |
 | `collaboration.call` | `CallCollaboration(ctx, contract, operation, input)` | The envelope `putnami <contract> <operation> --output=json` prints for the same input, byte for byte. |
-| `verification.report` | `VerificationReport(ctx, ref)` | The bytes of a verification report a successful cached test run produced, once the host's cache corroborates them. |
+| `verification.report` | `VerificationReport(ctx, ref)` | The bytes of the proof file, `putnami-evidence.jsonl`, a successful cached test run produced, once the host's cache corroborates them. |
 | `workspace.owners` | `WorkspaceOwners(ctx, paths)` | One entry for each path, in the order you gave, with the projects that own it. |
 | `workspace.probe` | `WorkspaceProbe(ctx)` | The projects and dependency edges the workspace probes declare, merged, with the probes' diagnostics. It also works outside a workspace. |
 | `version.lines` | `VersionLines(ctx, scope)` | The workspace's version lines as the core computes them, and the commit the run is bound to. |

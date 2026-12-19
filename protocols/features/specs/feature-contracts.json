@@ -3,7 +3,7 @@
   "protocolVersion": 1,
   "feature": "features/feature-contracts",
   "outcomes": [
-    "Every Putnami tool reads and writes feature declarations, specs, evidence and reports through one strict, canonical wire.",
+    "Every Putnami tool reads and writes feature declarations, specs, evidence and proofs through one strict, canonical wire.",
     "A spec gate judges each requirement by the same rules, from recorded observations.",
     "A finding names the file position to fix."
   ],
@@ -48,8 +48,8 @@
       "text": "Under the adapter, a bound test writes one fragment: its verdict, or its measurement if it passes."
     },
     {
-      "id": "one-report-per-project",
-      "text": "The test job merges the fragments into one strict report per project, a failure beating a pass and a pass a skip; each observation becomes a proof."
+      "id": "one-proof-file-per-project",
+      "text": "The test job reduces the fragments to one proof per check, failure over pass over skip, in each project's putnami-evidence.jsonl."
     },
     {
       "id": "ratchets-and-decisions",

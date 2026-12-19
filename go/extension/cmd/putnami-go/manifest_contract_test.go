@@ -448,9 +448,9 @@ func TestDeclaredOutputOwnerTable(t *testing.T) {
 		{task: "test-env-up", id: "lease", kind: "file", root: "invocation", path: "database/lease.json", optionalEmpty: true},
 		{task: "test-exec", id: "coverage", kind: "file", root: "command-output", path: "coverage.out", optionalEmpty: true},
 		{task: "test-exec", id: "coverageHtml", kind: "file", root: "command-output", path: "coverage.html", optionalEmpty: true},
-		// The reserved feature-verification report, one per project under
-		// batching too; optional because most projects bind no checks.
-		{task: "test-exec", id: "featureVerification", kind: "file", root: "command-output", path: "putnami-feature-verification.json", optionalEmpty: true},
+		// The proofs of the bound tests, one file per project under batching
+		// too; required, and empty when the project binds no check.
+		{task: "test-exec", id: "evidence", kind: "file", root: "command-output", path: "putnami-evidence.jsonl"},
 		// The test identity manifest test-exec folds; absent when
 		// the project has no go.mod and the identity skips.
 		{task: "test-identity-exec", id: "manifest", kind: "file", root: "command-output", path: "test-identity.json", optionalEmpty: true},

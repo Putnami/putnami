@@ -8,39 +8,37 @@ import (
 	features "go.putnami.dev/protocol/features"
 )
 
-// ProducesVerificationReport reports whether a planned job writes its project's
-// reserved feature verification report. It is the one rule for every question
-// about the report: the spec gate asks it which projects' verification ran in
-// a session and which results carry observations, the cache lookup asks it
-// which of a candidate's jobs can hold a recoverable report, and a warm hit
-// asks it which artifact record to restore.
+// ProducesProofs reports whether a planned job writes its project's proofs,
+// the evidence fragment file. It is the one rule for every question about
+// observations: the spec gate asks it which projects' verification ran in a
+// session and which results carry observations, and the cache lookup asks it
+// which of a candidate's jobs can hold recoverable proofs.
 //
 // Only a job of a command whose resolved traits declare the verification kind
-// writes it. The kind alone is not that fact: a narrowed run plans each
+// counts. The kind alone is not that fact: a narrowed run plans each
 // dependency's `test~generate` and `test~config-merge` as prerequisites, and a
 // test environment adds `test~test-env` and its teardown. All of them belong
-// to the verification command; none runs the suite or writes the report.
+// to the verification command; none runs the suite or writes proofs.
 //
 // A v3 declaration is the task's closed filesystem footprint, so when one exists
-// it decides: the job writes the report only when it declares a command-output
-// FILE at the reserved filename, which is the output a task-owned cache entry
-// records and a warm hit restores. A verification job that declares the
-// evidence fragment file instead states its observations as proofs there, and
-// is a producer on the same terms.
+// it decides: the job writes proofs only when it declares a command-output FILE
+// at the evidence fragment filename, which is the output a task-owned cache
+// entry records and a warm hit restores. A task that declares only the
+// withdrawn report file, putnami-feature-verification.json, produces nothing.
 //
 // With NO declaration the job's shape decides, and the two shapes are not the
 // same fact:
 //
 //   - a job with no pipeline step is the WHOLE verification command. It runs
-//     the suite and may write the report, so it counts. Only a declared capture
-//     publishes a task-owned entry, so the store holds none for it, and the
-//     cache lookup reads the project unreachable — the honest answer for
+//     the suite and may write the fragment file, so it counts. Only a declared
+//     capture publishes a task-owned entry, so the store holds none for it, and
+//     the cache lookup reads the project unreachable — the honest answer for
 //     evidence no entry can hold.
-//   - a pipeline STEP whose task declares nothing says nothing about the report,
+//   - a pipeline STEP whose task declares nothing says nothing about proofs,
 //     and nothing claims it runs the suite, so it does not count. A verification
-//     pipeline built only of such steps therefore has no report producer: its
-//     project reads as consulted and silent, which blocks rather than warns.
-func ProducesVerificationReport(job *ScheduledJob) bool {
+//     pipeline built only of such steps therefore has no producer: its project
+//     reads as consulted and silent, which blocks rather than warns.
+func ProducesProofs(job *ScheduledJob) bool {
 	if job == nil || job.JobDef == nil || job.JobDef.Traits.Kind != extension.CommandKindVerification {
 		return false
 	}
@@ -48,13 +46,29 @@ func ProducesVerificationReport(job *ScheduledJob) bool {
 	if declaration == nil {
 		return job.Step == nil
 	}
-	return declaresCommandOutputFile(declaration, features.VerificationReportFilename) ||
-		declaresCommandOutputFile(declaration, ProofFragmentFilename)
+	return declaresCommandOutputFile(declaration, ProofFragmentFilename)
 }
+
+// DeclaresWithdrawnReport reports whether job is a verification task that
+// declares only the withdrawn report file, putnami-feature-verification.json:
+// an extension built before proofs, which the spec gate names so its owner
+// upgrades it, rather than reading its project as silent.
+func DeclaresWithdrawnReport(job *ScheduledJob) bool {
+	if job == nil || job.JobDef == nil || job.JobDef.Traits.Kind != extension.CommandKindVerification {
+		return false
+	}
+	declaration := TaskDeclarationOf(job)
+	return declaration != nil && declaresCommandOutputFile(declaration, WithdrawnReportFilename) &&
+		!declaresCommandOutputFile(declaration, ProofFragmentFilename)
+}
+
+// WithdrawnReportFilename is the verification report file an extension wrote
+// before proofs. No reader reads it.
+const WithdrawnReportFilename = "putnami-feature-verification.json"
 
 // ProofFragmentFilename is the evidence fragment file a task's command output
 // may carry, evidence.FragmentFilename: a verification task that declares it
-// states its observations as proof fragments, alone or beside its report.
+// states its observations as proof fragments.
 const ProofFragmentFilename = "putnami-evidence.jsonl"
 
 // ProducesSpecCriteriaProjection reports whether a planned job is a project's

@@ -36,7 +36,7 @@
     {
       "id": "extension-providers.verification-observations",
       "kind": "fact",
-      "description": "Per-session feature-verification observation reports emitted by the language test jobs; the executable-spec gate consumes them, it never fabricates one."
+      "description": "Per-session proofs the language test jobs write in putnami-evidence.jsonl; the executable-spec gate consumes them, it never fabricates one."
     }
   ],
   "exports": [
@@ -113,7 +113,7 @@
       "id": "extension-providers.verification-observations.v1",
       "version": 1,
       "status": "active",
-      "description": "The putnami-feature-verification artifacts a test run produces: which spec requirements each project's tests proved, with provenance bound to the emitting project.",
+      "description": "The proofs a test run writes in putnami-evidence.jsonl: which spec requirements each project's tests proved, with provenance bound to the emitting project.",
       "facts": [
         {
           "name": "feature_verification_observations",

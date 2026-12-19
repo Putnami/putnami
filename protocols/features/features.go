@@ -75,15 +75,6 @@ const (
 	SpecSchemaURL = "https://putnami.dev/schemas/putnami-spec.json"
 	// VerificationReportSchemaURL is the canonical run-report JSON Schema URI.
 	VerificationReportSchemaURL = "https://putnami.dev/schemas/putnami-feature-verification.json"
-
-	// VerificationReportArtifactID is the reserved declared-artifact identity a
-	// task uses to publish one project's verification report. The report is a
-	// run-scoped result envelope retained with the session, never a durable
-	// authored inventory committed to the source tree.
-	VerificationReportArtifactID = "putnami-feature-verification"
-	// VerificationReportFilename is the canonical report artifact filename
-	// inside a test task's command-output directory.
-	VerificationReportFilename = VerificationReportArtifactID + ".json"
 )
 
 // FeatureType is the closed authored-intent type vocabulary.

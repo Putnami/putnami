@@ -28,7 +28,7 @@
     {
       "id": "a-proof-carries-an-observation",
       "text": [
-        "A proof carries what a verification observation carries: the feature, requirement and check, and a status or a measurement with its window, under the reader of verification reports.",
+        "A proof carries what a verification observation carries: the feature, requirement and check, and a status or a measurement with its window, under the rules of an observation.",
         "Its subject is the test that proved, by path and symbol; it carries no rule, severity, message or line, and a finding carries no check."
       ]
     },

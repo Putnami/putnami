@@ -58,8 +58,8 @@ exit 0
               {
                 "task": "/application:test",
                 "project": "/application",
-                "path": ".context/verification-report.json",
-                "digest": "sha256:3db5071aa3f578a405d5a3033bedd6d1b8fbeca5d0343ae1c20fbae1db02c502"
+                "path": ".context/putnami-evidence.jsonl",
+                "digest": "sha256:77bf91f3e34750219c8d7f16d584164e392d364d4233321e1352ac34a4d0948a"
               }
             ]
           }
