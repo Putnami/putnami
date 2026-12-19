@@ -18,6 +18,10 @@
       "text": "Each Go setting is a setting input of exactly the tasks that run go, golangci-lint or staticcheck; GORACE and GOTRACEBACK of the test runs only."
     },
     {
+      "id": "the-settings-witness-names-what-go-env-reads",
+      "text": "putnami-go answers the settings witness with the GOENV file, $GOROOT/go.env and the C compilers go may look up on PATH: the CC of the environment, the CC of the GOENV file and the default the go binary was built with; it marks the answer not holdable when $GOROOT/go.env sets CC, GOENV is not an absolute path, or an asked variable reads anything else."
+    },
+    {
       "id": "registries-key-the-tidy",
       "text": "A registries.go change re-keys build-tidy only; its private and sumdb entries set GOPRIVATE, GONOPROXY, GONOSUMDB and GOSUMDB on every go command."
     },

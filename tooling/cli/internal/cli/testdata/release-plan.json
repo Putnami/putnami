@@ -226,12 +226,13 @@
       "artifacts": [
         "@putnami/bazel",
         "@putnami/moon",
+        "@putnami/next",
         "@putnami/nx",
         "@putnami/pants",
         "@putnami/rush",
         "@putnami/turbo"
       ],
-      "rollbackPoint": "the previous monorepo tool integration archive channel pointers",
+      "rollbackPoint": "the previous monorepo tool and framework integration archive channel pointers",
       "reversal": "Repoint the integration archive channels at the previous version. A workspace that adopted a tool keeps its pinned version and archive digest, so the rollback only changes what a fresh putnami init --from resolves. The integrations publish after @putnami/dev, which each names as an extension dependency, and before the CLI, which resolves them."
     },
     {

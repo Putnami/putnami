@@ -1015,3 +1015,47 @@ func TestNoDeclarationFlags_ResetIsolatedDeclarationsOnlyWhereSet(t *testing.T) 
 		}
 	}
 }
+
+// The declaration files a project's include names enter the types program,
+// wherever they lie; a folder that holds the project would sweep its packages
+// in, and a source pattern adds nothing. One outside the project must be
+// declared in the extension layer's filePatterns, which the task keys on.
+func TestIncludedDeclarations_NamesTheDeclarationFilesOfTheInclude(t *testing.T) {
+	repo := t.TempDir()
+	project := filepath.Join(repo, "apps", "web")
+	os.MkdirAll(project, 0o755)
+	base := filepath.Join(project, "tsconfig.json")
+	os.WriteFile(base, []byte(`{
+  // adopted in place
+  "include": ["src", "types", "../../types", "../../env.d.ts", "../../shared/**", "src/**/*.ts", "../..", "."],
+}`), 0o644)
+	slash := func(p string) string { return filepath.ToSlash(filepath.Join(repo, p)) }
+
+	_, err := includedDeclarations(project, base)
+	if err == nil || !strings.Contains(err.Error(), `"../../types/**", "../../env.d.ts", "../../shared/**"`) {
+		t.Fatalf("undeclared outside declarations: err = %v, want the patterns to declare", err)
+	}
+
+	os.WriteFile(filepath.Join(project, "putnami.json"), []byte(`{"extensions": ["/typescript/extension"], "options": {
+  "@putnami/typescript": {"filePatterns": ["../../types/**", "git:../../env.d.ts"]},
+  "/typescript/extension": {"filePatterns": ["../../shared/**/*"]},
+  "build": {"filePatterns": ["../../other/**"]}
+}}`), 0o644)
+	want := []string{
+		slash("apps/web/src") + "/**/*.d.ts",
+		slash("apps/web/types") + "/**/*.d.ts",
+		slash("types") + "/**/*.d.ts",
+		slash("env.d.ts"),
+		slash("shared") + "/**/*.d.ts",
+	}
+	got, err := includedDeclarations(project, base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("includedDeclarations = %v, want %v", got, want)
+	}
+	if got, err := includedDeclarations(project, ""); got != nil || err != nil {
+		t.Errorf("no tsconfig named %v, %v", got, err)
+	}
+}

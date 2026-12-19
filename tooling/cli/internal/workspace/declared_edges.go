@@ -418,11 +418,17 @@ func declaredEdgeDiagnostics(ws *model.Workspace, mode declaredEdgesMode) []diag
 	}
 	diagnostics := make([]diag.Diagnostic, 0, len(findings)+len(unattributed))
 	for _, project := range unattributed {
-		// Always a warning, whatever the mode: a check that could not run is
-		// not a violation, and refusing a graph over it would fail every
-		// workspace whose provider has not learned to attribute yet.
-		diagnostics = append(diagnostics, diag.Warningf(declaredEdgeDiagnosticCode, project,
-			"declared-edge attribution unavailable for %s: provider reports no dependencySources", project))
+		// Always information, whatever the mode: a check that could not run
+		// is not a violation, refusing a graph over it would fail every
+		// workspace whose provider has not learned to attribute yet, and a
+		// warning on every command names nothing the workspace can change.
+		// --verbose prints it.
+		diagnostics = append(diagnostics, diag.Diagnostic{
+			Severity: diag.Info,
+			Code:     declaredEdgeDiagnosticCode,
+			Field:    project,
+			Message:  fmt.Sprintf("declared-edge attribution unavailable for %s: provider reports no dependencySources", project),
+		})
 	}
 	for _, finding := range findings {
 		message := DeclaredEdgeMessage(finding)

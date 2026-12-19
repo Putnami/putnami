@@ -45,8 +45,15 @@ const ignoreQuestion = "build\x00out\x00docs\x00"
 // wrote are recordable: the answers, and the git processes they started.
 func heldRun(t *testing.T, dir, path string) (map[string]string, int64) {
 	t.Helper()
+	return heldRunAt(t, dir, path, time.Now().Add(time.Hour))
+}
+
+// heldRunAt is heldRun through a record opened with the clock at: a file
+// written within fileindex.Margin of it is too young to record.
+func heldRunAt(t *testing.T, dir, path string, at time.Time) (map[string]string, int64) {
+	t.Helper()
 	forgetProcessReads()
-	record := fileindex.OpenRecordAt(path, testRecordIdentity, time.Now().Add(time.Hour).UnixNano())
+	record := fileindex.OpenRecordAt(path, testRecordIdentity, at.UnixNano())
 	restoreRecord := fileindex.UseRecord(record)
 	restore := UseHeldReads(record)
 	before := procstat.Take().Of(procstat.Git).Starts
@@ -358,7 +365,7 @@ func TestTheIgnoredListingKeepsNoAnswerReadWhileADirectoryMoved(t *testing.T) {
 	}
 	write(t, filepath.Join(dir, "lib", "dist", "index.js"), "two\n")
 	keep(stdout, "")
-	if _, _, ok := held.answerIgnoredListing(k); ok {
+	if _, _, ok := held.answerIgnoredListing(dir, k, true); ok {
 		t.Error("an answer read while a directory of its witness was written again was kept")
 	}
 }

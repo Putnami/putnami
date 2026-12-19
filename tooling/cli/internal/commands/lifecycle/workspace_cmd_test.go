@@ -443,7 +443,10 @@ func stubWorkspaceInitStages(t *testing.T, failingStage string, failingDependenc
 	origPins := pinInitToolchains
 	origRefresh := refreshInitLockMetadata
 	origSync := syncInitProjects
+	origAdopt := runInitAdoptJob
+	runInitAdoptJob = func(context.Context, string, *wsproto.Config, LifecycleEnv, string, bool) error { return nil }
 	t.Cleanup(func() {
+		runInitAdoptJob = origAdopt
 		installExtension = origExtension
 		installInitDependencies = origDependencies
 		installInitTemplate = origTemplate

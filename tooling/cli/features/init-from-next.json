@@ -1,0 +1,42 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-feature.json",
+  "protocolVersion": 2,
+  "namespace": "cli",
+  "feature": {
+    "id": "cli/init-from-next",
+    "type": "feature",
+    "name": "Initialize a workspace from a Next.js app",
+    "outcome": "A team turns a Next.js app into a Putnami workspace with one command, putnami init --from next, which keeps the app building through its own scripts and installs the skill that migrates it",
+    "owner": "tooling",
+    "target": "coded",
+    "requirements": [
+      {
+        "id": "init-from-next",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "init-from-next-declares-the-extension-opts-into-its-content-and-syncs",
+            "init-from-next-moves-a-root-app-under-apps-before-its-sync"
+          ]
+        }
+      },
+      {
+        "id": "next-delegates-to-the-app-scripts",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "a-next-app-builds-lints-and-tests-through-its-own-scripts-uncached"
+          ]
+        }
+      }
+    ]
+  }
+}

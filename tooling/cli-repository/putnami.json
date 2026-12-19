@@ -151,6 +151,7 @@
         "../../integrations/nx/**",
         "../../integrations/moon/**",
         "../../integrations/turbo/**",
+        "../../integrations/next/**",
         "../../integrations/rush/**",
         "../observe/internal/observe/testdata/demos/rush.txtar",
         "../../typescript/extension/putnami.extension.json",

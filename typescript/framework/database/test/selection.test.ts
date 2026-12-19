@@ -111,6 +111,11 @@ describe('typed selections', () => {
       const username: string | undefined = row?.author.username;
       const favorited: boolean | undefined = row?.favorited;
       expect([createdAt, username, favorited]).toEqual(['2026-01-02T03:04:05.000Z', 'ada', true]);
+      // A nullable column types as T | null, as it reads.
+      const bio: string | null | undefined = row?.author.bio;
+      // @ts-expect-error a NULL column reads null, never undefined
+      const bioOrUndefined: string | undefined = row?.author.bio;
+      expect([bio, bioOrUndefined]).toEqual([null, null]);
       // @ts-expect-error a column the query did not select is not on the row
       expect(row?.authorId).toBeUndefined();
       // @ts-expect-error nor on the nested object

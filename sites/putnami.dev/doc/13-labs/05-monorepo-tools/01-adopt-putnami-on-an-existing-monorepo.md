@@ -366,8 +366,8 @@ repository's package manager: it lists the projects where that manager reads
 its members, `pnpm-workspace.yaml` for pnpm and the root `package.json`
 `workspaces` otherwise, and runs that manager's install, which keeps
 `pnpm-lock.yaml`, `yarn.lock` or `package-lock.json` as the repository's lock.
-It writes no `bun.lock`. The member list becomes the exact project paths, so
-every workspace package of the repository is a Putnami project.
+It writes no `bun.lock`. It keeps the member list's globs and exclusions,
+drops a literal path that holds no package, and adds a project no entry names.
 
 ### Switch mode, or see what a sync would change
 

@@ -46,6 +46,37 @@ func StatFileIdentity(path string) (FileIdentity, bool) {
 	return FileIdentityOf(info)
 }
 
+// EntryIdentity is the stat identity of one directory entry of any type, a
+// directory or a symbolic link included: its mode, type bits and permission
+// bits, and the identity FileIdentity holds.
+type EntryIdentity struct {
+	Mode uint32 `json:"mode"`
+	FileIdentity
+}
+
+// EntryIdentityOf returns the identity of the entry info describes, and false
+// on a platform that does not expose a change time and an inode.
+func EntryIdentityOf(info os.FileInfo) (EntryIdentity, bool) {
+	if info == nil {
+		return EntryIdentity{}, false
+	}
+	ctime, dev, ino, links, ok := fileChangeTime(info)
+	if !ok {
+		return EntryIdentity{}, false
+	}
+	return EntryIdentity{
+		Mode: uint32(info.Mode()),
+		FileIdentity: FileIdentity{
+			Size:         info.Size(),
+			ModTimeNs:    info.ModTime().UnixNano(),
+			ChangeTimeNs: ctime,
+			Device:       dev,
+			Inode:        ino,
+			Links:        links,
+		},
+	}, true
+}
+
 // Records kept between runs sit in the artifact store root
 // (ResolveArtifactStoreRoot): files a run reads instead of starting a process.
 // Each is written by an atomic rename and read only when it parses whole.
@@ -53,6 +84,9 @@ const (
 	// ToolchainProbeDir holds runtime toolchain probe answers, one file per
 	// binary identity.
 	ToolchainProbeDir = "toolchain-probes"
+	// ToolchainSettingsDir holds runtime toolchain settings answers with the
+	// witness their extension named, one file per settings command.
+	ToolchainSettingsDir = "toolchain-settings"
 	// InputResolveDir holds input-resolve answers, one file per workspace
 	// root and request, sharded by the first two digits of its name.
 	InputResolveDir = "input-resolve"

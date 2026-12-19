@@ -448,12 +448,14 @@ func CopyProjectGenerateAssets(workspaceRoot, projectPath, genDir string, emit *
 			sourcePath = filepath.Join(projectPath, sourcePath)
 		}
 
-		// The source must lie in the workspace: the cache key of the build
-		// reads only workspace files, and a CI checkout must not read outside it.
+		// The source must lie in the workspace, once its symbolic links are
+		// resolved: the cache key of the build reads only workspace files, and
+		// a CI checkout must not read outside it. A link inside the workspace
+		// to a file outside it is refused like the file itself.
 		sourcePath = filepath.Clean(sourcePath)
-		if !strings.HasPrefix(sourcePath, filepath.Clean(workspaceRoot)+string(filepath.Separator)) {
+		if !withinWorkspace(realPathOf(sourcePath), realPathOf(workspaceRoot)) {
 			return fmt.Errorf("options.generate.assets source %q resolves outside the workspace (%s); "+
-				"move the file into the workspace, or name it from the workspace root with a leading /", entry.From, sourcePath)
+				"move the file into the workspace, or name it from the workspace root with a leading /", entry.From, realPathOf(sourcePath))
 		}
 
 		// `To` comes from project config (untrusted in a CI checkout) and must
@@ -478,12 +480,50 @@ func CopyProjectGenerateAssets(workspaceRoot, projectPath, genDir string, emit *
 		copyAsset := CopyFile
 		if info != nil && info.IsDir() {
 			copyAsset = CopyDir
+			// A link inside a folder asset is followed by the copy, so it
+			// answers to the same rule as the folder.
+			if escaped := linkOutsideWorkspace(sourcePath, workspaceRoot); escaped != "" {
+				return fmt.Errorf("options.generate.assets source %q holds %s, which resolves outside the workspace (%s); "+
+					"move the file into the workspace", entry.From, escaped, realPathOf(escaped))
+			}
 		}
 		if err := copyAsset(sourcePath, destPath); err != nil {
 			return fmt.Errorf("copy generate asset %s -> %s: %w", entry.From, entry.To, err)
 		}
 	}
 	return nil
+}
+
+// realPathOf returns path with its symbolic links resolved, or path itself
+// when it does not resolve, such as a source that does not exist yet.
+func realPathOf(path string) string {
+	if real, err := filepath.EvalSymlinks(path); err == nil {
+		return real
+	}
+	return filepath.Clean(path)
+}
+
+// linkOutsideWorkspace returns the first path below dir whose symbolic links
+// resolve outside the workspace, or "" when there is none.
+func linkOutsideWorkspace(dir, workspaceRoot string) string {
+	workspace := realPathOf(workspaceRoot)
+	escaped := ""
+	filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
+		if err != nil || escaped != "" {
+			return filepath.SkipAll
+		}
+		if d.Type()&os.ModeSymlink != 0 && !withinWorkspace(realPathOf(path), workspace) {
+			escaped = path
+			return filepath.SkipAll
+		}
+		return nil
+	})
+	return escaped
+}
+
+// withinWorkspace reports whether path lies below the workspace root.
+func withinWorkspace(path, workspaceRoot string) bool {
+	return strings.HasPrefix(path, filepath.Clean(workspaceRoot)+string(filepath.Separator))
 }
 
 // resolveProjectConfig returns the path to the project config file,

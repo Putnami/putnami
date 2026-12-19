@@ -119,4 +119,30 @@ describe('a pages folder outside the project', () => {
       });
     },
   );
+  specTest(
+    'under a cached task of the CLI, the generate step refuses an undeclared pages folder outside the project and builds a declared one',
+    {
+      feature: 'typescript/web-application-delivery',
+      requirement: 'pages-folder-from-configuration-files',
+      check: 'a-pages-folder-outside-the-project-is-served-from-a-route-module-under-gen',
+    },
+    () => {
+      writeFileSync(join(workspace, 'putnami.workspace.json'), '{}\n');
+      const env = { ...bareEnv(), PWD: project, PUTNAMI_CACHED_TASK: 'true', PUTNAMI_WORKSPACE_ROOT: workspace };
+      const refused = Bun.spawnSync([process.execPath, 'test'], { cwd: project, env });
+      const refusal = refused.stdout.toString() + refused.stderr.toString();
+      expect(refused.exitCode).not.toBe(0);
+      expect(refusal).toContain('no filePatterns declares it');
+      expect(refusal).toContain('"filePatterns": ["../../lib/src/app/**"]');
+
+      writeFileSync(
+        join(project, 'putnami.json'),
+        JSON.stringify({ options: { '@putnami/typescript': { filePatterns: ['../../lib/src/app/**'] } } }),
+      );
+      const built = Bun.spawnSync([process.execPath, 'test'], { cwd: project, env });
+      const output = built.stderr.toString();
+      expect({ exitCode: built.exitCode, output: output.slice(-4000) }).toMatchObject({ exitCode: 0 });
+      expect(output).toContain('1 pass');
+    },
+  );
 });

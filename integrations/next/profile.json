@@ -1,0 +1,66 @@
+{
+  "id": "next",
+  "delegated": true,
+  "markers": [
+    "next.config.js",
+    "next.config.mjs",
+    "next.config.cjs",
+    "next.config.ts",
+    "next.config.mts"
+  ],
+  "toolchain": {
+    "command": [
+      "node",
+      "--version"
+    ],
+    "pattern": "(?m)^v(?<version>[0-9]+\\.[0-9]+\\.[0-9]+\\S*)\\s*$"
+  },
+  "inputs": {
+    "sources": [
+      "**"
+    ]
+  },
+  "excludes": [
+    "node_modules",
+    ".next",
+    "out"
+  ],
+  "tasks": {
+    "lint": {
+      "steps": [
+        [
+          "{runtime}",
+          "run-script",
+          "lint"
+        ]
+      ],
+      "inputs": [
+        "sources"
+      ]
+    },
+    "test": {
+      "steps": [
+        [
+          "{runtime}",
+          "run-script",
+          "test"
+        ]
+      ],
+      "inputs": [
+        "sources"
+      ]
+    },
+    "build": {
+      "steps": [
+        [
+          "{runtime}",
+          "run-script",
+          "build"
+        ]
+      ],
+      "inputs": [
+        "sources"
+      ]
+    }
+  }
+}

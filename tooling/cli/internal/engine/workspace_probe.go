@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"sort"
+	"time"
 
 	extensionmodel "go.putnami.dev/cli/model/extension"
 	workspacemodel "go.putnami.dev/cli/model/workspace"
@@ -12,10 +13,24 @@ import (
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/commandmeta"
 	"go.putnami.dev/tooling/cli/internal/extension"
+	"go.putnami.dev/tooling/cli/internal/fileindex"
 	"go.putnami.dev/tooling/cli/internal/iox"
+	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
+	"go.putnami.dev/tooling/cli/internal/jobs/toolchain"
+	"go.putnami.dev/tooling/cli/internal/runcredential"
 	"go.putnami.dev/tooling/cli/internal/workspace"
 )
+
+// A local extension's settings record is keyed on the digest of its runtime
+// sources, so a changed witness never reads an older witness's record. The
+// digest leaves out the prepare toolchains: their identity takes the lock
+// the settings check runs under.
+func init() {
+	toolchain.LocalRuntimeDigest = func(ext *extensionmodel.ExtensionDescription) (string, error) {
+		return cachekey.ExtensionRuntimeDigestWithToolchains(ext, "")
+	}
+}
 
 // Workspace probe synchronization — the run's SNAPSHOT-FIRST load path.
 //
@@ -280,6 +295,13 @@ func reportProbeDiagnostics(req *Request, ws *workspacemodel.Workspace, outcome 
 		if d.Severity == diag.Error {
 			continue // errors are only produced with a failure, handled above
 		}
+		if d.Severity == diag.Info {
+			// Information names nothing to change: only --verbose prints it.
+			if req.Global.Verbose || req.Global.Debug {
+				iox.Fprintf(out, "putnami: %s\n", d.String())
+			}
+			continue
+		}
 		iox.Fprintf(out, "putnami: warning: %s\n", d.String())
 	}
 	for _, warning := range workspacemodel.NameDivergences(ws) {
@@ -288,5 +310,67 @@ func reportProbeDiagnostics(req *Request, ws *workspacemodel.Workspace, outcome 
 	if req.Global.Debug {
 		iox.Fprintf(req.stageOut, "[debug] workspace probe: fresh=%v probed=%v reason=%q changed=%d\n",
 			outcome.Fresh, outcome.Probed, outcome.Reason, len(outcome.Changed))
+	}
+}
+
+// settingsWitnessTimeout bounds one toolchain-settings-witness answer. The
+// extension reads a few files and looks a few programs up; an answer that
+// takes longer records nothing, and the next run runs the command again.
+const settingsWitnessTimeout = 15 * time.Second
+
+// errSettingsWitnessUnasked reports a settings witness the run does not ask.
+var errSettingsWitnessUnasked = errors.New("the settings witness is not asked")
+
+// recordToolchainSettings asks, once the run ended, the extension of each
+// witnessed settings command that ran in it what the answer read, and
+// records the answer under that witness with the file index's margin
+// (toolchain.RecordRuntimeToolchainSettings). A settling run asks nothing.
+// Nothing it meets fails the run.
+func recordToolchainSettings(ctx context.Context, req *Request) {
+	if req.settling || req.WorkspaceRoot == "" {
+		return
+	}
+	toolchain.RecordRuntimeToolchainSettings(ctx, fileindex.Margin, settingsWitnessAsker(req.WorkspaceRoot))
+}
+
+// settingsWitnessAsker asks the runtime the run prepared for an extension,
+// with the executable and the repository-code record of its toolchain-resolve
+// call, in an empty directory of its own with the environment the settings
+// command ran with. It asks no extension whose runtime the run did not
+// prepare: the end of a run prepares nothing. Nor does it ask, in a hosted
+// run, an extension whose runtime is repository code: a record is not worth
+// the custody of the run's credential.
+func settingsWitnessAsker(root string) toolchain.SettingsWitnessAsker {
+	return func(ctx context.Context, ext *extensionmodel.ExtensionDescription, env []string, question toolchain.SettingsWitnessQuestion) (toolchain.SettingsWitness, error) {
+		if ext == nil || ext.RuntimeExecutable == "" {
+			return toolchain.SettingsWitness{}, errSettingsWitnessUnasked
+		}
+		prepared := !extension.StartsRepositoryCode(root, ext)
+		if !prepared && runcredential.Hosted() {
+			return toolchain.SettingsWitness{}, errSettingsWitnessUnasked
+		}
+		dir, err := os.MkdirTemp("", "putnami-toolchain-settings-witness-")
+		if err != nil {
+			return toolchain.SettingsWitness{}, err
+		}
+		defer func() { _ = os.RemoveAll(dir) }()
+		provider := &workspace.ExecProbeProvider{
+			Extension:         ext.Name,
+			Executable:        ext.RuntimeExecutable,
+			Dir:               dir,
+			Env:               env,
+			Context:           ctx,
+			Timeout:           settingsWitnessTimeout,
+			PreparedBeforeRun: prepared,
+		}
+		result, err := provider.WitnessToolchainSettings(wsproto.ToolchainSettingsWitnessRequest{
+			Toolchain:  question.Toolchain,
+			Executable: question.Executable,
+			Args:       question.Args,
+		})
+		if err != nil {
+			return toolchain.SettingsWitness{}, err
+		}
+		return toolchain.SettingsWitness{Answer: result.Answer, Holdable: result.Holdable, Files: result.Files, Lookups: result.Lookups}, nil
 	}
 }

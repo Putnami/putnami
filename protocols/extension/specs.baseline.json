@@ -14,6 +14,7 @@
     "extension/manifest-contract#a-task-that-records-its-skips-requires-rung-37",
     "extension/manifest-contract#a-toolchain-declares-its-settings",
     "extension/manifest-contract#a-toolchain-probe-may-name-its-own-executable",
+    "extension/manifest-contract#a-toolchain-settings-answer-may-name-its-witness",
     "extension/manifest-contract#a-tree-fact-input-binds-its-task",
     "extension/manifest-contract#a-verb-names-its-supervisor",
     "extension/manifest-contract#an-additive-vocabulary-raises-the-contract-floor",

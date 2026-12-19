@@ -97,6 +97,13 @@ var turboFiles = integrationFiles("turbo", map[string]string{
 	"packages/lib/package.json": `{"name": "lib", "version": "1.0.0", "scripts": {"build": "true"}}` + "\n",
 })
 
+// nextFiles is a Next.js app below the workspace root.
+var nextFiles = integrationFiles("next", map[string]string{
+	"package.json":             `{"name": "counts", "private": true, "workspaces": ["apps/*"]}` + "\n",
+	"apps/web/package.json":    `{"name": "web", "private": true, "scripts": {"build": "next build"}, "dependencies": {"next": "16.2.10"}}` + "\n",
+	"apps/web/next.config.mjs": "export default {};\n",
+})
+
 // nxFiles is an Nx workspace with one project.
 var nxFiles = integrationFiles("nx", map[string]string{
 	"nx.json":                   `{"neverConnectToCloud": true}` + "\n",

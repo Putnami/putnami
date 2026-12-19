@@ -2043,6 +2043,10 @@
             "src/**/*.tsx"
           ]
         },
+        "declarations": {
+          "from": "project",
+          "files": ["**/*.d.ts", "!.gen/**", "!node_modules/**", "!**/node_modules/**"]
+        },
         "config": {
           "from": "project",
           "files": [

@@ -678,6 +678,9 @@ func (e *Engine) Run(ctx context.Context, request Request, sink EventSink) (Sess
 	// later run in the same process reads the records the probes left, or
 	// probes again.
 	toolchain.ForgetProbeAnswers()
+	// The witnessed settings commands this run runs are kept for the witness
+	// their extensions name, asked once the run ended (recordToolchainSettings).
+	ctx = toolchain.WithSettingsCalls(ctx)
 	req.versions, req.versionsErr = nil, nil
 	req.storeRoot = &store.RunStoreRoot{}
 	// A machine worker's settling run records no session, reports nothing,
@@ -874,6 +877,7 @@ func (e *Engine) Run(ctx context.Context, request Request, sink EventSink) (Sess
 	if req.synchronizedExtensions != nil {
 		toolchain.ReportProvisionedRuntimeToolchains(ctx, req.WorkspaceRoot, req.synchronizedExtensions, result.Plan, req.Commands)
 	}
+	recordToolchainSettings(ctx, req)
 
 	// After hooks run even if jobs failed.
 	// The first after-hook error is the one Run returns, unless the run already

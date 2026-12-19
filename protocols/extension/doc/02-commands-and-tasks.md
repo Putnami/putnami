@@ -960,7 +960,7 @@ of its extension, below), synthesized execution environment, and policy
 bounds.
 
 Two kinds of task wait for their peers: a task whose cache is off, and a task whose
-policy sets `waitsForPeers` (contract 43). Set it for a tool whose concurrent
+policy sets `waitsForPeers` (contract 44). Set it for a tool whose concurrent
 calls repeat each other's work. A peer has the same batch family: the part of
 the batch key that the plan fixes, all of it but the config file content and
 the presence of inputs. A task of the first wave has no peer among its

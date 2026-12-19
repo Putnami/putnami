@@ -1,8 +1,18 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import { specTest } from '@putnami/runtime/spectest';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { gunzipSync } from 'node:zlib';
 
 const packageRoot = join(import.meta.dir, '..');
 const workspaceRoot = join(packageRoot, '..', '..', '..');
@@ -351,6 +361,182 @@ describe('bin/generate.ts route evaluation', () => {
       ]) {
         expect(application.indexOf(registration)).toBeGreaterThan(layoutAt);
       }
+    },
+    120_000,
+  );
+});
+
+describe('bin/generate.ts public settings', () => {
+  const feature = 'typescript/web-public-settings';
+  const requirement = 'public-settings-reach-client-code';
+
+  /** A project whose configuration declares public settings, and a page that reads them at module scope. */
+  function projectWithPublicSettings() {
+    const { projectRoot, contextPath } = createProject();
+    linkConsumerDependencies(projectRoot);
+    mkdirSync(join(projectRoot, 'conf'), { recursive: true });
+    writeFileSync(
+      join(projectRoot, 'conf', '.env.yaml'),
+      'putnami:\n  react:\n    public:\n      basePath: /docs-base\n      cloudMode: cloud-on\n',
+    );
+    mkdirSync(join(projectRoot, 'src', 'app'), { recursive: true });
+    writeFileSync(
+      join(projectRoot, 'src', 'settings.ts'),
+      // Read when the module loads, before any component renders.
+      'export const basePath = process.env.basePath;\nexport const cloudMode = process.env.cloudMode;\nexport const secret = process.env.SERVER_ONLY_TOKEN;\n',
+    );
+    writeFileSync(
+      join(projectRoot, 'src', 'app', 'page.tsx'),
+      "import { basePath, cloudMode, secret } from '../settings';\nexport default function Home() {\n  return <h1>{basePath} {cloudMode} {String(secret)}</h1>;\n}\n",
+    );
+    return { projectRoot, contextPath };
+  }
+
+  /** The code of the client scripts the build wrote, gunzipped. */
+  function clientCode(projectRoot: string): string {
+    const dir = join(projectRoot, '.gen', 'public', 'react');
+    return readdirSync(dir)
+      .filter((name) => name.endsWith('.js.gz'))
+      .map((name) => gunzipSync(readFileSync(join(dir, name))).toString('utf8'))
+      .join('\n');
+  }
+
+  specTest(
+    'inlines each public setting where a client module reads it at module scope, and no other variable',
+    { feature, requirement, check: 'a-public-setting-reads-at-module-scope-in-the-production-build' },
+    async () => {
+      const { projectRoot, contextPath } = projectWithPublicSettings();
+      await runHook(projectRoot, contextPath);
+
+      const code = clientCode(projectRoot);
+      expect(code).toContain('/docs-base');
+      expect(code).toContain('cloud-on');
+      expect(code).not.toContain('process.env.basePath');
+      // A variable the block does not list stays a read, which the build warns of.
+      expect(code).toContain('process.env.SERVER_ONLY_TOKEN');
+
+      // The server render imports the module that sets the same values first.
+      const application = readFileSync(join(projectRoot, '.gen', 'src', 'app', '.react-application.gen.tsx'), 'utf8');
+      expect(application.split('\n').find((line) => line.startsWith('import '))).toBe("import './.react-public.gen';");
+      const settings = readFileSync(join(projectRoot, '.gen', 'src', 'app', '.react-public.gen.ts'), 'utf8');
+      expect(settings).toContain('{"basePath":"/docs-base","cloudMode":"cloud-on"}');
+    },
+    120_000,
+  );
+
+  specTest(
+    'renders a prerendered page with the values a module reads at its top',
+    { feature, requirement, check: 'a-public-setting-reads-at-module-scope-in-the-production-build' },
+    async () => {
+      const { projectRoot, contextPath } = projectWithPublicSettings();
+      writeFileSync(
+        join(projectRoot, 'src', 'app', 'page.tsx'),
+        "import { page } from '@putnami/web';\nimport { basePath } from '../settings';\nfunction Home() {\n  return <h1>base=[{basePath}]</h1>;\n}\nexport default page().static().render(Home);\n",
+      );
+      await runHook(projectRoot, contextPath);
+
+      const html = readFileSync(join(projectRoot, '.gen', 'public', 'static', 'index.html'), 'utf8');
+      expect(html).toContain('base=[<!-- -->/docs-base<!-- -->]');
+    },
+    120_000,
+  );
+
+  specTest(
+    'warns of a public setting read through a destructuring or ?., which the build does not inline',
+    { feature, requirement, check: 'a-public-setting-reads-at-module-scope-in-the-production-build' },
+    async () => {
+      const { projectRoot, contextPath } = projectWithPublicSettings();
+      writeFileSync(
+        join(projectRoot, 'src', 'settings.ts'),
+        "import { home } from './links';\nconst { cloudMode } = process.env;\nexport const basePath = process.env?.basePath;\nexport { cloudMode, home };\nexport const secret = undefined;\n",
+      );
+      writeFileSync(join(projectRoot, 'src', 'links.ts'), 'export const home = `${process.env.basePath}/`;\n');
+      const proc = Bun.spawn([process.execPath, 'run', hookPath, '--putnami-context', contextPath], {
+        cwd: projectRoot,
+        env: { ...process.env, PUTNAMI_PROJECT_ROOT: projectRoot, PWD: projectRoot },
+        stdout: 'pipe',
+        stderr: 'pipe',
+      });
+      const [stdout, stderr] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text()]);
+      await proc.exited;
+      const output = stdout + stderr;
+      expect(output).toContain('cloudMode is a public setting');
+      expect(output).toContain('basePath is a public setting');
+      // A dotted read of a public name, which the build inlines, is no mistake.
+      expect(output).not.toContain('src/links.ts');
+    },
+    120_000,
+  );
+
+  specTest(
+    'fails the build when the block is set anywhere but conf/.env.yaml, or reads a variable',
+    { feature, requirement, check: 'the-public-block-anywhere-else-fails-the-build' },
+    async () => {
+      const { projectRoot, contextPath } = projectWithPublicSettings();
+      const failure = async () => {
+        const proc = Bun.spawn([process.execPath, 'run', hookPath, '--putnami-context', contextPath], {
+          cwd: projectRoot,
+          env: { ...process.env, PUTNAMI_PROJECT_ROOT: projectRoot, PWD: projectRoot },
+          stdout: 'pipe',
+          stderr: 'pipe',
+        });
+        const [stdout, stderr] = await Promise.all([
+          new Response(proc.stdout).text(),
+          new Response(proc.stderr).text(),
+        ]);
+        await proc.exited;
+        expect(proc.exitCode).not.toBe(0);
+        return stdout + stderr;
+      };
+      writeFileSync(
+        join(projectRoot, 'conf', '.env.local.yaml'),
+        'putnami:\n  react:\n    public:\n      basePath: /mine\n',
+      );
+      expect(await failure()).toContain(
+        'conf/.env.local.yaml sets putnami.react.public: putnami.react.public is read from conf/.env.yaml alone',
+      );
+      rmSync(join(projectRoot, 'conf', '.env.local.yaml'));
+      writeFileSync(
+        join(projectRoot, 'conf', '.env.production.yaml'),
+        'putnami:\n  react:\n    public:\n      basePath: /prod\n',
+      );
+      expect(await failure()).toContain('conf/.env.production.yaml sets putnami.react.public');
+      rmSync(join(projectRoot, 'conf', '.env.production.yaml'));
+      writeFileSync(
+        join(projectRoot, 'putnami.json'),
+        `${JSON.stringify({ name: projectName, options: { '@putnami/web:generate': { react: { public: { basePath: '/json' } } } } })}\n`,
+      );
+      expect(await failure()).toContain('putnami.json or package.json#putnami sets react.public');
+      writeFileSync(join(projectRoot, 'putnami.json'), `${JSON.stringify({ name: projectName })}\n`);
+      writeFileSync(
+        join(projectRoot, 'conf', '.env.yaml'),
+        'putnami:\n  react:\n    public:\n      basePath: ${BASE_PATH}\n',
+      );
+      expect(await failure()).toContain('putnami.react.public.basePath reads a variable');
+    },
+    120_000,
+  );
+
+  specTest(
+    'under putnami-dev, has the client entry set the public settings before any other module',
+    { feature, requirement, check: 'a-public-setting-reads-at-module-scope-under-the-development-server' },
+    async () => {
+      const { projectRoot, contextPath } = projectWithPublicSettings();
+      withContext(contextPath, { mode: 'serve', devClient: true });
+      await runHook(projectRoot, contextPath);
+
+      const entry = readFileSync(join(projectRoot, '.gen', 'src', 'app', '.react-client.gen.tsx'), 'utf8');
+      // The first import of the entry: ES modules run their imports in order, so the module a page
+      // imports reads the values when it loads.
+      expect(entry.split('\n').find((line) => line.startsWith('import '))).toBe("import './.react-public.gen';");
+
+      // In a browser, which has no process, the module gives one with the values.
+      const source = readFileSync(join(projectRoot, '.gen', 'src', 'app', '.react-public.gen.ts'), 'utf8');
+      const code = new Bun.Transpiler({ loader: 'ts' }).transformSync(source).replace(/export\s*\{\s*\};?/, '');
+      const browser: { process?: { env: Record<string, string>; browser?: boolean } } = {};
+      new Function('globalThis', code)(browser);
+      expect(browser.process?.env).toEqual({ basePath: '/docs-base', cloudMode: 'cloud-on' });
+      expect(browser.process?.browser).toBe(true);
     },
     120_000,
   );

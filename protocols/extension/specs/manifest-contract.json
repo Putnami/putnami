@@ -133,11 +133,15 @@
     },
     {
       "id": "a-verb-names-its-supervisor",
-      "text": "A verb may name a supervisor command of its manifest, which requires contract 33."
+      "text": "A verb may name its manifest's supervisor command, which requires contract 33."
     },
     {
       "id": "a-toolchain-declares-its-settings",
-      "text": "A toolchain may declare a settings command, which requires contract 34."
+      "text": "A toolchain may declare a settings command, requiring contract 34."
+    },
+    {
+      "id": "a-toolchain-settings-answer-may-name-its-witness",
+      "text": "settings.witness raises no stamp."
     },
     {
       "id": "a-task-that-records-its-skips-requires-rung-37",

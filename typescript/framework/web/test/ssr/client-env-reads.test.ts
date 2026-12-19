@@ -111,8 +111,8 @@ describe('the warning of the reads', () => {
   it('is one hook log event that names each variable, its file and the configuration page', () => {
     const emitted = events(() =>
       warnClientEnvReads([
-        { variable: 'FOO', file: 'src/app/flags.ts', line: 3 },
-        { variable: 'BAR', file: 'src/app/demo.ts', line: 1 },
+        { variable: 'FOO', file: 'src/app/flags.ts', line: 3, form: 'member' },
+        { variable: 'BAR', file: 'src/app/demo.ts', line: 1, form: 'member' },
       ]),
     );
 
@@ -143,13 +143,13 @@ describe('the warning of the reads', () => {
       '}',
       'const e = process.env.E;',
     ].join('\n');
-    expect(unguardedEnvReads(source)).toEqual([{ variable: 'E', line: 7 }]);
+    expect(unguardedEnvReads(source)).toEqual([{ variable: 'E', line: 7, form: 'member' }]);
     const reads = clientEnvReads(
       ['node_modules/lib/index.js', 'src/a.ts'],
       ['process.env.FOO'],
       () => 'process.env.FOO',
     );
-    expect(reads).toEqual([{ variable: 'FOO', file: 'src/a.ts', line: 1 }]);
+    expect(reads).toEqual([{ variable: 'FOO', file: 'src/a.ts', line: 1, form: 'member' }]);
   });
 
   it('reads past a comment marker or a brace inside a string', () => {
@@ -165,10 +165,10 @@ describe('the warning of the reads', () => {
       "const e = '\\'' + process.env.E;",
     ].join('\n');
     expect(unguardedEnvReads(source)).toEqual([
-      { variable: 'API_KEY', line: 1 },
-      { variable: 'B', line: 3 },
-      { variable: 'D', line: 8 },
-      { variable: 'E', line: 9 },
+      { variable: 'API_KEY', line: 1, form: 'member' },
+      { variable: 'B', line: 3, form: 'member' },
+      { variable: 'D', line: 8, form: 'member' },
+      { variable: 'E', line: 9, form: 'member' },
     ]);
   });
 
@@ -184,9 +184,53 @@ describe('the warning of the reads', () => {
       'const c = process.env.C;',
     ].join('\n');
     expect(unguardedEnvReads(source)).toEqual([
-      { variable: 'A', line: 2 },
-      { variable: 'B', line: 6 },
-      { variable: 'C', line: 8 },
+      { variable: 'A', line: 2, form: 'member' },
+      { variable: 'B', line: 6, form: 'member' },
+      { variable: 'C', line: 8, form: 'member' },
     ]);
+  });
+});
+
+describe('a public setting read in a form the build does not inline', () => {
+  it('names the form to write', async () => {
+    const { clientEnvMistake } = await import('../../src/ssr/generator/client-env-reads');
+    const mistake = clientEnvMistake(
+      [{ variable: 'basePath', file: 'src/config.ts', line: 3, form: 'optional' }],
+      new Set(['basePath']),
+    );
+    expect(mistake?.fix).toBe(
+      'basePath is a public setting, which the build inlines where code reads it as process.env.basePath: write the read (line 3) in that form, not as a destructuring of process.env nor as process.env?.basePath.',
+    );
+    expect(clientEnvMistake([{ variable: 'API_KEY', file: 'src/config.ts', line: 1 }])?.fix).toContain(
+      'declare it under putnami.react.public in conf/.env.yaml',
+    );
+  });
+});
+
+describe('the reads a scan finds through ?. and a destructuring', () => {
+  it('names each variable a line reads, rest elements aside', async () => {
+    const { unguardedEnvReads, bundledEnvVariables } = await import('../../src/ssr/generator/client-env-reads');
+    expect(
+      unguardedEnvReads("const { basePath, mode: m = '' , ...rest } = process.env;\nconst a = process.env?.API;").map(
+        (r) => r.variable,
+      ),
+    ).toEqual(['basePath', 'mode', 'API']);
+    expect([...bundledEnvVariables('var{cloudMode:e}=process.env,t=process.env?.basePath;')]).toEqual([
+      'basePath',
+      'cloudMode',
+    ]);
+  });
+});
+
+describe('a public setting read as process.env.NAME', () => {
+  it('is no mistake, since the build inlines it', async () => {
+    const { clientEnvMistake } = await import('../../src/ssr/generator/client-env-reads');
+    const publicNames = new Set(['basePath']);
+    expect(
+      clientEnvMistake([{ variable: 'basePath', file: 'src/links.ts', line: 1, form: 'member' }], publicNames),
+    ).toBeUndefined();
+    expect(
+      clientEnvMistake([{ variable: 'basePath', file: 'src/a.ts', line: 2, form: 'optional' }], publicNames)?.file,
+    ).toBe('src/a.ts');
   });
 });

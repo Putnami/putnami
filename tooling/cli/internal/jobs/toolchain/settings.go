@@ -14,6 +14,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 
 	model "go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/cli/model/jobs"
@@ -22,6 +23,7 @@ import (
 	"go.putnami.dev/sdk/extension/procstat"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey/framing"
 	"go.putnami.dev/tooling/cli/internal/jobs/procdeadline"
+	"go.putnami.dev/tooling/cli/internal/store"
 )
 
 // toolchainSettingsOutputLimit caps the answer of a settings command. A list
@@ -30,42 +32,66 @@ import (
 const toolchainSettingsOutputLimit = 64 << 10
 
 // runtimeToolchainSettings runs the settings command requirement declares on
-// the executable resolution names, once per run, and returns the digest of
-// its answer, or of the failure it met.
+// the executable resolution names, the toolchain ref of ext, and returns the
+// digest of its answer, or of the failure it met.
 //
 // It runs in an empty directory of its own, so no repository file shapes the
 // answer, with the environment the toolchain's jobs receive: base with the
 // resolution's environment bindings, and the executable's directory first on
-// PATH when the declaration prepends it. The
-// answer depends on that environment, so it is never recorded between runs. A
-// failure does not fail the run: the task it keys runs, and meets the same
-// configuration itself. It is empty when the toolchain declares no settings.
-func runtimeToolchainSettings(ctx context.Context, requirement extensionproto.RuntimeToolchain, resolution model.RuntimeToolchainResolution, base []string) string {
+// PATH when the declaration prepends it. A failure does not fail the run: the
+// task it keys runs, and meets the same configuration itself. It is empty
+// when the toolchain declares no settings.
+//
+// When the settings declare a witness, the answer recorded under storeRoot
+// for the same command answers without a process while its witness holds
+// (settings_witness.go), and an answer the command gives is kept on ctx for
+// the run to ask the extension its witness (RecordRuntimeToolchainSettings).
+func runtimeToolchainSettings(ctx context.Context, storeRoot string, ext *model.ExtensionDescription, ref string, requirement extensionproto.RuntimeToolchain, resolution model.RuntimeToolchainResolution, base []string) string {
 	if requirement.Settings == nil || !resolution.Available {
 		return ""
 	}
 	env := runtimeToolchainJobEnv(requirement, resolution, base)
+	witnessed := witnessedSettingsCommand(storeRoot, ext, requirement, resolution.Executable, env)
+	if answer, ok := witnessed.heldAnswer(); ok {
+		return answeredRuntimeToolchainSettings(answer)
+	}
+	start := time.Now()
 	dir, err := os.MkdirTemp("", "putnami-toolchain-settings-")
 	if err != nil {
 		return unansweredRuntimeToolchainSettings()
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
+	// The start is the earlier of the CLI's clock and the filesystem's, read
+	// on the directory it just created.
+	if info, err := os.Stat(dir); err == nil && info.ModTime().Before(start) {
+		start = info.ModTime()
+	}
 	answer, err := runToolchainSettings(ctx, resolution.Executable, dir, requirement.Settings.Args, env)
-	h := sha256.New()
 	var exitErr *exec.ExitError
 	switch {
 	case err == nil:
-		framing.HashField(h, "answer", []byte(answer))
+		witnessed.ran(ctx, ref, start, answer)
+		return answeredRuntimeToolchainSettings(answer)
 	case errors.As(err, &exitErr) && exitErr.Exited():
 		// The command answered with a refusal, such as a GOFLAGS go cannot
 		// parse: the refusal describes the configuration, so it keys like an
 		// answer and a run under the same configuration hits. A command a
 		// signal killed refused nothing, and gives no answer.
+		h := sha256.New()
 		framing.HashField(h, "refusal", []byte(err.Error()))
+		return hex.EncodeToString(h.Sum(nil))
 	default:
 		// No answer describes this run's configuration: it shares no key.
 		return unansweredRuntimeToolchainSettings()
 	}
+}
+
+// answeredRuntimeToolchainSettings is the settings digest of answer, the
+// trimmed standard output of a settings command that exited 0, whether the
+// command ran in this run or its answer was recorded.
+func answeredRuntimeToolchainSettings(answer string) string {
+	h := sha256.New()
+	framing.HashField(h, "answer", []byte(answer))
 	return hex.EncodeToString(h.Sum(nil))
 }
 
@@ -162,14 +188,16 @@ func runtimeToolchainSettingsForRefs(ext *model.ExtensionDescription, refs []str
 	return strings.Join(parts, ";")
 }
 
-// RefreshRuntimeToolchainSettings runs again the settings command of every
-// available toolchain of exts that declares one, and of every extension a job
-// of planned binds, and stores its new answer on the resolution. A run the
-// machine worker answers from memory reuses the resolutions of
-// an earlier run, which keep the answer of that run: Go's environment file
-// may have changed since, and no witness of the held run sees it. It runs
-// each command once, as a resolution does.
-func RefreshRuntimeToolchainSettings(ctx context.Context, exts []*model.ExtensionDescription, planned []*jobs.ScheduledJob, base []string) {
+// RefreshRuntimeToolchainSettings asks again the settings of every available
+// toolchain of exts that declares them, and of every extension a job of
+// planned binds, and stores the new answer on the resolution. A run the
+// machine worker answers from memory reuses the resolutions of an earlier
+// run, which keep the answer of that run: Go's environment file may have
+// changed since, and no witness of the held run sees it. It asks each
+// toolchain once, as a resolution does, under the records of the artifact
+// store of workspaceRoot: a witness that holds answers without a process.
+func RefreshRuntimeToolchainSettings(ctx context.Context, workspaceRoot string, exts []*model.ExtensionDescription, planned []*jobs.ScheduledJob, base []string) {
+	storeRoot := store.ResolveArtifactStoreRoot(workspaceRoot)
 	seen := map[*model.ExtensionDescription]bool{}
 	all := slices.Clone(exts)
 	for _, job := range planned {
@@ -192,7 +220,7 @@ func RefreshRuntimeToolchainSettings(ctx context.Context, exts []*model.Extensio
 		runtimeToolchainMu.Unlock()
 		for _, ref := range slices.Sorted(maps.Keys(pending)) {
 			resolution := pending[ref]
-			resolution.Settings = runtimeToolchainSettings(ctx, ext.Runtime.Toolchains[ref], resolution, probeEnvironment(ext.Environment, base))
+			resolution.Settings = runtimeToolchainSettings(ctx, storeRoot, ext, ref, ext.Runtime.Toolchains[ref], resolution, probeEnvironment(ext.Environment, base))
 			runtimeToolchainMu.Lock()
 			ext.RuntimeToolchains[ref] = resolution
 			runtimeToolchainMu.Unlock()

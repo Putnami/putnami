@@ -74,8 +74,9 @@ type extensionCase struct {
 	// unchanged workspace executes no task but everyRun.
 	settles bool
 	// settings is how many settings commands the case's runtime toolchains
-	// declare: each runs once per run, planning an unchanged workspace
-	// included, as an engine process of kind other.
+	// declare: each runs at most once per run, planning an unchanged workspace
+	// included, as an engine process of kind other, and a witnessed one not
+	// while the answer it recorded holds.
 	settings int
 	// everyRun are the keys of the tasks that execute on every run of the
 	// unchanged workspace, each named with the reason it is never served from
@@ -219,7 +220,7 @@ var extensionCases = []extensionCase{
 		setup:       [][]string{{"projects", "sync"}},
 		command:     []string{"lint,test,build", "--all", "--max-parallel", "1"},
 		// ls-files 2: each run lists the directories Git ignores itself; no memo of an earlier invocation answers it.
-		// other 1: the Go toolchain's settings command, go env, once per run: its answer follows the environment and Go's env file.
+		// other 1: at most the Go toolchain's settings command, go env, in a run that holds no answer of it; 0 once the first run recorded the answer under the witness putnami-go names. TestTheGoSettingsAnswerIsHeldUntilItsWitnessMoves proves the 0.
 		cold:     "engine job 9 · cli 1 · git 14 · other 1 | engine git config 1 · for-each-ref 1 · ls-files 2 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
 		plan:     "engine other 1 | engine git none | jobs none | jobs git none",
 		settles:  true,
@@ -455,6 +456,22 @@ var extensionCases = []extensionCase{
 		// The graph check is planned, since the root holds the tool's files,
 		// and uncached by verdict (uncachedByVerdict).
 		everyRun: []string{"counts:validate~@putnami/turbo~turbo-graph-check"},
+	},
+	{
+		name:       "next",
+		extensions: []string{"@putnami/next"},
+		links:      map[string]string{".ext/next": "integrations/next", ".ext/dev": "tooling/dev"},
+		toolchains: []string{"go"},
+		files:      nextFiles,
+		setup:      [][]string{{"projects", "sync"}},
+		command:    []string{"validate", "--all", "--max-parallel", "1"},
+		// job 2: the check of the apps' putnami.json and the version pin check of @putnami/dev.
+		cold:    "engine job 2 · git 14 | engine git config 1 · diff 1 · for-each-ref 1 · ls-files 1 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
+		plan:    "engine none | engine git none | jobs none | jobs git none",
+		settles: true,
+		// The check is planned, since the workspace holds a Next.js config,
+		// and uncached by verdict (uncachedByVerdict).
+		everyRun: []string{"counts:validate~@putnami/next~next-graph-check"},
 	},
 	{
 		name:       "nx",

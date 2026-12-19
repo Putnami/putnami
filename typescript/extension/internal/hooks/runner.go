@@ -191,6 +191,7 @@ func runThroughRunner(runner, workspaceRoot, projectPath, projectName, mode, bun
 			"PUTNAMI_PROJECT_ROOT":   projectPath,
 			"PUTNAMI_WORKSPACE_ROOT": workspaceRoot,
 			"PUTNAMI_PROJECT_NAME":   projectName,
+			CachedTaskEnv:            "true",
 			"NODE_ENV":               hookNodeEnv,
 		}),
 		exec.Timeout(runnerTimeout(found)),

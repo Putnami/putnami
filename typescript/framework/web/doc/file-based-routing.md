@@ -715,6 +715,8 @@ A route's ID follows its file's place under `src/app`: `root-`, then its folders
 | `(app)/dashboard/layout.tsx` | `root-(app)-dashboard-layout` |
 | `(marketing)/about/page.tsx`, with no layout in `(marketing)` | `root-about-page` |
 
+A route of an extra scan root (`scanRoots` in [Configuration](configuration.md#scanroots)) takes its `routePrefix` first, as its URL does: `page.tsx` of the root mounted at `/projects` is `root-projects-page`, and its `settings/page.tsx` is `root-projects-settings-page`.
+
 A localized route takes the ID of its source route with `@<locale>` added, such as `root-about-page@fr`.
 
 ## Next Steps

@@ -167,6 +167,13 @@
       "parity": "unsupported"
     },
     {
+      "id": "@putnami/next",
+      "kind": "package",
+      "status": "experimental",
+      "default": false,
+      "parity": "unsupported"
+    },
+    {
       "id": "@putnami/nx",
       "kind": "package",
       "status": "experimental",

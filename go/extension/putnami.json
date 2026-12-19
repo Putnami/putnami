@@ -51,6 +51,8 @@
         "../../typescript/framework/web/agent-src/**",
         "../../typescript/extension/putnami.json",
         "../../typescript/extension/agent-src/**",
+        "../../integrations/next/putnami.json",
+        "../../integrations/next/agent-src/**",
         "../../typescript/extension/internal/pkg/manifest_contract.go",
         "git:../../typescript/extension/bin/**",
         "git:../../python/extension/bin/**",

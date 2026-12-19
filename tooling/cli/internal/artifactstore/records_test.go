@@ -16,10 +16,11 @@ func TestGCRemovesIdleRecordsAndKeepsRecentOnes(t *testing.T) {
 	idle := filepath.Join(root, store.InputResolveDir, "ab", "idle")
 	recent := filepath.Join(root, store.ToolchainProbeDir, "recent")
 	old := filepath.Join(root, store.ToolchainProbeDir, "old")
-	for _, path := range []string{idle, recent, old} {
+	settings := filepath.Join(root, store.ToolchainSettingsDir, "idle")
+	for _, path := range []string{idle, recent, old, settings} {
 		writeFile(t, path, "{}", 0o600)
 	}
-	for _, path := range []string{idle, old} {
+	for _, path := range []string{idle, old, settings} {
 		stamp := now.Add(-40 * 24 * time.Hour)
 		if err := os.Chtimes(path, stamp, stamp); err != nil {
 			t.Fatal(err)
@@ -29,8 +30,8 @@ func TestGCRemovesIdleRecordsAndKeepsRecentOnes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.SweptRecords != 2 {
-		t.Fatalf("SweptRecords = %d, want 2", res.SweptRecords)
+	if res.SweptRecords != 3 {
+		t.Fatalf("SweptRecords = %d, want 3", res.SweptRecords)
 	}
 	if _, err := os.Stat(recent); err != nil {
 		t.Fatalf("a recent record was removed: %v", err)

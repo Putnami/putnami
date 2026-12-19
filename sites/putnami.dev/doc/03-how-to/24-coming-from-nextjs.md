@@ -21,7 +21,7 @@ You will move a Next.js App Router application to a Putnami TypeScript workspace
 | `next/font` | A stylesheet with `@font-face` |
 | `export const metadata`, `<html lang>` | `<Title>`, `<Meta>`, `<Lang>` rendered by a layout or page |
 | next-auth, Auth.js | Sessions of `@putnami/application` (`setSession`, `useSession`, `deleteSession`), or its `oAuth2()` plugin |
-| `process.env.NEXT_PUBLIC_*` in client code | Configuration a loader returns, or an env module the client imports |
+| `process.env.NEXT_PUBLIC_*` and the `env` block in client code | `putnami.react.public` in a configuration file, read as `process.env.<name>` |
 | `fetch(url, { next: { revalidate } })` | A cache around `fetch`; see [Caching](/docs/frameworks/typescript/caching) |
 | `@vercel/blob` | A `Bucket` of `@putnami/storage` |
 | A build script that migrates the database | A plugin's `migrate()` hook, run before the server listens |
@@ -45,7 +45,7 @@ Then add each direct dependency of the app to the project with `putnami deps add
 
 Move `app/` to `apps/web/src/app/` and the shared folders (`components/`, `lib/`, `hooks/`) under `apps/web/src/`, `public/` to `apps/web/public/`. Remove the template's pages along with their tests: the example pages under `src/app/(examples)/` with `test/examples.test.ts`, and `test/app.test.ts`, which asserts the template's welcome page and fails once your home page replaces it. Point the `@/*` alias at `./src/*` in the project's `tsconfig.json`.
 
-The workspace `tsconfig.json` adds `noImplicitOverride`, `noPropertyAccessFromIndexSignature`, `noImplicitReturns` and `noFallthroughCasesInSwitch` to `strict`. Code written under Next.js's defaults fails the first type-check on them: turn off the ones you need in the project's `tsconfig.json`, and turn each back on once the code passes it. An application's type-check also keeps `declaration` on today, so an exported function whose inferred type names a package reached only through pnpm's `.pnpm` folder fails with TS2742: set `"declaration": false` in the project's `tsconfig.json`.
+The workspace `tsconfig.json` adds `noImplicitOverride`, `noPropertyAccessFromIndexSignature`, `noImplicitReturns` and `noFallthroughCasesInSwitch` to `strict`. Code written under Next.js's defaults fails the first type-check on them: turn off the ones you need in the project's `tsconfig.json`, and turn each back on once the code passes it. An application's type-check emits no declarations, so a declaration error such as TS2742, an inferred type that names a package reached only through pnpm's `.pnpm` folder, fails only a library.
 
 Keep your Biome config as the workspace's `biome.json`: `putnami lint` runs it, and replaces a pre-commit hook. Re-root its `files.includes` under the project's `src/`, and exclude the generated `schema/` and `infra/` folders of the project, which the build rewrites. Run `putnami lint --no-fix` first, since `--fix` is the default.
 
@@ -145,7 +145,7 @@ On the client, the root layout's loader returns the session, and a small context
 
 ### 8) Move environment and platform services
 
-Client code has no `process`: Next.js inlined `process.env.*` at build time. Return what the client needs from a loader, or read `process.env` only where `process` exists. Drop a `NEXT_PUBLIC_BASE_PATH` prefix from `fetch` calls unless you serve the app under a path.
+Client code has no `process`: Next.js inlined `process.env.*` at build time. Declare each public value under `putnami.react.public` in `conf/.env.yaml`: the build inlines it as `process.env.<name>`, at module scope too, with the name you choose, `basePath` or `NEXT_PUBLIC_BASE_PATH` alike. Return any other value the client needs from a loader. Drop a `NEXT_PUBLIC_BASE_PATH` prefix from `fetch` calls unless you serve the app under a path.
 
 | Vercel or Next.js | Putnami |
 |---|---|
