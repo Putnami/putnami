@@ -30,7 +30,8 @@ or in `CONFIG_DATA`; a value set there takes precedence over the one given to
 
 `react()` does not take the settings that only the configuration files hold:
 the shared `putnami:` settings (`publicFolder`, `assetsDir`, `port`,
-`skipLoading`), the pages folder (`scanPath`, `scanRoots`) and `vendorChunk`.
+`skipLoading`), the pages folder (`scanPath`, `scanRoots`), `vendorChunk` and
+`public`.
 TypeScript rejects them in a `react({...})` call.
 
 ## Configuration Reference
@@ -465,16 +466,44 @@ export const app = () => application().use(
 
 ### Environment variables in client code
 
-The browser has no `process`. Of the `process.env` reads, a client bundle replaces only `process.env.NODE_ENV`, with its value at build time:
+The browser has no `process`. Of the `process.env` reads, a client bundle replaces `process.env.NODE_ENV`, with its value at build time, and the public settings the configuration declares:
 
 | Bundle | `process.env.NODE_ENV` |
 |---|---|
 | The production client build | `"production"` |
 | The development client of `putnami-dev`, served by Bun's dev server | The dev server's own `NODE_ENV`, `"development"` when it is unset |
 
-A library that reads `process.env.NODE_ENV`, such as React or a state library, runs unchanged, and the code it guards with `process.env.NODE_ENV !== 'production'` drops out of the production bundle. Any other `process.env` read, such as `process.env.API_URL` or `process.env.PLAYWRIGHT`, stays as written and throws `process is not defined` in the browser: no other server variable reaches the bundle. Client code that needs a value reads it from a loader's data, which the server reads from its configuration.
+A library that reads `process.env.NODE_ENV`, such as React or a state library, runs unchanged, and the code it guards with `process.env.NODE_ENV !== 'production'` drops out of the production bundle.
 
-The build of the pages' client bundle warns of each such read it keeps (an island bundle is not scanned), with the variable, the file and the line: a read of a variable the bundle still reads, in a module of the project whose code is in the bundle, other than `NODE_ENV`, that no `typeof process` test guards, on its line or as the block that line opens.
+#### `public`
+
+**Type:** `Record<string, string> | undefined`
+
+The public settings: values client code reads as `process.env.<name>`, in a component or at the top of a module, which no loader can serve. Declare them under `putnami.react.public` in `conf/.env.yaml`:
+
+```yaml
+# conf/.env.yaml
+putnami:
+  react:
+    public:
+      basePath: /docs
+      cloudMode: "on"
+```
+
+```typescript
+// src/config.ts, imported by pages and client code
+export const basePath = process.env.basePath ?? '';
+```
+
+- The production client build inlines each value where the code reads it as `process.env.<name>`: the bundle holds `"/docs"`, not a `process` read. `conf/.env.yaml` is an input of the build, so a changed value builds again. Write the read in that form: a destructuring of `process.env` or `process.env?.basePath` stays a `process` read, which throws in the browser, and the build warns of it.
+- Under `putnami-dev`, the client entry imports a generated module before any other module: it sets the values in `process.env`, with `process.browser` set to `true`, as the browser builds of Node packages expect.
+- On the server, the generated application imports the same module first: the render reads the value the client reads, which the module sets in `process.env`, a prerendered page included. A module the server loads before the generated application, such as the serve entry or a service it imports, reads the environment as it is: read a public value in modules the pages import.
+
+The trade-off: a value is the build's. Changing it, or serving another value per environment, takes a new build, and the server keeps the build's value even when its own environment differs. A value read per request, or one that must change without a build, comes from a loader's data, which the server reads from its configuration.
+
+The block is read from `conf/.env.yaml` alone, as written, since the build's cache key holds that file: the block in another configuration file, such as `conf/.env.local.yaml` or `conf/.env.production.yaml`, in `putnami.json`, or a value that reads a variable (`${BASE_PATH}`) fails the build. A name is an identifier, such as `basePath`, and a value is a string, as an environment variable is. `NODE_ENV` is the build's own, and a name the server's environment also sets, such as `PORT`, takes the public value on the server. Only the names the block lists reach the bundle: a server value, such as `process.env.API_KEY`, stays out of it. `react()` does not take the block.
+
+Any other `process.env` read, such as `process.env.API_URL` or `process.env.PLAYWRIGHT`, stays as written and throws `process is not defined` in the browser. The build of the pages' client bundle warns of each such read it keeps (`web.client-env-read`; an island bundle is not scanned), with the variable, the file, the line and the fix: declare the value public, or read it in a loader. A read is reported when the bundle still reads the variable, in a module of the project whose code is in the bundle, other than `NODE_ENV`, that no `typeof process` test guards, on its line or as the block that line opens.
 
 ### Shared Configuration
 

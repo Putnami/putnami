@@ -21,7 +21,7 @@ You will move a Next.js App Router application to a Putnami TypeScript workspace
 | `next/font` | A stylesheet with `@font-face` |
 | `export const metadata`, `<html lang>` | `<Title>`, `<Meta>`, `<Lang>` rendered by a layout or page |
 | next-auth, Auth.js | Sessions of `@putnami/application` (`setSession`, `useSession`, `deleteSession`), or its `oAuth2()` plugin |
-| `process.env.NEXT_PUBLIC_*` in client code | Configuration a loader returns, or an env module the client imports |
+| `process.env.NEXT_PUBLIC_*` and the `env` block in client code | `putnami.react.public` in a configuration file, read as `process.env.<name>` |
 | `fetch(url, { next: { revalidate } })` | A cache around `fetch`; see [Caching](/docs/frameworks/typescript/caching) |
 | `@vercel/blob` | A `Bucket` of `@putnami/storage` |
 | A build script that migrates the database | A plugin's `migrate()` hook, run before the server listens |
@@ -145,7 +145,7 @@ On the client, the root layout's loader returns the session, and a small context
 
 ### 8) Move environment and platform services
 
-Client code has no `process`: Next.js inlined `process.env.*` at build time. Return what the client needs from a loader, or read `process.env` only where `process` exists. Drop a `NEXT_PUBLIC_BASE_PATH` prefix from `fetch` calls unless you serve the app under a path.
+Client code has no `process`: Next.js inlined `process.env.*` at build time. Declare each public value under `putnami.react.public` in `conf/.env.yaml`: the build inlines it as `process.env.<name>`, at module scope too, with the name you choose, `basePath` or `NEXT_PUBLIC_BASE_PATH` alike. Return any other value the client needs from a loader. Drop a `NEXT_PUBLIC_BASE_PATH` prefix from `fetch` calls unless you serve the app under a path.
 
 | Vercel or Next.js | Putnami |
 |---|---|

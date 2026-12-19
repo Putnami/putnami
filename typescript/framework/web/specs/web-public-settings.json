@@ -1,0 +1,16 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-spec.json",
+  "protocolVersion": 1,
+  "feature": "typescript/web-public-settings",
+  "outcomes": ["Client code reads the public settings an application declares, at module scope too, without a loader"],
+  "nonGoals": [
+    "Changing a public setting without a new build: its value is the build's",
+    "Reading a server variable the application does not declare public"
+  ],
+  "requirements": [
+    {
+      "id": "public-settings-reach-client-code",
+      "text": "Each value under putnami.react.public of conf/.env.yaml reads as process.env.<name> in client code, at module scope too: inlined by the production build, whose cache key holds that file, and set before any module under the development server; the pages the server renders, prerendered ones included, read the same value once the generated application loads; the block anywhere else fails the build, and no other variable reaches the bundle."
+    }
+  ]
+}

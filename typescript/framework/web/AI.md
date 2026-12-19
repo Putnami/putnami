@@ -297,7 +297,7 @@ translation. The full guide is
 | Head, meta and scripts | `doc/document-management.md` |
 | CSS imports, CSS Modules, Tailwind | `doc/styling.md` |
 | Middleware, streaming, auth, plugin seams (`mergeClientBootstrap`, `pushClientScript`, `onNavigation`) | `doc/advanced-patterns.md` |
-| React plugin options | `doc/configuration.md` |
+| Options, public `process.env` values | `doc/configuration.md` |
 | Hot updates under `putnami-dev`: state-keeping edits, loader revalidation, errors in the page | `doc/hot-updates.md` |
 | Browser / server entry boundary (contributors, in the repository) | `doc/contributing/browser-server-boundary.md` |
 

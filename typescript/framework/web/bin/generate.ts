@@ -87,6 +87,7 @@ import { resolvePagesFolder, resolveScanRoots } from '../src/ssr/scan-roots.util
 import { toStaticMeta } from '../src/ssr/static';
 import { proveStaticRouteSafety } from '../src/ssr/static-di';
 import { resolveGenerationConfig } from './generate-config';
+import { readPublicSettings, writePublicSettingsModule } from '../src/ssr/generator/public-settings';
 
 const generateModel = standardHookModel.extend({
   name: 'generate',
@@ -177,6 +178,14 @@ async function runGenerate(_options: unknown, context: HookContext): Promise<Hoo
   // A client bundle of an application without locales drops the locale code it never runs.
   clientGenerator.localized = Boolean(i18n);
   islandGenerator.localized = Boolean(i18n);
+  // The public settings: the client bundles inline them, and the module the server and the
+  // development client import first sets them in process.env.
+  const publicSettings = readPublicSettings(projectRoot, config.public, generationConfig.react.public);
+  // The pages this step loads, to check them and to prerender them, read the values the client reads.
+  Object.assign(process.env, publicSettings);
+  clientGenerator.publicSettings = publicSettings;
+  islandGenerator.publicSettings = publicSettings;
+  emitArtifact('write', relativePath(projectRoot, writePublicSettingsModule(genScanDirAbsolute, publicSettings)));
 
   // Scan for React files
   const layouts: string[] = [];
@@ -381,7 +390,7 @@ async function runGenerate(_options: unknown, context: HookContext): Promise<Hoo
     emitArtifact('write', asset.path, `Built stylesheet asset: ${asset.path}`);
   }
   clientGenerator.writeDevStylesheets(clientBundle.styles);
-  warnClientEnvReads(clientBundle.envReads);
+  warnClientEnvReads(clientBundle.envReads, new Set(Object.keys(publicSettings)));
 
   for (const script of addClientScripts) {
     emitArtifact('write', script.path, `Built ${script.isEntry ? 'entry' : 'chunk'}: ${script.path}`);

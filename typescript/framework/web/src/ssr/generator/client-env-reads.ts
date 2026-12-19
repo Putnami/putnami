@@ -4,7 +4,8 @@ import { type FrameworkMistake, frameworkDocs } from '@putnami/runtime';
 /**
  * The `process.env` reads a client bundle keeps, which throw in the browser.
  *
- * The client build replaces only `process.env.NODE_ENV`; any other read stays
+ * The client build replaces only `process.env.NODE_ENV` and the public
+ * settings of `putnami.react.public`; any other read stays
  * as written and throws `process is not defined` once the page hydrates. The
  * build reports each one it can place: a variable the bundle still reads, in a
  * module of the project (not a package of `node_modules`) whose bytes are in
@@ -20,13 +21,44 @@ export interface ClientEnvRead {
   file: string;
   /** The 1-based line of the read. */
   line: number;
+  /**
+   * How the line reads it: `member` (`process.env.NAME` or `process.env['NAME']`), which a build
+   * inlines for a public setting, or `optional` (`?.`) and `destructuring`, which it never does.
+   */
+  form?: EnvReadForm;
 }
+
+/** How a line reads a variable through `process.env`. */
+export type EnvReadForm = 'member' | 'optional' | 'destructuring';
 
 /** The page that explains which environment variables a client bundle reads. */
 export const CLIENT_ENV_DOCS = frameworkDocs('configuration', 'in-client-code');
 
-/** `process.env.NAME`, `process.env['NAME']` or `process.env["NAME"]`. */
-const ENV_READ = /\bprocess\.env(?:\.([A-Za-z_$][\w$]*)|\[\s*(['"])([A-Za-z_$][\w$]*)\2\s*\])/g;
+/** `process.env.NAME`, `process.env['NAME']` or `process.env["NAME"]`, through `?.` too. */
+const ENV_READ = /\bprocess\.env(?:\??\.([A-Za-z_$][\w$]*)|(?:\?\.)?\[\s*(['"])([A-Za-z_$][\w$]*)\2\s*\])/g;
+
+/** A destructuring of `process.env` on one line: `{ NAME, OTHER: alias = '' } = process.env`. */
+const ENV_DESTRUCTURING = /\{([^{}]*)\}\s*=\s*process\.env\b(?!\s*(?:\?\.|\.|\[))/g;
+
+/** The variables a line reads through `process.env`, each with the form of its read, `NODE_ENV` aside. */
+function envReadsOf(code: string): { variable: string; form: EnvReadForm }[] {
+  const reads: { variable: string; form: EnvReadForm }[] = [];
+  for (const match of code.matchAll(ENV_READ)) {
+    const variable = match[1] ?? match[3];
+    if (variable && variable !== REPLACED)
+      reads.push({ variable, form: match[0].includes('?.') ? 'optional' : 'member' });
+  }
+  for (const match of code.matchAll(ENV_DESTRUCTURING)) {
+    // A default's call or nested braces hold no property name: `{ a = f(x, y) }` names `a` alone.
+    const properties = (match[1] ?? '').replace(/\([^()]*\)/g, '()').split(',');
+    for (const property of properties) {
+      if (property.trim().startsWith('...')) continue;
+      const variable = /^\s*([A-Za-z_$][\w$]*)/.exec(property)?.[1];
+      if (variable && variable !== REPLACED) reads.push({ variable, form: 'destructuring' });
+    }
+  }
+  return reads;
+}
 
 /** The variable the client build replaces. */
 const REPLACED = 'NODE_ENV';
@@ -36,12 +68,7 @@ const PROJECT_SOURCE = /\.(?:[cm]?[jt]sx?)$/;
 
 /** The variables a bundle's code still reads through `process.env`, `NODE_ENV` aside. */
 export function bundledEnvVariables(code: string): Set<string> {
-  const variables = new Set<string>();
-  for (const match of code.matchAll(ENV_READ)) {
-    const variable = match[1] ?? match[3];
-    if (variable && variable !== REPLACED) variables.add(variable);
-  }
-  return variables;
+  return new Set(envReadsOf(code).map((read) => read.variable));
 }
 
 /**
@@ -51,8 +78,8 @@ export function bundledEnvVariables(code: string): Set<string> {
  * outside comments, strings and regular expressions, as {@link codeLines} sees
  * them: a heuristic, not a parser.
  */
-export function unguardedEnvReads(source: string): { variable: string; line: number }[] {
-  const reads: { variable: string; line: number }[] = [];
+export function unguardedEnvReads(source: string): { variable: string; line: number; form: EnvReadForm }[] {
+  const reads: { variable: string; line: number; form: EnvReadForm }[] = [];
   let depth = 0;
   // The depth a guarded block closes back to, while inside one.
   let guardedUntil: number | undefined;
@@ -67,10 +94,7 @@ export function unguardedEnvReads(source: string): { variable: string; line: num
     if (guardsLine && guardedUntil === undefined && depth > before) guardedUntil = before;
     else if (guardedUntil !== undefined && depth <= guardedUntil) guardedUntil = undefined;
     if (guarded) return;
-    for (const match of code.matchAll(ENV_READ)) {
-      const variable = match[1] ?? match[3];
-      if (variable && variable !== REPLACED) reads.push({ variable, line: index + 1 });
-    }
+    for (const read of envReadsOf(code)) reads.push({ ...read, line: index + 1 });
   });
   return reads;
 }
@@ -222,17 +246,24 @@ export function clientEnvReads(
 }
 
 /** The mistake a build warns of for the reads of a client bundle, or `undefined` when there is none. */
-export function clientEnvMistake(reads: readonly ClientEnvRead[]): FrameworkMistake | undefined {
-  const [first, ...others] = reads;
+export function clientEnvMistake(
+  reads: readonly ClientEnvRead[],
+  publicNames: ReadonlySet<string> = new Set(),
+): FrameworkMistake | undefined {
+  // A public setting read as `process.env.NAME` is inlined: only its other forms stay reads.
+  const [first, ...others] = reads.filter((read) => !(publicNames.has(read.variable) && read.form === 'member'));
   if (!first) return undefined;
   const mistake = (read: ClientEnvRead): FrameworkMistake => ({
     code: 'web.client-env-read',
     message:
       `The client bundle reads process.env.${read.variable}, which the browser does not have: ` +
       'the page fails to hydrate with "process is not defined".',
-    fix:
-      `Read process.env.${read.variable} (line ${read.line}) on the server, in a loader, and pass it to the page as data, ` +
-      "or guard the read with `typeof process !== 'undefined'`.",
+    fix: publicNames.has(read.variable)
+      ? `${read.variable} is a public setting, which the build inlines where code reads it as process.env.${read.variable}: ` +
+        `write the read (line ${read.line}) in that form, not as a destructuring of process.env nor as process.env?.${read.variable}.`
+      : `To read a public value, declare it under putnami.react.public in conf/.env.yaml: the build inlines process.env.${read.variable} (line ${read.line}). ` +
+        'To read a server value, read it in a loader and pass it to the page as data, ' +
+        "or guard the read with `typeof process !== 'undefined'`.",
     docs: CLIENT_ENV_DOCS,
     file: read.file,
     line: read.line,
@@ -245,7 +276,7 @@ export function clientEnvMistake(reads: readonly ClientEnvRead[]): FrameworkMist
  * prints: a build forwards a hook log's level and message, never the logger's
  * output of a hook that succeeds.
  */
-export function warnClientEnvReads(reads: readonly ClientEnvRead[]): void {
-  const mistake = clientEnvMistake(reads);
+export function warnClientEnvReads(reads: readonly ClientEnvRead[], publicNames?: ReadonlySet<string>): void {
+  const mistake = clientEnvMistake(reads, publicNames);
   if (mistake) warnMistakes([mistake]);
 }

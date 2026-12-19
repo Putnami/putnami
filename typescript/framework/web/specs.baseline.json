@@ -68,6 +68,7 @@
     "typescript/web-localization#message-payload",
     "typescript/web-localization#sitemap",
     "typescript/web-localization#translated-paths",
-    "typescript/web-localization#typed-messages"
+    "typescript/web-localization#typed-messages",
+    "typescript/web-public-settings#public-settings-reach-client-code"
   ]
 }

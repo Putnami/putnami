@@ -49,6 +49,8 @@ export interface ClientBuildRequest {
   localized?: boolean;
   /** The React file the bundle imports React from; absent, the bundle holds React itself. */
   reactVendor?: ReactVendor;
+  /** The `define` entries of the application's public settings (see `public-settings.ts`). */
+  publicDefine?: Record<string, string>;
 }
 
 /**
@@ -397,7 +399,11 @@ export async function runClientBuild(request: ClientBuildRequest): Promise<Clien
     format: 'esm',
     // What `bun build --production` did: minified, with NODE_ENV folded to production.
     minify: true,
-    define: { 'process.env.NODE_ENV': '"production"', ...localizedBuildDefine(request.localized) },
+    define: {
+      ...request.publicDefine,
+      'process.env.NODE_ENV': '"production"',
+      ...localizedBuildDefine(request.localized),
+    },
     banner: '"use client"',
     splitting: true,
     sourcemap: 'none',

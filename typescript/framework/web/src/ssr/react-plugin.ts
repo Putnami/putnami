@@ -199,17 +199,17 @@ export class ReactPlugin implements Plugin {
 }
 
 /**
- * The settings `react()` does not take: the pages folder and the client
- * build's `vendorChunk` come from the configuration files alone, which the
- * generate step reads too.
+ * The settings `react()` does not take: the pages folder, the client
+ * build's `vendorChunk` and the public settings come from the configuration
+ * files alone, which the generate step reads too.
  */
-const CONFIGURATION_FILE_ONLY_KEYS = [...PAGES_FOLDER_KEYS, 'vendorChunk'] as const;
+const CONFIGURATION_FILE_ONLY_KEYS = [...PAGES_FOLDER_KEYS, 'vendorChunk', 'public'] as const;
 
 /**
  * The options `react()` takes: the runtime settings of `putnami.react:` and
  * the page shells. The `putnami:` settings (`port`, `publicFolder`,
- * `assetsDir`, `skipLoading`), the pages folder (`scanPath`, `scanRoots`) and
- * `vendorChunk` live in the configuration files.
+ * `assetsDir`, `skipLoading`), the pages folder (`scanPath`, `scanRoots`),
+ * `vendorChunk` and `public` live in the configuration files.
  */
 export type ReactOptions = Partial<
   Omit<InferConfig<typeof PutnamiReactConfig>, (typeof CONFIGURATION_FILE_ONLY_KEYS)[number] | 'securityHeaders'>
