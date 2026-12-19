@@ -36,7 +36,7 @@ func specEnvValue(env []string, key string) string {
 }
 
 func TestTestBatchMergesSpecFragmentsPerProject(t *testing.T) {
-	spectest.Proves(t, "features/feature-contracts", "one-report-per-project", "the-python-batch-gives-each-member-its-own-report")
+	spectest.Proves(t, "features/feature-contracts", "one-proof-file-per-project", "the-python-batch-gives-each-member-its-own-proofs")
 	stubSync(t)
 	ctx := makeTestBatchWorkspace(t)
 
@@ -93,20 +93,13 @@ func TestTestBatchMergesSpecFragmentsPerProject(t *testing.T) {
 			t.Fatalf("project %s = %+v", member, result)
 		}
 		outputDir := filepath.Join(ctx.WorkspaceRoot, ".putnami", "out", member, "~test")
-		written, err := os.ReadFile(filepath.Join(outputDir, specreport.ReportFilename))
-		if err != nil {
-			t.Fatalf("%s report missing: %v", member, err)
-		}
-		report, findings := featureproto.ParseAndValidateVerificationReport(written)
-		if report == nil || len(findings) > 0 {
-			t.Fatalf("%s report invalid: %v", member, findings)
-		}
+		report := readProofs(t, filepath.Join(outputDir, specreport.ProofsFilename))
 		if len(report.Observations) != 1 || report.Observations[0].Feature != "py/"+member ||
 			report.Observations[0].Check != member+"-check" ||
 			report.Observations[0].Provenance.Path != "tests/test_x.py" {
 			t.Fatalf("%s observations = %+v; attribution leaked across members", member, report.Observations)
 		}
-		if len(result.Artifacts) != 1 || result.Artifacts[0].ID != featureproto.VerificationReportArtifactID {
+		if len(result.Artifacts) != 1 || result.Artifacts[0].ID != specreport.ProofsArtifactID {
 			t.Fatalf("%s artifacts = %+v", member, result.Artifacts)
 		}
 		if strings.HasPrefix(result.Artifacts[0].Path, "/") {
@@ -115,10 +108,11 @@ func TestTestBatchMergesSpecFragmentsPerProject(t *testing.T) {
 	}
 }
 
-// TestTestBatchWithoutFragmentsWritesNoReport pins the optionalEmpty half: a
-// suite that bound nothing produces no report file and no artifact row.
-func TestTestBatchWithoutFragmentsWritesNoReport(t *testing.T) {
-	spectest.Proves(t, "features/feature-contracts", "one-report-per-project", "the-python-batch-writes-no-report-without-fragments")
+// TestTestBatchWithoutFragmentsWritesAnEmptyProofFile pins the required
+// output: a suite that bound nothing still writes its proofs file, empty, and
+// announces it.
+func TestTestBatchWithoutFragmentsWritesAnEmptyProofFile(t *testing.T) {
+	spectest.Proves(t, "features/feature-contracts", "one-proof-file-per-project", "the-python-batch-writes-an-empty-proof-file-without-fragments")
 	stubSync(t)
 	ctx := makeTestBatchWorkspace(t)
 	stubRunner(t, func(_ context.Context, _ string, _, _ []string) (string, error) {
@@ -131,12 +125,23 @@ func TestTestBatchWithoutFragmentsWritesNoReport(t *testing.T) {
 	}
 	results := data["batchResults"].([]pyTestBatchProjectResult)
 	for index, member := range []string{"a", "b"} {
-		if len(results[index].Artifacts) != 0 {
-			t.Fatalf("%s artifacts = %+v, want none", member, results[index].Artifacts)
+		if len(results[index].Artifacts) != 1 || results[index].Artifacts[0].ID != specreport.ProofsArtifactID {
+			t.Fatalf("%s artifacts = %+v, want the proofs file", member, results[index].Artifacts)
 		}
-		reportPath := filepath.Join(ctx.WorkspaceRoot, ".putnami", "out", member, "~test", specreport.ReportFilename)
-		if _, err := os.Stat(reportPath); !os.IsNotExist(err) {
-			t.Fatalf("%s: an observation-free run wrote a report (stat err = %v)", member, err)
+		proofsPath := filepath.Join(ctx.WorkspaceRoot, ".putnami", "out", member, "~test", specreport.ProofsFilename)
+		if report := readProofs(t, proofsPath); len(report.Observations) != 0 {
+			t.Fatalf("%s: an observation-free run stated proofs: %+v", member, report.Observations)
 		}
 	}
+}
+
+// readProofs reads the proofs a test job wrote in an evidence fragment file,
+// as the observations they carry.
+func readProofs(t *testing.T, path string) *featureproto.VerificationReport {
+	t.Helper()
+	observations, err := specreport.ReadProofs(path)
+	if err != nil {
+		t.Fatalf("the proofs file does not read: %v", err)
+	}
+	return &featureproto.VerificationReport{Observations: observations}
 }

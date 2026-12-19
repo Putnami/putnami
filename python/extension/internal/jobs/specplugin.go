@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 
-	features "go.putnami.dev/protocol/features"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
 	pctx "go.putnami.dev/sdk/extension/context"
@@ -93,11 +92,16 @@ func batchOutputPath(wsRoot string, proj pctx.ProjectRef) string {
 }
 
 // attachBatchSpecVerification merges the fragments one member's suite wrote
-// into its own report artifact, keeping per-project attribution exactly as a
-// solo run produces it. Reporting problems become warning diagnostics and
-// never change the member's test verdict.
+// into its own proofs file, keeping per-project attribution exactly as a solo
+// run produces it; an empty fragmentsDir, a member whose fragments could not
+// be collected, writes an empty one. Reporting problems become warning
+// diagnostics and never change the member's test verdict.
 func attachBatchSpecVerification(result *pyTestBatchProjectResult, wsRoot, fragmentsDir, projectRoot, outputPath string) {
-	fragments, warnings := specreport.ReadFragments(fragmentsDir)
+	var fragments []spectest.Fragment
+	var warnings []string
+	if fragmentsDir != "" {
+		fragments, warnings = specreport.ReadFragments(fragmentsDir)
+	}
 	report, foreign, buildWarnings := specreport.ProjectReport(fragments, projectRoot)
 	warnings = append(warnings, buildWarnings...)
 	for _, fragment := range foreign {
@@ -110,10 +114,7 @@ func attachBatchSpecVerification(result *pyTestBatchProjectResult, wsRoot, fragm
 			Severity: "warning", Description: warning,
 		})
 	}
-	if report == nil {
-		return
-	}
-	destination, err := specreport.EmitReport(nil, report, outputPath)
+	destination, err := specreport.EmitProofs(nil, report, outputPath)
 	if err != nil {
 		result.Diagnostics = append(result.Diagnostics, pyTestBatchDiagnostic{
 			Severity: "warning", Description: err.Error(),
@@ -125,8 +126,8 @@ func attachBatchSpecVerification(result *pyTestBatchProjectResult, wsRoot, fragm
 		displayPath = filepath.ToSlash(relative)
 	}
 	result.Artifacts = append(result.Artifacts, pyTestBatchArtifact{
-		ID:   features.VerificationReportArtifactID,
-		Name: "Feature Verification Report",
+		ID:   specreport.ProofsArtifactID,
+		Name: specreport.ProofsArtifactName,
 		Kind: "report",
 		Path: displayPath,
 	})

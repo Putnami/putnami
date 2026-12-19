@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"go.putnami.dev/protocol/evidence"
 	features "go.putnami.dev/protocol/features"
 	"go.putnami.dev/protocol/features/spectest"
 	"go.putnami.dev/tooling/cli/internal/machineproc"
@@ -39,9 +40,9 @@ func newUnsupportedHostFixture(t *testing.T, hosts string) *attestedFixture {
 		`"status": "unsupported-host",`, `"status": "unsupported-host",
       "hosts": [`+hosts+`],`, 1)
 	writeFile(t, filepath.Join(fixture.root, ".putnami", "out", "billing", "~test",
-		features.VerificationReportFilename), report)
+		evidence.FragmentFilename), proofFile(t, report))
 	fixture.results[testStep(fixture.ws.ProjectByID("/billing"), "test", true).Key()] = resultWithArtifact(
-		"success", features.VerificationReportArtifactID, features.VerificationReportFilename)
+		"success", evidence.FragmentArtifactID, evidence.FragmentFilename)
 	return fixture
 }
 

@@ -351,8 +351,7 @@ type TestParams struct {
 	// SpecFragmentsDir is the fresh per-run directory the spec-verification
 	// helper (@putnami/runtime/spectest) writes its fragments into, or ""
 	// outside a Putnami-provisioned run. The adapter merges the fragments into
-	// the reserved putnami-feature-verification report artifact after the
-	// suite returns.
+	// the proofs file putnami-evidence.jsonl after the suite returns.
 	SpecFragmentsDir string
 }
 

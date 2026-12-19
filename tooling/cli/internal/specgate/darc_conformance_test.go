@@ -4,11 +4,9 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
-	features "go.putnami.dev/protocol/features"
 	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
@@ -79,13 +77,11 @@ func TestDARCDeclarationsMatchTheGateTheyDescribe(t *testing.T) {
 	if observations.Transport == nil || observations.Transport.Kind != "file" {
 		t.Errorf("observations transport = %+v, want a file artifact", observations.Transport)
 	}
-	// One artifact, two spellings: the wire artifact ID is one dashed token,
-	// the DARC contract ID is namespace-dotted and versioned. The test derives
-	// one from the other so renaming either side breaks loudly here instead of
-	// silently unlinking the contract from the collector.
-	wantContract := "putnami." + strings.TrimPrefix(features.VerificationReportArtifactID, "putnami-") + ".v1"
+	// The proofs keep the contract ID of the withdrawn report: a rename here
+	// unlinks the contract from the collector.
+	wantContract := "putnami.feature-verification.v1"
 	if observations.Transport != nil && observations.Transport.Contract != wantContract {
-		t.Errorf("observations transport contract = %q, want %q (derived from features.VerificationReportArtifactID)",
+		t.Errorf("observations transport contract = %q, want %q (the observations contract)",
 			observations.Transport.Contract, wantContract)
 	}
 	if observations.Consistency == nil || observations.Consistency.OnMissing != "fail-closed" {

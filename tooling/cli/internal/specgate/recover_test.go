@@ -10,6 +10,7 @@ import (
 	"go.putnami.dev/cli/model/jobs"
 	"go.putnami.dev/cli/model/workspace"
 	diag "go.putnami.dev/protocol/diagnostic"
+	"go.putnami.dev/protocol/evidence"
 	features "go.putnami.dev/protocol/features"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
@@ -106,9 +107,9 @@ func newAttestedFixture(t *testing.T) *attestedFixture {
 func testStep(project *workspace.Project, step string, reports bool) *jobs.ScheduledJob {
 	declaration := &extension.TaskDeclaration{Outputs: map[string]extension.DeclaredOutput{}}
 	if reports {
-		declaration.Outputs["featureVerification"] = extension.DeclaredOutput{
+		declaration.Outputs["evidence"] = extension.DeclaredOutput{
 			Kind: extension.OutputKindFile, Root: extension.OutputRootCommandOutput,
-			Path: features.VerificationReportFilename, OptionalEmpty: true}
+			Path: evidence.FragmentFilename}
 	}
 	task := step + "-exec"
 	return &jobs.ScheduledJob{Project: project,
@@ -160,13 +161,13 @@ func (s *stubRecovery) RecoverReports(candidates []*workspace.Project) Recovery 
 // would hold it and returns the RecoveredReport the engine would produce.
 func (f *attestedFixture) writeCachedReport(t *testing.T, body string) RecoveredReport {
 	t.Helper()
-	path := filepath.Join(f.root, ".putnami", "cache", "blobs", "ab", "entry", "files", "featureVerification")
-	writeFile(t, path, body)
+	path := filepath.Join(f.root, ".putnami", "cache", "blobs", "ab", "entry", "files", "evidence")
+	writeFile(t, path, proofFile(t, body))
 	return RecoveredReport{
 		Project: "/ledger",
 		Task:    "/ledger:test~test",
 		Path:    path,
-		Field:   ".putnami/cache/blobs/ab/entry/files/featureVerification",
+		Field:   ".putnami/cache/blobs/ab/entry/files/evidence",
 	}
 }
 
@@ -410,9 +411,9 @@ func TestGreenGroupNeverConsultsTheCache(t *testing.T) {
 	// closes the group by itself.
 	writeFile(t, filepath.Join(fixture.root, "billing", "invoice_test.go"), "package billing\n")
 	writeFile(t, filepath.Join(fixture.root, ".putnami", "out", "billing", "~test",
-		"putnami-feature-verification.json"), attestingReport("passed", "invoice_test.go"))
+		"putnami-evidence.jsonl"), proofFile(t, attestingReport("passed", "invoice_test.go")))
 	fixture.results["/billing:test~test"] = resultWithArtifact("success",
-		features.VerificationReportArtifactID, "putnami-feature-verification.json")
+		evidence.FragmentArtifactID, "putnami-evidence.jsonl")
 
 	stub := &stubRecovery{}
 	record := fixture.collect(t, stub)
@@ -552,7 +553,8 @@ func TestRestoredObservationKeepsProvenanceContainment(t *testing.T) {
 func TestRestoredReportFailingTheStrictReaderIsAnError(t *testing.T) {
 	t.Parallel()
 	fixture := newAttestedFixture(t)
-	report := fixture.writeCachedReport(t, `{"protocolVersion": 99, "observations": []}`)
+	report := fixture.writeCachedReport(t, `{"protocolVersion": 1, "observations": []}`)
+	writeFile(t, report.Path, `{"protocolVersion":99,"kind":"proof"}`+"\n")
 	stub := &stubRecovery{answer: Recovery{Reports: []RecoveredReport{report}}}
 	record := fixture.collect(t, stub)
 	group := soleGroup(t, record)

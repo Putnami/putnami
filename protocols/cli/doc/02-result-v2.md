@@ -367,7 +367,7 @@ bound (`cli.result.invalid_value`).
 A producer builds the payload with `SelectTestCases`, which takes the task's
 byte budget (`TestCaseMaxBytesPerTask`, or the member budget in a batch) and
 tells which cases observe a declared requirement check: the cases whose test
-the task's feature verification report names. `BoundTestCases` and
+the task's proofs name. `BoundTestCases` and
 `BoundTestCasesWithin` are the same bound with no case observing a check. It
 sanitizes each string with sanitizer v1 before it cuts, so the CLI's own
 sanitization never grows a bounded string again, and drops a case it cannot

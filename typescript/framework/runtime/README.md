@@ -282,7 +282,7 @@ gate: [`putnami.features.json`](putnami.features.json) declares
 acceptance checks for the `singleton-identity` requirement of the
 [dependency-injection spec](specs/dependency-injection.json), the protecting
 tests bind themselves with `specTest` from `@putnami/runtime/spectest`, and
-every `test` run publishes the reserved verification report. The project
+every `test` run writes their proofs in `putnami-evidence.jsonl`. The project
 deliberately stays on the inherited workspace `report` mode; `putnami specs
 verify` replays the recorded verdict.
 

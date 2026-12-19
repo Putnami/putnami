@@ -120,7 +120,7 @@ func declaresPostRunReport(job *jobmodel.ScheduledJob) bool {
 			continue
 		}
 		switch output.Path {
-		case "", features.VerificationReportFilename, features.SpecCriteriaProjectionFilename, cachekey.EvidenceFragmentFilename:
+		case "", features.SpecCriteriaProjectionFilename, cachekey.EvidenceFragmentFilename:
 			return true
 		}
 	}

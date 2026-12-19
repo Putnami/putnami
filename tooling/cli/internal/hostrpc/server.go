@@ -62,7 +62,7 @@ type Methods struct {
 	// Collaboration answers collaboration.call with the envelope the CLI
 	// prints for the same request.
 	Collaboration func(context.Context, wire.CollaborationCallParams) (json.RawMessage, error)
-	// VerificationReport answers verification.report with the report bytes.
+	// VerificationReport answers verification.report with the proof file bytes.
 	VerificationReport func(context.Context, wire.VerificationReportParams) ([]byte, error)
 	// VersionLines answers version.lines with the workspace's version lines.
 	// It refuses a scope that names no line with wire.CodeInvalidParams.

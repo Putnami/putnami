@@ -22,5 +22,5 @@ putnami lint,test,build @putnami/spectest  # check it the way CI does
 
 ## Documentation
 
-- [The TypeScript test job](../../extension/doc/03-test.md#spec-verification-report) explains how the fragments become the project's verification report.
+- [The TypeScript test job](../../extension/doc/03-test.md#spec-proofs) explains how the fragments become the project's proofs.
 - `src/index.ts` documents the wire format and why a fragment can never turn a failing test green.

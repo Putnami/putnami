@@ -224,7 +224,7 @@ func runObservationRecovery(ctx context.Context, req *Request, ws *workspace.Wor
 		}
 	}
 	for _, job := range planned {
-		if job != nil && job.Project != nil && jobmodel.ProducesVerificationReport(job) {
+		if job != nil && job.Project != nil && jobmodel.ProducesProofs(job) {
 			coverage.producers[job.Project.ID]++
 		}
 	}
@@ -234,9 +234,9 @@ func runObservationRecovery(ctx context.Context, req *Request, ws *workspace.Wor
 
 // RecoverReports keys one plan of the loaded verification commands over the
 // candidates the run's own plan does not already answer (runObservationRecovery), and
-// reports where each candidate's captured verification report lives, or why it
+// reports where each candidate's captured proof file lives, or why it
 // could not be consulted. Only the tasks that can
-// write the report are asked (see jobs.ProducesVerificationReport); the other
+// write the report are asked (see jobs.ProducesProofs); the other
 // steps of those commands cannot answer for it.
 func (source *cachedObservationRecovery) RecoverReports(candidates []*workspace.Project) specgate.Recovery {
 	recovery := specgate.Recovery{}
@@ -308,7 +308,13 @@ func (source *cachedObservationRecovery) RecoverReports(candidates []*workspace.
 			// test-environment steps are cache:false by contract and a generation
 			// entry can be evicted on its own; counting either read a candidate whose
 			// report entry was recorded EMPTY as unreachable, which excused its gap.
-			if job == nil || job.Project == nil || !jobmodel.ProducesVerificationReport(job) {
+			if job != nil && job.Project != nil && outcomes[job.Project.ID] != nil && jobmodel.DeclaresWithdrawnReport(job) {
+				// A candidate whose extension still declares the withdrawn report
+				// is named, not read as consulted and silent.
+				recovery.Diagnostics = append(recovery.Diagnostics, specgate.WithdrawnReportDiagnostic(job, job.Key()))
+				continue
+			}
+			if job == nil || job.Project == nil || !jobmodel.ProducesProofs(job) {
 				continue
 			}
 			outcome := outcomes[job.Project.ID]
@@ -366,7 +372,7 @@ func (source *cachedObservationRecovery) RecoverReports(candidates []*workspace.
 }
 
 // candidateOutcome is what the lookup learned about one candidate project's
-// report tasks: the tasks that can write the verification report.
+// report tasks: the tasks that can write the proof file.
 type candidateOutcome struct {
 	reports     []specgate.RecoveredReport
 	reportTasks int
@@ -384,9 +390,9 @@ type candidateOutcome struct {
 //
 // Silence is an answer in two shapes, and both count as consulted:
 //
-//   - the project has no task that can write the verification report, so it
+//   - the project has no task that can write the proof file, so it
 //     can never attest anything;
-//   - its report task's entry exists and records the verification report
+//   - its report task's entry exists and records the proof file
 //     EMPTY, which is the explicit statement "this task ran for these inputs
 //     and observed nothing". Reading that as "unreachable" would excuse every
 //     genuine gap in a project that simply has no bound test yet, which is
@@ -399,12 +405,12 @@ func (outcome *candidateOutcome) unconsultedReason() (unconsultedCause, bool) {
 	case outcome.reportTasks == 0:
 		return unconsultedCause{}, false
 	case outcome.keyed < outcome.reportTasks:
-		return unconsultedCause{"not selected, and the test task that would write its verification report has no cache key, " +
+		return unconsultedCause{"not selected, and the test task that would write its proofs has no cache key, " +
 			"so no observation can be recovered", features.UnconsultedNotCacheable}, true
 	case outcome.entries < outcome.keyed && outcome.remoteFailure.code != "":
 		return unconsultedCause{"not selected, and " + outcome.remoteFailure.prose, outcome.remoteFailure.code}, true
 	case outcome.entries < outcome.keyed:
-		return unconsultedCause{"not selected, and the test task that writes its verification report has no cache entry for these inputs",
+		return unconsultedCause{"not selected, and the test task that writes its proofs has no cache entry for these inputs",
 			features.UnconsultedNoEntry}, true
 	default:
 		return unconsultedCause{}, false
@@ -467,10 +473,10 @@ func remoteLookupFailure(err error) unconsultedCause {
 	case err == nil:
 		return unconsultedCause{}
 	case errors.Is(err, context.DeadlineExceeded):
-		return unconsultedCause{"the remote cache did not answer in time for the test task that writes its verification report",
+		return unconsultedCause{"the remote cache did not answer in time for the test task that writes its proofs",
 			features.UnconsultedRemoteTimeout}
 	default:
-		return unconsultedCause{"the remote cache lookup for the test task that writes its verification report failed: " + err.Error(),
+		return unconsultedCause{"the remote cache lookup for the test task that writes its proofs failed: " + err.Error(),
 			features.UnconsultedRemoteUnreachable}
 	}
 }
@@ -484,9 +490,8 @@ func (source *cachedObservationRecovery) unconsultedAll(candidates []*workspace.
 }
 
 // reportsInEntry resolves one cached report task's entry to the captured
-// observation files inside it: its verification report and its evidence
-// fragment file, whose proofs are observations. It returns none when the
-// entry carries neither.
+// observation file inside it: its evidence fragment file, whose proofs are
+// observations. It returns none when the entry carries none.
 //
 // The DESCRIPTOR decides, exactly as restoreReservedDeclaredArtifactEvents does
 // on a warm hit: the output must be a PRESENT command-output file at a
@@ -501,16 +506,15 @@ func reportsInEntry(wsRoot string, job *jobmodel.ScheduledJob, entry *store.Task
 	for _, output := range entry.Outputs {
 		if !output.Present() || output.Kind != extensionproto.OutputKindFile ||
 			output.Root != extensionproto.OutputRootCommandOutput ||
-			(output.Path != features.VerificationReportFilename && output.Path != jobmodel.ProofFragmentFilename) {
+			output.Path != jobmodel.ProofFragmentFilename {
 			continue
 		}
 		path := filepath.Join(entry.FilesDir, output.ID)
 		reports = append(reports, specgate.RecoveredReport{
-			Project:   job.Project.ID,
-			Task:      job.Key(),
-			Path:      path,
-			Field:     relativeToWorkspace(wsRoot, path),
-			Fragments: output.Path == jobmodel.ProofFragmentFilename,
+			Project: job.Project.ID,
+			Task:    job.Key(),
+			Path:    path,
+			Field:   relativeToWorkspace(wsRoot, path),
 		})
 	}
 	return reports

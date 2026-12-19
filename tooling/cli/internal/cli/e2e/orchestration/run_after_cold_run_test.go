@@ -103,6 +103,7 @@ var afterColdRunLedger = struct {
 	reads: []string{
 		".putnami/out/lib/~test/coverage.html",
 		".putnami/out/lib/~test/coverage.out",
+		".putnami/out/lib/~test/putnami-evidence.jsonl",
 		".putnami/out/lib/~test/test-identity.json",
 		"lib/.gen/generate-result.json",
 		"lib/.gen/version.json",

@@ -194,7 +194,7 @@ func TestTaskArtifactsOf_IsTheProjectionsArtifacts(t *testing.T) {
 	job := canonicalTestJob("a", "test", "test-exec")
 	result := testCasesResult(t, "OK", `{"testCases": [{"name": "TestA", "suite": "example.com/a", "status": "passed"}]}`)
 	result.Events = append(result.Events,
-		parseTestEvent(t, `{"v":2,"type":"artifact","data":{"id":"putnami-feature-verification","kind":"report","path":".putnami/out/a/~test/v.json"}}`),
+		parseTestEvent(t, `{"v":2,"type":"artifact","data":{"id":"putnami-evidence","kind":"report","path":".putnami/out/a/~test/v.json"}}`),
 		parseTestEvent(t, `{"v":2,"type":"artifact","data":{"id":"criteria","name":"c","kind":"report","path":".putnami/out/a/~test/c.json"}}`))
 
 	sameArtifacts := func(t *testing.T, result *JobResult) {

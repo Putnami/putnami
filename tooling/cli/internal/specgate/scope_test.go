@@ -7,6 +7,7 @@ import (
 
 	"go.putnami.dev/cli/model/workspace"
 	diag "go.putnami.dev/protocol/diagnostic"
+	"go.putnami.dev/protocol/evidence"
 	features "go.putnami.dev/protocol/features"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
@@ -18,12 +19,12 @@ import (
 func (f *attestedFixture) plantSessionReport(t *testing.T) {
 	t.Helper()
 	ledger := f.ws.ProjectByID("/ledger")
-	writeFile(t, filepath.Join(f.root, ".putnami", "out", "ledger", "~test", features.VerificationReportFilename),
-		attestingReport("passed", "ledger_test.go"))
+	writeFile(t, filepath.Join(f.root, ".putnami", "out", "ledger", "~test", evidence.FragmentFilename),
+		proofFile(t, attestingReport("passed", "ledger_test.go")))
 	job := testStep(ledger, "test", true)
 	f.planned = append(f.planned, job)
 	f.results[job.Key()] = resultWithArtifact("success",
-		features.VerificationReportArtifactID, features.VerificationReportFilename)
+		evidence.FragmentArtifactID, evidence.FragmentFilename)
 }
 
 func outOfScopeFindings(group features.SpecVerificationGroup) []diag.Diagnostic {

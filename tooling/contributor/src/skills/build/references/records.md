@@ -21,7 +21,7 @@ needs no Bun and no Node.js. Outside a workspace it runs only when the extension
 is installed in user scope. A CLI without the command prints no verdict
 document: install or upgrade @putnami/contributor. The checker obtains the
 native dry-run plan, but never executes gate tasks, edits source, or calls a
-collaboration provider. It reads a restored verification report through the
+collaboration provider. It reads a restored proof file through the
 host channel putnami opens for the command, so a process putnami did not launch
 cannot verify one. It prints one JSON document and exits 0 when the evidence
 is verified; otherwise it prints `{"verdict":"not-verified","reason":"..."}` on

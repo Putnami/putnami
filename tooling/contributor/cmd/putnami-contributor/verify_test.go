@@ -18,7 +18,9 @@ import (
 	"sync"
 	"testing"
 
+	"go.putnami.dev/protocol/evidence"
 	wire "go.putnami.dev/protocol/extension/hostrpc"
+	features "go.putnami.dev/protocol/features"
 	"go.putnami.dev/protocol/features/spectest"
 	"go.putnami.dev/sdk/extension/gittest"
 	"go.putnami.dev/sdk/extension/treefingerprint"
@@ -248,6 +250,10 @@ func (r *verifyRepo) write(name, content string) {
 
 func (r *verifyRepo) writeJSON(name string, value any) {
 	r.t.Helper()
+	if strings.HasSuffix(name, ".jsonl") {
+		r.write(name, string(proofLines(r.t, value)))
+		return
+	}
 	data, err := json.Marshal(value)
 	if err != nil {
 		r.t.Fatalf("encode %s: %v", name, err)
@@ -373,16 +379,16 @@ func (r *verifyRepo) writeEvidence() {
 	stale["binding"] = fxObj{"fingerprint": strings.Repeat("0", 64), "headSHA": r.head, "baseSHA": r.base}
 	r.writeJSON(".context/dossier-stale.json", stale)
 
-	r.writeJSON(".context/verification-report.json", fxObj{"protocolVersion": 1, "observations": fxArr{
+	r.writeJSON(".context/putnami-evidence.jsonl", fxObj{"protocolVersion": 1, "observations": fxArr{
 		fxObj{"feature": fixtureFeature, "requirement": "acceptance", "check": "first-check", "status": "passed",
 			"provenance": fxObj{"path": "app_test.go", "symbol": "TestFirst"}},
 		fxObj{"feature": fixtureFeature, "requirement": "acceptance", "check": "second-check", "status": "passed",
 			"provenance": fxObj{"path": "app_test.go", "symbol": "TestSecond"}},
 	}})
-	reportDigest := "sha256:" + r.ref(".context/verification-report.json")["sha256"].(string)
+	reportDigest := "sha256:" + r.ref(".context/putnami-evidence.jsonl")["sha256"].(string)
 	for _, id := range []string{"synthetic-gate", "restored"} {
 		report := fxObj{"task": "/application:test", "project": "/application",
-			"path": ".context/verification-report.json", "digest": reportDigest}
+			"path": ".context/putnami-evidence.jsonl", "digest": reportDigest}
 		if id == "restored" {
 			report["restored"] = true
 		}
@@ -668,7 +674,7 @@ func TestARestoredReportIsReadThroughTheHostChannel(t *testing.T) {
 	spectest.Proves(t, languageFeature, verifyRequirement, "a-restored-report-is-read-through-the-host-channel")
 	executable := languageExecutable(t)
 	repo := newVerifyRepo(t)
-	report := repo.read(".context/verification-report.json")
+	report := repo.read(".context/putnami-evidence.jsonl")
 	host := newReportHost(t, func(wire.VerificationReportParams) ([]byte, *wire.Error) { return report, nil })
 	got := repo.launchVerify(t, executable, verifyCase{name: restoredCase, dir: ".",
 		args: []string{"--workflow", ".context/" + restoredCase + ".json"}}, host.env()...)
@@ -682,7 +688,7 @@ func TestARestoredReportIsReadThroughTheHostChannel(t *testing.T) {
 	}
 	sum := sha256.Sum256(report)
 	want := wire.VerificationReportParams{Project: "/application", Task: "/application:test",
-		Path: ".context/verification-report.json", Digest: "sha256:" + hex.EncodeToString(sum[:])}
+		Path: ".context/putnami-evidence.jsonl", Digest: "sha256:" + hex.EncodeToString(sum[:])}
 	connections, requests := host.seen()
 	if connections != 1 || len(requests) != 2 {
 		t.Fatalf("%d connections and %d requests, want 1 and 2", connections, len(requests))
@@ -766,4 +772,29 @@ func TestNoProcessReceivesTheHostChannel(t *testing.T) {
 	if ran == 0 {
 		t.Fatal("no case ran")
 	}
+}
+
+// proofLines states a report-shaped fixture, an object with an
+// "observations" array, as the proof lines of an evidence fragment file.
+func proofLines(t testing.TB, value any) []byte {
+	t.Helper()
+	encoded, err := json.Marshal(value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var parsed struct {
+		Observations []features.VerificationObservation `json:"observations"`
+	}
+	if err := json.Unmarshal(encoded, &parsed); err != nil {
+		t.Fatalf("fixture is not report-shaped: %v", err)
+	}
+	var lines []byte
+	for _, observation := range parsed.Observations {
+		line, err := json.Marshal(evidence.ProofOf(evidence.FragmentSource{Format: "putnami-spectest"}, observation))
+		if err != nil {
+			t.Fatal(err)
+		}
+		lines = append(append(lines, line...), '\n')
+	}
+	return lines
 }

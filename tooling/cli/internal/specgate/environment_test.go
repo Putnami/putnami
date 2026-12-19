@@ -9,6 +9,7 @@ import (
 	"time"
 
 	diag "go.putnami.dev/protocol/diagnostic"
+	"go.putnami.dev/protocol/evidence"
 	features "go.putnami.dev/protocol/features"
 	"go.putnami.dev/protocol/features/spectest"
 )
@@ -109,9 +110,9 @@ func environmentAttested(t *testing.T) *attestedFixture {
 		environmentProjection(true))
 	writeFile(t, filepath.Join(fixture.root, "billing", "invoice_test.go"), "package billing\n")
 	writeFile(t, filepath.Join(fixture.root, ".putnami", "out", "billing", "~test",
-		features.VerificationReportFilename), verificationReport(issuePassed))
+		evidence.FragmentFilename), proofFile(t, verificationReport(issuePassed)))
 	fixture.results[testStep(fixture.ws.ProjectByID("/billing"), "test", true).Key()] = resultWithArtifact(
-		"success", features.VerificationReportArtifactID, features.VerificationReportFilename)
+		"success", evidence.FragmentArtifactID, evidence.FragmentFilename)
 	return fixture
 }
 
@@ -318,18 +319,25 @@ func TestAnEnvironmentThresholdWithAnUnreadObservationStillBlocks(t *testing.T) 
 			t.Errorf("left to the environment = %v, want none", left)
 		}
 	}
-	for name, report := range map[string]string{
-		"a report its strict reader refuses": strings.Replace(verificationReport(issuePassed, missed),
-			`{"protocolVersion": 1,`, `{"protocolVersion": 1, "unknown": true,`, 1),
-		"the same observation twice in one report": verificationReport(issuePassed, missed, missed),
+	for name, tc := range map[string]struct {
+		proofs string
+		code   string
+	}{
+		"a proof file its strict reader refuses": {
+			strings.Replace(proofFile(t, verificationReport(issuePassed, missed)), `"kind":"proof",`,
+				`"kind":"proof","unknown":true,`, 1),
+			features.ErrorCodeInvalidObservation},
+		"the same observation twice in one proof file": {
+			proofFile(t, verificationReport(issuePassed, missed, missed)), features.ErrorCodeDuplicateObservation},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			fixture := newGateFixture(t, environmentProjection(true), report)
+			fixture := newGateFixture(t, environmentProjection(true), tc.proofs)
 			fixture.setPolicy("project", "enforce")
 			record := collect(t, fixture)
-			if !hasDiagnostic(record.Diagnostics, features.ErrorCodeInvalidObservation) {
-				t.Fatalf("record diagnostics = %+v, want the report refused", record.Diagnostics)
+			group := soleGroup(t, record)
+			if !hasDiagnostic(append(record.Diagnostics, group.Diagnostics...), tc.code) {
+				t.Fatalf("diagnostics = %+v %+v, want %s", record.Diagnostics, group.Diagnostics, tc.code)
 			}
 			assertHeldBack(t, soleGroup(t, record))
 		})

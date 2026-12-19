@@ -6,6 +6,7 @@ import (
 
 	protocolcli "go.putnami.dev/protocol/cli"
 	features "go.putnami.dev/protocol/features"
+	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
 	pctx "go.putnami.dev/sdk/extension/context"
 	coveragecheck "go.putnami.dev/sdk/extension/coverage"
@@ -97,7 +98,9 @@ func runProjectTestSuite(
 		return failTestBatchProject(result, proj.Name, "Test discovery failed", err, errs.CodeTestsFailed.String())
 	}
 	if !hasTests {
-		// Matches the solo contract for an empty project: OK with no payload.
+		// Matches the solo contract for an empty project: OK with an empty
+		// proof file, which the task declares required.
+		attachBatchSpecVerification(&result, ctx, "", projectPath, outputPath)
 		return result
 	}
 
@@ -148,10 +151,10 @@ func runProjectTestSuite(
 	// Merge and publish the spec-verification fragments, for failing suites
 	// too: a failed check is an observation the gate must see. The tests that
 	// observed a check keep their test cases past the case bound.
-	var observing []features.ObservationProvenance
-	if fragErr == nil {
-		observing = attachBatchSpecVerification(&result, ctx, fragmentsDir, projectPath, outputPath)
+	if fragErr != nil {
+		fragmentsDir = ""
 	}
+	observing := attachBatchSpecVerification(&result, ctx, fragmentsDir, projectPath, outputPath)
 	// Every member's cases share the batch's one result line.
 	recordTestCases(result.Data, ctx.WorkspaceRoot, proj.Path, testSummary, protocolcli.TestCaseBatchMemberBytes(len(ctx.SelectedProjects)), observing)
 
@@ -231,8 +234,9 @@ var runProjectSuite = testjob.RunSuite
 const specVerificationCategory = "SPEC_VERIFICATION"
 
 // attachBatchSpecVerification merges the fragments one member's suite wrote
-// into its own report artifact, keeping per-project attribution exactly as a
-// solo run produces it. Reporting problems become warning diagnostics and
+// into its own proofs file, keeping per-project attribution exactly as a solo
+// run produces it; an empty fragmentsDir, a member whose fragments could not
+// be collected, writes an empty one. Reporting problems become warning diagnostics and
 // never change the member's test verdict. It returns the member's
 // specreport.ObservingTests.
 func attachBatchSpecVerification(
@@ -240,7 +244,11 @@ func attachBatchSpecVerification(
 	ctx *pctx.Context,
 	fragmentsDir, projectRoot, outputPath string,
 ) []features.ObservationProvenance {
-	fragments, warnings := specreport.ReadFragments(fragmentsDir)
+	var fragments []spectest.Fragment
+	var warnings []string
+	if fragmentsDir != "" {
+		fragments, warnings = specreport.ReadFragments(fragmentsDir)
+	}
 	observing := specreport.ObservingTests(fragments, projectRoot)
 	report, foreign, buildWarnings := specreport.ProjectReport(fragments, projectRoot)
 	warnings = append(warnings, buildWarnings...)
@@ -254,10 +262,7 @@ func attachBatchSpecVerification(
 			Severity: "warning", Description: warning, Category: specVerificationCategory,
 		})
 	}
-	if report == nil {
-		return observing
-	}
-	destination, err := specreport.EmitReport(nil, report, outputPath)
+	destination, err := specreport.EmitProofs(nil, report, outputPath)
 	if err != nil {
 		result.Diagnostics = append(result.Diagnostics, testBatchDiagnostic{
 			Severity: "warning", Description: err.Error(), Category: specVerificationCategory,
@@ -265,8 +270,8 @@ func attachBatchSpecVerification(
 		return observing
 	}
 	result.Artifacts = append(result.Artifacts, testBatchArtifact{
-		ID:   features.VerificationReportArtifactID,
-		Name: "Feature Verification Report",
+		ID:   specreport.ProofsArtifactID,
+		Name: specreport.ProofsArtifactName,
 		Kind: "report",
 		Path: project.RelativePath(ctx.WorkspaceRoot, destination),
 	})

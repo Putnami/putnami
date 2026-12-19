@@ -49,6 +49,7 @@ func runTest(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, map
 	if !hasTests {
 		emit.PhaseEnd("discover", "skipped")
 		emit.Log("info", "No test files found")
+		specreport.EmitNoProofs(emit, ctx.OutputPath)
 		return "OK", nil, nil
 	}
 	emit.Log("info", "Test files found")
@@ -111,6 +112,8 @@ func runTest(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, map
 	var observing []features.ObservationProvenance
 	if fragErr == nil {
 		observing = specreport.MergeSoloObserving(emit, fragmentsDir, projectPath, ctx.OutputPath)
+	} else {
+		specreport.EmitNoProofs(emit, ctx.OutputPath)
 	}
 
 	// Phase 3: Parse

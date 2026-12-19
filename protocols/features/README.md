@@ -2,7 +2,7 @@
 
 This module owns the durable, framework-neutral wire contracts for feature
 intent, repository evidence, and durable specifications, plus the run-scoped
-verification report that connects them. Derived maturity snapshots and deltas
+verification observation that connects them. Derived maturity snapshots and deltas
 are deliberately outside this package and remain provisional. The JSON contracts
 define canonical repository interchange; they do not make JSON the preferred
 place to restate technical facts already declared by code.
@@ -16,7 +16,7 @@ reopens another:
 | `features/<feature>.json` | `ManifestProtocolVersion` | `1`, `2` or `3` |
 | `schema/feature-evidence/*.json` | `EvidenceProtocolVersion` | exactly `1` |
 | `specs/*.json` | `SpecProtocolVersion` | exactly `1` |
-| verification report | `VerificationReportProtocolVersion` | exactly `1` |
+| verification observations | `VerificationReportProtocolVersion` | exactly `1` |
 
 ## Authoring boundary
 
@@ -269,32 +269,25 @@ it starts declaring criteria.
 - A requirement without `verification` stays an ordinary maturity requirement.
   It simply cannot make a spec requirement executable.
 
-## Verification reports
+## Verification observations
 
-A test, build, delivery, or runtime job emits one strict, bounded
-`FeatureVerificationReport` as a declared task artifact under the reserved ID
-`putnami-feature-verification`. It is a run-scoped result envelope, retained
-with the session — never a durable authored inventory, and never written into
-the source tree.
+A test, build, delivery, or runtime job states what it observed as proofs, one
+`proof` line per check in the evidence fragment file `putnami-evidence.jsonl`
+of its command output (see
+[`protocols/evidence`](../evidence/README.md)). Each proof carries one
+`VerificationObservation`, read with its rules. The file is run-scoped and
+retained with the session: never a durable authored inventory, and never
+written into the source tree.
 
 ```json
-{
-  "$schema": "https://putnami.dev/schemas/putnami-feature-verification.json",
-  "protocolVersion": 1,
-  "observations": [
-    {
-      "feature": "logging/structured-logging",
-      "requirement": "lifecycle",
-      "check": "flush-visits-every-sink",
-      "status": "passed",
-      "provenance": {
-        "path": "logger_test.go",
-        "symbol": "TestLoggerFlushVisitsEverySinkAndReturnsFirstError"
-      }
-    }
-  ]
-}
+{"protocolVersion":1,"kind":"proof","source":{"format":"putnami-spectest"},"subject":{"path":"logger_test.go","symbol":"TestLoggerFlushVisitsEverySinkAndReturnsFirstError"},"feature":"logging/structured-logging","requirement":"lifecycle","check":"flush-visits-every-sink","status":"passed"}
 ```
+
+The `putnami-feature-verification` report artifact is withdrawn: no job writes
+it and no reader reads it. `VerificationReport` keeps its type, its schema and
+its strict parser, because `tooling/extension-sdk/specreport` merges a
+project's observations in it before it writes them as proofs, and the
+TypeScript readers of `@putnami/application` parse it.
 
 An observation carries either an acceptance `status`
 (`passed | failed | skipped | unsupported-host`) or a `measurement` with the
@@ -304,7 +297,7 @@ GOOS/GOARCH tokens (`linux`, `linux/amd64`); it always names them, and no other
 observation does. Go's `spectest.ProvenOnlyOn` writes it from a stand-in test
 whose build constraint negates the proving test's, and fails on a host it
 names. The status is added within protocol version 1, so an older strict
-reader refuses a report that carries it and resolves its checks missing, the
+reader refuses an observation that carries it and resolves its checks missing, the
 fail-closed direction. It cannot declare an issuer, project, source binding, threshold, or
 verdict for a numeric objective: core derives those from the scheduled task, the
 owning project, the current source binding, and the authored criterion, so a
@@ -372,12 +365,12 @@ not change:
   derives from durable manifests and specs alone. It is a derivation, never an
   authority, and a cache hit restores it byte-identically — a hit that lost it
   would silently disarm the gate.
-- **`VerificationReport`** (reserved artifact ID
-  `putnami-feature-verification`, above) is what a test run observed.
+- **Proofs** (the `proof` lines of `putnami-evidence.jsonl`, above) are what a
+  test run observed.
 - **`SpecVerificationRecord`** (`spec-verification.json`, persisted beside a
   session's other documents) is what the gate decided: per (spec-owning
   project, feature), the effective mode with provenance, every textual
-  requirement's state with per-check detail, the observation reports read with
+  requirement's state with per-check detail, the observation files read with
   their SHA-256 digests, and the group's one `Blocked` decision. A group's
   optional `unconsulted` list names, sorted by project, the candidate projects
   the gate asked and could not consult, each with a `reason` from the closed
@@ -438,7 +431,7 @@ Python, the `putnami_proves(feature, requirement, check)` pytest marker —
 inert metadata for bare pytest — is read by the adapter-injected plugin, which
 records the verdict from pytest's own run report. All three write the same
 process-local fragment wire, and every adapter merges through the shared trust rules in
-`tooling/extension-sdk/specreport`, so the reserved report's bytes are
+`tooling/extension-sdk/specreport`, so the proof file's bytes are
 equivalent across runtimes by construction. Every helper is inert outside a
 Putnami-provided fragment directory and can never alter a test's own verdict;
 core still recomputes every requirement state against the authored criterion,
@@ -468,7 +461,7 @@ renders the measured aggregate beside the recomputed verdict.
 
 Rolling objectives are not measured by unit tests: their observations come
 from delivery and runtime producers that state the real observed window and
-environment on the report wire directly.
+environment as proofs directly.
 
 ### The rollout ratchet
 

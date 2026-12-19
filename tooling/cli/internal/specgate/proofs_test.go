@@ -1,11 +1,14 @@
 package specgate
 
 import (
+	"encoding/json"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"go.putnami.dev/cli/model/extension"
 	"go.putnami.dev/cli/model/jobs"
+	diag "go.putnami.dev/protocol/diagnostic"
 	"go.putnami.dev/protocol/evidence"
 	features "go.putnami.dev/protocol/features"
 	"go.putnami.dev/protocol/features/spectest"
@@ -64,15 +67,15 @@ func TestAProofInTheSessionVerifiesItsCheck(t *testing.T) {
 	findDiagnostic(t, record.Diagnostics, features.ErrorCodeInvalidObservation)
 }
 
-func TestAProofAndAReportOfOneCheckAreADuplicate(t *testing.T) {
+func TestProofsOfOneCheckFromTwoTasksAreADuplicate(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "cli/job-planning-execution", "spec-gate", "a-proof-and-a-report-of-one-check-block-as-a-duplicate")
+	spectest.Proves(t, "cli/job-planning-execution", "spec-gate", "proofs-of-one-check-from-two-tasks-block-as-a-duplicate")
 	fixture := newAttestedFixture(t)
 	writeFile(t, filepath.Join(fixture.root, "billing", "invoice_test.go"), "package billing\n")
-	writeFile(t, filepath.Join(fixture.root, ".putnami", "out", "billing", "~test", features.VerificationReportFilename),
-		attestingReport("passed", "invoice_test.go"))
+	writeFile(t, filepath.Join(fixture.root, ".putnami", "out", "billing", "~test", evidence.FragmentFilename),
+		attestingProof("passed", "invoice_test.go"))
 	fixture.results[fixture.planned[1].Key()] = resultWithArtifact("success",
-		features.VerificationReportArtifactID, features.VerificationReportFilename)
+		evidence.FragmentArtifactID, evidence.FragmentFilename)
 	ledger := proofStep(fixture, "/ledger")
 	fixture.planned = append(fixture.planned, ledger)
 	writeFile(t, filepath.Join(fixture.root, ".putnami", "out", "ledger", "~test", evidence.FragmentFilename),
@@ -88,6 +91,47 @@ func TestAProofAndAReportOfOneCheckAreADuplicate(t *testing.T) {
 	}
 }
 
+func TestAnExtensionThatWritesTheWithdrawnReportIsNamed(t *testing.T) {
+	t.Parallel()
+	spectest.Proves(t, "cli/job-planning-execution", "spec-gate", "an-extension-that-writes-the-withdrawn-report-is-named")
+	fixture := newAttestedFixture(t)
+	stale := testStep(fixture.ws.ProjectByID("/billing"), "test", false)
+	stale.Extension.Name = "@acme/old-go"
+	stale.Extension.Tasks[stale.Step.Task].Declares.Outputs["featureVerification"] = extension.DeclaredOutput{
+		Kind: extension.OutputKindFile, Root: extension.OutputRootCommandOutput,
+		Path: jobs.WithdrawnReportFilename, OptionalEmpty: true}
+	fixture.planned[1] = stale
+	fixture.results[stale.Key()] = resultWithArtifact("success", "putnami-feature-verification", jobs.WithdrawnReportFilename)
+
+	record := fixture.collect(t, nil)
+	group := soleGroup(t, record)
+	if !group.Blocked {
+		t.Fatalf("group = %+v, want blocked", group)
+	}
+	// The group carries the error, because the sanction and specs verify print
+	// group diagnostics only.
+	named := false
+	for _, diagnostic := range group.Diagnostics {
+		if diagnostic.Severity == diag.Error && strings.Contains(diagnostic.Message, "@acme/old-go") &&
+			strings.Contains(diagnostic.Message, "upgrade it") {
+			named = true
+		}
+		if strings.Contains(diagnostic.Message, "spectest.Proves") {
+			t.Errorf("the group advises a new test, yet the gap is the stale extension's: %s", diagnostic.Message)
+		}
+	}
+	if !named {
+		t.Fatalf("group diagnostics = %+v, want an error that names @acme/old-go and says to upgrade it", group.Diagnostics)
+	}
+	sanctioned := false
+	for _, sanction := range Sanctions(record) {
+		sanctioned = sanctioned || strings.Contains(sanction.Message, "@acme/old-go")
+	}
+	if !sanctioned {
+		t.Errorf("sanctions = %+v, want one that names @acme/old-go", Sanctions(record))
+	}
+}
+
 func TestARestoredFragmentFileGivesItsProofs(t *testing.T) {
 	t.Parallel()
 	spectest.Proves(t, "cli/job-planning-execution", "spec-gate", "a-restored-fragment-file-gives-its-proofs")
@@ -95,7 +139,7 @@ func TestARestoredFragmentFileGivesItsProofs(t *testing.T) {
 	path := filepath.Join(fixture.root, ".putnami", "cache", "blobs", "ab", "entry", "files", "evidence")
 	writeFile(t, path, attestingProof("passed", "ledger_test.go"))
 	recovered := RecoveredReport{Project: "/ledger", Task: "/ledger:test~test", Path: path,
-		Field: ".putnami/cache/blobs/ab/entry/files/evidence", Fragments: true}
+		Field: ".putnami/cache/blobs/ab/entry/files/evidence"}
 	group := soleGroup(t, fixture.collect(t, &stubRecovery{answer: Recovery{Reports: []RecoveredReport{recovered}}}))
 	if got := requirementState(t, group, "issue"); got != features.RequirementVerified {
 		t.Fatalf("issue = %s, want verified by the restored proof", got)
@@ -103,4 +147,26 @@ func TestARestoredFragmentFileGivesItsProofs(t *testing.T) {
 	if len(group.Reports) != 1 || !group.Reports[0].Restored {
 		t.Fatalf("reports = %+v, want the restored fragment file", group.Reports)
 	}
+}
+
+// proofFile states the observations of a report-shaped fixture as the proofs
+// file a test job writes, so a fixture keeps its observations readable.
+func proofFile(t *testing.T, report string) string {
+	t.Helper()
+	var parsed struct {
+		Observations []features.VerificationObservation `json:"observations"`
+	}
+	if err := json.Unmarshal([]byte(report), &parsed); err != nil {
+		t.Fatalf("fixture %q is not report-shaped: %v", report, err)
+	}
+	var lines strings.Builder
+	for _, observation := range parsed.Observations {
+		line, err := json.Marshal(evidence.ProofOf(evidence.FragmentSource{Format: "putnami-spectest"}, observation))
+		if err != nil {
+			t.Fatal(err)
+		}
+		lines.Write(line)
+		lines.WriteByte('\n')
+	}
+	return lines.String()
 }

@@ -53,27 +53,27 @@ func TestCandidateOutcomeSeparatesSilenceFromUnreachability(t *testing.T) {
 		"an uncacheable report task can never be recovered": {
 			outcome:         candidateOutcome{reportTasks: 1},
 			wantUnconsulted: true,
-			wantReason: "not selected, and the test task that would write its verification report has no cache key, " +
+			wantReason: "not selected, and the test task that would write its proofs has no cache key, " +
 				"so no observation can be recovered",
 			wantCode: features.UnconsultedNotCacheable,
 		},
 		"a keyed report task with no entry was never reached": {
 			outcome:         candidateOutcome{reportTasks: 1, keyed: 1},
 			wantUnconsulted: true,
-			wantReason:      "not selected, and the test task that writes its verification report has no cache entry for these inputs",
+			wantReason:      "not selected, and the test task that writes its proofs has no cache entry for these inputs",
 			wantCode:        features.UnconsultedNoEntry,
 		},
 		"one unanswered report task among several is enough": {
 			outcome:         candidateOutcome{reportTasks: 2, keyed: 2, entries: 1},
 			wantUnconsulted: true,
-			wantReason:      "not selected, and the test task that writes its verification report has no cache entry for these inputs",
+			wantReason:      "not selected, and the test task that writes its proofs has no cache entry for these inputs",
 			wantCode:        features.UnconsultedNoEntry,
 		},
 		"a remote lookup that failed says so": {
 			outcome: candidateOutcome{reportTasks: 1, keyed: 1,
 				remoteFailure: remoteLookupFailure(errors.New("cache provider session ended"))},
 			wantUnconsulted: true,
-			wantReason: "not selected, and the remote cache lookup for the test task that writes its verification report failed: " +
+			wantReason: "not selected, and the remote cache lookup for the test task that writes its proofs failed: " +
 				"cache provider session ended",
 			wantCode: features.UnconsultedRemoteUnreachable,
 		},
@@ -81,7 +81,7 @@ func TestCandidateOutcomeSeparatesSilenceFromUnreachability(t *testing.T) {
 			outcome: candidateOutcome{reportTasks: 1, keyed: 1,
 				remoteFailure: remoteLookupFailure(context.DeadlineExceeded)},
 			wantUnconsulted: true,
-			wantReason:      "not selected, and the remote cache did not answer in time for the test task that writes its verification report",
+			wantReason:      "not selected, and the remote cache did not answer in time for the test task that writes its proofs",
 			wantCode:        features.UnconsultedRemoteTimeout,
 		},
 	}
@@ -145,16 +145,16 @@ const (
 	recoveryReportTask   = "/billing:test~test"
 	recoveryGenerateTask = "/billing:test~generate"
 	recoveryTestEnvTask  = "/billing:test~test-env"
-	recoveryReportBytes  = `{"protocolVersion":1,"observations":[]}`
+	recoveryReportBytes  = `{"protocolVersion":1,"kind":"proof","source":{"format":"junit"},"subject":{"path":"billing_test.go"},"feature":"billing/invoicing","requirement":"issue","check":"issue-check","status":"passed"}` + "\n"
 )
 
-// recoveryReportOutput is the report output as the test task declares it,
+// recoveryReportOutput is the proof file as the test task declares it,
 // resolved the way the executor hands it to the store's ingest.
 var recoveryReportOutput = store.DeclaredEntryOutput{
-	ID:       "featureVerification",
+	ID:       "evidence",
 	Kind:     extension.OutputKindFile,
 	Root:     extension.OutputRootCommandOutput,
-	Path:     features.VerificationReportFilename,
+	Path:     jobmodel.ProofFragmentFilename,
 	Optional: true,
 }
 
@@ -259,10 +259,10 @@ func recoveryTestExtension() *extension.ExtensionDescription {
 				Kind: "command", Command: "lang", Inputs: sources,
 				Cache: &extension.TaskCachePolicy{Enabled: &enabled},
 				Declares: &extension.TaskDeclaration{Outputs: map[string]extension.DeclaredOutput{
-					"featureVerification": {
+					"evidence": {
 						Kind:          extension.OutputKindFile,
 						Root:          extension.OutputRootCommandOutput,
-						Path:          features.VerificationReportFilename,
+						Path:          jobmodel.ProofFragmentFilename,
 						OptionalEmpty: true,
 					},
 				}},
@@ -369,7 +369,7 @@ func TestRecoverReportsReturnsAPresentReportInPlace(t *testing.T) {
 		t.Errorf("report bytes = %q (err %v), want the captured report", got, err)
 	}
 	if _, err := os.Stat(filepath.Join(fixture.ws.Root, ".putnami", "out", "billing", "~test",
-		features.VerificationReportFilename)); !os.IsNotExist(err) {
+		jobmodel.ProofFragmentFilename)); !os.IsNotExist(err) {
 		t.Errorf("recovery materialized the report into the session output tree (stat err %v)", err)
 	}
 }
@@ -390,9 +390,30 @@ func TestRecoverReportsWithoutAReportEntryIsUnconsulted(t *testing.T) {
 	if len(recovery.Unconsulted) != 1 || recovery.Unconsulted[0].Project != recoveryProjectID {
 		t.Fatalf("unconsulted = %+v, want the candidate", recovery.Unconsulted)
 	}
-	const want = "not selected, and the test task that writes its verification report has no cache entry for these inputs"
+	const want = "not selected, and the test task that writes its proofs has no cache entry for these inputs"
 	if got := recovery.Unconsulted[0].Reason; got != want {
 		t.Errorf("reason = %q, want %q", got, want)
+	}
+}
+
+// TestRecoverReportsNamesAnExtensionThatWritesTheWithdrawnReport pins that a
+// candidate whose extension still declares only the withdrawn report is named
+// and told to upgrade, never read as consulted and silent.
+func TestRecoverReportsNamesAnExtensionThatWritesTheWithdrawnReport(t *testing.T) {
+	t.Parallel()
+	fixture := newRecoveryPlanFixture(t, true)
+	fixture.source.extensions[0].Tasks["lang-test"].Declares.Outputs = map[string]extension.DeclaredOutput{
+		"featureVerification": {Kind: extension.OutputKindFile, Root: extension.OutputRootCommandOutput,
+			Path: jobmodel.WithdrawnReportFilename},
+	}
+
+	recovery := fixture.source.RecoverReports(fixture.ws.Projects)
+	if len(recovery.Reports) != 0 || len(recovery.Unconsulted) != 0 {
+		t.Errorf("reports %+v, unconsulted %+v, want neither", recovery.Reports, recovery.Unconsulted)
+	}
+	if len(recovery.Diagnostics) != 1 || !strings.Contains(recovery.Diagnostics[0].Message, "@acme/lang") ||
+		!strings.Contains(recovery.Diagnostics[0].Message, "upgrade it") {
+		t.Fatalf("diagnostics = %+v, want one that names @acme/lang and says to upgrade it", recovery.Diagnostics)
 	}
 }
 
@@ -624,7 +645,7 @@ func TestRecoverReportsKeepsARemoteMissUnconsulted(t *testing.T) {
 		if len(recovery.Reports) != 0 || len(recovery.Unconsulted) != 1 {
 			t.Fatalf("recovery = %+v, want the candidate unconsulted", recovery)
 		}
-		const want = "not selected, and the test task that writes its verification report has no cache entry for these inputs"
+		const want = "not selected, and the test task that writes its proofs has no cache entry for these inputs"
 		if got := recovery.Unconsulted[0].Reason; got != want {
 			t.Errorf("reason = %q, want %q", got, want)
 		}
@@ -646,11 +667,11 @@ func TestRecoverReportsSaysWhyTheRemoteCacheDidNotAnswer(t *testing.T) {
 	}{
 		"a lookup that ran out of time": {
 			err:  fmt.Errorf("provider op restore: %w", context.DeadlineExceeded),
-			want: "not selected, and the remote cache did not answer in time for the test task that writes its verification report",
+			want: "not selected, and the remote cache did not answer in time for the test task that writes its proofs",
 		},
 		"a lookup that failed": {
 			err: errors.New("cache provider session ended"),
-			want: "not selected, and the remote cache lookup for the test task that writes its verification report failed: " +
+			want: "not selected, and the remote cache lookup for the test task that writes its proofs failed: " +
 				"cache provider session ended",
 		},
 	}
@@ -690,12 +711,12 @@ func TestRecoverReportsAsksNoRemoteCacheItCannotWaitFor(t *testing.T) {
 	}{
 		"the run ended": {
 			ctx: ended, budget: specGateRemoteBudget,
-			want: "not selected, and the remote cache lookup for the test task that writes its verification report failed: " +
+			want: "not selected, and the remote cache lookup for the test task that writes its proofs failed: " +
 				"context canceled",
 		},
 		"the budget is spent": {
 			ctx: t.Context(), budget: 0,
-			want: "not selected, and the remote cache did not answer in time for the test task that writes its verification report",
+			want: "not selected, and the remote cache did not answer in time for the test task that writes its proofs",
 		},
 	}
 	for name, testCase := range cases {
@@ -769,25 +790,4 @@ func decodedResult(t *testing.T, entry *store.TaskEntry) *store.EntryResult {
 		t.Fatalf("decode the entry's result: %v", err)
 	}
 	return result
-}
-
-// TestRecoverReportsReturnsAPresentFragmentFile pins that a report task whose
-// entry captured the evidence fragment file answers with it, marked as
-// fragments, so the gate reads its proofs.
-func TestRecoverReportsReturnsAPresentFragmentFile(t *testing.T) {
-	t.Parallel()
-	fixture := newRecoveryPlanFixture(t, true)
-	fixture.requirePlanShape(t, true)
-	fragments := store.DeclaredEntryOutput{ID: "evidence", Kind: extension.OutputKindFile,
-		Root: extension.OutputRootCommandOutput, Path: jobmodel.ProofFragmentFilename}
-	entry := fixture.publish(t, recoveryReportTask, []store.DeclaredEntryOutput{fragments},
-		`{"protocolVersion":1,"kind":"proof","source":{"format":"junit"},"subject":{"path":"billing_test.go"},"feature":"billing/invoicing","requirement":"issue","check":"issue-check","status":"passed"}`+"\n")
-
-	recovery := fixture.source.RecoverReports(fixture.ws.Projects)
-	if len(recovery.Reports) != 1 || !recovery.Reports[0].Fragments {
-		t.Fatalf("reports = %+v, want the candidate's fragment file", recovery.Reports)
-	}
-	if want := filepath.Join(entry.FilesDir, fragments.ID); recovery.Reports[0].Path != want {
-		t.Errorf("path = %s, want the entry's own copy at %s", recovery.Reports[0].Path, want)
-	}
 }

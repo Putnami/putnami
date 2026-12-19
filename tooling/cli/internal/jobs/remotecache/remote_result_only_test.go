@@ -91,7 +91,7 @@ func TestTaskFilesNeeded(t *testing.T) {
 		}(), true},
 		{"minimal mode, post-run report", resultOnlyRemote(t, cache.ModeMinimal, true), declaredJob("test~verify", "verify",
 			&extensionmodel.TaskDeclaration{Outputs: map[string]extensionmodel.DeclaredOutput{
-				"report": fileDeclaration(extensionmodel.OutputRootCommandOutput, features.VerificationReportFilename, true),
+				"evidence": fileDeclaration(extensionmodel.OutputRootCommandOutput, cachekey.EvidenceFragmentFilename, true),
 			}}), true},
 		{"minimal mode, policed drift", resultOnlyRemote(t, cache.ModeMinimal, true), func() *jobmodel.ScheduledJob {
 			output := dirDeclaration(extensionmodel.OutputRootProject, "client", false)
@@ -118,12 +118,13 @@ func TestDeclaresPostRunReport(t *testing.T) {
 		output extensionmodel.DeclaredOutput
 		want   bool
 	}{
-		"verification report":          {commandOutputFile(features.VerificationReportFilename), true},
-		"criteria projection":          {commandOutputFile(features.SpecCriteriaProjectionFilename), true},
-		"command-output run-time file": {runTimeFile, true},
-		"command-output directory":     {dirDeclaration(extensionmodel.OutputRootCommandOutput, "bin", false), false},
-		"other command-output file":    {commandOutputFile("package.tgz"), false},
-		"report name in the project":   {fileDeclaration(extensionmodel.OutputRootProject, features.VerificationReportFilename, true), false},
+		"evidence fragments":            {commandOutputFile(cachekey.EvidenceFragmentFilename), true},
+		"withdrawn verification report": {commandOutputFile("putnami-feature-verification.json"), false},
+		"criteria projection":           {commandOutputFile(features.SpecCriteriaProjectionFilename), true},
+		"command-output run-time file":  {runTimeFile, true},
+		"command-output directory":      {dirDeclaration(extensionmodel.OutputRootCommandOutput, "bin", false), false},
+		"other command-output file":     {commandOutputFile("package.tgz"), false},
+		"report name in the project":    {fileDeclaration(extensionmodel.OutputRootProject, cachekey.EvidenceFragmentFilename, true), false},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {

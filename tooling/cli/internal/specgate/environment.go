@@ -2,6 +2,7 @@ package specgate
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 
 	diag "go.putnami.dev/protocol/diagnostic"
@@ -125,6 +126,34 @@ func environmentClause(count int) string {
 type unreadEvidence struct {
 	reporters    map[string]bool
 	requirements map[string]bool
+	// stales holds, per project, the message that names its extension when
+	// it still declares the withdrawn report.
+	stales map[string]string
+}
+
+// stale records that project's extension declares the withdrawn report.
+func (unread *unreadEvidence) stale(project, message string) {
+	if unread.stales == nil {
+		unread.stales = make(map[string]string)
+	}
+	unread.stales[project] = message
+}
+
+// staleIn returns, sorted by project, an error on spec for each project the
+// scope admits whose extension declares the withdrawn report.
+func (unread unreadEvidence) staleIn(spec string, scope *scopeOf) []diag.Diagnostic {
+	projects := make([]string, 0, len(unread.stales))
+	for project := range unread.stales {
+		if scope.admits(project) {
+			projects = append(projects, project)
+		}
+	}
+	sort.Strings(projects)
+	findings := make([]diag.Diagnostic, 0, len(projects))
+	for _, project := range projects {
+		findings = append(findings, diag.Errorf(features.ErrorCodeInvalidObservation, spec, "%s", unread.stales[project]))
+	}
+	return findings
 }
 
 // refuse records that project's declared report could not be read.
@@ -150,6 +179,9 @@ func (unread unreadEvidence) with(other unreadEvidence) unreadEvidence {
 	for _, record := range []unreadEvidence{unread, other} {
 		for project := range record.reporters {
 			union.refuse(project)
+		}
+		for project, message := range record.stales {
+			union.stale(project, message)
 		}
 		for key := range record.requirements {
 			if union.requirements == nil {
