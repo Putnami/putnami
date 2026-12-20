@@ -1,9 +1,10 @@
+import { shouldExposeErrorStack } from '@putnami/runtime';
 import { requestSecured } from './http-context.builder';
 import type { HttpRequestContext } from './http-context.type';
 import type { HttpMiddleware } from './http-middleware.type';
 import type { HttpResponse } from './http-response';
 import { skipsSecurityHeaders, skipsSecurityHeadersAt } from './minimal.util';
-import { markFixedJsonAnswer, markPassesAtRoute, middlewareFromForm } from './middleware-form';
+import { markEnterKeepsNothing, markFixedJsonAnswer, markPassesAtRoute, middlewareFromForm } from './middleware-form';
 import { actsOnRoutes } from './route-scope';
 import { markBodilessSecurityHeaders } from './security-headers-bodiless';
 
@@ -15,6 +16,37 @@ export const CSP_NONCE_CONTEXT_KEY = 'cspNonce';
  * prerender. The CSP header adds each well-formed one to `script-src`.
  */
 export const CSP_SCRIPT_HASHES_CONTEXT_KEY = 'cspScriptHashes';
+
+/**
+ * Request-context key of the Content-Security-Policy the security headers
+ * apply to a document response, published before the handler runs, in
+ * development only, so a page renderer can warn of a head resource the policy
+ * refuses. Its value is a {@link PublishedCspPolicy}.
+ */
+export const CSP_POLICY_CONTEXT_KEY = 'cspPolicy';
+
+/** The policy the security headers publish on a request in development. */
+export interface PublishedCspPolicy {
+  /** The policy, without the script sources the response adds, such as its nonce. */
+  policy: string;
+  /** Whether the option was set explicitly: the policy then replaces one an inner handler set. */
+  forced: boolean;
+}
+
+/** The enter step of a server that publishes no policy: production, or a policy switched off. */
+const publishesNothing = (_ctx: HttpRequestContext): void => undefined;
+
+/**
+ * Publishes `published` on the request, unless an outer middleware published
+ * a forced policy, which replaces whatever the inner chain sets. Otherwise the
+ * innermost policy is the one the response keeps.
+ */
+function publishCspPolicy(ctx: HttpRequestContext, published: PublishedCspPolicy): void {
+  const slots = ctx as unknown as Record<string, unknown>;
+  const current = slots[CSP_POLICY_CONTEXT_KEY] as PublishedCspPolicy | undefined;
+  if (current?.forced) return;
+  slots[CSP_POLICY_CONTEXT_KEY] = published;
+}
 
 /** A CSP hash source of a script, the only form the script hashes slot admits. */
 const SCRIPT_HASH_SOURCE = /^'sha(256|384|512)-[A-Za-z0-9+/]+={0,2}'$/;
@@ -274,21 +306,33 @@ export const SecurityHeadersMiddleware = (options: SecurityHeadersOptions = {}):
     return res;
   };
 
+  // In development, the document policy is published before the handler runs, so a page renderer can
+  // warn of a head resource it refuses. The step exists in every mode, so a server keeps the route shape
+  // its build generated routes for (the build runs in development); in production it does nothing.
+  const csp = precomputed.find((h) => h.isCsp);
+  const published: PublishedCspPolicy | undefined =
+    csp && shouldExposeErrorStack() ? { policy: csp.value, forced: csp.forced } : undefined;
+  const enter = published ? (ctx: HttpRequestContext) => publishCspPolicy(ctx, published) : publishesNothing;
+
   // The headers apply after the inner chain answered, unless every matched
   // candidate opted out.
   const form = {
     option: 'http({ securityHeaders })',
     passes: skipsSecurityHeaders,
+    enter,
     leave: secure,
   };
   // A JSON answer whose only header is its Content-Type takes a template: its
-  // headers are known at start, by the request's scheme.
+  // headers are known at start, by the request's scheme. Such a route skips
+  // `enter` too, which only publishes the document policy for a page renderer.
   if (jsonTemplates !== undefined) {
     const fixed = { headers: { plain: jsonTemplates.plain.headers, secured: jsonTemplates.secured.headers } };
     markFixedJsonAnswer(form, (matched) => (skipsSecurityHeadersAt(matched) ? null : fixed));
   }
   // Whether a route skips the headers is known at start, from its matched handlers.
   markPassesAtRoute(form, skipsSecurityHeadersAt);
+  // `leave` reads no state: the published policy lives on the request.
+  markEnterKeepsNothing(form);
   const middleware = middlewareFromForm(form);
   // The headers of an answer with no body and no header of its own, known at
   // start: a native OPTIONS answer carries them without running the middleware.

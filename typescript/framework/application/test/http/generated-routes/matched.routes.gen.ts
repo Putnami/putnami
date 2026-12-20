@@ -12,7 +12,7 @@ import type {
 } from '@putnami/application';
 
 /** The server shape these routes serve: another shape keeps the compiled routes, and the log says why. */
-export const fingerprint = 'b97f8600d43ce64e';
+export const fingerprint = '7096bd8cf5246adb';
 
 export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
   // GET /plain
@@ -39,6 +39,9 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     let p0 = false;
     try {
       p0 = F0_0.passes(ctx); // http({ securityHeaders }): passes
+      if (!p0) {
+        F0_0.enter(ctx); // http({ securityHeaders }): enter
+      }
     } catch (error) {
       return rt.answerError(ctx, error);
     }
@@ -137,6 +140,9 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     let p0 = false;
     try {
       p0 = F1_0.passes(ctx); // http({ securityHeaders }): passes
+      if (!p0) {
+        F1_0.enter(ctx); // http({ securityHeaders }): enter
+      }
     } catch (error) {
       return rt.answerError(ctx, error);
     }
@@ -240,6 +246,9 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     let p0 = false;
     try {
       p0 = F2_0.passes(ctx); // http({ securityHeaders }): passes
+      if (!p0) {
+        F2_0.enter(ctx); // http({ securityHeaders }): enter
+      }
     } catch (error) {
       return rt.answerError(ctx, error);
     }
@@ -341,6 +350,9 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     let p0 = false;
     try {
       p0 = F3_0.passes(ctx); // http({ securityHeaders }): passes
+      if (!p0) {
+        F3_0.enter(ctx); // http({ securityHeaders }): enter
+      }
     } catch (error) {
       return rt.answerError(ctx, error);
     }
@@ -439,6 +451,9 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     let p0 = false;
     try {
       p0 = F4_0.passes(ctx); // http({ securityHeaders }): passes
+      if (!p0) {
+        F4_0.enter(ctx); // http({ securityHeaders }): enter
+      }
     } catch (error) {
       return rt.answerError(ctx, error);
     }
@@ -537,6 +552,9 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     let p0 = false;
     try {
       p0 = F5_0.passes(ctx); // http({ securityHeaders }): passes
+      if (!p0) {
+        F5_0.enter(ctx); // http({ securityHeaders }): enter
+      }
     } catch (error) {
       return rt.answerError(ctx, error);
     }
@@ -635,6 +653,9 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     let p0 = false;
     try {
       p0 = F6_0.passes(ctx); // http({ securityHeaders }): passes
+      if (!p0) {
+        F6_0.enter(ctx); // http({ securityHeaders }): enter
+      }
     } catch (error) {
       return rt.answerError(ctx, error);
     }
@@ -769,6 +790,9 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     let p0 = false;
     try {
       p0 = F7_0.passes(ctx); // http({ securityHeaders }): passes
+      if (!p0) {
+        F7_0.enter(ctx); // http({ securityHeaders }): enter
+      }
     } catch (error) {
       return rt.answerError(ctx, error);
     }
@@ -891,6 +915,9 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     let p0 = false;
     try {
       p0 = F8_0.passes(ctx); // http({ securityHeaders }): passes
+      if (!p0) {
+        F8_0.enter(ctx); // http({ securityHeaders }): enter
+      }
     } catch (error) {
       return rt.answerError(ctx, error);
     }
@@ -992,6 +1019,9 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     let p0 = false;
     try {
       p0 = F9_0.passes(ctx); // http({ securityHeaders }): passes
+      if (!p0) {
+        F9_0.enter(ctx); // http({ securityHeaders }): enter
+      }
     } catch (error) {
       return rt.answerError(ctx, error);
     }
@@ -1113,6 +1143,9 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     let p0 = false;
     try {
       p0 = F10_0.passes(ctx); // http({ securityHeaders }): passes
+      if (!p0) {
+        F10_0.enter(ctx); // http({ securityHeaders }): enter
+      }
     } catch (error) {
       return rt.answerError(ctx, error);
     }
@@ -1221,6 +1254,9 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     let p0 = false;
     try {
       p0 = F11_0.passes(ctx); // http({ securityHeaders }): passes
+      if (!p0) {
+        F11_0.enter(ctx); // http({ securityHeaders }): enter
+      }
     } catch (error) {
       return rt.answerError(ctx, error);
     }
@@ -1324,6 +1360,9 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     let p0 = false;
     try {
       p0 = F12_0.passes(ctx); // http({ securityHeaders }): passes
+      if (!p0) {
+        F12_0.enter(ctx); // http({ securityHeaders }): enter
+      }
     } catch (error) {
       return rt.answerError(ctx, error);
     }
@@ -1427,6 +1466,9 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     let p0 = false;
     try {
       p0 = F13_0.passes(ctx); // http({ securityHeaders }): passes
+      if (!p0) {
+        F13_0.enter(ctx); // http({ securityHeaders }): enter
+      }
     } catch (error) {
       return rt.answerError(ctx, error);
     }
@@ -1571,6 +1613,9 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     let early: RouteResult; // an answer of a form, which ends the request
     try {
       p0 = F14_0.passes(ctx); // http({ securityHeaders }): passes
+      if (!p0) {
+        F14_0.enter(ctx); // http({ securityHeaders }): enter
+      }
       const p1 = F14_1.passes(ctx); // http({ originGuard }): passes
       if (!p1) {
         early = F14_1.answer(ctx); // http({ originGuard }): answer
@@ -1726,6 +1771,9 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     let early: RouteResult; // an answer of a form, which ends the request
     try {
       p0 = F15_0.passes(ctx); // http({ securityHeaders }): passes
+      if (!p0) {
+        F15_0.enter(ctx); // http({ securityHeaders }): enter
+      }
       const p1 = F15_1.passes(ctx); // http({ originGuard }): passes
       if (!p1) {
         early = F15_1.answer(ctx); // http({ originGuard }): answer
@@ -1857,6 +1905,9 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
     let early: RouteResult; // an answer of a form, which ends the request
     try {
       p0 = F16_0.passes(ctx); // http({ securityHeaders }): passes
+      if (!p0) {
+        F16_0.enter(ctx); // http({ securityHeaders }): enter
+      }
       const p1 = F16_1.passes(ctx); // http({ originGuard }): passes
       if (!p1) {
         early = F16_1.answer(ctx); // http({ originGuard }): answer
@@ -1964,7 +2015,7 @@ export function createRoutes(rt: RouteRuntime): GeneratedRouteTable {
  * (OTEL_EXPORTER_OTLP_ENDPOINT, without telemetry() in the source): its routes run telemetry()'s form.
  */
 export const withEnvironmentTelemetry = {
-  fingerprint: 'a09985c819b7eaf5',
+  fingerprint: '4fb74c773e66a320',
   createRoutes: createRoutesWithEnvironmentTelemetry,
 };
 
@@ -1995,6 +2046,9 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
       s0 = F0_0.enter(ctx); // telemetry(): enter
       at = 1;
       p1 = F0_1.passes(ctx); // http({ securityHeaders }): passes
+      if (!p1) {
+        F0_1.enter(ctx); // http({ securityHeaders }): enter
+      }
     } catch (error) {
       return fail_GET_plain(ctx, at, error, s0, p1);
     }
@@ -2106,6 +2160,9 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
       s0 = F1_0.enter(ctx); // telemetry(): enter
       at = 1;
       p1 = F1_1.passes(ctx); // http({ securityHeaders }): passes
+      if (!p1) {
+        F1_1.enter(ctx); // http({ securityHeaders }): enter
+      }
     } catch (error) {
       return fail_GET_answers_query(ctx, at, error, s0, p1);
     }
@@ -2223,6 +2280,9 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
       s0 = F2_0.enter(ctx); // telemetry(): enter
       at = 1;
       p1 = F2_1.passes(ctx); // http({ securityHeaders }): passes
+      if (!p1) {
+        F2_1.enter(ctx); // http({ securityHeaders }): enter
+      }
     } catch (error) {
       return fail_GET_page(ctx, at, error, s0, p1);
     }
@@ -2334,6 +2394,9 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
       s0 = F3_0.enter(ctx); // telemetry(): enter
       at = 1;
       p1 = F3_1.passes(ctx); // http({ securityHeaders }): passes
+      if (!p1) {
+        F3_1.enter(ctx); // http({ securityHeaders }): enter
+      }
     } catch (error) {
       return fail_GET_livez(ctx, at, error, s0, p1);
     }
@@ -2445,6 +2508,9 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
       s0 = F4_0.enter(ctx); // telemetry(): enter
       at = 1;
       p1 = F4_1.passes(ctx); // http({ securityHeaders }): passes
+      if (!p1) {
+        F4_1.enter(ctx); // http({ securityHeaders }): enter
+      }
     } catch (error) {
       return fail_GET_healthz(ctx, at, error, s0, p1);
     }
@@ -2556,6 +2622,9 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
       s0 = F5_0.enter(ctx); // telemetry(): enter
       at = 1;
       p1 = F5_1.passes(ctx); // http({ securityHeaders }): passes
+      if (!p1) {
+        F5_1.enter(ctx); // http({ securityHeaders }): enter
+      }
     } catch (error) {
       return fail_GET_readyz(ctx, at, error, s0, p1);
     }
@@ -2667,6 +2736,9 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
       s0 = F6_0.enter(ctx); // telemetry(): enter
       at = 1;
       p1 = F6_1.passes(ctx); // http({ securityHeaders }): passes
+      if (!p1) {
+        F6_1.enter(ctx); // http({ securityHeaders }): enter
+      }
     } catch (error) {
       return fail_GET_version(ctx, at, error, s0, p1);
     }
@@ -2814,6 +2886,9 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
       s0 = F7_0.enter(ctx); // telemetry(): enter
       at = 1;
       p1 = F7_1.passes(ctx); // http({ securityHeaders }): passes
+      if (!p1) {
+        F7_1.enter(ctx); // http({ securityHeaders }): enter
+      }
     } catch (error) {
       return fail_GET_users(ctx, at, error, s0, p1);
     }
@@ -2949,6 +3024,9 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
       s0 = F8_0.enter(ctx); // telemetry(): enter
       at = 1;
       p1 = F8_1.passes(ctx); // http({ securityHeaders }): passes
+      if (!p1) {
+        F8_1.enter(ctx); // http({ securityHeaders }): enter
+      }
     } catch (error) {
       return fail_GET_users_id(ctx, at, error, s0, p1);
     }
@@ -3060,6 +3138,9 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
       s0 = F9_0.enter(ctx); // telemetry(): enter
       at = 1;
       p1 = F9_1.passes(ctx); // http({ securityHeaders }): passes
+      if (!p1) {
+        F9_1.enter(ctx); // http({ securityHeaders }): enter
+      }
     } catch (error) {
       return fail_GET_answers_sync(ctx, at, error, s0, p1);
     }
@@ -3200,6 +3281,9 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
       s0 = F10_0.enter(ctx); // telemetry(): enter
       at = 1;
       p1 = F10_1.passes(ctx); // http({ securityHeaders }): passes
+      if (!p1) {
+        F10_1.enter(ctx); // http({ securityHeaders }): enter
+      }
     } catch (error) {
       return fail_GET_answers_fields_word(ctx, at, error, s0, p1);
     }
@@ -3317,6 +3401,9 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
       s0 = F11_0.enter(ctx); // telemetry(): enter
       at = 1;
       p1 = F11_1.passes(ctx); // http({ securityHeaders }): passes
+      if (!p1) {
+        F11_1.enter(ctx); // http({ securityHeaders }): enter
+      }
     } catch (error) {
       return fail_GET_answers_empty(ctx, at, error, s0, p1);
     }
@@ -3434,6 +3521,9 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
       s0 = F12_0.enter(ctx); // telemetry(): enter
       at = 1;
       p1 = F12_1.passes(ctx); // http({ securityHeaders }): passes
+      if (!p1) {
+        F12_1.enter(ctx); // http({ securityHeaders }): enter
+      }
     } catch (error) {
       return fail_GET_answers_throws(ctx, at, error, s0, p1);
     }
@@ -3551,6 +3641,9 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
       s0 = F13_0.enter(ctx); // telemetry(): enter
       at = 1;
       p1 = F13_1.passes(ctx); // http({ securityHeaders }): passes
+      if (!p1) {
+        F13_1.enter(ctx); // http({ securityHeaders }): enter
+      }
     } catch (error) {
       return fail_GET_answers_thenable(ctx, at, error, s0, p1);
     }
@@ -3704,6 +3797,9 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
       s0 = F14_0.enter(ctx); // telemetry(): enter
       at = 1;
       p1 = F14_1.passes(ctx); // http({ securityHeaders }): passes
+      if (!p1) {
+        F14_1.enter(ctx); // http({ securityHeaders }): enter
+      }
       at = 2;
       const p2 = F14_2.passes(ctx); // http({ originGuard }): passes
       if (!p2) {
@@ -3873,6 +3969,9 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
       s0 = F15_0.enter(ctx); // telemetry(): enter
       at = 1;
       p1 = F15_1.passes(ctx); // http({ securityHeaders }): passes
+      if (!p1) {
+        F15_1.enter(ctx); // http({ securityHeaders }): enter
+      }
       at = 2;
       const p2 = F15_2.passes(ctx); // http({ originGuard }): passes
       if (!p2) {
@@ -4024,6 +4123,9 @@ function createRoutesWithEnvironmentTelemetry(rt: RouteRuntime): GeneratedRouteT
       s0 = F16_0.enter(ctx); // telemetry(): enter
       at = 1;
       p1 = F16_1.passes(ctx); // http({ securityHeaders }): passes
+      if (!p1) {
+        F16_1.enter(ctx); // http({ securityHeaders }): enter
+      }
       at = 2;
       const p2 = F16_2.passes(ctx); // http({ originGuard }): passes
       if (!p2) {

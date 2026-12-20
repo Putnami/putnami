@@ -1004,6 +1004,28 @@
           }
         }
       ]
+    },
+    {
+      "id": "typescript/web-development-csp-check",
+      "type": "feature",
+      "name": "TypeScript web development CSP check",
+      "outcome": "In development, a page warns of a head resource its Content-Security-Policy refuses, before the browser console does",
+      "owner": "typescript",
+      "target": "coded",
+      "requirements": [
+        {
+          "id": "refused-head-resources-warn",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-head-resource-the-policy-refuses-warns-once-in-development",
+              "the-production-security-headers-publish-no-policy"
+            ]
+          }
+        }
+      ]
     }
   ]
 }

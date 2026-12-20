@@ -49,6 +49,7 @@
     "typescript/web-application-delivery#the-client-build-runs-the-current-bun",
     "typescript/web-application-delivery#typed-action-failure",
     "typescript/web-catch-all-pages#dynamic-catch-all-listed",
+    "typescript/web-development-csp-check#refused-head-resources-warn",
     "typescript/web-localization#agent-translation",
     "typescript/web-localization#alternate-links",
     "typescript/web-localization#catalog-check",

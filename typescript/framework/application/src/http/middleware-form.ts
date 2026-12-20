@@ -258,13 +258,29 @@ export function markKeepsNoState<S>(form: MiddlewareForm<S>): MiddlewareForm<S> 
   return form;
 }
 
+/** `Symbol.for` keeps the mark readable across two copies of the framework: the form holds nothing on their contexts. */
+const ENTER_KEEPS_NOTHING = Symbol.for('putnami.http.middleware.form.enterKeepsNothing');
+
 /**
- * Whether `form` keeps no state between its hooks at a route of `forms`: it
- * carries this copy's mark, and no other form of the route does (nor the
- * same form registered again), since two would hold the request under the
- * same fields.
+ * Records on `form` that what its `enter` returns is read by no other hook:
+ * its `leave` and `fail` ignore their state. A generated route then keeps no
+ * state for it, whatever the other forms of the route keep, and an
+ * asynchronous handler's continuations stay the route's own, built once.
+ * Internal: only a form whose `leave` and `fail` read no state carries it.
+ */
+export function markEnterKeepsNothing<S>(form: MiddlewareForm<S>): MiddlewareForm<S> {
+  (form as MarkedForm & { [ENTER_KEEPS_NOTHING]?: true })[ENTER_KEEPS_NOTHING] = true;
+  return form;
+}
+
+/**
+ * Whether `form` keeps no state between its hooks at a route of `forms`: its
+ * `enter` keeps nothing (see {@link markEnterKeepsNothing}), or it carries this
+ * copy's mark and no other form of the route does (nor the same form
+ * registered again), since two would hold the request under the same fields.
  */
 export function keepsNoStateOf(form: MiddlewareForm<unknown>, forms: readonly MiddlewareForm<unknown>[]): boolean {
+  if ((form as { [ENTER_KEEPS_NOTHING]?: true })[ENTER_KEEPS_NOTHING] === true) return true;
   if ((form as { [KEEPS_NO_STATE]?: true })[KEEPS_NO_STATE] !== true) return false;
   // Counted by position: one form registered twice is two forms of the route.
   let marked = 0;

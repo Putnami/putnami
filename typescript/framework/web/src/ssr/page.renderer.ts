@@ -34,6 +34,7 @@ import { CsrfTokenRenderedContext } from '../shared/csrf-render-context';
 import { I18nProvider, type I18nState } from '../shared/i18n/messages';
 import { localeRoutes } from '../shared/i18n/route-aliases';
 import { generateCspNonce } from './csp';
+import { type CspHeadCheck, cspHeadCheck, headResources, warnRefusedHeadResources } from './csp-head-check';
 import { renderedCsrfToken } from './csrf-token';
 import {
   applyLocaleHead,
@@ -293,6 +294,7 @@ export const pageRenderer = (
         stylesheets: stylesheets?.(),
         routeScripts: routeScripts?.(),
         i18n: i18nState ? { options: i18n?.() as I18nRuntimeOptions, state: i18nState, documentMeta } : undefined,
+        cspCheck: cspHeadCheck(reqContext),
         // A response a shared cache stores (CacheMiddleware, on the page or a
         // layout) is served to crawlers too.
         waitForAll: (waitForAll?.(req) ?? false) || shared,
@@ -439,6 +441,8 @@ export async function wrapInHtmlDocument(
     exposeErrors?: boolean;
     /** The request the document answers: a stream it stops does not log. */
     request?: RequestEnd;
+    /** In development, the policy the security headers apply: the head's resources are checked against it. */
+    cspCheck?: CspHeadCheck;
     // biome-ignore lint/suspicious/noExplicitAny: logger type
     logger?: any;
   },
@@ -534,6 +538,7 @@ export async function wrapInHtmlDocument(
         reactPreload +
         (options.routeScripts?.links(routeIds, options.nonce) ?? '');
       const headHtml = headLinks ? withStylesheetLinks(docHelper.headHtml || '', headLinks) : docHelper.headHtml || '';
+      if (options.cspCheck) checkHeadResources(options.cspCheck, docHelper, options.nonce, logger);
       const i18nScript = i18n ? i18nPayloadScript(i18n.options, i18n.state, true) : '';
 
       // Plugin-owned module scripts, emitted after the hydrate script so they
@@ -546,8 +551,11 @@ export async function wrapInHtmlDocument(
         .join('');
       // The bootstrap script goes after the root div, outside the hydration
       // boundary, with what a late boundary added to the head.
-      tail = () =>
-        `</div>${docHelper.lateHeadHtml()}<script type="module"${nonceAttr} src="${hydrateSrc}"></script>${extraScripts}</body></html>`;
+      tail = () => {
+        const lateHead = docHelper.lateHeadHtml();
+        if (options.cspCheck) checkHeadResources(options.cspCheck, docHelper, options.nonce, logger);
+        return `</div>${lateHead}<script type="module"${nonceAttr} src="${hydrateSrc}"></script>${extraScripts}</body></html>`;
+      };
 
       if (canceled) return;
       controller.enqueue(
@@ -667,4 +675,15 @@ function handleStaticContext(reactStaticContext: StaticContext | Response): Http
     }
   }
   return undefined;
+}
+
+/** Warns of each resource the head of the page refuses under the policy of `check` (development only). */
+function checkHeadResources(
+  check: CspHeadCheck,
+  docHelper: SsrDocumentHelper,
+  nonce: string | undefined,
+  logger: { warn: (message: string) => void },
+): void {
+  const { links, scripts } = docHelper.headElements();
+  warnRefusedHeadResources(check, headResources(links, scripts, nonce), logger);
 }

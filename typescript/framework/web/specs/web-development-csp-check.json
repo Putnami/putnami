@@ -1,0 +1,18 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-spec.json",
+  "protocolVersion": 1,
+  "feature": "typescript/web-development-csp-check",
+  "outcomes": [
+    "A developer learns from the server log that the page's policy refuses a stylesheet, font, icon or script its head names, and how to allow it"
+  ],
+  "nonGoals": [
+    "Changing the policy a response carries",
+    "Checking resources a component loads outside the head, or a page served from its prerender"
+  ],
+  "requirements": [
+    {
+      "id": "refused-head-resources-warn",
+      "text": "In development, the security headers publish the Content-Security-Policy they apply on the request before the handler runs, and the page renderer logs one warning per route, directive and origin for each head link or script without the request's nonce that this policy refuses, naming the directive and the option that allows it. In production the same step publishes nothing and keeps no state, so a production server serves the routes its build generated."
+    }
+  ]
+}

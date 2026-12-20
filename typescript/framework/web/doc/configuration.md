@@ -268,6 +268,14 @@ blocked; load it from a file under `'self'` instead. Keep `frame-ancestors` in
 the policy: it replaces the `frame-ancestors 'none'` policy JSON answers carry
 by default.
 
+In development, the server log warns once per route, directive and origin
+when the policy refuses a stylesheet, font, icon or script the page's head
+names, such as a `<Style href>` on another origin, and names the directive to
+extend. A script the head writes with the request's nonce runs whatever its
+origin, so only scripts without it are checked. The check reads the policy
+these options set: a policy a middleware of your own sets on the response is
+not checked. A production server checks nothing.
+
 Set the headers in one place. When `http({ securityHeaders })` sets a header
 too, its value wins; `http({ securityHeaders: false })` turns every header off.
 When two `react()` plugins set the same header, the first one registered wins.

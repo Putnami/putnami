@@ -399,7 +399,14 @@ describe('keepsNoStateOf', () => {
     const log = formOf(LoggerMiddleware());
     const headers = formOf(SecurityHeadersMiddleware());
     expect(keepsNoStateOf(log, [headers, log])).toBe(true);
-    expect(keepsNoStateOf(headers, [headers, log])).toBe(false);
+  });
+
+  it('keeps no state for the security headers, whose enter keeps nothing, beside a request log or another of them', () => {
+    const log = formOf(LoggerMiddleware());
+    const headers = formOf(SecurityHeadersMiddleware());
+    const outer = formOf(SecurityHeadersMiddleware());
+    expect([keepsNoStateOf(headers, [headers, log]), keepsNoStateOf(log, [headers, log])]).toEqual([true, true]);
+    expect([keepsNoStateOf(outer, [outer, headers]), keepsNoStateOf(headers, [outer, headers])]).toEqual([true, true]);
   });
 
   it('keeps the state of two request logs, even one registered twice', () => {

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'bun:test';
 import { specTest } from '@putnami/runtime/spectest';
 import { HttpResponse } from '../../src/http/http-response';
+import { keepsNoStateOf, middlewareFormOf } from '../../src/http/middleware-form';
 import {
   CSP_NONCE_CONTEXT_KEY,
+  CSP_POLICY_CONTEXT_KEY,
   CSP_SCRIPT_HASHES_CONTEXT_KEY,
   SecurityHeadersMiddleware,
 } from '../../src/http/security-headers.middleware';
@@ -319,4 +321,82 @@ describe('SecurityHeadersMiddleware', () => {
       expect(csp?.length).toBe(1);
     }
   });
+});
+
+describe('the Content-Security-Policy published for the page renderer', () => {
+  const ctx = (slots: Record<string, unknown> = {}) => ({ secured: () => true, ...slots }) as Record<string, unknown>;
+
+  it('publishes the document policy before the handler runs, in development', async () => {
+    const middleware = SecurityHeadersMiddleware({ contentSecurityPolicy: "default-src 'self'; style-src 'self'" });
+    const request = ctx();
+    let seen: unknown;
+    await middleware(request as never, async () => {
+      seen = request[CSP_POLICY_CONTEXT_KEY];
+      return new HttpResponse('<html></html>', { headers: { 'content-type': 'text/html' } });
+    });
+    expect(seen).toEqual({ policy: "default-src 'self'; style-src 'self'", forced: true });
+  });
+
+  it('keeps the innermost policy, unless an outer middleware forces its own', async () => {
+    const run = async (outer: ReturnType<typeof SecurityHeadersMiddleware>) => {
+      const inner = SecurityHeadersMiddleware();
+      const request = ctx();
+      let seen: { policy: string } | undefined;
+      await outer(request as never, async () =>
+        inner(request as never, async () => {
+          seen = request[CSP_POLICY_CONTEXT_KEY] as { policy: string };
+          return new HttpResponse('ok');
+        }),
+      );
+      return seen?.policy;
+    };
+    expect(await run(SecurityHeadersMiddleware())).toContain("default-src 'self'; script-src 'self'");
+    expect(await run(SecurityHeadersMiddleware({ contentSecurityPolicy: "default-src 'none'" }))).toBe(
+      "default-src 'none'",
+    );
+  });
+
+  specTest(
+    'publishes no policy in production, through the same step as in development',
+    {
+      feature: 'typescript/web-development-csp-check',
+      requirement: 'refused-head-resources-warn',
+      check: 'the-production-security-headers-publish-no-policy',
+    },
+    async () => {
+      const previous = process.env.NODE_ENV;
+      process.env.NODE_ENV = 'production';
+      let production: ReturnType<typeof SecurityHeadersMiddleware>;
+      try {
+        production = SecurityHeadersMiddleware();
+      } finally {
+        process.env.NODE_ENV = previous;
+      }
+      const development = SecurityHeadersMiddleware();
+      // The same hooks and marks in both modes, so a production server keeps the route shape its build
+      // generated: the shape reads each form's hooks and whether it keeps a state.
+      const shape = (m: ReturnType<typeof SecurityHeadersMiddleware>) => {
+        const form = middlewareFormOf(m);
+        if (!form) throw new Error('no form');
+        const hooks = (['passes', 'answer', 'enter', 'leave', 'fail'] as const).filter((h) => form[h] !== undefined);
+        return { hooks, keepsNoState: keepsNoStateOf(form, [form]) };
+      };
+      expect(shape(production)).toEqual(shape(development));
+      expect(shape(production).keepsNoState).toBe(true);
+      const productionEnter = middlewareFormOf(production)?.enter;
+      expect(typeof productionEnter).toBe('function');
+      expect(typeof middlewareFormOf(development)?.enter).toBe('function');
+      // In production it writes nothing on the request and returns nothing.
+      const request = ctx();
+      const before = Object.keys(request);
+      expect(productionEnter?.(request as never)).toBeUndefined();
+      expect(Object.keys(request)).toEqual(before);
+      await production(request as never, async () => new HttpResponse('ok'));
+      expect(request[CSP_POLICY_CONTEXT_KEY]).toBeUndefined();
+      // A policy switched off publishes nothing either.
+      const off = ctx();
+      middlewareFormOf(SecurityHeadersMiddleware({ contentSecurityPolicy: false }))?.enter?.(off as never);
+      expect(off[CSP_POLICY_CONTEXT_KEY]).toBeUndefined();
+    },
+  );
 });

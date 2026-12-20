@@ -123,6 +123,15 @@ export class SsrDocumentHelper implements DocumentHelper {
     this.documentMeta.styles.push(style);
   }
 
+  /** The links and scripts the head writes, as the page added them, extracted styles included. */
+  headElements(): {
+    links: readonly LinkHTMLAttributes<HTMLLinkElement>[];
+    scripts: readonly ScriptHTMLAttributes<HTMLScriptElement>[];
+  } {
+    this.pullExtractedStyles();
+    return { links: this.documentMeta.links ?? [], scripts: this.documentMeta.scripts ?? [] };
+  }
+
   /**
    * The text of each inline script the head writes and the browser runs, as
    * the page writes it: a page served without a nonce, such as a prerendered
