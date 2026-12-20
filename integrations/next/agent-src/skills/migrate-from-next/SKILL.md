@@ -43,20 +43,31 @@ Do the steps in this order. Each names its reference.
    lists each route, page, layout, server action, middleware, auth and
    shared module with its Putnami path and its row of
    [mapping.md](references/mapping.md), in the order to port them, whether
-   each is ported, and the guided steps each needs. Read "No counterpart"
-   first: each line is a decision to settle, or a gap to accept and say so.
+   each is ported, and the guided steps each needs; then the `next.config`
+   keys with their counterpart, and the files no entry reaches, by kind
+   ([services.md](references/services.md#files-no-route-reaches)). Read "No
+   counterpart" first: each line is a decision to settle, or a gap to accept
+   and say so. An entry ported by hand, such as auth, is recorded with
+   `putnami next plan --ported <file>`, in `next-ported.json` beside the
+   app, and then reads ported.
 5. **Port, in plan order.** For each entry, `putnami next migrate
    <route-or-file> --to apps/<name>`, read the moves and the diff, then run
    it again with `--apply`. A route handler or a page moves: it leaves the
-   Next.js app. Every other entry, a shared, auth or action module, the
+   Next.js app, with the files beside it, its tests included, that nothing
+   left in the app imports. Every other entry, a shared, auth or action module, the
    middleware or a layout, is copied, since the routes left on Next.js still
    use it: its row then reads ported, and its Next.js copy goes in step 7. A
    shared module needs no command of its own: the first entry that imports
    it copies it. Migrate copies the modules what it ports imports that the
-   project lacks, rewrites the imports the move breaks, relative ones and
-   those through the app's alias, and runs the codemods; `putnami lint
-   --projects <name>` formats what they wrote. Copy the dependencies of what
-   moved from the app's `package.json` ([tooling.md](references/tooling.md)).
+   project lacks, each at one place whichever move copies it, rewrites the
+   imports the move breaks, the project's imports of a moved file included,
+   adds the packages the moved code imports to the project's `package.json`
+   ([tooling.md](references/tooling.md)), and runs the codemods; `putnami
+   lint --projects <name>` formats what they wrote, and `putnami install`
+   installs what it added. It names the files left in the app that import a
+   moved file: move them next. Run the oracle against the Putnami app, which
+   forwards to the Next.js app what it does not serve yet
+   ([oracle.md](references/oracle.md#during-the-move)).
    Do what it lists as left by hand with the reference each line names: auth
    ([auth.md](references/auth.md)), middleware
    ([middleware.md](references/middleware.md)), pages and layouts
@@ -70,7 +81,8 @@ Do the steps in this order. Each names its reference.
 7. **Finish.** When `putnami next plan` reports no route left, move the
    oracle out of the Next.js app's directory, then delete its
    Next.js files (`next.config.*`, `app/`, the middleware, and the shared,
-   auth and action modules the project holds copies of), remove `next`
+   auth and action modules the project holds copies of: the plan reads them
+   ported), the bridge middleware and `next-ported.json`, remove `next`
    and the other Next.js and Vercel packages from the manifests (or delete
    the Next.js app's directory once nothing in it is used), and remove the extension with `putnami extensions remove
    @putnami/next`. Then `putnami lint,test,build --impacted`.

@@ -20,8 +20,9 @@ export const NEXT_CONFIGS = [
 ];
 
 /** Lists the files under dir, workspace-relative and sorted, skipping
- * dependencies, outputs and hidden directories. */
-export function walkFiles(root: string, dir: string): string[] {
+ * dependencies, outputs and, unless `hidden` is set, hidden directories, such
+ * as `.well-known` under an app directory. */
+export function walkFiles(root: string, dir: string, hidden = false): string[] {
   const out: string[] = [];
   const visit = (rel: string) => {
     let entries: string[];
@@ -39,7 +40,7 @@ export function walkFiles(root: string, dir: string): string[] {
         continue;
       }
       if (isDir) {
-        if (name.startsWith('.') || SKIPPED.has(name)) continue;
+        if ((name.startsWith('.') && !hidden) || SKIPPED.has(name) || name === '.git') continue;
         visit(child);
       } else {
         out.push(child);
@@ -135,6 +136,20 @@ export function resolveImport(
   from: string,
   specifier: string,
 ): string | null {
+  for (const c of importCandidates(app, aliases, from, specifier)) {
+    try {
+      if (statSync(join(root, c)).isFile()) return c;
+    } catch {
+      // next candidate
+    }
+  }
+  return null;
+}
+
+/** The workspace-relative files a relative or alias import specifier may
+ * name, in the order they resolve, whether they exist or not; none for a
+ * package. */
+export function importCandidates(app: string, aliases: Map<string, string>, from: string, specifier: string): string[] {
   let base: string | null = null;
   if (specifier.startsWith('./') || specifier.startsWith('../')) {
     base = posix.normalize(posix.join(posix.dirname(from), specifier));
@@ -146,20 +161,8 @@ export function resolveImport(
       }
     }
   }
-  if (base === null) return null;
-  const candidates = [
-    base,
-    ...SOURCE_EXTENSIONS.map((e) => base + e),
-    ...SOURCE_EXTENSIONS.map((e) => `${base}/index${e}`),
-  ];
-  for (const c of candidates) {
-    try {
-      if (statSync(join(root, c)).isFile()) return c;
-    } catch {
-      // next candidate
-    }
-  }
-  return null;
+  if (base === null) return [];
+  return [base, ...SOURCE_EXTENSIONS.map((e) => base + e), ...SOURCE_EXTENSIONS.map((e) => `${base}/index${e}`)];
 }
 
 export function isSource(path: string): boolean {

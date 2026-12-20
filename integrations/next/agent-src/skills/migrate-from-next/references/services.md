@@ -40,10 +40,28 @@ from the project folder.
 - `basePath`, `assetPrefix`: drop them with the base path unless the app
   must live under a prefix.
 - `env`: see the client `process.env` row of [mapping.md](mapping.md).
-- `redirects`, `rewrites`, `headers`: a middleware that answers the
-  redirect, calls the target or sets the headers.
+- `rewrites`: `http().rewrite((req, path) => newPath)` in `main.ts`, which
+  serves a path from another route before matching, the query kept; return
+  `undefined` to leave a path as it is.
+- `redirects`: a middleware that answers `redirect(destination)` for the
+  source paths; `headers`: a middleware that sets them on the answer
+  `next()` returns ([middleware.md](middleware.md)).
 - `output`, `transpilePackages`, `serverExternalPackages`, `experimental`,
   `poweredByHeader`, `logging`, `typescript`, `eslint`: dropped.
+
+## Files no route reaches
+
+The plan lists the files of the app that no entry reaches, by kind; `migrate`
+carries none unless named. Port each, or drop it on purpose:
+
+- `public/`: move the folder to the project (a link to the app's folder is
+  not staged) and add `staticFiles()` to `main.ts`; `migrate` copies a file
+  of it that code imports to the same place.
+- `instrumentation.ts`: call its `register()` before the server starts. A
+  `middleware.ts` or `proxy.ts` a `Dockerfile` or a script copies in place
+  runs at runtime: port it as the middleware.
+- Code no entry imports: a script, dead code or a module a test alone uses.
+  `putnami next migrate <file>` copies it; delete it when nothing uses it.
 
 ## Content Security Policy
 

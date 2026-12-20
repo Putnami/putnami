@@ -122,41 +122,65 @@ holds several. `--app`, `--to` and `--md` name paths inside the workspace, and
 putnami next plan --to apps/web --md migration-plan.md
 putnami next migrate /api/history --to apps/web
 putnami next migrate /api/history --to apps/web --apply
+putnami next plan --ported 'app/(auth)/auth.ts'
 ```
 
 `putnami next plan` writes `.putnami/next/plan.json`, and the Markdown `--md`
 names: each route handler with its methods, page, layout, server action,
 middleware, auth module and shared module of the app, with its path in the
 project, the rule of the skill's mapping that ports it and whether it is
-ported, in the order to port them; then what has no counterpart, such as the
-Pages Router, a parallel route, the `rewrites` key of the config
-`next.config` exports, or a route handler outside `/api` beside route
-handlers under it. When no page, route handler, Pages Router source or
-generated `sitemap`, `robots` or `manifest` is left on Next.js, it says so.
+ported, in the order to port them, routes under a hidden directory such as
+`.well-known` included; then what has no counterpart, such as the Pages
+Router, a parallel route or the `images` key of the config `next.config`
+exports; then the `next.config` keys that have one, such as `rewrites`,
+which `http().rewrite()` serves, and the `env` values the client reads,
+which go under `putnami.react.public`; then the files of the app no entry
+reaches, by kind: `public/`, tests, database migrations, `instrumentation.ts`,
+config files, and code nothing imports. When no page, route handler, Pages
+Router source or generated `sitemap`, `robots` or `manifest` is left on
+Next.js, it says so. An entry ported by hand, such as the auth module, is
+recorded with `--ported`, a file, a directory or a URL path, in
+`next-ported.json` beside the app; the plan then reads it ported by hand.
 
 `putnami next migrate` takes a file of the app, a directory of it, or the URL
 of a page or route handler, such as `/`, `/api/history` or `/chat/:id`; a
-layout is named by its file. A route handler or a page moves: it leaves the
-Next.js app, a route handler under `src/api/` without its route groups and its
-leading `api` segment, a page under `src/app/`. Every other entry, a shared,
-auth or server action module, the middleware or a layout, is copied, since the
-routes left on Next.js still use it: a module of `app/` under `src/lib/`, a
-layout under `src/app/`, any other file of the app under `src/`. The plan then
-reads it ported, and its Next.js copy is deleted at the end of the migration.
-Migrate also copies the app modules they import that the project lacks, and
-leaves a module outside the app where it is. It rewrites the imports the move
-breaks: a relative import, and an import through the app's alias whose target
-lands elsewhere, such as `@/app/(auth)/auth`, which becomes `@/lib/auth/auth`.
+layout is named by its file, and so is a file no entry reaches that is code,
+a test or a file of `public/`, which it copies. A route handler or a page moves: it leaves the Next.js app, a route handler
+under `/api` under `src/api/` without its route groups and its leading `api`
+segment, one outside `/api` under `src/routes/`, which a second `api({
+scanPath })` serves without prefix, a page under `src/app/`. The other files
+of its folder, its tests and contracts included, move with it when no file
+left in the app imports them, and are copied otherwise. Every other entry, a
+shared, auth or server action module, the middleware or a layout, is copied,
+since the routes left on Next.js still use it: a module of `app/api/` under
+`src/api/`, any other module of `app/` and a layout under `src/app/` with
+their paths, a file of `public/` under the project's `public/`, any other
+file of the app under `src/`. A module thus has one counterpart, whichever
+move copies it. The plan then reads it ported, and its Next.js copy is
+deleted at the end of the migration. Migrate also copies the app modules they
+import that the project lacks, and leaves a module outside the app where it
+is. It rewrites the imports the move breaks, static and dynamic: a relative
+import, an import through the app's alias whose target lands elsewhere, such
+as `@/app/api/chat/schema`, which becomes `@/api/chat/schema`, an import of a
+file an earlier migrate moved, and an import in the project of a file this
+one moves. An import of a moved route's method names its handler, `import {
+handlePOST as POST }`. It lists the files left in the app that import a moved
+file. It adds to the project's `package.json` each package the code it writes
+imports that the app's `package.json` declares, at the version installed for
+the app, which its lockfile resolved, with its `@types/` package; a package
+the project has keeps its version, and a package whose import is a guided
+step, such as `next` or `next-auth`, is not added. Run `putnami install`
+after it.
 In the project's `tsconfig.json`, map the alias on the same directory under
 `./src/`: `@/*` on `./src/*` when the app maps it on `./*`. Then it runs the
 codemods on what it wrote:
 
 | Codemod | What it does |
 |---|---|
-| `route-handlers` | Each exported handler, one of a local export list included, becomes an endpoint that calls it with the request, and with the route params as its signature types them, a promise or an object; `NextResponse` and `NextRequest` become `Response` and `Request`; route segment config goes |
+| `route-handlers` | Each exported handler, one of a local export list included, becomes an endpoint that calls it with the request, and with the route params as its signature types them, a promise or an object; the handler stays exported as `handle<METHOD>`; `NextResponse` and `NextRequest` become `Response` and `Request`; route segment config goes |
 | `pages` | The default export of a page, `error.tsx` or `not-found.tsx` becomes `page()`, `error()` or `notFound().render()`; awaited `params` and `searchParams` read with hooks, with their declared types |
 | `next-imports` | `next/link` becomes `Link` of `@putnami/web` with `to`, `next/image` an `<img>`, `next/form` a `<form>`, `next/script` `Script` |
-| `client-env` | A `process.env` read of a `"use client"` module is guarded |
+| `client-env` | A `process.env` read of a `"use client"` module is guarded, but for a `NEXT_PUBLIC_*` or `env` value of `next.config`, which goes under `putnami.react.public` |
 | `fetch-cache` | `fetch(url, { next: { revalidate } })` becomes `fetchWithRevalidate(url, seconds)` |
 | `server-only` | `import "server-only"` goes |
 | `react-types` | `useRef<T>()` gets an initial value |
@@ -186,6 +210,41 @@ Putnami app. Its references map
 each Next.js construct to its Putnami counterpart for the current release, and
 list what has none.
 
+### Serve both apps during the move
+
+A moved route leaves the Next.js app, so between the first move and the last
+neither app serves every URL. A temporary middleware of the Putnami app
+forwards to the Next.js app each request no Putnami route matches but the
+catch-all not-found page, so the
+characterization tests run against one origin throughout:
+
+```typescript
+// src/lib/next-bridge.ts: temporary, until the Next.js app is gone
+import { HttpResponse, type HttpMiddleware } from '@putnami/application';
+
+const nextApp = process.env['NEXT_BRIDGE_URL'];
+
+export const nextBridge: HttpMiddleware = async (ctx, next) => {
+  const answer = await next();
+  // no route matched, or only the catch-all not-found page did
+  const unmatched = answer === undefined || (answer.status === 404 && (ctx.route ?? '').endsWith('*'));
+  if (!nextApp || !unmatched) return answer;
+  const url = new URL(ctx.req.url);
+  const forwarded = await fetch(new URL(url.pathname + url.search, nextApp), {
+    method: ctx.req.method,
+    headers: ctx.req.headers,
+    body: ['GET', 'HEAD'].includes(ctx.req.method) ? undefined : await ctx.req.arrayBuffer(),
+    redirect: 'manual',
+  });
+  return HttpResponse.from(forwarded);
+};
+```
+
+Register it first in `main.ts` with `http().use(nextBridge)`, start the
+Next.js app with `next start` on another port, and set `NEXT_BRIDGE_URL` to
+its origin. `HttpResponse.from()` answers the Next.js status, headers and
+body, a stream included.
+
 When no route is left on Next.js, delete the Next.js files, the copied
-entries included, and remove the extension with `putnami extensions remove
-@putnami/next`.
+entries included, the bridge middleware and `next-ported.json`, and remove
+the extension with `putnami extensions remove @putnami/next`.

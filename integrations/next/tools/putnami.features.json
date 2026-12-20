@@ -30,6 +30,33 @@
           }
         },
         {
+          "id": "plan-records-hand-ports",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["an-entry-recorded-as-ported-by-hand-reads-ported"]
+          }
+        },
+        {
+          "id": "plan-lists-unreached-files",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["the-plan-lists-the-files-no-entry-reaches-by-kind"]
+          }
+        },
+        {
+          "id": "plan-maps-next-config",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["the-plan-maps-the-next-config-keys-and-routes-outside-api"]
+          }
+        },
+        {
           "id": "plan-says-when-done",
           "stage": "coded",
           "evidenceKinds": ["attestation"],
@@ -58,6 +85,33 @@
               "a-migrate-moves-route-handlers-and-pages-and-copies-the-rest",
               "the-migrated-code-type-checks-against-the-framework"
             ]
+          }
+        },
+        {
+          "id": "migrate-carries-co-located-files",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["a-moved-route-takes-its-co-located-files", "a-module-has-one-counterpart"]
+          }
+        },
+        {
+          "id": "migrate-rewrites-imports-of-moved-modules",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["a-migrate-rewrites-the-imports-of-a-moved-module"]
+          }
+        },
+        {
+          "id": "migrate-adds-dependencies",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["a-migrate-adds-the-imported-packages-to-the-project"]
           }
         },
         {

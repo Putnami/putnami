@@ -1,6 +1,6 @@
 // route-handlers: a Next.js route handler is a function of a standard
 // Request that returns a Response. Its body stays as it is, renamed
-// handle<METHOD>, and the export becomes an endpoint that calls it with the
+// handle<METHOD> and still exported, for the code that calls it, and the export becomes an endpoint that calls it with the
 // request, which sends the returned Response as is, a stream included.
 // NextResponse and NextRequest become their Fetch counterparts, a redirect to
 // a path keeps a relative Location, and route segment config is dropped.
@@ -11,7 +11,11 @@ import type { CodemodContext } from './context';
 
 export function routeHandlers(ctx: CodemodContext) {
   for (const path of ctx.sourceFiles()) {
-    if (!path.startsWith(`${ctx.apiDir()}/`) || !/\/route\.(t|j)sx?$/.test(path)) continue;
+    if (
+      !(path.startsWith(`${ctx.apiDir()}/`) || path.startsWith(`${ctx.routesDir()}/`)) ||
+      !/\/route\.(t|j)sx?$/.test(path)
+    )
+      continue;
     for (const n of transformRouteHandler(ctx, path)) ctx.note(`${path}: ${n}`);
   }
 }
@@ -50,9 +54,8 @@ export function transformRouteHandler(ctx: CodemodContext, path: string): string
     const handler = `handle${exp.name}`;
     const node = exp.node;
     if (ts.isFunctionDeclaration(node) && node.body && node.name) {
-      // export async function GET(request, context) {...}
-      const exportKeyword = node.modifiers?.find((m) => m.kind === ts.SyntaxKind.ExportKeyword);
-      if (exportKeyword) editor.replace(exportKeyword.getStart(sf), skipSpace(text, exportKeyword.getEnd()), '');
+      // export async function GET(request, context) {...}: the handler stays
+      // exported, for the code that calls it
       editor.replaceNode(sf, node.name, handler);
       retype(node.parameters);
       tail.push(endpointLine(sf, exp.name, handler, node.parameters));
@@ -70,7 +73,6 @@ export function transformRouteHandler(ctx: CodemodContext, path: string): string
         notes.push(`${exp.name} shares its declaration: make it an endpoint by hand`);
         continue;
       }
-      editor.replace(exportKeyword.getStart(sf), skipSpace(text, exportKeyword.getEnd()), '');
       editor.replaceNode(sf, node.name, handler);
       retype(init.parameters);
       tail.push(endpointLine(sf, exp.name, handler, init.parameters));
@@ -94,6 +96,7 @@ export function transformRouteHandler(ctx: CodemodContext, path: string): string
         renamed.add(fn.name);
       }
       retype(fn.fn.parameters);
+      tail.push(callee === handler ? `export { ${handler} };` : `export { ${callee} as ${handler} };`);
       tail.push(endpointLine(sf, exp.name, callee, fn.fn.parameters));
       const list = node.parent.parent;
       lists.set(list, [...(lists.get(list) ?? []), node]);
@@ -202,7 +205,9 @@ export function transformRouteHandler(ctx: CodemodContext, path: string): string
     ensureNamedImport(ed, sf2, '@putnami/application', 'endpoint');
     out = ed.apply();
     notes.push(
-      `${wrapped} handler(s) made endpoints; mount src/api with api({ prefix: '/api' }) when the routes lived under /api`,
+      path.startsWith(`${ctx.routesDir()}/`)
+        ? `${wrapped} handler(s) made endpoints; serve src/routes with api({ scanPath }) without prefix`
+        : `${wrapped} handler(s) made endpoints; mount src/api with api({ prefix: '/api' }) when the routes lived under /api`,
     );
   }
   ctx.write(path, out);
@@ -281,12 +286,6 @@ function localFunction(
 function bindingNames(pattern: ts.BindingName): string[] {
   if (ts.isIdentifier(pattern)) return [pattern.text];
   return pattern.elements.flatMap((el) => (ts.isBindingElement(el) ? bindingNames(el.name) : []));
-}
-
-function skipSpace(text: string, pos: number): number {
-  let i = pos;
-  while (text[i] === ' ') i++;
-  return i;
 }
 
 function line(sf: ts.SourceFile, node: ts.Node): number {

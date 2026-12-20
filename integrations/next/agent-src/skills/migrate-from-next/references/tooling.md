@@ -9,10 +9,12 @@
   its members (`packages` of `pnpm-workspace.yaml` under pnpm) and adds the
   `@putnami/*` entries its `catalog:` dependencies need. Under pnpm it fails,
   naming the project, when one is still missing.
-- Dependencies of the moved code go to the project's `package.json` with
-  the versions of the old one: `putnami deps add <package>@<version>
-  --projects <name>`. `migrate` does not add them: after a few moves, copy
-  every package the moved code imports from the app's `package.json` at once.
+- `migrate` adds to the project's `package.json` each package the code it
+  writes imports, which the app declares, at the version installed for the
+  app, with its `@types/` package; a package the project has keeps its
+  version. Run `putnami install` after it. A package the app does not
+  declare is listed: add it with `putnami deps add <package>@<version>
+  --projects <name>`.
 
 ## TypeScript
 
@@ -20,7 +22,7 @@
   under `src/`: `"paths": { "@/*": ["./src/*"] }` when the app maps `@/*` on
   `./*`. An import through it keeps working when its target keeps its path;
   `migrate` rewrites, through the same alias, one whose target lands
-  elsewhere, such as a module of `app/`, which lands under `src/lib/`.
+  elsewhere, such as a module of `app/api/`, which lands under `src/api/`.
 - The workspace config adds `noImplicitOverride`,
   `noPropertyAccessFromIndexSignature`, `noImplicitReturns` and
   `noFallthroughCasesInSwitch` to `strict`. Code written under Next.js's

@@ -3,7 +3,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { specTest } from '@putnami/spectest';
 import { migrate, renderResult } from '../src/migrate';
-import { buildPlan } from '../src/plan';
+import { walkFiles } from '../src/core/files';
+import { buildPlan, moduleTarget } from '../src/plan';
 import { unpack } from './fixture';
 
 const feature = 'migration/next-migration';
@@ -87,7 +88,10 @@ describe('putnami next migrate', () => {
       );
       migrate(root, app, project, '/api/ping', { apply: true });
       const route = read(root, `${project}/src/api/ping/route.ts`);
-      expect(route).toContain(`from "../../lib/api/ping/helper"`);
+      // the helper beside the route, which nothing else imports, moved with it
+      expect(route).toContain(`from "./helper"`);
+      expect(existsSync(join(root, `${project}/src/api/ping/helper.ts`))).toBe(true);
+      expect(existsSync(join(root, `${app}/app/api/ping/helper.ts`))).toBe(false);
       expect(route).toContain(`from "../../lib/errors"`);
       expect(route).toContain('export const GET = endpoint().handle(() => handleGET());');
     },
@@ -123,14 +127,14 @@ describe('putnami next migrate', () => {
   );
 
   specTest(
-    'keeps modules beside a route out of the router and names what blocks a move',
+    'keeps modules beside their route and names what blocks a move',
     { feature, requirement: 'migrate-lists-what-is-left', check: 'a-migrate-lists-the-guided-steps-left' },
     () => {
       const root = unpack('chatbot.txtar', app);
       write(root, `${project}/src/app/layout.tsx`, 'export default function Layout() { return null; }\n');
       const plan = buildPlan(root, app, project);
       expect(plan.entries.find((e) => e.path === `${app}/app/(chat)/api/chat/schema.ts`)?.target).toBe(
-        `${project}/src/lib/chat/api/chat/schema.ts`,
+        `${project}/src/api/chat/schema.ts`,
       );
       const layout = migrate(root, app, project, `app/layout.tsx`, { apply: false });
       expect(layout.notes.some((n) => n.includes("project template's root layout"))).toBe(true);
@@ -175,10 +179,18 @@ describe('putnami next migrate', () => {
       const root = unpack('chatbot.txtar', app);
       migrate(root, app, project, '/api/history', { apply: true });
       const route = read(root, `${project}/src/api/history/route.ts`);
-      expect(route).not.toContain('@/app/');
-      expect(route).toContain('import { auth } from "@/lib/auth/auth";');
+      // a module of app/ keeps its path under src/app/, so its alias import holds
+      expect(route).toContain('import { auth } from "@/app/(auth)/auth";');
       expect(route).toContain('import { ChatbotError } from "@/lib/errors";');
-      expect(read(root, `${project}/src/lib/auth/auth.ts`)).toContain('from "./auth.config"');
+      expect(read(root, `${project}/src/app/(auth)/auth.ts`)).toContain('from "./auth.config"');
+      // a module of the api folder lands beside its routes, under src/api/
+      write(
+        root,
+        `${app}/app/(chat)/limits/page.tsx`,
+        'import { postRequestBodySchema } from "@/app/(chat)/api/chat/schema";\nexport default function Page() {\n  return <p>{String(postRequestBodySchema)}</p>;\n}\n',
+      );
+      migrate(root, app, project, '/limits', { apply: true });
+      expect(read(root, `${project}/src/app/(chat)/limits/page.tsx`)).toContain('from "@/api/chat/schema"');
     },
   );
 
@@ -204,7 +216,7 @@ describe('putnami next migrate', () => {
       const layout = read(root, `${project}/src/app/(chat)/layout.tsx`);
       expect(layout).toContain('src="https://cdn.jsdelivr.net/pyodide/v0.23.4/full/pyodide.js"');
       expect(layout).not.toContain('strategy=');
-      expect(layout).toContain('import { auth } from "../../lib/auth/auth";');
+      expect(layout).toContain('import { auth } from "../(auth)/auth";');
       const plan = buildPlan(root, app, project);
       expect(plan.entries.find((e) => e.path === `${app}/lib/errors.ts`)?.ported).toBe(true);
       expect(plan.entries.find((e) => e.path === `${app}/proxy.ts`)?.ported).toBe(true);
@@ -361,6 +373,229 @@ describe('putnami next migrate', () => {
       const result = migrate(root, app, project, '/api/files/upload', { apply: false });
       expect(result.notes.some((n) => n.includes('maxBodySize'))).toBe(true);
       expect(result.notes.some((n) => n.includes('auth.md') || n.includes('imports next-auth'))).toBe(false);
+    },
+  );
+
+  specTest(
+    'moves the files beside a route with it, and copies those the app still imports',
+    { feature, requirement: 'migrate-carries-co-located-files', check: 'a-moved-route-takes-its-co-located-files' },
+    () => {
+      const root = unpack('chatbot.txtar', app);
+      const dir = `${app}/app/api/send`;
+      write(root, `${dir}/schema.ts`, 'export const schema = 1;\n');
+      write(root, `${dir}/contract.ts`, 'export const contract = { path: "/api/send" };\n');
+      write(root, `${dir}/route.test.ts`, 'import { POST } from "./route";\nPOST;\n');
+      write(
+        root,
+        `${dir}/route.ts`,
+        'import { schema } from "./schema";\nexport async function POST() {\n  return Response.json({ schema });\n}\n',
+      );
+      write(root, `${dir}/fields.ts`, 'export const fields = 1;\n');
+      // a page left on Next.js still imports the schema, and a file beside
+      // the route that the route does not import
+      write(
+        root,
+        `${app}/app/form/page.tsx`,
+        'import { schema } from "../api/send/schema";\nimport { fields } from "../api/send/fields";\nexport default function Page() {\n  return <p>{schema}{fields}</p>;\n}\n',
+      );
+      const result = migrate(root, app, project, '/api/send', { apply: true });
+      expect(result.moves).toEqual([
+        { from: `${dir}/route.ts`, to: `${project}/src/api/send/route.ts`, copy: false },
+        { from: `${dir}/contract.ts`, to: `${project}/src/api/send/contract.ts`, copy: false },
+        { from: `${dir}/fields.ts`, to: `${project}/src/api/send/fields.ts`, copy: true },
+        { from: `${dir}/route.test.ts`, to: `${project}/src/api/send/route.test.ts`, copy: false },
+        { from: `${dir}/schema.ts`, to: `${project}/src/api/send/schema.ts`, copy: true },
+      ]);
+      expect(existsSync(join(root, `${dir}/route.test.ts`))).toBe(false);
+      expect(existsSync(join(root, `${dir}/schema.ts`))).toBe(true);
+      expect(read(root, `${project}/src/api/send/route.test.ts`)).toContain('from "./route"');
+    },
+  );
+
+  specTest(
+    'gives a module one counterpart, whichever move copies it',
+    { feature, requirement: 'migrate-carries-co-located-files', check: 'a-module-has-one-counterpart' },
+    () => {
+      const root = unpack('chatbot.txtar', app);
+      write(root, `${app}/app/(main)/reports/chart.tsx`, 'export const Chart = () => null;\n');
+      write(root, `${app}/public/geo.json`, '{}\n');
+      write(
+        root,
+        `${app}/app/(main)/reports/page.tsx`,
+        'import { Chart } from "./chart";\nexport default function Page() {\n  return <Chart />;\n}\n',
+      );
+      write(
+        root,
+        `${app}/app/(main)/reports/layout.tsx`,
+        'import { Chart } from "./chart";\nexport default function Layout() {\n  return <Chart />;\n}\n',
+      );
+      write(
+        root,
+        `${app}/app/dashboard/page.tsx`,
+        'import { Chart } from "@/app/(main)/reports/chart";\nimport geo from "@/public/geo.json";\nexport default function Page() {\n  return <Chart data={geo} />;\n}\n',
+      );
+      const first = migrate(root, app, project, '/dashboard', { apply: true });
+      expect(first.moves).toContainEqual({
+        from: `${app}/app/(main)/reports/chart.tsx`,
+        to: `${project}/src/app/(main)/reports/chart.tsx`,
+        copy: true,
+      });
+      // a file of public/ goes where the folder goes
+      expect(first.moves).toContainEqual({
+        from: `${app}/public/geo.json`,
+        to: `${project}/public/geo.json`,
+        copy: true,
+      });
+      // the page beside it reaches the same copy, through another path
+      const second = migrate(root, app, project, '/reports', { apply: true });
+      expect(second.moves.map((m) => m.to)).toEqual([`${project}/src/app/(main)/reports/page.tsx`]);
+      expect(walkFiles(root, project).filter((f) => f.endsWith('chart.tsx'))).toEqual([
+        `${project}/src/app/(main)/reports/chart.tsx`,
+      ]);
+      // a name a Putnami router reads as a route file goes where none looks
+      const target = (path: string) => moduleTarget(project, app, `${app}/app`, `${app}/${path}`);
+      expect(target('app/api/items/get.ts')).toBe(`${project}/src/lib/api/items/get.ts`);
+      expect(target('app/(main)/reports/loader.ts')).toBe(`${project}/src/lib/main/reports/loader.ts`);
+      // two modules with one counterpart are listed and never carried
+      write(root, `${app}/app/(admin)/api/util.ts`, 'export const who = "admin";\n');
+      write(root, `${app}/app/(public)/api/util.ts`, 'export const who = "public";\n');
+      write(
+        root,
+        `${app}/app/(public)/api/two/route.ts`,
+        'import { who } from "../util";\nexport async function GET() {\n  return Response.json({ who });\n}\n',
+      );
+      expect(
+        buildPlan(root, app, project).noCounterpart.find((g) => g.path === `${app}/app/(admin)/api/util.ts`)?.construct,
+      ).toBe(`its counterpart ${project}/src/api/util.ts is that of ${app}/app/(public)/api/util.ts too: rename one`);
+      expect(() => migrate(root, app, project, '/api/two', { apply: false })).toThrow(/refusing to carry/);
+      // nor one placed under src/lib/ that meets a file of the app's lib/
+      write(root, `${app}/app/api/items/get.ts`, 'export const get = "route folder";\n');
+      write(root, `${app}/lib/api/items/get.ts`, 'export const get = "lib";\n');
+      expect(
+        buildPlan(root, app, project).noCounterpart.some(
+          (g) => g.path === `${app}/lib/api/items/get.ts` && g.construct.includes(`${app}/app/api/items/get.ts`),
+        ),
+      ).toBe(true);
+    },
+  );
+
+  specTest(
+    "rewrites the project's imports of a moved route, and names the app files left that import it",
+    {
+      feature,
+      requirement: 'migrate-rewrites-imports-of-moved-modules',
+      check: 'a-migrate-rewrites-the-imports-of-a-moved-module',
+    },
+    () => {
+      const root = unpack('chatbot.txtar', app);
+      write(
+        root,
+        `${app}/app/api/send/route.ts`,
+        'export async function POST(request: Request) {\n  return Response.json({ url: request.url });\n}\n',
+      );
+      write(
+        root,
+        `${app}/lib/dispatch.ts`,
+        'import { POST } from "@/app/api/send/route";\nexport const send = POST;\nexport const load = () => import("@/app/api/send/route");\n',
+      );
+      write(
+        root,
+        `${app}/app/api/batch/route.ts`,
+        'import { POST as send } from "@/app/api/send/route";\nexport async function POST(request: Request) {\n  return send(request);\n}\n',
+      );
+      // an earlier copy points at the route in the app
+      migrate(root, app, project, 'lib/dispatch.ts', { apply: true });
+      expect(read(root, `${project}/src/lib/dispatch.ts`)).toContain('"../../../chatbot/app/api/send/route"');
+      const send = migrate(root, app, project, '/api/send', { apply: true });
+      const dispatch = read(root, `${project}/src/lib/dispatch.ts`);
+      expect(dispatch).toContain('import { handlePOST as POST } from "../api/send/route";');
+      expect(dispatch).toContain('import("../api/send/route")');
+      expect(send.notes).toContain(
+        `${app}/app/api/batch/route.ts: imports ${app}/app/api/send/route.ts, which moved to ${project}/src/api/send/route.ts: migrate it too, or import the moved file`,
+      );
+      expect(read(root, `${project}/src/api/send/route.ts`)).toContain('export async function handlePOST(');
+      // a namespace import keeps calling the endpoints, which migrate names
+      write(
+        root,
+        `${app}/app/api/ns/route.ts`,
+        'import * as send from "@/app/api/send/route";\nexport async function GET(request: Request) {\n  return send.POST(request);\n}\n',
+      );
+      const ns = migrate(root, app, project, '/api/ns', { apply: false });
+      expect(ns.notes.some((n) => n.includes('as a module, at line 1: call its handle<METHOD> exports'))).toBe(true);
+      // a route moved later finds the route that left the app
+      migrate(root, app, project, '/api/batch', { apply: true });
+      expect(read(root, `${project}/src/api/batch/route.ts`)).toContain(
+        'import { handlePOST as send } from "@/api/send/route";',
+      );
+    },
+  );
+
+  specTest(
+    'adds the packages the moved code imports to the project, at the version installed for the app',
+    { feature, requirement: 'migrate-adds-dependencies', check: 'a-migrate-adds-the-imported-packages-to-the-project' },
+    () => {
+      const root = unpack('chatbot.txtar', app);
+      write(
+        root,
+        `${app}/package.json`,
+        JSON.stringify({
+          name: 'chatbot',
+          dependencies: {
+            next: '16.2.10',
+            sonner: '^2.0.0',
+            zod: '^4.0.0',
+            '@ai-sdk/react': '^2.0.0',
+            lodash: '^4.0.0',
+            '@acme/ui': 'workspace:*',
+            'my-lodash': 'npm:lodash@^4.17.0',
+            local: 'file:../local',
+          },
+          devDependencies: { '@types/lodash': '^4.0.0' },
+        }),
+      );
+      write(root, `${app}/node_modules/sonner/package.json`, '{"name":"sonner","version":"2.0.7"}');
+      write(root, 'node_modules/@ai-sdk/react/package.json', '{"name":"@ai-sdk/react","version":"2.0.30"}');
+      write(
+        root,
+        `${project}/package.json`,
+        '{\n  "name": "web",\n  "dependencies": {\n    "zod": "catalog:"\n  }\n}\n',
+      );
+      write(
+        root,
+        `${app}/app/api/toast/route.ts`,
+        'import { readFileSync } from "node:fs";\nimport { ui } from "@acme/ui";\nimport my from "my-lodash";\nimport local from "local";\nimport { toast } from "sonner";\nimport { z } from "zod";\nimport { useChat } from "@ai-sdk/react/hooks";\nimport { chunk } from "lodash";\nimport { left } from "left-pad";\nimport { NextResponse } from "next/server";\nexport async function GET() {\n  return NextResponse.json({ toast, z, useChat, chunk, left, readFileSync, ui, my, local });\n}\n',
+      );
+      const preview = migrate(root, app, project, '/api/toast', { apply: false });
+      // a spec that names no registry version is kept as the app wrote it
+      expect(preview.dependencies).toEqual([
+        { name: '@acme/ui', version: 'workspace:*', dev: false },
+        { name: '@ai-sdk/react', version: '2.0.30', dev: false },
+        { name: 'lodash', version: '^4.0.0', dev: false },
+        { name: '@types/lodash', version: '^4.0.0', dev: true },
+        { name: 'my-lodash', version: 'npm:lodash@^4.17.0', dev: false },
+        { name: 'sonner', version: '2.0.7', dev: false },
+      ]);
+      expect(preview.notes.some((n) => n.includes('local (file:../local, a path from the app)'))).toBe(true);
+      expect(renderResult(preview, false)).toContain('add sonner@2.0.7');
+      expect(read(root, `${project}/package.json`)).not.toContain('sonner');
+      const result = migrate(root, app, project, '/api/toast', { apply: true });
+      expect(JSON.parse(read(root, `${project}/package.json`))).toEqual({
+        name: 'web',
+        dependencies: {
+          '@acme/ui': 'workspace:*',
+          '@ai-sdk/react': '2.0.30',
+          lodash: '^4.0.0',
+          'my-lodash': 'npm:lodash@^4.17.0',
+          sonner: '2.0.7',
+          zod: 'catalog:',
+        },
+        devDependencies: { '@types/lodash': '^4.0.0' },
+      });
+      expect(
+        result.notes.some((n) =>
+          n.includes('left-pad, local (file:../local, a path from the app), which apps/chatbot/package.json'),
+        ),
+      ).toBe(true);
     },
   );
 

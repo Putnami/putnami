@@ -12,11 +12,23 @@
   "requirements": [
     {
       "id": "plan-maps-each-file",
-      "text": "The plan lists each route, page, layout, server action, middleware, auth and shared module of the app with its Putnami path, rule and whether its counterpart exists, in the order to port them."
+      "text": "The plan lists each route, page, layout, server action, middleware, auth and shared module the app's routes reach, hidden directories included, with its Putnami path, rule and whether it is ported, in the order to port them."
     },
     {
       "id": "plan-lists-what-has-no-counterpart",
-      "text": "The plan lists what has no counterpart, the keys of the config next.config exports and the route handlers outside /api beside those under it included."
+      "text": "The plan lists what has no counterpart, the next.config keys without one included."
+    },
+    {
+      "id": "plan-records-hand-ports",
+      "text": "An entry recorded with --ported, in a file beside the app, reads ported by hand."
+    },
+    {
+      "id": "plan-lists-unreached-files",
+      "text": "The plan lists the app's files that no entry reaches, grouped by kind."
+    },
+    {
+      "id": "plan-maps-next-config",
+      "text": "The plan maps each next.config key that has a counterpart to its rule, and route handlers outside /api, beside those under it, to a second scan root."
     },
     {
       "id": "plan-says-when-done",
@@ -29,6 +41,18 @@
     {
       "id": "migrate-moves-and-transforms",
       "text": "Migrate moves the route handlers and pages it names, copies the other entries it names and the app modules they import that the project lacks, rewrites the relative and alias imports the move breaks, and runs the codemods on what it wrote, whose output type-checks."
+    },
+    {
+      "id": "migrate-carries-co-located-files",
+      "text": "A moved route handler or page takes along the files beside it that no file left in the app imports, its tests included, and every module has one counterpart, whichever move copies it."
+    },
+    {
+      "id": "migrate-rewrites-imports-of-moved-modules",
+      "text": "Migrate rewrites the project's imports, static and dynamic, of a module that moved, and lists the files left in the app that import it."
+    },
+    {
+      "id": "migrate-adds-dependencies",
+      "text": "Migrate adds to the project's package.json the packages the code it writes imports, at the version installed for the app; a package the project has keeps its version."
     },
     {
       "id": "migrate-lists-what-is-left",

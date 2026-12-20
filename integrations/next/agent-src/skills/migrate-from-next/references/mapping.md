@@ -20,7 +20,7 @@ next plan` names the row of each file it lists.
 | Middleware with a matcher | guided | [middleware.md](middleware.md) |
 | `next/link`, `next/image`, `next/form`, `next/script` | mechanical | [next/navigation](#nextnavigation-nextlink-and-friends) |
 | `next/navigation` | guided | [next/navigation](#nextnavigation-nextlink-and-friends) |
-| `process.env` in client modules | mechanical | [Client process.env](#client-processenv-and-base-path) |
+| `process.env` in client modules | mechanical / guided | [Client process.env](#client-processenv-and-base-path) |
 | A base path | guided | [Client process.env](#client-processenv-and-base-path) |
 | `fetch(url, { next: { revalidate } })` | mechanical | [fetch cache](#fetch-cache) |
 | Imports a move breaks, relative or through the app's alias | mechanical | `migrate` rewrites them ([tooling.md](tooling.md)) |
@@ -32,8 +32,8 @@ next plan` names the row of each file it lists.
 
 **No counterpart**, to list apart in the plan: the Pages Router, parallel and
 intercepting routes, `template.tsx`, `default.tsx`, `next/cache`, `next/og`,
-generated `sitemap`, `robots` and `manifest`, the `rewrites`, `redirects`,
-`headers` and `i18n` keys of `next.config`, auth libraries other than
+generated `sitemap`, `robots` and `manifest`, the `i18n`, `images` and
+`reactCompiler` keys of `next.config`, auth libraries other than
 next-auth, inline `"use server"` functions, PostCSS plugins other than
 Tailwind, Sass, image optimization, the React Compiler.
 
@@ -47,11 +47,21 @@ Tailwind, Sass, image optimization, the React Compiler.
   export const GET = endpoint().handle((ctx) => handleGET(ctx.req));
   ```
 
-  The file moves from `app/<path>/route.ts` to `src/api/<path>/route.ts`,
-  route groups dropped. When every handler was under `/api`, drop that
-  segment and `main.ts` mounts `api({ prefix: '/api' })`, so no
-  URL changes. A returned `Response` is sent as is, a stream included, with
-  its status and headers.
+  A handler under `/api` moves from `app/api/<path>/route.ts` to
+  `src/api/<path>/route.ts`, route groups and the `api` segment dropped,
+  and `main.ts` mounts `api({ prefix: '/api' })`, so no URL changes. A
+  handler outside `/api` moves to `src/routes/<path>/route.ts`, which a
+  second `api()` serves without prefix:
+
+  ```ts
+  .use(api({ prefix: '/api' }))
+  .use(api({ scanPath: resolve(import.meta.dir, 'routes') }))
+  ```
+
+  A returned `Response` is sent as is, a stream included, with its status
+  and headers. `handleGET` stays exported: code that called the route's
+  `GET` calls it, and `migrate` rewrites such an import to
+  `import { handleGET as GET }`.
 - `NextRequest` → `Request`; `request.nextUrl` → `new URL(request.url)`;
   `NextResponse.json` → `Response.json`; `new NextResponse` → `new
   Response`. A handler that takes a second argument gets the route params as
@@ -63,11 +73,16 @@ Tailwind, Sass, image optimization, the React Compiler.
 - Route segment config is dropped: a long-running server has no function
   timeout, edge runtime or ISR. When `revalidate` cached something that
   matters, cache it explicitly.
-- A module beside a route that is not a route (`schema.ts`, `queries.ts`)
-  is copied to `src/lib/`, so the router does not see it.
-- A route handler outside `/api`, in an app with route handlers under it,
-  would be served under `/api` too: the plan lists it under "No
-  counterpart". Keep its URL by hand.
+- The files beside a route under `/api` that are not routes (`schema.ts`,
+  a contract, `route.test.ts`) land beside its counterpart, which the
+  router ignores, and those of another folder under `src/app/`: they move
+  with it when nothing left in the app imports them, and are copied
+  otherwise. A file the router would read as a route, such as `get.ts`,
+  goes under `src/lib/`. Two modules with one counterpart, such as
+  `util.ts` of two route groups' `api` folders, and a route under a hidden
+  directory such as `.well-known`, which the routers skip, are listed under
+  "No counterpart" and never moved: rename the one, serve the other from
+  `main.ts`.
 - Traps: the body limit is 1 MiB. A handler whose own validation expects a
   larger body (an upload) gets `endpoint().maxBodySize(bytes)` above that
   limit, or it answers 413 before the handler runs. `request.cookies` has
@@ -120,12 +135,16 @@ Tailwind, Sass, image optimization, the React Compiler.
 ## Client process.env and base path
 
 - Next.js inlined `NEXT_PUBLIC_*` and the `env` of `next.config` in the
-  client bundle; the Putnami client bundle replaces only `NODE_ENV`, and any
-  other `process.env` read throws `process is not defined` at hydration. In
-  each module the client imports, a module-level read is guarded with
-  `typeof process === "undefined" ? undefined : process.env.X`; a value the
-  browser needs comes from a loader. The build of the client bundle warns of
-  each unguarded read, with its file and line: fix each.
+  client bundle, at module level too. Declare each such value under
+  `putnami.react.public` in `conf/.env.yaml`: the build inlines it where
+  the code reads `process.env.<name>`, at module level too. The plan names
+  the values and the modules that read them; `migrate` leaves those reads
+  as written.
+- Any other `process.env` read throws `process is not defined` in the
+  browser: in a `"use client"` module, `migrate` guards it with
+  `typeof process === "undefined" ? undefined : process.env.X`, and a value
+  the browser needs comes from a loader. The build of the client bundle
+  warns of each unguarded read, with its file and line: fix each.
 - A base path (`NEXT_PUBLIC_BASE_PATH` or the like) is dropped, unless the
   app must keep serving under a prefix.
 

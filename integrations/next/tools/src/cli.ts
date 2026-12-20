@@ -1,15 +1,16 @@
 // The commands: plan prints the migration plan and writes it under
-// .putnami/next/; migrate moves one route or file.
+// .putnami/next/, after recording the entries --ported names as ported by
+// hand; migrate moves one route or file.
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { booleanFlag, type JobContext, positionals, stringFlag, stringFlags, workspacePath } from './context';
 import { migrate, renderResult } from './migrate';
-import { buildPlan, renderPlan } from './plan';
+import { buildPlan, PORTED_FILE, recordPorted, renderPlan } from './plan';
 
 /** Where plan writes its JSON, workspace-relative. */
 export const PLAN_FILE = '.putnami/next/plan.json';
 
-const VALUED = ['app', 'to', 'md', 'codemod'];
+const VALUED = ['app', 'to', 'md', 'codemod', 'ported'];
 
 export function run(root: string, app: string, args: readonly string[], context: JobContext): number {
   // biome-ignore lint/suspicious/noConsole: CLI report output
@@ -22,6 +23,11 @@ export function run(root: string, app: string, args: readonly string[], context:
   if (verb === 'plan') {
     const md = stringFlag(args, context, 'md');
     const mdPath = md === undefined ? undefined : workspacePath(root, 'md', md);
+    const ported = stringFlags(args, context, 'ported');
+    if (ported.length) {
+      const recorded = recordPorted(root, app, project || '<project>', ported);
+      out(`Recorded as ported by hand in ${app === '.' ? '' : `${app}/`}${PORTED_FILE}: ${recorded.join(', ')}.`);
+    }
     const plan = buildPlan(root, app, project || '<project>');
     mkdirSync(dirname(join(root, PLAN_FILE)), { recursive: true });
     writeFileSync(join(root, PLAN_FILE), `${JSON.stringify(plan, null, 2)}\n`);
@@ -52,7 +58,7 @@ export function run(root: string, app: string, args: readonly string[], context:
     return 0;
   }
   out(
-    'Usage: putnami next plan [--to <project>] [--md <file>] | putnami next migrate <route-or-file> --to <project> [--apply]',
+    'Usage: putnami next plan [--to <project>] [--md <file>] [--ported <route-or-file>...] | putnami next migrate <route-or-file> --to <project> [--apply]',
   );
   return 2;
 }

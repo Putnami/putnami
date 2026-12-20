@@ -17,6 +17,9 @@ export class CodemodContext {
     readonly project: string,
     /** The project files this migration writes, which the codemods transform. */
     readonly files: string[],
+    /** The names of the env block of next.config, which Next.js inlined in
+     * the client bundle. */
+    readonly publicEnv: ReadonlySet<string> = new Set(),
   ) {}
 
   sourceFiles(): string[] {
@@ -58,6 +61,11 @@ export class CodemodContext {
   /** The project's API directory. */
   apiDir(): string {
     return posix.join(this.project, 'src/api');
+  }
+
+  /** The project's scan root of the route handlers outside /api. */
+  routesDir(): string {
+    return posix.join(this.project, 'src/routes');
   }
 
   /** How project code imports a module of its src/, through the `@/*` alias. */

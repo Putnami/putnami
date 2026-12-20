@@ -1,8 +1,8 @@
 A Next.js app whose route handlers and pages, once migrated, type-check
 against @putnami/application and @putnami/web: dynamic params of Next.js 15
 and 14, a handler exported through a local list, an alias import of a module
-of app/, awaited search params, and next/image props stripped on one line and
-over several.
+of app/, a route that calls a route moved before it, awaited search params,
+and next/image props stripped on one line and over several.
 -- package.json --
 {
   "name": "site",
@@ -63,6 +63,12 @@ import { label } from "../../../lib/format";
 const handler = async (request: Request) => Response.json({ method: request.method, first: label("1") });
 
 export { handler as GET, handler as POST };
+-- app/api/relay/route.ts --
+import { GET as item } from "@/app/api/items/[id]/route";
+
+export async function GET(request: Request) {
+  return item(request, { params: Promise.resolve({ id: "1" }) });
+}
 -- app/search/page.tsx --
 export default async function Page({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const sp = await searchParams;

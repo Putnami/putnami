@@ -2,7 +2,7 @@
 // its Putnami counterpart, the order to move them in, and what has no
 // counterpart. The rows name the sections of the migrate-from-next skill's
 // mapping.md reference.
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { directives, exportsOf, hasModifier, imports, parse, processEnvReads, property, ts, walk } from './core/ast';
 import {
@@ -12,6 +12,7 @@ import {
   isSource,
   NEXT_CONFIGS,
   pagesDirOf,
+  readJSON,
   resolveImport,
   walkFiles,
 } from './core/files';
@@ -36,24 +37,37 @@ export type Entry = {
   /** Whether its counterpart exists in the project: a route handler or a page
    * left the app, any other entry was copied and stays until the Finish step. */
   ported: boolean;
+  /** Whether plan --ported recorded it as ported by hand. */
+  byHand?: boolean;
   /** What the file uses that needs a guided step. */
   notes: string[];
 };
 
 export type Gap = { path: string; construct: string };
 
+/** A next.config key with a counterpart. */
+export type ConfigKey = { path: string; key: string; rule: string };
+
+/** A file of the app that no entry reaches. */
+export type Unreached = { path: string; kind: UnreachedKind };
+
 export type Plan = {
   app: string;
   project: string;
   entries: Entry[];
   noCounterpart: Gap[];
+  nextConfig: ConfigKey[];
+  /** The names of the env block of next.config, which Next.js inlined in the
+   * client bundle. */
+  publicEnv: string[];
+  unreached: Unreached[];
   /** No page, route handler, Pages Router source or generated metadata route
    * is left in the Next.js app. */
   done: boolean;
 };
 
 /** Packages whose import is a guided step, with the reference that ports it. */
-const GUIDED_IMPORTS: Record<string, string> = {
+export const GUIDED_IMPORTS: Record<string, string> = {
   'next-auth': 'auth.md',
   'next/headers': 'pages.md',
   'next/navigation': 'mapping.md#nextnavigation-nextlink-and-friends',
@@ -89,40 +103,150 @@ const NO_COUNTERPART_IMPORTS: Record<string, string> = {
 };
 
 /** next.config keys with no counterpart. */
-const NO_COUNTERPART_CONFIG = ['rewrites', 'redirects', 'headers', 'i18n', 'images', 'reactCompiler'];
+const NO_COUNTERPART_CONFIG = ['i18n', 'images', 'reactCompiler'];
+
+/** next.config keys with a counterpart, and its rule. */
+const CONFIG_RULES: Record<string, string> = {
+  rewrites: 'a rewrite registered with http().rewrite() in main.ts: services.md#nextconfig-keys',
+  redirects: 'a middleware that answers the redirect: services.md#nextconfig-keys',
+  headers: "a middleware that sets the headers on next()'s answer: services.md#nextconfig-keys",
+  basePath: 'dropped with the base path: services.md#nextconfig-keys',
+  assetPrefix: 'dropped with the base path: services.md#nextconfig-keys',
+};
+
+/** The guided step of a route handler outside /api. */
+const ROUTES_NOTE =
+  'a route handler outside /api: src/routes/ holds it, which main.ts serves with api({ scanPath }) without prefix: mapping.md#route-handlers';
+
+/** Where plan --ported records the entries ported by hand, app-relative. */
+export const PORTED_FILE = 'next-ported.json';
+
+/** The kinds of the files no entry reaches, in the order the plan lists them,
+ * with the rule of each. */
+export const UNREACHED_KINDS = {
+  public:
+    'move the folder to the project and serve it with staticFiles(), never link it: services.md#files-no-route-reaches',
+  metadata: 'a file of public/ and a <Meta> in the layout: pages.md#layouts',
+  framework: 'a file Next.js runs itself, or a middleware a build copies in place: services.md#files-no-route-reaches',
+  database: 'migrations and their config: services.md#build-time-database-migrations',
+  test: 'a test: move it with what it tests, or with the oracle: oracle.md',
+  config: 'a config or build file: port its setting or drop it: tooling.md',
+  source: 'code no entry imports: port it with what uses it, or drop it: services.md#files-no-route-reaches',
+  other: 'port it or drop it: services.md#files-no-route-reaches',
+} as const;
+export type UnreachedKind = keyof typeof UNREACHED_KINDS;
+
+/** Files of an app the workspace or the Finish step handles, which the plan
+ * never lists. */
+const HANDLED = new Set([
+  'package.json',
+  'tsconfig.json',
+  'next-env.d.ts',
+  'putnami.json',
+  'pnpm-lock.yaml',
+  'yarn.lock',
+  'bun.lock',
+  'bun.lockb',
+  'package-lock.json',
+  'npm-shrinkwrap.json',
+  'pnpm-workspace.yaml',
+  PORTED_FILE,
+  ...NEXT_CONFIGS,
+]);
+
+export type Analysis = {
+  plan: Plan;
+  /** The app modules each source file of the app imports, statically or
+   * dynamically. */
+  graph: Map<string, Set<string>>;
+  /** The app files migrate refuses to carry: a route or page under a hidden
+   * directory, which the Putnami routers skip, and a module whose
+   * counterpart another module shares, by the reason. */
+  blocked: Map<string, string>;
+};
 
 /** Builds the plan of the app at the workspace-relative app directory, whose
  * counterparts go in the project at the workspace-relative project directory. */
 export function buildPlan(root: string, app: string, project: string): Plan {
+  return analyze(root, app, project).plan;
+}
+
+/** The plan and the import graph of the app. */
+export function analyze(root: string, app: string, project: string): Analysis {
   const appDir = appDirOf(root, app);
   const aliases = aliasesOf(root, app);
   const entries: Entry[] = [];
   const noCounterpart: Gap[] = [];
-  const files = walkFiles(root, app).filter((f) => !f.startsWith(`${project}/`) || project === app);
+  const outsideProject = (f: string) => !f.startsWith(`${project}/`) || project === app;
+  const files = [...new Set([...walkFiles(root, app), ...(appDir ? walkFiles(root, appDir, true) : [])])]
+    .filter(outsideProject)
+    .sort();
   const pagesDir = pagesDirOf(root, app);
   if (pagesDir) noCounterpart.push({ path: pagesDir, construct: 'the Pages Router' });
+  const ported = portedByHand(root, app);
+
+  // next.config: the keys with a counterpart, those without, and the env
+  // values Next.js inlined in the client bundle
+  const nextConfig: ConfigKey[] = [];
+  const publicEnv = new Set<string>();
+  const configFiles: string[] = [];
+  for (const config of NEXT_CONFIGS) {
+    const file = app === '.' ? config : `${app}/${config}`;
+    if (!existsSync(join(root, file))) continue;
+    configFiles.push(file);
+    const props = configProperties(parse(file, readFileSync(join(root, file), 'utf8')));
+    const env = props.get('env');
+    if (env && ts.isPropertyAssignment(env) && ts.isObjectLiteralExpression(env.initializer))
+      for (const p of env.initializer.properties)
+        if (p.name && (ts.isIdentifier(p.name) || ts.isStringLiteral(p.name))) publicEnv.add(p.name.text);
+    for (const key of props.keys()) {
+      if (NO_COUNTERPART_CONFIG.includes(key)) noCounterpart.push({ path: file, construct: `next.config ${key}` });
+      else if (key === 'env')
+        nextConfig.push({
+          path: file,
+          key,
+          rule: `declare ${[...publicEnv].join(', ') || 'its values'} under putnami.react.public in conf/.env.yaml: mapping.md#client-processenv-and-base-path`,
+        });
+      else if (CONFIG_RULES[key]) nextConfig.push({ path: file, key, rule: CONFIG_RULES[key] as string });
+    }
+  }
+
   // a generated sitemap, robots or manifest is a URL the app still serves
   let generatedLeft = false;
-  const shared = new Set<string>();
+  // the files Next.js reaches by itself: each entry but the shared modules,
+  // each file convention of the app directory, the Pages Router and the
+  // config
+  const roots = new Set<string>(configFiles);
+  const blocked = new Map<string, string>();
+  const graph = new Map<string, Set<string>>();
   for (const path of files) {
     if (!isSource(path)) continue;
     const inApp = appDir !== null && path.startsWith(`${appDir}/`);
     const text = readFileSync(join(root, path), 'utf8');
     const sf = parse(path, text);
-    const notes = guidedNotes(sf);
+    const notes = guidedNotes(sf, publicEnv);
     // a module of the app its code imports, resolved through relative paths
-    // and the tsconfig aliases, is a shared module to copy with what imports
-    // it; a module outside the app stays where it is
+    // and the tsconfig aliases, is a module to copy with what imports it; a
+    // module outside the app stays where it is
+    const imported = new Set<string>();
     for (const imp of imports(sf)) {
       const resolved = resolveImport(root, app, aliases, path, imp.specifier);
-      if (resolved && insideApp(app, resolved) && !resolved.startsWith(`${project}/`)) shared.add(resolved);
+      if (resolved && insideApp(app, resolved) && outsideProject(resolved)) imported.add(resolved);
       const gap = NO_COUNTERPART_IMPORTS[imp.specifier];
       if (gap && !noCounterpart.some((g) => g.path === path && g.construct === gap))
         noCounterpart.push({ path, construct: gap });
     }
+    graph.set(path, imported);
+    if (pagesDir && path.startsWith(`${pagesDir}/`)) roots.add(path);
     const base = posix.basename(path).replace(/\.[^.]+$/, '');
     if (inApp && appDir) {
       const file = classifyAppFile(appDir, path);
+      if (file.convention !== 'other') roots.add(path);
+      if (file.convention !== 'other' && file.segments.some((s) => s.startsWith('.'))) {
+        const why = 'a route under a hidden directory, which the Putnami routers skip: serve it from main.ts by hand';
+        noCounterpart.push({ path, construct: why });
+        blocked.set(path, why);
+      }
       if (file.parallelSlots.length)
         noCounterpart.push({ path, construct: `the parallel route slot ${file.parallelSlots.join(', ')}` });
       if (file.intercepting) noCounterpart.push({ path, construct: 'an intercepting route' });
@@ -137,12 +261,14 @@ export function buildPlan(root: string, app: string, project: string): Plan {
         // The API router has no catch-all segment: such a handler stays a
         // decision, though it is still listed to move.
         if (file.catchAll) noCounterpart.push({ path, construct: 'a catch-all route handler' });
+        const outside = !underApi(file.url);
+        if (outside) notes.unshift(ROUTES_NOTE);
         entries.push(
           entry(
             root,
             path,
             'route',
-            appTarget(project, appDir, path, true),
+            conventionTarget(project, appDir, path),
             'mapping.md#route-handlers',
             notes,
             file.url,
@@ -176,6 +302,7 @@ export function buildPlan(root: string, app: string, project: string): Plan {
       }
     }
     if (directives(sf).includes('use server')) {
+      roots.add(path);
       entries.push(
         entry(root, path, 'action', moduleTarget(project, app, appDir, path), 'mapping.md#server-actions', notes),
       );
@@ -186,6 +313,7 @@ export function buildPlan(root: string, app: string, project: string): Plan {
       (base === 'middleware' || base === 'proxy') &&
       posix.dirname(path) === (appDir ? posix.dirname(appDir) : app)
     ) {
+      roots.add(path);
       const middlewareNotes = notes.map((n) => (n.startsWith('imports next/server:') ? NEXT_SERVER_MIDDLEWARE : n));
       middlewareNotes.unshift(MIDDLEWARE_NOTE);
       entries.push(
@@ -204,34 +332,167 @@ export function buildPlan(root: string, app: string, project: string): Plan {
       /\bNextAuth\s*\(/.test(text) ||
       imports(sf).some((i) => i.specifier === 'next-auth' || i.specifier.startsWith('next-auth/'))
     ) {
+      roots.add(path);
       entries.push(entry(root, path, 'auth', moduleTarget(project, app, appDir, path), 'auth.md', notes));
     }
   }
-  for (const path of [...shared].sort()) {
-    if (entries.some((e) => e.path === path) || !isSource(path)) continue;
+  // the modules the roots reach, transitively, are shared modules to copy
+  const reached = new Set<string>();
+  const queue = [...roots];
+  while (queue.length) {
+    const path = queue.pop() as string;
+    if (reached.has(path)) continue;
+    reached.add(path);
+    for (const next of graph.get(path) ?? []) if (!reached.has(next)) queue.push(next);
+  }
+  for (const path of [...reached].sort()) {
+    if (roots.has(path) || entries.some((e) => e.path === path) || !isSource(path)) continue;
     if (appDir && path.startsWith(`${appDir}/`) && classifyAppFile(appDir, path).convention !== 'other') continue;
     const sf = parse(path, readFileSync(join(root, path), 'utf8'));
-    const notes = guidedNotes(sf);
+    const notes = guidedNotes(sf, publicEnv);
     if (directives(sf).includes('use client') && processEnvReads(sf).some((r) => r.name !== 'NODE_ENV')) {
       notes.push('reads process.env in client code: mapping.md#client-processenv-and-base-path');
     }
     entries.push(entry(root, path, 'shared', moduleTarget(project, app, appDir, path), 'mapping.md', notes));
   }
-  for (const config of NEXT_CONFIGS) {
-    const file = app === '.' ? config : `${app}/${config}`;
-    if (!existsSync(join(root, file))) continue;
-    for (const key of configKeys(parse(file, readFileSync(join(root, file), 'utf8')))) {
-      if (NO_COUNTERPART_CONFIG.includes(key)) noCounterpart.push({ path: file, construct: `next.config ${key}` });
-    }
+  for (const e of entries) {
+    if (e.ported || !ported.has(e.path)) continue;
+    e.ported = true;
+    e.byHand = true;
   }
-  noCounterpart.push(...routesOutsideApi(entries));
+  // two modules whose counterpart is the same file, such as util.ts of two
+  // route groups' api folders, or app/api/x/get.ts and lib/api/x/get.ts,
+  // cannot both move
+  {
+    const byTarget = new Map<string, string[]>();
+    for (const path of files)
+      if (
+        !ignored(app, path) &&
+        (!appDir || !path.startsWith(`${appDir}/`) || classifyAppFile(appDir, path).convention === 'other')
+      ) {
+        const target = moduleTarget(project, app, appDir, path);
+        byTarget.set(target, [...(byTarget.get(target) ?? []), path]);
+      }
+    for (const [target, paths] of byTarget)
+      for (const path of paths.length > 1 ? paths : []) {
+        const why = `its counterpart ${target} is that of ${paths.filter((p) => p !== path).join(', ')} too: rename one`;
+        noCounterpart.push({ path, construct: why });
+        blocked.set(path, why);
+      }
+  }
+  // every other file of the app is left behind unless it is ported or dropped
+  const unreached: Unreached[] = [];
+  for (const path of files) {
+    if (reached.has(path) || (pagesDir && path.startsWith(`${pagesDir}/`))) continue;
+    if (ignored(app, path)) continue;
+    unreached.push({ path, kind: unreachedKind(app, appDir, path) });
+  }
+  const order = Object.keys(UNREACHED_KINDS);
+  unreached.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || a.path.localeCompare(b.path));
   entries.sort((a, b) => KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || a.path.localeCompare(b.path));
   const pagesLeft = pagesDir !== null && walkFiles(root, pagesDir).some(isSource);
   const done =
     !pagesLeft &&
     !generatedLeft &&
     !entries.some((e) => (e.kind === 'route' || e.kind === 'page') && existsSync(join(root, e.path)));
-  return { app, project, entries, noCounterpart, done };
+  return {
+    plan: { app, project, entries, noCounterpart, nextConfig, publicEnv: [...publicEnv], unreached, done },
+    graph,
+    blocked,
+  };
+}
+
+/** Whether the plan never lists a file of the app: a hidden file, a README,
+ * a license or a changelog, and at its root a file the workspace or the
+ * Finish step handles. */
+function ignored(app: string, path: string): boolean {
+  const name = posix.basename(path);
+  if (name.startsWith('.') || /^(README|LICENSE|CHANGELOG)(\.|$)/i.test(name)) return true;
+  return posix.dirname(path) === app && (HANDLED.has(name) || /^tsconfig\..*json$/.test(name));
+}
+
+/** Whether a URL path lies under /api. */
+function underApi(url: string): boolean {
+  return url === '/api' || url.startsWith('/api/');
+}
+
+/** The kind of a file of the app no entry reaches. */
+export function unreachedKind(app: string, appDir: string | null, path: string): UnreachedKind {
+  const rel = app === '.' ? path : path.slice(app.length + 1);
+  const segments = rel.split('/');
+  const name = segments.pop() as string;
+  const base = name.replace(/\.[^.]+$/, '');
+  if (segments[0] === 'public') return 'public';
+  if (appDir && path.startsWith(`${appDir}/`) && classifyAppFile(appDir, path).convention === 'metadata')
+    return 'metadata';
+  if (/\.(test|spec)\.[^.]+$/.test(name) || segments.some((s) => TEST_FOLDERS.has(s))) return 'test';
+  if (isSource(path) && ['instrumentation', 'instrumentation-client', 'middleware', 'proxy'].includes(base))
+    return 'framework';
+  if (
+    segments.some((s) => s === 'migrations' || s === 'drizzle' || s === 'prisma') ||
+    /\.(sql|prisma)$/.test(name) ||
+    /^(drizzle|prisma)\.config\./.test(name)
+  )
+    return 'database';
+  if (
+    /\.config\.[^.]+$/.test(name) ||
+    /^(Dockerfile|docker-compose|compose)/.test(name) ||
+    (segments.length === 0 && !isSource(path))
+  )
+    return 'config';
+  if (isSource(path) || /\.(d\.ts|css|scss|sass)$/.test(name)) return 'source';
+  return 'other';
+}
+
+/** Folders that hold tests. */
+const TEST_FOLDERS = new Set(['test', 'tests', '__tests__', 'e2e', 'cypress', 'playwright']);
+
+/** The app-relative paths plan --ported recorded. */
+export function portedByHand(root: string, app: string): Set<string> {
+  const record = readJSON(join(root, app, PORTED_FILE));
+  const list = Array.isArray(record?.['ported']) ? (record['ported'] as unknown[]) : [];
+  return new Set(
+    list.filter((p): p is string => typeof p === 'string').map((p) => (app === '.' ? p : posix.join(app, p))),
+  );
+}
+
+/** Records the entries the selectors name as ported by hand, beside the app,
+ * and answers their workspace-relative paths. */
+export function recordPorted(root: string, app: string, project: string, selectors: string[]): string[] {
+  const plan = buildPlan(root, app, project);
+  const named: string[] = [];
+  for (const selector of selectors) {
+    const selected = select(root, plan.entries, app, selector);
+    if (selected.length === 0)
+      throw new Error(`${selector} names no entry of the plan of ${app}: run putnami next plan to list them`);
+    named.push(...selected.map((e) => e.path));
+  }
+  const rel = (p: string) => (app === '.' ? p : p.slice(app.length + 1));
+  const all = new Set([...[...portedByHand(root, app)].map(rel), ...named.map(rel)]);
+  writeFileSync(join(root, app, PORTED_FILE), `${JSON.stringify({ ported: [...all].sort() }, null, 2)}\n`);
+  return [...new Set(named)];
+}
+
+/** The entries a selector names. A selector that starts with / is the URL of
+ * a page or route handler first, else a path; a path names the entries of the
+ * file or directory it names, workspace- or app-relative. */
+export function select(root: string, entries: Entry[], app: string, selector: string): Entry[] {
+  if (selector.startsWith('/')) {
+    const url = selector.length > 1 ? selector.replace(/\/+$/, '') : selector;
+    const byUrl = entries.filter((e) => e.url === url && /^(page|route)\.[^.]+$/.test(posix.basename(e.path)));
+    if (byUrl.length) return byUrl;
+  }
+  const clean = posix.normalize(selector.replace(/^\/+/, '').replace(/\/+$/, '') || '.');
+  if (clean === '.' || clean.startsWith('../')) return [];
+  const asPath = [...new Set([clean, app === '.' ? clean : posix.join(app, clean)])].filter((p) => {
+    try {
+      statSync(join(root, p));
+      return true;
+    } catch {
+      return false;
+    }
+  });
+  return entries.filter((e) => asPath.includes(e.path) || asPath.some((p) => e.path.startsWith(`${p}/`)));
 }
 
 function entry(
@@ -250,26 +511,6 @@ function entry(
   return e;
 }
 
-/** The route handlers outside /api of an app that has route handlers under
- * /api too: the project mounts src/api with api({ prefix: '/api' }), which
- * would serve them under /api, and one may map to the counterpart of another. */
-function routesOutsideApi(entries: Entry[]): Gap[] {
-  const routes = entries.filter((e) => e.kind === 'route');
-  const underApi = (e: Entry) => e.url === '/api' || (e.url ?? '').startsWith('/api/');
-  if (!routes.some(underApi)) return [];
-  return routes
-    .filter((e) => !underApi(e))
-    .map((e) => {
-      const twin = routes.find((o) => o !== e && o.target === e.target);
-      return {
-        path: e.path,
-        construct: twin
-          ? `a route handler outside /api whose counterpart ${e.target} is that of ${twin.path} too`
-          : `a route handler outside /api, beside route handlers under it: api({ prefix: '/api' }) would serve its counterpart ${e.target} under /api`,
-      };
-    });
-}
-
 /** The counterpart of a file of the app directory: a route handler goes under
  * src/api/ without its route groups and its leading api segment, which the
  * project mounts with api({ prefix: '/api' }); any other file keeps its path
@@ -281,25 +522,59 @@ export function appTarget(project: string, appDir: string, path: string, route: 
   return posix.join(project, 'src/api', folder, posix.basename(path));
 }
 
-/** The counterpart of a module that is not a route, page or layout. Inside the
- * app directory it goes under src/lib/, where the router does not see it, a
- * route group becoming a plain folder; outside, it keeps its place under src/. */
+/** The counterpart of a file convention of the app directory, from its path
+ * alone: a route handler under /api goes under src/api/, one outside it under
+ * src/routes/, any other file under src/app/. */
+export function conventionTarget(project: string, appDir: string, path: string): string {
+  const file = classifyAppFile(appDir, path);
+  if (file.convention !== 'route') return appTarget(project, appDir, path, false);
+  return underApi(file.url) ? appTarget(project, appDir, path, true) : routesTarget(project, appDir, path);
+}
+
+/** The counterpart of a route handler outside /api: the same folder under
+ * src/routes/, without its route groups, which main.ts serves with a second
+ * api({ scanPath }) without prefix. */
+export function routesTarget(project: string, appDir: string, path: string): string {
+  const folder = folderWithoutGroups(path.slice(appDir.length + 1));
+  return posix.join(project, 'src/routes', folder, posix.basename(path));
+}
+
+/** The counterpart of a module that is not a route, page or layout, from its
+ * path alone, so that every move that copies it lands on the same file.
+ * Inside the app directory it stays beside the routes of its folder: under
+ * src/api/ for the api folder, as its route handlers, else under src/app/
+ * with its path, as its pages. Outside, it keeps its place under src/, and a
+ * file of public/ goes to the project's public/. */
 export function moduleTarget(project: string, app: string, appDir: string | null, path: string): string {
   if (!appDir || !path.startsWith(`${appDir}/`)) return srcTarget(project, app, path);
-  const inner = path
-    .slice(appDir.length + 1)
+  const inner = path.slice(appDir.length + 1);
+  const folder = folderWithoutGroups(inner);
+  const base = posix.basename(path).replace(/\.[^.]+$/, '');
+  const api = folder === 'api' || folder.startsWith('api/');
+  // a name the Putnami router reads as a route file of its folder goes
+  // under src/lib/, where no router looks, a route group becoming a folder
+  if (!(api ? API_ROUTE_NAMES : PAGE_ROUTE_NAMES).has(base)) return appTarget(project, appDir, path, api);
+  const plain = inner
     .split('/')
     .map((s) => s.replace(/^\((.+)\)$/, '$1'))
     .join('/');
-  return posix.join(project, 'src/lib', inner);
+  return posix.join(project, 'src/lib', plain);
 }
 
+/** The file names the API router serves as routes. */
+const API_ROUTE_NAMES = new Set(['get', 'post', 'put', 'patch', 'delete', 'ws', 'route', 'routes']);
+
+/** The file names the page router reads in a folder of src/app/. */
+const PAGE_ROUTE_NAMES = new Set(['page', 'layout', 'not-found', 'error', 'loader', 'action', 'layout.loader']);
+
 /** The counterpart of a file of the app outside its app directory: the same
- * path under the project's src/, without the app's own src/ segment. A file
- * outside the app has none: it stays where it is. */
+ * path under the project's src/, without the app's own src/ segment, and a
+ * file of public/ under the project's public/. A file outside the app has
+ * none: it stays where it is. */
 export function srcTarget(project: string, app: string, path: string): string {
   if (!insideApp(app, path)) throw new Error(`${path} lies outside the app ${app}`);
   const rel = app === '.' ? path : path.slice(app.length + 1);
+  if (rel.startsWith('public/')) return posix.join(project, rel);
   return posix.join(project, 'src', rel.replace(/^src\//, ''));
 }
 
@@ -309,8 +584,19 @@ function routeMethods(sf: ts.SourceFile): string[] {
     .filter((n) => (HTTP_METHODS as readonly string[]).includes(n));
 }
 
-function guidedNotes(sf: ts.SourceFile): string[] {
+function guidedNotes(sf: ts.SourceFile, publicEnv: Set<string>): string[] {
   const out: string[] = [];
+  const inlined = [
+    ...new Set(
+      processEnvReads(sf)
+        .map((r) => r.name)
+        .filter((n) => n.startsWith('NEXT_PUBLIC_') || publicEnv.has(n)),
+    ),
+  ];
+  if (inlined.length)
+    out.push(
+      `reads process.env.${inlined.join(', process.env.')}, which Next.js inlined: declare it under putnami.react.public: mapping.md#client-processenv-and-base-path`,
+    );
   for (const imp of imports(sf)) {
     const ref = GUIDED_IMPORTS[imp.specifier] ?? (imp.specifier.startsWith('next-auth/') ? 'auth.md' : undefined);
     if (ref) out.push(`imports ${imp.specifier}: ${ref}`);
@@ -344,7 +630,13 @@ function metadataNotes(sf: ts.SourceFile): string[] {
  * returns, and an object spread into it, such as a key set only under a
  * condition. */
 export function configKeys(sf: ts.SourceFile): string[] {
-  const keys = new Set<string>();
+  return [...configProperties(sf).keys()];
+}
+
+/** The top-level properties of the config a Next.js config exports, by key,
+ * found as configKeys finds them. */
+export function configProperties(sf: ts.SourceFile): Map<string, ts.ObjectLiteralElementLike> {
+  const keys = new Map<string, ts.ObjectLiteralElementLike>();
   const variables = new Map<string, ts.Expression>();
   for (const stmt of sf.statements) {
     if (!ts.isVariableStatement(stmt)) continue;
@@ -381,7 +673,8 @@ export function configKeys(sf: ts.SourceFile): string[] {
     } else if (ts.isObjectLiteralExpression(node)) {
       for (const p of node.properties) {
         if (ts.isSpreadAssignment(p)) collect(p.expression);
-        else if (p.name && (ts.isIdentifier(p.name) || ts.isStringLiteral(p.name))) keys.add(p.name.text);
+        else if (p.name && (ts.isIdentifier(p.name) || ts.isStringLiteral(p.name)) && !keys.has(p.name.text))
+          keys.set(p.name.text, p);
       }
     }
   };
@@ -402,7 +695,7 @@ export function configKeys(sf: ts.SourceFile): string[] {
     )
       collect(stmt.expression.right);
   }
-  return [...keys];
+  return keys;
 }
 
 /** The plan as Markdown: the entries in order, then what has no counterpart. */
@@ -416,23 +709,45 @@ export function renderPlan(plan: Plan): string {
   lines.push('## No counterpart', '');
   if (plan.noCounterpart.length === 0) lines.push('Nothing.');
   for (const g of plan.noCounterpart) lines.push(`- ${g.construct}: \`${g.path}\``);
+  if (plan.nextConfig.length) {
+    lines.push('', '## next.config', '');
+    for (const c of plan.nextConfig) lines.push(`- \`${c.key}\` of \`${c.path}\`: ${c.rule}`);
+  }
   lines.push(
     '',
     '## Entries, in the order to port them',
     '',
-    'A route handler or a page moves: it leaves the Next.js app. Every other entry is copied, since the routes left on Next.js still use it, and its Next.js copy is deleted in the Finish step. Ported: its counterpart exists.',
+    'A route handler or a page moves: it leaves the Next.js app, with the files beside it that nothing left in the app imports. Every other entry is copied, since the routes left on Next.js still use it, and its Next.js copy is deleted in the Finish step. Ported: its counterpart exists, or `putnami next plan --ported` recorded it as ported by hand.',
     '',
     '| Kind | File | URL | Putnami | Rule | Ported |',
     '|---|---|---|---|---|---|',
   );
   for (const e of plan.entries) {
     const url = e.url ? `${e.url}${e.methods?.length ? ` (${e.methods.join(', ')})` : ''}` : '';
-    lines.push(`| ${e.kind} | \`${e.path}\` | ${url} | \`${e.target}\` | ${e.row} | ${e.ported ? 'yes' : 'no'} |`);
+    const ported = e.byHand ? 'by hand' : e.ported ? 'yes' : 'no';
+    lines.push(`| ${e.kind} | \`${e.path}\` | ${url} | \`${e.target}\` | ${e.row} | ${ported} |`);
   }
   const noted = plan.entries.filter((e) => e.notes.length);
   if (noted.length) {
     lines.push('', '## Guided steps', '');
     for (const e of noted) lines.push(`- \`${e.path}\`: ${e.notes.join('; ')}`);
+  }
+  if (plan.unreached.length) {
+    lines.push(
+      '',
+      '## Files no entry reaches',
+      '',
+      'No route, page or entry imports them, and migrate carries none: port each, or drop it on purpose.',
+    );
+    for (const kind of Object.keys(UNREACHED_KINDS) as UnreachedKind[]) {
+      const paths = plan.unreached.filter((u) => u.kind === kind).map((u) => u.path);
+      if (paths.length === 0) continue;
+      lines.push('', `### ${kind}: ${UNREACHED_KINDS[kind]}`, '');
+      if (kind === 'public') {
+        const folder = plan.app === '.' ? 'public' : `${plan.app}/public`;
+        lines.push(`- \`${folder}/\`: ${paths.length} file(s)`);
+      } else for (const p of paths) lines.push(`- \`${p}\``);
+    }
   }
   return `${lines.join('\n')}\n`;
 }

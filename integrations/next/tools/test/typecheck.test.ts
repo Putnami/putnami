@@ -30,6 +30,7 @@ describe('the migrated code', () => {
         '/api/legacy/:id',
         '/api/typed/:id',
         '/api/list',
+        '/api/relay',
         '/search',
         '/docs/:slug',
       ])
@@ -67,9 +68,13 @@ describe('the migrated code', () => {
       });
       expect(report).toBe('');
 
-      // the alias import of a module of app/ names its copy under src/lib/
+      // the alias import of a module of app/ names its copy, which keeps its path
       const items = readFileSync(join(dir, 'src/api/items/[id]/route.ts'), 'utf8');
-      expect(items).toContain('from "@/lib/auth/session"');
+      expect(items).toContain('from "@/app/(auth)/session"');
+      // a route that calls a moved route calls its handler
+      expect(readFileSync(join(dir, 'src/api/relay/route.ts'), 'utf8')).toContain(
+        'import { handleGET as item } from "@/api/items/[id]/route";',
+      );
       expect(items).toContain('from "@/lib/format"');
       // params as the handler types them: a promise, or a plain object
       expect(items).toContain(

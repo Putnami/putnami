@@ -215,7 +215,7 @@
       ]
     },
     "next-plan": {
-      "description": "Read the Next.js app and write its migration plan: each route and file with its Putnami counterpart, in the order to move them, and what has no counterpart.",
+      "description": "Read the Next.js app and write its migration plan: each route and file with its Putnami counterpart, in the order to move them, what has no counterpart, the next.config keys and the files no entry reaches; record the entries --ported names as ported by hand.",
       "visibility": "internal",
       "activation": "workspace-once",
       "run": [
@@ -226,7 +226,7 @@
       ]
     },
     "next-migrate": {
-      "description": "Move one route handler or page of the Next.js app into the Putnami project, or copy another of its files, run the codemods on it, and list what is left by hand; without --apply, print the diff and write nothing.",
+      "description": "Move one route handler or page of the Next.js app into the Putnami project, with the files beside it, or copy another of its files, add the packages it imports, run the codemods on it, and list what is left by hand; without --apply, print the diff and write nothing.",
       "visibility": "internal",
       "activation": "workspace-once",
       "run": [
@@ -454,7 +454,7 @@
       }
     },
     "next-plan-exec": {
-      "description": "Write .putnami/next/plan.json, and the Markdown --md names, from the app's App Router tree, route handlers, server actions, middleware, next.config and imports, read with the app's own TypeScript.",
+      "description": "Write .putnami/next/plan.json, and the Markdown --md names, from the app's App Router tree, route handlers, server actions, middleware, next.config, imports and the files no import reaches, read with the app's own TypeScript; record the entries --ported names in next-ported.json beside the app.",
       "kind": "command",
       "command": "{extensionRoot}/tools/bin/next",
       "args": [
@@ -470,7 +470,7 @@
       }
     },
     "next-migrate-exec": {
-      "description": "Move the route handler or page the first argument names into the project --to names, or copy any other file it names, copy the app modules they import that the project lacks, rewrite the relative and alias imports the move breaks and run the codemods; write only with --apply, and only into the project.",
+      "description": "Move the route handler or page the first argument names into the project --to names, with the files beside it nothing left in the app imports, or copy any other file it names, copy the app modules they import that the project lacks, rewrite the imports the move breaks, the project's included, add the packages the moved code imports to the project's package.json and run the codemods; write only with --apply, and only into the project.",
       "kind": "command",
       "command": "{extensionRoot}/tools/bin/next",
       "args": [
@@ -510,6 +510,10 @@
             "md": {
               "type": "string",
               "description": "Also write the plan as Markdown to this file."
+            },
+            "ported": {
+              "type": "string",
+              "description": "Record these entries, a file, a directory or a URL path, as ported by hand in next-ported.json beside the app: repeat the flag, or separate them with commas."
             }
           },
           "examples": [

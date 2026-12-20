@@ -1,9 +1,9 @@
 import { describe, expect } from 'bun:test';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { specTest } from '@putnami/spectest';
 import { parse } from '../src/core/ast';
-import { buildPlan, configKeys, renderPlan } from '../src/plan';
+import { buildPlan, configKeys, PORTED_FILE, type Plan, recordPorted, renderPlan } from '../src/plan';
 import { unpack } from './fixture';
 
 const feature = 'migration/next-migration';
@@ -123,7 +123,8 @@ describe('putnami next plan', () => {
       ).toBe(true);
       expect(constructs).toContain('next.config images');
       expect(constructs).toContain('next.config reactCompiler');
-      expect(constructs).toContain('next.config redirects');
+      // a key with a counterpart is mapped, not listed here
+      expect(constructs).not.toContain('next.config redirects');
     },
   );
 
@@ -155,26 +156,132 @@ describe('putnami next plan', () => {
   );
 
   specTest(
-    'lists the route handlers outside /api beside those under it',
+    'maps the next.config keys with a counterpart, and the route handlers outside /api',
     {
       feature,
-      requirement: 'plan-lists-what-has-no-counterpart',
-      check: 'the-plan-lists-the-constructs-with-no-counterpart',
+      requirement: 'plan-maps-next-config',
+      check: 'the-plan-maps-the-next-config-keys-and-routes-outside-api',
     },
     () => {
       const root = unpack('chatbot.txtar', 'apps/chatbot');
       const route = 'export async function GET() {\n  return Response.json({});\n}\n';
-      write(root, 'apps/chatbot/app/auth/callback/route.ts', route);
+      write(root, 'apps/chatbot/app/(auth)/auth/callback/route.ts', route);
       write(root, 'apps/chatbot/app/api/auth/callback/route.ts', route);
-      write(root, 'apps/chatbot/app/feed/route.ts', route);
-      const gaps = buildPlan(root, 'apps/chatbot', 'apps/web').noCounterpart;
-      expect(gaps.find((g) => g.path === 'apps/chatbot/app/auth/callback/route.ts')?.construct).toBe(
-        'a route handler outside /api whose counterpart apps/web/src/api/auth/callback/route.ts is that of apps/chatbot/app/api/auth/callback/route.ts too',
+      write(
+        root,
+        'apps/chatbot/lib/base.ts',
+        'export const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";\nexport const secret = process.env.AUTH_SECRET;\n',
       );
-      expect(gaps.find((g) => g.path === 'apps/chatbot/app/feed/route.ts')?.construct).toContain(
-        "api({ prefix: '/api' }) would serve its counterpart apps/web/src/api/feed/route.ts under /api",
+      write(
+        root,
+        'apps/chatbot/app/base/page.tsx',
+        'import { base } from "@/lib/base";\nexport default function Page() {\n  return <p>{base}</p>;\n}\n',
       );
-      expect(gaps.some((g) => g.path === 'apps/chatbot/app/api/auth/callback/route.ts')).toBe(false);
+      const plan = buildPlan(root, 'apps/chatbot', 'apps/web');
+      const rule = (key: string) => plan.nextConfig.find((c) => c.key === key)?.rule;
+      expect(rule('redirects')).toContain('a middleware that answers the redirect');
+      expect(rule('basePath')).toContain('services.md#nextconfig-keys');
+      expect(rule('env')).toBe(
+        'declare NEXT_PUBLIC_BASE_PATH under putnami.react.public in conf/.env.yaml: mapping.md#client-processenv-and-base-path',
+      );
+      expect(plan.publicEnv).toEqual(['NEXT_PUBLIC_BASE_PATH']);
+      expect(plan.entries.find((e) => e.path === 'apps/chatbot/lib/base.ts')?.notes).toContain(
+        'reads process.env.NEXT_PUBLIC_BASE_PATH, which Next.js inlined: declare it under putnami.react.public: mapping.md#client-processenv-and-base-path',
+      );
+      expect(renderPlan(plan)).toContain('## next.config');
+      // a route handler outside /api goes to the second scan root, one under
+      // it to src/api/: the two never share a counterpart
+      const outside = plan.entries.find((e) => e.path === 'apps/chatbot/app/(auth)/auth/callback/route.ts');
+      expect(outside?.target).toBe('apps/web/src/routes/auth/callback/route.ts');
+      expect(outside?.notes[0]).toContain('api({ scanPath }) without prefix');
+      expect(plan.entries.find((e) => e.path === 'apps/chatbot/app/api/auth/callback/route.ts')?.target).toBe(
+        'apps/web/src/api/auth/callback/route.ts',
+      );
+      expect(plan.noCounterpart.some((g) => g.construct.includes('outside /api'))).toBe(false);
+      const rewrites = configKeys(parse('next.config.ts', 'export default { rewrites: async () => [] };\n'));
+      expect(rewrites).toEqual(['rewrites']);
+    },
+  );
+
+  specTest(
+    'records an entry ported by hand',
+    { feature, requirement: 'plan-records-hand-ports', check: 'an-entry-recorded-as-ported-by-hand-reads-ported' },
+    () => {
+      const root = unpack('chatbot.txtar', 'apps/chatbot');
+      const auth = (plan: Plan) => plan.entries.find((e) => e.path === 'apps/chatbot/app/(auth)/auth.ts');
+      expect(auth(buildPlan(root, 'apps/chatbot', 'apps/web'))?.ported).toBe(false);
+      expect(recordPorted(root, 'apps/chatbot', 'apps/web', ['app/(auth)/auth.ts'])).toEqual([
+        'apps/chatbot/app/(auth)/auth.ts',
+      ]);
+      recordPorted(root, 'apps/chatbot', 'apps/web', ['/api/history']);
+      expect(JSON.parse(readFileSync(join(root, 'apps/chatbot', PORTED_FILE), 'utf8'))).toEqual({
+        ported: ['app/(auth)/auth.ts', 'app/(chat)/api/history/route.ts'],
+      });
+      const plan = buildPlan(root, 'apps/chatbot', 'apps/web');
+      expect(auth(plan)).toMatchObject({ ported: true, byHand: true });
+      expect(renderPlan(plan)).toContain(
+        '| auth | `apps/chatbot/app/(auth)/auth.ts` |  | `apps/web/src/app/(auth)/auth.ts` | auth.md | by hand |',
+      );
+      expect(plan.unreached.some((u) => u.path.endsWith(PORTED_FILE))).toBe(false);
+      expect(() => recordPorted(root, 'apps/chatbot', 'apps/web', ['/nothing'])).toThrow(/names no entry/);
+    },
+  );
+
+  specTest(
+    'lists the files no entry reaches, by kind, and finds routes under hidden directories',
+    { feature, requirement: 'plan-lists-unreached-files', check: 'the-plan-lists-the-files-no-entry-reaches-by-kind' },
+    () => {
+      const root = unpack('chatbot.txtar', 'apps/chatbot');
+      const files: Record<string, string> = {
+        'public/logo.svg': '<svg/>',
+        'public/data/geo.json': '{}',
+        'app/favicon.ico': '',
+        'drizzle.config.ts': 'export default {};\n',
+        'lib/db/migrations/0001_init.sql': 'create table t ();\n',
+        'instrumentation.ts': 'export function register() {}\n',
+        'docker/proxy.ts': 'export function proxy() {}\n',
+        'components/unused.tsx': 'import { helper } from "@/lib/dead";\nexport const Unused = () => helper;\n',
+        'lib/dead.ts': 'export const helper = 1;\n',
+        'tests/helpers.ts': 'export const login = 1;\n',
+        'tests/e2e/chat.test.ts': 'import { login } from "../helpers";\nlogin;\n',
+        Dockerfile: 'FROM node\n',
+        'app/.well-known/vercel/flags/route.ts': 'export async function GET() {\n  return Response.json({});\n}\n',
+      };
+      for (const [path, text] of Object.entries(files)) write(root, `apps/chatbot/${path}`, text);
+      const plan = buildPlan(root, 'apps/chatbot', 'apps/web');
+      const kindOf = (path: string) => plan.unreached.find((u) => u.path === `apps/chatbot/${path}`)?.kind;
+      expect(kindOf('public/logo.svg')).toBe('public');
+      expect(kindOf('public/data/geo.json')).toBe('public');
+      expect(kindOf('app/favicon.ico')).toBe('metadata');
+      expect(kindOf('drizzle.config.ts')).toBe('database');
+      expect(kindOf('lib/db/migrations/0001_init.sql')).toBe('database');
+      expect(kindOf('instrumentation.ts')).toBe('framework');
+      expect(kindOf('docker/proxy.ts')).toBe('framework');
+      expect(kindOf('components/unused.tsx')).toBe('source');
+      expect(kindOf('lib/dead.ts')).toBe('source');
+      expect(kindOf('tests/helpers.ts')).toBe('test');
+      expect(kindOf('tests/e2e/chat.test.ts')).toBe('test');
+      expect(kindOf('Dockerfile')).toBe('config');
+      // the files the workspace handles are never listed, nor a reached module
+      expect(kindOf('package.json')).toBeUndefined();
+      expect(kindOf('next.config.ts')).toBeUndefined();
+      expect(kindOf('lib/errors.ts')).toBeUndefined();
+      // what only dead code or a test imports is no shared module
+      const shared = plan.entries.filter((e) => e.kind === 'shared').map((e) => e.path);
+      expect(shared).not.toContain('apps/chatbot/lib/dead.ts');
+      expect(shared).not.toContain('apps/chatbot/tests/helpers.ts');
+      expect(plan.entries.find((e) => e.path === 'apps/chatbot/app/.well-known/vercel/flags/route.ts')).toMatchObject({
+        kind: 'route',
+        url: '/.well-known/vercel/flags',
+      });
+      // the Putnami routers skip a hidden directory: the route is a decision
+      expect(
+        plan.noCounterpart.find((g) => g.path === 'apps/chatbot/app/.well-known/vercel/flags/route.ts')?.construct,
+      ).toContain('hidden directory');
+      const md = renderPlan(plan);
+      expect(md).toContain('## Files no entry reaches');
+      expect(md).toContain('- `apps/chatbot/public/`: 2 file(s)');
+      expect(md).toContain('staticFiles()');
     },
   );
 
