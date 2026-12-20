@@ -18,6 +18,12 @@ export interface HmacJwtStrategyOptions {
    * an API that sends `Authorization: Token <jwt>` sets `Token`.
    */
   scheme?: string;
+  /**
+   * The name of a cookie that carries the token, for server-rendered pages that
+   * keep it in an httpOnly cookie. The `Authorization` header wins when it
+   * carries a token under the scheme; the cookie is read only without one.
+   */
+  cookie?: string;
   /** When set, a token whose `iss` claim is not one of these is rejected. */
   issuer?: string | string[];
   /** When set, a token whose `aud` claim contains none of these is rejected. */
@@ -70,7 +76,9 @@ function decodeJson(segment: string): Record<string, unknown> | undefined {
  * `Authorization` header under a configurable scheme word. TypeScript twin of
  * `security.JWT` in `go/framework/security/jwt.go`, for applications that sign
  * their own tokens with a shared secret, such as an existing API that sends
- * `Authorization: Token <jwt>`.
+ * `Authorization: Token <jwt>`. With {@link HmacJwtStrategyOptions.cookie}, a
+ * request whose header carries no token under the scheme is read from that
+ * cookie instead, as server-rendered pages keep it.
  *
  * The token verifies only when its header names `HS256`, its signature matches
  * one of the keys in constant time, it carries an `exp` claim that has not
@@ -81,8 +89,8 @@ function decodeJson(segment: string): Record<string, unknown> | undefined {
  * carries its own `kind` claim.
  *
  * Throws when no key, or an empty key, is configured, since an empty HMAC key
- * would let anyone sign a valid token; when the scheme is not one word; and
- * when the clock tolerance is not a finite number of seconds, 0 or more.
+ * would let anyone sign a valid token; when the scheme or the cookie name is
+ * not one word; and when the clock tolerance is not a finite number of seconds, 0 or more.
  *
  * @example
  * ```ts
@@ -101,17 +109,64 @@ export const hmacJwtStrategy = (options: HmacJwtStrategyOptions): AuthStrategy =
   if (!Number.isFinite(tolerance) || tolerance < 0) {
     throw new Error('hmacJwtStrategy() requires clockToleranceSeconds to be a finite number of seconds, 0 or more');
   }
+  if (options.cookie !== undefined && !/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/.test(options.cookie)) {
+    throw new Error('hmacJwtStrategy() requires a cookie name of one token, such as session');
+  }
+  const verify = hmacVerifier(secrets, options, tolerance);
 
   return (ctx) => {
-    const token = extractAuthorizationToken(ctx, scheme);
+    const token =
+      extractAuthorizationToken(ctx, scheme) ??
+      (options.cookie === undefined ? undefined : readCookie(ctx.req.headers.get('Cookie'), options.cookie));
     if (!token) {
       return undefined;
     }
+    const claims = verify(token);
+    return claims ? ({ kind: PrincipalKind.User, ...claims } as Principal) : undefined;
+  };
+};
+
+/** Configures {@link verifyHmacJwt}: the verification options of {@link hmacJwtStrategy}. */
+export type VerifyHmacJwtOptions = Omit<HmacJwtStrategyOptions, 'scheme' | 'cookie'>;
+
+/**
+ * Verifies an HS256 JWT given as a string, as {@link hmacJwtStrategy} verifies
+ * it, and returns its claims, or `undefined` when it does not verify: a token
+ * read from anywhere else than a request, such as a WebSocket message.
+ *
+ * Throws when no key, or an empty key, is configured, and when the clock
+ * tolerance is not a finite number of seconds, 0 or more.
+ *
+ * @example
+ * ```ts
+ * const claims = verifyHmacJwt(token, { secret: process.env.JWT_SECRET ?? '' });
+ * ```
+ */
+export function verifyHmacJwt(token: string, options: VerifyHmacJwtOptions): Claims | undefined {
+  const tolerance = options.clockToleranceSeconds ?? 0;
+  if (!Number.isFinite(tolerance) || tolerance < 0) {
+    throw new Error('verifyHmacJwt() requires clockToleranceSeconds to be a finite number of seconds, 0 or more');
+  }
+  return hmacVerifier(hmacSecrets('verifyHmacJwt', options.secret), options, tolerance)(token);
+}
+
+/** The value of the cookie `name` in a `Cookie` header, or `undefined`, parsed as the framework's other cookie readers parse it. */
+function readCookie(header: string | null, name: string): string | undefined {
+  return header ? new Bun.CookieMap(header).get(name) || undefined : undefined;
+}
+
+/** The claims of a token that verifies under `secrets` and `options`, or `undefined`. */
+function hmacVerifier(
+  secrets: Buffer[],
+  options: VerifyHmacJwtOptions,
+  tolerance: number,
+): (token: string) => Claims | undefined {
+  return (token) => {
     const parts = token.split('.');
     if (parts.length !== 3) {
       return undefined;
     }
-    const [headerB64, payloadB64, signatureB64] = parts;
+    const [headerB64, payloadB64, signatureB64] = parts as [string, string, string];
 
     const header = decodeJson(headerB64);
     if (header?.['alg'] !== 'HS256') {
@@ -157,9 +212,9 @@ export const hmacJwtStrategy = (options: HmacJwtStrategyOptions): AuthStrategy =
     if (options.audience !== undefined && !claimMatchesAudience(claims, options.audience)) {
       return undefined;
     }
-    return { kind: PrincipalKind.User, ...claims } as Principal;
+    return claims;
   };
-};
+}
 
 /** Configures {@link signHmacJwt}. */
 export interface SignHmacJwtOptions {

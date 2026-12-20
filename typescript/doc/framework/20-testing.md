@@ -330,7 +330,7 @@ Run it from the project directory with the project's own binary, not a global `n
 bun x playwright test
 ```
 
-The `test~types` step of `putnami test` type-checks every TypeScript file of the project, the config and the suite included, and every file they import; the `include` of the tsconfig does not narrow it. With `@playwright/test` in the project they check like any other file.
+The `test~types` step of `putnami test` type-checks every TypeScript file of the project, the config and the suite included, and every file they import; the `include` of the tsconfig does not narrow it. With `@playwright/test` in the project they check like any other file. A config that imports a file `@playwright/test` does not resolve from, such as a shared base outside the workspace, stays out of the check when the `exclude` of the project's `tsconfig.json` lists it: `"exclude": ["playwright.config.ts"]`.
 
 A suite several apps share can stay outside the project. Name its directory in `testDir` and import none of its files from the config: an `import` of a file outside the project brings that file into the check, where its own imports resolve from its folder and fail. Playwright loads such a suite from its folder too, so point Node at the project's packages:
 

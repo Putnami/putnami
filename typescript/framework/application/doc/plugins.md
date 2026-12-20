@@ -325,6 +325,43 @@ const app = application()
   .use(new DependentPlugin());
 ```
 
+### Plugin that uses a provider at start
+
+A plugin resolves a provider in `start()` through the application: its owner's
+`getRoot()` is the `Application`, whose `context.get(token)` resolves every
+public provider of the application and its modules. `start()` runs once the
+container is built and the migrations are applied, so a seed can write
+through the domain services:
+
+```typescript
+import type { Module, Plugin } from '@putnami/application';
+import { Application, application } from '@putnami/application';
+
+class IdentityService {
+  async register(username: string): Promise<void> {
+    // Writes the user.
+  }
+}
+
+class DemoSeedPlugin implements Plugin {
+  name = 'demo-seed';
+
+  async start(owner: Module): Promise<void> {
+    const app = owner.getRoot();
+    if (app instanceof Application) {
+      await app.context.get(IdentityService).register('johndoe');
+    }
+  }
+}
+
+export const app = () => application().provide(IdentityService).use(new DemoSeedPlugin());
+```
+
+A provider a module declares `private` resolves only inside that module, so
+the module exposes the service the seed calls. The plugins start in parallel:
+a seed that needs the HTTP server listening, or another plugin started, runs in
+`application().run(...)`, which runs once every plugin started.
+
 ## Built-in Plugins
 
 ### HTTP Plugin

@@ -865,7 +865,9 @@
             "checks": [
               "a-signed-token-verifies-under-the-same-options",
               "an-expired-signed-token-is-refused",
-              "a-rotation-signs-with-the-first-secret"
+              "a-rotation-signs-with-the-first-secret",
+              "a-token-in-the-named-cookie-verifies",
+              "verify-hmac-jwt-returns-the-claims-of-a-valid-token-only"
             ]
           }
         },

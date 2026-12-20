@@ -130,6 +130,37 @@ describe('Migrator ordering is code-unit / byte order (Go parity)', () => {
     },
   );
 
+  it('applies the namespaces in byte order, whatever the timestamps of their migrations', async () => {
+    // migrations.md: with one namespace per domain, a later timestamp in a
+    // namespace that sorts first applies first.
+    const migrator = new OrderingMigrator(
+      defs(['users/20260101000000_create_users', 'articles/20260101000100_create_articles']),
+    );
+    await migrator.up();
+    expect(migrator.appliedOrder).toEqual([
+      'articles/20260101000100_create_articles',
+      'users/20260101000000_create_users',
+    ]);
+  });
+
+  it('sorts a namespace that extends another before it, and fixed-width prefixes in their order', async () => {
+    const migrator = new OrderingMigrator(
+      defs([
+        'users/0001_create_users',
+        'users-profile/0001_create_profiles',
+        '02-articles/0001_create_articles',
+        '01-users/0002_add_bio',
+      ]),
+    );
+    await migrator.up();
+    expect(migrator.appliedOrder).toEqual([
+      '01-users/0002_add_bio',
+      '02-articles/0001_create_articles',
+      'users-profile/0001_create_profiles',
+      'users/0001_create_users',
+    ]);
+  });
+
   it('rollback() picks the code-unit-greatest applied migration', async () => {
     const migrator = new OrderingMigrator(defs(SCRAMBLED), SCRAMBLED);
     const rolledBack = await migrator.rollback();

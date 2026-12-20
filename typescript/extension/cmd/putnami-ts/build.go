@@ -3,6 +3,7 @@ package main
 import (
 	"path/filepath"
 	goruntime "runtime"
+	"strings"
 
 	pctx "go.putnami.dev/sdk/extension/context"
 	"go.putnami.dev/sdk/extension/jsonl"
@@ -132,6 +133,7 @@ func runBuild(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, ma
 				return "FAILED", nil, nil
 			}
 			emit.Metric(outcome.metric, outcome.count, "count")
+			emitCompileSummary(emit, ctx.WorkspaceRoot, projectPath, outcome.artifacts)
 			emit.PhaseEnd("compile", "success")
 		}
 	}
@@ -283,16 +285,54 @@ func runBuildCompile(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (str
 		return "FAILED", nil, nil
 	}
 	emit.Metric(outcome.metric, outcome.count, "count")
+	emitCompileSummary(emit, ctx.WorkspaceRoot, projectPath, outcome.artifacts)
 	emit.PhaseEnd("compile", "success")
 	return "OK", nil, nil
 }
 
 // compileOutcome is what one project's compile step produced: the count of
-// its artifacts under metric, or the errors that failed it.
+// its artifacts under metric and their paths, or the errors that failed it.
 type compileOutcome struct {
-	metric string
-	count  int
-	errors []string
+	metric    string
+	count     int
+	artifacts []string
+	errors    []string
+}
+
+// compileSummary is the line a compile prints once it succeeds: each
+// executable or Node bundle it wrote, relative to the workspace root, and the
+// directory to start it from. The application resolves its public folder from
+// the project root, the working directory unless
+// PUTNAMI_PROJECT_ROOT names one, so an executable started elsewhere answers
+// 404 for every static file. It is "" when the compile wrote nothing.
+func compileSummary(workspaceRoot, projectPath string, artifacts []string) string {
+	if len(artifacts) == 0 {
+		return ""
+	}
+	project := displayPath(workspaceRoot, projectPath)
+	lines := make([]string, 0, len(artifacts))
+	for _, artifact := range artifacts {
+		lines = append(lines, "Compiled "+displayPath(workspaceRoot, artifact))
+	}
+	return strings.Join(lines, "\n") + "\nStart it from " + project +
+		", its project root, where it finds its public files, or set PUTNAMI_PROJECT_ROOT to that directory."
+}
+
+// emitCompileSummary prints compileSummary whatever the output mode.
+func emitCompileSummary(emit *jsonl.Emitter, workspaceRoot, projectPath string, artifacts []string) {
+	if summary := compileSummary(workspaceRoot, projectPath, artifacts); summary != "" {
+		emit.SummaryWithData(summary, map[string]any{"visibility": "always"})
+	}
+}
+
+// displayPath is path relative to the workspace root, or path itself when it
+// lies outside it; the workspace root itself is ".".
+func displayPath(workspaceRoot, path string) string {
+	rel, err := filepath.Rel(workspaceRoot, path)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return path
+	}
+	return filepath.ToSlash(rel)
 }
 
 // compileProject runs the compile step of one project into compileOutput: a
@@ -305,15 +345,19 @@ func compileProject(ctx *pctx.Context, bunBin, projectPath, compileOutput, entry
 		return compileOutcome{}, err
 	}
 	if runtime == project.RuntimeNode {
-		_, bundleErrors, err := build.RunNodeBundle(bunBin, projectPath, compileOutput, entrypoint)
-		return compileOutcome{metric: "node-bundles", count: 1, errors: bundleErrors}, err
+		bundle, bundleErrors, err := build.RunNodeBundle(bunBin, projectPath, compileOutput, entrypoint)
+		outcome := compileOutcome{metric: "node-bundles", count: 1, errors: bundleErrors}
+		if bundle != nil && len(bundleErrors) == 0 {
+			outcome.artifacts = []string{filepath.Join(compileOutput, filepath.FromSlash(bundle.Entrypoint))}
+		}
+		return outcome, err
 	}
 	targets, err := compileTargets(ctx)
 	if err != nil {
 		return compileOutcome{}, errs.Wrap(err, errs.CodeCompileError)
 	}
 	files, compileErrors, err := build.RunCompile(bunBin, projectPath, compileOutput, entrypoint, targets)
-	return compileOutcome{metric: "compiled-executables", count: len(files), errors: compileErrors}, err
+	return compileOutcome{metric: "compiled-executables", count: len(files), artifacts: files, errors: compileErrors}, err
 }
 
 // compileTargets resolves the bun targets this invocation compiles, from

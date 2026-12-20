@@ -305,6 +305,17 @@ app.register(provideRepository(UserTable));
 const users = resolve(repositoryToken(UserTable));
 ```
 
+`provideRepository(tableDef, { scope, visibility, tags })` takes the provider options of `provide()`. A domain module keeps its repository to itself with `visibility: 'private'`: its own providers inject it, and a sibling module or the application does not see it.
+
+```ts
+import { module } from '@putnami/application';
+import { provideRepository, repositoryToken } from '@putnami/database';
+
+export const users = module('users')
+  .register(provideRepository(UsersTable, { visibility: 'private' }))
+  .provide(UserService, { deps: [repositoryToken(UsersTable)] });
+```
+
 ## Consume-once and rotation (typed Outcome)
 
 The optimistic-concurrency helpers — `consumeOnce`, `compareAndSet`, and `rotateRow` — return a typed, **closed** `Outcome` instead of a bare row count, so callers switch exhaustively on a stable result taxonomy. The values are mirrored byte-for-byte from the Go adapter and the `protocols/transaction` contract, so both runtimes report the identical code for the same scenario.

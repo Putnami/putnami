@@ -25,7 +25,7 @@
     },
     {
       "id": "hmac-token-issuance",
-      "text": "signHmacJwt signs, with the first of its secrets, an HS256 token that hmacJwtStrategy accepts under the same secret, issuer and audience until it expires."
+      "text": "signHmacJwt signs, with the first of its secrets, an HS256 token that verifyHmacJwt and hmacJwtStrategy, from its header or named cookie, accept under the same secret, issuer and audience until it expires."
     },
     {
       "id": "encrypted-cookie-sessions",

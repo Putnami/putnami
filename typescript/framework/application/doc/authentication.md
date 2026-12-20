@@ -85,7 +85,7 @@ Register it with `authenticate()` rather than a hand-written middleware: `authen
 
 | Strategy | Credential | Verifies with |
 | --- | --- | --- |
-| `hmacJwtStrategy(options)` | `Authorization: <scheme> <jwt>`, HS256 | A shared HMAC key |
+| `hmacJwtStrategy(options)` | `Authorization: <scheme> <jwt>`, or a named cookie, HS256 | A shared HMAC key |
 | `bearerJwtStrategy(options?)` | `Authorization: Bearer <jwt>`, RS256 or ES256 | The JWKS of the active [OAuth](./oauth.md) service |
 | `apiKeyStrategy(options)` | A static key in a header, `X-Api-Key` by default | A constant-time comparison with the configured keys |
 | `introspectionStrategy(options)` | `Authorization: Bearer <token>`, opaque | An RFC 7662 introspection endpoint |
@@ -108,6 +108,7 @@ export const identity = authenticate({
 | --- | --- | --- |
 | `secret` | required | The HMAC-SHA256 key, or several keys during a rotation: a token signed with any one verifies. An empty key throws at startup. |
 | `scheme` | `'Bearer'` | The word before the token in `Authorization`, compared case-insensitively. A value that is not one word throws at startup. |
+| `cookie` | none | The name of a cookie that carries the token, read when `Authorization` carries none under the scheme. A value that is not one word throws at startup. |
 | `issuer` | none | When set, the `iss` claim must be one of these. |
 | `audience` | none | When set, the `aud` claim must contain one of these. |
 | `allowMissingExpiration` | `false` | Accepts a token without `exp`. By default such a token is refused, so a leaked token cannot be replayed forever. |
@@ -126,6 +127,22 @@ export const identity = authenticate({
   anyOf: [hmacJwtStrategy({ secret, scheme: 'Token' }), hmacJwtStrategy({ secret })],
 });
 ```
+
+Server-rendered pages keep the same token in an httpOnly cookie: `cookie` names it, and a request whose `Authorization` header carries no token under the scheme is read from that cookie. `verifyHmacJwt(token, options)` verifies a token given as a string, under the same options but `scheme` and `cookie`, and returns its claims, or `undefined` when it does not verify:
+
+```ts
+import { authenticate, hmacJwtStrategy, verifyHmacJwt } from '@putnami/application';
+
+const secret = process.env.JWT_SECRET ?? '';
+
+export const identity = authenticate({
+  anyOf: [hmacJwtStrategy({ secret, scheme: 'Token', cookie: 'session' })],
+});
+
+export const userOf = (token: string) => verifyHmacJwt(token, { secret })?.sub;
+```
+
+A browser sends the cookie with cross-site requests too: the [origin guard](./security.md#origin-guard), on by default, refuses a state-changing cross-site request before its handler, so keep it on for routes a cookie authenticates; it admits same-site requests and skips `minimal` routes, which `http({ csrf: true })` covers ([CSRF protection](./security.md#csrf-protection-token-based)).
 
 ### JWKS JWTs: `bearerJwtStrategy`
 

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, setSystemTime } from 'bun:test';
 import { specTest } from '@putnami/runtime/spectest';
 import type { HttpRequestContext } from '../../../src/http/http-context.type';
-import { hmacJwtStrategy, signHmacJwt } from '../../../src/security/strategies/hmac-jwt.strategy';
+import { hmacJwtStrategy, signHmacJwt, verifyHmacJwt } from '../../../src/security/strategies/hmac-jwt.strategy';
 
 const feature = 'typescript/authentication-authorization';
 const requirement = 'hmac-token-issuance';
@@ -66,6 +66,50 @@ describe('signHmacJwt', () => {
       expect(await hmacJwtStrategy({ secret })(ctxWith(token))).toMatchObject({ sub: 'jake' });
       expect(await hmacJwtStrategy({ secret: 'new-secret' })(ctxWith(token))).toMatchObject({ sub: 'jake' });
       expect(await hmacJwtStrategy({ secret: 'old-secret' })(ctxWith(token))).toBeUndefined();
+    },
+  );
+
+  specTest(
+    'reads the token from the named cookie when the header carries none',
+    { feature, requirement, check: 'a-token-in-the-named-cookie-verifies' },
+    async () => {
+      const secret = 'realworld-secret';
+      const token = signHmacJwt({ secret, claims: { sub: 'jake' }, expiresIn: 60 });
+      const withCookie = (cookie: string, authorization?: string): HttpRequestContext =>
+        ({
+          req: new Request('http://localhost/', {
+            headers: { Cookie: cookie, ...(authorization ? { Authorization: authorization } : {}) },
+          }),
+        }) as HttpRequestContext;
+      const strategy = hmacJwtStrategy({ secret, cookie: 'session' });
+
+      expect(await strategy(withCookie(`theme=dark; session=${token}`))).toMatchObject({ kind: 'user', sub: 'jake' });
+      // Another cookie, a tampered token or no cookie option resolves nothing.
+      expect(await strategy(withCookie(`other=${token}`))).toBeUndefined();
+      expect(await strategy(withCookie(`session=${token}x`))).toBeUndefined();
+      expect(await hmacJwtStrategy({ secret })(withCookie(`session=${token}`))).toBeUndefined();
+      // The header wins: a token under the scheme is the one verified.
+      expect(await strategy(withCookie(`session=${token}`, 'Bearer not.a.token'))).toBeUndefined();
+      // A header under another scheme carries no token for it: the cookie is read.
+      expect(await strategy(withCookie(`session=${token}`, 'Basic dXNlcjpwYXNz'))).toMatchObject({ sub: 'jake' });
+      expect(() => hmacJwtStrategy({ secret, cookie: 'a b' })).toThrow('cookie name');
+    },
+  );
+
+  specTest(
+    'verifyHmacJwt returns the claims of a valid token, and nothing for any other',
+    { feature, requirement, check: 'verify-hmac-jwt-returns-the-claims-of-a-valid-token-only' },
+    () => {
+      const options = { secret: 'realworld-secret', issuer: 'conduit' };
+      const token = signHmacJwt({ ...options, claims: { sub: 'jake' }, expiresIn: 60 });
+
+      expect(verifyHmacJwt(token, options)).toMatchObject({ sub: 'jake', iss: 'conduit' });
+      expect(verifyHmacJwt(token, { ...options, secret: 'another-secret' })).toBeUndefined();
+      expect(verifyHmacJwt(token, { ...options, issuer: 'other' })).toBeUndefined();
+      expect(verifyHmacJwt('not.a.token', options)).toBeUndefined();
+      setSystemTime(new Date(Date.now() + 61_000));
+      expect(verifyHmacJwt(token, options)).toBeUndefined();
+      expect(() => verifyHmacJwt(token, { secret: '' })).toThrow('requires a non-empty secret');
     },
   );
 

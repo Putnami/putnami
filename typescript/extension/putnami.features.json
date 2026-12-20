@@ -531,7 +531,8 @@
               "the-compiled-executable-listens-on-the-configured-port",
               "the-compiled-executable-reads-the-cookie-secret-from-an-environment-variable",
               "an-unbound-compile-targets-the-host",
-              "the-host-platform-keys-the-compile"
+              "the-host-platform-keys-the-compile",
+              "a-compile-names-the-executable-and-the-directory-to-start-it-from"
             ]
           }
         },

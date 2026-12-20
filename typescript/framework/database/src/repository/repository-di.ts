@@ -1,4 +1,4 @@
-import { named, type NamedToken, provide, type Registration, type Scope } from '@putnami/runtime';
+import { named, type NamedToken, provide, type ProvideOptions, type Registration } from '@putnami/runtime';
 import { entityHelper } from '../metadata';
 import type { TableDefinition } from '../table';
 import { Repository } from './repository';
@@ -62,13 +62,17 @@ export function declaredRepositoryToken<T extends TableDefinition>(tableDef: T):
  *
  * A repository is a stateless gateway (it resolves its connection per call from
  * the ambient context), so it defaults to a `singleton`; pass `{ scope: 'scoped' }`
- * to get a fresh instance per request when that is preferred.
+ * to get a fresh instance per request when that is preferred. A domain module
+ * keeps its repository to itself with `{ visibility: 'private' }`: its own
+ * providers resolve it, and a sibling module or the application does not.
+ * `tags` groups it for `list({ tags })`, as on any provider.
  */
 export function provideRepository<T extends TableDefinition>(
   tableDef: T,
-  options: { scope?: Scope } = {},
+  options: Pick<ProvideOptions<Repository<T>>, 'scope' | 'visibility' | 'tags'> = {},
 ): Registration<Repository<T>> {
   return provide(repositoryToken(tableDef), () => new Repository(tableDef), {
+    ...options,
     scope: options.scope ?? 'singleton',
   });
 }

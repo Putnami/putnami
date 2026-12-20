@@ -260,6 +260,11 @@ func runBuildCompileBatch(ctx *pctx.Context) (string, map[string]any, error) {
 		res.Metrics = append(res.Metrics, buildBatchMetric{
 			Name: outcome.metric, Value: float64(outcome.count), Unit: "count",
 		})
+		// The scheduler prints a member's visibleSummary as a solo compile
+		// prints its summary.
+		if summary := compileSummary(ctx.WorkspaceRoot, projectPath, outcome.artifacts); summary != "" {
+			res.Data = map[string]any{"visibleSummary": summary}
+		}
 		results = append(results, res)
 	}
 	return "OK", map[string]any{"batchResults": results}, nil

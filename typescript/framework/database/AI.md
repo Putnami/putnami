@@ -70,7 +70,7 @@ migrate before the code that reads a new column.
 | `runInTransaction(fn)` | Commit on success, roll back on error; repositories join it |
 | `withTransaction()`, `commit()`, `rollback()` | Low-level transaction primitives |
 | `UnitOfWork`, `UnitOfWorkMiddleware` | The request is the transaction |
-| `provideRepository(T)`, `repositoryToken(T)` | Register and inject a repository |
+| `provideRepository(T, { scope?, visibility?, tags? })`, `repositoryToken(T)` | Register and inject a repository; `visibility: 'private'` keeps it to its module |
 | `PostgresScheduleLock` | The `ScheduleLock` `sql()` provides: a scheduled job of `@putnami/application` runs an occurrence once across replicas through a session advisory lock |
 | `provision({ sources?, datasources? })` | An isolated, migrated test database ([test database](doc/test-database.md)); outside a CLI task, it runs the generate step first when the project changed since its last test generation and, with no injected binding, reads `DATABASE_URL`. `putnami test` uses the server `PUTNAMI_TEST_PG_URL` names, with its URL's `sslmode`, and otherwise starts one |
 | `sqlBundleContributions(sources)` | Migration-bundle operations, identical to Go's |

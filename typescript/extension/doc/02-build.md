@@ -44,6 +44,19 @@ putnami build . --bundle bundled
 putnami build . --target node
 ```
 
+A compile ends by naming each executable it wrote, from the workspace root, and
+the directory to start it from:
+
+```text
+Compiled .putnami/out/apps/web/~build/compile/serve.bundled-linux-x64
+Start it from apps/web, its project root, where it finds its public files, or set PUTNAMI_PROJECT_ROOT to that directory.
+```
+
+The executable resolves its public folder from the project root, the working
+directory unless `PUTNAMI_PROJECT_ROOT` names one: started from another
+directory, it answers 404 for every static file and logs the folder it looked
+in.
+
 ### Advanced Usage
 
 ```bash

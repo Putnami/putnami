@@ -422,6 +422,12 @@ func TestRunBuildCompileBatch_CompilesResolvableEntrypoint(t *testing.T) {
 		if v, ok := metricValue(res, "compiled-executables"); !ok || v != 1 {
 			t.Fatalf("project %s compiled-executables metric = %v (present=%v)", id, v, ok)
 		}
+		// The member names its executable and the directory to start it from.
+		summary, _ := res.Data["visibleSummary"].(string)
+		if !strings.Contains(summary, "Compiled ") || !strings.Contains(summary, "-linux-x64") ||
+			!strings.Contains(summary, "Start it from "+strings.TrimPrefix(id, "/")+",") {
+			t.Fatalf("project %s visible summary = %q", id, summary)
+		}
 	}
 }
 
