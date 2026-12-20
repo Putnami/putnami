@@ -90,6 +90,9 @@ type Session struct {
 	// socket sets it, so that the wait never touches a port another process
 	// may own.
 	portAvailable func(port int) bool
+	// quietClock is the time source of waitForWorkspaceQuiet; its zero value
+	// reads the wall clock.
+	quietClock quietClock
 }
 
 // NewSession creates a watch session.

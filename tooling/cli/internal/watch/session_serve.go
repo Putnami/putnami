@@ -247,6 +247,27 @@ func parsePortValue(raw any, fallback int) int {
 	}
 }
 
+// quietClock is the time source of waitForWorkspaceQuiet. A nil now or after
+// reads the wall clock; a test sets both to drive the wait without sleeping.
+type quietClock struct {
+	now   func() time.Time
+	after func(time.Duration) <-chan time.Time
+}
+
+func (c quietClock) Now() time.Time {
+	if c.now == nil {
+		return time.Now()
+	}
+	return c.now()
+}
+
+func (c quietClock) After(d time.Duration) <-chan time.Time {
+	if c.after == nil {
+		return time.After(d)
+	}
+	return c.after(d)
+}
+
 // waitForWorkspaceQuiet drains pending filesystem updates until no new changes
 // are observed for quietFor, or until maxWait elapses.
 func (s *Session) waitForWorkspaceQuiet(ctx context.Context, quietFor, maxWait time.Duration) {
@@ -262,8 +283,9 @@ func (s *Session) waitForWorkspaceQuiet(ctx context.Context, quietFor, maxWait t
 		poll = DefaultPollInterval
 	}
 
-	deadline := time.Now().Add(maxWait)
-	quietSince := time.Now()
+	clock := s.quietClock
+	deadline := clock.Now().Add(maxWait)
+	quietSince := clock.Now()
 
 	for {
 		select {
@@ -273,29 +295,27 @@ func (s *Session) waitForWorkspaceQuiet(ctx context.Context, quietFor, maxWait t
 		}
 
 		if len(s.watcher.dropIgnored(s.watcher.detectChanges())) > 0 {
-			quietSince = time.Now()
-		} else if time.Since(quietSince) >= quietFor {
+			quietSince = clock.Now()
+		} else if clock.Now().Sub(quietSince) >= quietFor {
 			return
 		}
 
-		if time.Now().After(deadline) {
+		if clock.Now().After(deadline) {
 			return
 		}
 
 		wait := poll
-		if remaining := time.Until(deadline); remaining < wait {
+		if remaining := deadline.Sub(clock.Now()); remaining < wait {
 			wait = remaining
 		}
 		if wait <= 0 {
 			return
 		}
 
-		timer := time.NewTimer(wait)
 		select {
 		case <-ctx.Done():
-			timer.Stop()
 			return
-		case <-timer.C:
+		case <-clock.After(wait):
 		}
 	}
 }

@@ -158,52 +158,128 @@ func TestRunIterationForProjects_ExitCodes(t *testing.T) {
 	}
 }
 
-func TestWaitForWorkspaceQuiet_ReturnsOnContextCancel(t *testing.T) {
-	tmp := t.TempDir()
+// steppedClock is a quietClock the test advances by hand: each wait the code
+// arms is handed to the test on armed, and fires only when the test fires it.
+// Time moves only when the test moves it, so a loaded machine cannot change
+// what the wait observes.
+type steppedClock struct {
+	mu    sync.Mutex
+	now   time.Time
+	armed chan steppedWait
+}
+
+type steppedWait struct {
+	d    time.Duration
+	fire chan time.Time
+}
+
+func newSteppedClock() *steppedClock {
+	return &steppedClock{now: time.Unix(1_700_000_000, 0), armed: make(chan steppedWait)}
+}
+
+func (c *steppedClock) Now() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.now
+}
+
+func (c *steppedClock) After(d time.Duration) <-chan time.Time {
+	fire := make(chan time.Time, 1)
+	c.armed <- steppedWait{d: d, fire: fire}
+	return fire
+}
+
+func (c *steppedClock) advance(d time.Duration) time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.now = c.now.Add(d)
+	return c.now
+}
+
+func (c *steppedClock) quietClock() quietClock {
+	return quietClock{now: c.Now, after: c.After}
+}
+
+// hangGuard bounds how long a test waits on the code under test before it
+// reports a hang. It never decides a pass: the stepped clock does.
+const hangGuard = 10 * time.Second
+
+func newQuietSession(t *testing.T, clock *steppedClock) *Session {
+	t.Helper()
 	w := NewWatcher(watcherConfig{
-		Roots:        []string{tmp},
+		Roots:        []string{t.TempDir()},
 		PollInterval: 5 * time.Millisecond,
 	})
 	if err := w.TakeSnapshot(); err != nil {
 		t.Fatalf("TakeSnapshot: %v", err)
 	}
-	s := &Session{watcher: w}
+	return &Session{watcher: w, quietClock: clock.quietClock()}
+}
+
+// The wait between polls returns on cancel: the clock never moves, so neither
+// the quiet window nor maxWait can end it.
+func TestWaitForWorkspaceQuiet_ReturnsOnContextCancel(t *testing.T) {
+	clock := newSteppedClock()
+	s := newQuietSession(t, clock)
+	start := clock.Now()
 
 	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	done := make(chan struct{})
 	go func() {
-		time.Sleep(10 * time.Millisecond)
-		cancel()
+		s.waitForWorkspaceQuiet(ctx, 300*time.Millisecond, 2*time.Second)
+		close(done)
 	}()
 
-	started := time.Now()
-	s.waitForWorkspaceQuiet(ctx, 300*time.Millisecond, 2*time.Second)
-	elapsed := time.Since(started)
+	select {
+	case <-clock.armed:
+	case <-done:
+		t.Fatal("wait returned before it waited between polls")
+	case <-time.After(hangGuard):
+		t.Fatal("wait never waited between polls")
+	}
+	cancel()
 
-	if elapsed >= 100*time.Millisecond {
-		t.Fatalf("wait took too long: %s", elapsed)
+	select {
+	case <-done:
+	case <-time.After(hangGuard):
+		t.Fatal("wait did not return on cancel")
+	}
+	if elapsed := clock.Now().Sub(start); elapsed != 0 {
+		t.Fatalf("clock moved by %s, want the return to come from the cancel alone", elapsed)
 	}
 }
 
+// The wait returns at the first poll that finds the workspace quiet for
+// quietFor, well before maxWait.
 func TestWaitForWorkspaceQuiet_ReturnsAfterQuietPeriod(t *testing.T) {
-	tmp := t.TempDir()
-	w := NewWatcher(watcherConfig{
-		Roots:        []string{tmp},
-		PollInterval: 5 * time.Millisecond,
-	})
-	if err := w.TakeSnapshot(); err != nil {
-		t.Fatalf("TakeSnapshot: %v", err)
-	}
-	s := &Session{watcher: w}
+	const quietFor, poll = 30 * time.Millisecond, 5 * time.Millisecond
+	clock := newSteppedClock()
+	s := newQuietSession(t, clock)
+	start := clock.Now()
 
-	started := time.Now()
-	s.waitForWorkspaceQuiet(context.Background(), 30*time.Millisecond, 500*time.Millisecond)
-	elapsed := time.Since(started)
+	done := make(chan struct{})
+	go func() {
+		s.waitForWorkspaceQuiet(context.Background(), quietFor, 500*time.Millisecond)
+		close(done)
+	}()
 
-	if elapsed < 25*time.Millisecond {
-		t.Fatalf("wait returned too early: %s", elapsed)
+	for waiting := true; waiting; {
+		select {
+		case w := <-clock.armed:
+			if w.d != poll {
+				t.Fatalf("wait armed %s, want the poll interval %s", w.d, poll)
+			}
+			w.fire <- clock.advance(w.d)
+		case <-done:
+			waiting = false
+		case <-time.After(hangGuard):
+			t.Fatal("wait never returned")
+		}
 	}
-	if elapsed > 250*time.Millisecond {
-		t.Fatalf("wait took too long: %s", elapsed)
+
+	if elapsed := clock.Now().Sub(start); elapsed != quietFor {
+		t.Fatalf("wait returned after %s, want exactly the quiet window %s", elapsed, quietFor)
 	}
 }
 
