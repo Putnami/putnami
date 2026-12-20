@@ -1,6 +1,5 @@
 import { existsSync, mkdirSync } from 'node:fs';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
-import { write } from 'bun';
 import type { Token } from '@putnami/runtime';
 import { type BuildInfo, getBuildInfo, getDirectoryName } from '@putnami/utils';
 import { ISLAND_TAG } from '../../client/island/island-types';
@@ -189,7 +188,7 @@ export async function prerenderStaticRoutes(
           const rel = staticHtmlPath(pathname);
           const outFile = staticOutputPath(staticDir, rel);
           mkdirSync(getDirectoryName(outFile), { recursive: true });
-          await write(outFile, result.html);
+          await Bun.write(outFile, result.html);
           pagesShowVersion ||= version !== undefined && result.html.includes(version);
           if (result.scriptHashes && result.scriptHashes.length > 0) scriptHashes[rel] = result.scriptHashes;
           pages.push({

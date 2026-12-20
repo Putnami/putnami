@@ -1,4 +1,3 @@
-import { Glob } from 'bun';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import { parseIcu } from '../../shared/i18n/icu';
@@ -78,7 +77,7 @@ export async function collectMessages(
 ): Promise<{ declared: Map<string, Record<string, string>>; sources: Map<string, string> }> {
   const declared = new Map<string, Record<string, string>>();
   const sources = new Map<string, string>();
-  const files = [...new Glob(MESSAGES_GLOB).scanSync({ cwd: projectRoot })].sort();
+  const files = [...new Bun.Glob(MESSAGES_GLOB).scanSync({ cwd: projectRoot })].sort();
   for (const file of files) {
     const module = (await import(join(projectRoot, file))) as Record<string, unknown>;
     for (const value of Object.values(module)) {
@@ -105,7 +104,7 @@ function readCatalog(projectRoot: string, locale: string): { catalog: Catalog; r
   const catalog: Catalog = {};
   const raw = new Map<string, string>();
   if (!existsSync(dir)) return { catalog, raw };
-  for (const path of [...new Glob('**/*.json').scanSync({ cwd: dir })].sort()) {
+  for (const path of [...new Bun.Glob('**/*.json').scanSync({ cwd: dir })].sort()) {
     const namespace = path.slice(0, -'.json'.length).split(sep).join('/');
     const label = catalogFile(locale, namespace);
     const text = readFileSync(join(dir, path), 'utf8');

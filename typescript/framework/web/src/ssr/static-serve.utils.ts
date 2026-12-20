@@ -1,6 +1,5 @@
 import { realpathSync } from 'node:fs';
 import { relative as relativePath, sep } from 'node:path';
-import { file } from 'bun';
 import {
   CSP_SCRIPT_HASHES_CONTEXT_KEY,
   cache,
@@ -202,7 +201,7 @@ function withBasename(basename: string | undefined, path: string): string {
  * pages rendered at another commit.
  */
 async function readPrebuilt(filePath: string, restamp: (html: string) => string): Promise<string | undefined> {
-  const handle = file(filePath);
+  const handle = Bun.file(filePath);
   if (!(await handle.exists())) return undefined;
   return restamp(await handle.text());
 }

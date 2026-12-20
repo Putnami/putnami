@@ -1,4 +1,3 @@
-import { file } from 'bun';
 import {
   type HttpPlugin,
   HttpResponse,
@@ -13,7 +12,7 @@ function assetContentType(route: string): string {
   if (route.endsWith('.js')) return 'application/javascript';
   if (route.endsWith('.css')) return 'text/css; charset=utf-8';
   if (route.endsWith('.json')) return 'application/json';
-  return file(route).type;
+  return Bun.file(route).type;
 }
 
 /**
@@ -37,6 +36,6 @@ export function registerScriptEndpoint(
   const filePath = joinPath(outdir, path);
   const handler: RouteHandler = filePath.endsWith('.gz')
     ? precompressedFile(filePath, headers)
-    : () => (fileExists(filePath) ? new HttpResponse(file(filePath), { headers }) : HttpResponse.notFound());
+    : () => (fileExists(filePath) ? new HttpResponse(Bun.file(filePath), { headers }) : HttpResponse.notFound());
   httpPlugin.get(route, handler, routeOptions);
 }

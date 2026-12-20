@@ -1,5 +1,4 @@
 import { HttpResponse, type RouteHandler } from '@putnami/application';
-import { file } from 'bun';
 import { escapeHtml } from '../../client/document/tag.utils';
 import { isLocalizedPath, type LocaleSettings, localizedUrl, splitLocalePath } from '../../shared/i18n/locale';
 
@@ -70,7 +69,7 @@ export function sitemapHandler(path: string): RouteHandler {
   let text: string | undefined;
   return async () => {
     if (text === undefined) {
-      const sitemap = file(path);
+      const sitemap = Bun.file(path);
       if (!(await sitemap.exists())) return new HttpResponse('', { status: 404 });
       text = await sitemap.text();
     }

@@ -1,4 +1,3 @@
-import { file, gzipSync, spawn, write } from 'bun';
 import { mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { delimiter as pathDelimiter, relative as relativePath, resolve as resolvePath } from 'node:path';
 import { PutnamiConfig } from '@putnami/application';
@@ -99,12 +98,12 @@ export const buildReactVendor = async (): Promise<ReactVendorBuild> => {
     joinPath(modulesDir, `${REACT_VENDOR_DIR}.request.json`),
     'The React file build',
   );
-  await write(
+  await Bun.write(
     joinPath(modulesDir, `${REACT_VENDOR_DIR}.json`),
     `${JSON.stringify(bundleModules(REACT_VENDOR_DIR, report.metafile as BunMetafile), null, 2)}\n`,
   );
   const filePath = joinPath(outdir, report.fileName);
-  await write(`${filePath}.gz`, gzipSync(await file(filePath).arrayBuffer()));
+  await Bun.write(`${filePath}.gz`, Bun.gzipSync(await Bun.file(filePath).arrayBuffer()));
   rmSync(filePath);
   const route = `/${REACT_VENDOR_DIR}/${report.fileName}`;
   return {
@@ -160,7 +159,10 @@ export const buildClientBundle = async (
     'React build',
   );
   const metafile = report.metafile as BunMetafile & StyleMetafile;
-  await write(joinPath(modulesDir, `${subdir}.json`), `${JSON.stringify(bundleModules(subdir, metafile), null, 2)}\n`);
+  await Bun.write(
+    joinPath(modulesDir, `${subdir}.json`),
+    `${JSON.stringify(bundleModules(subdir, metafile), null, 2)}\n`,
+  );
 
   const targetBase = targetFile.replace(/\.js$/, '');
   const styles = bundleStyles(metafile, workspaceRoot, subdir, targetBase, report);
@@ -176,10 +178,10 @@ export const buildClientBundle = async (
   const code: string[] = [];
   for (const fileName of readdirSync(outdir).sort()) {
     const filePath = joinPath(outdir, fileName);
-    if (fileName.endsWith('.js')) code.push(await file(filePath).text());
+    if (fileName.endsWith('.js')) code.push(await Bun.file(filePath).text());
     if (fileName.endsWith('.js') || fileName.endsWith('.css')) {
       const gzFileName = `${fileName}.gz`;
-      await write(joinPath(outdir, gzFileName), gzipSync(await file(filePath).arrayBuffer()));
+      await Bun.write(joinPath(outdir, gzFileName), Bun.gzipSync(await Bun.file(filePath).arrayBuffer()));
       rmSync(filePath);
       const result = {
         route: `/${subdir}/${fileName}`,
@@ -321,10 +323,10 @@ async function runClientWorker<Report>(
     new Set([joinPath(workspaceRoot, 'node_modules'), joinPath(projectRoot, 'node_modules'), extensionNodeModules]),
   ).join(pathDelimiter);
 
-  await write(requestPath, JSON.stringify(request));
+  await Bun.write(requestPath, JSON.stringify(request));
   const args = clientWorkerCommand(webPackage.clientBuildWorker, requestPath);
 
-  const proc = spawn(args, {
+  const proc = Bun.spawn(args, {
     // Use workspace root so Bun can resolve dependencies from workspace node_modules
     cwd: workspaceRoot,
     env: {
@@ -361,7 +363,7 @@ async function runClientWorker<Report>(
     throw new Error(`${what} failed (exit code ${proc.exitCode}):\nstderr: ${err}\nstdout: ${out}${hint}`);
   }
 
-  const report = JSON.parse(await file(request.reportPath).text()) as Report;
+  const report = JSON.parse(await Bun.file(request.reportPath).text()) as Report;
   rmSync(request.reportPath);
   rmSync(requestPath, { force: true });
   return { report, workspaceRoot };

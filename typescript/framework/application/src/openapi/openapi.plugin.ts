@@ -1,4 +1,3 @@
-import { file, Glob, gzipSync } from 'bun';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { robustRenameSync } from '@putnami/runtime/robustio';
 import {
@@ -268,7 +267,7 @@ export class OpenApiPlugin implements Plugin {
     writeCommittedSpec(openapiPath, specJson);
 
     // Write the compressed companion (always in .gen/, for runtime serving).
-    writeFileSync(openapiGzPath, gzipSync(specJson));
+    writeFileSync(openapiGzPath, Bun.gzipSync(specJson));
 
     this._spec = spec;
 
@@ -329,7 +328,7 @@ export class OpenApiPlugin implements Plugin {
           headers['Content-Encoding'] = 'gzip';
         }
 
-        return new HttpResponse(file(filePath), { headers });
+        return new HttpResponse(Bun.file(filePath), { headers });
       });
     }
   }
@@ -411,7 +410,7 @@ export class OpenApiPlugin implements Plugin {
    * Scan route files and extract DiscoveredRoute metadata for OpenAPI generation.
    */
   private async extractRoutesFromFiles(scanPath: string, prefix?: string): Promise<DiscoveredRoute[]> {
-    const scanner = new Glob(API_ROUTE_FILES);
+    const scanner = new Bun.Glob(API_ROUTE_FILES);
     const scannedFiles: { file: string; route: string; method: string | undefined }[] = [];
 
     for (const f of scanner.scanSync(scanPath)) {

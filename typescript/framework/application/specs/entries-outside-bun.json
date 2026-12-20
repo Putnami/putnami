@@ -1,0 +1,15 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-spec.json",
+  "protocolVersion": 1,
+  "feature": "typescript/entries-outside-bun",
+  "outcomes": [
+    "A test runner on Node, such as Vitest, imports a route, a page or a component that imports @putnami/application or @putnami/web"
+  ],
+  "nonGoals": ["Serving, building or generating an application outside Bun"],
+  "requirements": [
+    {
+      "id": "bun-apis-bind-on-use",
+      "text": "The main, testing, contracts and http-routes entries of @putnami/application and the server, browser and dev entries of @putnami/web read no Bun API when they load: a Bun API is read when a function that needs it runs, so a module that imports them loads where Bun is absent. The conformance kit runs on bun:test and the serve entry starts a server: both stay Bun-only."
+    }
+  ]
+}

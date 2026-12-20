@@ -1,4 +1,3 @@
-import { file, Glob, gzipSync, write } from 'bun';
 import { copyFileSync, mkdirSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { basename, dirname, resolve } from 'node:path';
 import { useConfig, useLogger, type InferConfig } from '@putnami/runtime';
@@ -385,14 +384,14 @@ export class StaticPlugin implements Plugin {
     // every run and makes the emitted bytes unreviewable. The scan yields native
     // separators; the paths become route keys and asset names in generated
     // source, so they take the forward-slash form on every platform.
-    const scanner = new Glob('**/*.*');
+    const scanner = new Bun.Glob('**/*.*');
     const stagedFiles = declaredFiles ?? [...scanner.scanSync({ cwd: generatedPublicPath })].map(toPosixPath).sort();
     for (const fileRelativePath of stagedFiles) {
       if (fileRelativePath.endsWith('.gz')) {
         continue;
       }
       const fileAbsolutePath = joinPath(generatedPublicPath, fileRelativePath);
-      const f = file(fileAbsolutePath);
+      const f = Bun.file(fileAbsolutePath);
       // A boolean, never the threshold itself: the loader writes it verbatim into
       // `routeStatic(..., { gzip })`, which takes a boolean, so `compress: 0` must
       // emit `gzip: false`, not `gzip: 0`, or the loader does not type-check.
@@ -407,11 +406,11 @@ export class StaticPlugin implements Plugin {
         // Keep both original and gzip so the server can negotiate encoding
         const originalTargetPath = joinPath(projectRoot, genPublicDir, fileRelativePath);
         if (originalTargetPath !== f.name) {
-          await write(originalTargetPath, f);
+          await Bun.write(originalTargetPath, f);
         }
-        await write(targetFilePath, gzipSync(await f.arrayBuffer()));
+        await Bun.write(targetFilePath, Bun.gzipSync(await f.arrayBuffer()));
       } else if (targetFilePath !== f.name) {
-        await write(targetFilePath, f);
+        await Bun.write(targetFilePath, f);
       }
 
       const mime = getMimeFromPath(fileRelativePath);
@@ -490,7 +489,7 @@ function declaredPublicAssets(projectRoot: string): string[] {
     const listed: string[] = [];
     if (statSync(source).isDirectory()) {
       const base = destination.replace(/\/+$/, '');
-      for (const file of new Glob('**/*.*').scanSync({ cwd: source })) {
+      for (const file of new Bun.Glob('**/*.*').scanSync({ cwd: source })) {
         listed.push(base ? `${base}/${toPosixPath(file)}` : toPosixPath(file));
       }
     } else if (destination === '' || destination.endsWith('/')) {
@@ -598,7 +597,9 @@ function discoverStaticSource(sourcePath: string): {
   if (!sourceStat.isDirectory()) {
     return { exists: true, isDirectory: false, files: [basename(sourcePath)] };
   }
-  const files = [...new Glob('**/*.*').scanSync({ cwd: sourcePath })].filter((path) => !path.endsWith('.gz')).sort();
+  const files = [...new Bun.Glob('**/*.*').scanSync({ cwd: sourcePath })]
+    .filter((path) => !path.endsWith('.gz'))
+    .sort();
   return { exists: true, isDirectory: true, files };
 }
 
@@ -765,7 +766,7 @@ function buildStaticHeadResponse(ctx: { headers: Headers }, route: StaticRoute):
 function serveStatic(ctx: { headers: Headers }, route: StaticRoute): HttpResponse {
   const body = negotiatedBody(ctx, route);
   if (!fileExists(body.filePath)) return HttpResponse.notFound();
-  return notModified(ctx, body) ?? new HttpResponse(file(body.filePath), { headers: body.headers });
+  return notModified(ctx, body) ?? new HttpResponse(Bun.file(body.filePath), { headers: body.headers });
 }
 
 /** Logs one warning when registered static files are not on disk: {@link warnMissingPublicFiles}. */

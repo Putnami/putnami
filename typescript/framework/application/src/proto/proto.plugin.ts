@@ -1,4 +1,3 @@
-import { file, Glob } from 'bun';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileExists, getDirectoryName, getProjectRoot, joinPath, readPackageJson } from '@putnami/utils';
 import { ApiPlugin, applyPrefix, type DiscoveredRoute, isEndpointDefinition, isStreamEndpointDefinition } from '../api';
@@ -127,7 +126,7 @@ export class ProtoPlugin implements Plugin {
 
       httpPlugin.route('GET', publicRoute, () => {
         if (fileExists(protoPath)) {
-          return new HttpResponse(file(protoPath), {
+          return new HttpResponse(Bun.file(protoPath), {
             headers: {
               'Content-Type': 'text/plain',
               'Cache-Control': 'public, max-age=86400',
@@ -178,7 +177,7 @@ export class ProtoPlugin implements Plugin {
    * Scan route files and extract DiscoveredRoute metadata for proto generation.
    */
   private async extractRoutesFromFiles(scanPath: string, prefix?: string): Promise<DiscoveredRoute[]> {
-    const scanner = new Glob(API_ROUTE_FILES);
+    const scanner = new Bun.Glob(API_ROUTE_FILES);
     const scannedFiles: { file: string; route: string; method: string | undefined }[] = [];
 
     for (const f of scanner.scanSync(scanPath)) {

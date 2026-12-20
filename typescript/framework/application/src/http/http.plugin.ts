@@ -2,7 +2,7 @@ import './bun-serve-http2';
 import type { ServerWebSocket, WebSocketHandler } from 'bun';
 import { negotiatesJson } from './content-negotiation';
 import { answersLiteral, constantJsonOf } from './literal-handler';
-import { type Server, serve } from 'bun';
+import type { Server } from 'bun';
 import { type ContainerContext, HttpException, runInContext, tryContext, useConfig, useLogger } from '@putnami/runtime';
 import { fileExists, getProjectRoot, joinPath } from '@putnami/utils';
 import { READY_LOG_KEY, type ReadyEndpoint, readyMarker } from '@putnami/runtime/jobs';
@@ -1464,7 +1464,7 @@ export class HttpPlugin implements Plugin {
       http2: this.options.http2 !== false,
       fetch,
     };
-    this.server = takesWebSocket ? serve<WsDataType>({ ...options, websocket }) : serve<WsDataType>(options);
+    this.server = takesWebSocket ? Bun.serve<WsDataType>({ ...options, websocket }) : Bun.serve<WsDataType>(options);
     // A WebSocket route registered after start adds the handler, once.
     let webSocketAdded = takesWebSocket;
     this._addWebSocket = takesWebSocket

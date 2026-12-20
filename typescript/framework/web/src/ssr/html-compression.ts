@@ -1,5 +1,5 @@
 import zlib from 'node:zlib';
-import { gzipSync, type ZlibCompressionOptions } from 'bun';
+import type { ZlibCompressionOptions } from 'bun';
 import { appendVary, HttpResponse, negotiateContentEncoding, type RouteHandler } from '@putnami/application';
 import { contextSlots } from '../shared/context-slots';
 
@@ -46,7 +46,7 @@ const encoder = new TextEncoder();
 /** Compress `bytes` in one call. */
 export function compressHtml(bytes: Uint8Array, coding: HtmlCoding, level: number): Uint8Array {
   if (coding === 'gzip') {
-    return gzipSync(bytes as Uint8Array<ArrayBuffer>, { level: level as ZlibCompressionOptions['level'] });
+    return Bun.gzipSync(bytes as Uint8Array<ArrayBuffer>, { level: level as ZlibCompressionOptions['level'] });
   }
   return zlib.brotliCompressSync(bytes, {
     params: {

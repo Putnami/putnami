@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs';
 import { type FrameworkMistake, formatMistake, frameworkDocs } from '@putnami/runtime';
 import { getProjectRoot, joinPath, joinPosixPath, relativePath, toPosixPath } from '@putnami/utils';
 import { emitLog } from '@putnami/utils/hooks';
-import { Glob } from 'bun';
 
 /** A scanned file that reads as a route file but does not match a route file name. */
 export interface MisnamedRouteFile {
@@ -41,7 +40,7 @@ export function findMisnamedRouteFiles(
   const byBase = new Map(routeFiles.map((name) => [fold(name.replace(SOURCE_EXTENSION, '')), name]));
   const root = getProjectRoot();
   const misnamed: MisnamedRouteFile[] = [];
-  for (const scanned of new Glob(SOURCE_FILES).scanSync({ cwd: scanPath })) {
+  for (const scanned of new Bun.Glob(SOURCE_FILES).scanSync({ cwd: scanPath })) {
     const file = toPosixPath(scanned);
     const slash = file.lastIndexOf('/');
     const directory = slash === -1 ? '' : file.slice(0, slash);

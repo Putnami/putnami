@@ -1,4 +1,3 @@
-import { file, gunzipSync } from 'bun';
 import { negotiateContentEncoding } from '../http/content-coding';
 import { HttpResponse } from '../http/http-response';
 import type { RouteHandler } from '../http/route.type';
@@ -29,7 +28,7 @@ export function precompressedFile(gzipPath: string, headers: Record<string, stri
   return async (ctx) => {
     if (!fileExists(gzipPath)) return HttpResponse.notFound();
     return negotiateContentEncoding(ctx.headers.get('Accept-Encoding'), GZIP)
-      ? new HttpResponse(file(gzipPath), { headers: gzipHeaders })
-      : new HttpResponse(gunzipSync(await file(gzipPath).bytes()), { headers: plainHeaders });
+      ? new HttpResponse(Bun.file(gzipPath), { headers: gzipHeaders })
+      : new HttpResponse(Bun.gunzipSync(await Bun.file(gzipPath).bytes()), { headers: plainHeaders });
   };
 }

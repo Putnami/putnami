@@ -2148,6 +2148,25 @@
       ]
     },
     {
+      "id": "typescript/entries-outside-bun",
+      "type": "feature",
+      "name": "TypeScript framework entries outside Bun",
+      "outcome": "A module that imports @putnami/application or @putnami/web loads in a runtime without Bun, such as Vitest on Node",
+      "owner": "typescript",
+      "target": "coded",
+      "requirements": [
+        {
+          "id": "bun-apis-bind-on-use",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["the-application-entries-load-without-bun", "the-web-entries-load-without-bun"]
+          }
+        }
+      ]
+    },
+    {
       "id": "typescript/service-telemetry",
       "type": "feature",
       "name": "TypeScript service telemetry",

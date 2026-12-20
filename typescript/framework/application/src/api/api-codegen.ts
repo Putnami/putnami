@@ -1,4 +1,3 @@
-import { Glob } from 'bun';
 import { readdirSync, readFileSync } from 'node:fs';
 import { isAbsolute } from 'node:path';
 import type { SchemaDefinition } from '@putnami/runtime';
@@ -122,7 +121,7 @@ async function writeApiLoader(
   generator.append(`export default new ApiPlugin(${JSON.stringify(genOptions)}${contractArgument})`);
 
   const relativeGenScanDir = relativePath(genDirPath, scanPath);
-  const apiScanner = new Glob(API_ROUTE_FILES);
+  const apiScanner = new Bun.Glob(API_ROUTE_FILES);
   const httpRoutes: GeneratedHttpRoute[] = [];
 
   for (const scanned of apiScanner.scanSync(scanPath)) {

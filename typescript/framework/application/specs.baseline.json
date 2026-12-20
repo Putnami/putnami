@@ -78,6 +78,7 @@
     "typescript/cache-lifecycle#single-flight",
     "typescript/cache-lifecycle#value-isolation",
     "typescript/content-negotiation-costs#json-chosen-natively",
+    "typescript/entries-outside-bun#bun-apis-bind-on-use",
     "typescript/event-records#event-records-on-their-own-channel",
     "typescript/generated-routes#build-written-routes",
     "typescript/generated-routes#differential-corpus",

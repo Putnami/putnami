@@ -1,4 +1,3 @@
-import { Glob } from 'bun';
 import { fileExists, getProjectRoot, joinPath, relativePath } from '@putnami/utils';
 
 /** The command that writes a project's generated route loaders without the Putnami CLI. */
@@ -38,7 +37,7 @@ export const PAGE_ROUTE_FILES = '**/{page,layout}.tsx';
  */
 export function holdsRouteFile(dir: string, pattern: string, serves?: (absolutePath: string) => boolean): boolean {
   if (!fileExists(dir)) return false;
-  for (const file of new Glob(pattern).scanSync(dir)) {
+  for (const file of new Bun.Glob(pattern).scanSync(dir)) {
     if (!serves || serves(joinPath(dir, file))) return true;
   }
   return false;
