@@ -2,7 +2,7 @@ import { type Application, application } from '@putnami/application';
 import { resetConfigLoader } from '@putnami/runtime';
 import { afterEach, describe, expect } from 'bun:test';
 import { specTest } from '@putnami/runtime/spectest';
-import { ItemsClient, registerItemsClient } from '../clients/ts/src';
+import { ItemsClient, registerItemsClient } from '@example/items-client';
 import { IDEMPOTENCY_KEY_HEADER } from '../src/api/items/post';
 import { CATALOG_API_KEY } from '../src/workload-identity';
 

@@ -10,7 +10,7 @@ import {
   registerWhoamiClient,
   TenantCheckClient,
   WhoamiClient,
-} from '../clients/ts/src';
+} from '@example/items-client';
 import { SAMPLE_TENANT, USER_SUBJECT, USER_TOKEN } from '../src/caller-identity';
 import { app as createApp } from '../src/main';
 import { boundPort } from './bound-port';

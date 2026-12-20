@@ -22,7 +22,7 @@ import {
   registerBlobsClient,
   registerItemsClient,
   registerQuotesClient,
-} from '../clients/ts/src';
+} from '@example/items-client';
 import { SAMPLE_TENANT } from '../src/caller-identity';
 import { app as createApp } from '../src/main';
 import { boundPort } from './bound-port';

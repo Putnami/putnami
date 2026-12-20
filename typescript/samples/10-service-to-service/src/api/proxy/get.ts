@@ -1,6 +1,6 @@
 import { endpoint } from '@putnami/application';
 import { ArrayOf } from '@putnami/runtime';
-import { ItemsClient } from '../../../clients/ts/src';
+import { ItemsClient } from '@example/items-client';
 import { itemSchema } from '../../item-schema';
 
 // GET /proxy — Consumer endpoint that calls the provider via the GENERATED client

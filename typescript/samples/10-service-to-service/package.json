@@ -5,6 +5,7 @@
   "private": true,
   "main": "src/main.ts",
   "dependencies": {
+    "@example/items-client": "workspace:*",
     "@putnami/application": "workspace:*",
     "@putnami/client": "workspace:*",
     "@putnami/runtime": "workspace:*"

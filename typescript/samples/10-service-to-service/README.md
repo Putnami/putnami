@@ -43,7 +43,10 @@ Four steps, in this order. Nothing else is consumer-owned.
    credentials should take its binding from the `clients` block instead.
 4. **Call.** Resolve the client from DI and call the typed method:
    `src/api/proxy/get.ts` does it with a top-level import and `.inject()`, with no
-   base URL, no interceptor and no deferred import.
+   base URL, no interceptor and no deferred import. The consumer imports the
+   client by its package name, `@example/items-client`, which its
+   `package.json` declares as a `workspace:*` dependency
+   (`putnami deps add @example/items-client@workspace:*`).
 
 ## Architecture
 

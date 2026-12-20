@@ -10,7 +10,7 @@ import { type Application, application } from '@putnami/application';
 import { resetConfigLoader } from '@putnami/runtime';
 import { specTest } from '@putnami/runtime/spectest';
 import { afterAll, beforeAll, describe, expect } from 'bun:test';
-import { ItemsClient, isGetItemsChangesNotFoundError, registerItemsClient } from '../clients/ts/src';
+import { ItemsClient, isGetItemsChangesNotFoundError, registerItemsClient } from '@example/items-client';
 import { changes } from '../src/change-log';
 import { app as createApp } from '../src/main';
 import { boundPort } from './bound-port';

@@ -2,7 +2,7 @@ import type { Application } from '@putnami/application';
 import { ClientRequestEncodingError, isClientFrameworkError } from '@putnami/client';
 import { resetConfigLoader } from '@putnami/runtime';
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
-import { BlobsClient } from '../clients/ts/src';
+import { BlobsClient } from '@example/items-client';
 import { BLOB_MAX_BYTES, BLOB_MEDIA_TYPE } from '../src/blob-store';
 import { app as createApp } from '../src/main';
 import { boundPort } from './bound-port';

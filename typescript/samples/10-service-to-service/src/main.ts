@@ -12,7 +12,7 @@ import {
   registerBlobsClient,
   registerItemsClient,
   registerQuotesClient,
-} from '../clients/ts/src';
+} from '@example/items-client';
 import { TENANT_HEADER } from './caller-identity';
 import { CATALOG_API_KEY, CATALOG_KEY_HEADER, catalogIdentityResolver } from './workload-identity';
 

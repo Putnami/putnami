@@ -18,7 +18,7 @@ import {
   ItemsClient,
   QuotesClient,
   registerQuotesClient,
-} from '../clients/ts/src';
+} from '@example/items-client';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';

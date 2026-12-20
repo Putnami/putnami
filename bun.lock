@@ -426,6 +426,7 @@
       "name": "@example/10-service-to-service",
       "version": "0.0.0",
       "dependencies": {
+        "@example/items-client": "workspace:*",
         "@putnami/application": "workspace:*",
         "@putnami/client": "workspace:*",
         "@putnami/runtime": "workspace:*",
