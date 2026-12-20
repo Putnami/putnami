@@ -364,6 +364,48 @@ describe('bin/generate.ts route evaluation', () => {
     },
     120_000,
   );
+
+  specTest(
+    'records a dynamic catch-all page and a static one without paths as named catch-alls, with their folder URLs',
+    {
+      feature: 'typescript/web-catch-all-pages',
+      requirement: 'dynamic-catch-all-listed',
+      check: 'a-catch-all-page-without-paths-is-listed-as-a-named-catch-all',
+    },
+    async () => {
+      const { projectRoot, contextPath } = createProject();
+      linkConsumerDependencies(projectRoot);
+      const share = join(projectRoot, 'src', 'app', 'share', '[slug]', '[[...path]]');
+      const docs = join(projectRoot, 'src', 'app', 'docs', '[[...page]]');
+      mkdirSync(share, { recursive: true });
+      mkdirSync(docs, { recursive: true });
+      writeFileSync(join(share, 'page.tsx'), 'export default function Share() {\n  return <h1>Share</h1>;\n}\n');
+      writeFileSync(
+        join(docs, 'page.tsx'),
+        `import { page } from '@putnami/web';\nexport default page().static({ paths: () => [] }).render(() => <h1>Docs</h1>);\n`,
+      );
+
+      await runHook(projectRoot, contextPath);
+
+      const fragment = JSON.parse(readFileSync(join(projectRoot, '.gen', 'http-routes.d', 'web.json'), 'utf8')) as {
+        routes: FragmentRoute[];
+      };
+      expect(
+        fragment.routes
+          .filter((route) => route.provenance.sourceKind === 'file-route')
+          .map((route) => [route.path, route.provenance.evidencePath])
+          .sort(),
+      ).toEqual(
+        [
+          ['/docs', 'src/app/docs/[[...page]]/page.tsx'],
+          ['/docs/{page...}', 'src/app/docs/[[...page]]/page.tsx'],
+          ['/share/{slug}', 'src/app/share/[slug]/[[...path]]/page.tsx'],
+          ['/share/{slug}/{path...}', 'src/app/share/[slug]/[[...path]]/page.tsx'],
+        ].sort(),
+      );
+    },
+    120_000,
+  );
 });
 
 describe('bin/generate.ts public settings', () => {

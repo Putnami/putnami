@@ -22,8 +22,8 @@ The web build records every page (and colocated `action.ts`) in
 `putnami.http-routes.v1` syntax, so `/blog/:slug` is emitted as the
 single-segment template `/blog/{slug}`. Hashed client bundles are represented
 by bounded asset prefixes. A static catch-all with a finite `paths()` registry
-is expanded into exact routes; other catch-alls produce an actionable build
-diagnostic instead of a broad edge route.
+is expanded into exact routes; any other catch-all is recorded as a named
+catch-all template, `/docs/{path...}`, as an `api()` catch-all route is.
 
 Every successful run of the web pre-build hook reports a complete route
 evaluation in its summary. A project without an app directory or route files
@@ -435,16 +435,16 @@ export default loader(async (ctx) => {
 });
 ```
 
-A catch-all page, required or optional, must be static and list its URLs with
-`page().static({ paths })` (see [rendering modes](rendering-modes.md)): the
-build records each listed URL in the route inventory. For a catch-all page
-that is not static, or whose `paths` lists none, generation warns with its file
-and this fix, then the route inventory refuses its route, naming the same file:
-
-```
-src/app/share/[slug]/[[...path]]/page.tsx: a catch-all page serves URLs the route inventory cannot list: render it with page().static({ paths }) and list them
-HTTP route inventory validation failed: [http_routes.unsupported_pattern] routes[53].path (src/app/share/[slug]/[[...path]]/page.tsx): wildcards, catch-alls, ... are unsupported
-```
+A catch-all page renders without listing its URLs. The route inventory records
+it as a catch-all template named after its file: `docs/[...path]/page.tsx` as
+`/docs/{path...}`, and `share/[slug]/[[...path]]/page.tsx` as
+`/share/{slug}/{path...}` and, when it renders its folder's URL, `/share/{slug}`.
+A static catch-all page lists its URLs with `page().static({ paths })` (see
+[rendering modes](rendering-modes.md)), and the inventory records each listed
+URL instead. A catch-all matches the rest of the URL, so a page cannot sit
+below a catch-all folder, as `[...slug]/edit/page.tsx` would, and the folder
+names its parameter with an identifier, `[...post_slug]` rather than
+`[...post-slug]`: generation fails on either, naming the page and its fix.
 
 ### Optional Catch-all
 

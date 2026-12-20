@@ -4,6 +4,7 @@ import {
   httpRouteAdmitsPath,
   normalizeGeneratedHttpRoutePath,
 } from '@putnami/application/http-routes';
+import { folderIndexRoute } from './react-ssr.utils';
 
 export interface WebPageRouteFact {
   route: string;
@@ -11,6 +12,11 @@ export interface WebPageRouteFact {
   hasAction: boolean;
   /** Concrete paths registered by a finite static catch-all expansion. */
   expandedPaths?: string[];
+  /**
+   * A static optional catch-all that renders its folder's URL: a row whose
+   * paths list none lists that URL beside its catch-all template.
+   */
+  folderIndex?: boolean;
   /** The feature requirements the page module's `proves` export declares. */
   proves?: readonly HttpRouteProof[];
 }
@@ -28,8 +34,14 @@ export function buildWebPageHttpRoutes(pages: readonly WebPageRouteFact[]): Gene
   const admitted = new Map<string, Set<string>>();
   for (const page of pages) {
     const evidencePath = page.evidencePath.replaceAll('\\', '/');
+    // A static catch-all lists the URLs its `paths` names; any other lists its catch-all route.
+    const template = inventoryPagePath(page.route, evidencePath);
     const pagePaths =
-      page.route.includes('*') && page.expandedPaths?.length ? [...new Set(page.expandedPaths)].sort() : [page.route];
+      page.route.includes('*') && page.expandedPaths?.length
+        ? [...new Set(page.expandedPaths)].sort()
+        : page.folderIndex
+          ? [template, folderIndexRoute(page.route)]
+          : [template];
     const pageDeclared = declared.get(evidencePath) ?? new Map<string, HttpRouteProof>();
     const pageAdmitted = admitted.get(evidencePath) ?? new Set<string>();
     declared.set(evidencePath, pageDeclared);
@@ -74,19 +86,35 @@ export function buildWebPageHttpRoutes(pages: readonly WebPageRouteFact[]): Gene
 }
 
 /**
- * The warnings of the catch-all pages whose URLs the route inventory cannot
- * list, one per page file: a catch-all that is not static, or whose
- * `.static({ paths })` lists none. The inventory refuses such a page's route.
+ * The inventory path of a page route: a catch-all segment, `*` to the router,
+ * takes the name its file gives it, `[...slug]` or `[[...slug]]`, so the
+ * inventory lists it as the catch-all `{slug...}`, as it lists an `api()`
+ * catch-all route. A catch-all matches the rest of the URL, so it must be the
+ * page's last segment, and its name must be an identifier: either mistake
+ * throws, naming the page by `evidence`, its slash-separated file path.
  */
-export function unlistedCatchAllWarnings(pages: readonly WebPageRouteFact[]): string[] {
-  const files = new Set<string>();
-  for (const page of pages) {
-    if (page.route.includes('*') && !page.expandedPaths?.length) files.add(page.evidencePath.replaceAll('\\', '/'));
+function inventoryPagePath(route: string, evidence: string): string {
+  const segments = route.split('/');
+  const at = segments.indexOf('*');
+  if (at < 0) return route;
+  if (at !== segments.length - 1) {
+    throw new Error(
+      `${evidence}: a catch-all folder matches the rest of the URL, so the page cannot sit below it: move the page into the catch-all folder`,
+    );
   }
-  return [...files].map(
-    (file) =>
-      `${file}: a catch-all page serves URLs the route inventory cannot list: render it with page().static({ paths }) and list them`,
-  );
+  const folder = evidence.split('/').findLast((segment) => /^\[\[?\.\.\..*\]\]?$/.test(segment));
+  const name = folder === undefined ? 'path' : folder.replace(/^\[\[?\.\.\./, '').replace(/\]\]?$/, '');
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) {
+    const suggested = name
+      .replace(/[^A-Za-z0-9_]/g, '_')
+      .replace(/^(\d)/, '_$1')
+      .replace(/^_*$/, 'path');
+    throw new Error(
+      `${evidence}: the catch-all name '${name}' is not an identifier: rename the folder [...${suggested}]`,
+    );
+  }
+  segments[at] = `[...${name}]`;
+  return segments.join('/');
 }
 
 /**

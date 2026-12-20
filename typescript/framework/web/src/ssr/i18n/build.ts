@@ -243,6 +243,7 @@ export function excludedRedirectRows(
         evidencePath: row.evidencePath,
         hasAction: false,
         ...(row.expandedPaths ? { expandedPaths: row.expandedPaths.map((p) => under(prefix, p)) } : {}),
+        ...(row.folderIndex ? { folderIndex: true } : {}),
       })),
     );
 }

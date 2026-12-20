@@ -1,0 +1,15 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-spec.json",
+  "protocolVersion": 1,
+  "feature": "typescript/web-catch-all-pages",
+  "outcomes": [
+    "A catch-all page, such as share/[slug]/[[...path]]/page.tsx, builds and renders every URL under its folder without listing them"
+  ],
+  "nonGoals": ["Listing the URLs of a static catch-all page as a template: its paths stay exact routes"],
+  "requirements": [
+    {
+      "id": "dynamic-catch-all-listed",
+      "text": "The route inventory records a catch-all page that is not static, or whose paths list none, as a catch-all template named after its file segment, /share/{slug}/{path...}, as it records an api() catch-all route; an optional catch-all that renders its folder's URL also records that URL, and a page's action is recorded at the same paths."
+    }
+  ]
+}

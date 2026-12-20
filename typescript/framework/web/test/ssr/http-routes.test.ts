@@ -7,7 +7,7 @@ import {
   serializeCanonicalHttpRoutes,
 } from '@putnami/application/http-routes';
 import { specTest } from '@putnami/runtime/spectest';
-import { buildWebAssetHttpRoutes, buildWebPageHttpRoutes, unlistedCatchAllWarnings } from '../../src/ssr/http-routes';
+import { buildWebAssetHttpRoutes, buildWebPageHttpRoutes } from '../../src/ssr/http-routes';
 
 /**
  * Stamp project identity as writeHttpRoutesFragment does, serialize the
@@ -103,47 +103,81 @@ describe('web HTTP route generation', () => {
   });
 
   specTest(
-    'warns of a catch-all page whose URLs it cannot list, naming the page file and the fix',
+    'lists a catch-all page without paths as a named catch-all route, its action too',
     {
-      feature: 'typescript/web-application-delivery',
-      requirement: 'page-mistakes-name-their-fix',
-      check: 'a-catch-all-page-without-listed-paths-names-its-fix-and-page',
+      feature: 'typescript/web-catch-all-pages',
+      requirement: 'dynamic-catch-all-listed',
+      check: 'a-catch-all-page-without-paths-is-listed-as-a-named-catch-all',
     },
     () => {
-      const fix =
-        'a catch-all page serves URLs the route inventory cannot list: render it with page().static({ paths }) and list them';
-      expect(
-        unlistedCatchAllWarnings([
-          { route: '/', evidencePath: 'src/app/page.tsx', hasAction: false },
-          { route: '/share/:slug/*', evidencePath: 'src/app/share/[slug]/[[...path]]/page.tsx', hasAction: false },
-          // A locale's copy of the same page names it once.
+      const routes = committedRoutes(
+        buildWebPageHttpRoutes([
+          { route: '/share/:slug/*', evidencePath: 'src/app/share/[slug]/[[...path]]/page.tsx', hasAction: true },
+          // The optional catch-all's folder URL, which generation lists beside it.
+          { route: '/share/:slug', evidencePath: 'src/app/share/[slug]/[[...path]]/page.tsx', hasAction: true },
+          // A locale's copy of the same page.
           {
             route: '/fr/share/:slug/*',
             evidencePath: 'src\\app\\share\\[slug]\\[[...path]]\\page.tsx',
             hasAction: false,
           },
           { route: '/docs/*', evidencePath: 'src/app/docs/[...page]/page.tsx', hasAction: false, expandedPaths: [] },
-          {
-            route: '/guide/*',
-            evidencePath: 'src/app/guide/[...page]/page.tsx',
-            hasAction: false,
-            expandedPaths: ['/guide/a'],
-          },
+          { route: '/*', evidencePath: 'src/app/[...rest]/page.tsx', hasAction: false },
         ]),
-      ).toEqual([`src/app/share/[slug]/[[...path]]/page.tsx: ${fix}`, `src/app/docs/[...page]/page.tsx: ${fix}`]);
+      );
+      expect(routes.map((route) => [route.match, route.path, route.methods.join(',')]).sort()).toEqual(
+        [
+          ['template', '/share/{slug}/{path...}', 'GET,HEAD'],
+          ['template', '/share/{slug}/{path...}', 'POST'],
+          ['template', '/share/{slug}', 'GET,HEAD'],
+          ['template', '/share/{slug}', 'POST'],
+          ['template', '/fr/share/{slug}/{path...}', 'GET,HEAD'],
+          ['template', '/docs/{page...}', 'GET,HEAD'],
+          ['template', '/{rest...}', 'GET,HEAD'],
+        ].sort(),
+      );
     },
   );
 
-  it('keeps an unexpanded catch-all unsupported for the shared validator', () => {
-    expect(
+  it('refuses a page below a catch-all folder, and a catch-all name that is not an identifier, naming the page', () => {
+    expect(() =>
+      buildWebPageHttpRoutes([{ route: '/*/edit', evidencePath: 'src/app/[...slug]/edit/page.tsx', hasAction: false }]),
+    ).toThrow('src/app/[...slug]/edit/page.tsx: a catch-all folder matches the rest of the URL');
+    expect(() =>
+      buildWebPageHttpRoutes([
+        { route: '/blog/*', evidencePath: 'src/app/blog/[...post-slug]/page.tsx', hasAction: false },
+      ]),
+    ).toThrow(
+      "src/app/blog/[...post-slug]/page.tsx: the catch-all name 'post-slug' is not an identifier: rename the folder [...post_slug]",
+    );
+    expect(() =>
+      buildWebPageHttpRoutes([{ route: '/blog/*', evidencePath: 'src/app/blog/[...]/page.tsx', hasAction: false }]),
+    ).toThrow('rename the folder [...path]');
+    // Whatever its paths prerender.
+    expect(() =>
       buildWebPageHttpRoutes([
         {
-          route: '/docs/*',
-          evidencePath: 'src/app/docs/[...page]/page.tsx',
+          route: '/*/edit',
+          evidencePath: 'src/app/[...slug]/edit/page.tsx',
           hasAction: false,
+          expandedPaths: ['/a/edit'],
         },
-      ])[0],
-    ).toEqual(expect.objectContaining({ path: '/docs/*' }));
+      ]),
+    ).toThrow('src/app/[...slug]/edit/page.tsx: a catch-all folder matches the rest of the URL');
+  });
+
+  it("lists a static optional catch-all's folder URL beside its template in each locale whose paths list none", () => {
+    const routes = buildWebPageHttpRoutes([
+      {
+        route: '/docs/*',
+        evidencePath: 'src/app/docs/[[...page]]/page.tsx',
+        hasAction: false,
+        folderIndex: true,
+        expandedPaths: ['/docs', '/docs/intro'],
+      },
+      { route: '/fr/docs/*', evidencePath: 'src/app/docs/[[...page]]/page.tsx', hasAction: false, folderIndex: true },
+    ]);
+    expect(routes.map((route) => route.path)).toEqual(['/docs', '/docs/intro', '/fr/docs/{page...}', '/fr/docs']);
   });
 
   specTest(

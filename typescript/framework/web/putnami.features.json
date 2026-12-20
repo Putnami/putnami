@@ -313,8 +313,7 @@
               "a-misnamed-page-file-names-its-fix-and-page",
               "a-page-without-export-names-its-fix-and-page",
               "a-page-module-without-export-fails-its-first-render-with-the-fix",
-              "a-component-with-a-route-like-name-is-left-alone",
-              "a-catch-all-page-without-listed-paths-names-its-fix-and-page"
+              "a-component-with-a-route-like-name-is-left-alone"
             ]
           }
         },
@@ -983,6 +982,25 @@
               "a-public-setting-reads-at-module-scope-under-the-development-server",
               "the-public-block-anywhere-else-fails-the-build"
             ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "typescript/web-catch-all-pages",
+      "type": "feature",
+      "name": "TypeScript web catch-all pages",
+      "outcome": "A catch-all page builds and renders without listing its URLs, and the route inventory records it as a named catch-all",
+      "owner": "typescript",
+      "target": "coded",
+      "requirements": [
+        {
+          "id": "dynamic-catch-all-listed",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["a-catch-all-page-without-paths-is-listed-as-a-named-catch-all"]
           }
         }
       ]

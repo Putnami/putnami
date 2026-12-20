@@ -191,7 +191,7 @@ describe('generate runner', () => {
           ...(evidencePath ? { evidencePath } : {}),
         },
       });
-      const routes = [route('/a', 'src/app/a/page.tsx'), route('/share/*', 'src/app/share/[[...path]]/page.tsx')];
+      const routes = [route('/a', 'src/app/a/page.tsx'), route('/files/*', 'src/routes/files.ts')];
       writeHook(
         project,
         '@x/a',
@@ -202,7 +202,7 @@ describe('generate runner', () => {
         ].join('\n'),
       );
       await expect(generate({ workspaceRoot: project, projectRoot: project })).rejects.toThrow(
-        '[http_routes.unsupported_pattern] routes[1].path (src/app/share/[[...path]]/page.tsx): wildcards',
+        '[http_routes.unsupported_pattern] routes[1].path (src/routes/files.ts): wildcards',
       );
     });
 
