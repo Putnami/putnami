@@ -69,7 +69,10 @@ func paramsJSON(t *testing.T, req WorkspaceJobRequest) string {
 func starterWorkspace(t *testing.T) string {
 	t.Helper()
 	root := t.TempDir()
-	writeRawFile(t, filepath.Join(root, wsproto.WorkspaceConfigFilename), `{"name":"starter-ws"}`)
+	// The template's extension is a local entry of the workspace, so a create
+	// installs nothing.
+	writeRawFile(t, filepath.Join(root, wsproto.WorkspaceConfigFilename), `{"name":"starter-ws","extensions":["/acme"]}`)
+	writeRawFile(t, filepath.Join(root, "acme", "putnami.extension.json"), `{"name":"@acme/app","version":"0.1.0","cliContract":4}`)
 	if err := lockfile.WriteLockFile(root, lockfile.NewLockFile()); err != nil {
 		t.Fatal(err)
 	}
@@ -80,6 +83,22 @@ func starterWorkspace(t *testing.T) string {
 	workspace.InvalidateLoadCache(root)
 	t.Cleanup(func() { workspace.InvalidateLoadCache(root) })
 	return root
+}
+
+// recordExtensionInstalls swaps the extension install for one that records
+// its arguments and installs nothing, so a create from a template whose
+// extension the workspace lacks needs no registry. It answers the recorded
+// arguments.
+func recordExtensionInstalls(t *testing.T) *[]string {
+	t.Helper()
+	var installed []string
+	orig := installExtension
+	installExtension = func(_ context.Context, _ string, _ *wsproto.Config, args []string, _ string) error {
+		installed = append(installed, args...)
+		return nil
+	}
+	t.Cleanup(func() { installExtension = orig })
+	return &installed
 }
 
 // projectIDAt is the ID of the project the workspace at root lists at path.

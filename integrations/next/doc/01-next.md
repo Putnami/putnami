@@ -34,10 +34,27 @@ moves every root entry but the repository's own files (Git, CI and editor
 settings, `README.md`, the license), the lockfiles, the package manager's
 workspace files and patches, the toolchain pins, the code owners and
 Renovate, changesets and Git hook settings, the `putnami.*` files and what Putnami
-and the agent hosts write, and the directories that hold a `package.json`, a
+and the agent hosts write, the `migration/` folder that holds the migration's
+notes (init names it; an app that uses a `migration/` folder of its own moves
+it by hand), and the directories that hold a `package.json`, a
 `putnami.json` or a `putnami.extension.json` at any depth: another package or
-project of the repository. An app that is also the root of its package
-manager's workspace is not moved: move it by hand. The app gets a copy of the
+project of the repository. An app that is also the root of a pnpm workspace
+moves the same way: its other packages stay where they are, and
+`apps/<name>` is added at the end of the `packages` of `pnpm-workspace.yaml`
+unless one of its patterns, such as `**` or `apps/*`, already holds it. The
+new root `package.json` keeps the app's `devDependencies`, whose tools pnpm puts
+on those packages' scripts, and init names the packages that stay. The root
+tool configs the packages may have read, such as the ESLint, Prettier, Biome
+and Stylelint configs, `turbo.json` and `tsconfig.base.json`, move with the app,
+which reads them relative to its own directory: init names them, so the
+packages get their own or a shared config package. A package whose `tsconfig`
+extends a root file the app takes with it, such as `../../tsconfig.json`,
+stops init: move the shared options to a package of the workspace, such as
+`packages/tsconfig` with a `package.json`, which stays where it is, and extend
+it from both first.
+A pattern that excludes `apps/<name>`, such as `!apps/**`, also stops it. An app
+that is the root of an npm or Yarn workspace is not moved, since its
+`package.json` lists the members: move it by hand. The app gets a copy of the
 root `.gitignore`, whose patterns anchored at the root would no longer reach
 it. It then writes a root
 `package.json` with the app's `packageManager`, `engines`, `overrides`,
@@ -46,7 +63,7 @@ member: in its `workspaces`, or under pnpm in the `packages` of
 `pnpm-workspace.yaml`. Under Yarn, an app without a `version` gains
 `"version": "0.0.0"`, which Yarn classic requires of a member. A
 `pnpm-workspace.yaml` in a form the move does not edit, such as one with a
-directive or a flow mapping, stops init and asks you to move the app by hand. In a workspace that already declares `@putnami/next`, a
+directive, a flow mapping or `packages` as a flow list, stops init and asks you to move the app by hand. In a workspace that already declares `@putnami/next`, a
 rerun of `init --from next` without `--apply` reports the move and writes
 nothing. Run the package manager's install at the root afterwards, and commit
 the move alone. When
@@ -69,7 +86,9 @@ manager of the nearest lockfile (`pnpm-lock.yaml`, `yarn.lock`, `bun.lock`,
 `package-lock.json`), looking up to the workspace root, else npm. Before it,
 the task checks that `node` runs. The package manager resolves `next` as the
 script would, from the app's own `node_modules` or a hoisted one: install the
-app's dependencies with its package manager first.
+app's dependencies with its package manager first. The build, lint and test
+of one app never run at once, since each writes its `.next` folder: `putnami
+build,test` runs them one after the other.
 
 An app without one of the scripts runs nothing for that command, and the sync
 disables it in the app's `putnami.json`. An app with none of the three is no

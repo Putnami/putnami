@@ -37,11 +37,15 @@ var repositoryFiles = []string{
 	".lefthook.yml", ".lefthook.yaml", ".lefthook.toml", ".lefthook.json",
 	"lefthook-local.yml", "lefthook-local.yaml", ".lefthook-local.yml", ".lefthook-local.yaml", "patches",
 	".tool-versions", "mise.toml", ".mise.toml", ".nvmrc", ".node-version",
-	".putnami", ".gen", "node_modules", "putnamiw", "decisions",
+	".putnami", ".gen", "node_modules", "putnamiw", "decisions", migrationDir,
 	".agents", ".claude", ".codex", ".cursor", ".mcp.json", "AGENTS.md", "CLAUDE.md",
 	"pnpm-workspace.yaml", ".npmrc", ".yarnrc", ".yarnrc.yml", ".yarn", ".pnp.cjs", ".pnp.loader.mjs", "bunfig.toml",
 	"README.md", "LICENSE", "LICENSE.md", "CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md", "CODE_OF_CONDUCT.md",
 }
+
+// migrationDir is the folder of the migration's notes, kept at the root and
+// named in the report, since an app may hold a folder of that name too.
+const migrationDir = "migration"
 
 // rootFields are the package.json members a workspace root's package.json
 // carries: they are copied to the new root package.json. The app's
@@ -60,6 +64,16 @@ type RootMove struct {
 	Moves []Move
 	// Manager is the app's package manager, whose install the move asks for.
 	Manager string
+	// PNPMPackages reports whether pnpm-workspace.yaml lists packages
+	// already: the app is added to that list unless a pattern holds it.
+	PNPMPackages bool
+	// Members are the other packages of that pnpm workspace, which stay.
+	Members []string
+	// Kept are the root entries kept as not the app's, such as migration/.
+	Kept []string
+	// Shared are the tool configs that move with the app which the other
+	// packages of the workspace may have read from the root.
+	Shared []string
 }
 
 // PlanRootMove answers the move of the app at the workspace root, or ok false
@@ -67,9 +81,13 @@ type RootMove struct {
 // app moves under apps/<name>, name being its package name without a scope,
 // else the root directory's name. Every root entry goes with it but the
 // repository's own files, the lockfiles, Putnami's files (putnami.* and the
-// others repositoryFiles names) and the directories that hold a package or a
-// project of their own. A root app that is also its package manager's
-// workspace root is not moved: its members would end up inside it.
+// others repositoryFiles names, such as the migration/ folder of the
+// migration's notes) and the directories that hold a package or a project of
+// their own. A root app that is also the root of a pnpm workspace moves the
+// same way: its members stay where they are, and the packages of
+// pnpm-workspace.yaml list the app. A root app that is the root of an npm or
+// Yarn workspace is not moved: its package.json, which lists the members,
+// would go with it.
 func PlanRootMove(root string) (RootMove, bool, error) {
 	app, ok, err := ReadApp(root, wsproto.ProbeRootPath)
 	if err != nil || !ok || len(app.Scripts) == 0 {
@@ -77,10 +95,12 @@ func PlanRootMove(root string) (RootMove, bool, error) {
 	}
 	pnpmFile, _ := os.ReadFile(filepath.Join(root, nodeworkspace.PNPMWorkspace)) //nolint:gosec // the workspace's own pnpm-workspace.yaml
 	pnpmText := strings.TrimPrefix(string(pnpmFile), "\ufeff")
-	if pnpmPackagesKey.MatchString(pnpmText) {
-		return RootMove{}, false, errors.New("the Next.js app at the workspace root is also the root of a pnpm workspace (pnpm-workspace.yaml names packages), so moving it would move its members inside it: move the app under a directory of its own by hand, then run putnami projects sync")
-	}
-	if ws, isWorkspace, _ := nodeworkspace.Read(root); isWorkspace {
+	pnpmPackages := pnpmPackagesKey.MatchString(pnpmText)
+	if pnpmPackages {
+		if _, _, ok := pnpmPackagesEnd(pnpmText); !ok {
+			return RootMove{}, false, errors.New("the Next.js app at the workspace root is the root of a pnpm workspace whose packages in pnpm-workspace.yaml are not a block list, which the move does not edit: move the app under a directory of its own by hand, list it under packages, then run putnami projects sync")
+		}
+	} else if ws, isWorkspace, _ := nodeworkspace.Read(root); isWorkspace {
 		return RootMove{}, false, fmt.Errorf("the Next.js app at the workspace root is also the root of a %s workspace (%s), so moving it would move its members inside it: move the app under a directory of its own by hand, then run putnami projects sync", ws.Manager, ws.Source)
 	}
 	name := directoryName(app.Name)
@@ -98,18 +118,105 @@ func PlanRootMove(root string) (RootMove, bool, error) {
 	if err != nil {
 		return RootMove{}, false, err
 	}
-	move := RootMove{Dir: dir, Manager: PackageManager(root)}
-	if _, ok := pnpmInsertAt(pnpmText); move.Manager == ManagerPNPM && !ok {
+	move := RootMove{Dir: dir, Manager: PackageManager(root), PNPMPackages: pnpmPackages}
+	if pnpmPackages {
+		// A pnpm-workspace.yaml that lists packages makes a pnpm workspace,
+		// whatever lockfile it holds yet.
+		move.Manager = ManagerPNPM
+	} else if _, ok := pnpmInsertAt(pnpmText); move.Manager == ManagerPNPM && !ok {
 		return RootMove{}, false, errors.New("the Next.js app at the workspace root cannot be listed in pnpm-workspace.yaml, whose form the move does not edit (a directive, a flow mapping or a tagged document): move the app under a directory of its own by hand, list it under packages, then run putnami projects sync")
 	}
+	if pnpmPackages {
+		move.Members = workspaceMembers(root)
+	}
 	for _, e := range entries {
+		if e.Name() == migrationDir {
+			move.Kept = append(move.Kept, migrationDir)
+		}
 		if keepsAtRoot(e.Name()) || holdsOwnPackage(root, e) {
 			continue
+		}
+		if len(move.Members) > 0 && sharedConfig(e.Name()) {
+			move.Shared = append(move.Shared, e.Name())
 		}
 		move.Moves = append(move.Moves, Move{From: e.Name(), To: path.Join(dir, e.Name())})
 	}
 	sort.Slice(move.Moves, func(i, j int) bool { return move.Moves[i].From < move.Moves[j].From })
+	if pnpmPackages {
+		if err := move.checkMembers(root); err != nil {
+			return RootMove{}, false, err
+		}
+	}
 	return move, true, nil
+}
+
+// tsconfigExtends matches the extends member of a tsconfig, a string or a
+// list of strings; a tsconfig may hold comments, so it is not parsed as JSON.
+var tsconfigExtends = regexp.MustCompile(`"extends"\s*:\s*("[^"]*"|\[[^\]]*\])`)
+
+// quoted matches a JSON string.
+var quoted = regexp.MustCompile(`"([^"]*)"`)
+
+// sharedConfigs are the root tool configs the packages of a pnpm workspace
+// may share with a root app: the linters and formatters, which search upward
+// from the file they check, Turborepo's, which lives at the root, and a
+// TypeScript base. They move with the app, which reads them relative to its
+// own directory, and the report names them, so the packages get their own.
+var sharedConfigs = regexp.MustCompile(`^(eslint\.config\.[cm]?[jt]s|\.eslintrc(\.(js|cjs|json|ya?ml))?|\.eslintignore|\.prettierrc(\.(json5?|ya?ml|toml|[cm]?js|ts))?|prettier\.config\.[cm]?[jt]s|\.prettierignore|biome\.jsonc?|turbo\.json|tsconfig\.base\.json|\.stylelintrc(\.(json|ya?ml|[cm]?js))?|stylelint\.config\.[cm]?[jt]s)$`)
+
+// sharedConfig reports whether a root entry is a shared tool config.
+func sharedConfig(name string) bool {
+	return sharedConfigs.MatchString(name)
+}
+
+// workspaceMembers are the packages of the workspace at root but the root
+// itself.
+func workspaceMembers(root string) []string {
+	ws, _, _ := nodeworkspace.Read(root)
+	var members []string
+	for _, member := range ws.Members {
+		if member != "." && member != "" {
+			members = append(members, member)
+		}
+	}
+	return members
+}
+
+// checkMembers refuses the move when a tsconfig at the root of a package of
+// the workspace extends a root file the move takes, which would leave the
+// package without its base.
+func (m RootMove) checkMembers(root string) error {
+	moved := map[string]bool{}
+	for _, mv := range m.Moves {
+		moved[mv.From] = true
+	}
+	for _, member := range m.Members {
+		configs, _ := filepath.Glob(filepath.Join(root, filepath.FromSlash(member), "tsconfig*.json"))
+		for _, config := range configs {
+			data, err := os.ReadFile(config) //nolint:gosec // a tsconfig of the workspace
+			if err != nil {
+				continue
+			}
+			for _, found := range tsconfigExtends.FindAllStringSubmatch(string(data), -1) {
+				for _, ref := range quoted.FindAllStringSubmatch(found[1], -1) {
+					if !strings.HasPrefix(ref[1], ".") {
+						continue
+					}
+					first, _, _ := strings.Cut(path.Clean(path.Join(member, ref[1])), "/")
+					// TypeScript resolves an extends without an extension
+					// to its .json file.
+					if !moved[first] && moved[first+".json"] {
+						first += ".json"
+					}
+					if moved[first] {
+						rel := path.Join(member, filepath.Base(config))
+						return fmt.Errorf("the Next.js app at the workspace root takes %s with it to %s, which %s extends: move the options they share to a package of the workspace, such as packages/tsconfig with a package.json and a tsconfig.json, which stays where it is, and extend it from both, or move the app by hand; then run putnami projects sync", first, m.Dir, rel)
+					}
+				}
+			}
+		}
+	}
+	return nil
 }
 
 // keepsAtRoot reports whether a root entry stays at the root.
@@ -215,8 +322,9 @@ func copyGitignore(root, appDir string) error {
 
 // writeRootPackage writes the root package.json: a private workspace root
 // with the members of the app's package.json a workspace root carries, and
-// the app as its member. Under pnpm the member goes in pnpm-workspace.yaml,
-// which PlanRootMove has checked declares no packages yet.
+// the app as its member. Under pnpm the member goes in pnpm-workspace.yaml:
+// in a new packages list, or at the end of the list it holds when no pattern
+// of that list holds the app yet.
 func (m RootMove) writeRootPackage(root, appDir string) error {
 	app, err := readRaw(filepath.Join(appDir, nodeworkspace.PackageJSON))
 	if err != nil {
@@ -228,9 +336,21 @@ func (m RootMove) writeRootPackage(root, appDir string) error {
 			pkg[field] = value
 		}
 	}
+	// The packages that stay ran the tools of the root devDependencies, which
+	// pnpm puts on their scripts' PATH: the new root keeps them.
+	if value, ok := app["devDependencies"]; ok && len(m.Members) > 0 {
+		pkg["devDependencies"] = value
+	}
 	switch m.Manager {
 	case ManagerPNPM:
-		if err := addPNPMPackages(filepath.Join(root, nodeworkspace.PNPMWorkspace), m.Dir); err != nil {
+		file := filepath.Join(root, nodeworkspace.PNPMWorkspace)
+		if m.PNPMPackages {
+			if err := appendPNPMPackage(root, file, m.Dir); err != nil {
+				return err
+			}
+			break
+		}
+		if err := addPNPMPackages(file, m.Dir); err != nil {
 			return err
 		}
 	default:
@@ -262,6 +382,80 @@ func addPNPMPackages(file, dir string) error {
 		return fmt.Errorf("%s: no place for a packages list", file)
 	}
 	return os.WriteFile(file, []byte(text[:at]+"packages:\n  - "+dir+"\n"+text[at:]), 0o644) //nolint:gosec // a public workspace file
+}
+
+// appendPNPMPackage adds dir at the end of the packages list of
+// pnpm-workspace.yaml, keeping every other byte, unless a pattern of the list
+// holds it already, such as ** or apps/*.
+func appendPNPMPackage(root, file, dir string) (err error) {
+	if ws, ok, _ := nodeworkspace.Read(root); ok && slices.Contains(ws.Members, dir) {
+		return nil
+	}
+	defer func() {
+		if err != nil {
+			return
+		}
+		// A negated pattern before the new entry, such as !apps/**, may
+		// still exclude it.
+		if ws, ok, _ := nodeworkspace.Read(root); ok && !slices.Contains(ws.Members, dir) {
+			err = fmt.Errorf("a pattern of the packages of pnpm-workspace.yaml excludes %s: list it there by hand, then run putnami projects sync", dir)
+		}
+	}()
+	data, err := os.ReadFile(file) //nolint:gosec // the workspace's own pnpm-workspace.yaml
+	if err != nil {
+		return err
+	}
+	text := string(data)
+	bom := len(text) - len(strings.TrimPrefix(text, "\ufeff"))
+	at, indent, ok := pnpmPackagesEnd(text[bom:])
+	if !ok {
+		return fmt.Errorf("%s: the packages list is not a block list", file)
+	}
+	at += bom
+	item := indent + "- " + dir + "\n"
+	if at > 0 && text[at-1] != '\n' {
+		item = "\n" + item
+	}
+	return os.WriteFile(file, []byte(text[:at]+item+text[at:]), 0o644) //nolint:gosec // a public workspace file
+}
+
+// pnpmPackagesLine is the packages key of pnpm-workspace.yaml at the top
+// level with no value on its line: the start of a block list.
+var pnpmPackagesLine = regexp.MustCompile(`^["']?packages["']?\s*:\s*(#.*)?$`)
+
+// pnpmPackagesEnd answers the byte offset just after the last item of the
+// block list under the packages key, and the indent of its items. A key with
+// no item answers the end of its line and two spaces. ok is false when no
+// packages key at the top level starts a block list, such as a flow list.
+func pnpmPackagesEnd(text string) (at int, indent string, ok bool) {
+	offset := 0
+	lines := strings.SplitAfter(text, "\n")
+	for i, line := range lines {
+		offset += len(line)
+		if !pnpmPackagesLine.MatchString(strings.TrimRight(line, "\r\n")) {
+			continue
+		}
+		at, indent = offset, "  "
+		itemIndent := -1
+		for _, next := range lines[i+1:] {
+			trimmed := strings.TrimSpace(next)
+			depth := len(next) - len(strings.TrimLeft(next, " "))
+			isItem := trimmed == "-" || strings.HasPrefix(trimmed, "- ")
+			switch {
+			case trimmed == "" || strings.HasPrefix(trimmed, "#"):
+			case itemIndent < 0 && isItem:
+				itemIndent, indent = depth, next[:depth]
+				at = offset + len(next)
+			case itemIndent >= 0 && (depth > itemIndent || depth == itemIndent && isItem):
+				at = offset + len(next)
+			default:
+				return at, indent, true
+			}
+			offset += len(next)
+		}
+		return at, indent, true
+	}
+	return 0, "", false
 }
 
 // documentMarker is a YAML document start with nothing after it but a
@@ -379,16 +573,32 @@ func moveRootApp(root string, dry bool) ([]string, error) {
 	if err != nil || !ok {
 		return nil, err
 	}
-	froms := make([]string, len(move.Moves))
-	for i, mv := range move.Moves {
+	verb := "would move"
+	if !dry {
+		if err := move.Apply(root); err != nil {
+			return nil, err
+		}
+		verb = "moved"
+	}
+	return []string{move.report(verb)}, nil
+}
+
+// report is the line the adoption task reports for the move, verb being
+// "moved" or "would move".
+func (m RootMove) report(verb string) string {
+	froms := make([]string, len(m.Moves))
+	for i, mv := range m.Moves {
 		froms[i] = mv.From
 	}
-	what := fmt.Sprintf("the Next.js app at the workspace root, which is never a project, %%s to %s: %s; then run %s install at the workspace root and commit the move alone", move.Dir, strings.Join(froms, ", "), move.Manager)
-	if dry {
-		return []string{fmt.Sprintf(what, "would move")}, nil
+	line := fmt.Sprintf("the Next.js app at the workspace root, which is never a project, %s to %s: %s; then run %s install at the workspace root and commit the move alone", verb, m.Dir, strings.Join(froms, ", "), m.Manager)
+	if len(m.Members) > 0 {
+		line += fmt.Sprintf("; the workspace's packages stay at the root (%s): pnpm-workspace.yaml lists %s beside them, the root package.json keeps the app's devDependencies for them, and a path of the app that reached one from the root now starts in %s", strings.Join(m.Members, ", "), m.Dir, m.Dir)
 	}
-	if err := move.Apply(root); err != nil {
-		return nil, err
+	if len(m.Shared) > 0 {
+		line += fmt.Sprintf("; these configs moved with the app, so a package that read them from the root needs its own, or a shared config package: %s", strings.Join(m.Shared, ", "))
 	}
-	return []string{fmt.Sprintf(what, "moved")}, nil
+	if len(m.Kept) > 0 {
+		line += "; kept at the root, as not the app's: " + strings.Join(m.Kept, ", ")
+	}
+	return line
 }

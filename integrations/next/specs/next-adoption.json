@@ -18,7 +18,7 @@
     },
     {
       "id": "a-root-app-moves-under-apps",
-      "text": "The adoption task moves an app at the workspace root, which is never a project, under apps/<name>; a dry run only reports the move."
+      "text": "The adoption task moves an app at the workspace root, which is never a project, under apps/<name>, also from the root of a pnpm workspace, whose packages stay and list the app; the migration/ folder stays at the root; a dry run only reports the move."
     },
     {
       "id": "tasks-run-the-app-scripts",
@@ -47,6 +47,10 @@
     {
       "id": "manifest-follows-the-profile",
       "text": "The manifest passes the stack core's conformance kit."
+    },
+    {
+      "id": "delegated-tasks-take-turns",
+      "text": "In one run, the build, lint and test of one app never run at once: each writes its .next folder."
     },
     {
       "id": "delegated-tasks-stay-uncached",

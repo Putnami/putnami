@@ -135,14 +135,14 @@ func TestARootAppThatCannotMoveIsLeftAsItIs(t *testing.T) {
 		files map[string]string
 		err   string
 	}{
-		"apps/<name> exists":         {map[string]string{"package.json": `{"name": "shop", "scripts": {"build": "next build"}, "dependencies": {"next": "15.3.0"}}`, "apps/shop/keep.txt": ""}, "apps/shop, which exists"},
-		"a workspace root":           {map[string]string{"package.json": `{"name": "shop", "workspaces": ["packages/*"], "scripts": {"build": "next build"}, "dependencies": {"next": "15.3.0"}}`, "packages/ui/package.json": `{"name": "ui"}`}, "also the root of a npm workspace"},
-		"a quoted pnpm packages key": {map[string]string{"package.json": `{"name": "shop", "scripts": {"build": "next build"}, "dependencies": {"next": "15.3.0"}}`, "pnpm-workspace.yaml": "\"packages\":\n  - libs/*\n"}, "names packages"},
-		"a directive":                {map[string]string{"package.json": `{"name": "shop", "scripts": {"build": "next build"}, "dependencies": {"next": "15.3.0"}}`, "pnpm-lock.yaml": "", "pnpm-workspace.yaml": "%YAML 1.2\n---\nonlyBuiltDependencies: [esbuild]\n"}, "does not edit"},
-		"a flow mapping":             {map[string]string{"package.json": `{"name": "shop", "scripts": {"build": "next build"}, "dependencies": {"next": "15.3.0"}}`, "pnpm-lock.yaml": "", "pnpm-workspace.yaml": "{onlyBuiltDependencies: [esbuild]}\n"}, "does not edit"},
-		"a tagged document":          {map[string]string{"package.json": `{"name": "shop", "scripts": {"build": "next build"}, "dependencies": {"next": "15.3.0"}}`, "pnpm-lock.yaml": "", "pnpm-workspace.yaml": "--- !!map\nonlyBuiltDependencies: [esbuild]\n"}, "does not edit"},
-		"a BOM before packages":      {map[string]string{"package.json": `{"name": "shop", "scripts": {"build": "next build"}, "dependencies": {"next": "15.3.0"}}`, "pnpm-lock.yaml": "", "pnpm-workspace.yaml": "\ufeff\"packages\": []\n"}, "names packages"},
-		"no script":                  {map[string]string{"package.json": `{"name": "shop", "scripts": {"dev": "next dev"}, "dependencies": {"next": "15.3.0"}}`}, ""},
+		"apps/<name> exists":           {map[string]string{"package.json": `{"name": "shop", "scripts": {"build": "next build"}, "dependencies": {"next": "15.3.0"}}`, "apps/shop/keep.txt": ""}, "apps/shop, which exists"},
+		"a workspace root":             {map[string]string{"package.json": `{"name": "shop", "workspaces": ["packages/*"], "scripts": {"build": "next build"}, "dependencies": {"next": "15.3.0"}}`, "packages/ui/package.json": `{"name": "ui"}`}, "also the root of a npm workspace"},
+		"pnpm packages in a flow list": {map[string]string{"package.json": `{"name": "shop", "scripts": {"build": "next build"}, "dependencies": {"next": "15.3.0"}}`, "pnpm-workspace.yaml": "packages: [libs/*]\n", "libs/ui/package.json": `{"name": "ui"}`}, "not a block list"},
+		"a directive":                  {map[string]string{"package.json": `{"name": "shop", "scripts": {"build": "next build"}, "dependencies": {"next": "15.3.0"}}`, "pnpm-lock.yaml": "", "pnpm-workspace.yaml": "%YAML 1.2\n---\nonlyBuiltDependencies: [esbuild]\n"}, "does not edit"},
+		"a flow mapping":               {map[string]string{"package.json": `{"name": "shop", "scripts": {"build": "next build"}, "dependencies": {"next": "15.3.0"}}`, "pnpm-lock.yaml": "", "pnpm-workspace.yaml": "{onlyBuiltDependencies: [esbuild]}\n"}, "does not edit"},
+		"a tagged document":            {map[string]string{"package.json": `{"name": "shop", "scripts": {"build": "next build"}, "dependencies": {"next": "15.3.0"}}`, "pnpm-lock.yaml": "", "pnpm-workspace.yaml": "--- !!map\nonlyBuiltDependencies: [esbuild]\n"}, "does not edit"},
+		"a BOM before packages":        {map[string]string{"package.json": `{"name": "shop", "scripts": {"build": "next build"}, "dependencies": {"next": "15.3.0"}}`, "pnpm-lock.yaml": "", "pnpm-workspace.yaml": "\ufeff\"packages\": []\n"}, "not a block list"},
+		"no script":                    {map[string]string{"package.json": `{"name": "shop", "scripts": {"dev": "next dev"}, "dependencies": {"next": "15.3.0"}}`}, ""},
 	}
 	for name, c := range cases {
 		root := t.TempDir()
@@ -163,5 +163,155 @@ func TestARootAppThatCannotMoveIsLeftAsItIs(t *testing.T) {
 		if changed := stackstest.Changed(t, root, before); len(changed) != 0 {
 			t.Errorf("%s: changed %v", name, changed)
 		}
+	}
+}
+
+func TestARootAppOfAPNPMWorkspaceMovesAndTheWorkspaceListsIt(t *testing.T) {
+	spectest.Proves(t, feature, "a-root-app-moves-under-apps", "a-root-app-of-a-pnpm-workspace-moves-and-the-workspace-lists-it")
+	cases := map[string]struct{ workspace, want string }{
+		// A pattern that holds apps/shop leaves the file as it is.
+		"a pattern holds the app": {
+			"packages:\n  - '**'\n  - '!**/dist/**'\nallowBuilds:\n  prisma: true\n",
+			"packages:\n  - '**'\n  - '!**/dist/**'\nallowBuilds:\n  prisma: true\n",
+		},
+		"the app goes after the last item": {
+			"packages:\n  - packages/*\n  # tools\n  - tools/*\n\nonlyBuiltDependencies:\n  - esbuild\n",
+			"packages:\n  - packages/*\n  # tools\n  - tools/*\n  - apps/shop\n\nonlyBuiltDependencies:\n  - esbuild\n",
+		},
+		"items at the key's indent": {
+			"packages:\n- packages/*\n",
+			"packages:\n- packages/*\n- apps/shop\n",
+		},
+		"no final newline": {
+			"packages:\n  - packages/*",
+			"packages:\n  - packages/*\n  - apps/shop\n",
+		},
+	}
+	for name, c := range cases {
+		root := t.TempDir()
+		writeFile(t, root, "package.json", `{"name": "shop", "scripts": {"build": "next build"}, "dependencies": {"next": "15.3.0"}}`)
+		writeFile(t, root, "next.config.js", "module.exports = {};\n")
+		writeFile(t, root, "pnpm-workspace.yaml", c.workspace)
+		writeFile(t, root, "packages/ui/package.json", `{"name": "ui"}`)
+		writeFile(t, root, "scripts/build-geo.js", "\n")
+		lines, err := moveRootApp(root, false)
+		if err != nil || len(lines) != 1 || !strings.Contains(lines[0], "moved to apps/shop: next.config.js, package.json, scripts;") {
+			t.Fatalf("%s: %q, %v", name, lines, err)
+		}
+		if got, _ := os.ReadFile(filepath.Join(root, "pnpm-workspace.yaml")); string(got) != c.want {
+			t.Errorf("%s: pnpm-workspace.yaml = %q, want %q", name, got, c.want)
+		}
+		// The members stay where they are; the root package.json is the
+		// workspace's, with no workspaces member under pnpm.
+		if _, err := os.Stat(filepath.Join(root, "packages/ui/package.json")); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+		pkg, err := readRaw(filepath.Join(root, "package.json"))
+		if err != nil || pkg["name"] != "shop-workspace" || pkg["workspaces"] != nil {
+			t.Errorf("%s: root package.json = %v, %v", name, pkg, err)
+		}
+		if !strings.Contains(lines[0], "the workspace's packages stay at the root (packages/ui)") {
+			t.Errorf("%s: the report names no package that stays: %q", name, lines[0])
+		}
+	}
+}
+
+func TestTheMoveKeepsWhatTheWorkspacePackagesShareWithTheRoot(t *testing.T) {
+	spectest.Proves(t, feature, "a-root-app-moves-under-apps", "a-root-app-of-a-pnpm-workspace-moves-and-the-workspace-lists-it")
+	app := `{"name": "shop", "scripts": {"build": "next build"}, "dependencies": {"next": "15.3.0"}, "devDependencies": {"typescript": "5.9.3"}}`
+
+	// The root devDependencies, whose tools pnpm puts on the packages'
+	// scripts, stay at the root.
+	root := t.TempDir()
+	writeFile(t, root, "package.json", app)
+	writeFile(t, root, "next.config.js", "module.exports = {};\n")
+	writeFile(t, root, "pnpm-workspace.yaml", "packages:\n  - packages/*\n")
+	writeFile(t, root, "packages/ui/package.json", `{"name": "ui", "scripts": {"build": "tsc"}}`)
+	if _, err := moveRootApp(root, false); err != nil {
+		t.Fatal(err)
+	}
+	pkg, err := readRaw(filepath.Join(root, "package.json"))
+	if want := map[string]any{"typescript": "5.9.3"}; err != nil || !reflect.DeepEqual(pkg["devDependencies"], want) {
+		t.Errorf("root package.json = %v, %v, want the devDependencies %v", pkg, err, want)
+	}
+
+	// The tool configs the packages may have read from the root move with
+	// the app, which reads them from its own directory, and the report
+	// names them; a base in a package of the workspace stays.
+	root = t.TempDir()
+	writeFile(t, root, "package.json", app)
+	writeFile(t, root, "next.config.js", "module.exports = {};\n")
+	writeFile(t, root, "pnpm-workspace.yaml", "packages:\n  - packages/*\n")
+	writeFile(t, root, "packages/tsconfig/package.json", `{"name": "tsconfig"}`)
+	writeFile(t, root, "packages/tsconfig/tsconfig.json", "{}\n")
+	writeFile(t, root, "packages/ui/package.json", `{"name": "ui"}`)
+	writeFile(t, root, "packages/ui/tsconfig.json", `{"extends": "../tsconfig/tsconfig.json"}`)
+	for _, name := range []string{"eslint.config.mjs", ".prettierrc", "turbo.json", "tsconfig.json"} {
+		writeFile(t, root, name, "{}\n")
+	}
+	lines, err := moveRootApp(root, false)
+	if err != nil || len(lines) != 1 || !strings.Contains(lines[0], "a package that read them from the root needs its own, or a shared config package: .prettierrc, eslint.config.mjs, turbo.json") {
+		t.Fatalf("%q, %v", lines, err)
+	}
+	for _, rel := range []string{"apps/shop/eslint.config.mjs", "apps/shop/tsconfig.json", "packages/tsconfig/tsconfig.json"} {
+		if _, err := os.Stat(filepath.Join(root, rel)); err != nil {
+			t.Errorf("%s: %v", rel, err)
+		}
+	}
+
+	// A package whose tsconfig extends a root file the move takes stops the
+	// move, which changes nothing, with or without the .json extension, in a
+	// list, after a comment.
+	for file, content := range map[string]string{
+		"tsconfig.json":       `{"extends": "../../tsconfig.json"}`,
+		"tsconfig.build.json": "{\n  // the shared base\n  \"extends\": [\"../../tsconfig\"]\n}\n",
+	} {
+		root = t.TempDir()
+		writeFile(t, root, "package.json", app)
+		writeFile(t, root, "next.config.js", "module.exports = {};\n")
+		writeFile(t, root, "tsconfig.json", "{}\n")
+		writeFile(t, root, "pnpm-workspace.yaml", "packages:\n  - packages/*\n")
+		writeFile(t, root, "packages/ui/package.json", `{"name": "ui"}`)
+		writeFile(t, root, "packages/ui/"+file, content)
+		before := stackstest.Snapshot(t, root)
+		if _, err := moveRootApp(root, false); err == nil || !strings.Contains(err.Error(), "packages/ui/"+file+" extends") {
+			t.Errorf("%s: err = %v, want the refusal that names it", file, err)
+		}
+		if changed := stackstest.Changed(t, root, before); len(changed) != 0 {
+			t.Errorf("%s: a refused move changed %v", file, changed)
+		}
+	}
+
+	// A negated pattern that excludes the app's new directory undoes the
+	// move.
+	root = t.TempDir()
+	writeFile(t, root, "package.json", app)
+	writeFile(t, root, "next.config.js", "module.exports = {};\n")
+	writeFile(t, root, "pnpm-workspace.yaml", "packages:\n  - '**'\n  - '!apps/**'\n")
+	writeFile(t, root, "packages/ui/package.json", `{"name": "ui"}`)
+	before := stackstest.Snapshot(t, root)
+	if _, err := moveRootApp(root, false); err == nil || !strings.Contains(err.Error(), "excludes apps/shop") {
+		t.Errorf("err = %v, want the excluded app named", err)
+	}
+	if changed := stackstest.Changed(t, root, before); len(changed) != 0 {
+		t.Errorf("an undone move changed %v", changed)
+	}
+}
+
+func TestTheMigrationFolderStaysAtTheRoot(t *testing.T) {
+	spectest.Proves(t, feature, "a-root-app-moves-under-apps", "the-migration-folder-stays-at-the-root")
+	root := t.TempDir()
+	writeFile(t, root, "package.json", `{"name": "shop", "scripts": {"build": "next build"}, "dependencies": {"next": "15.3.0"}}`)
+	writeFile(t, root, "next.config.js", "module.exports = {};\n")
+	writeFile(t, root, "migration/NOTES.md", "# notes\n")
+	lines, err := moveRootApp(root, false)
+	if err != nil || len(lines) != 1 || !strings.Contains(lines[0], "kept at the root, as not the app's: migration") {
+		t.Fatalf("%q, %v, want the kept folder named", lines, err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "migration/NOTES.md")); err != nil {
+		t.Errorf("the migration folder left the root: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "apps/shop/migration")); err == nil {
+		t.Errorf("the migration folder moved into the app")
 	}
 }

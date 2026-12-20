@@ -271,6 +271,9 @@
       ],
       "cwd": "{projectRoot}",
       "timeoutMs": 1800000,
+      "writes": [
+        "next-dir"
+      ],
       "inputs": {
         "sources": {
           "from": "project",
@@ -318,6 +321,9 @@
       ],
       "cwd": "{projectRoot}",
       "timeoutMs": 1800000,
+      "writes": [
+        "next-dir"
+      ],
       "inputs": {
         "sources": {
           "from": "project",
@@ -365,6 +371,9 @@
       ],
       "cwd": "{projectRoot}",
       "timeoutMs": 1800000,
+      "writes": [
+        "next-dir"
+      ],
       "inputs": {
         "sources": {
           "from": "project",

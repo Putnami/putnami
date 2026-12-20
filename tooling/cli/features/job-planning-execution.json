@@ -817,6 +817,8 @@
             "init-reports-the-installers-the-project-setup-ran",
             "a-bare-host-create-sets-the-project-up-with-no-failed-task",
             "create-keeps-a-local-entry-of-the-template-extension",
+            "create-installs-the-template-extension-before-it-writes-the-project",
+            "create-keeps-the-object-form-of-the-workspace-extensions",
             "deps-add-refuses-the-version-none-before-any-job",
             "deps-add-splits-a-scoped-spec-at-its-last-at",
             "a-lifecycle-run-prints-an-always-visible-summary",

@@ -21,12 +21,12 @@ Do the steps in this order. Each names its reference.
 
 1. **Adopt.** At the root of the repository, `putnami init --from next`; in a
    workspace that already exists, add `--apply`. An app at the repository
-   root moves under
-   `apps/<name>`: commit that move alone, after the package manager's install
-   at the root. A commit hook left at the root that calls a tool of the app,
-   such as `lint-staged`, must call it in the app. Run `putnami
-   build,test,lint` once: it runs the app's scripts and must pass before
-   anything else moves.
+   root moves under `apps/<name>`: commit that move alone, after the package
+   manager's install at the root. Keep the migration's notes in `migration/`
+   at the root: the move leaves that folder where it is. A commit hook left at
+   the root that calls a tool of the app, such as `lint-staged`, must call it
+   in the app. Run `putnami build,test,lint` once: it runs the app's scripts
+   and must pass before anything else moves.
 2. **Oracle, on Next.js.** Write or complete the characterization tests and
    get them green against the Next.js app before any change. They reach the
    app through HTTP and the browser only, so they survive the move

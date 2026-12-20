@@ -33,7 +33,9 @@
           "verification": {
             "kind": "acceptance",
             "checks": [
-              "the-adoption-task-moves-a-root-app-under-apps-and-a-dry-run-lists-it"
+              "the-adoption-task-moves-a-root-app-under-apps-and-a-dry-run-lists-it",
+              "a-root-app-of-a-pnpm-workspace-moves-and-the-workspace-lists-it",
+              "the-migration-folder-stays-at-the-root"
             ]
           }
         },
@@ -125,6 +127,19 @@
             "kind": "acceptance",
             "checks": [
               "the-manifest-conforms-to-the-stack-core"
+            ]
+          }
+        },
+        {
+          "id": "delegated-tasks-take-turns",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "build-lint-and-test-of-one-app-write-one-resource"
             ]
           }
         },

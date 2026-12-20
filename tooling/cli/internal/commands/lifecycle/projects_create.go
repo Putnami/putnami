@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	protocolcli "go.putnami.dev/protocol/cli"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/cmderr"
@@ -182,6 +183,14 @@ func createProjectFiles(ctx context.Context, wsRoot string, cfg *wsproto.Config,
 	targetDir := filepath.Join(wsRoot, projectPath)
 	if _, err := os.Stat(targetDir); err == nil && !flags.force {
 		return createdProject{}, fmt.Errorf("directory already exists: %s (use --force to overwrite)", targetDir)
+	}
+
+	// The template's extension runs the project-setup job: install it before
+	// a file is written, so a failed install leaves no project behind.
+	if err := installTemplateExtension(ctx, wsRoot, foundTemplate.Extension, env); err != nil {
+		return createdProject{}, protocolcli.WithNext(
+			fmt.Errorf("install extension %s, which the template %s needs: %w", foundTemplate.Extension, flags.template, err),
+			"putnami extensions install "+shared.ChannelArtifact(foundTemplate.Extension, env.channel))
 	}
 
 	// Compute template variables
@@ -443,6 +452,39 @@ func discoverProjectPaths(wsRoot string) []string {
 	return paths
 }
 
+// installTemplateExtension installs the extension extName on the create's
+// channel when it does not load in the workspace: neither a project or a
+// local entry of the workspace nor an installed registry extension, as
+// before `putnami extensions install`. Swapped in tests.
+var installTemplateExtension = func(ctx context.Context, wsRoot, extName string, env LifecycleEnv) error {
+	cfg := wsproto.Load(wsRoot)
+	if extensionLoads(ctx, wsRoot, cfg, extName) {
+		return nil
+	}
+	iox.Fprintf(os.Stdout, "  → Adding extension %s, which the template needs…\n", extName)
+	return installExtension(ctx, wsRoot, cfg, []string{shared.ChannelArtifact(extName, env.channel)}, "")
+}
+
+// extensionLoads reports whether discovery loads the extension extName in
+// the workspace, once the lock-pinned extensions are restored.
+func extensionLoads(ctx context.Context, wsRoot string, cfg *wsproto.Config, extName string) bool {
+	// A fresh worktree has not materialized the lock-pinned extensions yet.
+	_ = EnsureArtifacts(ctx, wsRoot, cfg)
+	var paths []string
+	if ws, err := workspace.Load(wsRoot); err == nil && ws != nil {
+		for _, project := range ws.Projects {
+			paths = append(paths, project.Path)
+		}
+	}
+	discovered, err := extension.DiscoverExtensions(wsRoot, cfg, paths)
+	if err != nil {
+		return false
+	}
+	return slices.ContainsFunc(discovered, func(ext *extensionmodel.ExtensionDescription) bool {
+		return ext != nil && ext.Name == extName
+	})
+}
+
 // ensureWorkspaceExtension adds an extension to the workspace config's extensions array if not already present,
 // by its name or as a local entry whose manifest names it: a workspace that loads the extension from its source
 // must not gain the published one beside it.
@@ -458,19 +500,25 @@ func ensureWorkspaceExtension(wsRoot, extName string) error {
 		return err
 	}
 
-	if exts, ok := raw.Get("extensions"); ok {
-		if arr, ok := exts.([]any); ok {
-			for _, e := range arr {
-				if s, ok := e.(string); ok && s == extName {
-					return nil // already present
-				}
-			}
-		}
-	}
-
+	// extensions is a list of names, or an object of name to version
+	// constraint, as an install that pins writes it: each keeps its form and
+	// every entry it holds.
 	existing, _ := raw.Get("extensions")
-	arr, _ := existing.([]any)
-	raw.Set("extensions", append(arr, extName))
+	switch declared := existing.(type) {
+	case *jsonutil.OrderedMap:
+		if _, ok := declared.Get(extName); !ok {
+			declared.Set(extName, "")
+		}
+	case []any:
+		if slices.Contains(declared, any(extName)) {
+			return nil
+		}
+		raw.Set("extensions", append(declared, extName))
+	case nil:
+		raw.Set("extensions", []any{extName})
+	default:
+		return fmt.Errorf("extensions is neither a list nor an object")
+	}
 	return jsonutil.WriteFile(cfgPath, raw)
 }
 
