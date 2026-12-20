@@ -62,6 +62,7 @@ func ProjectsCreate(ctx context.Context, wsRoot string, cfg *wsproto.Config, arg
 	if err != nil {
 		return err
 	}
+	printNotAdopted(os.Stdout, ignoredConfigurationLines(ctx, wsRoot, []string{created.path}))
 	// On a channel, the create to run again is the next step of a failed
 	// install: a bare `putnami deps install` resolves on latest.
 	retry := func() string {
@@ -126,6 +127,8 @@ func (e initInstallError) Unwrap() error { return e.err }
 // workspace config.
 type createdProject struct {
 	name string
+	// path is the project's workspace-relative path.
+	path string
 	// extension is the extension of the template the project was created from.
 	extension string
 	// installErr is the failure of the lock step or the workspace installers
@@ -246,7 +249,7 @@ func createProjectFiles(ctx context.Context, wsRoot string, cfg *wsproto.Config,
 		return createdProject{}, protocolcli.WithNext(fmt.Errorf("set up project %s: %w", name, err),
 			projectsCreateRetryCommand(name, flags, projectPath))
 	}
-	created := createdProject{name: name, extension: foundTemplate.Extension, installErr: installErr}
+	created := createdProject{name: name, path: projectPath, extension: foundTemplate.Extension, installErr: installErr}
 
 	// The sync task of the template's extension lists the new project where
 	// its package manager reads the members, as an install does, so a `deps

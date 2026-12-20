@@ -21,6 +21,8 @@ Bun runs code with a type error, tests included: type-check after each edit. The
 
 The production executable is `.putnami/out/<path>/~build/compile/serve.bundled-<os>-<arch>` under the workspace root, `<path>` this project's directory (`dist/serve.bundled-<os>-<arch>` outside one). Start it from here, beside its client files: `NODE_ENV=production PORT=8080 <executable>`.
 
+Serve the `public` folder with `staticFiles()`.
+
 ## Start here
 
 Run `putnami context pack --task web-app --project <p>` first: it prints `node_modules/@putnami/web/doc/build-a-web-app.md`, which builds a server-rendered app from a table to its tests, with its code, then this project's references. Outside a workspace, read it.

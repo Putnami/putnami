@@ -2,6 +2,9 @@
   "$schema": "https://putnami.dev/schemas/putnami-specs-baseline.json",
   "protocolVersion": 2,
   "executableRequirements": [
+    "cli/adoption-report#ignored-configuration-is-named",
+    "cli/adoption-report#init-names-a-root-package",
+    "cli/adoption-report#root-is-not-a-project",
     "cli/agent-workflow-lifecycle#collision-aborts",
     "cli/agent-workflow-lifecycle#explicit-lock-migration",
     "cli/agent-workflow-lifecycle#extension-agent-content",
