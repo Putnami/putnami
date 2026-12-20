@@ -71,6 +71,20 @@ type RootMove struct {
 	Members []string
 	// Kept are the root entries kept as not the app's, such as migration/.
 	Kept []string
+	// E2ESuite are the root entries of the end-to-end suite, which stay.
+	E2ESuite []string
+	// E2EScripts are the scripts that run the suite, which move to the root
+	// package.json.
+	E2EScripts []string
+	// E2EForwarded are the app's other scripts, which the root package.json
+	// runs in the app.
+	E2EForwarded []string
+	// E2EDependencies are the packages the suite needs at the root, with
+	// their versions.
+	E2EDependencies map[string]any
+	// E2EReferences are the files the suite may read that leave with the
+	// app: the relative paths its config names, and the .env files.
+	E2EReferences []string
 	// Shared are the tool configs that move with the app which the other
 	// packages of the workspace may have read from the root.
 	Shared []string
@@ -129,7 +143,13 @@ func PlanRootMove(root string) (RootMove, bool, error) {
 	if pnpmPackages {
 		move.Members = workspaceMembers(root)
 	}
+	if err := move.planE2E(root, entries); err != nil {
+		return RootMove{}, false, err
+	}
 	for _, e := range entries {
+		if slices.Contains(move.E2ESuite, e.Name()) {
+			continue
+		}
 		if e.Name() == migrationDir {
 			move.Kept = append(move.Kept, migrationDir)
 		}
@@ -142,6 +162,7 @@ func PlanRootMove(root string) (RootMove, bool, error) {
 		move.Moves = append(move.Moves, Move{From: e.Name(), To: path.Join(dir, e.Name())})
 	}
 	sort.Slice(move.Moves, func(i, j int) bool { return move.Moves[i].From < move.Moves[j].From })
+	move.E2EReferences = move.movedReferences(root)
 	if pnpmPackages {
 		if err := move.checkMembers(root); err != nil {
 			return RootMove{}, false, err
@@ -341,6 +362,9 @@ func (m RootMove) writeRootPackage(root, appDir string) error {
 	if value, ok := app["devDependencies"]; ok && len(m.Members) > 0 {
 		pkg["devDependencies"] = value
 	}
+	if len(m.E2ESuite) > 0 {
+		m.addE2EToRoot(pkg, app)
+	}
 	switch m.Manager {
 	case ManagerPNPM:
 		file := filepath.Join(root, nodeworkspace.PNPMWorkspace)
@@ -359,12 +383,29 @@ func (m RootMove) writeRootPackage(root, appDir string) error {
 	if err := writeJSON(filepath.Join(root, nodeworkspace.PackageJSON), pkg); err != nil {
 		return err
 	}
-	// Yarn classic ignores a member without a version. The edit comes last,
-	// so a failure before it leaves the app's package.json as it was.
-	if _, ok := app["version"]; m.Manager == ManagerYarn && !ok {
-		return addVersion(filepath.Join(appDir, nodeworkspace.PackageJSON))
+	// The app's package.json is written last, once, so a failure leaves it
+	// as it was: the end-to-end scripts leave it, and under Yarn, which
+	// ignores a member without a version, it gains one.
+	_, hasVersion := app["version"]
+	addsVersion := m.Manager == ManagerYarn && !hasVersion
+	if len(m.E2EScripts) == 0 && !addsVersion {
+		return nil
 	}
-	return nil
+	file := filepath.Join(appDir, nodeworkspace.PackageJSON)
+	data, err := os.ReadFile(file) //nolint:gosec // the app's own package.json
+	if err != nil {
+		return err
+	}
+	text, err := removeScripts(string(data), m.E2EScripts)
+	if err != nil {
+		return err
+	}
+	if addsVersion {
+		if text, err = addVersion(text); err != nil {
+			return err
+		}
+	}
+	return os.WriteFile(file, []byte(text), 0o644) //nolint:gosec // a package.json is public
 }
 
 // addPNPMPackages adds a packages list that names dir to pnpm-workspace.yaml,
@@ -496,19 +537,14 @@ func pnpmInsertAt(text string) (int, bool) {
 // pnpm-workspace.yaml.
 var pnpmPackagesKey = regexp.MustCompile(`(?m)^["']?packages["']?\s*:`)
 
-// addVersion gives a package.json a version, after its opening brace, keeping
-// every other byte.
-func addVersion(file string) error {
-	data, err := os.ReadFile(file) //nolint:gosec // the app's own package.json
-	if err != nil {
-		return err
-	}
-	i := strings.Index(string(data), "{")
+// addVersion gives the text of a package.json a version, after its opening
+// brace, keeping every other byte.
+func addVersion(text string) (string, error) {
+	i := strings.Index(text, "{")
 	if i < 0 {
-		return fmt.Errorf("%s holds no JSON object", file)
+		return "", errors.New("the app's package.json holds no JSON object")
 	}
-	out := string(data[:i+1]) + "\n  \"version\": \"0.0.0\"," + string(data[i+1:])
-	return os.WriteFile(file, []byte(out), 0o644) //nolint:gosec // a package.json is public
+	return text[:i+1] + "\n  \"version\": \"0.0.0\"," + text[i+1:], nil
 }
 
 // writeJSON writes a package.json, its keys sorted, with no HTML escaping.
@@ -594,6 +630,7 @@ func (m RootMove) report(verb string) string {
 	if len(m.Members) > 0 {
 		line += fmt.Sprintf("; the workspace's packages stay at the root (%s): pnpm-workspace.yaml lists %s beside them, the root package.json keeps the app's devDependencies for them, and a path of the app that reached one from the root now starts in %s", strings.Join(m.Members, ", "), m.Dir, m.Dir)
 	}
+	line += m.e2eReport(verb)
 	if len(m.Shared) > 0 {
 		line += fmt.Sprintf("; these configs moved with the app, so a package that read them from the root needs its own, or a shared config package: %s", strings.Join(m.Shared, ", "))
 	}

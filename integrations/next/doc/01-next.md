@@ -65,7 +65,19 @@ member: in its `workspaces`, or under pnpm in the `packages` of
 `pnpm-workspace.yaml` in a form the move does not edit, such as one with a
 directive, a flow mapping or `packages` as a flow list, stops init and asks you to move the app by hand. In a workspace that already declares `@putnami/next`, a
 rerun of `init --from next` without `--apply` reports the move and writes
-nothing. Run the package manager's install at the root afterwards, and commit
+nothing. A Playwright or Cypress suite stays at the root with its config, so
+it survives the app's removal at the end of a migration: the config, the
+directory a Playwright config names as its `testDir`, and `cypress/` beside a
+Cypress config. The scripts that only run the suite move from the app's
+`package.json` to the root one, which also gets the runner and each package the
+suite imports, and a script that runs each other script of the app in the app,
+so a web server command such as `pnpm dev` still starts it. The app's own
+`test` task then runs nothing when its test script was the suite's. The move
+names the files the suite may read that leave with the app: those its config
+points at, such as a `globalSetup`, and the `.env` files. It stops, with the step to take, on what it cannot tell
+apart: a `testDir` it cannot read or whose directory holds other files, a
+script that runs the suite beside other commands, and a hook of such a script.
+Run the package manager's install at the root afterwards, and commit
 the move alone. When
 `apps/<name>` exists, init stops and asks you to move the app by hand.
 

@@ -6,6 +6,9 @@ the Next.js app before the first change, then green against the Putnami app.
 
 ## Writing characterization tests
 
+- Keep the suite at the repository root, where the adoption left the app's
+  own Playwright or Cypress suite, never in the Next.js app's directory,
+  which goes at the end of the migration. Run it with the root's script.
 - Reach the app through HTTP and the browser only: no import of app code
   (it moves), no Next.js internals, no cookie names, no exact redirect
   status (any 3xx is a redirect) and no host in `Location` (compare the

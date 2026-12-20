@@ -78,11 +78,12 @@ Do the steps in this order. Each names its reference.
    (`putnami build --projects <name> --types --compile`) and run the oracle
    against it. Fix the app, not the oracle: change a test only when it pins
    a duration or a detail no user sees, and say why in the commit.
-7. **Finish.** When `putnami next plan` reports no route left, move the
-   oracle out of the Next.js app's directory, then delete its
-   Next.js files (`next.config.*`, `app/`, the middleware, and the shared,
-   auth and action modules the project holds copies of: the plan reads them
-   ported), the bridge middleware and `next-ported.json`, remove `next`
+7. **Finish.** When `putnami next plan` reports no route left, move any
+   part of the oracle still in the Next.js app's directory to the root,
+   beside the suite the adoption kept there, then delete its Next.js files
+   (`next.config.*`, `app/`, the middleware, and the shared, auth and action
+   modules the project holds copies of: the plan reads them ported), the
+   bridge middleware and `next-ported.json`, remove `next`
    and the other Next.js and Vercel packages from the manifests (or delete
    the Next.js app's directory once nothing in it is used), and remove the extension with `putnami extensions remove
    @putnami/next`. Then `putnami lint,test,build --impacted`.

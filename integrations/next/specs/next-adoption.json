@@ -8,7 +8,7 @@
   ],
   "nonGoals": [
     "Caching a Next.js result in Putnami's cache",
-    "Rewriting next.config or package.json scripts",
+    "Rewriting next.config, or package.json scripts beyond moving the end-to-end suite's to the root and running the others from there",
     "Adopting the other packages of a monorepo, which the monorepo tool's extension does"
   ],
   "requirements": [
@@ -19,6 +19,10 @@
     {
       "id": "a-root-app-moves-under-apps",
       "text": "The adoption task moves an app at the workspace root, which is never a project, under apps/<name>, also from the root of a pnpm workspace, whose packages stay and list the app; the migration/ folder stays at the root; a dry run only reports the move."
+    },
+    {
+      "id": "the-e2e-suite-stays-at-the-root",
+      "text": "A root app's Playwright or Cypress config and suite stay at the root, so they survive the app's removal; the scripts that run them move to the root package.json with the packages the suite imports, and the root runs the app's other scripts in the app."
     },
     {
       "id": "tasks-run-the-app-scripts",

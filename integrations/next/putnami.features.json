@@ -40,6 +40,19 @@
           }
         },
         {
+          "id": "the-e2e-suite-stays-at-the-root",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-adoption-keeps-the-e2e-suite-at-the-root-and-moves-its-script"
+            ]
+          }
+        },
+        {
           "id": "tasks-run-the-app-scripts",
           "stage": "coded",
           "evidenceKinds": [
