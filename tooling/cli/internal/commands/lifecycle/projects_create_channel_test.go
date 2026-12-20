@@ -2,6 +2,7 @@ package lifecycle
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -142,12 +143,19 @@ func TestInitProjectCreateInstallsAMissingTemplateOnTheChannel(t *testing.T) {
 		registry := newTemplateRegistry(t, map[string]string{"latest": "0.3.0", candidateChannel: "0.4.0"})
 		root := emptyWorkspace(t)
 		noInstallRecord(t)
+		t.Setenv(initChannelEnv, "")
+		recorder := &jobRecorder{outcome: WorkspaceJobMissing}
 		out, err := captureStdout(t, func() error {
 			return ProjectsCreate(context.Background(), root, wsproto.Load(root),
-				[]string{"web", "--template", "starter-app"}, LifecycleEnv{Out: io.Discard, RunJob: noProjectJob})
+				[]string{"web", "--template", "starter-app"}, LifecycleEnv{Out: io.Discard, RunJob: recorder.run})
 		})
 		if err != nil {
 			t.Fatalf("ProjectsCreate: %v\n%s", err, out)
+		}
+		for _, req := range recorder.asked() {
+			if req.Job == "workspace-install" || len(req.Params) > 1 {
+				t.Fatalf("a create on latest ran %s with %s, want only the project-setup job and no channel option", req.Job, paramsJSON(t, req))
+			}
 		}
 		if got := registry.asked(); len(got) == 0 || got[0] != "/putnami/starter-app/download latest" {
 			t.Fatalf("the registry was asked %v, want the template on latest first", got)
@@ -218,12 +226,15 @@ func TestProjectsCreateResolvesOnTheChannelInitWould(t *testing.T) {
 				t.Fatalf("the workspace config names the channel:\n%s", data)
 			}
 			asked := recorder.asked()
-			if len(asked) != 1 {
-				t.Fatalf("create ran %d jobs, want the project-setup job once: %+v", len(asked), asked)
+			if len(asked) != 2 || asked[1].Job != "workspace-install" {
+				t.Fatalf("create ran %d jobs, want the project-setup job then the workspace installers: %+v", len(asked), asked)
 			}
 			want := `{"path":"web","` + initChannelJobOption + `":"` + candidateChannel + `"}`
 			if got := paramsJSON(t, asked[0]); got != want {
 				t.Fatalf("project-setup params = %s, want %s", got, want)
+			}
+			if got, want := paramsJSON(t, asked[1]), `{"`+initChannelJobOption+`":"`+candidateChannel+`"}`; got != want {
+				t.Fatalf("workspace-install params = %s, want %s", got, want)
 			}
 		})
 	}
@@ -242,6 +253,147 @@ func TestProjectsCreateResolvesOnTheChannelInitWould(t *testing.T) {
 		}
 		if got := len(recorder.asked()); got != 0 {
 			t.Fatalf("a refused channel ran %d jobs, want none", got)
+		}
+	})
+}
+
+// A create on a channel runs the workspace installers on it, so what the new
+// project adds, such as the @putnami catalog entries a TypeScript install
+// seeds, resolves on that channel and not on the latest a later install reads.
+// A failed install keeps the project and names the create to run again on the
+// channel.
+func TestProjectsCreateOnAChannelRunsTheInstallersOnIt(t *testing.T) {
+	spectest.Proves(t, "cli/init-channel", "projects-create-takes-a-channel", "create-on-a-channel-runs-the-installers-on-it")
+	root := starterWorkspace(t)
+	noInstallRecord(t)
+	var asked []WorkspaceJobRequest
+	failInstall := func(_ context.Context, req WorkspaceJobRequest) (WorkspaceJobResult, error) {
+		asked = append(asked, req)
+		if req.Job == "workspace-install" {
+			return WorkspaceJobResult{Outcome: WorkspaceJobFailed}, nil
+		}
+		return WorkspaceJobResult{Outcome: WorkspaceJobOK}, nil
+	}
+	_, err := captureStdout(t, func() error {
+		return ProjectsCreate(context.Background(), root, wsproto.Load(root),
+			[]string{"api", "--template", "starter", "--channel", candidateChannel}, LifecycleEnv{Out: io.Discard, RunJob: failInstall})
+	})
+	if err == nil || !strings.Contains(err.Error(), "install workspace dependencies on "+candidateChannel+" after creating api") {
+		t.Fatalf("create = %v, want the failed install on the channel", err)
+	}
+	if len(asked) == 0 || asked[len(asked)-1].Job != "workspace-install" || paramsJSON(t, asked[len(asked)-1]) != `{"`+initChannelJobOption+`":"`+candidateChannel+`"}` {
+		t.Fatalf("jobs = %+v, want the workspace installers last, on the channel", asked)
+	}
+	if _, statErr := os.Stat(filepath.Join(root, "api")); statErr != nil {
+		t.Fatalf("a failed install removed the project: %v", statErr)
+	}
+	want := "putnami projects create api --template starter --channel " + candidateChannel + " --force"
+	if next := protocolcli.SuggestedNext(err); next != want {
+		t.Fatalf("suggested next = %q, want %q", next, want)
+	}
+}
+
+// A create on a channel of a template whose language init declares a registry
+// for, such as @putnami/typescript and the Putnami npm registry, declares it in
+// a workspace that lacks it before the installers resolve on the channel, and
+// keeps one the workspace declares. A create on latest declares nothing.
+func TestProjectsCreateOnAChannelDeclaresTheStarterRegistry(t *testing.T) {
+	spectest.Proves(t, "cli/init-channel", "projects-create-takes-a-channel", "create-on-a-channel-runs-the-installers-on-it")
+	for _, tc := range []struct{ name, config, channel, want string }{
+		{name: "missing", config: `{"name":"mono"}`, channel: candidateChannel, want: "https://npm.putnami.dev"},
+		{name: "declared", config: `{"name":"mono","registries":{"npm":{"scopes":{"@putnami":"https://mirror.example"}}}}`, channel: candidateChannel, want: "https://mirror.example"},
+		{name: "on latest", config: `{"name":"mono"}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			writeRawFile(t, filepath.Join(root, wsproto.WorkspaceConfigFilename), tc.config)
+			if err := lockfile.WriteLockFile(root, lockfile.NewLockFile()); err != nil {
+				t.Fatal(err)
+			}
+			template := filepath.Join(root, "ts", "templates", "web")
+			writeRawFile(t, filepath.Join(template, "putnami.template.json"),
+				`{"name":"web","description":"Web","extension":"@putnami/typescript","version":"0.1.0"}`)
+			writeRawFile(t, filepath.Join(template, "putnami.json.template"), `{"name":"<%= projectName %>"}`)
+			workspace.InvalidateLoadCache(root)
+			t.Cleanup(func() { workspace.InvalidateLoadCache(root) })
+			noInstallRecord(t)
+			t.Setenv(initChannelEnv, "")
+			args := []string{"app", "--template", "web"}
+			if tc.channel != "" {
+				args = append(args, "--channel", tc.channel)
+			}
+			var installedWith, setUpWith []byte
+			run := func(_ context.Context, req WorkspaceJobRequest) (WorkspaceJobResult, error) {
+				config, _ := os.ReadFile(filepath.Join(root, wsproto.WorkspaceConfigFilename))
+				switch req.Job {
+				case "workspace-install":
+					installedWith = config
+				default:
+					setUpWith = config
+				}
+				return WorkspaceJobResult{Outcome: WorkspaceJobOK}, nil
+			}
+			out, err := captureStdout(t, func() error {
+				return ProjectsCreate(context.Background(), root, wsproto.Load(root), args, LifecycleEnv{Out: io.Discard, RunJob: run})
+			})
+			if err != nil {
+				t.Fatalf("ProjectsCreate: %v\n%s", err, out)
+			}
+			workspace.InvalidateLoadCache(root)
+			raw := wsproto.Load(root).Registries["npm"]
+			if tc.want == "" {
+				if raw != nil || installedWith != nil {
+					t.Fatalf("a create on latest declared %s or ran the installers", raw)
+				}
+				return
+			}
+			var npm struct {
+				Scopes map[string]string `json:"scopes"`
+			}
+			if err := json.Unmarshal(raw, &npm); err != nil || npm.Scopes["@putnami"] != tc.want {
+				t.Fatalf("registries.npm = %s (%v), want @putnami on %s", raw, err, tc.want)
+			}
+			if !strings.Contains(string(installedWith), tc.want) || !strings.Contains(string(setUpWith), tc.want) {
+				t.Fatalf("the setup or the installers ran before the registry was declared:\n%s\n%s", setUpWith, installedWith)
+			}
+			if got := strings.Contains(out, "Declared registries.npm"); got != (tc.name == "missing") {
+				t.Fatalf("create says it declared the registry = %v:\n%s", got, out)
+			}
+		})
+	}
+
+	// An npm entry the workspace declares otherwise is kept whole: a failed
+	// install names what the starter maps, to add to it.
+	t.Run("an entry without the scope", func(t *testing.T) {
+		root := t.TempDir()
+		config := `{"name":"mono","registries":{"npm":{"publish":"https://npm.pkg.example"}}}`
+		writeRawFile(t, filepath.Join(root, wsproto.WorkspaceConfigFilename), config)
+		if err := lockfile.WriteLockFile(root, lockfile.NewLockFile()); err != nil {
+			t.Fatal(err)
+		}
+		template := filepath.Join(root, "ts", "templates", "web")
+		writeRawFile(t, filepath.Join(template, "putnami.template.json"),
+			`{"name":"web","description":"Web","extension":"@putnami/typescript","version":"0.1.0"}`)
+		writeRawFile(t, filepath.Join(template, "putnami.json.template"), `{"name":"<%= projectName %>"}`)
+		workspace.InvalidateLoadCache(root)
+		t.Cleanup(func() { workspace.InvalidateLoadCache(root) })
+		noInstallRecord(t)
+		run := func(_ context.Context, req WorkspaceJobRequest) (WorkspaceJobResult, error) {
+			if req.Job == "workspace-install" {
+				return WorkspaceJobResult{Outcome: WorkspaceJobFailed}, nil
+			}
+			return WorkspaceJobResult{Outcome: WorkspaceJobOK}, nil
+		}
+		_, err := captureStdout(t, func() error {
+			return ProjectsCreate(context.Background(), root, wsproto.Load(root),
+				[]string{"app", "--template", "web", "--channel", candidateChannel}, LifecycleEnv{Out: io.Discard, RunJob: run})
+		})
+		want := `registries.npm keeps its own value, and @putnami/typescript installs from {"scopes":{"@putnami":"https://npm.putnami.dev"}}`
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Fatalf("create = %v, want the starter entry named", err)
+		}
+		if data, _ := os.ReadFile(filepath.Join(root, wsproto.WorkspaceConfigFilename)); !strings.Contains(string(data), "npm.pkg.example") || strings.Contains(string(data), "npm.putnami.dev") {
+			t.Fatalf("the declared entry was merged or replaced:\n%s", data)
 		}
 	})
 }

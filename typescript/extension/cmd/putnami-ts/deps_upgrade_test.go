@@ -1119,6 +1119,81 @@ func TestResolvePutnamiNPMVersion_SendsTheNpmrcAuthToken(t *testing.T) {
 	}
 }
 
+// A scope the workspace `registries` entry leaves undeclared resolves on the
+// registry the .npmrc files name for it, as the package manager reads them:
+// the scope's own line from the workspace, then the user file, else their
+// default registry line, else npm's. A declared scope keeps its declaration.
+func TestUpgradeReadsTheRegistryOfTheNpmrc(t *testing.T) {
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "dependency-edits", "an-upgrade-reads-the-registry-of-the-npmrc")
+	originalClient := npmMetadataClient
+	t.Cleanup(func() { npmMetadataClient = originalClient })
+	serve := func(version string) string {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"dist-tags":{"canary":"` + version + `"}}`))
+		}))
+		t.Cleanup(server.Close)
+		return server.URL
+	}
+	mirror, scoped, user, declared := serve("1.0.0-mirror"), serve("1.0.0-scoped"), serve("1.0.0-user"), serve("1.0.0-declared")
+	t.Setenv("PUTNAMI_TEST_NPM_MIRROR", mirror)
+	// A mirror that answers only the credential its .npmrc line names, read
+	// from the environment as the registry is.
+	private := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer mirror-token" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"dist-tags":{"canary":"1.0.0-private"}}`))
+	}))
+	t.Cleanup(private.Close)
+	t.Setenv("PUTNAMI_TEST_NPM_TOKEN", "mirror-token")
+	privateAuth := "//" + strings.TrimPrefix(private.URL, "http://") + "/:_authToken=${PUTNAMI_TEST_NPM_TOKEN}\n"
+
+	for _, tc := range []struct {
+		name, workspace, home string
+		declared              npmRegistries
+		want                  string
+	}{
+		{name: "the workspace default registry", workspace: "registry=${PUTNAMI_TEST_NPM_MIRROR}\n", want: "1.0.0-mirror"},
+		{name: "the workspace scope line", workspace: "registry=" + mirror + "\n; a comment\n@putnami:registry = " + scoped + "\n", want: "1.0.0-scoped"},
+		{name: "the user scope line over the workspace default", workspace: "registry=" + mirror + "\n", home: "@putnami:registry=" + user + "\n", want: "1.0.0-user"},
+		{name: "the user default registry", home: "registry=" + user + "\n", want: "1.0.0-user"},
+		{name: "an unset variable sets nothing", workspace: "@putnami:registry=${PUTNAMI_TEST_NPM_UNSET}\nregistry=" + mirror + "\n", want: "1.0.0-mirror"},
+		{name: "a credential from the environment", workspace: "registry = \"" + private.URL + "\"\n" + privateAuth, want: "1.0.0-private"},
+		{name: "an inline comment and an optional variable", workspace: "registry=" + mirror + "${PUTNAMI_TEST_NPM_UNSET?} ; the mirror\n", want: "1.0.0-mirror"},
+		{name: "the declaration", workspace: "@putnami:registry=" + scoped + "\n", declared: scopeRegistries(declared), want: "1.0.0-declared"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir, home := t.TempDir(), t.TempDir()
+			t.Setenv("HOME", home)
+			t.Setenv("USERPROFILE", home)
+			for path, content := range map[string]string{filepath.Join(dir, ".npmrc"): tc.workspace, filepath.Join(home, ".npmrc"): tc.home} {
+				if content == "" {
+					continue
+				}
+				if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			npmMetadataClient = http.DefaultClient
+			got, err := resolvePutnamiNPMVersion(context.Background(), dir, tc.declared, "@putnami/web", "canary")
+			if err != nil {
+				t.Fatalf("resolvePutnamiNPMVersion: %v", err)
+			}
+			if got != tc.want {
+				t.Fatalf("version = %q, want %q", got, tc.want)
+			}
+		})
+	}
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", t.TempDir())
+	if got := resolvePutnamiNPMRegistry(t.TempDir(), npmRegistries{}, "@putnami/web"); got != defaultNPMRegistry {
+		t.Fatalf("registry without .npmrc = %q, want %q", got, defaultNPMRegistry)
+	}
+}
+
 func TestResolvePutnamiNPMVersion_ErrorNamesPackageChannelHostAndStatus(t *testing.T) {
 	dir := t.TempDir()
 	originalClient := npmMetadataClient

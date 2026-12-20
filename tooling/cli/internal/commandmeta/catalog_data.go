@@ -78,7 +78,7 @@ var catalog = []Command{
 		Flags: []Flag{
 			{Long: "--template", Type: FlagValue, ValueName: "<template>", Description: "Template to scaffold from"},
 			{Long: "--path", Type: FlagValue, ValueName: "<path>", Description: "Workspace-relative project path"},
-			{Long: "--channel", Type: FlagValue, ValueName: "<channel>", Description: "Resolve the template, the project setup and the dependency install on one release channel (default: PUTNAMI_CHANNEL, then the channel the CLI was installed from, then latest)"},
+			{Long: "--channel", Type: FlagValue, ValueName: "<channel>", Description: "Resolve the template, the project setup and the dependency install on one release channel, declaring in putnami.workspace.json a registries entry the language's starter declares and the workspace lacks (default: PUTNAMI_CHANNEL, then the channel the CLI was installed from, then latest)"},
 			{Long: "--force", Description: "Overwrite an existing project directory"},
 			{Long: "--no-cache", Description: "Run the workspace install jobs without the task cache"},
 		},
@@ -523,7 +523,7 @@ var catalog = []Command{
 		Kind:        KindStructured,
 		Category:    "Extensions & Templates",
 		Summary:     "Remove an extension",
-		Description: "Remove an installed extension",
+		Description: "Remove an installed extension and its declaration in putnami.workspace.json, by name or by path",
 		Usage:       "putnami extensions remove <name> [--user]",
 		Flags: []Flag{
 			userScopeFlag("Remove the extension from the user scope (~/.putnami/user) instead of the workspace"),

@@ -11,7 +11,7 @@
   "requirements": [
     {
       "id": "init-from-next",
-      "text": "init --from next declares @putnami/next, opts into its agent content, runs its adoption task, then syncs; no Next.js config is a usage error."
+      "text": "init --from next declares @putnami/next and the Putnami npm registry for @putnami, opts into its agent content, runs its adoption task, then syncs; no Next.js config is a usage error."
     },
     {
       "id": "next-delegates-to-the-app-scripts",

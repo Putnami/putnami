@@ -20,6 +20,7 @@
           "kind": "acceptance",
           "checks": [
             "init-from-next-declares-the-extension-opts-into-its-content-and-syncs",
+            "init-from-next-declares-the-putnami-npm-registry",
             "init-from-next-moves-a-root-app-under-apps-before-its-sync"
           ]
         }

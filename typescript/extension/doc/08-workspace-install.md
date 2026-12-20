@@ -160,7 +160,12 @@ and Yarn 1. Yarn 2 and later has none and runs a plain install.
 
 `putnami upgrade --deps` pins the `@putnami/*` versions in the catalog the
 workspace declares, the root `package.json` one, else the `pnpm-workspace.yaml`
-one, in place, else in the root `dependencies`. It then reinstalls with the same
+one, in place, else in the root `dependencies`. It reads each package's
+versions from the registry `registries.npm.scopes` declares for its scope, else
+from the one the `.npmrc` files name, as npm resolves them: the scope's
+`@scope:registry=` line, from the workspace `.npmrc` then the user's, else
+their `registry=` line, with `${NAME}` taken from the environment; else from
+npmjs.org. A seed on a channel reads the same registry. It then reinstalls with the same
 package manager and its reinstall flag, and a failed install restores the root
 `package.json`, `pnpm-workspace.yaml` and that manager's lockfiles.
 

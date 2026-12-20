@@ -752,7 +752,9 @@ reports the move. An install fails without writing the lock when a version
 misses a range, and names each extension that requires it.
 `putnami extensions install @acme/app@canary` resolves the dependencies of
 `@acme/app` on `canary` too. `putnami extensions remove` refuses an extension
-that another declared extension still requires, and names the path.
+that another declared extension still requires, and names the path. Otherwise
+it deletes the extension's declaration from `putnami.workspace.json`, its name
+or the path that declares it.
 `putnami extensions install --user` refuses an extension that has
 dependencies.
 

@@ -14,7 +14,11 @@ putnami init --from next
 ```
 
 `init` writes a workspace that declares `@putnami/next`, installs it, opts the
-workspace into its agent content, and runs `putnami projects sync`. In a
+workspace into its agent content, and runs `putnami projects sync`. It also
+declares the Putnami registry for the `@putnami` npm scope under `registries`,
+as `putnami init` does for a TypeScript workspace: the framework packages the
+Putnami project depends on install from there on every channel, while
+npmjs.org carries only promoted releases. In a
 workspace that already exists, `putnami init --from next` previews what it
 would declare, and `--apply` writes it; opt into the skill with
 `extension:@putnami/next` in `agentArtifacts`.
@@ -137,6 +141,15 @@ codemods on what it wrote:
 | `fetch-cache` | `fetch(url, { next: { revalidate } })` becomes `fetchWithRevalidate(url, seconds)` |
 | `server-only` | `import "server-only"` goes |
 | `react-types` | `useRef<T>()` gets an initial value |
+
+The endpoint `route-handlers` writes returns the handler's `Response`, which
+only an `@putnami/application` from `0.7.2` on, the canary builds from
+`0.7.2-20261218102647` included, sends as it is; an older release answers it as
+JSON. So before it moves a route handler, migrate reads the
+`@putnami/application` installed for the project, from its `node_modules` up to
+the workspace root's, and stops, writing nothing, when there is none or it is
+older: run `putnami install`, or `putnami upgrade --deps` with the channel that
+carries the release, then migrate again.
 
 `--codemod` runs only the ones it names: repeat it, or separate the names
 with commas. Without `--apply`, the command prints the moves and the diff and

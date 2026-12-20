@@ -363,4 +363,43 @@ describe('putnami next migrate', () => {
       expect(result.notes.some((n) => n.includes('auth.md') || n.includes('imports next-auth'))).toBe(false);
     },
   );
+
+  specTest(
+    'refuses a route handler for a framework that answers a returned Response as JSON',
+    {
+      feature,
+      requirement: 'migrate-checks-the-framework',
+      check: 'a-migrate-refuses-a-route-handler-for-an-older-framework',
+    },
+    () => {
+      const route = `${app}/app/(chat)/api/history/route.ts`;
+      for (const [installed, needs] of [
+        ['0.7.1', 'installs @putnami/application 0.7.1'],
+        ['0.7.2-20261218091544-4c544c661', 'installs @putnami/application 0.7.2-20261218091544-4c544c661'],
+        [null, 'has no @putnami/application installed'],
+      ] as const) {
+        const root = unpack('chatbot.txtar', app, installed);
+        for (const apply of [false, true]) expect(() => migrate(root, app, project, route, { apply })).toThrow(needs);
+        expect(existsSync(join(root, project, 'src'))).toBe(false);
+        expect(existsSync(join(root, route))).toBe(true);
+        // what a route handler does not run through passes: a page, and a
+        // migrate that skips the route-handlers codemod
+        expect(() => migrate(root, app, project, route, { apply: false, codemods: ['server-only'] })).not.toThrow();
+      }
+      for (const installed of [
+        '0.7.2-20261218102647-98d5f3345',
+        '0.7.2-20261218203319-7bc665411',
+        '0.7.2-20261219120029-c50acfb7f',
+        '0.7.2',
+        '0.8.0',
+      ]) {
+        const root = unpack('chatbot.txtar', app, installed);
+        expect(() => migrate(root, app, project, route, { apply: false })).not.toThrow();
+      }
+      // the installed copy nearest the project wins
+      const root = unpack('chatbot.txtar', app, '0.8.0');
+      write(root, `${project}/node_modules/@putnami/application/package.json`, '{"version":"0.7.1"}');
+      expect(() => migrate(root, app, project, route, { apply: false })).toThrow('0.7.1');
+    },
+  );
 });

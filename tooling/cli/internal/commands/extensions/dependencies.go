@@ -10,9 +10,11 @@ import (
 	"sort"
 	"strings"
 
+	modelworkspace "go.putnami.dev/cli/model/workspace"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/iox"
+	"go.putnami.dev/tooling/cli/internal/jsonutil"
 	"go.putnami.dev/tooling/cli/internal/lockfile"
 	"go.putnami.dev/tooling/cli/internal/runcredential"
 )
@@ -702,8 +704,9 @@ func previewDependencyNote(wsRoot string, cfg *wsproto.Config, ops artifactOps, 
 // stable link, and those of each dependency that the remaining declarations
 // no longer reach. The remaining declarations are the workspace's without
 // args[0], so the root of a cycle can be removed. It refuses an extension the
-// remaining declarations still reach, and names the members on that path. It
-// leaves the workspace file to the user.
+// remaining declarations still reach, and names the members on that path.
+// Last, it deletes the key that declares args[0] from the workspace file: its
+// name, or the path whose manifest names it, unless the caller removed it.
 func removeExtension(wsRoot string, cfg *wsproto.Config, args []string, ops artifactOps) error {
 	if len(args) == 0 || ops.graph == nil {
 		return removeArtifact(wsRoot, args, ops)
@@ -749,8 +752,110 @@ func removeExtension(wsRoot string, cfg *wsproto.Config, args []string, ops arti
 	for _, dep := range pruned {
 		iox.Fprintf(os.Stdout, "  ✓ Removed %s, which no declared extension requires any more\n", dep)
 	}
-	if !ops.configEdited {
-		iox.Fprintf(os.Stdout, "  Note: update putnami.workspace.json %s field manually\n", ops.plural)
+	if ops.configEdited {
+		return nil
+	}
+	key, declared := declarationKey(cfg, lockFile, ops.graph, name)
+	removed, optIn, err := removeDeclaration(wsRoot, key, declared)
+	if err != nil {
+		return err
+	}
+	switch {
+	case removed && key == name:
+		iox.Fprintf(os.Stdout, "  ✓ Removed %s from %s\n", name, wsproto.WorkspaceConfigFilename)
+	case removed:
+		iox.Fprintf(os.Stdout, "  ✓ Removed %s, which declares %s, from %s\n", key, declared, wsproto.WorkspaceConfigFilename)
+	case key != "":
+		// cfg merges the global configuration, which this command never
+		// edits: the key is declared there.
+		iox.Fprintf(os.Stdout, "  Note: %s does not declare %s; remove it from ~/%s/%s, which does\n",
+			wsproto.WorkspaceConfigFilename, key, wsproto.GlobalConfigDir, wsproto.GlobalConfigFilename)
+	}
+	if optIn {
+		iox.Fprintf(os.Stdout, "  ✓ Removed %s%s from agentArtifacts in %s\n", extensionAgentContentPrefix, declared, wsproto.WorkspaceConfigFilename)
 	}
 	return nil
+}
+
+// extensionAgentContentPrefix marks the `agentArtifacts` entry that opts into
+// an extension's agent content, which names the extension and nothing else.
+const extensionAgentContentPrefix = "extension:"
+
+// declarationKey returns the `extensions` key of cfg that declares name, and
+// the extension it declares: name itself, else a path whose manifest names
+// it, else the path name spells, however its separators read. "" when no key
+// declares it, such as for a dependency.
+func declarationKey(cfg *wsproto.Config, lockFile *lockfile.LockFile, graph *graphOps, name string) (key, declared string) {
+	if cfg == nil {
+		return "", name
+	}
+	if _, ok := cfg.Extensions.List[name]; ok {
+		if root, read := graph.root(name, lockFile); read && root.ByPath && root.Name != "" {
+			return name, root.Name
+		}
+		return name, name
+	}
+	spelled, isPath := modelworkspace.NormalizeWorkspaceExtensionPath(name)
+	for _, key := range cfg.Extensions.Names() {
+		root, ok := graph.root(key, lockFile)
+		if !ok || !root.ByPath {
+			continue
+		}
+		if root.Name == name {
+			return key, name
+		}
+		if keyPath, keyIsPath := modelworkspace.NormalizeWorkspaceExtensionPath(key); isPath && keyIsPath && keyPath == spelled {
+			return key, root.Name
+		}
+	}
+	return "", name
+}
+
+// removeDeclaration deletes key from the `extensions` member of the workspace
+// file, in the array form or the name-to-constraint object form, and the
+// `agentArtifacts` entry that opts into the agent content of the extension
+// named declared, keeping the order of the other members. It reports what it
+// deleted; a file that holds neither is left as it is.
+func removeDeclaration(wsRoot, key, declared string) (removed, optIn bool, err error) {
+	path := wsproto.ResolveFile(wsRoot, wsproto.WorkspaceConfigFilename)
+	raw, err := jsonutil.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return false, false, nil
+	}
+	if err != nil {
+		return false, false, fmt.Errorf("read %s: %w", wsproto.WorkspaceConfigFilename, err)
+	}
+	if key != "" {
+		current, _ := raw.Get("extensions")
+		switch value := current.(type) {
+		case []any:
+			kept := slices.DeleteFunc(slices.Clone(value), func(entry any) bool { return entry == any(key) })
+			removed = len(kept) != len(value)
+			raw.Set("extensions", kept)
+		case *jsonutil.OrderedMap:
+			_, removed = value.Get(key)
+			value.Delete(key)
+		}
+	}
+	// A key the global configuration declares keeps the extension declared,
+	// and its opt-in with it.
+	if artifacts, ok := raw.Get("agentArtifacts"); ok && (key == "" || removed) {
+		if list, isList := artifacts.([]any); isList {
+			kept := slices.DeleteFunc(slices.Clone(list), func(entry any) bool {
+				text, _ := entry.(string)
+				rest, cut := strings.CutPrefix(strings.TrimSpace(text), extensionAgentContentPrefix)
+				return cut && strings.TrimSpace(rest) == declared
+			})
+			if optIn = len(kept) != len(list); optIn {
+				raw.Set("agentArtifacts", kept)
+			}
+		}
+	}
+	if !removed && !optIn {
+		return false, false, nil
+	}
+	if err := jsonutil.WriteFile(path, raw); err != nil {
+		return false, false, fmt.Errorf("write %s: %w", wsproto.WorkspaceConfigFilename, err)
+	}
+	return removed, optIn, nil
 }

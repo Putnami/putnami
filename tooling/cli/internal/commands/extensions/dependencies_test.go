@@ -1536,8 +1536,78 @@ func TestRemoveRefusesARequiredDependencyAndPrunesUnreachableOnes(t *testing.T) 
 			t.Errorf("the stable link of the pruned %s remains", name)
 		}
 	}
-	if !strings.Contains(out, "Note: update putnami.workspace.json extensions field manually") {
-		t.Errorf("output lacks the workspace file note:\n%s", out)
+	if !strings.Contains(out, "✓ Removed @acme/app from putnami.workspace.json") {
+		t.Errorf("output lacks the removed declaration:\n%s", out)
+	}
+}
+
+// Remove deletes the key that declares the extension from the workspace file:
+// its name, in the array or the object form, or the path whose manifest names
+// it. The other keys keep their order, and a path-declared extension leaves
+// nothing behind that the next snapshot reads as invalid.
+func TestRemoveDeletesTheDeclarationByNameOrByPath(t *testing.T) {
+	spectest.Proves(t, dependenciesFeature, "remove-keeps-the-graph-whole", "remove-deletes-the-declaration-by-name-or-by-path")
+	for _, tc := range []struct {
+		name, file, remove, want, line string
+	}{
+		{name: "by name in an object", file: `{"extensions":{"@acme/app":"","/tools/local":"","@acme/tool":"1.0.0"}}`,
+			remove: "@acme/app", want: `["/tools/local","@acme/tool"]`, line: "✓ Removed @acme/app from putnami.workspace.json"},
+		{name: "by name in an array", file: `{"extensions":["@acme/app","/tools/local","@acme/tool"]}`,
+			remove: "@acme/tool", want: `["/tools/local","@acme/app"]`, line: "✓ Removed @acme/tool from putnami.workspace.json"},
+		{name: "by path", file: `{"name":"ws","extensions":["@acme/app","/tools/local","@acme/tool"]}`,
+			remove: "@acme/local", want: `["@acme/app","@acme/tool"]`, line: "✓ Removed /tools/local, which declares @acme/local, from putnami.workspace.json"},
+		{name: "by the path spelled otherwise", file: `{"extensions":["@acme/app","/tools/local","@acme/tool"]}`,
+			remove: "tools/local/", want: `["@acme/app","@acme/tool"]`, line: "✓ Removed /tools/local, which declares @acme/local, from putnami.workspace.json"},
+		{name: "with its agent content opt-in", file: `{"extensions":["@acme/app","/tools/local","@acme/tool"],"agentArtifacts":["extension:@acme/app","extension:@acme/tool"]}`,
+			remove: "@acme/app", want: `["/tools/local","@acme/tool"]`, line: "✓ Removed extension:@acme/app from agentArtifacts in putnami.workspace.json"},
+		{name: "declared by the global configuration only", file: `{"extensions":["@acme/app","/tools/local"],"agentArtifacts":["extension:@acme/tool"]}`,
+			remove: "@acme/tool", want: `["/tools/local","@acme/app"]`, line: "Note: putnami.workspace.json does not declare @acme/tool; remove it from ~/.putnami/config.json, which does"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newGraphRegistry(t)
+			r.publish("@acme/app", "1.0.0", "")
+			r.publish("@acme/tool", "1.0.0", "")
+			local := filepath.Join(r.ws, "tools", "local")
+			if err := os.MkdirAll(local, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(local, extensionmodel.ManifestFilename), []byte(registryManifest("@acme/local", "0.0.1", graphRelease{})), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			cfg, _ := r.declare(map[string]string{"@acme/app": "", "@acme/tool": "1.0.0", "/tools/local": ""})
+			r.mustRun(cfg)
+			path := filepath.Join(r.ws, wsproto.WorkspaceConfigFilename)
+			if err := os.WriteFile(path, []byte(tc.file), 0o644); err != nil {
+				t.Fatal(err)
+			}
+
+			out, err := runRemove(t, r, cfg, tc.remove)
+			if err != nil {
+				t.Fatalf("remove %s: %v", tc.remove, err)
+			}
+			if !strings.Contains(out, tc.line) {
+				t.Errorf("output lacks %q:\n%s", tc.line, out)
+			}
+			if strings.Contains(out, "manually") {
+				t.Errorf("output still asks for a manual edit:\n%s", out)
+			}
+			if tc.name == "declared by the global configuration only" && strings.Contains(out, "from putnami.workspace.json") {
+				t.Errorf("output claims a removal from the workspace file:\n%s", out)
+			}
+			after := wsproto.Load(r.ws)
+			if got, _ := json.Marshal(after.Extensions.Names()); string(got) != tc.want {
+				t.Errorf("extensions = %s, want %s", got, tc.want)
+			}
+			if data, _ := os.ReadFile(path); tc.name == "with its agent content opt-in" && !strings.Contains(string(data), `"agentArtifacts": ["extension:@acme/tool"]`) {
+				t.Errorf("agentArtifacts still opts into the removed extension: %q", data)
+			}
+			if data, _ := os.ReadFile(path); tc.name == "declared by the global configuration only" && string(data) != tc.file {
+				t.Errorf("a removal that deleted nothing wrote the file: %q", data)
+			}
+			if data, _ := os.ReadFile(path); tc.name == "by path" && string(data) != `{ "name": "ws", "extensions": ["@acme/app", "@acme/tool"] }`+"\n" {
+				t.Errorf("the other members lost their order: %q", data)
+			}
+		})
 	}
 }
 

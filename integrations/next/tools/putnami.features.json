@@ -68,6 +68,15 @@
             "kind": "acceptance",
             "checks": ["a-migrate-lists-the-guided-steps-left"]
           }
+        },
+        {
+          "id": "migrate-checks-the-framework",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["a-migrate-refuses-a-route-handler-for-an-older-framework"]
+          }
         }
       ]
     }

@@ -1,7 +1,9 @@
 package lifecycle
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -35,7 +37,10 @@ type createFlags struct {
 // the project-setup job of the project's extensions (setUpProject). It
 // resolves on the channel init would (ResolveChannelFlag): the template
 // install it falls back to, the project-setup job and the workspace installers
-// read that channel. env runs
+// read that channel. On a channel, it then runs the workspace installers, so
+// the packages the new project adds, such as the catalog entries a TypeScript
+// install seeds, resolve on that channel and not on the latest a later install
+// reads; a failed install names the create to run again. env runs
 // the job, and the workspace installers when a toolchain the job requires does
 // not resolve and the lock pins it once the job's prepare stage wrote its
 // source. When the toolchain pins phase or those installers fail and the setup
@@ -56,10 +61,28 @@ func ProjectsCreate(ctx context.Context, wsRoot string, cfg *wsproto.Config, arg
 	if err != nil {
 		return err
 	}
+	// On a channel, the create to run again is the next step of a failed
+	// install: a bare `putnami deps install` resolves on latest.
+	retry := func() string {
+		name, flags, _ := parseProjectsCreateArgs(args)
+		flags.channel = channel
+		return projectsCreateRetryCommand(name, flags, flags.path)
+	}
+	if channel != "" && created.installErr == nil {
+		if installErr := DepsInstall(ctx, wsRoot, wsproto.Load(wsRoot), "", "", env); installErr != nil {
+			return protocolcli.WithNext(
+				fmt.Errorf("install workspace dependencies on %s after creating %s: %w%s", channel, created.name, installErr,
+					starterRegistryHint(wsRoot, created.extension)),
+				retry())
+		}
+	}
 	if created.installErr != nil {
 		// A failed toolchain pins phase names its own next step, which deps
 		// install, which runs no such phase, cannot take.
 		next := protocolcli.SuggestedNext(created.installErr)
+		if next == "" && channel != "" {
+			next = retry()
+		}
 		if next == "" {
 			next = "putnami deps install"
 		}
@@ -102,6 +125,8 @@ func (e initInstallError) Unwrap() error { return e.err }
 // workspace config.
 type createdProject struct {
 	name string
+	// extension is the extension of the template the project was created from.
+	extension string
 	// installErr is the failure of the lock step or the workspace installers
 	// the setup ran to install a toolchain it needed, after which the setup
 	// succeeded.
@@ -194,6 +219,16 @@ func createProjectFiles(ctx context.Context, wsRoot string, cfg *wsproto.Config,
 	// match nothing.
 	workspace.InvalidateLoadCache(wsRoot)
 
+	// The registries init declares for the template's language serve its
+	// packages on every channel, where npmjs.org carries only promoted
+	// releases: on a channel, a workspace that lacks one, such as an adopted
+	// monorepo, gets it before the setup or an install resolves on it.
+	if env.channel != "" {
+		if err := declareStarterRegistries(wsRoot, foundTemplate.Extension); err != nil {
+			return createdProject{}, err
+		}
+	}
+
 	installErr, err := setUpProject(ctx, wsRoot, projectPath, env)
 	if err != nil {
 		if installErr != nil {
@@ -202,7 +237,7 @@ func createProjectFiles(ctx context.Context, wsRoot string, cfg *wsproto.Config,
 		return createdProject{}, protocolcli.WithNext(fmt.Errorf("set up project %s: %w", name, err),
 			projectsCreateRetryCommand(name, flags, projectPath))
 	}
-	created := createdProject{name: name, installErr: installErr}
+	created := createdProject{name: name, extension: foundTemplate.Extension, installErr: installErr}
 
 	// The sync task of the template's extension lists the new project where
 	// its package manager reads the members, as an install does, so a `deps
@@ -283,6 +318,65 @@ func parseProjectsCreateArgs(args []string) (string, createFlags, error) {
 	}
 
 	return name, flags, nil
+}
+
+// declareStarterRegistries adds to the workspace config each registry entry
+// the starter of extension declares and the workspace lacks, keeping every
+// declared entry, and says what it added.
+func declareStarterRegistries(wsRoot, extension string) error {
+	for _, starter := range initStarters {
+		if starter.packageName != extension {
+			continue
+		}
+		missing := missingInitRegistries(wsproto.Load(wsRoot), starter)
+		if len(missing) == 0 {
+			return nil
+		}
+		if err := recordInitAdoption(wsRoot, extension, "", nil, false, nil, missing); err != nil {
+			return fmt.Errorf("declare the registries of %s in %s: %w", extension, wsproto.WorkspaceConfigFilename, err)
+		}
+		for _, ecosystem := range sortedRegistryKeys(missing) {
+			iox.Fprintf(os.Stdout, "  ✓ Declared registries.%s %s in %s\n", ecosystem, missing[ecosystem], wsproto.WorkspaceConfigFilename)
+		}
+		workspace.InvalidateLoadCache(wsRoot)
+	}
+	return nil
+}
+
+// starterRegistryHint names, for a failed install on a channel, each registry
+// entry the starter of extension declares that the workspace declares
+// otherwise: an entry is kept whole, never merged, so the person adds what the
+// starter maps to it. "" when the workspace declares each one as the starter.
+func starterRegistryHint(wsRoot, extension string) string {
+	cfg := wsproto.Load(wsRoot)
+	var hints []string
+	for _, starter := range initStarters {
+		if starter.packageName != extension {
+			continue
+		}
+		for _, ecosystem := range sortedRegistryKeys(starter.registries) {
+			declared, ok := cfg.Registries[ecosystem]
+			if ok && compactJSON(declared) == compactJSON(starter.registries[ecosystem]) {
+				continue
+			}
+			hints = append(hints, fmt.Sprintf("registries.%s keeps its own value, and %s installs from %s: add what it maps to %s, then create again",
+				ecosystem, extension, compactJSON(starter.registries[ecosystem]), wsproto.WorkspaceConfigFilename))
+		}
+	}
+	if len(hints) == 0 {
+		return ""
+	}
+	return "; " + strings.Join(hints, "; ")
+}
+
+// compactJSON is raw without insignificant whitespace, or raw itself when it
+// is not JSON.
+func compactJSON(raw json.RawMessage) string {
+	var out bytes.Buffer
+	if err := json.Compact(&out, raw); err != nil {
+		return string(raw)
+	}
+	return out.String()
 }
 
 // projectsCreateRetryCommand is the command that creates the project again,

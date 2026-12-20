@@ -383,7 +383,7 @@ type npmPackument struct {
 // names the dist-tag asked about in the errors; fail builds a further error in
 // the same words.
 func readPutnamiNPMPackument(ctx context.Context, wsRoot string, declared npmRegistries, packageName, target string) (npmPackument, func(string, int, error) error, error) {
-	registry := resolvePutnamiNPMRegistry(declared, packageName)
+	registry := resolvePutnamiNPMRegistry(wsRoot, declared, packageName)
 	host := npmRegistryHost(registry)
 	token := npmRegistryAuthToken(wsRoot, registry)
 	fail := func(reason string, status int, cause error) error {
@@ -476,26 +476,16 @@ func npmRegistryAuthToken(wsRoot, registry string) string {
 	if err != nil || parsed.Host == "" {
 		return ""
 	}
-	key := "//" + parsed.Host + strings.TrimRight(parsed.Path, "/") + "/:_authToken="
-	candidates := []string{filepath.Join(wsRoot, ".npmrc")}
-	if home, homeErr := os.UserHomeDir(); homeErr == nil && home != "" {
-		candidates = append(candidates, filepath.Join(home, ".npmrc"))
-	}
-	for _, path := range candidates {
+	key := "//" + parsed.Host + strings.TrimRight(parsed.Path, "/") + "/:_authToken"
+	for _, path := range npmrcFiles(wsRoot) {
 		data, readErr := os.ReadFile(path)
 		if readErr != nil {
 			continue
 		}
-		for _, line := range strings.Split(string(data), "\n") {
-			line = strings.TrimSpace(line)
-			if !strings.HasPrefix(line, key) {
-				continue
-			}
-			token := strings.Trim(strings.TrimSpace(strings.TrimPrefix(line, key)), `"`)
-			// An unexpanded ${NPM_TOKEN} placeholder is not a credential.
-			if token != "" && !strings.Contains(token, "${") {
-				return token
-			}
+		// ${NPM_TOKEN} reads the environment, as for the registry; a variable
+		// that is unset leaves no credential.
+		if token := parseNpmrc(string(data))[key]; token != "" {
+			return token
 		}
 	}
 	return ""
@@ -632,17 +622,100 @@ func exactNPMVersion(target string) string {
 }
 
 // resolvePutnamiNPMRegistry returns the registry that serves one package: the
-// workspace `registries.npm.scopes` entry for the package's scope, falling back
-// to npm's own default registry.
+// workspace `registries.npm.scopes` entry for the package's scope, else the
+// registry the .npmrc files name for it, as npm reads them, else npm's own
+// default registry. Every npm lookup of this extension reads it: upgrade --deps,
+// the catalog seed on a channel and deps add.
 //
-// It reads the DECLARATION rather than scanning the .npmrc the install writes
-// from it. Two readers of one generated file drift the moment one of them runs
-// before the generator; the workspace document does not.
-func resolvePutnamiNPMRegistry(declared npmRegistries, packageName string) string {
+// The DECLARATION wins over the .npmrc: the install writes the declared scope
+// lines into the workspace .npmrc, and two readers of one generated file drift
+// the moment one of them runs before the generator. A scope the declaration
+// leaves open is the workspace's own .npmrc setting, such as a mirror, which
+// the reinstall that follows the lookup reads too.
+func resolvePutnamiNPMRegistry(wsRoot string, declared npmRegistries, packageName string) string {
 	if registry := declared.registryForPackage(packageName); registry != "" {
 		return registry
 	}
+	if registry := npmrcRegistry(wsRoot, packageName); registry != "" {
+		return registry
+	}
 	return defaultNPMRegistry
+}
+
+// npmrcFiles are the .npmrc files npm reads for a workspace, most specific
+// first: the workspace's own, then the user's.
+func npmrcFiles(wsRoot string) []string {
+	files := []string{filepath.Join(wsRoot, ".npmrc")}
+	if home, err := os.UserHomeDir(); err == nil && home != "" {
+		files = append(files, filepath.Join(home, ".npmrc"))
+	}
+	return files
+}
+
+// npmrcRegistry returns the registry the .npmrc files name for a package, as
+// npm resolves it: the `@scope:registry` key of the package's scope from any
+// file, else the `registry` key, each from the most specific file that sets
+// it. A value that names an unset environment variable sets nothing. "" when
+// no file names one.
+func npmrcRegistry(wsRoot, packageName string) string {
+	var settings []map[string]string
+	for _, path := range npmrcFiles(wsRoot) {
+		if data, err := os.ReadFile(path); err == nil {
+			settings = append(settings, parseNpmrc(string(data)))
+		}
+	}
+	keys := []string{"registry"}
+	if scope := npmScopeOf(packageName); scope != "" {
+		keys = []string{scope + ":registry", "registry"}
+	}
+	for _, key := range keys {
+		for _, values := range settings {
+			if value := values[key]; value != "" {
+				return value
+			}
+		}
+	}
+	return ""
+}
+
+// npmrcVariable is an environment reference npm expands in an .npmrc value.
+var npmrcVariable = regexp.MustCompile(`\$\{([^}]+)\}`)
+
+// parseNpmrc reads the key=value lines of an .npmrc as npm does: it skips
+// comment lines, ends an unquoted value at a ; or # comment, and expands
+// ${NAME} from the environment, ${NAME?} to "" when it is unset. A value that
+// names another unset variable sets nothing. A later line wins.
+func parseNpmrc(text string) map[string]string {
+	values := map[string]string{}
+	for _, line := range strings.Split(text, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") || strings.HasPrefix(line, ";") {
+			continue
+		}
+		key, value, ok := strings.Cut(line, "=")
+		if !ok {
+			continue
+		}
+		value = strings.TrimSpace(value)
+		if quoted := len(value) >= 2 && (value[0] == '"' || value[0] == '\'') && value[len(value)-1] == value[0]; quoted {
+			value = value[1 : len(value)-1]
+		} else if at := strings.IndexAny(value, ";#"); at >= 0 {
+			value = strings.TrimSpace(value[:at])
+		}
+		unset := false
+		value = npmrcVariable.ReplaceAllStringFunc(value, func(reference string) string {
+			name := npmrcVariable.FindStringSubmatch(reference)[1]
+			optional := strings.HasSuffix(name, "?")
+			got := os.Getenv(strings.TrimSuffix(name, "?"))
+			unset = unset || (got == "" && !optional)
+			return got
+		})
+		if unset {
+			value = ""
+		}
+		values[strings.TrimSpace(key)] = value
+	}
+	return values
 }
 
 // pinWorkspacePutnamiDeps writes the resolved version for every referenced

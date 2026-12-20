@@ -2,6 +2,7 @@
   "$schema": "https://putnami.dev/schemas/putnami-specs-baseline.json",
   "protocolVersion": 2,
   "executableRequirements": [
+    "migration/next-migration#migrate-checks-the-framework",
     "migration/next-migration#migrate-lists-what-is-left",
     "migration/next-migration#migrate-moves-and-transforms",
     "migration/next-migration#migrate-previews-then-applies",

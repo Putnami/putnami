@@ -9,6 +9,7 @@ import { dirname, join, posix } from 'node:path';
 import { directives, imports, parse } from './core/ast';
 import { Editor, unifiedDiff } from './core/edits';
 import { aliasesOf, appDirOf, insideApp, isSource, resolveImport } from './core/files';
+import { requireResponsePassthrough } from './core/framework';
 import { classifyAppFile } from './core/routes';
 import { CODEMODS } from './codemods';
 import { CodemodContext } from './codemods/context';
@@ -119,6 +120,13 @@ export function migrate(
   const selectedCodemods = options.codemods?.length
     ? CODEMODS.filter((c) => options.codemods?.includes(c.name))
     : CODEMODS;
+  // A route handler becomes an endpoint that returns its Response: only an
+  // @putnami/application that sends it as is runs that code.
+  if (
+    selectedCodemods.some((c) => c.name === 'route-handlers') &&
+    selected.some((e) => e.kind === 'route' && moves.some((m) => m.from === e.path && !m.copy))
+  )
+    requireResponsePassthrough(root, project);
   for (const codemod of selectedCodemods) codemod.run(ctx);
   notes.push(...ctx.notes);
   for (const e of selected) {

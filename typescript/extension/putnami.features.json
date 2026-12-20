@@ -407,6 +407,7 @@
               "a-failed-upgrade-restores-the-managers-files",
               "a-large-packument-resolves",
               "an-unpublished-package-is-warned-and-kept",
+              "an-upgrade-reads-the-registry-of-the-npmrc",
               "any-other-lookup-failure-stops-the-upgrade",
               "revision-column-follows-the-version-suffix"
             ]

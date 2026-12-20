@@ -205,7 +205,8 @@
           "kind": "acceptance",
           "checks": [
             "remove-refuses-a-required-dependency-and-prunes-unreachable-ones",
-            "the-root-of-a-cycle-can-be-removed"
+            "the-root-of-a-cycle-can-be-removed",
+            "remove-deletes-the-declaration-by-name-or-by-path"
           ]
         }
       },

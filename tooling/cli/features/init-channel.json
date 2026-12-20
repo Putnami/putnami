@@ -69,6 +69,7 @@
           "kind": "acceptance",
           "checks": [
             "create-resolves-on-the-channel-init-would",
+            "create-on-a-channel-runs-the-installers-on-it",
             "create-without-a-choice-installs-on-latest",
             "the-create-to-run-again-names-the-channel"
           ]

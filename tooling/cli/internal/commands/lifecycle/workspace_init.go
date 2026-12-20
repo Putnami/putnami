@@ -115,9 +115,11 @@ var initSources = map[string]initSource{
 	// A Next.js app delegates its build, lint and test to its own scripts
 	// while its routes move to a Putnami project; the extension's agent
 	// content holds the skill that moves them. An app at the repository root
-	// moves under apps/<name> first.
+	// moves under apps/<name> first. The Putnami project it moves to depends on
+	// the @putnami framework packages, which the Putnami registry serves on
+	// every channel, as the TypeScript starter declares.
 	"next": {
-		starter:      initExtensionConfig{packageName: "@putnami/next", agentContent: "@putnami/next"},
+		starter:      initExtensionConfig{packageName: "@putnami/next", agentContent: "@putnami/next", registries: starterNPMRegistries},
 		markers:      []string{"next.config.js", "next.config.mjs", "next.config.cjs", "next.config.ts", "next.config.mts"},
 		belowMarkers: []string{"*/next.config.*", "*/*/next.config.*"},
 		modes:        []string{initModeDelegate},

@@ -22,7 +22,7 @@
     },
     {
       "id": "workspace-install",
-      "text": "Install runs the declared manager, offline after a hosted fetch; creates a missing root manifest, keeps member globs, seeds missing @putnami/* catalog entries from its channel, never latest, writes only what members need outside .putnami, Biome config included, keeps a new member's locked versions, listing unmapped packages; reports at most 4 KiB of failure."
+      "text": "Install runs the declared manager, offline after a hosted fetch; creates a missing root manifest, keeps member globs, seeds missing @putnami/* catalog entries from its channel, never latest, writes only what members need outside .putnami, Biome config included, keeps a new member's locked versions, listing unmapped packages; reports ≤4 KiB of failure."
     },
     {
       "id": "serve",
@@ -38,7 +38,7 @@
     },
     {
       "id": "npm-publication",
-      "text": "Members are npm and declared OCI, registries write .npmrc, publish tasks declare channels, publications report digests, managed ones only pack, uploads retry transient failures, dry runs are read-only."
+      "text": "Members are npm and declared OCI, registries write .npmrc, publish tasks declare channels, publications report digests, managed ones only pack, uploads retry transient failures, dry runs write nothing."
     },
     {
       "id": "lint",
@@ -50,7 +50,7 @@
     },
     {
       "id": "generated-client-runtime-edge",
-      "text": "A generated client package depends on @putnami/client."
+      "text": "Generated client packages depend on @putnami/client."
     },
     {
       "id": "task-keys",
@@ -58,7 +58,7 @@
     },
     {
       "id": "dependency-edits",
-      "text": "Added @putnami/* packages join the release; edits keep catalog and root manifest, undoing failures; upgrade reinstalls, keeps unpublished packages, stops on failed lookups, shows revisions."
+      "text": "Added @putnami/* packages join the release; edits keep catalog and root manifest, undoing failures; upgrade honors .npmrc registries, reinstalls, keeps unpublished packages, stops on failed lookups, shows revisions."
     },
     {
       "id": "hooks",

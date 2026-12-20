@@ -10,6 +10,7 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
+	"sort"
 	"strings"
 
 	protocolcli "go.putnami.dev/protocol/cli"
@@ -340,6 +341,10 @@ func rerunInitFrom(ctx context.Context, wsRoot string, flags initFlags, source i
 	if !slices.Contains(declared, ext) {
 		missing = append(missing, ext)
 	}
+	// A registry entry the starter declares and the workspace lacks, such as
+	// the Putnami npm registry of an earlier `init --from next`, is added; an
+	// entry the workspace declares keeps its value.
+	registries := missingInitRegistries(cfg, source.starter)
 	modeChanges := source.offersBothModes() && recorded != mode
 	// A workspace that leaves import mode, with no import list, drops the
 	// extensions the import declared once no project names them. A
@@ -372,6 +377,9 @@ func rerunInitFrom(ctx context.Context, wsRoot string, flags initFlags, source i
 	for _, e := range leaving {
 		iox.Fprintf(os.Stdout, "  %s: extensions - %s, unless a putnami.json still names it after the sync\n", wsproto.WorkspaceConfigFilename, e)
 	}
+	for _, ecosystem := range sortedRegistryKeys(registries) {
+		iox.Fprintf(os.Stdout, "  %s: registries + %s %s\n", wsproto.WorkspaceConfigFilename, ecosystem, registries[ecosystem])
+	}
 	// The preview's sync reads the list --apply would record; without
 	// --import it reads the recorded one.
 	var previewImports []string
@@ -403,12 +411,12 @@ func rerunInitFrom(ctx context.Context, wsRoot string, flags initFlags, source i
 		return nil
 	}
 
-	if modeChanges || len(missing) > 0 || len(addedImports) > 0 {
+	if modeChanges || len(missing) > 0 || len(addedImports) > 0 || len(registries) > 0 {
 		var record []string
 		if len(addedImports) > 0 {
 			record = imports
 		}
-		if err := recordInitAdoption(wsRoot, ext, mode, missing, source.offersBothModes(), record); err != nil {
+		if err := recordInitAdoption(wsRoot, ext, mode, missing, source.offersBothModes(), record, registries); err != nil {
 			return fmt.Errorf("record the %s adoption in %s: %w", flags.from, wsproto.WorkspaceConfigFilename, err)
 		}
 		iox.Fprintf(os.Stdout, "  ✓ %s updated\n", wsproto.WorkspaceConfigFilename)
@@ -581,14 +589,28 @@ func initDeclaredNames(wsRoot string, cfg *wsproto.Config) []string {
 	return out
 }
 
-// recordInitAdoption writes the mode, the missing extensions and, when not
-// nil, the import list into the workspace config, keeping every other member
-// and its order.
-func recordInitAdoption(wsRoot, ext, mode string, missing []string, recordMode bool, imports []string) error {
+// recordInitAdoption writes the mode, the missing extensions, the missing
+// registry entries and, when not nil, the import list into the workspace
+// config, keeping every other member and its order.
+func recordInitAdoption(wsRoot, ext, mode string, missing []string, recordMode bool, imports []string, registries map[string]json.RawMessage) error {
 	path := wsproto.ResolveFile(wsRoot, wsproto.WorkspaceConfigFilename)
 	raw, err := jsonutil.ReadFile(path)
 	if err != nil {
 		return err
+	}
+	if len(registries) > 0 {
+		declared := raw.GetMap("registries")
+		if declared == nil {
+			declared = jsonutil.New()
+			raw.Set("registries", declared)
+		}
+		for _, ecosystem := range sortedRegistryKeys(registries) {
+			entry := jsonutil.New()
+			if err := json.Unmarshal(registries[ecosystem], entry); err != nil {
+				return fmt.Errorf("registries.%s: %w", ecosystem, err)
+			}
+			declared.Set(ecosystem, entry)
+		}
 	}
 	if len(missing) > 0 {
 		// extensions is a list of names, or an object of name to version
@@ -624,6 +646,32 @@ func recordInitAdoption(wsRoot, ext, mode string, missing []string, recordMode b
 		}
 	}
 	return jsonutil.WriteFile(path, raw)
+}
+
+// missingInitRegistries returns the registry entries the starter declares and
+// cfg does not, by ecosystem; nil when cfg declares each of them.
+func missingInitRegistries(cfg *wsproto.Config, starter initExtensionConfig) map[string]json.RawMessage {
+	var missing map[string]json.RawMessage
+	for ecosystem, entry := range starter.registries {
+		if _, declared := cfg.Registries[ecosystem]; declared {
+			continue
+		}
+		if missing == nil {
+			missing = map[string]json.RawMessage{}
+		}
+		missing[ecosystem] = entry
+	}
+	return missing
+}
+
+// sortedRegistryKeys returns the ecosystems of registries in name order.
+func sortedRegistryKeys(registries map[string]json.RawMessage) []string {
+	keys := make([]string, 0, len(registries))
+	for ecosystem := range registries {
+		keys = append(keys, ecosystem)
+	}
+	sort.Strings(keys)
+	return keys
 }
 
 func stringsToAny(list []string) []any {

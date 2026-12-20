@@ -13,6 +13,7 @@ import (
 	protocolcli "go.putnami.dev/protocol/cli"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
+	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 const initFromNextFeature = "cli/init-from-next"
@@ -82,6 +83,100 @@ func TestInitFromNextDeclaresTheNextExtensionAndItsAgentContent(t *testing.T) {
 	// runs before the first sync.
 	if len(steps) < 2 || steps[0] != "adopt next-adopt-root" || steps[1] != "sync" {
 		t.Errorf("init ran %v, want the adoption task then the sync", steps)
+	}
+}
+
+// The Putnami project a Next.js app moves to depends on the @putnami framework
+// packages: init declares the Putnami registry for their scope, as the
+// TypeScript starter does, so the install and upgrade --deps read every
+// channel, canary included, there and not on npmjs.org, which carries only
+// promoted releases.
+func TestInitFromNextDeclaresThePutnamiNPMRegistry(t *testing.T) {
+	spectest.Proves(t, initFromNextFeature, "init-from-next", "init-from-next-declares-the-putnami-npm-registry")
+	dir := t.TempDir()
+	stubWorkspaceInitStages(t, "", 0)
+	t.Chdir(dir)
+	if err := os.WriteFile(filepath.Join(dir, "next.config.mjs"), []byte("export default {};\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	installExtension = func(context.Context, string, *wsproto.Config, []string, string) error { return nil }
+	runInitAdoptJob = func(context.Context, string, *wsproto.Config, LifecycleEnv, string, bool) error { return nil }
+	syncInitProjects = func(context.Context, string, *wsproto.Config, LifecycleEnv) error { return nil }
+	if out, err := captureStdout(t, func() error {
+		return WorkspaceInit(context.Background(), "", []string{"--from", "next", "--workspace", "umami"}, LifecycleEnv{})
+	}); err != nil {
+		t.Fatalf("WorkspaceInit: %v\n%s", err, out)
+	}
+	var npm struct {
+		Scopes map[string]string `json:"scopes"`
+	}
+	raw := wsproto.Load(dir).Registries["npm"]
+	if err := json.Unmarshal(raw, &npm); err != nil || len(npm.Scopes) != 1 || npm.Scopes["@putnami"] != "https://npm.putnami.dev" {
+		t.Fatalf("registries.npm = %s (%v), want the @putnami scope on https://npm.putnami.dev", raw, err)
+	}
+}
+
+// A workspace an earlier `init --from next` wrote declares no registry: a
+// rerun previews the entry, --apply adds it and keeps every other member, and
+// an entry the workspace declares keeps its value.
+func TestInitFromNextApplyAddsAMissingPutnamiNPMRegistry(t *testing.T) {
+	spectest.Proves(t, initFromNextFeature, "init-from-next", "init-from-next-declares-the-putnami-npm-registry")
+	for _, tc := range []struct{ name, config, want string }{
+		{name: "missing", config: `{"name":"umami","extensions":["@putnami/next"]}`, want: "https://npm.putnami.dev"},
+		{name: "declared", config: `{"name":"umami","extensions":["@putnami/next"],"registries":{"npm":{"scopes":{"@putnami":"https://mirror.example"}}}}`, want: "https://mirror.example"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			stubWorkspaceInitStages(t, "", 0)
+			t.Chdir(dir)
+			for path, content := range map[string]string{
+				wsproto.WorkspaceConfigFilename: tc.config,
+				"apps/web/next.config.mjs":      "export default {};\n",
+			} {
+				if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, path)), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(dir, path), []byte(content), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			workspace.InvalidateLoadCache(dir)
+			installExtension = func(context.Context, string, *wsproto.Config, []string, string) error { return nil }
+			runInitAdoptJob = func(context.Context, string, *wsproto.Config, LifecycleEnv, string, bool) error { return nil }
+			syncInitProjects = func(context.Context, string, *wsproto.Config, LifecycleEnv) error { return nil }
+			previewInitSync = func(context.Context, string, *wsproto.Config, string, []string, []string, LifecycleEnv) error {
+				return nil
+			}
+
+			preview, err := captureStdout(t, func() error {
+				return WorkspaceInit(context.Background(), dir, []string{"--from", "next"}, LifecycleEnv{})
+			})
+			if err != nil {
+				t.Fatalf("preview: %v\n%s", err, preview)
+			}
+			if got := strings.Contains(preview, "registries + npm"); got != (tc.name == "missing") {
+				t.Errorf("preview names the registry entry = %v, want %v:\n%s", got, tc.name == "missing", preview)
+			}
+			if data, _ := os.ReadFile(filepath.Join(dir, wsproto.WorkspaceConfigFilename)); string(data) != tc.config {
+				t.Fatalf("the preview wrote the config:\n%s", data)
+			}
+			if out, err := captureStdout(t, func() error {
+				return WorkspaceInit(context.Background(), dir, []string{"--from", "next", "--apply"}, LifecycleEnv{})
+			}); err != nil {
+				t.Fatalf("apply: %v\n%s", err, out)
+			}
+			workspace.InvalidateLoadCache(dir)
+			cfg := wsproto.Load(dir)
+			var npm struct {
+				Scopes map[string]string `json:"scopes"`
+			}
+			if err := json.Unmarshal(cfg.Registries["npm"], &npm); err != nil || npm.Scopes["@putnami"] != tc.want {
+				t.Fatalf("registries.npm = %s (%v), want @putnami on %s", cfg.Registries["npm"], err, tc.want)
+			}
+			if cfg.Name != "umami" || !slices.Contains(cfg.Extensions.Names(), "@putnami/next") {
+				t.Fatalf("the apply lost a member: %+v", cfg)
+			}
+		})
 	}
 }
 

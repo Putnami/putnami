@@ -33,6 +33,10 @@
     {
       "id": "migrate-lists-what-is-left",
       "text": "Migrate lists each guided step left, with the reference that ports it."
+    },
+    {
+      "id": "migrate-checks-the-framework",
+      "text": "Migrate refuses to make a route handler an endpoint, writing nothing, when the project's installed @putnami/application does not send a returned Response as is, and names the version it needs."
     }
   ]
 }

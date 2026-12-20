@@ -69,8 +69,10 @@ a Go `@v/<channel>.info` version query on the module origin — resolved **per
 module**, because one channel carries a different version per module — and the
 channel projection of the put registry for the CLI, extensions, templates and
 agent workflows. Every endpoint comes from the workspace's `registries` entry
-for that ecosystem, so no URL is hard-coded and none is hand-written into a
-dotfile. No release-set provider is involved and there is no namespace to
+for that ecosystem, so no URL is hard-coded. An npm scope that entry leaves
+undeclared reads the registry the `.npmrc` files name for it, as npm does: the
+scope's `@scope:registry=` line, from the workspace `.npmrc` then the user's,
+else their `registry=` line, else npmjs.org. No release-set provider is involved and there is no namespace to
 configure, so any workspace can follow a channel — not only the one that
 publishes it. Omitting all selectors keeps the historical `latest` behavior; it
 is intentionally not shorthand for explicit `--channel stable`.

@@ -61,7 +61,7 @@
     },
     {
       "id": "remove-keeps-the-graph-whole",
-      "text": "extensions remove refuses a dependency still required, naming the path that requires it, and prunes those no longer reachable; the root of a cycle can be removed."
+      "text": "extensions remove deletes the declaration, named or path-declared, refuses a dependency still required, naming its path, and prunes those no longer reachable; a cycle's root can be removed."
     },
     {
       "id": "hosted-installs-the-locked-graph",
