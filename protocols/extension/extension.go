@@ -573,8 +573,7 @@ type TaskRegistryCredential struct {
 	Endpoint string `json:"endpoint"`
 }
 
-// TaskBatchPolicy opts a cacheable per-project task into opportunistic
-// same-key batching. ConfigFiles is an ordered list of template-expanded
+// TaskBatchPolicy opts a per-project task into same-key batching. ConfigFiles is an ordered list of template-expanded
 // candidates; the first existing regular file supplies the source-qualified
 // configuration digest. Projects with identical task/tool identity, effective
 // parameters, toolchain version, and resolved config may share one subprocess.
@@ -609,6 +608,15 @@ type TaskBatchPolicy struct {
 	// step id names it. A task that declares it requires CLI contract
 	// protocolcli.CommandKindContract.
 	Phase string `json:"phase,omitempty"`
+	// WaitsForPeers makes a cached task's batch wait for its first-wave
+	// peers: a ready member waits while a peer of its batch family that does
+	// not depend on it is not ready yet, and other work is in flight. Declare
+	// it for a tool whose concurrent calls repeat each other's work, such as
+	// `go test` on an empty build cache. A task whose cache is off waits
+	// always. It decides only when members run, never their keys or results:
+	// a reader below protocolcli.BatchPeersContract drops it and groups the
+	// members that are ready at one moment.
+	WaitsForPeers bool `json:"waitsForPeers,omitempty"`
 }
 
 // ValidBatchKinds is the TaskBatchPolicy.Kind vocabulary in canonical order:

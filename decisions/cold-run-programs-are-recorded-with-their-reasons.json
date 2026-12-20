@@ -12,7 +12,7 @@
     ],
     "pointer": "/traced/processes",
     "rule": "equals",
-    "value": 4188,
+    "value": 3301,
     "whenMissing": "violated"
   }
 }

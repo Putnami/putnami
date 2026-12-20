@@ -28,4 +28,9 @@ type jobGroup struct {
 type jobGroupDone struct {
 	jobs        []jobDone
 	reservation resourceReservation
+	// partial marks the rows a worker sends before its group ends: the cache
+	// hits and other terminal rows of a batch, before the subprocess of the
+	// members that miss. The group stays in flight and keeps its reservation
+	// until its final message.
+	partial bool
 }

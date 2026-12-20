@@ -865,7 +865,8 @@
       "batchable": {
         "tool": "go-test",
         "kind": "verification",
-        "maxProjectsParam": "batch-max-projects"
+        "maxProjectsParam": "batch-max-projects",
+        "waitsForPeers": true
       },
       "declares": {
         "dependencies": [
@@ -1662,7 +1663,8 @@
       },
       "batchable": {
         "tool": "go-build",
-        "maxProjectsParam": "batch-max-projects"
+        "maxProjectsParam": "batch-max-projects",
+        "waitsForPeers": true
       },
       "reads": ["gen", "sources"],
       "cache": {

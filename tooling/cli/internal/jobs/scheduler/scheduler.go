@@ -426,9 +426,9 @@ type Scheduler struct {
 	// becomes ready: see pendingBatch.
 	pendingBatchMu sync.Mutex
 	pendingBatches map[*jobmodel.ScheduledJob]readyBatchResult
-	// verbWaves holds a delegated verb's ready tasks for its first-wave peers,
+	// verbWaves holds a batch verb's ready tasks for its first-wave peers,
 	// so the verb runs as one tool command (scheduler_batch_verb.go). Nil when
-	// the plan holds no delegated batchable task.
+	// the plan holds no batchable task.
 	verbWaves *verbWaves
 	// resourcePlanByJob fixes each task's subprocess ceiling, which admission
 	// charges, before workers exist. resources is coordinator-owned and accounts
@@ -937,7 +937,7 @@ func (s *Scheduler) Run(ctx context.Context) *SchedulerResult {
 	// Build dependency state
 	schedulable := planner.SchedulableJobs(s.planned)
 	state := planner.NewDAGState(schedulable)
-	s.verbWaves = newVerbWaves(schedulable, s.cfg.ServeSteps)
+	s.verbWaves = newVerbWaves(schedulable, s.cfg.ServeSteps, s.batchFamilyKey)
 
 	results := make(map[string]*jobmodel.JobResult, len(s.planned))
 	hashes := make(map[string]string) // jobKey → cache hash
@@ -1056,7 +1056,9 @@ func (s *Scheduler) Run(ctx context.Context) *SchedulerResult {
 
 		// Process completion
 		s.releaseGroupResources(completed)
-		inFlight--
+		if !completed.partial {
+			inFlight--
+		}
 		groupFailed, newlyReady, deferred := s.recordCompletedGroup(completed, state, results, &mu, &totalCompleted)
 
 		// A batch boundary: the cheap in-run budget check. It never blocks this
@@ -1206,8 +1208,11 @@ func (s *Scheduler) startWorkers(
 				for _, job := range group.jobs {
 					s.metrics.markStart(job.Key())
 				}
+				early := func(rows []jobDone) {
+					doneCh <- jobGroupDone{jobs: rows, partial: true}
+				}
 				doneCh <- jobGroupDone{
-					jobs:        s.executeJobGroup(ctx, group.jobs, mu, hashes, results),
+					jobs:        s.executeJobGroup(ctx, group.jobs, mu, hashes, results, early),
 					reservation: group.reservation,
 				}
 			}
@@ -1608,8 +1613,11 @@ func (s *Scheduler) failStuckDAG(state *planner.DAGState, results map[string]*jo
 
 // drainInFlight waits for all in-flight jobs to complete and records their results.
 func (s *Scheduler) drainInFlight(doneCh <-chan jobGroupDone, count int, results map[string]*jobmodel.JobResult, mu *sync.Mutex) {
-	for i := 0; i < count; i++ {
+	for i := 0; i < count; {
 		completed := <-doneCh
+		if !completed.partial {
+			i++
+		}
 		s.releaseGroupResources(completed)
 		for _, done := range completed.jobs {
 			if done.deferred {

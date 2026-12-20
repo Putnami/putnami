@@ -726,7 +726,7 @@ func (s *Scheduler) releaseGroupResources(completed jobGroupDone) {
 // coordinator therefore keeps DAG priority ahead of instantaneous utilization;
 // worker acquisition order still never chooses a winner.
 //
-// A delegated task that waits for its verb's peers (scheduler_batch_verb.go)
+// A batch task that waits for its verb's peers (scheduler_batch_verb.go)
 // gives its turn to the first pending job that does not wait. When every
 // pending job waits, nothing is dispatched while work that ends is in flight
 // (inFlight: a serve, which runs until interrupted, does not count), since a

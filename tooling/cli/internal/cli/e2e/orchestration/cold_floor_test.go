@@ -83,19 +83,21 @@ func coldFloorFiles() map[string]string {
 //     platform: go env -json GOVERSION GOOS GOARCH, in the test environment.
 //   - mod: go mod tidy, once per project: tidy brings go.mod and go.sum in
 //     step with the sources in a local run.
-//   - build: go build, once per batch: the projects ready together share
-//     one, in one Go workspace (doc/adr/a-batched-artifact-task-keys-each-project-alone.md).
+//   - build: go build, twice per Go workspace: one for its libraries, one for
+//     its applications (doc/adr/a-batched-artifact-task-keys-each-project-alone.md).
+//     Every compile waits for its first-wave peers, so one batch holds them.
 //   - list: the test identity's two listings, once per project that has a Go
 //     dependency, which the chain gives every project but the first: go list
 //     -m of the modules its go.mod requires, and go list -export -deps of its
 //     dependencies' packages, which names them by content. The identity lists
 //     no package of the project itself.
-//   - test: go test, once per batch: the projects ready together share one.
+//   - test: go test, once: every test waits for its first-wave peers, so
+//     one batch holds the three projects and compiles each package once.
 //
 // No job asks a go command its release: the extension reads it from the
 // binary or its Go root. No test batch lists packages without coverage.
-func coldFloorGoCalls(n, buildBatches, testBatches int) map[string]int {
-	return map[string]int{"env": 2 + n, "mod": n, "build": buildBatches, "list": 2 * (n - 1), "test": testBatches}
+func coldFloorGoCalls(n int) map[string]int {
+	return map[string]int{"env": 2 + n, "mod": n, "build": 2, "list": 2 * (n - 1), "test": 1}
 }
 
 // TestAColdGoRunStartsTheFloorOfGoProcesses holds the go processes of a cold
@@ -158,14 +160,7 @@ func TestAColdGoRunStartsTheFloorOfGoProcesses(t *testing.T) {
 		}
 		got[subcommand] = append(got[subcommand], strings.Join(record.Args, " "))
 	}
-	batches := map[string]int{}
-	for _, subcommand := range []string{"build", "test"} {
-		batches[subcommand] = len(got[subcommand])
-		if batches[subcommand] < 1 || batches[subcommand] > len(coldFloorProjects) {
-			t.Errorf("go %s ran %d times for %d projects", subcommand, batches[subcommand], len(coldFloorProjects))
-		}
-	}
-	want := coldFloorGoCalls(len(coldFloorProjects), batches["build"], batches["test"])
+	want := coldFloorGoCalls(len(coldFloorProjects))
 	var problems []string
 	for subcommand, calls := range got {
 		if len(calls) > want[subcommand] {

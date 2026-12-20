@@ -610,7 +610,14 @@ const RootSharesContract = 42
 // the member keeps the stamp its other vocabulary requires.
 const ToolchainSettingsWitnessContract = 43
 
+// BatchPeersContract names a task batch policy's `waitsForPeers`: a cached
+// task's batch waits for its first-wave peers. It raises no floor: a reader
+// below it drops the member and groups the members that are ready at one
+// moment, with the same keys and results, so RequiredCLIContract never returns
+// it.
+const BatchPeersContract = 44
+
 // LatestContract is the highest contract this CLI reads. A manifest stamped
 // above it is refused as written for a newer putnami; a manifest stamped at or
 // below it loads when the stamp covers the vocabulary the manifest uses.
-const LatestContract = ToolchainSettingsWitnessContract
+const LatestContract = BatchPeersContract

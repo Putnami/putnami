@@ -88,6 +88,7 @@ func (s *Scheduler) executeJobGroup(
 	mu *sync.Mutex,
 	hashes map[string]string,
 	results map[string]*jobmodel.JobResult,
+	early func([]jobDone),
 ) []jobDone {
 	if len(group) == 0 {
 		return nil
@@ -165,6 +166,12 @@ func (s *Scheduler) executeJobGroup(
 	}
 	if len(opened) == 0 {
 		return completed
+	}
+	// The members that hit the cache end now, before the subprocess of the
+	// members that miss: their dependents never wait for a neighbor's run.
+	if len(completed) > 0 && early != nil {
+		early(completed)
+		completed = make([]jobDone, 0, len(opened))
 	}
 
 	// The reservation now covers exactly the members that execute. When none
