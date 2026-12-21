@@ -10,6 +10,7 @@ import {
 } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { isAbsolute, relative, resolve } from 'node:path';
+import { importAtBuild } from '../build/build-import';
 import { isMigrationContributor } from '@putnami/migration';
 import {
   type ConfigDefinition as RuntimeConfigDefinition,
@@ -644,7 +645,7 @@ async function importGeneratedLoaders(generated?: GenerateResult): Promise<void>
   for (const [key, path] of loaders) {
     try {
       // biome-ignore lint/performance/noAwaitInLoops: deterministic import order keeps registration failures stable
-      await import(path);
+      await importAtBuild(path);
     } catch (error) {
       throw new Error(`Could not import ${key} loader at ${path}: ${String(error)}`);
     }

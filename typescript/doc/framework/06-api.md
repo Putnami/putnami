@@ -80,6 +80,33 @@ src/api/
       get.ts            # GET /search/products
 ```
 
+### Route modules load at build time
+
+`putnami build` imports each route module, and the generated loaders that
+import them all: it reads the methods a module exports for the route
+inventory, the input schemas of its endpoints for the checks it compiles, and
+what the module registers when it loads, such as configuration definitions,
+for the capability manifest. The build does not set the variables the
+application reads at run time, so a module that needs one when it loads fails
+the build:
+
+```ts
+// src/api/users/get.ts: fails the build when DATABASE_URL is not set
+const sql = createClient(process.env.DATABASE_URL!);
+```
+
+The error names each unset variable the project's code read while the module
+loaded. Read it when a request runs: in the handler, or in a client created on
+first use. A database the application declares through `@putnami/database`
+reads its connection when it starts, not when the module loads.
+
+```ts
+let sql: Client | undefined;
+const db = () => (sql ??= createClient(process.env.DATABASE_URL!));
+
+export default endpoint().handle(async () => db().query('select 1'));
+```
+
 ## Route handlers
 
 All route handlers use the `endpoint()` builder. It provides type safety, automatic validation, and a consistent API across HTTP and WebSocket routes.

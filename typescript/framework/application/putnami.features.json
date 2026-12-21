@@ -2146,6 +2146,15 @@
             "kind": "acceptance",
             "checks": ["a-route-group-adds-no-url-segment"]
           }
+        },
+        {
+          "id": "route-import-names-its-variables",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["a-route-module-that-throws-at-import-names-the-unset-variables-it-read"]
+          }
         }
       ]
     },

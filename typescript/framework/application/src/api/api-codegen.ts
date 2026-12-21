@@ -24,6 +24,7 @@ import type { ClientServiceContract } from './client-contract';
 import { type EndpointDefinition, isEndpointDefinition } from './route/endpoint.types';
 import { checkingSchemaFields } from './route/schema-mistakes';
 import { isFormContentType } from './route/uploaded-files';
+import { importAtBuild } from '../build/build-import';
 import { isStreamEndpointDefinition } from './route/stream-endpoint';
 import {
   exportedNames,
@@ -188,7 +189,7 @@ async function discoverHttpRouteMethods(
 ): Promise<HttpMethod[]> {
   if (!method) return [];
   try {
-    const mod = (await import(absolutePath)) as Record<string, unknown>;
+    const mod = (await importAtBuild(absolutePath)) as Record<string, unknown>;
     // A scanned stream answers GET, so it carries the same HEAD companion every
     // other GET route carries when the server serves implicit HEAD. The route
     // inventory has three producers for one route shape — this scan, the

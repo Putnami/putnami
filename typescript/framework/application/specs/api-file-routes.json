@@ -12,6 +12,10 @@
     {
       "id": "route-groups-add-no-segment",
       "text": "A route group folder, such as (admin), adds no segment to the URL of the route files under it, in the served routes, the route inventory, the OpenAPI document and the proto file."
+    },
+    {
+      "id": "route-import-names-its-variables",
+      "text": "A route module that throws when the build imports it fails the build with the unset environment variables the project's code read and how to read them at request time."
     }
   ]
 }

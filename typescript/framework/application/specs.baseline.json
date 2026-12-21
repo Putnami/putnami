@@ -28,6 +28,7 @@
     "typescript/api-contracts#uploaded-files",
     "typescript/api-contracts#websocket-wire-conformance",
     "typescript/api-file-routes#route-groups-add-no-segment",
+    "typescript/api-file-routes#route-import-names-its-variables",
     "typescript/application-lifecycle#bootstrap-guard",
     "typescript/application-lifecycle#build-config-guard",
     "typescript/application-lifecycle#build-only-generation",

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import { specTest } from '@putnami/runtime/spectest';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { apiLoaderPathOf, generateApiLoader } from '../../src/api/api-codegen';
@@ -160,6 +160,106 @@ describe('generateApiLoader', () => {
     await expect(generateApiLoader(scanPath, undefined)).rejects.toThrow(
       `inspect typed API route module ${join('src', 'api', 'get.ts')}: runtime config missing`,
     );
+  });
+
+  specTest(
+    'names the unset variable a route module read before it threw at import, and the fix',
+    {
+      feature: 'typescript/api-file-routes',
+      requirement: 'route-import-names-its-variables',
+      check: 'a-route-module-that-throws-at-import-names-the-unset-variables-it-read',
+    },
+    async () => {
+      const projectRoot = mkdtempSync(join(tmpdir(), 'putnami-api-import-env-'));
+      tempDirs.push(projectRoot);
+      process.env['PUTNAMI_PROJECT_ROOT'] = projectRoot;
+      delete process.env['PROBE_DATABASE_URL'];
+
+      const scanPath = join(projectRoot, 'src', 'api');
+      mkdirSync(scanPath, { recursive: true });
+      writeFileSync(
+        join(scanPath, 'get.ts'),
+        "if (!process.env['PROBE_DATABASE_URL']) throw new Error('PROBE_DATABASE_URL is not set');\nexport default {};\n",
+      );
+
+      const failure = generateApiLoader(scanPath, undefined);
+      await expect(failure).rejects.toThrow(
+        `inspect typed API route module ${join('src', 'api', 'get.ts')}: PROBE_DATABASE_URL is not set (while it loaded, the module read a variable the build does not set: PROBE_DATABASE_URL.`,
+      );
+      await expect(failure).rejects.toThrow('read a variable when a request runs');
+      expect(process.env['PROBE_DATABASE_URL']).toBeUndefined();
+    },
+  );
+
+  /** A project whose single route module `get.ts` holds `source`, with the files `others` beside it. */
+  function routeProject(source: string, others: Record<string, string> = {}): string {
+    const projectRoot = mkdtempSync(join(tmpdir(), 'putnami-api-import-env-'));
+    tempDirs.push(projectRoot);
+    process.env['PUTNAMI_PROJECT_ROOT'] = projectRoot;
+    const scanPath = join(projectRoot, 'src', 'api');
+    mkdirSync(scanPath, { recursive: true });
+    writeFileSync(join(scanPath, 'get.ts'), source);
+    for (const [path, content] of Object.entries(others)) {
+      mkdirSync(join(projectRoot, path, '..'), { recursive: true });
+      writeFileSync(join(projectRoot, path), content);
+    }
+    return scanPath;
+  }
+
+  it('names the variable when the module prints while it loads', async () => {
+    delete process.env['PROBE_PRINTED_URL'];
+    const scanPath = routeProject(
+      "console.log('connecting');\nif (!process.env['PROBE_PRINTED_URL']) throw new Error('no url');\nexport default {};\n",
+    );
+    await expect(generateApiLoader(scanPath, undefined)).rejects.toThrow(
+      'no url (while it loaded, the module read a variable the build does not set: PROBE_PRINTED_URL.',
+    );
+  });
+
+  it('names the variable when the project root is reached through a link or ends with a separator', async () => {
+    delete process.env['PROBE_LINKED_URL'];
+    const scanPath = routeProject(
+      "if (!process.env['PROBE_LINKED_URL']) throw new Error('no url');\nexport default {};\n",
+    );
+    const projectRoot = join(scanPath, '..', '..');
+    const linked = join(mkdtempSync(join(tmpdir(), 'putnami-api-import-link-')), 'project');
+    tempDirs.push(join(linked, '..'));
+    symlinkSync(projectRoot, linked);
+    for (const root of [linked, `${projectRoot}/`]) {
+      process.env['PUTNAMI_PROJECT_ROOT'] = root;
+      await expect(generateApiLoader(join(root, 'src', 'api'), undefined)).rejects.toThrow(
+        'the module read a variable the build does not set: PROBE_LINKED_URL.',
+      );
+    }
+  });
+
+  it('names no variable when the module loads on its second import', async () => {
+    delete process.env['PROBE_ONCE_URL'];
+    const scanPath = routeProject(
+      "import { existsSync, rmSync } from 'node:fs';\nimport { fileURLToPath } from 'node:url';\n" +
+        "const marker = fileURLToPath(new URL('./first', import.meta.url));\n" +
+        "const url = process.env['PROBE_ONCE_URL'];\n" +
+        "if (existsSync(marker)) { rmSync(marker); throw new Error('first import ' + url); }\n" +
+        'export default {};\n',
+      { 'src/api/first': '' },
+    );
+    const failure = generateApiLoader(scanPath, undefined);
+    await expect(failure).rejects.toThrow('first import undefined');
+    await expect(failure).rejects.not.toThrow('the build does not set');
+  });
+
+  it('names no variable a dependency read, nor one for an error that reads none', async () => {
+    delete process.env['PROBE_LIBRARY_LEVEL'];
+    const dependency = routeProject("import 'probe-lib';\nthrow new Error('boom');\nexport default {};\n", {
+      'node_modules/probe-lib/package.json': '{"name":"probe-lib","main":"index.js"}',
+      'node_modules/probe-lib/index.js': "globalThis.level = process.env['PROBE_LIBRARY_LEVEL'] ?? 'info';\n",
+    });
+    const failure = generateApiLoader(dependency, undefined);
+    await expect(failure).rejects.toThrow(`inspect typed API route module ${join('src', 'api', 'get.ts')}: boom`);
+    await expect(failure).rejects.not.toThrow('the build does not set');
+
+    const unrelated = routeProject("throw new Error('boom');\nexport default {};\n");
+    await expect(generateApiLoader(unrelated, undefined)).rejects.not.toThrow('the build does not set');
   });
 });
 
