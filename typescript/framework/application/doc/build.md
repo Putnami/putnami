@@ -59,7 +59,9 @@ It runs at build time only. A running application never calls it.
    build keys of the project's `bunfig.toml`, when it has one, as
    `bun build --config` does. An ES module that imports a CommonJS module of
    `react`, `react-dom` or `react-router` reads its exports as plain values,
-   as under `bun run`, and not through a getter per call.
+   as under `bun run`, and not through a getter per call. `--splitting`
+   splits the code, as the TypeScript extension's `compileSplitting` option
+   does: see its build page for when an executable needs it and what it costs.
 5. With `--image`, stages beside the executable `.gen/public` (the client
    assets), `putnami-buildinfo.json` (the build stamp) and a `Dockerfile`.
 
@@ -83,7 +85,9 @@ same arguments: `putnami build` embeds a byte-identical copy of
 `bun-compile.ts`. Built with the same Bun into the same output directory, the
 two executables are byte-identical. Bun's bundle names each module by its path relative to the
 directory the compile runs from, so another output directory changes those
-comments, not the code.
+comments, not the code. A project that sets `compileSplitting` compiles split
+on both paths; a split executable is not byte-identical across compiles when a
+module loaded through `import()` imports CSS.
 
 The activation comes from another source. `putnami build` reads the generated
 server modules and the config definitions from the capability manifest,

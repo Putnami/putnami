@@ -1142,6 +1142,19 @@ func TestPackageDockerBindsTheCompileTarget(t *testing.T) {
 			"for the host, so an entry from another platform must never answer it", derived.Runtime)
 	}
 
+	// A split executable differs from an unsplit one: the project's
+	// compile-splitting option keys the compile, under build and package alike.
+	if input, ok := compile.Inputs["compile-splitting"]; !ok || input.From != proto.TaskInputFromParams ||
+		!slices.Contains(derived.Params, "compile-splitting") {
+		t.Errorf("build-compile input \"compile-splitting\" = %+v, present=%t; a split and an unsplit executable "+
+			"must not answer each other", input, ok)
+	}
+	for _, command := range []string{"build", "package"} {
+		if _, ok := m.Commands[command].Flags["compile-splitting"]; !ok {
+			t.Errorf("the %q command declares no compile-splitting flag; the option could not reach its compile", command)
+		}
+	}
+
 	// The parameter must be nameable where the image is: `--platform` is a flag
 	// of the `package` command, and the compile step reads the same resolved value
 	// the docker step assembles with.

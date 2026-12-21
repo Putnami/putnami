@@ -115,7 +115,7 @@ func compileSessionService(t *testing.T, bun string, port int) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	executables, failures, err := RunCompile(bun, project, filepath.Join(root, "out"), entry, []string{target})
+	executables, failures, err := RunCompile(bun, project, filepath.Join(root, "out"), entry, []string{target}, false)
 	if err != nil || len(failures) > 0 || len(executables) != 1 {
 		t.Fatalf("RunCompile = %v, %v, %v; want one executable", executables, failures, err)
 	}

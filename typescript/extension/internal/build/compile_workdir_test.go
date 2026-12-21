@@ -84,7 +84,7 @@ func TestRunCompileLeavesNoUntrackedFileInTheProject(t *testing.T) {
 	t.Setenv("FAKE_BUN_PROJECT", projectPath)
 	t.Setenv("FAKE_BUN_SNAPSHOT", snapshot)
 
-	files, errs, err := RunCompile(bunBin, projectPath, outputPath, "./src/main.ts", []string{"bun-linux-x64"})
+	files, errs, err := RunCompile(bunBin, projectPath, outputPath, "./src/main.ts", []string{"bun-linux-x64"}, false)
 	if err != nil || len(errs) > 0 {
 		t.Fatalf("RunCompile: err=%v errors=%v", err, errs)
 	}
@@ -133,7 +133,7 @@ func TestRunCompileKeepsTheProjectInputs(t *testing.T) {
 	outputPath := filepath.Join(t.TempDir(), "compile")
 	target := "bun-" + runtime.GOOS + "-" + bunArch(runtime.GOARCH)
 
-	files, errs, err := RunCompile(bunBin, projectPath, outputPath, "./src/main.ts", []string{target})
+	files, errs, err := RunCompile(bunBin, projectPath, outputPath, "./src/main.ts", []string{target}, false)
 	if err != nil || len(errs) > 0 {
 		t.Fatalf("RunCompile: err=%v errors=%v", err, errs)
 	}
@@ -222,7 +222,7 @@ func TestCompiledExecutableReadsReactExportsAsBunRunDoes(t *testing.T) {
 	}
 	target := "bun-" + runtime.GOOS + "-" + bunArch(runtime.GOARCH)
 
-	files, errs, err := RunCompile(bunBin, project, filepath.Join(t.TempDir(), "compile"), "./src/main.ts", []string{target})
+	files, errs, err := RunCompile(bunBin, project, filepath.Join(t.TempDir(), "compile"), "./src/main.ts", []string{target}, false)
 	if err != nil || len(errs) > 0 || len(files) != 1 {
 		t.Fatalf("RunCompile = %v, %v, %v; want one executable", files, errs, err)
 	}

@@ -1,7 +1,8 @@
 /**
- * The runtime a project's workload runs on, `bun` or `node`, resolved as
- * `putnami build` resolves its `runtime` parameter: the workspace's option
- * layers, then the project's, each later layer replacing an earlier value.
+ * The build options `putnami-build` reads as `putnami build` reads them: the
+ * runtime a project's workload runs on, `bun` or `node`, and whether its
+ * compile splits code. The workspace's option layers come first, then the
+ * project's, each later layer replacing an earlier value.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -29,17 +30,17 @@ function readOptions(dir: string, files: readonly string[]): Record<string, unkn
 }
 
 /**
- * The runtime the project declares: the last `runtime` the option layers set,
- * `bun` when none does. An unknown value fails as the CLI's
- * typescript.invalid_runtime does.
+ * The last value the option layers set for one of `keys`, the workspace's
+ * layers first, then the project's; undefined when none does.
  */
-export function resolveRuntime(workspaceRoot: string, projectRoot: string): Runtime {
+function buildOption(workspaceRoot: string, projectRoot: string, keys: readonly string[]): unknown {
   let value: unknown;
   const apply = (options: Record<string, unknown> | undefined, layers: readonly string[]): void => {
     for (const layer of layers) {
       const bag = options?.[layer];
-      if (bag !== null && typeof bag === 'object' && !Array.isArray(bag) && 'runtime' in bag) {
-        value = (bag as Record<string, unknown>)['runtime'];
+      if (bag === null || typeof bag !== 'object' || Array.isArray(bag)) continue;
+      for (const key of keys) {
+        if (key in bag) value = (bag as Record<string, unknown>)[key];
       }
     }
   };
@@ -48,10 +49,32 @@ export function resolveRuntime(workspaceRoot: string, projectRoot: string): Runt
     workspaceRoot === projectRoot ? ['putnami.workspace.json'] : ['putnami.workspace.json', '.putnamirc.json'];
   apply(readOptions(workspaceRoot, workspaceFiles), WORKSPACE_LAYERS);
   apply(readOptions(projectRoot, ['putnami.json', '.putnamirc.json']), PROJECT_LAYERS);
+  return value;
+}
+
+/**
+ * The runtime the project declares: the last `runtime` the option layers set,
+ * `bun` when none does. An unknown value fails as the CLI's
+ * typescript.invalid_runtime does.
+ */
+export function resolveRuntime(workspaceRoot: string, projectRoot: string): Runtime {
+  const value = buildOption(workspaceRoot, projectRoot, ['runtime']);
   if (value === undefined || value === null || value === '') return 'bun';
   if (value === 'bun' || value === 'node') return value;
   const shown = typeof value === 'string' ? value : JSON.stringify(value);
   throw new Error(
     `options["${EXTENSION}"].runtime is ${JSON.stringify(shown)}: declare "bun" or "node" in the project's putnami.json`,
   );
+}
+
+/**
+ * Whether the project asks the compile to split its code, as `putnami build`
+ * reads its `compile-splitting` parameter: `compile-splitting` in the option
+ * layers, else `compileSplitting`, false when none sets it.
+ */
+export function resolveCompileSplitting(workspaceRoot: string, projectRoot: string): boolean {
+  // As the CLI reads it: the kebab spelling wins when any layer sets it, a string reads as a flag does.
+  const kebab = buildOption(workspaceRoot, projectRoot, ['compile-splitting']);
+  const value = kebab !== undefined ? kebab : buildOption(workspaceRoot, projectRoot, ['compileSplitting']);
+  return value === true || (typeof value === 'string' && ['true', '1', 'yes', 'on'].includes(value));
 }

@@ -51,6 +51,17 @@ describe('compile', () => {
       '--bytecode',
       '--config=/p/bunfig.toml',
     ]);
+    expect(compileArgs('/s/bun-compile.ts', undefined, 'e.ts', 'o', 't', true, true)).toEqual([
+      '--no-install',
+      '/s/bun-compile.ts',
+      'e.ts',
+      '--outfile',
+      'o',
+      '--target',
+      't',
+      '--bytecode',
+      '--splitting',
+    ]);
   });
 
   it('runs the compile script beside this module', () => {

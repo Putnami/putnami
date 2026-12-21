@@ -356,7 +356,8 @@ func compileProject(ctx *pctx.Context, bunBin, projectPath, compileOutput, entry
 	if err != nil {
 		return compileOutcome{}, errs.Wrap(err, errs.CodeCompileError)
 	}
-	files, compileErrors, err := build.RunCompile(bunBin, projectPath, compileOutput, entrypoint, targets)
+	splitting := ctx.Params.Bool("compile-splitting", false, "compileSplitting")
+	files, compileErrors, err := build.RunCompile(bunBin, projectPath, compileOutput, entrypoint, targets, splitting)
 	return compileOutcome{metric: "compiled-executables", count: len(files), artifacts: files, errors: compileErrors}, err
 }
 

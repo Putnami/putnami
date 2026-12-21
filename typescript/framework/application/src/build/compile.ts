@@ -86,6 +86,7 @@ export function compilesReproducibleBytecode(bunVersion: string): boolean {
  * plugin. `--env=disable` keeps every `process.env` read, NODE_ENV included,
  * a run-time read; with bytecode the executable starts without parsing its
  * bundle. `--no-install` keeps the script from installing a package.
+ * `--splitting` splits the code, on the project's request (see bun-compile.ts).
  */
 export function compileArgs(
   script: string,
@@ -94,9 +95,11 @@ export function compileArgs(
   outputFile: string,
   target: string,
   bytecode: boolean,
+  splitting = false,
 ): string[] {
   const args = ['--no-install', script, entrypoint, '--outfile', outputFile, '--target', target];
   if (bytecode) args.push('--bytecode');
+  if (splitting) args.push('--splitting');
   if (config) args.push(`--config=${config}`);
   return args;
 }
@@ -122,6 +125,8 @@ export interface CompileOptions {
   target: string;
   /** The Bun executable. Default: the one running this process. */
   bun?: string;
+  /** Split the executable's code, as `bun build --splitting` does (see bun-compile.ts). Default: false. */
+  splitting?: boolean;
 }
 
 /**
@@ -148,13 +153,16 @@ export async function compile(options: CompileOptions): Promise<string> {
     }
     const bytecode = compilesReproducibleBytecode(version.stdout.toString());
     const outputFile = compileOutputFile(outdir, options.entrypoint, options.target);
-    const proc = Bun.spawn([bun, ...compileArgs(COMPILE_SCRIPT, config, entry, outputFile, options.target, bytecode)], {
-      cwd: workDir,
-      env: compileEnv(),
-      stdout: 'ignore',
-      stderr: 'pipe',
-      timeout: COMPILE_TIMEOUT_MS,
-    });
+    const proc = Bun.spawn(
+      [bun, ...compileArgs(COMPILE_SCRIPT, config, entry, outputFile, options.target, bytecode, options.splitting)],
+      {
+        cwd: workDir,
+        env: compileEnv(),
+        stdout: 'ignore',
+        stderr: 'pipe',
+        timeout: COMPILE_TIMEOUT_MS,
+      },
+    );
     const [exitCode, stderr] = await Promise.all([proc.exited, new Response(proc.stderr).text()]);
     if (proc.signalCode !== null && exitCode !== 0) {
       throw new Error(

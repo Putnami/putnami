@@ -4,10 +4,10 @@
  * byte-identical copy, `internal/build/bun-compile.ts`, and `compile.ts`
  * runs this one.
  *
- *   bun --no-install bun-compile.ts <entry> --outfile <file> --target <target> [--bytecode] [--config=<bunfig.toml>]
+ *   bun --no-install bun-compile.ts <entry> --outfile <file> --target <target> [--bytecode] [--splitting] [--config=<bunfig.toml>]
  *
  * It writes the executable `bun build --compile --env=disable [--bytecode
- * --format=esm] [--config=<bunfig.toml>] <entry> --outfile <file> --target
+ * --format=esm] [--splitting] [--config=<bunfig.toml>] <entry> --outfile <file> --target
  * <target>` writes, with one plugin: reactValues. `bun build` loads no plugin,
  * so the compile calls Bun.build, with three settings that keep the bundle
  * the one `bun build` writes:
@@ -22,6 +22,17 @@
  *
  * Bun.build drops the PURE annotation comments from a compiled bundle; the
  * code is the code `bun build` writes.
+ *
+ * `--splitting`, the project's compile-splitting option, splits the code as
+ * `bun build --splitting` does. Bun's bundle without it can evaluate a module
+ * before a package it imports: when one module imports a package through a
+ * subpath (`zod/v4`) and a module reached through `import()` imports it
+ * through its root (`zod`), the package's modules are wrapped in lazy
+ * initializers the first importer never calls, and the executable fails at
+ * startup where `bun run` starts. Splitting keeps each dynamically imported
+ * module in a chunk of its own, which the executable embeds. It is off by
+ * default: a split executable is not byte-identical across compiles when a
+ * module loaded through `import()` imports CSS.
  *
  * reactValues. In a bundle, an ES module reads a CommonJS module through the
  * copy that Bun's `__toESM` makes of its `module.exports`, with one getter per
@@ -283,32 +294,36 @@ export interface CompileArguments {
   outfile: string;
   target: string;
   bytecode: boolean;
+  /** Whether the code is split, as `bun build --splitting` splits it. */
+  splitting?: boolean;
   /** The project's bunfig.toml. */
   config?: string;
 }
 
-/** Reads the command line: `<entry> --outfile <file> --target <target> [--bytecode] [--config=<file>]`. */
+/** Reads the command line: `<entry> --outfile <file> --target <target> [--bytecode] [--splitting] [--config=<file>]`. */
 export function parseCompileArguments(argv: readonly string[]): CompileArguments {
   let entry: string | undefined;
   let outfile: string | undefined;
   let target: string | undefined;
   let bytecode = false;
+  let splitting = false;
   let config: string | undefined;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--outfile') outfile = argv[++i];
     else if (arg === '--target') target = argv[++i];
     else if (arg === '--bytecode') bytecode = true;
+    else if (arg === '--splitting') splitting = true;
     else if (arg.startsWith('--config=')) config = arg.slice('--config='.length);
     else if (arg.startsWith('-') || entry !== undefined) throw new Error(`unexpected argument ${JSON.stringify(arg)}`);
     else entry = arg;
   }
   if (!entry || !outfile || !target) {
     throw new Error(
-      'usage: bun-compile.ts <entry> --outfile <file> --target <target> [--bytecode] [--config=<bunfig.toml>]',
+      'usage: bun-compile.ts <entry> --outfile <file> --target <target> [--bytecode] [--splitting] [--config=<bunfig.toml>]',
     );
   }
-  return { entry, outfile, target, bytecode, ...(config ? { config } : {}) };
+  return { entry, outfile, target, bytecode, ...(splitting ? { splitting } : {}), ...(config ? { config } : {}) };
 }
 
 /** The Bun.build configuration of a compile, less its compile options. */
@@ -331,6 +346,7 @@ export async function compileExecutable(args: CompileArguments): Promise<Bun.Bui
   return Bun.build({
     ...(await bundleConfig(args)),
     bytecode: args.bytecode,
+    splitting: args.splitting === true,
     compile: { target: args.target as Bun.Build.CompileTarget, outfile: args.outfile },
   });
 }

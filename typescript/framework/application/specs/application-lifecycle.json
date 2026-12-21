@@ -47,7 +47,7 @@
     },
     {
       "id": "compile-script",
-      "text": "Both build paths compile through bun-compile.ts, honour bunfig.toml build keys, and import React's CommonJS exports as plain values."
+      "text": "Both build paths compile through bun-compile.ts, honour bunfig.toml build keys, read React exports as values, split on request."
     },
     {
       "id": "build-config-guard",

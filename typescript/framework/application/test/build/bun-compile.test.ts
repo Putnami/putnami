@@ -203,6 +203,7 @@ describe('parseCompileArguments', () => {
         '--target',
         'bun-linux-x64',
         '--bytecode',
+        '--splitting',
         '--config=/p/bunfig.toml',
       ]),
     ).toEqual({
@@ -210,6 +211,7 @@ describe('parseCompileArguments', () => {
       outfile: 'o',
       target: 'bun-linux-x64',
       bytecode: true,
+      splitting: true,
       config: '/p/bunfig.toml',
     });
     expect(parseCompileArguments(['e.ts', '--outfile', 'o', '--target', 't'])).toEqual({
@@ -295,6 +297,53 @@ describe('reactValues', () => {
         target: hostCompileTarget(),
       });
       expect(Bun.spawnSync([executable], { cwd: root }).stdout.toString()).toBe(bun(['src/main.tsx']));
+    },
+  );
+});
+
+describe('splitting', () => {
+  specTest(
+    'compiles, with splitting, an executable that starts where bun run does, with a package imported through its root and a subpath',
+    { ...SPEC, check: 'a-split-executable-evaluates-a-package-reached-two-ways-as-bun-run-does' },
+    async () => {
+      // A module imports `lib/v4` at startup; a module the entry imports through import() imports
+      // `lib`. Bun's bundle without splitting wraps lib's modules in initializers the first module
+      // never calls, and the executable fails with "undefined is not a constructor": the project
+      // turns splitting on.
+      write({
+        'node_modules/lib/package.json':
+          '{"name":"lib","type":"module","exports":{".":"./index.js","./v4":"./v4/index.js"},"sideEffects":false}',
+        'node_modules/lib/v4/schemas.js':
+          'export function lazy(getter) { return new Lazy(getter); }\nexport const Lazy = /* @__PURE__ */ (() => class Lazy { constructor(g) { this.g = g; } })();\n',
+        'node_modules/lib/v4/external.js': "export * from './schemas.js';\n",
+        'node_modules/lib/v4/index.js': "export * from './external.js';\n",
+        'node_modules/lib/index.js': "export * from './v4/external.js';\n",
+        'src/startup.ts': "import * as v4 from 'lib/v4';\nexport const started = v4.lazy(() => 1);\n",
+        'src/later.ts': "import { lazy } from 'lib';\nexport const later = lazy(() => 2);\n",
+        'src/main.ts':
+          "import { started } from './startup';\nconst { later } = await import('./later');\nconsole.log(typeof started, typeof later);\n",
+      });
+      expect(bun(['src/main.ts']).trim()).toBe('object object');
+      const executable = await compile({
+        projectRoot: root,
+        entrypoint: 'src/main.ts',
+        outdir: join(root, 'dist'),
+        target: hostCompileTarget(),
+        splitting: true,
+      });
+      const run = Bun.spawnSync([executable], { cwd: root });
+      expect(run.stderr.toString()).not.toContain('is not a constructor');
+      expect(run.exitCode).toBe(0);
+      expect(run.stdout.toString().trim()).toBe('object object');
+      // The executable embeds its chunks; a compile without the option embeds none.
+      expect(readFileSync(executable).includes('/$bunfs/root/chunk-')).toBe(true);
+      const unsplit = await compile({
+        projectRoot: root,
+        entrypoint: 'src/main.ts',
+        outdir: join(root, 'unsplit'),
+        target: hostCompileTarget(),
+      });
+      expect(readFileSync(unsplit).includes('/$bunfs/root/chunk-')).toBe(false);
     },
   );
 });

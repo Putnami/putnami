@@ -101,7 +101,7 @@ func TestAnUnboundCompileWritesTheDocumentedExecutable(t *testing.T) {
 		t.Fatal(err)
 	}
 	outputDir := filepath.Join(wsproto.CommandOutputDir(root, "web", "build"), "compile")
-	files, compileErrors, err := RunCompile("bun", project, outputDir, ".gen/src/serve.bundled.ts", targets)
+	files, compileErrors, err := RunCompile("bun", project, outputDir, ".gen/src/serve.bundled.ts", targets, false)
 	if err != nil || len(compileErrors) != 0 {
 		t.Fatalf("RunCompile: %v %v", err, compileErrors)
 	}

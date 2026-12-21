@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
-import { resolveRuntime } from '../../src/build/runtime';
+import { resolveCompileSplitting, resolveRuntime } from '../../src/build/runtime';
 
 describe('runtime', () => {
   let workspace: string;
@@ -61,5 +61,20 @@ describe('runtime', () => {
     );
     setProject({ '@putnami/typescript': { runtime: 3 } });
     expect(() => resolveRuntime(workspace, project)).toThrow('runtime is "3"');
+  });
+
+  it('reads whether the compile splits code, off unless a layer turns it on', () => {
+    expect(resolveCompileSplitting(workspace, project)).toBe(false);
+    setWorkspace({ '@putnami/typescript': { compileSplitting: true } });
+    expect(resolveCompileSplitting(workspace, project)).toBe(true);
+    setProject({ '@putnami/typescript:build': { 'compile-splitting': false } });
+    expect(resolveCompileSplitting(workspace, project)).toBe(false);
+    // As the CLI reads it: the kebab spelling wins, and a string reads as a flag does.
+    setWorkspace({ '*': { 'compile-splitting': true }, '@putnami/typescript': { compileSplitting: false } });
+    setProject({});
+    expect(resolveCompileSplitting(workspace, project)).toBe(true);
+    setProject({ '@putnami/typescript': { compileSplitting: 'yes' } });
+    setWorkspace({});
+    expect(resolveCompileSplitting(workspace, project)).toBe(true);
   });
 });

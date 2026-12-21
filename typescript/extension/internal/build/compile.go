@@ -194,11 +194,16 @@ func resolveCompileOutputFile(outputPath, entrypoint, target string) string {
 // development error pages. The JSX runtime is the one choice --env=disable
 // leaves to the builder: see compileEnv. With bytecode, the executable carries
 // the bundle's precompiled bytecode, so it starts without parsing the bundle.
-// --no-install keeps the script from installing a package.
-func buildCompileArgs(script, config, entrypoint, outputFile, target string, bytecode bool) []string {
+// --no-install keeps the script from installing a package. With splitting, the
+// project's compile-splitting option, the script splits the code (see
+// compileScript).
+func buildCompileArgs(script, config, entrypoint, outputFile, target string, bytecode, splitting bool) []string {
 	args := []string{"--no-install", script, entrypoint, "--outfile", outputFile, "--target", target}
 	if bytecode {
 		args = append(args, "--bytecode")
+	}
+	if splitting {
+		args = append(args, "--splitting")
 	}
 	if config != "" {
 		args = append(args, "--config="+config)
@@ -301,7 +306,12 @@ func parseBunVersion(output string) ([3]int, bool) {
 // project: the entrypoint resolves against projectPath, and the project's
 // bunfig.toml, which bun reads only from its working directory, is passed
 // with --config. The working directory holds compileScript too.
-func RunCompile(bunBin, projectPath, outputPath string, entrypoint string, targets []string) ([]string, []string, error) {
+//
+// splitting splits the executable's code, the project's compile-splitting
+// option: it starts an executable whose startup Bun's bundle evaluates out of
+// order, at the cost of byte-identical compiles when a module loaded through
+// import() imports CSS. Off by default.
+func RunCompile(bunBin, projectPath, outputPath string, entrypoint string, targets []string, splitting bool) ([]string, []string, error) {
 	outputPath, err := filepath.Abs(outputPath)
 	if err != nil {
 		return nil, nil, fmt.Errorf("resolve compile output %s: %w", outputPath, err)
@@ -339,7 +349,7 @@ func RunCompile(bunBin, projectPath, outputPath string, entrypoint string, targe
 	for _, target := range targets {
 		outputFile := resolveCompileOutputFile(outputPath, entrypoint, target)
 
-		args := buildCompileArgs(script, config, entry, outputFile, target, bytecode)
+		args := buildCompileArgs(script, config, entry, outputFile, target, bytecode, splitting)
 
 		result, err := execRunFunc(bunBin, args, exec.Dir(workDir), exec.Env(toolchain.BunEnv(compileEnv())), exec.Timeout(5*time.Minute))
 		if err != nil {

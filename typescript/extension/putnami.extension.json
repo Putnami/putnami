@@ -499,6 +499,11 @@
           "short": "-p",
           "description": "Build target platform: bun, node or browser (default: the project's runtime, bun unless options[\"@putnami/typescript\"].runtime is node)"
         },
+        "compile-splitting": {
+          "type": "boolean",
+          "default": false,
+          "description": "Split the code of the compiled executable, set in options[\"@putnami/typescript\"].compileSplitting: an executable whose startup Bun's bundle evaluates out of order then starts as under bun run, but it is not byte-identical across compiles when a module loaded through import() imports CSS"
+        },
         "compile-target": {
           "type": "string",
           "description": "Bun executable compile target, such as bun-linux-x64 (default: the host's), or all for the four-target distribution matrix"
@@ -1237,6 +1242,11 @@
           "type": "boolean",
           "default": false,
           "description": "Show what would be packaged without creating artifacts"
+        },
+        "compile-splitting": {
+          "type": "boolean",
+          "default": false,
+          "description": "Split the code of the compiled executable, set in options[\"@putnami/typescript\"].compileSplitting: an executable whose startup Bun's bundle evaluates out of order then starts as under bun run, but it is not byte-identical across compiles when a module loaded through import() imports CSS"
         },
         "compiler": {
           "type": "string",
@@ -2244,7 +2254,7 @@
       }
     },
     "build-compile": {
-      "description": "Compile the project's entrypoint into standalone bun executables. The target set is scoped by PACKAGE CHANNEL: under `package --docker` the compile is bound to the image's `platform` and produces that one bun target, because an image carries one executable and the other three were compiled and discarded; `--compile-target` still names one target and wins, and `--compile-target all` names the four-target distribution matrix; every other invocation, `build --compile` among them, compiles the host's target, the executable the machine runs, at <command-output>/compile/<entry>-<os>-<arch>. The deciding inputs (`compile-target`, `docker`, `platform`) are declared `from: \"params\"` and the host is the `hostPlatform` runtime input, so the resolved set is a cache-key participant: a four-target entry never answers a one-target request, and an entry compiled for darwin never answers a compile on linux. The docker intent is read as a parameter rather than from the project's `publish` declaration because a parameter is what the key can see and what a batched invocation shares across its members; the `package` pipeline binds `docker: true` on its compile step, whose `if` resolves declared publish channels, so a project that declares the channel without `options.package.docker` compiles the image's target too. The host keys every compile, the image's and an explicit target's included, which costs their sharing between platforms and serves no entry on the wrong one. The project's conf/.env.yaml and conf/.env.production.yaml are config inputs too: package-docker, which keys on no hidden file of the project, takes the image port from them and folds this key.",
+      "description": "Compile the project's entrypoint into standalone bun executables. The target set is scoped by PACKAGE CHANNEL: under `package --docker` the compile is bound to the image's `platform` and produces that one bun target, because an image carries one executable and the other three were compiled and discarded; `--compile-target` still names one target and wins, and `--compile-target all` names the four-target distribution matrix; every other invocation, `build --compile` among them, compiles the host's target, the executable the machine runs, at <command-output>/compile/<entry>-<os>-<arch>. The deciding inputs (`compile-target`, `docker`, `platform`, and `compile-splitting`, the project's opt-in to split the executable's code) are declared `from: \"params\"` and the host is the `hostPlatform` runtime input, so the resolved set is a cache-key participant: a four-target entry never answers a one-target request, and an entry compiled for darwin never answers a compile on linux. The docker intent is read as a parameter rather than from the project's `publish` declaration because a parameter is what the key can see and what a batched invocation shares across its members; the `package` pipeline binds `docker: true` on its compile step, whose `if` resolves declared publish channels, so a project that declares the channel without `options.package.docker` compiles the image's target too. The host keys every compile, the image's and an explicit target's included, which costs their sharing between platforms and serves no entry on the wrong one. The project's conf/.env.yaml and conf/.env.production.yaml are config inputs too: package-docker, which keys on no hidden file of the project, takes the image port from them and folds this key.",
       "kind": "command",
       "command": "{extensionRuntime}",
       "args": [
@@ -2289,6 +2299,9 @@
           "from": "params"
         },
         "compile-target": {
+          "from": "params"
+        },
+        "compile-splitting": {
           "from": "params"
         },
         "docker": {

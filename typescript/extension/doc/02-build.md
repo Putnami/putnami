@@ -693,8 +693,30 @@ bundle, the time to the listening port drops from 143 ms to 58 ms, and the
 executable grows by about 12 MB. Bun 1.4.5 writes bytecode that is
 byte-identical across compiles of the same inputs, where Bun 1.4.0 does not; an
 earlier Bun compiles without bytecode, so an image that content-addresses its
-executable keeps its digest. The phase reads the version from `bun --version`
+executable keeps its digest, unless the project turns `compileSplitting` on
+(below). The phase reads the version from `bun --version`
 before it compiles, and fails when it cannot read it.
+
+**Splitting, on request.** An executable can fail at startup where `bun run`
+starts, with `undefined is not a constructor`, when one module imports a
+package through a subpath, such as `zod/v4`, and a module loaded through
+`import()` imports it through its root, such as `zod`: Bun's bundle then
+evaluates the first module before the package. A project hit by it sets
+`compileSplitting` in its `putnami.json`, and the compile splits the code as
+`bun build --splitting` does; the executable stays one file, which embeds its
+chunks:
+
+```json
+{
+  "options": { "@putnami/typescript": { "compileSplitting": true } }
+}
+```
+
+It is off by default: a split executable is not byte-identical across
+compiles when a module loaded through `import()` imports CSS, so an image that
+content-addresses it gets a new digest on each build. Without it, load such a
+package on first use, with `import()` in the handler, rather than when the
+module loads.
 
 **Entrypoint resolution** (in order):
 
@@ -764,8 +786,8 @@ The matrix is **not** what a channel-bound compile produces: under
 [Package](./07-package.md#platform-mapping)), because an image carries one
 executable. The `package` pipeline binds `docker` on its compile step, so a
 project that declares the channel in `publish` alone compiles the image's
-target too. `compile-target`, `docker` and `platform` are plan-time parameters
-of the phase's cache key, and the host is in it too, so an image or an explicit
+target too. `compile-target`, `docker`, `platform` and `compile-splitting`
+are plan-time parameters of the phase's cache key, and the host is in it too, so an image or an explicit
 target compiled on another platform is compiled again.
 
 Output is written to `compile/` of the command output directory. For a web
@@ -1045,6 +1067,7 @@ When no phase flag is set, generate + transpile + types run by default. Setting 
 | Flag | Type | Default | Description |
 |------|------|---------|-------------|
 | `--compile-target` | `string` | the host's | Build for another platform (e.g., `bun-linux-x64`), or `all` for the four-target distribution matrix |
+| `--compile-splitting` | `boolean` | `false` | Split the executable's code, also `options["@putnami/typescript"].compileSplitting` (see [Phase 4](#phase-4-compile)) |
 
 #### Output Controls
 

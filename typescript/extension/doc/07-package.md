@@ -368,7 +368,8 @@ workspace/git-derived versions remain unchanged.
 
 The image is equivalent to this recipe — but assembled deterministically
 (fixed timestamps, explicit file modes, pinned gzip level), so identical
-inputs produce an identical digest on any machine:
+inputs produce an identical digest on any machine, unless the project turns
+`compileSplitting` on (see [Build](./02-build.md#phase-4-compile)):
 
 ```dockerfile
 FROM gcr.io/distroless/cc-debian12@sha256:<pinned>

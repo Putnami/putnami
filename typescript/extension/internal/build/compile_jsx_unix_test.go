@@ -82,7 +82,7 @@ func TestRunCompileRunsBunWithProductionNodeEnv(t *testing.T) {
 	t.Setenv("NODE_ENV", "development")
 
 	project := t.TempDir()
-	files, errs, err := RunCompile(bunBin, project, filepath.Join(t.TempDir(), "compile"), "src/serve.tsx", []string{"bun-linux-x64", "bun-linux-arm64"})
+	files, errs, err := RunCompile(bunBin, project, filepath.Join(t.TempDir(), "compile"), "src/serve.tsx", []string{"bun-linux-x64", "bun-linux-arm64"}, false)
 	if err != nil || len(errs) > 0 || len(files) != 2 {
 		t.Fatalf("RunCompile = %v, %v, %v; want two executables", files, errs, err)
 	}
@@ -143,7 +143,7 @@ func TestCompiledExecutableRendersJSXUnderProductionNodeEnv(t *testing.T) {
 			if builderEnv == "" {
 				os.Unsetenv("NODE_ENV")
 			}
-			executables, failures, err := RunCompile(bun, project, filepath.Join(t.TempDir(), "out"), "src/serve.tsx", []string{target})
+			executables, failures, err := RunCompile(bun, project, filepath.Join(t.TempDir(), "out"), "src/serve.tsx", []string{target}, false)
 			if err != nil || len(failures) > 0 || len(executables) != 1 {
 				t.Fatalf("RunCompile = %v, %v, %v; want one executable", executables, failures, err)
 			}

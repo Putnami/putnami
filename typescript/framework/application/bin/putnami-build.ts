@@ -20,7 +20,7 @@ import { activationFromGenerate, BUNDLED_SERVE_ENTRY, writeBundledServe } from '
 import { removeConfigDefinitionPaths } from '../src/build/config-definitions';
 import { compile, DEFAULT_IMAGE_PLATFORM, hostCompileTarget, imageCompileTarget } from '../src/build/compile';
 import { assertImageOutdir, writeImageContext } from '../src/build/image';
-import { resolveRuntime } from '../src/build/runtime';
+import { resolveCompileSplitting, resolveRuntime } from '../src/build/runtime';
 import { typeCheck } from '../src/build/typecheck';
 import { generate, type HookLogEvent, resolveProjectName, resolveWorkspaceRoot } from '../src/generate/runner';
 
@@ -36,6 +36,10 @@ Options:
   --image               Also stage the Dockerfile of the distroless image, and compile
                         for the image's platform
   --platform <os/arch>  Image platform (default: ${DEFAULT_IMAGE_PLATFORM})
+  --splitting           Split the executable's code, as options["@putnami/typescript"]
+                        .compileSplitting does: it starts where Bun's bundle evaluates
+                        a package out of order, but is not byte-identical across compiles
+                        when a module loaded through import() imports CSS
   --port <port>         Image port (default: putnami.port of conf/, else 3000)
   --clear               Remove .gen before generating
   --debug               Pass debug to every generate hook
@@ -47,6 +51,7 @@ interface Flags {
   outdir?: string;
   target?: string;
   image: boolean;
+  splitting: boolean;
   platform?: string;
   port?: number;
   clear: boolean;
@@ -56,7 +61,7 @@ interface Flags {
 class UsageError extends Error {}
 
 function parseFlags(argv: readonly string[]): Flags | 'help' {
-  const flags: Flags = { project: '.', image: false, clear: false, debug: false };
+  const flags: Flags = { project: '.', image: false, splitting: false, clear: false, debug: false };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     const eq = arg.indexOf('=');
@@ -82,6 +87,9 @@ function parseFlags(argv: readonly string[]): Flags | 'help' {
         break;
       case '--image':
         flags.image = true;
+        break;
+      case '--splitting':
+        flags.splitting = true;
         break;
       case '--platform':
         flags.platform = value();
@@ -188,7 +196,13 @@ async function main(): Promise<number> {
     } else {
       log(`type-checked in ${Date.now() - checkStarted}ms`);
     }
-    const binary = await compile({ projectRoot, entrypoint: BUNDLED_SERVE_ENTRY, outdir, target });
+    const binary = await compile({
+      projectRoot,
+      entrypoint: BUNDLED_SERVE_ENTRY,
+      outdir,
+      target,
+      splitting: flags.splitting || resolveCompileSplitting(workspaceRoot, projectRoot),
+    });
     log(`compiled ${relative(process.cwd(), binary) || binary} [${target}]`);
     if (flags.image) {
       // The image names its executable after the project; a project with no name takes its directory's.

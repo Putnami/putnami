@@ -1479,7 +1479,7 @@ func TestResolveCompileOutputFile_NestedEntrypoint(t *testing.T) {
 
 func TestBuildCompileArgs(t *testing.T) {
 	spectest.Proves(t, "typescript/typescript-project-toolchain", "compile", "the-compile-reads-node-env-at-run-time")
-	args := buildCompileArgs("/w/bun-compile.ts", "", "serve.ts", "/out/serve-linux-x64", "bun-linux-x64", false)
+	args := buildCompileArgs("/w/bun-compile.ts", "", "serve.ts", "/out/serve-linux-x64", "bun-linux-x64", false, false)
 	want := []string{"--no-install", "/w/bun-compile.ts", "serve.ts",
 		"--outfile", "/out/serve-linux-x64", "--target", "bun-linux-x64"}
 	if !slices.Equal(args, want) {
@@ -1489,7 +1489,7 @@ func TestBuildCompileArgs(t *testing.T) {
 
 func TestBuildCompileArgs_Config(t *testing.T) {
 	spectest.Proves(t, "typescript/typescript-project-toolchain", "compile", "the-compile-reads-node-env-at-run-time")
-	args := buildCompileArgs("/w/bun-compile.ts", "/p/bunfig.toml", "/p/serve.ts", "/out/serve-linux-x64", "bun-linux-x64", false)
+	args := buildCompileArgs("/w/bun-compile.ts", "/p/bunfig.toml", "/p/serve.ts", "/out/serve-linux-x64", "bun-linux-x64", false, false)
 	want := []string{"--no-install", "/w/bun-compile.ts", "/p/serve.ts",
 		"--outfile", "/out/serve-linux-x64", "--target", "bun-linux-x64", "--config=/p/bunfig.toml"}
 	if !slices.Equal(args, want) {
@@ -1499,9 +1499,18 @@ func TestBuildCompileArgs_Config(t *testing.T) {
 
 func TestBuildCompileArgs_Bytecode(t *testing.T) {
 	spectest.Proves(t, "typescript/typescript-project-toolchain", "compile", "the-compile-reads-node-env-at-run-time")
-	args := buildCompileArgs("/w/bun-compile.ts", "/p/bunfig.toml", "/p/serve.ts", "/out/serve-linux-x64", "bun-linux-x64", true)
+	args := buildCompileArgs("/w/bun-compile.ts", "/p/bunfig.toml", "/p/serve.ts", "/out/serve-linux-x64", "bun-linux-x64", true, false)
 	want := []string{"--no-install", "/w/bun-compile.ts", "/p/serve.ts",
 		"--outfile", "/out/serve-linux-x64", "--target", "bun-linux-x64", "--bytecode", "--config=/p/bunfig.toml"}
+	if !slices.Equal(args, want) {
+		t.Errorf("buildCompileArgs() = %v, want %v", args, want)
+	}
+}
+
+func TestBuildCompileArgs_Splitting(t *testing.T) {
+	args := buildCompileArgs("/w/bun-compile.ts", "", "/p/serve.ts", "/out/serve-linux-x64", "bun-linux-x64", true, true)
+	want := []string{"--no-install", "/w/bun-compile.ts", "/p/serve.ts",
+		"--outfile", "/out/serve-linux-x64", "--target", "bun-linux-x64", "--bytecode", "--splitting"}
 	if !slices.Equal(args, want) {
 		t.Errorf("buildCompileArgs() = %v, want %v", args, want)
 	}
@@ -1589,7 +1598,7 @@ func TestRunCompile_BytecodeFollowsTheBunVersion(t *testing.T) {
 				}
 				return &exec.Result{Success: true}, nil
 			})
-			if _, errs, err := RunCompile("bun", dir, filepath.Join(dir, "compile"), "serve.ts", []string{"bun-linux-x64", "bun-linux-arm64"}); err != nil || len(errs) > 0 {
+			if _, errs, err := RunCompile("bun", dir, filepath.Join(dir, "compile"), "serve.ts", []string{"bun-linux-x64", "bun-linux-arm64"}, false); err != nil || len(errs) > 0 {
 				t.Fatalf("RunCompile: err=%v errors=%v", err, errs)
 			}
 			if len(compiles) != 2 {
@@ -1617,7 +1626,7 @@ func TestRunCompile_FailsWhenTheBunVersionCannotBeRead(t *testing.T) {
 		compiles++
 		return &exec.Result{Success: true}, nil
 	})
-	files, errs, err := RunCompile("bun", dir, filepath.Join(dir, "compile"), "serve.ts", []string{"bun-linux-x64"})
+	files, errs, err := RunCompile("bun", dir, filepath.Join(dir, "compile"), "serve.ts", []string{"bun-linux-x64"}, false)
 	if err == nil || !strings.Contains(err.Error(), "bun: killed") {
 		t.Fatalf("RunCompile error = %v, want the probe's stderr", err)
 	}
@@ -1669,7 +1678,7 @@ func TestRunCompile_Success(t *testing.T) {
 		return &exec.Result{Success: true, ExitCode: 0}, nil
 	})
 
-	files, errors, err := RunCompile("bun", dir, outDir, "serve.ts", []string{"bun-linux-x64"})
+	files, errors, err := RunCompile("bun", dir, outDir, "serve.ts", []string{"bun-linux-x64"}, false)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -1705,7 +1714,7 @@ func TestRunCompile_AllDefaultTargets(t *testing.T) {
 		return &exec.Result{Success: true, ExitCode: 0}, nil
 	})
 
-	files, errors, err := RunCompile("bun", dir, outDir, "serve.ts", DefaultBunTargets)
+	files, errors, err := RunCompile("bun", dir, outDir, "serve.ts", DefaultBunTargets, false)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -1731,7 +1740,7 @@ func TestRunCompile_Failure(t *testing.T) {
 		return &exec.Result{Success: false, ExitCode: 1, Stderr: "compile error"}, nil
 	})
 
-	files, errors, err := RunCompile("bun", dir, outDir, "serve.ts", []string{"bun-linux-x64"})
+	files, errors, err := RunCompile("bun", dir, outDir, "serve.ts", []string{"bun-linux-x64"}, false)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -1757,7 +1766,7 @@ func TestRunCompile_ExecError(t *testing.T) {
 		return nil, os.ErrNotExist
 	})
 
-	_, errors, err := RunCompile("bun", dir, outDir, "serve.ts", []string{"bun-linux-x64"})
+	_, errors, err := RunCompile("bun", dir, outDir, "serve.ts", []string{"bun-linux-x64"}, false)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
