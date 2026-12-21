@@ -280,6 +280,13 @@ export interface RouteObject {
   shouldRevalidate?(args: ShouldRevalidateFunctionArgs): boolean;
   /** Loads the rest of the route's fields once, the first time it matches. */
   lazy?(): Promise<Partial<Omit<RouteObject, 'id' | 'path' | 'index' | 'caseSensitive' | 'children' | 'lazy'>>>;
+  /**
+   * The fields `lazy` loads, from the route's module once it is evaluated: hydration reads the
+   * module the page imported before the entry ran, without waiting on an `import()`.
+   */
+  fromModule?(
+    module: unknown,
+  ): Partial<Omit<RouteObject, 'id' | 'path' | 'index' | 'caseSensitive' | 'children' | 'lazy'>>;
   element?: React.ReactNode | null;
   errorElement?: React.ReactNode | null;
   Component?: React.ComponentType | null;

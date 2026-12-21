@@ -82,8 +82,9 @@ describe('the development entry', () => {
         const literal = JSON.stringify(specifier);
         expect(entry).toContain(`import.meta.hot.accept(${literal}, (m) => __putnamiHot.update(${literal}, m));`);
       }
+      expect(entry).toContain(`import('../../../src/app/page').then(__routeModule1)`);
       expect(entry).toContain(
-        `import('../../../src/app/page').then((m) => { __putnamiHot.register('../../../src/app/page', m);`,
+        `const __routeModule1 = (m: { default?: any }) => { __putnamiHot.register('../../../src/app/page', m);`,
       );
       expect(entry).toContain(`__putnamiHot.register('../../../src/app/error', `);
 
@@ -123,8 +124,9 @@ describe('the production entry', () => {
       const { entry } = generate(project, false);
       expect(entry).not.toMatch(/__putnamiHot|import\.meta\.hot|react-refresh|@putnami\/web\/dev/);
       expect(entry).toContain(`hydratePage('root', routes);`);
+      expect(entry).toContain(`lazy: () => import('../../../src/app/page').then(__routeModule1),`);
       expect(entry).toContain(
-        `lazy: () => import('../../../src/app/page').then((m) => { const d = m.default; return { element: createPageElement(d?.component ?? d)`,
+        `const __routeModule1 = (m: { default?: any }) => { const d = m.default; return { element: createPageElement(d?.component ?? d)`,
       );
       expect(existsSync(join(project, '.gen', 'putnami-dev'))).toBe(false);
     },

@@ -15,6 +15,7 @@
     "typescript/web-application-delivery#fragment-history-steps",
     "typescript/web-application-delivery#generation-configuration",
     "typescript/web-application-delivery#html-encoding",
+    "typescript/web-application-delivery#hydrates-before-load",
     "typescript/web-application-delivery#hydration-containment",
     "typescript/web-application-delivery#island-hydration",
     "typescript/web-application-delivery#layout-loader-endpoint",

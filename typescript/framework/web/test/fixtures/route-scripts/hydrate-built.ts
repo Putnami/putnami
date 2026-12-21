@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { plugin } from 'bun';
 import { Window } from 'happy-dom';
@@ -55,14 +55,26 @@ Object.assign(globalThis, {
   navigator: browser.navigator,
   requestAnimationFrame: browser.requestAnimationFrame.bind(browser),
 });
-// The DOM runs no script: run the inline ones the server wrote, which carry the router's data.
-for (const script of document.querySelectorAll('script:not([src])')) {
+// The DOM runs no script: run the inline ones the server wrote, which carry the router's data,
+// then the module scripts in document order, as a browser does.
+for (const script of document.querySelectorAll('script:not([src]):not([type="module"])')) {
   new Function(script.textContent ?? '')();
 }
-const entry = document.querySelector('script[type="module"][src]')?.getAttribute('src');
-if (!entry) throw new Error('the server document loads no client entry');
-
-await import(join(publicFolder, entry));
+const moduleScripts = [...document.querySelectorAll('script[type="module"]')];
+if (!moduleScripts.some((script) => script.getAttribute('src'))) {
+  throw new Error('the server document loads no client entry');
+}
+for (const [index, script] of moduleScripts.entries()) {
+  const src = script.getAttribute('src');
+  if (src) {
+    await import(join(publicFolder, src));
+    continue;
+  }
+  // An inline module script, from a file of its own beside the built files; not a built module.
+  const file = join(publicFolder, `inline-${index}.mjs`);
+  writeFileSync(file, script.textContent ?? '');
+  await import(file);
+}
 // The page settled once no module loaded for a while.
 const deadline = Date.now() + TIMEOUT_MS;
 let seen = -1;

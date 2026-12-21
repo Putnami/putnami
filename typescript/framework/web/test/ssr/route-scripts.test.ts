@@ -5,7 +5,7 @@
  * The browser requests them with the HTML, not one round trip after the entry
  * runs and matches the route.
  */
-import { afterAll, beforeAll, describe, expect, it, setDefaultTimeout } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, it, setDefaultTimeout, test } from 'bun:test';
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { gunzipSync } from 'bun';
@@ -16,6 +16,7 @@ import { bundleScripts } from '../../src/ssr/generator/build';
 import { wrapInHtmlDocument } from '../../src/ssr/page.renderer';
 import { RouteScripts } from '../../src/ssr/route-scripts';
 import { RouteStylesheets } from '../../src/ssr/route-stylesheets';
+import { CHROME, openBrowser } from '../utils/chromium';
 import type { BuiltHydrationReport } from '../fixtures/route-scripts/hydrate-built';
 import {
   generateStylesheetApp,
@@ -29,6 +30,24 @@ import {
 setDefaultTimeout(120_000);
 
 const SPEC = { feature: 'typescript/web-application-delivery', requirement: 'route-chunks-preloaded' } as const;
+
+/** A page whose button counts its clicks. */
+const CLICK_PAGE = `import { useState } from 'react';
+import { page } from '@putnami/web';
+
+export default page().render(function ClickPage() {
+  const [count, setCount] = useState(0);
+  return <button id="count" type="button" onClick={() => setCount((c) => c + 1)}>{\`Clicked \${count}\`}</button>;
+});
+`;
+
+/** Clicks the button in the page's first `load` listener, as a test acting right after the page loads does. */
+const CLICK_AT_LOAD = `addEventListener('load', () => {
+  document.getElementById('count')?.click();
+  window.__clickedAtLoad = true;
+});`;
+
+const run = CHROME ? test : test.skip;
 
 const context = (routeIds: string[]): StaticContext => ({
   basename: '/',
@@ -172,6 +191,29 @@ describe('the module preloads of a server-rendered page', () => {
   it('preloads only the React file when the bundle registered no route modules', async () => {
     expect(preloads(await renderPage(['root-layout', 'root-page']))).toEqual(['/react-vendor/react.0123456789ab.js']);
   });
+  specTest(
+    'imports the module of each matched route before the hydration entry, by route id, with its nonce',
+    { ...SPEC, requirement: 'hydrates-before-load', check: 'the-page-imports-its-route-modules-before-the-entry' },
+    async () => {
+      const html = await renderPage(['root-layout', 'root-about-page@fr', 'root-group'], routeScripts, 'nonce-1');
+      const script =
+        '<script type="module" data-putnami-route-modules nonce="nonce-1">' +
+        'import * as m0 from "/react/chunk.layout.js";import * as m1 from "/react/chunk.about.js";' +
+        'window.__putnamiRouteModules={"root-layout":m0,"root-about-page@fr":m1};window.__putnamiRouteModulesReady?.();</script>';
+      // In the tail, right before the entry: module scripts run in document order.
+      expect(html).toContain(`${script}<script type="module" nonce="nonce-1" src="/react/hydrate.main.abc.js">`);
+      expect(head(html)).not.toContain('__putnamiRouteModules');
+      // A route id is written as script-safe JSON.
+      expect(new RouteScripts({ '</script>': ['/react/x.js'] }).moduleScript(['</script>'])).toContain(
+        '"\\u003c/script\\u003e":m0',
+      );
+    },
+  );
+
+  it('writes no module script when no matched route has a module', async () => {
+    expect(await renderPage(['root-layout', 'root-page'])).not.toContain('__putnamiRouteModules');
+    expect(routeScripts.moduleScript(['root-group'])).toBe('');
+  });
 });
 
 describe('the stylesheet links of a server-rendered page', () => {
@@ -216,7 +258,7 @@ describe('the hydration of a built application', () => {
   let served: ServedStylesheetApp;
 
   beforeAll(async () => {
-    generateStylesheetApp(projectRoot);
+    generateStylesheetApp(projectRoot, { 'src/app/click/page.tsx': CLICK_PAGE });
     served = await serveStylesheetApp(projectRoot);
     // The built files, plain, at their URL paths: what the page's module loader reads.
     const built = join(projectRoot, '.gen', 'public');
@@ -266,4 +308,16 @@ describe('the hydration of a built application', () => {
       }
     },
   );
+
+  run('hydrates before the load event, so a click right after load reaches its handler', async () => {
+    const page = await openBrowser(CHROME as string, `${served.origin}/click`, {
+      initScript: CLICK_AT_LOAD,
+    });
+    try {
+      await page.waitFor('window.__clickedAtLoad === true', true, 'the click at load');
+      await page.waitFor("document.getElementById('count')?.textContent", 'Clicked 1', 'the handled click');
+    } finally {
+      await page.close();
+    }
+  });
 });

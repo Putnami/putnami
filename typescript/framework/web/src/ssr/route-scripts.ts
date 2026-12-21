@@ -1,4 +1,5 @@
 import { escapeHtml } from '../client/document/tag.utils';
+import { safeJsonForScript } from './safe-json';
 
 /**
  * The client modules of an application's routes, which the client build wrote.
@@ -12,6 +13,7 @@ import { escapeHtml } from '../client/document/tag.utils';
  */
 export class RouteScripts {
   private readonly hrefsByMatch = new Map<string, readonly string[]>();
+  private readonly moduleScriptByMatch = new Map<string, string>();
 
   constructor(
     private readonly byRoute: Readonly<Record<string, readonly string[]>>,
@@ -48,6 +50,42 @@ export class RouteScripts {
     return this.hrefs(routeIds)
       .map((href) => `<link rel="modulepreload"${nonceAttr} href="${escapeHtml(href)}">`)
       .join('');
+  }
+
+  /**
+   * The module script that imports, before the hydration entry runs, the module of each route of
+   * `routeIds` that has one, and hands each to the entry by route id on
+   * `window.__putnamiRouteModules`, stamped with the request's nonce when it has one; empty when
+   * no route has a module, each body computed once per set of matched routes. Module scripts run
+   * before the document's `load` event, which an `import()` from the entry never delays. When a
+   * route chunk imports the entry, the entry runs first and waits for this script's call to
+   * `__putnamiRouteModulesReady` (see `hydratePage`); either way the root attaches before `load`.
+   */
+  moduleScript(routeIds: readonly string[], nonce?: string): string {
+    const key = routeIds.join('\u0000');
+    let body = this.moduleScriptByMatch.get(key);
+    if (body === undefined) {
+      body = this.moduleScriptBody(routeIds);
+      this.moduleScriptByMatch.set(key, body);
+    }
+    if (body === '') return '';
+    const nonceAttr = nonce ? ` nonce="${nonce}"` : '';
+    return `<script type="module" data-putnami-route-modules${nonceAttr}>${body}</script>`;
+  }
+
+  /** The body of the route module script of `routeIds`, empty when no route has a module. */
+  private moduleScriptBody(routeIds: readonly string[]): string {
+    const imports: string[] = [];
+    const entries: string[] = [];
+    for (const id of routeIds) {
+      const href = routeAssets(this.byRoute, id, this.locales)?.[0];
+      if (href === undefined) continue;
+      const name = `m${imports.length}`;
+      imports.push(`import * as ${name} from ${safeJsonForScript(href)};`);
+      entries.push(`${safeJsonForScript(id)}:${name}`);
+    }
+    if (imports.length === 0) return '';
+    return `${imports.join('')}window.__putnamiRouteModules={${entries.join(',')}};window.__putnamiRouteModulesReady?.();`;
   }
 }
 

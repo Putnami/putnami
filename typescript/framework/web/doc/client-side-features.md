@@ -33,6 +33,14 @@ requests the page's chunk. The build derives the list from the client bundle;
 there is nothing to configure. A page served by the development server lists
 none.
 
+The page also imports those route chunks in a module script placed before the
+hydration script, so hydration finds the matched routes' modules without an
+`import()`. The root attaches before the document's `load` event, and a click
+right after `load`, such as a browser test's first action after
+`page.goto()`, reaches its handler: React replays an event that lands before
+the tree finished hydrating. A page served by the development server loads its
+routes through `import()` and may still hydrate after `load`.
+
 ### Hydration Data
 
 The server embeds hydration data in the HTML:

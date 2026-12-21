@@ -672,6 +672,18 @@
           }
         },
         {
+          "id": "hydrates-before-load",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-page-imports-its-route-modules-before-the-entry",
+              "hydration-reads-the-route-modules-the-page-imported"
+            ]
+          }
+        },
+        {
           "id": "stylesheets-compile-at-build-time",
           "stage": "coded",
           "evidenceKinds": ["attestation"],

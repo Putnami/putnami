@@ -63,6 +63,9 @@ afterAll(() => {
 
 describe('hydratePage', () => {
   const rootElement = { id: 'root', innerHTML: '<main>server rendered</main>' };
+  let routeModulesScript = false;
+  /** The route module script's element. */
+  const routeModulesScriptElement = {};
   const consoleErrorMock = mock(() => undefined);
 
   // The post-commit safety net in hydratePage schedules its blank-outlet check
@@ -83,6 +86,7 @@ describe('hydratePage', () => {
   };
 
   beforeEach(() => {
+    routeModulesScript = false;
     createBrowserRouterMock.mockClear();
     matchRoutesMock.mockClear();
     hydrateRootMock.mockClear();
@@ -96,11 +100,14 @@ describe('hydratePage', () => {
 
     (
       globalThis as unknown as {
-        document?: { getElementById: (id: string) => unknown };
+        document?: { getElementById: (id: string) => unknown; querySelector: (selector: string) => unknown };
         window?: Record<string, unknown>;
       }
     ).document = {
       getElementById: (id: string) => (id === 'root' ? rootElement : null),
+      // The page's route module script, when a test gives the page one.
+      querySelector: (selector: string) =>
+        selector === 'script[data-putnami-route-modules]' && routeModulesScript ? routeModulesScriptElement : null,
     };
     (
       globalThis as unknown as {
@@ -227,6 +234,92 @@ describe('hydratePage', () => {
       expect(consoleErrorMock).toHaveBeenCalledTimes(3);
     },
   );
+
+  specTest(
+    'attaches the root at once from the route modules the page imported, without loading them again',
+    {
+      feature: 'typescript/web-application-delivery',
+      requirement: 'hydrates-before-load',
+      check: 'hydration-reads-the-route-modules-the-page-imported',
+    },
+    async () => {
+      const Page = () => null;
+      const lazyLoad = mock(async () => ({ Component: Page }));
+      const fromModule = (module: unknown) => ({ Component: (module as { default: typeof Page }).default });
+      const routes = [{ id: 'docs-page', path: '/docs', lazy: lazyLoad, fromModule }];
+      matchRoutesMock.mockReturnValue([{ route: routes[0] }]);
+      const browser = (globalThis as typeof globalThis & { window: Record<string, unknown> }).window;
+      browser.__putnamiRouteModules = { 'docs-page': { default: Page } };
+
+      const hydrated = hydratePage('root', routes as never);
+
+      // In the same task as the entry, before any `import()` could resolve.
+      expect(hydrateRootMock).toHaveBeenCalledTimes(1);
+      expect(lazyLoad).not.toHaveBeenCalled();
+      expect(routes[0]?.lazy).toBeUndefined();
+      expect<unknown>(await hydrated).toEqual({ hydrated: true });
+    },
+  );
+
+  specTest(
+    'waits for the route module script that runs after the entry, then attaches the root in a microtask',
+    {
+      feature: 'typescript/web-application-delivery',
+      requirement: 'hydrates-before-load',
+      check: 'hydration-reads-the-route-modules-the-page-imported',
+    },
+    async () => {
+      const Page = () => null;
+      const lazyLoad = mock(async () => ({ Component: Page }));
+      const fromModule = (module: unknown) => ({ Component: (module as { default: typeof Page }).default });
+      const routes = [{ id: 'docs-page', path: '/docs', lazy: lazyLoad, fromModule }];
+      matchRoutesMock.mockReturnValue([{ route: routes[0] }]);
+      routeModulesScript = true;
+      const browser = (globalThis as typeof globalThis & { window: Record<string, unknown> }).window;
+
+      const hydrated = hydratePage('root', routes as never);
+      await Promise.resolve();
+      expect(hydrateRootMock).not.toHaveBeenCalled();
+
+      // What the route module script's body does once its imports ran.
+      browser.__putnamiRouteModules = { 'docs-page': { default: Page } };
+      (browser.__putnamiRouteModulesReady as () => void)();
+      expect<unknown>(await hydrated).toEqual({ hydrated: true });
+      expect(hydrateRootMock).toHaveBeenCalledTimes(1);
+      expect(lazyLoad).not.toHaveBeenCalled();
+    },
+  );
+
+  it('waits for no route module script once the page has loaded', async () => {
+    const Page = () => null;
+    const lazyLoad = mock(async () => ({ Component: Page }));
+    const routes = [{ id: 'docs-page', path: '/docs', lazy: lazyLoad, fromModule: () => ({}) }];
+    matchRoutesMock.mockReturnValue([{ route: routes[0] }]);
+    routeModulesScript = true;
+    (globalThis as unknown as { document: { readyState?: string } }).document.readyState = 'complete';
+
+    expect<unknown>(await hydratePage('root', routes as never)).toEqual({ hydrated: true });
+    expect(lazyLoad).toHaveBeenCalledTimes(1);
+  });
+
+  it('loads the routes through lazy() when the route module script did not run by the load event', async () => {
+    const Page = () => null;
+    const lazyLoad = mock(async () => ({ Component: Page }));
+    const routes = [{ id: 'docs-page', path: '/docs', lazy: lazyLoad, fromModule: () => ({}) }];
+    matchRoutesMock.mockReturnValue([{ route: routes[0] }]);
+    routeModulesScript = true;
+    const listeners: Record<string, () => void> = {};
+    const browser = (globalThis as unknown as { window: Record<string, unknown> }).window;
+    browser['addEventListener'] = (type: string, listener: () => void) => {
+      listeners[type] = listener;
+    };
+
+    const hydrated = hydratePage('root', routes as never);
+    listeners['load']?.();
+
+    expect<unknown>(await hydrated).toEqual({ hydrated: true });
+    expect(lazyLoad).toHaveBeenCalledTimes(1);
+  });
 
   specTest(
     'throws when the target root element cannot be found and falls back to anonymous security',

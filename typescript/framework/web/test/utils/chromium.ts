@@ -17,8 +17,11 @@ export const CHROME = [
   ...['chromium', 'chromium-browser', 'google-chrome', 'google-chrome-stable', 'chrome'].map((name) => Bun.which(name)),
 ].find((path): path is string => !!path && existsSync(path));
 
-/** One page of a headless Chromium, driven over the DevTools protocol. */
-export async function openBrowser(chrome: string, url: string) {
+/**
+ * One page of a headless Chromium, driven over the DevTools protocol. An `initScript` runs in the
+ * page before any script of its own, from the first document on.
+ */
+export async function openBrowser(chrome: string, url: string, options: { initScript?: string } = {}) {
   const profile = mkdtempSync(join(tmpdir(), 'putnami-web-chrome-'));
   const browser = Bun.spawn(
     [
@@ -50,7 +53,9 @@ export async function openBrowser(chrome: string, url: string) {
     }
   })();
   const target = (await (
-    await fetch(`http://${endpoint}/json/new?${encodeURIComponent(url)}`, { method: 'PUT' })
+    await fetch(`http://${endpoint}/json/new?${encodeURIComponent(options.initScript ? 'about:blank' : url)}`, {
+      method: 'PUT',
+    })
   ).json()) as {
     webSocketDebuggerUrl: string;
   };
@@ -65,14 +70,19 @@ export async function openBrowser(chrome: string, url: string) {
     const reply = JSON.parse(String(message.data)) as { id?: number; result?: { result?: { value?: unknown } } };
     if (reply.id !== undefined) pending.get(reply.id)?.(reply.result?.result?.value);
   };
-  const evaluate = (expression: string): Promise<unknown> =>
+  const send = (method: string, params: Record<string, unknown>): Promise<unknown> =>
     new Promise((done) => {
       const call = ++id;
       pending.set(call, done);
-      socket.send(
-        JSON.stringify({ id: call, method: 'Runtime.evaluate', params: { expression, returnByValue: true } }),
-      );
+      socket.send(JSON.stringify({ id: call, method, params }));
     });
+  const evaluate = (expression: string): Promise<unknown> =>
+    send('Runtime.evaluate', { expression, returnByValue: true });
+  if (options.initScript) {
+    await send('Page.enable', {});
+    await send('Page.addScriptToEvaluateOnNewDocument', { source: options.initScript });
+    await send('Page.navigate', { url });
+  }
   return {
     evaluate,
     async waitFor(expression: string, expected: unknown, what: string): Promise<void> {

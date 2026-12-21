@@ -33,6 +33,10 @@ declare global {
     __staticRouterHydrationData?: StaticRouterHydrationData;
     __basename?: string;
     __securityContext?: ClientSecurityContext;
+    /** The modules of the matched routes, by route id, which the page imported before the entry ran. */
+    __putnamiRouteModules?: Record<string, unknown>;
+    /** Called by the page's route module script once it set `__putnamiRouteModules`. */
+    __putnamiRouteModulesReady?: () => void;
   }
 }
 
@@ -70,6 +74,27 @@ function scheduleServerContentGuard(check: () => void): void {
   if (typeof setTimeout === 'function') {
     setTimeout(check, 0);
   }
+}
+
+/** The attribute of the module script that imports the modules of the page's matched routes. */
+const ROUTE_MODULES_SCRIPT = 'script[data-putnami-route-modules]';
+
+/**
+ * The modules of the matched routes, by route id, from the page's route module script. A route
+ * chunk may import code it shares with this entry, and the entry then runs before that script's
+ * body: when the page has the script and its modules are not there yet, they come once its body
+ * calls `__putnamiRouteModulesReady`, which settles before the `load` event. When a module failed
+ * to load, its body never runs, and the routes load through `lazy()` at `load`, which reports the
+ * failure. A page that already loaded does not wait.
+ */
+function routeModules(): Record<string, unknown> | undefined | Promise<Record<string, unknown> | undefined> {
+  const script = window.__putnamiRouteModules === undefined ? document.querySelector(ROUTE_MODULES_SCRIPT) : null;
+  if (!script || document.readyState === 'complete') return window.__putnamiRouteModules;
+  return new Promise((resolve) => {
+    const done = () => resolve(window.__putnamiRouteModules);
+    window.__putnamiRouteModulesReady = done;
+    window.addEventListener('load', done, { once: true });
+  });
 }
 
 export async function hydratePage(containerId: string, generatedRoutes: RouteObject[]) {
@@ -111,30 +136,45 @@ export async function hydratePage(containerId: string, generatedRoutes: RouteObj
     }
   };
 
-  // Preload matched lazy routes so they are available during initial hydration;
-  // this prevents React from rendering a fallback and mismatching the server
-  // HTML. A chunk that fails to load here (the exact "throws at module load"
-  // failure mode) must NOT reject out of hydratePage as an unhandled rejection —
-  // that would leave the page in an indeterminate state. Instead we report it
-  // and skip hydration, keeping the static server content.
+  // Resolve the matched lazy routes before hydration, so React renders what the server rendered
+  // instead of a fallback. A route whose module the page imports in its route module script (see
+  // `RouteScripts.moduleScript`) resolves from it at once: with every matched route resolved so,
+  // the root attaches before the document's `load` event, which an `import()` never delays, and a
+  // click right after `load` reaches its handler. Any other route loads through `lazy()`. A module that
+  // fails to load or throws (the exact "throws at module load" failure mode) must NOT reject out of
+  // hydratePage as an unhandled rejection; it is reported and hydration is skipped, keeping the
+  // static server content.
   let preloadFailed = false;
-  const matches = matchRoutes(routes, window.location.pathname, basename);
-  if (matches) {
-    await Promise.all(
-      matches.map(async (m) => {
-        const route = m.route as RouteObject;
-        if (route.lazy) {
-          try {
-            const result = await route.lazy();
-            Object.assign(route, { ...result, lazy: undefined });
-          } catch (error) {
-            preloadFailed = true;
-            reportHydrationError('uncaught', error, { componentStack: null });
-          }
+  const announced = routeModules();
+  const loadedModules = announced instanceof Promise ? await announced : announced;
+  const pending: Promise<void>[] = [];
+  for (const match of matchRoutes(routes, window.location.pathname, basename) ?? []) {
+    const route = match.route as RouteObject;
+    if (!route.lazy) continue;
+    const loaded = route.id !== undefined ? loadedModules?.[route.id] : undefined;
+    if (loaded !== undefined && route.fromModule) {
+      try {
+        Object.assign(route, { ...route.fromModule(loaded), lazy: undefined });
+      } catch (error) {
+        preloadFailed = true;
+        reportHydrationError('uncaught', error, { componentStack: null });
+      }
+      continue;
+    }
+    const lazy = route.lazy;
+    pending.push(
+      (async () => {
+        try {
+          const result = await lazy();
+          Object.assign(route, { ...result, lazy: undefined });
+        } catch (error) {
+          preloadFailed = true;
+          reportHydrationError('uncaught', error, { componentStack: null });
         }
-      }),
+      })(),
     );
   }
+  if (pending.length > 0) await Promise.all(pending);
 
   if (preloadFailed) {
     // The active route's client chunk could not be loaded — hydrating now would

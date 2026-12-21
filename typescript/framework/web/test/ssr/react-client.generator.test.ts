@@ -79,7 +79,7 @@ function generatedRoutes(generator: Generator): RouteObject[] {
   generator.write();
   const source = mockAppend.mock.calls
     .map(([line]) => String(line))
-    .filter((line) => !/^\s*(lazy|errorElement):/.test(line))
+    .filter((line) => !/^\s*(lazy|fromModule|errorElement):/.test(line))
     .filter((line) => !line.startsWith('hydratePage('))
     .join('\n');
   const code = new Bun.Transpiler({ loader: 'ts' }).transformSync(`${source}\nreturn routes;`);
@@ -249,8 +249,14 @@ describe('ReactClientGenerator', () => {
     generator.addNotFound('dashboard/not-found.tsx');
     generator.write();
 
-    const lazyLine = (file: string) =>
-      mockAppend.mock.calls.map(([line]) => String(line)).find((line) => line.includes(`import('src/app/${file}')`));
+    // A route's lazy line names the function that reads its module, declared in the head.
+    const lazyLine = (file: string) => {
+      const lazy = mockAppend.mock.calls
+        .map(([line]) => String(line))
+        .find((line) => line.includes(`import('src/app/${file}')`));
+      const name = /\.then\((\w+)\)/.exec(lazy ?? '')?.[1];
+      return mockAppendHead.mock.calls.map(([line]) => String(line)).find((line) => line.startsWith(`const ${name} =`));
+    };
     const pageElement = 'element: createPageElement(d?.component ?? d)';
     const plainComponent = 'Component: d?.component ?? d';
 

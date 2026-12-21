@@ -541,6 +541,8 @@ export async function wrapInHtmlDocument(
       if (options.cspCheck) checkHeadResources(options.cspCheck, docHelper, options.nonce, logger);
       const i18nScript = i18n ? i18nPayloadScript(i18n.options, i18n.state, true) : '';
 
+      // The modules of the matched routes, imported before the hydration entry runs.
+      const routeModules = options.routeScripts?.moduleScript(routeIds, options.nonce) ?? '';
       // Plugin-owned module scripts, emitted after the hydrate script so they
       // observe a router that already exists. Same nonce, same escaping.
       const extraScripts = (options.clientScripts ?? [])
@@ -554,7 +556,7 @@ export async function wrapInHtmlDocument(
       tail = () => {
         const lateHead = docHelper.lateHeadHtml();
         if (options.cspCheck) checkHeadResources(options.cspCheck, docHelper, options.nonce, logger);
-        return `</div>${lateHead}<script type="module"${nonceAttr} src="${hydrateSrc}"></script>${extraScripts}</body></html>`;
+        return `</div>${lateHead}${routeModules}<script type="module"${nonceAttr} src="${hydrateSrc}"></script>${extraScripts}</body></html>`;
       };
 
       if (canceled) return;

@@ -147,7 +147,7 @@
     },
     {
       "id": "prerendered-page-names-its-path",
-      "text": "A page the static mount answers for a path the build pre-rendered names that path on its request; a path the build did not pre-render names none."
+      "text": "A page the static mount answers names its path on its request only when the build pre-rendered that path."
     },
     {
       "id": "cache-isolation",
@@ -188,6 +188,10 @@
     {
       "id": "route-chunks-preloaded",
       "text": "A server-rendered page preloads the client modules of its entry and its matched routes."
+    },
+    {
+      "id": "hydrates-before-load",
+      "text": "A server-rendered page attaches its root before load fires."
     },
     {
       "id": "stylesheets-compile-at-build-time",

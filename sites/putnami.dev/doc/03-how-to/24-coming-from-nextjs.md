@@ -163,6 +163,6 @@ Database migrations that ran in the build script run in a plugin's `migrate()` h
 
 Run the app's end-to-end suite against both sides before you change any of it: against `next dev` first, then against `putnami serve`, or the executable `putnami build --types --compile` writes. A test that reaches the app through HTTP and the browser only, without cookie names or exact redirect status codes, passes on both. [Browser tests with Playwright](/docs/frameworks/typescript/testing#browser-tests-with-playwright) shows the config.
 
-Pages hydrate a moment after the `load` event today: a test that clicks as soon as `page.goto()` returns can hit the server HTML before its handlers are attached. Wait for an element the hydrated page shows.
+A built page attaches its React root before the `load` event: a test that clicks as soon as `page.goto()` returns reaches the handler. The development server, which `putnami serve` runs while it watches the sources, may still hydrate a page a moment after `load`.
 
 You now have a Next.js application running as a Putnami workspace project, each concept on its Putnami counterpart, with its end-to-end suite as the proof.
