@@ -335,3 +335,16 @@ func TestSortByExecutedAtDesc(t *testing.T) {
 		t.Errorf("got %v", records)
 	}
 }
+
+func TestSortByExecutedAtDescUndoesASecondInReverseApplyOrder(t *testing.T) {
+	// One Up applies users then articles (which references users) within the
+	// same second: the rollback undoes articles first.
+	records := []Migration{
+		{Name: "users/20260101000000_create_users", ExecutedAt: "2026-01-01T00:00:00Z"},
+		{Name: "articles/20260101000100_create_articles", ExecutedAt: "2026-01-01T00:00:00Z"},
+	}
+	sortByExecutedAtDesc(records)
+	if records[0].Name != "articles/20260101000100_create_articles" {
+		t.Errorf("got %v, want articles undone first", records)
+	}
+}

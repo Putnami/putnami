@@ -6,24 +6,25 @@ import { Migrator } from '../src/migrations/migrator';
 import type { SQLDefinition } from '../src/migrations/sql-source';
 
 /**
- * Migration ordering MUST be plain code-unit / byte order, identical to the
- * Go runner (`defs[i].Name < defs[j].Name`, go/framework/database/
- * migration.go:110). Both runners write the same cross-language state store
- * keyed `${datasource}:${name}`, so the order must be byte-identical across
- * locales and machines — NOT `localeCompare`, which is ICU/locale-dependent.
+ * Migrations apply by basename (the name after its `<namespace>/`), then by
+ * whole name, both in plain code-unit order, identical to the Go runner
+ * (`lessMigrationOrder`, go/framework/database/migration.go). Both runners
+ * write the same cross-language state store keyed `${datasource}:${name}`, so
+ * the order must be identical across locales and machines — NOT
+ * `localeCompare`, which is ICU/locale-dependent.
  *
  * Discriminating vectors (either would sort differently under locale
  * collation somewhere):
- * - `billing-api/…` before `billing/…` — `-` (0x2D) < `/` (0x2F) in byte
- *   order, while en-locale collation puts `billing/…` first.
+ * - `billing-api/…` before `billing/…` for one basename — `-` (0x2D) < `/`
+ *   (0x2F) in byte order, while en-locale collation puts `billing/…` first.
  * - `app/0002_B` before `app/0002_a` — `B` (0x42) < `a` (0x61) in byte
  *   order, while locale collation orders lowercase before uppercase.
  */
 
-// Scrambled input order; APPLY_ORDER is the byte/code-unit ascending order
-// the Go runner produces for the same names.
-const SCRAMBLED = ['billing/2026-01-01_x', 'app/0002_a', 'billing-api/2026-01-01_y', 'app/0002_B'];
-const APPLY_ORDER = ['app/0002_B', 'app/0002_a', 'billing-api/2026-01-01_y', 'billing/2026-01-01_x'];
+// Scrambled input order; APPLY_ORDER is the order the Go runner produces for
+// the same names.
+const SCRAMBLED = ['billing/2026-01-01_x', 'app/0002_a', 'billing-api/2026-01-01_x', 'app/0002_B'];
+const APPLY_ORDER = ['app/0002_B', 'app/0002_a', 'billing-api/2026-01-01_x', 'billing/2026-01-01_x'];
 
 /**
  * A reserved-sql stand-in: every query resolves to an empty row set. In
@@ -130,34 +131,42 @@ describe('Migrator ordering is code-unit / byte order (Go parity)', () => {
     },
   );
 
-  it('applies the namespaces in byte order, whatever the timestamps of their migrations', async () => {
-    // migrations.md: with one namespace per domain, a later timestamp in a
-    // namespace that sorts first applies first.
-    const migrator = new OrderingMigrator(
-      defs(['users/20260101000000_create_users', 'articles/20260101000100_create_articles']),
-    );
-    await migrator.up();
-    expect(migrator.appliedOrder).toEqual([
-      'articles/20260101000100_create_articles',
-      'users/20260101000000_create_users',
-    ]);
-  });
+  specTest(
+    'applies migrations by basename across namespaces, whatever the namespaces are named',
+    {
+      feature: 'typescript/sql-migrations',
+      requirement: 'byte-order-apply',
+      check: 'migrations-apply-by-basename-across-namespaces',
+    },
+    async () => {
+      // One namespace per domain: articles/ sorts before users/, but its
+      // migration references users, and its timestamp is later.
+      const migrator = new OrderingMigrator(
+        defs([
+          'articles/20260101000100_create_articles',
+          'users-profile/20260101000100_create_profiles',
+          'users/20260101000000_create_users',
+        ]),
+      );
+      await migrator.up();
+      expect(migrator.appliedOrder).toEqual([
+        'users/20260101000000_create_users',
+        'articles/20260101000100_create_articles',
+        'users-profile/20260101000100_create_profiles',
+      ]);
+    },
+  );
 
-  it('sorts a namespace that extends another before it, and fixed-width prefixes in their order', async () => {
+  it('breaks a basename tie on the whole name, a namespace that extends another first', async () => {
     const migrator = new OrderingMigrator(
-      defs([
-        'users/0001_create_users',
-        'users-profile/0001_create_profiles',
-        '02-articles/0001_create_articles',
-        '01-users/0002_add_bio',
-      ]),
+      defs(['users/0001_create_users', 'users-profile/0001_create', 'users/0001_create', '01-users/0002_add_bio']),
     );
     await migrator.up();
     expect(migrator.appliedOrder).toEqual([
-      '01-users/0002_add_bio',
-      '02-articles/0001_create_articles',
-      'users-profile/0001_create_profiles',
+      'users-profile/0001_create',
+      'users/0001_create',
       'users/0001_create_users',
+      '01-users/0002_add_bio',
     ]);
   });
 
@@ -181,7 +190,7 @@ describe('Migrator ordering is code-unit / byte order (Go parity)', () => {
       // Locale collation would instead place app/0002_B between app/0002_a and
       // the billing entries and unwind three.
       const rolledBack = await migrator.rollbackTo('app/0002_a');
-      expect(rolledBack.map((r) => r.name)).toEqual(['billing/2026-01-01_x', 'billing-api/2026-01-01_y']);
+      expect(rolledBack.map((r) => r.name)).toEqual(['billing/2026-01-01_x', 'billing-api/2026-01-01_x']);
     },
   );
 });

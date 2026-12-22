@@ -51,20 +51,24 @@ The build generates no migration module and loads no `migrations/` directory
 for you: each file needs its import. (Go loads `*.up.sql` files from an
 `embed.FS`; TypeScript does not.)
 
-Naming: `YYYYMMDDHHmmss_short_description`. Names sort in byte order, which is
-the apply order within the feature's namespace.
+Naming: `YYYYMMDDHHmmss_short_description`. The migrations of a datasource
+apply in byte order of this basename, whatever their namespace, then of their
+whole name, `<namespace>/<name>`, when two basenames are equal. With one
+namespace per domain, `users/20260101000000_create_users` runs before
+`articles/20260101000100_create_articles`, so a foreign key to `users` holds: a
+migration that references another module's table gets a later timestamp, which
+it does when it is written after it. Never rename an applied namespace or
+migration: a migration applied under one name applies again under a new one.
 
-Across namespaces, the migrations of a datasource apply in byte order of their
-whole name, `<namespace>/<name>`, slash included, whatever the timestamps. With
-one namespace per domain, `articles/20260101000100_create_articles` runs before
-`users/20260101000000_create_users`, and a foreign key to `users` fails. The
-slash counts too: `-` and `.` sort before `/`, so `users-profile/...` runs
-before `users/...`, and a digit before any letter, so `02-orders/...` runs
-before `items/...`. A namespace whose migrations reference another's tables
-needs a `<namespace>/` that sorts after the other's in byte order, such as
-`orders/` after `items/`, or the two tables share one namespace. Settle the
-names before the first deploy and never rename an applied namespace: a
-migration applied under one namespace applies again under a new one.
+Before this order, migrations applied by their whole name, so a set could
+order its modules by namespace alone (`01-users/`, `02-articles/`). When the
+basenames of such a set sort otherwise, a fresh database fails on it, and a
+rollback, rollback-to or reset of a database that applied it undoes its
+migrations in the new order, which can drop a table before the one that
+references it; forward runs of that database still skip what it applied.
+Give a migration that no database applied yet a basename that sorts after the
+ones it references; an applied one keeps its name, so roll such a database
+back one migration at a time, by name.
 
 ## Feature plugin wiring
 

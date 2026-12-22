@@ -105,6 +105,13 @@ library's migrations target, and `provision()` applies them.
   is a warning of the build, which names it, and contributes nothing. Any
   other exported function, such as `export const iam = () => module('iam')`,
   is not called.
+- The bundle also holds the migrations of the modules the library's workspace
+  dependencies export (its `dependencies` declared `workspace:`, followed
+  through each package's own) that provide what its exported modules require,
+  and of those they require in turn, read the same way. A library that
+  composes another domain's module in its tests gets that domain's tables with
+  no `autoApply`. A requirement two dependency modules provide is a warning,
+  and adds none.
 - A migration that two exported modules reach is bundled once.
 - No plugin's `generate()` runs first, unlike in an application build: a
   plugin that contributes its migration sources only once it generated, such

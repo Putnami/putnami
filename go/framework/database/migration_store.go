@@ -80,7 +80,8 @@ func sortByExecutedAtDesc(records []Migration) {
 		if records[i].ExecutedAt != records[j].ExecutedAt {
 			return records[i].ExecutedAt > records[j].ExecutedAt
 		}
-		return records[i].Name > records[j].Name
+		// One second holds a batch: undo it in the reverse of the apply order.
+		return lessMigrationOrder(records[j].Name, records[i].Name)
 	})
 }
 

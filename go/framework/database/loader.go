@@ -76,8 +76,8 @@ func ApplyToPool(ctx context.Context, pool *Pool, sources ...SQLSource) ([]migra
 }
 
 // loadSQLSource expands one SQLSource into its constituent Definitions.
-// The returned slice is sorted lexicographically by Name (i.e. by
-// "<namespace>/<basename>"), which is also the order Migrator.Up applies.
+// The returned slice is sorted by basename, then by Name (see
+// lessMigrationOrder), which is also the order Migrator.Up applies.
 //
 // File pairing rules:
 //   - A *.up.sql file is required; a *.down.sql with the same basename
@@ -111,7 +111,7 @@ func loadSQLSource(src SQLSource) ([]Definition, error) {
 		defs = append(defs, d)
 	}
 
-	sort.SliceStable(defs, func(i, j int) bool { return defs[i].Name < defs[j].Name })
+	sort.SliceStable(defs, func(i, j int) bool { return lessMigrationOrder(defs[i].Name, defs[j].Name) })
 	return defs, nil
 }
 

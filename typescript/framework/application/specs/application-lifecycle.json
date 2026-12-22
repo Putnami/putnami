@@ -63,7 +63,7 @@
     },
     {
       "id": "requirement-validation",
-      "text": "An unsatisfied module requirement fails when the container is composed, not on first resolution."
+      "text": "An unsatisfied or ambiguous module requirement fails at composition, not at first resolution."
     },
     {
       "id": "shutdown-order",

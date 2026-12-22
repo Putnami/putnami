@@ -316,6 +316,27 @@ export const users = module('users')
   .provide(UserService, { deps: [repositoryToken(UsersTable)] });
 ```
 
+A private repository hides the repository, not the table. `ownTables(...tables)`
+keeps the table itself to its module: the build and the start fail when
+another module registers a repository of an owned table, or contributes a
+migration whose SQL names it after a keyword that takes a table (`TABLE`,
+`REFERENCES`, `INTO`, `UPDATE`, `FROM`, `JOIN`, `ON`, `TRUNCATE`), naming the
+module, the table and its owner. A table is the same table under any
+`Table()` declaration of its name, and the modules nested in the owner use it
+freely. A query another module sends through its own connection, such as
+`this.conn()`, is not read: keep that to review.
+
+```ts
+import { module } from '@putnami/application';
+import { ownTables, provideRepository, repositoryToken } from '@putnami/database';
+
+export const users = module('users')
+  .use(ownTables(UsersTable))
+  .use(usersMigrations)
+  .register(provideRepository(UsersTable, { visibility: 'private' }))
+  .provide(UserService, { deps: [repositoryToken(UsersTable)] });
+```
+
 ## Consume-once and rotation (typed Outcome)
 
 The optimistic-concurrency helpers — `consumeOnce`, `compareAndSet`, and `rotateRow` — return a typed, **closed** `Outcome` instead of a bare row count, so callers switch exhaustively on a stable result taxonomy. The values are mirrored byte-for-byte from the Go adapter and the `protocols/transaction` contract, so both runtimes report the identical code for the same scenario.

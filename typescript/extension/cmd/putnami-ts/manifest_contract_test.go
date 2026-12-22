@@ -1508,10 +1508,10 @@ func TestWithCISetLintSchedulesNoStepThatWritesSources(t *testing.T) {
 		overrides proto.ParamMap
 		want      []string
 	}{
-		{"with CI set", true, nil, []string{"lint-all"}},
-		{"--fix=false", false, proto.ParamMap{"fix": false}, []string{"lint-all"}},
-		{"without CI", false, nil, []string{"lint-check", "lint-format"}},
-		{"the named remedy --fix with CI set", true, proto.ParamMap{"fix": true}, []string{"lint-check", "lint-format"}},
+		{"with CI set", true, nil, []string{"lint-all", "validate-imports"}},
+		{"--fix=false", false, proto.ParamMap{"fix": false}, []string{"lint-all", "validate-imports"}},
+		{"without CI", false, nil, []string{"lint-check", "lint-format", "validate-imports"}},
+		{"the named remedy --fix with CI set", true, proto.ParamMap{"fix": true}, []string{"lint-check", "lint-format", "validate-imports"}},
 	} {
 		got := scheduled(run.ci, run.overrides)
 		if !slices.Equal(got, run.want) {

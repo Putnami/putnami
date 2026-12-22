@@ -169,8 +169,27 @@ describe('which module providers a root, a scoped provider and a sibling reach',
   );
 
   specTest(
-    'a sibling module provider satisfies neither a requirement nor a dependency of another module',
-    check('a-sibling-module-provider-does-not-satisfy-a-requirement'),
+    'a sibling module public provider satisfies a requirement and a dependency of another module',
+    check('a-sibling-module-public-provider-satisfies-a-requirement'),
+    async () => {
+      class Users {}
+      class Articles {
+        constructor(readonly users: Users) {}
+      }
+
+      // Mounted before the module that provides what it requires.
+      const ctx = new ContainerContext('app');
+      ctx.mount(holder([provide(Articles, { deps: [Users] })], [Users]), 'articles');
+      ctx.mount(holder([provide(Users)]), 'users');
+      await ctx.start();
+      expect(ctx.get(Articles).users).toBe(ctx.get(Users));
+      await ctx.close();
+    },
+  );
+
+  specTest(
+    'a sibling module private provider satisfies neither a requirement nor a dependency of another module',
+    check('a-sibling-module-private-provider-does-not-satisfy-a-requirement'),
     async () => {
       class Users {}
       class Articles {
@@ -178,11 +197,12 @@ describe('which module providers a root, a scoped provider and a sibling reach',
       }
 
       const required = new ContainerContext('app');
-      required.mount(holder([provide(Users)]), 'users');
-      expect(() => required.mount(holder([], [Users]), 'articles')).toThrow(RequirementNotMetError);
+      required.mount(holder([provide(Users, { visibility: 'private' })]), 'users');
+      required.mount(holder([], [Users]), 'articles');
+      await expect(required.start()).rejects.toBeInstanceOf(RequirementNotMetError);
 
       const depended = new ContainerContext('app');
-      depended.mount(holder([provide(Users)]), 'users');
+      depended.mount(holder([provide(Users, { visibility: 'private' })]), 'users');
       depended.mount(holder([provide(Articles, { deps: [Users] })]), 'articles');
       await expect(depended.start()).rejects.toBeInstanceOf(ContainerValidationError);
     },

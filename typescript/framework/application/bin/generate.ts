@@ -47,6 +47,7 @@ import {
   type ModuleFactoryFailure,
 } from './_find-application';
 import type { Module } from '../src/application/module';
+import { requiredWorkspaceModules } from '../src/application/required-modules';
 import { completeHttpRoutesEvaluation, writeHttpRoutesFragment } from '../src/http-routes/generation';
 import { checkingSchemaFields } from '../src/api/route/schema-mistakes';
 import { warnMistakes } from '../src/api/route-file-mistakes';
@@ -389,7 +390,12 @@ async function generate(_options: unknown, context: HookContext): Promise<HookRe
   // the extension reconciles the committed manifest.
   emitInfraRequirements(projectRoot);
   for (const failure of moduleFactoryFailures) emitLog('warn', moduleFactoryWarning(failure));
-  await emitLibraryMigrationArtifacts(libraryModules, context.projectName, projectRoot, debug);
+  await emitLibraryMigrationArtifacts(
+    [...libraryModules, ...(await requiredLibraryModules(libraryModules, projectRoot))],
+    context.projectName,
+    projectRoot,
+    debug,
+  );
 
   emitProgress('Generation complete', 100, 'done');
 
@@ -462,6 +468,23 @@ async function emitLibraryMigrationArtifacts(
     );
   } else if (debug && sources.length > 0) {
     emitLog('debug', `the ${sources.length} migration source(s) of the exported modules declare no database`);
+  }
+}
+
+/**
+ * The modules of the library's workspace dependencies that its exported
+ * modules require, transitively: their migrations join the library's bundle,
+ * so its tests get the tables those modules own. A requirement two of them
+ * provide is a warning, and adds none.
+ */
+async function requiredLibraryModules(modules: Module[], projectRoot: string): Promise<Module[]> {
+  if (modules.length === 0) return [];
+  try {
+    return await requiredWorkspaceModules(modules, projectRoot);
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    emitLog('warn', `the modules this library requires from its workspace dependencies were not read: ${detail}`);
+    return [];
   }
 }
 

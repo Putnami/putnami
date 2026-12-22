@@ -9,7 +9,7 @@ endpoints, DI and plugin lifecycle.
 |--------|---------|
 | `.use(plugin \| module)` | Mount a plugin (`http()`, `api()`, `logger()`, `sql()`, `react()`, …) or a child module |
 | `.provide(token, factory?, options?)` | Register a DI provider (see [Dependency injection](#dependency-injection)) |
-| `.require(token)` | Module contract: the parent must provide `token` |
+| `.require(token)` | Module contract: the app or one other module provides `token` |
 | `.path(prefix)` | URL prefix of the routes the module mounts |
 | `.secure(options \| guard)` | Guard every route of the module |
 | `.feature(definition, composition?)` | Declare the product outcome the module implements (`doc/features.md`) |
@@ -146,13 +146,13 @@ class AuthService {}
 class TokenValidator {}
 
 const authModule = module('auth')
-  .require(Database) // the parent provides it
+  .require(Database) // the app or a sibling provides it
   .provide(AuthService, { deps: [Database] }) // public by default
   .provide(TokenValidator, { visibility: 'private' }); // module-internal
 
 application().provide(Database).use(authModule);
 
-// Feature modules of one domain that satisfy each other's require():
+// One DI unit, private providers shared:
 export const auth = composeModules([authModule], { name: 'auth.server' });
 ```
 

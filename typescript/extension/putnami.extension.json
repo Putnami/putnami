@@ -1099,7 +1099,7 @@
     },
     "lint": {
       "dependsOn": ["client-generate", "^client-generate"],
-      "description": "Lint and format project code.",
+      "description": "Lint and format project code, and hold the import boundaries between workspace projects.",
       "activationFiles": [
         "**/*.ts",
         "**/*.tsx",
@@ -1147,9 +1147,15 @@
           "type": "boolean",
           "default": true,
           "description": "Refuse a focused test (`.only(`) and a test skip without a guard, or with a guard that names flakiness or CI. A reviewed exception is written `// putnami:allow-skip <reason>` and reported as a warning."
+        },
+        "imports": {
+          "type": "boolean",
+          "default": true,
+          "description": "Hold the import boundaries between workspace projects, as validate does, so lint,test,build fails a deep or undeclared import too. Set \"@putnami/typescript:lint\": { \"imports\": false } under options in putnami.workspace.json to turn the check off while a workspace adopts exports."
         }
       },
       "run": [
+        { "id": "imports", "task": "validate-imports", "if": "params.imports" },
         {
           "id": "format",
           "task": "lint-format",
@@ -1668,7 +1674,7 @@
       }
     },
     "build-generate": {
-      "description": "Generate code into the project's .gen subtree (and, when the project generates one, the configured TypeScript client directory). Ownership decision: build-generate is the SINGLE producer of <project>/.gen, minus the .gen/deployment.json it cedes to package-deployment, the .gen/requirements.json and .gen/infra/runtime.json it cedes to build-infra, which write them after this task's snapshot, the .gen/layers and .gen/site-content it cedes to cloud-image-layers and cloud-site-content-generate of @putnami/cloud, which declare them, and the .gen/config-schema.json fallback and its JSON Schema companion that config-extract-exec writes, which it cedes without a declaring owner. This task deletes the .gen/infra fragments at the start of every run, the runtime defaults file with them, which build-infra writes again after this task. Its v3 `declares` block below names these outputs; an executing run starts from a .gen emptied of everything it does not cede, except the scheduler's version stamp. Source binding: the @putnami/application pre-build hook writes .gen/schema/feature-evidence/typescript-framework.json, which names the project's source binding, the source-v1 digest the scheduler stamps into .gen/version.json. The binding covers every project file, tests, specs and putnami.features.json included, and the inputs below do not. So the cache policy declares `sourceBound`: the CLI stores and looks up this task's entry at a key that also binds the binding each execution was stamped with, so a stored result serves only at the binding it names, while this key and every dependent key stay as the inputs below define them. The evidence lives only inside the declared .gen output, so a hit restores the evidence of the binding its store key binds.",
+      "description": "Generate code into the project's .gen subtree (and, when the project generates one, the configured TypeScript client directory). Ownership decision: build-generate is the SINGLE producer of <project>/.gen, minus the .gen/deployment.json it cedes to package-deployment, the .gen/requirements.json and .gen/infra/runtime.json it cedes to build-infra, which write them after this task's snapshot, the .gen/layers and .gen/site-content it cedes to cloud-image-layers and cloud-site-content-generate of @putnami/cloud, which declare them, and the .gen/config-schema.json fallback and its JSON Schema companion that config-extract-exec writes, which it cedes without a declaring owner. This task deletes the .gen/infra fragments at the start of every run, the runtime defaults file with them, which build-infra writes again after this task. Its v3 `declares` block below names these outputs; an executing run starts from a .gen emptied of everything it does not cede, except the scheduler's version stamp. Source binding: the @putnami/application pre-build hook writes .gen/schema/feature-evidence/typescript-framework.json, which names the project's source binding, the source-v1 digest the scheduler stamps into .gen/version.json. The binding covers every project file, tests, specs and putnami.features.json included, and the inputs below do not. So the cache policy declares `sourceBound`: the CLI stores and looks up this task's entry at a key that also binds the binding each execution was stamped with, so a stored result serves only at the binding it names, while this key and every dependent key stay as the inputs below define them. The evidence lives only inside the declared .gen output, so a hit restores the evidence of the binding its store key binds. The sources and package.json of the project's dependency closure key the task too: a library's migration bundle holds the migrations of the dependency modules its modules require.",
       "kind": "command",
       "command": "{extensionRuntime}",
       "args": [
@@ -1706,6 +1712,16 @@
           "from": "closure",
           "files": [
             "src/**/*.css"
+          ]
+        },
+        "dependencyModules": {
+          "from": "closure",
+          "files": [
+            "src/**/*.ts",
+            "src/**/*.tsx",
+            "**/*.sql",
+            "!**/node_modules/**",
+            "package.json"
           ]
         },
         "config": {

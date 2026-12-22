@@ -48,6 +48,7 @@ import { analyzeScopeReachability, type ProviderLookup, type ScopeReachability }
 export class ContainerContext {
   private root: Container;
   private moduleContainers: Container[] = [];
+  private requirements: Array<{ container: Container; tokens: readonly Token[] }> = [];
   private scopedProviderCache?: Array<{ provider: Provider }>;
   /** The scope {@link unitScopeSync} shares while no provider is scoped, built on its first call. */
   private sharedScope?: DetachedScope;
@@ -78,36 +79,67 @@ export class ContainerContext {
   /**
    * Mounts a ContainerHolder (Module) as a child container.
    *
-   * Validates that all requirements declared by the holder are available
-   * in the root container, then creates a child container with the
-   * holder's registrations.
+   * Creates a child container with the holder's registrations. Its
+   * requirements are checked when the context starts, once every module is
+   * mounted: a requirement is met by a public provider of the root or of a
+   * sibling module, mounted before or after it.
    *
    * @param holder - The ContainerHolder to mount
    * @param name - The name for the child container
    * @returns The child container (for introspection)
-   * @throws {RequirementNotMetError} if a required token is not available;
-   *   a sibling module that exposes it is named, since a module reaches a
-   *   sibling's provider only through a composition
    */
   mount(holder: ContainerHolder, name: string): Container {
-    // Validate requirements
-    for (const token of holder.getRequirements()) {
-      // What the root itself exposes to a child: a sibling module's provider
-      // does not satisfy a requirement, a composition of the two does.
-      if (!this.root.hasPublic(token)) {
-        const providedBy = this.moduleContainers.filter((c) => c.hasPublic(token)).map((c) => c.name);
-        throw new RequirementNotMetError(token, name, providedBy);
-      }
-    }
-
-    // Create child container
     const container = this.root.createChild(name);
     for (const registration of holder.getRegistrations()) {
       container.register(registration);
     }
 
     this.moduleContainers.push(container);
+    this.requirements.push({ container, tokens: holder.getRequirements() });
     return container;
+  }
+
+  /**
+   * Fails on the first requirement of a mounted module that neither the root
+   * nor exactly one sibling module provides publicly, and on the first
+   * dependency of a module's provider that the module and the root lack and
+   * several sibling modules provide publicly: resolution would pick one by
+   * mount order. The root's provider wins over the modules', as it does in
+   * resolution; a dependency nothing provides is left to validation.
+   *
+   * @throws {RequirementNotMetError} naming the sibling modules that provide
+   *   the token when more than one does
+   */
+  private assertRequirementsMet(): void {
+    const siblingsProviding = (container: Container, token: Token): Container[] =>
+      this.moduleContainers.filter((c) => c !== container && c.hasPublic(token));
+    for (const { container, tokens } of this.requirements) {
+      for (const token of tokens) {
+        if (this.root.hasPublic(token)) continue;
+        const providedBy = siblingsProviding(container, token);
+        if (providedBy.length === 1) continue;
+        throw new RequirementNotMetError(
+          token,
+          container.name,
+          providedBy.map((c) => c.name),
+        );
+      }
+    }
+    for (const container of this.moduleContainers) {
+      for (const provider of container.getProviders().values()) {
+        for (const token of provider.deps) {
+          if (container.getProviders().has(token) || this.root.hasPublic(token)) continue;
+          const providedBy = siblingsProviding(container, token);
+          if (providedBy.length > 1) {
+            throw new RequirementNotMetError(
+              token,
+              container.name,
+              providedBy.map((c) => c.name),
+            );
+          }
+        }
+      }
+    }
   }
 
   /**
@@ -120,6 +152,8 @@ export class ContainerContext {
     if (this.state !== 'idle') {
       throw new Error(`ContainerContext cannot start: current state is '${this.state}'`);
     }
+
+    this.assertRequirementsMet();
 
     // Validate entire container tree, and the cycles that cross containers
     const issues = [

@@ -373,6 +373,39 @@ func TestMigrator_Up_AppliesAllInOrderThenIdempotent(t *testing.T) {
 	}
 }
 
+func TestMigrator_Up_OrdersByBasenameAcrossNamespaces(t *testing.T) {
+	spectest.Proves(t, "go/sql-migration-execution", "deterministic-execution", "definitions-execute-by-basename-across-namespaces")
+	db, store := newFakeMigratorDB(t)
+	// articles/ sorts before users/, but its migration references users: the
+	// timestamps of the basenames order the two, whatever the namespaces.
+	m := NewMigrator(db, MigrationConfig{
+		Datasource: "primary",
+		Definitions: []Definition{
+			{Name: "articles/20260101000100_create_articles", SQL: "CREATE TABLE articles (author_id int REFERENCES users)"},
+			{Name: "users/20260101000000_create_users", SQL: "CREATE TABLE users (id int)"},
+			{Name: "users-profile/20260101000100_create_profiles", SQL: "CREATE TABLE profiles (id int)"},
+		},
+	})
+	applied, err := m.Up(context.Background())
+	if err != nil {
+		t.Fatalf("Up: %v", err)
+	}
+	got := make([]string, len(applied))
+	for i, mig := range applied {
+		got[i] = mig.Name
+	}
+	assertStrings(t, "apply order", got, []string{
+		"users/20260101000000_create_users",
+		"articles/20260101000100_create_articles",
+		"users-profile/20260101000100_create_profiles",
+	})
+	assertStrings(t, "up body order", store.bodyLog(), []string{
+		"CREATE TABLE users (id int)",
+		"CREATE TABLE articles (author_id int REFERENCES users)",
+		"CREATE TABLE profiles (id int)",
+	})
+}
+
 func TestMigrator_UpTo_StopsAtTarget(t *testing.T) {
 	db, store := newFakeMigratorDB(t)
 	m := NewMigrator(db, MigrationConfig{

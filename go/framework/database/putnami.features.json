@@ -292,6 +292,7 @@
             "checks": [
               "datasources-execute-in-lexicographic-order",
               "definitions-execute-in-canonical-name-order",
+              "definitions-execute-by-basename-across-namespaces",
               "rollback-proceeds-in-reverse-recorded-order"
             ]
           }

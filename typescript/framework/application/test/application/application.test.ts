@@ -1252,7 +1252,7 @@ describe('Application', () => {
         requirement: 'requirement-validation',
         check: 'an-unsatisfied-module-requirement-fails-at-composition',
       },
-      () => {
+      async () => {
         class Database {}
         class AuthService {}
 
@@ -1260,9 +1260,31 @@ describe('Application', () => {
 
         app.use(authModule);
 
-        // Accessing .context triggers buildContainerContext which mounts modules.
-        // The mount step validates requirements.
-        expect(() => app.context).toThrow(RequirementNotMetError);
+        // Starting the context checks every requirement before any provider
+        // resolves.
+        await expect(app.context.start()).rejects.toBeInstanceOf(RequirementNotMetError);
+      },
+    );
+
+    specTest(
+      'should throw RequirementNotMetError when two sibling modules satisfy a requirement',
+      {
+        feature: 'typescript/application-lifecycle',
+        requirement: 'requirement-validation',
+        check: 'a-requirement-two-sibling-modules-satisfy-fails-at-composition',
+      },
+      async () => {
+        class Database {}
+        class AuthService {}
+
+        app
+          .use(module('primary').provide(Database))
+          .use(module('replica').provide(Database))
+          .use(module('auth').require(Database).provide(AuthService));
+
+        const error = await app.context.start().catch((e: unknown) => e);
+        expect(error).toBeInstanceOf(RequirementNotMetError);
+        expect((error as RequirementNotMetError).providedBy).toEqual(['primary', 'replica']);
       },
     );
 

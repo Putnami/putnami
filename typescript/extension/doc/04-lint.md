@@ -8,6 +8,7 @@ The lint command formats and lints TypeScript code using [Biome](https://biomejs
 - Lints code with Biome (correctness, complexity, performance, security, style rules)
 - Auto-fixes issues by default outside CI (`--fix`), with safe fixes only, and names each file it rewrote; unsafe fixes take `--unsafe-fixes`
 - Writes no source when the `CI` environment variable is set: `--fix` then defaults to `false`, and a failure that reports a fix names `putnami lint --fix --projects <project>`, which applies it
+- Holds the import boundaries between workspace projects, as `validate` does: a deep or undeclared import of another project fails `lint` too (`--imports false` turns it off; see [Import boundaries](11-validate.md#import-boundaries))
 - Ships a zero-config Biome preset with sensible defaults
 - Supports project-level and workspace-level config overrides
 

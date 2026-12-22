@@ -12,6 +12,9 @@ import { Repository } from './repository';
  */
 const repositoryTokens = new WeakMap<TableDefinition, NamedToken<Repository<TableDefinition>>>();
 
+/** The table of each repository token {@link repositoryToken} minted. */
+const repositoryTables = new WeakMap<object, TableDefinition>();
+
 /**
  * The DI token a repository for `tableDef` is registered under by
  * {@link provideRepository}. Use it to resolve or inject the repository, e.g.
@@ -28,6 +31,7 @@ export function repositoryToken<T extends TableDefinition>(tableDef: T): NamedTo
   const helper = entityHelper(tableDef);
   const token = named<Repository<TableDefinition>>(`putnami.repository:${helper.db ?? 'default'}.${helper.tableName}`);
   repositoryTokens.set(tableDef, token);
+  repositoryTables.set(token as object, tableDef);
   return token as NamedToken<Repository<T>>;
 }
 
@@ -45,6 +49,16 @@ export function repositoryToken<T extends TableDefinition>(tableDef: T): NamedTo
  */
 export function declaredRepositoryToken<T extends TableDefinition>(tableDef: T): NamedToken<Repository<T>> | undefined {
   return repositoryTokens.get(tableDef) as NamedToken<Repository<T>> | undefined;
+}
+
+/**
+ * The table a repository token was minted for by {@link repositoryToken}, or
+ * `undefined` for any other token.
+ *
+ * @internal Used by table ownership to tell which table a registration serves.
+ */
+export function repositoryTableOf(token: unknown): TableDefinition | undefined {
+  return typeof token === 'object' && token !== null ? repositoryTables.get(token) : undefined;
 }
 
 /**

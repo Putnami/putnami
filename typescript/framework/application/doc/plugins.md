@@ -530,8 +530,9 @@ const authModule = module('auth')
   .use(oAuth2());
 ```
 
-Use `composeModules()` when sibling feature modules should resolve DI
-requirements from each other while remaining visible as child modules for plugin
+Sibling modules resolve each other's public providers on their own. Use
+`composeModules()` when a set of modules should mount as one DI unit, their
+private providers shared, while remaining visible as child modules for plugin
 lifecycle walks:
 
 ```typescript
@@ -673,7 +674,8 @@ const authModule = module('auth')
 ### `composeModules(modules, options?)`
 
 Creates a module that mounts a set of child modules as one DI unit. Requirements
-declared by one child can be satisfied by providers from another child, duplicate
+declared by one child can be satisfied by providers from another child, private
+ones included, duplicate
 providers across the composed subtree throw, and unsatisfied requirements are
 de-duplicated for the parent application.
 

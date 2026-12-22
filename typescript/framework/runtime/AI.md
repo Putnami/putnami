@@ -79,8 +79,10 @@ useLogger('app').info('ready', { host: ctx.get(UserService).db.host });
 await ctx.close(); // disposes in reverse order
 ```
 
-`start()` fails on a missing or circular dependency and on an unmet module
-requirement, never on first resolution.
+`start()` fails on a missing or circular dependency and on a module
+requirement that neither the root nor exactly one other mounted module provides
+publicly, never on first resolution. A mounted module resolves the public
+providers of the others.
 
 ## Configuration sources
 

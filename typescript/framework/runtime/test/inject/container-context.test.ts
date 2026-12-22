@@ -270,7 +270,7 @@ describe('ContainerContext', () => {
         requirement: 'graph-validation',
         check: 'an-unmet-module-requirement-fails',
       },
-      () => {
+      async () => {
         class Database {}
         class AuthService {}
 
@@ -280,8 +280,9 @@ describe('ContainerContext', () => {
         };
 
         const ctx = new ContainerContext('test');
-        // Database not registered in root
-        expect(() => ctx.mount(authHolder, 'auth')).toThrow(RequirementNotMetError);
+        // Database registered neither in root nor in a module
+        ctx.mount(authHolder, 'auth');
+        await expect(ctx.start()).rejects.toBeInstanceOf(RequirementNotMetError);
       },
     );
 

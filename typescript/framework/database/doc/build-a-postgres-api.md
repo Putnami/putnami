@@ -30,7 +30,7 @@ putnami deps add @putnami/database --projects api
 
 ### 3) Declare the items domain
 
-Keep business code by domain: `src/api/` only holds routes, and each domain folder keeps its table, its migration, its repository and its service together. A second table gets a folder of its own beside `src/items/`, with a namespace of its own: migrations apply in byte order of the whole `<namespace>/<name>`, whatever the timestamps, so a table that references `items` takes a namespace that sorts after `items/` in byte order, such as `orders`, as `doc/migrations.md` of `@putnami/database` explains.
+Keep business code by domain: `src/api/` only holds routes, and each domain folder keeps its table, its migration, its repository and its service together. A second table gets a folder of its own beside `src/items/`, with a namespace of its own: migrations apply in the order of the timestamp that starts their name, whatever their namespace, so a table that references `items` gets a migration with a later timestamp, as `doc/migrations.md` of `@putnami/database` explains.
 
 Create `api/src/items/items.table.ts`, the table and its migration:
 

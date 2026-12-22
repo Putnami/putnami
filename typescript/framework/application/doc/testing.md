@@ -34,6 +34,7 @@ await stop();
 |---|---|---|
 | `app` | `Application \| (() => Application)` | The application the project composes, such as the `app` of `src/main.ts`. Its `http()` servers bind an ephemeral port; one without a server gets an `http({ port: 0 })` |
 | `plugins` | `(Plugin \| Module)[]` | Plugins to register: on `app` when given, else on a new application that always includes an `http({ port: 0 })` |
+| `modules` | `Module[]` | Modules to register, each with the modules the project's workspace dependencies export that provide what it requires, transitively, each once. See [Test a domain module](#test-a-domain-module) |
 | `configure` | `(app: Application) => void` | Callback to configure the app before start (register providers, routes, etc.) |
 | `generate` | `boolean` | Run the generate step before the build when a plugin reads a missing or stale generated output. Default: `true`. See [Tests without the CLI](#tests-without-the-cli) |
 
@@ -61,6 +62,33 @@ const testApp = await createTestApp({ app });
 const res = await testApp.fetch('/');
 await testApp.stop();
 ```
+
+### Test a domain module
+
+A domain library's module requires what other domain libraries' modules
+provide. `modules` starts it with them: the modules the project's workspace
+dependencies export (`dependencies` declared `workspace:`, followed through
+each package's own) that provide what it requires publicly, and what those
+require in turn. A requirement the application, `plugins` or `configure` provide
+adds no module; one that two dependency modules provide fails, naming both. A
+dependency's module is read as the build reads a library's: the module
+instances its entry point exports, else what each exported `…Module` factory
+returns when called with no argument.
+
+```typescript
+import { application } from '@putnami/application';
+import { createTestApp } from '@putnami/application/testing';
+import { provision, sql } from '@putnami/database';
+import { bookmarksModule } from '../src';
+
+const db = await provision();
+// articles, profiles and identity come from the workspace dependencies.
+const testApp = await createTestApp({ app: () => application().use(sql()), modules: [bookmarksModule()] });
+```
+
+The library's test database already holds their tables: its build bundles the
+migrations of the same modules (see `doc/test-database.md` of
+`@putnami/database`).
 
 ### Submit a form
 

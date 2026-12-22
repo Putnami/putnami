@@ -26,8 +26,10 @@ composeModules(modules: Module[], options?: { name?: string; detectDuplicates?: 
 
 `composeModules()` returns a module that preserves the supplied modules as
 children for plugin discovery, but mounts their DI providers as one container.
-Requirements from one child can be satisfied by providers from another child;
-duplicate provider tokens across the composed subtree throw by default.
+Requirements from one child can be satisfied by providers from another child,
+private ones included; duplicate provider tokens across the composed subtree
+throw by default. Modules used side by side without it already resolve each
+other's public providers.
 
 #### Methods
 

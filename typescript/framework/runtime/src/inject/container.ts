@@ -1,6 +1,12 @@
 import type { ContainerDescription, DescribeOptions, DiDebugLogger, ProviderDescription } from './container.types';
 import { validateProviders } from './container-validation';
-import { CircularDependencyError, ContainerClosedError, DuplicateProviderError, NotRegisteredError } from './errors';
+import {
+  CircularDependencyError,
+  ContainerClosedError,
+  DuplicateProviderError,
+  NotRegisteredError,
+  RequirementNotMetError,
+} from './errors';
 import type {
   FilterOptions,
   Provider,
@@ -79,10 +85,8 @@ export class Container {
   /**
    * Lets this root container resolve the public providers of the given
    * containers, once its own providers miss: a root provider can then depend
-   * on a provider a mounted module exposes. Only a resolution that starts in
-   * this container, or in a request scope over it, reaches them; a module
-   * walking up to this root does not, so a module still reaches a sibling
-   * module only through a composition.
+   * on a provider a mounted module exposes, and so can a module walking up to
+   * this root, which reaches the public providers of its sibling modules.
    *
    * @internal Used by {@link ContainerContext} for its module containers.
    */
@@ -91,17 +95,34 @@ export class Container {
   }
 
   /**
-   * The container among the exporters that exposes the token to this
-   * resolution, when the resolution may reach them: it started here
-   * (`fromChild` false) or in a request scope over this root.
+   * The container among the exporters, other than the one the resolution
+   * started in, that exposes the token. A resolution that starts in this root
+   * or in a request scope takes the first one mounted; one that starts in a
+   * module, whose dependency only its siblings provide, fails when several
+   * do, as a requirement of the module would.
+   *
+   * @throws {RequirementNotMetError} naming the sibling modules
    */
-  private exporterOf(token: Token, fromChild: boolean, origin?: Container): Container | undefined {
+  private exporterOf(token: Token, origin?: Container): Container | undefined {
     if (!this.exporters) return undefined;
-    if (fromChild && !(origin instanceof ScopedContainer)) return undefined;
-    for (const container of this.exporters()) {
-      if (container.hasPublic(token)) return container;
+    // A loop, not a filter: a request scope resolves through here, and the
+    // common path allocates nothing.
+    const exporters = this.exporters();
+    let found: Container | undefined;
+    for (const container of exporters) {
+      if (container === origin || !container.hasPublic(token)) continue;
+      if (!found) {
+        found = container;
+        if (!origin || origin instanceof ScopedContainer) return found;
+        continue;
+      }
+      if (origin && exporters.includes(origin)) {
+        const providing = exporters.filter((c) => c !== origin && c.hasPublic(token)).map((c) => c.name);
+        throw new RequirementNotMetError(token, origin.name, providing);
+      }
+      return found;
     }
-    return undefined;
+    return found;
   }
 
   /**
@@ -211,7 +232,7 @@ export class Container {
     }
 
     // A root resolves what its mounted modules expose.
-    const exporter = this.exporterOf(token, fromChild, from);
+    const exporter = this.exporterOf(token, from);
     if (exporter) {
       return exporter.get(token);
     }
@@ -459,7 +480,7 @@ export class Container {
     if (this.parent) {
       return this.parent.hasToken(token, true, origin);
     }
-    return this.exporterOf(token, fromChild, origin) !== undefined;
+    return this.exporterOf(token, origin) !== undefined;
   }
 
   /**
@@ -484,7 +505,7 @@ export class Container {
     if (this.parent) {
       return this.parent.findProviderFrom(token, true, origin);
     }
-    return this.exporterOf(token, fromChild, origin)?.findPublicProvider(token);
+    return this.exporterOf(token, origin)?.findPublicProvider(token);
   }
 
   /**
@@ -519,7 +540,7 @@ export class Container {
     if (this.parent) {
       return this.parent.findVisibleOwner(token, true, origin);
     }
-    return this.exporterOf(token, fromChild, origin);
+    return this.exporterOf(token, origin);
   }
 
   /**

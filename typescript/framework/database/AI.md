@@ -71,6 +71,7 @@ migrate before the code that reads a new column.
 | `withTransaction()`, `commit()`, `rollback()` | Low-level transaction primitives |
 | `UnitOfWork`, `UnitOfWorkMiddleware` | The request is the transaction |
 | `provideRepository(T, { scope?, visibility?, tags? })`, `repositoryToken(T)` | Register and inject a repository; `visibility: 'private'` keeps it to its module |
+| `module(...).use(ownTables(T, ...))` | The module owns the tables: another module's repository of one, or migration naming one, fails the build and the start |
 | `PostgresScheduleLock` | The `ScheduleLock` `sql()` provides: a scheduled job of `@putnami/application` runs an occurrence once across replicas through a session advisory lock |
 | `provision({ sources?, datasources? })` | An isolated, migrated test database ([test database](doc/test-database.md)); outside a CLI task, it runs the generate step first when the project changed since its last test generation and, with no injected binding, reads `DATABASE_URL`. `putnami test` uses the server `PUTNAMI_TEST_PG_URL` names, with its URL's `sslmode`, and otherwise starts one |
 | `sqlBundleContributions(sources)` | Migration-bundle operations, identical to Go's |
@@ -179,7 +180,8 @@ database share one pool. See `doc/connections.md`.
   while still returning a response.
 - Multi-datasource units are best-effort, not two-phase commit. A partial
   commit is raised as an error (an `AggregateError` when several failed).
-- Each migration runs once, keyed by name, in byte order of the name. Editing
+- Each migration runs once, keyed by name, in byte order of its basename (the
+  name after `<namespace>/`), then of its name, whatever the namespace. Editing
   an applied migration's SQL aborts with a drift error: add a new migration.
 - Rows from `this.sql` and `this.conn()` come back camelCase; a server error's `code` is the
   SQLSTATE. The client needs Bun 1.4.5 or later and has no `cursor()`,

@@ -25,8 +25,8 @@ type Definition struct {
 	// Name is the framework-visible migration identifier. The canonical
 	// form is "<namespace>/<basename>" (e.g.
 	// "iam/20260520120000_create_users"); the loader stamps the prefix
-	// when missing. Definitions are ordered lexicographically by Name
-	// within a datasource.
+	// when missing. Definitions are ordered by basename, then by Name,
+	// within a datasource (see lessMigrationOrder).
 	Name string
 	// SQL is the up migration content. It is executed inside a
 	// transaction with the state-store insert.
@@ -60,7 +60,7 @@ type MigrationConfig struct {
 	// Empty leaves the connection's own search_path (pool/binding) in force.
 	Schema string
 	// Definitions are the pre-loaded migrations for this datasource —
-	// already namespaced, sorted lexicographically by Name, with Source
+	// already namespaced, sorted by lessMigrationOrder, with Source
 	// stamped. Authors typically build this via the SQLRunner loader;
 	// passing a slice manually is useful for tests.
 	Definitions []Definition
@@ -106,7 +106,7 @@ type Migrator struct {
 func NewMigrator(db *stdsql.DB, cfg MigrationConfig) *Migrator {
 	defs := make([]Definition, len(cfg.Definitions))
 	copy(defs, cfg.Definitions)
-	sort.SliceStable(defs, func(i, j int) bool { return defs[i].Name < defs[j].Name })
+	sort.SliceStable(defs, func(i, j int) bool { return lessMigrationOrder(defs[i].Name, defs[j].Name) })
 	return &Migrator{
 		db:          db,
 		dbName:      resolveDatasource(cfg.Datasource, ""),
@@ -597,4 +597,23 @@ func (m *Migrator) rollback(ctx context.Context, conn *stdsql.Conn, mig Migratio
 	}
 	mig.ExecutedAt = time.Now().UTC().Format(time.RFC3339)
 	return mig, nil
+}
+
+// migrationBasename returns what follows the last "/" of a migration name: the
+// name without its "<namespace>/" prefix. Mirrors migrationBasename of
+// @putnami/migration.
+func migrationBasename(name string) string {
+	return name[strings.LastIndex(name, "/")+1:]
+}
+
+// lessMigrationOrder is the apply order of two migrations of one datasource:
+// by basename, then by whole name, both in byte order. Across namespaces, the
+// timestamp a basename starts with orders the migrations, so a migration that
+// references another module's table applies after it, whatever the namespaces
+// are named. Mirrors compareMigrationOrder of @putnami/migration.
+func lessMigrationOrder(a, b string) bool {
+	if ba, bb := migrationBasename(a), migrationBasename(b); ba != bb {
+		return ba < bb
+	}
+	return a < b
 }

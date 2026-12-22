@@ -199,8 +199,9 @@ Register the plugin next to `sql({ autoApply: true })`, as
 
 ### Migration naming convention
 
-Use timestamp prefixes for ordering. Migrations run in name order, per
-datasource; the namespace becomes a prefix (`users/20250101000000-create-users-table`).
+Use timestamp prefixes for ordering. Migrations run in the order of their name
+after the namespace, per datasource, whatever the namespace; the namespace
+becomes a prefix (`users/20250101000000-create-users-table`).
 
 ```text
 YYYYMMDDHHMMSS-description
@@ -761,9 +762,9 @@ boundary, and it opens lazily: transactional mode reserves no connection and
 issues no `BEGIN` until the first write, the request-scoped `UnitOfWork` is the
 sole committer, and a unit spanning several datasources is best-effort — a
 partial commit is reported as an error, never as success. And migrations apply
-in byte order of their name, identical to the Go runner that shares the same
-state store, roll back in the exact reverse of that order rather than by
-timestamp, and commit their body together with their bookkeeping row.
+in byte order of their basename, then of their name, identical to the Go runner
+that shares the same state store, roll back in the exact reverse of that order
+rather than by execution time, and commit their body together with their bookkeeping row.
 
 `@putnami/migration` promises to stay backend-free: it holds the cross-kind
 contracts and the per-boot registry, exactly one runner registers per kind, and

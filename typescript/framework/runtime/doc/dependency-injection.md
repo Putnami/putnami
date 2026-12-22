@@ -92,7 +92,7 @@ All `provide()` calls accept an options object:
 |--------|------|---------|-------------|
 | `deps` | `Token[]` | `[]` | Constructor dependencies (class providers) |
 | `scope` | `'singleton' \| 'scoped'` | `'singleton'` | Instance lifecycle |
-| `visibility` | `'private' \| 'public'` | `'public'` | Visibility in container hierarchy |
+| `visibility` | `'private' \| 'public'` | `'public'` | `public`: the application and the other modules reach it; `private`: only its own container |
 | `tags` | `string[]` | `[]` | Tags for `list({ tags: '...' })` |
 | `onClose` | `(instance) => void` | — | Dispose hook called during `close()` |
 | `proxy` | `boolean \| ProxyOptions` | — | Per-provider tracing/telemetry override |
@@ -262,12 +262,15 @@ interface ContainerHolder {
 const ctx = new ContainerContext('app');
 ctx.register(provide(Database));
 
-// Mount a ContainerHolder — validates requirements, creates child container
+// Mount a ContainerHolder — creates a child container; start() checks its requirements
 ctx.mount(authModule, 'auth');
 ```
 
-A root provider resolves the public providers of the mounted holders; a holder
-reaches only the root, never a sibling holder. A scoped provider of a holder
+A root provider, and a mounted holder, resolve the public providers of the
+mounted holders: a holder reaches the root, then the public providers of its
+sibling holders, never their private ones. `start()` fails on a requirement
+that neither the root nor exactly one sibling holder provides publicly; the
+root's provider wins over the holders'. A scoped provider of a holder
 resolves its dependencies in that holder, its private providers included.
 
 ## Tags and Multi-Resolution
@@ -385,7 +388,7 @@ the message and as the structured `error.mistake` (see
 | `ContainerValidationError` | Validation fails during `start()` | Lists all issues with types, and the fix of each missing dependency or cycle |
 | `ContainerClosedError` | `get()` called after `close()` | — |
 | `DuplicateProviderError` | Same token registered twice in a container | "register each token once per container" |
-| `RequirementNotMetError` | Module requirement not met by parent | "add .provide(X) to your application before .use(module)" |
+| `RequirementNotMetError` | At `start()`, a module requirement neither the application nor another module provides publicly, or one several sibling modules provide | "add .provide(X) to your application, or to the module that owns it", or "keep one public provider of X" |
 | `ScopeViolationError` | Singleton depends on scoped (informational) | — |
 
 ### Resolution chains

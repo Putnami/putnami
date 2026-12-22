@@ -68,7 +68,8 @@
             "checks": [
               "a-root-provider-resolves-a-mounted-module-public-provider",
               "a-module-scoped-provider-resolves-in-its-module",
-              "a-sibling-module-provider-does-not-satisfy-a-requirement"
+              "a-sibling-module-public-provider-satisfies-a-requirement",
+              "a-sibling-module-private-provider-does-not-satisfy-a-requirement"
             ]
           }
         },
@@ -119,7 +120,7 @@
               "a-missing-dependency-names-its-fix-and-page",
               "an-unregistered-token-names-its-fix-and-page",
               "an-unmet-module-requirement-names-its-fix-and-page",
-              "an-unmet-requirement-a-sibling-provides-names-the-composition",
+              "an-ambiguous-requirement-names-the-sibling-modules",
               "a-mistake-reads-as-a-structured-value"
             ]
           }

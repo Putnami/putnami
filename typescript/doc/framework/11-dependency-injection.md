@@ -309,7 +309,7 @@ const app = application()
 
 ### Module visibility
 
-- `'public'` (default): Accessible from the app, its root providers included, and from the sibling modules it is composed with by `composeModules()`
+- `'public'` (default): Accessible from the app, its root providers included, and from the other modules the app uses
 - `'private'`: Only accessible within the module itself
 
 A root provider can depend on a public provider of a mounted module:
@@ -334,7 +334,7 @@ A scoped provider declared in a module resolves its dependencies in that module,
 
 ### Module requirements
 
-`require()` declares tokens that must be provided by the parent:
+`require()` declares tokens that the application or another module must provide publicly:
 
 ```ts
 const authModule = module('auth')
@@ -342,10 +342,22 @@ const authModule = module('auth')
   .provide(AuthService, { deps: [Database] });
 ```
 
-Use `composeModules()` for a set of sibling feature modules that should satisfy
-each other's requirements as one unit. The composed module still preserves the
-child module tree for plugin lifecycle and discovery, but DI mounts the providers
-in one container:
+A sibling module's public provider satisfies a requirement, whatever the order
+the application uses the two in, and its private providers stay its own:
+
+```ts
+const identityModule = module('identity').provide(UserService, { deps: [Database] });
+const profilesModule = module('profiles')
+  .require(UserService)
+  .provide(ProfileService, { deps: [UserService] });
+
+application().provide(Database).use(profilesModule).use(identityModule);
+```
+
+Use `composeModules()` for a set of modules that should mount as one DI unit,
+their private providers shared. The composed module still preserves the child
+module tree for plugin lifecycle and discovery, but DI mounts the providers in
+one container:
 
 ```ts
 import { composeModules, module } from '@putnami/application';
@@ -362,7 +374,7 @@ const authModule = composeModules([databaseModule, usersModule], {
 application().use(authModule);
 ```
 
-A sibling module mounted on its own does not satisfy a requirement: the `RequirementNotMetError` names the module, the token and the sibling that provides it, with the fix to compose the two or to provide the token in the application.
+The application starts only when each requirement is met by the application or by exactly one other module: a `RequirementNotMetError` names the module and the token, and, when several modules provide it publicly, each of them, with the fix to keep one public provider or to provide the token in the application, which wins over the modules'.
 
 ## Tags and multi-resolution
 

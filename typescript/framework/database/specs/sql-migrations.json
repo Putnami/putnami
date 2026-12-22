@@ -12,11 +12,11 @@
   "requirements": [
     {
       "id": "byte-order-apply",
-      "text": "Migrations B_x and a_y apply B_x first: names sort in code-unit order, as in the Go runner, never in locale collation."
+      "text": "Migrations apply in code-unit order of their basename, the name after its namespace, then of their whole name, as in the Go runner, never in locale collation: users/1_a applies before articles/2_b, and B_x before a_y."
     },
     {
       "id": "reverse-order-rollback",
-      "text": "Rollback, rollback-to and reset undo migrations in reverse name order, never by execution time."
+      "text": "Rollback, rollback-to and reset undo migrations in the reverse of the apply order, never by execution time."
     },
     {
       "id": "atomic-bookkeeping",
@@ -65,6 +65,14 @@
     {
       "id": "library-test-database",
       "text": "A library's build declares the datasources and writes the bundle of the migrations of the modules its entry point exports, built or, when it exports none, returned with no argument by an exported function whose name ends in Module, so putnami test provisions and migrates them."
+    },
+    {
+      "id": "required-module-migrations",
+      "text": "A library's bundle also holds the migrations of the modules its workspace dependencies export that provide what its exported modules require, transitively."
+    },
+    {
+      "id": "table-ownership",
+      "text": "A table a module owns through ownTables() fails the build and the start when another module registers its repository or contributes a migration whose SQL names it."
     }
   ],
   "decisions": ["typescript/framework/database/doc/adr/migration-order-is-the-name-not-the-clock.md"]

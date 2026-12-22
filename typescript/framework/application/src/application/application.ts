@@ -894,7 +894,8 @@ export class Application extends Module {
     if (this.getRegistrations().length > 0) return true;
     if (getRegisteredConfigDefinitions().length > 0) return true;
     const modules = this.collectContainerModules();
-    return modules.some((mod) => mod.getRegistrations().length > 0);
+    // A module that only requires still starts the context, which checks it.
+    return modules.some((mod) => mod.getRegistrations().length > 0 || mod.getRequirements().length > 0);
   }
 }
 

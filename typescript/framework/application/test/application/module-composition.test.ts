@@ -3,8 +3,8 @@ import { RequirementNotMetError } from '@putnami/runtime';
 import { application, composeModules, module } from '../../src/application';
 
 // A modular monolith wires its domain modules once: what a module exposes
-// reaches its composed siblings and the root, and a scoped provider resolves
-// in the module that declares it.
+// reaches its siblings and the root, and a scoped provider resolves in the
+// module that declares it.
 
 class Database {}
 class Users {
@@ -33,41 +33,46 @@ describe('module composition', () => {
     await app.context.close();
   });
 
-  it('names the sibling and composeModules when a require() is met by a module that is not composed', () => {
-    // The sibling is used after the module that requires it, so the error
-    // names it whatever the order.
-    const app = application().provide(Database).use(articlesModule()).use(usersModule());
-    let error: unknown;
-    try {
-      void app.context;
-    } catch (e) {
-      error = e;
-    }
-    expect(error).toBeInstanceOf(RequirementNotMetError);
-    expect((error as RequirementNotMetError).providedBy).toEqual(['users']);
-    expect((error as Error).message).toContain("Module 'articles' requires Users, which module 'users' provides");
-    expect((error as Error).message).toContain('composeModules([users, articles])');
+  it('satisfies a require() with the public provider of a sibling used after it, its private providers kept', async () => {
+    class Hasher {}
+    const app = application()
+      .provide(Database)
+      .use(articlesModule())
+      .use(usersModule().provide(Hasher, { visibility: 'private' }));
+    await app.context.start();
+    expect(app.context.get(Articles).users).toBe(app.context.get(Users));
+    expect(app.context.has(Hasher)).toBe(false);
+    await app.context.close();
   });
 
-  it('does not offer to compose a module with the module it is nested in', () => {
-    class Comments {}
+  it('satisfies the require() of a nested module with a provider of the module around it', async () => {
+    class Comments {
+      constructor(readonly users: Users) {}
+    }
     const app = application().use(
       module('blog')
         .provide(Users, () => new Users(new Database()))
-        .use(module('comments').require(Users).provide(Comments)),
+        .use(
+          module('comments')
+            .require(Users)
+            .provide(Comments, { deps: [Users] }),
+        ),
     );
-    let error: unknown;
-    try {
-      void app.context;
-    } catch (e) {
-      error = e;
-    }
+    await app.context.start();
+    expect(app.context.get(Comments).users).toBe(app.context.get(Users));
+    await app.context.close();
+  });
+
+  it('refuses a require() that two sibling modules satisfy, naming both', async () => {
+    const app = application()
+      .provide(Database)
+      .use(usersModule())
+      .use(module('accounts').provide(Users, () => new Users(new Database())))
+      .use(articlesModule());
+    const error = await app.context.start().catch((e: unknown) => e);
     expect(error).toBeInstanceOf(RequirementNotMetError);
-    expect((error as RequirementNotMetError).providedBy).toEqual([]);
-    expect((error as RequirementNotMetError).enclosedBy).toBe('blog');
-    expect((error as Error).message).toContain("which module 'blog' around it provides");
-    expect((error as Error).message).toContain('move .provide(Users) from blog to your application before .use(blog)');
-    expect((error as Error).message).toContain('blog.use(composeModules([<module that provides Users>, comments]))');
+    expect((error as RequirementNotMetError).providedBy).toEqual(['users', 'accounts']);
+    expect((error as Error).message).toContain("Module 'articles' requires Users, which modules 'users', 'accounts'");
   });
 
   it('lets a root provider depend on the public provider of a composed module', async () => {

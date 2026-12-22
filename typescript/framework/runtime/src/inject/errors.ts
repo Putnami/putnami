@@ -166,38 +166,31 @@ export class DuplicateProviderError extends DiError implements FrameworkMistakeE
 }
 
 /**
- * Thrown when a module's `require()` dependency is not satisfied by its parent.
+ * Thrown when a module's `require()` is met by no public provider of the
+ * application or of a sibling module, or by several sibling modules.
  */
 export class RequirementNotMetError extends DiError implements FrameworkMistakeError {
   readonly mistake: FrameworkMistake;
 
   /**
-   * @param providedBy - The sibling modules that expose the token: a module
-   *   reaches a sibling's provider only when the two are composed, so the fix
-   *   then names `composeModules`.
-   * @param enclosedBy - The module the requiring module is nested in, when it
-   *   provides the token: a nested module reaches only the application's
-   *   providers, so the fix composes it with a module that holds the token.
+   * @param providedBy - The sibling modules that expose the token publicly,
+   *   when more than one does: the requirement is then ambiguous.
    */
   constructor(
     public readonly token: Token,
     public readonly moduleName: string,
     public readonly providedBy: readonly string[] = [],
-    public readonly enclosedBy?: string,
   ) {
     const name = tokenName(token);
+    const ambiguous = providedBy.length > 1;
     const mistake: FrameworkMistake = {
       code: 'di.requirement-not-met',
-      message: enclosedBy
-        ? `Module '${moduleName}' requires ${name}, which module '${enclosedBy}' around it provides, but a nested module reaches only the application's providers.`
-        : providedBy.length > 0
-          ? `Module '${moduleName}' requires ${name}, which module '${providedBy[0]}' provides, but the two are not composed.`
-          : `Module '${moduleName}' requires ${name} but it is not available in the parent container.`,
-      fix: enclosedBy
-        ? `move .provide(${name}) from ${enclosedBy} to your application before .use(${enclosedBy}), or, when ${enclosedBy} itself does not use ${name}, move it into a module of its own composed with ${moduleName}, as ${enclosedBy}.use(composeModules([<module that provides ${name}>, ${moduleName}]))`
-        : providedBy.length > 0
-          ? `compose them with composeModules([${providedBy[0]}, ${moduleName}]) and .use() the result, or add .provide(${name}) to your application before .use(${moduleName})`
-          : `add .provide(${name}) to your application before .use(${moduleName}), or compose ${moduleName} with the module that provides ${name} using composeModules()`,
+      message: ambiguous
+        ? `Module '${moduleName}' requires ${name}, which modules ${providedBy.map((m) => `'${m}'`).join(', ')} all provide publicly.`
+        : `Module '${moduleName}' requires ${name}, which neither the application nor another module provides publicly.`,
+      fix: ambiguous
+        ? `keep one public provider of ${name}: register it with { visibility: 'private' } in the other modules, or add .provide(${name}) to your application, which wins over the modules'`
+        : `add .provide(${name}) to your application, or to the module that owns it with the default public visibility, and .use() that module`,
       docs: frameworkDocs(DI_PAGE, 'module-requirements'),
     };
     super(formatMistake(mistake));

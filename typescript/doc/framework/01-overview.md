@@ -50,7 +50,7 @@ export const app = () =>
     .use(authModule);
 ```
 
-Modules are composable — they can contain plugins, sub-modules, and DI providers. Only the Application has a startable lifecycle; modules are structural units. Use `composeModules()` when a set of sibling feature modules should satisfy each other's DI requirements as one mounted unit.
+Modules are composable — they can contain plugins, sub-modules, and DI providers. Only the Application has a startable lifecycle; modules are structural units. Sibling modules resolve each other's public providers; use `composeModules()` when a set of modules should mount as one DI unit, their private providers shared.
 
 ### Plugin lifecycle
 

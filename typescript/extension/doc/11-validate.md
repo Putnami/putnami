@@ -381,7 +381,7 @@ reaches a cached verdict once another input of the key moves.
 A package's public surface is its `package.json` `exports`. In a workspace,
 the package manager links every member under the root `node_modules`, so
 nothing stops one project from importing any file of another. The `imports`
-step of `validate` stops it: for every project with a `package.json`, it reads
+step of `validate`, which `lint` runs too, stops it: for every project with a `package.json`, it reads
 each `import`, `export ... from`, dynamic `import()` and `require()` of its
 source files, and fails on an import that crosses into another workspace
 project:
@@ -449,8 +449,8 @@ review stays visible. An exception without a reason is an error.
 
 ### Adopting the check
 
-A workspace that already imports across its projects fails `validate` on its
-first run with the check. For each failure, export the subpath from the library,
+A workspace that already imports across its projects fails `validate` and
+`lint` on their first run with the check. For each failure, export the subpath from the library,
 import what it exports, link the dependency, or mark a reviewed exception. To
 adopt it in steps, turn the check off under `options` in
 `putnami.workspace.json`, and turn it back on once the imports are fixed:
@@ -458,12 +458,14 @@ adopt it in steps, turn the check off under `options` in
 ```json
 {
   "options": {
-    "@putnami/typescript:validate": { "imports": false }
+    "@putnami/typescript:validate": { "imports": false },
+    "@putnami/typescript:lint": { "imports": false }
   }
 }
 ```
 
-`putnami validate --no-imports` turns it off for one run.
+`putnami validate --no-imports` and `putnami lint --no-imports` turn it off for
+one run.
 
 ### Caching
 

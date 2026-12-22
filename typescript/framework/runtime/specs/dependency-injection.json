@@ -32,7 +32,7 @@
     },
     {
       "id": "module-provider-reach",
-      "text": "A provider of the application root resolves a public provider of a mounted module, and a scoped provider declared in a module resolves its dependencies in that module, its private providers included; a module reaches a sibling module's provider only when the two are composed, so a sibling's provider never satisfies a module requirement on its own."
+      "text": "A provider of the application root, or of a mounted module, resolves a public provider of a mounted module, so a sibling module's public provider satisfies a module requirement; a scoped provider declared in a module resolves its dependencies in that module, its private providers included."
     },
     {
       "id": "disposal-order",

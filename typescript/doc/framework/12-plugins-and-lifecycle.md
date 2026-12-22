@@ -459,9 +459,11 @@ const authModule = module('auth')
   .use(oAuth2());
 ```
 
-When sibling feature modules need to satisfy each other's DI requirements, wrap
-them with `composeModules()`. Their plugins remain discoverable as children, but
-their providers mount as one composed DI unit:
+Sibling modules satisfy each other's DI requirements with their public
+providers, in whatever order the application uses them. `composeModules()`
+mounts a set of modules as one DI unit instead: their plugins remain
+discoverable as children, and their providers, private ones included, reach
+each other:
 
 ```ts
 const authModule = composeModules([authUsers(), authCodes(), authOAuthClients()], {

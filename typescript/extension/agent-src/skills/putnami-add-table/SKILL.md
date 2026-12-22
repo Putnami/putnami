@@ -14,9 +14,9 @@ sections named below; read them, then:
    later change is a new definition with a later name, never an edit. The
    `migration` schema records each one applied: to start a database over,
    drop its tables and that schema, or a dropped table is not created again.
-   Migrations apply in byte order of `<namespace>/<name>`: a table that
-   references another takes a namespace that sorts after its (`orders/`
-   after `items/`), and an applied namespace keeps its name.
+   Migrations apply by the timestamp that starts their name, whatever their
+   namespace: a table that references another gets a later timestamp, and
+   an applied migration keeps its name.
 3. In `src/main.ts`, add `sql({ autoApply: true })`, the migrations and
    `provideRepository(<Table>)` before the plugin that serves the routes,
    `react()` or `api()`, which stays last. Inject the repository with

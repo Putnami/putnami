@@ -77,7 +77,7 @@ export type Scope = 'singleton' | 'scoped';
 /**
  * Defines the visibility of a provider within the container hierarchy.
  *
- * - `'public'`: Visible to all containers in the hierarchy (default)
+ * - `'public'`: Visible to the application and to every mounted module (default)
  * - `'private'`: Only visible within the container that registered it
  */
 export type Visibility = 'private' | 'public';
@@ -102,7 +102,7 @@ export interface ProvideOptions<T = unknown> {
   deps?: Token[];
   /** Lifecycle scope. Default: `'singleton'` */
   scope?: Scope;
-  /** Visibility in the container hierarchy. Default: `'public'` */
+  /** `'public'` reaches the application and every mounted module; `'private'` its own container only. Default: `'public'` */
   visibility?: Visibility;
   /** Tags for grouped resolution via `list({ tags: '...' })` */
   tags?: string[];

@@ -101,7 +101,8 @@ check. See [doc/11-validate.md](doc/11-validate.md).
 
 ## Import boundaries
 
-A package's public surface is its `package.json` `exports`. `validate` fails an
+A package's public surface is its `package.json` `exports`. `validate` and
+`lint` fail an
 import of another workspace project that names a subpath it does not export (a
 project without `exports` exports its root alone), a project neither the
 project graph nor a `workspace:` specifier of the importer's `package.json`

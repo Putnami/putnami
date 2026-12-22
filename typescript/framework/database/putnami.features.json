@@ -304,7 +304,11 @@
           "evidenceKinds": ["attestation"],
           "verification": {
             "kind": "acceptance",
-            "checks": ["definitions-sort-in-code-unit-order", "pending-migrations-apply-in-code-unit-order"]
+            "checks": [
+              "definitions-sort-in-code-unit-order",
+              "pending-migrations-apply-in-code-unit-order",
+              "migrations-apply-by-basename-across-namespaces"
+            ]
           }
         },
         {
@@ -443,6 +447,28 @@
               "a-library-module-writes-its-migration-bundle",
               "a-plugin-two-exported-modules-reach-contributes-once",
               "a-library-without-a-module-declares-no-database"
+            ]
+          }
+        },
+        {
+          "id": "required-module-migrations",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["a-library-bundles-the-migrations-of-the-dependency-modules-it-requires"]
+          }
+        },
+        {
+          "id": "table-ownership",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "another-module-repository-of-an-owned-table-fails",
+              "another-module-migration-naming-an-owned-table-fails",
+              "the-owner-and-its-nested-modules-use-their-tables"
             ]
           }
         }

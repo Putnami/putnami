@@ -1,4 +1,4 @@
-import { sha256Hex } from '@putnami/migration';
+import { compareMigrationOrder, sha256Hex } from '@putnami/migration';
 import { useLogger } from '@putnami/runtime';
 import { database } from '../factory';
 import { MigrationError } from '../errors';
@@ -12,18 +12,6 @@ import {
 import { canonicalMigrationId, type Migration } from './migration.entity';
 import type { SQLDefinition } from './sql-source';
 import type { ReservedSqlClient, SqlClient } from '../sql-client';
-
-/**
- * Plain code-unit comparison (`<`/`>`). Migration ordering MUST be
- * byte-identical to the Go runner's `defs[i].Name < defs[j].Name`
- * (go/framework/database/migration.go) and the bundle protocol — both
- * runners share one state store keyed `${datasource}:${name}`, so the
- * apply/rollback order must not vary by runner, locale, or machine.
- * `String.prototype.localeCompare` is ICU/locale-dependent and diverges
- * from byte order (e.g. `billing/…` vs `billing-api/…`, or lowercase
- * before uppercase), so it must not be used here.
- */
-const byteCompare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
 /**
  * Per-datasource SQL migration engine. Constructed by the SQLRunner
@@ -51,7 +39,7 @@ export class Migrator {
      */
     readonly schema = '',
   ) {
-    this.definitions = [...definitions].sort((a, b) => byteCompare(a.name, b.name));
+    this.definitions = [...definitions].sort((a, b) => compareMigrationOrder(a.name, b.name));
   }
 
   /** Returns a defensive copy of the migrations registered with this Migrator. */
@@ -125,11 +113,11 @@ export class Migrator {
     await this.withLock(async (sql) => {
       const applied = await this.fetchApplied(sql);
       if (applied.length === 0) return;
-      // Roll back in the strict reverse of the apply order, which is by name
-      // (see the constructor). Ordering by executedAt instead is unstable for
+      // Roll back in the strict reverse of the apply order (see the
+      // constructor). Ordering by executedAt instead is unstable for
       // migrations applied in the same millisecond (batch up()) or under clock
       // skew, which can drop objects out of dependency order.
-      const sorted = [...applied].sort((a, b) => byteCompare(b.name, a.name));
+      const sorted = [...applied].sort((a, b) => compareMigrationOrder(b.name, a.name));
       out = await this.executeRollback(sql, sorted[0]!);
     });
     return out;
@@ -141,11 +129,11 @@ export class Migrator {
     const out: Migration[] = [];
     await this.withLock(async (sql) => {
       const applied = await this.fetchApplied(sql);
-      // Roll back in the strict reverse of the apply order, which is by name
-      // (see the constructor). Ordering by executedAt instead is unstable for
+      // Roll back in the strict reverse of the apply order (see the
+      // constructor). Ordering by executedAt instead is unstable for
       // migrations applied in the same millisecond (batch up()) or under clock
       // skew, which can drop objects out of dependency order.
-      const sorted = [...applied].sort((a, b) => byteCompare(b.name, a.name));
+      const sorted = [...applied].sort((a, b) => compareMigrationOrder(b.name, a.name));
       const targetIndex = sorted.findIndex((m) => m.name === resolved);
       if (targetIndex === -1) {
         throw new MigrationError(
@@ -167,11 +155,11 @@ export class Migrator {
     const out: Migration[] = [];
     await this.withLock(async (sql) => {
       const applied = await this.fetchApplied(sql);
-      // Roll back in the strict reverse of the apply order, which is by name
-      // (see the constructor). Ordering by executedAt instead is unstable for
+      // Roll back in the strict reverse of the apply order (see the
+      // constructor). Ordering by executedAt instead is unstable for
       // migrations applied in the same millisecond (batch up()) or under clock
       // skew, which can drop objects out of dependency order.
-      const sorted = [...applied].sort((a, b) => byteCompare(b.name, a.name));
+      const sorted = [...applied].sort((a, b) => compareMigrationOrder(b.name, a.name));
       for (const mig of sorted) {
         // biome-ignore lint/performance/noAwaitInLoops: serial rollback
         const record = await this.executeRollback(sql, mig);

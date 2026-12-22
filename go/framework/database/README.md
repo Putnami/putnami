@@ -191,8 +191,9 @@ Migrations live inside the feature package that owns them, as paired SQL files
 its `migrations/` directory and contributes it as a `SQLSource` by implementing
 `app.MigrationContributor`. The framework collects every source into the
 per-app migration registry; the SQL runner pairs the files, hashes them, and
-applies the pending entries — one `Migrator` per datasource, in lexicographic
-order.
+applies the pending entries — one `Migrator` per datasource, in byte order of
+each migration's basename (its name after `<namespace>/`), then of its name, so
+the timestamps order migrations across namespaces.
 
 ```go
 package iam

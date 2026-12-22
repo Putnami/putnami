@@ -1,0 +1,15 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-spec.json",
+  "protocolVersion": 1,
+  "feature": "typescript/module-composition",
+  "outcomes": [
+    "A domain library's tests start its module with the modules it requires from its workspace dependencies, none listed by hand"
+  ],
+  "nonGoals": ["Resolving modules of packages outside the workspace"],
+  "requirements": [
+    {
+      "id": "test-app-adds-required-modules",
+      "text": "createTestApp({ modules }) adds each module with the modules the project's workspace dependencies export that provide what it requires, transitively, each once."
+    }
+  ]
+}

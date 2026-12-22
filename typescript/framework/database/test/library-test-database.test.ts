@@ -6,7 +6,7 @@
  * outcome). The generate hook now emits, from the migration sources of those
  * modules, the migration fragment and bundle an Application emits.
  */
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
@@ -371,4 +371,86 @@ describe('generate hook on a library', () => {
     expect(migrationFragment()).toBeUndefined();
     expect(existsSync(join(projectDir, '.gen', 'migration-bundle'))).toBe(false);
   });
+
+  specTest(
+    'bundles the migrations of the dependency modules its exported module requires, transitively',
+    {
+      feature: 'typescript/sql-migrations',
+      requirement: 'required-module-migrations',
+      check: 'a-library-bundles-the-migrations-of-the-dependency-modules-it-requires',
+    },
+    () => {
+      // identity <- profiles <- this library (bookmarks), linked as a workspace
+      // links its members, with one migration each on one datasource.
+      const workspace = mkdtempSync(join(tmpdir(), 'putnami-generate-required-'));
+      const ownProject = projectDir;
+      try {
+        const member = (name: string, deps: string[], source: string): string => {
+          const dir = join(workspace, name);
+          mkdirSync(join(dir, 'src'), { recursive: true });
+          writeFileSync(
+            join(dir, 'package.json'),
+            JSON.stringify({
+              name,
+              main: 'src/index.ts',
+              dependencies: Object.fromEntries(deps.map((dep) => [dep, 'workspace:*'])),
+            }),
+          );
+          writeFileSync(join(dir, 'src', 'index.ts'), source);
+          return dir;
+        };
+        const migrations = (namespace: string, name: string): string =>
+          `{ name: '${namespace}', migrationSources() { return [sqlSourceInline({ namespace: '${namespace}', ` +
+          `datasource: { name: 'default', schema: 'public' }, definitions: [{ name: '${name}', sql: 'SELECT 1;' }] })]; } }`;
+        const imports = [
+          `import { module } from ${JSON.stringify(APPLICATION_INDEX)};`,
+          `import { sqlSourceInline } from ${JSON.stringify(DATABASE_INDEX)};`,
+        ].join('\n');
+        member(
+          'identity',
+          [],
+          `${imports}\nexport class Users {}\n` +
+            `export const identityModule = () => module('identity').use(${migrations('identity', '20260101000000_users')}).provide(Users);`,
+        );
+        member(
+          'profiles',
+          ['identity'],
+          `${imports}\nimport { Users } from 'identity';\nexport class Profiles {}\n` +
+            `export const profilesModule = () => module('profiles').require(Users).use(${migrations('profiles', '20260101000100_follows')})` +
+            '.provide(Profiles);',
+        );
+        member(
+          'unrelated',
+          [],
+          `${imports}\nexport const unrelatedModule = () => module('unrelated').use(${migrations('unrelated', '1_x')});`,
+        );
+        const library = member(
+          'bookmarks',
+          ['profiles', 'unrelated'],
+          `${imports}\nimport { Profiles } from 'profiles';\n` +
+            `export const bookmarksModule = () => module('bookmarks').require(Profiles).use(${migrations('bookmarks', '20260101000200_bookmarks')});`,
+        );
+        mkdirSync(join(workspace, 'node_modules'));
+        for (const name of ['identity', 'profiles', 'unrelated']) {
+          symlinkSync(join(workspace, name), join(workspace, 'node_modules', name));
+        }
+
+        projectDir = library;
+        const run = runHook();
+        expect(run.stderr).toBe('');
+        expect(run.exitCode).toBe(0);
+        const manifest = JSON.parse(readFileSync(join(library, '.gen', 'migration-bundle', 'bundle.json'), 'utf8')) as {
+          operations: Array<{ name: string }>;
+        };
+        expect(manifest.operations.map(({ name }) => name).sort()).toEqual([
+          'bookmarks/20260101000200_bookmarks',
+          'identity/20260101000000_users',
+          'profiles/20260101000100_follows',
+        ]);
+      } finally {
+        projectDir = ownProject;
+        rmSync(workspace, { recursive: true, force: true });
+      }
+    },
+  );
 });

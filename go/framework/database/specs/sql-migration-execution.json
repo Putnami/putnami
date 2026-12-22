@@ -23,7 +23,7 @@
     },
     {
       "id": "deterministic-execution",
-      "text": "Datasource targets execute in lexicographic order, SQL definitions execute in canonical name order, and rollback proceeds in reverse recorded execution order."
+      "text": "Datasource targets execute in lexicographic order, SQL definitions execute in order of their basename, the name after its namespace, then of their whole name, and rollback proceeds in reverse recorded execution order."
     },
     {
       "id": "repeatability-and-drift",

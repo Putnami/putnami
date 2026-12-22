@@ -169,7 +169,7 @@ describe('ContainerContext mount (ContainerHolder)', () => {
     await ctx.close();
   });
 
-  it('should validate requirements before mounting', () => {
+  it('should validate requirements when the context starts', async () => {
     class Database {}
 
     const holder: ContainerHolder = {
@@ -179,7 +179,8 @@ describe('ContainerContext mount (ContainerHolder)', () => {
 
     const ctx = new ContainerContext('test');
     // Database not registered in root
-    expect(() => ctx.mount(holder, 'auth')).toThrow(RequirementNotMetError);
+    ctx.mount(holder, 'auth');
+    await expect(ctx.start()).rejects.toBeInstanceOf(RequirementNotMetError);
   });
 
   it('should keep mounted private providers invisible to other mounts', async () => {

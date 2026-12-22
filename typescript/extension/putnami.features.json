@@ -571,7 +571,8 @@
               "an-import-of-a-project-the-graph-does-not-declare-fails",
               "a-relative-import-into-another-project-fails",
               "an-import-inside-a-comment-or-a-string-is-not-read",
-              "a-reviewed-exception-allows-the-import-and-a-bare-one-fails"
+              "a-reviewed-exception-allows-the-import-and-a-bare-one-fails",
+              "lint-runs-the-import-boundaries"
             ]
           }
         },

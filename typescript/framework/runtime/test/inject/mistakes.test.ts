@@ -73,55 +73,95 @@ describe('DI mistakes name their fix and page', () => {
   );
 
   specTest(
-    'mounting a module whose requirement the parent lacks names the provider and the page',
+    'a module whose requirement nothing provides names the provider and the page',
     check('an-unmet-module-requirement-names-its-fix-and-page'),
-    () => {
+    async () => {
       class Database {}
       const holder = {
         getRequirements: () => [Database],
         getRegistrations: () => [],
       } as unknown as ContainerHolder;
       const ctx = new ContainerContext('app');
+      ctx.mount(holder, 'billing');
 
-      let error: unknown;
-      try {
-        ctx.mount(holder, 'billing');
-      } catch (e) {
-        error = e;
-      }
+      const error = await ctx.start().catch((e: unknown) => e);
       expect(error).toBeInstanceOf(RequirementNotMetError);
       expect((error as Error).message).toContain(
-        'Fix: add .provide(Database) to your application before .use(billing)',
+        "Module 'billing' requires Database, which neither the application nor another module provides publicly.",
+      );
+      expect((error as Error).message).toContain('Fix: add .provide(Database) to your application');
+      expect(mistakeOf(error)?.docs).toBe(`${DI_DOCS}#module-requirements`);
+    },
+  );
+
+  specTest(
+    'a requirement two sibling modules provide names both and the fix',
+    check('an-ambiguous-requirement-names-the-sibling-modules'),
+    async () => {
+      class Users {}
+      const users: ContainerHolder = { getRegistrations: () => [provide(Users)], getRequirements: () => [] };
+      const accounts: ContainerHolder = { getRegistrations: () => [provide(Users)], getRequirements: () => [] };
+      const articles: ContainerHolder = { getRegistrations: () => [], getRequirements: () => [Users] };
+      const ctx = new ContainerContext('app');
+      ctx.mount(articles, 'articles');
+      ctx.mount(users, 'users');
+      ctx.mount(accounts, 'accounts');
+
+      const error = await ctx.start().catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(RequirementNotMetError);
+      expect((error as RequirementNotMetError).providedBy).toEqual(['users', 'accounts']);
+      expect((error as Error).message).toContain(
+        "Module 'articles' requires Users, which modules 'users', 'accounts' all provide publicly.",
+      );
+      expect(mistakeOf(error)?.fix).toBe(
+        "keep one public provider of Users: register it with { visibility: 'private' } in the other modules, or add .provide(Users) to your application, which wins over the modules'",
       );
       expect(mistakeOf(error)?.docs).toBe(`${DI_DOCS}#module-requirements`);
     },
   );
 
   specTest(
-    'a requirement a mounted sibling provides names the sibling and the composition',
-    check('an-unmet-requirement-a-sibling-provides-names-the-composition'),
-    () => {
+    'a dependency two sibling modules provide, with no require(), fails at start too',
+    check('an-ambiguous-requirement-names-the-sibling-modules'),
+    async () => {
       class Users {}
-      const users: ContainerHolder = { getRegistrations: () => [provide(Users)], getRequirements: () => [] };
-      const articles: ContainerHolder = { getRegistrations: () => [], getRequirements: () => [Users] };
+      class Articles {}
       const ctx = new ContainerContext('app');
-      ctx.mount(users, 'users');
+      ctx.mount(
+        { getRegistrations: () => [provide(Articles, { deps: [Users] })], getRequirements: () => [] },
+        'articles',
+      );
+      ctx.mount({ getRegistrations: () => [provide(Users)], getRequirements: () => [] }, 'users');
+      ctx.mount({ getRegistrations: () => [provide(Users)], getRequirements: () => [] }, 'accounts');
 
-      let error: unknown;
-      try {
-        ctx.mount(articles, 'articles');
-      } catch (e) {
-        error = e;
-      }
+      const error = await ctx.start().catch((e: unknown) => e);
       expect(error).toBeInstanceOf(RequirementNotMetError);
-      expect((error as RequirementNotMetError).providedBy).toEqual(['users']);
-      expect((error as Error).message).toContain(
-        "Module 'articles' requires Users, which module 'users' provides, but the two are not composed.",
+      expect((error as RequirementNotMetError).providedBy).toEqual(['users', 'accounts']);
+    },
+  );
+
+  specTest(
+    'a factory that resolves a token two sibling modules provide fails at start too',
+    check('an-ambiguous-requirement-names-the-sibling-modules'),
+    async () => {
+      class Client {}
+      class Orders {
+        constructor(readonly client: Client) {}
+      }
+      const ctx = new ContainerContext('app');
+      ctx.mount(
+        {
+          getRegistrations: () => [provide(Orders, (resolve) => new Orders(resolve(Client)))],
+          getRequirements: () => [],
+        },
+        'orders',
       );
-      expect(mistakeOf(error)?.fix).toBe(
-        'compose them with composeModules([users, articles]) and .use() the result, or add .provide(Users) to your application before .use(articles)',
-      );
-      expect(mistakeOf(error)?.docs).toBe(`${DI_DOCS}#module-requirements`);
+      ctx.mount({ getRegistrations: () => [provide(Client)], getRequirements: () => [] }, 'billing');
+      ctx.mount({ getRegistrations: () => [provide(Client)], getRequirements: () => [] }, 'shipping');
+
+      const error = await ctx.start().catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(RequirementNotMetError);
+      expect((error as RequirementNotMetError).providedBy).toEqual(['billing', 'shipping']);
     },
   );
 

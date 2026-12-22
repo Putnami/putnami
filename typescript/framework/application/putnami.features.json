@@ -335,6 +335,7 @@
             "checks": [
               "a-sibling-modules-plugin-is-not-visible",
               "an-unsatisfied-module-requirement-fails-at-composition",
+              "a-requirement-two-sibling-modules-satisfy-fails-at-composition",
               "private-visibility-is-enforced-across-modules"
             ]
           }
@@ -2666,6 +2667,28 @@
               "a-record-carries-its-scope-event-name-and-trace",
               "records-are-pushed-with-the-collector-credential",
               "the-record-queue-is-bounded-and-its-own"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "typescript/module-composition",
+      "type": "feature",
+      "name": "TypeScript module composition",
+      "outcome": "A domain library's tests start its module with the modules it requires from its workspace dependencies, none listed by hand",
+      "owner": "typescript",
+      "target": "coded",
+      "requirements": [
+        {
+          "id": "test-app-adds-required-modules",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-test-module-starts-with-the-dependency-modules-it-requires",
+              "a-module-two-requirements-reach-is-added-once"
             ]
           }
         }

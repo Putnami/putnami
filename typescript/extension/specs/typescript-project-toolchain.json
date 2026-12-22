@@ -82,11 +82,11 @@
     },
     {
       "id": "import-boundaries",
-      "text": "Validate fails deep or undeclared imports between projects."
+      "text": "Lint and validate fail deep or undeclared cross-project imports."
     },
     {
       "id": "node-runtime",
-      "text": "Workloads run on Bun or Node; on Node, serve restarts on edits and run forwards the exit code."
+      "text": "Workloads run on Bun or Node; on Node, serve restarts on edits and run forwards exit codes."
     },
     {
       "id": "images",

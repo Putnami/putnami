@@ -105,6 +105,9 @@
       "lint~check-only": {
         "reason": "The read-only format and lint check, planned instead of the fixing ones when fix is off, as in CI."
       },
+      "lint~imports": {
+        "reason": "The import-boundary check validate~imports runs, held by lint too so lint,test,build fails a deep or undeclared import; planned unless the lint imports flag is off."
+      },
       "test~generate": {
         "reason": "test reads .gen generated in test mode, which build~generate does not write: the step binds mode test, so it never shares build~generate's execution and runs once per project."
       },
@@ -222,6 +225,7 @@
         "build~types",
         "lint~check",
         "lint~format",
+        "lint~imports",
         "test~emit",
         "test~generate",
         "test~test",
@@ -271,6 +275,7 @@
         "build~transpile",
         "build~types",
         "lint~check-only",
+        "lint~imports",
         "test~emit",
         "test~generate",
         "test~test",

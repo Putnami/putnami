@@ -3,6 +3,8 @@ import type { Module } from '../application/module';
 import { type Application, application } from '../application/application';
 import { HttpPlugin, http } from '../http/http.plugin';
 import { ensureGeneratedForTest } from './test-generate';
+import { publicTokens, requiredWorkspaceModules } from '../application/required-modules';
+import { getProjectRoot } from '@putnami/utils';
 
 /**
  * Options for creating a test application.
@@ -29,6 +31,25 @@ export interface TestAppOptions {
    * one that always includes an `http({ port: 0 })`.
    */
   plugins?: (Plugin | Module)[];
+  /**
+   * Modules to add to the application, each with the modules the project's
+   * workspace dependencies export that provide what it requires, followed
+   * transitively, each once: a domain library's test starts its own module
+   * and lists none of the domains below it. A requirement the application,
+   * its modules, `plugins` or `configure` provide adds no module.
+   *
+   * @example
+   * ```typescript
+   * import { bookmarksModule } from '../src';
+   *
+   * // articles, profiles and identity come from the workspace dependencies.
+   * const testApp = await createTestApp({
+   *   app: () => application().use(sql()),
+   *   modules: [bookmarksModule()],
+   * });
+   * ```
+   */
+  modules?: Module[];
   /**
    * Optional callback to configure the Application instance before load/start.
    * Use this to register DI providers, add routes to the HttpPlugin, etc.
@@ -134,6 +155,15 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
   }
 
   options.configure?.(app);
+
+  // After configure: a provider it registers, such as a stub, adds no module.
+  if (options.modules?.length) {
+    const provided = [app, ...app.collectModules()].flatMap((module) => [...publicTokens(module)]);
+    const required = await requiredWorkspaceModules(options.modules, getProjectRoot(), provided);
+    for (const module of [...options.modules, ...required]) {
+      app.use(module);
+    }
+  }
 
   if (options.generate !== false) {
     await ensureGeneratedForTest(app.collectPlugins().map(({ plugin }) => plugin));
