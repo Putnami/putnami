@@ -339,15 +339,23 @@ describe('putnami next migrate', () => {
     { feature, requirement: 'migrate-lists-what-is-left', check: 'a-migrate-lists-the-guided-steps-left' },
     () => {
       const root = unpack('chatbot.txtar', app);
-      const layout = migrate(root, app, project, 'app/(chat)/layout.tsx', { apply: false });
+      write(
+        root,
+        `${app}/app/settings/layout.tsx`,
+        'export default async function Layout({ children }: { children: React.ReactNode }) {\n  return <>{children}</>;\n}\n',
+      );
+      const layout = migrate(root, app, project, 'app/settings/layout.tsx', { apply: false });
       expect(
         layout.notes.some(
           (n) =>
             n.startsWith(
-              `${project}/src/app/(chat)/layout.tsx: a layout: wrap its default export in layout().render()`,
+              `${project}/src/app/settings/layout.tsx: a layout: wrap its default export in layout().render()`,
             ) && n.endsWith('pages.md#layouts'),
         ),
       ).toBe(true);
+      // a layout the codemod ports keeps the steps of its server reads
+      const chat = migrate(root, app, project, 'app/(chat)/layout.tsx', { apply: false });
+      expect(chat.notes).toContain(`${project}/src/app/(chat)/layout.tsx: imports next/headers: pages.md`);
       const proxy = migrate(root, app, project, 'proxy.ts', { apply: false });
       expect(proxy.notes).toContain(
         `${project}/src/lib/proxy.ts: a middleware: make it an http() middleware that main.ts registers: middleware.md`,
@@ -356,7 +364,7 @@ describe('putnami next migrate', () => {
       write(
         root,
         `${app}/app/about/page.tsx`,
-        'export const metadata = { title: "About" };\n\nexport default function Page() {\n  return null;\n}\n',
+        'export const metadata = { title: "About", description: "Who we are" };\n\nexport default function Page() {\n  return null;\n}\n',
       );
       const about = migrate(root, app, project, '/about', { apply: false });
       expect(about.notes).toContain(
@@ -509,19 +517,27 @@ describe('putnami next migrate', () => {
       const send = migrate(root, app, project, '/api/send', { apply: true });
       const dispatch = read(root, `${project}/src/lib/dispatch.ts`);
       expect(dispatch).toContain('import { handlePOST as POST } from "../api/send/route";');
-      expect(dispatch).toContain('import("../api/send/route")');
+      expect(dispatch).toContain('import("../api/send/route").then((m) => ({ ...m, POST: m.handlePOST }))');
       expect(send.notes).toContain(
         `${app}/app/api/batch/route.ts: imports ${app}/app/api/send/route.ts, which moved to ${project}/src/api/send/route.ts: migrate it too, or import the moved file`,
       );
       expect(read(root, `${project}/src/api/send/route.ts`)).toContain('export async function handlePOST(');
-      // a namespace import keeps calling the endpoints, which migrate names
+      // a namespace import reads the handlers
       write(
         root,
         `${app}/app/api/ns/route.ts`,
         'import * as send from "@/app/api/send/route";\nexport async function GET(request: Request) {\n  return send.POST(request);\n}\n',
       );
-      const ns = migrate(root, app, project, '/api/ns', { apply: false });
-      expect(ns.notes.some((n) => n.includes('as a module, at line 1: call its handle<METHOD> exports'))).toBe(true);
+      migrate(root, app, project, '/api/ns', { apply: true });
+      expect(read(root, `${project}/src/api/ns/route.ts`)).toContain('return send.handlePOST(request);');
+      // one used as a whole keeps the endpoints, which migrate names
+      write(
+        root,
+        `${app}/app/api/whole/route.ts`,
+        'import * as send from "@/app/api/send/route";\nexport async function GET() {\n  return Response.json(Object.keys(send));\n}\n',
+      );
+      const whole = migrate(root, app, project, '/api/whole', { apply: false });
+      expect(whole.notes.some((n) => n.includes('as a module, at line 1: call its handle<METHOD> exports'))).toBe(true);
       // a route moved later finds the route that left the app
       migrate(root, app, project, '/api/batch', { apply: true });
       expect(read(root, `${project}/src/api/batch/route.ts`)).toContain(

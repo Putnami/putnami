@@ -57,5 +57,10 @@
 
 ## The project's own tests
 
+`putnami test` runs the runner the project's `test` script names: an app
+tested with Vitest gives the project `"test": "vitest run"` and its
+`vitest.config.*`, as the plan says. `migrate` copies a module's tests,
+`<name>.test.ts` beside it or in `__tests__/`, with the module.
+
 Replace the template's test, which asserts its example page, with tests of
 the app through `createTestApp`: the middleware, a route, an error answer.

@@ -28,8 +28,13 @@ where Next.js put `children`.
 
 3. **The page reads `cookies()` or `headers()`**: its loader reads
    `ctx.req.headers`; a session read is `auth()` ([auth.md](auth.md)).
-4. **`metadata` or `generateMetadata`**: render `<Title>` and `<Meta>` of
-   `@putnami/web` in the page, from loader data when dynamic.
+4. **`metadata` or `generateMetadata`**: `migrate` turns a `metadata`
+   export that holds only a title into `withTitle()` of
+   `src/lib/page-title.tsx`, which renders `<Title>`, the title composed
+   with the title templates of the page's layouts. Otherwise render
+   `<Title>` and `<Meta>` of `@putnami/web` in the page, from loader data
+   when dynamic. `migrate` drops the route segment config (`dynamic`,
+   `revalidate`).
 5. **The page renders nothing of its own**, because its layout renders the
    content from the URL: keep a page that renders `null`, so the URL exists.
 6. **`generateStaticParams`**: the pre-rendering of `@putnami/web`
@@ -39,6 +44,10 @@ where Next.js put `children`.
    `not-found.tsx` → `notFound().render()`.
 
 ## Layouts
+
+`migrate` wraps a layout that reads only `children` in `layout().render()`,
+with `<Outlet />` in their place, and renders its default title; its title
+template goes into the titles of its pages.
 
 - **Root layout**: `layout().render()`. `<html lang>` → `<Lang>`;
   `metadata.title` → `<Title>`; the other metadata and `viewport` →

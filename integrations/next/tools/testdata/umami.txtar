@@ -1,0 +1,162 @@
+An app shaped like Umami: src/app, the @/* alias, title templates in its
+layouts, a namespace and dynamic imports of its routes, a Prisma client made
+at import, Vitest tests beside its modules.
+-- package.json --
+{
+  "name": "umami",
+  "scripts": { "dev": "next dev", "test": "vitest run" },
+  "dependencies": { "next": "16.2.10", "react": "19.2.0", "@prisma/client": "6.19.0", "next-themes": "0.4.6" },
+  "devDependencies": { "vitest": "4.0.0" }
+}
+-- tsconfig.json --
+{
+  "compilerOptions": { "jsx": "preserve", "paths": { "@/*": ["./src/*"], "~/*": ["./src/*"] } }
+}
+-- next.config.ts --
+const nextConfig = {
+  images: {
+    remotePatterns: [
+      { protocol: 'https', hostname: 'avatars.example.com' },
+      { protocol: 'https', hostname: '**.gravatar.com', port: '8443' },
+    ],
+  },
+};
+export default nextConfig;
+-- src/app/layout.tsx --
+import type { Metadata } from 'next';
+import { ThemeProvider } from 'next-themes';
+
+export const metadata: Metadata = {
+  title: { template: '%s | Umami', default: 'Umami' },
+  description: 'Web analytics',
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en">
+      <body>
+        <ThemeProvider>{children}</ThemeProvider>
+      </body>
+    </html>
+  );
+}
+-- src/app/(main)/layout.tsx --
+export default function MainLayout({ children }: { children: React.ReactNode }) {
+  return <main className="main">{children}</main>;
+}
+-- src/app/(main)/admin/layout.tsx --
+import type { Metadata } from 'next';
+import { AdminLayout } from './AdminLayout';
+
+export default function ({ children }) {
+  if (process.env.cloudMode) {
+    return null;
+  }
+
+  return <AdminLayout>{children}</AdminLayout>;
+}
+
+export const metadata: Metadata = {
+  title: {
+    template: '%s | Admin | Umami',
+    default: 'Admin | Umami',
+  },
+};
+-- src/app/(main)/admin/AdminLayout.tsx --
+'use client';
+import type { ReactNode } from 'react';
+
+export function AdminLayout({ children }: { children: ReactNode }) {
+  return <section>{children}</section>;
+}
+-- src/app/(main)/admin/users/page.tsx --
+import type { Metadata } from 'next';
+import { UsersPage } from './UsersPage';
+
+export const dynamic = 'force-dynamic';
+
+export default function () {
+  return <UsersPage />;
+}
+export const metadata: Metadata = {
+  title: 'Users',
+};
+-- src/app/(main)/admin/users/UsersPage.tsx --
+'use client';
+import { usePathname, useRouter } from 'next/navigation';
+import { IS_DEMO } from '~/lib/constants';
+
+export function UsersPage() {
+  const router = useRouter();
+  const pathname = usePathname();
+  return (
+    <div>
+      <img src="https://cdn.example.com/logo.png" alt="" />
+      <img src={`https://tiles.example.net/${pathname}.png`} alt="" />
+      <img src={`https://${pathname}.example.net/a.png`} alt="" />
+      <button type="button" onClick={() => router.push(`${pathname}/new`)}>
+        {IS_DEMO ? 'Demo' : 'New'}
+      </button>
+    </div>
+  );
+}
+-- src/app/(main)/websites/page.tsx --
+import { WebsitesPage } from './WebsitesPage';
+
+export default function () {
+  return <WebsitesPage />;
+}
+
+export const metadata = {
+  title: 'Websites',
+};
+-- src/app/(main)/websites/WebsitesPage.tsx --
+import 'katex/dist/katex.min.css';
+import { formatCount } from '@/lib/format';
+
+export function WebsitesPage() {
+  return <h1>{formatCount(3)} websites</h1>;
+}
+-- src/app/api/send/route.ts --
+export async function POST(request: Request) {
+  return Response.json({ url: request.url });
+}
+-- src/app/api/batch/route.ts --
+import * as send from '@/app/api/send/route';
+
+export async function POST(request: Request) {
+  const events = (await request.json()) as unknown[];
+  for (const event of events) {
+    await send.POST(new Request(request.url, { method: 'POST', body: JSON.stringify(event) }));
+  }
+  return Response.json({ size: events.length });
+}
+-- src/app/api/me/route.ts --
+import { prisma } from '@/lib/prisma';
+
+export async function GET() {
+  return Response.json(await prisma.user.findFirst());
+}
+-- src/lib/mcp/dispatch.ts --
+type RouteModule = Partial<Record<'GET' | 'POST', (request: Request) => Promise<Response>>>;
+
+export const MCP_DISPATCH_ROUTES: { path: string; load: () => Promise<RouteModule> }[] = [
+  { path: '/api/me', load: () => import('@/app/api/me/route') },
+];
+-- src/lib/prisma.ts --
+import { PrismaClient } from '@prisma/client';
+
+export const prisma = new PrismaClient({ datasourceUrl: process.env.DATABASE_URL });
+-- src/lib/constants.ts --
+export const IS_DEMO = process.env.IS_DEMO === 'true';
+-- src/lib/format.ts --
+export function formatCount(n: number): string {
+  return n.toLocaleString('en');
+}
+-- src/lib/format.test.ts --
+import { expect, test } from 'vitest';
+import { formatCount } from './format';
+
+test('formats a count', () => {
+  expect(formatCount(1000)).toBe('1,000');
+});

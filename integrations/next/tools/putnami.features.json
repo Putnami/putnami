@@ -17,7 +17,10 @@
           "evidenceKinds": ["attestation"],
           "verification": {
             "kind": "acceptance",
-            "checks": ["the-plan-lists-each-route-with-its-counterpart-in-order"]
+            "checks": [
+              "the-plan-lists-each-route-with-its-counterpart-in-order",
+              "the-plan-counts-the-modules-each-entry-pulls"
+            ]
           }
         },
         {
@@ -66,6 +69,19 @@
           }
         },
         {
+          "id": "plan-lists-runtime-needs",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-plan-lists-load-time-reads",
+              "the-plan-suggests-a-page-policy",
+              "the-plan-names-the-test-runner"
+            ]
+          }
+        },
+        {
           "id": "migrate-previews-then-applies",
           "stage": "coded",
           "evidenceKinds": ["attestation"],
@@ -83,7 +99,22 @@
             "checks": [
               "a-migrated-route-handler-is-an-endpoint-at-its-putnami-path",
               "a-migrate-moves-route-handlers-and-pages-and-copies-the-rest",
-              "the-migrated-code-type-checks-against-the-framework"
+              "the-migrated-code-type-checks-against-the-framework",
+              "the-written-modules-pass-a-common-lint-preset"
+            ]
+          }
+        },
+        {
+          "id": "migrate-ports-pages-and-client-code",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-migrated-page-renders-its-title",
+              "a-migrated-layout-renders-an-outlet",
+              "next-navigation-imports-name-the-project-module",
+              "a-module-a-page-reaches-guards-process-env"
             ]
           }
         },
@@ -93,7 +124,11 @@
           "evidenceKinds": ["attestation"],
           "verification": {
             "kind": "acceptance",
-            "checks": ["a-moved-route-takes-its-co-located-files", "a-module-has-one-counterpart"]
+            "checks": [
+              "a-moved-route-takes-its-co-located-files",
+              "a-module-has-one-counterpart",
+              "a-copied-module-takes-its-tests"
+            ]
           }
         },
         {
@@ -102,7 +137,10 @@
           "evidenceKinds": ["attestation"],
           "verification": {
             "kind": "acceptance",
-            "checks": ["a-migrate-rewrites-the-imports-of-a-moved-module"]
+            "checks": [
+              "a-migrate-rewrites-the-imports-of-a-moved-module",
+              "a-namespace-or-dynamic-import-calls-the-moved-handlers"
+            ]
           }
         },
         {

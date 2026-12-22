@@ -220,7 +220,7 @@ describe('putnami next plan', () => {
       const plan = buildPlan(root, 'apps/chatbot', 'apps/web');
       expect(auth(plan)).toMatchObject({ ported: true, byHand: true });
       expect(renderPlan(plan)).toContain(
-        '| auth | `apps/chatbot/app/(auth)/auth.ts` |  | `apps/web/src/app/(auth)/auth.ts` | auth.md | by hand |',
+        `| auth | \`apps/chatbot/app/(auth)/auth.ts\` |  | \`apps/web/src/app/(auth)/auth.ts\` | auth.md | ${auth(plan)?.modules} | by hand |`,
       );
       expect(plan.unreached.some((u) => u.path.endsWith(PORTED_FILE))).toBe(false);
       expect(() => recordPorted(root, 'apps/chatbot', 'apps/web', ['/nothing'])).toThrow(/names no entry/);

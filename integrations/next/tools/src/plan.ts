@@ -4,7 +4,19 @@
 // mapping.md reference.
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
-import { directives, exportsOf, hasModifier, imports, parse, processEnvReads, property, ts, walk } from './core/ast';
+import {
+  directives,
+  exportsOf,
+  hasModifier,
+  imports,
+  isProcessEnv,
+  literalValue,
+  parse,
+  processEnvReads,
+  property,
+  ts,
+  walk,
+} from './core/ast';
 import {
   aliasesOf,
   appDirOf,
@@ -41,12 +53,17 @@ export type Entry = {
   byHand?: boolean;
   /** What the file uses that needs a guided step. */
   notes: string[];
+  /** The app modules it imports, transitively, which its migration copies. */
+  modules?: number;
 };
 
 export type Gap = { path: string; construct: string };
 
 /** A next.config key with a counterpart. */
 export type ConfigKey = { path: string; key: string; rule: string };
+
+/** A source a page policy must allow, the file that needs it and why. */
+export type CspSource = { directive: string; source: string; path: string; why: string };
 
 /** A file of the app that no entry reaches. */
 export type Unreached = { path: string; kind: UnreachedKind };
@@ -61,6 +78,10 @@ export type Plan = {
    * client bundle. */
   publicEnv: string[];
   unreached: Unreached[];
+  /** The sources a page policy must allow for what the app loads. */
+  csp: CspSource[];
+  /** The runner of the app's tests, from its test script or its dependencies. */
+  testRunner?: { name: string; script?: string };
   /** No page, route handler, Pages Router source or generated metadata route
    * is left in the Next.js app. */
   done: boolean;
@@ -188,6 +209,7 @@ export function analyze(root: string, app: string, project: string): Analysis {
   // next.config: the keys with a counterpart, those without, and the env
   // values Next.js inlined in the client bundle
   const nextConfig: ConfigKey[] = [];
+  const csp: CspSource[] = [];
   const publicEnv = new Set<string>();
   const configFiles: string[] = [];
   for (const config of NEXT_CONFIGS) {
@@ -195,6 +217,7 @@ export function analyze(root: string, app: string, project: string): Analysis {
     if (!existsSync(join(root, file))) continue;
     configFiles.push(file);
     const props = configProperties(parse(file, readFileSync(join(root, file), 'utf8')));
+    csp.push(...imageHosts(file, props.get('images')));
     const env = props.get('env');
     if (env && ts.isPropertyAssignment(env) && ts.isObjectLiteralExpression(env.initializer))
       for (const p of env.initializer.properties)
@@ -225,6 +248,7 @@ export function analyze(root: string, app: string, project: string): Analysis {
     const text = readFileSync(join(root, path), 'utf8');
     const sf = parse(path, text);
     const notes = guidedNotes(sf, publicEnv);
+    csp.push(...cspSources(path, sf));
     // a module of the app its code imports, resolved through relative paths
     // and the tsconfig aliases, is a module to copy with what imports it; a
     // module outside the app stays where it is
@@ -390,13 +414,25 @@ export function analyze(root: string, app: string, project: string): Analysis {
   const order = Object.keys(UNREACHED_KINDS);
   unreached.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || a.path.localeCompare(b.path));
   entries.sort((a, b) => KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || a.path.localeCompare(b.path));
+  for (const e of entries) e.modules = pulled(graph, e.path);
   const pagesLeft = pagesDir !== null && walkFiles(root, pagesDir).some(isSource);
   const done =
     !pagesLeft &&
     !generatedLeft &&
     !entries.some((e) => (e.kind === 'route' || e.kind === 'page') && existsSync(join(root, e.path)));
   return {
-    plan: { app, project, entries, noCounterpart, nextConfig, publicEnv: [...publicEnv], unreached, done },
+    plan: {
+      app,
+      project,
+      entries,
+      noCounterpart,
+      nextConfig,
+      publicEnv: [...publicEnv],
+      unreached,
+      csp: dedupe(csp),
+      ...testRunnerOf(root, app),
+      done,
+    },
     graph,
     blocked,
   };
@@ -585,7 +621,7 @@ function routeMethods(sf: ts.SourceFile): string[] {
 }
 
 function guidedNotes(sf: ts.SourceFile, publicEnv: Set<string>): string[] {
-  const out: string[] = [];
+  const out: string[] = [...loadNotes(sf)];
   const inlined = [
     ...new Set(
       processEnvReads(sf)
@@ -615,6 +651,214 @@ function guidedNotes(sf: ts.SourceFile, publicEnv: Set<string>): string[] {
   });
   if (fetchCache) out.push('fetch with next options: mapping.md#fetch-cache');
   return [...new Set(out)];
+}
+
+/** Packages whose client reads the environment when it is made, such as
+ * DATABASE_URL for a Prisma client. */
+const RUNTIME_CLIENTS = new Set([
+  '@prisma/client',
+  'pg',
+  'postgres',
+  'mysql2',
+  'mysql2/promise',
+  '@neondatabase/serverless',
+  '@libsql/client',
+  '@vercel/postgres',
+  'ioredis',
+  'redis',
+  '@upstash/redis',
+]);
+
+/** The rule of a runtime read a module makes when it loads. */
+const LOAD_RULE =
+  'the build loads the route modules, so read it on first use, behind a function or a getter: services.md#runtime-reads-at-load';
+
+/** The guided steps of the runtime reads a module makes when it loads: a
+ * process.env read outside any function, and a database or cache client
+ * made outside any function, which reads its own variables. */
+function loadNotes(sf: ts.SourceFile): string[] {
+  const clients = new Map<string, string>();
+  for (const imp of imports(sf))
+    if (RUNTIME_CLIENTS.has(imp.specifier) && ts.isImportDeclaration(imp.node)) {
+      for (const n of imp.named) clients.set(n.alias, imp.specifier);
+      if (imp.defaultName) clients.set(imp.defaultName, imp.specifier);
+    }
+  const env = new Set<string>();
+  const made = new Set<string>();
+  const visit = (node: ts.Node) => {
+    if (ts.isFunctionLike(node) || ts.isClassLike(node)) return;
+    if ((ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)) && isProcessEnv(node.expression)) {
+      const name = ts.isPropertyAccessExpression(node)
+        ? node.name.text
+        : ts.isStringLiteral(node.argumentExpression)
+          ? node.argumentExpression.text
+          : '*';
+      if (name !== 'NODE_ENV' && !name.startsWith('NEXT_PUBLIC_')) env.add(name);
+    }
+    if ((ts.isNewExpression(node) || ts.isCallExpression(node)) && ts.isIdentifier(node.expression)) {
+      const from = clients.get(node.expression.text);
+      if (from) made.add(`${node.expression.text} of ${from}`);
+    }
+    ts.forEachChild(node, visit);
+  };
+  for (const stmt of sf.statements) if (!ts.isImportDeclaration(stmt)) visit(stmt);
+  const out: string[] = [];
+  if (env.size) out.push(`reads process.env.${[...env].join(', process.env.')} when it loads: ${LOAD_RULE}`);
+  for (const m of made) out.push(`makes a ${m} when it loads, which reads its variables: ${LOAD_RULE}`);
+  return out;
+}
+
+/** The fetch directive of each element whose src the page loads. */
+const ELEMENT_DIRECTIVES: Record<string, string> = {
+  img: 'img-src',
+  Image: 'img-src',
+  script: 'script-src',
+  Script: 'script-src',
+  iframe: 'frame-src',
+  video: 'media-src',
+  audio: 'media-src',
+  source: 'media-src',
+};
+
+/** Packages that inject what the default page policy refuses. */
+const PACKAGE_SOURCES: Record<string, { directive: string; source: string; why: string }> = {
+  'next-themes': {
+    directive: 'script-src',
+    source: "'sha256-<hash of its inline script>'",
+    why: 'next-themes injects an inline script: allow it by the hash the refusal prints',
+  },
+  katex: { directive: 'font-src', source: 'data:', why: 'KaTeX loads its fonts as data: URLs' },
+  'react-katex': { directive: 'font-src', source: 'data:', why: 'KaTeX loads its fonts as data: URLs' },
+  'rehype-katex': { directive: 'font-src', source: 'data:', why: 'KaTeX loads its fonts as data: URLs' },
+};
+
+/** The sources a module needs the page policy to allow: the external hosts
+ * of the elements it renders with a literal src, and what the packages it
+ * imports inject. */
+function cspSources(path: string, sf: ts.SourceFile): CspSource[] {
+  if (/\.(test|spec)\.[^.]+$/.test(path)) return [];
+  const out: CspSource[] = [];
+  for (const imp of imports(sf)) {
+    const known = PACKAGE_SOURCES[imp.specifier] ?? PACKAGE_SOURCES[imp.specifier.split('/')[0] as string];
+    if (known) out.push({ ...known, path });
+  }
+  walk(sf, (node) => {
+    if (!(ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node))) return;
+    const directive = ELEMENT_DIRECTIVES[node.tagName.getText(sf)];
+    if (!directive) return;
+    for (const attr of node.attributes.properties) {
+      if (!ts.isJsxAttribute(attr) || attr.name.getText(sf) !== 'src' || !attr.initializer) continue;
+      let value: ts.Node = attr.initializer;
+      if (ts.isJsxExpression(value) && value.expression) value = value.expression;
+      // a template's head names its host only up to the path that follows it
+      const origin =
+        ts.isStringLiteral(value) || ts.isNoSubstitutionTemplateLiteral(value)
+          ? originOf(value.text, true)
+          : ts.isTemplateExpression(value)
+            ? originOf(value.head.text, false)
+            : null;
+      if (origin) out.push({ directive, source: origin, path, why: `a <${node.tagName.getText(sf)}> loads from it` });
+    }
+  });
+  return out;
+}
+
+/** The origin of an absolute http(s) URL, or null; a URL that is not
+ * `complete` names its origin only when a path, query or fragment follows. */
+function originOf(url: string, complete: boolean): string | null {
+  const m = (complete ? /^(https?):\/\/([^/?#\s]+)(?:[/?#]|$)/ : /^(https?):\/\/([^/?#\s]+)[/?#]/).exec(url);
+  return m ? `${m[1]}://${m[2]}` : null;
+}
+
+/** The image hosts of next.config's images: remotePatterns and domains. */
+function imageHosts(file: string, images: ts.ObjectLiteralElementLike | undefined): CspSource[] {
+  if (!images || !ts.isPropertyAssignment(images) || !ts.isObjectLiteralExpression(images.initializer)) return [];
+  const out: CspSource[] = [];
+  const why = 'next.config images allowed it';
+  const value = literalValue(images.initializer) as { remotePatterns?: unknown; domains?: unknown };
+  for (const p of Array.isArray(value.remotePatterns) ? value.remotePatterns : []) {
+    const pattern = p as { protocol?: unknown; hostname?: unknown; port?: unknown };
+    if (typeof pattern?.hostname !== 'string') continue;
+    // a policy matches subdomains with one leading `*.`, where Next.js reads `**.`
+    const host = pattern.hostname.replace(/^\*\*?\./, '*.');
+    if (host.includes('*', host.startsWith('*.') ? 1 : 0)) continue;
+    const protocol = typeof pattern.protocol === 'string' && pattern.protocol ? pattern.protocol : 'https';
+    const port = typeof pattern.port === 'string' && pattern.port ? `:${pattern.port}` : '';
+    out.push({ directive: 'img-src', source: `${protocol}://${host}${port}`, path: file, why });
+  }
+  for (const d of Array.isArray(value.domains) ? value.domains : [])
+    if (typeof d === 'string') out.push({ directive: 'img-src', source: `https://${d}`, path: file, why });
+  return out;
+}
+
+function dedupe(sources: CspSource[]): CspSource[] {
+  const seen = new Set<string>();
+  return sources.filter((s) => {
+    const key = `${s.directive} ${s.source}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+/** The default page policy of @putnami/web, which the framework gives a
+ * nonce in script-src. */
+const DEFAULT_POLICY: [string, string[]][] = [
+  ['default-src', ["'self'"]],
+  ['script-src', ["'self'"]],
+  ['style-src', ["'self'", "'unsafe-inline'"]],
+  ['img-src', ["'self'", 'data:']],
+  ['font-src', ["'self'"]],
+  ['connect-src', ["'self'"]],
+  ['frame-ancestors', ["'none'"]],
+  ['base-uri', ["'self'"]],
+  ['form-action', ["'self'"]],
+];
+
+/** The default page policy with the sources the app loads. */
+export function suggestedPolicy(sources: CspSource[]): string {
+  const policy = new Map(DEFAULT_POLICY.map(([d, s]) => [d, [...s]]));
+  for (const s of sources) {
+    const list = policy.get(s.directive) ?? ["'self'"];
+    if (!list.includes(s.source)) list.push(s.source);
+    policy.set(s.directive, list);
+  }
+  return [...policy].map(([d, s]) => `${d} ${s.join(' ')}`).join('; ');
+}
+
+/** The number of app modules a file imports, transitively. */
+function pulled(graph: Map<string, Set<string>>, path: string): number {
+  const seen = new Set<string>();
+  const queue = [...(graph.get(path) ?? [])];
+  while (queue.length) {
+    const next = queue.pop() as string;
+    if (next === path || seen.has(next)) continue;
+    seen.add(next);
+    queue.push(...(graph.get(next) ?? []));
+  }
+  return seen.size;
+}
+
+/** The runners the plan names, by the package that provides each. */
+const TEST_RUNNERS: [string, string][] = [
+  ['vitest', 'Vitest'],
+  ['jest', 'Jest'],
+];
+
+/** The runner of the app's tests: the one its test script names, else the
+ * one it depends on. */
+function testRunnerOf(root: string, app: string): { testRunner?: { name: string; script?: string } } {
+  const pkg = readJSON(join(root, app, 'package.json')) ?? {};
+  const scripts = (pkg['scripts'] as Record<string, unknown> | undefined) ?? {};
+  const script = typeof scripts['test'] === 'string' ? (scripts['test'] as string) : undefined;
+  const deps = {
+    ...((pkg['dependencies'] as Record<string, unknown> | undefined) ?? {}),
+    ...((pkg['devDependencies'] as Record<string, unknown> | undefined) ?? {}),
+  };
+  for (const [bin, name] of TEST_RUNNERS)
+    if (script && new RegExp(`\\b${bin}\\b`).test(script)) return { testRunner: { name, script } };
+  for (const [bin, name] of TEST_RUNNERS) if (bin in deps) return { testRunner: { name } };
+  return {};
 }
 
 /** The `metadata` and `generateMetadata` exports of a page or layout. */
@@ -719,14 +963,47 @@ export function renderPlan(plan: Plan): string {
     '',
     'A route handler or a page moves: it leaves the Next.js app, with the files beside it that nothing left in the app imports. Every other entry is copied, since the routes left on Next.js still use it, and its Next.js copy is deleted in the Finish step. Ported: its counterpart exists, or `putnami next plan --ported` recorded it as ported by hand.',
     '',
-    '| Kind | File | URL | Putnami | Rule | Ported |',
-    '|---|---|---|---|---|---|',
+    '| Kind | File | URL | Putnami | Rule | Modules | Ported |',
+    '|---|---|---|---|---|---|---|',
   );
   for (const e of plan.entries) {
     const url = e.url ? `${e.url}${e.methods?.length ? ` (${e.methods.join(', ')})` : ''}` : '';
     const ported = e.byHand ? 'by hand' : e.ported ? 'yes' : 'no';
-    lines.push(`| ${e.kind} | \`${e.path}\` | ${url} | \`${e.target}\` | ${e.row} | ${ported} |`);
+    lines.push(`| ${e.kind} | \`${e.path}\` | ${url} | \`${e.target}\` | ${e.row} | ${e.modules ?? 0} | ${ported} |`);
   }
+  const heaviest = plan.entries
+    .filter((e) => e.kind !== 'shared' && !e.ported)
+    .reduce<Entry | undefined>((a, e) => ((e.modules ?? 0) > (a?.modules ?? 0) ? e : a), undefined);
+  if (heaviest?.modules)
+    lines.push(
+      '',
+      `Modules: the app modules an entry imports, transitively, which its migration copies. \`${heaviest.path}\` pulls the most, ${heaviest.modules}: migrated first, it copies most of the app at once.`,
+    );
+  if (plan.csp.length) {
+    lines.push(
+      '',
+      '## Content security policy',
+      '',
+      'The default page policy refuses what the app loads from these sources: services.md#content-security-policy',
+      '',
+    );
+    for (const c of plan.csp) lines.push(`- \`${c.directive} ${c.source}\`: ${c.why}, in \`${c.path}\``);
+    lines.push(
+      '',
+      'A suggested policy, for `react({ securityHeaders: { contentSecurityPolicy } })` in `main.ts`:',
+      '',
+      '```',
+      suggestedPolicy(plan.csp),
+      '```',
+    );
+  }
+  if (plan.testRunner)
+    lines.push(
+      '',
+      '## Tests',
+      '',
+      `The app's tests run with ${plan.testRunner.name}${plan.testRunner.script ? ` (\`${plan.testRunner.script}\`)` : ''}. \`putnami test\` runs the runner the project's \`test\` script names: give \`${plan.project}/package.json\` the same script and move its config. A module's tests move with it: tooling.md#the-projects-own-tests`,
+    );
   const noted = plan.entries.filter((e) => e.notes.length);
   if (noted.length) {
     lines.push('', '## Guided steps', '');

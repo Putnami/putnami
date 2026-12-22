@@ -12,7 +12,7 @@
   "requirements": [
     {
       "id": "plan-maps-each-file",
-      "text": "The plan lists each route, page, layout, server action, middleware, auth and shared module the app's routes reach, hidden directories included, with its Putnami path, rule and whether it is ported, in the order to port them."
+      "text": "The plan lists each route, page, layout, server action, middleware, auth and shared module the routes reach, hidden directories included, with its Putnami path, rule, whether it is ported and the modules it pulls, in the order to port them."
     },
     {
       "id": "plan-lists-what-has-no-counterpart",
@@ -28,27 +28,35 @@
     },
     {
       "id": "plan-maps-next-config",
-      "text": "The plan maps each next.config key that has a counterpart to its rule, and route handlers outside /api, beside those under it, to a second scan root."
+      "text": "The plan maps each next.config key that has a counterpart to its rule, and route handlers outside /api to a second scan root."
     },
     {
       "id": "plan-says-when-done",
       "text": "The plan says when no page, route handler, Pages Router source or generated metadata route is left on Next.js."
     },
     {
+      "id": "plan-lists-runtime-needs",
+      "text": "The plan lists the runtime reads a module makes when it loads, the external hosts and inline scripts a page policy must allow with a suggested policy, and the runner the tests follow."
+    },
+    {
       "id": "migrate-previews-then-applies",
-      "text": "Migrate without --apply prints the moves and the diff and writes nothing; with --apply it writes only into the project, which --to names inside the workspace, and deletes only the moved files of the app."
+      "text": "Migrate without --apply prints the moves and the diff and writes nothing; with --apply it writes only into the project --to names, and deletes only the moved files of the app."
     },
     {
       "id": "migrate-moves-and-transforms",
-      "text": "Migrate moves the route handlers and pages it names, copies the other entries it names and the app modules they import that the project lacks, rewrites the relative and alias imports the move breaks, and runs the codemods on what it wrote, whose output type-checks."
+      "text": "Migrate moves the route handlers and pages it names, copies the other entries it names and the app modules they import, rewrites the imports the move breaks, and runs the codemods on what it wrote, whose output type-checks and passes common lint presets."
+    },
+    {
+      "id": "migrate-ports-pages-and-client-code",
+      "text": "Migrate ports page titles, segment config, next/navigation and layouts, and guards process.env in every module a page reaches."
     },
     {
       "id": "migrate-carries-co-located-files",
-      "text": "A moved route handler or page takes along the files beside it that no file left in the app imports, its tests included, and every module has one counterpart, whichever move copies it."
+      "text": "A moved route handler or page takes along the files beside it that no file left in the app imports, a copied module takes its tests, and every module has one counterpart."
     },
     {
       "id": "migrate-rewrites-imports-of-moved-modules",
-      "text": "Migrate rewrites the project's imports, static and dynamic, of a module that moved, and lists the files left in the app that import it."
+      "text": "Migrate rewrites the project's imports of a module that moved, a moved route's methods read through a named, namespace or dynamic import included, and lists the files left in the app that import it."
     },
     {
       "id": "migrate-adds-dependencies",

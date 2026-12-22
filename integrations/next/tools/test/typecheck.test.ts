@@ -33,6 +33,9 @@ describe('the migrated code', () => {
         '/api/relay',
         '/search',
         '/docs/:slug',
+        '/admin/users',
+        'app/admin/layout.tsx',
+        '/api/feed',
       ])
         migrate(root, app, project, selector, { apply: true });
       const dir = join(root, project);
@@ -86,6 +89,11 @@ describe('the migrated code', () => {
       expect(readFileSync(join(dir, 'src/api/list/route.ts'), 'utf8')).toContain(
         'export const POST = endpoint().handle((ctx) => handler(ctx.req));',
       );
+      expect(readFileSync(join(dir, 'src/app/admin/users/page.tsx'), 'utf8')).toContain(
+        'export default page().render(withTitle("Users | Admin", function Page() {',
+      );
+      expect(readFileSync(join(dir, 'src/app/admin/layout.tsx'), 'utf8')).toContain('<section><Outlet /></section>');
+      expect(readFileSync(join(dir, 'src/app/admin/users/nav.tsx'), 'utf8')).toContain('from "@/lib/navigation"');
       expect(readFileSync(join(dir, 'src/app/search/page.tsx'), 'utf8')).toContain(
         '(Object.fromEntries(useSearchParams()[0]) as { q?: string })',
       );

@@ -1,11 +1,16 @@
 // next-imports: the next/* components with a counterpart. `Link` of next/link
 // becomes `Link` of @putnami/web, with `to` in place of `href`; next/image an
-// `<img>`; next/form a `<form>`; next/script `Script` of @putnami/web. The
-// imports the codemod cannot port, next/navigation and next/font, are left
-// with a note naming their reference.
+// `<img>`; next/form a `<form>`; next/script `Script` of @putnami/web; the
+// hooks of next/navigation, the project's navigation module over the router
+// of @putnami/web. The imports the codemod cannot port, next/font and the
+// other exports of next/navigation, are left with a note naming their
+// reference.
 import { imports, ts, walk } from '../core/ast';
 import { Editor, ensureNamedImport, insertImportLine, quoteOf, semiOf } from '../core/edits';
 import type { CodemodContext } from './context';
+
+/** The exports of next/navigation the project's navigation module ports. */
+const NAVIGATION = new Set(['useRouter', 'usePathname', 'useSearchParams', 'useParams']);
 
 /** next/image props an `<img>` has no use for. */
 const IMAGE_ONLY_PROPS = [
@@ -69,9 +74,19 @@ export function transformNextImports(ctx: CodemodContext, path: string): string[
           notes.push('next/script became Script of @putnami/web: add its host to the page CSP (services.md)');
         }
         break;
-      case 'next/navigation':
-        notes.push('imports next/navigation: mapping.md#nextnavigation-nextlink-and-friends');
+      case 'next/navigation': {
+        const left = imp.named.filter((n) => !NAVIGATION.has(n.name)).map((n) => n.name);
+        if (imp.defaultName || imp.namespaceName || imp.named.length === 0 || left.length) {
+          notes.push(
+            `imports ${left.length ? left.join(', ') : 'next/navigation as a module'} of next/navigation: mapping.md#nextnavigation-nextlink-and-friends`,
+          );
+          break;
+        }
+        const quote = imp.literal.getText(sf)[0];
+        editor.replaceNode(sf, imp.literal, `${quote}${ctx.moduleImport('lib/navigation.ts')}${quote}`);
+        ctx.ensureTemplate('lib/navigation.ts', 'lib/navigation.ts');
         break;
+      }
       case 'next/font/google':
       case 'next/font/local':
         notes.push(`imports ${imp.specifier}: services.md`);

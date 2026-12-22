@@ -14,13 +14,14 @@ next plan` names the row of each file it lists.
 | `NextResponse.redirect`, `redirect()` | mechanical / guided | [Redirects](#redirects) |
 | Pages, `error.tsx`, `not-found.tsx` | mechanical | [pages.md](pages.md) |
 | Async pages, `params`, `searchParams`, `next/headers` | guided | [pages.md](pages.md) |
-| Root, group and nested layouts, metadata | guided | [pages.md](pages.md) |
+| Layouts that read only `children`, a `metadata` title | mechanical | [pages.md](pages.md) |
+| Root layout, layout server reads, other metadata | guided | [pages.md](pages.md) |
 | Server actions (`"use server"` modules) | guided | [Server actions](#server-actions) |
 | next-auth | rewrite | [auth.md](auth.md) |
 | Middleware with a matcher | guided | [middleware.md](middleware.md) |
 | `next/link`, `next/image`, `next/form`, `next/script` | mechanical | [next/navigation](#nextnavigation-nextlink-and-friends) |
-| `next/navigation` | guided | [next/navigation](#nextnavigation-nextlink-and-friends) |
-| `process.env` in client modules | mechanical / guided | [Client process.env](#client-processenv-and-base-path) |
+| `next/navigation` hooks | mechanical | [next/navigation](#nextnavigation-nextlink-and-friends) |
+| `process.env` in code a page reaches | mechanical / guided | [Client process.env](#client-processenv-and-base-path) |
 | A base path | guided | [Client process.env](#client-processenv-and-base-path) |
 | `fetch(url, { next: { revalidate } })` | mechanical | [fetch cache](#fetch-cache) |
 | Imports a move breaks, relative or through the app's alias | mechanical | `migrate` rewrites them ([tooling.md](tooling.md)) |
@@ -118,11 +119,13 @@ Tailwind, Sass, image optimization, the React Compiler.
 
 ## next/navigation, next/link and friends
 
-- `useRouter`, `usePathname`, `useSearchParams`, `useParams` move to a
-  small module of the project over `useNavigate()` and `useLocation()` of
-  `@putnami/web`. Next.js followed `history.pushState` calls the app makes
-  itself; the Putnami router does not, so that module patches `pushState`
-  and `replaceState` to emit an event when the app calls them
+- `useRouter`, `usePathname`, `useSearchParams` and `useParams`:
+  `migrate` imports them from `src/lib/navigation.ts`, which it writes once, over `useNavigate()` and `useLocation()` of
+  `@putnami/web`; an import of another export of `next/navigation`, such as
+  `notFound()` or `redirect()`, stays a guided step: throw a 404 or a
+  redirect from the loader. Next.js followed `history.pushState` calls the app makes
+  itself; the Putnami router does not: when the app calls them, patch
+  `pushState` and `replaceState` in that module to emit an event
   ([gaps.md](gaps.md)). `router.refresh()` → `useRevalidator().revalidate()`
   of `@putnami/web`, which reruns the route's loaders; a redirect the
   middleware made on a page load must live in the loader too, since a
@@ -141,7 +144,8 @@ Tailwind, Sass, image optimization, the React Compiler.
   the values and the modules that read them; `migrate` leaves those reads
   as written.
 - Any other `process.env` read throws `process is not defined` in the
-  browser: in a `"use client"` module, `migrate` guards it with
+  browser. A Putnami page renders on the client too: in every module a
+  page, a layout or a `"use client"` module reaches, `migrate` guards it with
   `typeof process === "undefined" ? undefined : process.env.X`, and a value
   the browser needs comes from a loader. The build of the client bundle
   warns of each unguarded read, with its file and line: fix each.

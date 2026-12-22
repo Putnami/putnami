@@ -2,7 +2,8 @@ A Next.js app whose route handlers and pages, once migrated, type-check
 against @putnami/application and @putnami/web: dynamic params of Next.js 15
 and 14, a handler exported through a local list, an alias import of a module
 of app/, a route that calls a route moved before it, awaited search params,
-and next/image props stripped on one line and over several.
+next/image props stripped on one line and over several, a layout, a page
+title in its layout's template, the hooks of next/navigation and a fetch cache.
 -- package.json --
 {
   "name": "site",
@@ -89,4 +90,45 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
       <Link href={`/docs/${slug}`}>{slug}</Link>
     </div>
   );
+}
+-- app/admin/layout.tsx --
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: { template: "%s | Admin", default: "Admin" },
+};
+
+export default function AdminLayout({ children }: { children: React.ReactNode }) {
+  return <section>{children}</section>;
+}
+-- app/admin/users/page.tsx --
+import type { Metadata } from "next";
+import { Nav } from "./nav";
+
+export const dynamic = "force-dynamic";
+
+export default function Page() {
+  return <Nav />;
+}
+
+export const metadata: Metadata = { title: "Users" };
+-- app/admin/users/nav.tsx --
+"use client";
+import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
+
+export function Nav() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const query = useSearchParams().get("q");
+  const { team } = useParams<{ team?: string }>();
+  return (
+    <button type="button" onClick={() => router.push(`${pathname}?q=${query ?? team ?? ""}`)}>
+      {pathname}
+    </button>
+  );
+}
+-- app/api/feed/route.ts --
+export async function GET() {
+  const res = await fetch("https://feeds.example.com/items", { next: { revalidate: 60 } });
+  return Response.json(await res.json());
 }

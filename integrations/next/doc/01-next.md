@@ -142,13 +142,21 @@ names: each route handler with its methods, page, layout, server action,
 middleware, auth module and shared module of the app, with its path in the
 project, the rule of the skill's mapping that ports it and whether it is
 ported, in the order to port them, routes under a hidden directory such as
-`.well-known` included; then what has no counterpart, such as the Pages
+`.well-known` included, with the number of app modules each pulls, the
+heaviest named, since migrating it first copies most of the app; then what has no counterpart, such as the Pages
 Router, a parallel route or the `images` key of the config `next.config`
 exports; then the `next.config` keys that have one, such as `rewrites`,
 which `http().rewrite()` serves, and the `env` values the client reads,
 which go under `putnami.react.public`; then the files of the app no entry
 reaches, by kind: `public/`, tests, database migrations, `instrumentation.ts`,
-config files, and code nothing imports. When no page, route handler, Pages
+config files, and code nothing imports. Its guided steps name each module
+that reads `process.env` or makes a database client, such as a Prisma
+client, outside any function, which fails the build when a variable is unset.
+It lists the sources the default page policy refuses: the hosts of the
+elements the app renders with a literal `src`, the image hosts of
+`next.config`, and the inline script of `next-themes` or the `data:` fonts of
+KaTeX, with a suggested policy; and the runner of the app's tests, which
+`putnami test` follows from the project's `test` script. When no page, route handler, Pages
 Router source or generated `sitemap`, `robots` or `manifest` is left on
 Next.js, it says so. An entry ported by hand, such as the auth module, is
 recorded with `--ported`, a file, a directory or a URL path, in
@@ -176,8 +184,11 @@ import, an import through the app's alias whose target lands elsewhere, such
 as `@/app/api/chat/schema`, which becomes `@/api/chat/schema`, an import of a
 file an earlier migrate moved, and an import in the project of a file this
 one moves. An import of a moved route's method names its handler, `import {
-handlePOST as POST }`. It lists the files left in the app that import a moved
-file. It adds to the project's `package.json` each package the code it writes
+handlePOST as POST }`; a namespace import reads the handlers,
+`send.handlePOST`, and a dynamic import resolves to the module with each
+method bound to its handler. A module's tests, `<name>.test.ts` beside it or
+in `__tests__/`, are copied with it. It lists the files left in the app that
+import a moved file. It adds to the project's `package.json` each package the code it writes
 imports that the app's `package.json` declares, at the version installed for
 the app, which its lockfile resolved, with its `@types/` package; a package
 the project has keeps its version, and a package whose import is a guided
@@ -190,9 +201,9 @@ codemods on what it wrote:
 | Codemod | What it does |
 |---|---|
 | `route-handlers` | Each exported handler, one of a local export list included, becomes an endpoint that calls it with the request, and with the route params as its signature types them, a promise or an object; the handler stays exported as `handle<METHOD>`; `NextResponse` and `NextRequest` become `Response` and `Request`; route segment config goes |
-| `pages` | The default export of a page, `error.tsx` or `not-found.tsx` becomes `page()`, `error()` or `notFound().render()`; awaited `params` and `searchParams` read with hooks, with their declared types |
-| `next-imports` | `next/link` becomes `Link` of `@putnami/web` with `to`, `next/image` an `<img>`, `next/form` a `<form>`, `next/script` `Script` |
-| `client-env` | A `process.env` read of a `"use client"` module is guarded, but for a `NEXT_PUBLIC_*` or `env` value of `next.config`, which goes under `putnami.react.public` |
+| `pages` | The default export of a page, `error.tsx` or `not-found.tsx` becomes `page()`, `error()` or `notFound().render()`; awaited `params` and `searchParams` read with hooks, with their declared types; a layout that reads only `children` becomes `layout().render()` with `<Outlet />`; a `metadata` export that holds only a title becomes `withTitle()`, the title composed with the layouts' title templates; route segment config goes |
+| `next-imports` | `next/link` becomes `Link` of `@putnami/web` with `to`, `next/image` an `<img>`, `next/form` a `<form>`, `next/script` `Script`; the hooks of `next/navigation` come from `src/lib/navigation.ts`, written once |
+| `client-env` | A `process.env` read of a module a page, a layout or a `"use client"` module reaches is guarded, but for a `NEXT_PUBLIC_*` or `env` value of `next.config`, which goes under `putnami.react.public` |
 | `fetch-cache` | `fetch(url, { next: { revalidate } })` becomes `fetchWithRevalidate(url, seconds)` |
 | `server-only` | `import "server-only"` goes |
 | `react-types` | `useRef<T>()` gets an initial value |

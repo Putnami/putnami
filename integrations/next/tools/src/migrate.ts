@@ -7,7 +7,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { builtinModules } from 'node:module';
 import { dirname, join, posix } from 'node:path';
-import { directives, imports, parse, ts } from './core/ast';
+import { directives, exportsOf, imports, parse, ts, walk } from './core/ast';
 import { Editor, unifiedDiff } from './core/edits';
 import {
   aliasesOf,
@@ -149,6 +149,8 @@ export function migrate(
     if (entry && copy)
       notes.push(`${path}: copied, since the routes left on Next.js use it; the Finish step deletes it from the app`);
     if (!isSource(path)) continue;
+    // a module's tests go with it
+    for (const test of testsOf(root, path)) if (!seen.has(test) && !blocked.has(test)) queue.push(test);
     const sf = parse(path, readFileSync(join(root, path), 'utf8'));
     if (directives(sf).includes('use server'))
       notes.push(`${to}: a "use server" module: port its functions as endpoints (mapping.md#server-actions)`);
@@ -176,14 +178,59 @@ export function migrate(
     const to = targetOf(path);
     return existsSync(join(root, to)) ? to : path;
   };
+  // The methods a route exports, read from the file that holds it: the app's
+  // route, or its counterpart once it moved.
+  // A method bound to its handler is one route-handlers made an endpoint: a
+  // function, or a handle<METHOD> export once moved.
+  const methodsOf = (path: string) => {
+    const file = [path, placeOf(path)].find((p) => existsSync(join(root, p)));
+    if (!file) return [];
+    const exported = exportsOf(parse(file, readFileSync(join(root, file), 'utf8')));
+    const names = new Set(exported.map((e) => e.name));
+    return exported
+      .filter(
+        (e) =>
+          (HTTP_METHODS as readonly string[]).includes(e.name) &&
+          (names.has(`handle${e.name}`) ||
+            e.kind === 'function' ||
+            ts.isExportSpecifier(e.node) ||
+            (ts.isVariableDeclaration(e.node) &&
+              e.node.initializer !== undefined &&
+              (ts.isArrowFunction(e.node.initializer) || ts.isFunctionExpression(e.node.initializer)))),
+      )
+      .map((e) => e.name);
+  };
   const files = moves.map((m) => m.to);
-  const ctx = new CodemodContext(root, project, files, new Set(plan.publicEnv));
+  const ctx = new CodemodContext(
+    root,
+    project,
+    files,
+    new Set(plan.publicEnv),
+    new Map(moves.map((m) => [m.to, m.from])),
+    appDir,
+    new Map([
+      ['@/', posix.join(project, 'src')],
+      ...[...aliases].map(([prefix, dir]): [string, string] => [
+        prefix,
+        posix.join(project, 'src', dir.replace(/^src(\/|$)/, '')),
+      ]),
+    ]),
+  );
   for (const m of moves) {
     const text = readFileSync(join(root, m.from), 'utf8');
     ctx.pending.set(
       m.to,
       isSource(m.from)
-        ? rewriteImports(m.from, m.to, text, resolve, placeOf, aliasPlace(project, aliases), (n) => notes.push(n))
+        ? rewriteImports(
+            m.from,
+            m.to,
+            text,
+            resolve,
+            placeOf,
+            aliasPlace(project, aliases),
+            (n) => notes.push(n),
+            methodsOf,
+          )
         : text,
     );
   }
@@ -223,6 +270,7 @@ export function migrate(
       placeOf,
       () => null,
       (n) => notes.push(n),
+      methodsOf,
     );
     if (after !== text) ctx.pending.set(path, after);
   }
@@ -256,6 +304,22 @@ export function migrate(
     for (const m of moves) if (!m.copy) rmSync(join(root, m.from));
   }
   return { selected: selected.map((e) => e.path), moves, dependencies, changes, notes: [...new Set(notes)] };
+}
+
+/** The tests of a module of the app: `<name>.test.<ext>` and
+ * `<name>.spec.<ext>` beside it or in a `__tests__` folder beside it. */
+function testsOf(root: string, path: string): string[] {
+  const name = posix.basename(path).replace(/\.[^.]+$/, '');
+  if (/\.(test|spec)$/.test(name)) return [];
+  const dir = posix.dirname(path);
+  const out: string[] = [];
+  for (const folder of [dir, posix.join(dir, '__tests__')])
+    for (const kind of ['test', 'spec'])
+      for (const ext of ['.ts', '.tsx', '.js', '.jsx']) {
+        const file = posix.join(folder, `${name}.${kind}${ext}`);
+        if (existsSync(join(root, file))) out.push(file);
+      }
+  return out;
 }
 
 /** The package an import specifier names, such as `@ai-sdk/react` for
@@ -414,9 +478,11 @@ function stillApplies(note: string, written: string): boolean {
 /** Rewrites the imports of a file that moves from `from` to `to`, static and
  * dynamic, so that each names the place `placeOf` gives the file `resolve`
  * finds for it. An import through an alias stays one when `alias` names the
- * new place through it, else it becomes relative. The methods an import names
- * of a route handler that moved become its handlers, `handlePOST as POST`,
- * since the method exports are endpoints there. */
+ * new place through it, else it becomes relative. The methods an import reads
+ * of a route handler that moved become its handlers, since the method exports
+ * are endpoints there: `handlePOST as POST` in a named import, `send.handlePOST`
+ * through a namespace, and a dynamic import resolves to the module with each
+ * method `methodsOf` names bound to its handler. */
 export function rewriteImports(
   from: string,
   to: string,
@@ -425,6 +491,7 @@ export function rewriteImports(
   placeOf: (path: string) => string,
   alias: (specifier: string, target: string) => string | null,
   note: (message: string) => void = () => {},
+  methodsOf: (path: string) => string[] = () => [...HTTP_METHODS],
 ): string {
   const sf = parse(from, text);
   const editor = new Editor(text);
@@ -436,7 +503,7 @@ export function rewriteImports(
       isRouteFile(resolved) &&
       isRouteFile(newTarget) &&
       newTarget !== resolved &&
-      !renameMethods(sf, editor, imp.node)
+      !renameMethods(sf, editor, imp.node, methodsOf(resolved))
     )
       note(
         `${to}: imports the moved route ${newTarget} as a module, at line ${imp.line}: call its handle<METHOD> exports, since <METHOD> is an endpoint there`,
@@ -463,20 +530,72 @@ function isRouteFile(path: string): boolean {
   return /^route\.(t|j)sx?$/.test(posix.basename(path));
 }
 
-/** Renames the HTTP methods a static import names to the handlers of the
- * route, keeping the local names; false for an import that binds the module,
- * a namespace or a dynamic import, which keeps calling the endpoints. */
-function renameMethods(sf: ts.SourceFile, editor: Editor, node: ts.Node): boolean {
+/** Renames the HTTP methods an import reads of a moved route to its
+ * handlers: the names of a static import, keeping the local names; the
+ * members of a namespace import; and, for a dynamic import, the module it
+ * resolves to, which binds each method of `methods` to its handler. False for
+ * what keeps calling the endpoints: a default import, a namespace used as a
+ * whole, or require(). */
+function renameMethods(sf: ts.SourceFile, editor: Editor, node: ts.Node, methods: string[]): boolean {
+  if (ts.isCallExpression(node)) {
+    if (node.expression.kind !== ts.SyntaxKind.ImportKeyword) return false;
+    const parent = node.parent;
+    if (
+      parent &&
+      ts.isPropertyAccessExpression(parent) &&
+      parent.name.text === 'then' &&
+      /\bhandle[A-Z]+\b/.test(parent.parent.getText(sf))
+    )
+      return true;
+    if (methods.length === 0) return true;
+    const bound = methods.map((m) => `${m}: m.handle${m}`).join(', ');
+    editor.insert(node.getEnd(), `.then((m) => ({ ...m, ${bound} }))`);
+    return true;
+  }
   if (!ts.isImportDeclaration(node)) return ts.isExportDeclaration(node);
   const clause = node.importClause;
   if (!clause) return true;
+  if (clause.name) return false;
   const bindings = clause.namedBindings;
-  if (bindings && !ts.isNamedImports(bindings)) return false;
+  if (bindings && ts.isNamespaceImport(bindings)) return renameMembers(sf, editor, bindings.name.text);
   for (const el of bindings?.elements ?? []) {
     const name = (el.propertyName ?? el.name).text;
     if (!(HTTP_METHODS as readonly string[]).includes(name)) continue;
+    // a method route-handlers left as it is has no handler
+    if (!methods.includes(name)) return false;
     editor.replaceNode(sf, el, `${el.isTypeOnly ? 'type ' : ''}handle${name} as ${el.name.text}`);
   }
+  return true;
+}
+
+/** Renames `ns.POST` and `ns["POST"]` of a namespace import to the handlers;
+ * false when the namespace is also used as a whole, which keeps the
+ * endpoints. */
+function renameMembers(sf: ts.SourceFile, editor: Editor, ns: string): boolean {
+  let whole = false;
+  const renames: [ts.Node, string][] = [];
+  walk(sf, (node) => {
+    if (!ts.isIdentifier(node) || node.text !== ns) return;
+    const parent = node.parent;
+    if (ts.isNamespaceImport(parent)) return;
+    if (ts.isPropertyAccessExpression(parent) && parent.expression === node) {
+      if ((HTTP_METHODS as readonly string[]).includes(parent.name.text))
+        renames.push([parent.name, `handle${parent.name.text}`]);
+      return;
+    }
+    if (ts.isElementAccessExpression(parent) && parent.expression === node) {
+      const arg = parent.argumentExpression;
+      if (ts.isStringLiteral(arg) && (HTTP_METHODS as readonly string[]).includes(arg.text)) {
+        renames.push([arg, `${arg.getText(sf)[0]}handle${arg.text}${arg.getText(sf)[0]}`]);
+        return;
+      }
+    }
+    if (ts.isPropertyAccessExpression(parent) && parent.name === node) return;
+    if (ts.isQualifiedName(parent)) return;
+    whole = true;
+  });
+  if (whole) return false;
+  for (const [node, text] of renames) editor.replaceNode(sf, node, text);
   return true;
 }
 

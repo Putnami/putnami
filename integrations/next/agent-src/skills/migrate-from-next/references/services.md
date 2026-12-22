@@ -63,10 +63,25 @@ carries none unless named. Port each, or drop it on purpose:
 - Code no entry imports: a script, dead code or a module a test alone uses.
   `putnami next migrate <file>` copies it; delete it when nothing uses it.
 
+## Runtime reads at load
+
+The build loads the route modules to type them: a module that reads
+`process.env` or makes a database client outside any function fails the
+build when the variable is unset. The plan names each such module. Read the
+value on first use, behind a function or a getter:
+
+```ts
+let client: PrismaClient | undefined;
+export const prisma = () => (client ??= new PrismaClient());
+```
+
 ## Content Security Policy
 
 Pages get a nonce-based CSP that blocks inline scripts other than the
 framework's, third-party script hosts and foreign images. Next.js sent
 none by default. Set the page policy with `react({ securityHeaders: {
 contentSecurityPolicy } })` in `main.ts`: the default plus the hosts the app
-loads and the hash of each inline script a library injects.
+loads and the hash of each inline script a library injects. The plan lists
+the hosts of the elements the app renders with a literal `src`, the image
+hosts of `next.config`, and the packages known to inject an inline script
+or `data:` fonts, with a suggested policy.

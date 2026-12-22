@@ -1,13 +1,21 @@
-// pages: the default export of `page.tsx`, `error.tsx` and `not-found.tsx`
-// becomes the matching builder of @putnami/web. A page that is async only to
-// await its `params` / `searchParams` props reads them with `useParams()` /
-// `useSearchParams()` instead. A page that needs server data (other awaits)
-// is left alone and reported: it needs a loader (pages.md).
-import { hasModifier, imports, ts, walk } from '../core/ast';
-import { Editor, ensureNamedImport } from '../core/edits';
+// pages: the default export of `page.tsx`, `error.tsx`, `not-found.tsx` and
+// `layout.tsx` becomes the matching builder of @putnami/web. A page that is
+// async only to await its `params` / `searchParams` props reads them with
+// `useParams()` / `useSearchParams()` instead. A layout that reads only its
+// `children` renders `<Outlet />` in their place. A page that needs server
+// data (other awaits) is left alone and reported: it needs a loader
+// (pages.md). The route segment config of a page or layout is dropped, and a
+// `metadata` export that holds only a title becomes the title the page
+// renders, composed with the title templates of its layouts, as Next.js
+// composed it.
+import { existsSync, readFileSync } from 'node:fs';
+import { join, posix } from 'node:path';
+import { exportsOf, hasModifier, imports, parse, ts, walk } from '../core/ast';
+import { Editor, ensureNamedImport, pruneUnusedImports, quoteOf } from '../core/edits';
+import { SEGMENT_CONFIG } from '../core/routes';
 import type { CodemodContext } from './context';
 
-const BUILDERS: Record<string, string> = { page: 'page', error: 'error', 'not-found': 'notFound' };
+const BUILDERS: Record<string, string> = { page: 'page', error: 'error', 'not-found': 'notFound', layout: 'layout' };
 
 export function pages(ctx: CodemodContext) {
   const appDir = ctx.appDir();
@@ -17,74 +25,273 @@ export function pages(ctx: CodemodContext) {
     const base = path.slice(path.lastIndexOf('/') + 1).replace(/\.(t|j)sx?$/, '');
     const builder = BUILDERS[base];
     if (!builder) continue;
-    const result = transformDefaultExport(ctx, path, builder);
-    if (result === 'done') done++;
-    else if (result !== 'already') ctx.note(`${path}: ${result}`);
+    if (builder === 'page' || builder === 'layout') dropSegmentConfig(ctx, path);
+    const title = titleOf(ctx, path, builder === 'layout');
+    const result = transformDefaultExport(ctx, path, builder, title?.title);
+    if (result === 'done') {
+      done++;
+      if (title) dropMetadata(ctx, path);
+    } else if (result !== 'already') ctx.note(`${path}: ${result}`);
   }
-  if (done) ctx.note(`${done} page file(s) wrapped in the page builders of @putnami/web`);
+  if (done) ctx.note(`${done} page and layout file(s) wrapped in the builders of @putnami/web`);
 }
 
-export function transformDefaultExport(ctx: CodemodContext, path: string, builder: string): string {
+/** Removes the route segment config of a page or layout: a long-running
+ * server renders each request. */
+function dropSegmentConfig(ctx: CodemodContext, path: string) {
+  const sf = ctx.parse(path);
+  const editor = new Editor(ctx.read(path));
+  const dropped: string[] = [];
+  for (const exp of exportsOf(sf)) {
+    if (!SEGMENT_CONFIG.includes(exp.name) || !ts.isVariableDeclaration(exp.node)) continue;
+    const stmt = exp.node.parent.parent as ts.VariableStatement;
+    if (stmt.declarationList.declarations.length !== 1) continue;
+    editor.removeStatement(sf, stmt);
+    dropped.push(exp.name);
+  }
+  if (!editor.changed) return;
+  ctx.write(path, editor.apply());
+  ctx.note(
+    `${path}: dropped the route segment config ${dropped.map((d) => `\`${d}\``).join(', ')}: a Putnami page renders each request`,
+  );
+}
+
+type TitleMetadata = { title?: string; template?: string; default?: string; absolute?: string };
+
+/** The `export const metadata` statement of a module and its title, when the
+ * metadata holds only a title of string literals. */
+function titleMetadata(sf: ts.SourceFile): { stmt: ts.VariableStatement; title: TitleMetadata } | null {
+  for (const stmt of sf.statements) {
+    if (!ts.isVariableStatement(stmt) || !hasModifier(stmt, ts.SyntaxKind.ExportKeyword)) continue;
+    const decls = stmt.declarationList.declarations;
+    const decl = decls[0];
+    if (decls.length !== 1 || !decl || !ts.isIdentifier(decl.name) || decl.name.text !== 'metadata') continue;
+    let init = decl.initializer;
+    while (init && (ts.isAsExpression(init) || ts.isSatisfiesExpression(init) || ts.isParenthesizedExpression(init)))
+      init = init.expression;
+    if (!init || !ts.isObjectLiteralExpression(init) || init.properties.length !== 1) return null;
+    const prop = init.properties[0];
+    if (!prop || !ts.isPropertyAssignment(prop) || prop.name.getText(sf) !== 'title') return null;
+    const value = prop.initializer;
+    if (ts.isStringLiteral(value) || ts.isNoSubstitutionTemplateLiteral(value))
+      return { stmt, title: { title: value.text } };
+    if (!ts.isObjectLiteralExpression(value)) return null;
+    const title: TitleMetadata = {};
+    for (const p of value.properties) {
+      const key = p.name?.getText(sf);
+      if (
+        !ts.isPropertyAssignment(p) ||
+        !(key === 'template' || key === 'default' || key === 'absolute') ||
+        !(ts.isStringLiteral(p.initializer) || ts.isNoSubstitutionTemplateLiteral(p.initializer))
+      )
+        return null;
+      title[key] = p.initializer.text;
+    }
+    return { stmt, title };
+  }
+  return null;
+}
+
+/** The title a page or layout renders, from its title-only metadata, as
+ * Next.js resolves it: a title, or a layout's default, in the template the
+ * layouts above it leave; an absolute title as it is. Null when the module
+ * has no such metadata, or when a layout above it gives its title in a way
+ * this cannot read; `title` is undefined for a layout that holds only a
+ * template, which its pages compose. */
+function titleOf(ctx: CodemodContext, path: string, layout: boolean): { title?: string } | null {
+  const own = titleMetadata(ctx.parse(path));
+  const source = ctx.sources.get(path);
+  if (!own || !source || !ctx.nextAppDir) return null;
+  const { title } = own;
+  if (title.absolute !== undefined) return { title: title.absolute };
+  const text = layout ? (title.default ?? title.title) : title.title;
+  if (text === undefined) return layout ? {} : null;
+  // Next.js composes a title with the template of the layouts of the
+  // segments above its own: the layout beside a page or layout is not one
+  const template = templateAbove(ctx.root, ctx.nextAppDir, posix.dirname(posix.dirname(source)));
+  if (template === 'unknown') return null;
+  return { title: template ? template.replaceAll('%s', text) : text };
+}
+
+/** How a layout's metadata gives its title: none, a template (null for a
+ * title without one, which ends the template above it), or in a way this
+ * cannot read, such as generateMetadata. */
+function layoutTemplate(sf: ts.SourceFile): 'none' | 'unknown' | { template: string | null } {
+  if (exportsOf(sf).some((e) => e.name === 'generateMetadata')) return 'unknown';
+  for (const stmt of sf.statements) {
+    if (!ts.isVariableStatement(stmt) || !hasModifier(stmt, ts.SyntaxKind.ExportKeyword)) continue;
+    const decl = stmt.declarationList.declarations.find((d) => ts.isIdentifier(d.name) && d.name.text === 'metadata');
+    if (!decl) continue;
+    let init = decl.initializer;
+    while (init && (ts.isAsExpression(init) || ts.isSatisfiesExpression(init) || ts.isParenthesizedExpression(init)))
+      init = init.expression;
+    if (!init || !ts.isObjectLiteralExpression(init)) return 'unknown';
+    const prop = init.properties.find((p) => p.name?.getText(sf) === 'title');
+    if (!prop) return init.properties.some((p) => ts.isSpreadAssignment(p)) ? 'unknown' : 'none';
+    if (!ts.isPropertyAssignment(prop)) return 'unknown';
+    const value = prop.initializer;
+    if (ts.isStringLiteral(value) || ts.isNoSubstitutionTemplateLiteral(value)) return { template: null };
+    if (!ts.isObjectLiteralExpression(value)) return 'unknown';
+    const template = value.properties.find((p) => p.name?.getText(sf) === 'template');
+    if (!template) return { template: null };
+    if (
+      !ts.isPropertyAssignment(template) ||
+      !(ts.isStringLiteral(template.initializer) || ts.isNoSubstitutionTemplateLiteral(template.initializer))
+    )
+      return 'unknown';
+    return { template: template.initializer.text };
+  }
+  return 'none';
+}
+
+/** The title template the layouts of the Next.js app leave at `dir`, from
+ * the app directory down: a layout's title sets it, a layout without a title
+ * keeps it. */
+function templateAbove(root: string, appDir: string, dir: string): string | null | 'unknown' {
+  if (dir !== appDir && !dir.startsWith(`${appDir}/`)) return null;
+  const dirs: string[] = [];
+  for (let d = dir; ; d = posix.dirname(d)) {
+    dirs.unshift(d);
+    if (d === appDir) break;
+  }
+  let template: string | null = null;
+  for (const d of dirs)
+    for (const ext of ['tsx', 'jsx', 'ts', 'js']) {
+      const file = posix.join(d, `layout.${ext}`);
+      if (!existsSync(join(root, file))) continue;
+      const found = layoutTemplate(parse(file, readFileSync(join(root, file), 'utf8')));
+      if (found === 'unknown') return 'unknown';
+      if (found !== 'none') template = found.template;
+      break;
+    }
+  return template;
+}
+
+/** Removes the title-only metadata export and the Metadata type it named. */
+function dropMetadata(ctx: CodemodContext, path: string) {
+  const sf = ctx.parse(path);
+  const found = titleMetadata(sf);
+  if (!found) return;
+  const editor = new Editor(ctx.read(path));
+  editor.removeStatement(sf, found.stmt);
+  ctx.write(path, pruneUnusedImports(editor.apply(), path, ['next'], parse));
+}
+
+export function transformDefaultExport(ctx: CodemodContext, path: string, builder: string, title?: string): string {
   const text = ctx.read(path);
   const sf = ctx.parse(path);
   if (imports(sf).some((i) => i.specifier === '@putnami/web' && i.named.some((n) => n.name === builder)))
     return 'already';
   const editor = new Editor(text);
-  let fn: ts.FunctionLikeDeclaration | undefined;
   const hooks: string[] = [];
+  const q = quoteOf(sf);
+  const literal = title === undefined ? '' : `${q}${title.replace(/\\/g, '\\\\').replaceAll(q, `\\${q}`)}${q}`;
+  const open = `export default ${builder}().render(${title === undefined ? '' : `withTitle(${literal}, `}`;
+  const close = title === undefined ? ')' : '))';
+  // the edits that free a function of the props a builder does not pass,
+  // else the problem that keeps it as it is
+  const prepare = (fn: ts.FunctionLikeDeclaration): string | null => {
+    if (builder === 'layout') {
+      const document = rendersDocument(fn);
+      if (document) return document;
+      const outlets = childrenOnly(sf, fn);
+      if (outlets) {
+        editor.replace(fn.parameters.pos, fn.parameters.end, '');
+        for (const node of outlets) editor.replaceNode(sf, node, '<Outlet />');
+        if (outlets.length) hooks.push('Outlet');
+        return null;
+      }
+    }
+    const props = builder === 'page' && ts.isFunctionDeclaration(fn) ? propsOnlyAwaited(sf, fn) : null;
+    if (props) {
+      // `async function Page({ params }: { params: Promise<P> })` → `function Page()`
+      editor.replace(fn.parameters.pos, fn.parameters.end, '');
+      for (const a of props.awaits) {
+        editor.replaceNode(sf, a.node, a.replacement);
+        if (!hooks.includes(a.hook)) hooks.push(a.hook);
+      }
+      return null;
+    }
+    return check(fn, builder);
+  };
   for (const stmt of sf.statements) {
     if (ts.isFunctionDeclaration(stmt) && hasModifier(stmt, ts.SyntaxKind.DefaultKeyword) && stmt.body) {
-      fn = stmt;
       const exportStart = stmt.getStart(sf);
       const fnKeyword = stmt.getChildren(sf).find((c) => c.kind === ts.SyntaxKind.FunctionKeyword) as ts.Node;
-      const props = builder === 'page' ? propsOnlyAwaited(sf, stmt) : null;
-      if (props) {
-        // `async function Page({ params }: { params: Promise<P> })` → `function Page()`
-        const open = stmt.parameters.pos;
-        const close = stmt.parameters.end;
-        editor.replace(open, close, '');
-        for (const a of props.awaits) {
-          editor.replaceNode(sf, a.node, a.replacement);
-          if (!hooks.includes(a.hook)) hooks.push(a.hook);
-        }
-      } else {
-        const problem = check(stmt, builder);
-        if (problem) return problem;
-      }
+      const problem = prepare(stmt);
+      if (problem) return problem;
       // `export default function X` → `export default page().render(function X`
-      editor.replace(exportStart, fnKeyword.getStart(sf), `export default ${builder}().render(`);
-      editor.insert(stmt.getEnd(), ');');
+      editor.replace(exportStart, fnKeyword.getStart(sf), open);
+      editor.insert(stmt.getEnd(), `${close};`);
     } else if (ts.isExportAssignment(stmt) && !stmt.isExportEquals) {
       const e = stmt.expression;
       if (ts.isCallExpression(e) && ts.isPropertyAccessExpression(e.expression) && e.expression.name.text === 'render')
         return 'already';
       if (ts.isIdentifier(e)) {
-        fn = findLocalFunction(sf, e.text);
+        const fn = findLocalFunction(sf, e.text);
         if (fn) {
           const problem = check(fn, builder);
           if (problem) return problem;
         }
       } else if (ts.isArrowFunction(e) || ts.isFunctionExpression(e)) {
-        fn = e;
-        const problem = check(e, builder);
+        const problem = prepare(e);
         if (problem) return problem;
       } else {
         return 'default export is not a function: wrap it by hand';
       }
-      editor.replaceNode(sf, e, `${builder}().render(${e.getText(sf)})`);
+      editor.replace(stmt.getStart(sf), e.getStart(sf), open);
+      editor.insert(e.getEnd(), close);
     }
   }
   if (!editor.changed) return 'no default export function found';
   let out = editor.apply();
-  for (const name of [builder, ...hooks]) {
+  const named: [string, string][] = [
+    ...[builder, ...hooks].map((name): [string, string] => ['@putnami/web', name]),
+    ...(title === undefined ? [] : [[ctx.moduleImport('lib/page-title.tsx'), 'withTitle'] as [string, string]]),
+  ];
+  for (const [specifier, name] of named) {
     const sf2 = ts.createSourceFile(path, out, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
     const editor2 = new Editor(out);
-    if (name === builder) ensureNamedImport(editor2, sf2, '@putnami/web', builder);
-    else ensureNamedImport(editor2, sf2, '@putnami/web', name);
+    ensureNamedImport(editor2, sf2, specifier, name);
     out = editor2.apply();
   }
+  if (title !== undefined) ctx.ensureTemplate('lib/page-title.tsx', 'lib/page-title.tsx');
   ctx.write(path, out);
   return 'done';
+}
+
+/** Why a layout stays as it is when it renders the document itself. */
+function rendersDocument(fn: ts.FunctionLikeDeclaration): string | null {
+  let html = false;
+  walk(fn, (node) => {
+    if ((ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) && node.tagName.getText() === 'html')
+      html = true;
+  });
+  return html
+    ? 'renders <html> and <body>: a Putnami layout renders what goes inside them, <Lang> and <Title> for their attributes: merge it into the root layout of the project (pages.md#layouts)'
+    : null;
+}
+
+/** When a layout reads only its `children` prop, and renders it only as a
+ * JSX child, the `{children}` expressions to replace with `<Outlet />`; else
+ * null. */
+function childrenOnly(sf: ts.SourceFile, fn: ts.FunctionLikeDeclaration): ts.JsxExpression[] | null {
+  if (!fn.body || hasModifier(fn, ts.SyntaxKind.AsyncKeyword) || fn.parameters.length > 1) return null;
+  const param = fn.parameters[0];
+  if (!param) return [];
+  if (!ts.isObjectBindingPattern(param.name) || param.name.elements.length !== 1) return null;
+  const el = param.name.elements[0] as ts.BindingElement;
+  if ((el.propertyName ?? el.name).getText(sf) !== 'children' || !ts.isIdentifier(el.name)) return null;
+  const local = el.name.text;
+  const outlets: ts.JsxExpression[] = [];
+  let other = false;
+  walk(fn.body, (node) => {
+    if (!ts.isIdentifier(node) || node.text !== local) return;
+    const parent = node.parent;
+    if (ts.isJsxExpression(parent) && ts.isJsxElement(parent.parent)) outlets.push(parent);
+    else if (!(ts.isPropertyAccessExpression(parent) && parent.name === node)) other = true;
+  });
+  return other ? null : outlets;
 }
 
 type PropAwait = { node: ts.AwaitExpression; replacement: string; hook: string };
@@ -147,10 +354,14 @@ export function propsOnlyAwaited(sf: ts.SourceFile, fn: ts.FunctionDeclaration):
 
 function check(fn: ts.FunctionLikeDeclaration, builder: string): string | null {
   if (hasModifier(fn, ts.SyntaxKind.AsyncKeyword)) {
+    if (builder === 'layout')
+      return 'async server component: move its server reads to layout.loader.ts and read them with useLoaderData() (pages.md#layouts), then wrap it';
     return 'async server component: move its data reads to a loader.ts and read them with useLoaderData() (pages.md), then wrap it';
   }
   if (fn.parameters.length > 0) {
     if (builder === 'error') return 'reads its props (error, reset): use useRouteError() (pages.md), then wrap it';
+    if (builder === 'layout')
+      return 'reads props other than children: read params with useParams() (pages.md#layouts), then wrap it';
     return 'reads its props (params, searchParams): use useParams() / useSearchParams() or a loader (pages.md), then wrap it';
   }
   return null;

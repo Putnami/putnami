@@ -20,6 +20,13 @@ export class CodemodContext {
     /** The names of the env block of next.config, which Next.js inlined in
      * the client bundle. */
     readonly publicEnv: ReadonlySet<string> = new Set(),
+    /** The file of the Next.js app each written project file comes from. */
+    readonly sources: ReadonlyMap<string, string> = new Map(),
+    /** The workspace-relative app directory of the Next.js app. */
+    readonly nextAppDir: string | null = null,
+    /** The import aliases of the project, by prefix, such as `@/` → its
+     * src/ directory, workspace-relative. */
+    readonly aliases: ReadonlyMap<string, string> = new Map([['@/', posix.join(project, 'src')]]),
   ) {}
 
   sourceFiles(): string[] {
