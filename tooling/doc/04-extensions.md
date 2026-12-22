@@ -754,7 +754,9 @@ misses a range, and names each extension that requires it.
 `@acme/app` on `canary` too. `putnami extensions remove` refuses an extension
 that another declared extension still requires, and names the path. Otherwise
 it deletes the extension's declaration from `putnami.workspace.json`, its name
-or the path that declares it.
+or the path that declares it, the agent content the workspace materialized for
+it, keeping each file you edited, its answer in the workspace index, and each
+include only that answer described whose folder holds no `putnami.json`.
 `putnami extensions install --user` refuses an extension that has
 dependencies.
 

@@ -17,6 +17,7 @@ import (
 	"runtime"
 	"strings"
 
+	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/sdk/extension/pinnedarchive"
 	"go.putnami.dev/sdk/extension/pkgmeta"
 	"go.putnami.dev/sdk/extension/procstat"
@@ -169,7 +170,9 @@ type VersionUpdateResult struct {
 
 // VersionUpdateWithOptions resolves a CLI release from a registry channel or
 // exact version, downloads the binary, verifies integrity, and installs it to
-// .putnami/bin/putnami-go-<version> (with .exe on Windows). In dry-run mode it
+// .putnami/bin/putnami-go-<version>, or putnami-go-<channel> for a named
+// channel, which replaces that channel's previous build (with .exe on
+// Windows). In dry-run mode it
 // only reports the resolved version.
 //
 // The update is fail-closed: if the resolver does not advertise an integrity
@@ -258,8 +261,9 @@ func VersionUpdateWithOptions(ctx context.Context, currentVersion string, binDir
 		return VersionUpdateResult{}, err
 	}
 
-	// Install as putnami-go-<version> in binDir
-	targetName := pkgmeta.ExecutableName(runtime.GOOS, fmt.Sprintf("putnami-go-%s", latestVersion))
+	// Install as putnami-go-<channel> for a named channel, the install record
+	// init reads, else as putnami-go-<version>, in binDir.
+	targetName := pkgmeta.ExecutableName(runtime.GOOS, "putnami-go-"+installTag(channel, latestVersion))
 	targetPath := filepath.Join(binDir, targetName)
 
 	if err := os.MkdirAll(binDir, 0o755); err != nil {
@@ -285,6 +289,24 @@ func VersionUpdateWithOptions(ctx context.Context, currentVersion string, binDir
 
 	return VersionUpdateResult{Updated: true, Version: latestVersion, BinaryPath: targetPath}, nil
 }
+
+// installTag is the tag of the installed CLI name putnami-go-<tag>: the
+// channel the update resolved on, as the installer names a channel install,
+// so that putnami init reads the channel back from the name; else the
+// version, for latest, stable and an exact version.
+func installTag(channel, version string) string {
+	switch {
+	case channel == "" || channel == "latest" || channel == "stable":
+		return version
+	case resolvedVersionPattern.MatchString(channel) || !installChannelName.MatchString(channel):
+		return version
+	}
+	return channel
+}
+
+// installChannelName is a channel name that can stand in a file name: the
+// portable channel alphabet.
+var installChannelName = regexp.MustCompile(extensionproto.PortableChannelPattern)
 
 // getBinaryVersion runs the binary with --version and returns the output. It
 // runs under ctx so a canceled command (e.g. a hung or wedged binary) aborts

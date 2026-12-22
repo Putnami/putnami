@@ -142,8 +142,8 @@ func TestASuiteTheMoveCannotTellApartStopsIt(t *testing.T) {
 		files map[string]string
 		err   string
 	}{
-		"a testDir inside the app's sources": {map[string]string{config: `export default { testDir: "./src/e2e" };`, "src/e2e/a.spec.ts": "", "src/app/page.tsx": ""}, "lies in src, which holds other files"},
-		"a testDir beside unit tests":        {map[string]string{config: `export default { testDir: "./tests/e2e" };`, "tests/e2e/a.spec.ts": "", "tests/unit/b.test.ts": ""}, "lies in tests, which holds other files"},
+		"a testDir in a workspace package":               {map[string]string{config: `export default { testDir: "./packages/e2e/tests" };`, "packages/e2e/tests/a.spec.ts": "", "packages/e2e/package.json": `{"name": "e2e"}`}, "lies in packages, which stays at the root"},
+		"a testDir in a shared folder with no free name": {map[string]string{config: `export default { testDir: "./tests/e2e" };`, "tests/e2e/a.spec.ts": "", "tests/unit/b.test.ts": "", "e2e/notes.md": "", "tests-e2e/notes.md": ""}, "neither e2e nor tests-e2e is free"},
 		"no testDir":                         {map[string]string{config: `export default { testDir: path.join(__dirname, "e2e") };`, "e2e/a.spec.ts": ""}, "names no testDir the move can read"},
 		"a script that also runs unit tests": {map[string]string{config: `export default { testDir: "e2e" };`, "e2e/a.spec.ts": "", "package.json": `{"name": "shop", "scripts": {"build": "next build", "test": "vitest run && playwright test"}, "dependencies": {"next": "15.3.0"}}`}, "beside another command (vitest run)"},
 		"a helper that starts the server":    {map[string]string{config: `export default { testDir: "e2e" };`, "e2e/a.spec.ts": "", "package.json": `{"name": "shop", "scripts": {"build": "next build", "e2e": "start-server-and-test dev 3000 'playwright test'"}, "dependencies": {"next": "15.3.0"}}`}, "beside another command"},
@@ -195,8 +195,13 @@ func TestTheSuiteMovesOnlyTheScriptsThatRunItAndNamesWhatLeaves(t *testing.T) {
 	if err != nil || len(lines) != 1 {
 		t.Fatalf("%q, %v", lines, err)
 	}
-	if !strings.Contains(lines[0], "files the suite may read leave with the app, so keep at the root what the suite needs or point it at their place in apps/shop: .env.local, lib/setup.ts") {
+	if !strings.HasSuffix(lines[0], "files the suite may read leave with the app, so keep at the root what the suite needs or point it at their place in apps/shop: .env.local") {
 		t.Errorf("the report names no file that left: %q", lines[0])
+	}
+	// The setup file the config names left with the app: the config names
+	// its new place.
+	if config, _ := os.ReadFile(filepath.Join(root, "playwright.config.ts")); string(config) != "export default { testDir: \"./e2e\", globalSetup: \"./apps/shop/lib/setup.ts\" };\n" {
+		t.Errorf("playwright.config.ts = %s", config)
 	}
 	// The suite's script moves; a script that only names the report folder
 	// is the app's, and the root runs it there; a lifecycle script stays.

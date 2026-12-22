@@ -54,9 +54,9 @@ stops init: move the shared options to a package of the workspace, such as
 it from both first.
 A pattern that excludes `apps/<name>`, such as `!apps/**`, also stops it. An app
 that is the root of an npm or Yarn workspace is not moved, since its
-`package.json` lists the members: move it by hand. The app gets a copy of the
-root `.gitignore`, whose patterns anchored at the root would no longer reach
-it. It then writes a root
+`package.json` lists the members: move it by hand. The app's `.gitignore` gets
+every pattern the root `.gitignore` anchors at the root, such as `/.next/`,
+`/node_modules` or `/test-results/`, which would no longer reach what moved. It then writes a root
 `package.json` with the app's `packageManager`, `engines`, `overrides`,
 `resolutions` and `pnpm` settings, and lists `apps/<name>` as the workspace's
 member: in its `workspaces`, or under pnpm in the `packages` of
@@ -66,17 +66,29 @@ member: in its `workspaces`, or under pnpm in the `packages` of
 directive, a flow mapping or `packages` as a flow list, stops init and asks you to move the app by hand. In a workspace that already declares `@putnami/next`, a
 rerun of `init --from next` without `--apply` reports the move and writes
 nothing. A Playwright or Cypress suite stays at the root with its config, so
-it survives the app's removal at the end of a migration: the config, the
-directory a Playwright config names as its `testDir`, and `cypress/` beside a
-Cypress config. The scripts that only run the suite move from the app's
+it survives the app's removal at the end of a migration: every config, such as
+`playwright.config.ts` and a `playwright.api.config.ts` a script names with
+`-c`, the directory each Playwright config names as its `testDir`, and
+`cypress/` beside a Cypress config. A `testDir` in a root folder that holds
+only suites keeps that folder whole; one in a folder the app takes, which holds
+other files of the app, such as `tests/e2e` beside `tests/unit`, leaves for a root folder of
+its own, `e2e`, and its config's paths follow. A relative path a suite file
+imports from the app, such as `../../src/lib/crypto`, and a path a config
+names into the app, such as a `globalSetup`, are rewritten to their place in
+`apps/<name>`. A `.env` file the suite names, such as the `.env.local` a
+config loads with `dotenv`, stays at the root, and the app gets a copy. The scripts that only run the suite move from the app's
 `package.json` to the root one, which also gets the runner and each package the
 suite imports, and a script that runs each other script of the app in the app,
 so a web server command such as `pnpm dev` still starts it. The app's own
 `test` task then runs nothing when its test script was the suite's. The move
-names the files the suite may read that leave with the app: those its config
-points at, such as a `globalSetup`, and the `.env` files. It stops, with the step to take, on what it cannot tell
-apart: a `testDir` it cannot read or whose directory holds other files, a
-script that runs the suite beside other commands, and a hook of such a script.
+names the other `.env` files, which leave with the app, the files that stay
+at the root and name a folder the app takes, such as a CI workflow, and the
+app's files that name a folder of a workspace package that stays, such as a
+script that writes into `packages/`. It stops, with the step to take, on what
+it cannot tell apart: a `testDir` it cannot read, in a folder that stays at
+the root, such as a package of the workspace, or with no free root folder to
+leave for, a script that runs the suite beside other commands, and a hook of
+such a script.
 Run the package manager's install at the root afterwards, and commit
 the move alone. When
 `apps/<name>` exists, init stops and asks you to move the app by hand.

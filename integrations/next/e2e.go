@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -19,8 +20,9 @@ import (
 // migration, and the scripts that run them move to the root package.json.
 // What the move cannot tell apart stops it with the step to take.
 
-// e2eConfig matches a Playwright or Cypress config at the root.
-var e2eConfig = regexp.MustCompile(`^(playwright|cypress)\.config\.[cm]?[jt]s$`)
+// e2eConfig matches a Playwright or Cypress config at the root, the default
+// one or another a script names with -c, such as playwright.api.config.ts.
+var e2eConfig = regexp.MustCompile(`^(playwright|cypress)(?:\.[A-Za-z0-9_-]+)*\.config\.[cm]?[jt]s$`)
 
 // playwrightTestDir reads the testDir of a Playwright config written as a
 // string literal, such as "./tests".
@@ -84,9 +86,6 @@ func splitSteps(command string) []string {
 // import names, relative imports aside.
 var importedPackage = regexp.MustCompile(`(?:from\s+|require\(\s*|import\(\s*|import\s+)['"]([^'"./][^'"]*)['"]`)
 
-// relativeReference matches a relative path a config names.
-var relativeReference = regexp.MustCompile(`['"]\.{1,2}/([^'"]+)['"]`)
-
 // lifecycleScripts are the scripts a package manager runs on its own, which
 // stay in the app and are not forwarded.
 var lifecycleScripts = []string{"preinstall", "install", "postinstall", "prepare", "prepublish", "prepublishOnly", "prepack", "postpack", "publish", "postpublish"}
@@ -97,10 +96,11 @@ var lifecycleScripts = []string{"preinstall", "install", "postinstall", "prepare
 // It refuses what it cannot tell apart: a suite whose directory holds other
 // files, or a script that runs the suite beside other commands.
 func (m *RootMove) planE2E(root string, entries []os.DirEntry) error {
-	suite, err := e2eSuite(root, entries)
+	suite, moves, err := e2eSuite(root, entries)
 	if err != nil || len(suite) == 0 {
 		return err
 	}
+	m.E2EMoves = moves
 	pkg, err := readRaw(filepath.Join(root, "package.json"))
 	if err != nil {
 		return err
@@ -133,8 +133,24 @@ func (m *RootMove) planE2E(root string, entries []os.DirEntry) error {
 	}
 	sort.Strings(forwarded)
 	m.E2ESuite, m.E2EScripts, m.E2EForwarded = suite, moved, forwarded
-	m.E2EDependencies = suiteDependencies(root, suite, pkg)
+	m.E2EDependencies = suiteDependencies(root, m.suiteSources(), pkg)
 	return nil
+}
+
+// suiteSources are the paths of the suite's entries as the root holds them
+// before the move: a suite that leaves a shared folder is still in it.
+func (m RootMove) suiteSources() []string {
+	var sources []string
+	for _, entry := range m.E2ESuite {
+		source := entry
+		for _, mv := range m.E2EMoves {
+			if mv.To == entry {
+				source = mv.From
+			}
+		}
+		sources = append(sources, source)
+	}
+	return sources
 }
 
 // isHook reports whether name is the pre or post hook of another script.
@@ -167,21 +183,24 @@ func otherStep(command string) string {
 }
 
 // e2eSuite answers the root entries of the end-to-end suite: the Playwright
-// and Cypress configs, the directory a Playwright config names as its
-// testDir, and cypress/ beside a Cypress config. A testDir the move cannot
-// keep alone, because the config gives none it can read or its directory
-// holds other files, stops the move.
-func e2eSuite(root string, entries []os.DirEntry) ([]string, error) {
+// and Cypress configs, the directory each Playwright config names as its
+// testDir, and cypress/ beside a Cypress config. A testDir in a root folder
+// that holds only suites keeps that folder whole; one in a folder that holds
+// other files of the app leaves it for a root folder of its own, named by
+// moves. A testDir the move cannot read stops it.
+func e2eSuite(root string, entries []os.DirEntry) ([]string, []Move, error) {
 	exists := map[string]bool{}
 	for _, e := range entries {
 		exists[e.Name()] = true
 	}
 	var suite []string
 	add := func(name string) {
-		if exists[name] && !slices.Contains(suite, name) {
+		if !slices.Contains(suite, name) {
 			suite = append(suite, name)
 		}
 	}
+	// nested are the testDirs below a root folder, by that folder.
+	nested := map[string][]string{}
 	for _, e := range entries {
 		match := e2eConfig.FindStringSubmatch(e.Name())
 		if match == nil || e.IsDir() {
@@ -189,38 +208,86 @@ func e2eSuite(root string, entries []os.DirEntry) ([]string, error) {
 		}
 		add(e.Name())
 		if match[1] == "cypress" {
-			add("cypress")
+			if exists["cypress"] {
+				add("cypress")
+			}
 			continue
 		}
 		data, _ := os.ReadFile(filepath.Join(root, e.Name())) //nolint:gosec // the app's own Playwright config
-		found := playwrightTestDir.FindStringSubmatch(string(data))
-		dir := ""
-		if found != nil && !strings.Contains(found[1], "${") && !strings.HasPrefix(found[1], "/") {
-			dir = path.Clean(strings.TrimPrefix(found[1], "./"))
-		}
+		dir := playwrightDir(string(data))
 		first, rest, _ := strings.Cut(dir, "/")
 		if dir == "" || dir == "." || strings.HasPrefix(dir, "..") || !exists[first] {
-			return nil, fmt.Errorf("the Playwright config %s of the Next.js app at the workspace root names no testDir the move can read, so the suite cannot stay at the root apart from the app: set testDir to a directory of its own, such as \"./e2e\", then run the adoption again", e.Name())
+			return nil, nil, fmt.Errorf("the Playwright config %s of the Next.js app at the workspace root names no testDir the move can read, so the suite cannot stay at the root apart from the app: set testDir to a directory of its own, such as \"./e2e\", then run the adoption again", e.Name())
 		}
-		if rest != "" && !holdsOnly(filepath.Join(root, first), rest) {
-			return nil, fmt.Errorf("the testDir %s of the Playwright config %s lies in %s, which holds other files the app needs: move the suite to a directory of its own at the root, such as e2e, then run the adoption again", dir, e.Name(), first)
+		if rest == "" {
+			add(first)
+			continue
 		}
-		add(first)
+		if !slices.Contains(nested[first], rest) {
+			nested[first] = append(nested[first], rest)
+		}
+	}
+	var moves []Move
+	for _, first := range slices.Sorted(maps.Keys(nested)) {
+		rests := nested[first]
+		if slices.Contains(suite, first) || holdsOnly(filepath.Join(root, first), rests) {
+			add(first)
+			continue
+		}
+		// A folder that stays at the root, such as a package of the
+		// workspace, keeps its suite: moving it out would break the package.
+		if info, err := os.Stat(filepath.Join(root, first)); keepsAtRoot(first) || err == nil && holdsOwnPackage(root, fs.FileInfoToDirEntry(info)) {
+			return nil, nil, fmt.Errorf("the testDir %s of a Playwright config lies in %s, which stays at the root and holds other files: move the suite to a directory of its own at the root, such as e2e, then run the adoption again", path.Join(first, rests[0]), first)
+		}
+		// The folder holds other files of the app, which move with it: each
+		// suite in it leaves for a root folder of its own.
+		for _, rest := range rests {
+			from := path.Join(first, rest)
+			to, ok := suiteFolder(first, rest, exists, suite)
+			if !ok {
+				return nil, nil, fmt.Errorf("the testDir %s of a Playwright config lies in %s, which holds other files the app needs, and neither %s nor %s is free at the root for it: move the suite to a directory of its own at the root, then run the adoption again", from, first, path.Base(rest), first+"-"+path.Base(rest))
+			}
+			add(to)
+			moves = append(moves, Move{From: from, To: to})
+		}
 	}
 	sort.Strings(suite)
-	return suite, nil
+	return suite, moves, nil
 }
 
-// holdsOnly reports whether every file under dir lies under its relative
-// path rel.
-func holdsOnly(dir, rel string) bool {
+// playwrightDir answers the testDir a Playwright config names, cleaned and
+// relative to the root, or "" when it names none the move can read.
+func playwrightDir(config string) string {
+	found := playwrightTestDir.FindStringSubmatch(config)
+	if found == nil || strings.Contains(found[1], "${") || strings.HasPrefix(found[1], "/") {
+		return ""
+	}
+	return path.Clean(strings.TrimPrefix(found[1], "./"))
+}
+
+// suiteFolder names the root folder a suite at first/rest leaves for: the
+// last segment of its path, else first-<that segment>, when the root holds
+// no entry of that name and no other suite took it.
+func suiteFolder(first, rest string, exists map[string]bool, taken []string) (string, bool) {
+	for _, name := range []string{path.Base(rest), first + "-" + path.Base(rest)} {
+		if !exists[name] && !slices.Contains(taken, name) {
+			return name, true
+		}
+	}
+	return "", false
+}
+
+// holdsOnly reports whether every file under dir lies under one of its
+// relative paths rels.
+func holdsOnly(dir string, rels []string) bool {
 	only := true
 	_ = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return nil
 		}
 		relative, _ := filepath.Rel(dir, p)
-		if relative = filepath.ToSlash(relative); relative != rel && !strings.HasPrefix(relative, rel+"/") {
+		relative = filepath.ToSlash(relative)
+		if !slices.ContainsFunc(rels, func(rel string) bool { return relative == rel || strings.HasPrefix(relative, rel+"/") }) {
 			only = false
 			return filepath.SkipAll
 		}
@@ -289,27 +356,11 @@ func packageName(specifier string) string {
 // envFile matches a dotenv file at the root.
 var envFile = regexp.MustCompile(`^\.env(\..+)?$`)
 
-// movedReferences answers the relative paths the suite's configs name that
-// leave with the app, such as a globalSetup file, and the .env files that
-// leave with it, which a suite may load.
-func (m RootMove) movedReferences(root string) []string {
-	moved := map[string]bool{}
-	for _, mv := range m.Moves {
-		moved[mv.From] = true
-	}
+// movedReferences answers the .env files that leave with the app, which a
+// suite may load. The relative paths the suite's files name into the app are
+// rewritten instead (suiteEdits).
+func (m RootMove) movedReferences(_ string) []string {
 	var refs []string
-	for _, entry := range m.E2ESuite {
-		if !e2eConfig.MatchString(entry) {
-			continue
-		}
-		data, _ := os.ReadFile(filepath.Join(root, entry)) //nolint:gosec // the app's own end-to-end config
-		for _, found := range relativeReference.FindAllStringSubmatch(string(data), -1) {
-			first, _, _ := strings.Cut(path.Clean(found[1]), "/")
-			if moved[first] && !slices.Contains(refs, found[1]) {
-				refs = append(refs, found[1])
-			}
-		}
-	}
 	for _, mv := range m.Moves {
 		if envFile.MatchString(mv.From) && !slices.Contains(refs, mv.From) {
 			refs = append(refs, mv.From)
@@ -443,11 +494,24 @@ func (m RootMove) e2eReport(verb string) string {
 		return ""
 	}
 	line := "; the end-to-end suite stays at the root, out of the app: " + strings.Join(m.E2ESuite, ", ")
+	for _, mv := range m.E2EMoves {
+		line += fmt.Sprintf(", %s from %s, which the app takes", mv.To, mv.From)
+	}
 	if len(m.E2EScripts) > 0 {
 		line += fmt.Sprintf(", and the scripts that run it %s to the root package.json (%s)", verb, strings.Join(m.E2EScripts, ", "))
 	}
 	if len(m.E2EForwarded) > 0 {
 		line += fmt.Sprintf("; the root package.json runs the app's other scripts in %s: %s", m.Dir, strings.Join(m.E2EForwarded, ", "))
+	}
+	if len(m.E2EEdits) > 0 {
+		files := make([]string, len(m.E2EEdits))
+		for i, edit := range m.E2EEdits {
+			files[i] = edit.Path
+		}
+		line += fmt.Sprintf("; the paths these suite files name into what moves %s: %s", map[string]string{"moved": "were rewritten", "would move": "would be rewritten"}[verb], strings.Join(files, ", "))
+	}
+	if len(m.E2EEnv) > 0 {
+		line += fmt.Sprintf("; the .env files the suite reads stay at the root, and the app %s a copy: %s", map[string]string{"moved": "got", "would move": "would get"}[verb], strings.Join(m.E2EEnv, ", "))
 	}
 	if len(m.E2EReferences) > 0 {
 		line += fmt.Sprintf("; files the suite may read leave with the app, so keep at the root what the suite needs or point it at their place in %s: %s", m.Dir, strings.Join(m.E2EReferences, ", "))

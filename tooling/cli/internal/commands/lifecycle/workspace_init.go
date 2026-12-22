@@ -25,6 +25,7 @@ import (
 	"go.putnami.dev/tooling/cli/internal/commands/versioncmd"
 	"go.putnami.dev/tooling/cli/internal/git"
 	"go.putnami.dev/tooling/cli/internal/iox"
+	"go.putnami.dev/tooling/cli/internal/launch"
 )
 
 // initExtensionConfig is what init declares for one extension: the extension,
@@ -604,7 +605,7 @@ func printInitChannel(channel initChannel) {
 // of this run only. The workspace config keeps bare artifact names, the lock
 // records the exact versions the channel resolved, and no later command reads
 // the channel back.
-func WorkspaceInit(ctx context.Context, wsRoot string, args []string, env LifecycleEnv) error {
+func WorkspaceInit(ctx context.Context, wsRoot string, args []string, env LifecycleEnv) (err error) {
 	flags, err := withInitProjectArgument(parseInitFlags(args))
 	if err != nil {
 		return err
@@ -698,6 +699,37 @@ func WorkspaceInit(ctx context.Context, wsRoot string, args []string, env Lifecy
 	// A root tsconfig.json the repository held before init is the base its
 	// TypeScript projects extend, which the summary names.
 	rootTSConfigBefore := holdsAny(cwd, []string{rootTSConfig})
+
+	// A tool's adoption that fails before its adoption task completes puts the
+	// repository back as init found it, so a rerun, on another channel say,
+	// starts from the same repository rather than from a half-written
+	// workspace whose extension is missing.
+	adoptionDone, adopting := false, false
+	if flags.from != "" {
+		snapshot, snapErr := snapshotInitRoot(cwd)
+		if snapErr != nil {
+			return fmt.Errorf("read the repository before init: %w", snapErr)
+		}
+		defer func() {
+			if err == nil || adoptionDone {
+				return
+			}
+			restored, restoreErr := snapshot.restore(adopting)
+			if restoreErr != nil {
+				iox.Fprintf(os.Stderr, "  ✗ init --from %s failed, and putting the repository back failed too: %v\n", flags.from, restoreErr)
+				return
+			}
+			if len(restored) > 0 {
+				iox.Fprintf(os.Stderr, "  init --from %s failed, so the files it wrote were removed and those it changed restored: %s\n", flags.from, strings.Join(restored, ", "))
+			}
+			// The repository is as it was: the step to take is init again.
+			rerun := []string{"putnami", "init"}
+			for _, arg := range args {
+				rerun = append(rerun, launch.ShellQuote(arg))
+			}
+			err = protocolcli.WithNext(err, strings.Join(rerun, " "))
+		}()
+	}
 
 	// --- Phase 1: Initialize workspace ---
 	iox.Fprintf(os.Stdout, "  → Initializing workspace…\n")
@@ -862,9 +894,13 @@ func WorkspaceInit(ctx context.Context, wsRoot string, args []string, env Lifecy
 		iox.Fprintln(os.Stdout)
 		iox.Fprintf(os.Stdout, "  → Synchronizing the %s packages…\n", flags.from)
 		before := initDeclaredNames(cwd, wsproto.Load(cwd))
+		adopting = true
 		if err := runInitAdoptJob(ctx, cwd, wsproto.Load(cwd), env, flags.from, false); err != nil {
 			return err
 		}
+		// The adoption task may have moved the repository's files: from here
+		// on a failure keeps what init wrote and names the step to run.
+		adoptionDone = true
 		if err := syncInitProjects(ctx, cwd, wsproto.Load(cwd), env); err != nil {
 			return protocolcli.WithNext(fmt.Errorf("synchronize the %s packages: %w", flags.from, err), "putnami projects sync")
 		}

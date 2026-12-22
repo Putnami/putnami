@@ -26,6 +26,19 @@
         }
       },
       {
+        "id": "a-failed-adoption-leaves-nothing",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "a-failed-init-from-restores-the-repository"
+          ]
+        }
+      },
+      {
         "id": "next-delegates-to-the-app-scripts",
         "stage": "coded",
         "evidenceKinds": [

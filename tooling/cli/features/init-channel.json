@@ -27,6 +27,19 @@
         }
       },
       {
+        "id": "upgrade-writes-the-install-record",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "a-channel-upgrade-installs-the-cli-under-the-channel-name"
+          ]
+        }
+      },
+      {
         "id": "every-resolution-reads-the-channel",
         "stage": "coded",
         "evidenceKinds": [

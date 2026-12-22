@@ -73,6 +73,19 @@ type RootMove struct {
 	Kept []string
 	// E2ESuite are the root entries of the end-to-end suite, which stay.
 	E2ESuite []string
+	// E2EMoves are the suites that leave a root folder the app takes, each
+	// for a root folder of its own, renamed before the app moves.
+	E2EMoves []Move
+	// E2EEdits are the suite files whose relative paths into what moves are
+	// rewritten, at their place once moved, with their new bytes.
+	E2EEdits []FileEdit
+	// E2EEnv are the root .env files the suite reads, which stay at the root
+	// and which the app gets a copy of.
+	E2EEnv []string
+	// NamingRoot are the files that stay at the root and name a folder the
+	// app takes, and NamingApp the app's files that name a folder of a
+	// workspace package that stays, both where they lie once moved.
+	NamingRoot, NamingApp []string
 	// E2EScripts are the scripts that run the suite, which move to the root
 	// package.json.
 	E2EScripts []string
@@ -146,8 +159,9 @@ func PlanRootMove(root string) (RootMove, bool, error) {
 	if err := move.planE2E(root, entries); err != nil {
 		return RootMove{}, false, err
 	}
+	move.E2EEnv = suiteEnvFiles(root, move.suiteSources(), entries)
 	for _, e := range entries {
-		if slices.Contains(move.E2ESuite, e.Name()) {
+		if slices.Contains(move.E2ESuite, e.Name()) || slices.Contains(move.E2EEnv, e.Name()) {
 			continue
 		}
 		if e.Name() == migrationDir {
@@ -163,6 +177,10 @@ func PlanRootMove(root string) (RootMove, bool, error) {
 	}
 	sort.Slice(move.Moves, func(i, j int) bool { return move.Moves[i].From < move.Moves[j].From })
 	move.E2EReferences = move.movedReferences(root)
+	if move.E2EEdits, err = move.suiteEdits(root); err != nil {
+		return RootMove{}, false, err
+	}
+	move.NamingRoot, move.NamingApp = move.namingFiles(root)
 	if pnpmPackages {
 		if err := move.checkMembers(root); err != nil {
 			return RootMove{}, false, err
@@ -282,8 +300,9 @@ func directoryName(name string) string {
 	return strings.Trim(nonName.ReplaceAllString(strings.ToLower(name), "-"), "-.")
 }
 
-// Apply renames each entry of the move, gives the app a copy of the root
-// .gitignore, whose anchored patterns would no longer reach it, and writes a
+// Apply renames each entry of the move, gives the app's .gitignore the
+// patterns the root one anchors at the root, which would no longer reach it,
+// copies the .env files the suite reads into the app, and writes a
 // root package.json with the members a workspace root carries and the app as
 // the workspace's member: its workspaces, or the packages of
 // pnpm-workspace.yaml under pnpm. A failure puts back what it moved.
@@ -293,11 +312,30 @@ func (m RootMove) Apply(root string) (err error) {
 		return err
 	}
 	var done []Move
+	// edited are the bytes of each suite file before its rewrite, by its
+	// place once moved.
+	edited := map[string][]byte{}
+	// envCopies are the .env copies written into the app, and ignoreWritten
+	// reports a write of the app's .gitignore, which held ignoreBefore.
+	var envCopies []string
+	var ignoreWritten bool
+	var ignoreBefore []byte
 	pnpmFile := filepath.Join(root, nodeworkspace.PNPMWorkspace)
 	pnpmBefore, pnpmErr := os.ReadFile(pnpmFile) //nolint:gosec // the workspace's own pnpm-workspace.yaml
 	defer func() {
 		if err == nil {
 			return
+		}
+		for file, data := range edited {
+			_ = os.WriteFile(filepath.Join(root, filepath.FromSlash(file)), data, 0o644) //nolint:gosec // a file of the app's own suite
+		}
+		for _, copied := range envCopies {
+			_ = os.Remove(copied)
+		}
+		if ignoreWritten && ignoreBefore != nil {
+			_ = os.WriteFile(filepath.Join(appDir, ".gitignore"), ignoreBefore, 0o644) //nolint:gosec // a public repository file
+		} else if ignoreWritten {
+			_ = os.Remove(filepath.Join(appDir, ".gitignore"))
 		}
 		if pnpmErr == nil {
 			_ = os.WriteFile(pnpmFile, pnpmBefore, 0o644) //nolint:gosec // a public workspace file
@@ -305,40 +343,36 @@ func (m RootMove) Apply(root string) (err error) {
 			_ = os.Remove(pnpmFile)
 		}
 		for i := len(done) - 1; i >= 0; i-- {
-			_ = os.Rename(filepath.Join(root, filepath.FromSlash(done[i].To)), filepath.Join(root, done[i].From))
+			_ = os.Rename(filepath.Join(root, filepath.FromSlash(done[i].To)), filepath.Join(root, filepath.FromSlash(done[i].From)))
 		}
-		_ = os.Remove(filepath.Join(appDir, ".gitignore"))
 		_ = os.Remove(appDir)
 		_ = os.Remove(filepath.Join(root, AppsDir))
 	}()
-	for _, mv := range m.Moves {
-		if err := os.Rename(filepath.Join(root, mv.From), filepath.Join(root, filepath.FromSlash(mv.To))); err != nil {
+	// A suite leaves the folder the app takes before the app moves.
+	for _, mv := range append(slices.Clone(m.E2EMoves), m.Moves...) {
+		if err := os.Rename(filepath.Join(root, filepath.FromSlash(mv.From)), filepath.Join(root, filepath.FromSlash(mv.To))); err != nil {
 			return fmt.Errorf("move %s to %s: %w", mv.From, mv.To, err)
 		}
 		done = append(done, mv)
 	}
-	if err := copyGitignore(root, appDir); err != nil {
+	for _, edit := range m.E2EEdits {
+		file := filepath.Join(root, filepath.FromSlash(edit.Path))
+		before, err := os.ReadFile(file) //nolint:gosec // a file of the app's own suite
+		if err != nil {
+			return err
+		}
+		edited[edit.Path] = before
+		if err := os.WriteFile(file, edit.Data, 0o644); err != nil { //nolint:gosec // a file of the app's own suite
+			return err
+		}
+	}
+	if ignoreWritten, ignoreBefore, err = m.writeAnchoredIgnore(root, appDir); err != nil {
+		return err
+	}
+	if envCopies, err = copyEnvFiles(root, appDir, m.E2EEnv); err != nil {
 		return err
 	}
 	return m.writeRootPackage(root, appDir)
-}
-
-// copyGitignore copies the root .gitignore into the app's directory when it
-// has none: a pattern anchored at the root, such as /.next/, applies there
-// again.
-func copyGitignore(root, appDir string) error {
-	data, err := os.ReadFile(filepath.Join(root, ".gitignore")) //nolint:gosec // the repository's own .gitignore
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	target := filepath.Join(appDir, ".gitignore")
-	if _, err := os.Lstat(target); err == nil {
-		return nil
-	}
-	return os.WriteFile(target, data, 0o644) //nolint:gosec // a public repository file
 }
 
 // writeRootPackage writes the root package.json: a private workspace root
@@ -631,6 +665,12 @@ func (m RootMove) report(verb string) string {
 		line += fmt.Sprintf("; the workspace's packages stay at the root (%s): pnpm-workspace.yaml lists %s beside them, the root package.json keeps the app's devDependencies for them, and a path of the app that reached one from the root now starts in %s", strings.Join(m.Members, ", "), m.Dir, m.Dir)
 	}
 	line += m.e2eReport(verb)
+	if len(m.NamingRoot) > 0 {
+		line += fmt.Sprintf("; these files stay at the root and name a folder the app takes, which now starts in %s: %s", m.Dir, strings.Join(m.NamingRoot, ", "))
+	}
+	if len(m.NamingApp) > 0 {
+		line += fmt.Sprintf("; these files of the app name a folder of a workspace package that stays at the root, which they now reach as ../../: %s", strings.Join(m.NamingApp, ", "))
+	}
 	if len(m.Shared) > 0 {
 		line += fmt.Sprintf("; these configs moved with the app, so a package that read them from the root needs its own, or a shared config package: %s", strings.Join(m.Shared, ", "))
 	}

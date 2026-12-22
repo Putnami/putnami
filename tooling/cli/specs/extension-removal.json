@@ -1,0 +1,26 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-spec.json",
+  "protocolVersion": 1,
+  "feature": "cli/extension-removal",
+  "outcomes": [
+    "putnami extensions remove leaves no trace of the extension in the workspace: no include it added, no agent content, no recorded provider answer"
+  ],
+  "nonGoals": [
+    "Deleting a project directory or a putnami.json",
+    "Removing an extension from the user scope, which removes its skills already"
+  ],
+  "requirements": [
+    {
+      "id": "remove-retires-the-agent-content",
+      "text": "extensions remove deletes the agent content the workspace materialized for the extension, keeping each file the user edited, and its ownership record."
+    },
+    {
+      "id": "remove-drops-the-provider-answer",
+      "text": "extensions remove drops the extension's answer from the workspace index, so no later command warns that it did not resolve."
+    },
+    {
+      "id": "remove-drops-the-includes-it-added",
+      "text": "extensions remove drops each include that only the extension described and whose folder holds no putnami.json."
+    }
+  ]
+}

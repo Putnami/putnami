@@ -14,6 +14,10 @@
       "text": "init --from next declares @putnami/next and the Putnami npm registry for @putnami, opts into its agent content, runs its adoption task, then syncs; no Next.js config is a usage error."
     },
     {
+      "id": "a-failed-adoption-leaves-nothing",
+      "text": "When init --from fails before its adoption task completes, it removes the files and folders it created and restores the root files it changed, so a rerun starts from the repository as it was; once the task moved a root entry, it removes nothing."
+    },
+    {
       "id": "next-delegates-to-the-app-scripts",
       "text": "A Next.js app's build, lint and test run its own scripts through its package manager, uncached; a script it lacks runs nothing."
     }

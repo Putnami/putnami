@@ -183,6 +183,8 @@ func TestInitFromNextMovesARootAppUnderApps(t *testing.T) {
 		t.Fatal(err)
 	}
 	clitest.WriteFile(t, filepath.Join(root, "app/page.tsx"), "export default function Page() { return null; }\n")
+	// A pattern anchored at the root, which the app's .gitignore gets.
+	clitest.WriteFile(t, filepath.Join(root, ".gitignore"), ".putnami\n.gen\nnode_modules\n/.next/\n")
 	clitest.InitGitRepo(t, root)
 
 	// A rerun without --apply reports the move and writes nothing.
@@ -203,7 +205,10 @@ func TestInitFromNextMovesARootAppUnderApps(t *testing.T) {
 	if !strings.Contains(out, "+ apps/chatbot") || !strings.Contains(out, "moved to apps/chatbot") {
 		t.Errorf("init did not report the move and adopt apps/chatbot:\n%s", out)
 	}
-	// The app moved under apps/chatbot with a copy of the .gitignore; the lockfile and
+	if data, _ := os.ReadFile(filepath.Join(root, "apps/chatbot/.gitignore")); !strings.Contains(string(data), "/.next/\n") {
+		t.Errorf("apps/chatbot/.gitignore lacks the anchored pattern: %q", data)
+	}
+	// The app moved under apps/chatbot with the anchored patterns of the .gitignore; the lockfile and
 	// the local extension stayed at the root.
 	for _, rel := range []string{"apps/chatbot/package.json", "apps/chatbot/app/page.tsx", "apps/chatbot/putnami.json", "apps/chatbot/.gitignore", "pnpm-workspace.yaml", "pnpm-lock.yaml", "next-extension/putnami.extension.json"} {
 		if _, err := os.Stat(filepath.Join(root, rel)); err != nil {

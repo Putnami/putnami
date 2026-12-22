@@ -48,7 +48,73 @@
           "verification": {
             "kind": "acceptance",
             "checks": [
-              "the-adoption-keeps-the-e2e-suite-at-the-root-and-moves-its-script"
+              "the-adoption-keeps-the-e2e-suite-at-the-root-and-moves-its-script",
+              "every-end-to-end-config-stays-at-the-root-with-its-suite"
+            ]
+          }
+        },
+        {
+          "id": "a-suite-leaves-a-shared-folder",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-suite-in-a-shared-folder-moves-to-its-own-folder"
+            ]
+          }
+        },
+        {
+          "id": "suite-imports-follow-the-app",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-suite-import-into-the-app-names-its-new-place"
+            ]
+          }
+        },
+        {
+          "id": "env-files-the-suite-reads-stay",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "an-env-file-the-suite-reads-stays-and-the-app-gets-a-copy"
+            ]
+          }
+        },
+        {
+          "id": "anchored-ignore-patterns-follow-the-app",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-app-ignores-what-the-root-anchored"
+            ]
+          }
+        },
+        {
+          "id": "files-naming-a-moved-path-are-listed",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-report-names-the-files-that-name-a-moved-path"
             ]
           }
         },

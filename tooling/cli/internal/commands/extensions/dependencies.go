@@ -753,7 +753,7 @@ func removeExtension(wsRoot string, cfg *wsproto.Config, args []string, ops arti
 		iox.Fprintf(os.Stdout, "  ✓ Removed %s, which no declared extension requires any more\n", dep)
 	}
 	if ops.configEdited {
-		return nil
+		return removeAllLeftovers(wsRoot, append([]string{name}, pruned...))
 	}
 	key, declared := declarationKey(cfg, lockFile, ops.graph, name)
 	removed, optIn, err := removeDeclaration(wsRoot, key, declared)
@@ -774,7 +774,17 @@ func removeExtension(wsRoot string, cfg *wsproto.Config, args []string, ops arti
 	if optIn {
 		iox.Fprintf(os.Stdout, "  ✓ Removed %s%s from agentArtifacts in %s\n", extensionAgentContentPrefix, declared, wsproto.WorkspaceConfigFilename)
 	}
-	return nil
+	if key != "" && !removed {
+		// The global configuration still declares it: it stays in use.
+		return nil
+	}
+	return removeAllLeftovers(wsRoot, append([]string{declared}, pruned...))
+}
+
+// removeAllLeftovers drops what the workspace holds of each extension of
+// names, which it no longer declares.
+func removeAllLeftovers(wsRoot string, names []string) error {
+	return removeLeftovers(wsRoot, names, os.Stdout)
 }
 
 // extensionAgentContentPrefix marks the `agentArtifacts` entry that opts into

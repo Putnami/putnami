@@ -1,0 +1,54 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-feature.json",
+  "protocolVersion": 2,
+  "namespace": "cli",
+  "feature": {
+    "id": "cli/extension-removal",
+    "type": "feature",
+    "name": "Remove an extension",
+    "outcome": "A team removes an extension from a workspace with one command and finds nothing of it left behind",
+    "owner": "tooling",
+    "target": "coded",
+    "requirements": [
+      {
+        "id": "remove-retires-the-agent-content",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "remove-deletes-the-agent-content-of-the-extension"
+          ]
+        }
+      },
+      {
+        "id": "remove-drops-the-provider-answer",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "remove-drops-the-recorded-provider-answer"
+          ]
+        }
+      },
+      {
+        "id": "remove-drops-the-includes-it-added",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "remove-drops-the-includes-only-the-extension-described"
+          ]
+        }
+      }
+    ]
+  }
+}

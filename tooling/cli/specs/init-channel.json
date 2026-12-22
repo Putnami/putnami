@@ -10,12 +10,16 @@
   "nonGoals": [
     "Choosing an exact version: release lines share no version",
     "Recording the install channel in a file: the installed binary's name is the record",
-    "Changing putnami upgrade or putnami install"
+    "Changing the channel putnami upgrade or putnami install resolves on"
   ],
   "requirements": [
     {
       "id": "one-channel-choice",
       "text": "init takes --channel, else PUTNAMI_CHANNEL, else the install record, else latest; stable reads latest. The install record is the tag in the installed putnami-<variant>-<tag> name; a version, source or dev tag, and the active putnami.exe on Windows, record nothing. An empty --channel, an unsafe name or an exact version is a usage error raised before anything is written or requested."
+    },
+    {
+      "id": "upgrade-writes-the-install-record",
+      "text": "putnami upgrade --channel <name> installs the CLI as putnami-go-<name>, the record init reads, unless the channel is stable or latest; a stable or exact-version upgrade installs putnami-go-<version>."
     },
     {
       "id": "every-resolution-reads-the-channel",
