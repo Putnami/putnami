@@ -140,6 +140,44 @@ func TestAddCatalogEntriesCreatesMissingCatalogs(t *testing.T) {
 	}
 }
 
+// A file that keeps its default catalog under catalogs.default gains a
+// default entry there, never a second default catalog at the top level, which
+// pnpm refuses.
+func TestAddCatalogEntriesWritesTheDefaultCatalogWhereTheFileKeepsIt(t *testing.T) {
+	text := "packages:\n  - apps/*\ncatalogs:\n  default:\n    react: ^19.0.0\n  tools:\n    vitest: ^3.0.0\n"
+	got, err := AddCatalogEntries(text, []Seed{
+		{Name: "@putnami/web", Version: "latest"},
+		{Catalog: "default", Name: "@putnami/runtime", Version: "latest"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "packages:\n  - apps/*\ncatalogs:\n  default:\n    react: ^19.0.0\n    '@putnami/web': latest\n    '@putnami/runtime': latest\n  tools:\n    vitest: ^3.0.0\n"
+	if got != want {
+		t.Fatalf("AddCatalogEntries =\n%s\nwant\n%s", got, want)
+	}
+
+	// An empty top-level catalog beside catalogs.default holds no entry: the
+	// seed goes where the entries are.
+	emptyTop := "catalog:\ncatalogs:\n  default:\n    react: ^19.0.0\n"
+	got, err = AddCatalogEntries(emptyTop, []Seed{{Name: "@putnami/web", Version: "latest"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "catalog:\ncatalogs:\n  default:\n    react: ^19.0.0\n    '@putnami/web': latest\n"; got != want {
+		t.Fatalf("AddCatalogEntries with an empty top-level catalog =\n%s\nwant\n%s", got, want)
+	}
+
+	top := "catalog:\n  react: ^19.0.0\n"
+	got, err = AddCatalogEntries(top, []Seed{{Catalog: "default", Name: "@putnami/web", Version: "latest"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "catalog:\n  react: ^19.0.0\n  '@putnami/web': latest\n"; got != want {
+		t.Fatalf("AddCatalogEntries with a top-level catalog =\n%s\nwant\n%s", got, want)
+	}
+}
+
 func TestAddCatalogEntriesFillsAnEmptyFlowMappingAndRefusesAFullOne(t *testing.T) {
 	got, err := AddCatalogEntries("catalog: {}\ncatalogs: {}\n", []Seed{{Name: "@putnami/web", Version: "latest"}, {Catalog: "f", Name: "x", Version: "1.0.0"}})
 	if err != nil {
@@ -269,5 +307,26 @@ func TestAddMappingEntry(t *testing.T) {
 	}
 	if got, err := List("onlyBuiltDependencies:\n  - esbuild\nignoredBuiltDependencies: [bun]\n", "ignoredBuiltDependencies"); err != nil || len(got) != 1 || got[0] != "bun" {
 		t.Errorf("List = %v, %v; want [bun]", got, err)
+	}
+}
+
+func TestAddListItemAppendsToTheListAndKeepsTheRest(t *testing.T) {
+	for _, tc := range []struct{ name, text, want string }{
+		{"block", "minimumReleaseAgeExclude:\n    - '@umami/react-zen'\n    - cn@0.2.6\n\noverrides:\n  a: 1.0.0\n",
+			"minimumReleaseAgeExclude:\n    - '@umami/react-zen'\n    - cn@0.2.6\n    - '@putnami/*'\n\noverrides:\n  a: 1.0.0\n"},
+		{"flow", "minimumReleaseAgeExclude: [cn@0.2.6]\n", "minimumReleaseAgeExclude: [cn@0.2.6, '@putnami/*']\n"},
+		{"empty flow", "minimumReleaseAgeExclude: []\n", "minimumReleaseAgeExclude: ['@putnami/*']\n"},
+		{"missing", "packages:\n  - apps/*\n", "packages:\n  - apps/*\nminimumReleaseAgeExclude:\n  - '@putnami/*'\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, added, err := AddListItem(tc.text, "minimumReleaseAgeExclude", "@putnami/*")
+			if err != nil || !added || got != tc.want {
+				t.Fatalf("AddListItem = %q, %v, %v; want %q", got, added, err, tc.want)
+			}
+			again, added, err := AddListItem(got, "minimumReleaseAgeExclude", "@putnami/*")
+			if err != nil || added || again != got {
+				t.Fatalf("a second AddListItem = %q, %v, %v; want it unchanged", again, added, err)
+			}
+		})
 	}
 }

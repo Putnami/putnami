@@ -7,11 +7,13 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"time"
 
 	extproto "go.putnami.dev/protocol/extension"
+	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/runcredential"
 	"go.putnami.dev/tooling/cli/internal/workspace"
 )
@@ -32,11 +34,15 @@ const installStateVersion = 1
 // extension declares in the installInputs of its workspace adapter.
 const coreInstallStateInput = "putnami.lock.json"
 
-// workspaceInstallStateInputs is the sorted set of workspace-root file names
-// whose content decides whether the installed workspace state is current: the
-// core's lock plus the install inputs of every provider the workspace index
-// records. A provider that declares no install inputs adds nothing, so the
-// content of its lockfiles does not decide the install state.
+// workspaceInstallStateInputs is the sorted set of workspace-relative,
+// slash-separated file paths whose content decides whether the installed
+// workspace state is current: the core's lock, the install inputs of every
+// provider the workspace index records, and the source file a project of such
+// a provider was read from when an install input bears its file name, such as
+// a member's package.json when the provider declares package.json, so a
+// dependency added to a member alone makes the install stale. A provider that
+// declares no install inputs adds nothing, so the content of its lockfiles and
+// manifests does not decide the install state.
 //
 // The declarations are read from the persisted workspace index, not from the
 // extension manifests. EnsureWorkspaceBootstrap runs on every command, and its
@@ -50,9 +56,9 @@ const coreInstallStateInput = "putnami.lock.json"
 // the core's lock alone; a marker that recorded more files then disagrees, and
 // the install runs.
 //
-// A recorded name the protocol refuses as an install input is skipped, so a
-// hand-edited index never makes the check read a file outside the workspace
-// root.
+// A recorded name the protocol refuses as an install input, or a source file
+// that is not a clean repo-relative path, is skipped, so a hand-edited index
+// never makes the check read a file outside the workspace.
 func workspaceInstallStateInputs(wsRoot string) []string {
 	names := []string{coreInstallStateInput}
 
@@ -64,6 +70,12 @@ func workspaceInstallStateInputs(wsRoot string) []string {
 					continue
 				}
 				names = append(names, name)
+			}
+			for _, project := range provider.Result.Projects {
+				clean, ok := wsproto.NormalizeProbePath(project.SourceFile)
+				if ok && clean == project.SourceFile && slices.Contains(provider.InstallInputs, path.Base(clean)) {
+					names = append(names, clean)
+				}
 			}
 		}
 	}
@@ -117,7 +129,7 @@ func hashFile(path string) (string, error) {
 func scanLockFiles(wsRoot string) ([]lockFingerprint, error) {
 	var out []lockFingerprint
 	for _, name := range workspaceInstallStateInputs(wsRoot) {
-		p := filepath.Join(wsRoot, name)
+		p := filepath.Join(wsRoot, filepath.FromSlash(name))
 		info, err := os.Stat(p)
 		if err != nil || info.IsDir() {
 			continue
@@ -203,8 +215,9 @@ func writeInstallState(wsRoot string) error {
 }
 
 // statFastMatch reports whether every recorded lock file is still present with
-// the same size and mtime, and no new lock file appeared. This is the ~0.015ms
-// steady-state path: pure stat, no reads, no hashing.
+// the same size and mtime, and no new lock file appeared. This is the
+// steady-state path: one stat per install input and member manifest, no
+// reads, no hashing.
 func statFastMatch(st *installState, wsRoot string) bool {
 	recorded := make(map[string]lockFingerprint, len(st.LockFiles))
 	for _, f := range st.LockFiles {
@@ -212,7 +225,7 @@ func statFastMatch(st *installState, wsRoot string) bool {
 	}
 	present := 0
 	for _, name := range workspaceInstallStateInputs(wsRoot) {
-		info, err := os.Stat(filepath.Join(wsRoot, name))
+		info, err := os.Stat(filepath.Join(wsRoot, filepath.FromSlash(name)))
 		if err != nil || info.IsDir() {
 			continue
 		}

@@ -888,11 +888,21 @@ func catalogNameFromSpec(spec string) (string, bool) {
 	return strings.TrimPrefix(spec, catalogProtocol), true
 }
 
+// pnpmReleaseAgeKey and pnpmReleaseAgeExcludeKey are the pnpm settings that
+// refuse a package published less than a given age ago, and the packages
+// exempt from that refusal.
+const (
+	pnpmReleaseAgeKey        = "minimumReleaseAge"
+	pnpmReleaseAgeExcludeKey = "minimumReleaseAgeExclude"
+)
+
 // ensurePNPMWorkspaceCatalog seeds each missing reference of refs in
 // pnpm-workspace.yaml, where pnpm reads its catalogs: the default `catalog` for
 // a bare catalog: and `catalogs.<name>` for catalog:<name>. The seed is the one
-// catalogSeedVersions picks for Bun. Every other line of the file is kept, and
-// a file that holds every reference is not rewritten.
+// catalogSeedVersions picks for Bun. A seed on a channel other than latest
+// also adds @putnami/* to minimumReleaseAgeExclude when the file sets a
+// minimum release age. Every other line of the file is kept, and a file that
+// holds every reference is not rewritten.
 func ensurePNPMWorkspaceCatalog(ctx *pctx.Context, emit *jsonl.Emitter, refs []catalogPutnamiRef) error {
 	path := pnpmWorkspaceFile(ctx.WorkspaceRoot)
 	data, err := os.ReadFile(path)
@@ -913,7 +923,8 @@ func ensurePNPMWorkspaceCatalog(ctx *pctx.Context, emit *jsonl.Emitter, refs []c
 		return nil
 	}
 
-	seeds, err := catalogSeedVersions(ctx, emit, missing, catalogSeedChannel(ctx))
+	channel := catalogSeedChannel(ctx)
+	seeds, err := catalogSeedVersions(ctx, emit, missing, channel)
 	if err != nil {
 		return err
 	}
@@ -926,6 +937,20 @@ func ensurePNPMWorkspaceCatalog(ctx *pctx.Context, emit *jsonl.Emitter, refs []c
 	updated, err := pnpmworkspace.AddCatalogEntries(string(data), entries)
 	if err != nil {
 		return err
+	}
+	// A release of a channel other than latest is hours old, and pnpm refuses
+	// a package younger than the workspace's minimum release age: the seed
+	// excludes the @putnami scope from that gate, when the file sets one.
+	if channel != defaultCatalogSeedChannel && (pnpmworkspace.Declares(updated, pnpmReleaseAgeKey) || pnpmworkspace.Declares(updated, pnpmReleaseAgeExcludeKey)) {
+		excluded, changed, err := pnpmworkspace.AddListItem(updated, pnpmReleaseAgeExcludeKey, putnamiScopePrefix+"*")
+		if err != nil {
+			// The catalog entries still install: only the release-age exemption
+			// is left to the repository.
+			emit.Log("warn", "add "+putnamiScopePrefix+"* to "+pnpmReleaseAgeExcludeKey+" yourself: "+err.Error())
+		} else if changed {
+			updated = excluded
+			emit.Log("info", "excluding "+putnamiScopePrefix+"* from the minimum release age in "+pnpmworkspace.File+": the "+channel+" channel publishes recent releases")
+		}
 	}
 	sort.Strings(added)
 	for _, entry := range added {

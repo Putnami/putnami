@@ -484,6 +484,53 @@ func EditPackages(text string, drop func(string) bool, added []string) (string, 
 	return d.String(), nil
 }
 
+// Declares reports whether text declares the top-level key, whatever its
+// value.
+func Declares(text, key string) bool {
+	_, found := findTop(parseDocument(text), key)
+	return found
+}
+
+// AddListItem returns text with item appended to the list of strings the
+// top-level key holds, such as minimumReleaseAgeExclude: after the last item
+// of a block list, at its indentation, or before the closing bracket of a
+// flow list. A missing key is appended at the end of the file. added is
+// false, and text is returned unchanged, when the list already holds item. A
+// value List cannot read is an error.
+func AddListItem(text, key, item string) (string, bool, error) {
+	current, err := List(text, key)
+	if err != nil {
+		return "", false, err
+	}
+	if slices.Contains(current, item) {
+		return text, false, nil
+	}
+	d := parseDocument(text)
+	b, found := findTop(d, key)
+	if !found {
+		return appendLines(d, key+":", "  - "+renderScalar(item)).String(), true, nil
+	}
+	if inner, isFlow, _ := flowInner(b.value, '[', ']'); isFlow {
+		line := d.lines[b.key]
+		end := strings.LastIndexByte(line, ']')
+		head := strings.TrimRight(line[:end], " ")
+		separator := ", "
+		if strings.TrimSpace(inner) == "" {
+			separator = ""
+		}
+		d.lines[b.key] = head + separator + renderScalar(item) + line[end:]
+		return d.String(), true, nil
+	}
+	last, prefix := b.key, "  - "
+	for i := b.key + 1; i < b.end; i++ {
+		body := strings.TrimLeft(d.lines[i], " ")
+		if strings.HasPrefix(body, "-") {
+			last, prefix = i, d.lines[i][:indentOf(d.lines[i])]+"- "
+		}
+	}
+	return insertLines(d, last+1, prefix+renderScalar(item)).String(), true, nil
+}
+
 // insertSorted returns list with each of added inserted ahead of the first
 // item that sorts after it when list is sorted, else appended.
 func insertSorted(list, added []string) []string {
@@ -794,7 +841,8 @@ func childBlocks(d document, b block) ([]child, error) {
 	return out, nil
 }
 
-// Seed is one catalog entry to add: Catalog "" selects the default catalog.
+// Seed is one catalog entry to add: Catalog "" or "default" selects the
+// default catalog.
 type Seed struct {
 	Catalog string
 	Name    string
@@ -803,8 +851,9 @@ type Seed struct {
 
 // AddCatalogEntries returns text with each seed added to the catalog it
 // selects, after the catalog's last entry, at the indentation its entries
-// use. A missing `catalog`, `catalogs` or named catalog is appended at the end
-// of the file. An entry the catalog already holds is left as it is. A catalog
+// use. The default catalog is the top-level `catalog`, or `catalogs.default`
+// when the file declares that one and no top-level `catalog`. A missing
+// `catalog`, `catalogs` or named catalog is appended at the end of the file. An entry the catalog already holds is left as it is. A catalog
 // written as a non-empty flow mapping is an error: its entries are not lines
 // an entry can be added after.
 func AddCatalogEntries(text string, seeds []Seed) (string, error) {
@@ -822,6 +871,16 @@ func addCatalogEntry(text string, seed Seed) (string, error) {
 	current, err := ReadCatalogs(text)
 	if err != nil {
 		return "", err
+	}
+	// The default catalog, catalog: and catalog:default, is the top-level
+	// `catalog`, or `catalogs.default` when the file keeps its entries there
+	// and its top-level `catalog` holds none, as pnpm reads it: pnpm refuses
+	// a file whose two hold entries.
+	if seed.Catalog == "" || seed.Catalog == "default" {
+		seed.Catalog = ""
+		if _, named := current.Named["default"]; named && len(current.Default) == 0 {
+			seed.Catalog = "default"
+		}
 	}
 	if seed.Catalog == "" {
 		if _, ok := current.Default[seed.Name]; ok {

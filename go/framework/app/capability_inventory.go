@@ -64,6 +64,39 @@ type capabilityInventory struct {
 	modules []publishedModule
 }
 
+// missingCapabilityPackageFields names the required members of a scheduler
+// stamp that are blank, in stamp order.
+func missingCapabilityPackageFields(pkg generatedCapabilityPackage) []string {
+	var missing []string
+	for _, field := range []struct{ name, value string }{
+		{"package", pkg.Package},
+		{"version", pkg.Version},
+		{"evidencePath", pkg.EvidencePath},
+		{"sourceRoot", pkg.SourceRoot},
+	} {
+		if strings.TrimSpace(field.value) == "" {
+			missing = append(missing, field.name)
+		}
+	}
+	return missing
+}
+
+// capabilityPackageLabel names a scheduler stamp by its package and its
+// source root, whichever it carries, so an error points at the project.
+func capabilityPackageLabel(name, sourceRoot string) string {
+	var parts []string
+	if strings.TrimSpace(name) != "" {
+		parts = append(parts, fmt.Sprintf("package %q", name))
+	}
+	if strings.TrimSpace(sourceRoot) != "" {
+		parts = append(parts, fmt.Sprintf("sourceRoot %q", sourceRoot))
+	}
+	if len(parts) == 0 {
+		return "(unnamed)"
+	}
+	return "(" + strings.Join(parts, ", ") + ")"
+}
+
 func newCapabilityInventory(project string, packages []generatedCapabilityPackage) (*capabilityInventory, error) {
 	inv := &capabilityInventory{
 		project:  project,
@@ -75,8 +108,8 @@ func newCapabilityInventory(project string, packages []generatedCapabilityPackag
 	}
 	unavailable := 0
 	for index, pkg := range packages {
-		if strings.TrimSpace(pkg.Package) == "" || strings.TrimSpace(pkg.Version) == "" || strings.TrimSpace(pkg.EvidencePath) == "" || strings.TrimSpace(pkg.SourceRoot) == "" {
-			return nil, fmt.Errorf("capabilityPackages[%d] is incomplete or malformed", index)
+		if missing := missingCapabilityPackageFields(pkg); len(missing) > 0 {
+			return nil, fmt.Errorf("capabilityPackages[%d] %s is incomplete or malformed: it has no %s", index, capabilityPackageLabel(pkg.Package, pkg.SourceRoot), strings.Join(missing, ", "))
 		}
 		if !canonicalWorkspaceRelativePath(pkg.SourceRoot, true) || !canonicalWorkspaceRelativePath(pkg.EvidencePath, false) {
 			return nil, fmt.Errorf("capabilityPackages[%d] sourceRoot/evidencePath is not a canonical contained workspace-relative path", index)

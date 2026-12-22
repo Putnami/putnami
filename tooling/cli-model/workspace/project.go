@@ -14,7 +14,8 @@ type Project struct {
 	SourceName string // identity before the scope namePattern override
 	// SourceFile is the workspace-relative file the workspace provider read
 	// SourceName from, in slash form. It is empty when no provider reported one.
-	// Informational: no cache key, job context or index entry reads it.
+	// No cache key, job context or index entry reads it; the version stamp
+	// names it as the capability evidence of a project with no putnami.json.
 	SourceFile string
 	// Version is the package version the workspace probe reported for this
 	// project — what its own native manifest declares. It is INFORMATIONAL:

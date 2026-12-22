@@ -374,41 +374,11 @@ function buildPackageInventory(
       throw new Error(`capabilityPackages[${index}] must be an object`);
     }
     const metadata = rawMetadata as CapabilityPackageStamp;
-    const hasSourceMetadata =
-      metadata.sourceRoot !== undefined ||
-      metadata.sourceBinding !== undefined ||
-      metadata.sourceBindingUnavailable !== undefined;
-    const malformedSourceMetadata =
-      !hasSourceMetadata ||
-      typeof metadata.sourceRoot !== 'string' ||
-      !metadata.sourceRoot.trim() ||
-      (metadata.sourceBinding !== undefined && typeof metadata.sourceBinding !== 'string') ||
-      (metadata.sourceBindingUnavailable !== undefined && typeof metadata.sourceBindingUnavailable !== 'boolean');
-    const unknownKeys = Object.keys(metadata).filter(
-      (key) =>
-        ![
-          'package',
-          'version',
-          'evidencePath',
-          'sourceRoot',
-          'sourceBinding',
-          'sourceBindingUnavailable',
-          'capabilityManifestPath',
-        ].includes(key),
-    );
-    if (
-      unknownKeys.length > 0 ||
-      malformedSourceMetadata ||
-      typeof metadata.package !== 'string' ||
-      !metadata.package.trim() ||
-      typeof metadata.version !== 'string' ||
-      !metadata.version.trim() ||
-      typeof metadata.evidencePath !== 'string' ||
-      !metadata.evidencePath.trim() ||
-      (metadata.capabilityManifestPath !== undefined &&
-        (typeof metadata.capabilityManifestPath !== 'string' || !metadata.capabilityManifestPath.trim()))
-    ) {
-      throw new Error(`capabilityPackages[${index}] is incomplete or malformed`);
+    const problems = capabilityPackageStampProblems(metadata);
+    if (problems.length > 0) {
+      throw new Error(
+        `capabilityPackages[${index}] ${capabilityPackageLabel(metadata)} is incomplete or malformed: ${problems.join('; ')}`,
+      );
     }
     const sourceRoot = metadata.sourceRoot as string;
     const sourceBinding = metadata.sourceBinding ?? '';
@@ -1440,4 +1410,63 @@ export function invalidateCapabilityManifest(projectRoot = getProjectRoot()): vo
   removeConfigDefinitionPaths(projectRoot);
   robustRemoveSync(joinPath(projectRoot, EMIT_DIR, MANIFEST_FILENAME));
   robustRemoveSync(joinPath(projectRoot, EMIT_DIR, 'feature-evidence', FEATURE_EVIDENCE_FILENAME));
+}
+
+const CAPABILITY_PACKAGE_STAMP_KEYS = [
+  'package',
+  'version',
+  'evidencePath',
+  'sourceRoot',
+  'sourceBinding',
+  'sourceBindingUnavailable',
+  'capabilityManifestPath',
+];
+
+function isBlankString(value: unknown): boolean {
+  return typeof value !== 'string' || !value.trim();
+}
+
+/**
+ * Names what a scheduler stamp lacks or carries malformed, in stamp order:
+ * unknown keys, then each required member that is blank, then each optional
+ * member of the wrong type.
+ */
+function capabilityPackageStampProblems(metadata: CapabilityPackageStamp): string[] {
+  const problems: string[] = [];
+  const unknownKeys = Object.keys(metadata).filter((key) => !CAPABILITY_PACKAGE_STAMP_KEYS.includes(key));
+  if (unknownKeys.length > 0) {
+    problems.push(`it carries the unknown key${unknownKeys.length > 1 ? 's' : ''} ${unknownKeys.join(', ')}`);
+  }
+  const missing = (['package', 'version', 'evidencePath', 'sourceRoot'] as const).filter((key) =>
+    isBlankString(metadata[key]),
+  );
+  if (missing.length > 0) {
+    problems.push(`it has no ${missing.join(', ')}`);
+  }
+  const malformed: string[] = [];
+  if (metadata.sourceBinding !== undefined && typeof metadata.sourceBinding !== 'string') {
+    malformed.push('sourceBinding');
+  }
+  if (metadata.sourceBindingUnavailable !== undefined && typeof metadata.sourceBindingUnavailable !== 'boolean') {
+    malformed.push('sourceBindingUnavailable');
+  }
+  if (metadata.capabilityManifestPath !== undefined && isBlankString(metadata.capabilityManifestPath)) {
+    malformed.push('capabilityManifestPath');
+  }
+  if (malformed.length > 0) {
+    problems.push(`its ${malformed.join(', ')} ${malformed.length > 1 ? 'are' : 'is'} malformed`);
+  }
+  return problems;
+}
+
+/** Names a scheduler stamp by its package and source root, whichever it carries. */
+function capabilityPackageLabel(metadata: CapabilityPackageStamp): string {
+  const parts: string[] = [];
+  if (!isBlankString(metadata.package)) {
+    parts.push(`package ${JSON.stringify(metadata.package)}`);
+  }
+  if (!isBlankString(metadata.sourceRoot)) {
+    parts.push(`sourceRoot ${JSON.stringify(metadata.sourceRoot)}`);
+  }
+  return parts.length > 0 ? `(${parts.join(', ')})` : '(unnamed)';
 }

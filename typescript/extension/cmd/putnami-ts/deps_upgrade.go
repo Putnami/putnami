@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	"net/url"
 	"os"
@@ -1059,22 +1060,82 @@ func collectWorkspacePackageNames(wsRoot string) map[string]bool {
 // otherwise, and the other list when that one declares none. It accepts both
 // package.json forms, the array (["packages/*"]) and the object ({"packages":
 // [...]}), and expands glob patterns the way Bun does; a pnpm exclusion (a
-// pattern starting with "!") selects no directory.
+// pattern starting with "!") selects no directory. A pattern with a "**"
+// segment, such as pnpm's "**", selects every directory at any depth that it
+// matches and that holds a package.json, as the package manager does, less
+// the exclusions the list names (recursiveMemberDirs). A directory is listed
+// once.
 func workspaceMemberDirs(wsRoot string) []string {
+	patterns := workspaceMemberPatterns(wsRoot)
 	var dirs []string
-	for _, pattern := range workspaceMemberPatterns(wsRoot) {
+	seen := map[string]bool{}
+	add := func(dir string) {
+		if !seen[dir] {
+			seen[dir] = true
+			dirs = append(dirs, dir)
+		}
+	}
+	for _, pattern := range patterns {
 		if strings.HasPrefix(pattern, "!") {
+			continue
+		}
+		if strings.Contains(pattern, "**") {
+			for _, dir := range recursiveMemberDirs(wsRoot, patterns, pattern) {
+				add(dir)
+			}
 			continue
 		}
 		pattern = filepath.FromSlash(pattern)
 		full := filepath.Join(wsRoot, pattern)
 		if strings.ContainsAny(pattern, "*?[") {
 			matches, _ := filepath.Glob(full)
-			dirs = append(dirs, matches...)
+			for _, match := range matches {
+				add(match)
+			}
 			continue
 		}
-		dirs = append(dirs, full)
+		add(full)
 	}
+	return dirs
+}
+
+// recursiveMemberDirs returns the directories under wsRoot, the root itself
+// excepted, below the literal leading segments of pattern, that pattern matches (matchMemberPattern), that the whole list
+// patterns still includes once its exclusions apply, and that hold a
+// package.json. The walk enters no node_modules and no directory whose name
+// starts with a dot, which no wildcard of the package manager matches either.
+func recursiveMemberDirs(wsRoot string, patterns []string, pattern string) []string {
+	glob, _ := memberPattern(pattern)
+	// The walk starts below the pattern's literal leading segments, such as
+	// packages for "packages/**": nothing outside them can match.
+	start := wsRoot
+	for _, segment := range strings.Split(glob, "/") {
+		if !literalMemberPattern(segment) || segment == "" {
+			break
+		}
+		start = filepath.Join(start, segment)
+	}
+	var dirs []string
+	_ = filepath.WalkDir(start, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || !entry.IsDir() || path == wsRoot {
+			return nil
+		}
+		if entry.Name() == "node_modules" || strings.HasPrefix(entry.Name(), ".") {
+			return filepath.SkipDir
+		}
+		rel, relErr := filepath.Rel(wsRoot, path)
+		if relErr != nil {
+			return nil
+		}
+		rel = filepath.ToSlash(rel)
+		if !matchMemberPattern(glob, rel) || !pnpmListIncludes(patterns, rel) {
+			return nil
+		}
+		if _, statErr := os.Stat(filepath.Join(path, "package.json")); statErr == nil {
+			dirs = append(dirs, path)
+		}
+		return nil
+	})
 	return dirs
 }
 

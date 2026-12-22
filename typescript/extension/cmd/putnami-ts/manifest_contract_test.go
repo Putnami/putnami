@@ -1211,8 +1211,10 @@ func TestWorkspaceAdapterDeclaresEdgeAttribution(t *testing.T) {
 }
 
 // The workspace adapter names the lockfile of every package manager the
-// workspace install runs, and pnpm-workspace.yaml, as the root files whose
-// change makes the installed tree stale. biome.json and the tsconfig files
+// workspace install runs, pnpm-workspace.yaml and package.json, as the files
+// whose change makes the installed tree stale: package.json is the root
+// manifest and, as the source file of each member, every member's manifest.
+// biome.json and the tsconfig files
 // change what a project resolves to and install nothing, so they stay out.
 // The adapter claims TypeScript projects, under the language id "typescript".
 func TestWorkspaceAdapterDeclaresInstallInputsAndLanguage(t *testing.T) {
@@ -1221,7 +1223,7 @@ func TestWorkspaceAdapterDeclaresInstallInputsAndLanguage(t *testing.T) {
 	if manifest.Workspace == nil {
 		t.Fatal("manifest declares no workspace adapter")
 	}
-	want := []string{"bun.lock", "bun.lockb", "npm-shrinkwrap.json", "package-lock.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "yarn.lock"}
+	want := []string{"bun.lock", "bun.lockb", "npm-shrinkwrap.json", "package-lock.json", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "yarn.lock"}
 	if got := manifest.Workspace.InstallInputs; !slices.Equal(got, want) {
 		t.Errorf("workspace.installInputs = %v, want %v", got, want)
 	}

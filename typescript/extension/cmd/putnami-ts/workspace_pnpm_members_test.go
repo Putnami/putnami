@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -155,5 +156,88 @@ func TestAPNPMInstallLeavesTheLockfileToPNPM(t *testing.T) {
 	}
 	if data, _ := os.ReadFile(filepath.Join(dir, "pnpm-lock.yaml")); string(data) != lock {
 		t.Fatalf("pnpm-lock.yaml after the install =\n%s", data)
+	}
+}
+
+// umamiWorkspace is a pnpm repository whose packages list is pnpm's "**" with
+// exclusions, and whose new member apps/web, two levels down, takes the
+// @putnami packages from the default catalog. A package under dist and one
+// under node_modules are no members.
+func umamiWorkspace(t *testing.T, file string) string {
+	t.Helper()
+	dir := t.TempDir()
+	writeProbeFile(t, filepath.Join(dir, "package.json"), `{"name":"umami","private":true}`)
+	writeProbeFile(t, filepath.Join(dir, "pnpm-lock.yaml"), "lockfileVersion: '9.0'\n")
+	writeProbeFile(t, filepath.Join(dir, "pnpm-workspace.yaml"), file)
+	writeProbeFile(t, filepath.Join(dir, "apps", "web", "package.json"),
+		`{"name":"web","dependencies":{"@putnami/web":"catalog:","@putnami/runtime":"catalog:default"}}`)
+	writeProbeFile(t, filepath.Join(dir, "packages", "api-client", "package.json"), `{"name":"@umami/api-client"}`)
+	writeProbeFile(t, filepath.Join(dir, "packages", "api-client", "dist", "package.json"),
+		`{"name":"dist","dependencies":{"@putnami/dist":"catalog:"}}`)
+	writeProbeFile(t, filepath.Join(dir, "node_modules", "dep", "package.json"),
+		`{"name":"dep","dependencies":{"@putnami/dep":"catalog:"}}`)
+	return dir
+}
+
+// A "**" packages list reaches members at any depth, less its exclusions and
+// node_modules, as pnpm reads it.
+func TestWorkspaceMemberDirsExpandsAPNPMDoubleStar(t *testing.T) {
+	dir := umamiWorkspace(t, "packages:\n  - '**'\n  - '!dist'\n  - '!**/dist/**'\n")
+	got := workspaceMemberDirs(dir)
+	want := []string{filepath.Join(dir, "apps", "web"), filepath.Join(dir, "packages", "api-client")}
+	if !slices.Equal(got, want) {
+		t.Fatalf("workspaceMemberDirs = %v, want %v", got, want)
+	}
+
+	nested := umamiWorkspace(t, "packages:\n  - 'packages/**'\n")
+	if got, want := workspaceMemberDirs(nested), []string{filepath.Join(nested, "packages", "api-client"), filepath.Join(nested, "packages", "api-client", "dist")}; !slices.Equal(got, want) {
+		t.Fatalf("workspaceMemberDirs of packages/** = %v, want %v", got, want)
+	}
+}
+
+// The install seeds the catalog entries of a member a "**" list reaches, in
+// the default catalog where the file keeps it, and on a channel other than
+// latest excludes @putnami/* from the minimum release age the file sets.
+func TestAPNPMSeedReachesNestedMembersAndTheReleaseAgeGate(t *testing.T) {
+	for _, tc := range []struct{ name, file, want string }{
+		{"top-level catalog",
+			"packages:\n  - '**'\n  - '!**/dist/**'\nminimumReleaseAgeExclude:\n  - cn@0.2.6\n",
+			"packages:\n  - '**'\n  - '!**/dist/**'\nminimumReleaseAgeExclude:\n  - cn@0.2.6\n  - '@putnami/*'\ncatalog:\n  '@putnami/web': 1.0.0-canary\n  '@putnami/runtime': 1.0.0-canary\n"},
+		{"catalogs.default",
+			"packages:\n  - '**'\n  - '!**/dist/**'\nminimumReleaseAge: 1440\ncatalogs:\n  default:\n    react: ^19.0.0\n",
+			"packages:\n  - '**'\n  - '!**/dist/**'\nminimumReleaseAge: 1440\ncatalogs:\n  default:\n    react: ^19.0.0\n    '@putnami/web': 1.0.0-canary\n    '@putnami/runtime': 1.0.0-canary\nminimumReleaseAgeExclude:\n  - '@putnami/*'\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := umamiWorkspace(t, tc.file)
+			registry := newChannelRegistry(t, map[string]map[string]string{
+				"@putnami/web":     {"canary": "1.0.0-canary"},
+				"@putnami/runtime": {"canary": "1.0.0-canary"},
+			})
+			ctx := channelSeedContext(t, dir, "canary", registry.URL)
+			if err := ensureWorkspaceCatalog(ctx, jsonl.New(), packageManager{Name: managerPNPM}); err != nil {
+				t.Fatalf("ensureWorkspaceCatalog: %v", err)
+			}
+			if got := readFile(t, pnpmWorkspaceFile(dir)); got != tc.want {
+				t.Fatalf("pnpm-workspace.yaml =\n%s\nwant\n%s", got, tc.want)
+			}
+			if err := checkPNPMMembersInstallable(dir, []typeScriptMember{{Name: "web", Path: "apps/web"}}); err != nil {
+				t.Fatalf("the seeded file leaves the member uninstallable: %v", err)
+			}
+		})
+	}
+}
+
+// On latest, the seed writes the dist-tag and leaves the release-age gate as
+// the file sets it.
+func TestAPNPMLatestSeedLeavesTheReleaseAgeGate(t *testing.T) {
+	dir := umamiWorkspace(t, "packages:\n  - '**'\n  - '!**/dist/**'\nminimumReleaseAge: 1440\n")
+	refuseNPMMetadataRequests(t)
+	ctx := channelSeedContext(t, dir, "", "")
+	if err := ensureWorkspaceCatalog(ctx, jsonl.New(), packageManager{Name: managerPNPM}); err != nil {
+		t.Fatalf("ensureWorkspaceCatalog: %v", err)
+	}
+	want := "packages:\n  - '**'\n  - '!**/dist/**'\nminimumReleaseAge: 1440\ncatalog:\n  '@putnami/web': latest\n  '@putnami/runtime': latest\n"
+	if got := readFile(t, pnpmWorkspaceFile(dir)); got != want {
+		t.Fatalf("pnpm-workspace.yaml =\n%s\nwant\n%s", got, want)
 	}
 }

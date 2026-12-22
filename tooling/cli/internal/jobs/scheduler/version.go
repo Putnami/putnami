@@ -769,5 +769,23 @@ func capabilityPackageEvidence(ws *workspacemodel.Workspace, project *workspacem
 	if _, err := os.Stat(filepath.Join(root, "putnami.json")); err == nil {
 		return filepath.Join(project.Path, "putnami.json")
 	}
+	// A project with no putnami.json, such as a package a provider marker
+	// adopted, is named by the file its provider read the name from, such as
+	// its package.json: that descriptor is its evidence. Without either, the
+	// stamp names none, and the emitter refuses it naming the package.
+	if project.SourceFile != "" {
+		if _, err := os.Stat(filepath.Join(wsRootOf(ws), filepath.FromSlash(project.SourceFile))); err == nil {
+			return filepath.FromSlash(project.SourceFile)
+		}
+	}
 	return ""
+}
+
+// wsRootOf is the workspace root, or "" for no workspace, where paths are
+// read relative to the working directory.
+func wsRootOf(ws *workspacemodel.Workspace) string {
+	if ws == nil {
+		return ""
+	}
+	return ws.Root
 }

@@ -22,7 +22,8 @@ func recordProviders(t *testing.T, ws string, providers ...workspace.SnapshotPro
 		if provider.Digest == "" {
 			provider.Digest = "wp1:test"
 		}
-		provider.Result = wsproto.ProbeResult{Version: wsproto.ProbeProtocolVersion, Extension: provider.Extension}
+		projects := provider.Result.Projects
+		provider.Result = wsproto.ProbeResult{Version: wsproto.ProbeProtocolVersion, Extension: provider.Extension, Projects: projects}
 		snapshot.Providers = append(snapshot.Providers, provider)
 	}
 	if err := workspace.WriteSnapshot(ws, snapshot, workspace.SnapshotWritePolicy{}); err != nil {
@@ -130,6 +131,44 @@ func TestEvalInstall_ADeclaredInstallInputStalesTheInstall(t *testing.T) {
 	rewriteLock(t, ws, "bun.lock", "v2")
 	if stale, _ := evalInstall(ws); !stale {
 		t.Error("a declared install input changed and the install state stayed current")
+	}
+}
+
+// A project's source file counts when the provider declares an install input
+// of its file name: a dependency added to a member's package.json alone stales
+// the install. A source file of another name, and one outside the workspace,
+// adds nothing.
+func TestEvalInstall_AMemberManifestNamedAsAnInstallInputStalesTheInstall(t *testing.T) {
+	spectest.Proves(t, "cli/workspace-initialization", "install-state-inputs", "a-member-manifest-named-as-an-install-input-stales-the-install")
+	ws := t.TempDir()
+	writeLock(t, ws, "putnami.lock.json", `{}`)
+	writeLock(t, ws, "pnpm-lock.yaml", "lockfileVersion: '9.0'\n")
+	if err := os.MkdirAll(filepath.Join(ws, "apps", "web"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeLock(t, ws, "apps/web/package.json", `{"name":"web"}`)
+	writeLock(t, ws, "apps/web/tsconfig.json", `{}`)
+	recordProviders(t, ws, workspace.SnapshotProvider{
+		Extension:     "@fixture/adapter",
+		InstallInputs: []string{"package.json", "pnpm-lock.yaml"},
+		Result: wsproto.ProbeResult{Projects: []wsproto.ProbeProject{
+			{Path: "apps/web", SourceFile: "apps/web/package.json"},
+			{Path: "apps/web", SourceFile: "apps/web/tsconfig.json"},
+			{Path: "apps/out", SourceFile: "../out/package.json"},
+		}},
+	})
+	if got, want := workspaceInstallStateInputs(ws), []string{"apps/web/package.json", "package.json", "pnpm-lock.yaml", "putnami.lock.json"}; !slices.Equal(got, want) {
+		t.Fatalf("inputs = %v, want %v", got, want)
+	}
+	if err := writeInstallState(ws); err != nil {
+		t.Fatal(err)
+	}
+	if stale, repair := evalInstall(ws); stale || repair != nil {
+		t.Fatalf("the install state is not current after the install: stale=%v repair=%v", stale, repair != nil)
+	}
+	rewriteLock(t, ws, "apps/web/package.json", `{"name":"web","dependencies":{"zod":"^4.0.0"}}`)
+	if stale, _ := evalInstall(ws); !stale {
+		t.Error("a member's package.json changed and the install state stayed current")
 	}
 }
 

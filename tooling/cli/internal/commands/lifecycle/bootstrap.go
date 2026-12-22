@@ -107,7 +107,7 @@ type clientRestorer func(context.Context, ClientRestoreRequest) error
 // It is the workspace-state counterpart to EnsureArtifacts, which materializes
 // extension *binaries*. Properties:
 //   - Marker-gated on a content hash of the workspace lock files (see
-//     install_state.go): the warm path is a handful of stats (~0.015ms), and it
+//     install_state.go): the warm path is one stat per input, and it
 //     never re-installs when only mtimes moved.
 //   - Best-effort on a local run: a failed install is logged and the command
 //     still runs (it surfaces its own clear error if it truly needs installed

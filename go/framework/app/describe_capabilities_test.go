@@ -1308,7 +1308,11 @@ func TestUnavailableSourceBindingShapeIsStrict(t *testing.T) {
 		},
 		"unavailable without a source root": {
 			[]generatedCapabilityPackage{{Package: "example/workload", Version: "1.0.0", EvidencePath: "package.json", SourceBindingUnavailable: true}},
-			`capabilityPackages[0] is incomplete or malformed`,
+			`capabilityPackages[0] (package "example/workload") is incomplete or malformed: it has no sourceRoot`,
+		},
+		"without evidence": {
+			[]generatedCapabilityPackage{{Package: "@umami/api-client", Version: "1.0.0", SourceRoot: "packages/api-client", SourceBindingUnavailable: true}},
+			`capabilityPackages[0] (package "@umami/api-client", sourceRoot "packages/api-client") is incomplete or malformed: it has no evidencePath`,
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

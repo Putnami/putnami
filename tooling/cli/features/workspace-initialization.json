@@ -83,7 +83,8 @@
             "a-declared-install-input-stales-the-install",
             "an-undeclared-lockfile-leaves-the-install-current",
             "the-putnami-lock-always-counts",
-            "a-changed-declaration-counts-after-the-sync-that-records-it"
+            "a-changed-declaration-counts-after-the-sync-that-records-it",
+            "a-member-manifest-named-as-an-install-input-stales-the-install"
           ]
         }
       },

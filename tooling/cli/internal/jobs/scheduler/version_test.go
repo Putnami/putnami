@@ -3,6 +3,7 @@ package scheduler
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -957,4 +958,32 @@ func rootLineVersions(info *cachekey.JobContextVersion) cachekey.RunVersions {
 		return nil
 	}
 	return cachekey.RunVersions{"": info}
+}
+
+// A dependency a provider marker adopted, with no putnami.json, is stamped
+// with the file its provider read its name from as evidence, so the emitters
+// accept it; a project with putnami.json keeps that file, and one with
+// neither descriptor on disk is stamped with none.
+func TestCapabilityPackageStamps_AProjectWithoutPutnamiJSONIsEvidencedByItsSourceFile(t *testing.T) {
+	ws := makeExecutorTestWorkspace(t)
+	projects := []*workspacemodel.Project{
+		{ID: "/apps/web", Name: "web", Path: "apps/web", SourceFile: "apps/web/package.json", Dependencies: []string{"@umami/api-client", "gone"}},
+		{ID: "/packages/api-client", Name: "@umami/api-client", Path: "packages/api-client", SourceFile: "packages/api-client/package.json"},
+		{ID: "/packages/gone", Name: "gone", Path: "packages/gone", SourceFile: "packages/gone/package.json"},
+	}
+	writeFileAt(t, filepath.Join(ws.Root, "apps/web/putnami.json"), "{}\n")
+	writeFileAt(t, filepath.Join(ws.Root, "apps/web/package.json"), `{"name":"web"}`)
+	writeFileAt(t, filepath.Join(ws.Root, "packages/api-client/package.json"), `{"name":"@umami/api-client"}`)
+	writeFileAt(t, filepath.Join(ws.Root, "packages/gone/index.ts"), "export {}\n")
+	ws.Projects = projects
+	t.Setenv("GIT_CEILING_DIRECTORIES", filepath.Dir(ws.Root))
+
+	evidence := map[string]string{}
+	for _, stamp := range capabilityPackageStamps(ws, projects[0], newCapabilitySourceBindingMemo(), nil) {
+		evidence[stamp.Package] = stamp.EvidencePath
+	}
+	want := map[string]string{"web": "apps/web/putnami.json", "@umami/api-client": "packages/api-client/package.json", "gone": ""}
+	if !maps.Equal(evidence, want) {
+		t.Fatalf("evidence = %v, want %v", evidence, want)
+	}
 }

@@ -2107,7 +2107,7 @@
               ]
             }
           },
-          "description": "Files whose content change makes the installed tree stale, such as a lockfile. Each is a literal file name at the workspace root, unlike markers, inputs and excludes, which are candidate-directory-relative: no \"/\" or \"\\\", no glob, no drive prefix, not \".\" or \"..\", no surrounding whitespace, each name once. Core records the set in the workspace index."
+          "description": "Files whose content change makes the installed tree stale, such as a lockfile. Each is a literal file name at the workspace root, unlike markers, inputs and excludes, which are candidate-directory-relative: no \"/\" or \"\\\", no glob, no drive prefix, not \".\" or \"..\", no surrounding whitespace, each name once. Core records the set in the workspace index. A project's source file, the file the probe read its name from, counts too when it bears one of these names."
         },
         "rootShares": {
           "type": "array",

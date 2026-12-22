@@ -117,7 +117,9 @@ type WorkspaceAdapter struct {
 	// prepares ("bun.lock", "uv.lock", "go.work"). Each one is a literal file
 	// name at the WORKSPACE ROOT, unlike every pattern above, which is
 	// candidate-directory-relative: no "/", no glob, each name once. Core
-	// records the set in the workspace index.
+	// records the set in the workspace index. A project's source file
+	// (wsproto.ProbeProject.SourceFile) counts too when it bears one of these
+	// names, so "package.json" makes each member's package.json an input.
 	InstallInputs []string `json:"installInputs,omitempty"`
 	// Language is the lowercase id of the language whose projects this adapter
 	// claims ("go", "typescript", "python"). It matches

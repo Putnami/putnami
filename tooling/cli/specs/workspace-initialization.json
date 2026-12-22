@@ -50,9 +50,9 @@
     {
       "id": "install-state-inputs",
       "text": [
-        "The first-use install treats the installed state as current while putnami.lock.json and each workspace-root file that a provider recorded in .putnami/workspace-index.json names in installInputs keep the content the last successful install recorded.",
-        "No other file counts: a lockfile that no recorded provider declares never triggers the install.",
-        "The bootstrap reads the index before the command syncs it, so a changed declaration counts from the first command after a sync records it."
+        "The first-use install stays current while putnami.lock.json, each root file a recorded provider names in installInputs, and each project source file bearing one of those names keep their last installed content.",
+        "No other file counts: an undeclared lockfile never triggers the install.",
+        "A changed declaration counts from the first command after a sync records it."
       ]
     },
     {

@@ -519,7 +519,23 @@ describe('capabilities producer', () => {
       registeredConfigDefinitions: () => [],
     });
     await expect(producer.postGenerate?.(application(), {})).rejects.toThrow(
-      'capabilityPackages[0] is incomplete or malformed',
+      'capabilityPackages[0] (package "example/workload") is incomplete or malformed: it has no sourceRoot',
+    );
+    expect(existsSync(manifestPath(root))).toBe(false);
+  });
+
+  it('names the package, its source root and the missing evidence of an incomplete scheduler stamp', async () => {
+    const root = projectRoot('stamp-without-evidence');
+    const producer = createCapabilitiesProducer({
+      projectRoot: root,
+      project: 'example/workload',
+      capabilityPackages: [
+        { package: '@umami/api-client', version: '1.0.0', evidencePath: '', sourceRoot: 'packages/api-client' },
+      ],
+      registeredConfigDefinitions: () => [],
+    });
+    await expect(producer.postGenerate?.(application(), {})).rejects.toThrow(
+      'capabilityPackages[0] (package "@umami/api-client", sourceRoot "packages/api-client") is incomplete or malformed: it has no evidencePath',
     );
     expect(existsSync(manifestPath(root))).toBe(false);
   });
@@ -974,7 +990,8 @@ describe('capabilities producer', () => {
         {
           label: 'non-boolean-marker',
           packages: [{ ...entry, sourceBinding: '', sourceBindingUnavailable: 'true' }],
-          message: 'capabilityPackages[0] is incomplete or malformed',
+          message:
+            'capabilityPackages[0] (package "example/workload", sourceRoot ".") is incomplete or malformed: its sourceBindingUnavailable is malformed',
         },
       ];
       for (const { label, packages, message } of cases) {
