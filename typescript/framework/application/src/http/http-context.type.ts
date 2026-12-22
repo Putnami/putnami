@@ -37,6 +37,11 @@ export type HttpRequestContext = Context & {
    * its path; `req.url` keeps the URL the client sent.
    */
   url: string;
+  /**
+   * Whether the server that serves the request rewrites requests
+   * (`http().rewrite()`): a path its routes do not name may still be served.
+   */
+  readonly hasRewrites?: boolean;
   method: HttpMethod;
   headers: Headers;
   req: Request;

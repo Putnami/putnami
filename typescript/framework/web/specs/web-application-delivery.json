@@ -75,7 +75,7 @@
     },
     {
       "id": "loader-errors-render-inside-layouts",
-      "text": "A loader error renders the nearest not-found or error page in place of its route."
+      "text": "A loader error renders the nearest not-found or error page instead."
     },
     {
       "id": "loaders-span-status",
@@ -147,7 +147,7 @@
     },
     {
       "id": "prerendered-page-names-its-path",
-      "text": "A page the static mount answers names its path on its request only when the build pre-rendered that path."
+      "text": "A static-mount page names its path only when the build pre-rendered it."
     },
     {
       "id": "cache-isolation",
@@ -183,15 +183,19 @@
     },
     {
       "id": "html-encoding",
-      "text": "Page HTML is compressed as the request allows, unless compression is turned off."
+      "text": "Page HTML is compressed as the request allows, unless turned off."
     },
     {
       "id": "route-chunks-preloaded",
-      "text": "A server-rendered page preloads the client modules of its entry and its matched routes."
+      "text": "A server-rendered page preloads its entry's and matched routes' client modules."
     },
     {
       "id": "hydrates-before-load",
       "text": "A server-rendered page attaches its root before load fires."
+    },
+    {
+      "id": "rewrites-reach-pages",
+      "text": "A rewrite to a page renders it, server and client, under the client's URL."
     },
     {
       "id": "stylesheets-compile-at-build-time",

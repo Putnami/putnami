@@ -7,7 +7,8 @@
  * writes the bundled serve entry `putnami build` writes, and compiles it into
  * one executable with NODE_ENV=production. With --image, it stages beside the
  * executable the Dockerfile of the distroless image `putnami package --docker`
- * builds. It needs neither the Putnami CLI nor a `putnami.workspace.json`.
+ * builds. It starts the executable this machine runs once, as `putnami build
+ * --compile` does. It needs neither the Putnami CLI nor a `putnami.workspace.json`.
  *
  * Usage:
  *   bun run putnami-build [--project <dir>] [--outdir <dir>] [--target <bun-target>]
@@ -16,11 +17,22 @@
 
 import { existsSync, rmSync } from 'node:fs';
 import { basename, join, relative, resolve } from 'node:path';
-import { activationFromGenerate, BUNDLED_SERVE_ENTRY, writeBundledServe } from '../src/build/bundled-serve';
+import {
+  activationFromGenerate,
+  BUNDLED_SERVE_ENTRY,
+  START_CHECK_VARIABLE,
+  writeBundledServe,
+} from '../src/build/bundled-serve';
 import { removeConfigDefinitionPaths } from '../src/build/config-definitions';
-import { compile, DEFAULT_IMAGE_PLATFORM, hostCompileTarget, imageCompileTarget } from '../src/build/compile';
+import {
+  checkCompiledStart,
+  compile,
+  DEFAULT_IMAGE_PLATFORM,
+  hostCompileTarget,
+  imageCompileTarget,
+} from '../src/build/compile';
 import { assertImageOutdir, writeImageContext } from '../src/build/image';
-import { resolveCompileSplitting, resolveRuntime } from '../src/build/runtime';
+import { resolveCompileSplitting, resolveCompileStartCheck, resolveRuntime } from '../src/build/runtime';
 import { typeCheck } from '../src/build/typecheck';
 import { generate, type HookLogEvent, resolveProjectName, resolveWorkspaceRoot } from '../src/generate/runner';
 
@@ -40,6 +52,8 @@ Options:
                         .compileSplitting does: it starts where Bun's bundle evaluates
                         a package out of order, but is not byte-identical across compiles
                         when a module loaded through import() imports CSS
+  --no-start-check      Do not start the executable once after it compiles, as
+                        options["@putnami/typescript"].compileStartCheck false does
   --port <port>         Image port (default: putnami.port of conf/, else 3000)
   --clear               Remove .gen before generating
   --debug               Pass debug to every generate hook
@@ -52,6 +66,7 @@ interface Flags {
   target?: string;
   image: boolean;
   splitting: boolean;
+  startCheck: boolean;
   platform?: string;
   port?: number;
   clear: boolean;
@@ -61,7 +76,7 @@ interface Flags {
 class UsageError extends Error {}
 
 function parseFlags(argv: readonly string[]): Flags | 'help' {
-  const flags: Flags = { project: '.', image: false, splitting: false, clear: false, debug: false };
+  const flags: Flags = { project: '.', image: false, splitting: false, startCheck: true, clear: false, debug: false };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     const eq = arg.indexOf('=');
@@ -90,6 +105,9 @@ function parseFlags(argv: readonly string[]): Flags | 'help' {
         break;
       case '--splitting':
         flags.splitting = true;
+        break;
+      case '--no-start-check':
+        flags.startCheck = false;
         break;
       case '--platform':
         flags.platform = value();
@@ -204,6 +222,11 @@ async function main(): Promise<number> {
       splitting: flags.splitting || resolveCompileSplitting(workspaceRoot, projectRoot),
     });
     log(`compiled ${relative(process.cwd(), binary) || binary} [${target}]`);
+    // The executable this machine runs starts once: a crash while its modules evaluate fails the build.
+    if (target === hostCompileTarget() && flags.startCheck && resolveCompileStartCheck(workspaceRoot, projectRoot)) {
+      const warning = await checkCompiledStart(binary, START_CHECK_VARIABLE);
+      log(warning ?? 'started the executable once');
+    }
     if (flags.image) {
       // The image names its executable after the project; a project with no name takes its directory's.
       const imageName = projectName ?? basename(projectRoot);

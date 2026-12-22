@@ -532,7 +532,8 @@
               "the-compiled-executable-reads-the-cookie-secret-from-an-environment-variable",
               "an-unbound-compile-targets-the-host",
               "the-host-platform-keys-the-compile",
-              "a-compile-names-the-executable-and-the-directory-to-start-it-from"
+              "a-compile-names-the-executable-and-the-directory-to-start-it-from",
+              "a-compiled-executable-that-crashes-at-start-fails-the-build"
             ]
           }
         },

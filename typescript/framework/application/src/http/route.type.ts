@@ -83,3 +83,15 @@ export type RouteOptions = {
  * served page into a 404.
  */
 export type RequestRewrite = (req: Request, path: string) => string | undefined;
+
+/**
+ * A family of paths derived from a page path, such as the path of its data.
+ *
+ * @internal Reserved to the `@putnami/*` packages.
+ */
+export interface DerivedPaths {
+  /** The page path `path` derives from, or `undefined` when it derives from none. */
+  page(path: string): string | undefined;
+  /** The paths derived from page path `page`, the first a route serves first. */
+  derive(page: string): string[];
+}

@@ -697,6 +697,19 @@ executable keeps its digest, unless the project turns `compileSplitting` on
 (below). The phase reads the version from `bun --version`
 before it compiles, and fails when it cannot read it.
 
+**The start check.** Once the executable this machine runs is compiled from
+the bundled serve entry, the phase starts it once, from an empty directory,
+with `PUTNAMI_START_CHECK=1`: its start guard exits with status 0 once the
+modules its start path imports have evaluated and the application's config
+definitions are active, before it migrates or listens; pages, loaders and
+actions load on their first request. An executable that exits with a failure
+first fails the phase with its last 40 output lines, and names
+`compileSplitting` when they read as a module evaluated out of order. An
+executable this machine cannot run, and one still running after 30 seconds,
+pass with a warning. Another target, and another entry, such as a tool's `bin`,
+are not started. `compileStartCheck: false`, or `--compile-start-check=false`,
+skips the check.
+
 **Splitting, on request.** An executable can fail at startup where `bun run`
 starts, with `undefined is not a constructor`, when one module imports a
 package through a subpath, such as `zod/v4`, and a module loaded through
@@ -786,8 +799,8 @@ The matrix is **not** what a channel-bound compile produces: under
 [Package](./07-package.md#platform-mapping)), because an image carries one
 executable. The `package` pipeline binds `docker` on its compile step, so a
 project that declares the channel in `publish` alone compiles the image's
-target too. `compile-target`, `docker`, `platform` and `compile-splitting`
-are plan-time parameters of the phase's cache key, and the host is in it too, so an image or an explicit
+target too. `compile-target`, `docker`, `platform`, `compile-splitting` and
+`compile-start-check` are plan-time parameters of the phase's cache key, and the host is in it too, so an image or an explicit
 target compiled on another platform is compiled again.
 
 Output is written to `compile/` of the command output directory. For a web
@@ -1068,6 +1081,7 @@ When no phase flag is set, generate + transpile + types run by default. Setting 
 |------|------|---------|-------------|
 | `--compile-target` | `string` | the host's | Build for another platform (e.g., `bun-linux-x64`), or `all` for the four-target distribution matrix |
 | `--compile-splitting` | `boolean` | `false` | Split the executable's code, also `options["@putnami/typescript"].compileSplitting` (see [Phase 4](#phase-4-compile)) |
+| `--compile-start-check` | `boolean` | `true` | Start the executable once after it compiles, also `options["@putnami/typescript"].compileStartCheck` (see [Phase 4](#phase-4-compile)) |
 
 #### Output Controls
 

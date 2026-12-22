@@ -257,6 +257,11 @@ func runBuildCompileBatch(ctx *pctx.Context) (string, map[string]any, error) {
 			results = append(results, res)
 			continue
 		}
+		for _, warning := range outcome.warnings {
+			res.Diagnostics = append(res.Diagnostics, buildBatchDiagnostic{
+				Category: "compile", Severity: "warning", Description: warning,
+			})
+		}
 		res.Metrics = append(res.Metrics, buildBatchMetric{
 			Name: outcome.metric, Value: float64(outcome.count), Unit: "count",
 		})

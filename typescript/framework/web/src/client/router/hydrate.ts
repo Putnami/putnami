@@ -1,6 +1,6 @@
 import React from 'react';
 import { hydrateRoot } from 'react-dom/client';
-import { createBrowserRouter, matchRoutes } from '../../shared/router';
+import { createBrowserRouter, joinBasename, matchRoutes } from '../../shared/router';
 import type { RouteObject } from '../../shared/router.types';
 import { I18nProvider } from '../../shared/i18n/messages';
 import { readI18nPayload } from '../../shared/i18n/payload';
@@ -26,6 +26,10 @@ interface StaticRouterHydrationData {
   loaderData?: Record<string, unknown>;
   actionData?: Record<string, unknown> | null;
   errors?: Record<string, unknown> | null;
+  /** The path below the basename whose page a rewrite rendered under the URL. */
+  routedPath?: string;
+  /** Whether the server rewrites requests. */
+  rewrites?: boolean;
 }
 
 declare global {
@@ -148,7 +152,10 @@ export async function hydratePage(containerId: string, generatedRoutes: RouteObj
   const announced = routeModules();
   const loadedModules = announced instanceof Promise ? await announced : announced;
   const pending: Promise<void>[] = [];
-  for (const match of matchRoutes(routes, window.location.pathname, basename) ?? []) {
+  // The page the server rendered: the URL's, or the one a rewrite rendered under it.
+  const routedPath = window.__staticRouterHydrationData?.routedPath;
+  const pagePath = routedPath === undefined ? window.location.pathname : joinBasename(basename, routedPath);
+  for (const match of matchRoutes(routes, pagePath, basename) ?? []) {
     const route = match.route as RouteObject;
     if (!route.lazy) continue;
     const loaded = route.id !== undefined ? loadedModules?.[route.id] : undefined;

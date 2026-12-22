@@ -5,7 +5,7 @@
  * of `bun-compile.ts`).
  */
 import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync } from 'node:fs';
-import { arch, platform } from 'node:os';
+import { arch, platform, tmpdir } from 'node:os';
 import { basename, extname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -177,5 +177,69 @@ export async function compile(options: CompileOptions): Promise<string> {
     return outputFile;
   } finally {
     rmSync(workDir, { recursive: true, force: true });
+  }
+}
+
+/** How long one start check may run: an executable still running then has not crashed. */
+const START_CHECK_TIMEOUT_MS = 30_000;
+
+/** How many of the executable's last output lines a failed start check reports. */
+const START_CHECK_OUTPUT_LINES = 40;
+
+/** The published page on the start check and compileSplitting. */
+export const START_CHECK_DOCS =
+  'https://putnami.dev/docs/frameworks/typescript/extension/build-test-lint#the-start-check';
+
+/** The errors of a module evaluated before what it imports, as Bun's bundle evaluates a package reached two ways. */
+const OUT_OF_ORDER_EVALUATION =
+  /is not a constructor|is not a function|before initialization|undefined is not an object/;
+
+/**
+ * Start the executable of the bundled serve entry once, as `putnami build
+ * --compile` does: with `variable` set, from an empty directory. Its start
+ * guard exits with status 0 once the modules its start path imports have
+ * evaluated, before the application listens. An executable that exits with a
+ * failure first throws an error that holds its last output lines, names
+ * compileSplitting when they read as a module evaluated out of order, and
+ * names compileStartCheck to skip the check. It answers a warning when the
+ * executable does not start at all, or still runs after the timeout.
+ */
+export async function checkCompiledStart(executable: string, variable: string): Promise<string | undefined> {
+  const cwd = mkdtempSync(join(tmpdir(), 'putnami-start-check-'));
+  const name = basename(executable);
+  try {
+    let proc: Bun.Subprocess<'ignore', 'pipe', 'pipe'>;
+    try {
+      proc = Bun.spawn([executable], { cwd, env: { ...process.env, [variable]: '1' }, stdout: 'pipe', stderr: 'pipe' });
+    } catch (error) {
+      return `the start check of ${name} was skipped: this machine cannot run it (${(error as Error).message})`;
+    }
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      proc.kill();
+    }, START_CHECK_TIMEOUT_MS);
+    const [exitCode, stdout, stderr] = await Promise.all([
+      proc.exited,
+      new Response(proc.stdout).text(),
+      new Response(proc.stderr).text(),
+    ]).finally(() => clearTimeout(timer));
+    if (timedOut) {
+      return `the start check of ${name} passed on its ${START_CHECK_TIMEOUT_MS / 1000}s timeout: the executable did not reach its start guard, so no Application of @putnami/application started`;
+    }
+    if (exitCode === 0) return undefined;
+    const output = `${stdout}${stderr}`;
+    const lines = output.trimEnd().split('\n').slice(-START_CHECK_OUTPUT_LINES);
+    const cause = OUT_OF_ORDER_EVALUATION.test(output)
+      ? "If `putnami serve` runs the same code, Bun's bundle may evaluate a package before it is initialized: " +
+        'one module imports it through a subpath, such as zod/v4, and a module loaded through import() through its root. ' +
+        "Set compileSplitting in the project's putnami.json, or load that package with import() on first use. "
+      : 'A module the start path imports may read a variable the build does not set: read it when a request runs. ';
+    throw new Error(
+      `the compiled executable ${name} exited with status ${exitCode ?? proc.signalCode} at start, before its application started:\n` +
+        `  ${lines.join('\n  ')}\n${cause}Set compileStartCheck to false to skip this check; see ${START_CHECK_DOCS}`,
+    );
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
   }
 }

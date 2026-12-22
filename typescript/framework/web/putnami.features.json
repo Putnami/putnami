@@ -684,6 +684,18 @@
           }
         },
         {
+          "id": "rewrites-reach-pages",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-rewrite-to-a-page-renders-that-page-under-the-client-url",
+              "the-client-router-renders-a-rewritten-page-under-its-url"
+            ]
+          }
+        },
+        {
           "id": "stylesheets-compile-at-build-time",
           "stage": "coded",
           "evidenceKinds": ["attestation"],
@@ -694,6 +706,7 @@
               "a-css-module-from-a-package-renders-the-same-class-names-on-server-and-client",
               "a-css-module-renders-the-same-class-names-on-server-and-client",
               "a-route-links-the-stylesheets-its-modules-import",
+              "an-absolute-css-url-is-left-to-the-static-folder",
               "an-app-without-css-ships-no-stylesheet-client-code",
               "client-navigation-loads-a-route-stylesheet-once",
               "tailwind-compiles-at-build-time-when-its-plugin-is-installed",

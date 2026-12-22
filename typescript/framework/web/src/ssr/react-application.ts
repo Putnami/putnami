@@ -76,6 +76,7 @@ import type { StaticPathParams } from './static';
 import { createStaticHandlerCache } from './static-handlers';
 import {
   ROOT_DATA_PATH,
+  ROUTE_DATA_PATHS,
   ROUTE_DATA_SUFFIX,
   RouteDataRegistry,
   routeDataEndpoint,
@@ -202,6 +203,9 @@ export class ReactApplication {
     if (this.config.csrf !== false && typeof this.httpPlugin.prepend === 'function') {
       this.httpPlugin.prepend(CsrfMiddleware());
     }
+    // A rewrite to a page rewrites the page's data path too: its data loads under the client's URL.
+    if (typeof this.httpPlugin.rewriteDerivedPaths === 'function')
+      this.httpPlugin.rewriteDerivedPaths(ROUTE_DATA_PATHS);
 
     // Secure-by-default: SSR ships inline hydration <script> blocks, so XSS
     // defense-in-depth (CSP + nosniff + Referrer-Policy) must be ON by default.
@@ -805,10 +809,12 @@ export class ReactApplication {
         handler: staticHandler,
         basename,
         i18nState,
+        pageUrl,
       } = requestStaticHandler(ctx, () => new URL(ctx.url).pathname, this.renderContext());
       // A locale's translated route is a copy of its route, by the id `<id>@<locale>`.
       const translated = i18nState ? `@${i18nState.locale}` : undefined;
-      const requestPath = new URL(ctx.req.url).pathname;
+      // The page URL: the client's, or the one a rewrite routed the request to.
+      const requestPath = new URL(pageUrl).pathname;
       const matches = matchRoutes(staticHandler.table, requestPath, basename);
       const leaf = matches?.[matches.length - 1];
       if (leaf?.route.id !== undefined && matches !== undefined) {

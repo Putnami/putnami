@@ -20,6 +20,13 @@ export const BUNDLED_SERVE_ENTRY = '.gen/src/serve.bundled.ts';
 const CONFIG_FILE = 'serve.bundled.config.ts';
 const LOADERS_FILE = 'serve.bundled.loaders.ts';
 
+/**
+ * The variable the start check of a compile sets on the executable: the start
+ * guard exits with status 0 once the modules its start path imports have evaluated, before the
+ * application prepares, migrates or listens.
+ */
+export const START_CHECK_VARIABLE = 'PUTNAMI_START_CHECK';
+
 /** The serve entry a project writes by convention. */
 const DEFAULT_SERVE_ENTRY = 'src/serve.ts';
 
@@ -316,6 +323,9 @@ export function writeBundledServe(projectRoot: string, activation: BundledActiva
     'registerBundledStartGuard((workload) => {',
     '  workload.registerContributedConfigs();',
     `  assertRegisteredConfigDefinitions([${configPaths.map(goJsonString).join(',')}]);`,
+    // The compile's start check stops here: the start path has evaluated, nothing has listened.
+    '  // `putnami build --compile` starts the executable once: its start path has evaluated.',
+    `  if (process.env['${START_CHECK_VARIABLE}'] === '1') process.exit(0);`,
     '});',
     '',
   ];

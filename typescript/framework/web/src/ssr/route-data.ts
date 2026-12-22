@@ -1,5 +1,6 @@
 import {
   answerRouteError,
+  type DerivedPaths,
   type HttpRequestContext,
   HttpResponse,
   isRequestStop,
@@ -53,6 +54,22 @@ export const ROUTE_DATA_SUFFIX = '.data';
 
 /** The path of the route data request of a basename's root page: `/_root.data`, or `/docs/_root.data`. */
 export const ROOT_DATA_PATH = '/_root.data';
+
+/**
+ * The data paths of the pages, as a rewrite reaches them: a rewrite that routes
+ * a page path routes its data path to the data path of its target, so a page a
+ * rewrite renders loads its data under the client's URL.
+ */
+export const ROUTE_DATA_PATHS: DerivedPaths = {
+  page(path) {
+    if (path.endsWith(ROOT_DATA_PATH)) return path.slice(0, -ROOT_DATA_PATH.length) || '/';
+    return path.endsWith(ROUTE_DATA_SUFFIX) ? path.slice(0, -ROUTE_DATA_SUFFIX.length) : undefined;
+  },
+  derive(page) {
+    const base = page.endsWith('/') ? page.slice(0, -1) : page;
+    return base === '' ? [ROOT_DATA_PATH] : [`${base}${ROUTE_DATA_SUFFIX}`, `${base}${ROOT_DATA_PATH}`];
+  },
+};
 
 /**
  * The loaders of an application's routes, by locale prefix and route id: the
@@ -222,12 +239,16 @@ export function routeDataEndpoint(prefix: string, routing: RequestRouting, regis
   const exposeErrors = shouldExposeErrorStack();
   return async (ctx) => {
     // The locale reads the routed URL, which a locale's domain rewrites to its prefix; the
-    // router matches the request's own URL, as the page render does.
-    const { handler, basename, i18nState } = requestStaticHandler(ctx, () => pagePath(ctx.url, undefined), routing);
+    // router matches the page URL, as the page render does.
+    const { handler, basename, i18nState, pageUrl } = requestStaticHandler(
+      ctx,
+      () => pagePath(ctx.url, undefined),
+      routing,
+    );
     // A locale's translated route is a copy of its route, by the id `<id>@<locale>`: the
     // client names it by either id, and its loader is its route's.
     const translated = i18nState ? `@${i18nState.locale}` : undefined;
-    const matches = matchRoutes(handler.table, pagePath(ctx.req.url, basename), basename) ?? [];
+    const matches = matchRoutes(handler.table, pagePath(pageUrl, basename), basename) ?? [];
     const named = namedRoutes(ctx);
     const loading: Promise<[string, { answer: RouteDataAnswer; cookies: string[] }]>[] = [];
     for (const { route, params } of matches) {

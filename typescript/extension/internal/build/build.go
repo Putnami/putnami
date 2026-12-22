@@ -324,6 +324,11 @@ func WriteBundledServe(projectPath, appEntryPath string, loaderList []BundledLoa
 	loaderLines = append(loaderLines, "registerBundledStartGuard((workload) => {")
 	loaderLines = append(loaderLines, "  workload.registerContributedConfigs();")
 	loaderLines = append(loaderLines, fmt.Sprintf("  assertRegisteredConfigDefinitions(%s);", configPathsJSON))
+	// The start check of the compile (CheckCompiledStart) stops here: the
+	// modules the start path imports have evaluated, and nothing has
+	// prepared, migrated or listened.
+	loaderLines = append(loaderLines, "  // `putnami build --compile` starts the executable once: its start path has evaluated.")
+	loaderLines = append(loaderLines, "  if (process.env['"+StartCheckVariable+"'] === '1') process.exit(0);")
 	loaderLines = append(loaderLines, "});")
 	loaderLines = append(loaderLines, "")
 	loadersPath := filepath.Join(targetDir, bundledServeLoadersFile)

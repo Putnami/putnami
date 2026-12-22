@@ -214,6 +214,24 @@ export function reactValues(cwd: string = process.cwd()): Bun.BunPlugin {
   };
 }
 
+/**
+ * Leaves a stylesheet's absolute `url()`, such as `url(/fonts/inter.woff2)`,
+ * as written: it names a file the static folder serves at that path, which
+ * the client build leaves as written too. Bun resolves it on disk otherwise,
+ * and the compile fails with `Could not resolve`. An `@import` is still
+ * resolved.
+ */
+export function staticCssUrls(): Bun.BunPlugin {
+  return {
+    name: 'putnami-static-css-urls',
+    setup(build) {
+      build.onResolve({ filter: /^\// }, (args) =>
+        args.importer.endsWith('.css') && args.kind !== 'import-rule' ? { path: args.path, external: true } : undefined,
+      );
+    },
+  };
+}
+
 /** The Bun.build options a bunfig.toml sets. */
 export interface BunfigBuildOptions {
   define?: Record<string, string>;
@@ -336,7 +354,7 @@ export async function bundleConfig(args: Pick<CompileArguments, 'entry' | 'confi
     env: 'disable',
     ...bunfig,
     define: { 'process.env.NODE_ENV': 'process.env.NODE_ENV', ...bunfig.define },
-    plugins: [reactValues()],
+    plugins: [reactValues(), staticCssUrls()],
     throw: false,
   };
 }

@@ -15,7 +15,7 @@ import {
   reactValues,
   requiresSpecifier,
 } from '../../src/build/bun-compile';
-import { compile, hostCompileTarget } from '../../src/build/compile';
+import { checkCompiledStart, compile, hostCompileTarget } from '../../src/build/compile';
 
 // The end-to-end case compiles an executable.
 setDefaultTimeout(60_000);
@@ -344,6 +344,29 @@ describe('splitting', () => {
         target: hostCompileTarget(),
       });
       expect(readFileSync(unsplit).includes('/$bunfs/root/chunk-')).toBe(false);
+      // putnami-build starts the executable once: the unsplit one fails it, naming the option.
+      await expect(checkCompiledStart(unsplit, 'PUTNAMI_START_CHECK')).rejects.toThrow(
+        /is not a constructor[\s\S]*compileSplitting/,
+      );
+      expect(await checkCompiledStart(executable, 'PUTNAMI_START_CHECK')).toBeUndefined();
     },
   );
+});
+
+describe('staticCssUrls', () => {
+  it("compiles an executable whose stylesheet's absolute url() names a file of the static folder", async () => {
+    write({
+      'src/fonts.css': '@font-face { font-family: Inter; src: url(/fonts/inter.woff2) format("woff2"); }\n',
+      'src/main.ts': "import './fonts.css';\nconsole.log('started');\n",
+    });
+    const executable = await compile({
+      projectRoot: root,
+      entrypoint: 'src/main.ts',
+      outdir: join(root, 'dist'),
+      target: hostCompileTarget(),
+    });
+    const run = Bun.spawnSync([executable], { cwd: root });
+    expect(run.stdout.toString().trim()).toBe('started');
+    expect(run.exitCode).toBe(0);
+  });
 });

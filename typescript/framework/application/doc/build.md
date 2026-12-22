@@ -62,6 +62,10 @@ It runs at build time only. A running application never calls it.
    as under `bun run`, and not through a getter per call. `--splitting`
    splits the code, as the TypeScript extension's `compileSplitting` option
    does: see its build page for when an executable needs it and what it costs.
+   The executable this machine runs then starts once, with
+   `PUTNAMI_START_CHECK=1`, and exits once the modules its start path imports
+   have evaluated: a crash there fails the build with its output.
+   `--no-start-check`, or `compileStartCheck: false`, skips it.
 5. With `--image`, stages beside the executable `.gen/public` (the client
    assets), `putnami-buildinfo.json` (the build stamp) and a `Dockerfile`.
 

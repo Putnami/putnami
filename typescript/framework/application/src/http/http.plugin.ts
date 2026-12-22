@@ -91,7 +91,7 @@ import { boundRequestBody, requestBodyBound } from './request-body-bound';
 import { RequestDeadlines } from './request-deadlines';
 import { JSON_HEADERS, sharedInit } from './response-init';
 import { RouteController } from './route.controller';
-import type { NativeResponder, RequestRewrite, RouteHandler, RouteOptions } from './route.type';
+import type { DerivedPaths, NativeResponder, RequestRewrite, RouteHandler, RouteOptions } from './route.type';
 import {
   BUILD_ROUTES_MODULE,
   type GeneratedForm,
@@ -486,6 +486,9 @@ export class HttpPlugin implements Plugin {
   /** Set while {@link compileRouteShape} runs: the start compiles the routes and serves nothing. */
   private _shapeOnly = false;
   private _rewrites: RequestRewrite[] = [];
+  private _derivedPaths: DerivedPaths[] = [];
+  /** The paths a route names literally, with no parameter: built on first use, dropped when a route is added. */
+  private _literalPaths: Set<string> | undefined;
 
   constructor(options: ServerOptions = {}) {
     this.options = options;
@@ -532,7 +535,9 @@ export class HttpPlugin implements Plugin {
    * registration order, that returns a path a route serves replaces the
    * request's path; the query stays. Route matching, middleware and the
    * handler see the rewritten URL in `ctx.url` and `ctx.path()`; `ctx.req.url`
-   * keeps the client's. Native routes are not rewritten.
+   * keeps the client's. Native routes are not rewritten. A rewrite of a page
+   * path rewrites the paths derived from it too, such as `/feed.data` for the
+   * page `/feed` of `@putnami/web`, even where a route of their own serves them.
    *
    * @example Serve a host's pages under a prefix
    * ```ts
@@ -544,8 +549,22 @@ export class HttpPlugin implements Plugin {
     return this;
   }
 
+  /**
+   * Registers a family of paths derived from a page path, such as the path of
+   * its data: a rewrite that routes the page path routes each derived path to
+   * the one derived from its target, so a request for the derived path reads
+   * the page the rewrite renders.
+   *
+   * @internal Reserved to the `@putnami/*` packages, such as `@putnami/web`.
+   */
+  rewriteDerivedPaths(derived: DerivedPaths): this {
+    if (!this._derivedPaths.includes(derived)) this._derivedPaths.push(derived);
+    return this;
+  }
+
   route(method: HttpMethod, path: string, handler: RouteHandler, options?: RouteOptions): this {
     this._routeEntries.push({ method, path, handler, options });
+    this._literalPaths = undefined;
     if (options?.problemDetails) this._problemRoutes.add(problemRouteKey(method, path));
     this.router.route(method, path, handler, options);
     if (this._dropMethodAnswers !== undefined) this._dropMethodAnswers();
@@ -614,9 +633,11 @@ export class HttpPlugin implements Plugin {
     for (const middleware of other.outermostMiddlewares) this.useOutermost(middleware);
     if (other._contributedSecurityHeaders) this.useSecurityHeaders(other._contributedSecurityHeaders);
     this._routeEntries.push(...other._routeEntries);
+    this._literalPaths = undefined;
     for (const route of other._problemRoutes) this._problemRoutes.add(route);
     this._nativeRoutes.push(...other._nativeRoutes);
     this._rewrites.push(...other._rewrites);
+    for (const derived of other._derivedPaths) this.rewriteDerivedPaths(derived);
     return this;
   }
 
@@ -635,19 +656,61 @@ export class HttpPlugin implements Plugin {
       this._nativeRoutes.push({ method, path: prefixFn(path, prefix), responder });
     }
     this._rewrites.push(...other._rewrites);
+    for (const derived of other._derivedPaths) this.rewriteDerivedPaths(derived);
     return this;
   }
 
-  /** The URL the first rewrite whose path a route serves gives the request, or `undefined`. */
+  /**
+   * The URL the first rewrite whose path a route serves gives the request, or
+   * `undefined`. A path derived from a page path (see
+   * {@link rewriteDerivedPaths}) is rewritten as its page path is.
+   */
   private rewrittenUrl(req: Request): string | undefined {
     const url = new URL(req.url);
     for (const rewrite of this._rewrites) {
-      const path = rewrite(req, url.pathname);
-      if (path === undefined || path === url.pathname || this.router.findMethods(path).length === 0) continue;
-      url.pathname = path;
+      // Of the paths a route serves, the one a route names literally wins: a page's data path is
+      // `<page>.data`, or `<page>/_root.data` at a basename's root, and a pattern route (a catch-all,
+      // a `:slug`) may serve the other one.
+      let served: string | undefined;
+      for (const path of this.rewriteTargets(rewrite, req, url.pathname)) {
+        if (path === url.pathname || this.router.findMethods(path).length === 0) continue;
+        served ??= path;
+        if (this.literalPaths().has(path)) {
+          served = path;
+          break;
+        }
+      }
+      if (served === undefined) continue;
+      url.pathname = served;
       return url.href;
     }
     return undefined;
+  }
+
+  /** The paths a route names literally: no parameter, no wildcard. */
+  private literalPaths(): Set<string> {
+    this._literalPaths ??= new Set(this._routeEntries.map(({ path }) => path).filter((path) => !/[:*[]/.test(path)));
+    return this._literalPaths;
+  }
+
+  /**
+   * The paths `rewrite` routes `pathname` to, in order: those derived from the
+   * answer for its page path, when it derives from one, then its own answer. A
+   * rewrite that answers one path for many, or a path unchanged, still routes a
+   * derived path as it routes its page.
+   */
+  private rewriteTargets(rewrite: RequestRewrite, req: Request, pathname: string): string[] {
+    const answer = rewrite(req, pathname);
+    const own = answer !== undefined && answer !== pathname ? answer : undefined;
+    const targets: string[] = [];
+    for (const derived of this._derivedPaths) {
+      const page = derived.page(pathname);
+      if (page === undefined) continue;
+      const to = rewrite(req, page);
+      if (to !== undefined && to !== page) targets.push(...derived.derive(to));
+    }
+    if (own !== undefined && !targets.includes(own)) targets.push(own);
+    return targets;
   }
 
   /**
@@ -746,6 +809,7 @@ export class HttpPlugin implements Plugin {
       deadlines,
       (context) => refusal(context, 408, { error: 'Request Timeout', statusCode: 408 }).get(),
       followed,
+      this._rewrites.length > 0,
     );
 
     // The full chain, and for each matched route the chain of only the

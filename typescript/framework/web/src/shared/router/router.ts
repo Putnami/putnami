@@ -188,17 +188,24 @@ export function createRouter(init: RouterInit) {
   });
   const urlOf = (path: Path) =>
     new URL(createPath({ ...path, pathname: joinBasename(basename, path.pathname ?? '/') }), history.origin);
+  /**
+   * The path the routes match for a path below the basename: a rewrite renders the page of another path under
+   * the URL, and the server names that path in the hydration data of the page it rendered.
+   */
+  const routedPaths = new Map<string, string>();
+  const routed = (pathname: string) => routedPaths.get(pathname) ?? pathname;
+  const matchAt = (pathname: string) => matchRoutes(table, routed(pathname));
+  // A loader or an action of a rewritten page requests the client's URL: the server rewrites it as it rewrote the page.
   const requestOf = (url: URL, signal: AbortSignal, method = 'GET', body?: FormData) =>
     new Request(url, { method, signal, ...(body ? { body } : {}) });
   const outsideBasename = (pathname: string) => stripBasename(pathname, basename) === undefined;
 
   const initialLocation = fromHistory(history.location());
   const hydration = init.hydrationData;
+  if (hydration?.routedPath !== undefined) routedPaths.set(initialLocation.pathname, hydration.routedPath);
   const initialErrors = deserializeErrors(hydration?.errors);
   const missing = notFound(table);
-  const matched = outsideBasename(history.location().pathname)
-    ? undefined
-    : matchRoutes(table, initialLocation.pathname);
+  const matched = outsideBasename(history.location().pathname) ? undefined : matchAt(initialLocation.pathname);
   const initialMatches = matched ?? missing.matches;
   // Routes from the first error boundary down render no data: only the routes above it need theirs.
   const firstError = initialErrors ? initialMatches.findIndex((m) => m.route.id in initialErrors) : -1;
@@ -253,7 +260,7 @@ export function createRouter(init: RouterInit) {
       response.headers.has(RELOAD_DOCUMENT_HEADER) ||
       url.origin !== history.origin ||
       pathname === undefined ||
-      !renders(matchRoutes(table, pathname))
+      !renders(matchAt(pathname))
     ) {
       history.assign(url.origin === history.origin ? url.pathname + url.search + url.hash : url.href);
       return;
@@ -368,7 +375,7 @@ export function createRouter(init: RouterInit) {
     for (const [key, { href, owner }] of fetcherKeys) {
       if (key === exceptKey || state.fetchers.get(key)?.state !== 'idle') continue;
       const path = parsePath(href);
-      const matches = matchRoutes(table, path.pathname ?? '/');
+      const matches = matchAt(path.pathname ?? '/');
       const decide = matches && targetMatchOf(matches, path.search, 'loader').route.shouldRevalidate;
       if (decide ? decide({ ...step, defaultShouldRevalidate: fallback }) : fallback) void fetch(key, owner, href);
     }
@@ -490,11 +497,14 @@ export function createRouter(init: RouterInit) {
     }
 
     // A fragment step keeps its matches, so a fetcher's reload in flight still lands.
-    const matches = hashOnly
-      ? state.matches
-      : outsideBasename(url.pathname)
-        ? undefined
-        : matchRoutes(table, location.pathname);
+    const matches = hashOnly ? state.matches : outsideBasename(url.pathname) ? undefined : matchAt(location.pathname);
+    // A server that rewrites requests may render a page for a path the routes do not name: it loads as a new
+    // document, as the server answers it.
+    if (hydration?.rewrites && !hashOnly && !method && !outsideBasename(url.pathname) && !renders(matches)) {
+      settleStep();
+      history.assign(url.pathname + url.search + url.hash);
+      return;
+    }
     if (!matches) {
       commitHistory();
       // A 404 shows no data: nothing on it predates a mutation.
@@ -761,7 +771,7 @@ export function createRouter(init: RouterInit) {
     deleting.delete(key);
     const path = resolveTo(href, [state.location.pathname], state.location.pathname);
     const url = urlOf(path);
-    const matches = matchRoutes(table, path.pathname);
+    const matches = matchAt(path.pathname);
     const previous = state.fetchers.get(key);
     const method = (options.formMethod ?? 'GET').toUpperCase();
     if (!matches) {

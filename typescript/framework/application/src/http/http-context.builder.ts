@@ -157,6 +157,8 @@ export class ServedBy {
      * shared client sweep's entry. A deadline always does.
      */
     readonly followed: boolean = true,
+    /** Whether the server rewrites requests: see {@link HttpRequestContext.hasRewrites}. */
+    readonly rewrites: boolean = false,
   ) {}
 }
 
@@ -430,6 +432,11 @@ class HttpContext implements AbortHookProtocol {
       this._url = url;
     }
     return url;
+  }
+
+  /** Whether the server that serves the request rewrites requests. */
+  get hasRewrites(): boolean {
+    return this[SERVED]?.rewrites === true;
   }
 
   /** The request's headers, read from the request on first use. */

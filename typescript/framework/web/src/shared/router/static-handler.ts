@@ -23,6 +23,12 @@ export interface StaticContext {
   statusCode: number;
   loaderHeaders: Record<string, Headers>;
   actionHeaders: Record<string, Headers>;
+  /**
+   * The pathname below the basename the routes matched, when a rewrite routed
+   * the request to a page its own URL does not name; `location` keeps the
+   * client's URL.
+   */
+  routedPathname?: string;
 }
 
 export interface StaticHandler {
@@ -32,7 +38,10 @@ export interface StaticHandler {
    * answered, every header it carries kept. A request that ends while its
    * loaders run throws its signal's reason.
    */
-  query(request: Request, options?: { requestContext?: unknown }): Promise<StaticContext | Response>;
+  query(
+    request: Request,
+    options?: { requestContext?: unknown; routedUrl?: string },
+  ): Promise<StaticContext | Response>;
 }
 
 const METHODS = new Set(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE']);
@@ -90,8 +99,10 @@ export function createStaticHandler(routes: RouteObject[], opts: { basename?: st
   const basename = opts.basename;
   return {
     table,
-    async query(request, { requestContext } = {}) {
+    async query(request, { requestContext, routedUrl } = {}) {
       const url = new URL(request.url);
+      // A rewrite routes the request to the page of another path: the routes match it, the location stays.
+      const routed = routedUrl === undefined ? url : new URL(routedUrl);
       const location: Location = {
         pathname: url.pathname,
         search: url.search,
@@ -110,8 +121,9 @@ export function createStaticHandler(routes: RouteObject[], opts: { basename?: st
         loaderHeaders: {},
         actionHeaders: {},
       };
-      const matches =
-        stripBasename(url.pathname, basename) === undefined ? undefined : matchRoutes(table, url.pathname, basename);
+      const routedPathname = stripBasename(routed.pathname, basename);
+      if (routed.pathname !== url.pathname && routedPathname !== undefined) context.routedPathname = routedPathname;
+      const matches = routedPathname === undefined ? undefined : matchRoutes(table, routed.pathname, basename);
       const method = request.method.toUpperCase();
       if (!matches || !METHODS.has(method)) {
         // An unknown method answers 405 at the root, as React Router answers it, before any loader runs.

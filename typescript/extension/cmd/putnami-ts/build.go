@@ -132,6 +132,9 @@ func runBuild(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, ma
 				emit.PhaseEnd("compile", "failed")
 				return "FAILED", nil, nil
 			}
+			for _, warning := range outcome.warnings {
+				emit.Diagnostic("warning", warning, "", 0)
+			}
 			emit.Metric(outcome.metric, outcome.count, "count")
 			emitCompileSummary(emit, ctx.WorkspaceRoot, projectPath, outcome.artifacts)
 			emit.PhaseEnd("compile", "success")
@@ -284,6 +287,9 @@ func runBuildCompile(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (str
 		emit.PhaseEnd("compile", "failed")
 		return "FAILED", nil, nil
 	}
+	for _, warning := range outcome.warnings {
+		emit.Diagnostic("warning", warning, "", 0)
+	}
 	emit.Metric(outcome.metric, outcome.count, "count")
 	emitCompileSummary(emit, ctx.WorkspaceRoot, projectPath, outcome.artifacts)
 	emit.PhaseEnd("compile", "success")
@@ -297,6 +303,9 @@ type compileOutcome struct {
 	count     int
 	artifacts []string
 	errors    []string
+	// warnings are what the compile reports without failing, such as a
+	// start check it skipped.
+	warnings []string
 }
 
 // compileSummary is the line a compile prints once it succeeds: each
@@ -358,7 +367,39 @@ func compileProject(ctx *pctx.Context, bunBin, projectPath, compileOutput, entry
 	}
 	splitting := ctx.Params.Bool("compile-splitting", false, "compileSplitting")
 	files, compileErrors, err := build.RunCompile(bunBin, projectPath, compileOutput, entrypoint, targets, splitting)
-	return compileOutcome{metric: "compiled-executables", count: len(files), artifacts: files, errors: compileErrors}, err
+	var warnings []string
+	if err == nil && len(compileErrors) == 0 && ctx.Params.Bool("compile-start-check", true, "compileStartCheck") {
+		warnings, compileErrors = checkCompiledStarts(projectPath, entrypoint, targets, files)
+	}
+	return compileOutcome{metric: "compiled-executables", count: len(files), artifacts: files, errors: compileErrors, warnings: warnings}, err
+}
+
+// checkCompiledStarts starts, once, the executable of the bundled serve entry
+// compiled for this machine, the one target it can run, and answers the
+// warnings and the failure of its start check (see build.CheckCompiledStart).
+// Another entry, such as a command-line tool's bin, is not started: it may act
+// on its arguments. The project's compile-start-check option, false, skips it.
+func checkCompiledStarts(projectPath, entrypoint string, targets, files []string) (warnings, failures []string) {
+	if !build.StartsBundledServe(projectPath, entrypoint) {
+		return nil, nil
+	}
+	host, err := build.HostCompileTarget(goruntime.GOOS, goruntime.GOARCH)
+	if err != nil {
+		return nil, nil
+	}
+	for i, target := range targets {
+		if target != host || i >= len(files) {
+			continue
+		}
+		warning, err := build.CheckCompiledStart(files[i])
+		if warning != "" {
+			warnings = append(warnings, warning)
+		}
+		if err != nil {
+			failures = append(failures, err.Error())
+		}
+	}
+	return warnings, failures
 }
 
 // compileTargets resolves the bun targets this invocation compiles, from

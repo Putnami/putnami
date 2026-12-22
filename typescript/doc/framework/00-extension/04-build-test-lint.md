@@ -26,6 +26,30 @@ putnami build . --compile --compile-target bun-linux-x64
 putnami build . --compile --compile-target all      # the four-target matrix
 ```
 
+### The start check
+
+Before `--compile` reports success, it starts the executable it built for this
+machine once, with `PUTNAMI_START_CHECK=1`: the modules its start path imports
+evaluate, the application's config definitions are checked, and the executable
+exits before it migrates or listens. Pages, loaders and actions load on their
+first request, so the check does not evaluate them. An executable that crashes
+there fails the build with its output. A crash `putnami serve` does not show,
+such as `undefined is not a constructor`, can come from Bun's bundle, which
+evaluates a package out of order when one module imports it through a subpath
+(`zod/v4`) and a module loaded through `import()` through its root (`zod`).
+Set `compileSplitting` in the project's `putnami.json`:
+
+```json
+{ "options": { "@putnami/typescript": { "compileSplitting": true } } }
+```
+
+A split executable is not byte-identical across builds when a module loaded
+through `import()` imports CSS. Without it, load that package with `import()`
+on first use. A module that needs a run-time variable while it loads fails the
+check too: read it when a request runs, or set `compileStartCheck` to `false`
+to skip the check. An executable this machine cannot run, and one that does not
+reach its start guard within 30 seconds, pass with a warning.
+
 Common options:
 
 - `--generate`, `--transpile`, `--types`, `--compile` to select phases

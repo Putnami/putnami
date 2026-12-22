@@ -74,7 +74,7 @@
     },
     {
       "id": "compile",
-      "text": "Unbound compiles target the host, embed service config, name the executable: a Node bundle, Bun bytecode, reading React exports like bun run."
+      "text": "Unbound compiles target the host, embed config, name and start the executable once: Node bundle, Bun bytecode, React exports as bun run."
     },
     {
       "id": "api-compatibility-marker",

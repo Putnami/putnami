@@ -51,9 +51,11 @@ func nodeAppCtx(t *testing.T) *pctx.Context {
 	t.Helper()
 	ctx, dir := makeTestCtx(t)
 	files := map[string]string{
-		"project/package.json":                       `{"name":"@test/node-app","type":"module","main":"src/main.ts","dependencies":{"left-pad":"1","@test/lib":"workspace:*"}}`,
-		"project/src/main.ts":                        "import pad from \"left-pad\";\nimport { shout } from \"@test/lib\";\nimport { greeting } from \"./greeting\";\nconsole.log(shout(pad(greeting(), 8)));\nprocess.exit(Number(process.argv[2] ?? 0));\n",
-		"project/src/greeting.ts":                    "export const greeting = (): string => \"hi\";\n",
+		"project/package.json":    `{"name":"@test/node-app","type":"module","main":"src/main.ts","dependencies":{"left-pad":"1","@test/lib":"workspace:*"}}`,
+		"project/src/main.ts":     "import \"./fonts.css\";\nimport pad from \"left-pad\";\nimport { shout } from \"@test/lib\";\nimport { greeting } from \"./greeting\";\nconsole.log(shout(pad(greeting(), 8)));\nprocess.exit(Number(process.argv[2] ?? 0));\n",
+		"project/src/greeting.ts": "export const greeting = (): string => \"hi\";\n",
+		// An absolute url() names a file of the static folder: the bundle leaves it.
+		"project/src/fonts.css":                      "@font-face { font-family: Inter; src: url(/fonts/inter.woff2); }\n",
 		"project/node_modules/left-pad/package.json": `{"name":"left-pad","main":"index.js"}`,
 		"project/node_modules/left-pad/index.js":     "module.exports = (s, n) => String(s).padStart(n, \"_\");\n",
 		"lib/package.json":                           `{"name":"@test/lib","exports":{".":"./src/index.ts"},"dependencies":{"exclaim":"1"}}`,
@@ -123,6 +125,9 @@ func TestANodeCompileWritesANodeBundle(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(out, "src", "main.js.map")); err != nil {
 		t.Errorf("no source map: %v", err)
+	}
+	if css, err := os.ReadFile(filepath.Join(out, "src", "main.css")); err != nil || !strings.Contains(string(css), `url("/fonts/inter.woff2")`) {
+		t.Errorf("bundle stylesheet = %s, %v; want the absolute url() as written", css, err)
 	}
 }
 

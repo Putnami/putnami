@@ -9,6 +9,13 @@ export interface HydrationData {
   loaderData?: Record<string, unknown>;
   actionData?: Record<string, unknown> | null;
   errors?: Record<string, unknown> | null;
+  /**
+   * The pathname below the basename the server rendered the page of, when a
+   * rewrite routed the request there: the router matches it for the URL.
+   */
+  routedPath?: string;
+  /** Whether the server rewrites requests: a path no route matches may still be a page, which it renders. */
+  rewrites?: boolean;
 }
 
 /**

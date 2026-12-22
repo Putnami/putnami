@@ -110,7 +110,16 @@ A rewrite routes a request at another path, before route matching:
 http().rewrite((req, path) => (new URL(req.url).hostname === 'fr.example.com' ? `/fr${path}` : undefined));
 ```
 
-The first rewrite, in registration order, that returns a path a route serves wins; the query stays. A path no route serves is ignored, so `/assets/app.js` on `fr.example.com` keeps its own route. Route matching, middleware and the handler see the rewritten URL in `ctx.url` and `ctx.path()`; `ctx.req.url` keeps the client's. A merged plugin's rewrites run in the plugin it is merged into. Native routes are not rewritten.
+The first rewrite, in registration order, that returns a path a route serves wins; the query stays. A path no route serves is ignored, so `/assets/app.js` on `fr.example.com` keeps its own route. Route matching, middleware and the handler see the rewritten URL in `ctx.url` and `ctx.path()`; `ctx.req.url` keeps the client's. A merged plugin's rewrites run in the plugin it is merged into. Native routes are not rewritten. `ctx.hasRewrites` tells whether the server that serves the request has any rewrite.
+
+A rewrite to a page renders that page under the client's URL, as a Next.js rewrite does:
+
+```ts
+// /teams/42/websites renders the page of /websites; the address bar keeps /teams/42/websites.
+http().rewrite((_req, path) => /^\/teams\/[^/]+(\/websites)$/.exec(path)?.[1]);
+```
+
+The page's loaders and actions read the client's URL in `ctx.req.url`, on the first load and after hydration: the client router matches the page the server rendered, and the server rewrites its data requests, such as `/teams/42/websites.data`, as it rewrites the page. A link to a path the router has no page for, such as another team's, loads as a new document, which the server rewrites; a fetcher or a form posted to such a path answers the router's not-found page.
 
 ## Middleware
 
@@ -516,6 +525,7 @@ A route Bun matches stays on its compiled path, with or without `.use()`: the en
 export async function handler(ctx: HttpRequestContext) {
   // Request information
   ctx.url;        // The routed URL; a rewrite replaces its path
+  ctx.hasRewrites; // Whether the server has a rewrite
   ctx.method;     // HTTP method
   ctx.headers;    // Headers object
   ctx.req;        // Raw Bun Request, with the client's URL

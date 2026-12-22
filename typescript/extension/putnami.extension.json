@@ -504,6 +504,11 @@
           "default": false,
           "description": "Split the code of the compiled executable, set in options[\"@putnami/typescript\"].compileSplitting: an executable whose startup Bun's bundle evaluates out of order then starts as under bun run, but it is not byte-identical across compiles when a module loaded through import() imports CSS"
         },
+        "compile-start-check": {
+          "type": "boolean",
+          "default": true,
+          "description": "Start the executable compiled for this machine once, which exits once its start path has evaluated, and fail the compile when it crashes first; false, also options[\"@putnami/typescript\"].compileStartCheck, skips it"
+        },
         "compile-target": {
           "type": "string",
           "description": "Bun executable compile target, such as bun-linux-x64 (default: the host's), or all for the four-target distribution matrix"
@@ -1253,6 +1258,11 @@
           "type": "boolean",
           "default": false,
           "description": "Split the code of the compiled executable, set in options[\"@putnami/typescript\"].compileSplitting: an executable whose startup Bun's bundle evaluates out of order then starts as under bun run, but it is not byte-identical across compiles when a module loaded through import() imports CSS"
+        },
+        "compile-start-check": {
+          "type": "boolean",
+          "default": true,
+          "description": "Start the executable compiled for this machine once, which exits once its start path has evaluated, and fail the compile when it crashes first; false, also options[\"@putnami/typescript\"].compileStartCheck, skips it"
         },
         "compiler": {
           "type": "string",
@@ -2318,6 +2328,9 @@
           "from": "params"
         },
         "compile-splitting": {
+          "from": "params"
+        },
+        "compile-start-check": {
           "from": "params"
         },
         "docker": {

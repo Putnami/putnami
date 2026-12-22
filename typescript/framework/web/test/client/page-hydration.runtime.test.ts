@@ -32,6 +32,8 @@ interface Scenario {
   httpRoute: string;
   text: string;
   status: number;
+  /** The path a rewrite routed the request to: its page renders under `path`. */
+  routed?: string;
 }
 
 const scenarios: Scenario[] = [
@@ -76,7 +78,7 @@ interface ServerPage {
 const countMarkers = (html: string) => html.match(/<!--\$[?!~]?-->/g)?.length ?? 0;
 
 /** Render a page on the server, the way the SSR generator registers the fixture app. */
-async function renderOnServer({ path, httpRoute, status }: Scenario): Promise<ServerPage> {
+async function renderOnServer({ path, httpRoute, status, routed }: Scenario): Promise<ServerPage> {
   const httpPlugin = { get: mock(), post: mock() };
   const app = new ReactApplication(undefined, httpPlugin as unknown as HttpPlugin);
   // The SSR generator imports layouts and not-found pages eagerly, pages lazily.
@@ -103,6 +105,8 @@ async function renderOnServer({ path, httpRoute, status }: Scenario): Promise<Se
   }
   const ctx = {
     req: new Request(`http://localhost${path}`),
+    // A rewrite gives the request the URL it is routed at, on a server that rewrites.
+    ...(routed ? { url: `http://localhost${routed}`, hasRewrites: true } : {}),
     method: 'GET',
     headers: new Headers(),
     params: {},
@@ -214,6 +218,32 @@ describe('server page hydration', () => {
     },
     // Each page starts one browser process.
     60_000,
+  );
+
+  specTest(
+    'hydrates in place the page a rewrite rendered under the client URL',
+    {
+      feature: 'typescript/web-application-delivery',
+      requirement: 'rewrites-reach-pages',
+      check: 'the-client-router-renders-a-rewritten-page-under-its-url',
+    },
+    async () => {
+      const report = await hydrate({
+        name: 'a rewritten page',
+        path: '/teams/7/about',
+        routed: '/about',
+        httpRoute: '/about',
+        text: 'About',
+        status: 200,
+      });
+      expect(report.serverHtml).toContain('>About</section>');
+      expect({ errors: report.errors, hydrated: report.hydrated, pageElementKept: report.pageElementKept }).toEqual({
+        errors: [],
+        hydrated: true,
+        pageElementKept: true,
+      });
+    },
+    20_000,
   );
 
   specTest(

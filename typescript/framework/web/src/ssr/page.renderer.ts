@@ -77,12 +77,17 @@ export interface RequestRouting {
  * URL names the locale; on the locale's domain, the client's URL has no prefix
  * and the router matches it as it is. The page renderer and the route data
  * endpoint resolve it alike, so both match a URL to the same routes.
+ *
+ * `pageUrl` is the URL the router matches: the client's, or the one an
+ * application's rewrite (`http().rewrite()`) gave the request, whose page
+ * renders under the client's URL. A locale domain's rewrite is not one: the
+ * router matches that domain's URL as it is, under the domain's basename.
  */
 export function requestStaticHandler(
   reqContext: HttpRequestContext,
   pathname: () => string,
   { routes, basename, i18n, staticHandlers }: RequestRouting,
-): { i18nState: I18nState | undefined; basename: string | undefined; handler: StaticHandler } {
+): { i18nState: I18nState | undefined; basename: string | undefined; handler: StaticHandler; pageUrl: string } {
   const i18nOptions = i18n?.();
   const moduleBase = basename?.();
   const i18nState: I18nState | undefined = i18nOptions
@@ -100,7 +105,8 @@ export function requestStaticHandler(
   const handler = staticHandlers
     ? staticHandlers.handler(own, `${i18nState?.locale ?? ''}\u0000${resolvedBasename ?? ''}`, tree, resolvedBasename)
     : createStaticHandler(tree(), resolvedBasename ? { basename: resolvedBasename } : undefined);
-  return { i18nState, basename: resolvedBasename, handler };
+  const pageUrl = (i18nState?.served === 'domain' ? undefined : reqContext.url) ?? reqContext.req.url;
+  return { i18nState, basename: resolvedBasename, handler, pageUrl };
 }
 
 export const pageRenderer = (
@@ -146,6 +152,7 @@ export const pageRenderer = (
       i18nState,
       basename: resolvedBasename,
       handler: reactStaticHandler,
+      pageUrl,
     } = requestStaticHandler(reqContext, () => new URL(reqContext.url).pathname, {
       routes,
       basename,
@@ -156,7 +163,9 @@ export const pageRenderer = (
     const loaders = startTelemetrySpan({ name: 'ssr loaders', kind: 'internal' });
     let reactStaticContext: Awaited<ReturnType<typeof reactStaticHandler.query>>;
     try {
-      reactStaticContext = await loaders.within(() => reactStaticHandler.query(req));
+      reactStaticContext = await loaders.within(() =>
+        reactStaticHandler.query(req, pageUrl === req.url ? undefined : { routedUrl: pageUrl }),
+      );
     } catch (error) {
       loaders.finish({ code: failedStepCode(error, reqContext) });
       throw error;
@@ -295,6 +304,7 @@ export const pageRenderer = (
         routeScripts: routeScripts?.(),
         i18n: i18nState ? { options: i18n?.() as I18nRuntimeOptions, state: i18nState, documentMeta } : undefined,
         cspCheck: cspHeadCheck(reqContext),
+        rewrites: reqContext.hasRewrites === true,
         // A response a shared cache stores (CacheMiddleware, on the page or a
         // layout) is served to crawlers too.
         waitForAll: (waitForAll?.(req) ?? false) || shared,
@@ -443,6 +453,8 @@ export async function wrapInHtmlDocument(
     request?: RequestEnd;
     /** In development, the policy the security headers apply: the head's resources are checked against it. */
     cspCheck?: CspHeadCheck;
+    /** Whether the server rewrites requests: the client router then loads a path it has no page for as a document. */
+    rewrites?: boolean;
     // biome-ignore lint/suspicious/noExplicitAny: logger type
     logger?: any;
   },
@@ -481,6 +493,9 @@ export async function wrapInHtmlDocument(
         loaderData: options.context.loaderData,
         actionData: options.context.actionData,
         errors: sanitizeErrors(options.context.errors),
+        // The page a rewrite rendered under the client's URL, and whether the server rewrites at all.
+        ...(options.context.routedPathname === undefined ? {} : { routedPath: options.context.routedPathname }),
+        ...(options.rewrites ? { rewrites: true } : {}),
       };
       const basenameScript = options.basename ? `window.__basename=${safeJsonForScript(options.basename)};` : '';
       const securityScript = options.securityContext

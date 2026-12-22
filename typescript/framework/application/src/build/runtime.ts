@@ -78,3 +78,14 @@ export function resolveCompileSplitting(workspaceRoot: string, projectRoot: stri
   const value = kebab !== undefined ? kebab : buildOption(workspaceRoot, projectRoot, ['compileSplitting']);
   return value === true || (typeof value === 'string' && ['true', '1', 'yes', 'on'].includes(value));
 }
+
+/**
+ * Whether the compile starts its executable once, as `putnami build` reads its
+ * `compile-start-check` parameter: `compile-start-check` in the option layers,
+ * else `compileStartCheck`, true when none sets it.
+ */
+export function resolveCompileStartCheck(workspaceRoot: string, projectRoot: string): boolean {
+  const kebab = buildOption(workspaceRoot, projectRoot, ['compile-start-check']);
+  const value = kebab !== undefined ? kebab : buildOption(workspaceRoot, projectRoot, ['compileStartCheck']);
+  return !(value === false || (typeof value === 'string' && ['false', '0', 'no', 'off'].includes(value)));
+}

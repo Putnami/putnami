@@ -36,7 +36,10 @@ func buildNodeBundleArgs(projectPath, outDir, metafile, entrypoint string, exter
 		// The bundle reads process.env at run time, NODE_ENV included.
 		"--env=disable",
 		// A linked map is the one node --enable-source-maps finds.
-		"--sourcemap=linked"}
+		"--sourcemap=linked",
+		// A stylesheet's absolute url() names a file of the static folder,
+		// left as written, as the client build and the compile leave it.
+		"--external", "/*"}
 	for _, name := range externals {
 		args = append(args, "--external", name, "--external", name+"/*")
 	}

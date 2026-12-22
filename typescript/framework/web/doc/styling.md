@@ -20,6 +20,11 @@ export default layout().render(function RootLayout() {
 Its rules apply to the whole document once the stylesheet is linked. Import
 global rules (resets, fonts, theme variables) from the root layout.
 
+A `url()` that starts with `/`, such as `url(/fonts/inter.woff2)`, names a
+file the static folder serves at that path (`public/fonts/inter.woff2`): the
+build leaves it as written. A relative `url()`, such as `url(./dot.png)`,
+names a file beside the stylesheet, which the build bundles.
+
 ## A CSS Module
 
 A file named `*.module.css` scopes its class names to the module:

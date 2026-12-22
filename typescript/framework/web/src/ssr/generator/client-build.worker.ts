@@ -26,6 +26,7 @@ import { canonicalPath } from './canonical-path';
 import { localizedBuildDefine } from './localized-build';
 import { productionBuildsPlugin } from './production-builds';
 import { installedOverBuiltinPlugin } from './installed-over-builtin';
+import { staticCssUrlsPlugin } from './static-css-urls';
 import {
   formatServerImportError,
   explainedByChains,
@@ -139,7 +140,11 @@ async function cssModuleClassNames(paths: string[]): Promise<Record<string, Reco
       build.onLoad({ filter: /.*/, namespace: 'putnami-css-module-names' }, () => ({ contents: source, loader: 'js' }));
     },
   };
-  const result = await Bun.build({ entrypoints: ['putnami:css-module-names'], target: 'browser', plugins: [virtual] });
+  const result = await Bun.build({
+    entrypoints: ['putnami:css-module-names'],
+    target: 'browser',
+    plugins: [virtual, staticCssUrlsPlugin()],
+  });
   if (!result.success) throw failure(result.logs, 'reading the CSS Module class names failed');
   const entry = result.outputs.find((output) => output.kind === 'entry-point');
   if (!entry) throw new Error('reading the CSS Module class names produced no module');
@@ -385,7 +390,8 @@ export function reactVendorPlugin(vendor: ReactVendor): BunPlugin {
 
 export async function runClientBuild(request: ClientBuildRequest): Promise<ClientBuildReport> {
   const tailwind = await tailwindPlugin(request.projectRoot);
-  const plugins = tailwind ? [tailwind] : [];
+  // A stylesheet's absolute url() names a file of the static folder.
+  const plugins = [staticCssUrlsPlugin(), ...(tailwind ? [tailwind] : [])];
   // An installed package wins over Bun's browser polyfill of the builtin it is named after.
   const installed = installedOverBuiltinPlugin(request.projectRoot);
   // The React file goes first: React's modules resolve to it before any other plugin reads them.
