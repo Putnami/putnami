@@ -1,7 +1,7 @@
 # <%= projectName %>
 
 A React web application with server-side rendering and Postgres tables,
-organized by domain, created from Putnami's `typescript-web-database` template.
+created from Putnami's `typescript-web-database` template.
 
 ## Commands
 
@@ -34,17 +34,23 @@ bun run typecheck           # type-check it: Bun runs a type error, tsc reports 
 bun run build               # type-check it, then build it
 ```
 
-## The domains to rename
+## The folders to rename
 
-Business code is kept by domain; `src/app/` only holds routes, as `src/api/`
-does once the app serves endpoints. The home page lists the rows of the `items` table and its form adds
-one; `/tags` does the same for `tags`. Each domain keeps its table and
-migration (`src/items/items.table.ts`) and the service that reads and writes
-it through its repository (`src/items/items.service.ts`); `src/main.ts`
-registers them, the pages' loaders and actions call the services, and
-`test/app.test.ts` tests both pages. Rename a domain to your own, or copy one
-for the next table. Rename its migration too, before it reaches a database you
-keep: a database records each migration it applied by name.
+What changes together sits in one folder: `src/items/` holds the items table
+with its migration (`src/items/items.table.ts`) and the service that reads and
+writes it (`src/items/items.service.ts`), and `src/tags/` does the same for
+tags. `src/app/` holds the pages: the home page lists the items and its form
+adds one, `/tags` does the same for the tags. `src/main.ts` registers the
+tables and the services, the pages' loaders and actions call the services, and
+`test/app.test.ts` tests both pages.
+
+Rename a folder to your own, or copy one for the next table. Rename its
+migration too, before it reaches a database you keep: a database records each
+migration it applied by name.
+
+This is a starting point, to change as the app grows. A small app does not need
+every piece: a page's loader or action can use the repository directly until
+there is logic to share.
 
 ## Documentation
 

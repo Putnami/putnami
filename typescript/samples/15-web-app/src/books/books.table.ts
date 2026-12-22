@@ -1,4 +1,4 @@
-// src/db/books.ts
+// src/books/books.table.ts
 import { Column, DateIso, Key, Table, Uuid, sqlSourceInline } from '@putnami/database';
 import type { InferTable } from '@putnami/database';
 

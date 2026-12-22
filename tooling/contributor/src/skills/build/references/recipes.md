@@ -6,17 +6,18 @@ Start a delivery plan from the recipe whose intention matches the request, and n
 
 ## TypeScript
 
-### Organize an application's business code by domain
+### Choose where an application's business code goes
 
 - Sample: `typescript/templates/typescript-web-database`
 - Primitives:
-  - `a folder per domain under src/, such as src/items/, whose items.table.ts holds its Table() and its sqlSourceInline() migration`
+  - `a starting point, to change as the app grows: what changes together sits in one folder, such as src/items/, whose items.table.ts holds the Table() and its sqlSourceInline() migration`
   - `@putnami/database: a service class in items.service.ts that takes Repository<typeof ItemsTable> in its constructor`
   - `@putnami/database: provideRepository(ItemsTable) and .provide(ItemService, { deps: [repositoryToken(ItemsTable)] }) in src/main.ts`
   - `@putnami/web: a route under src/app/, or an endpoint under src/api/, that injects the service with .inject({ items: ItemService })`
+  - `a small app does not need every piece: a route can inject the repository with .inject({ items: repositoryToken(ItemsTable) }) until two routes share logic or a rule must hold`
 - Replaces:
-  - A db/, server/ or repositories layer that holds the tables, repositories or services of every feature
-  - A route file that declares a table, a migration or a repository instead of calling its domain's service
+  - A db/, server/ or repositories layer that holds the tables, repositories or services of the whole application
+  - A route file that declares a table or a migration, or repeats logic another route holds
   - One service file or one types.ts for the whole application
 - Reference:
   - `node_modules/@putnami/application/AI.md`
@@ -67,7 +68,7 @@ export const itemsMigrations = {
 import type { Repository } from '@putnami/database';
 import type { Item, ItemsTable } from './items.table';
 
-/** The items domain: the pages call it, and it reads and writes the items table through its repository. */
+/** Reads and writes the items table through its repository, for the pages that list and add items. */
 export class ItemService {
   constructor(private readonly items: Repository<typeof ItemsTable>) {}
 
@@ -123,7 +124,7 @@ export default loader()
 
 - Sample: `typescript/samples/06-database`
 - Primitives:
-  - `@putnami/database: Table('users', { id: Key(Uuid), email: Column(Email) }) in the domain folder, src/users/users.table.ts, as the recipe "Organize an application's business code by domain" lays out`
+  - `@putnami/database: Table('users', { id: Key(Uuid), email: Column(Email) }) in src/users/users.table.ts, as the recipe "Choose where an application's business code goes" lays out`
   - `the sample predates that layout: it keeps its table in src/tables/ and builds its Repository in the handler`
   - `@putnami/application: a file under src/api/ exporting endpoint().body({ ... }).handle(), whose body is validated before the handler runs`
   - `@putnami/runtime: Email, Int and Uuid as body and column types`
@@ -134,7 +135,7 @@ export default loader()
   - Body validation written by hand in the handler instead of endpoint().body()
   - A raw SQL insert for a row a Repository saves
   - A route registered by hand instead of a file under src/api/
-  - A Repository built in the handler instead of the domain's service
+  - A Repository built in the handler instead of injected
 - Reference:
   - `node_modules/@putnami/application/AI.md`
   - `node_modules/@putnami/database/AI.md`

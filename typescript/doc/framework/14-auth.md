@@ -122,7 +122,7 @@ oauth:
 ### API route protection
 
 ```ts
-// src/app/api/profile/get.ts
+// src/api/profile/get.ts
 import { endpoint, useUser, unauthorized } from '@putnami/application';
 
 export default endpoint(async () => {
@@ -212,7 +212,7 @@ export const requireAdmin: HttpMiddleware = async (ctx, next) => {
 Use the route builder’s `.secure()` helper as the preferred way to enforce route-level access rules.
 
 ```ts
-// src/app/api/notes/get.ts
+// src/api/notes/get.ts
 import { endpoint } from '@putnami/application';
 
 export default endpoint()
@@ -303,7 +303,7 @@ export default endpoint(async () => {
 ```ts
 // src/lib/get-app-user.ts
 import { useUser } from '@putnami/application';
-import { UserRepository } from '../entities/user';
+import { UserRepository } from '../users/users.repository';
 
 export async function getAppUser() {
   const oauthUser = await useUser<OAuthUser>();

@@ -253,24 +253,25 @@ A typical Putnami project follows this structure:
 my-app/
   src/
     main.ts           # Application entry point
-    app/              # Routes and pages
+    app/              # Pages
       page.tsx        # Homepage (React)
       loader.ts       # Homepage data loader
-      api/
-        health/
-          get.ts      # GET /api/health
-        users/
-          get.ts      # GET /api/users
-          post.ts     # POST /api/users
-          [id]/
-            get.ts    # GET /api/users/:id
-    entities/         # Database entities
-      user.ts
-    services/         # Business logic
-      user.service.ts
+    api/              # Endpoints
+      health/
+        get.ts        # GET /health
+      users/
+        get.ts        # GET /users
+        post.ts       # POST /users
+        [id]/
+          get.ts      # GET /users/:id
+    users/            # What changes together sits in one folder
+      users.table.ts  # The table and its migration
+      users.service.ts
     lib/              # Utilities
   public/             # Static assets
-  .env.local.yaml     # Local configuration
+  conf/
+    .env.yaml         # Configuration
+    .env.local.yaml   # Local configuration, which Git ignores
   package.json
   tsconfig.json
 ```

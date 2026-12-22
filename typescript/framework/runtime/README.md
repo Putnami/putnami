@@ -236,14 +236,12 @@ A typical project using `@putnami/runtime`:
 src/
 ├── config/
 │   └── database.config.ts  # Configuration classes
-├── services/
-│   └── user.service.ts     # Business logic
-├── repositories/
-│   └── user.repository.ts # Data access
-└── app/
-    └── routes/
-        └── users/
-            └── get.ts      # Route handlers
+├── users/                  # What changes together sits in one folder
+│   ├── users.table.ts      # The table and its migration
+│   └── users.service.ts    # Business logic
+└── api/
+    └── users/
+        └── get.ts          # GET /users
 ```
 
 ## Dependencies

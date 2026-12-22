@@ -1,7 +1,7 @@
 # Build a web app with a table and forms
 
-You will build a server-rendered reading list on a Postgres table: a list with
-its form, a page per row with two actions, a health check and the tests.
+A server-rendered reading list on a Postgres table: a list with its form, a
+page per row with two actions, a health check and the tests.
 
 ## Create the app
 
@@ -10,36 +10,36 @@ putnami init webapp --template typescript-web-database
 putnami serve webapp
 ```
 
-It creates `webapp/` with two domains; the steps below replace each file
-whole, and `src/db/books.ts` replaces `src/items/`, `src/tags/` and
-`src/app/tags/`. Paths are under `webapp/`. From `typescript-web`, remove the
-examples as its README says, then `putnami deps add @putnami/database`.
+Each block below is a whole file under `webapp/`, its path on the first line.
+Delete the template's `src/items/`, `src/tags/` and `src/app/tags/`. From
+`typescript-web`, remove the examples as its README says, then `putnami deps
+add @putnami/database`.
+
+What changes together sits in one folder: `src/books/` holds the table, its
+migration and its service; `src/app/` holds the pages, `src/api/` the
+endpoints. It is a starting point: change it as the app grows.
 
 ## Reach the app from a test
 
-`putnami serve webapp` ends with the addresses of the app:
-
-```text
-  open http://127.0.0.1:25796  or  http://webapp.localhost:3000/
-  http://localhost:3000/ is an index of the members, not an app
-```
-
-A test runner, a script or a Playwright request context takes the first one:
-Node does not resolve names under `.localhost`. `putnami serve webapp --port
-3000` gives the app the fixed address `http://localhost:3000`.
+`putnami serve webapp` ends with the addresses of the app, such as
+`http://127.0.0.1:25796` and `http://webapp.localhost:3000/`. A test runner, a
+script or a Playwright request context takes the first one: Node does not
+resolve `.localhost` names, and `http://localhost:3000` is an index of the
+members, or the app with `putnami serve webapp --port 3000`.
 
 ## Compose the application
 
-Replace `src/main.ts`. `sql({ autoApply: true })` applies the migrations
-before the app listens; `provideRepository()` lets a loader or an action
-inject the repository; `api()` serves `src/api/`, `react()` `src/app/`.
+`sql({ autoApply: true })` applies the migrations before the app listens;
+`provideRepository()` and `.provide()` let a route inject the repository and
+the service.
 
 ```ts
 // src/main.ts
 import { api, application, http, logger } from '@putnami/application';
-import { provideRepository, sql } from '@putnami/database';
+import { provideRepository, repositoryToken, sql } from '@putnami/database';
 import { react } from '@putnami/web';
-import { BooksTable, booksMigrations } from './db/books';
+import { BookService } from './books/books.service';
+import { BooksTable, booksMigrations } from './books/books.table';
 
 export const app = () =>
   application()
@@ -48,22 +48,22 @@ export const app = () =>
     .use(sql({ autoApply: true }))
     .use(booksMigrations)
     .register(provideRepository(BooksTable))
+    .provide(BookService, { deps: [repositoryToken(BooksTable)] })
     .use(api())
     .use(react());
 ```
 
-`putnami build` imports this file, the pages and the API, and calls `app()`:
-a module that throws on import, such as a `DATABASE_URL` check, fails it.
+`putnami build` imports this file and the routes, and calls `app()`: a module
+that throws on import, such as a `DATABASE_URL` check, fails it.
 
 ## Declare the table and its migration
 
-Create `src/db/books.ts`. `Uuid`, `Int`, `Email` and `DateIso` (a
-`TIMESTAMPTZ` read as an ISO string) come from `@putnami/database`; `String`,
-`Number` and `Boolean` are globals. The migration owns the defaults: leave
-`read` and `createdAt` out of `save()`.
+`Uuid`, `Int`, `Email` and `DateIso` (a `TIMESTAMPTZ` read as an ISO string)
+come from `@putnami/database`; `String`, `Number` and `Boolean` are globals.
+The migration owns the defaults: leave `read` and `createdAt` out of `save()`.
 
 ```ts
-// src/db/books.ts
+// src/books/books.table.ts
 import { Column, DateIso, Key, Table, Uuid, sqlSourceInline } from '@putnami/database';
 import type { InferTable } from '@putnami/database';
 
@@ -102,13 +102,47 @@ export const booksMigrations = {
 ```
 
 A migration runs once, in name order: add one to change the table, never
-edit an applied one. The `migration` schema records each one applied: a table
-dropped alone is not created again. To start over, drop the tables and that
-schema, `DROP SCHEMA migration CASCADE`.
+edit an applied one. The `migration` schema records them: to start over, drop
+the tables and that schema, `DROP SCHEMA migration CASCADE`.
+
+## Share the logic of the routes
+
+The page and the action of a book both read it and answer 404 without it: the
+service holds that once. A route with no logic to share can inject the
+repository instead: `.inject({ books: repositoryToken(BooksTable) })`.
+
+```ts
+// src/books/books.service.ts
+import { NotFoundException } from '@putnami/application';
+import type { Repository } from '@putnami/database';
+import type { Book, BooksTable } from './books.table';
+
+export class BookService {
+  constructor(private readonly books: Repository<typeof BooksTable>) {}
+
+  list() {
+    return this.books.find({}, { orderBy: 'createdAt DESC', limit: 100 });
+  }
+
+  async get(id: string) {
+    const book = await this.books.get({ id });
+    if (!book) throw new NotFoundException(`No book ${id}`);
+    return book;
+  }
+
+  add(title: string, author: string) {
+    return this.books.save({ id: crypto.randomUUID(), title, author });
+  }
+
+  update(book: Book) {
+    return this.books.save(book);
+  }
+}
+```
 
 ## Configure the port and the pool
 
-Replace `conf/.env.yaml`, the defaults; `PORT` wins over `putnami.port`.
+`PORT` wins over `putnami.port`.
 
 ```yaml
 # conf/.env.yaml
@@ -123,14 +157,13 @@ database:
 ```
 
 Once `putnami build` wrote `infra/requirements.json`, `putnami serve` gives
-the app a database; else the connection
-is `DATABASE_URL`, or `database.default.url` in `conf/.env.local.yaml`, which
-Git ignores.
+the app a database; else set `DATABASE_URL`, or `database.default.url` in
+`conf/.env.local.yaml`, which Git ignores.
 
 ## Set the title and the language
 
-Replace `src/app/layout.tsx`, which wraps every page. `<Title>` and `<Lang>`
-set `<title>` and `<html lang>` (default `en`) from a layout or a page.
+`<Title>` and `<Lang>` set `<title>` and `<html lang>` (default `en`) from a
+page or layout.
 
 ```tsx
 // src/app/layout.tsx
@@ -141,9 +174,6 @@ export default layout().render(function RootLayout() {
     <>
       <Lang>en</Lang>
       <Title>Reading list</Title>
-      <header>
-        <a href='/'>Reading list</a>
-      </header>
       <main>
         <Outlet />
       </main>
@@ -154,53 +184,39 @@ export default layout().render(function RootLayout() {
 
 ## Answer an unknown path
 
-The template's `src/app/not-found.tsx` renders with status 404 a
-path no route matches or a loader that throws `NotFoundException`:
-
-```tsx
-// src/app/not-found.tsx
-import { notFound } from '@putnami/web';
-
-export default notFound().render(function NotFoundPage() {
-  return <h1>Page not found</h1>;
-});
-```
+The template's `src/app/not-found.tsx` answers 404 for a path no route matches
+or a loader that throws `NotFoundException`.
 
 ## Load the rows
 
-Replace `src/app/loader.ts`: it runs on the server before the page, which
-reads its result with `useLoaderData()`. A handler takes its injected deps,
-then the context.
+A loader runs on the server, and its page reads the result with
+`useLoaderData()`. A handler takes its injected deps, then the context.
 
 ```ts
 // src/app/loader.ts
-import { repositoryToken } from '@putnami/database';
 import { loader } from '@putnami/web';
-import { BooksTable } from '../db/books';
+import { BookService } from '../books/books.service';
 
 export default loader()
-  .inject({ books: repositoryToken(BooksTable) })
-  .handle(async ({ books }) => ({
-    books: await books.find({}, { orderBy: 'createdAt DESC', limit: 100 }),
-  }));
+  .inject({ books: BookService })
+  .handle(async ({ books }) => ({ books: await books.list() }));
 ```
 
-Besides `@putnami/web`'s client API, a page imports types and pure helpers only (shared ones in `src/lib/`): importing a database module fails its client build.
+Besides `@putnami/web`, a page imports types and pure helpers only (shared
+ones in `src/lib/`): a database module fails its client build.
 
 ## Handle the form
 
-Replace `src/app/action.ts`, the POST of the page's form. `.body()`
-validates the fields, `await ctx.body()` returns them typed. `invalid(data)`
-answers 422 and renders the page with `data` as `useActionData()`;
-`redirect('/', 303)` goes back to the list. Actions are CSRF-checked: keep
-`<CsrfInput />` in each form.
+The action answers the POST of the page's form. `.body()` validates the
+fields, `await ctx.body()` returns them typed. `invalid(data)` answers 422 and
+renders the page with `data` as `useActionData()`. Actions are CSRF-checked:
+keep `<CsrfInput />` in each form.
 
 ```ts
 // src/app/action.ts
 import { redirect } from '@putnami/application';
-import { repositoryToken } from '@putnami/database';
 import { action, invalid } from '@putnami/web';
-import { BooksTable } from '../db/books';
+import { BookService } from '../books/books.service';
 
 export interface AddBookFailure {
   title: string;
@@ -210,28 +226,26 @@ export interface AddBookFailure {
 
 export default action()
   .body({ title: String, author: String })
-  .inject({ books: repositoryToken(BooksTable) })
+  .inject({ books: BookService })
   .handle(async ({ books }, ctx) => {
     const { title, author } = await ctx.body();
     if (title.trim() === '') {
       return invalid<AddBookFailure>({ title, author, error: 'A title is required.' });
     }
-    await books.save({ id: crypto.randomUUID(), title: title.trim(), author: author.trim() });
+    await books.add(title.trim(), author.trim());
     return redirect('/', 303);
   });
 ```
 
 ## Render the table and the form
 
-Replace `src/app/page.tsx`. `useActionData()` is `undefined` before a post;
-`result.ok` narrows it. `<Link to>` navigates without a reload. Server
-rendering puts `<!-- -->` between adjacent text nodes, `Done: {n}` gives
-`Done: <!-- -->3`: render text a test reads as one string, ``{`Done: ${n}`}``.
+`useActionData()` is `undefined` before a post; `result.ok` narrows it.
+`Done: {n}` renders `Done: <!-- -->3`: for a test, write ``{`Done: ${n}`}``.
 
 ```tsx
 // src/app/page.tsx
 import { CsrfInput, Form, Link, page, useActionData, useLoaderData } from '@putnami/web';
-import type { Book } from '../db/books';
+import type { Book } from '../books/books.table';
 import type { AddBookFailure } from './action';
 
 export default page().render(function BooksPage() {
@@ -276,48 +290,42 @@ export default page().render(function BooksPage() {
 
 ## Show one row
 
-A folder `[id]` is a route parameter: `src/app/books/[id]/` answers
-`/books/<id>`. `.params({ id: Uuid })` types `ctx.params.id` and answers 400 for a non-UUID id.
+A folder `[id]` is a route parameter, here of `/books/<id>`.
+`.params({ id: Uuid })` types `ctx.params.id` and answers 400 for a non-UUID id.
 
 ```ts
 // src/app/books/[id]/loader.ts
-import { NotFoundException } from '@putnami/application';
-import { repositoryToken, Uuid } from '@putnami/database';
+import { Uuid } from '@putnami/database';
 import { loader } from '@putnami/web';
-import { BooksTable } from '../../../db/books';
+import { BookService } from '../../../books/books.service';
 
 export default loader()
   .params({ id: Uuid })
-  .inject({ books: repositoryToken(BooksTable) })
-  .handle(async ({ books }, ctx) => {
-    const book = await books.get({ id: ctx.params.id });
-    if (!book) throw new NotFoundException(`No book ${ctx.params.id}`);
-    return { book };
-  });
+  .inject({ books: BookService })
+  .handle(async ({ books }, ctx) => ({ book: await books.get(ctx.params.id) }));
 ```
 
 ## Run several actions on one page
 
-A page has one `action.ts`: each form's button names its intent, which
-`OneOf('toggle', 'rename')` checks, and the action branches on it.
+A page has one `action.ts`: each form's button names its intent, and the
+action branches on it.
 
 ```ts
 // src/app/books/[id]/action.ts
-import { NotFoundException, redirect } from '@putnami/application';
-import { OneOf, Optional, repositoryToken, Uuid } from '@putnami/database';
+import { redirect } from '@putnami/application';
+import { OneOf, Optional, Uuid } from '@putnami/database';
 import { action } from '@putnami/web';
-import { BooksTable } from '../../../db/books';
+import { BookService } from '../../../books/books.service';
 
 export default action()
   .params({ id: Uuid })
   .body({ intent: OneOf('toggle', 'rename'), title: Optional(String) })
-  .inject({ books: repositoryToken(BooksTable) })
+  .inject({ books: BookService })
   .handle(async ({ books }, ctx) => {
-    const book = await books.get({ id: ctx.params.id });
-    if (!book) throw new NotFoundException(`No book ${ctx.params.id}`);
+    const book = await books.get(ctx.params.id);
     const { intent, title } = await ctx.body();
     const change = intent === 'toggle' ? { read: !book.read } : { title: title?.trim() || book.title };
-    await books.save({ ...book, ...change });
+    await books.update({ ...book, ...change });
     return redirect(`/books/${book.id}`, 303);
   });
 ```
@@ -325,7 +333,7 @@ export default action()
 ```tsx
 // src/app/books/[id]/page.tsx
 import { CsrfInput, Form, Link, page, useLoaderData } from '@putnami/web';
-import type { Book } from '../../../db/books';
+import type { Book } from '../../../books/books.table';
 
 export default page().render(function BookPage() {
   const { book } = useLoaderData<{ book: Book }>();
@@ -353,8 +361,7 @@ export default page().render(function BookPage() {
 
 ## Add a health check
 
-Create `src/api/health/get.ts`, which answers `GET /health` with a 200
-`text/plain`.
+`GET /health` answers 200 `text/plain`:
 
 ```ts
 // src/api/health/get.ts
@@ -365,9 +372,10 @@ export default endpoint(() => 'ok');
 
 ## Test
 
-Replace `test/app.test.ts`. `provision()` creates an isolated, migrated
-database for the suite; `createTestApp({ app })` starts the app on a free port.
-`testApp.submitForm(path, fields)` posts a form as a browser does, CSRF included; a bare `fetch` POST gets the action's JSON.
+`provision()` creates an isolated, migrated database for the suite;
+`createTestApp({ app })` starts the app on a free port; `submitForm()` posts
+as a browser does, CSRF included, and a bare `fetch` POST gets the action's
+JSON.
 
 ```ts
 // test/app.test.ts
@@ -437,22 +445,17 @@ putnami build --projects webapp
 putnami test --projects webapp
 ```
 
-The build writes `infra/requirements.json` (commit it), which says the app
-needs Postgres. `putnami test` starts a throwaway Postgres, or uses the server
-`PUTNAMI_TEST_PG_URL` names; it never reads `DATABASE_URL`, which `bun test`
-alone uses. Each suite runs on its own
-migrated database or schema: a cached result stays valid after a change to
-the rows or tables of the app's database.
+The build writes `infra/requirements.json` (commit it), which declares
+Postgres. `putnami test` starts a throwaway Postgres, or uses the server
+`PUTNAMI_TEST_PG_URL` names, never `DATABASE_URL`, which `bun test` reads.
 
 ## Build and start
 
 `putnami build --projects webapp` type-checks, `--compile` writes the
-executable, `putnami package` its image (`@putnami/database`
-`doc/build-a-postgres-api.md`, steps 8 and 9). Start it with `DATABASE_URL`
-and `PORT`.
+executable, `putnami package` its image (steps 8 and 9 of `@putnami/database`
+`doc/build-a-postgres-api.md`). Start it with `DATABASE_URL` and `PORT`.
 
 ## Where the rest is
 
-- `@putnami/web`: `AI.md`, `doc/` `file-based-routing.md`, `data-loading.md`, `forms-and-actions.md`, `document-management.md`
-- `@putnami/database`: `AI.md`, `doc/` `entities.md`, `migrations.md`, `connections.md`, `test-database.md`
-- `@putnami/application`: `AI.md`, `doc/health.md`
+Each `@putnami/*` package ships an `AI.md`, its reference, and guides under
+`doc/`: `putnami context pack --project webapp` prints their paths.

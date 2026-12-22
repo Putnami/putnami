@@ -10,6 +10,7 @@ import { join } from 'node:path';
 // a quick read.
 const PAGE = join(import.meta.dir, '..', '..', '..', 'framework', 'web', 'doc', 'build-a-web-app.md');
 const PROJECT = join(import.meta.dir, '..');
+const TEMPLATE = join(PROJECT, '..', '..', 'templates', 'typescript-web-database');
 const MAX_BYTES = 14 * 1024;
 
 /** The fenced blocks of `text` whose first line names a file, by that path. */
@@ -31,7 +32,7 @@ describe('the build-a-web-app page', () => {
     expect(Buffer.byteLength(page)).toBeLessThanOrEqual(MAX_BYTES);
   });
 
-  test('shows each file of the app it builds', () => {
+  test('shows each file the reader writes', () => {
     expect([...files.keys()].sort()).toEqual([
       'conf/.env.yaml',
       'src/api/health/get.ts',
@@ -41,9 +42,9 @@ describe('the build-a-web-app page', () => {
       'src/app/books/[id]/page.tsx',
       'src/app/layout.tsx',
       'src/app/loader.ts',
-      'src/app/not-found.tsx',
       'src/app/page.tsx',
-      'src/db/books.ts',
+      'src/books/books.service.ts',
+      'src/books/books.table.ts',
       'src/main.ts',
       'test/app.test.ts',
     ]);
@@ -55,6 +56,11 @@ describe('the build-a-web-app page', () => {
       expect(existsSync(file)).toBe(true);
       expect({ path, body }).toEqual({ path, body: readFileSync(file, 'utf8') });
     }
+  });
+
+  test('keeps the not-found page the template ships, which the page points to', () => {
+    const notFound = join('src', 'app', 'not-found.tsx');
+    expect(readFileSync(join(PROJECT, notFound), 'utf8')).toBe(readFileSync(join(TEMPLATE, notFound), 'utf8'));
   });
 
   test('reads the path of a block from its first line only', () => {

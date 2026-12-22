@@ -1,6 +1,6 @@
 # AGENTS.md
 
-This is a Putnami TypeScript server-rendered React web application with Postgres tables, organized by domain, run with Bun.
+This is a Putnami TypeScript server-rendered React web application with Postgres tables, run with Bun.
 
 ## Commands
 
@@ -27,4 +27,8 @@ Read `node_modules/@putnami/web/doc/build-a-web-app.md` first: it builds this ki
 
 ## Layout
 
-Keep business code by domain; `src/app/` only holds routes, as src/api/ does once the app serves endpoints. A domain folder holds its table and migration (`src/items/items.table.ts`) and the service that reads and writes it through its repository (`src/items/items.service.ts`); `src/main.ts` registers both, and a route's loader or action injects the service. `items` and `tags` are placeholders: rename one, or copy it for the next table, with its pages (`src/app/`, `src/app/tags/`) and its test (`test/app.test.ts`). The learning page still declares its table under src/db/: give it a domain folder instead.
+A starting point, to change as the app grows: what changes together sits in one folder. `src/items/` holds the items table with its migration (`src/items/items.table.ts`) and the service that reads and writes it (`src/items/items.service.ts`); `src/app/` holds the pages, as src/api/ does the endpoints once the app has some. `src/main.ts` registers the table and service, and a loader or action injects the service. A small app does not need every piece: while there is no logic to share, a route can inject the repository, `repositoryToken(ItemsTable)`; a service earns its place when two routes need the same logic or a rule must hold.
+
+`items` and `tags` are placeholders: rename one, or copy it for the next table, with its pages (`src/app/`, `src/app/tags/`) and its test (`test/app.test.ts`).
+
+Later, if it helps: a folder that needs its own URL prefix, access guard or private providers can become a `module()` (`node_modules/@putnami/application/doc/plugins.md`), and code that a second app uses, that another team owns or whose imports the tooling must check can become its own project.

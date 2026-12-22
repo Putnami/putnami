@@ -6,9 +6,6 @@ export default layout().render(function RootLayout() {
     <>
       <Lang>en</Lang>
       <Title>Reading list</Title>
-      <header>
-        <a href='/'>Reading list</a>
-      </header>
       <main>
         <Outlet />
       </main>

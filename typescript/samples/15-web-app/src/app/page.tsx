@@ -1,6 +1,6 @@
 // src/app/page.tsx
 import { CsrfInput, Form, Link, page, useActionData, useLoaderData } from '@putnami/web';
-import type { Book } from '../db/books';
+import type { Book } from '../books/books.table';
 import type { AddBookFailure } from './action';
 
 export default page().render(function BooksPage() {

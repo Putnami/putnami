@@ -231,8 +231,8 @@ Two repositories writing in one request run inside the same unit, so the writes 
 
 ```ts
 import { Outcome, Repository } from '@putnami/database';
-import { SigningKeys } from './tables/signing-keys';
-import { KeyBindings } from './tables/key-bindings';
+import { SigningKeys } from './keys/signing-keys.table';
+import { KeyBindings } from './keys/key-bindings.table';
 
 // POST /signing-keys/rotate — runs inside the request-scoped UnitOfWork.
 async function rotateSigningKey(predecessorId: string, successorId: string, tenant: string) {

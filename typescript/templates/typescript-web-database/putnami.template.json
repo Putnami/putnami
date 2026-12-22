@@ -1,7 +1,7 @@
 {
   "$schema": "https://putnami.dev/schemas/putnami-template.json",
   "name": "typescript-web-database",
-  "description": "React web application with SSR and Postgres tables, organized by domain",
+  "description": "React web application with SSR and Postgres tables, each table in a folder with its migration and service",
   "extension": "@putnami/typescript",
   "task": "web-app"
 }

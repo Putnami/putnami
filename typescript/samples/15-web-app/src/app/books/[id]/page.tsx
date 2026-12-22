@@ -1,6 +1,6 @@
 // src/app/books/[id]/page.tsx
 import { CsrfInput, Form, Link, page, useLoaderData } from '@putnami/web';
-import type { Book } from '../../../db/books';
+import type { Book } from '../../../books/books.table';
 
 export default page().render(function BookPage() {
   const { book } = useLoaderData<{ book: Book }>();

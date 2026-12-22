@@ -1,8 +1,7 @@
 // src/app/action.ts
 import { redirect } from '@putnami/application';
-import { repositoryToken } from '@putnami/database';
 import { action, invalid } from '@putnami/web';
-import { BooksTable } from '../db/books';
+import { BookService } from '../books/books.service';
 
 export interface AddBookFailure {
   title: string;
@@ -12,12 +11,12 @@ export interface AddBookFailure {
 
 export default action()
   .body({ title: String, author: String })
-  .inject({ books: repositoryToken(BooksTable) })
+  .inject({ books: BookService })
   .handle(async ({ books }, ctx) => {
     const { title, author } = await ctx.body();
     if (title.trim() === '') {
       return invalid<AddBookFailure>({ title, author, error: 'A title is required.' });
     }
-    await books.save({ id: crypto.randomUUID(), title: title.trim(), author: author.trim() });
+    await books.add(title.trim(), author.trim());
     return redirect('/', 303);
   });

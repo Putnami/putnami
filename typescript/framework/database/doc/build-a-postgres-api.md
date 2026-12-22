@@ -2,7 +2,7 @@
 
 You will build an HTTP API in TypeScript that stores items in Postgres, test it against a real database, and run it as a Docker image.
 
-Steps 2 to 5 are the persistence quick start of `@putnami/database`: a domain that keeps its table, its migration, its repository and its service together, the SQL plugin and the routes that call the service. This page ships in the package, at `node_modules/@putnami/database/doc/build-a-postgres-api.md`, and putnami.dev publishes it.
+Steps 2 to 5 are the persistence quick start of `@putnami/database`: a folder that holds a table, its migration and its service, the SQL plugin and the routes that call the service. This page ships in the package, at `node_modules/@putnami/database/doc/build-a-postgres-api.md`, and putnami.dev publishes it.
 
 ## Where the docs are
 
@@ -28,9 +28,9 @@ The `typescript-server` template creates the project in `api/`: `src/main.ts` co
 putnami deps add @putnami/database --projects api
 ```
 
-### 3) Declare the items domain
+### 3) Declare the items table and its service
 
-Keep business code by domain: `src/api/` only holds routes, and each domain folder keeps its table, its migration, its repository and its service together. A second table gets a folder of its own beside `src/items/`, with a namespace of its own: migrations apply in the order of the timestamp that starts their name, whatever their namespace, so a table that references `items` gets a migration with a later timestamp, as `doc/migrations.md` of `@putnami/database` explains.
+What changes together sits in one folder: `src/items/` holds the items table, its migration and its service, and `src/api/` holds the routes. It is a starting point, to change as the app grows. A second table can get a folder beside `src/items/`, with a namespace of its own: migrations apply in the order of the timestamp that starts their name, whatever their namespace, so a table that references `items` gets a migration with a later timestamp, as `doc/migrations.md` of `@putnami/database` explains.
 
 Create `api/src/items/items.table.ts`, the table and its migration:
 
@@ -62,7 +62,7 @@ export const itemsMigrations = {
 
 A table definition creates no SQL: the migration owns the table. TypeScript declares migrations inline; it has no loader for `.sql` files.
 
-Create `api/src/items/items.service.ts`, the service the routes call. Its repository arrives from dependency injection, so the composition names the table it reads and writes:
+Create `api/src/items/items.service.ts`, the service the routes call. A small API can do without one: a route injects the repository with `.inject({ items: repositoryToken(ItemsTable) })` until two routes share logic or a rule must hold. The service's repository arrives from dependency injection, so the composition names the table it reads and writes:
 
 ```ts
 import type { Repository } from '@putnami/database';
@@ -110,7 +110,7 @@ The service reads its connection from `DATABASE_URL`, or from `database.default.
 
 ### 5) Add the routes
 
-Each route validates its input and calls the domain's service, which it injects. Create `api/src/api/items/post.ts`:
+Each route validates its input and calls the service, which it injects. Create `api/src/api/items/post.ts`:
 
 ```ts
 import { endpoint, json, MinLength } from '@putnami/application';

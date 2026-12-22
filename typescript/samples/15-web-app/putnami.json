@@ -8,7 +8,10 @@
     "test": {
       "coverage": false,
       "coverage-threshold": 0,
-      "filePatterns": ["../../framework/web/doc/build-a-web-app.md"]
+      "filePatterns": [
+        "../../framework/web/doc/build-a-web-app.md",
+        "../../templates/typescript-web-database/src/app/not-found.tsx"
+      ]
     },
     "serve": {
       "port": 3915

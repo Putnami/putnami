@@ -1,6 +1,6 @@
 # Structure business logic with DI
 
-You will create a service layer with dependency injection, organize it into a module, and inject it into API endpoints.
+You will create a service with dependency injection, group related services into a module, and inject it into API endpoints.
 
 ## Steps
 
@@ -9,7 +9,7 @@ You will create a service layer with dependency injection, organize it into a mo
 Services are plain classes. Dependencies come through the constructor:
 
 ```ts
-// src/services/user.service.ts
+// src/users/users.service.ts
 export class UserService {
   constructor(private db: DatabaseService) {}
 
@@ -49,7 +49,7 @@ Use `.inject()` on `endpoint()`, `loader()`, or `action()` builders. An endpoint
 ```ts
 // src/api/users/get.ts
 import { endpoint } from '@putnami/application';
-import { UserService } from '../../services/user.service';
+import { UserService } from '../../users/users.service';
 
 export default endpoint()
   .inject({ users: UserService })
@@ -61,7 +61,7 @@ export default endpoint()
 ```ts
 // src/api/users/[id]/get.ts
 import { endpoint, Uuid } from '@putnami/application';
-import { UserService } from '../../../services/user.service';
+import { UserService } from '../../../users/users.service';
 
 export default endpoint()
   .params({ id: Uuid })
@@ -75,10 +75,10 @@ export default endpoint()
 
 ### 4) Group into modules
 
-When your service layer grows, group related providers into modules with explicit contracts:
+When your app grows, you can group related providers into modules with explicit contracts:
 
 ```ts
-// src/modules/auth.module.ts
+// src/auth/auth.module.ts
 import { module } from '@putnami/application';
 
 export const authModule = module('auth')
@@ -168,4 +168,4 @@ describe('UserService', () => {
 
 > **Companion sample:** [`typescript/samples/05-dependency-injection`](https://github.com/putnami/putnami/tree/main/typescript/samples/05-dependency-injection) — run `putnami serve @example/05-dependency-injection` to see DI in action.
 
-You now have a service layer with dependency injection, organized into modules, injected into type-safe endpoints, and testable in isolation.
+You now have services with dependency injection, grouped into modules, injected into type-safe endpoints, and testable in isolation.

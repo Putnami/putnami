@@ -1,7 +1,7 @@
 import type { Repository } from '@putnami/database';
 import type { Item, ItemsTable } from './items.table';
 
-/** The items domain: the pages call it, and it reads and writes the items table through its repository. */
+/** Reads and writes the items table through its repository, for the pages that list and add items. */
 export class ItemService {
   constructor(private readonly items: Repository<typeof ItemsTable>) {}
 

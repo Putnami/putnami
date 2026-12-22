@@ -1,7 +1,7 @@
 import type { Repository } from '@putnami/database';
 import type { Tag, TagsTable } from './tags.table';
 
-/** The tags domain: the pages call it, and it reads and writes the tags table through its repository. */
+/** Reads and writes the tags table through its repository, for the pages that list and add tags. */
 export class TagService {
   constructor(private readonly tags: Repository<typeof TagsTable>) {}
 

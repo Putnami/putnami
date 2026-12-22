@@ -55,11 +55,11 @@ fork it and override the providers you replace with test doubles. The fork
 leaves the original untouched:
 
 ```ts
-// src/services/user.service.test.ts
+// src/users/users.service.test.ts
 import { describe, test, expect, mock } from 'bun:test';
 import { ContainerContext, provide } from '@putnami/runtime';
-import { UserService } from './user.service';
-import { UserRepository } from '../repositories/user.repository';
+import { UserService } from './users.service';
+import { UserRepository } from './users.repository';
 
 const base = new ContainerContext('test');
 base.register(provide(UserRepository));
@@ -90,8 +90,8 @@ You can also create a self-contained `ContainerContext` for tests:
 ```ts
 import { describe, test, expect, mock } from 'bun:test';
 import { ContainerContext, provide } from '@putnami/runtime';
-import { UserService } from './user.service';
-import { UserRepository } from '../repositories/user.repository';
+import { UserService } from './users.service';
+import { UserRepository } from './users.repository';
 
 describe('UserService', () => {
   test('getUser returns user by id', async () => {
@@ -153,10 +153,10 @@ describe('formatCurrency', () => {
 Test API routes by creating a test context with mock providers:
 
 ```ts
-// src/app/api/users/get.test.ts
+// src/api/users/get.test.ts
 import { describe, test, expect, mock } from 'bun:test';
 import { ContainerContext, provide } from '@putnami/runtime';
-import { UserRepository } from '../../../repositories/user.repository';
+import { UserRepository } from '../../users/users.repository';
 
 describe('GET /api/users', () => {
   test('returns list of users', async () => {
@@ -255,7 +255,7 @@ and plugin come from your project; see
 // src/app/users/loader.test.ts
 import { describe, test, expect, mock } from 'bun:test';
 import { application } from '@putnami/application';
-import { UserService } from '../../services/user.service';
+import { UserService } from '../../users/users.service';
 import { loader } from './loader';
 
 describe('users loader', () => {

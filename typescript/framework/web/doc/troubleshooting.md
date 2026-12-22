@@ -224,9 +224,9 @@ export default function Page() {
 ### Issue: "The client build failed: a page imports server-only code"
 
 The client build prints the page and the chain of imports from it down to the Node.js builtin
-(`src/app/tasks/page.tsx -> src/db/tasks.ts -> @putnami/database -> @putnami/runtime -> async_hooks`),
+(`src/app/tasks/page.tsx -> src/tasks/tasks.table.ts -> @putnami/database -> @putnami/runtime -> async_hooks`),
 or, when a package has no browser build of a name a module imports, down to that import
-(`src/app/tasks/page.tsx -> src/db/tasks.ts -> @putnami/database (imports "Config", ...)`). A page is bundled for the
+(`src/app/tasks/page.tsx -> src/tasks/tasks.table.ts -> @putnami/database (imports "Config", ...)`). A page is bundled for the
 browser, so what it imports must not reach the database or any other server code.
 
 **Solutions:**

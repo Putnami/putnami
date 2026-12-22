@@ -60,6 +60,10 @@ migration that references another module's table gets a later timestamp, which
 it does when it is written after it. Never rename an applied namespace or
 migration: a migration applied under one name applies again under a new one.
 
+The `migration` schema records each migration applied, so a table dropped alone
+is not created again: to start over, drop the tables and that schema,
+`DROP SCHEMA migration CASCADE`.
+
 Before this order, migrations applied by their whole name, so a set could
 order its modules by namespace alone (`01-users/`, `02-articles/`). When the
 basenames of such a set sort otherwise, a fresh database fails on it, and a

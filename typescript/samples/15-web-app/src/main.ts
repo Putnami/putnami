@@ -1,8 +1,9 @@
 // src/main.ts
 import { api, application, http, logger } from '@putnami/application';
-import { provideRepository, sql } from '@putnami/database';
+import { provideRepository, repositoryToken, sql } from '@putnami/database';
 import { react } from '@putnami/web';
-import { BooksTable, booksMigrations } from './db/books';
+import { BookService } from './books/books.service';
+import { BooksTable, booksMigrations } from './books/books.table';
 
 export const app = () =>
   application()
@@ -11,5 +12,6 @@ export const app = () =>
     .use(sql({ autoApply: true }))
     .use(booksMigrations)
     .register(provideRepository(BooksTable))
+    .provide(BookService, { deps: [repositoryToken(BooksTable)] })
     .use(api())
     .use(react());

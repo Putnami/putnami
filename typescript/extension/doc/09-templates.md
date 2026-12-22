@@ -130,15 +130,15 @@ the project still lints, type-checks and passes its tests.
 
 ### `typescript-web-database`
 
-The shell of `typescript-web` with two small Postgres-backed domains and no
-example pages: `putnami init my-app --template web-database` creates it. Its
-business code is kept by domain: `src/items/` and `src/tags/` each hold a
-table with its inline migration and the service that reads and writes it
-through its repository. `src/app/` only holds routes: the home page lists and
-adds items, and `/tags` lists and adds tags, each through a loader and a
-validated action that call the domain's service. `test/app.test.ts` serves the
+The shell of `typescript-web` with two small Postgres tables and no example
+pages: `putnami init my-app --template web-database` creates it. What changes
+together sits in one folder: `src/items/` and `src/tags/` each hold a table
+with its inline migration and the service that reads and writes it through its
+repository. `src/app/` holds the pages: the home page lists and adds items, and
+`/tags` lists and adds tags, each through a loader and a validated action that
+call the service. It is a starting point, to change as the app grows. `test/app.test.ts` serves the
 app on an isolated database from `provision()`. It depends on
-`@putnami/database` and not on `@putnami/ui`. Its README names the domains to
+`@putnami/database` and not on `@putnami/ui`. Its README names the folders to
 rename or copy for your own tables.
 
 It is `preview` in the workspace support catalog: its files, the shape of its

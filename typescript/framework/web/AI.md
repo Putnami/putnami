@@ -4,8 +4,8 @@ React SSR with file-based routing, server-side data loading, progressive
 enhancement, static rendering and islands.
 
 [Build a web app with a table and forms](doc/build-a-web-app.md) is the quick
-start: a page, its layout and not-found page, a loader, a form and its action,
-a table and its migration, the configuration, a health check and the tests.
+start: a page and its layout, a loader, a form and its action, a table, its
+migration and its service, the configuration, a health check and the tests.
 
 ## Methods
 
