@@ -24,8 +24,8 @@ var pollInterval = time.Second
 type Stopped struct {
 	PID     int
 	Command string
-	// Signal is SIGTTOU, SIGTTIN, or both names when the call the process
-	// stopped in does not tell.
+	// Signal is SIGTTOU, SIGTTIN, or both names when neither the kernel nor
+	// the call the process stopped in tells.
 	Signal string
 }
 
@@ -167,13 +167,51 @@ func stoppedInTheBackground() map[int][]Stopped {
 	return found
 }
 
-// stopSignal names the signal that stopped pid from the call one of its
+// stopSignal names the signal that stopped pid: the one the kernel reports
+// (reportedStopSignal), else the one its threads' calls tell
+// (threadsStopSignal).
+func stopSignal(pid int) string {
+	switch reportedStopSignal("/proc/" + strconv.Itoa(pid)) {
+	case syscall.SIGTTOU:
+		return "SIGTTOU"
+	case syscall.SIGTTIN:
+		return "SIGTTIN"
+	}
+	return threadsStopSignal(pid)
+}
+
+// reportedStopSignal returns the signal that stopped the process at dir, from
+// the exit_code of its stat, which Linux sets for a stopped process since
+// 5.17, or 0 where the kernel does not report it or a parent that waits for
+// stopped children took it.
+func reportedStopSignal(dir string) syscall.Signal {
+	data, err := os.ReadFile(dir + "/stat")
+	if err != nil {
+		return 0
+	}
+	// After the command: state, field 3 of proc_pid_stat(5), to exit_code,
+	// field 52.
+	fields := bytes.Fields(data[bytes.LastIndexByte(data, ')')+1:])
+	if len(fields) < 50 {
+		return 0
+	}
+	code, err := strconv.Atoi(string(fields[49]))
+	if err != nil {
+		return 0
+	}
+	return syscall.Signal(code)
+}
+
+// threadsStopSignal names the signal that stopped pid from the call one of its
 // threads stopped in: a read of its terminal is stopped by SIGTTIN, a write or
 // a change of its settings by SIGTTOU. Job control stops every thread of the
 // process, and the call that used the terminal may be any thread's: a Go or
 // Node process makes it from whichever thread runs the code at that moment,
-// so the threads are read in turn, the process's main thread first.
-func stopSignal(pid int) string {
+// so the threads are read in turn, the process's main thread first. It
+// can be that none is in that call: when another thread takes the signal, the
+// one that used the terminal starts its call again, and can be stopped just
+// before it.
+func threadsStopSignal(pid int) string {
 	dir := "/proc/" + strconv.Itoa(pid)
 	terminal, ok := controllingTerminal(dir)
 	if !ok {

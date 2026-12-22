@@ -2,10 +2,16 @@ package markedrun
 
 import (
 	"encoding/json"
+	"io"
+	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 // A failed marked test reports the lines of its failed subtests first, so the
@@ -161,5 +167,122 @@ func TestSharedCachesAreTheMachines(t *testing.T) {
 	goCache, _ = sharedCaches(t, env(map[string]string{"GOCACHE": "/x/gocache", "GOMODCACHE": "/x/mod"}))
 	if !strings.HasSuffix(goCache, string(filepath.Separator)+"go") || strings.HasPrefix(goCache, "/x") {
 		t.Errorf("a GOCACHE of another layout: %q, want a fresh root", goCache)
+	}
+}
+
+// heldProcessEnv makes the test binary a process that ends once its standard
+// input does.
+const heldProcessEnv = "PUTNAMI_MARKEDRUN_TEST_HELD"
+
+func TestMain(m *testing.M) {
+	if os.Getenv(heldProcessEnv) != "" {
+		if _, err := io.Copy(os.Stdout, os.Stdin); err != nil {
+			os.Exit(1)
+		}
+		os.Exit(0)
+	}
+	os.Exit(m.Run())
+}
+
+// heldRuns returns n processes that each end once its release is called.
+func heldRuns(t *testing.T, n int) (runs []*testRun, release []func()) {
+	t.Helper()
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range n {
+		cmd := exec.Command(exe)
+		cmd.Env = append(os.Environ(), heldProcessEnv+"=1")
+		stdin, err := cmd.StdinPipe()
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = stdin.Close() })
+		runs = append(runs, &testRun{cmd: cmd, label: strconv.Itoa(i)})
+		release = append(release, func() {
+			_, _ = io.WriteString(stdin, "released")
+			_ = stdin.Close()
+		})
+	}
+	return runs, release
+}
+
+// startedLabels are the processes of runs that have started.
+func startedLabels(runs []*testRun) []string {
+	var labels []string
+	for _, run := range runs {
+		run.mu.Lock()
+		if !run.started.IsZero() {
+			labels = append(labels, run.label)
+		}
+		run.mu.Unlock()
+	}
+	return labels
+}
+
+// waitForStarted waits until exactly the processes want have started.
+func waitForStarted(t *testing.T, runs []*testRun, want ...string) {
+	t.Helper()
+	deadline := time.Now().Add(time.Minute)
+	for !slices.Equal(startedLabels(runs), want) {
+		if time.Now().After(deadline) {
+			t.Fatalf("the processes %v started, want %v", startedLabels(runs), want)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// A suite starts no more processes than the CPU it was granted: the next one
+// starts, in order, once one ends.
+func TestAProcessStartsOnlyOnceOneOfTheWidthEnds(t *testing.T) {
+	runs, release := heldRuns(t, 4)
+	started := startRuns(runs, 2)
+	waitForStarted(t, runs, "0", "1")
+	// A runner that starts them all does so at once: leave it the time to.
+	time.Sleep(200 * time.Millisecond)
+	waitForStarted(t, runs, "0", "1")
+	release[1]()
+	waitForStarted(t, runs, "0", "1", "2")
+	release[0]()
+	waitForStarted(t, runs, "0", "1", "2", "3")
+	release[2]()
+	release[3]()
+	<-started.done
+	for _, run := range runs {
+		if run.err != nil || string(run.stdout) != "released" {
+			t.Errorf("process %s: %v\n%s%s", run.label, run.err, run.stdout, run.stderr.String())
+		}
+	}
+}
+
+// A process that waits for its turn when the suite is stopped never starts.
+func TestAStoppedSuiteStartsNoOtherProcess(t *testing.T) {
+	runs, release := heldRuns(t, 2)
+	started := startRuns(runs, 1)
+	waitForStarted(t, runs, "0")
+	started.startNoMore()
+	release[0]()
+	<-started.done
+	if got := startedLabels(runs); !slices.Equal(got, []string{"0"}) {
+		t.Errorf("the processes %v started, want the first alone", got)
+	}
+}
+
+// At go test's deadline the suite stops the process that runs, starts no
+// other, and reports each by what happened to it.
+func TestASuiteAtItsDeadlineReportsWhatEndedRanAndWaited(t *testing.T) {
+	runs, release := heldRuns(t, 3)
+	started := startRuns(runs, 1)
+	release[0]()
+	waitForStarted(t, runs, "0", "1")
+	deadline := make(chan time.Time, 1)
+	deadline <- time.Now()
+	report := awaitOrStop(deadline, runs, started)
+	_, running, _ := strings.Cut(report, "so they were stopped:\n")
+	running, waiting, _ := strings.Cut(running, "\nthese had not started:\n")
+	waiting, ended, _ := strings.Cut(waiting, "\nthese had ended:\n")
+	if !strings.HasPrefix(running, "1 (running for ") || waiting != "2" || !strings.HasPrefix(ended, "0 (") {
+		t.Errorf("the report names %q running, %q waiting and %q ended, want 1, 2 and 0:\n%s", running, waiting, ended, report)
 	}
 }

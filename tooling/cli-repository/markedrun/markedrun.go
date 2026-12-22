@@ -23,6 +23,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"sort"
 	"strings"
@@ -105,7 +106,7 @@ func Run(t *testing.T, suite Suite, race bool, prove func(t *testing.T, proof Pr
 			switch {
 			case !ran && stopped != "":
 				// The report below names what held the suite; the package's output would bury it.
-				t.Fatalf("%s did not run: its process was stopped at go test's deadline", test)
+				t.Fatalf("%s did not run: go test's deadline stopped the suite before its process ended or started", test)
 			case !ran:
 				t.Fatalf("%s did not run:\n%s", test, packageOutput[test.pkg])
 			case result.action == "fail":
@@ -298,14 +299,13 @@ var processPerTest = map[string]string{
 // longestFirst names, longest first, the marked tests whose process holds the
 // suite's critical path: each runs its cases one after another, so it cannot
 // use more than one core for long, and it sets the suite's wall time once
-// every other process has ended. They start first. Every process keeps the
-// default CPU priority: a lower one is lower against the whole machine, not
-// against the suite alone, and in a gate that runs every project at once it
-// starved the go test of the other packages past go test's deadline. Measured
-// on 2 vCPU with the suite alone, in minutes of
-// wall time with every process running at once: TestTheExtensionCounts 5.4,
-// TestAWarmChange… 5.8 (it no longer waits for the other packages), then
-// TestTheColdRunGoCallsHoldTheirLedger 4.2 and
+// every other process has ended. They start first, after the go test of the
+// other packages. Every process keeps the default CPU priority: a lower one is
+// lower against the whole machine, not against the suite alone, and in a gate
+// that runs every project at once it starves the go test of the other packages
+// past go test's deadline. Measured on 2 vCPU with the suite alone, in minutes
+// of wall time with every process running at once: TestTheExtensionCounts 5.4,
+// TestAWarmChange… 5.8, then TestTheColdRunGoCallsHoldTheirLedger 4.2 and
 // TestAGoWorkWorkspaceWithANestedClientRunTwiceExecutesNoTask 3.5; the go
 // test of the other packages took 4.9, spread over its packages.
 var longestFirst = []markedTest{
@@ -360,9 +360,10 @@ func mergeResults(held, next testResult) testResult {
 // that share their binaries, or one marked test of a processPerTest package.
 type testRun struct {
 	cmd      *exec.Cmd
-	packages []string // the packages whose output a failure to start charges
-	label    string   // what the transcript calls the process
-	rank     int      // its place in longestFirst, len(longestFirst) when it has none
+	packages []string     // the packages whose output a failure to start charges
+	label    string       // what the transcript calls the process
+	rank     int          // its place in longestFirst, len(longestFirst) when it has none, -1 to start before them
+	output   bytes.Buffer // the standard output while the process runs
 	stderr   bytes.Buffer
 	stdout   []byte
 	err      error
@@ -371,12 +372,92 @@ type testRun struct {
 	elapsed  time.Duration
 }
 
+// startedRuns are the processes startRuns starts.
+type startedRuns struct {
+	// done is closed once every process that started has ended and no other
+	// will start.
+	done chan struct{}
+	// startNoMore leaves the processes that have not started unstarted. Once
+	// it returns, no process starts.
+	startNoMore func()
+}
+
+// startRuns starts the processes of runs in their order, at most width at a
+// time. The suite's width is the CPU the scheduler granted its test task,
+// which it exports as GOMAXPROCS: the rest of the machine is the other tasks'.
+func startRuns(runs []*testRun, width int) *startedRuns {
+	stop, dispatched := make(chan struct{}), make(chan struct{})
+	slots := make(chan struct{}, max(width, 1))
+	started := &startedRuns{done: make(chan struct{})}
+	started.startNoMore = sync.OnceFunc(func() {
+		close(stop)
+		<-dispatched
+	})
+	go func() {
+		var wg sync.WaitGroup
+		defer func() {
+			close(dispatched)
+			wg.Wait()
+			close(started.done)
+		}()
+		for _, run := range runs {
+			select {
+			case <-stop:
+				return
+			case slots <- struct{}{}:
+			}
+			select {
+			case <-stop:
+				return
+			default:
+			}
+			run.start()
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				run.wait()
+				<-slots
+			}()
+		}
+	}()
+	return started
+}
+
+// start starts the process of run.
+func (run *testRun) start() {
+	run.cmd.Stdout = &run.output
+	run.cmd.Stderr = &run.stderr
+	// A process a marked test started outside the group, such as one
+	// in a session of its own, can hold the output pipes once the
+	// group is gone: Wait then gives them up instead of holding the
+	// suite until go test's own timeout panics over the report.
+	run.cmd.WaitDelay = pipeDrain
+	inOwnGroup(run.cmd)
+	run.mu.Lock()
+	run.started = time.Now()
+	run.mu.Unlock()
+	run.err = run.cmd.Start()
+}
+
+// wait waits for the process start started, and keeps what it wrote.
+func (run *testRun) wait() {
+	if run.err == nil {
+		run.err = run.cmd.Wait()
+	}
+	run.mu.Lock()
+	run.elapsed = time.Since(run.started)
+	run.mu.Unlock()
+	run.stdout = run.output.Bytes()
+	progress("%s ended after %s, %s of CPU", run.label, run.elapsed.Round(time.Second), cpuOf(run.cmd).Round(time.Second))
+}
+
 // runMarkedTests runs the marked tests, their spec fragments written to
 // fragmentDir, and returns the outcome of each, its output with the lines of
 // its failed subtests first, and the output of each package. The tests of the
 // packages processPerTest does not name run in one go test invocation over
 // their packages; each test of a package it names runs in its own process of
-// that package's test binary, compiled once. All of them run concurrently.
+// that package's test binary, compiled once. They run concurrently, as many at
+// a time as startRuns allows.
 func runMarkedTests(t *testing.T, cliDir string, suite Suite, race bool, marked []markedTest, fragmentDir string) (map[markedTest]testResult, map[string]string, string) {
 	t.Helper()
 	// The marked tests share the machine's Go caches and artifact store
@@ -399,33 +480,6 @@ func runMarkedTests(t *testing.T, cliDir string, suite Suite, race bool, marked 
 	}
 
 	var runs []*testRun
-	var wg sync.WaitGroup
-	start := func(run *testRun) {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			var stdout bytes.Buffer
-			run.cmd.Stdout = &stdout
-			run.cmd.Stderr = &run.stderr
-			// A process a marked test started outside the group, such as one
-			// in a session of its own, can hold the output pipes once the
-			// group is gone: Wait then gives them up instead of holding the
-			// suite until go test's own timeout panics over the report.
-			run.cmd.WaitDelay = pipeDrain
-			inOwnGroup(run.cmd)
-			run.mu.Lock()
-			run.started = time.Now()
-			run.mu.Unlock()
-			if run.err = run.cmd.Start(); run.err == nil {
-				run.err = run.cmd.Wait()
-			}
-			run.mu.Lock()
-			run.elapsed = time.Since(run.started)
-			run.mu.Unlock()
-			run.stdout = stdout.Bytes()
-			progress("%s ended after %s, %s of CPU", run.label, run.elapsed.Round(time.Second), cpuOf(run.cmd).Round(time.Second))
-		}()
-	}
 	rank := func(test markedTest) int {
 		for i, long := range longestFirst {
 			if long == test {
@@ -443,7 +497,7 @@ func runMarkedTests(t *testing.T, cliDir string, suite Suite, race bool, marked 
 		cmd := exec.Command(goBin, args...)
 		cmd.Dir = cliDir
 		cmd.Env = env
-		runs = append(runs, &testRun{cmd: cmd, packages: sortedKeys(packages), label: "the go test of the other packages", rank: len(longestFirst)})
+		runs = append(runs, &testRun{cmd: cmd, packages: sortedKeys(packages), label: "the go test of the other packages", rank: -1})
 	}
 	binDir := t.TempDir()
 	var compileMu sync.Mutex
@@ -494,7 +548,8 @@ func runMarkedTests(t *testing.T, cliDir string, suite Suite, race bool, marked 
 		}
 	}
 	// The processes of a package start once its binary is built, and every
-	// process starts in longestFirst's order.
+	// process starts in longestFirst's order, after the go test of the other
+	// packages, which holds the most work of one process.
 	compiles.Wait()
 	for _, pkg := range sortedIsolated(isolated) {
 		if _, failed := compileFailures[pkg]; failed {
@@ -503,19 +558,19 @@ func runMarkedTests(t *testing.T, cliDir string, suite Suite, race bool, marked 
 		runs = append(runs, isolatedRuns[pkg]...)
 	}
 	sort.SliceStable(runs, func(i, j int) bool { return runs[i].rank < runs[j].rank })
-	for _, run := range runs {
-		start(run)
-	}
-	stopped := awaitOrStop(t, runs, &wg)
+	stopped := awaitOrStop(deadlineOf(t), runs, startRuns(runs, runtime.GOMAXPROCS(0)))
 
 	// When each process ran, so a slow suite names its critical path.
 	var begun time.Time
 	for _, run := range runs {
-		if begun.IsZero() || run.started.Before(begun) {
+		if !run.started.IsZero() && (begun.IsZero() || run.started.Before(begun)) {
 			begun = run.started
 		}
 	}
 	for _, run := range runs {
+		if run.started.IsZero() {
+			continue
+		}
 		from := run.started.Sub(begun)
 		t.Logf("%s ran from %s to %s, %s of CPU", run.label, from.Round(time.Second), (from + run.elapsed).Round(time.Second), cpuOf(run.cmd).Round(time.Second))
 	}
@@ -619,34 +674,40 @@ const deadlineMargin = 20 * time.Second
 // so a stop at the deadline still reports.
 const pipeDrain = 5 * time.Second
 
-// awaitOrStop waits for every run, or, when go test's deadline comes within
-// deadlineMargin first, stops the runs still going and returns a report that
+// deadlineOf fires deadlineMargin before go test's deadline for t, and never
+// when it has none.
+func deadlineOf(t *testing.T) <-chan time.Time {
+	t.Helper()
+	deadline, ok := t.Deadline()
+	if !ok {
+		return nil
+	}
+	return time.After(time.Until(deadline) - deadlineMargin)
+}
+
+// awaitOrStop waits for every run, or, when deadline (deadlineOf) fires
+// first, stops the runs still going and returns a report that
 // names each and how long it ran, which Run states last, where a report that
 // keeps the end of a long output reads it. The suite fails either way; this
 // way it says why.
-func awaitOrStop(t *testing.T, runs []*testRun, wg *sync.WaitGroup) string {
-	t.Helper()
-	done := make(chan struct{})
-	go func() {
-		wg.Wait()
-		close(done)
-	}()
-	deadline, ok := t.Deadline()
-	if !ok {
-		<-done
-		return ""
-	}
+func awaitOrStop(deadline <-chan time.Time, runs []*testRun, started *startedRuns) string {
+	done := started.done
 	select {
 	case <-done:
 		return ""
-	case <-time.After(time.Until(deadline) - deadlineMargin):
+	case <-deadline:
 	}
-	var running []string
+	started.startNoMore()
+	var running, waiting []string
 	for _, run := range runs {
 		run.mu.Lock()
 		started, ended := run.started, run.elapsed > 0
 		run.mu.Unlock()
-		if ended || started.IsZero() {
+		if started.IsZero() {
+			waiting = append(waiting, run.label)
+			continue
+		}
+		if ended {
 			continue
 		}
 		running = append(running, fmt.Sprintf("%s (running for %s)", run.label, time.Since(started).Round(time.Second)))
@@ -666,8 +727,9 @@ func awaitOrStop(t *testing.T, runs []*testRun, wg *sync.WaitGroup) string {
 			ended = append(ended, fmt.Sprintf("%s (%s, %s of CPU)", run.label, run.elapsed.Round(time.Second), cpuOf(run.cmd).Round(time.Second)))
 		}
 	}
-	return fmt.Sprintf("go test's deadline was %s away and these processes still ran, so they were stopped:\n%s\nthese had ended:\n%s",
-		deadlineMargin, strings.Join(running, "\n"), strings.Join(ended, "\n"))
+	return fmt.Sprintf("go test's deadline was %s away and these processes still ran, so they were stopped:\n%s\n"+
+		"these had not started:\n%s\nthese had ended:\n%s",
+		deadlineMargin, strings.Join(running, "\n"), strings.Join(waiting, "\n"), strings.Join(ended, "\n"))
 }
 
 // unfinishedTests reads a go test -json stream that was stopped and names the

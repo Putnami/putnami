@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math/rand/v2"
 	"net"
 	"net/http"
 	"os"
@@ -431,8 +432,8 @@ func TestARealNodeAnswersOnThePortAfterEachEdit(t *testing.T) {
 	watchInterval = 20 * time.Millisecond
 	t.Cleanup(func() { watchInterval = previous })
 
-	// The serve runs on a released port, which another process can take
-	// before node binds it: a serve whose port another process holds runs
+	// Only a process that names the port (unassignedPort) can take it before
+	// node binds it: node then reports that it could not, and the serve runs
 	// again on a new port, at most three times.
 	const attempts = 3
 	for attempt := 1; ; attempt++ {
@@ -446,21 +447,59 @@ func TestARealNodeAnswersOnThePortAfterEachEdit(t *testing.T) {
 	}
 }
 
-// serveNodeAndEdit serves a module of project with watchNode on a released
-// port and reads its answer before and after an edit. Each answer names the
-// project, so no other server's answer passes for one of this node. It
-// answers the port, and whether another process held it: an answer that names
-// no project, or no answer from a port another socket holds.
+// nodeServer is the module serveNodeAndEdit serves: it answers with answer on
+// PORT, and reports to the file at report "listening <answer>" once it holds
+// the port, or the code of the error that kept it from holding it.
+const nodeServer = `import { renameSync, writeFileSync } from "node:fs";
+import http from "node:http";
+const answer = %s;
+const report = (outcome) => {
+  writeFileSync(%[2]s + ".next", outcome);
+  renameSync(%[2]s + ".next", %[2]s);
+};
+http
+  .createServer((_request, response) => response.end(answer))
+  .on("error", (error) => { report(error.code); throw error; })
+  .listen(Number(process.env.PORT), "127.0.0.1", () => report("listening " + answer));
+`
+
+// unassignedPort is a free port of 127.0.0.1 below the default ephemeral
+// ranges of Linux (from 32768) and macOS (from 49152), where the kernel hands
+// none to a server another test starts on port 0, and above the ports of the
+// development proxy (to 29999).
+func unassignedPort(t *testing.T) int {
+	t.Helper()
+	const first, count, tries = 30000, 2768, 100
+	for range tries {
+		port := first + rand.IntN(count)
+		listener, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
+		if err == nil {
+			_ = listener.Close()
+			return port
+		}
+	}
+	t.Fatalf("no free port between %d and %d in %d tries", first, first+count, tries)
+	return 0
+}
+
+// serveNodeAndEdit serves a module of project with watchNode on an
+// unassignedPort and reads its answer before and after an edit. It sends a request only
+// once the module reported that this node holds the port (nodeServer), so no
+// other server receives one, and each answer names the project. It answers the
+// port, and whether another process held it.
 func serveNodeAndEdit(t *testing.T, nodeBin, project string) (int, bool) {
 	t.Helper()
 	entry := filepath.Join(project, "server.mjs")
-	write := func(version string) {
-		answer, err := json.Marshal(version + " from " + project)
+	report := filepath.Join(project, "report")
+	quoted := func(value string) string {
+		data, err := json.Marshal(value)
 		if err != nil {
 			t.Fatal(err)
 		}
-		source := "import http from \"node:http\";\n" +
-			"http.createServer((_q, r) => r.end(" + string(answer) + ")).listen(Number(process.env.PORT));\n"
+		return string(data)
+	}
+	write := func(version string) {
+		source := fmt.Sprintf(nodeServer, quoted(version+" from "+project), quoted(report))
 		if err := os.WriteFile(entry+".next", []byte(source), 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -469,12 +508,7 @@ func serveNodeAndEdit(t *testing.T, nodeBin, project string) (int, bool) {
 		}
 	}
 	write("v1")
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	port := listener.Addr().(*net.TCPAddr).Port
-	_ = listener.Close()
+	port := unassignedPort(t)
 
 	built := NodeBuild{Entry: entry, Inputs: []string{entry}}
 	s := NodeServe{NodeBin: nodeBin, ProjectPath: project, Port: port, Params: Params{Watch: true},
@@ -487,38 +521,37 @@ func serveNodeAndEdit(t *testing.T, nodeBin, project string) (int, bool) {
 		<-done
 	}()
 
-	client := &http.Client{Timeout: time.Second}
-	// await waits for the answer of version, and answers false when another
-	// process holds the port: it answers for no project, or this node never
-	// answered and the port is bound.
+	client := &http.Client{Timeout: 10 * time.Second}
+	// await reads the answer of version once this node holds the port, and
+	// answers false when another process holds it.
 	await := func(version string) bool {
 		want := version + " from " + project
-		own := false
-		for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
-			response, err := client.Get(fmt.Sprintf("http://127.0.0.1:%d/", port))
-			if err != nil {
-				continue
+		var outcome string
+		for deadline := time.Now().Add(10 * time.Second); outcome != "listening "+want; time.Sleep(10 * time.Millisecond) {
+			data, err := os.ReadFile(report)
+			if err != nil && !os.IsNotExist(err) {
+				t.Fatal(err)
 			}
-			body, _ := io.ReadAll(response.Body)
-			_ = response.Body.Close()
-			switch {
-			case string(body) == want:
-				return true
-			case strings.HasSuffix(string(body), " from "+project):
-				own = true
-			default:
+			if outcome = string(data); outcome == "EADDRINUSE" {
 				return false
 			}
-		}
-		if !own {
-			probe, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
-			if err != nil {
-				return false
+			if time.Now().After(deadline) {
+				t.Fatalf("timed out waiting for node to listen for %q on port %d; it reported %q", want, port, outcome)
 			}
-			_ = probe.Close()
 		}
-		t.Fatalf("timed out waiting for node to answer %q on port %d", want, port)
-		return false
+		response, err := client.Get(fmt.Sprintf("http://127.0.0.1:%d/", port))
+		if err != nil {
+			t.Fatalf("node reported that it listens on port %d: %v", port, err)
+		}
+		defer response.Body.Close() //nolint:errcheck // the body is read whole
+		body, err := io.ReadAll(response.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(body) != want {
+			t.Fatalf("node answered %q on port %d, want %q", body, port, want)
+		}
+		return true
 	}
 	if !await("v1") {
 		return port, true

@@ -297,7 +297,9 @@ func checkStoppedJobReported(t *testing.T, code int, out string) {
 	}
 	flat := strings.Join(strings.Fields(stripEscapes(out)), " ")
 	if !containsAll(flat, stoppedJobReport...) {
-		t.Fatalf("the run did not report the stopped process and its signal:\n%s", flat)
+		// The run reports it last; a hosted run keeps the start of a long
+		// failure, which the frames of the live view fill.
+		t.Fatalf("the run did not report the stopped process and its signal; its output ends with %q\nand is:\n%s", tail(flat, lineLimit/2), flat)
 	}
 }
 

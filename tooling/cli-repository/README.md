@@ -38,9 +38,11 @@ reports each one as a subtest. The marked tests of a package whose tests hold
 process-wide state, such as the end-to-end orchestration counts, which run the
 CLI in process, cannot run in parallel inside one test binary: the runner
 compiles that package's test binary once and runs each of its marked tests in
-a process of its own, concurrently with the others (`processPerTest` names
-each such package and its state). The longest of them, whose cases run one
-after another, start first (`longestFirst`). No process runs at a lower CPU
+a process of its own (`processPerTest` names each such package and its state).
+As many processes run at once as the CPUs the scheduler granted the test task
+(`startRuns`), so the suite leaves the machine to the tasks beside it. The
+`go test` of the other packages starts first, then the longest processes, whose
+cases run one after another (`longestFirst`). No process runs at a lower CPU
 priority: in a gate that runs every project at once, a lower priority is lower
 than every other task's. Twenty seconds before go test's deadline the runner
 stops what still runs and fails the suite with a report of each process, the

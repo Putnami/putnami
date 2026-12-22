@@ -85,8 +85,11 @@
 package orchestration
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -127,5 +130,52 @@ func TestMain(m *testing.M) {
 	scheduler.NewOrchestrationClock()
 	// A run counts one seam call per host however long it takes.
 	scheduler.HoldNativeCredentialsForTest(time.Hour)
-	os.Exit(clitest.Main(m))
+	if runtime.GOOS == "windows" {
+		// A run keeps no settings answer there: the platform exposes no
+		// change time to hold it under.
+		os.Exit(clitest.Main(m))
+	}
+	path, err := ownPath(os.Getenv("PATH"))
+	if err != nil {
+		panic(err)
+	}
+	if err := os.Setenv("PATH", path); err != nil {
+		panic(err)
+	}
+	code := clitest.Main(m)
+	_ = os.RemoveAll(path)
+	os.Exit(code)
+}
+
+// ownPath returns a new directory that links the programs of the directories
+// path names, the first of each name, as a lookup finds it.
+//
+// No other process writes it. A run keeps the answer of a toolchain's settings
+// command, which the tests count on, only when no directory of PATH changed
+// since a margin (fileindex.Margin) before the command, and other processes
+// write the directories of the PATH the tests inherit: each ./putnamiw stamps
+// its use in the directory of the CLI, which is one of them.
+func ownPath(path string) (string, error) {
+	dir, err := os.MkdirTemp("", "putnami-orchestration-path-")
+	if err != nil {
+		return "", err
+	}
+	for _, from := range filepath.SplitList(path) {
+		if !filepath.IsAbs(from) {
+			continue
+		}
+		// A directory that is absent or cannot be listed links nothing.
+		entries, _ := os.ReadDir(from)
+		for _, entry := range entries {
+			program := filepath.Join(from, entry.Name())
+			info, err := os.Stat(program)
+			if err != nil || !info.Mode().IsRegular() || info.Mode()&0o111 == 0 {
+				continue
+			}
+			if err := os.Symlink(program, filepath.Join(dir, entry.Name())); err != nil && !errors.Is(err, fs.ErrExist) {
+				return "", err
+			}
+		}
+	}
+	return dir, nil
 }
