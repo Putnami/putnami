@@ -285,32 +285,31 @@ describe('users loader', () => {
 
 ## Browser tests with Playwright
 
-`putnami test` runs Bun's test runner, not a browser. A Playwright suite runs beside it with the Playwright binary of the project, against the app `putnami serve` starts.
-
-Add Playwright to the project, at the version of the browsers on the machine when they are installed already:
+`putnami test` runs Bun's test runner, not a browser. `putnami test --e2e` also runs the project's Playwright suite, against the project served for it, and fails when a test fails:
 
 ```bash
-putnami deps add @playwright/test --projects web
+putnami deps add @playwright/test --dev --projects web
+putnami test web --e2e
 ```
 
-Keep the suite in the project, under `e2e/`, and name its files `*.e2e.ts`: `putnami test` runs every `*.test.ts` and `*.spec.ts` of the project, Playwright's default names included, and fails on them. The config starts the app with `putnami serve` on a fixed port:
+The step runs for a project with a `playwright.config.ts` (or `.js`, `.mjs`, `.cjs`, `.mts`, `.cts`). A project with a database gets a fresh one for each run, on the test database server `putnami test` uses, which the step starts itself on CI when the pipeline supplies none: the step makes it, applies the project's migrations, and drops it when the suite ends, whether it passed, failed or was interrupted, so two runs never see each other's data. The step then starts the project's serve entrypoint without watch on a free port, with that database as `DATABASE_BINDINGS`, and runs the project's own `playwright test` with:
+
+- `BASE_URL` set to the served address, which the config hands to `use.baseURL`;
+- `NODE_PATH` set to the `node_modules` that holds `@playwright/test`, so a suite outside the project, or outside the workspace, imports it;
+- its results, and the HTML report of a config that uses the `html` reporter, under `.putnami/out/e2e/<project>/`, which no watch reads.
+
+It stops the server once the suite ends. The step is not cached, and it is off by default, so `putnami test` and the `--impacted` gate start no browser. Playwright's browsers, and `node`, which runs Playwright's program, must be installed on the machine. A project on the `node` runtime fails the step.
+
+Keep the suite under `e2e/` and name its files `*.e2e.ts`: `putnami test` runs every `*.test.ts` and `*.spec.ts` of the project, Playwright's default names included, and fails on them. The config declares no `webServer`, since the step serves the project:
 
 ```ts nocheck
 // playwright.config.ts
 import { defineConfig } from '@playwright/test';
 
-const port = 4173;
-
 export default defineConfig({
   testDir: './e2e',
   testMatch: '**/*.e2e.ts',
-  use: { baseURL: `http://localhost:${port}` },
-  webServer: {
-    command: `putnami serve web --port ${port}`,
-    url: `http://localhost:${port}`,
-    reuseExistingServer: !process.env['CI'],
-    timeout: 120_000,
-  },
+  use: { baseURL: process.env['BASE_URL'] },
 });
 ```
 
@@ -324,19 +323,9 @@ test('the home page shows its heading', async ({ page }) => {
 });
 ```
 
-Run it from the project directory with the project's own binary, not a global `npx playwright`:
-
-```bash
-bun x playwright test
-```
-
 The `test~types` step of `putnami test` type-checks every TypeScript file of the project, the config and the suite included, and every file they import; the `include` of the tsconfig does not narrow it. With `@playwright/test` in the project they check like any other file. A config that imports a file `@playwright/test` does not resolve from, such as a shared base outside the workspace, stays out of the check when the `exclude` of the project's `tsconfig.json` lists it: `"exclude": ["playwright.config.ts"]`.
 
-A suite several apps share can stay outside the project. Name its directory in `testDir` and import none of its files from the config: an `import` of a file outside the project brings that file into the check, where its own imports resolve from its folder and fail. Playwright loads such a suite from its folder too, so point Node at the project's packages:
-
-```bash
-NODE_PATH=node_modules bun x playwright test
-```
+A suite several apps share can stay outside the project: name its directory in `testDir`. The step's `NODE_PATH` resolves its `import '@playwright/test'` from the project's packages.
 
 ## Mocking
 

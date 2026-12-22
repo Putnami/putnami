@@ -392,7 +392,10 @@ func TestTaskEffectTable(t *testing.T) {
 		"publish-npm":      {"network", "registry"},
 		"run-app":          {"process"},
 		"serve-app":        {"network", "process"},
-		"test-run":         {"toolchain-cache"},
+		// The end-to-end step serves the project (process) and its suite
+		// drives a browser against it (network), as serve does.
+		"test-e2e": {"network", "process"},
+		"test-run": {"toolchain-cache"},
 		// The test type-check keeps its incremental build info in the ts-types
 		// scratch, as build-types does.
 		"test-types": {"toolchain-cache"},

@@ -28,6 +28,12 @@ func nodeBinShims(binary, goos string) []string {
 	return []string{binary}
 }
 
+// NodeBinShims lists the file names a package manager gives binary in
+// node_modules/.bin/ on this machine, in lookup order (nodeBinShims).
+func NodeBinShims(binary string) []string {
+	return nodeBinShims(binary, runtime.GOOS)
+}
+
 // platform is the host a binary is resolved for: its operating system and
 // architecture in Go's spelling, and whether its C library is musl.
 type platform struct {

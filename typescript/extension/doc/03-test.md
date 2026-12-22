@@ -155,6 +155,23 @@ The step runs Bun's own checker, `bun check`, when the Bun that runs it supports
 - It needs Bun 1.4.4 or later: the step reads the version of the Bun that runs it, which is not always the pinned one. On an older Bun, whose `bun check` would run a `check` script instead of type-checking, the default is `tsc`, and `type-checker` set to `bun` fails the step.
 - Any value other than `tsc` and `bun` fails the step and names the choices.
 
+## End-to-end suite
+
+`--e2e` adds an `e2e` step, the `test-e2e` task, to a project with a Playwright config at its root (`playwright.config.ts`, `.js`, `.mjs`, `.cjs`, `.mts` or `.cts`):
+
+```bash
+putnami test web --e2e
+```
+
+- For a project whose closure declares a database in `infra/requirements.json`, it makes a fresh database for each datasource on the test server, with `provision()` of `@putnami/database`, which applies the project's migration bundle, and drops it once the suite ends: passed, failed, or interrupted. The server is the one `test-env-up` resolved, or `DATABASE_TEST_BINDINGS` names. The provisioner runs in a process group of its own and drops the database when the step's pipe to it closes, however the step ends; a drop that fails is a warning. Without a binding, as on CI, where `test-env-up` only consumes one the pipeline supplies, a project whose closure declares a database gets one on the local test server the step starts itself: a Docker container, else the PostgreSQL installed on the machine, or the server `PUTNAMI_TEST_PG_URL` names. So the run needs no database configuration. `--infra skip` and `--infra-down` ask for none, and a local `--infra require` run without a binding fails the step, naming `DATABASE_TEST_BINDINGS`. A project without a database gets none.
+- It starts the project's serve entrypoint with Bun, as `putnami serve --no-watch` does, on a free port of `127.0.0.1`, with that database as `DATABASE_BINDINGS`, and waits up to 120 seconds for the port to answer. A project on the `node` runtime fails the step.
+- It runs the project's own `node_modules/.bin/playwright test` (`playwright.exe` or `playwright.cmd` on Windows), which needs `node` on `PATH`, found in the project or in a directory above it up to the workspace root, from the project directory, with `BASE_URL` set to the served address, `NODE_PATH` set to the `node_modules` that holds `@playwright/test`, so a suite outside the workspace imports it, `--output` under `.putnami/out/e2e/<project>/`, and, for a config that uses the `html` reporter, `PLAYWRIGHT_HTML_REPORT` there too, with `PLAYWRIGHT_HTML_OPEN=never`.
+- It stops the server when the suite ends. A failing suite fails the step, which shows the end of Playwright's output.
+- It is never cached: the suite can lie outside the workspace and the browsers outside any key.
+- Without `@playwright/test` installed, it fails and names `putnami deps add @playwright/test --dev --projects <project>`.
+
+The config reads the address with `use: { baseURL: process.env['BASE_URL'] }` and declares no `webServer`.
+
 ## Test File Conventions
 
 Test files must match one of these patterns:
@@ -322,14 +339,15 @@ Unhandled errors between tests (module-level crashes) are extracted and reported
 | `--pass-with-no-tests` | `boolean` | `true` | Pass if no test files are found |
 | `--types` | `boolean` | `true` | Type-check every TypeScript file of the project, tests included, in the `types` step |
 | `--type-checker` | `string` | `bun` on Bun 1.4.4 or later, else `tsc` | Checker of the `types` step: `tsc`, or `bun` for `bun check` (see [Checking with `bun check`](#checking-with-bun-check)) |
+| `--e2e` | `boolean` | `false` | Also run the project's Playwright suite against the project served on a free port (see [End-to-end suite](#end-to-end-suite)) |
 | `--test-verbose` | `boolean` | `false` | Show the complete Bun transcript at info level; changes visibility only, never the invocation or verdict |
 | `--require-test-db` | `boolean` | `false` | Put the `require` mode on the database test binding `test-env-up` provisions, so a suite whose test database does not answer fails instead of skipping. A binding provisioned on CI carries it already. The run still starts the local test database it may start: a Docker container, or the PostgreSQL installed on the machine when no Docker daemon answers |
-| `--infra` | `string` | `auto`; `require` on CI | How `test-env-up` provisions the test database of a project that declares one in `infra/requirements.json`: `auto` starts a local server, `require` consumes the binding the environment supplies and fails without one, `skip` provisions nothing. The `test.infra` option sets it too. It is a parameter of `test-env-up` and of the test run, both of which key on it, as on `--require-test-db` |
-| `--infra-down` | `boolean` | `false` | Stop every test database server this workspace started, and provision none for this run. It acts in the `auto` mode, which a CI run resolves only when asked, through a selected project whose closure declares a database in `infra/requirements.json`; elsewhere it does nothing. That project's tests run under keys of their own, since their keys fold the test environment's inputs; every other task keeps its cache entry |
+| `--infra` | `string` | `auto`; `require` on CI | How `test-env-up` provisions the test database of a project that declares one in `infra/requirements.json`: `auto` starts a local server, `require` consumes the binding the environment supplies and fails without one, `skip` provisions nothing. On CI, the `e2e` step of `--e2e` starts a local server itself when no binding is supplied; a local `require` run without one fails that step. The `test.infra` option sets it too. It is a parameter of `test-env-up` and of the test run, both of which key on it, as on `--require-test-db` |
+| `--infra-down` | `boolean` | `false` | Stop every test database server this workspace started, and provision none for this run. It acts in the `auto` mode, which a CI run resolves only when asked, through a selected project whose closure declares a database in `infra/requirements.json`; elsewhere it does nothing, except that the `e2e` step then starts no test server of its own. That project's tests run under keys of their own, since their keys fold the test environment's inputs; every other task keeps its cache entry |
 
 ### Activation
 
-The test command activates only when the project contains files matching `**/*.test.ts`, `**/*.spec.ts`, `**/*.test.tsx`, or `**/*.spec.tsx`.
+The test command activates only when the project contains files matching `**/*.test.ts`, `**/*.spec.ts`, `**/*.test.tsx`, `**/*.spec.tsx` or `**/__tests__/**`, or a Playwright config at its root.
 
 ### Test process environment
 

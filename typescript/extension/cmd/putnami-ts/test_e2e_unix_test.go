@@ -1,0 +1,374 @@
+//go:build !windows
+
+package main
+
+import (
+	"encoding/json"
+	"net"
+	"os"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"testing"
+	"time"
+
+	"go.putnami.dev/protocol/features/spectest"
+	pctx "go.putnami.dev/sdk/extension/context"
+	"go.putnami.dev/sdk/extension/jsonl"
+	"go.putnami.dev/typescript/extension/internal/e2e"
+	"go.putnami.dev/typescript/extension/internal/toolchain"
+)
+
+const e2eFeature = "typescript/typescript-end-to-end-suite"
+
+// fakePlaywright is a node_modules/.bin/playwright that runs, with the Bun the
+// test names in FAKE_BUN, a script that fetches BASE_URL and records what the
+// step handed it; FAKE_EXIT is its exit code.
+const fakePlaywright = `#!/bin/sh
+exec "$FAKE_BUN" "$(dirname "$0")/../fake-playwright.js" "$@"
+`
+
+const fakePlaywrightScript = `const response = await fetch(process.env.BASE_URL + "/hello");
+const record = {
+	args: process.argv.slice(2),
+	answer: await response.text(),
+	nodePath: process.env.NODE_PATH,
+	report: process.env.PLAYWRIGHT_HTML_REPORT,
+	open: process.env.PLAYWRIGHT_HTML_OPEN,
+};
+await Bun.write(process.env.FAKE_RECORD, JSON.stringify(record));
+process.exit(Number(process.env.FAKE_EXIT ?? 0));
+`
+
+// fakeServe answers with the database DATABASE_BINDINGS names, or "hello"
+// when it names none.
+const fakeServe = `const bindings = process.env.DATABASE_BINDINGS;
+const answer = bindings ? JSON.parse(bindings).databases.default.name : "hello";
+Bun.serve({ port: Number(process.env.PORT), fetch: () => new Response(answer) });
+`
+
+// fakeDatabase stands for @putnami/database: provision() makes a database of
+// a fresh name, logs it with the test binding it read, and sets
+// DATABASE_BINDINGS; cleanup() logs its drop. FAKE_DB_SKIP makes it skip.
+const fakeDatabase = `import { appendFileSync } from "node:fs";
+export class TestProviderSkip extends Error {}
+export async function provision(options = {}) {
+  if (process.env.FAKE_DB_SKIP) throw new TestProviderSkip("skip");
+  const name = "e2e_" + Math.random().toString(16).slice(2, 10);
+  appendFileSync(process.env.FAKE_DB_LOG, "create " + name + " on " + process.env.DATABASE_TEST_BINDINGS + " for " + (options.datasources ?? []).join(",") + "\n");
+  process.env.DATABASE_BINDINGS = JSON.stringify({ databases: { default: { engine: "postgres", name } } });
+  return { cleanup: async () => appendFileSync(process.env.FAKE_DB_LOG, "drop " + name + "\n") };
+}
+`
+
+type e2eRecord struct {
+	Args     []string `json:"args"`
+	Answer   string   `json:"answer"`
+	NodePath string   `json:"nodePath"`
+	Report   string   `json:"report"`
+	Open     string   `json:"open"`
+}
+
+// e2eCtx is a project with a Playwright config whose serve entrypoint
+// answers "hello", with @playwright/test installed in the workspace's
+// node_modules, where a workspace install hoists it.
+func e2eCtx(t *testing.T) (*pctx.Context, string) {
+	t.Helper()
+	ctx, dir := makeTestCtx(t)
+	files := map[string]string{
+		"project/package.json":                        `{"name":"@test/app","type":"module","exports":{"./serve":"./src/serve.ts"}}`,
+		"project/src/serve.ts":                        fakeServe,
+		"project/playwright.config.ts":                "export default {};\n",
+		"node_modules/@playwright/test/package.json":  `{"name":"@playwright/test"}`,
+		"node_modules/fake-playwright.js":             fakePlaywrightScript,
+		"node_modules/@putnami/database/package.json": `{"name":"@putnami/database","type":"module","exports":{".":"./index.js"}}`,
+		"node_modules/@putnami/database/index.js":     fakeDatabase,
+	}
+	for name, content := range files {
+		path := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	bin := filepath.Join(dir, "node_modules", ".bin", "playwright")
+	if err := os.MkdirAll(filepath.Dir(bin), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(bin, []byte(fakePlaywright), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	bun, err := toolchain.ResolveBun()
+	if err != nil {
+		t.Fatal(err)
+	}
+	origBun, origServer := resolveBunBin, e2eTestServer
+	t.Cleanup(func() { resolveBunBin, e2eTestServer = origBun, origServer })
+	resolveBunBin = func() (string, error) { return bun, nil }
+	e2eTestServer = func(*pctx.Context) (string, error) { return "", nil }
+	record := filepath.Join(t.TempDir(), "record.json")
+	t.Setenv("FAKE_BUN", bun)
+	t.Setenv("FAKE_RECORD", record)
+	t.Setenv("FAKE_DB_LOG", filepath.Join(t.TempDir(), "databases.log"))
+	t.Setenv(e2e.EnvTestBindings, "")
+	return ctx, record
+}
+
+func readE2ERecord(t *testing.T, path string) e2eRecord {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("the suite left no record: %v", err)
+	}
+	var record e2eRecord
+	if err := json.Unmarshal(data, &record); err != nil {
+		t.Fatal(err)
+	}
+	return record
+}
+
+func TestTestE2ERunsTheSuiteAgainstTheServedProject(t *testing.T) {
+	spectest.Proves(t, e2eFeature, "the-suite-runs-against-the-served-project", "the-suite-reaches-the-served-project-and-its-failure-fails-the-step")
+	ctx, recordPath := e2eCtx(t)
+	status, _, err := runTestE2E(ctx, jsonl.New(), nil)
+	if err != nil || status != "OK" {
+		t.Fatalf("test-e2e = %s, %v", status, err)
+	}
+	record := readE2ERecord(t, recordPath)
+	if record.Answer != "hello" {
+		t.Errorf("the suite read %q at BASE_URL, want the served project's answer", record.Answer)
+	}
+	outDir := filepath.Join(ctx.WorkspaceRoot, ".putnami", "out", "e2e", "project")
+	want := []string{"test", "--config", "playwright.config.ts", "--output", filepath.Join(outDir, "test-results")}
+	if strings.Join(record.Args, " ") != strings.Join(want, " ") {
+		t.Errorf("args = %v, want %v", record.Args, want)
+	}
+	if record.Report != filepath.Join(outDir, "playwright-report") || record.Open != "never" {
+		t.Errorf("report = %q, open = %q", record.Report, record.Open)
+	}
+
+	t.Setenv("FAKE_EXIT", "1")
+	if status, _, err := runTestE2E(ctx, jsonl.New(), nil); err != nil || status != "FAILED" {
+		t.Fatalf("a failing suite: test-e2e = %s, %v; want FAILED", status, err)
+	}
+}
+
+func TestTestE2EResolvesAHoistedPlaywrightThroughNodePath(t *testing.T) {
+	spectest.Proves(t, e2eFeature, "a-suite-outside-the-project-resolves-playwright", "a-hoisted-playwright-resolves-through-node-path")
+	ctx, recordPath := e2eCtx(t)
+	t.Setenv("NODE_PATH", "/opt/shared")
+	if status, _, err := runTestE2E(ctx, jsonl.New(), nil); err != nil || status != "OK" {
+		t.Fatalf("test-e2e = %s, %v", status, err)
+	}
+	modules := filepath.Join(ctx.WorkspaceRoot, "node_modules")
+	if got := readE2ERecord(t, recordPath).NodePath; got != modules+string(os.PathListSeparator)+"/opt/shared" {
+		t.Errorf("NODE_PATH = %q, want %s first", got, modules)
+	}
+}
+
+func TestTestE2EWithoutPlaywrightNamesItsInstall(t *testing.T) {
+	spectest.Proves(t, e2eFeature, "a-missing-playwright-names-its-install", "a-missing-playwright-names-its-install")
+	ctx, _ := e2eCtx(t)
+	if err := os.RemoveAll(filepath.Join(ctx.WorkspaceRoot, "node_modules", "@playwright")); err != nil {
+		t.Fatal(err)
+	}
+	var out strings.Builder
+	emit := jsonl.NewWriter(&out)
+	if status, _, err := runTestE2E(ctx, emit, nil); err != nil || status != "FAILED" {
+		t.Fatalf("test-e2e = %s, %v; want FAILED", status, err)
+	}
+	if !strings.Contains(out.String(), "putnami deps add @playwright/test --dev") {
+		t.Errorf("the failure does not name the install:\n%s", out.String())
+	}
+}
+
+// The step stops the server it started once the suite ends: its port
+// refuses connections afterwards.
+func TestTestE2EStopsTheServer(t *testing.T) {
+	spectest.Proves(t, e2eFeature, "the-suite-runs-against-the-served-project", "the-suite-reaches-the-served-project-and-its-failure-fails-the-step")
+	ctx, _ := e2eCtx(t)
+	var out strings.Builder
+	if status, _, err := runTestE2E(ctx, jsonl.NewWriter(&out), nil); err != nil || status != "OK" {
+		t.Fatalf("test-e2e = %s, %v", status, err)
+	}
+	_, rest, found := strings.Cut(out.String(), " at http://")
+	if !found {
+		t.Fatalf("the step did not name the served address:\n%s", out.String())
+	}
+	address := strings.Fields(rest)[0]
+	if conn, err := net.DialTimeout("tcp", address, time.Second); err == nil {
+		_ = conn.Close()
+		t.Fatalf("the server at %s still listens after the step", address)
+	}
+}
+
+// declareDatabase makes the project declare a default datasource in its
+// infra/requirements.json.
+func declareDatabase(t *testing.T, ctx *pctx.Context) {
+	t.Helper()
+	path := filepath.Join(ctx.WorkspaceRoot, ctx.Project.Path, "infra", "requirements.json")
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	manifest := `{"protocolVersion":2,"databases":[{"name":"default","engine":"postgres","schemas":["public"]}]}`
+	if err := os.WriteFile(path, []byte(manifest), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// databaseLog is the fake provider's log, one "create" or "drop" per line.
+func databaseLog(t *testing.T) []string {
+	t.Helper()
+	data, err := os.ReadFile(os.Getenv("FAKE_DB_LOG"))
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.Split(strings.TrimSpace(string(data)), "\n")
+}
+
+// Two runs each make their database on the test server, hand it to the app,
+// and drop it: the second run never sees the first one's data.
+func TestTestE2EGivesEachRunAFreshDatabase(t *testing.T) {
+	spectest.Proves(t, e2eFeature, "each-run-owns-a-fresh-database", "two-runs-never-see-each-others-data")
+	ctx, recordPath := e2eCtx(t)
+	declareDatabase(t, ctx)
+	t.Setenv(e2e.EnvTestBindings, `{"server":"test"}`)
+	var answers []string
+	for range 2 {
+		if status, _, err := runTestE2E(ctx, jsonl.New(), nil); err != nil || status != "OK" {
+			t.Fatalf("test-e2e = %s, %v", status, err)
+		}
+		answers = append(answers, readE2ERecord(t, recordPath).Answer)
+	}
+	if !strings.HasPrefix(answers[0], "e2e_") || answers[0] == answers[1] {
+		t.Fatalf("the app read databases %v, want a fresh one per run", answers)
+	}
+	want := []string{
+		"create " + answers[0] + ` on {"server":"test"} for default`, "drop " + answers[0],
+		"create " + answers[1] + ` on {"server":"test"} for default`, "drop " + answers[1],
+	}
+	if got := databaseLog(t); strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Fatalf("databases = %v, want %v", got, want)
+	}
+}
+
+// A failing suite drops its database as a passing one does, and so does an
+// interrupted run: the runner's SIGTERM reaches the provisioner, which drops
+// the database before it exits.
+func TestTestE2EDropsTheDatabaseWhenTheSuiteFailsOrIsInterrupted(t *testing.T) {
+	spectest.Proves(t, e2eFeature, "each-run-owns-a-fresh-database", "the-database-is-dropped-when-the-suite-fails-or-is-interrupted")
+	ctx, recordPath := e2eCtx(t)
+	declareDatabase(t, ctx)
+	t.Setenv(e2e.EnvTestBindings, `{"server":"test"}`)
+	t.Setenv("FAKE_EXIT", "1")
+	if status, _, err := runTestE2E(ctx, jsonl.New(), nil); err != nil || status != "FAILED" {
+		t.Fatalf("a failing suite: test-e2e = %s, %v; want FAILED", status, err)
+	}
+	failed := readE2ERecord(t, recordPath).Answer
+	if got := databaseLog(t); len(got) != 2 || got[1] != "drop "+failed {
+		t.Fatalf("after a failing suite, databases = %v, want %s dropped", got, failed)
+	}
+
+	bun, err := resolveBunBin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	database, err := e2e.ProvisionDatabase(bun, filepath.Join(ctx.WorkspaceRoot, ctx.Project.Path), `{"server":"test"}`, []string{"default"}, os.Stderr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := syscall.Kill(database.Pid(), syscall.SIGTERM); err != nil {
+		t.Fatal(err)
+	}
+	if err := database.Drop(); err != nil {
+		t.Fatal(err)
+	}
+	got := databaseLog(t)
+	created := strings.Fields(got[2])[1]
+	if len(got) != 4 || got[3] != "drop "+created {
+		t.Fatalf("after an interrupted run, databases = %v, want %s dropped", got, created)
+	}
+}
+
+// An app without a database runs with none: a project that declares no
+// database gets none, whatever binding the environment holds, and a binding
+// that says skip makes none either.
+func TestTestE2ERunsAnAppWithoutADatabase(t *testing.T) {
+	spectest.Proves(t, e2eFeature, "each-run-owns-a-fresh-database", "an-app-without-a-database-still-runs")
+	ctx, recordPath := e2eCtx(t)
+	t.Setenv(e2e.EnvTestBindings, `{"server":"test"}`)
+	if status, _, err := runTestE2E(ctx, jsonl.New(), nil); err != nil || status != "OK" {
+		t.Fatalf("no database declared: test-e2e = %s, %v", status, err)
+	}
+	if answer := readE2ERecord(t, recordPath).Answer; answer != "hello" {
+		t.Errorf("no database declared: the app read %q, want no database", answer)
+	}
+	declareDatabase(t, ctx)
+	t.Setenv("FAKE_DB_SKIP", "1")
+	if status, _, err := runTestE2E(ctx, jsonl.New(), nil); err != nil || status != "OK" {
+		t.Fatalf("a skipping binding: test-e2e = %s, %v", status, err)
+	}
+	if answer := readE2ERecord(t, recordPath).Answer; answer != "hello" {
+		t.Errorf("a skipping binding: the app read %q, want no database", answer)
+	}
+	if got := databaseLog(t); len(got) != 0 {
+		t.Errorf("databases = %v, want none", got)
+	}
+}
+
+// On CI the test environment consumes a binding the pipeline supplies, and
+// starts no server: with none supplied, the step starts the local test server
+// itself, so the run needs no database configuration.
+func TestTestE2EOnCIStartsItsOwnTestServer(t *testing.T) {
+	spectest.Proves(t, e2eFeature, "each-run-owns-a-fresh-database", "a-run-on-ci-starts-its-own-test-server")
+	ctx, recordPath := e2eCtx(t)
+	declareDatabase(t, ctx)
+	t.Setenv("CI", "true")
+	started := 0
+	e2eTestServer = func(*pctx.Context) (string, error) {
+		started++
+		return `{"server":"local"}`, nil
+	}
+	if status, _, err := runTestE2E(ctx, jsonl.New(), nil); err != nil || status != "OK" {
+		t.Fatalf("test-e2e = %s, %v", status, err)
+	}
+	answer := readE2ERecord(t, recordPath).Answer
+	want := []string{"create " + answer + ` on {"server":"local"} for default`, "drop " + answer}
+	if got := databaseLog(t); started != 1 || strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Fatalf("servers started %d, databases = %v, want %v", started, got, want)
+	}
+}
+
+// The step starts a test server of its own only where the test environment
+// supplies none by policy: on CI under require, or after a failed auto. Skip
+// and --infra-down start nothing, and a local --infra require fails, naming
+// the binding to supply.
+func TestE2EMayStartTestServer(t *testing.T) {
+	spectest.Proves(t, e2eFeature, "each-run-owns-a-fresh-database", "a-run-on-ci-starts-its-own-test-server")
+	for _, run := range []struct {
+		name   string
+		params pctx.Params
+		onCI   bool
+		start  bool
+		fails  bool
+	}{
+		{name: "CI require", params: pctx.Params{"infra": json.RawMessage(`"require"`)}, onCI: true, start: true},
+		{name: "auto", params: pctx.Params{"infra": json.RawMessage(`"auto"`)}, start: true},
+		{name: "skip", params: pctx.Params{"infra": json.RawMessage(`"skip"`)}, onCI: true},
+		{name: "infra-down", params: pctx.Params{"infra": json.RawMessage(`"auto"`), "infra-down": json.RawMessage(`true`)}},
+		{name: "local require", params: pctx.Params{"infra": json.RawMessage(`"require"`)}, fails: true},
+	} {
+		start, err := e2eMayStartTestServer(&pctx.Context{Params: run.params}, run.onCI)
+		if start != run.start || (err != nil) != run.fails {
+			t.Errorf("%s: start %t, error %v; want start %t, failure %t", run.name, start, err, run.start, run.fails)
+		}
+		if err != nil && !strings.Contains(err.Error(), e2e.EnvTestBindings) {
+			t.Errorf("%s: %v does not name %s", run.name, err, e2e.EnvTestBindings)
+		}
+	}
+}

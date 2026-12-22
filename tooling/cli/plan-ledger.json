@@ -131,6 +131,9 @@
       "test~types": {
         "reason": "Type-checks the project's tests, which build~types does not compile; planned when the types parameter is on, its default."
       },
+      "test~e2e": {
+        "reason": "Runs the project's Playwright suite against the project served for it; planned only under --e2e, off by default, for a project with a Playwright config."
+      },
       "test~test-env-teardown": {
         "reason": "Releases the test database test~test-env provisioned; planned with it."
       },

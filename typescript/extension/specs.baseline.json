@@ -2,6 +2,10 @@
   "$schema": "https://putnami.dev/schemas/putnami-specs-baseline.json",
   "protocolVersion": 2,
   "executableRequirements": [
+    "typescript/typescript-end-to-end-suite#a-missing-playwright-names-its-install",
+    "typescript/typescript-end-to-end-suite#a-suite-outside-the-project-resolves-playwright",
+    "typescript/typescript-end-to-end-suite#each-run-owns-a-fresh-database",
+    "typescript/typescript-end-to-end-suite#the-suite-runs-against-the-served-project",
     "typescript/typescript-environment#dotenv-files-key-the-bun-tasks",
     "typescript/typescript-environment#environment-catalog",
     "typescript/typescript-environment#hooks-run-in-a-fixed-environment",

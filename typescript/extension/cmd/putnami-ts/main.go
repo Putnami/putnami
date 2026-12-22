@@ -33,6 +33,7 @@ var commands = map[string]cli.JobFunc{
 	"test-env-down": dbtestenv.DownJob(),
 	"test":          runTest,
 	"test-types":    runTestTypes,
+	"test-e2e":      runTestE2E,
 	"lint":          runLint,
 	"lint-format":   runLintFormat,
 	"lint-check":    runLintCheck,

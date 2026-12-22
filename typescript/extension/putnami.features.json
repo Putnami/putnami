@@ -738,6 +738,71 @@
           }
         }
       ]
+    },
+    {
+      "id": "typescript/typescript-end-to-end-suite",
+      "type": "feature",
+      "name": "TypeScript end-to-end suite",
+      "outcome": "A project runs its Playwright suite through one putnami command, against the project served for it, and the command fails when a test fails.",
+      "owner": "typescript",
+      "target": "coded",
+      "requirements": [
+        {
+          "id": "the-suite-runs-against-the-served-project",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-suite-reaches-the-served-project-and-its-failure-fails-the-step"
+            ]
+          }
+        },
+        {
+          "id": "a-suite-outside-the-project-resolves-playwright",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-hoisted-playwright-resolves-through-node-path"
+            ]
+          }
+        },
+        {
+          "id": "a-missing-playwright-names-its-install",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-missing-playwright-names-its-install"
+            ]
+          }
+        },
+        {
+          "id": "each-run-owns-a-fresh-database",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "two-runs-never-see-each-others-data",
+              "the-database-is-dropped-when-the-suite-fails-or-is-interrupted",
+              "an-app-without-a-database-still-runs",
+              "a-run-on-ci-starts-its-own-test-server"
+            ]
+          }
+        }
+      ]
     }
   ]
 }

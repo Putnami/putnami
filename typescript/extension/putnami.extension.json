@@ -669,7 +669,13 @@
         "**/*.test.tsx",
         "**/*.spec.tsx",
         "**/__tests__/**/*.ts",
-        "**/__tests__/**/*.tsx"
+        "**/__tests__/**/*.tsx",
+        "playwright.config.ts",
+        "playwright.config.js",
+        "playwright.config.mts",
+        "playwright.config.mjs",
+        "playwright.config.cts",
+        "playwright.config.cjs"
       ],
       "flags": {
         "require-test-db": {
@@ -682,7 +688,7 @@
           "default": "auto",
           "ciDefault": "require",
           "choices": ["auto", "require", "skip"],
-          "description": "How the test database is provisioned for a project that declares one in infra/requirements.json: auto starts a local server (a Docker container, else the PostgreSQL installed on the machine), require consumes the binding the environment supplies and fails without one, skip provisions nothing. Default: auto, and require when CI is set (ciDefault); the test.infra option sets it too. The mode is a parameter that keys the test task."
+          "description": "How the test database is provisioned for a project that declares one in infra/requirements.json: auto starts a local server (a Docker container, else the PostgreSQL installed on the machine), require consumes the binding the environment supplies and fails without one, skip provisions nothing. On CI, the e2e step of --e2e starts a local server itself when no binding is supplied. Default: auto, and require when CI is set (ciDefault); the test.infra option sets it too. The mode is a parameter that keys the test task."
         },
         "infra-down": {
           "type": "boolean",
@@ -766,6 +772,11 @@
           "type": "boolean",
           "default": true,
           "description": "Type-check every TypeScript file of the project, tests included. An import sets it false for a test script it moves, which type-checked nothing."
+        },
+        "e2e": {
+          "type": "boolean",
+          "default": false,
+          "description": "Also run the project's Playwright suite (playwright.config.ts) against the project served on a free port, whose address the suite reads from BASE_URL"
         },
         "type-checker": {
           "type": "string",
@@ -880,13 +891,38 @@
           "if": "params.types"
         },
         {
+          "id": "e2e",
+          "heavy": true,
+          "task": "test-e2e",
+          "dependsOn": [
+            "generate",
+            "tsc",
+            "tsc-auto",
+            "^tsc",
+            "^tsc-auto",
+            "test-env"
+          ],
+          "if": "params.e2e",
+          "activation": {
+            "files": [
+              "playwright.config.ts",
+              "playwright.config.js",
+              "playwright.config.mts",
+              "playwright.config.mjs",
+              "playwright.config.cts",
+              "playwright.config.cjs"
+            ]
+          }
+        },
+        {
           "id": "test-env-teardown",
           "task": "test-env-down",
           "runOn": "finally",
           "finalizes": {
             "producer": "test-env",
             "consumers": [
-              "test"
+              "test",
+              "e2e"
             ],
             "pruneIf": "!params.infra-down"
           },
@@ -3042,7 +3078,7 @@
       }
     },
     "test-env-up": {
-      "description": "Provision the database test environment this project's tests run against, and write the resolved binding into the invocation-scoped sensitive artifact `test-run` reads. Extension-owned since an earlier migration — the CLI used to discover the datasources, run the container and inject the binding through a private env seam it then had to hide from its own cache key. Policy is unchanged: an externally supplied DATABASE_TEST_BINDINGS always wins, `--infra` (auto|require|skip) steers the mode with the CI default `require`, `--infra-down` stops every server it started and provisions nothing, and only a local `auto` run ever starts a server: a Docker container when a Docker daemon answers, the PostgreSQL installed on the machine otherwise. `--require-test-db` puts the require mode on the binding without changing what the run may start. NEVER FAILS: an environment that could not be provisioned is reported by the test run itself, which skips its live cases when no binding is present. Its step waits for generate, which reconciles the committed infra/requirements.json the requirements input keys, and binds generate's declared gen output as an artifact, which the task does not read, so that edge folds what generate wrote and not generate's key, which moves with every source of the closure: a comment-only edit of a dependency no longer reruns the tests of a project that plans this step.",
+      "description": "Provision the database test environment this project's tests run against, and write the resolved binding into the invocation-scoped sensitive artifact `test-run` reads. Extension-owned since an earlier migration — the CLI used to discover the datasources, run the container and inject the binding through a private env seam it then had to hide from its own cache key. Policy is unchanged: an externally supplied DATABASE_TEST_BINDINGS always wins, `--infra` (auto|require|skip) steers the mode with the CI default `require`, `--infra-down` stops every server it started and provisions nothing, and only a local `auto` run ever starts a server from this step: a Docker container when a Docker daemon answers, the PostgreSQL installed on the machine otherwise (the e2e step of `--e2e` starts one itself on CI when no binding is supplied). `--require-test-db` puts the require mode on the binding without changing what the run may start. NEVER FAILS: an environment that could not be provisioned is reported by the test run itself, which skips its live cases when no binding is present. Its step waits for generate, which reconciles the committed infra/requirements.json the requirements input keys, and binds generate's declared gen output as an artifact, which the task does not read, so that edge folds what generate wrote and not generate's key, which moves with every source of the closure: a comment-only edit of a dependency no longer reruns the tests of a project that plans this step.",
       "kind": "command",
       "command": "{extensionRuntime}",
       "args": [
@@ -3104,6 +3140,31 @@
         "effects": [
           "process",
           "network"
+        ]
+      }
+    },
+    "test-e2e": {
+      "description": "Run the project's Playwright suite: for a project whose closure declares a database, make a fresh database for the run on the test server (the test environment's, else one this step starts) and migrate it with the project's migration bundle; start the serve entrypoint on a free port without watch, with that database as DATABASE_BINDINGS; run the project's own playwright test with BASE_URL set to that address and NODE_PATH to the node_modules that holds @playwright/test, write results, and the HTML report of a config that uses the html reporter, under .putnami/out/e2e/; then stop the server and drop the database. Not cached: the suite can lie outside the workspace, and the browsers outside any key.",
+      "kind": "command",
+      "command": "{extensionRuntime}",
+      "args": [
+        "test-e2e"
+      ],
+      "cwd": "{projectRoot}",
+      "inputs": {
+        "DATABASE_TEST_BINDINGS": {
+          "from": "env"
+        }
+      },
+      "cache": false,
+      "timeoutMs": 1800000,
+      "reads": [
+        "gen"
+      ],
+      "declares": {
+        "effects": [
+          "network",
+          "process"
         ]
       }
     },

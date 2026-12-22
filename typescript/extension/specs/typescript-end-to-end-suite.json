@@ -1,0 +1,30 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-spec.json",
+  "protocolVersion": 1,
+  "feature": "typescript/typescript-end-to-end-suite",
+  "outcomes": [
+    "A project runs its Playwright suite through one putnami command, against the project served for it, and the command fails when a test fails."
+  ],
+  "nonGoals": [
+    "Running a browser in the default test run or the impacted gate.",
+    "Installing Playwright browsers."
+  ],
+  "requirements": [
+    {
+      "id": "the-suite-runs-against-the-served-project",
+      "text": "putnami test --e2e starts the serve entrypoint of a project with a Playwright config on a free port, runs the project's own playwright test with BASE_URL set to that address, stops the server, and fails when the suite fails."
+    },
+    {
+      "id": "a-suite-outside-the-project-resolves-playwright",
+      "text": "The suite reads NODE_PATH set to the node_modules that holds @playwright/test, so a suite outside the workspace imports it, and writes its results and report under .putnami/out/e2e, which no watch reads."
+    },
+    {
+      "id": "a-missing-playwright-names-its-install",
+      "text": "A project with a Playwright config and no installed @playwright/test fails the step and names the putnami deps add that installs it."
+    },
+    {
+      "id": "each-run-owns-a-fresh-database",
+      "text": "The step makes a fresh database for each run on the test server, which it starts itself on CI when the pipeline supplies none, migrates it before the server starts, hands it to the app as DATABASE_BINDINGS, and drops it when the suite passes, fails or is interrupted; an app without a database runs with none."
+    }
+  ]
+}

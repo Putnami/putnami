@@ -67,6 +67,12 @@ batchable until it has one.
   same scratch tsconfig and flags (`bunCheckArgs`); unset, it is `bun check`
   on a Bun that supports it (1.4.4 or later) and `tsc` otherwise
   (`ResolveTypeChecker`). It is never inferred from the project.
+- **`putnami test <project> --e2e` runs the project's Playwright suite.** The
+  `test-e2e` task (`internal/e2e`) makes the run a fresh database on the test
+  server (`provision()` in a process group of its own, dropped when its stdin
+  closes), serves the project on a free port with it, runs the project's own
+  `playwright test` with `BASE_URL` and `NODE_PATH`, then stops both. Never
+  cached; off by default, so the gate starts no browser.
 - **`catalog:` has one reader.** `internal/catalog` is it. Install, upgrade and
   the npm publisher all resolve specifiers through that package.
 
