@@ -164,6 +164,20 @@ func jobWritesSourceTree(job *jobmodel.ScheduledJob) bool {
 	return false
 }
 
+// WritesWorkspaceSources reports whether the job writes the sources resource
+// at workspace scope, so it may rewrite sources outside its own project.
+func WritesWorkspaceSources(job *jobmodel.ScheduledJob) bool {
+	if job == nil || job.JobDef == nil {
+		return false
+	}
+	for _, ref := range job.JobDef.Writes {
+		if ref.ID == extensionmodel.ResourceIDSources && ref.EffectiveScope() == extensionmodel.ResourceScopeWorkspace {
+			return true
+		}
+	}
+	return false
+}
+
 // DeclaredSourceRewriter identifies tasks whose successful result needs the
 // clean-only cache rule: a task that declares it mutates its sources, or that
 // rewrites named files of its project. Check both signals of the source

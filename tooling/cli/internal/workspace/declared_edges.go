@@ -436,13 +436,61 @@ func declaredEdgeDiagnostics(ws *model.Workspace, mode declaredEdgesMode) []diag
 		if location == "" {
 			location = finding.Project
 		}
-		if mode == DeclaredEdgesModeEnforce {
+		switch {
+		case mode == DeclaredEdgesModeEnforce:
 			diagnostics = append(diagnostics, diag.Errorf(declaredEdgeDiagnosticCode, location, "%s", message))
-			continue
+		case finding.Class == DeclaredEdgeOrphanClient:
+			// An orphan client clears with no import: no provider exists to
+			// generate it, so it keeps a warning of its own.
+			diagnostics = append(diagnostics, diag.Warningf(declaredEdgeDiagnosticCode, location, "%s", message))
+		default:
+			// Report mode warns once for every finding together, below: an
+			// edge `putnami deps add` declared before the code that imports
+			// it would otherwise print one warning per edge on every command.
+			// Each finding's own repair stays as information, which --verbose
+			// prints.
+			diagnostics = append(diagnostics, diag.Diagnostic{
+				Severity: diag.Info, Code: declaredEdgeDiagnosticCode, Field: location, Message: message,
+			})
 		}
-		diagnostics = append(diagnostics, diag.Warningf(declaredEdgeDiagnosticCode, location, "%s", message))
+	}
+	var edges []DeclaredEdgeFinding
+	for _, finding := range findings {
+		if finding.Class != DeclaredEdgeOrphanClient {
+			edges = append(edges, finding)
+		}
+	}
+	if mode == DeclaredEdgesModeReport && len(edges) > 0 {
+		diagnostics = append(diagnostics, declaredEdgesSummary(edges))
 	}
 	return diagnostics
+}
+
+// declaredEdgesSummaryEdges bounds how many edges the report-mode warning
+// names; --verbose names every one.
+const declaredEdgesSummaryEdges = 5
+
+// declaredEdgesSummary is the one warning report mode gives for all its
+// edge findings, every class but the orphan client: the edges it names, and what clears the warning. An edge declared
+// ahead of the code that imports it clears by itself once a source imports
+// it, so the warning says that before it names the repair.
+func declaredEdgesSummary(findings []DeclaredEdgeFinding) diag.Diagnostic {
+	names := make([]string, 0, declaredEdgesSummaryEdges+1)
+	for i, finding := range findings {
+		if i == declaredEdgesSummaryEdges {
+			names = append(names, fmt.Sprintf("and %d more", len(findings)-i))
+			break
+		}
+		names = append(names, finding.ProjectName+" → "+finding.TargetName)
+	}
+	location := wsproto.WorkspaceConfigFilename
+	if len(findings) == 1 && findings[0].File != "" {
+		location = findings[0].File
+	}
+	return diag.Warningf(declaredEdgeDiagnosticCode, location,
+		"%d declared dependency edge(s) no import backs yet: %s. The warning clears once a source of the project imports "+
+			"the dependency; an edge nothing will import goes with `putnami deps prune`, and --verbose names the repair of each",
+		len(findings), strings.Join(names, ", "))
 }
 
 // DeclaredEdgeMessage states one finding in the terms of the file that carries

@@ -42,6 +42,13 @@ var defaultIgnorePatterns = []string{
 // when Git cannot answer (watcherConfig.OutputDirIgnored).
 var outputDirNames = []string{"dist", "build"}
 
+// testOutputDirNames are directory names a test tool writes its results and
+// reports to: a Playwright run writes test-results and playwright-report into
+// the project its config sits in, and a coverage run writes coverage. Git
+// often does not ignore them, so the watcher skips such a directory unless Git
+// tracks a file in it, as a Go package named coverage holds sources.
+var testOutputDirNames = []string{"test-results", "playwright-report", "coverage"}
+
 // watcherConfig configures the file watcher.
 type watcherConfig struct {
 	// Roots are the directories to watch recursively.
@@ -57,6 +64,11 @@ type watcherConfig struct {
 	// answered. The watcher walks the directory only on an answer that it is
 	// not ignored; nil, or no answer, skips it. NewSession binds it to Git.
 	OutputDirIgnored func(path string) (ignored, answered bool)
+	// DirTracked reports whether Git tracks a file under a directory named in
+	// testOutputDirNames, by its path relative to its root, and whether Git
+	// answered. The watcher walks the directory only on an answer that it is
+	// tracked; nil, or no answer, skips it. NewSession binds it to Git.
+	DirTracked func(path string) (tracked, answered bool)
 	// Debounce is the window to coalesce changes.
 	Debounce time.Duration
 	// PollInterval is how often to check for changes.
@@ -70,7 +82,8 @@ type Watcher struct {
 	cfg      watcherConfig
 	snapshot map[string]time.Time // path → modTime
 	// skippedOutputDirs caches, by absolute path, whether a directory named in
-	// outputDirNames is skipped, so Git is asked once per directory.
+	// outputDirNames or testOutputDirNames is skipped, so Git is asked once
+	// per directory.
 	skippedOutputDirs map[string]bool
 	mu                sync.Mutex
 }
@@ -250,22 +263,29 @@ func (w *Watcher) walkRoot(root string) error {
 }
 
 // skipDir reports whether the walk skips the directory at path: its name
-// matches an ignore pattern, or it is an output directory (outputDirNames)
-// that Git ignores or that Git cannot tell about. Callers hold w.mu.
+// matches an ignore pattern, it is an output directory (outputDirNames) that
+// Git ignores or that Git cannot tell about, or it is a test output directory
+// (testOutputDirNames) in which Git tracks no file. Callers hold w.mu.
 func (w *Watcher) skipDir(path, name string) bool {
 	if w.shouldIgnore(name) {
 		return true
 	}
-	if !slices.Contains(outputDirNames, name) {
+	output, testOutput := slices.Contains(outputDirNames, name), slices.Contains(testOutputDirNames, name)
+	if !output && !testOutput {
 		return false
 	}
 	if skip, known := w.skippedOutputDirs[path]; known {
 		return skip
 	}
 	skip := true
-	if w.cfg.OutputDirIgnored != nil {
+	switch {
+	case output && w.cfg.OutputDirIgnored != nil:
 		if ignored, answered := w.cfg.OutputDirIgnored(w.relativePath(path)); answered {
 			skip = ignored
+		}
+	case testOutput && w.cfg.DirTracked != nil:
+		if tracked, answered := w.cfg.DirTracked(w.relativePath(path)); answered {
+			skip = !tracked
 		}
 	}
 	w.skippedOutputDirs[path] = skip

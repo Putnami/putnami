@@ -2,11 +2,13 @@ package watch
 
 import (
 	"bytes"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"go.putnami.dev/cli/model/jobs"
+	"go.putnami.dev/protocol/features/spectest"
 )
 
 // nullRenderer is a no-op renderer for testing.
@@ -90,17 +92,20 @@ func TestWatchRenderer_IterationEnd_Failure(t *testing.T) {
 }
 
 func TestWatchRenderer_ServeRestarting(t *testing.T) {
-	var buf bytes.Buffer
-	r := newWatchRenderer(&nullRenderer{}, &buf, true)
-
-	r.ServeRestarting([]string{"src/main.go", "src/routes.go"})
-
-	output := buf.String()
-	if !strings.Contains(output, "restarting server") {
-		t.Errorf("expected 'restarting' message, got: %s", output)
-	}
-	if !strings.Contains(output, "src/main.go") {
-		t.Errorf("expected changed file in restart message, got: %s", output)
+	spectest.Proves(t, "cli/supervised-serve-run", "the-watch-loop-owns-the-serve-restarts", "a-restart-says-why-first-and-that-open-pages-reload")
+	for _, run := range []struct {
+		changed []string
+		want    string
+	}{
+		{changed: []string{filepath.Join("src", "main.go"), "src/routes.go"}, want: "\n  [watch] restarting server: src/main.go changed (+1 more)\n"},
+		{changed: []string{"conduit/e2e/home.e2e.ts"}, want: "\n  [watch] restarting server: conduit/e2e/home.e2e.ts changed\n"},
+		{want: "\n  [watch] restarting server...\n"},
+	} {
+		var buf bytes.Buffer
+		newWatchRenderer(&nullRenderer{}, &buf, true).ServeRestarting(run.changed)
+		if buf.String() != run.want {
+			t.Errorf("changed %v: %q, want %q", run.changed, buf.String(), run.want)
+		}
 	}
 }
 

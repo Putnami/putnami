@@ -575,7 +575,14 @@ func (rt *memberRuntime) observeTaskEnd(key string, task *protocolcli.TaskRecord
 	rt.mu.Unlock()
 	if serve {
 		rt.serving.Store(false)
-		rt.address.SetBackend(0)
+		if task.Status == protocolcli.TaskStatusCanceled {
+			// The run stopped the step: a watch restart starts the next one,
+			// so a request waits for it; a run that ends says so in
+			// serveRunEnded, which ends the wait.
+			rt.address.Restarting()
+		} else {
+			rt.address.SetBackend(0)
+		}
 		rt.pagesServed.stepEnded()
 		rt.publishState()
 		for _, group := range groups {

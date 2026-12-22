@@ -27,7 +27,7 @@ func TestUnlistedFilesHint(t *testing.T) {
 			[]string{"checks every TypeScript file of the project", "playwright.config.ts is not listed there", "exclude of the project's tsconfig.json"},
 			[]string{"playwright.config.ts, playwright.config.ts", "imports it"}},
 		{"a file outside the project", scope, []parse.TscDiagnostic{diag("../../specs/e2e/base.ts")},
-			[]string{"../../specs/e2e/base.ts is checked because a checked file imports it"}, []string{"is not listed there"}},
+			[]string{"../../specs/e2e/base.ts is checked because a checked file imports it", "by adding it to the exclude of the project's tsconfig.json"}, []string{"is not listed there"}},
 		{"an excluded test file", build.TsConfigScope{Include: []string{"src/**"}, Exclude: []string{"**/*.test.ts"}, Found: true},
 			[]parse.TscDiagnostic{diag("src/a.test.ts")}, nil, nil},
 		{"an unlisted test file", build.TsConfigScope{Include: []string{"src"}, Exclude: []string{"test"}, Found: true},

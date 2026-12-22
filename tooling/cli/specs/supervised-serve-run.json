@@ -55,7 +55,7 @@
     },
     {
       "id": "a-source-directory-named-build-is-watched",
-      "text": "The watch loop skips a dist or build directory only when Git ignores it or cannot answer: a tracked one is a source, and an edit under it restarts the serve."
+      "text": "The watch loop skips a dist or build directory only when Git ignores it or cannot answer, and a test-results, playwright-report or coverage directory unless Git tracks a file in it."
     }
   ]
 }

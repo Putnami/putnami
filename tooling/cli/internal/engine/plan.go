@@ -842,9 +842,13 @@ func dryRunCacheStates(req *Request, ws *workspace.Workspace, planned []*modeljo
 			if writer == bound {
 				continue
 			}
-			writes := !modeljobs.UsesDeclaredCapture(writer) || cachekey.RewritesSourcesAnywhere(writer)
+			writes := !modeljobs.UsesDeclaredCapture(writer) || cachekey.WritesWorkspaceSources(writer)
 			paths := append(cachekey.DeclaredOutputPaths(cachekey.WorkspaceRoots{Root: ws.Root}, writer, &modeljobs.JobResult{}),
 				cachekey.RewrittenFilePaths(ws.Root, writer)...)
+			// A source rewriter rewrites anywhere in its own project.
+			if cachekey.RewritesSourcesAnywhere(writer) && writer.Project != nil {
+				paths = append(paths, filepath.Join(ws.Root, writer.Project.Path))
+			}
 			for _, path := range paths {
 				writes = writes || strings.HasPrefix(path+string(filepath.Separator), root) || strings.HasPrefix(root, path+string(filepath.Separator))
 			}

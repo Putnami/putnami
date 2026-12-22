@@ -172,13 +172,13 @@ func TestSynchronizeReportsADeclaredEdgeAndEnforceRefusesIt(t *testing.T) {
 
 	ws := declaredEdgeFixture(t)
 	warnings := declaredEdgeDiagnostics(ws, DeclaredEdgesModeReport)
-	if len(warnings) != 6 {
-		t.Fatalf("report produced %d diagnostics, want one per finding plus the attribution notice", len(warnings))
+	if len(warnings) != 7 {
+		t.Fatalf("report produced %d diagnostics, want one per finding, the attribution notice and one summary", len(warnings))
 	}
 	for _, warning := range warnings {
-		want := diag.Warning
-		if strings.Contains(warning.Message, "attribution unavailable") {
-			want = diag.Info
+		want := diag.Info
+		if strings.HasPrefix(warning.Message, "4 declared dependency edge(s)") || warning.Field == "clients/orders-go/putnami.json" {
+			want = diag.Warning
 		}
 		if warning.Severity != want || warning.Code != declaredEdgeDiagnosticCode {
 			t.Fatalf("diagnostic = %+v, want a %s under the declared-edge code", warning, want)
@@ -355,8 +355,13 @@ func TestAnAnswerWithNoEdgesLeavesEveryEntryDeclared(t *testing.T) {
 		if run == "recorded" && (!outcome.Fresh || provider.calls != 1) {
 			t.Fatalf("recorded: fresh=%v calls=%d, want the snapshot replayed", outcome.Fresh, provider.calls)
 		}
-		found := declaredEdgeDiagnosticsIn(outcome.Diagnostics)
-		if len(found) != 1 || found[0].Field != "apps/c/putnami.json" {
+		var found []diag.Diagnostic
+		for _, d := range declaredEdgeDiagnosticsIn(outcome.Diagnostics) {
+			if d.Severity == diag.Warning {
+				found = append(found, d)
+			}
+		}
+		if len(found) != 1 || found[0].Field != "apps/c/putnami.json" || !strings.Contains(found[0].Message, "apps/c → libs/a") {
 			t.Fatalf("%s: diagnostics = %+v, want only apps/c's unbacked putnami.json entry", run, found)
 		}
 	}
@@ -419,5 +424,43 @@ func TestTheAttributionNoticeAloneIsInformationEvenUnderEnforce(t *testing.T) {
 	found := declaredEdgeDiagnosticsIn(outcome.Diagnostics)
 	if len(found) != 1 || found[0].Severity != diag.Info || !strings.Contains(found[0].Message, "attribution unavailable for apps/u") {
 		t.Fatalf("diagnostics = %+v, want apps/u's attribution notice as information", found)
+	}
+}
+
+// An edge `putnami deps add` declared before the code that imports it is no
+// mistake: report mode warns once for every such edge together, names them,
+// and says that the warning clears once a source imports the dependency.
+func TestUnbackedEdgesWarnOnceAndSayWhatClearsThem(t *testing.T) {
+	spectest.Proves(t, "cli/workspace-discovery-selection", "declared-edge-check",
+		"unbacked-edges-warn-once-and-say-what-clears-them")
+	var warnings []diag.Diagnostic
+	for _, finding := range declaredEdgeDiagnostics(declaredEdgeFixture(t), DeclaredEdgesModeReport) {
+		if finding.Severity == diag.Warning {
+			warnings = append(warnings, finding)
+		}
+	}
+	// The orphan client, which no import clears, keeps its own warning.
+	if len(warnings) != 2 || !strings.Contains(warnings[0].Message, "acme/orders-client is generated from service") {
+		t.Fatalf("warnings = %+v, want the orphan client's then one for every edge", warnings)
+	}
+	warnings = warnings[1:]
+	message := warnings[0].Message
+	for _, want := range []string{
+		"4 declared dependency edge(s) no import backs yet: ",
+		"acme/tool → ",
+		"The warning clears once a source of the project imports the dependency",
+		"`putnami deps prune`",
+	} {
+		if !strings.Contains(message, want) {
+			t.Errorf("warning %q does not say %q", message, want)
+		}
+	}
+	if warnings[0].Field != wsproto.WorkspaceConfigFilename {
+		t.Errorf("field = %q, want the workspace file", warnings[0].Field)
+	}
+
+	summary := declaredEdgesSummary([]DeclaredEdgeFinding{{ProjectName: "profiles", TargetName: "identity", File: "profiles/package.json"}})
+	if summary.Field != "profiles/package.json" || !strings.HasPrefix(summary.Message, "1 declared dependency edge(s) no import backs yet: profiles → identity.") {
+		t.Errorf("one finding: %+v", summary)
 	}
 }

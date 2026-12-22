@@ -182,6 +182,8 @@ func (s ImpactedSelection) BaselineExplanation() string {
 		return "  --impacted: baseline resolved to local '" + s.Baseline + "' — no origin/HEAD, remote default branch, origin/main or origin/master ref exists; a stale local trunk under-selects."
 	case git.BaselineSourceUpstream:
 		return "  --impacted: baseline resolved to the upstream tracking ref '" + s.Baseline + "' — no trunk ref exists. Set the workspace config baseline (or epicBranches) if this ref is not the merge target."
+	case git.BaselineSourceRemoteBranch:
+		return "  --impacted: baseline resolved to '" + s.Baseline + "', the nearest remote branch this branch forked from — no trunk ref and no usable upstream exist. Fetch the trunk, or pass --baseline, if this ref is not the merge target."
 	}
 	at := ""
 	if len(s.DiffBase) >= 7 && s.DiffBase != s.Baseline {
@@ -193,7 +195,8 @@ func (s ImpactedSelection) BaselineExplanation() string {
 // BaselineIsFallback reports whether the baseline came from a fallback tier,
 // whose explanation is a warning rather than a statement of the base.
 func (s ImpactedSelection) BaselineIsFallback() bool {
-	return s.BaselineSource == git.BaselineSourceLocalTrunk || s.BaselineSource == git.BaselineSourceUpstream
+	return s.BaselineSource == git.BaselineSourceLocalTrunk || s.BaselineSource == git.BaselineSourceUpstream ||
+		s.BaselineSource == git.BaselineSourceRemoteBranch
 }
 
 // baselineOrigin names where a non-fallback baseline came from.

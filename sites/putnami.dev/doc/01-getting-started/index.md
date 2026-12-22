@@ -82,8 +82,7 @@ Keep `putnami serve` running. Open `webapp/src/app/page.tsx`, change the text
 restart:
 
 ```text
-  [watch] restarting server...
-    changed: webapp/src/app/page.tsx
+  [watch] restarting server: webapp/src/app/page.tsx changed
   …
   serve(webapp) ● [putnami] 🤖 ready
 

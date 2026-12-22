@@ -401,6 +401,12 @@ const (
 	// preferring it made --impacted select nothing exactly where a review diff
 	// exists.
 	BaselineSourceUpstream BaselineSource = "upstream"
+	// BaselineSourceRemoteBranch is the remote-tracking branch nearest to HEAD
+	// by ancestry that does not already contain it, reached only when neither
+	// a trunk ref nor a usable upstream exists: a clone that fetched one work
+	// branch, and a branch cut from it, measure the work against the branch it
+	// forked from rather than selecting every project.
+	BaselineSourceRemoteBranch BaselineSource = "remote-branch"
 )
 
 // ResolvedBaseline is a baseline ref plus the resolution tier that chose it.
@@ -423,7 +429,8 @@ type ResolvedBaseline struct {
 // Order: explicit → nearest of configured epic branches vs trunk → trunk
 // (origin/HEAD, the remote's default branch, origin/main, origin/master) →
 // local main/master → upstream tracking ref
-// (skipped when it is this branch's own remote counterpart) → error.
+// (skipped when it is this branch's own remote counterpart) → the nearest
+// remote-tracking branch HEAD forked from → error.
 func ResolveBaselineDetailed(repoRoot, explicit string, epicBranches []string) (ResolvedBaseline, error) {
 	if ref := strings.TrimSpace(explicit); ref != "" {
 		return ResolvedBaseline{Ref: ref, Source: BaselineSourceExplicit}, nil
@@ -444,6 +451,9 @@ func ResolveBaselineDetailed(repoRoot, explicit string, epicBranches []string) (
 	}
 	if ref := gitread.UpstreamRef(repoRoot); ref != "" && !gitread.UpstreamIsSelfCounterpart(repoRoot, ref, currentBranch) {
 		return ResolvedBaseline{Ref: ref, Source: BaselineSourceUpstream}, nil
+	}
+	if ref, ok := nearestRemoteBranch(repoRoot, currentBranch); ok {
+		return ResolvedBaseline{Ref: ref, Source: BaselineSourceRemoteBranch}, nil
 	}
 	if fetch := gitread.TrunkFetchCommand(repoRoot); fetch != "" {
 		return ResolvedBaseline{}, fmt.Errorf("resolve git baseline: the remote's default branch has no local ref; run `%s`, or pass --baseline", fetch)
@@ -508,6 +518,42 @@ func nearestEpicBaseline(repoRoot string, epicBranches []string, trunk, currentB
 		return "", false
 	}
 	return best, true
+}
+
+// nearestRemoteBranch picks, among the remote-tracking branches, the one
+// whose merge-base with HEAD is the most recent by ancestry, skipping the
+// current branch's own counterpart (by name or as its push destination) and
+// every branch that already contains HEAD, whose diff would be empty. On a
+// tie the first branch by name wins, so the answer is deterministic.
+func nearestRemoteBranch(repoRoot, currentBranch string) (string, bool) {
+	output, err := gitread.Run(repoRoot, "for-each-ref", "--format=%(refname:short)", "--sort=refname", "refs/remotes")
+	if err != nil {
+		return "", false
+	}
+	head, err := gitread.Run(repoRoot, "rev-parse", "HEAD")
+	if err != nil {
+		return "", false
+	}
+	head = strings.TrimSpace(head)
+	push := gitread.SymbolicAbbrevRef(repoRoot, "@{push}")
+	best, bestBase := "", ""
+	for _, ref := range splitLines(output) {
+		if !strings.Contains(ref, "/") || strings.HasSuffix(ref, "/HEAD") || ref == push || gitread.RefNamesBranch(ref, currentBranch) {
+			continue
+		}
+		merged, err := gitread.Run(repoRoot, "merge-base", ref, "HEAD")
+		if err != nil {
+			continue // unrelated history: not a baseline
+		}
+		base := strings.TrimSpace(merged)
+		if base == head {
+			continue
+		}
+		if best == "" || (base != bestBase && gitread.IsAncestorOf(repoRoot, bestBase, base)) {
+			best, bestBase = ref, base
+		}
+	}
+	return best, best != ""
 }
 
 // OnEpicBranch reports whether the checkout works on a configured epic: its

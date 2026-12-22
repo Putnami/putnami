@@ -160,7 +160,8 @@ putnami lint,test,build --impacted
 `--impacted` resolves the projects affected by the current changes against a
 baseline, transitively through the dependency graph. The baseline is resolved in
 a fixed order — workspace config, nearest configured epic branch, trunk, local
-main or master, then the upstream tracking ref — and never the current branch
+main or master, the upstream tracking ref, then the nearest remote branch the
+work forked from — and never the current branch
 itself, so it cannot quietly resolve to "nothing changed".
 
 Run it once, before declaring the change complete. It also runs every project

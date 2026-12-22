@@ -931,7 +931,8 @@
             "kind": "acceptance",
             "checks": [
               "the-member-listener-answers-unavailable-then-forwards",
-              "a-listener-answers-localhost-on-both-loopbacks"
+              "a-listener-answers-localhost-on-both-loopbacks",
+              "a-request-during-a-restart-waits-for-the-next-serve-step"
             ]
           }
         },

@@ -317,7 +317,7 @@ Use `--plan` to preview the execution tree without running:
 putnami build --impacted --plan
 ```
 
-`--dry-run` prints the same table with a cache column (`HIT`, `MISS`, `NO-CACHE`, or `UNKNOWN: depends on <task>`), writes nothing to the store and does not ask the remote cache.
+`--dry-run` prints the same table with a cache column (`HIT`, `MISS`, `NO-CACHE`, or `UNKNOWN: depends on <task>`), writes nothing to the store and does not ask the remote cache. A task is `UNKNOWN` while a planned task may still move its key, such as one that may write a file the key reads or produce an artifact the key folds, and `<task>` names the task it waits for. A task that rewrites sources, such as a lint fix, is a writer of its own project only.
 
 A task that rewrites a committed generated file fails with `generated-output-drift` when its output differs from the committed bytes. On your machine, a command with no side effects warns instead: it passes with the refreshed files, names them, and you commit them. Such a run proves no tree: its session records none and it leaves no successful-run marker, so the run after the commit is the gate. Only the drift of a contract that a generated client of the run reads still fails, since that client read the old contract: on a terminal, in text output, the command then runs once more, which generates the client from the refreshed contract. A `serve` run on your machine warns on any drift, names the output to commit, and serves the refreshed files. In CI, in a hosted run, in a `publish` or `deploy` run, or with `--fail-on-drift` the run fails, serve included; `putnami serve --fail-on-drift` hands the flag to every member run.
 
@@ -375,11 +375,11 @@ putnami serve my-app
 **Behavior:**
 
 - Putnami polls the workspace every 500 ms and coalesces edits within 150 ms.
-- `.git/`, `node_modules/`, `.putnami/`, `__pycache__/` and `.venv/` are never watched; `dist/` and `build/` are skipped when Git ignores them. A change to any Git-ignored path re-runs nothing, except dotenv files (`.env*`).
+- `.git/`, `node_modules/`, `.putnami/`, `__pycache__/` and `.venv/` are never watched; `dist/` and `build/` are skipped when Git ignores them, and `test-results/`, `playwright-report/` and `coverage/` unless Git tracks a file in them, so an end-to-end run does not restart the server it tests. A change to any Git-ignored path re-runs nothing, except dotenv files (`.env*`).
 - Changed files are mapped to projects and tasks through declared inputs, and dependencies propagate transitively. A change to a workspace-level input, such as a lockfile, re-runs every selected project.
 - Outside `serve`, every iteration runs with `--no-cache`. Watch never uses the remote cache.
 
-`serve` watches by default: `--no-watch` runs the server once, with no restarts.
+`serve` watches by default: `--no-watch` runs the server once, with no restarts. A restart names the changed path that caused it, such as `[watch] restarting server: web/src/routes/home.ts changed (+2 more)`. Under a supervised `serve`, a request that reaches the stable address during a restart waits up to 30 seconds for the new server instead of failing with 503.
 
 ### Multi-service sessions
 

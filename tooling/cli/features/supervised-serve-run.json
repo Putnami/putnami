@@ -166,7 +166,8 @@
           "kind": "acceptance",
           "checks": [
             "a-tracked-build-directory-is-watched-and-an-ignored-dist-is-not",
-            "an-output-directory-git-cannot-tell-about-is-skipped"
+            "an-output-directory-git-cannot-tell-about-is-skipped",
+            "a-test-output-directory-is-watched-only-when-tracked"
           ]
         }
       }

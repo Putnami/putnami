@@ -10,6 +10,7 @@ import (
 	"go.putnami.dev/cli/model/jobs"
 	"go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
+	"go.putnami.dev/sdk/extension/gitread"
 	"go.putnami.dev/tooling/cli/internal/iox"
 )
 
@@ -108,6 +109,7 @@ func NewSession(cfg SessionConfig) *Session {
 		Ignored:  gitIgnored(ws.Root),
 
 		OutputDirIgnored: gitIgnoredDir(ws.Root),
+		DirTracked:       gitTrackedDir(ws.Root),
 	})
 
 	watchRend := newWatchRenderer(cfg.Renderer, os.Stderr, cfg.ServeMode)
@@ -169,6 +171,21 @@ func gitIgnoredDir(root string) func(path string) (bool, bool) {
 			return false, false
 		}
 		return answer[rel], true
+	}
+}
+
+// gitTrackedDir answers the watcher's DirTracked question with `git ls-files`
+// run in root: a coverage directory that holds a tracked Go package is a
+// source, while the test-results a Playwright run writes is not tracked. When
+// Git cannot answer, the answer is unknown and the watcher skips the
+// directory.
+func gitTrackedDir(root string) func(path string) (bool, bool) {
+	return func(path string) (bool, bool) {
+		output, err := gitread.Run(root, "-c", "core.fsmonitor=false", "ls-files", "-z", "--", filepath.ToSlash(path))
+		if err != nil {
+			return false, false
+		}
+		return output != "", true
 	}
 }
 

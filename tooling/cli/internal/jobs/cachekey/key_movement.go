@@ -67,8 +67,15 @@ func (k KeyInputs) writes(job *jobmodel.ScheduledJob, scanner *selectionScanner)
 	}
 	switch {
 	case RewritesSourcesAnywhere(job):
+		// A source rewriter rewrites the sources of its own project, the
+		// project-scoped resource the planner serializes it on: a read
+		// region wholly outside the project, a workspace config file or a
+		// closure member's files, is not one it rewrites.
+		project := store.PathsRegion([]string{filepath.Join(k.Workspace.Root, job.Project.Path)})
 		for _, read := range k.reads(job, scanner) {
-			writes.rewritten = append(writes.rewritten, read.Region())
+			if region := read.Region(); WritesWorkspaceSources(job) || region.Overlaps(project) {
+				writes.rewritten = append(writes.rewritten, region)
+			}
 		}
 	case len(DeclaredRewrites(job)) > 0:
 		// A task that names the files it rewrites writes those alone.

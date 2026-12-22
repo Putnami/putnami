@@ -617,6 +617,31 @@ func TestResolveBaseline_UpstreamIsLastResort(t *testing.T) {
 	}
 }
 
+// A clone that fetched one work branch has no trunk ref, and a branch cut
+// from it has no upstream: the work is measured against the remote branch it
+// forked from, the nearest by ancestry, never against an older one nor one
+// that already contains HEAD.
+func TestResolveBaseline_NoTrunkComparesWithTheRemoteBranchItForkedFrom(t *testing.T) {
+	t.Parallel()
+	spectest.Proves(t, "cli/workspace-discovery-selection", "safe-baseline", "a-branch-without-a-trunk-compares-with-the-remote-branch-it-forked-from")
+	dir := initGitRepo(t)
+	runGit(t, dir, "branch", "-M", "work/x") // no main/master, no origin/HEAD
+	runGit(t, dir, "update-ref", "refs/remotes/origin/old", "HEAD")
+	commitNewFile(t, dir, "base.txt")
+	runGit(t, dir, "update-ref", "refs/remotes/origin/work/x", "HEAD")
+	runGit(t, dir, "checkout", "-q", "-b", "work/x-sub")
+	commitNewFile(t, dir, "sub.txt")
+	runGit(t, dir, "update-ref", "refs/remotes/origin/work/x-sub-child", "HEAD") // contains HEAD
+
+	resolved, err := ResolveBaselineDetailed(dir, "", nil)
+	if err != nil {
+		t.Fatalf("ResolveBaselineDetailed: %v", err)
+	}
+	if resolved.Ref != "origin/work/x" || resolved.Source != BaselineSourceRemoteBranch {
+		t.Errorf("ResolveBaselineDetailed = %+v, want origin/work/x from %q", resolved, BaselineSourceRemoteBranch)
+	}
+}
+
 // TestResolveBaseline_RenamedBranchNeverItsPushedCounterpart pins the review
 // finding that a local branch renamed away from its remote name
 // (alice/topic tracking origin/topic) defeats the name comparison, yet the

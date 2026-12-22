@@ -157,6 +157,11 @@ the platform readiness envelope:
 {"status":"unavailable","checks":{"serve":"backend not ready"}}
 ```
 
+During a watch restart, a request first waits for the next serve step, up to
+30 seconds from the restart, and reaches it once it claims its port. On a
+reloading address, a browser navigation gets a page that reloads once the
+member serves.
+
 An address passes `Host` through unchanged, and answers `421` to a `Host`
 other than `127.0.0.1`, `localhost`, `::1`, a name under `.localhost` or
 `host.docker.internal`, the name a Docker Desktop container reaches the host

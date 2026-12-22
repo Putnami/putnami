@@ -67,7 +67,8 @@ func runTestTypes(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string
 // of the project and the files they import. A project file that the exclude
 // of tsconfig.json can leave out is named with that remedy; a file outside
 // the project, or one already excluded, is checked because a checked file
-// imports it, and is named with that cause; a test file, which the exclude
+// imports it, and is named with that cause and the exclude that leaves the
+// importing file out; a test file, which the exclude
 // cannot leave out, is named as always checked. It is "" when every diagnostic is
 // in a listed file, or the project's tsconfig.json lists no include.
 func unlistedFilesHint(scope build.TsConfigScope, diagnostics []parse.TscDiagnostic) string {
@@ -103,7 +104,7 @@ func unlistedFilesHint(scope build.TsConfigScope, diagnostics []parse.TscDiagnos
 		parts = append(parts, fmt.Sprintf("%s is a test file, which test~types checks whatever the exclude of tsconfig.json says.", strings.Join(tests, ", ")))
 	}
 	if len(imported) > 0 {
-		parts = append(parts, fmt.Sprintf("%s is checked because a checked file imports it: leave out the file that imports it.", strings.Join(imported, ", ")))
+		parts = append(parts, fmt.Sprintf("%s is checked because a checked file imports it: leave out the project file that imports it, such as a root playwright.config.ts, by adding it to the exclude of the project's tsconfig.json.", strings.Join(imported, ", ")))
 	}
 	return strings.Join(parts, " ")
 }

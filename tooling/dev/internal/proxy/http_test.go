@@ -305,3 +305,109 @@ func TestListenerAnswersLocalhostOnBothLoopbacks(t *testing.T) {
 		t.Errorf("port %d opened although another listener holds [::1]:%d", port, port)
 	}
 }
+
+// A watch restart stops the serve step before the next one claims its port:
+// a request that falls in the gap, or that the stopped server refused before
+// the member heard of the stop, waits for the next serve step and reaches it,
+// body included, instead of failing with 503. A member that stopped for good
+// answers 503 at once.
+func TestMemberHoldsARequestDuringARestart(t *testing.T) {
+	t.Parallel()
+	spectest.Proves(t, feature, "a-member-listener-answers-unavailable-until-bound", "a-request-during-a-restart-waits-for-the-next-serve-step")
+	member, err := ListenMember("app", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = member.Close(context.Background()) }()
+	next := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		_, _ = io.WriteString(w, r.Method+" "+r.URL.Path+" "+string(body))
+	}))
+	defer next.Close()
+	post := func() (int, string) {
+		t.Helper()
+		resp, err := (&http.Client{Timeout: 10 * time.Second}).Post(member.Address()+"/api/users", "application/json", strings.NewReader(`{"user":"a"}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		body, _ := io.ReadAll(resp.Body)
+		return resp.StatusCode, string(body)
+	}
+
+	// In the gap: the serve step stopped, the next one claims later.
+	member.Restarting()
+	go func() {
+		time.Sleep(200 * time.Millisecond)
+		member.SetBackend(backendPort(t, next))
+	}()
+	if status, body := post(); status != http.StatusOK || body != `POST /api/users {"user":"a"}` {
+		t.Fatalf("during a restart: %d %q", status, body)
+	}
+
+	// Refused: the stopped server's port refuses before the member hears of
+	// the stop, then the restart and the next claim arrive.
+	member.SetBackend(porttest.Refusing(t).Port)
+	go func() {
+		time.Sleep(100 * time.Millisecond)
+		member.Restarting()
+		time.Sleep(100 * time.Millisecond)
+		member.SetBackend(backendPort(t, next))
+	}()
+	if status, body := post(); status != http.StatusOK || body != `POST /api/users {"user":"a"}` {
+		t.Fatalf("refused during a restart: %d %q", status, body)
+	}
+
+	// The next serve step binds the port the refusing one held: the
+	// generation, not the port, tells them apart.
+	same := httptest.NewUnstartedServer(next.Config.Handler)
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	samePort := listener.Addr().(*net.TCPAddr).Port
+	_ = listener.Close()
+	member.SetBackend(samePort)
+	go func() {
+		time.Sleep(100 * time.Millisecond)
+		member.Restarting()
+		if l, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(samePort))); err == nil {
+			same.Listener = l
+			same.Start()
+		}
+		member.SetBackend(samePort)
+	}()
+	if status, body := post(); status != http.StatusOK || body != `POST /api/users {"user":"a"}` {
+		t.Fatalf("next step on the same port: %d %q", status, body)
+	}
+	same.Close()
+
+	// A restart that reaches no serve step holds requests until the bound
+	// from the restart, then answers at once.
+	setRestartWait := func(wait time.Duration) {
+		member.mu.Lock()
+		member.restartWait = wait
+		member.mu.Unlock()
+	}
+	setRestartWait(300 * time.Millisecond)
+	member.Restarting()
+	if status, _ := post(); status != http.StatusServiceUnavailable {
+		t.Fatalf("a restart past its bound: %d", status)
+	}
+	started := time.Now()
+	if status, _ := post(); status != http.StatusServiceUnavailable || time.Since(started) > 200*time.Millisecond {
+		t.Fatalf("after the bound: %d in %s, want 503 at once", status, time.Since(started))
+	}
+	setRestartWait(RestartWait)
+
+	// Stopped for good: no wait.
+	member.Restarting()
+	member.SetBackend(0)
+	started = time.Now()
+	if status, body := post(); status != http.StatusServiceUnavailable || body != BackendNotReadyBody {
+		t.Fatalf("stopped: %d %q", status, body)
+	}
+	if waited := time.Since(started); waited > 2*time.Second {
+		t.Fatalf("a stopped member held the request %s", waited)
+	}
+}

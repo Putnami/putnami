@@ -15,7 +15,7 @@
   "requirements": [
     {
       "id": "workspace-root",
-      "text": "Workspace discovery walks upward to the nearest putnami.workspace.json, the only workspace marker, and gives an actionable initialization error when none exists."
+      "text": "Workspace discovery walks upward to the nearest putnami.workspace.json and gives an actionable initialization error when none exists."
     },
     {
       "id": "project-inventory",
@@ -27,7 +27,7 @@
     },
     {
       "id": "impacted-closure",
-      "text": "Impacted selection maps changed files to the tasks reading them plus the transitive dependent closure, and a run records its trace, diff base and changed files as a session event."
+      "text": "Impacted selection maps changed files to the tasks reading them plus their transitive dependents, and a run records its trace, diff base and changed files as a session event."
     },
     {
       "id": "nested-project-inputs",
@@ -51,7 +51,7 @@
     },
     {
       "id": "safe-baseline",
-      "text": "An implicit impacted baseline resolves from reviewed workspace and trunk candidates, never a branch's own published counterpart, and every run states its base and why."
+      "text": "An implicit impacted baseline resolves from reviewed workspace and trunk candidates, then the nearest remote branch, never a branch's own published counterpart, and every run states its base and why."
     },
     {
       "id": "explicit-baseline",

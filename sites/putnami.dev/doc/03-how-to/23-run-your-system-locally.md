@@ -99,7 +99,7 @@ Services do not call each other by name. Each member receives the addresses of i
 {"clients": {"services": {"items": {"url": "http://127.0.0.1:20473"}}}}
 ```
 
-A member's address is derived from its project id, `20000` plus a hash of the id, and kept for the worktree, so it is the same from one `putnami serve` to the next, and across every restart of the member. A remembered port that another program holds when the system starts is replaced by the next free one, and the member's notes say its address moved. While the member starts or restarts, its address answers `503` with the readiness envelope, so a caller sees an unavailable service rather than a refused connection.
+A member's address is derived from its project id, `20000` plus a hash of the id, and kept for the worktree, so it is the same from one `putnami serve` to the next, and across every restart of the member. A remembered port that another program holds when the system starts is replaced by the next free one, and the member's notes say its address moved. While the member starts, its address answers `503` with the readiness envelope, so a caller sees an unavailable service rather than a refused connection. While it restarts after a change, a request waits up to 30 seconds for the new server and reaches it, so a test suite running against the address does not fail in the gap.
 
 ### 6) Debug a service the others call
 

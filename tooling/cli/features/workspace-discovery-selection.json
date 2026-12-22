@@ -160,7 +160,8 @@
             "trunk-builds-use-the-last-build-or-all",
             "a-branch-without-a-trunk-selects-every-project",
             "the-workspace-configured-baseline-wins",
-            "every-run-states-its-base-and-its-origin"
+            "every-run-states-its-base-and-its-origin",
+            "a-branch-without-a-trunk-compares-with-the-remote-branch-it-forked-from"
           ]
         }
       },
@@ -266,7 +267,8 @@
             "prune-names-the-hand-edit-for-a-manifest-it-keeps",
             "prune-names-the-manifest-the-provider-read",
             "prune-hands-a-manifest-finding-to-the-importers-deps-edit-job",
-            "a-failed-deps-edit-puts-putnami-json-back"
+            "a-failed-deps-edit-puts-putnami-json-back",
+            "unbacked-edges-warn-once-and-say-what-clears-them"
           ]
         }
       },

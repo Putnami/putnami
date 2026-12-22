@@ -270,7 +270,7 @@ putnami build --impacted
 putnami build --impacted --plan
 ```
 
-When `--baseline` is omitted, Putnami resolves the baseline from workspace `baseline`, the nearest `epicBranches` branch, the trunk (`origin/HEAD`, else the remote-tracking branch of the default branch `git ls-remote --symref origin HEAD` names, asked once per command for a few seconds at most, else `origin/main`, `origin/master`), local `main` or `master`, then the branch upstream unless it is the branch's own counterpart. If none resolve, `--impacted` falls back to `--all`, and names the `git fetch` that adds the remote's default branch when only its local ref is missing; use `--impacted-strict` to fail instead.
+When `--baseline` is omitted, Putnami resolves the baseline from workspace `baseline`, the nearest `epicBranches` branch, the trunk (`origin/HEAD`, else the remote-tracking branch of the default branch `git ls-remote --symref origin HEAD` names, asked once per command for a few seconds at most, else `origin/main`, `origin/master`), local `main` or `master`, then the branch upstream unless it is the branch's own counterpart, then the nearest remote branch the work forked from, such as the work branch a single-branch clone fetched, skipping the branch's own counterpart and any branch that already contains `HEAD`. If none resolve, `--impacted` falls back to `--all`, and names the `git fetch` that adds the remote's default branch when only its local ref is missing; use `--impacted-strict` to fail instead.
 
 When nothing is impacted, Putnami prints `No impacted projects found against <baseline>` and exits 0.
 
@@ -294,7 +294,7 @@ The build cache hashes the files a declaration selects, and `--impacted` selects
 
 ## Declared dependencies
 
-A `dependencies` entry in `putnami.json` that no import backs widens `--impacted` and the cache key for nothing. `options.workspace.declaredEdges` (`off`, `report` by default, or `enforce`) decides whether it warns or is refused; `putnami deps prune` removes it.
+A `dependencies` entry in `putnami.json` that no import backs widens `--impacted` and the cache key for nothing. `options.workspace.declaredEdges` (`off`, `report` by default, or `enforce`) decides whether it warns or is refused; `putnami deps prune` removes it. In `report` mode, every unbacked edge shares one warning per command, which says it clears once a source imports the dependency, so an edge `putnami deps add` declares before the code that imports it does not print one warning per edge; `--verbose` names the repair of each.
 
 ## Aliases and groups
 

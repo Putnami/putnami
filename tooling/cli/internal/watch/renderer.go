@@ -3,6 +3,7 @@ package watch
 import (
 	"fmt"
 	"io"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -88,19 +89,22 @@ func (r *watchRenderer) IterationInterrupted(duration time.Duration) {
 	iox.Fprintf(r.out, "\n  [watch] interrupted after %s\n", formatDuration(duration))
 }
 
-// ServeRestarting is called when the server is about to restart.
+// ServeRestarting is called when the server is about to restart. The line
+// names the first changed path, relative to the workspace root, and how many
+// more changed, so a reader sees which write restarted the server.
 func (r *watchRenderer) ServeRestarting(changedFiles []string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	iox.Fprintf(r.out, "\n  [watch] restarting server...\n")
-	if len(changedFiles) > 0 {
-		summary := changedFiles[0]
-		if len(changedFiles) > 1 {
-			summary += fmt.Sprintf(" (+%d more)", len(changedFiles)-1)
-		}
-		iox.Fprintf(r.out, "    changed: %s\n", summary)
+	if len(changedFiles) == 0 {
+		iox.Fprintf(r.out, "\n  [watch] restarting server...\n")
+		return
 	}
+	cause := filepath.ToSlash(changedFiles[0]) + " changed"
+	if len(changedFiles) > 1 {
+		cause += fmt.Sprintf(" (+%d more)", len(changedFiles)-1)
+	}
+	iox.Fprintf(r.out, "\n  [watch] restarting server: %s\n", cause)
 }
 
 // ServeRestarted is called once a restarted server reported readiness. Under
