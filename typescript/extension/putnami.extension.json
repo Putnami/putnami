@@ -1131,6 +1131,11 @@
           "type": "boolean",
           "default": true,
           "description": "Hold the import boundaries between workspace projects. Set \"@putnami/typescript:validate\": { \"imports\": false } under options in putnami.workspace.json to turn the check off while a workspace adopts exports."
+        },
+        "imports-through-index": {
+          "type": "boolean",
+          "default": false,
+          "description": "Also hold the folders of a project's src/: a folder that has an index.ts is imported through it from outside. Set \"@putnami/typescript\": { \"imports-through-index\": true } under options in the project's putnami.json, as the application templates do."
         }
       },
       "run": [
@@ -1193,6 +1198,11 @@
           "type": "boolean",
           "default": true,
           "description": "Hold the import boundaries between workspace projects, as validate does, so lint,test,build fails a deep or undeclared import too. Set \"@putnami/typescript:lint\": { \"imports\": false } under options in putnami.workspace.json to turn the check off while a workspace adopts exports."
+        },
+        "imports-through-index": {
+          "type": "boolean",
+          "default": false,
+          "description": "Also hold the folders of a project's src/: a folder that has an index.ts is imported through it from outside. Set \"@putnami/typescript\": { \"imports-through-index\": true } under options in the project's putnami.json, as the application templates do."
         }
       },
       "run": [
@@ -2883,7 +2893,7 @@
     },
     "validate-imports": {
       "extensionPins": "none",
-      "description": "Import boundary check of one TypeScript project: every import, export-from, dynamic import and require of its source files that names another workspace project must name a subpath that project's package.json exports, as Node resolves exports (an exact key, or a single-* pattern whose * matches at least one character, the longest prefix winning as in Node; a target of null exports nothing; a project with no exports, or with a string, array or condition-object exports, exports its root alone, and an empty exports object exports nothing), and a project the project graph or a workspace: specifier of any dependency field of the importer's package.json declares; a relative import must not resolve into another project's directory. Each crossing fails with the file, the line, the specifier and the fix. The scan reads the project's .ts, .tsx, .mts, .cts, .js, .jsx, .mjs and .cjs files outside node_modules, the project's own dist, build and coverage directories, files and directories whose name starts with a dot and nested projects (a directory with its own package.json or putnami.json), and skips text in comments, strings, template literals and regular expressions. Cached on those sources, every package.json of the workspace, which name each project's package, exports and dependencies, and the project graph, which the CLI passes as the workspace membership: every putnami.json and the membership of putnami.workspace.json, without its extension pins, which the task does not read.",
+      "description": "Import boundary check of one TypeScript project: every import, export-from, dynamic import and require of its source files that names another workspace project must name a subpath that project's package.json exports, as Node resolves exports (an exact key, or a single-* pattern whose * matches at least one character, the longest prefix winning as in Node; a target of null exports nothing; a project with no exports, or with a string, array or condition-object exports, exports its root alone, and an empty exports object exports nothing), and a project the project graph or a workspace: specifier of any dependency field of the importer's package.json declares; a relative import must not resolve into another project's directory; with imports-through-index, a file of src/ that is no test must import a folder of src/ that has an index file through it. Each crossing fails with the file, the line, the specifier and the fix. The scan reads the project's .ts, .tsx, .mts, .cts, .js, .jsx, .mjs and .cjs files outside node_modules, the project's own dist, build and coverage directories, files and directories whose name starts with a dot and nested projects (a directory with its own package.json or putnami.json), and skips text in comments, strings, template literals and regular expressions. Cached on those sources, every package.json of the workspace, which name each project's package, exports and dependencies, and the project graph, which the CLI passes as the workspace membership: every putnami.json and the membership of putnami.workspace.json, without its extension pins, which the task does not read.",
       "kind": "command",
       "command": "{extensionRuntime}",
       "args": ["validate-imports"],

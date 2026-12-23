@@ -20,6 +20,12 @@ putnami serve <%= projectName %>            # run it locally, reloading on chang
 putnami lint,test,build <%= projectName %>  # check it the way CI does
 ```
 
+## Imports between folders
+
+Give a folder of `src/` an `index.ts` and `putnami lint` has the other folders
+import it, `'../items'`, not a file inside it. A folder without one stays open.
+To turn this off, remove `imports-through-index` from `putnami.json`.
+
 ## Documentation
 
 This README is the project's entry point. Put longer pages under `doc/` and

@@ -12,6 +12,7 @@ Start a delivery plan from the recipe whose intention matches the request, and n
 - Primitives:
   - `a starting point, to change as the app grows: what changes together sits in one folder, such as src/items/, whose items.table.ts holds the Table() and its sqlSourceInline() migration`
   - `@putnami/database: a service class in items.service.ts that takes Repository<typeof ItemsTable> in its constructor`
+  - `src/items/index.ts exports what other folders use, and putnami lint has them import '../items'`
   - `@putnami/database: provideRepository(ItemsTable) and .provide(ItemService, { deps: [repositoryToken(ItemsTable)] }) in src/main.ts`
   - `@putnami/web: a route under src/app/, or an endpoint under src/api/, that injects the service with .inject({ items: ItemService })`
   - `a small app does not need every piece: a route can inject the repository with .inject({ items: repositoryToken(ItemsTable) }) until two routes share logic or a rule must hold`
@@ -84,16 +85,22 @@ export class ItemService {
 }
 ```
 
+`src/items/index.ts`:
+
+```ts
+/** What the rest of the application uses of the items: import '../items', not a file inside the folder. */
+export { ItemService } from './items.service';
+export { type Item, ItemsTable, itemsMigrations } from './items.table';
+```
+
 `src/main.ts`:
 
 ```ts
 import { application, http, logger } from '@putnami/application';
 import { provideRepository, repositoryToken, sql } from '@putnami/database';
 import { react } from '@putnami/web';
-import { ItemService } from './items/items.service';
-import { ItemsTable, itemsMigrations } from './items/items.table';
-import { TagService } from './tags/tags.service';
-import { TagsTable, tagsMigrations } from './tags/tags.table';
+import { ItemService, ItemsTable, itemsMigrations } from './items';
+import { TagService, TagsTable, tagsMigrations } from './tags';
 
 export const app = () =>
   application()
@@ -113,7 +120,7 @@ export const app = () =>
 
 ```ts
 import { loader } from '@putnami/web';
-import { ItemService } from '../items/items.service';
+import { ItemService } from '../items';
 
 export default loader()
   .inject({ items: ItemService })

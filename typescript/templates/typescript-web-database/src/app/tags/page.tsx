@@ -1,5 +1,5 @@
 import { CsrfInput, Form, page, useActionData, useLoaderData } from '@putnami/web';
-import type { Tag } from '../../tags/tags.table';
+import type { Tag } from '../../tags';
 import type { AddTagFailure } from './action';
 
 export default page().render(function TagsPage() {

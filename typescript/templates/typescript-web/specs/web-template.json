@@ -39,6 +39,10 @@
     {
       "id": "its-production-executable-starts-where-its-agent-guidance-says",
       "text": "The AGENTS.md of a project rendered from typescript-web names in its Commands table the command that makes the production executable for the host, and in the line under its Commands the path .putnami/out/<path>/~build/compile/serve.bundled-<os>-<arch> and the start command, run from the project directory. The host executable putnami-build compiles into that path, started that way, serves its home page and the client files the page loads."
+    },
+    {
+      "id": "a-folder-is-imported-through-its-index",
+      "text": "The putnami.json of a project rendered from typescript-web turns on the imports-through-index check of lint and validate."
     }
   ]
 }

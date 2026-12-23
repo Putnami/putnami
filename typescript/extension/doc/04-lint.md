@@ -318,6 +318,8 @@ Biome configuration is resolved in this order:
 
 The first file found wins; in one directory, `biome.json` wins over `biome.jsonc`, as in Biome itself. To customize, place a `biome.json` or a `biome.jsonc` in your project or workspace root. A project migrated with its own `biome.jsonc` keeps linting with it.
 
+A project file that declares `"root": false` is nested in the workspace's: Biome runs with the workspace configuration, finds the project's file itself and applies it to the project, so the workspace's `.gitignore` still holds. Its `extends` may be `"//"`, the workspace configuration whatever its name.
+
 When a project lints with Biome, `putnami deps install` materializes a workspace `biome.json` with the rules shipped by the resolved TypeScript extension when the workspace root holds neither a `biome.json` nor a `biome.jsonc`, and marks it as the workspace-root configuration. It keeps the shipped file's layout, which is Biome's own, so the workspace's `biome check .` passes it unchanged. It preserves an existing workspace configuration byte-for-byte, writes no `biome.json` beside a `biome.jsonc`, and stops with an explicit error if the installed extension default cannot be read, so every project resolves one stable workspace configuration.
 
 ### Folders left out by default
@@ -364,7 +366,7 @@ To override the defaults, create a `biome.json` in your project root. It extends
 {
   "$schema": "https://biomejs.dev/schemas/2.5.15/schema.json",
   "root": false,
-  "extends": ["../../biome.json"],
+  "extends": "//",
   "linter": {
     "rules": {
       "suspicious": {

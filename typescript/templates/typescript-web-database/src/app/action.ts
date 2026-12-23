@@ -1,6 +1,6 @@
 import { redirect } from '@putnami/application';
 import { action, invalid } from '@putnami/web';
-import { ItemService } from '../items/items.service';
+import { ItemService } from '../items';
 
 export interface AddItemFailure {
   title: string;

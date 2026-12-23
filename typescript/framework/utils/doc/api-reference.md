@@ -1137,6 +1137,39 @@ const deps = listProjectDependencies('@putnami/runtime');
 
 ---
 
+### `resolveProjectDependency(dependency, projectPath)`
+
+Resolves the entry of a package `listProjectDependencies()` lists. A dependency of a dependency is linked only into the package that declares it, so it resolves from there. An error names the package and what declares it when none resolves it.
+
+**Type:**
+```typescript
+function resolveProjectDependency(dependency: string, projectPath: string): string
+```
+
+---
+
+### `projectDependencyImport(dependency, projectPath, fromDirectory)`
+
+The specifier by which a module generated in `fromDirectory` imports a dependency: its package name when the project declares it, else the relative path of its entry.
+
+**Type:**
+```typescript
+function projectDependencyImport(dependency: string, projectPath: string, fromDirectory: string): string
+```
+
+---
+
+### `explainImportError(error)`
+
+Says why the import of a package failed and what to change: the package does not export the path, the project does not declare the package, or the package is not installed. It returns `undefined` for any other error.
+
+**Type:**
+```typescript
+function explainImportError(error: unknown): string | undefined
+```
+
+---
+
 ## Stack Utilities (Server Only)
 
 > **Note:** These utilities are only available in server environments (Bun). See [Browser vs Server](./browser-vs-server.md) for details.

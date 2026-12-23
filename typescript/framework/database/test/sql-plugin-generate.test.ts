@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { specTest } from '@putnami/runtime/spectest';
 
 // Absolute path to the real Table() builder so on-disk fixtures produce
 // definitions collectTableDefinitions recognises (the brand is a plain string,
@@ -99,6 +100,96 @@ describe('sql() generate() infra sidecar', () => {
       databases: [{ name: 'default', engine: 'postgres', schemas: ['iam'] }],
     });
   });
+
+  specTest(
+    'resolves a dependency of a dependency from the package that declares it, and names one that is not installed',
+    {
+      feature: 'typescript/relational-persistence',
+      requirement: 'declared-infrastructure',
+      check: 'a-dependency-of-a-dependency-resolves-from-it',
+    },
+    async () => {
+      // An isolated install: each package links only what it declares.
+      const workspace = projectRoot;
+      const member = async (name: string, dependencies: string[], source: string) => {
+        const dir = join(workspace, 'libs', name);
+        await mkdir(join(dir, 'src'), { recursive: true });
+        await mkdir(join(dir, 'node_modules'), { recursive: true });
+        await writeFile(
+          join(dir, 'package.json'),
+          JSON.stringify({
+            name,
+            exports: { '.': './src/index.ts' },
+            dependencies: Object.fromEntries(dependencies.map((dependency) => [dependency, 'workspace:*'])),
+          }),
+        );
+        await writeFile(join(dir, 'src', 'index.ts'), source);
+        for (const dependency of dependencies) {
+          await symlink(join(workspace, 'libs', dependency), join(dir, 'node_modules', dependency));
+        }
+        return dir;
+      };
+      const names = ['orders', 'customers', 'identity', 'invoices', 'billing'];
+      await writeFile(join(workspace, 'putnami.workspace.json'), '{"name":"ws"}');
+      await writeFile(
+        join(workspace, 'package.json'),
+        JSON.stringify({ name: 'ws', workspaces: names.map((name) => `libs/${name}`) }),
+      );
+      const table = `import { Table } from ${JSON.stringify(TABLE_PATH)};\n`;
+      await member('identity', [], `${table}export const UsersTable = Table('users', {}, { schema: 'identity' });\n`);
+      await member(
+        'customers',
+        ['identity'],
+        `${table}export const Customers = Table('c', {}, { schema: 'sales' });\n`,
+      );
+      const project = await member('orders', ['customers'], 'export const orders = 1;\n');
+      dependencyGraph = new Map([
+        ['orders', ['orders', 'customers', 'identity']],
+        ['customers', ['customers', 'identity', '@putnami/database']],
+        ['identity', ['identity', '@putnami/database']],
+      ]);
+      currentProject = { name: 'orders' };
+      const previousRoot = process.env['PUTNAMI_WORKSPACE_ROOT'];
+      process.env['PUTNAMI_WORKSPACE_ROOT'] = workspace;
+      projectRoot = project;
+      try {
+        await sql().generate?.({} as never);
+
+        expect((await readSidecar()).databases).toEqual([
+          { name: 'default', engine: 'postgres', schemas: ['identity', 'sales'] },
+        ]);
+        const loader = await readFile(join(project, '.gen/src/.sql.gen.ts'), 'utf8');
+        expect(loader).toContain('import "customers";');
+        expect(loader).toContain('import "../../../identity/src/index.ts";');
+        await import(join(project, '.gen/src/.sql.gen.ts'));
+
+        // billing declares ledger, which no install linked.
+        const billing = await member('billing', [], table);
+        await writeFile(
+          join(billing, 'package.json'),
+          JSON.stringify({
+            name: 'billing',
+            exports: { '.': './src/index.ts' },
+            dependencies: { ledger: 'workspace:*' },
+          }),
+        );
+        currentProject = { name: 'invoices' };
+        projectRoot = await member('invoices', ['billing'], '');
+        dependencyGraph = new Map([
+          ['invoices', ['invoices', 'billing', 'ledger']],
+          ['billing', ['billing', '@putnami/database']],
+          ['ledger', ['ledger', '@putnami/database']],
+        ]);
+        await expect(sql().generate?.({} as never)).rejects.toThrow(
+          "Cannot resolve the package 'ledger', a dependency of billing,",
+        );
+      } finally {
+        if (previousRoot === undefined) delete process.env['PUTNAMI_WORKSPACE_ROOT'];
+        else process.env['PUTNAMI_WORKSPACE_ROOT'] = previousRoot;
+        projectRoot = workspace;
+      }
+    },
+  );
 
   it('merges tables from local files and dependency packages', async () => {
     await writeDependencyPackage('@acme/auth-core');

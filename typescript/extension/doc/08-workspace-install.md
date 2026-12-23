@@ -432,6 +432,11 @@ putnami deps add @types/node --projects api --dev   # a devDependencies entry
 - **A workspace package** another member publishes is written as
   `"workspace:*"`, with no registry lookup; npm and Yarn 1, which do not read
   that protocol, get `^` and the package's version, or `*` when it has none.
+- **A workspace package that closes a dependency cycle** is refused before
+  anything is written: the error names the cycle, such as
+  `identity → articles → identity`. The workspace could not order its tasks
+  with it. `--dev` adds it, since a development dependency is an edge only once
+  a source imports it.
 - **A package already listed** stays in its field, such as `devDependencies`;
   a new one goes to `dependencies`. With `--dev`, the package goes to
   `devDependencies`, and an entry another field holds moves there with its

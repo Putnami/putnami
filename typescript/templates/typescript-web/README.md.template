@@ -41,18 +41,22 @@ rm -rf 'src/app/(examples)' test/examples.test.ts
 putnami deps remove @putnami/ui --projects <%= projectName %>
 ```
 
-Outside a Putnami workspace, run `bun remove @putnami/ui` in place of the
-second command. The project then still lints, type-checks and passes its tests.
+Outside a workspace, the second command is `bun remove @putnami/ui`.
 
-To keep the kit and use it in your own pages instead, move its `ThemeProvider`
+To keep the kit for your own pages, move its `ThemeProvider`
 from `src/app/(examples)/examples-shell.tsx` to the root layout: a `@putnami/ui`
 component renders only inside one.
+
+## Imports between folders
+
+Once a folder of `src/` has an `index.ts`, `putnami lint` has other folders
+import it through that file. To turn this off, remove `imports-through-index`
+from `putnami.json`.
 
 ## Documentation
 
 To build on the shell, with a table, forms and their tests, follow
 `node_modules/@putnami/web/doc/build-a-web-app.md`.
 
-This README is the project's entry point. Put longer pages under `doc/` and
-link them from here: `putnami lint` fails on a relative link or an anchor that
-does not resolve. Putnami itself is documented at <https://putnami.dev/docs>.
+Put longer pages under `doc/` and link them from here. Putnami itself is
+documented at <https://putnami.dev/docs>.

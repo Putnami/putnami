@@ -144,3 +144,23 @@ func TestChangeImpact_AChangeInACycleSelectsTheWholeComponent(t *testing.T) {
 		}
 	}
 }
+
+// CycleThrough names the cycle an edge would close, and none for an edge that
+// closes none or a cycle a build tool orders.
+func TestCycleThrough(t *testing.T) {
+	ws := NewWorkspace("", nil, []*Project{
+		{ID: "/app", Name: "app", Path: "app", Extensions: []string{"@fixture/delegated"}, Dependencies: []string{"/lib"}},
+		{ID: "/lib", Name: "lib", Path: "lib", Extensions: []string{"@fixture/delegated"}, Dependencies: []string{"/core"}},
+		{ID: "/core", Name: "core", Path: "core", Extensions: []string{"@fixture/delegated"}},
+	})
+	if got, want := ws.CycleThrough("/core", "/app"), []string{"/core", "/app", "/lib", "/core"}; !slices.Equal(got, want) {
+		t.Errorf("CycleThrough(/core, /app) = %v, want %v", got, want)
+	}
+	if got := ws.CycleThrough("/app", "/core"); got != nil {
+		t.Errorf("CycleThrough(/app, /core) = %v, want none", got)
+	}
+	ws.SetDelegatingExtensions(delegating("@fixture/delegated"))
+	if got := ws.CycleThrough("/core", "/app"); got != nil {
+		t.Errorf("CycleThrough among delegated projects = %v, want none: the build tool orders it", got)
+	}
+}

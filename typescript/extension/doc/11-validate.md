@@ -433,6 +433,33 @@ another project or a fixture. An import written in a comment, a string, a
 template literal or a regular expression is not read. A package's import of
 itself is not a boundary.
 
+### Folders of one project
+
+A project can hold the folders of its own `src/` too. The line is off by
+default, and the application templates write it in `putnami.json`:
+
+```json
+{
+  "options": {
+    "@putnami/typescript": { "imports-through-index": true }
+  }
+}
+```
+
+A file outside a folder that has an `index.ts` then imports the folder, not a
+file inside it:
+
+```text
+src/main.ts:4: error: "./items/items.service" reaches inside src/items, which has an index.ts; import "./items" and export there what you need. To turn this check off, remove "imports-through-index" from putnami.json, or mark a reviewed exception with // putnami:allow-import <reason>
+```
+
+A folder without an `index.ts` is open, so routes, `lib` or `components` stay
+free until someone gives them one. The files of a folder import each other
+freely, a file that is no source, such as a stylesheet, is importable from
+anywhere, and so is everything from a test: a file outside `src/`, a
+`*.test.*` or `*.spec.*` file, or one under `test`, `tests` or `__tests__`. The
+check reads relative imports, not a path alias of `tsconfig.json`.
+
 ### Reviewed exceptions
 
 An import that crosses a boundary on purpose, such as a white-box test of

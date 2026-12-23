@@ -51,10 +51,11 @@
  *  8. A generated loader that cannot be imported fails the hook instead of
  *     committing a manifest built from a half-activated registry.
  */
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+
+import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import { specTest } from '@putnami/runtime/spectest';
 
 const HOOK_SCRIPT = resolve(import.meta.dir, '../../bin/generate.ts');
@@ -232,6 +233,54 @@ describe('generate hook (subprocess)', () => {
     expect(summaryData(run)).toBeUndefined();
     expect(run.stdout).not.toContain('"httpRoutes"');
   });
+
+  specTest(
+    'names an unexported path and an undeclared package of the workspace, each with its fix',
+    {
+      feature: 'typescript/module-composition',
+      requirement: 'an-import-across-projects-names-its-fix',
+      check: 'an-unexported-path-and-an-undeclared-package-have-their-own-message',
+    },
+    () => {
+      // The project is the root of its workspace, and links only the project it declares.
+      const write = (path: string, content: unknown): void => {
+        mkdirSync(join(workloadDir, path, '..'), { recursive: true });
+        writeFileSync(join(workloadDir, path), typeof content === 'string' ? content : JSON.stringify(content));
+      };
+      write('putnami.workspace.json', { name: 'ws' });
+      write('package.json', {
+        name: 'profiles',
+        main: 'src/main.ts',
+        workspaces: ['identity', 'articles'],
+        dependencies: { identity: 'workspace:*' },
+      });
+      for (const name of ['identity', 'articles']) {
+        write(`${name}/package.json`, { name, exports: { '.': './src/index.ts' } });
+        write(`${name}/src/index.ts`, 'export const value = 1;\n');
+      }
+      write('identity/src/users.table.ts', 'export const users = 1;\n');
+      mkdirSync(join(workloadDir, 'node_modules'));
+      symlinkSync(join(workloadDir, 'identity'), join(workloadDir, 'node_modules', 'identity'));
+
+      writeMain("import 'identity/src/users.table';\nexport const profiles = 1;\n");
+      const deep = runHook();
+      expect(deep.exitCode).not.toBe(0);
+      expect(errorMessage(deep)).toContain(
+        "'identity/src/users.table', imported by src/main.ts, is not exported by 'identity': " +
+          "import what it exports (identity), or add './src/users.table' to the exports of its package.json",
+      );
+      // The cause is known, so no other one is suggested.
+      expect(errorMessage(deep)).not.toContain('An import of a generated module');
+
+      writeMain("import 'articles';\nexport const profiles = 1;\n");
+      const undeclared = runHook();
+      expect(undeclared.exitCode).not.toBe(0);
+      expect(errorMessage(undeclared)).toContain(
+        "'articles', imported by src/main.ts, is a package of this workspace that profiles does not declare: " +
+          'run `putnami deps add articles --projects profiles`',
+      );
+    },
+  );
 
   function applicationRoutesFragment(): string {
     return join(workloadDir, '.gen', 'http-routes.d', 'application.json');

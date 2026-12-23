@@ -1,6 +1,6 @@
 # AGENTS.md
 
-This is a Putnami TypeScript server-rendered React web application with Postgres tables, run with Bun.
+A Putnami TypeScript server-rendered React web app with Postgres tables, run with Bun.
 
 ## Commands
 
@@ -17,7 +17,7 @@ One rule picks the command: inside a Putnami workspace (a `putnami.workspace.jso
 
 A test runner takes the `127.0.0.1` address `putnami serve <p>` prints: Node does not resolve `.localhost` names, and localhost:3000 is an index of the members unless `--port 3000`.
 
-Bun runs code with a type error, and its test runner does not check types: type-check after an edit. The `tsconfig.json` chain adds `noImplicitOverride`, `noPropertyAccessFromIndexSignature` (read `process.env['NAME']`), `noImplicitReturns` and `noFallthroughCasesInSwitch` to `strict`; moved code can turn one off in this project's `tsconfig.json`.
+Bun runs code with a type error, tests included: type-check after each edit. The `tsconfig.json` chain adds `noImplicitOverride`, `noPropertyAccessFromIndexSignature` (read `process.env['NAME']`), `noImplicitReturns` and `noFallthroughCasesInSwitch` to `strict`; moved code can turn one off in this project's `tsconfig.json`.
 
 Files of the project's `public` folder are served only once `src/main.ts` adds `staticFiles()` from `@putnami/application`, as `.use(staticFiles())`.
 
@@ -27,7 +27,7 @@ Read `node_modules/@putnami/web/doc/build-a-web-app.md` first: it builds this ki
 
 ## Layout
 
-A starting point, to change as the app grows: what changes together sits in one folder. `src/items/` holds the items table with its migration (`src/items/items.table.ts`) and the service that reads and writes it (`src/items/items.service.ts`); `src/app/` holds the pages, as src/api/ does the endpoints once the app has some. `src/main.ts` registers the table and service, and a loader or action injects the service. A small app does not need every piece: while there is no logic to share, a route can inject the repository, `repositoryToken(ItemsTable)`; a service earns its place when two routes need the same logic or a rule must hold.
+A starting point, to change as the app grows: what changes together sits in one folder. `src/items/` holds the items table with its migration (`src/items/items.table.ts`), the service that reads and writes it (`src/items/items.service.ts`) and the `index.ts` other folders import; `src/app/` holds the pages, as src/api/ does the endpoints once the app has some. `src/main.ts` registers the table and service, and a loader or action injects the service. A small app does not need every piece: while there is no logic to share, a route can inject the repository, `repositoryToken(ItemsTable)`; a service earns its place when two routes need the same logic or a rule must hold.
 
 `items` and `tags` are placeholders: rename one, or copy it for the next table, with its pages (`src/app/`, `src/app/tags/`) and its test (`test/app.test.ts`).
 

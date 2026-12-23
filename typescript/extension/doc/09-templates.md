@@ -128,13 +128,24 @@ the project still lints, type-checks and passes its tests.
 
 **Use case:** Full-stack web applications with React SSR, file-based routing, loaders, and actions.
 
+### Imports between folders
+
+The `putnami.json` of `typescript-server`, `typescript-web` and
+`typescript-web-database` turns on one check of `putnami lint` and `putnami
+validate`: a folder of `src/` that has an `index.ts` is imported through it.
+Give a folder an `index.ts` and the check holds it; a folder without one stays
+open. To turn the check off, remove `imports-through-index` from
+`putnami.json`. [Folders of one project](11-validate.md#folders-of-one-project)
+gives the details. A project that exists already, or that an import migrates,
+gets no check until it adds the line.
+
 ### `typescript-web-database`
 
 The shell of `typescript-web` with two small Postgres tables and no example
 pages: `putnami init my-app --template web-database` creates it. What changes
 together sits in one folder: `src/items/` and `src/tags/` each hold a table
-with its inline migration and the service that reads and writes it through its
-repository. `src/app/` holds the pages: the home page lists and adds items, and
+with its inline migration, the service that reads and writes it through its
+repository, and the `index.ts` other folders import. `src/app/` holds the pages: the home page lists and adds items, and
 `/tags` lists and adds tags, each through a loader and a validated action that
 call the service. It is a starting point, to change as the app grows. `test/app.test.ts` serves the
 app on an isolated database from `provision()`. It depends on

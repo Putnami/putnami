@@ -164,6 +164,9 @@ const MessagingSchema = {
 | `getCurrentProject()` | Get current project info |
 | `getProject(path)` | Get project by path/name |
 | `listProjectDependencies(name)` | List all dependencies |
+| `resolveProjectDependency(name, path)` | Resolve the entry of a dependency, a dependency of a dependency included |
+| `projectDependencyImport(name, path, from)` | The specifier a generated module imports a dependency by |
+| `explainImportError(error)` | Say why the import of a package failed, and the fix |
 
 ### Stack Utilities (Server Only)
 

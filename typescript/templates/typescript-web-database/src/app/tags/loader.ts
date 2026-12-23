@@ -1,5 +1,5 @@
 import { loader } from '@putnami/web';
-import { TagService } from '../../tags/tags.service';
+import { TagService } from '../../tags';
 
 export default loader()
   .inject({ tags: TagService })

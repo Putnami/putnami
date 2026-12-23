@@ -1,10 +1,10 @@
-import type { Plugin } from '../application/module';
-import type { Module } from '../application/module';
+import { RequirementNotMetError } from '@putnami/runtime';
+import { getProjectRoot } from '@putnami/utils';
 import { type Application, application } from '../application/application';
+import type { Module, Plugin } from '../application/module';
+import { publicTokens, requiredWorkspaceModules, type UnloadedDependency } from '../application/required-modules';
 import { HttpPlugin, http } from '../http/http.plugin';
 import { ensureGeneratedForTest } from './test-generate';
-import { publicTokens, requiredWorkspaceModules } from '../application/required-modules';
-import { getProjectRoot } from '@putnami/utils';
 
 /**
  * Options for creating a test application.
@@ -156,10 +156,11 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
 
   options.configure?.(app);
 
+  const unloaded: UnloadedDependency[] = [];
   // After configure: a provider it registers, such as a stub, adds no module.
   if (options.modules?.length) {
     const provided = [app, ...app.collectModules()].flatMap((module) => [...publicTokens(module)]);
-    const required = await requiredWorkspaceModules(options.modules, getProjectRoot(), provided);
+    const required = await requiredWorkspaceModules(options.modules, getProjectRoot(), provided, unloaded);
     for (const module of [...options.modules, ...required]) {
       app.use(module);
     }
@@ -182,7 +183,11 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     writeRoutes: false,
     writeServeExport: false,
   });
-  await app.start();
+  try {
+    await app.start();
+  } catch (error) {
+    throw unloaded.length > 0 && error instanceof RequirementNotMetError ? withUnloaded(error, unloaded) : error;
+  }
 
   const port = app.getPlugin(HttpPlugin).getServer()?.port ?? 3000;
   const baseUrl = `http://localhost:${port}`;
@@ -196,6 +201,15 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     submitForm: (path, fields, options = {}) => submitForm(request, path, fields, options),
     stop: () => app.stop(),
   };
+}
+
+/** An unmet requirement, with the workspace dependencies that could not be loaded and may provide it. */
+function withUnloaded(error: Error, unloaded: readonly UnloadedDependency[]): Error {
+  const reasons = unloaded.map(({ name, reason }) => `  - ${name}: ${reason}`).join('\n');
+  return new Error(
+    `${error.message}\nNo module of these workspace dependencies was added, because they could not be loaded:\n${reasons}`,
+    { cause: error },
+  );
 }
 
 /** The `name=value` pairs of a `Cookie` header, or of one `Set-Cookie` value up to its attributes. */

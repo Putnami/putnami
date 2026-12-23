@@ -143,6 +143,7 @@
     "typescript/http-services#stream-upgrade-admission",
     "typescript/http-services#switched-off-feature-costs-nothing",
     "typescript/http-services#wildcard-accept",
+    "typescript/module-composition#an-import-across-projects-names-its-fix",
     "typescript/module-composition#test-app-adds-required-modules",
     "typescript/native-responses#middleware-response-answers-as-returned",
     "typescript/native-responses#returned-response-answers-as-returned",

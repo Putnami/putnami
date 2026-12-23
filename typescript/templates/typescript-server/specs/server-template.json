@@ -23,6 +23,10 @@
     {
       "id": "a-rendered-project-passes-its-tests",
       "text": "A project rendered from typescript-server ships a test beside the API routes it serves, which starts the application of src/main.ts through createTestApp({ app }), and bun test passes in it against the packages it declares."
+    },
+    {
+      "id": "a-folder-is-imported-through-its-index",
+      "text": "The putnami.json of a project rendered from typescript-server turns on the imports-through-index check of lint and validate."
     }
   ]
 }

@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"go.putnami.dev/typescript/extension/internal/project"
+	"go.putnami.dev/typescript/extension/internal/toolchain"
 )
 
 // stripJSONC removes the comments and trailing commas of a biome.jsonc.
@@ -57,9 +58,12 @@ func biomeTargets(workspaceRoot string, projectPaths []string, configPath string
 	if len(roots) == 0 {
 		return "", nil, errNoSharedRoot
 	}
-	skipStatic := !includesStaticDirectory(configPath)
+	optedIn := includesStaticDirectory(configPath)
 	targets := make([]string, 0, len(roots))
 	for _, root := range roots {
+		// The configuration of the project itself opts it in too when Biome
+		// runs with the workspace's.
+		skipStatic := !optedIn && !includesStaticDirectory(toolchain.BiomeConfigIn(filepath.Join(runDir, filepath.FromSlash(root))))
 		cover, err := projectCover(runDir, root, checkOnly, skipStatic)
 		if err != nil {
 			return "", nil, err

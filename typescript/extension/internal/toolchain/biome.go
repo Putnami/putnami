@@ -1,8 +1,12 @@
 package toolchain
 
 import (
+	"encoding/json"
 	"fmt"
+	"os"
 	"path/filepath"
+
+	"go.putnami.dev/sdk/extension/tscscript"
 )
 
 // ResolveBiome finds the file that starts biome for a project. In the nearest
@@ -39,14 +43,21 @@ func BiomeConfigIn(dir string) string {
 	return ""
 }
 
-// ResolveBiomeConfig resolves the biome configuration file: the project's
-// biome.json or biome.jsonc, else the workspace's, else the extension default.
+// ResolveBiomeConfig resolves the configuration file Biome runs with: the
+// project's biome.json or biome.jsonc, else the workspace's, else the extension
+// default. A project configuration that declares "root": false is nested in the
+// workspace's: Biome then runs with the workspace's, finds the nested one
+// itself and applies it to the project, "extends": "//" included. Given the
+// nested file instead, Biome would read no .gitignore of the workspace.
 func ResolveBiomeConfig(projectRoot, workspaceRoot, extensionRoot string) string {
 	projectRoot = absolutePath(projectRoot, workspaceRoot)
 	workspaceRoot = absolutePath(workspaceRoot, "")
 	extensionRoot = absolutePath(extensionRoot, workspaceRoot)
 
 	if config := BiomeConfigIn(projectRoot); config != "" {
+		if workspace := BiomeConfigIn(workspaceRoot); workspace != "" && workspace != config && !OwnsBiomeRoot(projectRoot) {
+			return workspace
+		}
 		return config
 	}
 	if config := BiomeConfigIn(workspaceRoot); config != "" {
@@ -66,4 +77,26 @@ func absolutePath(path, workspaceRoot string) string {
 		return abs
 	}
 	return path
+}
+
+// OwnsBiomeRoot reports whether the project in dir holds its own Biome
+// root configuration: a biome.json or biome.jsonc that does not declare
+// "root": false, which Biome takes as a root. A configuration it cannot read
+// counts as one: the install never writes a second root beside it.
+func OwnsBiomeRoot(dir string) bool {
+	config := BiomeConfigIn(dir)
+	if config == "" {
+		return false
+	}
+	data, err := os.ReadFile(config) //nolint:gosec // a member's Biome configuration
+	if err != nil {
+		return true
+	}
+	var declared struct {
+		Root *bool `json:"root"`
+	}
+	if json.Unmarshal(tscscript.StripJSONC(data), &declared) != nil {
+		return true
+	}
+	return declared.Root == nil || *declared.Root
 }

@@ -9,7 +9,7 @@
  * silently fail.
  */
 import { posix } from 'node:path';
-import { fileExists, joinPath, readPackageJson } from '@putnami/utils';
+import { explainImportError, fileExists, joinPath, readPackageJson } from '@putnami/utils';
 import { emitLog } from '@putnami/utils/hooks';
 import type { Application } from '../src/application/application';
 import type { Module } from '../src/application/module';
@@ -100,6 +100,8 @@ export interface EntryPointFailure {
   entryPoint: string;
   kind: 'import-error' | 'factory-error' | 'no-application';
   detail: string;
+  /** Whether `detail` states the cause and its fix, for an import of a package that failed. */
+  explained?: boolean;
 }
 
 /** Render probe failures as the bullet list hook error messages use. */
@@ -172,9 +174,10 @@ export async function findApplication(
       mod = await import(entryPath);
     } catch (error) {
       log?.(`Failed to import ${entryPoint}: ${error}`);
-      const detail = error instanceof Error ? error.message : String(error);
+      const cause = explainImportError(error);
+      const detail = cause ?? (error instanceof Error ? error.message : String(error));
       diagnostics?.push(`${entryPoint}: ${detail}`);
-      failures?.push({ entryPoint, kind: 'import-error', detail });
+      failures?.push({ entryPoint, kind: 'import-error', detail, explained: cause !== undefined });
       continue;
     }
 

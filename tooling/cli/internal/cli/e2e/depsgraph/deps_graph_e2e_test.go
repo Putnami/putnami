@@ -208,6 +208,38 @@ func TestTwoDepsAddsInARowLeaveBothEdgesInTheGraph(t *testing.T) {
 	}
 }
 
+// A deps add that closes a cycle fails, names it and writes no manifest, even
+// when the edge back was written by hand since the last command; the workspace
+// still loads, and the add passes once that edge is gone.
+func TestARefusedCycleLeavesTheWorkspaceUnchanged(t *testing.T) {
+	spectest.Proves(t, "cli/job-planning-execution", "project-extension-jobs",
+		"a-refused-cycle-leaves-the-workspace-unchanged")
+	t.Setenv("PUTNAMI_STORE_DIR", filepath.Join(t.TempDir(), "store"))
+	hometest.Temp(t)
+	root := depsGraphFixture(t)
+
+	if code, output := clitest.RunGateArgs(t, root, "deps", "add", "liba", "--projects", "app"); code != 0 {
+		t.Fatalf("deps add liba exited %d:\n%s", code, output)
+	}
+	clitest.WriteFile(t, filepath.Join(root, "liba", depsFile), "libb\n")
+
+	code, output := clitest.RunGateArgs(t, root, "deps", "add", "app", "--projects", "libb")
+	if code != protocolcli.ExitUsage || !strings.Contains(output, "app would close a dependency cycle: libb → app → liba → libb") {
+		t.Fatalf("deps add app exited %d, want the cycle refused and named:\n%s", code, output)
+	}
+	if got := readFile(t, filepath.Join(root, "libb", depsFile)); got != "" {
+		t.Errorf("libb/%s = %q after a refused add, want it untouched", depsFile, got)
+	}
+	if code, output := clitest.RunGateArgs(t, root, "projects", "deps", "app"); code != 0 {
+		t.Errorf("projects deps app exited %d after a refused add:\n%s", code, output)
+	}
+
+	clitest.WriteFile(t, filepath.Join(root, "liba", depsFile), "")
+	if code, output := clitest.RunGateArgs(t, root, "deps", "add", "app", "--projects", "libb"); code != 0 {
+		t.Errorf("deps add app exited %d once no edge leads back:\n%s", code, output)
+	}
+}
+
 // deps add --dev, typed on the command line, reaches the deps-edit job as the
 // param dev; --dev=true is a usage error that runs no job.
 func TestDepsAddDevReachesTheDepsEditJob(t *testing.T) {

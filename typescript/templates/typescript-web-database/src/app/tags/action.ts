@@ -1,6 +1,6 @@
 import { redirect } from '@putnami/application';
 import { action, invalid } from '@putnami/web';
-import { TagService } from '../../tags/tags.service';
+import { TagService } from '../../tags';
 
 export interface AddTagFailure {
   name: string;

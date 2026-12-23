@@ -2688,8 +2688,18 @@
             "kind": "acceptance",
             "checks": [
               "a-test-module-starts-with-the-dependency-modules-it-requires",
-              "a-module-two-requirements-reach-is-added-once"
+              "a-module-two-requirements-reach-is-added-once",
+              "a-dependency-that-cannot-load-is-named"
             ]
+          }
+        },
+        {
+          "id": "an-import-across-projects-names-its-fix",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["an-unexported-path-and-an-undeclared-package-have-their-own-message"]
           }
         }
       ]

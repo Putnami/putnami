@@ -623,9 +623,10 @@ func TestDepsAddForwardsDevToTheDepsEditJob(t *testing.T) {
 	}
 }
 
-// A deps add or remove that wrote refreshes the workspace graph once, after
-// its job; a dry run, and an edit whose job failed, refresh nothing. A
-// refresh that fails keeps the edit and warns.
+// A deps add or remove that wrote refreshes the workspace graph after its
+// job; a dry run, and an edit whose job failed, refresh nothing after it. A
+// deps add also refreshes it before its job, to find a cycle in the edges the
+// tree states now. A refresh that fails keeps the edit and warns.
 func TestADepsEditRefreshesTheWorkspaceIndex(t *testing.T) {
 	t.Parallel()
 	spectest.Proves(t, "cli/job-planning-execution", "project-extension-jobs",
@@ -654,7 +655,7 @@ func TestADepsEditRefreshesTheWorkspaceIndex(t *testing.T) {
 	if err := DepsAdd(context.Background(), root, []string{"example.com/x"}, "api", true, false, env); err != nil {
 		t.Fatalf("deps add --dry-run: %v", err)
 	}
-	if got, want := strings.Join(order, ","), "job,refresh,job,refresh,job"; got != want {
+	if got, want := strings.Join(order, ","), "refresh,job,refresh,job,refresh,refresh,job"; got != want {
 		t.Errorf("deps add, remove and a dry-run add ran %s, want %s", got, want)
 	}
 
@@ -664,8 +665,8 @@ func TestADepsEditRefreshesTheWorkspaceIndex(t *testing.T) {
 	if err := DepsAdd(context.Background(), root, []string{"example.com/x"}, "api", false, false, failing); err == nil {
 		t.Fatal("deps add with a failed job succeeded")
 	}
-	if len(order) != 0 {
-		t.Errorf("a failed edit ran %v, want no refresh", order)
+	if got := strings.Join(order, ","); got != "refresh" {
+		t.Errorf("a failed edit ran %v, want no refresh after its job", order)
 	}
 
 	broken := env
@@ -705,6 +706,55 @@ func TestDepsAddRefusesTheVersionNoneBeforeAnyJob(t *testing.T) {
 		if asked := recorder.asked(); len(asked) != 0 {
 			t.Errorf("deps add ran %d jobs before it refused the spec", len(asked))
 		}
+	}
+}
+
+// deps add refuses a workspace project that depends back on the edited one,
+// before its job runs, and names the cycle by the project names; a dev add,
+// which adds no edge, and a dependency that closes no cycle run the job.
+func TestDepsAddRefusesADependencyThatClosesACycle(t *testing.T) {
+	t.Parallel()
+	spectest.Proves(t, "cli/job-planning-execution", "project-extension-jobs",
+		"deps-add-refuses-a-dependency-that-closes-a-cycle")
+	root := editorWorkspace(t)
+	writeRawFile(t, filepath.Join(root, wsproto.WorkspaceConfigFilename), `{"name":"edit-ws","includes":["ext","api","web","shared","leaf"]}`)
+	writeRawFile(t, filepath.Join(root, "web", "putnami.json"), `{"name":"web","dependencies":["shared"]}`)
+	writeRawFile(t, filepath.Join(root, "shared", "putnami.json"), `{"name":"shared","dependencies":["api"]}`)
+	writeRawFile(t, filepath.Join(root, "leaf", "putnami.json"), `{"name":"leaf"}`)
+	workspace.InvalidateLoadCache(root)
+
+	for _, dryRun := range []bool{false, true} {
+		for module, want := range map[string]string{
+			"web":      "deps add: web would close a dependency cycle: api → web → shared → api; nothing was changed",
+			"/shared":  "deps add: /shared would close a dependency cycle: api → shared → api; nothing was changed",
+			"api":      "deps add: api cannot depend on itself; nothing was changed",
+			"shared@1": "deps add: shared would close a dependency cycle: api → shared → api; nothing was changed",
+		} {
+			recorder := &jobRecorder{outcome: WorkspaceJobOK}
+			err := DepsAdd(context.Background(), root, []string{"leaf", module}, "api", dryRun, false,
+				LifecycleEnv{Out: &bytes.Buffer{}, RunJob: recorder.run})
+			if err == nil || !strings.Contains(err.Error(), want) {
+				t.Errorf("deps add %s (dry run %t) = %v, want %q", module, dryRun, err, want)
+			}
+			if code := protocolcli.ExitCodeForError(err); code != protocolcli.ExitUsage {
+				t.Errorf("deps add %s exits %d, want %d", module, code, protocolcli.ExitUsage)
+			}
+			if asked := recorder.asked(); len(asked) != 0 {
+				t.Errorf("deps add %s ran %d jobs before it refused the cycle", module, len(asked))
+			}
+		}
+	}
+
+	recorder := &jobRecorder{outcome: WorkspaceJobOK}
+	env := LifecycleEnv{Out: &bytes.Buffer{}, RunJob: recorder.run}
+	if err := DepsAdd(context.Background(), root, []string{"leaf"}, "api", false, false, env); err != nil {
+		t.Errorf("deps add leaf = %v, want it added", err)
+	}
+	if err := DepsAdd(context.Background(), root, []string{"web"}, "api", false, true, env); err != nil {
+		t.Errorf("deps add --dev web = %v, want it added", err)
+	}
+	if asked := recorder.asked(); len(asked) != 2 {
+		t.Errorf("the two adds that close no cycle ran %d jobs, want 2", len(asked))
 	}
 }
 

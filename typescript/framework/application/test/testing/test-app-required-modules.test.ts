@@ -129,6 +129,39 @@ describe('createTestApp({ modules })', () => {
   );
 });
 
+describe('createTestApp({ modules }) with a dependency that cannot load', () => {
+  specTest(
+    'names the dependency and the import that fails beside the unmet requirement',
+    check('a-dependency-that-cannot-load-is-named'),
+    async () => {
+      const project = domainWorkspace();
+      const { bookmarksModule: build } = (await import(join(project, 'src', 'index.ts'))) as {
+        bookmarksModule: () => Module;
+      };
+      // Its copy under another path loads afresh, and imports a package it does not declare.
+      const root = workspace as string;
+      const moved = join(root, 'profiles-moved');
+      mkdirSync(join(moved, 'src'), { recursive: true });
+      writeFileSync(join(moved, 'package.json'), JSON.stringify({ name: 'profiles', main: 'src/index.ts' }));
+      writeFileSync(join(moved, 'src', 'index.ts'), "import 'ledger';\n");
+      rmSync(join(root, 'node_modules', 'profiles'));
+      symlinkSync(moved, join(root, 'node_modules', 'profiles'));
+
+      const failure = await createTestApp({ modules: [build()], generate: false }).then(
+        async (started) => {
+          testApp = started;
+          return undefined;
+        },
+        (error: Error) => error,
+      );
+      expect(failure?.message).toContain('Profiles');
+      expect(failure?.message).toContain(
+        "  - profiles: 'ledger', imported by src/index.ts, is not a dependency of profiles: run `putnami deps add ledger --projects profiles`",
+      );
+    },
+  );
+});
+
 describe('requiredWorkspaceModules', () => {
   it('fails on a requirement two dependency modules provide, naming both, and skips what none provides', async () => {
     const { requiredWorkspaceModules } = await import('../../src/application/required-modules');

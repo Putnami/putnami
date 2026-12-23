@@ -17,24 +17,26 @@
  * (`bin/client-build.ts`), so the published package holds it as an entry of
  * its own: `putnami-web-client-build <request.json>`.
  */
+
+import type { BunPlugin } from 'bun';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { robustRename } from '@putnami/runtime/robustio';
-import type { BunPlugin } from 'bun';
+import { explainImportError } from '@putnami/utils';
 import { canonicalPath } from './canonical-path';
+import { installedOverBuiltinPlugin } from './installed-over-builtin';
 import { localizedBuildDefine } from './localized-build';
 import { productionBuildsPlugin } from './production-builds';
-import { installedOverBuiltinPlugin } from './installed-over-builtin';
-import { staticCssUrlsPlugin } from './static-css-urls';
 import {
-  formatServerImportError,
   explainedByChains,
+  formatServerImportError,
   linkErrorsOf,
   recordLoadedModules,
   serverImportChains,
   serverImportsOf,
 } from './server-imports';
+import { staticCssUrlsPlugin } from './static-css-urls';
 
 /** What `build.ts` asks for. */
 export interface ClientBuildRequest {
@@ -171,7 +173,7 @@ export function formatBuildLog(log: unknown): string {
     level?: string;
     position?: { file?: string; line?: number; column?: number; lineText?: string } | null;
   };
-  const text = `${message.level ?? 'error'}: ${message.message ?? String(log)}`;
+  const text = `${message.level ?? 'error'}: ${explainImportError(log) ?? message.message ?? String(log)}`;
   const position = message.position;
   if (!position?.file) return text;
   const at = `${position.file}:${position.line ?? 0}:${position.column ?? 0}`;

@@ -577,7 +577,9 @@
               "a-relative-import-into-another-project-fails",
               "an-import-inside-a-comment-or-a-string-is-not-read",
               "a-reviewed-exception-allows-the-import-and-a-bare-one-fails",
-              "lint-runs-the-import-boundaries"
+              "lint-runs-the-import-boundaries",
+              "an-opted-in-folder-is-imported-through-its-index",
+              "the-folder-check-is-off-by-default"
             ]
           }
         },

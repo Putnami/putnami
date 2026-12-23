@@ -1,10 +1,8 @@
 import { application, http, logger } from '@putnami/application';
 import { provideRepository, repositoryToken, sql } from '@putnami/database';
 import { react } from '@putnami/web';
-import { ItemService } from './items/items.service';
-import { ItemsTable, itemsMigrations } from './items/items.table';
-import { TagService } from './tags/tags.service';
-import { TagsTable, tagsMigrations } from './tags/tags.table';
+import { ItemService, ItemsTable, itemsMigrations } from './items';
+import { TagService, TagsTable, tagsMigrations } from './tags';
 
 export const app = () =>
   application()

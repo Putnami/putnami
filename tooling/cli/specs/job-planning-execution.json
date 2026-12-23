@@ -113,7 +113,7 @@
     },
     {
       "id": "project-extension-jobs",
-      "text": "projects create and deps add or remove run the project extension's job; create declares it once; version none is refused."
+      "text": "projects create and deps add or remove run the project extension's job; create declares it once; add refuses version none, cycles."
     },
     {
       "id": "a-background-job-is-never-held-by-its-terminal",

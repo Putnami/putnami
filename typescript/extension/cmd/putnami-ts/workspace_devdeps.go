@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	pctx "go.putnami.dev/sdk/extension/context"
-	"go.putnami.dev/sdk/extension/tscscript"
 	"go.putnami.dev/typescript/extension/internal/lint"
 	"go.putnami.dev/typescript/extension/internal/toolchain"
 )
@@ -94,7 +93,7 @@ func devDependencyNeeds(ctx *pctx.Context) devDependencyNeed {
 				if linter, err := config.linter(dir); err != nil || linter != lint.LinterBiome {
 					continue
 				}
-				need.rootBiomeConfig = need.rootBiomeConfig || !ownsRootBiomeConfig(dir)
+				need.rootBiomeConfig = need.rootBiomeConfig || !toolchain.OwnsBiomeRoot(dir)
 			case "package":
 				if config.disables(typeScriptExtensionName, "build") {
 					continue
@@ -144,28 +143,6 @@ func rootIsTypeScriptProject(ctx *pctx.Context) bool {
 // root, which Biome refuses when it runs from the workspace root.
 func (n devDependencyNeed) needsBiomeConfig() bool {
 	return !n.known || n.rootBiomeConfig
-}
-
-// ownsRootBiomeConfig reports whether the project in dir holds its own Biome
-// root configuration: a biome.json or biome.jsonc that does not declare
-// "root": false, which Biome takes as a root. A configuration it cannot read
-// counts as one: the install never writes a second root beside it.
-func ownsRootBiomeConfig(dir string) bool {
-	config := toolchain.BiomeConfigIn(dir)
-	if config == "" {
-		return false
-	}
-	data, err := os.ReadFile(config) //nolint:gosec // a member's Biome configuration
-	if err != nil {
-		return true
-	}
-	var declared struct {
-		Root *bool `json:"root"`
-	}
-	if json.Unmarshal(tscscript.StripJSONC(data), &declared) != nil {
-		return true
-	}
-	return declared.Root == nil || *declared.Root
 }
 
 // needsRootTSConfig reports whether the workspace needs a root tsconfig.json:

@@ -54,7 +54,7 @@ func (w *workspace) write(rel, content string) {
 
 func (w *workspace) check(dir string) []Violation {
 	w.t.Helper()
-	violations, _, err := Check(filepath.Join(w.root, filepath.FromSlash(dir)), w.projects)
+	violations, _, err := Check(filepath.Join(w.root, filepath.FromSlash(dir)), w.projects, false)
 	if err != nil {
 		w.t.Fatal(err)
 	}

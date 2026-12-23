@@ -4,6 +4,10 @@
 // project the project graph or a workspace: specifier of its package.json
 // declares. A validate flag, imports, turns the check off.
 //
+// A project can also hold the folders inside its own src/ to the same idea: with
+// the imports-through-index option, a file outside a folder that has an index
+// file imports the folder, not a file inside it (folders.go).
+//
 // Without the check, a bundler that resolves every workspace package from the
 // root node_modules lets any file of one project import any file of another,
 // and module boundaries hold only by discipline. Each import the check fails
@@ -42,7 +46,7 @@ import (
 	"go.putnami.dev/sdk/extension/jsonl"
 )
 
-// Diagnostic codes of the three kinds of boundary violation.
+// Diagnostic codes of the kinds of boundary violation.
 const (
 	// DeepCode is an import of a path another project does not export.
 	DeepCode = "import-boundary-deep"
@@ -50,6 +54,8 @@ const (
 	UndeclaredCode = "import-boundary-undeclared"
 	// RelativeCode is a relative import that reaches into another project.
 	RelativeCode = "import-boundary-relative"
+	// FolderCode is an import of a file inside a folder that has an index.
+	FolderCode = "import-boundary-folder"
 )
 
 // phase is the phase the task reports.
@@ -72,7 +78,7 @@ type Project struct {
 
 // Violation is one import that crosses a boundary.
 type Violation struct {
-	// Code is DeepCode, UndeclaredCode or RelativeCode.
+	// Code is DeepCode, UndeclaredCode, RelativeCode or FolderCode.
 	Code string
 	// File is the importing file, absolute.
 	File string
@@ -120,7 +126,7 @@ func Run(ctx *pctx.Context, emit *jsonl.Emitter, _ []string) (string, map[string
 	}
 	self := absolute(ctx.WorkspaceRoot, ctx.Project.FullPath)
 	projects := projectsOf(ctx.WorkspaceRoot, ctx.WorkspaceProjects)
-	violations, files, err := Check(self, projects)
+	violations, files, err := Check(self, projects, ctx.Params.Bool(FoldersOption, false))
 	if err != nil {
 		emit.PhaseEnd(phase, "failed")
 		return "FAILED", nil, fmt.Errorf("check the imports of %s: %w", ctx.Project.Name, err)
@@ -149,7 +155,7 @@ func Run(ctx *pctx.Context, emit *jsonl.Emitter, _ []string) (string, map[string
 	data := map[string]any{"files": files, "violations": failing, "allowed": allowed}
 	if failing > 0 {
 		emit.PhaseEnd(phase, "failed")
-		return "FAILED", data, fmt.Errorf("%d import%s of %s cross%s a project boundary",
+		return "FAILED", data, fmt.Errorf("%d import%s of %s cross%s a boundary",
 			failing, plural(failing), ctx.Project.Name, singularVerb(failing))
 	}
 	emit.Info(fmt.Sprintf("%d source file%s import other workspace projects only through what they export and declare, with %d reviewed exception%s",
@@ -201,8 +207,9 @@ func absolute(root, path string) string {
 
 // Check walks the project at selfDir and returns each import that crosses the
 // boundary of another of projects, sorted by file and line, and the number of
-// source files it read.
-func Check(selfDir string, projects []Project) ([]Violation, int, error) {
+// source files it read. With folders, it also returns each import that goes past
+// the index of a folder of the project's own src/ (folderViolation).
+func Check(selfDir string, projects []Project, folders bool) ([]Violation, int, error) {
 	selfDir = filepath.Clean(selfDir)
 	var self *Project
 	byID := make(map[string]Project, len(projects))
@@ -275,6 +282,9 @@ func Check(selfDir string, projects []Project) ([]Violation, int, error) {
 		var lines []string
 		for _, imp := range Imports(data) {
 			violation, ok := judge(current, imp, selfDir, selfManifest.Name, selfProject, declared, packages, projects)
+			if !ok && folders {
+				violation, ok = folderViolation(current, imp, selfDir)
+			}
 			if !ok {
 				continue
 			}

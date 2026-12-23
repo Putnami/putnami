@@ -12,7 +12,8 @@ import './env.declare';
 
 // Re-export all shared utilities (browser-compatible)
 export * from '../shared';
-export { GeneratorHelper } from './generator.helper';
+// SSR-only environment utilities
+export { getEnv, restoreEnv } from './env.utils';
 // SSR-only file system utilities
 export {
   copyDir,
@@ -37,6 +38,17 @@ export {
   writeFileAsync,
   writeFileContent,
 } from './fs.utils';
+export { GeneratorHelper } from './generator.helper';
+// SSR-only import failures
+export { explainImportError } from './import-error';
+// SSR-only simple logger
+export {
+  clearLoggerCache,
+  createLogger,
+  getLogger,
+  type LogLevel,
+  type SimpleLogger,
+} from './logger';
 // SSR-only OS utilities
 export {
   getArch,
@@ -50,6 +62,15 @@ export {
   isMacOS,
   isWindows,
 } from './os.utils';
+// Package.json utilities
+export {
+  clearPackageJsonCache,
+  type PackageJson,
+  type PackageJsonExportConditions,
+  readPackageJson,
+  resolvePackageExportPath,
+  updatePackageJson,
+} from './package-json';
 // SSR-only path utilities
 export {
   getBaseName,
@@ -64,6 +85,8 @@ export {
   scanRootGenDir,
   toPosixPath,
 } from './path.utils';
+// Project configuration utilities
+export { type ProjectConfig, readProjectConfigFile } from './project-config';
 // SSR-only stack trace utilities
 export {
   getCallerInfo,
@@ -81,28 +104,9 @@ export {
   getWorkspaceRoot,
   listProjectDependencies,
   type ProjectRef,
+  projectDependencyImport,
+  resolveProjectDependency,
 } from './workspace.utils';
-// SSR-only simple logger
-export {
-  clearLoggerCache,
-  createLogger,
-  getLogger,
-  type LogLevel,
-  type SimpleLogger,
-} from './logger';
-// SSR-only environment utilities
-export { getEnv, restoreEnv } from './env.utils';
-// Package.json utilities
-export {
-  clearPackageJsonCache,
-  type PackageJson,
-  type PackageJsonExportConditions,
-  readPackageJson,
-  resolvePackageExportPath,
-  updatePackageJson,
-} from './package-json';
-// Project configuration utilities
-export { type ProjectConfig, readProjectConfigFile } from './project-config';
 
 // The JSONL hook protocol (event emitters, command runner, HookContext/HookEvent
 // types) is a specialized extension-system SDK and is intentionally NOT part of

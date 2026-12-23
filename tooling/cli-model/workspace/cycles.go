@@ -83,6 +83,27 @@ func (ws *Workspace) CycleError() error {
 	return nil
 }
 
+// CycleThrough returns the cycle that an edge from dependent to dependency
+// would close and this workspace refuses (CycleError), as the project IDs from
+// dependent back to itself, or nil: the edge closes none, or a build tool runs
+// every task of the projects the cycle would hold.
+func (ws *Workspace) CycleThrough(dependent, dependency string) []string {
+	if ws == nil || ws.Graph == nil {
+		return nil
+	}
+	back := ws.Graph.DependencyPath(dependency, dependent)
+	if back == nil {
+		return nil
+	}
+	delegating := ws.delegatingExtensions()
+	for _, id := range ws.Graph.TransitiveDependenciesOf([]string{dependency}) {
+		if ws.Graph.DependencyPath(id, dependent) != nil && ws.undelegatedReason(id, delegating) != "" {
+			return append([]string{dependent}, back...)
+		}
+	}
+	return nil
+}
+
 // undelegatedReason says why a project runs a task no build tool orders, or ""
 // when every extension it names delegates.
 func (ws *Workspace) undelegatedReason(id string, delegating map[string]bool) string {

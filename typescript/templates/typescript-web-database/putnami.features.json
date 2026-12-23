@@ -108,6 +108,19 @@
               "every-path-its-agents-md-names-exists"
             ]
           }
+        },
+        {
+          "id": "a-folder-is-imported-through-its-index",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "its-putnami-json-turns-the-folder-check-on"
+            ]
+          }
         }
       ]
     }

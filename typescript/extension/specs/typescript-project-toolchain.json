@@ -50,7 +50,7 @@
     },
     {
       "id": "generated-client-runtime-edge",
-      "text": "Generated client packages depend on @putnami/client."
+      "text": "Generated clients depend on @putnami/client."
     },
     {
       "id": "task-keys",
@@ -78,11 +78,11 @@
     },
     {
       "id": "api-compatibility-marker",
-      "text": "Validate fails an unmarked removed export since the last release."
+      "text": "Validate fails unmarked removed exports since the last release."
     },
     {
       "id": "import-boundaries",
-      "text": "Lint and validate fail deep or undeclared cross-project imports."
+      "text": "Lint and validate fail deep or undeclared cross-project imports and, opted in, cross-folder ones."
     },
     {
       "id": "node-runtime",
@@ -90,7 +90,7 @@
     },
     {
       "id": "images",
-      "text": "An image packages before the first commit with one writable cache layer; a Node image ships its bundle and production dependencies on pinned bases."
+      "text": "An image packages before the first commit with one writable cache layer; a Node image ships bundle and production dependencies on pinned bases."
     },
     {
       "id": "test-environment",
@@ -98,7 +98,7 @@
     },
     {
       "id": "app-skills",
-      "text": "The extension ships ≤4096-byte skills, one per common app step."
+      "text": "One ≤4096-byte skill ships per app step."
     }
   ],
   "decisions": [

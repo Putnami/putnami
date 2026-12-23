@@ -820,6 +820,8 @@
             "create-installs-the-template-extension-before-it-writes-the-project",
             "create-keeps-the-object-form-of-the-workspace-extensions",
             "deps-add-refuses-the-version-none-before-any-job",
+            "deps-add-refuses-a-dependency-that-closes-a-cycle",
+            "a-refused-cycle-leaves-the-workspace-unchanged",
             "deps-add-splits-a-scoped-spec-at-its-last-at",
             "a-lifecycle-run-prints-an-always-visible-summary",
             "deps-add-and-remove-forward-dry-run-to-the-deps-edit-job",

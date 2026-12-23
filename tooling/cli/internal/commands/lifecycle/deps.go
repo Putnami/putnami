@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 
 	extensionmodel "go.putnami.dev/cli/model/extension"
@@ -166,7 +167,8 @@ type LifecycleEnv struct {
 	// before any repository code runs.
 	BeforeRepositoryCode func(context.Context) error
 	// RefreshGraph brings the recorded workspace graph up to date with the
-	// tree once a deps add, remove or prune has edited a manifest, so the next
+	// tree: before a deps add, which refuses an edge that closes a cycle, and
+	// once a deps add, remove or prune has edited a manifest, so the next
 	// command, a read-only one such as `projects deps` included, reads the
 	// edges of the edit. Nil does nothing.
 	RefreshGraph func(context.Context) error
@@ -318,7 +320,8 @@ func depsFetch(ctx context.Context, wsRoot string, cfg *wsproto.Config, filterTa
 // `putnami deps …` instead of a package manager" rule has a real path for
 // adding, not just installing. A project whose extensions declare no
 // deps-edit job is refused, naming them (depsEditTarget). A spec at the
-// version none is refused before any job runs (refuseDropOnAdd). dryRun asks
+// version none is refused before any job runs (refuseDropOnAdd), and so is a
+// workspace project that closes a dependency cycle (refuseCycle). dryRun asks
 // the job to report the edit and to write no file. dev asks the job to add the
 // modules as development dependencies, through the param dev; an extension
 // whose language has none refuses it.
@@ -387,6 +390,13 @@ func editDeps(ctx context.Context, wsRoot, action string, modules []string, proj
 	if err != nil {
 		return err
 	}
+	// A development dependency closes no cycle by itself: it is an edge only
+	// once a source imports it.
+	if action == "add" && !dev {
+		if err := refuseCycle(ctx, wsRoot, ws, project.ID, modules, env); err != nil {
+			return err
+		}
+	}
 	if err := runDepsEdit(ctx, wsRoot, editors[project.ID], action, []depsEdit{{project: project, modules: modules}}, dryRun, dev, env); err != nil {
 		return err
 	}
@@ -394,6 +404,72 @@ func editDeps(ctx context.Context, wsRoot, action string, modules []string, proj
 		refreshGraph(ctx, env)
 	}
 	return nil
+}
+
+// refuseCycle fails a deps add of a workspace project that already depends on
+// the edited one, directly or through others: with the new edge no command that
+// plans tasks could order the workspace. It runs before the edit, so the
+// refusal leaves the workspace unchanged. When ws, the workspace as recorded,
+// names every module a package of a registry, nothing is checked. Else the
+// graph is first brought up to date with the tree, so an edge a person just
+// added or dropped by hand counts; when that fails the check reads the recorded
+// graph, and the edit's own run reports the failure.
+func refuseCycle(ctx context.Context, wsRoot string, ws *workspacemodel.Workspace, projectID string, modules []string, env LifecycleEnv) error {
+	named := func(spec string) bool {
+		module, _, _ := splitSpecVersion(spec)
+		return projectOfModule(ws, module) != nil
+	}
+	if ws.HasProbeView() && !slices.ContainsFunc(modules, named) {
+		return nil
+	}
+	if env.RefreshGraph != nil {
+		_ = env.RefreshGraph(ctx)
+	}
+	ws, err := workspace.Load(wsRoot)
+	if err != nil {
+		return fmt.Errorf("load workspace: %w", err)
+	}
+	edited := ws.ProjectByID(projectID)
+	if edited == nil {
+		return fmt.Errorf("project %q not found in the workspace", projectID)
+	}
+	for _, spec := range modules {
+		module, _, _ := splitSpecVersion(spec)
+		dependency := projectOfModule(ws, module)
+		if dependency == nil {
+			continue
+		}
+		if dependency.ID == edited.ID {
+			return protocolcli.Usagef("deps add: %s cannot depend on itself; nothing was changed", edited.Name)
+		}
+		cycle := ws.CycleThrough(edited.ID, dependency.ID)
+		if cycle == nil {
+			continue
+		}
+		names := make([]string, len(cycle))
+		for i, id := range cycle {
+			names[i] = ws.ProjectByID(id).Name
+		}
+		return protocolcli.Usagef("deps add: %s would close a dependency cycle: %s; nothing was changed. "+
+			"Move what both need into a project they each depend on, or drop one of the other dependencies first",
+			module, strings.Join(names, " → "))
+	}
+	return nil
+}
+
+// projectOfModule returns the workspace project a dependency spec without its
+// version names: the one whose manifest carries that name, else the one with
+// that Putnami name or ID. It returns nil for a package of a registry.
+func projectOfModule(ws *workspacemodel.Workspace, module string) *workspacemodel.Project {
+	for _, project := range ws.Projects {
+		if project.SourceName == module {
+			return project
+		}
+	}
+	if project := ws.ProjectByName(module); project != nil {
+		return project
+	}
+	return ws.ProjectByID(module)
 }
 
 // refreshGraph runs env.RefreshGraph after a deps edit wrote a manifest: the

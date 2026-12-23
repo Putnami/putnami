@@ -38,8 +38,8 @@ bun run build               # type-check it, then build it
 
 What changes together sits in one folder: `src/items/` holds the items table
 with its migration (`src/items/items.table.ts`) and the service that reads and
-writes it (`src/items/items.service.ts`), and `src/tags/` does the same for
-tags. `src/app/` holds the pages: the home page lists the items and its form
+writes it (`src/items/items.service.ts`), and `src/items/index.ts` exports what
+the other folders use. `src/tags/` does the same for tags. `src/app/` holds the pages: the home page lists the items and its form
 adds one, `/tags` does the same for the tags. `src/main.ts` registers the
 tables and the services, the pages' loaders and actions call the services, and
 `test/app.test.ts` tests both pages.
@@ -51,6 +51,12 @@ migration it applied by name.
 This is a starting point, to change as the app grows. A small app does not need
 every piece: a page's loader or action can use the repository directly until
 there is logic to share.
+
+## Imports between folders
+
+Give a folder of `src/` an `index.ts` and `putnami lint` has the other folders
+import it, `'../items'`, not a file inside it. A folder without one stays open.
+To turn this off, remove `imports-through-index` from `putnami.json`.
 
 ## Documentation
 

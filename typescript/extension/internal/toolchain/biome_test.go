@@ -221,3 +221,29 @@ func TestResolveBiomeConfig_AProjectBiomeJSONCIsTheLintConfig(t *testing.T) {
 		t.Fatalf("both files: got %q, want %q", got, want)
 	}
 }
+
+// A project configuration that declares "root": false is nested in the
+// workspace's, which Biome then runs with; without one, it is the lint's own.
+func TestResolveBiomeConfig_ANestedConfigRunsWithTheWorkspaceConfig(t *testing.T) {
+	workspaceDir := t.TempDir()
+	projectDir := filepath.Join(workspaceDir, "apps", "shop")
+	if err := os.MkdirAll(projectDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	nested := filepath.Join(projectDir, "biome.jsonc")
+	if err := os.WriteFile(nested, []byte("// one rule\n{\"root\": false, \"extends\": \"//\"}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := ResolveBiomeConfig(projectDir, workspaceDir, workspaceDir); got != nested {
+		t.Errorf("without a workspace configuration: got %q, want %q", got, nested)
+	}
+	for _, name := range []string{"biome.jsonc", "biome.json"} {
+		want := filepath.Join(workspaceDir, name)
+		if err := os.WriteFile(want, []byte("{}"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if got := ResolveBiomeConfig(projectDir, workspaceDir, workspaceDir); got != want {
+			t.Errorf("got %q, want the workspace's %q", got, want)
+		}
+	}
+}

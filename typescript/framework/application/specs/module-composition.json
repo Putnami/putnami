@@ -9,7 +9,11 @@
   "requirements": [
     {
       "id": "test-app-adds-required-modules",
-      "text": "createTestApp({ modules }) adds each module with the modules the project's workspace dependencies export that provide what it requires, transitively, each once."
+      "text": "createTestApp({ modules }) adds each module with the modules the project's workspace dependencies export that provide what it requires, transitively, each once. When a requirement stays unmet, the error names each dependency that could not load."
+    },
+    {
+      "id": "an-import-across-projects-names-its-fix",
+      "text": "An entry point that cannot load because of an import of a workspace package fails with the cause: a path the package does not export, naming what it exports, or a package the project does not declare, naming the command that adds it."
     }
   ]
 }

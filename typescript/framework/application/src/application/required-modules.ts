@@ -8,6 +8,7 @@
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { type Token, tokenName } from '@putnami/runtime';
+import { explainImportError } from '@putnami/utils';
 import type { Module } from './module';
 import { exportedModules, type ModuleFactory, modulesFromFactories } from './module-discovery';
 
@@ -16,6 +17,12 @@ interface PackageModules {
   readonly name: string;
   readonly dir: string;
   readonly modules: readonly Module[];
+}
+
+/** A workspace dependency whose modules were not read, and why. */
+export interface UnloadedDependency {
+  readonly name: string;
+  readonly reason: string;
 }
 
 interface PackageJson {
@@ -41,13 +48,16 @@ interface PackageJson {
  * @param projectRoot - The directory of the project's package.json.
  * @param provided - Tokens provided already, such as by the application the
  *   modules start in: no module is added for them.
+ * @param unloaded - Receives each workspace dependency that could not be
+ *   loaded, when given: a requirement left unmet may be one it provides.
  */
 export async function requiredWorkspaceModules(
   modules: readonly Module[],
   projectRoot: string,
   provided: Iterable<Token> = [],
+  unloaded: UnloadedDependency[] = [],
 ): Promise<Module[]> {
-  const packages = await workspacePackageModules(projectRoot);
+  const packages = await workspacePackageModules(projectRoot, unloaded);
   const available = new Set<Token>(provided);
   const pending: Token[] = [];
   const added: Module[] = [];
@@ -93,9 +103,10 @@ export function publicTokens(module: Module): Set<Token> {
  * The workspace packages the project depends on, transitively through their
  * `dependencies` declared with the `workspace:` protocol, each with the
  * modules its entry point exports. A package whose entry point exports no
- * module, or cannot be loaded, offers none.
+ * module offers none; one that is not installed, or cannot be loaded, offers
+ * none and is added to `unloaded`.
  */
-async function workspacePackageModules(projectRoot: string): Promise<PackageModules[]> {
+async function workspacePackageModules(projectRoot: string, unloaded: UnloadedDependency[]): Promise<PackageModules[]> {
   const seen = new Set<string>([realpathSync(projectRoot)]);
   const queue: string[] = [realpathSync(projectRoot)];
   const packages: PackageModules[] = [];
@@ -103,11 +114,16 @@ async function workspacePackageModules(projectRoot: string): Promise<PackageModu
     const from = queue.shift() as string;
     for (const name of workspaceDependencies(readPackage(from))) {
       const dir = packageDir(name, from);
-      if (!dir || seen.has(dir)) continue;
+      if (!dir) {
+        const reason = `${readPackage(from).name} depends on it and it is not installed: run \`putnami install\``;
+        unloaded.push({ name, reason });
+        continue;
+      }
+      if (seen.has(dir)) continue;
       seen.add(dir);
       queue.push(dir);
       // biome-ignore lint/performance/noAwaitInLoops: packages load one at a time, in graph order
-      packages.push({ name, dir, modules: await loadPackageModules(dir) });
+      packages.push({ name, dir, modules: await loadPackageModules(name, dir, unloaded) });
     }
   }
   return packages;
@@ -138,13 +154,17 @@ function packageDir(name: string, from: string): string | undefined {
 }
 
 /** The modules a package's entry point exports: its instances, else what its `…Module` factories return. */
-async function loadPackageModules(dir: string): Promise<Module[]> {
+async function loadPackageModules(name: string, dir: string, unloaded: UnloadedDependency[]): Promise<Module[]> {
   const entry = packageEntry(dir, readPackage(dir));
   if (!entry) return [];
   let loaded: Record<string, unknown>;
   try {
     loaded = (await import(entry)) as Record<string, unknown>;
-  } catch {
+  } catch (error) {
+    unloaded.push({
+      name,
+      reason: explainImportError(error) ?? (error instanceof Error ? error.message : String(error)),
+    });
     return [];
   }
   const factories: ModuleFactory[] = [];

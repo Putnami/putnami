@@ -6,5 +6,8 @@
   "extensions": ["@putnami/typescript"],
   "exports": {
     "./serve": "./src/serve.ts"
+  },
+  "options": {
+    "@putnami/typescript": { "imports-through-index": true }
   }
 }

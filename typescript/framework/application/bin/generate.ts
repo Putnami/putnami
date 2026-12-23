@@ -12,9 +12,9 @@
 import { copyFileSync, mkdirSync, readdirSync, statSync } from 'node:fs';
 import { basename, isAbsolute, resolve as resolvePath } from 'node:path';
 import {
+  collectBundleContributions,
   emitMigrationBundle,
   emitInfraRequirements as emitMigrationInfraRequirements,
-  collectBundleContributions,
   isMigrationContributor,
   type MigrationBundleContributor,
   type MigrationSource,
@@ -39,6 +39,11 @@ import {
   runHookCommand,
   standardHookModel,
 } from '@putnami/utils/hooks';
+import { checkingSchemaFields } from '../src/api/route/schema-mistakes';
+import { warnMistakes } from '../src/api/route-file-mistakes';
+import type { Module } from '../src/application/module';
+import { requiredWorkspaceModules } from '../src/application/required-modules';
+import { completeHttpRoutesEvaluation, writeHttpRoutesFragment } from '../src/http-routes/generation';
 import { activateBuildTimeConfig } from './_activate-config';
 import {
   type EntryPointFailure,
@@ -46,11 +51,6 @@ import {
   formatEntryPointFailures,
   type ModuleFactoryFailure,
 } from './_find-application';
-import type { Module } from '../src/application/module';
-import { requiredWorkspaceModules } from '../src/application/required-modules';
-import { completeHttpRoutesEvaluation, writeHttpRoutesFragment } from '../src/http-routes/generation';
-import { checkingSchemaFields } from '../src/api/route/schema-mistakes';
-import { warnMistakes } from '../src/api/route-file-mistakes';
 
 const generateModel = standardHookModel.extend({
   name: 'generate',
@@ -227,6 +227,12 @@ function runGenerate(options: unknown, context: HookContext): Promise<HookResult
   return checkingSchemaFields(() => generate(options, context));
 }
 
+/** What to do about an entry point that cannot load for a reason the error does not explain. */
+const UNLOADABLE_REMEDY =
+  'Fix the entry point (package.json "main", src/main.ts, src/app.ts, or src/index.ts). ' +
+  'An import of a generated module that does not exist yet means the extension that generates it must run first — ' +
+  'see hooks.<kind>.order in putnami.extension.json.';
+
 async function generate(_options: unknown, context: HookContext): Promise<HookResult> {
   const { projectRoot, debug } = context;
 
@@ -359,10 +365,8 @@ async function generate(_options: unknown, context: HookContext): Promise<HookRe
   if (unloadable.length > 0) {
     throw new Error(
       `generate: no Application could be loaded from ${projectRoot}, and these entry points could not be loaded at all:\n` +
-        `${formatEntryPointFailures(unloadable)}\n` +
-        'Fix the entry point (package.json "main", src/main.ts, src/app.ts, or src/index.ts). ' +
-        'An import of a generated module that does not exist yet means the extension that generates it must run first — ' +
-        'see hooks.<kind>.order in putnami.extension.json.',
+        formatEntryPointFailures(unloadable) +
+        (unloadable.every((failure) => failure.explained) ? '' : `\n${UNLOADABLE_REMEDY}`),
     );
   }
 

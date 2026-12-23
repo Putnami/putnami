@@ -11,7 +11,7 @@ import './env.declare';
 
 import { sep } from 'node:path';
 import { fileExists, readFileContent } from './fs.utils';
-import { getDirectoryName, joinPath, resolvePath } from './path.utils';
+import { getDirectoryName, joinPath, relativePath, resolvePath, toPosixPath } from './path.utils';
 
 /**
  * Represents a project in the workspace.
@@ -295,6 +295,74 @@ export function listProjectDependencies(projectName: string, dependencies = new 
   }
 
   return [...dependencies];
+}
+
+/**
+ * Resolves the entry of a dependency {@link listProjectDependencies} lists for
+ * the project at `projectPath`.
+ *
+ * An isolated install links a package only into the packages that declare it,
+ * so a dependency of a dependency does not resolve from the project itself: it
+ * resolves from the nearest package that declares it.
+ *
+ * @param dependency - The package name
+ * @param projectPath - The directory of the project
+ * @returns The absolute path of the package's entry
+ * @throws Error naming the dependency and the packages that declare it, when
+ *   its entry resolves from none of them
+ *
+ * @example
+ * ```typescript
+ * // orders depends on customers, which depends on identity.
+ * resolveProjectDependency('identity', '/workspace/libs/orders');
+ * // '/workspace/libs/identity/src/index.ts'
+ * ```
+ */
+export function resolveProjectDependency(dependency: string, projectPath: string): string {
+  const own = resolveFrom(dependency, projectPath);
+  if (own) return own;
+
+  const declaring: string[] = [];
+  const seen = new Set<string>();
+  const queue = [projectPath];
+  for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
+    if (seen.has(next)) continue;
+    seen.add(next);
+    const project = getProject(next);
+    if (!project) continue;
+    if (project.dependencies.includes(dependency)) {
+      const entry = resolveFrom(dependency, project.path);
+      if (entry) return entry;
+      declaring.push(project.name);
+    }
+    queue.push(...project.dependencies);
+  }
+  const declaredBy = declaring.length > 0 ? `, a dependency of ${declaring.join(' and ')},` : '';
+  throw new Error(
+    `Cannot resolve the package '${dependency}'${declaredBy} for the project at ${projectPath}: ` +
+      'run `putnami install`, and check that its package.json exports "."',
+  );
+}
+
+function resolveFrom(dependency: string, directory: string): string | undefined {
+  try {
+    return Bun.resolveSync(dependency, directory);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The specifier by which a module generated in `fromDirectory`, inside the
+ * project at `projectPath`, imports a dependency: its package name when the
+ * project declares it, else the relative path of the entry
+ * {@link resolveProjectDependency} finds.
+ *
+ * @throws Error when the dependency cannot be resolved
+ */
+export function projectDependencyImport(dependency: string, projectPath: string, fromDirectory: string): string {
+  if (resolveFrom(dependency, projectPath)) return dependency;
+  return toPosixPath(relativePath(fromDirectory, resolveProjectDependency(dependency, projectPath)));
 }
 
 /**

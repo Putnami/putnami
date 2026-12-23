@@ -4,6 +4,7 @@ import type { SchemaDefinition } from '@putnami/runtime';
 import { formatMistake, mistakeOf } from '@putnami/runtime';
 import {
   emitAcceptedInput,
+  explainImportError,
   fileExists,
   GeneratorHelper,
   getBaseName,
@@ -16,23 +17,23 @@ import {
   toPosixPath,
 } from '@putnami/utils';
 import type { GenerateResult } from '../application';
+import { importAtBuild } from '../build/build-import';
 import { API_ROUTE_FILES } from '../bundled/missing-routes';
 import { loadRegisteredModule } from '../bundled/module-registry';
 import type { HttpMethod } from '../http/http-method.type';
+import { type GeneratedHttpRoute, normalizeGeneratedHttpRoutePath } from '../http-routes/generation';
 import { applyPrefix, asRoute } from './api.utils';
 import type { ClientServiceContract } from './client-contract';
 import { type EndpointDefinition, isEndpointDefinition } from './route/endpoint.types';
 import { checkingSchemaFields } from './route/schema-mistakes';
-import { isFormContentType } from './route/uploaded-files';
-import { importAtBuild } from '../build/build-import';
 import { isStreamEndpointDefinition } from './route/stream-endpoint';
+import { isFormContentType } from './route/uploaded-files';
 import {
   exportedNames,
   findMisnamedRouteFiles,
   type MisnamedRouteFile,
   misnamedRouteFileMistake,
 } from './route-file-mistakes';
-import { type GeneratedHttpRoute, normalizeGeneratedHttpRoutePath } from '../http-routes/generation';
 
 /** File suffix to HTTP method mapping */
 export const FILE_METHOD_MAP: Record<string, HttpMethod | 'ws' | 'multi'> = {
@@ -220,7 +221,7 @@ async function discoverHttpRouteMethods(
     return method === 'GET' && implicitHead ? ['GET', 'HEAD'] : [method];
   } catch (error) {
     const evidencePath = relativePath(getProjectRoot(), absolutePath);
-    const message = error instanceof Error ? error.message : String(error);
+    const message = explainImportError(error) ?? (error instanceof Error ? error.message : String(error));
     const wrapped = new Error(`inspect typed API route module ${evidencePath}: ${message}`, { cause: error });
     // A framework mistake raised by the module (an invalid schema field) keeps its structured value.
     const mistake = mistakeOf(error);

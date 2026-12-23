@@ -67,6 +67,10 @@ const STEPS = {
   lint: { requirement: 'a-rendered-project-passes-lint', check: 'the-biome-check-reports-nothing' },
   types: { requirement: 'a-rendered-project-type-checks', check: 'it-type-checks-as-build-types-does' },
   tests: { requirement: 'a-rendered-project-passes-its-tests', check: 'bun-test-passes' },
+  folders: {
+    requirement: 'a-folder-is-imported-through-its-index',
+    check: 'its-putnami-json-turns-the-folder-check-on',
+  },
   staticIds: { requirement: 'a-server-rendered-form-keeps-static-ids', check: 'static-ids-pass-the-biome-check' },
   removal: {
     requirement: 'the-examples-leave-with-the-ui-kit',
@@ -170,6 +174,8 @@ function applies(template: Template, name: keyof typeof STEPS): boolean {
   switch (name) {
     case 'hooks':
       return hasPreBuildHook(template);
+    case 'folders':
+      return BUN_ONLY_TEMPLATES.has(template.name);
     case 'staticIds':
       return rendersPages(template);
     case 'removal':
@@ -365,6 +371,22 @@ for (const template of templates) {
       expectSuccess('the type-check', await typeCheck(current()));
     });
 
+    if (applies(template, 'folders')) {
+      step(template, 'turns on the check that a folder is imported through its index.ts', STEPS.folders, async () => {
+        const config = JSON.parse(readFileSync(join(current().project, 'putnami.json'), 'utf8')) as {
+          options?: Record<string, Record<string, unknown>>;
+        };
+        expect(config.options?.[TYPESCRIPT_EXTENSION]).toEqual({ 'imports-through-index': true });
+        // The extension declares the option it reads, on both commands that run the check.
+        const extension = JSON.parse(
+          readFileSync(join(root, 'typescript', 'extension', 'putnami.extension.json'), 'utf8'),
+        ) as { commands: Record<string, { flags?: Record<string, { default?: unknown }> }> };
+        for (const command of ['lint', 'validate']) {
+          expect(extension.commands[command]?.flags?.['imports-through-index']?.default).toBe(false);
+        }
+      });
+    }
+
     // Plain test: the script is the project's, and the workspace root's own include must not leak into it.
     test.skipIf(!BUN_ONLY_TEMPLATES.has(template.name))(
       'its typecheck script checks the project alone and passes',
@@ -399,6 +421,7 @@ for (const template of templates) {
           expect(table).toContain('sqlSourceInline(');
           const service = readFileSync(join(current().project, 'src', domain, `${domain}.service.ts`), 'utf8');
           expect(service).toContain('Repository<');
+          expect(existsSync(join(current().project, 'src', domain, 'index.ts'))).toBe(true);
         }
         // Each domain's service is what a route injects.
         for (const route of [
@@ -408,7 +431,7 @@ for (const template of templates) {
           'src/app/tags/action.ts',
         ]) {
           const text = readFileSync(join(current().project, route), 'utf8');
-          expect({ route, callsAService: /from '(?:\.\.\/)+\w+\/\w+\.service'/.test(text) }).toEqual({
+          expect({ route, callsAService: /import \{ \w+Service \} from '(?:\.\.\/)+\w+'/.test(text) }).toEqual({
             route,
             callsAService: true,
           });
