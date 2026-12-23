@@ -488,11 +488,18 @@ describe('bin/generate.ts public settings', () => {
     { feature, requirement, check: 'a-public-setting-reads-at-module-scope-in-the-production-build' },
     async () => {
       const { projectRoot, contextPath } = projectWithPublicSettings();
+      // basePath stays in the bundle through the destructuring of legacy.ts, so the build
+      // looks at each of its reads: the optional one of settings.ts (line 4) is inlined.
       writeFileSync(
         join(projectRoot, 'src', 'settings.ts'),
-        "import { home } from './links';\nconst { cloudMode } = process.env;\nexport const basePath = process.env?.basePath;\nexport { cloudMode, home };\nexport const secret = undefined;\n",
+        "import { home } from './links';\nimport { legacyBase } from './legacy';\nconst { cloudMode } = process.env;\nexport const basePath = process.env?.basePath;\nexport { cloudMode, home, legacyBase };\n",
       );
       writeFileSync(join(projectRoot, 'src', 'links.ts'), 'export const home = `${process.env.basePath}/`;\n');
+      writeFileSync(join(projectRoot, 'src', 'legacy.ts'), 'export const { basePath: legacyBase } = process.env;\n');
+      writeFileSync(
+        join(projectRoot, 'src', 'app', 'page.tsx'),
+        "import { basePath, cloudMode, home, legacyBase } from '../settings';\nexport default function Home() {\n  return <h1>{basePath} {cloudMode} {home} {String(legacyBase)}</h1>;\n}\n",
+      );
       const proc = Bun.spawn([process.execPath, 'run', hookPath, '--putnami-context', contextPath], {
         cwd: projectRoot,
         env: { ...process.env, PUTNAMI_PROJECT_ROOT: projectRoot, PWD: projectRoot },
@@ -501,11 +508,23 @@ describe('bin/generate.ts public settings', () => {
       });
       const [stdout, stderr] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text()]);
       await proc.exited;
-      const output = stdout + stderr;
-      expect(output).toContain('cloudMode is a public setting');
-      // The workspace's Bun inlines process.env?.basePath, as it does a dotted read of a public name: neither is a mistake.
-      expect(output).not.toContain('basePath is a public setting');
-      expect(output).not.toContain('src/links.ts');
+      // Each read the build warns of, as `<variable>@<file>:<line>`, from the mistakes its log lines carry.
+      type Mistake = { fix: string; file?: string; line?: number; also?: Mistake[] };
+      const warned = `${stdout}\n${stderr}`
+        .split('\n')
+        .flatMap((line) => {
+          try {
+            const mistake = (JSON.parse(line) as { data?: { mistake?: Mistake } }).data?.mistake;
+            return mistake ? [mistake, ...(mistake.also ?? [])] : [];
+          } catch {
+            return [];
+          }
+        })
+        .map((mistake) => `${mistake.fix.split(' ')[0]}@${mistake.file}:${mistake.line}`);
+      // The workspace's Bun inlines process.env?.basePath, as it does a dotted read of a public name:
+      // of the three reads of basePath, only the destructuring is a mistake.
+      expect(clientCode(projectRoot)).not.toMatch(/process\.env\?\.\s*basePath/);
+      expect(warned.sort()).toEqual(['basePath@src/legacy.ts:1', 'cloudMode@src/settings.ts:3']);
     },
     120_000,
   );
