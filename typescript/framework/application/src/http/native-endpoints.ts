@@ -108,7 +108,7 @@ export interface NativeEndpoint {
 const CODE_HASH = 35;
 const CODE_SLASH = 47;
 const CODE_BACKSLASH = 92;
-/** U+FFFD: what a Bun older than 1.5.0 makes of an escape that does not decode. */
+/** U+FFFD: what Bun makes of an escape that decodes to no UTF-8 character, such as `%FF`. */
 const CODE_REPLACEMENT = 0xff_fd;
 
 /**
@@ -116,10 +116,10 @@ const CODE_REPLACEMENT = 0xff_fd;
  * Both decode a param, but Bun matches the raw target and the JS router the
  * normalized URL: a `.` or `..` param is a dot segment of the URL, a
  * backslash a slash, a `#` the start of a fragment, and U+FFFD may be an
- * escape that does not decode, which a Bun older than 1.5.0 replaces and the
- * JS router keeps as written. A
- * request with such a param goes to the JS router. Bun sends every other
- * spelling of the path to fetch (bun-router.test.ts).
+ * escape that decodes to no UTF-8 character, such as `%FF`, which Bun
+ * replaces and the JS router keeps as written. A request with such a param
+ * goes to the JS router. Bun sends every other spelling of the path to fetch
+ * (bun-router.test.ts).
  */
 export function paramsAgree(params: Record<string, string>, names: readonly string[]): boolean {
   for (let i = 0; i < names.length; i++) {
