@@ -5,9 +5,8 @@ function stripComments(css: string): string {
 
 /**
  * The class names a CSS Module declares, in order of first appearance: each `.name` in
- * the prelude of a rule, as written. Bun's CSS Modules export a class under the name it
- * has in the source, so these are the keys of the module's default export. A
- * declaration block is skipped, so a number such as `0.5rem` is never read as a class.
+ * the prelude of a rule, as written, a `:global(...)` one included. A declaration block
+ * is skipped, so a number such as `0.5rem` is never read as a class.
  */
 export function cssModuleClassNames(css: string): string[] {
   const names = new Set<string>();
@@ -22,7 +21,8 @@ export function cssModuleClassNames(css: string): string[] {
 /**
  * The class names a CSS Module owns: those of `cssModuleClassNames` less the ones its
  * `:global(...)` selectors name, which stay as written in the markup that carries them
- * (the HTML a markdown renderer injects).
+ * (the HTML a markdown renderer injects). Bun's CSS Modules export each owned class under
+ * the name it has in the source, so these are the keys of the module's default export.
  */
 export function cssModuleLocalClassNames(css: string): string[] {
   let local = '';
@@ -43,9 +43,20 @@ export function cssModuleLocalClassNames(css: string): string[] {
 }
 
 /**
- * What the test runtime exports for the CSS Module at `path`: each class mapped to
- * itself. The classes of the package carry its `pui-<component>` prefix, so they are
- * unique and markup carries readable, stable names.
+ * The names of the `@keyframes` a CSS Module declares, nested in an at-rule or not, in
+ * order of first appearance. Bun's CSS Modules export each one under the name it has in
+ * the source, beside the classes the module owns.
+ */
+export function cssModuleKeyframeNames(css: string): string[] {
+  const names = new Set<string>();
+  for (const [, name = ''] of stripComments(css).matchAll(/@keyframes\s+(-?[_a-zA-Z][\w-]*)/g)) names.add(name);
+  return [...names];
+}
+
+/**
+ * What the test runtime exports for the CSS Module at `path`: each class it owns and each
+ * keyframes name mapped to itself. The names of the package carry its `pui-<component>`
+ * prefix, so they are unique and markup carries readable, stable names.
  */
 export function cssModuleExports(path: string, css: string): Record<string, string> {
   if (/\bcomposes\s*:/.test(stripComments(css))) {
@@ -53,5 +64,6 @@ export function cssModuleExports(path: string, css: string): Record<string, stri
       `${path}: the test runtime does not resolve \`composes\`; add the classes in the component instead`,
     );
   }
-  return Object.fromEntries(cssModuleClassNames(css).map((name) => [name, name]));
+  const names = [...cssModuleLocalClassNames(css), ...cssModuleKeyframeNames(css)];
+  return Object.fromEntries(names.map((name) => [name, name]));
 }
