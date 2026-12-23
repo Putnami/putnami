@@ -344,8 +344,8 @@ describe('splitting', () => {
         target: hostCompileTarget(),
       });
       expect(readFileSync(unsplit).includes('/$bunfs/root/chunk-')).toBe(false);
-      // putnami-build starts the executable once: the split one passes it, and on the Bun the
-      // workspace pins, 1.5.0, the unsplit one too.
+      // putnami-build starts the executable once: the split one passes it, and with a Bun 1.5.0
+      // or later the unsplit one too.
       expect(await checkCompiledStart(executable, 'PUTNAMI_START_CHECK')).toBeUndefined();
       expect(await checkCompiledStart(unsplit, 'PUTNAMI_START_CHECK')).toBeUndefined();
       // An executable that fails at start with the error of a package evaluated out of order fails
