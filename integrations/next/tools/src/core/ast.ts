@@ -35,6 +35,8 @@ export type ImportInfo = {
   literal: ts.StringLiteral;
   specifier: string;
   typeOnly: boolean;
+  /** A module a test mocks or asks its runner for, such as vi.mock("x"). */
+  mock?: boolean;
   defaultName?: string;
   namespaceName?: string;
   named: { name: string; alias: string; typeOnly: boolean }[];
@@ -88,11 +90,18 @@ export function imports(sf: ts.SourceFile): ImportInfo[] {
       out.push(info);
     }
   }
-  // dynamic import("x") and require("x")
+  // dynamic import("x"), require("x") and the modules a test mocks
   const visit = (node: ts.Node) => {
+    const mock = ts.isCallExpression(node) && mocksModule(node.expression);
+    // the type of a module, `typeof import("x")`
+    if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument) && ts.isStringLiteral(node.argument.literal)) {
+      const literal = node.argument.literal;
+      out.push({ node, literal, specifier: literal.text, typeOnly: true, named: [], line: lineOf(sf, node) });
+    }
     if (
       ts.isCallExpression(node) &&
-      (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
+      (mock ||
+        node.expression.kind === ts.SyntaxKind.ImportKeyword ||
         (ts.isIdentifier(node.expression) && node.expression.text === 'require')) &&
       node.arguments[0] &&
       ts.isStringLiteral(node.arguments[0])
@@ -102,6 +111,7 @@ export function imports(sf: ts.SourceFile): ImportInfo[] {
         literal: node.arguments[0],
         specifier: node.arguments[0].text,
         typeOnly: false,
+        ...(mock ? { mock } : {}),
         named: [],
         line: lineOf(sf, node),
       });
@@ -110,6 +120,23 @@ export function imports(sf: ts.SourceFile): ImportInfo[] {
   };
   visit(sf);
   return out;
+}
+
+/** The functions of a test runner's object that take a module's specifier. */
+const MOCK_CALLS: Record<string, readonly string[]> = {
+  vi: ['mock', 'unmock', 'doMock', 'doUnmock', 'importActual', 'importMock'],
+  jest: ['mock', 'unmock', 'doMock', 'dontMock', 'setMock', 'requireActual', 'requireMock', 'unstable_mockModule'],
+  mock: ['module'],
+};
+
+/** Whether a call names a module for a test runner: vi.mock, jest.mock and
+ * their kin, or mock.module of bun:test and node:test. */
+export function mocksModule(callee: ts.Expression): boolean {
+  return (
+    ts.isPropertyAccessExpression(callee) &&
+    ts.isIdentifier(callee.expression) &&
+    (MOCK_CALLS[callee.expression.text]?.includes(callee.name.text) ?? false)
+  );
 }
 
 export function lineOf(sf: ts.SourceFile, node: ts.Node): number {

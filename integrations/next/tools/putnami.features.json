@@ -77,7 +77,8 @@
             "checks": [
               "the-plan-lists-load-time-reads",
               "the-plan-suggests-a-page-policy",
-              "the-plan-names-the-test-runner"
+              "the-plan-names-the-test-runner",
+              "the-plan-follows-a-call-at-load"
             ]
           }
         },
@@ -177,6 +178,88 @@
           "verification": {
             "kind": "acceptance",
             "checks": ["a-migrate-refuses-a-route-handler-for-an-older-framework"]
+          }
+        }
+      ]
+    },
+    {
+      "id": "migration/next-leftovers",
+      "type": "feature",
+      "name": "Carry what a Next.js migration leaves",
+      "outcome": "A team that moved the routes and pages of a Next.js app gets its tests, scripts, assets and configs in the Putnami project with one command, and the list of what stays",
+      "owner": "tooling",
+      "target": "coded",
+      "requirements": [
+        {
+          "id": "rest-carries-the-unreached-files",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["migrate-rest-carries-every-file-or-names-it"]
+          }
+        },
+        {
+          "id": "rest-carries-the-scripts",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["migrate-rest-carries-the-scripts-and-their-tools"]
+          }
+        },
+        {
+          "id": "tests-follow-the-code",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["the-mocks-of-a-test-follow-the-code"]
+          }
+        },
+        {
+          "id": "a-template-file-gives-way",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["the-not-found-page-of-the-app-replaces-the-template-one"]
+          }
+        },
+        {
+          "id": "the-project-takes-what-types-and-runs-the-code",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["the-first-move-takes-declarations-and-the-module-type"]
+          }
+        },
+        {
+          "id": "next-intl-becomes-use-intl",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["next-intl-becomes-use-intl-at-its-version"]
+          }
+        },
+        {
+          "id": "a-package-named-as-a-builtin-is-added",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["a-package-named-as-a-builtin-is-added"]
+          }
+        },
+        {
+          "id": "plan-names-what-the-platform-changes",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["the-plan-names-default-headers-and-build-steps"]
           }
         }
       ]

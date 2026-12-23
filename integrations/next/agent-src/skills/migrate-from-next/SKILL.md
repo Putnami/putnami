@@ -23,10 +23,12 @@ Do the steps in this order. Each names its reference.
    workspace that already exists, add `--apply`. An app at the repository
    root moves under `apps/<name>`: commit that move alone, after the package
    manager's install at the root. Keep the migration's notes in `migration/`
-   at the root: the move leaves that folder where it is. A commit hook left at
-   the root that calls a tool of the app, such as `lint-staged`, must call it
-   in the app. Run `putnami build,test,lint` once: it runs the app's scripts
-   and must pass before anything else moves.
+   at the root: the move leaves that folder where it is. Do what the report
+   leaves to edit, and check what it cannot see
+   ([tooling.md](references/tooling.md#after-the-adoption)). Run `putnami
+   build,test,lint` once: it runs the app's scripts. A check that fails must
+   fail the same way on the commit before the adoption: note it, and go on;
+   any other failure comes from the move, and is fixed first.
 2. **Oracle, on Next.js.** Write or complete the characterization tests and
    get them green against the Next.js app before any change. They reach the
    app through HTTP and the browser only, so they survive the move
@@ -36,8 +38,9 @@ Do the steps in this order. Each names its reference.
    typescript-web --path apps/<name>`, with a name other than the Next.js
    app's directory, then wire it into the TypeScript settings
    ([tooling.md](references/tooling.md)). Delete the template's example
-   pages and its test, and its `src/app/layout.tsx` when the Next.js app has
-   a root layout, which takes its place. Its extension installs the Bun the next two commands
+   pages and its test. Its `layout.tsx`, `not-found.tsx` and `error.tsx`, as
+   long as nobody edits them, give way to the app's when `migrate` ports
+   those. Its extension installs the Bun the next two commands
    run with.
 4. **Plan.** `putnami next plan --to apps/<name> --md migration-plan.md`. It
    lists each route, page, layout, server action, middleware, auth and
@@ -56,7 +59,7 @@ Do the steps in this order. Each names its reference.
    Next.js app, with the files beside it, its tests included, that nothing
    left in the app imports. Every other entry, a shared, auth or action module, the
    middleware or a layout, is copied, since the routes left on Next.js still
-   use it: its row then reads ported, and its Next.js copy goes in step 7. A
+   use it: its row then reads ported, and its Next.js copy goes in step 8. A
    shared module needs no command of its own: the first entry that imports
    it copies it. Migrate copies the modules what it ports imports that the
    project lacks, each at one place whichever move copies it, rewrites the
@@ -81,7 +84,15 @@ Do the steps in this order. Each names its reference.
    (`putnami build --projects <name> --types --compile`) and run the oracle
    against it. Fix the app, not the oracle: change a test only when it pins
    a duration or a detail no user sees, and say why in the commit.
-7. **Finish.** When `putnami next plan` reports no route left, move any
+7. **Carry the rest.** When `putnami next plan` reports no route left,
+   `putnami next migrate --rest --to apps/<name>`, then with `--apply`. It
+   copies every file of the app no route or page reaches: unit tests, scripts,
+   database files, `public/`, tool configs, with the `package.json` scripts
+   that do not run Next.js and the packages they run. It names each file it
+   leaves, and why ([services.md](references/services.md#files-no-route-reaches)).
+   What the build script ran before `next build` runs before `putnami build`
+   ([services.md](references/services.md#steps-before-the-build)).
+8. **Finish.** When nothing is left to carry, move any
    part of the oracle still in the Next.js app's directory to the root,
    beside the suite the adoption kept there, then delete its Next.js files
    (`next.config.*`, `app/`, the middleware, and the shared, auth and action

@@ -48,10 +48,10 @@ var repositoryFiles = []string{
 const migrationDir = "migration"
 
 // rootFields are the package.json members a workspace root's package.json
-// carries: they are copied to the new root package.json. The app's
+// carries, the module type its suites were written for included: they are copied to the new root package.json. The app's
 // package.json keeps them, which its package manager ignores below the root;
 // under Yarn it only gains a version, which Yarn classic requires of a member.
-var rootFields = []string{"packageManager", "engines", "overrides", "resolutions", "pnpm"}
+var rootFields = []string{"type", "packageManager", "engines", "overrides", "resolutions", "pnpm"}
 
 // Move is one root entry a root app's move renames.
 type Move struct{ From, To string }

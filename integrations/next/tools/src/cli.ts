@@ -44,8 +44,9 @@ export function run(root: string, app: string, args: readonly string[], context:
   }
   if (verb === 'migrate') {
     const selector = rest[0];
-    if (!selector || !project) {
-      out('Usage: putnami next migrate <route-or-file> --to <project> [--apply] [--codemod <name>...]');
+    const everything = booleanFlag(args, context, 'rest');
+    if (Boolean(selector) === everything || !project) {
+      out('Usage: putnami next migrate <route-or-file> | --rest --to <project> [--apply] [--codemod <name>...]');
       return 2;
     }
     if (!existsSync(join(root, project, 'putnami.json')))
@@ -53,12 +54,16 @@ export function run(root: string, app: string, args: readonly string[], context:
         `--to ${to} holds no putnami.json: name the directory of the Putnami project, such as apps/web, or create it first`,
       );
     const apply = booleanFlag(args, context, 'apply');
-    const result = migrate(root, app, project, selector, { apply, codemods: stringFlags(args, context, 'codemod') });
+    const result = migrate(root, app, project, selector ?? '', {
+      apply,
+      codemods: stringFlags(args, context, 'codemod'),
+      rest: everything,
+    });
     out(renderResult(result, apply));
     return 0;
   }
   out(
-    'Usage: putnami next plan [--to <project>] [--md <file>] [--ported <route-or-file>...] | putnami next migrate <route-or-file> --to <project> [--apply]',
+    'Usage: putnami next plan [--to <project>] [--md <file>] [--ported <route-or-file>...] | putnami next migrate <route-or-file> | --rest --to <project> [--apply]',
   );
   return 2;
 }

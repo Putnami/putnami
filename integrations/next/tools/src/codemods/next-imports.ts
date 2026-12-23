@@ -164,6 +164,11 @@ export function transformNextImports(ctx: CodemodContext, path: string): string[
   for (const imp of imports(sf)) {
     if (!ts.isImportDeclaration(imp.node)) {
       if (imp.specifier === 'next/link' && ts.isExportDeclaration(imp.node)) toModule(imp.literal, 'lib/link.tsx');
+      else if (imp.mock && imp.specifier === 'next/navigation') toModule(imp.literal, 'lib/navigation.ts');
+      else if (imp.mock && imp.specifier.startsWith('next/'))
+        notes.push(
+          `mocks ${imp.specifier} at line ${imp.line}, which the migrated code no longer imports: mock what it imports: tooling.md#the-projects-own-tests`,
+        );
       continue;
     }
     const local = imp.defaultName;
@@ -217,6 +222,11 @@ export function transformNextImports(ctx: CodemodContext, path: string): string[
       case 'next/font/local':
         notes.push(`imports ${imp.specifier}: services.md`);
         break;
+      default:
+        if (imp.specifier.startsWith('next/experimental/testing'))
+          notes.push(
+            `imports ${imp.specifier}: it tests next.config: test the Putnami app in its place, or drop it: tooling.md#the-projects-own-tests`,
+          );
     }
   }
   walk(sf, (node) => {

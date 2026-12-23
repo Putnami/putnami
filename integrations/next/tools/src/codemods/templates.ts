@@ -131,7 +131,7 @@ const Link = forwardRef<HTMLAnchorElement, LinkProps>(function Link(
     <RouterLink
       ref={ref}
       to={path(href)}
-      prefetch={prefetch === false ? "none" : prefetch ? "intent" : undefined}
+      prefetch={prefetch === false ? "none" : prefetch === true ? "intent" : undefined}
       preventScrollReset={scroll === false}
       {...props}
     />

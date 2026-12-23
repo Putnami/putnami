@@ -28,7 +28,9 @@ import {
   resolveImport,
   walkFiles,
 } from './core/files';
+import { buildSteps } from './manifest';
 import { declaredPublic, mountSteps } from './settled';
+import { writtenByTemplate } from './template';
 import { classifyAppFile, folderWithoutGroups, HTTP_METHODS } from './core/routes';
 
 /** The kinds of a plan entry, in the order the skill moves them. */
@@ -67,7 +69,12 @@ export type ConfigKey = { path: string; key: string; rule: string };
 export type CspSource = { directive: string; source: string; path: string; why: string };
 
 /** A file of the app that no entry reaches. */
-export type Unreached = { path: string; kind: UnreachedKind };
+export type Unreached = {
+  path: string;
+  kind: UnreachedKind;
+  /** Whether an entry reaches another file of its root folder. */
+  besideReached?: boolean;
+};
 
 export type Plan = {
   app: string;
@@ -83,6 +90,8 @@ export type Plan = {
   csp: CspSource[];
   /** The runner of the app's tests, from its test script or its dependencies. */
   testRunner?: { name: string; script?: string };
+  /** What the app's build script runs beside next build. */
+  buildSteps: string[];
   /** No page, route handler, Pages Router source or generated metadata route
    * is left in the Next.js app. */
   done: boolean;
@@ -102,6 +111,7 @@ export const GUIDED_IMPORTS: Record<string, string> = {
   'next/dynamic': 'services.md',
   'next/server': 'mapping.md#route-handlers',
   'server-only': 'services.md',
+  'next-intl': 'mapping.md#next-intl',
   '@vercel/blob': 'services.md',
   '@vercel/functions': 'services.md',
   '@vercel/analytics': 'services.md',
@@ -160,7 +170,7 @@ export type UnreachedKind = keyof typeof UNREACHED_KINDS;
 
 /** Files of an app the workspace or the Finish step handles, which the plan
  * never lists. */
-const HANDLED = new Set([
+export const HANDLED = new Set([
   'package.json',
   'tsconfig.json',
   'next-env.d.ts',
@@ -412,10 +422,18 @@ export function analyze(root: string, app: string, project: string): Analysis {
   }
   // every other file of the app is left behind unless it is ported or dropped
   const unreached: Unreached[] = [];
+  // the root folder of a file, null for a file at the root
+  const rootFolder = (path: string) => {
+    const inner = app === '.' ? path : path.slice(app.length + 1);
+    return inner.includes('/') ? (inner.split('/')[0] as string) : null;
+  };
+  const reachedFolders = new Set([...reached].map(rootFolder).filter((f) => f !== null));
   for (const path of files) {
     if (reached.has(path) || (pagesDir && path.startsWith(`${pagesDir}/`))) continue;
     if (ignored(app, path)) continue;
-    unreached.push({ path, kind: unreachedKind(app, appDir, path) });
+    const file: Unreached = { path, kind: unreachedKind(app, appDir, path) };
+    if (reachedFolders.has(rootFolder(path) ?? '')) file.besideReached = true;
+    unreached.push(file);
   }
   const order = Object.keys(UNREACHED_KINDS);
   unreached.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || a.path.localeCompare(b.path));
@@ -437,6 +455,7 @@ export function analyze(root: string, app: string, project: string): Analysis {
       unreached,
       csp: dedupe(csp),
       ...testRunnerOf(root, app),
+      buildSteps: buildSteps(root, app),
       done,
     },
     graph,
@@ -547,7 +566,8 @@ function entry(
   url?: string,
   methods?: string[],
 ): Entry {
-  const e: Entry = { path, kind, target, row, ported: existsSync(join(root, target)), notes };
+  const ported = existsSync(join(root, target)) && !writtenByTemplate(root, target);
+  const e: Entry = { path, kind, target, row, ported, notes };
   if (url !== undefined) e.url = url;
   if (methods) e.methods = methods;
   return e;
@@ -588,7 +608,13 @@ export function routesTarget(project: string, appDir: string, path: string): str
  * with its path, as its pages. Outside, it keeps its place under src/, and a
  * file of public/ goes to the project's public/. */
 export function moduleTarget(project: string, app: string, appDir: string | null, path: string): string {
-  if (!appDir || !path.startsWith(`${appDir}/`)) return srcTarget(project, app, path);
+  if (!appDir || !path.startsWith(`${appDir}/`)) return srcTarget(project, app, path, usesSrc(app, appDir));
+  // the test of a route handler goes beside its counterpart
+  const tested = /^(route)\.(test|spec)(\.[^.]+)$/.exec(posix.basename(path));
+  if (tested) {
+    const route = conventionTarget(project, appDir, posix.join(posix.dirname(path), `${tested[1]}${tested[3]}`));
+    return posix.join(posix.dirname(route), posix.basename(path));
+  }
   const inner = path.slice(appDir.length + 1);
   const folder = folderWithoutGroups(inner);
   const base = posix.basename(path).replace(/\.[^.]+$/, '');
@@ -609,14 +635,41 @@ const API_ROUTE_NAMES = new Set(['get', 'post', 'put', 'patch', 'delete', 'ws', 
 /** The file names the page router reads in a folder of src/app/. */
 const PAGE_ROUTE_NAMES = new Set(['page', 'layout', 'not-found', 'error', 'loader', 'action', 'layout.loader']);
 
-/** The counterpart of a file of the app outside its app directory: the same
- * path under the project's src/, without the app's own src/ segment, and a
- * file of public/ under the project's public/. A file outside the app has
- * none: it stays where it is. */
-export function srcTarget(project: string, app: string, path: string): string {
+/** The counterpart of a file no entry reaches: that of any module, but in an
+ * app that keeps its code at its root, a file at the root, and a folder that
+ * holds none of the code the project has under src/, such as a test setup a
+ * config names, keep their path. */
+export function unreachedTarget(root: string, project: string, app: string, appDir: string | null, file: Unreached) {
+  const target = moduleTarget(project, app, appDir, file.path);
+  const rel = app === '.' ? file.path : file.path.slice(app.length + 1);
+  const first = rel.split('/')[0] as string;
+  if (usesSrc(app, appDir) || first === 'src' || (appDir && file.path.startsWith(`${appDir}/`))) return target;
+  if (file.kind === 'framework' || file.besideReached || existsSync(join(root, project, 'src', first))) return target;
+  return posix.join(project, rel);
+}
+
+/** Whether the app keeps its code under src/. */
+function usesSrc(app: string, appDir: string | null): boolean {
+  return appDir === (app === '.' ? 'src/app' : `${app}/src/app`);
+}
+
+/** The root folders of an app that hold no code its routes import by their
+ * place: they keep it in the project. */
+const PLACED = new Set(['public', 'scripts', 'bin', 'tools', 'prisma', 'docker', 'podman']);
+
+/** The counterpart of a file of the app outside its app directory. In an app
+ * that keeps its code under src/, every file keeps its path. In one that
+ * keeps it at its root, the code goes under the project's src/, and a folder
+ * of PLACED and a file at the root that is a tool's config or no code keep
+ * their path. A file outside the app has none: it stays where it is. */
+export function srcTarget(project: string, app: string, path: string, src = false): string {
   if (!insideApp(app, path)) throw new Error(`${path} lies outside the app ${app}`);
   const rel = app === '.' ? path : path.slice(app.length + 1);
-  if (rel.startsWith('public/')) return posix.join(project, rel);
+  const [first = '', ...rest] = rel.split('/');
+  const placed = rest.length
+    ? PLACED.has(first) || first.startsWith('.')
+    : !isSource(rel) || /\.config\.[^.]+$/.test(rel);
+  if (src || (placed && first !== 'src')) return posix.join(project, rel);
   return posix.join(project, 'src', rel.replace(/^src\//, ''));
 }
 
@@ -640,7 +693,13 @@ function guidedNotes(sf: ts.SourceFile, publicEnv: Set<string>, declared: Set<st
       `reads process.env.${inlined.join(', process.env.')}, which Next.js inlined: declare it under putnami.react.public: mapping.md#client-processenv-and-base-path`,
     );
   for (const imp of imports(sf)) {
-    const ref = GUIDED_IMPORTS[imp.specifier] ?? (imp.specifier.startsWith('next-auth/') ? 'auth.md' : undefined);
+    const ref =
+      GUIDED_IMPORTS[imp.specifier] ??
+      (imp.specifier.startsWith('next-auth/')
+        ? 'auth.md'
+        : imp.specifier.startsWith('next-intl/')
+          ? 'mapping.md#next-intl'
+          : undefined);
     if (ref) out.push(`imports ${imp.specifier}: ${ref}`);
   }
   let fetchCache = false;
@@ -680,8 +739,9 @@ const LOAD_RULE =
   'the build loads the route modules, so read it on first use, behind a function or a getter: services.md#runtime-reads-at-load';
 
 /** The guided steps of the runtime reads a module makes when it loads: a
- * process.env read outside any function, and a database or cache client
- * made outside any function, which reads its own variables. */
+ * process.env read, and a database or cache client made, which reads its own
+ * variables, outside any function or in a function of the module called
+ * there. */
 function loadNotes(sf: ts.SourceFile): string[] {
   const clients = new Map<string, string>();
   for (const imp of imports(sf))
@@ -691,8 +751,30 @@ function loadNotes(sf: ts.SourceFile): string[] {
     }
   const env = new Set<string>();
   const made = new Set<string>();
-  const visit = (node: ts.Node) => {
+  // the functions of the module, which a call outside any function runs
+  const functions = new Map<string, ts.FunctionLikeDeclaration>();
+  for (const stmt of sf.statements) {
+    if (ts.isFunctionDeclaration(stmt) && stmt.name) functions.set(stmt.name.text, stmt);
+    if (ts.isVariableStatement(stmt))
+      for (const d of stmt.declarationList.declarations)
+        if (ts.isIdentifier(d.name) && d.initializer && isFunctionExpression(d.initializer))
+          functions.set(d.name.text, d.initializer);
+  }
+  const ran = new Set<ts.Node>();
+  const run = (fn: ts.FunctionLikeDeclaration) => {
+    if (ran.has(fn) || !fn.body) return;
+    ran.add(fn);
+    ts.forEachChild(fn, visit);
+  };
+  const visit = (node: ts.Node): void => {
     if (ts.isFunctionLike(node) || ts.isClassLike(node)) return;
+    if (ts.isCallExpression(node)) {
+      let callee: ts.Expression = node.expression;
+      while (ts.isParenthesizedExpression(callee)) callee = callee.expression;
+      const called = ts.isIdentifier(callee) ? functions.get(callee.text) : undefined;
+      if (called) run(called);
+      else if (isFunctionExpression(callee)) run(callee);
+    }
     if ((ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)) && isProcessEnv(node.expression)) {
       const name = ts.isPropertyAccessExpression(node)
         ? node.name.text
@@ -712,6 +794,10 @@ function loadNotes(sf: ts.SourceFile): string[] {
   if (env.size) out.push(`reads process.env.${[...env].join(', process.env.')} when it loads: ${LOAD_RULE}`);
   for (const m of made) out.push(`makes a ${m} when it loads, which reads its variables: ${LOAD_RULE}`);
   return out;
+}
+
+function isFunctionExpression(node: ts.Node): node is ts.ArrowFunction | ts.FunctionExpression {
+  return ts.isArrowFunction(node) || ts.isFunctionExpression(node);
 }
 
 /** The fetch directive of each element whose src the page loads. */
@@ -819,6 +905,17 @@ const DEFAULT_POLICY: [string, string[]][] = [
   ['frame-ancestors', ["'none'"]],
   ['base-uri', ["'self'"]],
   ['form-action', ["'self'"]],
+];
+
+/** The headers the HTTP server sends by default, which Next.js did not. */
+export const DEFAULT_HEADERS = [
+  "`Content-Security-Policy` with `frame-ancestors 'none'`",
+  '`X-Frame-Options: DENY`',
+  '`Permissions-Policy`',
+  '`Strict-Transport-Security`',
+  '`Referrer-Policy`',
+  '`X-Content-Type-Options: nosniff`',
+  '`X-XSS-Protection: 0`',
 ];
 
 /** The default page policy with the sources the app loads. */
@@ -1003,6 +1100,19 @@ export function renderPlan(plan: Plan): string {
       '```',
     );
   }
+  lines.push(
+    '',
+    '## Security headers',
+    '',
+    `Putnami sends headers on every answer that Next.js did not: ${DEFAULT_HEADERS.join(', ')}. For an app others frame, or that had headers of its own, set them with \`http().useSecurityHeaders({ … })\` in \`main.ts\`: services.md#security-headers`,
+  );
+  if (plan.buildSteps.length)
+    lines.push(
+      '',
+      '## Before the build',
+      '',
+      `The app's \`build\` script runs ${plan.buildSteps.map((s) => `\`${s}\``).join(', ')} beside \`next build\`: run each before \`putnami build\`: services.md#steps-before-the-build`,
+    );
   if (plan.testRunner)
     lines.push(
       '',
@@ -1020,7 +1130,7 @@ export function renderPlan(plan: Plan): string {
       '',
       '## Files no entry reaches',
       '',
-      'No route, page or entry imports them, and migrate carries none: port each, or drop it on purpose.',
+      'No route, page or entry imports them. Once the routes and pages have moved, `putnami next migrate --rest` carries them, and names each file it leaves.',
     );
     for (const kind of Object.keys(UNREACHED_KINDS) as UnreachedKind[]) {
       const paths = plan.unreached.filter((u) => u.kind === kind).map((u) => u.path);

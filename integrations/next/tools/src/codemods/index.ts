@@ -4,6 +4,7 @@ import { clientEnv } from './client-env';
 import type { CodemodContext } from './context';
 import { fetchCache } from './fetch-cache';
 import { nextImports } from './next-imports';
+import { nextIntl } from './next-intl';
 import { pages } from './pages';
 import { reactTypes } from './react-types';
 import { routeHandlers } from './route-handlers';
@@ -28,6 +29,11 @@ export const CODEMODS: Codemod[] = [
     name: 'next-imports',
     description: 'next/link, next/image, next/form and next/script become their @putnami/web or HTML counterparts',
     run: nextImports,
+  },
+  {
+    name: 'next-intl',
+    description: 'next-intl becomes use-intl, its core, and NextIntlClientProvider its IntlProvider',
+    run: nextIntl,
   },
   { name: 'client-env', description: 'process.env reads of client modules are guarded', run: clientEnv },
   {

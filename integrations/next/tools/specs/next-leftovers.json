@@ -1,0 +1,46 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-spec.json",
+  "protocolVersion": 1,
+  "feature": "migration/next-leftovers",
+  "outcomes": [
+    "Once the routes and pages of a Next.js app have moved, its tests, scripts, declarations, assets and configs are in the Putnami project too, and what is not is named."
+  ],
+  "nonGoals": [
+    "Adapting a Dockerfile or a CI workflow to the Putnami app",
+    "Choosing a place for the steps the app's build script ran, which a local extension declares"
+  ],
+  "requirements": [
+    {
+      "id": "rest-carries-the-unreached-files",
+      "text": "Migrate --rest copies each file of the app no route or page reaches to the path it had there, a file that is no code byte for byte, and names each file it does not carry with the reason, those git ignores excepted."
+    },
+    {
+      "id": "rest-carries-the-scripts",
+      "text": "Migrate --rest adds to the project's package.json the app's scripts it lacks that do not run Next.js, with the packages whose commands they run, and lists those it leaves."
+    },
+    {
+      "id": "tests-follow-the-code",
+      "text": "The imports and the mocks of a test name the migrated modules and a moved route's handlers, and a test that needs a hand edit is listed."
+    },
+    {
+      "id": "a-template-file-gives-way",
+      "text": "A file the project's template wrote and nobody edited gives way to the app's, and an edited one stays and is named."
+    },
+    {
+      "id": "the-project-takes-what-types-and-runs-the-code",
+      "text": "The first move copies the app's ambient declarations and the module type of its package.json."
+    },
+    {
+      "id": "next-intl-becomes-use-intl",
+      "text": "Migrate replaces next-intl with use-intl at the same version, and lists what next-intl added for Next.js."
+    },
+    {
+      "id": "a-package-named-as-a-builtin-is-added",
+      "text": "A package the app installs under the name of a Node.js builtin is added to the project when the moved code imports it."
+    },
+    {
+      "id": "plan-names-what-the-platform-changes",
+      "text": "The plan names the security headers Putnami sends by default and the steps of the app's build script beside next build."
+    }
+  ]
+}

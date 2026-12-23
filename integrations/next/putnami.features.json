@@ -35,7 +35,8 @@
             "checks": [
               "the-adoption-task-moves-a-root-app-under-apps-and-a-dry-run-lists-it",
               "a-root-app-of-a-pnpm-workspace-moves-and-the-workspace-lists-it",
-              "the-migration-folder-stays-at-the-root"
+              "the-migration-folder-stays-at-the-root",
+              "the-root-keeps-the-module-type-of-the-suite"
             ]
           }
         },

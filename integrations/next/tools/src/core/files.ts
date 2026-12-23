@@ -7,6 +7,10 @@ import { join, posix } from 'node:path';
 /** Directories no walk enters, besides hidden ones. */
 const SKIPPED = new Set(['node_modules', 'dist', 'out', 'build', 'coverage', 'testdata']);
 
+/** Hidden folders that hold outputs or a tool's state, which even a walk of
+ * hidden directories leaves out. */
+const HIDDEN_OUTPUTS = new Set(['.git', '.next', '.vercel', '.turbo', '.putnami', '.gen', '.netlify']);
+
 /** Source file extensions, in the order an import without one resolves them. */
 export const SOURCE_EXTENSIONS = ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs'];
 
@@ -40,7 +44,7 @@ export function walkFiles(root: string, dir: string, hidden = false): string[] {
         continue;
       }
       if (isDir) {
-        if ((name.startsWith('.') && !hidden) || SKIPPED.has(name) || name === '.git') continue;
+        if ((name.startsWith('.') && !hidden) || SKIPPED.has(name) || HIDDEN_OUTPUTS.has(name)) continue;
         visit(child);
       } else {
         out.push(child);

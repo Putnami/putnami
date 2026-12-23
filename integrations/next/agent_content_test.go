@@ -18,7 +18,7 @@ const skillDir = "agent-src/skills/migrate-from-next"
 // fixedWorkarounds are what an earlier release needed and the current one
 // does not: the agent content names none of them.
 var fixedWorkarounds = []string{
-	"freeze-deps", "overrides", "toHttpResponse", "fetchHandler", // the package manager is kept; a Response is sent as is
+	"freeze-deps", "toHttpResponse", "fetchHandler", // the package manager is kept; a Response is sent as is
 	"shells", "settle delay", // route group layouts nest; pages hydrate before load
 	"64 hex", "session-secret", // any secret of 32 characters is derived
 	"/api/files/:key",                // storage url() answers the storage route

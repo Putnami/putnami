@@ -20,6 +20,7 @@ next plan` names the row of each file it lists.
 | next-auth | rewrite | [auth.md](auth.md) |
 | Middleware with a matcher | guided | [middleware.md](middleware.md) |
 | `next/link`, `next/image`, `next/form`, `next/script` | mechanical | [next/navigation](#nextnavigation-nextlink-and-friends) |
+| `next-intl` | mechanical / guided | [next-intl](#next-intl) |
 | `next/navigation` hooks | mechanical | [next/navigation](#nextnavigation-nextlink-and-friends) |
 | `process.env` in code a page reaches | mechanical / guided | [Client process.env](#client-processenv-and-base-path) |
 | A base path | guided | [Client process.env](#client-processenv-and-base-path) |
@@ -156,6 +157,15 @@ Tailwind, Sass, image optimization, the React Compiler.
   the code reads `process.env.<name>`, at module level too. The plan names
   the values and the modules that read them; `migrate` leaves those reads
   as written.
+- Next.js read those values from the environment of the build. Putnami does
+  not: a public value is the literal `conf/.env.yaml` holds, since the build is
+  cached on that file, and a value that came from a variable would serve the
+  bundle of another environment. Choose by what changes the value. The same in
+  every environment: write it in the file. Different per environment, or set by
+  who deploys: return it from the loader of the root layout, which reads the
+  environment of the server on each request, so one build serves them all.
+  Needed at module level, by code no loader reaches: have the pipeline write
+  the file before `putnami build`.
 - Any other `process.env` read throws `process is not defined` in the
   browser. A Putnami page renders on the client too: in every module a
   page, a layout or a `"use client"` module reaches, `migrate` guards it with
@@ -164,6 +174,23 @@ Tailwind, Sass, image optimization, the React Compiler.
   warns of each unguarded read, with its file and line: fix each.
 - A base path (`NEXT_PUBLIC_BASE_PATH` or the like) is dropped, unless the
   app must keep serving under a prefix.
+
+## next-intl
+
+`next-intl` is `use-intl`, its core, with the wiring of Next.js around it.
+`migrate` imports `use-intl` in its place, at the same version: the hooks
+(`useTranslations`, `useLocale`, `useFormatter`) and types keep their names,
+and `NextIntlClientProvider` becomes `IntlProvider`, which takes `locale`,
+`messages` and `timeZone` as props. By hand:
+
+- The request configuration, `i18n/request.ts`, and the plugin of
+  `next.config` go: the root layout, or its loader, gives `<IntlProvider>` the
+  locale and the messages that file returned.
+- `getTranslations()` and the other functions of `next-intl/server`:
+  `createTranslator({ locale, messages, namespace })` of `use-intl/core` in a
+  loader.
+- `next-intl/routing`, `next-intl/navigation` and `next-intl/middleware`: the
+  localized routes of `@putnami/web`, or the app's own links and a middleware.
 
 ## fetch cache
 

@@ -185,3 +185,20 @@ const file = 'packages/api-client/src/a.ts';
 		t.Errorf("report lists a rewritten file: %q", lines[0])
 	}
 }
+
+func TestTheRootKeepsTheModuleTypeOfTheSuite(t *testing.T) {
+	spectest.Proves(t, feature, "a-root-app-moves-under-apps", "the-root-keeps-the-module-type-of-the-suite")
+	root := chatbotRoot(t)
+	// Umami: the suite's config reads import.meta, which an ES module holds
+	writeFile(t, root, "package.json", `{"name": "chatbot", "type": "module", "packageManager": "pnpm@12.17.0", "scripts": {"build": "next build"}, "dependencies": {"next": "16.0.0"}, "devDependencies": {"@playwright/test": "1.50.0"}}`)
+	if _, err := moveRootApp(root, false); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(root, "package.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), `"type": "module"`) {
+		t.Errorf("the root package.json lost the module type:\n%s", data)
+	}
+}

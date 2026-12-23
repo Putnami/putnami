@@ -4,10 +4,19 @@
 // relative and through the app's alias, runs the codemods on what it wrote,
 // and lists what it changed and what is left by hand. Without apply it writes
 // nothing and prints the diff.
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { builtinModules } from 'node:module';
 import { dirname, join, posix } from 'node:path';
-import { directives, exportsOf, imports, parse, ts, walk } from './core/ast';
+import { directives, exportsOf, imports, mocksModule, parse, ts, walk } from './core/ast';
 import { Editor, unifiedDiff } from './core/edits';
 import {
   aliasesOf,
@@ -15,17 +24,30 @@ import {
   importCandidates,
   insideApp,
   isSource,
+  NEXT_CONFIGS,
   readJSON,
   resolveImport,
   walkFiles,
 } from './core/files';
 import { mapAliases } from './aliases';
+import { writtenByTemplate } from './template';
 import { requireResponsePassthrough } from './core/framework';
 import { classifyAppFile, HTTP_METHODS } from './core/routes';
 import { CODEMODS } from './codemods';
 import { CodemodContext } from './codemods/context';
+import { carryModuleType, carryScripts, carryVersion } from './manifest';
+import { augments, type Left, movedPaths, restOf } from './rest';
 import { declaredPublic, holdsRoute, mountSteps } from './settled';
-import { analyze, conventionTarget, type Entry, GUIDED_IMPORTS, moduleTarget, ROUTES_NOTE, select } from './plan';
+import {
+  analyze,
+  conventionTarget,
+  type Entry,
+  GUIDED_IMPORTS,
+  moduleTarget,
+  ROUTES_NOTE,
+  select,
+  unreachedTarget,
+} from './plan';
 
 export type Move = { from: string; to: string; copy: boolean };
 
@@ -40,13 +62,20 @@ export type MigrateResult = {
   /** Each project file written, with its content before (null for a new
    * file) and after. */
   changes: { path: string; before: string | null; after: string }[];
+  /** The files of the app --rest does not carry, each with why. */
+  left: Left[];
   /** What the codemods did. */
   done: string[];
   /** The steps left by hand, each once: under the run that writes the file. */
   notes: string[];
 };
 
-export type MigrateOptions = { apply: boolean; codemods?: string[] };
+export type MigrateOptions = {
+  apply: boolean;
+  codemods?: string[];
+  /** Carry every file no entry reaches, in place of what a selector names. */
+  rest?: boolean;
+};
 
 /** Packages whose import a guided step replaces, which migrate never adds. */
 const NEVER_ADDED = new Set(['next', 'next-auth', 'server-only', ...Object.keys(GUIDED_IMPORTS).map(packageOf)]);
@@ -73,21 +102,24 @@ export function migrate(
       (u): Entry => ({
         path: u.path,
         kind: 'shared',
-        target: moduleTarget(project, app, appDir, u.path),
+        target: unreachedTarget(root, project, app, appDir, u),
         row: 'services.md#files-no-route-reaches',
         ported: false,
         notes: [],
       }),
     );
-  const selected = select(root, [...plan.entries, ...carriable], app, selector);
-  if (selected.length === 0) {
+  const rest = options.rest ? restOf(root, plan, blocked) : null;
+  const selected = rest ? rest.carry : select(root, [...plan.entries, ...carriable], app, selector);
+  if (!rest && selected.length === 0) {
     throw new Error(`${selector} names no route or file of ${app}: run putnami next plan to list them`);
   }
   const unknown = (options.codemods ?? []).filter((n) => !CODEMODS.some((c) => c.name === n));
   if (unknown.length)
     throw new Error(`unknown codemod(s) ${unknown.join(', ')}: ${CODEMODS.map((c) => c.name).join(', ')}`);
   const aliases = aliasesOf(root, app);
-  const targets = new Map<string, string>([...plan.entries, ...carriable].map((e) => [e.path, e.target]));
+  const targets = new Map<string, string>(
+    [...plan.entries, ...carriable, ...(rest?.carry ?? [])].map((e) => [e.path, e.target]),
+  );
   const convention = (path: string) =>
     appDir !== null && path.startsWith(`${appDir}/`) && classifyAppFile(appDir, path).convention !== 'other';
   const targetOf = (path: string) =>
@@ -140,6 +172,13 @@ export function migrate(
   // codemod made of it, or a file of the project's own
   const differing: string[] = [];
   const queue = [...selected.map((e) => e.path), ...[...siblings].sort()];
+  // no import names the ambient declarations the app's code is typed with
+  const ambient = plan.unreached.filter((u) => u.kind === 'source' && u.path.endsWith('.d.ts')).map((u) => u.path);
+  queue.push(...ambient.filter((path) => !blocked.has(path) && !augments(root, path)));
+  let held = 0;
+  const staying = new Set(plan.entries.filter((e) => !e.ported && e.kind !== 'shared').map((e) => e.path));
+  const manifest = app === '.' ? 'package.json' : `${app}/package.json`;
+  let readsManifest = false;
   const seen = new Set<string>();
   while (queue.length) {
     const path = queue.shift() as string;
@@ -150,15 +189,17 @@ export function migrate(
     const entry = selected.find((e) => e.path === path);
     const copy = !(moving.has(path) || carried.has(path));
     const to = targetOf(path);
-    if (existsSync(join(root, to))) {
-      if (entry && (selected.length === 1 || !['shared', 'auth', 'action'].includes(entry.kind)))
+    // the app's own file replaces one the project's template wrote
+    if (existsSync(join(root, to)) && !writtenByTemplate(root, to)) {
+      const same = entry && readFileSync(join(root, to)).equals(readFileSync(join(root, path)));
+      if (rest && same) held++;
+      else if (entry && (selected.length === 1 || !['shared', 'auth', 'action'].includes(entry.kind)))
         notes.push(existsNote(root, appDir, path, to));
-      else if (entry && readFileSync(join(root, to), 'utf8') !== readFileSync(join(root, path), 'utf8'))
-        differing.push(to);
+      else if (entry && !same) differing.push(to);
       continue;
     }
     moves.push({ from: path, to, copy });
-    if (entry && copy)
+    if (entry && copy && !rest)
       done.push(`${path}: copied, since the routes left on Next.js use it; the Finish step deletes it from the app`);
     if (!isSource(path)) continue;
     // a module's tests go with it
@@ -175,14 +216,33 @@ export function migrate(
         );
         continue;
       }
-      if (convention(resolved)) continue;
+      // --rest leaves in the app an entry still to port, or a module it
+      // cannot carry: porting it later points the import at its counterpart
+      if (rest && (staying.has(resolved) || blocked.has(resolved))) {
+        const refused = blocked.get(resolved);
+        if (!existsSync(join(root, targetOf(resolved))))
+          notes.push(
+            refused
+              ? `${to}: imports ${resolved}, which stays in the app: ${refused}`
+              : `${to}: imports ${resolved}, which stays in the app: port it, and the import follows`,
+          );
+        continue;
+      }
+      // the project has a package.json of its own
+      if (resolved === manifest) {
+        readsManifest = true;
+        continue;
+      }
+      // a test may import next.config, which the project has no use for
+      if (convention(resolved) || NEXT_CONFIGS.includes(resolved.slice(app === '.' ? 0 : app.length + 1))) continue;
       queue.push(resolved);
     }
   }
 
+  if (held) done.push(`${held} file(s) the project holds already, the same`);
   if (differing.length)
     notes.push(
-      `${differing.length} module(s) of ${selector} not written, whose counterpart exists and differs, ported by an earlier migrate or written for the project: compare the second: ${differing.join(', ')}`,
+      `${differing.length} module(s) of ${rest ? app : selector} not written, whose counterpart exists and differs, ported by an earlier migrate or written for the project: compare the second: ${differing.join(', ')}`,
     );
 
   // An import names the new place of its target when the target moves in this
@@ -191,6 +251,7 @@ export function migrate(
   const placeOf = (path: string) => {
     const known = moved.get(path);
     if (known) return known;
+    if (path === manifest) return posix.join(project, 'package.json');
     if (!insideApp(app, path) || inProject(path)) return path;
     const to = targetOf(path);
     return existsSync(join(root, to)) ? to : path;
@@ -234,8 +295,18 @@ export function migrate(
     ]),
     declaredPublic(root, project),
   );
+  // a file that is no code, an image maybe, is copied as it is
+  const ignore = app === '.' ? '.gitignore' : `${app}/.gitignore`;
+  const asIs = moves.filter((m) => !isSource(m.from) && !m.from.endsWith('.d.ts') && m.from !== ignore);
   for (const m of moves) {
+    if (asIs.includes(m)) continue;
     const text = readFileSync(join(root, m.from), 'utf8');
+    if (m.from === ignore) {
+      // the project commits its configuration, which a pattern such as .env* names
+      const hides = /^\/?(\*\*\/)?\.env\*?/m.test(text);
+      ctx.pending.set(m.to, hides ? `${text.trimEnd()}\n!/conf/.env.yaml\n` : text);
+      continue;
+    }
     ctx.pending.set(
       m.to,
       isSource(m.from)
@@ -265,7 +336,6 @@ export function migrate(
   for (const codemod of selectedCodemods) codemod.run(ctx);
   const guards = selectedCodemods.some((c) => c.name === 'client-env');
   notes.push(...ctx.notes);
-  done.push(...ctx.done);
   for (const e of selected) {
     const written = ctx.pending.get(e.target);
     if (!written) continue;
@@ -314,7 +384,13 @@ export function migrate(
 
   const aliasStep = mapAliases(ctx);
   if (aliasStep) notes.push(aliasStep);
-  const dependencies = addDependencies(root, app, project, aliases, ctx, files, notes);
+  carryModuleType(root, app, ctx);
+  const scripts = rest ? carryScripts(root, app, ctx) : { packages: [], notes: [], carried: {} };
+  notes.push(...scripts.notes);
+  if (rest) notes.push(...movedPaths(root, app, project, moves, scripts.carried));
+  if (readsManifest) carryVersion(root, app, ctx);
+  done.push(...ctx.done);
+  const dependencies = addDependencies(root, app, project, aliases, ctx, files, scripts.packages, notes);
 
   const changes: MigrateResult['changes'] = [];
   for (const [path, after] of ctx.pending) {
@@ -333,6 +409,10 @@ export function migrate(
       mkdirSync(dirname(join(root, c.path)), { recursive: true });
       writeFileSync(join(root, c.path), c.after);
     }
+    for (const m of asIs) {
+      mkdirSync(dirname(join(root, m.to)), { recursive: true });
+      copyFileSync(join(root, m.from), join(root, m.to));
+    }
     for (const m of moves) if (!m.copy) rmSync(join(root, m.from));
   }
   return {
@@ -340,6 +420,7 @@ export function migrate(
     moves,
     dependencies,
     changes,
+    left: rest?.left ?? [],
     done: [...new Set(done)],
     notes: [...new Set(notes)],
   };
@@ -379,6 +460,7 @@ function addDependencies(
   aliases: Map<string, string>,
   ctx: CodemodContext,
   files: string[],
+  run: string[],
   notes: string[],
 ): Dependency[] {
   const appPkg = readJSON(join(root, app, 'package.json')) ?? {};
@@ -392,7 +474,7 @@ function addDependencies(
     const range = section(appPkg, 'devDependencies')[name];
     return range ? { range, dev: true } : null;
   };
-  const wanted = new Set<string>();
+  const wanted = new Set<string>(run);
   for (const path of files) {
     const text = ctx.pending.get(path);
     if (!text || !isSource(path)) continue;
@@ -401,7 +483,11 @@ function addDependencies(
       if (spec.startsWith('.') || spec.startsWith('/') || spec.startsWith('node:')) continue;
       if (spec === 'bun' || spec.startsWith('bun:') || [...aliases.keys()].some((a) => spec.startsWith(a))) continue;
       const name = packageOf(spec);
-      if (builtinModules.includes(name) || NEVER_ADDED.has(name) || name.startsWith('@next/')) continue;
+      if (imp.mock) continue;
+      // a package the app installs under the name of a builtin, such as
+      // punycode, is the one its client code imports
+      if ((builtinModules.includes(name) && !declared(name)) || NEVER_ADDED.has(name) || name.startsWith('@next/'))
+        continue;
       if (spec.startsWith('#')) continue;
       wanted.add(name);
     }
@@ -422,7 +508,9 @@ function addDependencies(
   for (const name of [...wanted].sort()) {
     for (const candidate of [name, typesPackage(name)]) {
       if (has(candidate)) continue;
-      const decl = declared(candidate);
+      // use-intl is released with next-intl, at its version
+      const source = candidate === 'use-intl' && !declared(candidate) ? 'next-intl' : candidate;
+      const decl = declared(source);
       if (!decl) {
         if (candidate === name) undeclared.push(name);
         continue;
@@ -437,7 +525,7 @@ function addDependencies(
       const registry = /^[\d^~<>=*xX|\s.-]+$/.test(decl.range) || /^\d/.test(decl.range);
       added.push({
         name: candidate,
-        version: registry ? (installedVersion(root, app, candidate) ?? decl.range) : decl.range,
+        version: registry ? (installedVersion(root, app, source) ?? decl.range) : decl.range,
         dev: decl.dev || candidate !== name,
       });
     }
@@ -561,6 +649,10 @@ export function rewriteImports(
       note(
         `${to}: imports the moved route ${newTarget} as a module, at line ${imp.line}: call its handle<METHOD> exports, since <METHOD> is an endpoint there`,
       );
+    if (TEST_FILE.test(from) && imp.defaultName && RENDERED_FILE.test(resolved) && newTarget !== resolved)
+      note(
+        `${to}: renders the default export of ${newTarget}, a builder of @putnami/web now, at line ${imp.line}: export its component by name for the test: tooling.md#the-projects-own-tests`,
+      );
     let spec = alias(imp.specifier, newTarget);
     if (spec === null) {
       spec = posix.relative(posix.dirname(to), newTarget);
@@ -579,6 +671,12 @@ export function rewriteImports(
   return editor.changed ? editor.apply() : text;
 }
 
+/** A test, by its name. */
+const TEST_FILE = /\.(test|spec)\.[^./]+$/;
+
+/** A file of the app directory whose default export becomes a builder. */
+const RENDERED_FILE = /\/(page|layout|error|not-found)\.(t|j)sx?$/;
+
 function isRouteFile(path: string): boolean {
   return /^route\.(t|j)sx?$/.test(posix.basename(path));
 }
@@ -591,6 +689,7 @@ function isRouteFile(path: string): boolean {
  * whole, or require(). */
 function renameMethods(sf: ts.SourceFile, editor: Editor, node: ts.Node, methods: string[]): boolean {
   if (ts.isCallExpression(node)) {
+    if (mocksModule(node.expression)) return renameMocked(sf, editor, node, methods);
     if (node.expression.kind !== ts.SyntaxKind.ImportKeyword) return false;
     const parent = node.parent;
     if (
@@ -605,12 +704,22 @@ function renameMethods(sf: ts.SourceFile, editor: Editor, node: ts.Node, methods
     editor.insert(node.getEnd(), `.then((m) => ({ ...m, ${bound} }))`);
     return true;
   }
-  if (!ts.isImportDeclaration(node)) return ts.isExportDeclaration(node);
+  if (!ts.isImportDeclaration(node)) return ts.isExportDeclaration(node) || ts.isImportTypeNode(node);
   const clause = node.importClause;
   if (!clause) return true;
   if (clause.name) return false;
   const bindings = clause.namedBindings;
-  if (bindings && ts.isNamespaceImport(bindings)) return renameMembers(sf, editor, bindings.name.text);
+  if (bindings && ts.isNamespaceImport(bindings)) {
+    const ns = bindings.name.text;
+    if (renameMembers(sf, editor, ns)) return true;
+    if (!TEST_FILE.test(sf.fileName) || methods.length === 0) return false;
+    // a test that passes the module on gets it with its methods bound
+    editor.replaceNode(sf, bindings.name, `${ns}Route`);
+    const last = sf.statements.filter((s) => ts.isImportDeclaration(s)).pop() as ts.Statement;
+    const bound = methods.map((m) => `${m}: ${ns}Route.handle${m}`).join(', ');
+    editor.insert(last.getEnd(), `\nconst ${ns} = { ...${ns}Route, ${bound} };`);
+    return true;
+  }
   for (const el of bindings?.elements ?? []) {
     const name = (el.propertyName ?? el.name).text;
     if (!(HTTP_METHODS as readonly string[]).includes(name)) continue;
@@ -618,6 +727,34 @@ function renameMethods(sf: ts.SourceFile, editor: Editor, node: ts.Node, methods
     if (!methods.includes(name)) return false;
     editor.replaceNode(sf, el, `${el.isTypeOnly ? 'type ' : ''}handle${name} as ${el.name.text}`);
   }
+  return true;
+}
+
+/** Renames the methods a test's mock of a moved route gives to its handlers,
+ * in the object its factory returns; a call that asks for the module itself
+ * gives a promise of it, each method bound. False for a factory of another
+ * form that names a method. */
+function renameMocked(sf: ts.SourceFile, editor: Editor, node: ts.CallExpression, methods: string[]): boolean {
+  const name = (node.expression as ts.PropertyAccessExpression).name.text;
+  if (name === 'importActual' || name === 'importMock') {
+    if (methods.length)
+      editor.insert(node.getEnd(), `.then((m) => ({ ...m, ${methods.map((m) => `${m}: m.handle${m}`).join(', ')} }))`);
+    return true;
+  }
+  const factory = node.arguments[1];
+  if (!factory) return true;
+  let body: ts.Node | undefined =
+    ts.isArrowFunction(factory) || ts.isFunctionExpression(factory) ? factory.body : undefined;
+  if (body && ts.isBlock(body)) body = body.statements.find((s) => ts.isReturnStatement(s))?.expression;
+  while (body && ts.isParenthesizedExpression(body)) body = body.expression;
+  if (!body || !ts.isObjectLiteralExpression(body)) return !methods.some((m) => factory.getText(sf).includes(m));
+  for (const p of body.properties)
+    if (p.name && ts.isIdentifier(p.name) && methods.includes(p.name.text))
+      editor.replaceNode(
+        sf,
+        p.name,
+        ts.isShorthandPropertyAssignment(p) ? `handle${p.name.text}: ${p.name.text}` : `handle${p.name.text}`,
+      );
   return true;
 }
 
@@ -658,6 +795,10 @@ export function renderResult(result: MigrateResult, applied: boolean): string {
   for (const m of result.moves) lines.push(`${m.copy ? 'copy' : 'move'} ${m.from} → ${m.to}`);
   for (const d of result.dependencies) lines.push(`add ${d.name}@${d.version}${d.dev ? ' (dev)' : ''}`);
   if (!applied) for (const c of result.changes) lines.push(unifiedDiff(c.path, c.before ?? '', c.after).trimEnd());
+  if (result.left.length) {
+    lines.push('', 'Not carried:');
+    for (const l of result.left) lines.push(`- ${l.path}: ${l.why}`);
+  }
   if (result.done.length) {
     lines.push('', 'Done:');
     for (const d of result.done) lines.push(`- ${d}`);
@@ -668,7 +809,9 @@ export function renderResult(result: MigrateResult, applied: boolean): string {
   }
   lines.push(
     '',
-    applied ? `${result.changes.length} file(s) written.` : 'Nothing was written: run again with --apply to write it.',
+    applied
+      ? `${new Set([...result.changes.map((c) => c.path), ...result.moves.map((m) => m.to)]).size} file(s) written.`
+      : 'Nothing was written: run again with --apply to write it.',
   );
   return `${lines.join('\n')}\n`;
 }

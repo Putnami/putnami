@@ -74,7 +74,7 @@ export function clientModules(ctx: CodemodContext): string[] {
     if (reached.has(path)) continue;
     reached.add(path);
     for (const imp of imports(ctx.parse(path))) {
-      if (imp.typeOnly) continue;
+      if (imp.typeOnly || imp.mock) continue;
       const found = resolveInProject(ctx, path, imp.specifier);
       if (found && !reached.has(found)) queue.push(found);
     }

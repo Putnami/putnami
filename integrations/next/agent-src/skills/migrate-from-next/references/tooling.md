@@ -16,6 +16,21 @@
   declare is listed: add it with `putnami deps add <package>@<version>
   --projects <name>`.
 
+- The project takes the `"type"` of the app's `package.json` with the first
+  move, so a script or a config written as an ES module still runs. The
+  adoption gives it to the root `package.json` too.
+
+## After the adoption
+
+- A commit hook left at the root, such as `.husky/pre-commit`, that calls a
+  tool of the app, such as `lint-staged`, must call it in the app:
+  `pnpm --dir apps/<name> exec lint-staged`. The end-to-end suite stays at the
+  root, out of the app's lint config: the workspace's own config checks it.
+- With `output: "standalone"`, Next.js traces from the workspace root and
+  writes `.next/standalone/apps/<name>/server.js` in place of
+  `.next/standalone/server.js`: change the start command, the `Dockerfile` and
+  what copies `public/` and `.next/static` beside it.
+
 ## TypeScript
 
 - `migrate` maps the app's alias in the project's `tsconfig.json`, with the
@@ -36,8 +51,10 @@
   `RefObject<T | null>` props, which the type-check lists. While both apps
   share the workspace, its install may resolve the app's `@types/react` 18
   for moved code: pin `@types/react` and `@types/react-dom` to 19 for the
-  workspace, in the version pins of the root `package.json` that its
-  package manager reads.
+  workspace, in the file its package manager reads: under pnpm, `overrides`
+  of `pnpm-workspace.yaml` (pnpm 12 reads no `pnpm` block of the root
+  `package.json`); under npm and Bun,
+  `overrides` of the root `package.json`; under Yarn, its `resolutions`.
 
 ## Lint
 
@@ -45,6 +62,10 @@
   ESLint config keeps running through its lint script. Re-root the config's
   paths on the project's `src/`, and exclude the project's generated
   `schema/` and `infra/` folders. Drop the Next.js presets.
+- A `biome.json` of the project stands alone: no `extends` of the workspace's
+  (`"root": false` with `"extends": "//"` fails under `putnami lint`), the
+  rules the app turned off repeated in it, and, when `vcs.useIgnoreFile` is on
+  and the project has no `.gitignore` of its own, `"vcs": { "root": "../.." }`.
 - `putnami lint` fixes by default: run `putnami lint --no-fix` first, and
   fix once the config matches the moved files.
 
@@ -62,7 +83,18 @@
 `putnami test` runs the runner the project's `test` script names: an app
 tested with Vitest gives the project `"test": "vitest run"` and its
 `vitest.config.*`, as the plan says. `migrate` copies a module's tests,
-`<name>.test.ts` beside it or in `__tests__/`, with the module.
+`<name>.test.ts` beside it or in `__tests__/`, with the module, and `--rest`
+the others. In each, it rewrites the imports, and the modules `vi.mock`,
+`jest.mock` and their kin name: a moved route's methods become its handlers,
+in the object a mock returns too, and a mock of `next/navigation` names
+`src/lib/navigation.ts`. By hand, as `migrate` lists them:
+
+- A test that renders the default export of a page, a layout or an
+  `error.tsx`: it is a builder now, no component. Export the component by name
+  and render that.
+- A mock of another module of Next.js: mock what the migrated code imports.
+- A test of `next.config` through `next/experimental/testing/server`: ask the
+  Putnami app for the same URLs through `createTestApp`.
 
 Replace the template's test, which asserts its example page, with tests of
 the app through `createTestApp`: the middleware, a route, an error answer.

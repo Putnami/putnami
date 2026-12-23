@@ -27,6 +27,12 @@ the Next.js app before the first change, then green against the Putnami app.
   executable without a change.
 - Stand in for external services (blob storage, model providers) with
   local fakes, so the suite runs without accounts.
+- Run it against `next start`, the production build, before the move: a
+  production server answers and hydrates faster than `next dev`, so a race the
+  slow server hid shows there: a stop button gone before the test sees it, a
+  focus set by a timer after the page opened. Fix the race on Next.js, or hold
+  the answer back in the test, so that the faster Putnami server does not
+  expose it as a failure of the migration.
 - Run it twice on Next.js: a test that fails once there is flaky on both
   sides, and says nothing about the migration.
 
