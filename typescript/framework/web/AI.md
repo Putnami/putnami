@@ -54,11 +54,11 @@ route matches, with status 404;
 The router is the framework's own: its types (`Location`, `To`, `RouteObject`,
 `SubmitOptions`, ...) come from `@putnami/web`, never `react-router`. A
 submission sends form fields; a JSON or text `encType` throws.
+`fetcher.submit(data, { defaultShouldRevalidate: false })` skips revalidation.
 
 A client navigation to another path announces the page's title to screen
 readers and focuses its `h1`: give each page a `<Title>` and an `h1` in `main`.
 `autoFocus` or `preventScrollReset` keeps the focus elsewhere.
-`fetcher.submit(data, { defaultShouldRevalidate: false })` skips revalidation.
 
 ## Setup
 

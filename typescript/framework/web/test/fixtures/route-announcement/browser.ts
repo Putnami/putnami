@@ -24,6 +24,7 @@ Object.assign(globalThis, {
   sessionStorage: browser.sessionStorage,
   CustomEvent: browser.CustomEvent,
   FormData: browser.FormData,
+  MutationObserver: browser.MutationObserver,
   requestAnimationFrame: browser.requestAnimationFrame.bind(browser),
 });
 // The page's scripts do not run here: this process hydrates in their place.

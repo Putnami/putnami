@@ -22,6 +22,9 @@ import { createPageRenderer } from '../../src/ssr/route-registration.utils';
 const BROWSER = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36';
 const GOOGLEBOT = 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)';
 
+/** Where the root ends in a page that hydrates. */
+const ROOT_END = '</div><div id="putnami-route-announcer"';
+
 /** A promise the test resolves, standing for the data a boundary waits on. */
 function gate() {
   let open!: () => void;
@@ -161,10 +164,10 @@ describe('SSR streaming', () => {
 
       expect(head).toContain('<style>.shell{color:red}</style>');
       expect(head).not.toContain('.late{');
-      const afterRoot = html.slice(html.lastIndexOf('</div>'));
+      const afterRoot = html.slice(html.indexOf(ROOT_END));
       expect(afterRoot).toContain('<style>.late{color:red}</style>');
       // No style is written inside the root, where hydration would find it.
-      expect(rest.slice(0, rest.lastIndexOf('</div>'))).not.toContain('<style');
+      expect(rest.slice(0, rest.indexOf(ROOT_END))).not.toContain('<style');
       // Each style is written once.
       expect(html.split('.shell{color:red}').length - 1).toBe(1);
       expect(html.split('.late{color:red}').length - 1).toBe(1);
@@ -187,7 +190,7 @@ describe('SSR streaming', () => {
       expect(head).toContain('<title>Shell title</title>');
       expect(head).not.toContain('Late title');
 
-      const afterRoot = html.slice(html.lastIndexOf('</div>'));
+      const afterRoot = html.slice(html.indexOf(ROOT_END));
       const patch = afterRoot.match(/<script nonce="([^"]+)">\(function\(p\)\{[^<]*<\/script>/);
       expect(patch).not.toBeNull();
       expect(patch?.[1]).toBe(nonce);

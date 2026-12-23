@@ -51,7 +51,7 @@ describe('the announcement of a client navigation', () => {
     { ...announced, check: 'the-server-renders-the-live-region' },
     () => {
       expect(html).toContain(
-        '</div><div id="putnami-route-announcer" role="status" aria-live="polite" aria-atomic="true"></div>',
+        '</div><div id="putnami-route-announcer" role="status" aria-live="polite" aria-atomic="true" hidden></div>',
       );
       expect(report.region).toEqual({ role: 'status', live: 'polite', text: '', insideRoot: false });
       expect(report.errors).toEqual([]);
@@ -62,8 +62,8 @@ describe('the announcement of a client navigation', () => {
     'announces the title of a new page, else its heading, else its path',
     { ...announced, check: 'a-navigation-to-another-page-announces-it' },
     () => {
-      expectSteps('link', 'back', 'forward', 'formRedirect', 'untitled', 'bare', 'plain');
-      expectSteps('error', 'missing', 'backFromMissing');
+      expectSteps('link', 'back', 'forward', 'formRedirect', 'untitled', 'same', 'bare', 'plain');
+      expectSteps('waiting', 'late', 'hidden', 'render error', 'error', 'missing', 'backFromMissing');
     },
   );
 
@@ -71,7 +71,7 @@ describe('the announcement of a client navigation', () => {
     'focuses the target of the fragment, else the heading, else the main landmark, else the root',
     { ...announced, check: 'a-navigation-focuses-the-new-page' },
     () => {
-      expectSteps('hash', 'link', 'back', 'bare', 'plain');
+      expectSteps('hash', 'link', 'back', 'bare', 'plain', 'hidden', 'waiting', 'late');
       expect(report.heading).toEqual({ outline: 'none', tabIndex: '-1' });
     },
   );

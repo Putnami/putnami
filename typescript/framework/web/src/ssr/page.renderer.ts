@@ -64,7 +64,7 @@ import {
 export { safeJsonForScript };
 
 /** The live region of the page, empty until a client navigation announces one (see `RouteAnnouncement`). */
-const ROUTE_ANNOUNCER = `<div id="${ROUTE_ANNOUNCER_ID}" role="status" aria-live="polite" aria-atomic="true"></div>`;
+const ROUTE_ANNOUNCER = `<div id="${ROUTE_ANNOUNCER_ID}" role="status" aria-live="polite" aria-atomic="true" hidden></div>`;
 
 /** What resolves the static handler of a request: the route tree, basename, locales and handler cache. */
 export interface RequestRouting {

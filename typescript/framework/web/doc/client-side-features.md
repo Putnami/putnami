@@ -482,7 +482,12 @@ forward, `@putnami/web` does two things:
 | Announces the page | The live region the server renders after the root says the new `document.title`. When the title did not change, it says the page's `h1`, else its path. |
 | Moves the focus | To the target of the URL's fragment, else the page's `h1`, else its `main` landmark, else the root. The focus shows no outline and does not scroll. |
 
-An error page is announced and focused as a page. The first render, a change of
+An error page is announced and focused as a page; its `h2` serves when it has no
+`h1`. A page that suspends without a new title or `h1` gets the focus on its
+landmark at once. It is announced, and its `h1` focused, when they show. After
+2 seconds without either, its path is announced.
+
+The first render, a change of
 the query or the fragment alone, a revalidation and a fetcher submission
 announce nothing and leave the focus where it is.
 
@@ -494,6 +499,10 @@ The rest is yours:
   an effect. The framework keeps the focus the page placed.
 - **Tabs and side panels with their own path**: pass `preventScrollReset`. The
   page is announced, and the focus stays on the link, as the scroll does.
+- **A control of the layout that navigates**, such as a `select` that calls
+  `navigate`: pass `preventScrollReset` too, or the focus leaves the control for
+  the new `h1`. A submission that renders its page without a redirect keeps the
+  focus by itself, while the control that submitted stays in the page.
 - **Query changes** (filters, sort, pagination): announce the result in a live
   region of the page, such as `<p role="status">12 results</p>`.
 

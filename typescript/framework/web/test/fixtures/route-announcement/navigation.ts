@@ -20,11 +20,12 @@ export interface RouteAnnouncementReport {
   steps: Record<string, AnnouncedStep>;
   /** The outline and tabindex of the heading that took the focus. */
   heading: { outline: string; tabIndex: string | null };
-  /** Every error React or `hydratePage` reported. */
+  /** Every error React or `hydratePage` reported, without the one a page throws on purpose. */
   errors: string[];
 }
 
-const TIMEOUT_MS = 2000;
+// Longer than the wait for the name of a page that has none.
+const TIMEOUT_MS = 4000;
 
 async function waitFor(done: () => boolean, waiting: () => string): Promise<void> {
   const deadline = Date.now() + TIMEOUT_MS;
@@ -39,7 +40,10 @@ export async function runRouteAnnouncement(): Promise<RouteAnnouncementReport> {
   const errors: string[] = [];
   // biome-ignore lint/suspicious/noConsole: React reports a hydration mismatch on the console
   console.error = (...args: unknown[]) => {
-    errors.push(args.map((arg) => (arg instanceof Error ? arg.message : String(arg))).join(' '));
+    const error = args
+      .map((arg) => (arg instanceof Error ? arg.message : typeof arg === 'object' ? JSON.stringify(arg) : String(arg)))
+      .join(' ');
+    if (!error.includes('broken while it renders')) errors.push(error);
   };
   const loads: string[] = [];
   const routes = announcedRoutes((id) => {
@@ -70,13 +74,21 @@ export async function runRouteAnnouncement(): Promise<RouteAnnouncementReport> {
           (element === document.body ? 'body' : `${element.tagName.toLowerCase()} ${element.textContent}`));
   };
 
+  let written = false;
+  if (region)
+    new MutationObserver(() => {
+      written = true;
+    }).observe(region, { childList: true, characterData: true, subtree: true });
+  const says = () => (written && region?.textContent) || null;
+
   /** Runs one step, waits until `landed`, and keeps what it announced and focused. */
   async function step(name: string, go: () => void, landed: () => boolean): Promise<void> {
-    if (region) region.textContent = '';
+    // The region keeps its text between the steps, as in a page: what counts is that it changes.
+    written = false;
     go();
     await waitFor(landed, () => `step ${name}: the page shows ${query('rendered')?.textContent} at ${location.href}`);
     await settle();
-    report.steps[name] = { announced: region?.textContent || null, focused: describeFocus() };
+    report.steps[name] = { announced: says(), focused: describeFocus() };
   }
   const shows = (name: string) => () => query('rendered')?.textContent === name;
   /** Activates an element as a keyboard does: it has the focus, then it is clicked. */
@@ -91,7 +103,7 @@ export async function runRouteAnnouncement(): Promise<RouteAnnouncementReport> {
     () => true,
   );
   await settle();
-  report.steps['hydration'] = { announced: region?.textContent || null, focused: describeFocus() };
+  report.steps['hydration'] = { announced: says(), focused: describeFocus() };
 
   // Steps that keep the page.
   await step('query', activate('query'), () => location.search === '?tab=2');
@@ -108,8 +120,14 @@ export async function runRouteAnnouncement(): Promise<RouteAnnouncementReport> {
   await step('back', () => history.go(-3), shows('a'));
   await step('forward', () => history.go(1), shows('b'));
   await step('untitled', activate('untitled'), shows('untitled'));
-  await step('bare', activate('bare'), shows('bare'));
-  await step('plain', activate('plain'), shows('plain'));
+  await step('same', activate('same'), shows('same'));
+  await step('hidden', activate('hidden'), shows('hidden'));
+  // A page without a title and a heading is named by its path, once it had the time to show one.
+  await step('bare', activate('bare'), () => shows('bare')() && says() !== null);
+  await step('plain', activate('plain'), () => shows('plain')() && says() !== null);
+  await step('waiting', activate('late'), shows('loading'));
+  await step('late', () => undefined, shows('late'));
+  await step('render error', activate('throws'), () => document.body.textContent?.includes('Oups') ?? false);
   await step('hash', activate('part'), shows('b'));
   await step('autofocus', activate('autofocus'), shows('autofocus'));
   await step('effect', activate('effect'), shows('effect'));

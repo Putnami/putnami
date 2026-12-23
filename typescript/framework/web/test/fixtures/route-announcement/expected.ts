@@ -14,10 +14,16 @@ export const ANNOUNCED_STEPS: Record<string, AnnouncedStep> = {
   back: { announced: 'Page A', focused: 'h1 Heading A' },
   forward: { announced: 'Page B', focused: 'h1 Heading B' },
   untitled: { announced: 'No title', focused: 'h1 No title' },
+  // The text is the one the region already holds: a space makes it a change.
+  same: { announced: 'No title\u00a0', focused: 'h1 No title' },
+  hidden: { announced: 'Seen', focused: 'h1 Seen' },
   bare: { announced: '/bare', focused: '#main-bare' },
-  plain: { announced: '/plain', focused: '#root' },
-  // A link to a part of a page lands on that part. The pages before it set no title, so its own is not new.
-  hash: { announced: 'Heading B', focused: '#part' },
+  plain: { announced: '/plain/été', focused: '#root' },
+  // A page that suspends is announced once it shows its name.
+  waiting: { announced: null, focused: '#main-late' },
+  late: { announced: 'Late page', focused: 'h1 Late heading' },
+  // A link to a part of a page lands on that part.
+  hash: { announced: 'Page B', focused: '#part' },
   // The page, or the navigation, decides where the focus goes.
   autofocus: { announced: 'Sign in', focused: '#email' },
   effect: { announced: 'Search', focused: '#search' },
@@ -25,7 +31,9 @@ export const ANNOUNCED_STEPS: Record<string, AnnouncedStep> = {
   keepWithoutFocus: { announced: 'Page B', focused: 'h1 Heading B' },
   // An error page is a page.
   error: { announced: 'Oups, we met an issue!', focused: 'h2 Oups, we met an issue!' },
+  'render error': { announced: 'Oups, we met an issue!', focused: 'h2 Oups, we met an issue!' },
   missing: { announced: 'Oups, we met an issue!', focused: 'h2 Oups, we met an issue!' },
+  // The error page set no title, so the title of this one is not new.
   backFromMissing: { announced: 'Heading B', focused: 'h1 Heading B' },
   toForm: { announced: 'Page A', focused: 'h1 Heading A' },
   formRedirect: { announced: 'Page B', focused: 'h1 Heading B' },

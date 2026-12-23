@@ -32,6 +32,9 @@ interface BoundaryState {
   revalidation: RouterState['revalidation'];
 }
 
+/** The locations whose page threw while it rendered: the router's own state holds no such error. */
+export const renderFailures = new WeakSet<Location>();
+
 /**
  * Shows the route's error element for the error the router holds, or for one
  * its element throws while it renders. A new location, or a revalidation that
@@ -58,6 +61,10 @@ const RouteErrorBoundary = /* @__PURE__ */ (() =>
         location: state.location,
         revalidation: props.revalidation,
       };
+    }
+
+    override componentDidCatch(): void {
+      renderFailures.add(this.props.location);
     }
 
     override render(): React.ReactNode {
