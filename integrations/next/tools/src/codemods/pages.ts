@@ -27,13 +27,21 @@ export function pages(ctx: CodemodContext) {
     if (!builder) continue;
     if (builder === 'page' || builder === 'layout') dropSegmentConfig(ctx, path);
     const title = titleOf(ctx, path, builder === 'layout');
-    const result = transformDefaultExport(ctx, path, builder, title?.title);
+    const read = typeof title === 'object' ? title : null;
+    const result = transformDefaultExport(ctx, path, builder, read?.title);
     if (result === 'done') {
       done++;
-      if (title) dropMetadata(ctx, path);
-    } else if (result !== 'already') ctx.note(`${path}: ${result}`);
+      if (read) dropMetadata(ctx, path);
+      else if (typeof title === 'string') ctx.note(`${path}: ${title}`);
+    } else if (result !== 'already') {
+      ctx.note(`${path}: ${result}`);
+      if (read?.title !== undefined)
+        ctx.note(
+          `${path}: exports metadata, whose title reads ${JSON.stringify(read.title)} in the templates of its layouts: render it with <Title> of @putnami/web: pages.md#pages`,
+        );
+    }
   }
-  if (done) ctx.note(`${done} page and layout file(s) wrapped in the builders of @putnami/web`);
+  if (done) ctx.did(`${done} page and layout file(s) wrapped in the builders of @putnami/web`);
 }
 
 /** Removes the route segment config of a page or layout: a long-running
@@ -51,7 +59,7 @@ function dropSegmentConfig(ctx: CodemodContext, path: string) {
   }
   if (!editor.changed) return;
   ctx.write(path, editor.apply());
-  ctx.note(
+  ctx.did(
     `${path}: dropped the route segment config ${dropped.map((d) => `\`${d}\``).join(', ')}: a Putnami page renders each request`,
   );
 }
@@ -95,12 +103,16 @@ function titleMetadata(sf: ts.SourceFile): { stmt: ts.VariableStatement; title: 
 /** The title a page or layout renders, from its title-only metadata, as
  * Next.js resolves it: a title, or a layout's default, in the template the
  * layouts above it leave; an absolute title as it is. Null when the module
- * has no such metadata, or when a layout above it gives its title in a way
- * this cannot read; `title` is undefined for a layout that holds only a
- * template, which its pages compose. */
-function titleOf(ctx: CodemodContext, path: string, layout: boolean): { title?: string } | null {
-  const own = titleMetadata(ctx.parse(path));
+ * exports no metadata; the guided step, which says why, when its metadata
+ * holds more than a title or a layout above it gives its title in a way this
+ * cannot read; `title` is undefined for a layout that holds only a template,
+ * which its pages compose. */
+function titleOf(ctx: CodemodContext, path: string, layout: boolean): { title?: string } | string | null {
+  const sf = ctx.parse(path);
+  const own = titleMetadata(sf);
   const source = ctx.sources.get(path);
+  if (!own && exportsOf(sf).some((e) => e.name === 'metadata'))
+    return 'exports metadata, which holds more than a title of string literals: render <Title> and <Meta> of @putnami/web: pages.md#layouts';
   if (!own || !source || !ctx.nextAppDir) return null;
   const { title } = own;
   if (title.absolute !== undefined) return { title: title.absolute };
@@ -109,62 +121,99 @@ function titleOf(ctx: CodemodContext, path: string, layout: boolean): { title?: 
   // Next.js composes a title with the template of the layouts of the
   // segments above its own: the layout beside a page or layout is not one
   const template = templateAbove(ctx.root, ctx.nextAppDir, posix.dirname(posix.dirname(source)));
-  if (template === 'unknown') return null;
+  if (typeof template === 'object' && template !== null)
+    return `exports metadata, whose title takes the template of ${template.unknown}, which migrate cannot read: render <Title> of @putnami/web, the title in that template: pages.md#layouts`;
   return { title: template ? template.replaceAll('%s', text) : text };
 }
 
-/** How a layout's metadata gives its title: none, a template (null for a
- * title without one, which ends the template above it), or in a way this
- * cannot read, such as generateMetadata. */
-function layoutTemplate(sf: ts.SourceFile): 'none' | 'unknown' | { template: string | null } {
-  if (exportsOf(sf).some((e) => e.name === 'generateMetadata')) return 'unknown';
+/** How a layout gives its title: none, a template (null for a title without
+ * one, which ends the template above it), or in a way this cannot read. */
+type LayoutTitle = 'none' | 'unknown' | { template: string | null };
+
+/** The title of a layout, from its `metadata`, or from the object literals
+ * its `generateMetadata` returns when they all give the same one. */
+function layoutTitle(sf: ts.SourceFile): LayoutTitle {
+  const generate = exportsOf(sf).find((e) => e.name === 'generateMetadata');
+  if (generate) {
+    const fn = ts.isVariableDeclaration(generate.node) ? generate.node.initializer : generate.node;
+    if (!fn || !(ts.isFunctionDeclaration(fn) || ts.isArrowFunction(fn) || ts.isFunctionExpression(fn)))
+      return 'unknown';
+    const titles = returnedBy(fn).map(objectTitle);
+    const first = titles[0];
+    if (first === undefined) return 'unknown';
+    return titles.every((t) => JSON.stringify(t) === JSON.stringify(first)) ? first : 'unknown';
+  }
   for (const stmt of sf.statements) {
     if (!ts.isVariableStatement(stmt) || !hasModifier(stmt, ts.SyntaxKind.ExportKeyword)) continue;
     const decl = stmt.declarationList.declarations.find((d) => ts.isIdentifier(d.name) && d.name.text === 'metadata');
-    if (!decl) continue;
-    let init = decl.initializer;
-    while (init && (ts.isAsExpression(init) || ts.isSatisfiesExpression(init) || ts.isParenthesizedExpression(init)))
-      init = init.expression;
-    if (!init || !ts.isObjectLiteralExpression(init)) return 'unknown';
-    const prop = init.properties.find((p) => p.name?.getText(sf) === 'title');
-    if (!prop) return init.properties.some((p) => ts.isSpreadAssignment(p)) ? 'unknown' : 'none';
-    if (!ts.isPropertyAssignment(prop)) return 'unknown';
-    const value = prop.initializer;
-    if (ts.isStringLiteral(value) || ts.isNoSubstitutionTemplateLiteral(value)) return { template: null };
-    if (!ts.isObjectLiteralExpression(value)) return 'unknown';
-    const template = value.properties.find((p) => p.name?.getText(sf) === 'template');
-    if (!template) return { template: null };
-    if (
-      !ts.isPropertyAssignment(template) ||
-      !(ts.isStringLiteral(template.initializer) || ts.isNoSubstitutionTemplateLiteral(template.initializer))
-    )
-      return 'unknown';
-    return { template: template.initializer.text };
+    if (decl) return objectTitle(decl.initializer);
   }
   return 'none';
 }
 
-/** The title template the layouts of the Next.js app leave at `dir`, from
- * the app directory down: a layout's title sets it, a layout without a title
- * keeps it. */
-function templateAbove(root: string, appDir: string, dir: string): string | null | 'unknown' {
+/** The expressions a function returns, those of the functions inside it left
+ * out; an undefined one is a bare `return`. */
+function returnedBy(
+  fn: ts.FunctionDeclaration | ts.ArrowFunction | ts.FunctionExpression,
+): (ts.Expression | undefined)[] {
+  if (!fn.body) return [];
+  if (!ts.isBlock(fn.body)) return [fn.body];
+  const out: (ts.Expression | undefined)[] = [];
+  const visit = (node: ts.Node) => {
+    if (ts.isReturnStatement(node)) out.push(node.expression);
+    else if (!ts.isFunctionLike(node)) ts.forEachChild(node, visit);
+  };
+  ts.forEachChild(fn.body, visit);
+  return out;
+}
+
+/** The title a metadata object gives. */
+function objectTitle(metadata: ts.Expression | undefined): LayoutTitle {
+  let object = metadata;
+  while (
+    object &&
+    (ts.isAsExpression(object) || ts.isSatisfiesExpression(object) || ts.isParenthesizedExpression(object))
+  )
+    object = object.expression;
+  if (!object || !ts.isObjectLiteralExpression(object)) return 'unknown';
+  const nameOf = (p: ts.ObjectLiteralElementLike) =>
+    p.name && (ts.isIdentifier(p.name) || ts.isStringLiteral(p.name)) ? p.name.text : undefined;
+  const at = object.properties.findIndex((p) => nameOf(p) === 'title');
+  // a spread after the title may replace it
+  if (object.properties.slice(at + 1).some((p) => ts.isSpreadAssignment(p))) return 'unknown';
+  const prop = object.properties[at];
+  if (!prop) return 'none';
+  if (!ts.isPropertyAssignment(prop)) return 'unknown';
+  const value = prop.initializer;
+  if (ts.isStringLiteral(value) || ts.isNoSubstitutionTemplateLiteral(value)) return { template: null };
+  if (!ts.isObjectLiteralExpression(value) || value.properties.some((p) => ts.isSpreadAssignment(p))) return 'unknown';
+  const template = value.properties.find((p) => nameOf(p) === 'template');
+  if (!template) return { template: null };
+  if (
+    !ts.isPropertyAssignment(template) ||
+    !(ts.isStringLiteral(template.initializer) || ts.isNoSubstitutionTemplateLiteral(template.initializer))
+  )
+    return 'unknown';
+  return { template: template.initializer.text };
+}
+
+/** The title template the layouts of the Next.js app leave at `dir`: that of
+ * the nearest layout, from `dir` up to the app directory, that gives a title,
+ * since it replaces those above it; null when none does. `unknown` names that
+ * layout when its title cannot be read. */
+function templateAbove(root: string, appDir: string, dir: string): string | null | { unknown: string } {
   if (dir !== appDir && !dir.startsWith(`${appDir}/`)) return null;
-  const dirs: string[] = [];
   for (let d = dir; ; d = posix.dirname(d)) {
-    dirs.unshift(d);
-    if (d === appDir) break;
-  }
-  let template: string | null = null;
-  for (const d of dirs)
     for (const ext of ['tsx', 'jsx', 'ts', 'js']) {
       const file = posix.join(d, `layout.${ext}`);
       if (!existsSync(join(root, file))) continue;
-      const found = layoutTemplate(parse(file, readFileSync(join(root, file), 'utf8')));
-      if (found === 'unknown') return 'unknown';
-      if (found !== 'none') template = found.template;
+      const found = layoutTitle(parse(file, readFileSync(join(root, file), 'utf8')));
+      if (found === 'unknown') return { unknown: file };
+      if (found !== 'none') return found.template;
       break;
     }
-  return template;
+    if (d === appDir) return null;
+  }
 }
 
 /** Removes the title-only metadata export and the Metadata type it named. */

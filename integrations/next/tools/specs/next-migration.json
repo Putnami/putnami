@@ -44,11 +44,11 @@
     },
     {
       "id": "migrate-moves-and-transforms",
-      "text": "Migrate moves the route handlers and pages it names, copies the other entries it names and the app modules they import, rewrites the imports the move breaks, and runs the codemods on what it wrote, whose output type-checks and passes common lint presets."
+      "text": "Migrate moves the route handlers and pages it names, copies the other entries it names and the app modules they import, rewrites the imports the move breaks, maps the aliases it keeps in the project's tsconfig.json, and runs the codemods on what it wrote, whose output type-checks and passes common lint presets."
     },
     {
       "id": "migrate-ports-pages-and-client-code",
-      "text": "Migrate ports page titles, segment config, next/navigation and layouts, and guards process.env in every module a page reaches."
+      "text": "Migrate ports page titles, in the template of the nearest layout that gives a title, segment config, next/navigation, next/link and layouts, makes the router follow the app's own history calls, and guards process.env in every module a page reaches."
     },
     {
       "id": "migrate-carries-co-located-files",
@@ -64,7 +64,7 @@
     },
     {
       "id": "migrate-lists-what-is-left",
-      "text": "Migrate lists each guided step left, with the reference that ports it."
+      "text": "Migrate lists each guided step left once, under the run that writes the file, with the reference that ports it, apart from what it did; plan and migrate leave out a step the project settles already."
     },
     {
       "id": "migrate-checks-the-framework",

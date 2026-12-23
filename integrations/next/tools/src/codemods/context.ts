@@ -9,7 +9,10 @@ import { TEMPLATES } from './templates';
 export class CodemodContext {
   /** Pending file contents, by workspace-relative path; null deletes. */
   readonly pending = new Map<string, string | null>();
+  /** The guided steps left. */
   readonly notes: string[] = [];
+  /** What the codemods did that the diff alone does not explain. */
+  readonly done: string[] = [];
 
   constructor(
     readonly root: string,
@@ -27,6 +30,8 @@ export class CodemodContext {
     /** The import aliases of the project, by prefix, such as `@/` → its
      * src/ directory, workspace-relative. */
     readonly aliases: ReadonlyMap<string, string> = new Map([['@/', posix.join(project, 'src')]]),
+    /** The public values the project declares under putnami.react.public. */
+    readonly declaredPublic: ReadonlySet<string> = new Set(),
   ) {}
 
   sourceFiles(): string[] {
@@ -56,8 +61,14 @@ export class CodemodContext {
     if (!this.exists(path)) this.pending.set(path, text);
   }
 
+  /** Lists a step left by hand. */
   note(message: string) {
     this.notes.push(message);
+  }
+
+  /** Reports what a codemod did, which leaves nothing by hand. */
+  did(message: string) {
+    this.done.push(message);
   }
 
   /** The project's app directory. */

@@ -45,7 +45,8 @@
         "verification": {
           "kind": "acceptance",
           "checks": [
-            "remove-drops-the-includes-only-the-extension-described"
+            "remove-drops-the-includes-only-the-extension-described",
+            "remove-drops-the-include-of-a-deleted-folder"
           ]
         }
       }

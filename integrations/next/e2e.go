@@ -508,7 +508,7 @@ func (m RootMove) e2eReport(verb string) string {
 		for i, edit := range m.E2EEdits {
 			files[i] = edit.Path
 		}
-		line += fmt.Sprintf("; the paths these suite files name into what moves %s: %s", map[string]string{"moved": "were rewritten", "would move": "would be rewritten"}[verb], strings.Join(files, ", "))
+		line += fmt.Sprintf("; the paths these suite files name into what moves %s: %s", rewrittenVerb(verb), strings.Join(files, ", "))
 	}
 	if len(m.E2EEnv) > 0 {
 		line += fmt.Sprintf("; the .env files the suite reads stay at the root, and the app %s a copy: %s", map[string]string{"moved": "got", "would move": "would get"}[verb], strings.Join(m.E2EEnv, ", "))
@@ -517,4 +517,13 @@ func (m RootMove) e2eReport(verb string) string {
 		line += fmt.Sprintf("; files the suite may read leave with the app, so keep at the root what the suite needs or point it at their place in %s: %s", m.Dir, strings.Join(m.E2EReferences, ", "))
 	}
 	return line
+}
+
+// rewrittenVerb is what the report says of a rewrite, for its verb of the
+// move.
+func rewrittenVerb(verb string) string {
+	if verb == "moved" {
+		return "were rewritten"
+	}
+	return "would be rewritten"
 }

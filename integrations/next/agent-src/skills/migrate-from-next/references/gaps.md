@@ -8,5 +8,5 @@ longer shows needs no workaround.
 
 | Gap | What to do meanwhile |
 |---|---|
-| The router does not follow `history.pushState` calls the app makes itself | Patch `pushState` and `replaceState` in the navigation module ([mapping.md](mapping.md)) |
+| The router does not follow `history.pushState` calls the app makes itself | `migrate` writes `src/lib/history.ts` and imports it where the app calls them; it lists each such module, since a call then acts as a back or forward step ([mapping.md](mapping.md#nextnavigation-nextlink-and-friends)) |
 | A compiled executable started outside its project folder finds no static folder | Start it from the project folder |

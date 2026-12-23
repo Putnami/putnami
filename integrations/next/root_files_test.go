@@ -90,6 +90,7 @@ func TestTheReportNamesTheFilesThatNameAMovedPath(t *testing.T) {
 	writeFile(t, root, "src/app/page.tsx", "export default function Page() { return null; }\n")
 	writeFile(t, root, "public/favicon.ico", "")
 	writeFile(t, root, "scripts/generate-api-client.ts", "const out = 'packages/api-client/src/generated.ts';\n")
+	writeFile(t, root, "Dockerfile", "COPY packages/api-client/package.json ./packages/api-client/\n")
 	writeFile(t, root, "scripts/build-geo.js", "const dir = './geo';\n")
 	writeFile(t, root, ".github/workflows/ci.yml", "on:\n  push:\n    paths: ['src/**']\njobs: {}\n")
 	writeFile(t, root, ".github/workflows/release.yml", "jobs: {}\n")
@@ -99,7 +100,8 @@ func TestTheReportNamesTheFilesThatNameAMovedPath(t *testing.T) {
 	}
 	for _, clause := range []string{
 		"these files stay at the root and name a folder the app takes, which now starts in apps/umami: .github/workflows/ci.yml;",
-		"these files of the app name a folder of a workspace package that stays at the root, which they now reach as ../../: apps/umami/package.json, apps/umami/scripts/generate-api-client.ts",
+		"the paths these files of the app name into a workspace package that stays at the root would be rewritten: apps/umami/package.json, apps/umami/scripts/generate-api-client.ts;",
+		"these files of the app still name a folder of a workspace package, which apps/umami reaches as ../../: edit by hand: apps/umami/Dockerfile",
 	} {
 		if !strings.Contains(lines[0], clause) {
 			t.Errorf("report lacks %q: %q", clause, lines[0])
@@ -107,5 +109,79 @@ func TestTheReportNamesTheFilesThatNameAMovedPath(t *testing.T) {
 	}
 	if strings.Contains(lines[0], "release.yml") || strings.Contains(lines[0], "build-geo.js") {
 		t.Errorf("report names a file that names no moved path: %q", lines[0])
+	}
+}
+
+func TestTheAppReachesThePackagesThatStay(t *testing.T) {
+	spectest.Proves(t, feature, "app-paths-into-the-packages-are-rewritten", "the-app-reaches-the-packages-that-stay")
+	root := t.TempDir()
+	writeFile(t, root, "package.json", `{
+  "name": "umami",
+  "scripts": {
+    "build": "next build",
+    "build:packages": "pnpm --filter \"./packages/**\" -r build",
+    "clean": "rm -rf packages/api-client/dist .next",
+    "test:e2e": "playwright test --output packages/report"
+  },
+  "pnpm": {"patchedDependencies": {"left-pad": "packages/patches/left-pad.patch"}},
+  "dependencies": {"next": "16.0.0", "@umami/api-client": "workspace:*"},
+  "devDependencies": {"@playwright/test": "1.50.0"}
+}
+`)
+	writeFile(t, root, "pnpm-lock.yaml", "")
+	writeFile(t, root, "pnpm-workspace.yaml", "packages:\n  - packages/*\n")
+	writeFile(t, root, "packages/api-client/package.json", `{"name": "@umami/api-client"}`)
+	writeFile(t, root, "packages/api-client/src/generated/types.ts", "export {};\n")
+	writeFile(t, root, "next.config.ts", "export default {};\n")
+	// a suite in a folder the app takes, whose imports reach the app and a package
+	writeFile(t, root, "playwright.config.ts", "export default { testDir: './tests/e2e' };\n")
+	writeFile(t, root, "tests/unit/a.test.ts", "export {};\n")
+	writeFile(t, root, "tests/e2e/app.spec.ts", "import '../../packages/api-client/src/generated/types';\nimport '../../src/lib/own';\n")
+	writeFile(t, root, "tsconfig.json", "{\n  // the client\n  \"include\": [\"src\", \"./packages/api-client/src\"]\n}\n")
+	writeFile(t, root, "src/app/page.tsx", "import type { T } from '../../packages/api-client/src/generated/types';\nexport const label = 'packages/list';\nexport default function Page() { return null; }\n")
+	writeFile(t, root, "scripts/packages.js", "export {};\n")
+	writeFile(t, root, "scripts/generate.ts", `// Writes packages/api-client.
+import types from '../packages/api-client/src/generated/types';
+import own from '../src/lib/own';
+const root = process.cwd();
+const out = path.join(root, 'packages', 'api-client', 'src');
+const other = path.join(root, 'packages', 'unknown');
+const file = 'packages/api-client/src/a.ts';
+`)
+	lines, err := moveRootApp(root, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for rel, wants := range map[string][]string{
+		"apps/umami/package.json":     {`pnpm --filter \"../../packages/**\" -r build`, `rm -rf ../../packages/api-client/dist .next`},
+		"apps/umami/tsconfig.json":    {`["src", "../../packages/api-client/src"]`, "// the client"},
+		"apps/umami/src/app/page.tsx": {"'../../../../packages/api-client/src/generated/types'", "label = 'packages/list'"},
+		"apps/umami/scripts/generate.ts": {
+			"// Writes packages/api-client.",
+			"from '../../../packages/api-client/src/generated/types'",
+			"from '../src/lib/own'",
+			"path.join(root, '..', '..', 'packages', 'api-client', 'src')",
+			"path.join(root, 'packages', 'unknown')",
+			"file = '../../packages/api-client/src/a.ts'",
+		},
+		// the suite's script runs at the root, where its path holds
+		"package.json":    {`playwright test --output packages/report`, `"packages/patches/left-pad.patch"`},
+		"e2e/app.spec.ts": {"'../packages/api-client/src/generated/types'", "'../apps/umami/src/lib/own'"},
+	} {
+		data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, want := range wants {
+			if !strings.Contains(string(data), want) {
+				t.Errorf("%s lacks %q:\n%s", rel, want, data)
+			}
+		}
+	}
+	if want := "were rewritten: apps/umami/package.json, apps/umami/scripts/generate.ts, apps/umami/src/app/page.tsx, apps/umami/tsconfig.json"; !strings.Contains(lines[0], want) {
+		t.Errorf("report lacks %q: %q", want, lines[0])
+	}
+	if strings.Contains(lines[0], "still name") {
+		t.Errorf("report lists a rewritten file: %q", lines[0])
 	}
 }

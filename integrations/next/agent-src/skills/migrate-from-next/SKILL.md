@@ -68,7 +68,10 @@ Do the steps in this order. Each names its reference.
    moved file: move them next. Run the oracle against the Putnami app, which
    forwards to the Next.js app what it does not serve yet
    ([oracle.md](references/oracle.md#during-the-move)).
-   Do what it lists as left by hand with the reference each line names: auth
+   It prints what it did under "Done", and under "Left by hand" each step
+   that is left, once, in the run that writes the file; it leaves out what
+   the project settles already, such as a value `conf/.env.yaml` declares
+   public. Do what it lists as left by hand with the reference each line names: auth
    ([auth.md](references/auth.md)), middleware
    ([middleware.md](references/middleware.md)), pages and layouts
    ([pages.md](references/pages.md)), services and the rest

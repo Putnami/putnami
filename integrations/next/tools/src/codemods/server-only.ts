@@ -20,5 +20,5 @@ export function serverOnly(ctx: CodemodContext) {
     }
     if (editor.changed) ctx.write(path, editor.apply());
   }
-  if (count) ctx.note(`${count} import(s) removed`);
+  if (count) ctx.did(`${count} import(s) removed`);
 }

@@ -6,7 +6,6 @@ import (
 	"errors"
 	"io/fs"
 	"os"
-	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -172,22 +171,13 @@ var appScriptFiles = []string{"package.json", "scripts", "bin", "tools"}
 // textFile matches a file a reference search reads.
 var textFile = regexp.MustCompile(`(\.([cm]?[jt]sx?|json|ya?ml|toml|sh|mjs|cjs)|^[^.]+)$`)
 
-// namingFiles answers the files that name a path the move changes: those
-// that stay at the root and name a folder the app takes, and the app's own
-// files that name a folder of a workspace package that stays, such as
-// packages/. Paths are where the files lie once moved, sorted.
-func (m RootMove) namingFiles(root string) (stay, app []string) {
+// namingFiles answers the files that stay at the root and name a folder the
+// app takes, where they lie once moved, sorted.
+func (m RootMove) namingFiles(root string) (stay []string) {
 	var moved []string
 	for _, mv := range m.Moves {
 		if info, err := os.Stat(filepath.Join(root, mv.From)); err == nil && info.IsDir() {
 			moved = append(moved, mv.From)
-		}
-	}
-	var staying []string
-	for _, member := range m.Members {
-		first, _, _ := strings.Cut(member, "/")
-		if !slices.Contains(staying, first) {
-			staying = append(staying, first)
 		}
 	}
 	stayingSources := append(slices.Clone(stayingTextFiles), m.suiteSources()...)
@@ -200,18 +190,7 @@ func (m RootMove) namingFiles(root string) (stay, app []string) {
 		}
 		sort.Strings(stay)
 	}
-	if pattern := folderPattern(staying); pattern != nil {
-		var sources []string
-		for _, mv := range m.Moves {
-			if slices.Contains(appScriptFiles, mv.From) {
-				sources = append(sources, mv.From)
-			}
-		}
-		for _, file := range searchFiles(root, sources, pattern) {
-			app = append(app, path.Join(m.Dir, file))
-		}
-	}
-	return stay, app
+	return stay
 }
 
 // suiteEditPaths are the suite files the move rewrites, at their place once

@@ -28,6 +28,7 @@ import {
   resolveImport,
   walkFiles,
 } from './core/files';
+import { declaredPublic, mountSteps } from './settled';
 import { classifyAppFile, folderWithoutGroups, HTTP_METHODS } from './core/routes';
 
 /** The kinds of a plan entry, in the order the skill moves them. */
@@ -136,7 +137,7 @@ const CONFIG_RULES: Record<string, string> = {
 };
 
 /** The guided step of a route handler outside /api. */
-const ROUTES_NOTE =
+export const ROUTES_NOTE =
   'a route handler outside /api: src/routes/ holds it, which main.ts serves with api({ scanPath }) without prefix: mapping.md#route-handlers';
 
 /** Where plan --ported records the entries ported by hand, app-relative. */
@@ -205,6 +206,9 @@ export function analyze(root: string, app: string, project: string): Analysis {
   const pagesDir = pagesDirOf(root, app);
   if (pagesDir) noCounterpart.push({ path: pagesDir, construct: 'the Pages Router' });
   const ported = portedByHand(root, app);
+  // what the project settles already is no step left
+  const declared = declaredPublic(root, project);
+  const servesRoutes = mountSteps(root, project).routes === undefined;
 
   // next.config: the keys with a counterpart, those without, and the env
   // values Next.js inlined in the client bundle
@@ -224,13 +228,15 @@ export function analyze(root: string, app: string, project: string): Analysis {
         if (p.name && (ts.isIdentifier(p.name) || ts.isStringLiteral(p.name))) publicEnv.add(p.name.text);
     for (const key of props.keys()) {
       if (NO_COUNTERPART_CONFIG.includes(key)) noCounterpart.push({ path: file, construct: `next.config ${key}` });
-      else if (key === 'env')
+      else if (key === 'env') {
+        const left = [...publicEnv].filter((n) => !declared.has(n));
+        if (publicEnv.size && left.length === 0) continue;
         nextConfig.push({
           path: file,
           key,
-          rule: `declare ${[...publicEnv].join(', ') || 'its values'} under putnami.react.public in conf/.env.yaml: mapping.md#client-processenv-and-base-path`,
+          rule: `declare ${left.join(', ') || 'its values'} under putnami.react.public in conf/.env.yaml: mapping.md#client-processenv-and-base-path`,
         });
-      else if (CONFIG_RULES[key]) nextConfig.push({ path: file, key, rule: CONFIG_RULES[key] as string });
+      } else if (CONFIG_RULES[key]) nextConfig.push({ path: file, key, rule: CONFIG_RULES[key] as string });
     }
   }
 
@@ -247,7 +253,7 @@ export function analyze(root: string, app: string, project: string): Analysis {
     const inApp = appDir !== null && path.startsWith(`${appDir}/`);
     const text = readFileSync(join(root, path), 'utf8');
     const sf = parse(path, text);
-    const notes = guidedNotes(sf, publicEnv);
+    const notes = guidedNotes(sf, publicEnv, declared);
     csp.push(...cspSources(path, sf));
     // a module of the app its code imports, resolved through relative paths
     // and the tsconfig aliases, is a module to copy with what imports it; a
@@ -286,7 +292,7 @@ export function analyze(root: string, app: string, project: string): Analysis {
         // decision, though it is still listed to move.
         if (file.catchAll) noCounterpart.push({ path, construct: 'a catch-all route handler' });
         const outside = !underApi(file.url);
-        if (outside) notes.unshift(ROUTES_NOTE);
+        if (outside && !servesRoutes) notes.unshift(ROUTES_NOTE);
         entries.push(
           entry(
             root,
@@ -373,7 +379,7 @@ export function analyze(root: string, app: string, project: string): Analysis {
     if (roots.has(path) || entries.some((e) => e.path === path) || !isSource(path)) continue;
     if (appDir && path.startsWith(`${appDir}/`) && classifyAppFile(appDir, path).convention !== 'other') continue;
     const sf = parse(path, readFileSync(join(root, path), 'utf8'));
-    const notes = guidedNotes(sf, publicEnv);
+    const notes = guidedNotes(sf, publicEnv, declared);
     if (directives(sf).includes('use client') && processEnvReads(sf).some((r) => r.name !== 'NODE_ENV')) {
       notes.push('reads process.env in client code: mapping.md#client-processenv-and-base-path');
     }
@@ -620,13 +626,13 @@ function routeMethods(sf: ts.SourceFile): string[] {
     .filter((n) => (HTTP_METHODS as readonly string[]).includes(n));
 }
 
-function guidedNotes(sf: ts.SourceFile, publicEnv: Set<string>): string[] {
+function guidedNotes(sf: ts.SourceFile, publicEnv: Set<string>, declared: Set<string>): string[] {
   const out: string[] = [...loadNotes(sf)];
   const inlined = [
     ...new Set(
       processEnvReads(sf)
         .map((r) => r.name)
-        .filter((n) => n.startsWith('NEXT_PUBLIC_') || publicEnv.has(n)),
+        .filter((n) => (n.startsWith('NEXT_PUBLIC_') || publicEnv.has(n)) && !declared.has(n)),
     ),
   ];
   if (inlined.length)

@@ -58,6 +58,6 @@ export function fetchCache(ctx: CodemodContext) {
   }
   if (count) {
     ctx.ensureTemplate('lib/fetch-cache.ts', 'lib/fetch-cache.ts');
-    ctx.note(`${count} fetch call(s) rewritten`);
+    ctx.did(`${count} fetch call(s) rewritten`);
   }
 }

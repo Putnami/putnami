@@ -82,9 +82,12 @@ suite imports, and a script that runs each other script of the app in the app,
 so a web server command such as `pnpm dev` still starts it. The app's own
 `test` task then runs nothing when its test script was the suite's. The move
 names the other `.env` files, which leave with the app, the files that stay
-at the root and name a folder the app takes, such as a CI workflow, and the
-app's files that name a folder of a workspace package that stays, such as a
-script that writes into `packages/`. It stops, with the step to take, on what
+at the root and name a folder the app takes, such as a CI workflow. A path
+of the app into a workspace package that stays, such as `./packages/**` in a
+script of its `package.json`, a path of its `tsconfig.json`, a script that
+writes into `packages/` or an import, is rewritten from the app's place,
+`../../packages/**`. The move names the files it rewrote, and those that still
+name such a folder, such as a `Dockerfile`, to edit by hand. It stops, with the step to take, on what
 it cannot tell apart: a `testDir` it cannot read, in a folder that stays at
 the root, such as a package of the workspace, or with no free root folder to
 leave for, a script that runs the suite beside other commands, and a hook of
@@ -206,15 +209,16 @@ the app, which its lockfile resolved, with its `@types/` package; a package
 the project has keeps its version, and a package whose import is a guided
 step, such as `next` or `next-auth`, is not added. Run `putnami install`
 after it.
-In the project's `tsconfig.json`, map the alias on the same directory under
-`./src/`: `@/*` on `./src/*` when the app maps it on `./*`. Then it runs the
-codemods on what it wrote:
+It maps in the project's `tsconfig.json` each alias of the app the code it
+writes imports through, on the same directory under `./src/`: `@/*` on
+`./src/*` when the app maps it on `./*`. An alias the project maps already
+stays as it is. It runs these codemods on what it writes:
 
 | Codemod | What it does |
 |---|---|
 | `route-handlers` | Each exported handler, one of a local export list included, becomes an endpoint that calls it with the request, and with the route params as its signature types them, a promise or an object; the handler stays exported as `handle<METHOD>`; `NextResponse` and `NextRequest` become `Response` and `Request`; route segment config goes |
-| `pages` | The default export of a page, `error.tsx` or `not-found.tsx` becomes `page()`, `error()` or `notFound().render()`; awaited `params` and `searchParams` read with hooks, with their declared types; a layout that reads only `children` becomes `layout().render()` with `<Outlet />`; a `metadata` export that holds only a title becomes `withTitle()`, the title composed with the layouts' title templates; route segment config goes |
-| `next-imports` | `next/link` becomes `Link` of `@putnami/web` with `to`, `next/image` an `<img>`, `next/form` a `<form>`, `next/script` `Script`; the hooks of `next/navigation` come from `src/lib/navigation.ts`, written once |
+| `pages` | The default export of a page, `error.tsx` or `not-found.tsx` becomes `page()`, `error()` or `notFound().render()`; awaited `params` and `searchParams` read with hooks, with their declared types; a layout that reads only `children` becomes `layout().render()` with `<Outlet />`; a `metadata` export that holds only a title becomes `withTitle()`, the title composed with the title template of the nearest layout above it that gives a title, in its `metadata` or in the literal its `generateMetadata` returns; route segment config goes |
+| `next-imports` | `next/link` becomes `Link` of `@putnami/web`, `href`, `prefetch` and `scroll` written as its `to`, `prefetch` and `preventScrollReset`, or, in a module that passes the component or its props on or gives it an `href` that may be an object, `src/lib/link.tsx`, which takes the props of `next/link`; `next/image` an `<img>`, `next/form` a `<form>`, `next/script` `Script`; the hooks of `next/navigation` come from `src/lib/navigation.ts`; a module that calls `history.pushState` or `replaceState` imports `src/lib/history.ts`, which makes the router follow the call as a back or forward step; each `src/lib/` module is written once |
 | `client-env` | A `process.env` read of a module a page, a layout or a `"use client"` module reaches is guarded, but for a `NEXT_PUBLIC_*` or `env` value of `next.config`, which goes under `putnami.react.public` |
 | `fetch-cache` | `fetch(url, { next: { revalidate } })` becomes `fetchWithRevalidate(url, seconds)` |
 | `server-only` | `import "server-only"` goes |
@@ -232,9 +236,12 @@ carries the release, then migrate again.
 `--codemod` runs only the ones it names: repeat it, or separate the names
 with commas. Without `--apply`, the command prints the moves and the diff and
 writes nothing; with it, it writes only into the project and deletes only the
-files it moved. It ends with what is left by hand, each line with the
-reference of the skill that ports it: a layout to wrap, the middleware to
-register, a `metadata` export to render, among others.
+files it moved. It ends with what it did, then what is left by hand, each line
+with the reference of the skill that ports it: a layout to wrap, the middleware
+to register, a `metadata` export to render, among others. A step is listed
+once, in the run that writes the file, and not at all when the project settles
+it already: a value `conf/.env.yaml` declares under `putnami.react.public`, or
+a scan root `main.ts` serves.
 
 ## Migrate the app
 

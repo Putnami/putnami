@@ -43,6 +43,103 @@ export function withTitle<P extends object>(title: string, Component: ComponentT
   };
 }
 `,
+  'lib/history.ts': `// Next.js followed the history.pushState and replaceState calls the app makes
+// itself; the router of @putnami/web follows popstate events, as those of a
+// back or forward step. A call of the app that changes the URL emits one, with
+// the state it passed under a key of its own, as the router keys its entries.
+if (typeof window !== "undefined") {
+  const patched = window as Window & { __appHistoryFollowed?: boolean };
+  if (!patched.__appHistoryFollowed) {
+    patched.__appHistoryFollowed = true;
+    const keyOf = (state: unknown) =>
+      typeof state === "object" && state !== null && "key" in state ? state.key : undefined;
+    for (const method of ["pushState", "replaceState"] as const) {
+      const original = window.history[method].bind(window.history);
+      window.history[method] = (state: unknown, unused: string, url?: string | URL | null) => {
+        const key = keyOf(state);
+        const before = window.location.href;
+        // the router gives each entry a new key; a copy of history.state holds the current one
+        if ((key !== undefined && key !== keyOf(window.history.state)) || url === undefined || url === null) {
+          original(state, unused, url);
+          return;
+        }
+        if (new URL(url, before).href === before) {
+          original(state, unused, url);
+          return;
+        }
+        const entry = { ...(typeof state === "object" ? state : {}), key: Math.random().toString(36).slice(2, 10) };
+        original(entry, unused, url);
+        window.dispatchEvent(new PopStateEvent("popstate", { state: entry }));
+      };
+    }
+  }
+}
+
+export {};
+`,
+  'lib/link.tsx': `// Link of next/link, with its props, over Link of @putnami/web, for the
+// code that passes them on, such as a component that wraps it.
+import { Link as RouterLink } from "@putnami/web";
+import { type AnchorHTMLAttributes, forwardRef } from "react";
+
+type Query = Record<string, string | number | boolean | null | undefined | readonly (string | number | boolean)[]>;
+
+export type UrlObject = {
+  pathname?: string | null;
+  query?: string | Query | null;
+  search?: string | null;
+  hash?: string | null;
+};
+
+export type LinkProps = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href"> & {
+  href: string | URL | UrlObject;
+  prefetch?: boolean | "auto" | null;
+  replace?: boolean;
+  scroll?: boolean;
+  /** Not used: Link always renders the anchor. */
+  passHref?: boolean;
+  /** Not used, as in the App Router. */
+  shallow?: boolean;
+};
+
+function path(href: string | URL | UrlObject): string {
+  if (typeof href === "string" || href instanceof URL) {
+    return String(href);
+  }
+  let search = href.search ?? "";
+  if (!search && href.query) {
+    const params = new URLSearchParams(typeof href.query === "string" ? href.query : undefined);
+    if (typeof href.query === "object") {
+      for (const [name, value] of Object.entries(href.query)) {
+        for (const item of Array.isArray(value) ? value : [value]) {
+          params.append(name, String(item ?? ""));
+        }
+      }
+    }
+    search = params.toString();
+  }
+  const query = search && !search.startsWith("?") ? \`?\${search}\` : search;
+  const hash = href.hash && !href.hash.startsWith("#") ? \`#\${href.hash}\` : (href.hash ?? "");
+  return \`\${href.pathname ?? ""}\${query}\${hash}\`;
+}
+
+const Link = forwardRef<HTMLAnchorElement, LinkProps>(function Link(
+  { href, prefetch, scroll, passHref: _passHref, shallow: _shallow, ...props },
+  ref,
+) {
+  return (
+    <RouterLink
+      ref={ref}
+      to={path(href)}
+      prefetch={prefetch === false ? "none" : prefetch ? "intent" : undefined}
+      preventScrollReset={scroll === false}
+      {...props}
+    />
+  );
+});
+
+export default Link;
+`,
   'lib/navigation.ts': `// The hooks of next/navigation the app uses, over the router of
 // @putnami/web.
 import { useLocation, useNavigate, useParams as useRouteParams, useRevalidator } from "@putnami/web";

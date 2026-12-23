@@ -119,6 +119,19 @@
           }
         },
         {
+          "id": "app-paths-into-the-packages-are-rewritten",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-app-reaches-the-packages-that-stay"
+            ]
+          }
+        },
+        {
           "id": "tasks-run-the-app-scripts",
           "stage": "coded",
           "evidenceKinds": [

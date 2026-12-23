@@ -44,8 +44,8 @@ export function transformRouteHandler(ctx: CodemodContext, path: string): string
       const stmt = exp.node.parent.parent as ts.VariableStatement;
       if (stmt.declarationList.declarations.length === 1) {
         editor.removeStatement(sf, stmt);
-        notes.push(
-          `dropped the route segment config \`${exp.name}\`: a long-running server has no function timeout, edge runtime or ISR`,
+        ctx.did(
+          `${path}: dropped the route segment config \`${exp.name}\`: a long-running server has no function timeout, edge runtime or ISR`,
         );
       }
       continue;
@@ -204,11 +204,7 @@ export function transformRouteHandler(ctx: CodemodContext, path: string): string
     const ed = new Editor(out);
     ensureNamedImport(ed, sf2, '@putnami/application', 'endpoint');
     out = ed.apply();
-    notes.push(
-      path.startsWith(`${ctx.routesDir()}/`)
-        ? `${wrapped} handler(s) made endpoints; serve src/routes with api({ scanPath }) without prefix`
-        : `${wrapped} handler(s) made endpoints; mount src/api with api({ prefix: '/api' }) when the routes lived under /api`,
-    );
+    ctx.did(`${path}: ${wrapped} handler(s) made endpoints`);
   }
   ctx.write(path, out);
   return notes;

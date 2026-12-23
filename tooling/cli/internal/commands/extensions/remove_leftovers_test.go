@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -132,5 +133,41 @@ func TestRemoveDropsTheIncludesOnlyTheExtensionDescribed(t *testing.T) {
 	}
 	if !strings.Contains(out, "✓ Removed from includes in putnami.workspace.json, as only @putnami/next described them: apps/chatbot, apps/old") {
 		t.Errorf("output lacks the dropped includes:\n%s", out)
+	}
+}
+
+// TestRemoveDropsTheIncludeOfADeletedFolder is the end of the Umami
+// migration: a command ran after the app was deleted, so the index names it no
+// more, and its include stayed.
+func TestRemoveDropsTheIncludeOfADeletedFolder(t *testing.T) {
+	spectest.Proves(t, removalFeature, "remove-drops-the-includes-it-added", "remove-drops-the-include-of-a-deleted-folder")
+	r := newGraphRegistry(t)
+	cfg := chatbotAfterMigration(t, r)
+	config := filepath.Join(r.ws, wsproto.WorkspaceConfigFilename)
+	if err := os.WriteFile(config, []byte(`{"extensions":["@putnami/next","@putnami/typescript"],"includes":["apps/umami","apps/web","packages/*"]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(workspace.SnapshotPath(r.ws)); err != nil {
+		t.Fatal(err)
+	}
+	out, err := runRemove(t, r, cfg, "@putnami/next")
+	if err != nil {
+		t.Fatalf("remove: %v\n%s", err, out)
+	}
+	raw, err := os.ReadFile(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var file struct {
+		Includes []string `json:"includes"`
+	}
+	if err := json.Unmarshal(raw, &file); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(file.Includes, []string{"apps/web", "packages/*"}) {
+		t.Errorf("includes = %v, want [apps/web packages/*]", file.Includes)
+	}
+	if !strings.Contains(out, "✓ Removed from includes in putnami.workspace.json, as their folders no longer exist: apps/umami") {
+		t.Errorf("output lacks the dropped include:\n%s", out)
 	}
 }

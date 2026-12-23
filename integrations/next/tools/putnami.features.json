@@ -100,7 +100,8 @@
               "a-migrated-route-handler-is-an-endpoint-at-its-putnami-path",
               "a-migrate-moves-route-handlers-and-pages-and-copies-the-rest",
               "the-migrated-code-type-checks-against-the-framework",
-              "the-written-modules-pass-a-common-lint-preset"
+              "the-written-modules-pass-a-common-lint-preset",
+              "the-first-move-maps-the-alias-of-the-app"
             ]
           }
         },
@@ -112,6 +113,10 @@
             "kind": "acceptance",
             "checks": [
               "a-migrated-page-renders-its-title",
+              "a-readable-title-below-a-generated-one-wins",
+              "a-kept-metadata-export-says-why",
+              "a-link-keeps-its-props",
+              "the-router-follows-the-history-calls-of-the-app",
               "a-migrated-layout-renders-an-outlet",
               "next-navigation-imports-name-the-project-module",
               "a-module-a-page-reaches-guards-process-env"
@@ -158,7 +163,11 @@
           "evidenceKinds": ["attestation"],
           "verification": {
             "kind": "acceptance",
-            "checks": ["a-migrate-lists-the-guided-steps-left"]
+            "checks": [
+              "a-migrate-lists-the-guided-steps-left",
+              "a-guided-step-is-listed-once",
+              "a-settled-step-is-not-listed"
+            ]
           }
         },
         {

@@ -20,15 +20,40 @@ import (
 
 // removeLeftovers drops what the workspace still holds of the extensions
 // names once they are no longer declared: the agent content materialized for
-// each, the includes that only their recorded answers described, and those
-// answers in the workspace index. Each step reports what it removed on out.
+// each, the includes that only their recorded answers described, those
+// answers in the workspace index, and the includes of folders that are gone.
+// Each step reports what it removed on out.
 func removeLeftovers(wsRoot string, names []string, out io.Writer) error {
 	for _, name := range names {
 		if err := retireAgentContent(wsRoot, name, out); err != nil {
 			return err
 		}
 	}
-	return dropProviderAnswers(wsRoot, names, out)
+	if err := dropProviderAnswers(wsRoot, names, out); err != nil {
+		return err
+	}
+	return dropMissingIncludes(wsRoot, out)
+}
+
+// dropMissingIncludes removes each include of the workspace file that names a
+// folder which no longer exists: the index a command wrote after the folder
+// was deleted, such as an app migrated away, no longer names it as the
+// extension's.
+func dropMissingIncludes(wsRoot string, out io.Writer) error {
+	dropped, err := dropIncludes(wsRoot, func(dir string) bool {
+		if strings.ContainsAny(dir, "*?[{!") {
+			return false
+		}
+		_, err := os.Lstat(filepath.Join(wsRoot, filepath.FromSlash(dir)))
+		return errors.Is(err, os.ErrNotExist)
+	})
+	if err != nil {
+		return err
+	}
+	if len(dropped) > 0 {
+		iox.Fprintf(out, "  ✓ Removed from includes in %s, as their folders no longer exist: %s\n", wsproto.WorkspaceConfigFilename, strings.Join(dropped, ", "))
+	}
+	return nil
 }
 
 // retireAgentContent deletes the agent content the workspace materialized for
@@ -122,7 +147,7 @@ func dropProviderAnswers(wsRoot string, names []string, out io.Writer) error {
 		}
 		stale = append(stale, dir)
 	}
-	dropped, err := dropIncludes(wsRoot, stale)
+	dropped, err := dropIncludes(wsRoot, func(dir string) bool { return slices.Contains(stale, dir) })
 	if err != nil {
 		return err
 	}
@@ -136,13 +161,10 @@ func dropProviderAnswers(wsRoot string, names []string, out io.Writer) error {
 	return nil
 }
 
-// dropIncludes removes the entries of the workspace file's includes that name
-// one of dirs, spelled with or without ./ or a trailing slash, and answers
-// those it removed, sorted. A pattern is never removed.
-func dropIncludes(wsRoot string, dirs []string) ([]string, error) {
-	if len(dirs) == 0 {
-		return nil, nil
-	}
+// dropIncludes removes the entries of the workspace file's includes whose
+// folder, spelled without ./, a leading or a trailing slash, drop reports, and
+// answers those it removed, sorted.
+func dropIncludes(wsRoot string, drop func(dir string) bool) ([]string, error) {
 	file := wsproto.ResolveFile(wsRoot, wsproto.WorkspaceConfigFilename)
 	raw, err := jsonutil.ReadFile(file)
 	if err != nil {
@@ -159,8 +181,8 @@ func dropIncludes(wsRoot string, dirs []string) ([]string, error) {
 	var dropped []string
 	kept := slices.DeleteFunc(slices.Clone(list), func(entry any) bool {
 		text, _ := entry.(string)
-		clean := path.Clean(strings.TrimPrefix(strings.TrimSpace(text), "./"))
-		if slices.Contains(dirs, clean) {
+		clean := path.Clean(strings.TrimLeft(strings.TrimPrefix(strings.TrimSpace(text), "./"), "/"))
+		if text != "" && drop(clean) {
 			dropped = append(dropped, clean)
 			return true
 		}

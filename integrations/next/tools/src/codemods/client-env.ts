@@ -11,9 +11,14 @@ import { posix } from 'node:path';
 import { walkFiles } from '../core/files';
 import { directives, imports, processEnvReads, ts } from '../core/ast';
 import { Editor } from '../core/edits';
-import type { CodemodContext } from './context';
+import { CodemodContext } from './context';
 
 export function clientEnv(ctx: CodemodContext) {
+  // a module this migration neither writes nor puts in the client bundle was
+  // listed by the one that did
+  const held = new Set(
+    clientModules(new CodemodContext(ctx.root, ctx.project, [], undefined, undefined, null, ctx.aliases)),
+  );
   for (const path of clientModules(ctx)) {
     if (!ctx.read(path).includes('process.env')) continue;
     const sf = ctx.parse(path);
@@ -23,7 +28,7 @@ export function clientEnv(ctx: CodemodContext) {
     for (const read of processEnvReads(sf)) {
       if (read.name === 'NODE_ENV' || guarded(read.node)) continue;
       if (read.name.startsWith('NEXT_PUBLIC_') || ctx.publicEnv.has(read.name)) {
-        inlined.add(read.name);
+        if (!ctx.declaredPublic.has(read.name) && (ctx.files.includes(path) || !held.has(path))) inlined.add(read.name);
         continue;
       }
       editor.replaceNode(sf, read.node, `(typeof process === "undefined" ? undefined : ${read.node.getText(sf)})`);

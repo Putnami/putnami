@@ -20,7 +20,7 @@
     },
     {
       "id": "remove-drops-the-includes-it-added",
-      "text": "extensions remove drops each include that only the extension described and whose folder holds no putnami.json."
+      "text": "extensions remove drops each include that only the extension described and whose folder holds no putnami.json, and each include whose folder no longer exists."
     }
   ]
 }

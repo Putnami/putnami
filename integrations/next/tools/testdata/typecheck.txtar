@@ -114,7 +114,15 @@ export default function Page() {
 export const metadata: Metadata = { title: "Users" };
 -- app/admin/users/nav.tsx --
 "use client";
+import Link, { type LinkProps } from "next/link";
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
+import { MenuLink } from "./menu-link";
+
+const NavLink = (props: LinkProps & { children?: React.ReactNode }) => <Link {...props} />;
+
+export function follow(id: string) {
+  window.history.replaceState({}, "", `/users/${id}`);
+}
 
 export function Nav() {
   const router = useRouter();
@@ -122,9 +130,25 @@ export function Nav() {
   const query = useSearchParams().get("q");
   const { team } = useParams<{ team?: string }>();
   return (
-    <button type="button" onClick={() => router.push(`${pathname}?q=${query ?? team ?? ""}`)}>
-      {pathname}
-    </button>
+    <>
+      <button type="button" onClick={() => router.push(`${pathname}?q=${query ?? team ?? ""}`)}>
+        {pathname}
+      </button>
+      <NavLink href={{ pathname: "/users", query: { q: query, team: ["a", "b"] } }} prefetch={null} scroll={false}>
+        Users
+      </NavLink>
+      <MenuLink warm={query !== null} />
+    </>
+  );
+}
+-- app/admin/users/menu-link.tsx --
+import Link from "next/link";
+
+export function MenuLink({ warm }: { warm: boolean }) {
+  return (
+    <Link href="/menu" prefetch={warm} scroll={false} className="menu">
+      Menu
+    </Link>
   );
 }
 -- app/api/feed/route.ts --

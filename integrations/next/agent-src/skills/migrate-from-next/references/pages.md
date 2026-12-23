@@ -31,7 +31,10 @@ where Next.js put `children`.
 4. **`metadata` or `generateMetadata`**: `migrate` turns a `metadata`
    export that holds only a title into `withTitle()` of
    `src/lib/page-title.tsx`, which renders `<Title>`, the title composed
-   with the title templates of the page's layouts. Otherwise render
+   with the title template of the nearest layout above it that gives a
+   title, in its `metadata` or in the literal its `generateMetadata` returns.
+   When it keeps the export, it says why, and for a page that needs a loader
+   gives the whole title to render. Otherwise render
    `<Title>` and `<Meta>` of `@putnami/web` in the page, from loader data
    when dynamic. `migrate` drops the route segment config (`dynamic`,
    `revalidate`).

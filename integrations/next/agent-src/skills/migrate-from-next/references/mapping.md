@@ -123,15 +123,28 @@ Tailwind, Sass, image optimization, the React Compiler.
   `migrate` imports them from `src/lib/navigation.ts`, which it writes once, over `useNavigate()` and `useLocation()` of
   `@putnami/web`; an import of another export of `next/navigation`, such as
   `notFound()` or `redirect()`, stays a guided step: throw a 404 or a
-  redirect from the loader. Next.js followed `history.pushState` calls the app makes
-  itself; the Putnami router does not: when the app calls them, patch
-  `pushState` and `replaceState` in that module to emit an event
-  ([gaps.md](gaps.md)). `router.refresh()` → `useRevalidator().revalidate()`
+  redirect from the loader. Next.js followed the `history.pushState` and
+  `replaceState` calls the app makes itself; the Putnami router does not
+  ([gaps.md](gaps.md)): a module that calls one imports `src/lib/history.ts`,
+  which `migrate` writes once and which makes the router follow them as a back
+  or forward step: the loaders run again, the page scrolls to the top, and the
+  app's own `popstate` listeners run. Where one of these shows, such as a query
+  kept in step while the user scrolls, call `useNavigate()` with
+  `preventScrollReset` in place of `history`.
+  `router.refresh()` → `useRevalidator().revalidate()`
   of `@putnami/web`, which reruns the route's loaders; a redirect the
   middleware made on a page load must live in the loader too, since a
   revalidation's `.data` requests pass the middleware.
-- `Link` with `href` → `Link` of `@putnami/web` with `to`; an external link
-  → `<a>`. `next/image` → `<img loading="lazy">`. `<Form action>` → `<form
+- `Link` with `href` → `Link` of `@putnami/web` with `to`, which takes an
+  external URL too; `prefetch={false}` → `prefetch="none"`, `prefetch` →
+  `"intent"`, which loads the target's code on hover or focus;
+  `scroll={false}` → `preventScrollReset`. A module that passes the component
+  or its props on, such as a wrapper, or gives it an `href` that is no literal
+  or template, an object maybe, imports
+  `src/lib/link.tsx` in place of `next/link`: written once, it takes the props
+  of `next/link`. `as`, `locale`, `onNavigate` and `legacyBehavior` have no
+  counterpart: `migrate` lists each. `useLinkStatus()` → `useNavigation()`.
+  `next/image` → `<img loading="lazy">`. `<Form action>` → `<form
   action>`. `<Script>` → `Script` of `@putnami/web`, its host added to the
   page CSP ([services.md](services.md)).
 

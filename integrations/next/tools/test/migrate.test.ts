@@ -205,7 +205,7 @@ describe('putnami next migrate', () => {
       const root = unpack('chatbot.txtar', app);
       const shared = migrate(root, app, project, 'lib/errors.ts', { apply: true });
       expect(shared.moves).toEqual([{ from: `${app}/lib/errors.ts`, to: `${project}/src/lib/errors.ts`, copy: true }]);
-      expect(shared.notes.some((n) => n.includes('the Finish step deletes it from the app'))).toBe(true);
+      expect(shared.done.some((n) => n.includes('the Finish step deletes it from the app'))).toBe(true);
       for (const selector of ['app/(auth)/auth.ts', 'proxy.ts', 'app/(chat)/layout.tsx', 'app/(chat)/actions.ts']) {
         const result = migrate(root, app, project, selector, { apply: true });
         expect(result.moves.length).toBeGreaterThan(0);
@@ -368,7 +368,7 @@ describe('putnami next migrate', () => {
       );
       const about = migrate(root, app, project, '/about', { apply: false });
       expect(about.notes).toContain(
-        `${project}/src/app/about/page.tsx: exports metadata: render <Title> and <Meta> of @putnami/web: pages.md#layouts`,
+        `${project}/src/app/about/page.tsx: exports metadata, which holds more than a title of string literals: render <Title> and <Meta> of @putnami/web: pages.md#layouts`,
       );
     },
   );

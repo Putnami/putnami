@@ -42,7 +42,11 @@
     },
     {
       "id": "files-naming-a-moved-path-are-listed",
-      "text": "The report names the files that stay at the root and name a moved entry, and the app's files that name a workspace package that stays."
+      "text": "The report names the files that stay at the root and name a moved entry, and the app's files that still name a workspace package that stays."
+    },
+    {
+      "id": "app-paths-into-the-packages-are-rewritten",
+      "text": "A path of the app's package.json, tsconfig, configs, scripts or imports into a workspace package that stays names it from the app's place, and the report names the files rewritten."
     },
     {
       "id": "tasks-run-the-app-scripts",

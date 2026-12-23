@@ -82,8 +82,12 @@ type RootMove struct {
 	// E2EEnv are the root .env files the suite reads, which stay at the root
 	// and which the app gets a copy of.
 	E2EEnv []string
+	// AppEdits are the files of the app whose paths into a folder of a
+	// workspace package that stays are rewritten, at their place once moved,
+	// with their new bytes.
+	AppEdits []FileEdit
 	// NamingRoot are the files that stay at the root and name a folder the
-	// app takes, and NamingApp the app's files that name a folder of a
+	// app takes, and NamingApp the app's files that still name a folder of a
 	// workspace package that stays, both where they lie once moved.
 	NamingRoot, NamingApp []string
 	// E2EScripts are the scripts that run the suite, which move to the root
@@ -180,7 +184,10 @@ func PlanRootMove(root string) (RootMove, bool, error) {
 	if move.E2EEdits, err = move.suiteEdits(root); err != nil {
 		return RootMove{}, false, err
 	}
-	move.NamingRoot, move.NamingApp = move.namingFiles(root)
+	if move.AppEdits, err = move.appEdits(root); err != nil {
+		return RootMove{}, false, err
+	}
+	move.NamingRoot, move.NamingApp = move.namingFiles(root), move.stillNaming(root)
 	if pnpmPackages {
 		if err := move.checkMembers(root); err != nil {
 			return RootMove{}, false, err
@@ -312,7 +319,7 @@ func (m RootMove) Apply(root string) (err error) {
 		return err
 	}
 	var done []Move
-	// edited are the bytes of each suite file before its rewrite, by its
+	// edited are the bytes of each file before its rewrite, by its
 	// place once moved.
 	edited := map[string][]byte{}
 	// envCopies are the .env copies written into the app, and ignoreWritten
@@ -355,14 +362,14 @@ func (m RootMove) Apply(root string) (err error) {
 		}
 		done = append(done, mv)
 	}
-	for _, edit := range m.E2EEdits {
+	for _, edit := range append(slices.Clone(m.E2EEdits), m.AppEdits...) {
 		file := filepath.Join(root, filepath.FromSlash(edit.Path))
-		before, err := os.ReadFile(file) //nolint:gosec // a file of the app's own suite
+		before, err := os.ReadFile(file) //nolint:gosec // a file of the app or its suite
 		if err != nil {
 			return err
 		}
 		edited[edit.Path] = before
-		if err := os.WriteFile(file, edit.Data, 0o644); err != nil { //nolint:gosec // a file of the app's own suite
+		if err := os.WriteFile(file, edit.Data, 0o644); err != nil { //nolint:gosec // a file of the app or its suite
 			return err
 		}
 	}
@@ -372,28 +379,37 @@ func (m RootMove) Apply(root string) (err error) {
 	if envCopies, err = copyEnvFiles(root, appDir, m.E2EEnv); err != nil {
 		return err
 	}
-	return m.writeRootPackage(root, appDir)
+	return m.writeRootPackage(root, appDir, edited[path.Join(m.Dir, nodeworkspace.PackageJSON)])
 }
 
 // writeRootPackage writes the root package.json: a private workspace root
 // with the members of the app's package.json a workspace root carries, and
 // the app as its member. Under pnpm the member goes in pnpm-workspace.yaml:
 // in a new packages list, or at the end of the list it holds when no pattern
-// of that list holds the app yet.
-func (m RootMove) writeRootPackage(root, appDir string) error {
+// of that list holds the app yet. original is the app's package.json before its
+// paths were rewritten, nil when none was: a path of a member the root takes
+// starts at the root, as it did.
+func (m RootMove) writeRootPackage(root, appDir string, original []byte) error {
 	app, err := readRaw(filepath.Join(appDir, nodeworkspace.PackageJSON))
 	if err != nil {
 		return err
 	}
+	before := app
+	if original != nil {
+		before = nil
+		if err := json.Unmarshal(original, &before); err != nil {
+			return err
+		}
+	}
 	pkg := map[string]any{"name": path.Base(m.Dir) + "-workspace", "private": true}
 	for _, field := range rootFields {
-		if value, ok := app[field]; ok {
+		if value, ok := before[field]; ok {
 			pkg[field] = value
 		}
 	}
 	// The packages that stay ran the tools of the root devDependencies, which
 	// pnpm puts on their scripts' PATH: the new root keeps them.
-	if value, ok := app["devDependencies"]; ok && len(m.Members) > 0 {
+	if value, ok := before["devDependencies"]; ok && len(m.Members) > 0 {
 		pkg["devDependencies"] = value
 	}
 	if len(m.E2ESuite) > 0 {
@@ -668,8 +684,15 @@ func (m RootMove) report(verb string) string {
 	if len(m.NamingRoot) > 0 {
 		line += fmt.Sprintf("; these files stay at the root and name a folder the app takes, which now starts in %s: %s", m.Dir, strings.Join(m.NamingRoot, ", "))
 	}
+	if len(m.AppEdits) > 0 {
+		files := make([]string, len(m.AppEdits))
+		for i, edit := range m.AppEdits {
+			files[i] = edit.Path
+		}
+		line += fmt.Sprintf("; the paths these files of the app name into a workspace package that stays at the root %s: %s", rewrittenVerb(verb), strings.Join(files, ", "))
+	}
 	if len(m.NamingApp) > 0 {
-		line += fmt.Sprintf("; these files of the app name a folder of a workspace package that stays at the root, which they now reach as ../../: %s", strings.Join(m.NamingApp, ", "))
+		line += fmt.Sprintf("; these files of the app still name a folder of a workspace package, which %s reaches as ../../: edit by hand: %s", m.Dir, strings.Join(m.NamingApp, ", "))
 	}
 	if len(m.Shared) > 0 {
 		line += fmt.Sprintf("; these configs moved with the app, so a package that read them from the root needs its own, or a shared config package: %s", strings.Join(m.Shared, ", "))

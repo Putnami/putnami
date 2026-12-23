@@ -8,6 +8,7 @@
     "migration/next-adoption#agent-content-describes-the-current-release",
     "migration/next-adoption#agent-content-ships-the-skill",
     "migration/next-adoption#anchored-ignore-patterns-follow-the-app",
+    "migration/next-adoption#app-paths-into-the-packages-are-rewritten",
     "migration/next-adoption#apps-become-projects",
     "migration/next-adoption#delegated-tasks-stay-uncached",
     "migration/next-adoption#delegated-tasks-take-turns",

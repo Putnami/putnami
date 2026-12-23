@@ -18,9 +18,11 @@
 
 ## TypeScript
 
-- The project's `tsconfig.json` maps the app's alias on the same directory
-  under `src/`: `"paths": { "@/*": ["./src/*"] }` when the app maps `@/*` on
-  `./*`. An import through it keeps working when its target keeps its path;
+- `migrate` maps the app's alias in the project's `tsconfig.json`, with the
+  first move that imports through it, on the same directory under `src/`:
+  `"paths": { "@/*": ["./src/*"] }` when the app maps `@/*` on `./*`. It
+  leaves an alias the project maps already, and lists the entry to add when
+  the project inherits its `paths`. An import through it keeps working when its target keeps its path;
   `migrate` rewrites, through the same alias, one whose target lands
   elsewhere, such as a module of `app/api/`, which lands under `src/api/`.
 - The workspace config adds `noImplicitOverride`,

@@ -28,7 +28,7 @@ export function reactTypes(ctx: CodemodContext) {
     if (editor.changed) ctx.write(path, editor.apply());
   }
   if (count)
-    ctx.note(
+    ctx.did(
       `${count} useRef<T>() call(s) given an initial value; RefObject<T | null> mismatches stay for tsc to list (cast them)`,
     );
 }

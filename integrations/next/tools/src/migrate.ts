@@ -19,11 +19,13 @@ import {
   resolveImport,
   walkFiles,
 } from './core/files';
+import { mapAliases } from './aliases';
 import { requireResponsePassthrough } from './core/framework';
 import { classifyAppFile, HTTP_METHODS } from './core/routes';
 import { CODEMODS } from './codemods';
 import { CodemodContext } from './codemods/context';
-import { analyze, conventionTarget, type Entry, GUIDED_IMPORTS, moduleTarget, select } from './plan';
+import { declaredPublic, holdsRoute, mountSteps } from './settled';
+import { analyze, conventionTarget, type Entry, GUIDED_IMPORTS, moduleTarget, ROUTES_NOTE, select } from './plan';
 
 export type Move = { from: string; to: string; copy: boolean };
 
@@ -38,6 +40,9 @@ export type MigrateResult = {
   /** Each project file written, with its content before (null for a new
    * file) and after. */
   changes: { path: string; before: string | null; after: string }[];
+  /** What the codemods did. */
+  done: string[];
+  /** The steps left by hand, each once: under the run that writes the file. */
   notes: string[];
 };
 
@@ -130,6 +135,10 @@ export function migrate(
   // app stays where it is.
   const moves: Move[] = [];
   const notes: string[] = [];
+  const done: string[] = [];
+  // the modules a directory names whose counterpart holds other code: what a
+  // codemod made of it, or a file of the project's own
+  const differing: string[] = [];
   const queue = [...selected.map((e) => e.path), ...[...siblings].sort()];
   const seen = new Set<string>();
   while (queue.length) {
@@ -142,12 +151,15 @@ export function migrate(
     const copy = !(moving.has(path) || carried.has(path));
     const to = targetOf(path);
     if (existsSync(join(root, to))) {
-      if (entry) notes.push(existsNote(root, appDir, path, to));
+      if (entry && (selected.length === 1 || !['shared', 'auth', 'action'].includes(entry.kind)))
+        notes.push(existsNote(root, appDir, path, to));
+      else if (entry && readFileSync(join(root, to), 'utf8') !== readFileSync(join(root, path), 'utf8'))
+        differing.push(to);
       continue;
     }
     moves.push({ from: path, to, copy });
     if (entry && copy)
-      notes.push(`${path}: copied, since the routes left on Next.js use it; the Finish step deletes it from the app`);
+      done.push(`${path}: copied, since the routes left on Next.js use it; the Finish step deletes it from the app`);
     if (!isSource(path)) continue;
     // a module's tests go with it
     for (const test of testsOf(root, path)) if (!seen.has(test) && !blocked.has(test)) queue.push(test);
@@ -167,6 +179,11 @@ export function migrate(
       queue.push(resolved);
     }
   }
+
+  if (differing.length)
+    notes.push(
+      `${differing.length} module(s) of ${selector} not written, whose counterpart exists and differs, ported by an earlier migrate or written for the project: compare the second: ${differing.join(', ')}`,
+    );
 
   // An import names the new place of its target when the target moves in this
   // run or a copy of it is in the project already, else its old place.
@@ -215,6 +232,7 @@ export function migrate(
         posix.join(project, 'src', dir.replace(/^src(\/|$)/, '')),
       ]),
     ]),
+    declaredPublic(root, project),
   );
   for (const m of moves) {
     const text = readFileSync(join(root, m.from), 'utf8');
@@ -245,12 +263,24 @@ export function migrate(
   )
     requireResponsePassthrough(root, project);
   for (const codemod of selectedCodemods) codemod.run(ctx);
+  const guards = selectedCodemods.some((c) => c.name === 'client-env');
   notes.push(...ctx.notes);
+  done.push(...ctx.done);
   for (const e of selected) {
     const written = ctx.pending.get(e.target);
     if (!written) continue;
-    for (const n of e.notes) if (stillApplies(n, written)) notes.push(`${e.target}: ${n}`);
+    for (const n of e.notes)
+      if (n !== ROUTES_NOTE && stillApplies(n, written) && !restates(ctx.notes, e.target, n, guards))
+        notes.push(`${e.target}: ${n}`);
   }
+  // the first route of a scan root asks main.ts to serve it
+  const steps = mountSteps(root, project);
+  for (const [dir, step] of [
+    [ctx.apiDir(), steps.api],
+    [ctx.routesDir(), steps.routes],
+  ] as const)
+    if (step && files.some((f) => f.startsWith(`${dir}/`) && isRouteFile(f)) && !holdsRoute(root, dir))
+      notes.push(step);
 
   // The project's own files that import a moved module of the app, through
   // a relative path, name its new place.
@@ -282,6 +312,8 @@ export function migrate(
         if (!moved.has(i) || moves.find((o) => o.from === i)?.copy)
           notes.push(`${i}: imports ${m.from}, which moved to ${m.to}: migrate it too, or import the moved file`);
 
+  const aliasStep = mapAliases(ctx);
+  if (aliasStep) notes.push(aliasStep);
   const dependencies = addDependencies(root, app, project, aliases, ctx, files, notes);
 
   const changes: MigrateResult['changes'] = [];
@@ -303,7 +335,14 @@ export function migrate(
     }
     for (const m of moves) if (!m.copy) rmSync(join(root, m.from));
   }
-  return { selected: selected.map((e) => e.path), moves, dependencies, changes, notes: [...new Set(notes)] };
+  return {
+    selected: selected.map((e) => e.path),
+    moves,
+    dependencies,
+    changes,
+    done: [...new Set(done)],
+    notes: [...new Set(notes)],
+  };
 }
 
 /** The tests of a module of the app: `<name>.test.<ext>` and
@@ -475,6 +514,20 @@ function stillApplies(note: string, written: string): boolean {
   return true;
 }
 
+/** Whether a codemod's note on a file says what a plan note says, with what
+ * the codemod found: why a metadata export stays, the names it could not port
+ * of an import, or the public values the file reads. */
+function restates(notes: string[], target: string, note: string, guards: boolean): boolean {
+  const said = (start: string, holds: string) =>
+    notes.some((n) => n.startsWith(`${target}: ${start}`) && n.includes(holds));
+  if (note.startsWith('exports metadata:')) return said('exports metadata,', '');
+  const imported = /^imports (\S+):/.exec(note);
+  if (imported) return said('imports ', ` of ${imported[1]}:`);
+  // client-env, when it runs, guards or lists each of these reads
+  if (note.startsWith('reads process.env in client code')) return guards;
+  return note.includes('which Next.js inlined') && said('reads ', 'which Next.js inlined');
+}
+
 /** Rewrites the imports of a file that moves from `from` to `to`, static and
  * dynamic, so that each names the place `placeOf` gives the file `resolve`
  * finds for it. An import through an alias stays one when `alias` names the
@@ -605,6 +658,10 @@ export function renderResult(result: MigrateResult, applied: boolean): string {
   for (const m of result.moves) lines.push(`${m.copy ? 'copy' : 'move'} ${m.from} → ${m.to}`);
   for (const d of result.dependencies) lines.push(`add ${d.name}@${d.version}${d.dev ? ' (dev)' : ''}`);
   if (!applied) for (const c of result.changes) lines.push(unifiedDiff(c.path, c.before ?? '', c.after).trimEnd());
+  if (result.done.length) {
+    lines.push('', 'Done:');
+    for (const d of result.done) lines.push(`- ${d}`);
+  }
   if (result.notes.length) {
     lines.push('', 'Left by hand:');
     for (const n of result.notes) lines.push(`- ${n}`);
