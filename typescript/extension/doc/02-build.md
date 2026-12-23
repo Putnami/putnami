@@ -710,8 +710,8 @@ pass with a warning. Another target, and another entry, such as a tool's `bin`,
 are not started. `compileStartCheck: false`, or `--compile-start-check=false`,
 skips the check.
 
-**Splitting, on request.** An executable can fail at startup where `bun run`
-starts, with `undefined is not a constructor`, when one module imports a
+**Splitting, on request.** With a Bun older than 1.5.0, an executable can fail
+at startup where `bun run` starts, with `undefined is not a constructor`, when one module imports a
 package through a subpath, such as `zod/v4`, and a module loaded through
 `import()` imports it through its root, such as `zod`: Bun's bundle then
 evaluates the first module before the package. A project hit by it sets

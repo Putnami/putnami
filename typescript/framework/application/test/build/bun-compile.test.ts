@@ -307,9 +307,9 @@ describe('splitting', () => {
     { ...SPEC, check: 'a-split-executable-evaluates-a-package-reached-two-ways-as-bun-run-does' },
     async () => {
       // A module imports `lib/v4` at startup; a module the entry imports through import() imports
-      // `lib`. Bun's bundle without splitting wraps lib's modules in initializers the first module
-      // never calls, and the executable fails with "undefined is not a constructor": the project
-      // turns splitting on.
+      // `lib`. A bundle of a Bun older than 1.5.0 without splitting wraps lib's modules in
+      // initializers the first module never calls, and the executable fails with "undefined is not
+      // a constructor": the project turns splitting on.
       write({
         'node_modules/lib/package.json':
           '{"name":"lib","type":"module","exports":{".":"./index.js","./v4":"./v4/index.js"},"sideEffects":false}',
@@ -344,11 +344,21 @@ describe('splitting', () => {
         target: hostCompileTarget(),
       });
       expect(readFileSync(unsplit).includes('/$bunfs/root/chunk-')).toBe(false);
-      // putnami-build starts the executable once: the unsplit one fails it, naming the option.
-      await expect(checkCompiledStart(unsplit, 'PUTNAMI_START_CHECK')).rejects.toThrow(
+      // putnami-build starts the executable once: the split one passes it.
+      expect(await checkCompiledStart(executable, 'PUTNAMI_START_CHECK')).toBeUndefined();
+      // An executable that crashes as a module evaluated out of order does fails it, and the check names the option.
+      write({
+        'src/crash.ts': "const Missing = Reflect.get(globalThis, 'NoSuchClass');\nconsole.log(new Missing());\n",
+      });
+      const crash = await compile({
+        projectRoot: root,
+        entrypoint: 'src/crash.ts',
+        outdir: join(root, 'crash'),
+        target: hostCompileTarget(),
+      });
+      await expect(checkCompiledStart(crash, 'PUTNAMI_START_CHECK')).rejects.toThrow(
         /is not a constructor[\s\S]*compileSplitting/,
       );
-      expect(await checkCompiledStart(executable, 'PUTNAMI_START_CHECK')).toBeUndefined();
     },
   );
 });

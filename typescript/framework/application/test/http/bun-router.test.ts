@@ -83,6 +83,7 @@ describe("Bun's router", () => {
       ['/tasks/é', 'é'],
       ['/tasks/a%2e%2e', 'a..'],
       ['/tasks/1;x', '1;x'],
+      ['/tasks/%ZZ', '%ZZ'],
     ];
     const ids = await Promise.all(cases.map(([target]) => idOf(target)));
     expect(ids).toEqual(cases.map(([, id]) => id));
@@ -95,7 +96,6 @@ describe("Bun's router", () => {
       ['/tasks/%2e', '.'],
       ['/tasks/a\\b', 'a\\b'],
       ['/tasks/1#f', '1#f'],
-      ['/tasks/%ZZ', '\uFFFD'],
     ];
     const ids = await Promise.all(cases.map(([target]) => idOf(target)));
     expect(ids).toEqual(cases.map(([, id]) => id));
