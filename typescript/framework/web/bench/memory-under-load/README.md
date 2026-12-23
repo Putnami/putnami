@@ -25,7 +25,7 @@ CI run executes it.
 
 With the Bun the workspace pins, which `./putnamiw` installs under
 `~/.putnami/toolchains/bun/bun-<version>/<platform>/bun`; on Linux x64 with
-Bun 1.4.5, `BUN=~/.putnami/toolchains/bun/bun-1.4.5/bun-linux-x64/bun`.
+Bun 1.5.0, `BUN=~/.putnami/toolchains/bun/bun-1.5.0/bun-linux-x64/bun`.
 
 1. Build the benchmark's subject: `web/subjects/putnami-web/cache/web`
    (part B) or `render/web` (part A) of the public `Putnami/bench` repository

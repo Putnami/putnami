@@ -29,9 +29,9 @@ build or CI run executes the bench.
 ```bash
 ./putnamiw build --projects @example/03-web
 cd typescript/framework/web
-~/.putnami/toolchains/bun/bun-1.4.5/bun-linux-x64/bun run bench/bundle-weight/bundle-weight.ts                  # minimal and 03-web
-~/.putnami/toolchains/bun/bun-1.4.5/bun-linux-x64/bun run bench/bundle-weight/bundle-weight.ts --entry <path>   # any other entry
-~/.putnami/toolchains/bun/bun-1.4.5/bun-linux-x64/bun run bench/bundle-weight/bundle-weight.ts --localized true # as for a localized application
+~/.putnami/toolchains/bun/bun-1.5.0/bun-linux-x64/bun run bench/bundle-weight/bundle-weight.ts                  # minimal and 03-web
+~/.putnami/toolchains/bun/bun-1.5.0/bun-linux-x64/bun run bench/bundle-weight/bundle-weight.ts --entry <path>   # any other entry
+~/.putnami/toolchains/bun/bun-1.5.0/bun-linux-x64/bun run bench/bundle-weight/bundle-weight.ts --localized true # as for a localized application
 ```
 
 ## Last run

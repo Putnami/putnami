@@ -13,10 +13,10 @@ depend on the machine and compare only between rows of one run.
 ## Run
 
 With the Bun the workspace pins, from `typescript/framework/web`, on Linux x64
-with Bun 1.4.5:
+with Bun 1.5.0:
 
 ```bash
-ROUNDS=5 NODE_ENV=production taskset -c 0 ~/.putnami/toolchains/bun/bun-1.4.5/bun-linux-x64/bun run bench/router-bounds/bench.ts
+ROUNDS=5 NODE_ENV=production taskset -c 0 ~/.putnami/toolchains/bun/bun-1.5.0/bun-linux-x64/bun run bench/router-bounds/bench.ts
 ```
 
 | Variable | Default | What it names |

@@ -17,7 +17,7 @@ The request path is the same in both: only the live heap differs.
 With the Bun the workspace pins (`packageManager` in the root `package.json`):
 
 ```bash
-~/.putnami/toolchains/bun/bun-1.4.5/bun-linux-x64/bun typescript/bench/live-heap/live-heap.ts \
+~/.putnami/toolchains/bun/bun-1.5.0/bun-linux-x64/bun typescript/bench/live-heap/live-heap.ts \
   --rounds 24 --out typescript/bench/live-heap/live-heap.baseline.json
 ```
 

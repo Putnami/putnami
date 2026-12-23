@@ -10,11 +10,11 @@ rows and between two runs on one host, and the bench gates nothing.
 
 With the Bun the workspace pins, which `./putnamiw` installs under
 `~/.putnami/toolchains/bun/bun-<version>/<platform>/bun`; on Linux x64 with
-Bun 1.4.5:
+Bun 1.5.0:
 
 ```bash
 cd typescript/framework/web
-NODE_ENV=production taskset -c 1 ~/.putnami/toolchains/bun/bun-1.4.5/bun-linux-x64/bun run bench/html-compression/bench.ts
+NODE_ENV=production taskset -c 1 ~/.putnami/toolchains/bun/bun-1.5.0/bun-linux-x64/bun run bench/html-compression/bench.ts
 ```
 
 ## Last result

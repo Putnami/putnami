@@ -20,13 +20,13 @@ build or CI run executes it.
 Build the sample first, then run the bench with the Bun the workspace pins
 (`packageManager` in the root `package.json`), which `./putnamiw` installs
 under `~/.putnami/toolchains/bun/bun-<version>/<platform>/bun`; on Linux x64
-with Bun 1.4.5:
+with Bun 1.5.0:
 
 ```bash
 ./putnamiw build --projects @example/03-web
 cd typescript/framework/web
-~/.putnami/toolchains/bun/bun-1.4.5/bun-linux-x64/bun run bench/build-ab/build-ab.ts                  # hydrate entry of 03-web
-~/.putnami/toolchains/bun/bun-1.4.5/bun-linux-x64/bun run bench/build-ab/build-ab.ts --entry <path>   # any other entrypoint
+~/.putnami/toolchains/bun/bun-1.5.0/bun-linux-x64/bun run bench/build-ab/build-ab.ts                  # hydrate entry of 03-web
+~/.putnami/toolchains/bun/bun-1.5.0/bun-linux-x64/bun run bench/build-ab/build-ab.ts --entry <path>   # any other entrypoint
 ```
 
 `--iterations N` sets the measured builds per arm (7), after one discarded

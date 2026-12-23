@@ -16,11 +16,11 @@ ratios between rows are the stable signal, not the absolute numbers.
 With the Bun the workspace pins (`packageManager` in the root `package.json`),
 which `./putnamiw` installs under
 `~/.putnami/toolchains/bun/bun-<version>/<platform>/bun`; on Linux x64 with
-Bun 1.4.5:
+Bun 1.5.0:
 
 ```bash
 cd typescript/framework/web
-NODE_ENV=production ~/.putnami/toolchains/bun/bun-1.4.5/bun-linux-x64/bun run bench/ssr-render/bench.ts
+NODE_ENV=production ~/.putnami/toolchains/bun/bun-1.5.0/bun-linux-x64/bun run bench/ssr-render/bench.ts
 ```
 
 Pin it to one CPU with `taskset -c 0` for an A/B. It prints one row per page:
