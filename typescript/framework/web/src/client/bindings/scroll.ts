@@ -4,6 +4,15 @@ import { useRouter, useRouterState } from './contexts';
 
 const STORAGE_KEY = 'putnami-scroll-positions';
 
+/** The element the fragment of `location` names, when the page has one. */
+export function hashTarget({ hash }: Location): HTMLElement | null {
+  try {
+    return hash ? document.getElementById(decodeURIComponent(hash.slice(1))) : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Scrolls the window as a full page load does after each client navigation:
  * a new location to the top or to its hash target, a back or forward step to
@@ -45,15 +54,10 @@ export function useScrollRestoration({
       window.scrollTo(0, restoreScrollPosition);
       return;
     }
-    if (location.hash) {
-      let target: HTMLElement | null = null;
-      try {
-        target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
-      } catch {}
-      if (target) {
-        target.scrollIntoView();
-        return;
-      }
+    const target = hashTarget(location);
+    if (target) {
+      target.scrollIntoView();
+      return;
     }
     if (!preventScrollReset) window.scrollTo(0, 0);
   }, [location, restoreScrollPosition, preventScrollReset]);

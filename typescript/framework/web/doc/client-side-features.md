@@ -471,6 +471,32 @@ data: no loader runs. A route that must reload on such a step returns `true`
 from its `shouldRevalidate`; it receives `defaultShouldRevalidate: false` for
 that step.
 
+### Screen Readers and Focus
+
+A client navigation loads no document, so a screen reader hears nothing of it by
+itself. When the path changes, by a link, `navigate`, a redirect, or back and
+forward, `@putnami/web` does two things:
+
+| What | How |
+|------|-----|
+| Announces the page | The live region the server renders after the root says the new `document.title`. When the title did not change, it says the page's `h1`, else its path. |
+| Moves the focus | To the target of the URL's fragment, else the page's `h1`, else its `main` landmark, else the root. The focus shows no outline and does not scroll. |
+
+An error page is announced and focused as a page. The first render, a change of
+the query or the fragment alone, a revalidation and a fetcher submission
+announce nothing and leave the focus where it is.
+
+The rest is yours:
+
+- **Title and heading**: give each page a `<Title>` of its own, and one `h1`
+  inside `main`. They are what the reader hears.
+- **Another focus target**: focus it as the page mounts, with `autoFocus` or in
+  an effect. The framework keeps the focus the page placed.
+- **Tabs and side panels with their own path**: pass `preventScrollReset`. The
+  page is announced, and the focus stays on the link, as the scroll does.
+- **Query changes** (filters, sort, pagination): announce the result in a live
+  region of the page, such as `<p role="status">12 results</p>`.
+
 ## Navigation events
 
 The browser router announces every client-side route change on the DOM. Use it

@@ -15,6 +15,7 @@ import {
   startTelemetrySpan,
 } from '@putnami/application';
 import { HttpException, type Logger, shouldExposeErrorStack, useConfig, useContext, useLogger } from '@putnami/runtime';
+import { ROUTE_ANNOUNCER_ID } from '../shared/route-announcer';
 import type { ClientSecurityContext } from '../shared/security.types';
 import React, { type ReactElement, type ReactNode } from 'react';
 import { type ReactDOMServerReadableStream, renderToReadableStream } from 'react-dom/server';
@@ -61,6 +62,9 @@ import {
 } from '../shared/context-slots';
 
 export { safeJsonForScript };
+
+/** The live region of the page, empty until a client navigation announces one (see `RouteAnnouncement`). */
+const ROUTE_ANNOUNCER = `<div id="${ROUTE_ANNOUNCER_ID}" role="status" aria-live="polite" aria-atomic="true"></div>`;
 
 /** What resolves the static handler of a request: the route tree, basename, locales and handler cache. */
 export interface RequestRouting {
@@ -571,7 +575,7 @@ export async function wrapInHtmlDocument(
       tail = () => {
         const lateHead = docHelper.lateHeadHtml();
         if (options.cspCheck) checkHeadResources(options.cspCheck, docHelper, options.nonce, logger);
-        return `</div>${lateHead}${routeModules}<script type="module"${nonceAttr} src="${hydrateSrc}"></script>${extraScripts}</body></html>`;
+        return `</div>${ROUTE_ANNOUNCER}${lateHead}${routeModules}<script type="module"${nonceAttr} src="${hydrateSrc}"></script>${extraScripts}</body></html>`;
       };
 
       if (canceled) return;
