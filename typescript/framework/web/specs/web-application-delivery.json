@@ -39,7 +39,7 @@
     },
     {
       "id": "link-navigation",
-      "text": "Links navigate, replace, prefetch and degrade to anchors as expected."
+      "text": "Links navigate, replace, prefetch and degrade to anchors."
     },
     {
       "id": "layout-loader-endpoint",
@@ -75,7 +75,7 @@
     },
     {
       "id": "loader-errors-render-inside-layouts",
-      "text": "A loader error renders the nearest not-found or error page instead."
+      "text": "A loader error renders the nearest not-found or error page."
     },
     {
       "id": "loaders-span-status",
@@ -92,6 +92,10 @@
     {
       "id": "navigation-head",
       "text": "Head tags follow the mounted routes after navigation."
+    },
+    {
+      "id": "navigation-announced",
+      "text": "Client navigation announces and focuses the new page."
     },
     {
       "id": "hydration-containment",
@@ -203,7 +207,7 @@
     },
     {
       "id": "the-client-build-runs-the-current-bun",
-      "text": "The client build runs the Bun that runs the build; BUN_PATH is not read."
+      "text": "The client build runs the current Bun; BUN_PATH is not read."
     }
   ],
   "decisions": ["typescript/framework/web/doc/adr/data-and-request-security-remain-server-authoritative.md"]

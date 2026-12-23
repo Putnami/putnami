@@ -479,6 +479,21 @@
           }
         },
         {
+          "id": "navigation-announced",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-navigation-focuses-the-new-page",
+              "a-navigation-to-another-page-announces-it",
+              "a-page-that-places-the-focus-keeps-it",
+              "a-step-that-keeps-the-page-announces-nothing",
+              "the-server-renders-the-live-region"
+            ]
+          }
+        },
+        {
           "id": "security-propagation",
           "stage": "coded",
           "evidenceKinds": ["attestation"],
