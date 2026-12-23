@@ -7,12 +7,14 @@ import (
 	"os"
 	"strings"
 
+	extensionmodel "go.putnami.dev/cli/model/extension"
 	workspacemodel "go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
 	extensionproto "go.putnami.dev/protocol/extension"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/cmderr"
 	"go.putnami.dev/tooling/cli/internal/commands/shared"
+	"go.putnami.dev/tooling/cli/internal/depschange"
 	"go.putnami.dev/tooling/cli/internal/iox"
 	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
 	"go.putnami.dev/tooling/cli/internal/jobs/toolchainpins"
@@ -55,6 +57,10 @@ type WorkspaceJobRequest struct {
 	// --projects value: comma-separated project IDs for the project jobs of
 	// create and deps (project_jobs.go). Empty selects every project.
 	Projects string
+	// Providers, when not nil, are the only extensions the run plans the job
+	// of. A workspace-once job runs for every extension that declares it,
+	// whatever Projects selects.
+	Providers []*extensionmodel.ExtensionDescription
 	// FilterTag/ExcludeTag scope which projects (and therefore which providers)
 	// take part, e.g. --tag go on a Go-only CI runner.
 	FilterTag  string
@@ -249,7 +255,7 @@ func DepsInstall(ctx context.Context, wsRoot string, cfg *wsproto.Config, filter
 	result, err := runWorkspaceJob(ctx, env, WorkspaceJobRequest{
 		WorkspaceRoot: wsRoot,
 		Config:        cfg,
-		Job:           "workspace-install",
+		Job:           workspaceInstallJob,
 		Params:        env.installParams(),
 		FilterTag:     filterTag,
 		ExcludeTag:    excludeTag,
@@ -485,5 +491,18 @@ func runWorkspaceJob(ctx context.Context, env LifecycleEnv, req WorkspaceJobRequ
 	if env.NoCache {
 		req.NoCache = true
 	}
+	if changesDependencies(req) {
+		defer depschange.Hold(req.WorkspaceRoot)()
+	}
 	return env.RunJob(ctx, req)
+}
+
+// changesDependencies reports whether the job of req edits manifests or links
+// packages, which a serve of the workspace waits for before it starts.
+func changesDependencies(req WorkspaceJobRequest) bool {
+	switch req.Job {
+	case workspaceInstallJob, depsEditJob, depsUpgradeJob:
+		return !req.DryRun
+	}
+	return false
 }

@@ -753,6 +753,20 @@
           }
         },
         {
+          "id": "the-start-output-names-each-database",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-human-start-output-names-each-database-and-how-to-open-it",
+              "no-password-reaches-the-start-output"
+            ]
+          }
+        },
+        {
           "id": "members-are-reached-at-stable-addresses",
           "stage": "coded",
           "evidenceKinds": [

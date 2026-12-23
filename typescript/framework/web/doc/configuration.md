@@ -264,14 +264,19 @@ export const app = () => application().use(react({ securityHeaders: { contentSec
 A page of this application rendered on request answers with a policy whose
 `script-src` reads `'self' 'nonce-…'`, and each of its `<script>` tags carries
 `nonce="…"` with the same value. A script your own markup renders inline is
-blocked; load it from a file under `'self'` instead. Keep `frame-ancestors` in
+blocked, unless `<Script>` writes it, which stamps the nonce: load it from a
+file under `'self'`, or list the `'sha256-…'` hash the browser's console prints
+in `script-src`, as for the inline script a library renders. Keep `frame-ancestors` in
 the policy: it replaces the `frame-ancestors 'none'` policy JSON answers carry
 by default.
 
-In development, the server log warns once per route, directive and origin
-when the policy refuses a stylesheet, font, icon or script the page's head
-names, such as a `<Style href>` on another origin, and names the directive to
-extend. A script the head writes with the request's nonce runs whatever its
+In development, the server log warns when the policy refuses a stylesheet,
+font, icon or script the page's head names, such as a `<Style href>` on another
+origin: one block per route, with a line per origin that names the directive to
+extend. `putnami serve` sets it apart from the request lines. A refused
+stylesheet loads its own fonts and images once it is allowed: they need
+`font-src` and `img-src`, and only the browser's console reports them, like an
+image or an inline script of the page body. A script the head writes with the request's nonce runs whatever its
 origin, so only scripts without it are checked. The check reads the policy
 these options set: a policy a middleware of your own sets on the response is
 not checked. A production server checks nothing.

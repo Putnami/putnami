@@ -106,6 +106,14 @@ describe('React bindings of the Putnami router in a browser', () => {
     });
   });
 
+  it('resets a form whose action redirects to its page, and keeps its fields when the action answers data', () => {
+    expect(report.form['samePage']).toEqual({
+      answered: { author: 'Grace', comment: '' },
+      redirected: { author: 'Ada', comment: '' },
+      stored: ['Nice'],
+    });
+  });
+
   it("resolves a fetcher submission's action from the route, or from the URL with `relative: 'path'`", () => {
     // `../up` from `/posts/2` posts to the route `up`; path-relative, to `/posts/up`, which `posts/:id` takes.
     expect(report.form['routeRelative']).toEqual({ data: 'up', posted: 0 });

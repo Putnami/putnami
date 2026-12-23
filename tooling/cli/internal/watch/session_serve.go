@@ -6,6 +6,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"go.putnami.dev/tooling/cli/internal/depschange"
 )
 
 const (
@@ -98,12 +100,31 @@ func (s *Session) runServeLoop(ctx context.Context) int {
 	}
 
 	// Passive watch is used when serve is not running (failed/stopped) so we
-	// wait for an explicit file change before attempting another restart.
+	// wait for an explicit file change before attempting another restart. A
+	// file that changed since the watch last looked, while the start failed or
+	// the workspace settled, is such a change once: the fix it may hold would
+	// otherwise be lost. A start that fails again waits, so the files a start
+	// writes itself never loop it.
+	missedTried := false
 	startPassiveWatch := func() watchStream {
-		s.waitForWorkspaceQuiet(ctx, DefaultServeRecoveryQuietFor, DefaultServeRecoveryMaxWait)
-		return newWatchStream(ctx.Done())
+		missed := s.waitForWorkspaceQuiet(ctx, DefaultServeRecoveryQuietFor, DefaultServeRecoveryMaxWait)
+		if missedTried || len(s.affectedProjects(missed)) == 0 {
+			missedTried = false
+			return newWatchStream(ctx.Done())
+		}
+		missedTried = true
+		changes := make(chan []string, 1)
+		changes <- missed
+		return watchStream{changes: changes, stop: func() {}}
 	}
 
+	// An install, a deps add or an upgrade edits the manifests before it links
+	// the packages: a start in between fails on what is not linked yet.
+	waitForDependencies := func() {
+		depschange.Wait(ctx, s.cfg.Workspace.Root, s.watchRend.WaitingForDependencies)
+	}
+
+	waitForDependencies()
 	s.watchRend.IterationStart(0, nil)
 	iterCancel, iterDone, watch, _ := startIteration(nil)
 
@@ -140,6 +161,12 @@ func (s *Session) runServeLoop(ctx context.Context) int {
 				continue
 			}
 
+			// The running server keeps serving meanwhile.
+			waitForDependencies()
+			if ctx.Err() != nil {
+				continue
+			}
+
 			watch.stop()
 
 			// Say why before the server's own stop lines: the reader sees the
@@ -157,6 +184,7 @@ func (s *Session) runServeLoop(ctx context.Context) int {
 			var ready bool
 			iterCancel, iterDone, watch, ready = startIteration(changedFiles)
 			if ready {
+				missedTried = false
 				s.watchRend.ServeRestarted(s.cfg.PagesReload)
 			}
 		}
@@ -269,10 +297,11 @@ func (c quietClock) After(d time.Duration) <-chan time.Time {
 }
 
 // waitForWorkspaceQuiet drains pending filesystem updates until no new changes
-// are observed for quietFor, or until maxWait elapses.
-func (s *Session) waitForWorkspaceQuiet(ctx context.Context, quietFor, maxWait time.Duration) {
+// are observed for quietFor, or until maxWait elapses, and returns the paths
+// that changed since the watcher last looked.
+func (s *Session) waitForWorkspaceQuiet(ctx context.Context, quietFor, maxWait time.Duration) (changed []string) {
 	if quietFor <= 0 {
-		return
+		return nil
 	}
 	if maxWait <= 0 {
 		maxWait = quietFor
@@ -290,18 +319,19 @@ func (s *Session) waitForWorkspaceQuiet(ctx context.Context, quietFor, maxWait t
 	for {
 		select {
 		case <-ctx.Done():
-			return
+			return changed
 		default:
 		}
 
-		if len(s.watcher.dropIgnored(s.watcher.detectChanges())) > 0 {
+		if seen := s.watcher.dropIgnored(s.watcher.detectChanges()); len(seen) > 0 {
+			changed = mergeChanges(changed, seen)
 			quietSince = clock.Now()
 		} else if clock.Now().Sub(quietSince) >= quietFor {
-			return
+			return changed
 		}
 
 		if clock.Now().After(deadline) {
-			return
+			return changed
 		}
 
 		wait := poll
@@ -309,12 +339,12 @@ func (s *Session) waitForWorkspaceQuiet(ctx context.Context, quietFor, maxWait t
 			wait = remaining
 		}
 		if wait <= 0 {
-			return
+			return changed
 		}
 
 		select {
 		case <-ctx.Done():
-			return
+			return changed
 		case <-clock.After(wait):
 		}
 	}

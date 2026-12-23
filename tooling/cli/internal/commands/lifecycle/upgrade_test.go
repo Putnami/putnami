@@ -613,6 +613,34 @@ func TestUpgrade_DepsPhaseOnly(t *testing.T) {
 	}
 }
 
+// A failed phase is named in the error the command ends on, whatever its
+// other phases printed before.
+func TestUpgrade_NamesTheDependencyPhaseThatFailed(t *testing.T) {
+	dir := writeUpgradeWorkspace(t)
+	upgrade := func(env LifecycleEnv) error {
+		_, err := captureStdout(t, func() error {
+			return Upgrade(context.Background(), dir, wsproto.Load(dir), "1.0.0", t.TempDir(), UpgradeFlags{Deps: true}, env)
+		})
+		return err
+	}
+	err := upgrade(upgradeTestEnv(WorkspaceJobFailed))
+	if err == nil || err.Error() != "these upgrade phases failed: Dependencies" {
+		t.Fatalf("err = %v, want the dependency phase named", err)
+	}
+	err = upgrade(LifecycleEnv{RunJob: func(_ context.Context, req WorkspaceJobRequest) (WorkspaceJobResult, error) {
+		if req.Job == workspaceInstallJob {
+			return WorkspaceJobResult{Outcome: WorkspaceJobFailed}, nil
+		}
+		return WorkspaceJobResult{Outcome: WorkspaceJobOK}, nil
+	}})
+	if err == nil || err.Error() != "these upgrade phases failed: Workspace installers" {
+		t.Fatalf("err = %v, want the installers named", err)
+	}
+	if err := upgrade(upgradeTestEnv(WorkspaceJobOK)); err != nil {
+		t.Fatalf("an upgrade whose phases succeed = %v, want no error", err)
+	}
+}
+
 func TestUpgrade_CLIPhaseFailurePropagates(t *testing.T) {
 	dir := writeUpgradeWorkspace(t)
 	cfg := wsproto.Load(dir)
@@ -627,8 +655,8 @@ func TestUpgrade_CLIPhaseFailurePropagates(t *testing.T) {
 	_, err := captureStdout(t, func() error {
 		return Upgrade(context.Background(), dir, cfg, "1.0.0", t.TempDir(), UpgradeFlags{CLI: true}, LifecycleEnv{})
 	})
-	if err == nil || !strings.Contains(err.Error(), "some upgrade phases failed") {
-		t.Fatalf("err = %v, want aggregated phase failure", err)
+	if err == nil || !strings.Contains(err.Error(), "these upgrade phases failed: CLI") {
+		t.Fatalf("err = %v, want the failed phase named", err)
 	}
 }
 

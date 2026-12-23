@@ -31,7 +31,11 @@
     },
     {
       "id": "projects-create-takes-a-channel",
-      "text": "projects create resolves on the channel init would and, on one, declares the registries its language's starter declares and the workspace lacks, then runs the workspace installers, installs on latest without a choice, and the create it names to run again carries --channel."
+      "text": "projects create resolves on --channel, else PUTNAMI_CHANNEL, else canary when the lock pins an extension at a canary build, else as init would. On a channel it declares the registries its language's starter declares and the workspace lacks, then runs the workspace installers, and the create it names to run again carries --channel."
+    },
+    {
+      "id": "projects-create-ends-ready-to-build",
+      "text": "projects create pins each toolchain a job of its template's extension needs and the lock lacks, and runs the workspace installers when it pinned one, before it lists the project as a package manager member."
     },
     {
       "id": "the-workspace-pins-no-channel",

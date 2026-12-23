@@ -609,6 +609,8 @@ type memberStatus struct {
 	ReadyMs        int64          `json:"readyMs"`
 	Failure        *memberFailure `json:"failure,omitempty"`
 	Notes          []string       `json:"notes,omitempty"`
+	// databaseAccess is the databases as the human output names them.
+	databaseAccess []databaseAccess
 }
 
 // excludedStatus is an excluded project upstream of a member: its address,
@@ -675,6 +677,7 @@ func (c *Composition) Status() Status {
 		}
 		for _, binding := range member.Databases {
 			entry.Databases = append(entry.Databases, binding.Datasource)
+			entry.databaseAccess = append(entry.databaseAccess, binding.access)
 		}
 		if i < len(c.runtimes) {
 			rt := c.runtimes[i]

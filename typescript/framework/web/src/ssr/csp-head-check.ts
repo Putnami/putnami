@@ -191,32 +191,43 @@ export interface CspHeadCheck {
   route: string;
 }
 
-/** The warnings already logged, by route, resource kind, governing directive and origin: each is logged once per process. */
+/** The refusals already logged, by route and set of refusals: each is logged once per process. */
 const warned = new Set<string>();
 
 /**
- * Logs one warning for each origin the page's policy refuses to a resource
- * its head loads, once per route, directive and origin.
+ * Logs the resources a page's head loads that its policy refuses, as one
+ * warning per route and set of refusals: a block with a line per origin,
+ * which `putnami serve` sets apart from the request lines.
  */
 export function warnRefusedHeadResources(
   check: CspHeadCheck,
   resources: readonly HeadResource[],
   logger: { warn: (message: string) => void },
 ): void {
+  const refusals = new Map<string, string>();
   for (const blocked of blockedHeadResources(check.policy, resources, check.pageUrl)) {
-    const key = `${check.route}\0${blocked.directive}\0${blocked.governing}\0${blocked.origin}`;
-    if (warned.has(key)) continue;
-    warned.add(key);
+    const key = `${blocked.directive}\0${blocked.governing}\0${blocked.origin}`;
+    if (refusals.has(key)) continue;
     // A policy that governs the resource by default-src alone is extended by a directive of its kind,
     // which starts from default-src's sources so it allows what default-src allowed.
     const fix =
       blocked.governing === 'default-src'
         ? `add a ${blocked.directive} directive that lists the sources of default-src and ${blocked.origin}`
         : `add ${blocked.origin} to ${blocked.governing}`;
-    logger.warn(
-      `${check.route}: the page's Content-Security-Policy refuses ${blocked.origin} to its ${blocked.element} ${blocked.url} (${blocked.governing}), so the browser will not load it: ${fix} in react({ securityHeaders: { contentSecurityPolicy } }) or http({ securityHeaders })`,
-    );
+    refusals.set(key, `  ${blocked.element} ${blocked.url}: ${fix}`);
   }
+  if (refusals.size === 0) return;
+  const key = [check.route, ...[...refusals.keys()].sort()].join('\0\0');
+  if (warned.has(key)) return;
+  warned.add(key);
+  logger.warn(
+    [
+      `Content-Security-Policy: the browser will not load what ${check.route} names in its head`,
+      ...refusals.values(),
+      '  The policy is set in react({ securityHeaders: { contentSecurityPolicy } }) or http({ securityHeaders });',
+      "  the fonts and images of a refused stylesheet need font-src and img-src too: see @putnami/web's doc/configuration.md",
+    ].join('\n'),
+  );
 }
 
 /**

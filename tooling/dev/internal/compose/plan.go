@@ -48,8 +48,11 @@ type DatabaseBinding struct {
 	Database string
 
 	// connection carries the credentials. Unexported so no output projection
-	// can reach it; configData is its only reader.
+	// can reach it; configData and accessOf are its only readers.
 	connection *pdb.Connection
+
+	// access is what the human start output says of the database.
+	access databaseAccess
 }
 
 // Member is one workload of a composition.

@@ -1,6 +1,7 @@
 package compose
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -231,5 +232,68 @@ func TestProvisionDatabases_ResetIsRefusedOnAProvidedServer(t *testing.T) {
 	code := Run(Request{Args: []string{"--reset-databases"}, Workspace: &Workspace{}, Stdout: &stdout, Stderr: &stderr})
 	if code != 2 || !strings.Contains(stderr.String(), "--reset-databases is refused") {
 		t.Errorf("Run --reset-databases with a provided server = %d, %q", code, stderr.String())
+	}
+}
+
+// openingServer is a shared server that names the command that opens it.
+type openingServer struct{ sharedServer }
+
+func (openingServer) OpenCommand(digest string, conn pdb.Connection) string {
+	return "open-db " + digest + " " + conn.Database
+}
+
+func TestStartOutput_NamesEachDatabaseAndHowToOpenIt(t *testing.T) {
+	spectest.Proves(t, "tooling/local-system", "the-start-output-names-each-database",
+		"the-human-start-output-names-each-database-and-how-to-open-it")
+	spectest.Proves(t, "tooling/local-system", "the-start-output-names-each-database",
+		"no-password-reaches-the-start-output")
+	t.Setenv(providedDatabaseEnv, "postgres://ci:"+fakePassword+"@db:5432/shared")
+	for _, test := range []struct {
+		name     string
+		provider databaseProvider
+		open     string
+	}{
+		{"a server putnami starts", openingServer{}, "open-db shareddigest shared"},
+		{"a provided server", sharedServer{}, `psql "$PUTNAMI_TEST_PG_URL"`},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			lease, err := createLease(t.TempDir(), "/apps/web")
+			if err != nil {
+				t.Fatalf("createLease: %v", err)
+			}
+			defer func() { _ = lease.release() }()
+			plan := databasePlan()
+			set, err := provisionDatabases(context.Background(), lease.lease.ID, plan, lease, test.provider, databaseMode{})
+			if err != nil {
+				t.Fatalf("provisionDatabases: %v", err)
+			}
+			status := (&Composition{id: "0123456789abcdef", plan: plan, databases: set, addresses: &addresses{}}).Status()
+			var human bytes.Buffer
+			if err := writeStatus(&human, "", status, nil); err != nil {
+				t.Fatal(err)
+			}
+			want := "      database audit: postgres://putnami:***@127.0.0.1:55432/shared\n        open it: " + test.open + "\n"
+			if !strings.Contains(human.String(), want) {
+				t.Errorf("the start output does not hold %q:\n%s", want, human.String())
+			}
+			if strings.Contains(human.String(), fakePassword) {
+				t.Errorf("the start output holds the password:\n%s", human.String())
+			}
+		})
+	}
+}
+
+func TestMaskedURL_OfAConnectionStringKeepsNoSecret(t *testing.T) {
+	for dsn, want := range map[string]string{
+		"postgres://app:hunter2@db.example.com:5432/shop?password=hunter2": "postgres://app:***@db.example.com:5432/shop",
+		"postgres://db.example.com/shop":                                   "postgres://db.example.com/shop",
+		"postgres://app:pa@ss/word@db/shop":                                "a connection string that is not a URL",
+		"postgres://app:2024#Secret@db/shop":                               "a connection string that is not a URL",
+		"postgres://app:20/24@db/shop":                                     "a connection string that is not a URL",
+		"host=db password=hunter2":                                         "a connection string that is not a URL",
+	} {
+		if got := maskedURL(pdb.Connection{DSN: dsn}); got != want {
+			t.Errorf("maskedURL(%q) = %q, want %q", dsn, got, want)
+		}
 	}
 }

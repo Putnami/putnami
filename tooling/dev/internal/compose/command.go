@@ -557,6 +557,12 @@ func writeStatus(w io.Writer, mode protocolcli.OutputMode, status Status, warnin
 			for _, url := range member.URLs {
 				fmt.Fprintf(w, "      %s\n", url)
 			}
+			for _, database := range member.databaseAccess {
+				fmt.Fprintf(w, "      database %s: %s\n", database.datasource, database.url)
+				if database.open != "" {
+					fmt.Fprintf(w, "        open it: %s\n", database.open)
+				}
+			}
 			if member.Failure != nil {
 				fmt.Fprintf(w, "      failed: %s (phase %s)\n", member.Failure.Code, member.Failure.Phase)
 			}

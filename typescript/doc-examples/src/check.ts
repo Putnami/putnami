@@ -81,10 +81,11 @@ interface Source {
 /**
  * Type-checks each example as a module of a project in `dir`, whose
  * tsconfig.json and node_modules resolve the framework packages, and returns
- * the findings, sorted by document and line.
+ * the findings, sorted by document and line. `overrides` are compiler options
+ * set over the ones a fragment is checked with.
  */
-export function check(examples: Example[], dir: string): Finding[] {
-  const options = compilerOptions(dir);
+export function check(examples: Example[], dir: string, overrides: ts.CompilerOptions = {}): Finding[] {
+  const options = { ...compilerOptions(dir), ...overrides };
   const sources = examples.map((example, index): Source => {
     const extension = example.block.lang === 'tsx' ? 'tsx' : 'ts';
     return {

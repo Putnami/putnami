@@ -234,3 +234,29 @@ func TestServeLogRendererElidesAReadyClaimOnceTheFailureReserveIsSpent(t *testin
 		t.Error("the session artifact lost the elided ready claim")
 	}
 }
+
+// A warning of several lines, such as the refusals of a page's
+// Content-Security-Policy, stands apart from the request lines around it; a
+// one-line warning and a table a program logs keep their place.
+func TestServeLogSetsAMultiLineWarningApart(t *testing.T) {
+	var serveLog bytes.Buffer
+	renderer := NewRenderer(Config{Output: "jsonl", Command: "serve", Out: &bytes.Buffer{}, NoColor: true, ServeMode: true, ServeLog: &serveLog})
+	job := serveLogTestJob()
+	renderer.Start([]*jobmodel.ScheduledJob{job})
+	for _, line := range []string{
+		`{"v":2,"type":"log","level":"info","message":"GET /a"}`,
+		`{"v":2,"type":"log","level":"warn","message":"refused\n  link x: add x"}`,
+		`{"v":2,"type":"log","level":"warn","message":"slow"}`,
+		`{"v":2,"type":"log","level":"info","message":"Route\n/"}`,
+	} {
+		renderer.JobEvent(job, serveLogEvent(t, line))
+	}
+	label := "  serve(" + job.Project.Name + ") "
+	want := label + "INF GET /a\n" +
+		"\n" + label + "WRN refused\n  link x: add x\n\n" +
+		label + "WRN slow\n" +
+		label + "INF Route\n/\n"
+	if got := serveLog.String(); got != want {
+		t.Errorf("serve log = %q, want %q", got, want)
+	}
+}

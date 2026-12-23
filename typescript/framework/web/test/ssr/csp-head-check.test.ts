@@ -3,7 +3,12 @@ import { CSP_POLICY_CONTEXT_KEY, type HttpRequestContext } from '@putnami/applic
 import { specTest } from '@putnami/runtime/spectest';
 import type { StaticContext } from '../../src/shared/router/static-handler';
 import { SsrDocumentHelper } from '../../src/client/document/document-ssr.helper';
-import { blockedHeadResources, cspHeadCheck, headResources } from '../../src/ssr/csp-head-check';
+import {
+  blockedHeadResources,
+  cspHeadCheck,
+  headResources,
+  warnRefusedHeadResources,
+} from '../../src/ssr/csp-head-check';
 import { wrapInHtmlDocument } from '../../src/ssr/page.renderer';
 
 const DEFAULT_POLICY =
@@ -141,10 +146,50 @@ describe('the page renderer in development', () => {
 
       // The page still links the stylesheet: the warning only says the browser will refuse it.
       expect(html).toContain('https://fonts.googleapis.com/css2?family=Inter');
+      const font = 'https://fonts.googleapis.com/css2?family=Inter';
+      const block = (route: string, fix: string) =>
+        [
+          `Content-Security-Policy: the browser will not load what ${route} names in its head`,
+          `  link ${font}: ${fix}`,
+          '  The policy is set in react({ securityHeaders: { contentSecurityPolicy } }) or http({ securityHeaders });',
+          "  the fonts and images of a refused stylesheet need font-src and img-src too: see @putnami/web's doc/configuration.md",
+        ].join('\n');
       expect(logger.warn.mock.calls.map(([message]) => message)).toEqual([
-        "/csp-check-a: the page's Content-Security-Policy refuses https://fonts.googleapis.com to its link https://fonts.googleapis.com/css2?family=Inter (style-src), so the browser will not load it: add https://fonts.googleapis.com to style-src in react({ securityHeaders: { contentSecurityPolicy } }) or http({ securityHeaders })",
-        "/csp-check-b: the page's Content-Security-Policy refuses https://fonts.googleapis.com to its link https://fonts.googleapis.com/css2?family=Inter (style-src), so the browser will not load it: add https://fonts.googleapis.com to style-src in react({ securityHeaders: { contentSecurityPolicy } }) or http({ securityHeaders })",
-        "/csp-check-c: the page's Content-Security-Policy refuses https://fonts.googleapis.com to its link https://fonts.googleapis.com/css2?family=Inter (default-src), so the browser will not load it: add a style-src directive that lists the sources of default-src and https://fonts.googleapis.com in react({ securityHeaders: { contentSecurityPolicy } }) or http({ securityHeaders })",
+        block('/csp-check-a', 'add https://fonts.googleapis.com to style-src'),
+        block('/csp-check-b', 'add https://fonts.googleapis.com to style-src'),
+        block(
+          '/csp-check-c',
+          'add a style-src directive that lists the sources of default-src and https://fonts.googleapis.com',
+        ),
+      ]);
+    },
+  );
+
+  specTest(
+    'logs the refusals of one page as one block with a line per origin',
+    {
+      feature: 'typescript/web-development-csp-check',
+      requirement: 'refused-head-resources-warn',
+      check: 'the-refusals-of-a-page-are-one-block-set-apart',
+    },
+    () => {
+      const warn = mock((_message: string) => undefined);
+      const check = { policy: DEFAULT_POLICY, pageUrl: PAGE, route: '/csp-check-block' };
+      const resources = headResources(
+        [
+          { rel: 'stylesheet', href: 'https://cdnjs.cloudflare.com/icons.css' },
+          { rel: 'stylesheet', href: 'https://cdnjs.cloudflare.com/theme.css' },
+          { rel: 'icon', href: 'https://static.example.org/icon.png' },
+        ],
+        [],
+        'nonce',
+      );
+      warnRefusedHeadResources(check, resources, { warn });
+      warnRefusedHeadResources(check, resources, { warn });
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn.mock.calls[0]?.[0].split('\n').slice(1, 3)).toEqual([
+        '  link https://cdnjs.cloudflare.com/icons.css: add https://cdnjs.cloudflare.com to style-src',
+        '  link https://static.example.org/icon.png: add https://static.example.org to img-src',
       ]);
     },
   );

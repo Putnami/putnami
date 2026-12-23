@@ -153,15 +153,10 @@ func TestCreateRunsProjectSetupWithThePathAndTheChannel(t *testing.T) {
 	}
 }
 
-// Create runs the workspace sync task of the template's extension after the
-// project-setup job, which pins the toolchains the sync runs on, so the new
-// project is a member where its package manager reads the members before the
-// command returns, and a deps add that follows resolves its package in the
-// workspace. A failed sync keeps the created project and names the install.
-// It is not parallel: it captures os.Stderr, where the warning goes.
-func TestCreateRunsTheWorkspaceSyncTaskAfterTheSetup(t *testing.T) {
-	spectest.Proves(t, "cli/job-planning-execution", "project-extension-jobs",
-		"create-runs-the-workspace-sync-task-after-the-setup")
+// syncWorkspace writes a workspace with an empty lock whose path extension
+// @fixture/ts declares the workspace sync task, and its template library.
+func syncWorkspace(t *testing.T) string {
+	t.Helper()
 	root := t.TempDir()
 	writeRawFile(t, filepath.Join(root, wsproto.WorkspaceConfigFilename), `{"name":"sync-ws","includes":["ts-extension"]}`)
 	if err := lockfile.WriteLockFile(root, lockfile.NewLockFile()); err != nil {
@@ -177,6 +172,19 @@ func TestCreateRunsTheWorkspaceSyncTaskAfterTheSetup(t *testing.T) {
 	writeRawFile(t, filepath.Join(template, "package.json.template"), `{"name":"<%= projectName %>","version":"0.0.1"}`)
 	workspace.InvalidateLoadCache(root)
 	t.Cleanup(func() { workspace.InvalidateLoadCache(root) })
+	return root
+}
+
+// Create runs the workspace sync task of the template's extension after the
+// project-setup job, which pins the toolchains the sync runs on, so the new
+// project is a member where its package manager reads the members before the
+// command returns, and a deps add that follows resolves its package in the
+// workspace. A failed sync keeps the created project and names the install.
+// It is not parallel: it captures os.Stderr, where the warning goes.
+func TestCreateRunsTheWorkspaceSyncTaskAfterTheSetup(t *testing.T) {
+	spectest.Proves(t, "cli/job-planning-execution", "project-extension-jobs",
+		"create-runs-the-workspace-sync-task-after-the-setup")
+	root := syncWorkspace(t)
 
 	recorder := &jobRecorder{outcome: WorkspaceJobOK}
 	var out bytes.Buffer
@@ -421,6 +429,74 @@ func TestCreatePreparesPinsAndInstallsOnlyAToolchainTheExtensionLocks(t *testing
 			}
 			if runs := pinning.runs.Load(); runs != 1 {
 				t.Fatalf("the toolchain pins phase ran %d times, want once", runs)
+			}
+		})
+	}
+}
+
+// A template's extension that declares no project-setup job pins nothing in its
+// setup, so create pins what a job of that extension lacks before it runs the
+// member sync, and installs once it pinned one.
+func TestCreatePinsTheMissingToolchainsBeforeTheMemberSync(t *testing.T) {
+	t.Parallel()
+	spectest.Proves(t, "cli/init-channel", "projects-create-ends-ready-to-build",
+		"create-pins-the-missing-toolchains-before-the-member-sync")
+	// The sync task runs in the extension's runtime, on a toolchain no lock pins.
+	runtimeManifest := strings.NewReplacer(`"cliContract": 4,`, `"cliContract": 4,
+  "runtime": {
+    "executable": "bin/runtime",
+    "toolchains": {"compiler": {
+      "lock": "acme",
+      "candidates": [{"from": "environment", "environment": "PUTNAMI_WORKSPACE_ROOT", "path": "tools/acme"}],
+      "probe": {"args": ["--version"], "expect": "{version}"}
+    }},
+    "runToolchains": ["compiler"]
+  },`, `"command": "echo"`, `"command": "{extensionRuntime}"`).Replace(adapterExtensionManifest)
+	// Only the tests run on it: the member sync would pass without the pin, and
+	// the project's first test run would fail.
+	testOnlyManifest := strings.NewReplacer(`"command": "{extensionRuntime}"`, `"command": "echo"`,
+		`,
+    "runToolchains": ["compiler"]`, ``,
+		`"commands": {`, `"commands": {
+    "test": {"description": "Test.", "run": [{"id": "test", "task": "test-run"}]},`,
+		`"tasks": {`, `"tasks": {
+    "test-run": {"kind": "command", "command": "echo", "toolchains": ["compiler"], "cache": false},`).Replace(runtimeManifest)
+	for _, tc := range []struct {
+		name     string
+		manifest string
+		want     []string
+	}{
+		{"a missing pin of a task the sync does not run", testOnlyManifest, []string{"project-setup", "workspace-install", "workspace-sync"}},
+		{"a missing pin", runtimeManifest, []string{"project-setup", "workspace-install", "workspace-sync"}},
+		{"nothing missing", adapterExtensionManifest, []string{"project-setup", "workspace-sync"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			root := syncWorkspace(t)
+			writeRawFile(t, filepath.Join(root, "ts-extension", "putnami.extension.json"), tc.manifest)
+			workspace.InvalidateLoadCache(root)
+			recorder := &jobRecorder{outcome: WorkspaceJobOK}
+			pinned := 0
+			var out bytes.Buffer
+			pin := func(context.Context, string, toolchainpins.Options) (toolchainpins.Result, error) {
+				pinned++
+				return toolchainpins.Result{Added: []string{"acme"}}, nil
+			}
+			if err := createInitProjectFiles(context.Background(), root, wsproto.Load(root),
+				[]string{"domain", "--template", "library", "--path", "libs/domain"},
+				LifecycleEnv{Out: &out, RunJob: recorder.run, pinToolchains: pin}); err != nil {
+				t.Fatalf("create: %v\n%s", err, out.String())
+			}
+			var jobs []string
+			for _, req := range recorder.asked() {
+				jobs = append(jobs, req.Job)
+				// The sync runs the task of the template's extension alone.
+				if req.Job == "workspace-sync" && (len(req.Providers) != 1 || req.Providers[0].Name != "@fixture/ts") {
+					t.Errorf("the member sync plans %v, want the template's extension alone", req.Providers)
+				}
+			}
+			if !slices.Equal(jobs, tc.want) || pinned != len(tc.want)-2 {
+				t.Fatalf("jobs = %v after %d pins phases, want %v", jobs, pinned, tc.want)
 			}
 		})
 	}

@@ -6,8 +6,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -19,7 +21,9 @@ import (
 	"go.putnami.dev/tooling/cli/internal/commands/shared"
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/iox"
+	"go.putnami.dev/tooling/cli/internal/jobs/toolchain"
 	"go.putnami.dev/tooling/cli/internal/jsonutil"
+	"go.putnami.dev/tooling/cli/internal/lockfile"
 	"go.putnami.dev/tooling/cli/internal/template"
 	"go.putnami.dev/tooling/cli/internal/workspace"
 )
@@ -36,7 +40,7 @@ type createFlags struct {
 
 // ProjectsCreate scaffolds a new project from an extension template, then runs
 // the project-setup job of the project's extensions (setUpProject). It
-// resolves on the channel init would (ResolveChannelFlag): the template
+// resolves on the workspace's channel (createChannel): the template
 // install it falls back to, the project-setup job and the workspace installers
 // read that channel. On a channel, it then runs the workspace installers, so
 // the packages the new project adds, such as the catalog entries a TypeScript
@@ -50,7 +54,7 @@ type createFlags struct {
 // fails, the project is kept and create exits non-zero naming the create
 // command to run again with --force.
 func ProjectsCreate(ctx context.Context, wsRoot string, cfg *wsproto.Config, args []string, env LifecycleEnv) error {
-	channel, args, err := ResolveChannelFlag(args)
+	channel, args, err := createChannel(wsRoot, args)
 	if err != nil {
 		return err
 	}
@@ -93,6 +97,71 @@ func ProjectsCreate(ctx context.Context, wsRoot string, cfg *wsproto.Config, arg
 			next)
 	}
 	return nil
+}
+
+// canaryBuild matches the version of a canary build: a prerelease that carries
+// the time and the commit it was built from, such as
+// 0.8.0-20261222150103-bedf64841.
+var canaryBuild = regexp.MustCompile(`^v?[0-9]+\.[0-9]+\.[0-9]+-[0-9]{14}-[0-9a-f]{7,40}$`)
+
+// canaryChannel is the channel canary builds are published on.
+const canaryChannel = "canary"
+
+// createChannel is the channel a create resolves on, "" for latest, and args
+// without the channel flag. --channel and PUTNAMI_CHANNEL choose it. Without
+// them it is canary when the lock pins an extension at a canary build: the
+// workspace records no channel, and a stable template would not match the
+// extensions it is rendered beside. Otherwise it is the channel init would
+// resolve on (ResolveChannelFlag).
+func createChannel(wsRoot string, args []string) (string, []string, error) {
+	channel, rest, err := ResolveChannelFlag(args)
+	if err != nil {
+		return "", nil, err
+	}
+	if len(rest) != len(args) || os.Getenv(initChannelEnv) != "" {
+		return channel, rest, nil
+	}
+	lock, err := lockfile.ReadLockFile(wsRoot)
+	if err != nil || lock == nil {
+		return channel, rest, nil
+	}
+	for _, entry := range lock.Extensions {
+		if canaryBuild.MatchString(entry.Version) {
+			return canaryChannel, rest, nil
+		}
+	}
+	return channel, rest, nil
+}
+
+// pinMissingToolchains runs the toolchain pins phase when a job of the
+// template's extension extName, such as its member sync, its build or its
+// tests, requires a toolchain that does not resolve, such as the Bun of the
+// first TypeScript project. It then runs the workspace installers when it
+// pinned one. A create on a channel runs the installers itself once the
+// project is a member. It returns the failure of the pins or of the installers.
+func pinMissingToolchains(ctx context.Context, wsRoot, extName string, env LifecycleEnv) error {
+	ext := loadedExtension(ctx, wsRoot, wsproto.Load(wsRoot), extName)
+	if ext == nil {
+		return nil
+	}
+	unresolved, err := toolchain.UnresolvedRuntimeToolchainLocks(ctx, wsRoot, ext, slices.Collect(maps.Keys(ext.Jobs)), os.Environ())
+	if err != nil {
+		return fmt.Errorf("resolve the toolchains of %s: %w", extName, err)
+	}
+	if len(unresolved) == 0 {
+		return nil
+	}
+	pins, err := resolveToolchainPins(ctx, wsRoot, env)
+	if err != nil {
+		return err
+	}
+	pinned := append(slices.Clone(pins.Added), pins.Changed...)
+	if len(pinned) == 0 || env.channel != "" {
+		return nil
+	}
+	slices.Sort(pinned)
+	iox.Fprintf(env.out(), "  The workspace lock now pins %s; running the workspace installers…\n", strings.Join(pinned, ", "))
+	return DepsInstall(shared.WithImplicitInstall(ctx), wsRoot, wsproto.Load(wsRoot), "", "", env)
 }
 
 // createInitProjectFiles is the create `putnami init --project` runs. A
@@ -242,6 +311,9 @@ func createProjectFiles(ctx context.Context, wsRoot string, cfg *wsproto.Config,
 	}
 
 	installErr, err := setUpProject(ctx, wsRoot, projectPath, env)
+	if err == nil && installErr == nil {
+		installErr = pinMissingToolchains(ctx, wsRoot, foundTemplate.Extension, env)
+	}
 	if err != nil {
 		if installErr != nil {
 			err = errors.Join(err, fmt.Errorf("install workspace dependencies: %w", installErr))
@@ -271,7 +343,9 @@ func createProjectFiles(ctx context.Context, wsRoot string, cfg *wsproto.Config,
 
 // syncCreatedProject runs the workspace sync task of the extension extName
 // over the membership that now holds the created project, with the display of
-// the create. An extension that declares no sync task runs nothing.
+// the create. It plans the task of no other extension: one whose language has
+// no project yet, and so no toolchain pin, would fail the run. An extension
+// that declares no sync task runs nothing.
 func syncCreatedProject(ctx context.Context, wsRoot, extName string, env LifecycleEnv) error {
 	cfg := wsproto.Load(wsRoot)
 	adapters := discoverWorkspaceAdapters(ctx, wsRoot, cfg)
@@ -282,11 +356,16 @@ func syncCreatedProject(ctx context.Context, wsRoot, extName string, env Lifecyc
 		return a.ext == nil || a.ext.Name != extName
 	})
 	workspace.InvalidateLoadCache(wsRoot)
+	var providers []*extensionmodel.ExtensionDescription
+	for _, adapter := range adapters.adapters {
+		providers = append(providers, adapter.ext)
+	}
 	for _, command := range adapters.syncCommands() {
 		result, err := runWorkspaceJob(ctx, env, WorkspaceJobRequest{
 			WorkspaceRoot: wsRoot,
 			Config:        cfg,
 			Job:           command,
+			Providers:     providers,
 			Display:       env.Display,
 			OnAction:      env.OnAction,
 		})
@@ -471,21 +550,24 @@ var installTemplateExtension = func(ctx context.Context, wsRoot, extName string,
 // extensionLoads reports whether discovery loads the extension extName in
 // the workspace, once the lock-pinned extensions are restored.
 func extensionLoads(ctx context.Context, wsRoot string, cfg *wsproto.Config, extName string) bool {
+	return loadedExtension(ctx, wsRoot, cfg, extName) != nil
+}
+
+// loadedExtension is the extension extName as discovery loads it in the
+// workspace, once the lock-pinned extensions are restored, or nil.
+func loadedExtension(ctx context.Context, wsRoot string, cfg *wsproto.Config, extName string) *extensionmodel.ExtensionDescription {
 	// A fresh worktree has not materialized the lock-pinned extensions yet.
 	_ = EnsureArtifacts(ctx, wsRoot, cfg)
-	var paths []string
-	if ws, err := workspace.Load(wsRoot); err == nil && ws != nil {
-		for _, project := range ws.Projects {
-			paths = append(paths, project.Path)
+	discovered, err := extension.DiscoverExtensions(wsRoot, cfg, discoverProjectPaths(wsRoot))
+	if err != nil {
+		return nil
+	}
+	for _, ext := range discovered {
+		if ext != nil && ext.Name == extName {
+			return ext
 		}
 	}
-	discovered, err := extension.DiscoverExtensions(wsRoot, cfg, paths)
-	if err != nil {
-		return false
-	}
-	return slices.ContainsFunc(discovered, func(ext *extensionmodel.ExtensionDescription) bool {
-		return ext != nil && ext.Name == extName
-	})
+	return nil
 }
 
 // ensureWorkspaceExtension adds an extension to the workspace config's extensions array if not already present,

@@ -12,7 +12,7 @@
   "requirements": [
     {
       "id": "refused-head-resources-warn",
-      "text": "In development, the security headers publish the Content-Security-Policy they apply on the request before the handler runs, and the page renderer logs one warning per route, directive and origin for each head link or script without the request's nonce that this policy refuses, naming the directive and the option that allows it. In production the same step publishes nothing and keeps no state, so a production server serves the routes its build generated."
+      "text": "In development, the security headers publish the policy they apply before the handler runs, and the page renderer logs the head links and scripts without the request's nonce it refuses: one warning per route and set of refusals, a block that blank lines set apart from the request lines, with each origin under the directive to extend and the option that allows it. In production the same step publishes nothing and keeps no state, so a production server serves the routes its build generated."
     }
   ]
 }

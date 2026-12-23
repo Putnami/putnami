@@ -225,6 +225,26 @@ function Effects(): React.ReactNode {
   return <h1>effects</h1>;
 }
 
+/** What the comments page's action stored: it redirects to the page, or answers data for an empty comment. */
+const comments: string[] = [];
+function Comments(): React.ReactNode {
+  const data = useLoaderData() as { comments: number };
+  const action = useActionData<{ error?: string }>();
+  return (
+    <>
+      <h1>{data.comments} comments</h1>
+      <p id='comment-error'>{action?.error}</p>
+      <Form method='post'>
+        <input name='author' defaultValue='Ada' id='comment-author' />
+        <textarea name='comment' id='comment-text' />
+        <button type='submit' id='comment-submit'>
+          comment
+        </button>
+      </Form>
+    </>
+  );
+}
+
 function Search(): React.ReactNode {
   const [params, setParams] = useSearchParams({ sort: 'new' });
   seen['search'] = params.toString();
@@ -292,6 +312,18 @@ const routes = (side: 'server' | 'client') => [
         ErrorBoundary: PostError,
       },
       { id: 'search-page', path: 'search', Component: Search },
+      {
+        id: 'comments-page',
+        path: 'comments',
+        loader: () => ({ comments: comments.length }),
+        action: async ({ request }: { request: Request }) => {
+          const comment = String((await request.formData()).get('comment'));
+          if (comment === '') return { error: 'empty' };
+          comments.push(comment);
+          return new Response(null, { status: 303, headers: { Location: '/comments' } });
+        },
+        Component: Comments,
+      },
       {
         id: 'lazy-page',
         path: 'lazy',
@@ -511,6 +543,23 @@ report.form['form'] = {
   // A post to the current URL replaces its entry.
   entries: history.entries.length - beforePost,
 };
+
+await router.navigate('/comments');
+await waitFor(() => text('h1') === '0 comments', 'the comments page');
+const field = (id: string) => document.querySelector(id) as unknown as HTMLInputElement;
+const fields = () => ({ author: field('#comment-author').value, comment: field('#comment-text').value });
+field('#comment-author').value = 'Grace';
+click('#comment-submit');
+await waitFor(() => text('#comment-error') === 'empty', 'the action data of an empty comment');
+await settle();
+const answered = fields();
+field('#comment-text').value = 'Nice';
+click('#comment-submit');
+await waitFor(() => text('h1') === '1 comments', 'the page the action redirects to');
+await settle();
+report.form['samePage'] = { answered, redirected: fields(), stored: [...comments] };
+await router.navigate('/posts/1');
+await waitFor(() => text('h1') === 'Post 1', 'post 1 again');
 
 const postsBefore = posts.length;
 const errorsBefore = errors.length;

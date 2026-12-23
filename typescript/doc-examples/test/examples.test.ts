@@ -37,6 +37,22 @@ describe('documentation examples', () => {
   );
 });
 
+describe('the authentication guide', () => {
+  test(
+    'compiles under the property access rule of the templates',
+    () => {
+      const doc = 'typescript/framework/application/doc/authentication.md';
+      const examples = blocks(readFileSync(join(workspaceRoot(), doc), 'utf8'))
+        .filter((block) => LANGUAGES.has(block.lang) && isChecked(block))
+        .map((block): Example => ({ doc, block }));
+      expect(examples.some(({ block }) => block.code.includes('verifyHmacJwt(token, { secret })?.sub'))).toBe(true);
+      const findings = check(examples, project, { noPropertyAccessFromIndexSignature: true });
+      expect(findings.map((f) => `${f.doc}:${f.line}: ${f.message}`)).toEqual([]);
+    },
+    { timeout: 600_000 },
+  );
+});
+
 describe('handler signatures', () => {
   test(
     'every handler signature a document states inline names its builder and type-checks',

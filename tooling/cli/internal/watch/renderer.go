@@ -107,6 +107,14 @@ func (r *watchRenderer) ServeRestarting(changedFiles []string) {
 	iox.Fprintf(r.out, "\n  [watch] restarting server: %s\n", cause)
 }
 
+// WaitingForDependencies is called when a start waits for the command that
+// changes the workspace's dependencies.
+func (r *watchRenderer) WaitingForDependencies() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	iox.Fprintf(r.out, "\n  [watch] waiting for the dependency install to end...\n")
+}
+
 // ServeRestarted is called once a restarted server reported readiness. Under
 // serve-up (pagesReload), the member's address reloads each page a browser
 // holds open on it, so the line says that open pages reload; otherwise

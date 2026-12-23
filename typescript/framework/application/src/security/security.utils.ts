@@ -26,8 +26,20 @@ export const timingSafeEqual = (a: string, b: string): boolean =>
   timingSafeEqualBytes(TIMING_SAFE_ENCODER.encode(a), TIMING_SAFE_ENCODER.encode(b));
 
 export interface Claims {
+  /** Who issued the token. */
   iss?: string;
+  /** Whom the token is about: the user's id. */
+  sub?: string;
+  /** Whom the token is for. */
   aud?: string | string[];
+  /** When the token expires, in seconds since the epoch. */
+  exp?: number;
+  /** When the token starts to be valid, in seconds since the epoch. */
+  nbf?: number;
+  /** When the token was issued, in seconds since the epoch. */
+  iat?: number;
+  /** The token's own id. */
+  jti?: string;
   scope?: string;
   scp?: string[];
   scopes?: string[];

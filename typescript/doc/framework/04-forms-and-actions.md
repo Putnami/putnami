@@ -419,6 +419,8 @@ export default action(async (ctx) => {
 });
 ```
 
+When the action redirects to the page the `<Form>` is on, the form resets to its default values once the page shows the new data, as it does without JavaScript.
+
 ### Return errors vs throw
 
 ```ts

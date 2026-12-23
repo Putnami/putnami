@@ -182,6 +182,33 @@ export default layout().render(function RootLayout() {
 });
 ```
 
+## Allow a stylesheet, a font, an image or a script from elsewhere
+
+The page's Content-Security-Policy lets the browser load from the app's own
+origin only: it silently refuses a CDN stylesheet, a web font, an avatar on
+another host, or an inline script. Write the whole policy with what the page
+needs added, and hand it to `react()`:
+
+```ts
+// src/main.ts: .use(react({ securityHeaders: { contentSecurityPolicy } }))
+const contentSecurityPolicy = [
+  "default-src 'self'",
+  "script-src 'self'", // an inline script: 'sha256-…', the hash the browser's console prints
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com", // a stylesheet
+  "font-src 'self' https://fonts.gstatic.com", // the fonts that stylesheet loads
+  "img-src 'self' data: https:", // images on any HTTPS host
+  "connect-src 'self'",
+  "frame-ancestors 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+].join('; ');
+```
+
+An inline script you write needs no hash in `<Script>`, which stamps the
+request's nonce. `putnami serve` logs what a page's head loads and the policy
+refuses, in a block apart from the request lines; an image or a script of the
+page body shows in the browser's console only.
+
 ## Answer an unknown path
 
 The template's `src/app/not-found.tsx` answers 404 for a path no route matches

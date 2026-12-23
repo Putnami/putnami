@@ -50,6 +50,31 @@ function app(action: (args: LoaderArgs) => unknown = () => 'saved') {
 }
 
 describe('router submissions', () => {
+  it('tells a submission its action redirected back to the page it left, and no other', async () => {
+    for (const [target, returns] of [
+      ['/c', 1],
+      ['/c#new', 1],
+      ['/c?page=2', 0],
+      ['/r', 0],
+    ] as const) {
+      const { routes, hydrationData } = app(() => redirect(target));
+      const { router } = start(routes, '/c', { hydrationData });
+      const shown: unknown[] = [];
+      await router.navigate('/c', {
+        formMethod: 'post',
+        formData: form({}),
+        // The fresh page is committed by then.
+        onReturn: () => shown.push(router.state.loaderData['c-page']),
+      });
+      expect({ target, shown }).toEqual({ target, shown: returns ? [1] : [] });
+    }
+    const { routes, hydrationData } = app(() => 'saved');
+    const { router } = start(routes, '/c', { hydrationData });
+    let returned = false;
+    await router.navigate('/c', { formMethod: 'post', formData: form({}), onReturn: () => (returned = true) });
+    expect(returned).toBe(false);
+  });
+
   it('submits to the action, then runs the loaders again with its data', async () => {
     const { routes, layout, page, actions, hydrationData } = app();
     const { router, history } = start(routes, '/c', { hydrationData });

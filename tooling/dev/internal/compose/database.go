@@ -5,6 +5,10 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"net"
+	"net/url"
+	"os"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -197,6 +201,7 @@ func provisionDatabases(ctx context.Context, id string, plan *Plan, lease *lease
 			if !isolates {
 				binding.Database = conn.Database
 				binding.connection = &connection
+				binding.access = accessOf(binding.Datasource, provider, digest, connection)
 				continue
 			}
 			var name string
@@ -220,9 +225,54 @@ func provisionDatabases(ctx context.Context, id string, plan *Plan, lease *lease
 			connection.Database = name
 			binding.Database = name
 			binding.connection = &connection
+			binding.access = accessOf(binding.Datasource, provider, digest, connection)
 		}
 	}
 	return set, nil
+}
+
+// databaseAccess is how a person reaches a datasource's database. It never
+// holds the password.
+type databaseAccess struct {
+	datasource string
+	// url is the connection URL, its password masked.
+	url string
+	// open is the shell command that opens the database.
+	open string
+}
+
+// accessOf describes the database conn reaches, which provider serves. The
+// server a pipeline provides (providedDatabaseEnv) opens by the variable that
+// names it.
+func accessOf(datasource string, provider databaseProvider, digest string, conn pdb.Connection) databaseAccess {
+	access := databaseAccess{datasource: datasource, url: maskedURL(conn)}
+	if opener, ok := provider.(dbtestenv.DatabaseOpener); ok {
+		access.open = opener.OpenCommand(digest, conn)
+	} else if os.Getenv(providedDatabaseEnv) != "" {
+		access.open = `psql "$` + providedDatabaseEnv + `"`
+	}
+	return access
+}
+
+// maskedURL is the URL of conn with *** for its password. The query of a
+// connection string is left out: a driver reads a password there too.
+func maskedURL(conn pdb.Connection) string {
+	user, host, database := conn.User, net.JoinHostPort(conn.Host, strconv.Itoa(conn.Port)), conn.Database
+	if conn.DSN != "" {
+		parsed, err := url.Parse(conn.DSN)
+		// An unescaped password can end the login early, and part of it then
+		// reads as the host or the path: such a URL is not shown.
+		if err != nil || parsed.Host == "" || parsed.Fragment != "" || strings.Contains(parsed.Path+parsed.RawQuery, "@") {
+			return "a connection string that is not a URL"
+		}
+		user, host = parsed.User.Username(), parsed.Host
+		database = strings.TrimPrefix(parsed.Path, "/")
+	}
+	login := ""
+	if user != "" {
+		login = url.User(user).String() + ":***@"
+	}
+	return "postgres://" + login + host + "/" + database
 }
 
 // keepDatabase makes a kept database exist: it creates a missing one, and

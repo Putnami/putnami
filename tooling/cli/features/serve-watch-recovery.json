@@ -1,0 +1,43 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-feature.json",
+  "protocolVersion": 2,
+  "namespace": "cli",
+  "feature": {
+    "id": "cli/serve-watch-recovery",
+    "type": "feature",
+    "name": "Serve watch recovery",
+    "outcome": "putnami serve recovers by itself from a dependency change and from a change made while a start fails",
+    "owner": "tooling",
+    "target": "coded",
+    "requirements": [
+      {
+        "id": "a-restart-waits-for-a-dependency-change",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "a-restart-waits-for-the-running-dependency-change",
+            "the-dependency-commands-hold-the-dependencies"
+          ]
+        }
+      },
+      {
+        "id": "a-failed-start-reads-what-changed-meanwhile",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "a-change-made-during-a-failed-start-starts-again",
+            "a-start-that-keeps-failing-waits-for-the-next-change"
+          ]
+        }
+      }
+    ]
+  }
+}

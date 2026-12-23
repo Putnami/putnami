@@ -1,0 +1,22 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-spec.json",
+  "protocolVersion": 1,
+  "feature": "cli/serve-watch-recovery",
+  "outcomes": [
+    "A developer who adds a dependency or saves a fix while putnami serve runs gets a serving application without touching another file"
+  ],
+  "nonGoals": [
+    "Watching node_modules",
+    "Waiting for a package manager run without putnami"
+  ],
+  "requirements": [
+    {
+      "id": "a-restart-waits-for-a-dependency-change",
+      "text": "Under watch, a serve starts no server while a putnami install, deps add, deps remove, deps prune or upgrade of the workspace changes its dependencies: the running server keeps serving, one line says what the start waits for, and the start reads the finished install."
+    },
+    {
+      "id": "a-failed-start-reads-what-changed-meanwhile",
+      "text": "A serve start that failed runs once more when a project file changed while it ran or settled. A start that fails again waits for the next change, so the files a start writes never loop it."
+    }
+  ]
+}

@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -476,13 +477,13 @@ func TestAgentWorkflows_InitWritesTheTypeScriptAppSkills(t *testing.T) {
 	writeAgentFile(t, root, ".claude/skills/putnami-add-page/SKILL.md", "my page skill\n")
 	registry.publish(appSkillsExtension(t, "r3", "3.0.0"))
 	selector := upgradeSelector{Mode: "channel", Display: "stable", RegistryTarget: "latest", DepsTarget: "latest"}
-	var failed bool
+	var failed []string
 	out, err := captureStdout(t, func() error {
 		failed = upgradeArtifactPhases(context.Background(), root, wsproto.Load(root), selector, UpgradeFlags{Extensions: true})
 		return nil
 	})
-	if err != nil || !failed {
-		t.Fatalf("an upgrade over an edited skill must report it (err %v, failed %v):\n%s", err, failed, out)
+	if err != nil || !slices.Equal(failed, []string{"Agent workflows"}) {
+		t.Fatalf("an upgrade over an edited skill must report it (err %v, failed phases %v):\n%s", err, failed, out)
 	}
 	if err := agentctx.AdoptAgentWorkflows(context.Background(), root, wsproto.Load(root), nil); !errors.Is(err, agentartifacts.ErrCollision) || !strings.Contains(err.Error(), ".claude/skills/putnami-add-page/SKILL.md [modified]") {
 		t.Fatalf("error = %v, want a collision naming the edited skill", err)
@@ -924,13 +925,13 @@ func jsonStrings(values []string) string {
 func runContentUpgrade(t *testing.T, root string) {
 	t.Helper()
 	selector := upgradeSelector{Mode: "channel", Display: "stable", RegistryTarget: "latest", DepsTarget: "latest"}
-	var failed bool
+	var failed []string
 	out, err := captureStdout(t, func() error {
 		failed = upgradeArtifactPhases(context.Background(), root, wsproto.Load(root), selector, UpgradeFlags{Extensions: true})
 		return nil
 	})
-	if err != nil || failed {
-		t.Fatalf("upgrade failed (err %v):\n%s", err, out)
+	if err != nil || len(failed) != 0 {
+		t.Fatalf("upgrade failed (err %v, phases %v):\n%s", err, failed, out)
 	}
 }
 
@@ -1149,15 +1150,15 @@ func TestExtensionAgentContent_CollisionsAbortWithZeroWrites(t *testing.T) {
 		// `upgrade` moves the extension, then its content collides on the edit
 		// and the whole content write is refused.
 		selector := upgradeSelector{Mode: "channel", Display: "stable", RegistryTarget: "latest", DepsTarget: "latest"}
-		var failed bool
+		var failed []string
 		if _, err := captureStdout(t, func() error {
 			failed = upgradeArtifactPhases(context.Background(), root, wsproto.Load(root), selector, UpgradeFlags{Extensions: true})
 			return nil
 		}); err != nil {
 			t.Fatal(err)
 		}
-		if !failed {
-			t.Fatal("an upgrade whose content collides must report a failure")
+		if !slices.Equal(failed, []string{"Agent workflows"}) {
+			t.Fatalf("failed phases = %v, want the agent workflows, whose content collides", failed)
 		}
 		assertUnchangedWorkspace(t, before, snapshotContentSurface(t, root))
 

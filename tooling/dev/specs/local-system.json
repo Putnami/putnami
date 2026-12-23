@@ -45,6 +45,10 @@
       "text": "On an isolating provider, a member's datasource database is created once per worktree and kept across stops."
     },
     {
+      "id": "the-start-output-names-each-database",
+      "text": "The start output gives each member datasource its connection URL, password masked, and the command that opens it."
+    },
+    {
       "id": "members-are-reached-at-stable-addresses",
       "text": "The primary run of a worktree opens each member's address before any member starts and keeps it when the member's serve step restarts, and dependants receive these addresses."
     },

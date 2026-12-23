@@ -26,6 +26,10 @@ import (
 // extension of a project runs its language steps in these workspace lifecycle
 // jobs, selected by project ID.
 const (
+	// workspaceInstallJob links the workspace's packages.
+	workspaceInstallJob = "workspace-install"
+	// depsUpgradeJob moves the framework dependencies to another release.
+	depsUpgradeJob = "deps-upgrade"
 	// depsEditJob edits the manifest of a project's language for deps add,
 	// remove and prune. Its params are action (add, remove or prune) and edits,
 	// one {project, path, modules} entry per project, and dry-run, true under
@@ -103,7 +107,7 @@ func setUpProject(ctx context.Context, wsRoot, projectPath string, env Lifecycle
 	if ext == nil {
 		return nil, run("")
 	}
-	unresolved, err := toolchain.UnresolvedRuntimeToolchainLocks(ctx, wsRoot, ext, toolchain.ProjectSetupCommand, os.Environ())
+	unresolved, err := toolchain.UnresolvedRuntimeToolchainLocks(ctx, wsRoot, ext, []string{toolchain.ProjectSetupCommand}, os.Environ())
 	if err != nil {
 		return nil, fmt.Errorf("resolve the toolchains of %s: %w", ext.Name, err)
 	}

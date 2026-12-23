@@ -1046,6 +1046,7 @@
             "kind": "acceptance",
             "checks": [
               "a-head-resource-the-policy-refuses-warns-once-in-development",
+              "the-refusals-of-a-page-are-one-block-set-apart",
               "the-production-security-headers-publish-no-policy"
             ]
           }

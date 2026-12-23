@@ -42,12 +42,17 @@ func TestUnresolvedRuntimeToolchainLocksResolveAsTheSetupJob(t *testing.T) {
 			ext.Tasks["setup"] = model.TaskDefinition{Toolchains: []string{"helper"}}
 			ext.Jobs[ProjectSetupCommand] = &model.JobDefinition{PipelineSteps: []extensionproto.PipelineStep{{ID: "setup", Task: "setup"}}}
 
-			got, err := UnresolvedRuntimeToolchainLocks(context.Background(), root, ext, ProjectSetupCommand, []string{"PATH=" + bin})
-			if err != nil {
-				t.Fatalf("UnresolvedRuntimeToolchainLocks: %v", err)
-			}
-			if !slices.Equal(got, tc.want) {
-				t.Fatalf("unresolved = %v, want %v", got, tc.want)
+			// workspace-sync is no provisioning command: its job fails without the
+			// toolchain, and the check names it all the same.
+			ext.Jobs["workspace-sync"] = ext.Jobs[ProjectSetupCommand]
+			for _, command := range []string{ProjectSetupCommand, "workspace-sync"} {
+				got, err := UnresolvedRuntimeToolchainLocks(context.Background(), root, ext, []string{command}, []string{"PATH=" + bin})
+				if err != nil {
+					t.Fatalf("UnresolvedRuntimeToolchainLocks(%s): %v", command, err)
+				}
+				if !slices.Equal(got, tc.want) {
+					t.Fatalf("unresolved for %s = %v, want %v", command, got, tc.want)
+				}
 			}
 			if ext.RuntimeToolchains != nil {
 				t.Fatalf("the check recorded resolutions on the description: %+v", ext.RuntimeToolchains)

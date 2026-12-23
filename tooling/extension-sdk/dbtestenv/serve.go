@@ -66,7 +66,7 @@ func serveSkip() string {
 	case strings.TrimSpace(os.Getenv(envDatabaseURL)) != "":
 		return envDatabaseURL + " is set"
 	case strings.TrimSpace(os.Getenv(envConfigData)) != "":
-		return "the composed run hands the service its configuration"
+		return "the run that composes the service provides its databases, and putnami serve names them once they are ready"
 	case os.Getenv(envNodeEnv) == "production" || os.Getenv(envEnv) == "production":
 		return "a production serve starts no development database"
 	case os.Getenv(EnvCI) != "":

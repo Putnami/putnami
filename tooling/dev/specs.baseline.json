@@ -19,6 +19,7 @@
     "tooling/local-system#serve-hands-the-invocation-to-serve-up",
     "tooling/local-system#the-selected-members-watch",
     "tooling/local-system#the-start-document-names-addresses-and-urls",
+    "tooling/local-system#the-start-output-names-each-database",
     "tooling/local-system#upstream-is-runs-with-and-bound-providers",
     "tooling/serve-addresses#a-member-listener-answers-unavailable-until-bound",
     "tooling/serve-addresses#a-record-is-written-whole",

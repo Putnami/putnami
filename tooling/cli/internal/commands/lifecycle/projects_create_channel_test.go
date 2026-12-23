@@ -19,6 +19,7 @@ import (
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/hometest"
+	"go.putnami.dev/tooling/cli/internal/jobs/toolchainpins"
 	"go.putnami.dev/tooling/cli/internal/lockfile"
 	"go.putnami.dev/tooling/cli/internal/workspace"
 )
@@ -258,6 +259,48 @@ func TestProjectsCreateResolvesOnTheChannelInitWould(t *testing.T) {
 	})
 }
 
+// The lock of a workspace set to canary pins its extensions at canary builds:
+// a create that names no channel follows them. The flag and the variable still
+// win, and a release, a release candidate or another tag chooses nothing.
+func TestCreateChannelFollowsTheCanaryBuildsTheLockPins(t *testing.T) {
+	spectest.Proves(t, "cli/init-channel", "projects-create-takes-a-channel", "create-follows-the-canary-builds-the-lock-pins")
+	const canary = "0.8.0-20261222150103-bedf64841"
+	for _, tt := range []struct {
+		name, pinned, variable, record string
+		args                           []string
+		want                           string
+	}{
+		{name: "a canary build", pinned: canary, want: "canary"},
+		{name: "a canary build under another install record", pinned: canary, record: "putnami-go-" + candidateChannel, want: "canary"},
+		{name: "the flag", pinned: canary, args: []string{"--channel", "stable"}, want: ""},
+		{name: "the variable", pinned: canary, variable: candidateChannel, want: candidateChannel},
+		{name: "a release", pinned: "0.8.0", want: ""},
+		{name: "a release under an install record", pinned: "0.8.0", record: "putnami-go-" + candidateChannel, want: candidateChannel},
+		{name: "a release candidate", pinned: "0.8.0-rc.1", want: ""},
+		{name: "no extension", want: ""},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			root := emptyWorkspace(t)
+			noInstallRecord(t)
+			if tt.record != "" {
+				installedAs(t, tt.record)
+			}
+			t.Setenv(initChannelEnv, tt.variable)
+			if tt.pinned != "" {
+				lock := lockfile.NewLockFile()
+				lock.Extensions["@acme/app"] = lockfile.LockEntry{Version: tt.pinned}
+				if err := lockfile.WriteLockFile(root, lock); err != nil {
+					t.Fatal(err)
+				}
+			}
+			channel, rest, err := createChannel(root, append([]string{"web"}, tt.args...))
+			if err != nil || channel != tt.want || !slices.Equal(rest, []string{"web"}) {
+				t.Fatalf("createChannel = %q, %v, %v; want %q and the flag removed", channel, rest, err, tt.want)
+			}
+		})
+	}
+}
+
 // A create on a channel runs the workspace installers on it, so what the new
 // project adds, such as the @putnami catalog entries a TypeScript install
 // seeds, resolves on that channel and not on the latest a later install reads.
@@ -292,6 +335,12 @@ func TestProjectsCreateOnAChannelRunsTheInstallersOnIt(t *testing.T) {
 	if next := protocolcli.SuggestedNext(err); next != want {
 		t.Fatalf("suggested next = %q, want %q", next, want)
 	}
+}
+
+// pinsNothing is the toolchain pins phase of a workspace whose lock pins every
+// toolchain its extensions need.
+func pinsNothing(context.Context, string, toolchainpins.Options) (toolchainpins.Result, error) {
+	return toolchainpins.Result{}, nil
 }
 
 // A create on a channel of a template whose language init declares a registry
@@ -335,7 +384,8 @@ func TestProjectsCreateOnAChannelDeclaresTheStarterRegistry(t *testing.T) {
 				return WorkspaceJobResult{Outcome: WorkspaceJobOK}, nil
 			}
 			out, err := captureStdout(t, func() error {
-				return ProjectsCreate(context.Background(), root, wsproto.Load(root), args, LifecycleEnv{Out: io.Discard, RunJob: run})
+				return ProjectsCreate(context.Background(), root, wsproto.Load(root), args,
+					LifecycleEnv{Out: io.Discard, RunJob: run, pinToolchains: pinsNothing})
 			})
 			if err != nil {
 				t.Fatalf("ProjectsCreate: %v\n%s", err, out)
@@ -387,7 +437,8 @@ func TestProjectsCreateOnAChannelDeclaresTheStarterRegistry(t *testing.T) {
 		}
 		_, err := captureStdout(t, func() error {
 			return ProjectsCreate(context.Background(), root, wsproto.Load(root),
-				[]string{"app", "--template", "web", "--channel", candidateChannel}, LifecycleEnv{Out: io.Discard, RunJob: run})
+				[]string{"app", "--template", "web", "--channel", candidateChannel},
+				LifecycleEnv{Out: io.Discard, RunJob: run, pinToolchains: pinsNothing})
 		})
 		want := `registries.npm keeps its own value, and @putnami/typescript installs from {"scopes":{"@putnami":"https://npm.putnami.dev"}}`
 		if err == nil || !strings.Contains(err.Error(), want) {

@@ -82,9 +82,23 @@
           "kind": "acceptance",
           "checks": [
             "create-resolves-on-the-channel-init-would",
+            "create-follows-the-canary-builds-the-lock-pins",
             "create-on-a-channel-runs-the-installers-on-it",
             "create-without-a-choice-installs-on-latest",
             "the-create-to-run-again-names-the-channel"
+          ]
+        }
+      },
+      {
+        "id": "projects-create-ends-ready-to-build",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "create-pins-the-missing-toolchains-before-the-member-sync"
           ]
         }
       },

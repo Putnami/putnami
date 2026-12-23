@@ -152,6 +152,7 @@ You have a React SSR app with layout, file-based routing, and server-side data l
 
 ## Next steps
 
+- Load a stylesheet, font, image or script from another host: the page's Content-Security-Policy refuses it until [`securityHeaders`](https://github.com/putnami/putnami/blob/main/typescript/framework/web/doc/build-a-web-app.md#allow-a-stylesheet-a-font-an-image-or-a-script-from-elsewhere) allows it
 - Check the existing `(examples)/guestbook/` page for an example of form actions with `action.ts`
 - See `(examples)/counter.tsx` for a client-side interactive component
 - Add [persistence](/docs/how-to/add-persistence) for database-backed data

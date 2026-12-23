@@ -48,6 +48,11 @@ export interface RouterState {
 }
 
 export interface NavigateOptions {
+  /**
+   * Called once the page a submission's action redirected to is shown, when it
+   * is the page the submission left: a document submission shows a fresh one.
+   */
+  onReturn?: () => void;
   replace?: boolean;
   state?: unknown;
   preventScrollReset?: boolean;
@@ -249,12 +254,16 @@ export function createRouter(init: RouterInit) {
   /**
    * Follows a redirect a loader or an action answered: in the router when it
    * renders the target, as a new document otherwise, or when the response asks
-   * for one or leaves the origin.
+   * for one or leaves the origin. The promise settles with the router's step.
    */
-  const followRedirect = (response: Response, replace: boolean, step: { preventScrollReset?: boolean } = {}) => {
+  const followRedirect = (
+    response: Response,
+    replace: boolean,
+    step: { preventScrollReset?: boolean } = {},
+  ): Promise<void> | undefined => {
     const target = response.headers.get('Location') as string;
     const url = new URL(target, urlOf(state.location));
-    if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return undefined;
     const pathname = stripBasename(url.pathname, basename);
     if (
       response.headers.has(RELOAD_DOCUMENT_HEADER) ||
@@ -263,10 +272,10 @@ export function createRouter(init: RouterInit) {
       !renders(matchAt(pathname))
     ) {
       history.assign(url.origin === history.origin ? url.pathname + url.search + url.hash : url.href);
-      return;
+      return undefined;
     }
     const to = { pathname, search: url.search, hash: url.hash };
-    void navigate(to, {
+    return navigate(to, {
       replace: replace || createPath(to) === createPath(state.location),
       preventScrollReset: step.preventScrollReset,
     });
@@ -571,7 +580,12 @@ export function createRouter(init: RouterInit) {
         // The submission's mutation stays unread: the redirect's page reads every loader again.
         pending = undefined;
         update({ navigation: IDLE });
-        followRedirect(outcome.response, historyAction !== 'PUSH', options);
+        const left = state.location;
+        const followed = followRedirect(outcome.response, historyAction !== 'PUSH', options);
+        if (!options.onReturn || !followed) return;
+        await followed;
+        const { pathname, search } = state.location;
+        if (pathname === left.pathname && search === left.search && !state.errors) options.onReturn();
         return;
       }
       if (outcome.kind === 'error') {
@@ -631,7 +645,7 @@ export function createRouter(init: RouterInit) {
     if ('redirect' in result) {
       settleStep();
       update({ navigation: IDLE, revalidation: 'idle' });
-      followRedirect(result.redirect as Response, historyAction !== 'PUSH', options);
+      void followRedirect(result.redirect as Response, historyAction !== 'PUSH', options);
       return;
     }
     const step = stepArgs(matches, url, submission);
@@ -765,8 +779,8 @@ export function createRouter(init: RouterInit) {
       const follows = navigationId === startedAt;
       // A redirect dropped leaves the fetcher without data, as React Router leaves it.
       setFetcher(key, { state: 'idle', data: follows ? previous?.data : undefined });
-      if (follows) return followRedirect(response, false, options);
-      if (mutated && !pending) void reloadPage();
+      if (follows) void followRedirect(response, false, options);
+      else if (mutated && !pending) void reloadPage();
     };
     deleting.delete(key);
     const path = resolveTo(href, [state.location.pathname], state.location.pathname);
@@ -853,7 +867,10 @@ export function createRouter(init: RouterInit) {
         // The page it read is still the one shown (a fragment step keeps it): its data lands, unless a reload
         // that read behind a later mutation landed first.
         if (mutation >= landedAt) {
-          if ('redirect' in result) return followRedirect(result.redirect as Response, true);
+          if ('redirect' in result) {
+            void followRedirect(result.redirect as Response, true);
+            return;
+          }
           landedAt = mutation;
           freshAt = Math.max(freshAt, mutation);
           // The page's errors are those of this read: an error a loader recovered from leaves.

@@ -70,6 +70,12 @@ const ENC_TYPES = ['application/x-www-form-urlencoded', 'multipart/form-data', '
 /** An encoding attribute's value, when it names one a form knows. */
 const validEncType = (value: string | null | undefined) => (value && ENC_TYPES.includes(value) ? value : undefined);
 
+/** The form a target submits: itself, or the form of its button or input. */
+const formOf = (target: SubmitTarget): HTMLFormElement | undefined =>
+  target && typeof target === 'object' && 'tagName' in target
+    ? ((target as HTMLButtonElement).form ?? (target as unknown as HTMLFormElement))
+    : undefined;
+
 /** What a submission sends and where, as React Router reads a target: a form, its submitter, data or a record. */
 export function submissionOf(
   target: SubmitTarget,
@@ -80,7 +86,7 @@ export function submissionOf(
   let formData: FormData;
   if (target && typeof target === 'object' && 'tagName' in target) {
     // A form, or the button or input that submits one.
-    const form = (target as HTMLButtonElement).form ?? (target as unknown as HTMLFormElement);
+    const form = formOf(target) as HTMLFormElement;
     const submitter = target === form ? undefined : (target as HTMLButtonElement);
     const written = submitter?.getAttribute('formaction') ?? form.getAttribute('action');
     action ??= written === null ? undefined : (stripBasename(written, basename) ?? written);
@@ -145,7 +151,10 @@ function useSubmitter(): (target: SubmitTarget, options?: SubmitRequest) => Prom
       }
       // A mutation that posts to the current URL replaces its entry, as React Router decides it.
       const replace = options.replace ?? (mutation && href === location.pathname + location.search ? true : undefined);
-      return router.navigate(href, { ...shared, replace, state: options.state });
+      // The page a document submission comes back to has fresh fields: reset the ones that stayed mounted.
+      const form = formOf(target);
+      const onReturn = mutation && form ? () => form.reset() : undefined;
+      return router.navigate(href, { ...shared, replace, state: options.state, onReturn });
     },
     [router, owner],
   );

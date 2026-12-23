@@ -490,7 +490,10 @@ export default action(async (ctx) => {
 
 A `<Form>` follows the redirect in the app: the router renders the target page,
 or loads it as a new document when it is on another origin or outside the app's
-basename. A plain HTML form POST, without JavaScript, receives the redirect
+basename. When the target is the page the form is on, such as a comment form
+under an article, the form resets to its default values once the page shows the
+new data, as the reloaded page would without JavaScript; it keeps its fields when
+the action answers data. A field React controls keeps its state: clear it yourself. A plain HTML form POST, without JavaScript, receives the redirect
 itself. A redirect that a route middleware answers is followed the same way.
 
 ### Sign In: Set a Cookie and Redirect

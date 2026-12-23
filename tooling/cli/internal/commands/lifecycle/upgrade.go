@@ -20,6 +20,7 @@ import (
 	"go.putnami.dev/tooling/cli/internal/commands/completion"
 	"go.putnami.dev/tooling/cli/internal/commands/extensions"
 	"go.putnami.dev/tooling/cli/internal/commands/versioncmd"
+	"go.putnami.dev/tooling/cli/internal/depschange"
 	providerext "go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/hooks"
 	"go.putnami.dev/tooling/cli/internal/iox"
@@ -324,7 +325,7 @@ func upgradePhases(ctx context.Context, wsRoot string, cfg *wsproto.Config, curr
 		return err
 	}
 
-	var anyError bool
+	var failedPhases []string
 	var cliUpdate versioncmd.VersionUpdateResult
 
 	if flags.DryRun {
@@ -341,7 +342,9 @@ func upgradePhases(ctx context.Context, wsRoot string, cfg *wsproto.Config, curr
 			return err
 		}
 		cliUpdate = result
-		anyError = anyError || failed
+		if failed {
+			failedPhases = append(failedPhases, "CLI")
+		}
 	}
 	warnWorkspaceAfterCLIUpdate(wsRoot, cliUpdate, all, flags)
 
@@ -350,67 +353,73 @@ func upgradePhases(ctx context.Context, wsRoot string, cfg *wsproto.Config, curr
 	}
 
 	if all || flags.Extensions {
-		anyError = upgradeArtifactPhases(ctx, wsRoot, cfg, selector, flags) || anyError
+		failedPhases = append(failedPhases, upgradeArtifactPhases(ctx, wsRoot, cfg, selector, flags)...)
 	}
 
 	if all || flags.Deps {
-		anyError = upgradeDependencyPhase(ctx, wsRoot, cfg, selector, flags.DryRun, flags.ContinueOnError, env) || anyError
+		failedPhases = append(failedPhases, upgradeDependencyPhase(ctx, wsRoot, cfg, selector, flags.DryRun, flags.ContinueOnError, env)...)
 	}
 
 	iox.Fprintln(os.Stdout)
-	if anyError {
-		return fmt.Errorf("some upgrade phases failed")
+	if len(failedPhases) > 0 {
+		return fmt.Errorf("these upgrade phases failed: %s", strings.Join(failedPhases, ", "))
 	}
 	return nil
 }
 
-func upgradeDependencyPhase(ctx context.Context, wsRoot string, cfg *wsproto.Config, selector upgradeSelector, dryRun, continueOnError bool, env LifecycleEnv) bool {
+// upgradeDependencyPhase upgrades the dependencies, then runs the workspace
+// installers, and returns the name of the phase that failed, if any.
+func upgradeDependencyPhase(ctx context.Context, wsRoot string, cfg *wsproto.Config, selector upgradeSelector, dryRun, continueOnError bool, env LifecycleEnv) (failed []string) {
 	iox.Fprintln(os.Stdout, "\n  Dependencies")
 	if dryRun {
 		iox.Fprintln(os.Stdout, "  Would run dependency hooks")
-	} else if err := hooks.RunCommandHooks(ctx, cfg.Hooks, "before", []string{"deps-upgrade"}, wsRoot, false); err != nil {
+	} else if err := hooks.RunCommandHooks(ctx, cfg.Hooks, "before", []string{depsUpgradeJob}, wsRoot, false); err != nil {
 		iox.Fprintf(os.Stderr, "  ✗ Dependencies hook (before): %v\n", err)
-		return true
+		return []string{"Dependencies"}
+	}
+	if !dryRun {
+		// One hold over both jobs: a serve that started between them would read
+		// manifests whose packages are not linked yet.
+		defer depschange.Hold(wsRoot)()
 	}
 
 	ran, err := upgradeDeps(ctx, wsRoot, cfg, selector, dryRun, continueOnError, env)
 	if err != nil {
 		iox.Fprintf(os.Stderr, "  ✗ Dependencies upgrade: %v\n", err)
-		return true
+		return []string{"Dependencies"}
 	}
 	if dryRun {
 		if ran {
 			iox.Fprintln(os.Stdout, "  Would run workspace installers")
 		}
-		return false
+		return nil
 	}
 	if !ran {
-		return false
+		return nil
 	}
 	iox.Fprintln(os.Stdout, "\n  Workspace installers")
 	if err := DepsInstall(ctx, wsRoot, cfg, "", "", env); err != nil {
 		iox.Fprintf(os.Stderr, "  ✗ Workspace installers: %v\n", err)
-		return true
+		return []string{"Workspace installers"}
 	}
-	return false
+	return nil
 }
 
 // upgradeArtifactPhases runs the registry-artifact half of an upgrade —
 // extensions, templates and agent workflows — and
-// reports whether any of them failed. Like every other upgrade phase these
+// returns the names of those that failed. Like every other upgrade phase these
 // COLLECT failures instead of returning at the first one, so a dead template
 // registry does not hide the state of the other two.
-func upgradeArtifactPhases(ctx context.Context, wsRoot string, cfg *wsproto.Config, selector upgradeSelector, flags UpgradeFlags) bool {
+func upgradeArtifactPhases(ctx context.Context, wsRoot string, cfg *wsproto.Config, selector upgradeSelector, flags UpgradeFlags) (failed []string) {
 	artifactOptions := extensions.ArtifactUpdateOptions{
 		ConstraintOverride: selector.RegistryTarget,
 		DryRun:             flags.DryRun,
 	}
-	anyError := false
 
 	iox.Fprintln(os.Stdout, "\n  Extensions")
 	if err := extensions.ExtensionsUpdateWithOptions(ctx, wsRoot, cfg, nil, artifactOptions, ""); err != nil {
 		iox.Fprintf(os.Stderr, "  ✗ Extensions update: %v\n", err)
-		anyError = true
+		failed = append(failed, "Extensions")
 	} else if !flags.DryRun {
 		updatedCfg := wsproto.Load(wsRoot)
 		if err := agentctx.ContextGenerate(wsRoot, updatedCfg, nil); err != nil {
@@ -441,11 +450,13 @@ func upgradeArtifactPhases(ctx context.Context, wsRoot string, cfg *wsproto.Conf
 	iox.Fprintln(os.Stdout, "\n  Templates")
 	if err := extensions.TemplatesUpdateWithOptions(ctx, wsRoot, cfg, nil, artifactOptions, ""); err != nil {
 		iox.Fprintf(os.Stderr, "  ✗ Templates update: %v\n", err)
-		anyError = true
+		failed = append(failed, "Templates")
 	}
 
-	anyError = upgradeAgentWorkflowPhase(ctx, wsRoot, cfg, flags.DryRun) || anyError
-	return anyError
+	if upgradeAgentWorkflowPhase(ctx, wsRoot, cfg, flags.DryRun) {
+		failed = append(failed, "Agent workflows")
+	}
+	return failed
 }
 
 // upgradeAgentWorkflowPhase is the agent phase of an upgrade, and reports
@@ -714,7 +725,8 @@ func upgradeDeps(ctx context.Context, wsRoot string, cfg *wsproto.Config, select
 	result, err := runWorkspaceJob(ctx, env, WorkspaceJobRequest{
 		WorkspaceRoot:   wsRoot,
 		Config:          cfg,
-		Job:             "deps-upgrade",
+		Job:             depsUpgradeJob,
+		DryRun:          dryRun,
 		Params:          commandParams,
 		ContinueOnError: continueOnError,
 	})

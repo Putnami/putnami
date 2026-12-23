@@ -51,7 +51,14 @@ func formatLogEvent(event jobs.RawJobEvent, noColor bool, label string) string {
 	if ctx != nil {
 		logger, _ = ctx["logger"].(string)
 	}
-	return formatGenericLog(level, logger, message, ctx, errData, noColor, prefix)
+	line := formatGenericLog(level, logger, message, ctx, errData, noColor, prefix)
+	// A warning of several lines is a block a program wrote to be read, such as
+	// the refusals of a page's Content-Security-Policy: blank lines set it apart
+	// from the request lines around it.
+	if level == "warn" && strings.Contains(strings.TrimSpace(message), "\n") {
+		return "\n" + line + "\n"
+	}
+	return line
 }
 
 // buildLogPrefix returns a formatted label prefix like "  serve(project) ".

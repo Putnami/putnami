@@ -144,6 +144,7 @@ func RunWorkspaceJob(ctx context.Context, req lifecycle.WorkspaceJobRequest) (li
 		// (store.hashParams), so `putnami upgrade`'s deps-upgrade params keep
 		// producing byte-identical keys to the ones they produced before A5a.
 		CommandParams:      req.Params,
+		PlanExtensions:     req.Providers,
 		WorkspaceLifecycle: true,
 		// A lifecycle run executes extension jobs like any other, so it gates
 		// like any other. See terminalRequest for why this is injected.

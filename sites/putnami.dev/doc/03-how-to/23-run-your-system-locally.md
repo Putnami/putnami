@@ -34,9 +34,18 @@ It prints the system once every member is ready or has failed, then keeps it run
 
 The `open` lines at the end are the addresses to open: one per project you selected that is ready, its address then its shortest name, followed by the project when there are several lines; the last line says the front's own URL is an index. Each member has three ways in: its address, `http://127.0.0.1:<port>`, for programs, a test runner included, since Node does not resolve names under `localhost`, and two names under `localhost` for people in a browser. To give one project a fixed port, `putnami serve <project> --port 3000` answers it on `http://localhost:3000` from every client, and the index takes another port. Each member's own log, on stderr, may print the port its process listens on behind the address, or `0`: that port changes at each restart, so use the address or the names.
 
+A member with a database gets two more lines per datasource: its connection URL with the password masked, and the command that opens it in `psql`, which holds no password either:
+
+```text
+      database default: postgres://putnami:***@127.0.0.1:55432/serve_3f9a1c20_api_default_8b1f0c2d
+        open it: docker exec -it putnami-test-pg-5d0c psql -U putnami -d serve_3f9a1c20_api_default_8b1f0c2d
+```
+
 A member that fails leaves the others running: its address answers `503` and the error names it. A member that watches restarts on your next edit; the others stay down until the next `putnami serve`.
 
 A page you open on a member that watches reloads by itself once the member serves again after an edit, in every language. The member's address adds a small script to each HTML page a browser navigates to, and the script listens to `/_putnami/serve/events` on the same address. While the member restarts, a navigation gets a short page that reloads once the member serves. A page in a background tab reloads when you show it again. A member that does not watch, and every member of a `--no-watch` run, adds nothing. A page with a `Content-Security-Policy` that allows neither `'self'` nor its nonce for scripts, or refuses `'self'` in `connect-src`, needs a manual reload.
+
+You can run `putnami deps add`, `putnami install` or `putnami upgrade` while the system runs: a member that watches keeps serving until the command ends, then restarts on the finished install. When a start fails and a file changed meanwhile, the member starts once more by itself.
 
 ### 2) Name a system with a tag
 

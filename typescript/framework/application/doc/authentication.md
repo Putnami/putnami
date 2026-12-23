@@ -7,7 +7,7 @@
 Register `authenticate()` before every route, so each endpoint only declares what it requires. The secret lives in one module, `src/jwt.ts`, so the strategy and the signer cannot drift:
 
 ```ts
-export const JWT_SECRET = process.env.JWT_SECRET ?? '';
+export const JWT_SECRET = process.env['JWT_SECRET'] ?? '';
 ```
 
 In `src/main.ts`:
@@ -100,7 +100,7 @@ For an application that signs its own tokens with a shared secret, such as an ex
 import { authenticate, hmacJwtStrategy } from '@putnami/application';
 
 export const identity = authenticate({
-  anyOf: [hmacJwtStrategy({ secret: process.env.JWT_SECRET ?? '', scheme: 'Token' })],
+  anyOf: [hmacJwtStrategy({ secret: process.env['JWT_SECRET'] ?? '', scheme: 'Token' })],
 });
 ```
 
@@ -121,7 +121,7 @@ The OpenAPI document still announces a bearer scheme, and the first-party genera
 ```ts
 import { authenticate, hmacJwtStrategy } from '@putnami/application';
 
-const secret = process.env.JWT_SECRET ?? '';
+const secret = process.env['JWT_SECRET'] ?? '';
 
 export const identity = authenticate({
   anyOf: [hmacJwtStrategy({ secret, scheme: 'Token' }), hmacJwtStrategy({ secret })],
@@ -133,7 +133,7 @@ Server-rendered pages keep the same token in an httpOnly cookie: `cookie` names 
 ```ts
 import { authenticate, hmacJwtStrategy, verifyHmacJwt } from '@putnami/application';
 
-const secret = process.env.JWT_SECRET ?? '';
+const secret = process.env['JWT_SECRET'] ?? '';
 
 export const identity = authenticate({
   anyOf: [hmacJwtStrategy({ secret, scheme: 'Token', cookie: 'session' })],
@@ -162,7 +162,7 @@ export const identity = authenticate({
 import { apiKeyStrategy, authenticate } from '@putnami/application';
 
 export const identity = authenticate({
-  anyOf: [apiKeyStrategy({ keys: [process.env.INGEST_KEY ?? ''], header: 'X-Api-Key', scopes: ['ingest'] })],
+  anyOf: [apiKeyStrategy({ keys: [process.env['INGEST_KEY'] ?? ''], header: 'X-Api-Key', scopes: ['ingest'] })],
 });
 ```
 
@@ -180,7 +180,7 @@ export const identity = authenticate({
     introspectionStrategy({
       issuer: 'https://auth.example.com',
       clientId: 'orders-api',
-      clientSecret: process.env.INTROSPECTION_SECRET,
+      clientSecret: process.env['INTROSPECTION_SECRET'],
       cache: new MemoryIntrospectionCache(),
     }),
   ],
@@ -194,7 +194,7 @@ A strategy is a function of the request context that returns a `Principal`, `und
 ```ts
 import { type AuthStrategy, authenticate, extractAuthorizationToken, timingSafeEqual } from '@putnami/application';
 
-const SERVICE_TOKEN = process.env.SERVICE_TOKEN ?? '';
+const SERVICE_TOKEN = process.env['SERVICE_TOKEN'] ?? '';
 
 const serviceTokenStrategy: AuthStrategy = (ctx) => {
   const token = extractAuthorizationToken(ctx, 'Service');
