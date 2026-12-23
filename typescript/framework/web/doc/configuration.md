@@ -508,7 +508,7 @@ putnami:
 export const basePath = process.env.basePath ?? '';
 ```
 
-- The production client build inlines each value where the code reads it as `process.env.<name>`: the bundle holds `"/docs"`, not a `process` read. `conf/.env.yaml` is an input of the build, so a changed value builds again. Write the read in that form: a destructuring of `process.env` or `process.env?.basePath` stays a `process` read, which throws in the browser, and the build warns of it.
+- The production client build inlines each value where the code reads it as `process.env.<name>`: the bundle holds `"/docs"`, not a `process` read. `conf/.env.yaml` is an input of the build, so a changed value builds again. Write the read in that form: a destructuring of `process.env` stays a `process` read, which throws in the browser, and the build warns of it. So does `process.env?.basePath` on a Bun older than 1.5.0; Bun 1.5.0 and later inline it as they do `process.env.basePath`.
 - Under `putnami-dev`, the client entry imports a generated module before any other module: it sets the values in `process.env`, with `process.browser` set to `true`, as the browser builds of Node packages expect.
 - On the server, the generated application imports the same module first: the render reads the value the client reads, which the module sets in `process.env`, a prerendered page included. A module the server loads before the generated application, such as the serve entry or a service it imports, reads the environment as it is: read a public value in modules the pages import.
 

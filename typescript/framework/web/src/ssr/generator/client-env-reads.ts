@@ -23,7 +23,8 @@ export interface ClientEnvRead {
   line: number;
   /**
    * How the line reads it: `member` (`process.env.NAME` or `process.env['NAME']`), which a build
-   * inlines for a public setting, or `optional` (`?.`) and `destructuring`, which it never does.
+   * inlines for a public setting, `optional` (`?.`), which it inlines when its Bun does
+   * ({@link inlinesOptionalReads}), and `destructuring`, which it never does.
    */
   form?: EnvReadForm;
 }
@@ -245,13 +246,23 @@ export function clientEnvReads(
   return reads;
 }
 
+/**
+ * Whether the build's Bun replaces a public setting read as `process.env?.NAME` or
+ * `process.env?.['NAME']`, as it does `process.env.NAME`: Bun 1.5.0 and later do.
+ */
+export function inlinesOptionalReads(version: string = Bun.version): boolean {
+  return Bun.semver.order(version, '1.5.0') >= 0;
+}
+
 /** The mistake a build warns of for the reads of a client bundle, or `undefined` when there is none. */
 export function clientEnvMistake(
   reads: readonly ClientEnvRead[],
   publicNames: ReadonlySet<string> = new Set(),
+  optionalInlined: boolean = inlinesOptionalReads(),
 ): FrameworkMistake | undefined {
-  // A public setting read as `process.env.NAME` is inlined: only its other forms stay reads.
-  const [first, ...others] = reads.filter((read) => !(publicNames.has(read.variable) && read.form === 'member'));
+  // A public setting read in a form the build inlines is no read: `process.env.NAME`, and `process.env?.NAME` when its Bun inlines it.
+  const inlined = (read: ClientEnvRead) => read.form === 'member' || (optionalInlined && read.form === 'optional');
+  const [first, ...others] = reads.filter((read) => !(publicNames.has(read.variable) && inlined(read)));
   if (!first) return undefined;
   const mistake = (read: ClientEnvRead): FrameworkMistake => ({
     code: 'web.client-env-read',
@@ -260,7 +271,8 @@ export function clientEnvMistake(
       'the page fails to hydrate with "process is not defined".',
     fix: publicNames.has(read.variable)
       ? `${read.variable} is a public setting, which the build inlines where code reads it as process.env.${read.variable}: ` +
-        `write the read (line ${read.line}) in that form, not as a destructuring of process.env nor as process.env?.${read.variable}.`
+        `write the read (line ${read.line}) in that form, not as a destructuring of process.env` +
+        (optionalInlined ? '.' : ` nor as process.env?.${read.variable}.`)
       : `To read a public value, declare it under putnami.react.public in conf/.env.yaml: the build inlines process.env.${read.variable} (line ${read.line}). ` +
         'To read a server value, read it in a loader and pass it to the page as data, ' +
         "or guard the read with `typeof process !== 'undefined'`.",

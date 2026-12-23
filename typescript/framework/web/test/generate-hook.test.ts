@@ -484,7 +484,7 @@ describe('bin/generate.ts public settings', () => {
   );
 
   specTest(
-    'warns of a public setting read through a destructuring or ?., which the build does not inline',
+    'warns of a public setting read through a destructuring, which the build does not inline, and of no read it inlines',
     { feature, requirement, check: 'a-public-setting-reads-at-module-scope-in-the-production-build' },
     async () => {
       const { projectRoot, contextPath } = projectWithPublicSettings();
@@ -503,8 +503,8 @@ describe('bin/generate.ts public settings', () => {
       await proc.exited;
       const output = stdout + stderr;
       expect(output).toContain('cloudMode is a public setting');
-      expect(output).toContain('basePath is a public setting');
-      // A dotted read of a public name, which the build inlines, is no mistake.
+      // The workspace's Bun inlines process.env?.basePath, as it does a dotted read of a public name: neither is a mistake.
+      expect(output).not.toContain('basePath is a public setting');
       expect(output).not.toContain('src/links.ts');
     },
     120_000,
