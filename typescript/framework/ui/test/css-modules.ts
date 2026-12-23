@@ -43,13 +43,14 @@ export function cssModuleLocalClassNames(css: string): string[] {
 }
 
 /**
- * The names of the `@keyframes` a CSS Module declares, nested in an at-rule or not, in
- * order of first appearance. Bun's CSS Modules export each one under the name it has in
+ * The names of the `@keyframes` a CSS Module declares, vendor-prefixed or not, nested in an
+ * at-rule or not, in order of first appearance. Bun's CSS Modules export each one under the name it has in
  * the source, beside the classes the module owns.
  */
 export function cssModuleKeyframeNames(css: string): string[] {
   const names = new Set<string>();
-  for (const [, name = ''] of stripComments(css).matchAll(/@keyframes\s+(-?[_a-zA-Z][\w-]*)/g)) names.add(name);
+  for (const [, name = ''] of stripComments(css).matchAll(/@(?:-[a-z]+-)?keyframes\s+(-?[_a-zA-Z][\w-]*)/g))
+    names.add(name);
   return [...names];
 }
 

@@ -54,11 +54,11 @@ describe('CSS Modules in tests', () => {
     ).toEqual(['a', 'c', 'f']);
   });
 
-  test('exports the keyframes a module declares beside its classes, nested in an at-rule or not', () => {
+  test('exports the keyframes a module declares beside its classes, vendor-prefixed or not, nested in an at-rule or not', () => {
     expect(
       moduleKeys(
-        '.a { animation: spin 1s } @keyframes spin { to { x: 1 } } @media (min-width: 1px) { @keyframes fade { to { x: 1 } } }',
+        '.a { animation: spin 1s } @keyframes spin { to { x: 1 } } @media (min-width: 1px) { @keyframes fade { to { x: 1 } } } @-webkit-keyframes pulse { to { x: 1 } }',
       ),
-    ).toEqual(['a', 'spin', 'fade']);
+    ).toEqual(['a', 'spin', 'fade', 'pulse']);
   });
 });

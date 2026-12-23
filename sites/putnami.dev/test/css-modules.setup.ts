@@ -27,11 +27,11 @@ export function classNames(css: string): string[] {
   return [...names];
 }
 
-/** The names of the `@keyframes` a CSS Module declares, nested in an at-rule or not, in order of first appearance. */
+/** The names of the `@keyframes` a CSS Module declares, vendor-prefixed or not, nested in an at-rule or not, in order of first appearance. */
 function keyframeNames(css: string): string[] {
   const names = new Set<string>();
   const source = css.replace(/\/\*[\s\S]*?\*\//g, '');
-  for (const [, name = ''] of source.matchAll(/@keyframes\s+(-?[_a-zA-Z][\w-]*)/g)) names.add(name);
+  for (const [, name = ''] of source.matchAll(/@(?:-[a-z]+-)?keyframes\s+(-?[_a-zA-Z][\w-]*)/g)) names.add(name);
   return [...names];
 }
 

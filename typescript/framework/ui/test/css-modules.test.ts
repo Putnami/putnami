@@ -60,6 +60,14 @@ describe('CSS Modules in tests', () => {
     expect(cssModuleLocalClassNames(css)).toEqual(['a', 'd', 'f']);
   });
 
+  test('reads keyframes names, vendor-prefixed or not, nested in an at-rule or not', () => {
+    expect(
+      cssModuleKeyframeNames(
+        '/* @keyframes a */ @keyframes spin { to { x: 1 } } @media (min-width: 1px) { @-webkit-keyframes pulse { to { x: 1 } } }',
+      ),
+    ).toEqual(['spin', 'pulse']);
+  });
+
   test('refuses a module that composes classes, which the test runtime does not resolve', () => {
     expect(() => cssModuleExports('/x/a.module.css', '.a { composes: b; }')).toThrow('composes');
   });
