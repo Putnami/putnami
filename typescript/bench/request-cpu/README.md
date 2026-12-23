@@ -83,10 +83,10 @@ compression and telemetry stay off in every configuration:
 Run it with the Bun the workspace pins (`packageManager` in the root
 `package.json`), which `./putnamiw` installs under
 `~/.putnami/toolchains/bun/bun-<version>/<platform>/bun`; on Linux x64 with
-Bun 1.4.5:
+Bun 1.5.0:
 
 ```bash
-~/.putnami/toolchains/bun/bun-1.4.5/bun-linux-x64/bun typescript/bench/request-cpu/request-cpu.ts
+~/.putnami/toolchains/bun/bun-1.5.0/bun-linux-x64/bun typescript/bench/request-cpu/request-cpu.ts
 ```
 
 The bench stops with the pinned version in its message when it runs on another Bun.
@@ -232,7 +232,7 @@ gap of 5 %. `--cpu` measures CPU per request alone, at the precision of an
 A/B:
 
 ```bash
-~/.putnami/toolchains/bun/bun-1.4.5/bun-linux-x64/bun typescript/bench/request-cpu/request-cpu.ts --cpu
+~/.putnami/toolchains/bun/bun-1.5.0/bun-linux-x64/bun typescript/bench/request-cpu/request-cpu.ts --cpu
 ```
 
 - **Its own CPUs.** Every server runs on the first CPU this process may run
@@ -326,9 +326,9 @@ two totals around them:
 
 ```bash
 # bytes allocated per request (and CPU, at the full bench's precision)
-~/.putnami/toolchains/bun/bun-1.4.5/bun-linux-x64/bun typescript/bench/request-cpu/request-cpu.ts --ablation --rounds 5 --seconds 2 --warmup 2
+~/.putnami/toolchains/bun/bun-1.5.0/bun-linux-x64/bun typescript/bench/request-cpu/request-cpu.ts --ablation --rounds 5 --seconds 2 --warmup 2
 # CPU per request, at A/B precision
-~/.putnami/toolchains/bun/bun-1.4.5/bun-linux-x64/bun typescript/bench/request-cpu/request-cpu.ts --ablation --cpu --rounds 8 --seconds 8 --warmup 2
+~/.putnami/toolchains/bun/bun-1.5.0/bun-linux-x64/bun typescript/bench/request-cpu/request-cpu.ts --ablation --cpu --rounds 8 --seconds 8 --warmup 2
 ```
 
 It runs `default`, each configuration of `ablation.ts` (`default` with one
@@ -738,17 +738,11 @@ the budgets come from: `bare list` 21 539 bytes against 20 810, `bare check`
 fails a change that adds more than 8 % to a shape on the host the budgets come
 from, and about 4 % on the CI runner.
 
-Today's, on the generated routes. `matched` comes from the committed tree
-`9e7b2667`, which gives every response its request ids and a `traceresponse`
-header: 5 runs on a linux x64 host, 4 CPUs (Rosetta on Apple silicon,
-`VirtualApple @ 2.50GHz`), Bun 1.4.5, allocation pass `pinned-1-cpu`. No
-window had a collection that logged no bytes, and the spread of each shape over
-the runs is at most 2.3 %. Its shapes measure 2 % under the CI runner's check
-(`matched health` 1 159 against 1 184), as the host before did. `bare` turns
-the request ids off, so it keeps its runs, measure and budget from `81860109`,
-on a linux x64 host, 4 CPUs (Intel Xeon @ 2.10 GHz): the runs of `9e7b2667`
-measure it at most at `bare health` 983 bytes and `bare check` 2 648. The
-budgets before were `matched health` 1 046 and `matched check` 3 213.
+Today's, on the generated routes, come from the committed tree `dbf821ca`:
+5 runs on a linux x64 host, 4 CPUs (Intel Xeon @ 2.10 GHz), Bun 1.5.0,
+allocation pass `pinned-1-cpu`, for `bare` and `matched` alike. No window had
+a collection that logged no bytes, and the spread of each shape over the runs
+is at most 1.6 %.
 
 The floor column is not a budget measure: it is `plain` in the full bench's
 baseline above, uncorrected, measured at `42900a78`, at the default cadence;
@@ -757,11 +751,11 @@ bytes compared with plain Bun go through `--equal-cadence` (above). `plain probe
 
 | Shape | `bare` measured | `bare` budget | `matched` measured | `matched` budget | `plain` floor |
 | --- | --- | --- | --- | --- | --- |
-| health | 965 | 1 043 | 1 176 | 1 271 | 995 |
-| get | 4 284 | 4 627 | 4 948 | 5 344 | 3 068 |
-| list | 14 863 | 16 053 | 15 401 | 16 634 | 11 417 |
-| insert | 5 499 | 5 939 | 6 102 | 6 591 | 3 814 |
-| check | 2 584 | 2 791 | 3 272 | 3 534 | 1 528 |
+| health | 962 | 1 039 | 1 144 | 1 236 | 995 |
+| get | 4 260 | 4 601 | 4 924 | 5 318 | 3 068 |
+| list | 14 900 | 16 093 | 15 549 | 16 793 | 11 417 |
+| insert | 5 538 | 5 982 | 6 090 | 6 578 | 3 814 |
+| check | 2 565 | 2 771 | 3 223 | 3 481 | 1 528 |
 
 The budgets file records `budgetsDigest`, a digest of its budgets, and the
 decision's check equals it: raising a budget changes the decision file, in the
