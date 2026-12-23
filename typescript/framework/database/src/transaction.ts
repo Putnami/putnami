@@ -1,4 +1,4 @@
-import { tryContext, useContext, useLogger } from '@putnami/runtime';
+import { runInContext, tryContext, useContext, useLogger } from '@putnami/runtime';
 import { type AbortContext, throwIfAbortedIn } from './abort';
 import { openClient } from './datasource-registry';
 import { classifyRollbackCause } from './errors';
@@ -468,6 +468,7 @@ export async function rollback(cause?: unknown): Promise<void> {
  * - Automatically calls `withTransaction()` before the function.
  * - On success: commits all lazily-opened transactions.
  * - On error: rolls back all lazily-opened transactions and rethrows.
+ * - Outside any async context, such as in a test or a script, it opens one.
  *
  * ```ts
  * const order = await runInTransaction(async () => {
@@ -480,6 +481,9 @@ export async function rollback(cause?: unknown): Promise<void> {
  * ```
  */
 export async function runInTransaction<T>(fn: () => T | Promise<T>, options?: TransactionOptions): Promise<T> {
+  // Outside any async context, such as in a test or a script, the transaction gets one of its own.
+  if (tryContext() === undefined) return runInContext({}, () => runInTransaction(fn, options));
+
   const existing = getTxState();
   const isOuter = !existing?.active;
 

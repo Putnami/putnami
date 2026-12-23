@@ -86,4 +86,29 @@ describe.skipIf(!dockerAvailable)('a compiled find against PostgreSQL (live)', (
       expect(compiled).toEqual(composed);
     }
   });
+
+  it('reads all of 1,200 rows with no limit, and by pages in key order', async () => {
+    await sql.unsafe(
+      `INSERT INTO "${schema}".find_notes SELECT 'w' || g, 'walk', false, g, timestamptz '2026-01-01' FROM generate_series(1, 1200) g`,
+    );
+    const notes = new Repository(Notes);
+    expect(await notes.find({ ownerId: 'walk' })).toHaveLength(1200);
+
+    const seen = new Set<string>();
+    for (let after = ''; ; ) {
+      const page = await notes.find({ ownerId: 'walk', id: { gt: after } }, { orderBy: 'id', limit: 500 });
+      for (const note of page) seen.add(note.id);
+      if (page.length < 500) break;
+      after = (page[page.length - 1] as { id: string }).id;
+    }
+    expect(seen.size).toBe(1200);
+
+    // Every row shares its date: the key keeps the offset pages whole.
+    const paged = new Set<string>();
+    for (let offset = 0; offset < 1200; offset += 100) {
+      const page = await notes.find({ ownerId: 'walk' }, { orderBy: 'createdAt DESC, id', limit: 100, offset });
+      for (const note of page) paged.add(note.id);
+    }
+    expect(paged.size).toBe(1200);
+  });
 });

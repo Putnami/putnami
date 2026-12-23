@@ -19,7 +19,7 @@ export class ProjectService {
   private repo = new ProjectRepository();
 
   async listProjects(): Promise<Project[]> {
-    return this.repo.find({}, { orderBy: 'createdAt DESC' });
+    return this.repo.find({}, { orderBy: 'createdAt DESC, id' });
   }
 
   async getProject(id: string): Promise<Project | undefined> {

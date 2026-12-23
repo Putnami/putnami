@@ -77,6 +77,40 @@ binding; on CI (`require`) it starts nothing. Unit tests
 pay no database cost — the live path runs only when `DATABASE_TEST_BINDINGS` or
 `DATABASE_URL` is set.
 
+### Test a service that opens a transaction
+
+Call the service as the application does: `runInTransaction()` needs no request
+and no wrapping.
+
+```ts
+import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { provision, Repository, runInTransaction } from '@putnami/database';
+import { UsersTable } from '../src/users/users.table';
+
+const users = new Repository(UsersTable);
+
+class UserService {
+  register(id: string, email: string) {
+    return runInTransaction(async () => {
+      await users.save({ id, email });
+      if (!email.includes('@')) throw new Error('not an email address');
+    });
+  }
+}
+
+let db: Awaited<ReturnType<typeof provision>>;
+beforeAll(async () => {
+  db = await provision();
+});
+afterAll(() => db?.cleanup());
+
+test('a refused registration leaves no user', async () => {
+  const id = crypto.randomUUID();
+  await expect(new UserService().register(id, 'nobody')).rejects.toThrow('not an email address');
+  expect(await users.get({ id })).toBeUndefined();
+});
+```
+
 ### In a library that owns tables and migrations
 
 A library that an application composes, rather than an application, gets the

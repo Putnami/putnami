@@ -74,7 +74,7 @@ export class ItemService {
 
   /** The latest items, newest first. */
   list(): Promise<Item[]> {
-    return this.items.find({}, { orderBy: 'createdAt DESC', limit: 100 });
+    return this.items.find({}, { orderBy: 'createdAt DESC, id', limit: 100 });
   }
 
   /** Adds an item with this title. */

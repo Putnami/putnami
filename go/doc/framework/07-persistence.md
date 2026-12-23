@@ -139,7 +139,7 @@ deleted, err := repo.DeleteWhere(ctx, "active = $1", false)
 err = repo.DeleteByID(ctx, "id", "user-123")
 
 // Raw queries
-users, err := repo.Query(ctx, "SELECT * FROM users ORDER BY created_at DESC LIMIT $1", 10)
+users, err := repo.Query(ctx, "SELECT * FROM users ORDER BY created_at DESC, id LIMIT $1", 10)
 user, err := repo.QueryOne(ctx, "SELECT * FROM users WHERE email = $1", "jane@example.com")
 ```
 

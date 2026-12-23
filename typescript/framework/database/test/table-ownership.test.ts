@@ -102,6 +102,18 @@ describe('table ownership', () => {
     },
   );
 
+  it('reports a crossing with no frame of the framework, which the build would print after the message', async () => {
+    const twice = module('accounts').use(ownTables(UsersTable));
+    const migration = module('m').use(migrations('m', '20260101000100_m', 'ALTER TABLE users ADD COLUMN x INT;'));
+    for (const other of [module('profiles').register(provideRepository(UsersTable)), twice, migration]) {
+      const error = await build(identityModule(), other).then(
+        () => undefined,
+        (reason: Error) => reason,
+      );
+      expect(error?.stack).toBe(`Error: ${error?.message}`);
+    }
+  });
+
   it('refuses the crossing when the application starts, not only when it builds', async () => {
     const app = application()
       .use(identityModule())

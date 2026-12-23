@@ -7,7 +7,7 @@ export class BookService {
   constructor(private readonly books: Repository<typeof BooksTable>) {}
 
   list() {
-    return this.books.find({}, { orderBy: 'createdAt DESC', limit: 100 });
+    return this.books.find({}, { orderBy: 'createdAt DESC, id', limit: 100 });
   }
 
   async get(id: string) {

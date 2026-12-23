@@ -54,6 +54,17 @@ function tableKey(table: TableDefinition): string {
   return `${helper.db ?? 'default'}.${helper.tableName}`;
 }
 
+/**
+ * The error of a crossing. Its message names the modules to change, and its
+ * stack holds no frame: every one is the framework's own, and the build
+ * prints the first after the message.
+ */
+function ownershipError(message: string): Error {
+  const error = new Error(message);
+  error.stack = `${error.name}: ${message}`;
+  return error;
+}
+
 function assertTablesOwned(owner: Module, ownership: TableOwnership): void {
   const root = owner.getRoot();
   const modules = [root, ...root.collectModules()];
@@ -71,7 +82,7 @@ function assertTablesOwned(owner: Module, ownership: TableOwnership): void {
     if (plugin === ownership || !(plugin instanceof TableOwnership) || own.has(other)) continue;
     for (const table of plugin.tables) {
       if (owned.has(tableKey(table))) {
-        throw new Error(
+        throw ownershipError(
           `Modules '${owner.name}' and '${other.name}' both own table "${entityHelper(table).tableName}": ` +
             'keep it in one ownTables() and let the other module use its services',
         );
@@ -84,7 +95,7 @@ function assertTablesOwned(owner: Module, ownership: TableOwnership): void {
     for (const { provider } of directRegistrations(module)) {
       const table = repositoryTableOf(provider.token);
       if (table && owned.has(tableKey(table))) {
-        throw new Error(
+        throw ownershipError(
           `Module '${module.name}' registers a repository of table "${entityHelper(table).tableName}", ` +
             `which module '${owner.name}' owns: use a public service of '${owner.name}' instead`,
         );
@@ -103,7 +114,7 @@ function assertTablesOwned(owner: Module, ownership: TableOwnership): void {
         for (const name of tablesNamed(definition.sql)) {
           const table = names.get(`${datasource}.${name}`);
           if (table) {
-            throw new Error(
+            throw ownershipError(
               `Migration "${definition.name}" of module '${other.name}' names table "${entityHelper(table).tableName}", ` +
                 `which module '${owner.name}' owns: move the migration to '${owner.name}'`,
             );

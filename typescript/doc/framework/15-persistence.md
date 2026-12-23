@@ -149,7 +149,7 @@ const UsersTable = Table('users', {
 
 Queries through `this.conn()` return rows with camelCase keys: the column
 `created_at` comes back as `createdAt`. Filters and `orderBy` take property
-names (`'createdAt DESC'`), not column names.
+names (`'createdAt DESC, id'`), not column names.
 
 ## Migrations
 
@@ -330,7 +330,7 @@ const repo = new UserRepository();
 // Find one by filter
 const user = await repo.findOne({ email: 'alice@example.com' });
 
-// Find multiple
+// Find every match; more than maxRowLimit (10000) throws TOO_MANY_ROWS
 const users = await repo.find({ active: true });
 
 // Find with options
@@ -339,7 +339,7 @@ const pagedUsers = await repo.find(
   {
     limit: 10,
     offset: 0,
-    orderBy: 'createdAt DESC',
+    orderBy: 'createdAt DESC, id', // the key orders the rows that share a date
   }
 );
 
@@ -513,7 +513,7 @@ export class UserRepository extends Repository<typeof UsersTable> {
     const result = await db`
       SELECT * FROM users
       WHERE email LIKE ${'%@' + domain}
-      ORDER BY created_at DESC
+      ORDER BY created_at DESC, id
     `;
     return result as User[];
   }

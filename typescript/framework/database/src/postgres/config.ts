@@ -1,5 +1,8 @@
 import { Config, Default, Int, Optional, Sensitive } from '@putnami/runtime';
 
+/** The `maxRowLimit` of a datasource that sets none. */
+export const DEFAULT_MAX_ROW_LIMIT = 10_000;
+
 /**
  * Database connectivity configuration.
  *
@@ -37,12 +40,11 @@ export const PostgresConfig = Config('database', {
   poolSize: Default(Int, 10),
   debug: Default(Boolean, false),
   /**
-   * Hard upper bound on the number of rows `find()` will return. A caller's
-   * explicit `limit` is clamped to this value, so request-controlled input can
-   * never request an unbounded result set. The implicit page size when no
-   * `limit` is given stays at 1000.
+   * The most rows a `find()` returns, with no `limit` or with a larger one, so
+   * no result set is unbounded. A find that matches more fails with
+   * `TOO_MANY_ROWS`: it never returns a part of the rows it was asked for.
    */
-  maxRowLimit: Default(Int, 10_000),
+  maxRowLimit: Default(Int, DEFAULT_MAX_ROW_LIMIT),
   queryProfiling: Optional(Boolean),
   /** Queries slower than this threshold (ms) are logged at warn level. 0 disables. */
   slowQueryThresholdMs: Default(Int, 0),

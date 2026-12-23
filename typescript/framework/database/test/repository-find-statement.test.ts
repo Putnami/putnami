@@ -205,7 +205,7 @@ describe('the statement of a find', () => {
         'SELECT "id", "owner_id" AS "ownerId", "is_done" AS "isDone", "label", "created_at" AS "createdAt" FROM "find_items" LIMIT ',
         '',
       ],
-      values: [1000],
+      values: [10_001],
     });
   });
 
@@ -242,7 +242,7 @@ describe('the statement of a find', () => {
         ' LIMIT ',
         '',
       ],
-      values: [at, json, 1000],
+      values: [at, json, 10_001],
     });
   });
 
@@ -352,7 +352,7 @@ describe('the statement of a find', () => {
         ' ORDER BY "owner_id" DESC LIMIT ',
         '',
       ],
-      values: ['y', 1000],
+      values: ['y', 10_001],
     });
 
     // A filter shape is still held: the ORDER BY entries took none of its room.
@@ -434,7 +434,7 @@ describe('the ORDER BY of a find', () => {
         ' ORDER BY "owner_id" DESC, "id" ASC LIMIT ',
         '',
       ],
-      values: ['x', 1000],
+      values: ['x', 10_001],
     });
 
     for (let i = 0; i < 2; i++) {

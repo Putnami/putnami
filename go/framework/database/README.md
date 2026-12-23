@@ -140,7 +140,7 @@ exists, err := repo.Exists(ctx, "email = $1", "alice@example.com")
 err = repo.DeleteByID(ctx, "id", 42)
 
 // Raw queries
-users, err := repo.Query(ctx, "SELECT * FROM users ORDER BY created_at DESC LIMIT $1", 10)
+users, err := repo.Query(ctx, "SELECT * FROM users ORDER BY created_at DESC, id LIMIT $1", 10)
 ```
 
 Repositories automatically use the current transaction when called within `WithTx`.

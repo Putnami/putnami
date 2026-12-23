@@ -59,7 +59,7 @@ const order = await runInTransaction(async () => {
 
 **Behavior:**
 
-- Flags the current async context for transactional mode.
+- Flags the current async context for transactional mode. Outside any context, such as in a test, a script or a job, it opens one of its own: call it as is, with no `runInContext()`. The [manual primitives](#manual-primitives) still need a context.
 - On success: commits all lazily-opened transactions and returns the result.
 - On error: rolls back all lazily-opened transactions and rethrows.
 - Read-only calls inside have zero overhead (no transaction is opened).

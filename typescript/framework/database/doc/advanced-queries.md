@@ -288,7 +288,7 @@ export async function feed(viewerId: string) {
            ) AS ${sql.alias("favorited", Boolean)}
     FROM articles a
     INNER JOIN users u ON u.id = a.author_id
-    ORDER BY a.created_at DESC
+    ORDER BY a.created_at DESC, a.id
     LIMIT 20
   `;
   // rows[0].createdAt is an ISO string, rows[0].author.username a string,
@@ -715,14 +715,14 @@ async findUsersWithOrders() {
 
 ### Paginate with LIMIT/OFFSET or cursors
 
-Always use LIMIT. The Repository defaults to 1000 rows — raw queries don't have this safety net:
+Always use LIMIT, and end ORDER BY with the key: rows that share a date have no order of their own, so a page could repeat one or miss it. A Repository `find()` fails past `maxRowLimit` rows — raw queries don't have this safety net:
 
 ```ts
 // Always set a LIMIT on raw queries
 const rows = await sql`
   SELECT * FROM large_table
   WHERE status = ${status}
-  ORDER BY created_at DESC
+  ORDER BY created_at DESC, id DESC
   LIMIT ${pageSize}
   OFFSET ${(page - 1) * pageSize}
 `;
@@ -734,9 +734,9 @@ For large offsets (> 10k rows), consider cursor-based pagination:
 // Cursor-based: faster for deep pages
 const rows = await sql`
   SELECT * FROM large_table
-  WHERE created_at < ${cursor}
+  WHERE (created_at, id) < (${cursor.createdAt}, ${cursor.id})
     AND status = ${status}
-  ORDER BY created_at DESC
+  ORDER BY created_at DESC, id DESC
   LIMIT ${pageSize}
 `;
 ```

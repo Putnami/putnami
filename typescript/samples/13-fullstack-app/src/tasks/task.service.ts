@@ -18,12 +18,11 @@ export class TaskService {
   constructor(private repo: Repository<typeof Tasks>) {}
 
   async listTasks(projectId: string): Promise<Task[]> {
-    return this.repo.find({ projectId }, { orderBy: 'priority ASC' });
+    return this.repo.find({ projectId }, { orderBy: 'priority ASC, id' });
   }
 
   async listRecentTasks(limit = 100): Promise<Task[]> {
-    const tasks = await this.repo.find({}, { orderBy: 'updatedAt DESC' });
-    return tasks.slice(0, Math.max(1, limit));
+    return this.repo.find({}, { orderBy: 'updatedAt DESC, id', limit: Math.max(1, limit) });
   }
 
   async getTask(taskId: string): Promise<Task | undefined> {
@@ -31,7 +30,7 @@ export class TaskService {
   }
 
   async ensureSystemTask(projectId: string, title: string): Promise<Task> {
-    const existing = await this.repo.find({ projectId, title }, { orderBy: 'createdAt ASC' });
+    const existing = await this.repo.find({ projectId, title }, { orderBy: 'createdAt ASC, id' });
     if (existing.length > 0) {
       return existing[0];
     }

@@ -13,17 +13,19 @@ export const GET = endpoint()
   .handle(async (ctx) => {
     const query = ctx.queryParams();
     const repo = new Repository(Users);
+    // The caller chooses the page size, between 1 and 100.
+    const limit = Math.min(Math.max(1, query.limit ?? 50), 100);
 
     const users = await repo.find(
       {},
       {
-        limit: query.limit || 50,
+        limit,
         offset: query.offset || 0,
-        orderBy: query.orderBy || 'createdAt',
+        orderBy: query.orderBy || 'createdAt, id',
       },
     );
 
     const total = await repo.count({});
 
-    return { users, total, limit: query.limit || 50, offset: query.offset || 0 };
+    return { users, total, limit, offset: query.offset || 0 };
   });

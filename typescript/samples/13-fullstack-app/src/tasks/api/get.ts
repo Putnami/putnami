@@ -16,6 +16,6 @@ export const GET = endpoint()
     }
 
     return {
-      tasks: await taskService.listRecentTasks(query.limit ?? 100),
+      tasks: await taskService.listRecentTasks(Math.min(query.limit ?? 100, 100)),
     };
   });

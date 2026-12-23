@@ -40,7 +40,7 @@ class UserRepository extends Repository<typeof UsersTable> {
 const userRepo = new UserRepository();
 ```
 
-> The examples below filter on `status` and order by `created_at`, both declared
+> The examples below filter on `status` and order by `createdAt`, both declared
 > on `UsersTable` above. Filter keys are validated against the schema at runtime —
 > an unknown property throws rather than reaching SQL.
 
@@ -105,15 +105,15 @@ const users = await userRepo.find(
   { status: "active" },
   {
     limit: 10,
-    orderBy: "created_at DESC",
+    orderBy: "createdAt DESC, id",
   }
 );
 ```
 
 **Options:**
-- `limit?: number` - Maximum number of results (default: 1000). Clamped to the configured `maxRowLimit` (default: 10000) so request-controlled input cannot ask for an unbounded result set.
+- `limit?: number` - Maximum number of results. Without it, `find()` returns every match, up to the datasource's `maxRowLimit` (default: 10000). When more rows match than `maxRowLimit` and the call has no `limit`, or a larger one, `find()` throws a `RepositoryError` with `code` `TOO_MANY_ROWS`: it never returns a part of what it was asked for. See [Read every row](#read-every-row). A `limit` that is not a positive number counts as none: bound one that comes from a request before you pass it.
 - `offset?: number` - Number of results to skip (default: 0)
-- `orderBy?: string` - SQL ORDER BY clause (e.g., `"created_at DESC"`)
+- `orderBy?: string` - property names, each with an optional `ASC` or `DESC` (e.g., `"createdAt DESC, id"`). End it with the key when you page: see [Pagination](#pagination)
 
 A find whose filters compare each property to a value, as `get` and `findOne` do with a key, builds its statement once per shape: the compared properties in their order, the ORDER BY clause of the `orderBy` option however it is spelled, and whether an offset is set. Later calls of that shape reuse it with their own values. A filter with an operator, `$or` or `$and` builds its statement on each call. Both send one statement with the values as parameters.
 
@@ -124,13 +124,13 @@ Such a find selects the schema's columns by name, each under its property name (
 // First page (10 results)
 const page1 = await userRepo.find(
   { status: "active" },
-  { limit: 10, offset: 0, orderBy: "created_at DESC" }
+  { limit: 10, offset: 0, orderBy: "createdAt DESC, id" }
 );
 
 // Second page
 const page2 = await userRepo.find(
   { status: "active" },
-  { limit: 10, offset: 10, orderBy: "created_at DESC" }
+  { limit: 10, offset: 10, orderBy: "createdAt DESC, id" }
 );
 ```
 
@@ -306,7 +306,7 @@ class UserRepository extends Repository<typeof UsersTable> {
   async findActiveUsers(limit = 10): Promise<User[]> {
     return this.find(
       { status: "active" },
-      { limit, orderBy: "created_at DESC" }
+      { limit, orderBy: "createdAt DESC, id" }
     );
   }
 
@@ -362,17 +362,17 @@ const users = await userRepo.find(
 // Ascending
 const users = await userRepo.find(
   {},
-  { orderBy: "created_at ASC" }
+  { orderBy: "createdAt ASC" }
 );
 
 // Descending
 const users = await userRepo.find(
   {},
-  { orderBy: "created_at DESC" }
+  { orderBy: "createdAt DESC, id" }
 );
 ```
 
-**Note:** Property names in `orderBy` are validated against the table schema — unknown properties are silently ignored, preventing injection via user-controlled input.
+**Note:** Property names in `orderBy` are validated against the table schema — an unknown property, a column name such as `created_at` included, throws, preventing injection via user-controlled input.
 
 ### Filtering
 
@@ -634,7 +634,7 @@ class UserRepository extends Repository<typeof UsersTable> {
   async findActiveAdmins(): Promise<User[]> {
     return this.find(
       { status: "active", role: "admin" },
-      { orderBy: "created_at DESC" }
+      { orderBy: "createdAt DESC, id" }
     );
   }
 }
@@ -757,14 +757,18 @@ The `find()` method supports `offset` for pagination:
 // Simple pagination
 const page1 = await userRepo.find(
   { status: "active" },
-  { limit: 10, offset: 0, orderBy: "created_at DESC" }
+  { limit: 10, offset: 0, orderBy: "createdAt DESC, id" }
 );
 
 const page2 = await userRepo.find(
   { status: "active" },
-  { limit: 10, offset: 10, orderBy: "created_at DESC" }
+  { limit: 10, offset: 10, orderBy: "createdAt DESC, id" }
 );
 ```
+
+End `orderBy` with the key. Rows created in the same millisecond share their
+date, and PostgreSQL returns equal rows in any order, which can change between
+two queries: sorted by the date alone, a row can appear on two pages or on none.
 
 For a complete pagination helper with total count:
 
@@ -793,13 +797,44 @@ class UserRepository extends Repository<typeof UsersTable> {
     const users = await this.find(filters, {
       limit: pageSize,
       offset,
-      orderBy: "created_at DESC",
+      orderBy: "createdAt DESC, id",
     });
 
     return { users, total };
   }
 }
 ```
+
+### Read Every Row
+
+A `find()` without `limit` returns every match, and throws `TOO_MANY_ROWS` when
+more than `maxRowLimit` rows match (10000 by default). For an export, a
+migration or any table that grows, walk the rows by key, one page at a time:
+
+```typescript
+async function* everyUser(repo: UserRepository, filters: Partial<User> = {}) {
+  const pageSize = 1000;
+  let after: string | undefined;
+  while (true) {
+    const page = await repo.find(
+      after === undefined ? filters : { ...filters, id: { gt: after } },
+      { limit: pageSize, orderBy: "id" }
+    );
+    yield* page;
+    if (page.length < pageSize) return;
+    after = page[page.length - 1].id;
+  }
+}
+
+for await (const user of everyUser(userRepo, { status: "active" })) {
+  console.log(user.email);
+}
+```
+
+Each page starts after the last key read, so a row added or deleted meanwhile
+moves no other row. Keep `pageSize` at or below `maxRowLimit`. To delete the
+rows that match a filter, call `deleteMany(filters)`: one statement
+deletes every match, whatever their number.
 
 ### Soft Deletes
 

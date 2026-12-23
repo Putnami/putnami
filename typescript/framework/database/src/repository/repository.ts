@@ -8,11 +8,11 @@ import {
   throwIfAbortedIn,
 } from '../abort';
 import { effectiveConfig } from '../datasource-config';
-import { classifyOutcome, RepositoryError, type RepositoryErrorCode } from '../errors';
+import { classifyOutcome, RepositoryError, RepositoryErrorCode } from '../errors';
 import { assertSafeIdentifier, type EntityHelper, entityHelper, quoteIdentifier } from '../metadata';
 import { type QueryMetrics, recordQuery, recordQueryError, recordSlowQuery, type SqlOperation } from '../observability';
 import { recordStatement } from '../observability/statement-record';
-import type { PostgresConfig } from '../postgres/config';
+import { DEFAULT_MAX_ROW_LIMIT, type PostgresConfig } from '../postgres/config';
 import { asDriverRows, CapturedQuery, isDriverResult, runNowOf } from '../postgres/sql-query';
 import { resolveDatasourceName } from '../primary-datasource';
 import type { SqlClient, SqlQuery, SqlRow } from '../sql-client';
@@ -27,8 +27,19 @@ import type { QueryFilters } from './query-builder';
 import { buildWhere, buildWhereFromColumnNames } from './repository-where';
 import { hasSaveKey, type SaveShape, saveShape, saveTemplate } from './save-statement';
 
-/** Implicit page size for `find()` when no `limit` is supplied. */
-const DEFAULT_FIND_LIMIT = 1000;
+/**
+ * Throws when a find read more rows than `maxRowLimit`. Its statement asks for
+ * one row past that ceiling when the caller asked for more than the ceiling,
+ * or for every row: the extra row says that the result would be cut.
+ */
+function assertWhole(read: number, maxRowLimit: number, table: string): void {
+  if (read <= maxRowLimit) return;
+  throw new RepositoryError(
+    `find() on "${table}" matches more than ${maxRowLimit} rows, the datasource's maxRowLimit: ` +
+      'read them in pages, with a limit and an orderBy on the key, or raise maxRowLimit',
+    RepositoryErrorCode.TooManyRows,
+  );
+}
 
 /** The row count of a find's result. */
 const countOf = (entities: readonly unknown[]): number => entities.length;
@@ -148,6 +159,7 @@ class FindStatement<T extends TableDefinition, R> extends RecordedStatement<R> {
     datasource: string | undefined,
     slowQueryThresholdMs: number,
     private readonly pick: (entities: Entity<T>[]) => R,
+    private readonly maxRowLimit: number,
     context: AbortContext | undefined,
   ) {
     super('find', start, table, datasource, slowQueryThresholdMs, context);
@@ -161,6 +173,7 @@ class FindStatement<T extends TableDefinition, R> extends RecordedStatement<R> {
       this.recorded(entity === undefined ? 0 : 1);
       return entity as R;
     }
+    assertWhole((result as ArrayLike<unknown>).length, this.maxRowLimit, this.table);
     const entities = this.helper.selectedEntities<Entity<T>>(result);
     this.recorded(entities.length);
     return this.pick(entities);
@@ -232,7 +245,7 @@ export class Repository<T extends TableDefinition> {
     return this._slowQueryThresholdMs as number;
   }
 
-  /** Lazily resolve and cache the hard `find()` row-limit ceiling. */
+  /** Lazily resolve and cache the most rows a `find()` returns. */
   private get maxRowLimit(): number {
     if (this._maxRowLimit === undefined) this.tune();
     return this._maxRowLimit as number;
@@ -251,11 +264,11 @@ export class Repository<T extends TableDefinition> {
       conf = this.useConfig();
     } catch {
       this._slowQueryThresholdMs ??= 0;
-      this._maxRowLimit ??= DEFAULT_FIND_LIMIT;
+      this._maxRowLimit ??= DEFAULT_MAX_ROW_LIMIT;
       return;
     }
     this._slowQueryThresholdMs ??= conf.slowQueryThresholdMs;
-    this._maxRowLimit ??= conf.maxRowLimit > 0 ? conf.maxRowLimit : DEFAULT_FIND_LIMIT;
+    this._maxRowLimit ??= conf.maxRowLimit > 0 ? conf.maxRowLimit : DEFAULT_MAX_ROW_LIMIT;
   }
 
   /**
@@ -819,9 +832,6 @@ export class Repository<T extends TableDefinition> {
   }
 
   /**
-   * Find multiple entities matching filters
-   */
-  /**
    * Count entities matching the filters with `SELECT count(*)` — use this
    * alongside paginated `find()` instead of loading every row to measure
    * a total. A count outside a transaction leases its connection in the
@@ -934,7 +944,10 @@ export class Repository<T extends TableDefinition> {
   }
 
   /**
-   * Finds the entities matching `filters`. A find outside a transaction leases
+   * Finds every entity matching `filters`, or the first `limit` of them. It
+   * returns at most the datasource's `maxRowLimit` rows, 10,000 by default:
+   * with no `limit`, or with a larger one, a find that matches more fails with
+   * `TOO_MANY_ROWS` instead of returning a part of them. A find outside a transaction leases
    * its connection in the turn it is called, as a count does, while the other
    * operations of the Repository wait a turn for theirs: operations that are not awaited one
    * after another have no order, as before.
@@ -975,11 +988,11 @@ export class Repository<T extends TableDefinition> {
     }
 
     try {
-      // Clamp the requested limit to a hard ceiling so request-controlled
-      // input can't ask for an unbounded result set (memory-exhaustion DoS).
-      const maxRowLimit = this.maxRowLimit;
-      const requested = Math.max(0, Math.floor(Number(options.limit ?? DEFAULT_FIND_LIMIT))) || DEFAULT_FIND_LIMIT;
-      const limit = Math.min(requested, maxRowLimit);
+      // No find reads an unbounded result set (memory-exhaustion DoS), whatever
+      // limit a request asks for: it stops one row past the ceiling, and that
+      // row fails it (see assertWhole).
+      const requested = Math.max(0, Math.floor(Number(options.limit ?? 0))) || Number.POSITIVE_INFINITY;
+      const limit = Math.min(requested, this.maxRowLimit + 1);
       const offset = Math.max(0, Math.floor(Number(options.offset ?? 0)));
       return (
         this.findNow(filters, limit, offset, options.orderBy, start, table, datasource, context, pick) ??
@@ -1013,6 +1026,7 @@ export class Repository<T extends TableDefinition> {
       const query = this.findQuery(sql, filters, limit, offset, orderBy);
       asDriverRows(query);
       const rows = await abortableQueryIn(query, context);
+      assertWhole(rows.length, this.maxRowLimit, table);
       if (pick === firstOf && isDriverResult(rows)) {
         // The find of findOne: its one row read into its entity, with no array.
         const entity = driverEntity<T, Entity<T>>(this.helper, rows);
@@ -1087,7 +1101,16 @@ export class Repository<T extends TableDefinition> {
       run,
       strings,
       values,
-      new FindStatement(this.helper, start, table, datasource, this.slowQueryThresholdMs, pick, context),
+      new FindStatement(
+        this.helper,
+        start,
+        table,
+        datasource,
+        this.slowQueryThresholdMs,
+        pick,
+        this.maxRowLimit,
+        context,
+      ),
       context,
     );
   }

@@ -293,6 +293,52 @@ describe('a compiled find on the pool client', () => {
     ]);
   });
 
+  specTest(
+    'fails when more rows match than maxRowLimit, on the pool and in a transaction, and returns every row up to it',
+    {
+      feature: 'typescript/relational-persistence',
+      requirement: 'a-find-is-never-cut',
+      check: 'a-find-past-the-row-ceiling-fails-instead-of-returning-a-part',
+    },
+    async () => {
+      await primed();
+      const repository = new Repository(Items);
+      (repository as unknown as { _maxRowLimit: number })._maxRowLimit = 3;
+      const rows = (count: number) => result(Array.from({ length: count }, (_, i) => itemRow(`i${i}`)));
+      const inTransaction = (find: () => Promise<unknown[]>) =>
+        runInContext({}, () => {
+          withTransaction();
+          return find();
+        }) as Promise<unknown[]>;
+
+      for (const path of [(find: () => Promise<unknown[]>) => find(), inTransaction]) {
+        for (const options of [undefined, { limit: 100 }, { limit: 4 }]) {
+          // The row after the ceiling is asked for, and fails the find.
+          const cut = path(() => repository.find({ ownerId: 'o1' }, options));
+          await Bun.sleep(0);
+          expect(statements().at(-1)?.params).toEqual(['o1', 4]);
+          statements().at(-1)?.settle(rows(4));
+          const error = await cut.catch((reason: unknown) => reason);
+          expect(error).toBeInstanceOf(RepositoryError);
+          expect((error as RepositoryError).code).toBe(RepositoryErrorCode.TooManyRows);
+          expect((error as RepositoryError).message).toContain('find() on "now_items" matches more than 3 rows');
+
+          const whole = path(() => repository.find({ ownerId: 'o1' }, options));
+          await Bun.sleep(0);
+          statements().at(-1)?.settle(rows(3));
+          expect(await whole).toHaveLength(3);
+        }
+        // A limit the ceiling allows is a page the caller asked for.
+        const page = path(() => repository.find({ ownerId: 'o1' }, { limit: 3 }));
+        await Bun.sleep(0);
+        expect(statements().at(-1)?.params).toEqual(['o1', 3]);
+        statements().at(-1)?.settle(rows(3));
+        expect(await page).toHaveLength(3);
+      }
+      expect(memberIsFree()).toBe(true);
+    },
+  );
+
   it('gives the member back and rejects with the driver error normalized when the statement fails', async () => {
     await primed();
     const found = new Repository(Items).get({ id: 'i1' });

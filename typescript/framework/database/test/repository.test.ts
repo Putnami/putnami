@@ -1006,9 +1006,9 @@ function findLimit(requested: number): Promise<number> {
   });
 }
 
-describe('find() maxRowLimit clamp', () => {
-  it('clamps an over-large explicit limit to the configured ceiling', async () => {
-    expect(await findLimit(100_000_000)).toBe(3);
+describe('find() maxRowLimit ceiling', () => {
+  it('reads one row past the configured ceiling, and no more, for an over-large limit', async () => {
+    expect(await findLimit(100_000_000)).toBe(4);
   });
 
   it('still honors a small explicit limit below the ceiling', async () => {

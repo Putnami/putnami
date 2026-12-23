@@ -44,6 +44,8 @@ export const RepositoryErrorCode = {
   SerializationFailure: 'SERIALIZATION_FAILURE',
   DeadlockDetected: 'DEADLOCK_DETECTED',
   NotFound: 'NOT_FOUND',
+  /** A `find()` matched more rows than `maxRowLimit` lets it read. */
+  TooManyRows: 'TOO_MANY_ROWS',
   Unknown: 'UNKNOWN',
 } as const;
 

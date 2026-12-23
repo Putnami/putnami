@@ -30,7 +30,11 @@
           "evidenceKinds": ["attestation"],
           "verification": {
             "kind": "acceptance",
-            "checks": ["finalize-happens-at-most-once", "a-nested-run-in-transaction-joins-the-outer-unit"]
+            "checks": [
+              "finalize-happens-at-most-once",
+              "a-nested-run-in-transaction-joins-the-outer-unit",
+              "run-in-transaction-outside-any-context-commits"
+            ]
           }
         },
         {
@@ -161,6 +165,15 @@
           "verification": {
             "kind": "acceptance",
             "checks": ["a-compiled-find-selects-the-schema-columns-and-reads-its-rows-in-place"]
+          }
+        },
+        {
+          "id": "a-find-is-never-cut",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["a-find-past-the-row-ceiling-fails-instead-of-returning-a-part"]
           }
         }
       ]

@@ -401,6 +401,35 @@ describe('transaction laziness, nesting, timeout (spec)', () => {
   );
 
   specTest(
+    'runInTransaction outside any context commits, and rolls back on a throw',
+    {
+      feature: 'typescript/relational-persistence',
+      requirement: 'single-committer',
+      check: 'run-in-transaction-outside-any-context-commits',
+    },
+    async () => {
+      const answer = await runInTransaction(async () => {
+        await useTxConnection('db1', 'write');
+        await runInTransaction(() => useTxConnection('db1', 'write'));
+        expect(backend.count('db1:commit')).toBe(0);
+        return 'done';
+      });
+      expect(answer).toBe('done');
+      expect(backend.count('db1:begin')).toBe(1);
+      expect(backend.count('db1:commit')).toBe(1);
+
+      await expect(
+        runInTransaction(async () => {
+          await useTxConnection('db1', 'write');
+          throw new Error('refused');
+        }),
+      ).rejects.toThrow('refused');
+      expect(backend.count('db1:rollback')).toBe(1);
+      expect(backend.count('db1:release')).toBe(2);
+    },
+  );
+
+  specTest(
     'two failed commits aggregate into one AggregateError',
     {
       feature: 'typescript/relational-persistence',

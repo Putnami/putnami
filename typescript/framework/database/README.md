@@ -86,7 +86,7 @@ class UserRepository extends Repository<typeof UsersTable> {
 **Available methods:**
 - `get(keys)` - Get by primary key
 - `findOne(filters)` - Find single entity
-- `find(filters, options)` - Find multiple entities with pagination
+- `find(filters, options)` - Find multiple entities with pagination; fails past `maxRowLimit` rows instead of returning a part
 - `save(entity, options?)` - Insert or update (use `{ strict: true }` to validate all required fields)
 - `saveMany(entities)` - Bulk insert/update
 - `delete(keys)` - Delete entity

@@ -46,7 +46,7 @@ A web app with a table, forms and tests: `@putnami/web` `doc/build-a-web-app.md`
 |--------|---------|-------------|
 | `get(keys)` | `T \| undefined` | Find by primary key |
 | `findOne(filters)` | `T \| undefined` | First match |
-| `find(filters, { limit?, offset?, orderBy? })` | `T[]` | All matches; `orderBy` takes property names (`'createdAt DESC'`) |
+| `find(filters, { limit?, offset?, orderBy? })` | `T[]` | All matches; throws `TOO_MANY_ROWS` past `maxRowLimit` (10000 by default) rather than return a part: walk a larger set by key, `doc/repository.md` "Read every row". `orderBy` takes property names; end it with the key (`'createdAt DESC, id'`), as equal dates have no order |
 | `exists(keys)` | `boolean` | Existence by key: reads only the key properties, ignores the others |
 | `save(entity, { strict? })` | `T` | Insert or update (upsert); a rejected row throws `RepositoryError` with `code` (`UNIQUE_VIOLATION`, …), `pgCode` (SQLSTATE) and `constraint` |
 | `saveMany(entities)` | `T[]` | Batch upsert |
@@ -67,7 +67,7 @@ migrate before the code that reads a new column.
 | `sql({ autoApply?, datasource? })` | The SQL plugin; `autoApply` applies migrations at startup |
 | `sqlSourceInline({ namespace, datasource, definitions })` | A migration source; contribute it from a plugin's `migrationSources()` |
 | `await database(name?)` | A promise of the datasource-bound client for raw SQL: `const db = await database();` then ``await db`SELECT 1` `` |
-| `runInTransaction(fn)` | Commit on success, roll back on error; repositories join it |
+| `runInTransaction(fn)` | Commit on success, roll back on error; repositories join it; needs no request, so a test or a script calls it as is |
 | `withTransaction()`, `commit()`, `rollback()` | Low-level transaction primitives |
 | `UnitOfWork`, `UnitOfWorkMiddleware` | The request is the transaction |
 | `provideRepository(T, { scope?, visibility?, tags? })`, `repositoryToken(T)` | Register and inject a repository; `visibility: 'private'` keeps it to its module |
@@ -142,7 +142,7 @@ export const app = () =>
 
 export const listUsers = endpoint()
   .inject({ users: repositoryToken(UsersTable) })
-  .handle(async (ctx) => ({ users: await ctx.deps.users.find({}, { limit: 10, orderBy: 'createdAt DESC' }) }));
+  .handle(async (ctx) => ({ users: await ctx.deps.users.find({}, { limit: 10, orderBy: 'createdAt DESC, id' }) }));
 
 // database() returns a promise: await it before the tagged query.
 const db = await database();
@@ -168,7 +168,7 @@ except for localhost and Unix sockets: add `?sslmode=disable` for a server
 without TLS. A binding a deploy target or `provision()` injects wins over both.
 Tuning keys apply in every case: `database.<name>.poolSize` sets the pool, 10
 connections by default (`?pool_max_conns=` in the URL sets it too), and
-`maxRowLimit` caps a `find()`, 10000 rows by default. Datasources of one
+`maxRowLimit` caps a `find()`, 10000 rows by default, and fails one that matches more. Datasources of one
 database share one pool. See `doc/connections.md`.
 
 ## Facts to rely on

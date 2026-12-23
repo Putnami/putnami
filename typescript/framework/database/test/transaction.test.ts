@@ -486,22 +486,14 @@ describe.skipIf(!dockerAvailable)('Transaction support', () => {
       expect(rows.length).toBe(2);
     });
 
-    it('should throw when called outside runInContext', async () => {
-      let called = false;
-      let error: Error | undefined;
+    it('commits when called outside runInContext, as a service test calls it', async () => {
+      const result = await runInTransaction(async () => {
+        await repository.save({ id: 'no-context', name: 'no-context', value: 1 });
+        return 'ok';
+      });
 
-      try {
-        await runInTransaction(async () => {
-          called = true;
-          return 'ok';
-        });
-      } catch (e) {
-        error = e as Error;
-      }
-
-      expect(called).toBe(false);
-      expect(error).toBeDefined();
-      expect(error?.message).toContain('runInContext');
+      expect(result).toBe('ok');
+      expect(await repository.get({ id: 'no-context' })).toBeDefined();
     });
 
     it('should support concurrent writes in a single transaction', async () => {

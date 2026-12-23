@@ -458,7 +458,7 @@ import { db } from '../lib/db';
 export default loader(async (ctx) => {
   const posts = await db.post.findMany({
     where: { published: true },
-    orderBy: { createdAt: 'desc' },
+    orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
     take: 10,
   });
 
