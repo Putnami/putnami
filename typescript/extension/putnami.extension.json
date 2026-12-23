@@ -761,7 +761,7 @@
         },
         "parallel": {
           "type": "string",
-          "description": "Opt-in bun test worker processes (Bun 1.4): true for --parallel, a number for --parallel=N. Off by default — the putnami DAG already runs projects in parallel."
+          "description": "Run the test files of a Bun suite in parallel worker processes, each file with its own globals and modules: a number for that many workers, true for as many as the task's CPU budget grants, up to 8, false for one file after the other in one process. Default: true, and false in a project where a test file can reach a database without provision(), since two files would then share its tables"
         },
         "pass-with-no-tests": {
           "type": "boolean",
@@ -1167,7 +1167,7 @@
           "type": "boolean",
           "default": true,
           "ciDefault": false,
-          "description": "Auto-fix issues, on by default: format the code and apply the linter's safe fixes, which never change what the code means, then name each file rewritten in a summary. Off by default when CI is set: lint then writes no source and names the command that applies the fixes."
+          "description": "Auto-fix issues, on by default: format the code, sort its imports and apply the linter's safe fixes, which never change what the code means, then name each file rewritten in a summary. Off by default when CI is set: lint then writes no source and names the command that applies the fixes."
         },
         "unsafe-fixes": {
           "type": "boolean",
@@ -1177,7 +1177,7 @@
         "max-diagnostics": {
           "type": "number",
           "default": 10,
-          "description": "Max diagnostics to show"
+          "description": "Diagnostics to show. Every error is shown, past this number too, and a last line counts the others left out"
         },
         "diagnostic-level": {
           "type": "string",
@@ -3311,7 +3311,8 @@
         "config": {
           "from": "project",
           "files": [
-            "package.json"
+            "package.json",
+            "infra/requirements.json"
           ]
         },
         "runnerConfig": {

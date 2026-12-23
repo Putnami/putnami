@@ -177,11 +177,11 @@ func TestBiomeCommandsBindPutnamiCPUBudgetToRayon(t *testing.T) {
 		run  func(string, string) error
 	}{
 		{name: "check", run: func(bin, project string) error {
-			_, _, err := Check(bin, project, "/config", false, false, 0, "")
+			_, _, err := Check(bin, project, "/config", false, false, "")
 			return err
 		}},
 		{name: "combined check", run: func(bin, project string) error {
-			_, _, err := CheckAll(bin, project, "/config", 0, "")
+			_, _, err := CheckAll(bin, project, "/config", "")
 			return err
 		}},
 		{name: "format", run: func(bin, project string) error {
@@ -209,7 +209,7 @@ func TestBiomeCommandsPreserveExplicitRayonOverride(t *testing.T) {
 	t.Setenv("PUTNAMI_CPU_BUDGET", "3")
 	t.Setenv("RAYON_NUM_THREADS", "7")
 	bin, output := mockBiomeRecordingRayon(t)
-	if _, _, err := CheckAll(bin, t.TempDir(), "/config", 0, ""); err != nil {
+	if _, _, err := CheckAll(bin, t.TempDir(), "/config", ""); err != nil {
 		t.Fatalf("Biome command failed: %v", err)
 	}
 	if got := readRecordedRayon(t, output); got != "7" {
@@ -250,7 +250,7 @@ func TestCheck_Success(t *testing.T) {
 	biomeBin := mockBiome(t)
 	projectDir := t.TempDir()
 
-	report, success, err := Check(biomeBin, projectDir, "/config", false, false, 0, "")
+	report, success, err := Check(biomeBin, projectDir, "/config", false, false, "")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -266,7 +266,7 @@ func TestCheck_WithFixFlag(t *testing.T) {
 	biomeBin := mockBiome(t)
 	projectDir := t.TempDir()
 
-	_, success, err := Check(biomeBin, projectDir, "/config", true, false, 0, "")
+	_, success, err := Check(biomeBin, projectDir, "/config", true, false, "")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -284,7 +284,7 @@ func checkArgs(t *testing.T, fix, unsafe bool) []string {
 		return &exec.Result{Success: true, ExitCode: 0, Stdout: emptyBiomeJSON}, nil
 	})
 	defer restore()
-	if _, _, err := Check("biome", t.TempDir(), "/config", fix, unsafe, 0, ""); err != nil {
+	if _, _, err := Check("biome", t.TempDir(), "/config", fix, unsafe, ""); err != nil {
 		t.Fatalf("Check: %v", err)
 	}
 	return got
@@ -318,7 +318,7 @@ func TestCheck_FailureWithStderr_ReturnsError(t *testing.T) {
 	biomeBin := mockBiomeFailing(t)
 	projectDir := t.TempDir()
 
-	_, success, err := Check(biomeBin, projectDir, "/config", false, false, 0, "")
+	_, success, err := Check(biomeBin, projectDir, "/config", false, false, "")
 	if err == nil {
 		t.Fatal("expected error for failing biome with stderr")
 	}
@@ -334,7 +334,7 @@ func TestCheck_FailureWithDiagnostics_NoError(t *testing.T) {
 	biomeBin := mockBiomeWithDiagnostics(t)
 	projectDir := t.TempDir()
 
-	report, success, err := Check(biomeBin, projectDir, "/config", false, false, 0, "")
+	report, success, err := Check(biomeBin, projectDir, "/config", false, false, "")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -349,7 +349,7 @@ func TestCheck_FailureWithDiagnostics_NoError(t *testing.T) {
 func TestCheck_InvalidBinary_ReturnsError(t *testing.T) {
 	projectDir := t.TempDir()
 
-	_, _, err := Check("/nonexistent/biome", projectDir, "/config", false, false, 0, "")
+	_, _, err := Check("/nonexistent/biome", projectDir, "/config", false, false, "")
 	if err == nil {
 		t.Fatal("expected error for invalid binary path")
 	}
@@ -359,7 +359,7 @@ func TestCheckAll_Success(t *testing.T) {
 	biomeBin := mockBiome(t)
 	projectDir := t.TempDir()
 
-	report, success, err := CheckAll(biomeBin, projectDir, "/config", 0, "")
+	report, success, err := CheckAll(biomeBin, projectDir, "/config", "")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -379,7 +379,7 @@ func TestCheck_WritingPassSkipsBiomeTestRules(t *testing.T) {
 	})
 	defer restore()
 
-	if _, _, err := Check("biome", t.TempDir(), "/config", true, false, 0, ""); err != nil {
+	if _, _, err := Check("biome", t.TempDir(), "/config", true, false, ""); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	for _, want := range []string{"--skip=suspicious/noSkippedTests", "--skip=suspicious/noFocusedTests"} {
@@ -388,7 +388,7 @@ func TestCheck_WritingPassSkipsBiomeTestRules(t *testing.T) {
 		}
 	}
 
-	if _, _, err := Check("biome", t.TempDir(), "/config", false, false, 0, ""); err != nil {
+	if _, _, err := Check("biome", t.TempDir(), "/config", false, false, ""); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if containsArg(gotArgs, "--skip=suspicious/noSkippedTests") {
@@ -396,7 +396,7 @@ func TestCheck_WritingPassSkipsBiomeTestRules(t *testing.T) {
 	}
 }
 
-func TestCheckAll_RunsReadOnlyCheckWithAssistEnabledButUnenforced(t *testing.T) {
+func TestCheckAll_RunsReadOnlyCheckWithAssistUnenforced(t *testing.T) {
 	var gotArgs []string
 	restore := SetExecRunForTesting(func(_ string, args []string, _ ...exec.Option) (*exec.Result, error) {
 		gotArgs = args
@@ -404,17 +404,16 @@ func TestCheckAll_RunsReadOnlyCheckWithAssistEnabledButUnenforced(t *testing.T) 
 	})
 	defer restore()
 
-	if _, _, err := CheckAll("biome", t.TempDir(), "/config", 0, ""); err != nil {
+	if _, _, err := CheckAll("biome", t.TempDir(), "/config", ""); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
 	if len(gotArgs) == 0 || gotArgs[0] != "check" {
 		t.Fatalf("expected first arg to be \"check\", got %v", gotArgs)
 	}
-	// Assist is explicit so singleton and batch calls cannot diverge on
-	// info-level assistant diagnostics such as organizeImports.
-	if !containsArg(gotArgs, "--assist-enabled=true") {
-		t.Errorf("expected --assist-enabled=true, got %v", gotArgs)
+	// The workspace's configuration says whether assist runs.
+	if containsArg(gotArgs, "--assist-enabled=true") {
+		t.Errorf("the check overrides the workspace's assist setting: %v", gotArgs)
 	}
 	// Assist enforcement is disabled so the combined pass stays iso-functional
 	// with the previous format + lint phases (which never enforced assist).
@@ -432,7 +431,7 @@ func TestCheckAll_FailureWithDiagnostics_NoError(t *testing.T) {
 	biomeBin := mockBiomeWithDiagnostics(t)
 	projectDir := t.TempDir()
 
-	report, success, err := CheckAll(biomeBin, projectDir, "/config", 0, "")
+	report, success, err := CheckAll(biomeBin, projectDir, "/config", "")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -448,7 +447,7 @@ func TestCheckAll_FailureWithStderr_ReturnsError(t *testing.T) {
 	biomeBin := mockBiomeFailing(t)
 	projectDir := t.TempDir()
 
-	_, success, err := CheckAll(biomeBin, projectDir, "/config", 0, "")
+	_, success, err := CheckAll(biomeBin, projectDir, "/config", "")
 	if err == nil {
 		t.Fatal("expected error for failing biome with stderr")
 	}
@@ -486,6 +485,42 @@ func TestFormat_WithFixFlag(t *testing.T) {
 	}
 	if !success {
 		t.Error("expected success=true")
+	}
+}
+
+// `biome format` runs no assist action, so the writing pass is a `biome check`
+// without the linter, which sorts the imports as the configuration says. It
+// names no action itself and forces no assist: either would sort them in a
+// workspace that turned it off.
+func TestFormat_FixSortsImportsAndCheckingOnlyFormats(t *testing.T) {
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "lint", "a-default-lint-sorts-the-imports")
+	var got []string
+	restore := SetExecRunForTesting(func(_ string, args []string, _ ...exec.Option) (*exec.Result, error) {
+		got = args
+		return &exec.Result{Success: true, ExitCode: 0, Stdout: emptyBiomeJSON}, nil
+	})
+	defer restore()
+	if _, _, err := Format("biome", t.TempDir(), "/config", true); err != nil {
+		t.Fatal(err)
+	}
+	if got[0] != "check" {
+		t.Fatalf("the fixing pass ran biome %q, want check: %v", got[0], got)
+	}
+	for _, want := range []string{"--write", "--linter-enabled=false", "--enforce-assist=false"} {
+		if !containsArg(got, want) {
+			t.Errorf("the fixing pass misses %s: %v", want, got)
+		}
+	}
+	for _, arg := range got {
+		if strings.HasPrefix(arg, "--only") || strings.HasPrefix(arg, "--assist-enabled") {
+			t.Errorf("the fixing pass overrides the workspace's own setting with %s", arg)
+		}
+	}
+	if _, _, err := Format("biome", t.TempDir(), "/config", false); err != nil {
+		t.Fatal(err)
+	}
+	if got[0] != "format" || containsArg(got, "--write") {
+		t.Errorf("a pass without fix ran %v, want biome format without --write", got)
 	}
 }
 
@@ -537,11 +572,11 @@ func TestBiomeRunsPassTheShimArgumentCheck(t *testing.T) {
 	projectDir := t.TempDir()
 	runs := map[string]func() error{
 		"check": func() error {
-			_, _, err := Check("biome.cmd", projectDir, "/config", false, false, 0, "")
+			_, _, err := Check("biome.cmd", projectDir, "/config", false, false, "")
 			return err
 		},
 		"check all": func() error {
-			_, _, err := CheckAll("biome.cmd", projectDir, "/config", 0, "")
+			_, _, err := CheckAll("biome.cmd", projectDir, "/config", "")
 			return err
 		},
 		"format": func() error {
@@ -583,11 +618,11 @@ func TestBiomeRunsStartTheLauncherCommand(t *testing.T) {
 	projectDir := t.TempDir()
 	runs := map[string]func(biome string) error{
 		"lint": func(biome string) error {
-			_, _, err := Check(biome, projectDir, "/config", false, false, 0, "")
+			_, _, err := Check(biome, projectDir, "/config", false, false, "")
 			return err
 		},
 		"check": func(biome string) error {
-			_, _, err := CheckAll(biome, projectDir, "/config", 0, "")
+			_, _, err := CheckAll(biome, projectDir, "/config", "")
 			return err
 		},
 		"format": func(biome string) error {
@@ -618,8 +653,8 @@ func TestBiomeRunsStartTheLauncherCommand(t *testing.T) {
 }
 
 // The fixing lint fixes a format drift and a finding whose tool offers a fix,
-// and nothing it never runs: an assist action, or a test rule its writing pass
-// skips.
+// the import order included, and nothing it never runs: a test rule its writing
+// pass skips.
 func TestFixApplies(t *testing.T) {
 	for _, test := range []struct {
 		diagnostic parse.BiomeDiagnostic
@@ -629,7 +664,7 @@ func TestFixApplies(t *testing.T) {
 		{parse.BiomeDiagnostic{Category: "lint/style/useConst", Fixable: true}, true},
 		{parse.BiomeDiagnostic{Category: "prefer-const", Fixable: true}, true},
 		{parse.BiomeDiagnostic{Category: "lint/suspicious/noDoubleEquals"}, false},
-		{parse.BiomeDiagnostic{Category: "assist/source/organizeImports", Fixable: true}, false},
+		{parse.BiomeDiagnostic{Category: "assist/source/organizeImports", Fixable: true}, true},
 		{parse.BiomeDiagnostic{Category: "lint/suspicious/noFocusedTests", Fixable: true}, false},
 		{parse.BiomeDiagnostic{Category: "lint/suspicious/noSkippedTests", Fixable: true}, false},
 	} {

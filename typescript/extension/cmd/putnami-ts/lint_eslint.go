@@ -66,7 +66,7 @@ func runESLint(ctx *pctx.Context, emit *jsonl.Emitter, fix bool) (string, map[st
 		return "FAILED", nil, err
 	}
 	emitRewrittenSummary(emit, ctx.Project.Name, report.Rewritten)
-	emitBiomeDiagnostics(emit, capDiagnostics(report, maxDiagnostics))
+	emitBiomeDiagnostics(emit, report, maxDiagnostics)
 	scriptWarnings := 0
 	if warning, ok := ignoredScriptWarning(ctx.WorkspaceRoot, ctx.Project.Path); ok {
 		emit.DiagnosticWithCode(warning.Severity, warning.Description, warning.File, 0, 0, warning.Category)
@@ -124,19 +124,10 @@ func skipBiomeFormatter(ctx *pctx.Context, emit *jsonl.Emitter) (string, map[str
 	return "OK", nil, nil
 }
 
-// capDiagnostics keeps the first maxDiagnostics diagnostics of report, and
-// every one when maxDiagnostics is not positive. The summary keeps its counts.
-func capDiagnostics(report parse.BiomeReport, maxDiagnostics int) parse.BiomeReport {
-	if maxDiagnostics > 0 && len(report.Diagnostics) > maxDiagnostics {
-		report.Diagnostics = report.Diagnostics[:maxDiagnostics]
-	}
-	return report
-}
-
 // eslintBatchResult lints one batch member with ESLint and returns its
 // result. A run that fails to start fails that member alone, with the reason
 // as its diagnostic.
-func eslintBatchResult(workspaceRoot string, project pctx.ProjectRef, fix bool, diagnosticLevel string, maxDiagnostics int) lintBatchProjectResult {
+func eslintBatchResult(workspaceRoot string, project pctx.ProjectRef, fix bool, diagnosticLevel string) lintBatchProjectResult {
 	result := lintBatchProjectResult{ProjectID: project.ID, Status: "OK"}
 	report, ok, err := eslintProject(workspaceRoot, filepath.Join(workspaceRoot, project.Path), fix, diagnosticLevel)
 	if err != nil {
@@ -146,15 +137,15 @@ func eslintBatchResult(workspaceRoot string, project pctx.ProjectRef, fix bool, 
 			Severity:    "error",
 			Description: err.Error(),
 			File:        filepath.ToSlash(project.Path),
-		}, maxDiagnostics)
+		})
 		return result
 	}
 	for _, diagnostic := range report.Diagnostics {
-		appendBatchDiagnostic(&result, diagnostic, maxDiagnostics)
+		appendBatchDiagnostic(&result, diagnostic)
 	}
 	result.rewritten = report.Rewritten
 	if warning, ok := ignoredScriptWarning(workspaceRoot, project.Path); ok {
-		appendBatchDiagnostic(&result, warning, maxDiagnostics)
+		appendBatchDiagnostic(&result, warning)
 	}
 	if !ok {
 		result.Status = "FAILED"

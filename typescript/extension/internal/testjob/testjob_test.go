@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -476,7 +477,7 @@ func TestBuildTestArgs_Parallel(t *testing.T) {
 	}{
 		{"", ""},
 		{"false", ""},
-		{"true", "--parallel"},
+		{"true", fmt.Sprintf("--parallel=%d", min(runtime.GOMAXPROCS(0), 8))},
 		{"4", "--parallel=4"},
 	}
 	for _, tc := range cases {
@@ -493,7 +494,7 @@ func TestBuildTestArgs_Parallel(t *testing.T) {
 	}
 }
 
-// A suite that opts into bun's workers runs as many as a budget of 2 grants,
+// A suite run in parallel takes as many workers as a budget of 2 grants,
 // and each bun process marks with two garbage-collector threads.
 func TestBunTestTakesTheCPUBudget(t *testing.T) {
 	spectest.Proves(t, toolchainFeature, "test-runners", "bun-and-the-node-runners-take-a-budget-of-2")

@@ -117,6 +117,18 @@ If no test files are found, the command returns `SKIP` (exit 0) unless `--pass-w
 
 The `generate`, `tsc` and `tsc-auto` steps of `test` declare `commandLayerInputs: false`: a project's `options.test.filePatterns` and `options.test.envInputs` key and select the steps that run the tests, not the generation and compilation they share with `build`. A dependent's tests therefore do not run again when a file only this project's tests read changes. Declare an input the generation reads in the extension layer (`options."@putnami/typescript"`), which still reaches every step.
 
+## Parallel test files
+
+The test files of a Bun suite run in parallel, with `bun test --parallel=<n>`. By default `<n>` is the task's CPU budget, up to 8, so a project that runs beside others takes fewer processes and one that runs alone takes more. Each process holds the modules of the file it runs, 200 to 250 MB for a web application with a database, and, for a database suite, the two connections the test binding allows.
+
+Each file runs with its own globals and modules, on a budget of one CPU too: a file that relies on what another file imported, registered or mocked fails everywhere, not only on a machine with more cores.
+
+`provision()` of `@putnami/database` gives each file that calls it its own database, or its own schemas on a server `PUTNAMI_TEST_PG_URL` names, so those suites run in parallel. A suite with a file that reaches the database without `provision()` cannot be isolated: its files run one after the other, in one process, and the task's log names the file that decides it.
+
+The rule applies to a project that declares a database in `infra/requirements.json`, or depends on `@putnami/database`, `@putnami/analytics`, `pg` or `postgres`. It reads each test file with the local modules it imports, at any depth, and those `bunfig.toml` preloads. The file reaches the database when one of them imports one of those packages, Bun's `SQL` client, or `@putnami/application/testing`, which starts the application, `import type` apart. A package the project does not declare, such as an alias, another package of the workspace, or a module that does not resolve counts as reaching it, since the rule does not read them. When one of the modules imports `provision`, the file has a database of its own.
+
+A test file that shares something else, such as a port or a path, is not detected: set `"parallel": "false"` in `options["@putnami/typescript:test"]` of the project's `putnami.json`. An explicit `parallel`, on the command line or in the options, always stands: `true`, `false`, or a number of processes. `putnami test --parallel=false` runs the files in turn once, to compare.
+
 ## Type-check
 
 Bun strips types when it runs a test, and `build~types` reads only `src/`, `bin/` and `.gen/`. The `test~types` step is the one that type-checks the rest: it runs `tsc --noEmit` over every `.ts`, `.tsx`, `.mts` and `.cts` file of the project, tests, fixtures, benchmarks and dot-directories such as `.gen/` or `.storybook/` included. A dot-named file, such as the generated `.react-client.gen.tsx` the browser bundle reads, stays out, as in `build~types`. A type error, or a `@ts-expect-error` that no longer marks an error, fails `putnami test`.
@@ -167,6 +179,7 @@ putnami test web --e2e
 - It starts the project's serve entrypoint with Bun, as `putnami serve --no-watch` does, on a free port of `127.0.0.1`, with that database as `DATABASE_BINDINGS`, and waits up to 120 seconds for the port to answer. A project on the `node` runtime fails the step.
 - It runs the project's own `node_modules/.bin/playwright test` (`playwright.exe` or `playwright.cmd` on Windows), which needs `node` on `PATH`, found in the project or in a directory above it up to the workspace root, from the project directory, with `BASE_URL` set to the served address, `NODE_PATH` set to the `node_modules` that holds `@playwright/test`, so a suite outside the workspace imports it, `--output` under `.putnami/out/e2e/<project>/`, and, for a config that uses the `html` reporter, `PLAYWRIGHT_HTML_REPORT` there too, with `PLAYWRIGHT_HTML_OPEN=never`.
 - It stops the server when the suite ends. A failing suite fails the step, which shows the end of Playwright's output.
+- Its line gives the tests passed, failed and skipped, as the unit tests' line does: `41/43 passed, 1 failed, 1 skipped`. A test that passed on a retry counts as passed and is also counted as `flaky`; a test the run never reached counts as skipped. A reporter the step adds beside those of the config, through `PW_TEST_REPORTER`, counts them, so the config's reporters keep running.
 - It is never cached: the suite can lie outside the workspace and the browsers outside any key.
 - Without `@playwright/test` installed, it fails and names `putnami deps add @playwright/test --dev --projects <project>`.
 
@@ -336,6 +349,7 @@ Unhandled errors between tests (module-level crashes) are extracted and reported
 | `--test-name-pattern` | `string` | — | Run the tests whose name matches this regex: the filter `--test` names. Bun receives it as `-t`, Vitest and Jest as `--testNamePattern` |
 | `--test` / `-t` | `string` | — | Run the tests whose name matches this regex. Given with `--test-name-pattern`, the same value is one filter, and a different value fails the task, naming both flags |
 | `--concurrent` | `string` | — | Treat all tests as concurrent |
+| `--parallel` | `string` | `true`; `false` for a suite that shares its database | Run the test files in parallel processes: `true`, a number of processes, or `false` (see [Parallel test files](#parallel-test-files)). Bun only |
 | `--pass-with-no-tests` | `boolean` | `true` | Pass if no test files are found |
 | `--types` | `boolean` | `true` | Type-check every TypeScript file of the project, tests included, in the `types` step |
 | `--type-checker` | `string` | `bun` on Bun 1.4.4 or later, else `tsc` | Checker of the `types` step: `tsc`, or `bun` for `bun check` (see [Checking with `bun check`](#checking-with-bun-check)) |

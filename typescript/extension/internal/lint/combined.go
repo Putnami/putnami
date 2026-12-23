@@ -12,19 +12,15 @@ import (
 // no-fix lint path and replaces the previous two-pass `biome format` +
 // `biome lint` invocations, which scanned and parsed the project twice.
 //
-// Assist is explicitly enabled so singleton and batched invocations report the
-// same info-level findings (for example, import organization). Enforcement is
-// disabled (`--enforce-assist=false`) so the combined pass stays iso-functional
-// with the prior format + lint phases, which never ran assist actions. With the
-// default `warn` diagnostic level, assist findings are filtered out, so the
-// pass/fail outcome and emitted diagnostics match the previous pipeline.
+// The configuration says whether assist runs, and its enforcement is
+// disabled (`--enforce-assist=false`), so an unsorted import never fails a
+// lint. With the default `warn` diagnostic level, assist findings are filtered
+// out.
 //
 // CheckAll never writes: the fix (writer) path keeps using the distinct
-// `biome format` (Format) and `biome lint` (Check) writer phases so auto-fix
-// behavior — which deliberately excludes assist actions such as import
-// reordering — is preserved exactly.
-func CheckAll(biomeBin, projectPath, configPath string, maxDiagnostics int, diagnosticLevel string) (parse.BiomeReport, bool, error) {
-	return CheckAllProjects(biomeBin, []string{projectPath}, "", configPath, maxDiagnostics, diagnosticLevel)
+// Format and Check writer phases.
+func CheckAll(biomeBin, projectPath, configPath string, diagnosticLevel string) (parse.BiomeReport, bool, error) {
+	return CheckAllProjects(biomeBin, []string{projectPath}, "", configPath, diagnosticLevel)
 }
 
 // CheckAllProjects runs one combined Biome check over all selected roots.
@@ -32,20 +28,14 @@ func CheckAllProjects(
 	biomeBin string,
 	projectPaths []string,
 	workspaceRoot, configPath string,
-	maxDiagnostics int,
 	diagnosticLevel string,
 ) (parse.BiomeReport, bool, error) {
 	args := []string{
 		"check",
 		"--reporter=json",
 		"--config-path=" + configPath,
-		"--assist-enabled=true",
 		"--enforce-assist=false",
-	}
-	if maxDiagnostics < 0 {
-		args = append(args, "--max-diagnostics=none")
-	} else if maxDiagnostics > 0 {
-		args = append(args, fmt.Sprintf("--max-diagnostics=%d", maxDiagnostics))
+		reportEveryDiagnostic,
 	}
 	if diagnosticLevel != "" {
 		args = append(args, "--diagnostic-level="+diagnosticLevel)

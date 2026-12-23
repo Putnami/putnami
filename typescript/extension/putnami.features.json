@@ -299,7 +299,9 @@
               "with-ci-set-lint-schedules-no-step-that-writes-sources",
               "a-read-only-lint-failure-names-the-command-that-applies-the-fixes",
               "a-failure-with-nothing-to-fix-names-no-command",
-              "a-fixing-lint-names-each-file-it-rewrote"
+              "a-fixing-lint-names-each-file-it-rewrote",
+              "a-default-lint-sorts-the-imports",
+              "a-failing-lint-shows-every-error-and-counts-what-it-leaves-out"
             ]
           }
         },
@@ -483,7 +485,9 @@
               "the-type-checker-is-the-parameter-else-bun-check-on-a-bun-that-runs-it",
               "bun-check-reports-the-findings-tsc-reports",
               "an-unknown-type-checker-fails-the-task-naming-the-choices",
-              "a-bun-without-bun-check-fails-the-task-naming-the-version"
+              "a-bun-without-bun-check-fails-the-task-naming-the-version",
+              "test-files-run-in-parallel-by-default",
+              "a-suite-that-shares-its-database-stays-sequential"
             ]
           }
         },
@@ -756,7 +760,8 @@
           "verification": {
             "kind": "acceptance",
             "checks": [
-              "the-suite-reaches-the-served-project-and-its-failure-fails-the-step"
+              "the-suite-reaches-the-served-project-and-its-failure-fails-the-step",
+              "the-task-line-counts-the-tests-passed-failed-and-skipped"
             ]
           }
         },

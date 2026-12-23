@@ -310,8 +310,8 @@ func TestBiomeCommands_SkipBiomeWhenEveryFileIsNested(t *testing.T) {
 		run  func() (parse.BiomeReport, bool, error)
 	}{
 		{"format", func() (parse.BiomeReport, bool, error) { return Format("biome", app, config, true) }},
-		{"lint", func() (parse.BiomeReport, bool, error) { return Check("biome", app, config, true, false, 0, "") }},
-		{"combined", func() (parse.BiomeReport, bool, error) { return CheckAll("biome", app, config, 0, "") }},
+		{"lint", func() (parse.BiomeReport, bool, error) { return Check("biome", app, config, true, false, "") }},
+		{"combined", func() (parse.BiomeReport, bool, error) { return CheckAll("biome", app, config, "") }},
 	}
 	for _, command := range commands {
 		report, ok, err := command.run()
@@ -368,11 +368,11 @@ func TestBiomeCommands_NeverRewriteANestedProject(t *testing.T) {
 			return err
 		}},
 		{"lint", appOwnFiles, func(bin, workspace string) error {
-			_, _, err := Check(bin, filepath.Join(workspace, "app"), filepath.Join(workspace, "biome.json"), true, false, 0, "")
+			_, _, err := Check(bin, filepath.Join(workspace, "app"), filepath.Join(workspace, "biome.json"), true, false, "")
 			return err
 		}},
 		{"combined", appOwnFiles, func(bin, workspace string) error {
-			_, _, err := CheckAll(bin, filepath.Join(workspace, "app"), filepath.Join(workspace, "biome.json"), 0, "")
+			_, _, err := CheckAll(bin, filepath.Join(workspace, "app"), filepath.Join(workspace, "biome.json"), "")
 			return err
 		}},
 		{"batch format", batchOwnFiles, func(bin, workspace string) error {
@@ -382,12 +382,12 @@ func TestBiomeCommands_NeverRewriteANestedProject(t *testing.T) {
 		}},
 		{"batch lint", batchOwnFiles, func(bin, workspace string) error {
 			projects := []string{filepath.Join(workspace, "app"), filepath.Join(workspace, "lib")}
-			_, _, err := CheckProjects(bin, projects, workspace, filepath.Join(workspace, "biome.json"), true, false, -1, "")
+			_, _, err := CheckProjects(bin, projects, workspace, filepath.Join(workspace, "biome.json"), true, false, "")
 			return err
 		}},
 		{"batch combined", batchOwnFiles, func(bin, workspace string) error {
 			projects := []string{filepath.Join(workspace, "app"), filepath.Join(workspace, "lib")}
-			_, _, err := CheckAllProjects(bin, projects, workspace, filepath.Join(workspace, "biome.json"), -1, "")
+			_, _, err := CheckAllProjects(bin, projects, workspace, filepath.Join(workspace, "biome.json"), "")
 			return err
 		}},
 	}
@@ -449,7 +449,7 @@ func TestBiome_FormatsTheProjectButNotItsNestedProject(t *testing.T) {
 	if report, ok, err := Format(biome, app, config, true); err != nil || !ok {
 		t.Fatalf("Format = %v %v %v, want success", report, ok, err)
 	}
-	if got := readFixtureFile(t, workspace, "app/src/index.ts"); got != "const a = 1;\nexport { a };\n" {
+	if got := readFixtureFile(t, workspace, "app/src/index.ts"); got != "const a = 1;\n\nexport { a };\n" {
 		t.Fatalf("Format left the project's own source unformatted: %q", got)
 	}
 	for _, file := range nestedProjectFiles {
@@ -458,13 +458,40 @@ func TestBiome_FormatsTheProjectButNotItsNestedProject(t *testing.T) {
 		}
 	}
 
-	report, ok, err := CheckAll(biome, app, config, -1, "")
+	report, ok, err := CheckAll(biome, app, config, "")
 	if err != nil || !ok {
 		t.Fatalf("CheckAll = %v %v %v, want success once the project is formatted", report, ok, err)
 	}
 	for _, diagnostic := range report.Diagnostics {
 		if strings.Contains(diagnostic.File, "clients/go") {
 			t.Fatalf("CheckAll reported a nested project file: %+v", diagnostic)
+		}
+	}
+}
+
+// The fixing pass sorts imports as the configuration says, and leaves them
+// alone in a workspace that turned the action off.
+func TestBiome_FixSortsTheImportsUnlessTheConfigurationTurnsItOff(t *testing.T) {
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "lint", "a-default-lint-sorts-the-imports")
+	biome := installedBiome(t)
+	const unsorted = "import { z } from 'zod';\nimport { b, a } from './b';\nimport { readFileSync } from 'node:fs';\n\nexport const all = [z, a, b, readFileSync];\n"
+	const sorted = "import { readFileSync } from 'node:fs';\nimport { z } from 'zod';\nimport { a, b } from './b';\n\nexport const all = [z, a, b, readFileSync];\n"
+	for assist, want := range map[string]string{
+		`{}`:                sorted,
+		`{"enabled":false}`: unsorted,
+		`{"actions":{"source":{"organizeImports":"on"}}}`:  sorted,
+		`{"actions":{"source":{"organizeImports":"off"}}}`: unsorted,
+	} {
+		workspace := t.TempDir()
+		writeFixtureFile(t, workspace, "biome.json", `{"root":true,"javascript":{"formatter":{"quoteStyle":"single"}},"assist":`+assist+`}`)
+		writeFixtureFile(t, workspace, "app/putnami.json", "{}\n")
+		writeFixtureFile(t, workspace, "app/src/index.ts", unsorted)
+		report, ok, err := Format(biome, filepath.Join(workspace, "app"), filepath.Join(workspace, "biome.json"), true)
+		if err != nil || !ok {
+			t.Fatalf("Format = %v %v %v, want success", report, ok, err)
+		}
+		if got := readFixtureFile(t, workspace, "app/src/index.ts"); got != want {
+			t.Errorf("assist %s: the file is %q, want %q", assist, got, want)
 		}
 	}
 }

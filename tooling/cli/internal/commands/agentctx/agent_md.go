@@ -123,7 +123,7 @@ const (
 )
 
 const guidanceBlockTemplate = "This is a Putnami workspace.\n" +
-	"- Build, test, lint, install, add dependencies, and generate with `./putnamiw` when present, otherwise `putnami`. Never call npm, bun, go, pip, or cargo directly for those.\n" +
+	"- Build, test, lint, install, add dependencies, and generate with `./putnamiw` when present, otherwise `putnami`. Never call npm, bun, go, pip, or cargo directly for those. `lint` rewrites Go, TypeScript and Python files: to only check, as beside a running `serve`, pass `--fix=false`.\n" +
 	"- While iterating, select the projects you changed with `--projects <a>,<b>`; unlike `--impacted`, it skips every project that depends on them. Before declaring work complete, run `putnami {{GATE_COMMAND}}` once, when feasible.\n" +
 	"- Discover code through the CLI, then grep: `putnami projects list|describe|owner|deps|why` for the project graph, `putnami context map|pack` to orient on the workspace or a project, and `putnami <verb> --impacted --dry-run` for what a change affects and which of its tasks the cache serves. Use grep for literal text.\n" +
 	// The lines that name the service recipe and the framework reference of the

@@ -42,16 +42,16 @@ func runLint(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, map
 	// Single combined pass: `biome check` runs the formatter and the linter in
 	// one file scan, replacing the previous separate `biome format` +
 	// `biome lint` invocations that each scanned the project independently.
-	// Biome reports every diagnostic and the job shows the first ones, as a
-	// batch does, so the fix hint reads the whole report.
+	// Biome reports every diagnostic and the job shows the errors and the first
+	// others, as a batch does, so the fix hint reads the whole report.
 	emit.Progress(1, 1, "Formatting and linting code")
 	emit.PhaseStart("lint")
-	report, ok, err := lint.CheckAll(biomeBin, projectPath, configPath, -1, diagnosticLevel)
+	report, ok, err := lint.CheckAll(biomeBin, projectPath, configPath, diagnosticLevel)
 	if err != nil {
 		emit.PhaseEnd("lint", "failed")
 		return "FAILED", nil, err
 	}
-	emitBiomeDiagnostics(emit, capDiagnostics(report, biomeDisplayMax(maxDiagnostics)))
+	emitBiomeDiagnostics(emit, report, biomeDisplayMax(maxDiagnostics))
 	skipFailures, skipWarnings := 0, 0
 	if skipGuardEnabled(ctx.Params) {
 		skipFailures, skipWarnings = runSkipGuard(emit, ctx.WorkspaceRoot, projectPath)
@@ -95,6 +95,7 @@ func runLintFormat(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (strin
 		return skipBiomeFormatter(ctx, emit)
 	}
 	fix := ctx.Params.Bool("fix", true)
+	maxDiagnostics := ctx.Params.Int("max-diagnostics", 10, "maxDiagnostics")
 
 	biomeBin, err := resolveBiomeBinFn(projectPath, ctx.WorkspaceRoot)
 	if err != nil {
@@ -112,7 +113,7 @@ func runLintFormat(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (strin
 	// The summary goes first: a run that reports many diagnostics keeps it
 	// within the task's retained events.
 	emitRewrittenSummary(emit, ctx.Project.Name, report.Rewritten)
-	emitBiomeDiagnostics(emit, report)
+	emitBiomeDiagnostics(emit, report, biomeDisplayMax(maxDiagnostics))
 
 	status := "success"
 	if !ok {
@@ -153,7 +154,7 @@ func runLintCheck(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string
 	configPath := resolveBiomeConfigFn(projectPath, ctx.WorkspaceRoot, ctx.Extension.Root)
 
 	emit.PhaseStart("lint")
-	report, ok, err := lint.Check(biomeBin, projectPath, configPath, fix, unsafeFixes(ctx.Params), maxDiagnostics, diagnosticLevel)
+	report, ok, err := lint.Check(biomeBin, projectPath, configPath, fix, unsafeFixes(ctx.Params), diagnosticLevel)
 	if err != nil {
 		emit.PhaseEnd("lint", "failed")
 		return "FAILED", nil, err
@@ -161,7 +162,7 @@ func runLintCheck(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string
 	// The summary goes first: a run that reports many diagnostics keeps it
 	// within the task's retained events.
 	emitRewrittenSummary(emit, ctx.Project.Name, report.Rewritten)
-	emitBiomeDiagnostics(emit, report)
+	emitBiomeDiagnostics(emit, report, biomeDisplayMax(maxDiagnostics))
 	if skipGuardEnabled(ctx.Params) {
 		if failures, _ := runSkipGuard(emit, ctx.WorkspaceRoot, projectPath); failures > 0 {
 			ok = false
@@ -246,8 +247,51 @@ func emitRewrittenSummary(emit *jsonl.Emitter, project string, files []string) {
 	}
 }
 
-func emitBiomeDiagnostics(emit *jsonl.Emitter, report parse.BiomeReport) {
-	for _, d := range report.Diagnostics {
+// shownDiagnostics selects the diagnostics a lint job shows: every error, since
+// an error is what fails the lint, then the first others up to maxDiagnostics
+// in all, each group in the order the linter reported it. When it leaves some
+// out, a last info diagnostic counts them and names the flag that shows them.
+func shownDiagnostics(diagnostics []parse.BiomeDiagnostic, maxDiagnostics int) []parse.BiomeDiagnostic {
+	if maxDiagnostics <= 0 || len(diagnostics) <= maxDiagnostics {
+		return diagnostics
+	}
+	shown := make([]parse.BiomeDiagnostic, 0, maxDiagnostics+1)
+	var others []parse.BiomeDiagnostic
+	for _, d := range diagnostics {
+		if d.Severity == "error" {
+			shown = append(shown, d)
+		} else {
+			others = append(others, d)
+		}
+	}
+	kept := min(len(others), max(maxDiagnostics-len(shown), 0))
+	shown = append(shown, others[:kept]...)
+	left := others[kept:]
+	if len(left) == 0 {
+		return shown
+	}
+	warnings := 0
+	for _, d := range left {
+		if d.Severity == "warning" {
+			warnings++
+		}
+	}
+	var counts []string
+	if warnings > 0 {
+		counts = append(counts, fmt.Sprintf("%d warning%s", warnings, plural(warnings)))
+	}
+	if infos := len(left) - warnings; infos > 0 {
+		counts = append(counts, fmt.Sprintf("%d info%s", infos, plural(infos)))
+	}
+	return append(shown, parse.BiomeDiagnostic{Severity: "info", Description: fmt.Sprintf(
+		"%d diagnostic%s left out (%s): --max-diagnostics %d shows every one",
+		len(left), plural(len(left)), strings.Join(counts, ", "), len(diagnostics))})
+}
+
+// emitBiomeDiagnostics emits the diagnostics of report the job shows
+// (shownDiagnostics) and the counts of all of them.
+func emitBiomeDiagnostics(emit *jsonl.Emitter, report parse.BiomeReport, maxDiagnostics int) {
+	for _, d := range shownDiagnostics(report.Diagnostics, maxDiagnostics) {
 		emit.DiagnosticWithCode(d.Severity, d.Description, d.File, d.Line, d.Column, d.Category)
 	}
 	if report.Summary.Errors > 0 {

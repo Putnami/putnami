@@ -40,7 +40,7 @@ func TestFixingPasses_AFixingLintNamesEachFileItRewrote(t *testing.T) {
 			return report, err
 		},
 		"lint": func() (parse.BiomeReport, error) {
-			report, _, err := CheckProjects("biome", projects, workspace, config, true, false, 0, "")
+			report, _, err := CheckProjects("biome", projects, workspace, config, true, false, "")
 			return report, err
 		},
 	}
@@ -60,7 +60,7 @@ func TestFixingPasses_AFixingLintNamesEachFileItRewrote(t *testing.T) {
 	// A lint that only checks names no file.
 	writeFixtureFile(t, workspace, "apps/web/src/a.ts", "export const a=1\n")
 	fixingBiome(t, workspace, "apps/web/src/a.ts")
-	report, _, err := CheckProjects("biome", projects, workspace, config, false, false, 0, "")
+	report, _, err := CheckProjects("biome", projects, workspace, config, false, false, "")
 	if err != nil {
 		t.Fatal(err)
 	}

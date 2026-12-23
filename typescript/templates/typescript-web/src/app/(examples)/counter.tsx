@@ -1,5 +1,5 @@
-import { useState } from '@putnami/web';
 import { Button, HStack, Text } from '@putnami/ui';
+import { useState } from '@putnami/web';
 
 export function Counter() {
   const [count, setCount] = useState(0);

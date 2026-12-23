@@ -136,7 +136,8 @@ export async function ensurePostgresContainer(db: string): Promise<InferConfig<t
   ];
   const runResult = await $`${args}`.quiet().nothrow();
 
-  if (runResult.exitCode !== 0) {
+  // Docker refuses the name when another test file started the container since the check above.
+  if (runResult.exitCode !== 0 && !(await containerExists(name))) {
     throw dockerFailure(args, runResult);
   }
 

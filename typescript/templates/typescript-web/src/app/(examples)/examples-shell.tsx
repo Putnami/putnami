@@ -1,8 +1,9 @@
 // The shell of the example pages, which wrap themselves in it. The example
 // pages are the only files of this project that use @putnami/ui; README.md
 // says how to remove this directory and the package together.
-import type { ReactNode } from 'react';
+
 import { Container, Flex, Link, ThemeProvider, ThemeToggle } from '@putnami/ui';
+import type { ReactNode } from 'react';
 
 export function ExamplesShell({ children }: { children: ReactNode }) {
   return (

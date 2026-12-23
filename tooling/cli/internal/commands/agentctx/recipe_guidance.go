@@ -71,10 +71,10 @@ func recipeGuidance(wsRoot string, extensions []*extensionmodel.ExtensionDescrip
 }
 
 // recipeLines renders the recipe lines for the loaded extensions, by name:
-// the task pack first, then the service recipe, the framework reference and
-// the recipe index.
+// the task pack first, then the browser tests, the service recipe, the
+// framework reference and the recipe index.
 func recipeLines(loaded map[string]bool, hasIndex bool) string {
-	return taskPackLine(loaded) + recipeLine(loaded) + referenceLine(loaded) + recipeIndexLine(loaded, hasIndex)
+	return taskPackLine(loaded) + browserTestLine(loaded) + recipeLine(loaded) + referenceLine(loaded) + recipeIndexLine(loaded, hasIndex)
 }
 
 // taskPackLine names `putnami context pack --task` as the first step of an
@@ -85,6 +85,16 @@ func taskPackLine(loaded map[string]bool) string {
 		return ""
 	}
 	return "- Before you write code for an app task, run `putnami context pack --task <name> --project <p>` first: one call prints the page `doc/build-a-<name>.md` of a `@putnami/*` package the project depends on, such as `web-app` of `@putnami/web` or `postgres-api` of `@putnami/database`, then the paths of its references; an unknown name lists the tasks the project's packages ship.\n"
+}
+
+// browserTestLine names the command that runs a project's Playwright suite in
+// a workspace that loads the TypeScript extension, which owns it, or nothing
+// otherwise.
+func browserTestLine(loaded map[string]bool) string {
+	if !loaded["@putnami/typescript"] {
+		return ""
+	}
+	return "- Browser tests: `putnami test --projects <p> --e2e` serves the project, on a fresh database when it has one, and runs the Playwright suite of its `playwright.config.ts`, also one whose `testDir` is outside the workspace. Never start Playwright by hand.\n"
 }
 
 // optsIntoRecipeIndex reports whether the workspace declares the agent content

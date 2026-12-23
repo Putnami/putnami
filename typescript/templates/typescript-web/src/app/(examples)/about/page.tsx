@@ -1,5 +1,5 @@
-import { page } from '@putnami/web';
 import { Badge, Card, CardBody, Heading, Link, Text, VStack } from '@putnami/ui';
+import { page } from '@putnami/web';
 import { ExamplesShell } from '../examples-shell';
 
 const stack = [

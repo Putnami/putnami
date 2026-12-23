@@ -20,6 +20,25 @@ putnami test my-project
 putnami test . --watch
 ```
 
+### Test files run in parallel
+
+The test files of a project run in parallel, in as many processes as the task's CPU budget grants, up to 8. Each file starts with its own globals and its own modules, so import what a file needs in that file: nothing another file loaded, registered or mocked is there.
+
+Two files must not write the same database, port or path. `provision()` gives each file that calls it a database of its own (see [Testing with database](#testing-with-database)). The files run one after the other, in one process:
+
+- in a project with a database, when a test file can reach it without `provision()`: neither the file nor a local module it imports imports `provision`, and one of them imports `@putnami/database` or another driver, or starts the application with `createTestApp`. Two such files would share its tables;
+- when the project says so, for another resource its files share:
+
+```json
+{
+  "options": {
+    "@putnami/typescript:test": { "parallel": "false" }
+  }
+}
+```
+
+`"parallel": "true"` or a number of processes, there or as `--parallel=<n>`, runs the files in parallel whatever they import. Vitest and Jest keep their own setting.
+
 ### Tests without the CLI
 
 `bun test` alone runs a project's tests, a web app's included. When the test app reads a generated output (the route modules `react()` serves) that is missing or stale, `createTestApp` runs the generate step in process before the build; under `putnami test` the CLI has already run it. The first run can take longer than Bun's 5-second hook timeout, so give the `beforeAll` that creates the app a larger one:
@@ -285,7 +304,7 @@ describe('users loader', () => {
 
 ## Browser tests with Playwright
 
-`putnami test` runs Bun's test runner, not a browser. `putnami test --e2e` also runs the project's Playwright suite, against the project served for it, and fails when a test fails:
+`putnami test` runs Bun's test runner, not a browser. `putnami test --e2e` also runs the project's Playwright suite, against the project served for it, and fails when a test fails. Its line gives the tests passed, failed and skipped, such as `41/43 passed, 1 failed, 1 skipped`:
 
 ```bash
 putnami deps add @playwright/test --dev --projects web
@@ -325,7 +344,7 @@ test('the home page shows its heading', async ({ page }) => {
 
 The `test~types` step of `putnami test` type-checks every TypeScript file of the project, the config and the suite included, and every file they import; the `include` of the tsconfig does not narrow it. With `@playwright/test` in the project they check like any other file. A config that imports a file `@playwright/test` does not resolve from, such as a shared base outside the workspace, stays out of the check when the `exclude` of the project's `tsconfig.json` lists it: `"exclude": ["playwright.config.ts"]`.
 
-A suite several apps share can stay outside the project: name its directory in `testDir`. The step's `NODE_PATH` resolves its `import '@playwright/test'` from the project's packages.
+A suite several apps share can stay outside the project, or outside the workspace: name its directory in `testDir`, and run it with the same `putnami test <project> --e2e`. The step's `NODE_PATH` resolves its `import '@playwright/test'` from the project's packages.
 
 ## Mocking
 

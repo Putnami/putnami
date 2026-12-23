@@ -31,6 +31,7 @@
     "cli/canonical-workspace-guidance#a-bare-cache-runs-nothing",
     "cli/canonical-workspace-guidance#experimental-python",
     "cli/canonical-workspace-guidance#generated-agent-guidance",
+    "cli/canonical-workspace-guidance#generated-browser-tests",
     "cli/canonical-workspace-guidance#generated-framework-reference",
     "cli/canonical-workspace-guidance#generated-help",
     "cli/canonical-workspace-guidance#generated-service-recipe",

@@ -60,6 +60,10 @@ func runTest(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, map
 		return "FAILED", nil, err
 	}
 	emit.Log("info", "Test runner: "+string(command.Runner))
+	var sharedBy string
+	if params.Parallel, sharedBy = testjob.ParallelFor(command, projectPath, params.Parallel); sharedBy != "" {
+		emit.Log("info", sharedDatabaseNote(sharedBy))
+	}
 	if params.Coverage && command.CoverageUnavailable != "" {
 		emit.Log("warn", command.CoverageUnavailable)
 	}
@@ -217,6 +221,11 @@ func runTest(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, map
 
 	emit.Log("info", "Tests passed for "+ctx.Project.Name)
 	return "OK", resultData, nil
+}
+
+// sharedDatabaseNote says why a suite's test files run in sequence.
+func sharedDatabaseNote(file string) string {
+	return "the test files run in sequence: " + file + " reaches the project's database without provision(), so two files would share its tables"
 }
 
 // resolveTestCommand resolves the runner of the project at projectPath, from

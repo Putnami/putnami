@@ -13,6 +13,7 @@ import (
 	"go.putnami.dev/sdk/extension/jsonl"
 	"go.putnami.dev/typescript/extension/internal/e2e"
 	"go.putnami.dev/typescript/extension/internal/errs"
+	"go.putnami.dev/typescript/extension/internal/parse"
 	"go.putnami.dev/typescript/extension/internal/project"
 	"go.putnami.dev/typescript/extension/internal/serve"
 	"go.putnami.dev/typescript/extension/internal/testjob"
@@ -89,6 +90,31 @@ func describeRuntimeDatabases(binding string) string {
 		return " (" + names + ")"
 	}
 	return ""
+}
+
+// reportE2ECounts puts the tests the suite passed, failed and skipped on the
+// task's line, as the unit tests' task does, and returns them as its result; a
+// run that reported none has neither.
+func reportE2ECounts(emit *jsonl.Emitter, reporter *e2e.CountsReporter) map[string]any {
+	counts, ok := reporter.Read()
+	if !ok {
+		return nil
+	}
+	summary := &parse.TestSummary{
+		Total:   counts.Passed + counts.Failed + counts.Skipped,
+		Passed:  counts.Passed,
+		Failed:  counts.Failed,
+		Skipped: counts.Skipped,
+	}
+	line := formatTestSummary(summary, false, nil, 0, "")
+	if line == "" {
+		return nil
+	}
+	if counts.Flaky > 0 {
+		line += fmt.Sprintf(", %d flaky", counts.Flaky)
+	}
+	emit.Summary(line)
+	return testResultData(summary, nil, 0)
 }
 
 // runTestE2E runs the project's Playwright suite, the step `putnami test
@@ -199,14 +225,22 @@ func runTestE2E(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, 
 	cmd := exec.Command(playwright.Bin, e2e.Args(config, outDir)...) //nolint:gosec // the project's own Playwright program
 	cmd.Dir = projectPath
 	cmd.Env = e2e.Env(os.Environ(), server.Address(), playwright, outDir)
+	reporter, err := e2e.NewCountsReporter()
+	if err != nil {
+		emit.PhaseEnd("playwright", "failed")
+		return "FAILED", nil, err
+	}
+	defer reporter.Remove()
+	cmd.Env = append(cmd.Env, reporter.Env()...)
 	cmd.Stdout, cmd.Stderr = os.Stderr, os.Stderr
 	err = cmd.Run()
 	emit.Log("info", "Playwright results and report: "+outDir)
+	data := reportE2ECounts(emit, reporter)
 	var exitErr *exec.ExitError
 	switch {
 	case err == nil:
 		emit.PhaseEnd("playwright", "success")
-		return "OK", nil, nil
+		return "OK", data, nil
 	case errors.As(err, &exitErr) && exitErr.ExitCode() == 127:
 		// The shim's interpreter is missing: Playwright's program runs on Node.
 		emit.PhaseEnd("playwright", "failed")
@@ -215,7 +249,7 @@ func runTestE2E(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, 
 	case errors.As(err, &exitErr):
 		emit.PhaseEnd("playwright", "failed")
 		emit.DiagnosticWithCode("error", fmt.Sprintf("the Playwright suite failed (exit code %d)", exitErr.ExitCode()), config, 0, 0, errs.CodeTestsFailed.String())
-		return "FAILED", nil, nil
+		return "FAILED", data, nil
 	default:
 		emit.PhaseEnd("playwright", "failed")
 		return "FAILED", nil, fmt.Errorf("run %s: %w", playwright.Bin, err)

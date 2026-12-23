@@ -238,9 +238,8 @@ func TestLintFailureWithNothingToFixNamesNoCommand(t *testing.T) {
 	mockBiomeResolution(t)
 
 	for name, findings := range map[string][]string{
-		"a finding with no fix":               {biomeUnfixable},
-		"a safe fix of a test rule it skips":  {biomeSkippedRuleFix},
-		"an assist finding it does not apply": {`{"category":"assist/source/organizeImports","severity":"error","message":"The imports are not sorted.","location":{"path":"project/src/a.ts","start":{"line":1,"column":1}},"advices":[{"text":"Safe fix: Organize Imports."}]}`},
+		"a finding with no fix":              {biomeUnfixable},
+		"a safe fix of a test rule it skips": {biomeSkippedRuleFix},
 	} {
 		mockAllExec(t, func(string, []string, ...exec.Option) (*exec.Result, error) {
 			return &exec.Result{Success: false, ExitCode: 1, Stdout: biomeReport(findings...)}, nil
@@ -275,6 +274,67 @@ func TestLintFailureWithNothingToFixNamesNoCommand(t *testing.T) {
 	})
 	if status, messages := lintMessages(t, ctx, runLint); status != "FAILED" || namesFixCommand(messages, "@test/pkg") {
 		t.Errorf("ESLint runLint = %q with %q, want FAILED naming no fix command", status, messages)
+	}
+}
+
+// A failing lint shows the error that fails it, however many warnings Biome
+// reports first, and counts what it leaves out: checking, fixing and in a batch.
+func TestFailingLintShowsItsErrorsAndCountsTheRest(t *testing.T) {
+	spectest.Proves(t, lintFeature, "lint", "a-failing-lint-shows-every-error-and-counts-what-it-leaves-out")
+	mockBiomeResolution(t)
+	report := func(root string) string {
+		finding := `{"category":"lint/x","severity":"%s","message":"%s %d","location":{"path":"` + root + `/src/a.ts"}}`
+		var findings []string
+		for i := range 12 {
+			findings = append(findings, fmt.Sprintf(finding, "warning", "warning", i))
+		}
+		findings = append(findings, fmt.Sprintf(finding, "error", "error", 0), fmt.Sprintf(finding, "error", "error", 1))
+		return `{"summary":{"errors":2,"warnings":12,"infos":0},"command":"check","diagnostics":[` + strings.Join(findings, ",") + `]}`
+	}
+	check := func(name string, messages []string, shownWarnings int, notice string) {
+		t.Helper()
+		text := strings.Join(messages, "\n")
+		if !strings.Contains(text, "error 0") || !strings.Contains(text, "error 1") {
+			t.Errorf("%s hides an error: %q", name, messages)
+		}
+		if got := strings.Count(text, "warning "); got != shownWarnings {
+			t.Errorf("%s shows %d warnings, want %d: %q", name, got, shownWarnings, messages)
+		}
+		if !strings.Contains(text, notice) {
+			t.Errorf("%s does not say %q: %q", name, notice, messages)
+		}
+	}
+	mockAllExec(t, func(_ string, args []string, _ ...exec.Option) (*exec.Result, error) {
+		if !slices.Contains(args, "--max-diagnostics=none") {
+			t.Errorf("biome caps its report: %v", args)
+		}
+		root := "project"
+		if slices.Contains(args, "packages/a") {
+			root = "packages/a"
+		}
+		return &exec.Result{Success: false, ExitCode: 1, Stdout: report(root)}, nil
+	})
+	for name, job := range map[string]func(*pctx.Context, *jsonl.Emitter, []string) (string, map[string]any, error){
+		"lint": runLint, "lint-check": runLintCheck,
+	} {
+		ctx, _ := makeTestCtx(t)
+		_, messages := lintMessages(t, ctx, job)
+		check(name, messages, 8, "4 diagnostics left out (4 warnings): --max-diagnostics 14 shows every one")
+
+		// An error is never the one left out, whatever the limit.
+		ctx.Params = pctx.Params{"max-diagnostics": []byte("1")}
+		_, messages = lintMessages(t, ctx, job)
+		check(name+" --max-diagnostics 1", messages, 0, "12 diagnostics left out (12 warnings)")
+	}
+	batch, _ := makeLintBatchContext(t)
+	_, data, err := runLintBatch(batch, lintBatchCheck)
+	if err != nil {
+		t.Fatal(err)
+	}
+	results := data["batchResults"].([]lintBatchProjectResult)
+	check("a batch", descriptions(results[0].Diagnostics), 8, "4 diagnostics left out (4 warnings)")
+	if len(results[1].Diagnostics) != 0 {
+		t.Errorf("project b = %+v, want no diagnostic", results[1].Diagnostics)
 	}
 }
 

@@ -107,24 +107,23 @@ func biomeExecOptions(runDir string) []exec.Option {
 	return opts
 }
 
-// Format runs biome format on the project.
+// Format formats the project, and with fix also sorts its imports.
 func Format(biomeBin, projectPath, configPath string, fix bool) (parse.BiomeReport, bool, error) {
 	return FormatProjects(biomeBin, []string{projectPath}, "", configPath, fix)
 }
 
 // FormatProjects runs one Biome formatter invocation over all selected roots.
-// With fix, the report names the files it rewrote.
+// With fix, it also applies the safe assist actions the configuration turns
+// on, the import order among them, and the report names the files it rewrote.
+// `biome format` runs no assist action, so the writing pass is `biome check`
+// without the linter, whose fixes are the lint phase's. An assist finding it
+// cannot fix never fails the pass.
 func FormatProjects(biomeBin string, projectPaths []string, workspaceRoot, configPath string, fix bool) (parse.BiomeReport, bool, error) {
-	args := []string{"format", "--config-path=" + configPath, "--reporter=json"}
+	args := []string{"format"}
 	if fix {
-		args = append(args, "--write")
+		args = []string{"check", "--write", "--linter-enabled=false", "--enforce-assist=false"}
 	}
-	if workspaceRoot != "" {
-		// A batch must observe every diagnostic before splitting and applying
-		// the ordinary per-project display cap. A global Biome cap could let a
-		// noisy early project hide a later project's failure.
-		args = append(args, "--max-diagnostics=none")
-	}
+	args = append(args, "--config-path="+configPath, "--reporter=json", reportEveryDiagnostic)
 	runDir, targets, err := biomeTargets(workspaceRoot, projectPaths, configPath, !fix)
 	if err != nil {
 		return parse.EmptyBiomeReport(), false, fmt.Errorf("biome format: %w", err)

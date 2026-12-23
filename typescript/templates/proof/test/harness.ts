@@ -558,7 +558,8 @@ export function runTypecheckScript(rendered: RenderedProject): Promise<StepResul
  * Replays the read-only lint~check-only task (typescript/extension/internal/lint,
  * CheckAll): one `biome check` with the workspace biome.json, from the
  * directory that holds it, over the project. Unlike the task, a warning fails
- * it too: a new project's `putnami lint` must report nothing. Biome is the one
+ * it too, and so do unsorted imports: a new project's `putnami lint` must
+ * report nothing and rewrite nothing. Biome is the one
  * the workspace links; when it is not installed, prepareProject has already
  * failed and named it.
  */
@@ -570,7 +571,7 @@ export function lint(rendered: RenderedProject): Promise<StepResult> {
     'check',
     `--config-path=${join(workspace, 'biome.json')}`,
     '--assist-enabled=true',
-    '--enforce-assist=false',
+    '--enforce-assist=true',
     '--diagnostic-level=warn',
     '--error-on-warnings',
     '--max-diagnostics=none',

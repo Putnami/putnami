@@ -71,8 +71,12 @@ batchable until it has one.
   `test-e2e` task (`internal/e2e`) makes the run a fresh database on the test
   server (`provision()` in a process group of its own, dropped when its stdin
   closes), serves the project on a free port with it, runs the project's own
-  `playwright test` with `BASE_URL` and `NODE_PATH`, then stops both. Never
-  cached; off by default, so the gate starts no browser.
+  `playwright test` with `BASE_URL` and `NODE_PATH`, counts its tests with a
+  reporter of its own (`PW_TEST_REPORTER`), then stops both. Never cached; off by default, so the gate starts no browser.
+- **Test files run in parallel.** `bun test --parallel` takes the CPU budget, up
+  to 8 processes (`testjob.defaultWorkers`), each file with its own globals and
+  modules. A project with a test file that can reach a database without
+  `provision()` runs its files in turn (`testjob.SharedDatabaseFile`).
 - **`catalog:` has one reader.** `internal/catalog` is it. Install, upgrade and
   the npm publisher all resolve specifiers through that package.
 

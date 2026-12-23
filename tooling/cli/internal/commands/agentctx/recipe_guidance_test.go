@@ -308,3 +308,20 @@ func TestGuidanceNamesTheTaskPackFirst(t *testing.T) {
 		t.Errorf("the task pack line is not the first recipe line:\n%s", lines)
 	}
 }
+
+// Every workspace learns that lint writes and which flag only checks; one that
+// loads the TypeScript extension also learns the command of its browser tests.
+func TestGuidanceNamesTheBrowserTestsAndTheLintThatOnlyChecks(t *testing.T) {
+	spectest.Proves(t, "cli/canonical-workspace-guidance", "generated-browser-tests", "the-guidance-names-the-browser-test-command")
+	spectest.Proves(t, "cli/canonical-workspace-guidance", "generated-agent-guidance", "the-guidance-says-lint-writes-and-how-to-only-check")
+	for _, loaded := range []map[string]bool{{}, {"@putnami/go": true}, {"@putnami/typescript": true}} {
+		body := guidanceBody("lint", "", recipeLines(loaded, false))
+		if !strings.Contains(body, "`lint` rewrites ") || !strings.Contains(body, "`--fix=false`") {
+			t.Errorf("%v: the guidance does not say that lint writes and how to only check:\n%s", loaded, body)
+		}
+		names := strings.Contains(body, "`putnami test --projects <p> --e2e`") && strings.Contains(body, "outside the workspace")
+		if names != loaded["@putnami/typescript"] {
+			t.Errorf("%v: the guidance names the browser tests: %t", loaded, names)
+		}
+	}
+}

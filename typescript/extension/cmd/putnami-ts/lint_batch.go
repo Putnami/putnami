@@ -45,13 +45,7 @@ func runLintBatch(ctx *pctx.Context, mode string) (string, map[string]any, error
 	maxDiagnostics := ctx.Params.Int("max-diagnostics", 10, "maxDiagnostics")
 	diagnosticLevel := ctx.Params.String("diagnostic-level", "diagnosticLevel")
 
-	// Biome's singleton default is 20 when the flag is omitted. The format
-	// phase never consumes the command's max-diagnostics parameter, while the
-	// check phases override that default only with a positive value.
-	displayMaxDiagnostics := biomeDefaultMaxDiagnostics
-	if mode != lintBatchFormat {
-		displayMaxDiagnostics = biomeDisplayMax(maxDiagnostics)
-	}
+	displayMaxDiagnostics := biomeDisplayMax(maxDiagnostics)
 
 	// Each member lints with its own linter. The Biome members share one
 	// Biome invocation; each ESLint member runs ESLint from its own directory,
@@ -76,10 +70,10 @@ func runLintBatch(ctx *pctx.Context, mode string) (string, map[string]any, error
 	}
 	fix := mode == lintBatchCheck && ctx.Params.Bool("fix", true)
 	runESLintMembers(eslintIndexes, func(i int) {
-		results[i] = eslintBatchResult(ctx.WorkspaceRoot, projects[i], fix, diagnosticLevel, displayMaxDiagnostics)
+		results[i] = eslintBatchResult(ctx.WorkspaceRoot, projects[i], fix, diagnosticLevel)
 	})
 	if len(biomeProjects) > 0 {
-		biomeResults, err := runBiomeBatch(ctx, mode, biomeProjects, diagnosticLevel, displayMaxDiagnostics)
+		biomeResults, err := runBiomeBatch(ctx, mode, biomeProjects, diagnosticLevel)
 		if err != nil {
 			return "FAILED", nil, err
 		}
@@ -88,7 +82,10 @@ func runLintBatch(ctx *pctx.Context, mode string) (string, map[string]any, error
 		}
 	}
 	if mode != lintBatchFormat && skipGuardEnabled(ctx.Params) {
-		addSkipGuardDiagnostics(ctx.WorkspaceRoot, projects, results, displayMaxDiagnostics)
+		addSkipGuardDiagnostics(ctx.WorkspaceRoot, projects, results)
+	}
+	for i := range results {
+		results[i].Diagnostics = shownDiagnostics(results[i].Diagnostics, displayMaxDiagnostics)
 	}
 	// A batch that wrote nothing names, on each failed project whose findings
 	// a fixing lint fixes, the command that applies the fixes.
@@ -118,7 +115,6 @@ func runBiomeBatch(
 	mode string,
 	projects []pctx.ProjectRef,
 	diagnosticLevel string,
-	displayMaxDiagnostics int,
 ) ([]lintBatchProjectResult, error) {
 	projectPaths := make([]string, 0, len(projects))
 	for _, project := range projects {
@@ -140,7 +136,6 @@ func runBiomeBatch(
 			projectPaths,
 			ctx.WorkspaceRoot,
 			configPath,
-			-1,
 			diagnosticLevel,
 		)
 	case lintBatchFormat:
@@ -159,14 +154,13 @@ func runBiomeBatch(
 			configPath,
 			ctx.Params.Bool("fix", true),
 			unsafeFixes(ctx.Params),
-			-1,
 			diagnosticLevel,
 		)
 	}
 	if err != nil {
 		return nil, err
 	}
-	return splitBiomeBatchReport(ctx.WorkspaceRoot, projects, report, ok, displayMaxDiagnostics), nil
+	return splitBiomeBatchReport(ctx.WorkspaceRoot, projects, report, ok), nil
 }
 
 func splitBiomeBatchReport(
@@ -174,7 +168,6 @@ func splitBiomeBatchReport(
 	projects []pctx.ProjectRef,
 	report parse.BiomeReport,
 	toolSucceeded bool,
-	maxDiagnostics int,
 ) []lintBatchProjectResult {
 	results := make([]lintBatchProjectResult, len(projects))
 	indexByID := make(map[string]int, len(projects))
@@ -225,11 +218,11 @@ func splitBiomeBatchReport(
 				unattributedFailure = true
 			}
 			for i := range results {
-				appendBatchDiagnostic(&results[i], diagnostic, maxDiagnostics)
+				appendBatchDiagnostic(&results[i], diagnostic)
 			}
 			continue
 		}
-		appendBatchDiagnostic(&results[indexByID[projectID]], diagnostic, maxDiagnostics)
+		appendBatchDiagnostic(&results[indexByID[projectID]], diagnostic)
 	}
 	// Each rewritten file is named on its project, whatever the display cap:
 	// a batch gives Biome only the selected projects' files.
@@ -258,7 +251,7 @@ func splitBiomeBatchReport(
 	return results
 }
 
-func appendBatchDiagnostic(result *lintBatchProjectResult, diagnostic parse.BiomeDiagnostic, maxDiagnostics int) {
+func appendBatchDiagnostic(result *lintBatchProjectResult, diagnostic parse.BiomeDiagnostic) {
 	if lint.FixApplies(diagnostic) {
 		result.fixable = true
 	}
@@ -270,9 +263,7 @@ func appendBatchDiagnostic(result *lintBatchProjectResult, diagnostic parse.Biom
 	default:
 		result.Summary.Infos++
 	}
-	if maxDiagnostics <= 0 || len(result.Diagnostics) < maxDiagnostics {
-		result.Diagnostics = append(result.Diagnostics, diagnostic)
-	}
+	result.Diagnostics = append(result.Diagnostics, diagnostic)
 }
 
 func batchWorkspacePath(workspaceRoot, path string) string {

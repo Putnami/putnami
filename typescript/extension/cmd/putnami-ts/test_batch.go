@@ -110,6 +110,10 @@ func runProjectTestSuite(
 	if err != nil {
 		return failTestBatchProject(result, proj.Name, "Test runner unavailable", err, errs.CodeTestsFailed.String())
 	}
+	var sharedBy string
+	if params.Parallel, sharedBy = testjob.ParallelFor(command, projectPath, params.Parallel); sharedBy != "" {
+		emit.LogEvent("info", sharedDatabaseNote(sharedBy), map[string]any{protocolcli.BatchProjectLogContextKey: proj.ID}, nil)
+	}
 	if params.Coverage && command.CoverageUnavailable != "" {
 		result.Diagnostics = append(result.Diagnostics, testBatchDiagnostic{Severity: "warning", Description: command.CoverageUnavailable})
 	}

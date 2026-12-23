@@ -48,7 +48,6 @@ func TestRunLintBatchOneInvocationSplitsStatusesAndDiagnostics(t *testing.T) {
 	for _, want := range []string{
 		"packages/a",
 		"packages/b",
-		"--assist-enabled=true",
 		"--enforce-assist=false",
 		"--max-diagnostics=none",
 	} {

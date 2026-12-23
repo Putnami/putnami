@@ -68,10 +68,10 @@ func runSkipGuard(emit *jsonl.Emitter, workspaceRoot, projectPath string) (int, 
 
 // addSkipGuardDiagnostics appends each project's skip guard findings to its
 // batch result; an error fails the project.
-func addSkipGuardDiagnostics(workspaceRoot string, projects []pctx.ProjectRef, results []lintBatchProjectResult, maxDiagnostics int) {
+func addSkipGuardDiagnostics(workspaceRoot string, projects []pctx.ProjectRef, results []lintBatchProjectResult) {
 	for i, project := range projects {
 		for _, diagnostic := range skipGuardDiagnostics(workspaceRoot, filepath.Join(workspaceRoot, project.Path)) {
-			appendBatchDiagnostic(&results[i], diagnostic, maxDiagnostics)
+			appendBatchDiagnostic(&results[i], diagnostic)
 			if diagnostic.Severity == "error" {
 				results[i].Status = "FAILED"
 			}

@@ -64,7 +64,8 @@
         "verification": {
           "kind": "acceptance",
           "checks": [
-            "generated-bootstrap-routes-discovery-to-the-cli"
+            "generated-bootstrap-routes-discovery-to-the-cli",
+            "the-guidance-says-lint-writes-and-how-to-only-check"
           ]
         }
       },
@@ -106,6 +107,19 @@
           "kind": "acceptance",
           "checks": [
             "the-guidance-names-the-task-pack-first"
+          ]
+        }
+      },
+      {
+        "id": "generated-browser-tests",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "the-guidance-names-the-browser-test-command"
           ]
         }
       },

@@ -462,7 +462,7 @@ func TestEmitBiomeDiagnostics_Empty(_ *testing.T) {
 	emit := jsonl.New()
 	report := parse.BiomeReport{}
 	// Should not panic
-	emitBiomeDiagnostics(emit, report)
+	emitBiomeDiagnostics(emit, report, 10)
 }
 
 func TestEmitBiomeDiagnostics_WithDiagnostics(_ *testing.T) {
@@ -478,7 +478,7 @@ func TestEmitBiomeDiagnostics_WithDiagnostics(_ *testing.T) {
 		},
 	}
 	// Should not panic
-	emitBiomeDiagnostics(emit, report)
+	emitBiomeDiagnostics(emit, report, 10)
 }
 
 func TestEmitBiomeDiagnostics_OnlyWarnings(_ *testing.T) {
@@ -488,7 +488,7 @@ func TestEmitBiomeDiagnostics_OnlyWarnings(_ *testing.T) {
 			Warnings: 5,
 		},
 	}
-	emitBiomeDiagnostics(emit, report)
+	emitBiomeDiagnostics(emit, report, 10)
 }
 
 func TestEmitBiomeDiagnostics_OnlyInfos(_ *testing.T) {
@@ -498,7 +498,7 @@ func TestEmitBiomeDiagnostics_OnlyInfos(_ *testing.T) {
 			Infos: 3,
 		},
 	}
-	emitBiomeDiagnostics(emit, report)
+	emitBiomeDiagnostics(emit, report, 10)
 }
 
 // ---- emitCoverageSynthesis ----
@@ -1116,13 +1116,14 @@ func TestWorkspaceBiomeDefault_FreshWorkspacePutnamiLifecycle(t *testing.T) {
 		t.Fatalf("lint with CI set failed without naming `putnami lint --fix --projects @fixture/biome-default`:\n%s", output)
 	}
 
-	// The default lint writes the formatter's and the linter's safe fixes, and
+	// The default lint writes the formatter's fixes, the import and export
+	// order, which sets a block of exports apart, and the linter's safe fixes, and
 	// leaves a non-null assertion as it is: Biome's unsafe fix turns it into an
 	// optional chain, whose type no longer fits decodeURIComponent.
 	runPutnamiInWorkspace(t, putnami, workspaceRoot, "lint", "--projects", "@fixture/biome-default", "--no-cache")
 	decoded := readFreshWorkspaceFile(t, workspaceRoot, "app/src/decode.ts")
-	if want := "const match = /a(b)/.exec('ab');\nconst decoded = decodeURIComponent(match![1]);\nexport { decoded };\n"; decoded != want {
-		t.Fatalf("default lint wrote %q, want the formatting and safe fixes alone, %q", decoded, want)
+	if want := "const match = /a(b)/.exec('ab');\nconst decoded = decodeURIComponent(match![1]);\n\nexport { decoded };\n"; decoded != want {
+		t.Fatalf("default lint wrote %q, want the formatting, the export block set apart and the safe fixes alone, %q", decoded, want)
 	}
 
 	// Removing a console call changes what the code does: the default lint

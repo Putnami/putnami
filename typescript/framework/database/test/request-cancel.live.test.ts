@@ -5,6 +5,8 @@ import { type Application, application, http } from '@putnami/application';
 import { abortableQuery, QueryAbortError } from '../src/abort';
 import { createDatasourceClient } from '../src/postgres/datasource-client';
 import { createDriverPool } from '../src/postgres/driver-pool';
+// The test configuration keeps the sessions in the database: this registers that store.
+import '../src/session/database.store';
 import type { SqlClient } from '../src/sql-client';
 import { isDockerAvailable } from './utils/postgres-helper';
 

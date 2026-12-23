@@ -14,7 +14,7 @@
   "requirements": [
     {
       "id": "batched-phases",
-      "text": "A batched phase member writes only its own outputs, as solo, even when a sibling fails."
+      "text": "A batched member writes only its own outputs, even when a sibling fails."
     },
     {
       "id": "build-output",
@@ -30,7 +30,7 @@
     },
     {
       "id": "npm-packages",
-      "text": "A staged npm package loads under its loader contract with agent content and user docs; packaging refuses missing assets, nameless manifests and tsc projects."
+      "text": "A staged package loads under its loader contract with agent content and user docs; packaging refuses missing assets, nameless manifests and tsc projects."
     },
     {
       "id": "extension-archives",
@@ -42,7 +42,7 @@
     },
     {
       "id": "lint",
-      "text": "Lint uses its Biome config, skips nested projects and Putnami's files, reports ESLint messages, fixes safely by default, naming rewritten files."
+      "text": "Lint uses its Biome config, skips nested projects and Putnami's files, reports ESLint messages and every error, fixes safely and sorts imports by default, naming rewritten files."
     },
     {
       "id": "bun-toolchain",
@@ -66,11 +66,11 @@
     },
     {
       "id": "test-runners",
-      "text": "Bun, Vitest or Jest tests type-check every file, run within the CPU budget, honor reruns and name filters, report JUnit, coverage, counts and databases in a bounded summary."
+      "text": "Bun, Vitest or Jest tests type-check every file, run in parallel within the CPU budget unless sharing databases, honor reruns and name filters, report JUnit, coverage, counts and databases in a bounded summary."
     },
     {
       "id": "committed-contracts",
-      "text": "Generate commits the complete OpenAPI contract and route inventory, and fails on drift."
+      "text": "Generate commits the complete OpenAPI contract and route inventory, failing on drift."
     },
     {
       "id": "compile",
@@ -94,11 +94,11 @@
     },
     {
       "id": "test-environment",
-      "text": "A test gets its project's database and declares its infrastructure flags."
+      "text": "Tests get their project's database and declare infrastructure flags."
     },
     {
       "id": "app-skills",
-      "text": "The extension ships one skill per common app step, each at most 4096 bytes."
+      "text": "The extension ships ≤4096-byte skills, one per common app step."
     }
   ],
   "decisions": [

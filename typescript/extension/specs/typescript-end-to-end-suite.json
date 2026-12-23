@@ -12,7 +12,7 @@
   "requirements": [
     {
       "id": "the-suite-runs-against-the-served-project",
-      "text": "putnami test --e2e starts the serve entrypoint of a project with a Playwright config on a free port, runs the project's own playwright test with BASE_URL set to that address, stops the server, and fails when the suite fails."
+      "text": "putnami test --e2e starts the serve entrypoint of a project with a Playwright config on a free port, runs the project's own playwright test with BASE_URL set to that address, stops the server, puts the tests passed, failed and skipped on the task's line, and fails when the suite fails."
     },
     {
       "id": "a-suite-outside-the-project-resolves-playwright",

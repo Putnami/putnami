@@ -27,7 +27,7 @@
     },
     {
       "id": "generated-agent-guidance",
-      "text": "Generated context writes only its entrypoints, CLAUDE.md importing an AGENTS.md of at most 2048 bytes that routes workspace discovery to the CLI commands printing it and names the CLI gate."
+      "text": "Generated context writes only its entrypoints, CLAUDE.md importing an AGENTS.md of at most 2048 bytes that routes workspace discovery to the CLI commands printing it, names the CLI gate, and says that lint writes and which flag only checks."
     },
     {
       "id": "generated-service-recipe",
@@ -40,6 +40,10 @@
     {
       "id": "generated-task-pack",
       "text": "The guidance of a workspace loading the TypeScript extension names putnami context pack --task <name> as the first step of an app task, before the service recipe and the framework reference, with the shipped tasks as examples; otherwise no such line."
+    },
+    {
+      "id": "generated-browser-tests",
+      "text": "The guidance of a workspace loading the TypeScript extension names putnami test --e2e as the way to run its Playwright suites, one outside the workspace included; otherwise no such line."
     },
     {
       "id": "recipes-carry-inline-code",

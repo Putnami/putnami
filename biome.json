@@ -269,7 +269,7 @@
       "recommended": true,
       "source": {
         "organizeImports": {
-          "level": "on",
+          "level": "off",
           "options": {
             "identifierOrder": "natural",
             "groups": [":BUN:", ":NODE:", ":PACKAGE:", ":ALIAS:", ":PATH:"]

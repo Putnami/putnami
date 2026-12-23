@@ -7,9 +7,14 @@ import (
 	"go.putnami.dev/typescript/extension/internal/parse"
 )
 
+// reportEveryDiagnostic makes Biome report every diagnostic. Biome's own cap
+// keeps the first ones in its order, so warnings could hide the error that
+// fails the lint: the lint job chooses what it shows from the whole report.
+const reportEveryDiagnostic = "--max-diagnostics=none"
+
 // Check runs biome lint on the project.
-func Check(biomeBin, projectPath, configPath string, fix, unsafe bool, maxDiagnostics int, diagnosticLevel string) (parse.BiomeReport, bool, error) {
-	return CheckProjects(biomeBin, []string{projectPath}, "", configPath, fix, unsafe, maxDiagnostics, diagnosticLevel)
+func Check(biomeBin, projectPath, configPath string, fix, unsafe bool, diagnosticLevel string) (parse.BiomeReport, bool, error) {
+	return CheckProjects(biomeBin, []string{projectPath}, "", configPath, fix, unsafe, diagnosticLevel)
 }
 
 // testRuleSkips keeps the writing pass from running Biome's test rules. Their
@@ -23,12 +28,13 @@ var testRuleSkips = []string{"--skip=suspicious/noSkippedTests", "--skip=suspici
 // FixApplies reports whether a fixing lint applies a fix for d: the formatter
 // rewrites a format drift, and the linter writes the safe fix Biome offers, or
 // the fix ESLint offers, except for the test rules the writing pass skips. The
-// writing pass runs no assist action, so an assist finding has none.
+// formatting pass applies the safe fix of an assist action, such as the import
+// order.
 func FixApplies(d parse.BiomeDiagnostic) bool {
 	if d.Category == "format" {
 		return true
 	}
-	if !d.Fixable || strings.HasPrefix(d.Category, "assist/") {
+	if !d.Fixable {
 		return false
 	}
 	for _, skip := range testRuleSkips {
@@ -50,21 +56,15 @@ func CheckProjects(
 	projectPaths []string,
 	workspaceRoot, configPath string,
 	fix, unsafe bool,
-	maxDiagnostics int,
 	diagnosticLevel string,
 ) (parse.BiomeReport, bool, error) {
-	args := []string{"lint", "--reporter=json", "--config-path=" + configPath}
+	args := []string{"lint", "--reporter=json", "--config-path=" + configPath, reportEveryDiagnostic}
 	if fix {
 		args = append(args, "--write")
 		if unsafe {
 			args = append(args, "--unsafe")
 		}
 		args = append(args, testRuleSkips...)
-	}
-	if maxDiagnostics < 0 {
-		args = append(args, "--max-diagnostics=none")
-	} else if maxDiagnostics > 0 {
-		args = append(args, fmt.Sprintf("--max-diagnostics=%d", maxDiagnostics))
 	}
 	if diagnosticLevel != "" {
 		args = append(args, "--diagnostic-level="+diagnosticLevel)

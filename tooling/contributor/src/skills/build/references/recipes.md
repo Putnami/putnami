@@ -269,6 +269,17 @@ export default function TaskDetailPage() {
   - A per-project database test helper that hardcodes a connection string or starts its own container
   - A test that opens a raw driver connection instead of the default datasource
 
+### Test an app in a browser with Playwright
+
+- Sample: `typescript/samples/03-web`
+- Primitives:
+  - `putnami deps add @playwright/test --dev --projects <p>, then putnami test --projects <p> --e2e: it serves the project on a free port, on a fresh migrated database when the project has one, runs the suite, and reports the tests passed, failed and skipped`
+  - `playwright.config.ts in the project: use.baseURL from process.env['BASE_URL'], testMatch '**/*.e2e.ts', and no webServer`
+  - `the suite under e2e/ in files named *.e2e.ts, or a shared one outside the project or the workspace that testDir names`
+- Replaces:
+  - Playwright started by hand, with a NODE_PATH, a server and a database of its own
+  - A browser test named *.test.ts or *.spec.ts inside the project: putnami test runs it with the unit tests
+
 ### Serve a server-rendered route with an interactive island
 
 - Sample: `typescript/samples/03-web`

@@ -37,6 +37,14 @@ const record = {
 	open: process.env.PLAYWRIGHT_HTML_OPEN,
 };
 await Bun.write(process.env.FAKE_RECORD, JSON.stringify(record));
+if (process.env.FAKE_OUTCOMES) {
+	// Playwright loads the reporter PW_TEST_REPORTER names and calls these hooks.
+	const Reporter = (await import(process.env.PW_TEST_REPORTER)).default;
+	const reporter = new Reporter();
+	const tests = process.env.FAKE_OUTCOMES.split(",").map((outcome) => ({ outcome: () => outcome }));
+	reporter.onBegin({}, { allTests: () => tests });
+	reporter.onEnd();
+}
 process.exit(Number(process.env.FAKE_EXIT ?? 0));
 `
 
@@ -152,6 +160,38 @@ func TestTestE2ERunsTheSuiteAgainstTheServedProject(t *testing.T) {
 	t.Setenv("FAKE_EXIT", "1")
 	if status, _, err := runTestE2E(ctx, jsonl.New(), nil); err != nil || status != "FAILED" {
 		t.Fatalf("a failing suite: test-e2e = %s, %v; want FAILED", status, err)
+	}
+}
+
+// The task's line counts the suite's tests, whether it passes or fails, and a
+// run that ended before Playwright reported any says nothing of them.
+func TestTestE2ECountsTheTests(t *testing.T) {
+	spectest.Proves(t, e2eFeature, "the-suite-runs-against-the-served-project", "the-task-line-counts-the-tests-passed-failed-and-skipped")
+	ctx, _ := e2eCtx(t)
+	for _, run := range []struct{ outcomes, exit, status, line string }{
+		{"expected,expected,skipped", "0", "OK", "2/3 passed, 1 skipped"},
+		{"expected,flaky,unexpected,skipped", "1", "FAILED", "2/4 passed, 1 failed, 1 skipped, 1 flaky"},
+		{"", "1", "FAILED", ""},
+	} {
+		t.Setenv("FAKE_OUTCOMES", run.outcomes)
+		t.Setenv("FAKE_EXIT", run.exit)
+		var out strings.Builder
+		status, data, err := runTestE2E(ctx, jsonl.NewWriter(&out), nil)
+		if err != nil || status != run.status {
+			t.Fatalf("%s: test-e2e = %s, %v; want %s", run.outcomes, status, err, run.status)
+		}
+		if run.line == "" {
+			if data != nil || strings.Contains(out.String(), " passed") {
+				t.Errorf("a run without a report counts tests: %v\n%s", data, out.String())
+			}
+			continue
+		}
+		if !strings.Contains(out.String(), `"`+run.line+`"`) {
+			t.Errorf("%s: no summary %q in\n%s", run.outcomes, run.line, out.String())
+		}
+		if summary, _ := data["testSummary"].(map[string]any); summary["total"] != strings.Count(run.outcomes, ",")+1 {
+			t.Errorf("%s: result = %v", run.outcomes, data)
+		}
 	}
 }
 

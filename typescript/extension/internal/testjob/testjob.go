@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"go.putnami.dev/protocol/features/spectest"
-	"go.putnami.dev/sdk/extension/cpubudget"
 	"go.putnami.dev/sdk/extension/exec"
 	"go.putnami.dev/sdk/extension/hostenv"
 	"go.putnami.dev/typescript/extension/internal/parse"
@@ -101,16 +100,9 @@ func buildTestArgs(outputPath string, params TestParams) []string {
 	}
 	switch params.Parallel {
 	case "", "false":
-		// Off by default: the putnami DAG already runs projects in parallel, so
-		// in-suite workers multiply contention unless a project opts in.
+		// One process runs the files in turn, sharing its modules and globals.
 	case "true":
-		// As many workers as the job's CPU budget grants, else bun's own
-		// width, the host's cores.
-		if budget := cpubudget.Get(); budget > 0 {
-			args = append(args, "--parallel="+strconv.Itoa(budget))
-		} else {
-			args = append(args, "--parallel")
-		}
+		args = append(args, "--parallel="+strconv.Itoa(defaultWorkers()))
 	default:
 		args = append(args, "--parallel="+params.Parallel)
 	}
@@ -327,10 +319,10 @@ type TestParams struct {
 	TestNamePattern string
 	Test            string
 	Concurrent      string
-	// Parallel opts a project's suite into bun test's worker processes
-	// (Bun 1.4): "" or "false" = off (default), "true" = --parallel,
-	// a number = --parallel=N. Off by default because the putnami DAG
-	// already parallelizes across projects.
+	// Parallel runs the suite's test files in bun test's worker processes:
+	// "true" = as many as the job's CPU budget grants, up to
+	// maxDefaultWorkers; a number = that many; "" or "false" = in sequence, in
+	// one process. ParallelFor resolves an unset parameter for a project.
 	Parallel        string
 	PassWithNoTests bool
 	// Runner is the runner parameter of the test command: bun, vitest, jest,

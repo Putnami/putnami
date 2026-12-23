@@ -54,6 +54,10 @@ maintenance database, the datasource and the migration-source digest, and clones
 per-suite databases from it (advisory-lock-guarded). A datasource the bundle has
 no migrations for gets no template — it takes the fresh path — so two datasources
 sharing one maintenance database can never clone each other's template.
+`putnami test` runs the test files of a project in parallel: call `provision()`
+in each file that reaches the database, and each gets its own. When a file
+reaches it without `provision()`, the files of the project run one after the
+other.
 `cleanup()` drops the per-suite databases/schemas and
 restores `DATABASE_BINDINGS` and the override; the template is left warm.
 A killed test process never runs `cleanup()`, so with database isolation and
