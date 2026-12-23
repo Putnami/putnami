@@ -26,7 +26,7 @@ import (
 // language's extension, whose probe declares its sources as metadata inputs.
 var warmProvidersFiles = map[string]string{
 	".gitignore":   ".putnami\n.gen\nnode_modules\ndist\n*.tsbuildinfo\n",
-	"package.json": `{"name": "counts", "private": true, "packageManager": "bun@1.4.5", "workspaces": ["web"]}` + "\n",
+	"package.json": `{"name": "counts", "private": true, "packageManager": "bun@1.5.0", "workspaces": ["web"]}` + "\n",
 	"putnami.workspace.json": `{"name": "counts", "extensions": ["/go/extension", "/typescript/extension"],` +
 		` "includes": ["core", "app", "web"], "registries": ` + registries + `}` + "\n",
 	"go.work":           "go 1.26\n\nuse (\n\t./app\n\t./core\n)\n",

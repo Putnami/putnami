@@ -30,7 +30,7 @@ var shellFiles = map[string]string{
 // whose hooks run before its build.
 var webFiles = map[string]string{
 	".gitignore":   ".putnami\nnode_modules\ndist\n*.tsbuildinfo\n.gen\n",
-	"package.json": `{"name": "counts", "private": true, "packageManager": "bun@1.4.5", "workspaces": ["lib"]}` + "\n",
+	"package.json": `{"name": "counts", "private": true, "packageManager": "bun@1.5.0", "workspaces": ["lib"]}` + "\n",
 	"putnami.workspace.json": `{"name": "counts", "extensions": ["/.ext/typescript", "/.ext/dev", "/.ext/application",` +
 		` "/.ext/web"], "includes": ["lib"]}` + "\n",
 	"lib/putnami.json": `{"name": "lib", "extensions": ["@putnami/typescript", "@putnami/application",` +
@@ -92,7 +92,7 @@ var moonFiles = integrationFiles("moon", map[string]string{
 
 // turboFiles is a Turborepo with one package.
 var turboFiles = integrationFiles("turbo", map[string]string{
-	"package.json":              `{"name": "counts", "private": true, "packageManager": "bun@1.4.5", "workspaces": ["packages/*"]}` + "\n",
+	"package.json":              `{"name": "counts", "private": true, "packageManager": "bun@1.5.0", "workspaces": ["packages/*"]}` + "\n",
 	"turbo.json":                `{"tasks": {"build": {"outputs": ["dist/**"]}}}` + "\n",
 	"packages/lib/package.json": `{"name": "lib", "version": "1.0.0", "scripts": {"build": "true"}}` + "\n",
 })
