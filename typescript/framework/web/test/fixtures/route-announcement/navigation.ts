@@ -1,6 +1,6 @@
 import { hydratePage } from '../../../src/client/router/hydrate';
 import { ROUTE_ANNOUNCER_ID } from '../../../src/shared/route-announcer';
-import { announcedRoutes } from './app';
+import { announcedRoutes, showLate } from './app';
 
 // The navigation the route-announcement fixtures run, in happy-dom
 // (`browser.ts`) and in Chromium (`chromium.ts`): it hydrates the document the
@@ -126,7 +126,14 @@ export async function runRouteAnnouncement(): Promise<RouteAnnouncementReport> {
   await step('bare', activate('bare'), () => shows('bare')() && says() !== null);
   await step('plain', activate('plain'), () => shows('plain')() && says() !== null);
   await step('waiting', activate('late'), shows('loading'));
-  await step('late', () => undefined, shows('late'));
+  await step('late', () => showLate['late']?.(), shows('late'));
+  // The next navigation ends the wait: the page is announced once.
+  await step('waitingAgain', activate('late-left'), shows('loading'));
+  await step('leaving', activate('b'), shows('b'));
+  // The reader moved on while the page loaded: it is announced, and the focus stays.
+  await step('waitingLast', activate('late-moved'), shows('loading'));
+  query('a')?.focus();
+  await step('moved', () => showLate['late-moved']?.(), shows('late-moved'));
   await step('render error', activate('throws'), () => document.body.textContent?.includes('Oups') ?? false);
   await step('hash', activate('part'), shows('b'));
   await step('autofocus', activate('autofocus'), shows('autofocus'));

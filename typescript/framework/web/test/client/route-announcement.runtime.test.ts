@@ -63,7 +63,17 @@ describe('the announcement of a client navigation', () => {
     { ...announced, check: 'a-navigation-to-another-page-announces-it' },
     () => {
       expectSteps('link', 'back', 'forward', 'formRedirect', 'untitled', 'same', 'bare', 'plain');
-      expectSteps('waiting', 'late', 'hidden', 'render error', 'error', 'missing', 'backFromMissing');
+      expectSteps(
+        'waiting',
+        'late',
+        'waitingAgain',
+        'leaving',
+        'hidden',
+        'render error',
+        'error',
+        'missing',
+        'backFromMissing',
+      );
     },
   );
 
@@ -80,7 +90,7 @@ describe('the announcement of a client navigation', () => {
     'leaves the focus where the page or preventScrollReset puts it',
     { ...announced, check: 'a-page-that-places-the-focus-keeps-it' },
     () => {
-      expectSteps('autofocus', 'effect', 'keep', 'keepWithoutFocus');
+      expectSteps('autofocus', 'effect', 'keep', 'keepWithoutFocus', 'moved');
     },
   );
 

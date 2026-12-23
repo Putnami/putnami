@@ -27,9 +27,21 @@ function Layout() {
     h(
       'nav',
       null,
-      ...['a', 'b', 'untitled', 'same', 'bare', 'autofocus', 'effect', 'broken', 'throws', 'late', 'hidden'].map(
-        (name) => link(name, `/${name}`),
-      ),
+      ...[
+        'a',
+        'b',
+        'untitled',
+        'same',
+        'bare',
+        'autofocus',
+        'effect',
+        'broken',
+        'throws',
+        'late',
+        'late-left',
+        'late-moved',
+        'hidden',
+      ].map((name) => link(name, `/${name}`)),
       link('plain', '/plain/été'),
       link('missing', '/missing/page'),
       link('part', '/b#part'),
@@ -70,20 +82,27 @@ function FocusInEffect() {
   return h('main', null, h('h1', null, 'Search'), h('input', { id: 'search', ref }), rendered('effect'));
 }
 
+/** Shows the content of the late page of that name, which suspends until then. */
+export const showLate: Record<string, () => void> = {};
+
 /** A page whose title and heading come with a component that loads after the navigation. */
-const LateContent = React.lazy(
-  () =>
-    new Promise<{ default: React.ComponentType }>((resolve) =>
-      setTimeout(() => resolve({ default: () => content }), 100),
-    ),
-);
-function Late() {
-  return h('main', { id: 'main-late' }, h(React.Suspense, { fallback: rendered('loading') }, h(LateContent)));
+function latePage(name: string): RouteObject {
+  const loaded = new Promise<{ default: React.ComponentType }>((resolve) => {
+    showLate[name] = () =>
+      resolve({
+        default: () => h(React.Fragment, null, h(Title, null, 'Late page'), heading('Late heading'), rendered(name)),
+      });
+  });
+  const Content = React.lazy(() => loaded);
+  return {
+    path: name,
+    id: name,
+    Component: () => h('main', { id: 'main-late' }, h(React.Suspense, { fallback: rendered('loading') }, h(Content))),
+  };
 }
 
 const rendered = (name: string) => h('output', testId('rendered'), name);
 const heading = (text: string) => h('h1', null, text);
-const content = h(React.Fragment, null, h(Title, null, 'Late page'), heading('Late heading'), rendered('late'));
 
 /** The routes; `load` records each loader the router runs. */
 export function announcedRoutes(load: (id: string) => unknown = () => null): RouteObject[] {
@@ -112,7 +131,9 @@ export function announcedRoutes(load: (id: string) => unknown = () => null): Rou
         { path: 'untitled', id: 'untitled', Component: page('untitled', undefined, heading('No title')) },
         { path: 'bare', id: 'bare', Component: page('bare', undefined, h('h2', null, 'A section')) },
         { path: 'same', id: 'same', Component: page('same', undefined, heading('No title')) },
-        { path: 'late', id: 'late', Component: Late },
+        latePage('late'),
+        latePage('late-left'),
+        latePage('late-moved'),
         {
           path: 'hidden',
           id: 'hidden',

@@ -485,7 +485,8 @@ forward, `@putnami/web` does two things:
 An error page is announced and focused as a page; its `h2` serves when it has no
 `h1`. A page that suspends without a new title or `h1` gets the focus on its
 landmark at once. It is announced, and its `h1` focused, when they show. After
-2 seconds without either, its path is announced.
+2 seconds without either, its path is announced. What shows once the page is
+announced changes nothing: keep the title or the `h1` out of the `Suspense`.
 
 The first render, a change of
 the query or the fragment alone, a revalidation and a fetcher submission

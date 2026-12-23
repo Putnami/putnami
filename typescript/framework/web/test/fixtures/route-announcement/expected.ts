@@ -22,6 +22,10 @@ export const ANNOUNCED_STEPS: Record<string, AnnouncedStep> = {
   // A page that suspends is announced once it shows its name.
   waiting: { announced: null, focused: '#main-late' },
   late: { announced: 'Late page', focused: 'h1 Late heading' },
+  waitingAgain: { announced: null, focused: '#main-late' },
+  leaving: { announced: 'Page B', focused: 'h1 Heading B' },
+  waitingLast: { announced: null, focused: '#main-late' },
+  moved: { announced: 'Late page', focused: 'a' },
   // A link to a part of a page lands on that part.
   hash: { announced: 'Page B', focused: '#part' },
   // The page, or the navigation, decides where the focus goes.
