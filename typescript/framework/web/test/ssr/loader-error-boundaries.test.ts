@@ -133,7 +133,8 @@ async function render(http: { get: ReturnType<typeof mock> }, httpRoute: string,
 /** The parts of a server document a test reads. */
 function parse(status: number, html: string): RenderedPage {
   const start = html.indexOf('<div id="root">') + '<div id="root">'.length;
-  const end = html.lastIndexOf('</div>');
+  // What follows the root: the live region of a page that hydrates, the end of a pre-rendered one.
+  const end = html.search(/<\/div>(<div id="putnami-route-announcer"|<\/body>)/);
   const data = /window\.__staticRouterHydrationData = (\{.*?\});<\/script>/.exec(html)?.[1];
   const errors = data ? (JSON.parse(data) as { errors: Record<string, unknown> | null }).errors : null;
   return { status, root: html.slice(start, end), errorRouteIds: Object.keys(errors ?? {}) };

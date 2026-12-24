@@ -45,16 +45,16 @@ route matches, with status 404;
 | Hook / component | Use |
 |------|-----|
 | `useLoaderData<T>()` / `useActionData<T, F>()` | The route's loader data / last action result, its failure typed `F` |
-| `useNavigation()` / `useNavigate()` / `useParams()` | Navigation state, programmatic navigation, route parameters |
+| `useNavigation()` / `useNavigate()` / `useParams()` | Navigation state, navigation by code, route parameters |
 | `useRouteError()` / `isRouteErrorResponse(err)` | The error in an error boundary, narrowed to a thrown response, `data()` or a loader's `HttpException` |
-| `<Form method="post">` / `<CsrfInput />` | Progressive-enhancement form / CSRF token for no-JavaScript forms |
+| `<Form method="post">` / `<CsrfInput />` | Form that works without JavaScript / its CSRF token |
 | `<Link to>` / `<Outlet />` / `Slot` | Client navigation / layout children / static children inside an island |
-| `<Title>` / `<Lang>` / `<Meta>` | The document's `<title>`, `<html lang>` and meta tags, from a layout or a page |
+| `<Title>` / `<Lang>` / `<Meta>` | Title, language and meta tags, from a layout or a page |
 
-The router is the framework's own: its types (`Location`, `To`, `RouteObject`,
-`SubmitOptions`, ...) come from `@putnami/web`, never `react-router`. A
-submission sends form fields; a JSON or text `encType` throws.
+Router types (`Location`, `To`, `RouteObject`, ...) come from `@putnami/web`, never `react-router`.
+A submission sends form fields; a JSON or text `encType` throws.
 `fetcher.submit(data, { defaultShouldRevalidate: false })` skips revalidation.
+Give each page a `<Title>` and an `h1` in `main`: navigation announces and focuses them.
 
 ## Setup
 

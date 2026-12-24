@@ -10,6 +10,7 @@ import { dispatchNavigations } from '../bindings/navigation';
 import { loadRouteData } from '../form/loader.handler';
 import { RouterProvider } from '../bindings/provider';
 import { SecurityContextProvider, setSecurityContext } from '../security/security-context';
+import { RouteAnnouncement } from './route-announcement';
 import { setRouterRoutes } from './router-routes';
 import { restoreScrollAtRoot } from './scroll-restoration';
 
@@ -207,7 +208,12 @@ export async function hydratePage(containerId: string, generatedRoutes: RouteObj
   // nothing: the server already rendered — and already recorded — this view.
   dispatchNavigations(router);
 
-  const routerElement = React.createElement(RouterProvider, { router });
+  // Tell assistive technology of each page a client navigation shows.
+  const routerElement = React.createElement(
+    RouteAnnouncement,
+    { router, root: rootElem },
+    React.createElement(RouterProvider, { router }),
+  );
 
   const securedElement = React.createElement(SecurityContextProvider, { value: securityContext }, routerElement);
   const elem =

@@ -471,6 +471,42 @@ data: no loader runs. A route that must reload on such a step returns `true`
 from its `shouldRevalidate`; it receives `defaultShouldRevalidate: false` for
 that step.
 
+### Screen Readers and Focus
+
+A client navigation loads no document, so a screen reader hears nothing of it by
+itself. When the path changes, by a link, `navigate`, a redirect, or back and
+forward, `@putnami/web` does two things:
+
+| What | How |
+|------|-----|
+| Announces the page | The live region the server renders after the root says the new `document.title`. When the title did not change, it says the page's `h1`, else its path. |
+| Moves the focus | To the target of the URL's fragment, else the page's `h1`, else its `main` landmark, else the root. The focus shows no outline and does not scroll. |
+
+An error page is announced and focused as a page; its `h2` serves when it has no
+`h1`. A page that suspends without a new title or `h1` gets the focus on its
+landmark at once. It is announced, and its `h1` focused, when they show. After
+2 seconds without either, its path is announced. What shows once the page is
+announced changes nothing: keep the title or the `h1` out of the `Suspense`.
+
+The first render, a change of
+the query or the fragment alone, a revalidation and a fetcher submission
+announce nothing and leave the focus where it is.
+
+The rest is yours:
+
+- **Title and heading**: give each page a `<Title>` of its own, and one `h1`
+  inside `main`. They are what the reader hears.
+- **Another focus target**: focus it as the page mounts, with `autoFocus` or in
+  an effect. The framework keeps the focus the page placed.
+- **Tabs and side panels with their own path**: pass `preventScrollReset`. The
+  page is announced, and the focus stays on the link, as the scroll does.
+- **A control of the layout that navigates**, such as a `select` that calls
+  `navigate`: pass `preventScrollReset` too, or the focus leaves the control for
+  the new `h1`. A submission that renders its page without a redirect keeps the
+  focus by itself, while the control that submitted stays in the page.
+- **Query changes** (filters, sort, pagination): announce the result in a live
+  region of the page, such as `<p role="status">12 results</p>`.
+
 ## Navigation events
 
 The browser router announces every client-side route change on the DOM. Use it
