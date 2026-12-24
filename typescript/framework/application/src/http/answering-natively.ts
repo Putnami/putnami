@@ -4,7 +4,7 @@ import { middlewareFormOf } from './middleware-form';
 
 /**
  * The middleware `.use()` registers for `middleware`: a fetch `Response` it
- * answers is read as the {@link HttpResponse} it gives, status, headers and
+ * answers or throws is read as the {@link HttpResponse} it gives, status, headers and
  * body kept, so the middlewares around it read it as any other answer. A
  * middleware built from a form answers an HttpResponse already and is
  * registered as it is; any other keeps its name and the markers set on it,
@@ -17,16 +17,24 @@ export function answeringNatively(middleware: HttpMiddlewareInput): HttpMiddlewa
     try {
       answer = middleware(ctx, next);
     } catch (error) {
-      return Promise.reject(error);
+      return Promise.reject(asHttpResponse(error));
     }
     // A middleware that broke its contract and returned a plain value still works.
-    return answer instanceof Promise ? answer.then(asHttpResponse) : Promise.resolve(asHttpResponse(answer));
+    return answer instanceof Promise
+      ? answer.then(asHttpResponse, rethrowNatively)
+      : Promise.resolve(asHttpResponse(answer));
   };
   // Its name, which diagnostics give, and the markers it carries under a string or a symbol key stay on it.
   Object.defineProperty(answering, 'name', { value: middleware.name });
   return Object.assign(answering, middleware);
 }
 
-function asHttpResponse(answer: HttpResponse | Response | undefined): HttpResponse | undefined {
-  return answer instanceof Response ? HttpResponse.from(answer) : answer;
+/** `value`, a fetch `Response` read as the {@link HttpResponse} it gives. */
+export function asHttpResponse<T>(value: T | Response): T | HttpResponse {
+  return value instanceof Response ? HttpResponse.from(value) : value;
+}
+
+/** Throws `error`, a fetch `Response` as the {@link HttpResponse} it gives. */
+function rethrowNatively(error: unknown): never {
+  throw asHttpResponse(error);
 }

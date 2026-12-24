@@ -20,6 +20,7 @@
     "migration/next-migration#migrate-ports-pages-and-client-code",
     "migration/next-migration#migrate-previews-then-applies",
     "migration/next-migration#migrate-rewrites-imports-of-moved-modules",
+    "migration/next-migration#plan-and-migrate-read-with-the-app-typescript",
     "migration/next-migration#plan-lists-runtime-needs",
     "migration/next-migration#plan-lists-unreached-files",
     "migration/next-migration#plan-lists-what-has-no-counterpart",

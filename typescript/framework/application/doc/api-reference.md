@@ -770,11 +770,11 @@ interface SessionStore {
 
 Class for building HTTP responses. Also available as standalone factory functions.
 
-`new HttpResponse(body, { status, statusText, headers })` takes the headers as a `Headers` instance, an array of pairs or a plain object, and answers with every one of them, each `Set-Cookie` apart. To answer a fetch `Response`, use `HttpResponse.from()`, which also leaves out the headers its decoded body no longer matches.
+`new HttpResponse(body, { status, statusText, headers })` takes the headers as a `Headers` instance, an array of pairs or a plain object, and answers with every one of them, each `Set-Cookie` apart. A redirect answers the body it is given. To answer a fetch `Response`, use `HttpResponse.from()`, which also leaves out the headers its decoded body no longer matches.
 
 ##### `HttpResponse.from(response: Response): HttpResponse`
 
-The answer a fetch `Response` gives: its status, its headers and its body, unread, so a streamed body streams. Its connection headers (`Connection`, `Transfer-Encoding`, …) and its `Content-Length` are left to the server. A response `fetch()` received carries its body decoded, so its `Content-Encoding` is dropped too; a `fetch` made with `decompress: false` keeps the body encoded, so set the header again on the answer. An `endpoint()` that returns a `Response` answers through it, so a handler needs it only to change the answer first, such as adding a header.
+The answer a fetch `Response` gives: its status, its headers and its body, unread, so a streamed body streams. Its connection headers (`Connection`, `Transfer-Encoding`, …) and its `Content-Length` are left to the server. A response `fetch()` received carries its body decoded, so its `Content-Encoding` is dropped too; a `fetch` made with `decompress: false` keeps the body encoded, so set the header again on the answer. A handler, an `endpoint()` or a middleware that returns or throws a `Response` answers through it, so it needs a call only to change the answer first, such as adding a header.
 
 **Parameters:**
 - `response` - The fetch `Response`; its body is handed over, not copied

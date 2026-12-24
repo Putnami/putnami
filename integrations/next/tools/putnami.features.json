@@ -42,6 +42,18 @@
           }
         },
         {
+          "id": "plan-and-migrate-read-with-the-app-typescript",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-engine-loads-the-typescript-the-app-resolves",
+              "an-app-without-typescript-fails-with-no-download"
+            ]
+          }
+        },
+        {
           "id": "plan-lists-unreached-files",
           "stage": "coded",
           "evidenceKinds": ["attestation"],

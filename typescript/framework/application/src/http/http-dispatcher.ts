@@ -1,5 +1,6 @@
 import { HttpException, NotAcceptableException, runInContext, tryContext, useLogger } from '@putnami/runtime';
 import { stableWireCode } from '../api/route/error-codes';
+import { asHttpResponse } from './answering-natively';
 import { negotiateResponse, negotiatesJson } from './content-negotiation';
 import { acceptsHtml, devErrorsEnabled, renderDevErrorPage } from './dev-error-page';
 import type { RouteContinuation } from './compiled-route';
@@ -316,14 +317,14 @@ export class HttpDispatcher {
   /**
    * The response the error handler answers to a refusal the framework writes
    * itself, such as the 401 or 403 of `.secure()`, or `undefined` when there is
-   * no handler, or it answers anything but an `HttpResponse`, or it throws: the
+   * no handler, or it answers no `HttpResponse` or fetch `Response`, or it throws: the
    * refusal then keeps its default body. A catch-all handler that returns a
    * plain body for every error therefore never turns a refusal into a 500.
    */
   async answerRefusal(e: unknown, context: HttpRequestContext): Promise<HttpResponse | undefined> {
     if (!this.errorHandler) return undefined;
     try {
-      const result = await this.errorHandler(e, context);
+      const result = asHttpResponse(await this.errorHandler(e, context));
       return result instanceof HttpResponse ? result : undefined;
     } catch (handlerError) {
       useLogger().error('Error handler threw:', handlerError);
@@ -331,7 +332,8 @@ export class HttpDispatcher {
     }
   }
 
-  private async handleError(e: unknown, context: HttpRequestContext): Promise<HttpResponse> {
+  private async handleError(thrown: unknown, context: HttpRequestContext): Promise<HttpResponse> {
+    const e = asHttpResponse(thrown);
     // The request ended (it passed its timeout or its client left): the HTTP
     // plugin answers 408. Work that stopped with it did not fail; any other
     // error is still the handler's own failure: it is recorded, passed to the
@@ -349,7 +351,7 @@ export class HttpDispatcher {
     // Give the user's error handler first chance
     if (this.errorHandler) {
       try {
-        const result = await this.errorHandler(e, context);
+        const result = asHttpResponse(await this.errorHandler(e, context));
         if (result !== undefined) {
           // If the handler already returned an HttpResponse, honour its status.
           // Otherwise wrap as JSON 500 so error responses never accidentally 200.
@@ -506,6 +508,7 @@ function firstPartyErrorBody(e: HttpException, status: number): FirstPartyErrorB
 /**
  * Wrap handler return value into HttpResponse.
  * - HttpResponse: return as-is
+ * - fetch Response: the HttpResponse it gives
  * - string: wrap as text response
  * - object/array: negotiate content type based on Accept header, or JSON when `negotiate` is false
  * - undefined: return as-is (no response)
@@ -516,6 +519,9 @@ const wrapResponse = (result: unknown, context: HttpRequestContext, negotiate: b
   }
   if (result instanceof HttpResponse) {
     return result;
+  }
+  if (result instanceof Response) {
+    return HttpResponse.from(result);
   }
   if (typeof result === 'string') {
     return new HttpResponse(result);
@@ -530,12 +536,12 @@ const wrapResponse = (result: unknown, context: HttpRequestContext, negotiate: b
  * status 200 and its `Content-Type` alone, for a request whose response no
  * callback changes: an object, an array, a number or a boolean, with the
  * negotiation off or an `Accept` it answers with JSON at once. A string, an
- * `HttpResponse`, and a value JSON cannot serialize keep `wrapResponse`.
+ * `HttpResponse`, a fetch `Response`, and a value JSON cannot serialize keep `wrapResponse`.
  */
 function answersJsonNatively(answer: unknown, context: HttpRequestContextInternal, negotiate: boolean): boolean {
   const kind = typeof answer;
   if (kind === 'object') {
-    if (answer === null || answer instanceof HttpResponse) return false;
+    if (answer === null || answer instanceof HttpResponse || answer instanceof Response) return false;
   } else if (kind !== 'number' && kind !== 'boolean') {
     return false;
   }

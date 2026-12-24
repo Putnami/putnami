@@ -1912,6 +1912,68 @@ describe('generated routes of overlapping, wildcard and rewritten routes', () =>
   );
 });
 
+describe('a fetch Response of a generated route', () => {
+  specTest(
+    'answers as on its compiled route',
+    {
+      feature: 'typescript/native-responses',
+      requirement: 'returned-response-answers-as-returned',
+      check: 'a-response-answers-alike-on-compiled-and-generated-routes',
+    },
+    async () => {
+      const make = (status: number, body: string | null) => {
+        const headers = new Headers({ Location: '/x', 'X-Kept': '1' });
+        headers.append('Set-Cookie', 'a=1');
+        headers.append('Set-Cookie', 'b=2');
+        return new Response(body, { status, headers });
+      };
+      const PATHS = ['/returned', '/later', '/thrown', '/thrown-later'];
+      for (const config of ['bare', 'matched', 'defaults'] as const) {
+        const served = async (routes?: GeneratedRoutes) => {
+          const server = http({ ...CONFIGS[config], port: 0, routes: routes ?? false });
+          server.get('/returned', () => make(302, null));
+          server.get('/later', async () => make(201, 'later'));
+          server.get('/thrown', () => {
+            throw make(302, null);
+          });
+          server.get('/thrown-later', async () => {
+            throw make(409, 'taken');
+          });
+          const app = application().use(server);
+          await app.start();
+          stops.push(() => app.stop());
+          return { server, base: `http://localhost:${server.getServer()?.port}` };
+        };
+        const compiled = await served();
+        const shape = compiled.server.routeShape();
+        if (!shape) throw new Error('the server compiled no route shape');
+        const { module, calls } = watched(await importRoutes(emitRoutes(shape)));
+        const generated = await served(module);
+        const probes = PATHS.map((path) => ({ name: path, method: 'GET', path, headers: {} }));
+        const answered = new Map<Probe, { answered: Answered; route?: string }>();
+        expect(await differences(compiled.base, generated.base, probes, undefined, undefined, calls, answered)).toEqual(
+          [],
+        );
+        expect([...answered.values()].map((entry) => entry.answered)).toEqual(PATHS.map(() => 'generated'));
+        const answers = await Promise.all(
+          PATHS.map(async (path) => {
+            const res = await fetch(`${generated.base}${path}`, { redirect: 'manual' });
+            expect(res.headers.get('x-kept')).toBe('1');
+            expect(res.headers.getSetCookie()).toEqual(['a=1', 'b=2']);
+            return [res.status, await res.text()];
+          }),
+        );
+        expect(answers).toEqual([
+          [302, ''],
+          [201, 'later'],
+          [302, ''],
+          [409, 'taken'],
+        ]);
+      }
+    },
+  );
+});
+
 describe('generated route contexts', () => {
   const routeContext = { ...requirement, requirement: 'route-context' } as const;
 

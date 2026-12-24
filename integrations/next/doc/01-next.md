@@ -140,8 +140,8 @@ result.
 Both commands run with Bun: the version the root `package.json` pins in its
 `packageManager`, installed by Putnami or on `PATH`, else the one on `PATH`,
 else the newest Putnami installed for `@putnami/typescript`, which the Putnami
-project you migrate to declares. They read the app with its own TypeScript,
-so install its dependencies first. `--app` names the app when the workspace
+project you migrate to declares. They read the app with the TypeScript it
+resolves and install none, so install its dependencies first. `--app` names the app when the workspace
 holds several. `--app`, `--to` and `--md` name paths inside the workspace, and
 `--to` names the directory of a Putnami project, which holds a `putnami.json`.
 

@@ -5,10 +5,7 @@
   "outcomes": [
     "putnami next plan maps a Next.js app to a Putnami project, and putnami next migrate moves it there, a route, a folder or a whole kind at a time, with the codemods applied and what is left by hand listed."
   ],
-  "nonGoals": [
-    "Migrating the constructs with no Putnami counterpart, which the plan lists",
-    "Shipping a TypeScript compiler: the engine reads the app with the app's own"
-  ],
+  "nonGoals": ["Migrating the constructs with no Putnami counterpart, which the plan lists"],
   "requirements": [
     {
       "id": "plan-maps-each-file",
@@ -21,6 +18,10 @@
     {
       "id": "plan-records-hand-ports",
       "text": "An entry recorded with --ported, in a file beside the app, reads ported by hand."
+    },
+    {
+      "id": "plan-and-migrate-read-with-the-app-typescript",
+      "text": "Plan and migrate read the app with the TypeScript it resolves, and install none."
     },
     {
       "id": "plan-lists-unreached-files",

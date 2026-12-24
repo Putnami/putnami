@@ -174,13 +174,6 @@ export class HttpResponse {
       return new Response(this.bodyInit, { headers: this.headerTemplate, status, statusText: this.statusText });
     }
 
-    if (this.redirected) {
-      return new Response(undefined, {
-        status: this.status,
-        headers: [...(this.headers || [])],
-      });
-    }
-
     const status = this.status || 200;
     const statusText = this.statusText || getHttpStatusText(status);
 
