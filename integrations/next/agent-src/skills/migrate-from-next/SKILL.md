@@ -53,9 +53,13 @@ Do the steps in this order. Each names its reference.
    and say so. An entry ported by hand, such as auth, is recorded with
    `putnami next plan --ported <file>`, in `next-ported.json` beside the
    app, and then reads ported.
-5. **Port, in plan order.** For each entry, `putnami next migrate
-   <route-or-file> --to apps/<name>`, read the moves and the diff, then run
-   it again with `--apply`. A route handler or a page moves: it leaves the
+5. **Port.** `putnami next migrate <what> --to apps/<name>` prints the moves
+   and the diff; run it again with `--apply`. `<what>` is the app directory,
+   `src/app` or `app`, which moves every route handler, page and layout in one
+   run; `route` or `page`, for every entry of that kind; a folder; or one route
+   or file, to go step by step. Never loop over the
+   entries of the plan. What cannot move, such as an intercepting route, stays
+   and is listed under "Not carried". A route handler or a page moves: it leaves the
    Next.js app, with the files beside it, its tests included, that nothing
    left in the app imports. Every other entry, a shared, auth or action module, the
    middleware or a layout, is copied, since the routes left on Next.js still
@@ -94,7 +98,8 @@ Do the steps in this order. Each names its reference.
    ([services.md](references/services.md#steps-before-the-build)).
 8. **Finish.** When nothing is left to carry, move any
    part of the oracle still in the Next.js app's directory to the root,
-   beside the suite the adoption kept there, then delete its Next.js files
+   beside the suite the adoption kept there, edit the lines of that suite
+   `--rest` listed, then delete its Next.js files
    (`next.config.*`, `app/`, the middleware, and the shared, auth and action
    modules the project holds copies of: the plan reads them ported), the
    bridge middleware and `next-ported.json`, remove `next`
@@ -112,8 +117,8 @@ Do the steps in this order. Each names its reference.
   it.
 - A workaround for a current Putnami gap ([gaps.md](references/gaps.md))
   says so in a comment, so that a search finds it once the gap closes.
-- Commit each ported entry once the project builds: a broken step is then
-  one revert away. Every `migrate` is idempotent: a moved route or page is no
+- Commit each run once the project builds: a broken step is then one revert
+  away. Every `migrate` is idempotent: a moved route or page is no
   entry of the plan any more, a copied entry reads ported, which means its
   counterpart exists, not that it left Next.js, and a copied module is not
   copied twice.

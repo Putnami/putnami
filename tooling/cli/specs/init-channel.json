@@ -15,7 +15,7 @@
   "requirements": [
     {
       "id": "one-channel-choice",
-      "text": "init takes --channel, else PUTNAMI_CHANNEL, else the install record, else latest; stable reads latest. The install record is the tag in the installed putnami-<variant>-<tag> name; a version, source or dev tag, and the active putnami.exe on Windows, record nothing. An empty --channel, an unsafe name or an exact version is a usage error raised before anything is written or requested."
+      "text": "init takes --channel, else PUTNAMI_CHANNEL, else the install record, else latest; stable reads latest. The install record is the tag in the installed putnami-<variant>-<tag> name, or canary for a canary build's version; another version, a source or dev tag, and the active putnami.exe on Windows, record nothing. An empty --channel, an unsafe name or an exact version is a usage error raised before anything is written or requested."
     },
     {
       "id": "upgrade-writes-the-install-record",

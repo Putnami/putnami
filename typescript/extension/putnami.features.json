@@ -90,6 +90,7 @@
             "kind": "acceptance",
             "checks": [
               "a-missing-catalog-entry-is-seeded",
+              "a-pnpm-install-repairs-or-names-dangling-packages",
               "a-requested-named-catalog-is-selected",
               "an-existing-entry-is-left-alone",
               "the-root-manifest-top-level-key-order-is-preserved",

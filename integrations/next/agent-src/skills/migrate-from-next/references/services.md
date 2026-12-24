@@ -168,6 +168,20 @@ origins that may embed the app, to `react()` as the next section says. A policy
 given to `useSecurityHeaders()` replaces that of the pages, their nonce
 included, so leave it out there.
 
+## Requests Putnami refuses
+
+Two defaults of `http()` that Next.js did not have:
+
+- The origin guard answers 403 to a `POST`, `PUT`, `PATCH` or `DELETE` a
+  browser sends from another site, such as a tracker or a widget others embed,
+  or an API that answers CORS. Trust the origins,
+  `http({ originGuard: { trustedOrigins: ['https://admin.example.com'] } })`;
+  when any site may call and no route reads a cookie, turn it off with
+  `originGuard: false`.
+- A request body over 1 MiB answers 413. Raise the limit where it is needed,
+  `endpoint().maxBodySize(bytes)` on an upload, or for every route with
+  `http({ maxBodySizeBytes })`.
+
 ## Content Security Policy
 
 Pages get a nonce-based CSP that blocks inline scripts other than the

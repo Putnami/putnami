@@ -189,6 +189,8 @@ export function movedPaths(
     `${where}: names ${paths.join(', ')}, under src/ in the project: edit the path${paths.length > 1 ? 's' : ''}`;
   const out: string[] = [];
   for (const { from, to } of moves) {
+    // carryLintConfig rewrites the paths of this one
+    if (/^biome\.jsonc?$/.test(posix.basename(from))) continue;
     if (!isSource(from) && !/\.(json|ya?ml|toml)$/.test(from)) continue;
     const text = readFileSync(join(root, from), 'utf8');
     if (text.length > 1 << 18) continue;

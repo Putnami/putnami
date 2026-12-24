@@ -102,6 +102,41 @@ func runWorkspaceInstall(ctx *pctx.Context, emit *jsonl.Emitter, args []string) 
 		return "FAILED", nil, nil
 	}
 
+	// A successful pnpm install can leave a declared package unlinked
+	// (unresolvedPNPMPackages): resolve once more, only then, and fail when one
+	// still has no folder. A hosted run installs a lockfile it may not
+	// change.
+	if manager.Name == managerPNPM {
+		members := typeScriptMembers(ctx.WorkspaceRoot, ctx.WorkspaceProjects)
+		unresolved := unresolvedPNPMPackages(ctx.WorkspaceRoot, members)
+		if len(unresolved) > 0 && !hosted {
+			emit.Log("info", "pnpm left packages without a folder, so its lockfile is resolved again: "+describeUnresolved(unresolved))
+			args := append(slices.Clone(install.args), pnpmResolveAgain...)
+			result, err = runBunWithin(context.Background(), label, managerBin, args, ctx.WorkspaceRoot, bunNetworkTimeout, opts...)
+			if err != nil {
+				emit.PhaseEnd("install", "failed")
+				return "FAILED", nil, err
+			}
+			if !result.Success {
+				emit.PhaseEnd("install", "failed")
+				reportRegistryRefusal(emit, result.Stderr)
+				emit.Log("error", label+" failed: "+managerFailureOutput(result))
+				return "FAILED", nil, nil
+			}
+			unresolved = unresolvedPNPMPackages(ctx.WorkspaceRoot, members)
+		}
+		if len(unresolved) > 0 {
+			emit.PhaseEnd("install", "failed")
+			fix := "run `pnpm install --fix-lockfile`"
+			if hosted {
+				fix = "run `putnami install` in a checkout and commit pnpm-lock.yaml"
+			}
+			return "FAILED", nil, fmt.Errorf("pnpm reported success and left packages without a folder: %s: %s",
+				describeUnresolved(unresolved), fix)
+		}
+
+	}
+
 	emit.PhaseEnd("install", "success")
 	emit.Log("info", "Workspace dependencies installed with "+manager.label())
 	if skew := putnamiReleaseSkew(ctx.WorkspaceRoot); skew != "" {

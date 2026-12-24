@@ -34,7 +34,14 @@ the Next.js app before the first change, then green against the Putnami app.
   the answer back in the test, so that the faster Putnami server does not
   expose it as a failure of the migration.
 - Run it twice on Next.js: a test that fails once there is flaky on both
-  sides, and says nothing about the migration.
+  sides, and says nothing about the migration. Repeat the tests that submit a
+  form, `--repeat-each 5` under Playwright: one submitted before hydration goes
+  out as a plain form, on some runs only.
+- Never wait for `networkidle`: `putnami serve` holds an event stream open on
+  each page, so the wait never ends there. Wait for what the page shows.
+- A state shown until the first byte of an answer, such as a stop button while
+  a chat starts, may last too short to see once the server answers faster.
+  Hold the answer back in the test, with `page.route` under Playwright.
 
 ## Running it on Putnami
 

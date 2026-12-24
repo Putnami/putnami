@@ -149,6 +149,8 @@ holds several. `--app`, `--to` and `--md` name paths inside the workspace, and
 putnami next plan --to apps/web --md migration-plan.md
 putnami next migrate /api/history --to apps/web
 putnami next migrate /api/history --to apps/web --apply
+putnami next migrate src/app --to apps/web --apply
+putnami next migrate route --to apps/web --apply
 putnami next migrate --rest --to apps/web --apply
 putnami next plan --ported 'app/(auth)/auth.ts'
 ```
@@ -164,7 +166,7 @@ Router, a parallel route or the `images` key of the config `next.config`
 exports; then the `next.config` keys that have one, such as `rewrites`,
 which `http().rewrite()` serves, and the `env` values the client reads,
 which go under `putnami.react.public`; then the headers Putnami sends that
-Next.js did not, and what the app's build script ran beside `next build`; then the files of the app no entry
+Next.js did not, the origin guard and the 1 MiB body limit it applies, and what the app's build script ran beside `next build`; then the files of the app no entry
 reaches, by kind: `public/`, tests, database migrations, `instrumentation.ts`,
 config files, and code nothing imports. Its guided steps name each module
 that reads `process.env` or makes a database client, such as a Prisma
@@ -180,7 +182,12 @@ recorded with `--ported`, a file, a directory or a URL path, in
 `next-ported.json` beside the app; the plan then reads it ported by hand.
 
 `putnami next migrate` takes a file of the app, a directory of it, or the URL
-of a page or route handler, such as `/`, `/api/history` or `/chat/:id`; a
+of a page or route handler, such as `/`, `/api/history` or `/chat/:id`, or
+`route` or `page`, for every entry of that kind, unless the app holds a file or
+a folder of that name. One run moves all it names, and reads the app once: name
+the app directory, such as `src/app`, to move everything. A page of a parallel
+slot, an intercepting route and a route under a hidden directory stay, and are
+listed under "Not carried"; a run that names nothing else fails. A
 layout is named by its file, and so is a file no entry reaches that is code,
 a test or a file of `public/`, which it copies. With `--rest` in place of a
 name, it copies every file no route or page reaches, once those have moved:
@@ -189,9 +196,14 @@ ignores. Each keeps the path it had in the app; in an app that keeps its code at
 its root, a file beside that code goes under `src/` with it. It adds to the project's `package.json`
 the scripts the project lacks that do not run Next.js, and the packages whose
 commands they run, and names each file it leaves, with the reason, such as
-`vercel.json` or a `.env` file. The first move of any kind also takes the app's
+`vercel.json` or a `.env` file. It writes the paths of the app's Biome config as
+they are in the project, leaves out the folders a build generates, and drops a
+preset for Next.js. It points the imports of the end-to-end suite at the root
+that name the app's code at the project's copy, and lists the other lines that
+name the app's directory. The first move of any kind also takes the app's
 ambient declarations (`*.d.ts`) and, in the project's `package.json`, its
-`"type"`. A file the project's template wrote and nobody edited, such as
+`"type"`, and turns off in the project's `tsconfig.json` the strictness flags
+the app has off, but those the file sets. A file the project's template wrote and nobody edited, such as
 `src/app/not-found.tsx`, gives way to the app's. A route handler or a page moves: it leaves the Next.js app, a route handler
 under `/api` under `src/api/` without its route groups and its leading `api`
 segment, one outside `/api` under `src/routes/`, which a second `api({
@@ -251,8 +263,8 @@ carries the release, then migrate again.
 
 `--codemod` runs only the ones it names: repeat it, or separate the names
 with commas. Without `--apply`, the command prints the moves and the diff and
-writes nothing; with it, it writes only into the project and deletes only the
-files it moved. It ends with what it did, then what is left by hand, each line
+writes nothing; with it, it writes only into the project, but for the suite's
+imports, and deletes only the files it moved. It ends with what it did, then what is left by hand, each line
 with the reference of the skill that ports it: a layout to wrap, the middleware
 to register, a `metadata` export to render, among others. A step is listed
 once, in the run that writes the file, and not at all when the project settles
