@@ -317,6 +317,8 @@ The step runs for a project with a `playwright.config.ts` (or `.js`, `.mjs`, `.c
 - `NODE_PATH` set to the `node_modules` that holds `@playwright/test`, so a suite outside the project, or outside the workspace, imports it;
 - its results, and the HTML report of a config that uses the `html` reporter, under `.putnami/out/e2e/<project>/`, which no watch reads.
 
+While the suite runs, a line names its results folder, each failed attempt prints as it ends, and the task counts the tests done. Select tests by name with `-t`, as for the unit tests: `putnami test web --e2e -t "sign in"`. For a second suite, name its config: `putnami test web --e2e --e2e-config playwright.smoke.config.ts`.
+
 It stops the server once the suite ends. The step is not cached, and it is off by default, so `putnami test` and the `--impacted` gate start no browser. Playwright's browsers, and `node`, which runs Playwright's program, must be installed on the machine. A project on the `node` runtime fails the step.
 
 Keep the suite under `e2e/` and name its files `*.e2e.ts`: `putnami test` runs every `*.test.ts` and `*.spec.ts` of the project, Playwright's default names included, and fails on them. The config declares no `webServer`, since the step serves the project:
@@ -329,6 +331,23 @@ export default defineConfig({
   testDir: './e2e',
   testMatch: '**/*.e2e.ts',
   use: { baseURL: process.env['BASE_URL'] },
+});
+```
+
+The address changes with each run, so a suite that needs another one, such as the API's, derives it from `BASE_URL` in the config, before any test reads it:
+
+```ts nocheck
+// playwright.config.ts
+import { defineConfig } from '@playwright/test';
+
+const baseURL = process.env['BASE_URL'] ?? 'http://localhost:3000';
+// The config runs in Playwright's process and in each worker: the tests read this variable.
+process.env['API_URL'] = new URL('/api', baseURL).href;
+
+export default defineConfig({
+  testDir: './e2e',
+  testMatch: '**/*.e2e.ts',
+  use: { baseURL },
 });
 ```
 

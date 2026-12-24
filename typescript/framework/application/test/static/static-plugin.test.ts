@@ -2,14 +2,17 @@ import { gunzipSync, gzipSync } from 'bun';
 import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import { Logger } from '@putnami/runtime';
 import { specTest } from '@putnami/runtime/spectest';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { getProjectRoot } from '@putnami/utils';
 import type { Application } from '../../src/application';
 import { application } from '../../src/application';
 import { HttpPlugin, http } from '../../src/http/http.plugin';
 import { StaticPlugin, staticFiles } from '../../src/static/static.plugin';
 import { missingStaticFilesWarning, resetMissingFileWarnings } from '../../src/static/missing-files';
 import { precompressedFile } from '../../src/static/precompressed-file';
-import { publicFolder } from '../../src/static/static.utils';
+import { publicFolder, resolvePublicFolder } from '../../src/static/static.utils';
 
 describe('StaticPlugin', () => {
   let app: Application;
@@ -474,6 +477,27 @@ describe('StaticPlugin', () => {
         expect(headNotModified.status).toBe(304);
       },
     );
+  });
+
+  describe('the folder static files are served from', () => {
+    it('is assetsDir, then the copy beside the executable, then .gen of the project root', () => {
+      const root = mkdtempSync(join(tmpdir(), 'putnami-public-folder-'));
+      const executable = process.execPath;
+      try {
+        process.execPath = join(root, 'serve.bundled-linux-x64');
+        const project = join(getProjectRoot(), '.gen', 'public');
+        expect(resolvePublicFolder({ publicFolder: 'public' })).toBe(project);
+
+        const staged = join(root, '.gen', 'public');
+        mkdirSync(staged, { recursive: true });
+        expect(resolvePublicFolder({ publicFolder: 'public' })).toBe(staged);
+        expect(resolvePublicFolder({ publicFolder: 'other' })).toBe(join(getProjectRoot(), '.gen', 'other'));
+        expect(resolvePublicFolder({ publicFolder: 'public', assetsDir: '/srv/assets' })).toBe('/srv/assets');
+      } finally {
+        process.execPath = executable;
+        rmSync(root, { recursive: true, force: true });
+      }
+    });
   });
 
   describe('missing files', () => {

@@ -10,8 +10,8 @@ description: Build a Putnami TypeScript app for production, start the executable
    `.putnami/out/<project-path>/~build/compile/` of the workspace root, such
    as `serve.bundled-linux-x64` (`bun run build` writes `dist/` outside a
    workspace).
-2. Start it from the project directory, where a web app's client files are;
-   the rest of its configuration comes from the environment. An app with
+2. Start it from the project directory; a web app's client files are beside
+   it. The rest of its configuration comes from the environment. An app with
    `sql({ autoApply: true })` applies its migrations before it listens.
 
    ```bash

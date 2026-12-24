@@ -61,6 +61,14 @@ func (r *LiveRenderer) JobEvent(job *jobs.ScheduledJob, event jobs.RawJobEvent) 
 		current, _ := event.Data["current"].(float64)
 		total, _ := event.Data["total"].(float64)
 		label, _ := event.Data["message"].(string)
+		if total <= 0 && label != "" {
+			// A message with no count is a line for the person who waits, such as
+			// a browser test that failed while its suite runs: it goes to the
+			// scrollback, and the row keeps its last count.
+			r.clearLiveZone()
+			iox.Fprint(r.errOut, formatLogEvent(event, false, serveLogLabel(commandName(job), job.Project.Name, false, row.color))+"\n")
+			return
+		}
 		cmd.progress = &liveProgress{current: current, total: total, label: label}
 	case jobs.EventTypePhase:
 		if action, _ := event.Data["action"].(string); action == "start" {

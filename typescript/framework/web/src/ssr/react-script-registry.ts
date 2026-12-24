@@ -1,5 +1,5 @@
-import { type HttpPlugin, type RouteOptions, warnMissingPublicFiles } from '@putnami/application';
-import { fileExists, getProjectRoot, joinPath } from '@putnami/utils';
+import { type HttpPlugin, resolvePublicFolder, type RouteOptions, warnMissingPublicFiles } from '@putnami/application';
+import { fileExists, joinPath } from '@putnami/utils';
 import type { ReactPluginConfig } from './react-plugin';
 import type { PutnamiReactConfigExtras } from './react-ssr.config';
 import { registerScriptEndpoint } from './route-endpoint.utils';
@@ -118,7 +118,7 @@ export class ReactScriptRegistry {
   }
 
   private outputDir(): string {
-    return this.config.assetsDir ?? joinPath(getProjectRoot(), '.gen', this.config.publicFolder);
+    return resolvePublicFolder(this.config);
   }
 
   private routeOptions(): RouteOptions {

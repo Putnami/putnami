@@ -66,8 +66,10 @@ It runs at build time only. A running application never calls it.
    `PUTNAMI_START_CHECK=1`, and exits once the modules its start path imports
    have evaluated: a crash there fails the build with its output.
    `--no-start-check`, or `compileStartCheck: false`, skips it.
-5. With `--image`, stages beside the executable `.gen/public` (the client
-   assets), `putnami-buildinfo.json` (the build stamp) and a `Dockerfile`.
+5. Copies `.gen/public`, the client files, beside the executable, which serves
+   that copy: a later generate, test or build of the project leaves a running
+   executable's pages working, until a build writes the same output directory.
+   With `--image`, adds `putnami-buildinfo.json` (the build stamp) and a `Dockerfile`.
 
 ## Production, whatever the shell exports
 

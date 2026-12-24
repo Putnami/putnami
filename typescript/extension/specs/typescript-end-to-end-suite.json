@@ -25,6 +25,14 @@
     {
       "id": "each-run-owns-a-fresh-database",
       "text": "The step makes a fresh database for each run on the test server, which it starts itself on CI when the pipeline supplies none, migrates it before the server starts, hands it to the app as DATABASE_BINDINGS, and drops it when the suite passes, fails or is interrupted; an app without a database runs with none."
+    },
+    {
+      "id": "the-suite-reports-while-it-runs",
+      "text": "The step names its results folder as the suite starts, reports each failed attempt of a test as it ends, and keeps a running count of the tests done and failed."
+    },
+    {
+      "id": "a-run-selects-its-tests-and-its-config",
+      "text": "The test name filter of putnami test selects the browser tests too, and --e2e-config runs the Playwright config it names in place of the default one, failing when the project has no such file."
     }
   ]
 }

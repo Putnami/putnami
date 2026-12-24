@@ -1,6 +1,6 @@
-import type { RouteHandler } from '@putnami/application';
+import { resolvePublicFolder, type RouteHandler } from '@putnami/application';
 import type { StaticHandlerCache } from './static-handlers';
-import { getBuildInfo, getProjectRoot, joinPath } from '@putnami/utils';
+import { getBuildInfo, joinPath } from '@putnami/utils';
 import { useLogger } from '@putnami/runtime';
 import type { RouteObject } from '../shared/router.types';
 import type { LocaleServing } from '../shared/i18n/locale';
@@ -46,9 +46,9 @@ export class ReactStaticServer {
     return joinPath(this.getPublicOutputDir(), 'static');
   }
 
-  /** Absolute directory of the build's public output (`.gen/<public>`). */
+  /** Absolute directory of the build's public output: the copy beside the executable, else `.gen/<public>`. */
   getPublicOutputDir(): string {
-    return this.config.assetsDir ?? joinPath(getProjectRoot(), '.gen', this.config.publicFolder);
+    return resolvePublicFolder(this.config);
   }
 
   /**

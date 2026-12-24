@@ -74,7 +74,7 @@
     },
     {
       "id": "compile",
-      "text": "Unbound compiles target the host, embed config, name and start the executable once: Node bundle, Bun bytecode, React exports as bun run."
+      "text": "Unbound compiles target the host, embed config, stage client files, name the executable, start it once: Node bundle, Bun bytecode, React exports as bun run."
     },
     {
       "id": "api-compatibility-marker",
@@ -86,11 +86,11 @@
     },
     {
       "id": "node-runtime",
-      "text": "Workloads run on Bun or Node; on Node, serve restarts on edits and run forwards exit codes."
+      "text": "Workloads run on Bun or Node; on Node, serve restarts on edits, run forwards exit codes."
     },
     {
       "id": "images",
-      "text": "An image packages before the first commit with one writable cache layer; a Node image ships bundle and production dependencies on pinned bases."
+      "text": "An image packages before any commit with one writable cache layer; a Node image ships bundle and production dependencies on pinned bases."
     },
     {
       "id": "test-environment",

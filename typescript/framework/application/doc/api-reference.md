@@ -793,9 +793,9 @@ Create a JSON response.
 
 **Returns:** `HttpResponse` instance
 
-##### `redirect(url: string, status?: number): HttpResponse`
+##### `HttpResponse.redirect(url: string, status?: number): HttpResponse`
 
-Create a redirect response.
+Create a redirect response, to return or to throw. The standalone `redirect(url, status?)` throws it instead: the function stops where it is called.
 
 **Parameters:**
 - `url` - Redirect URL

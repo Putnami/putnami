@@ -15,6 +15,10 @@
       "text": "Human failure output puts located diagnostics first, stays bounded, and points to structured output."
     },
     {
+      "id": "a-task-message-prints-while-it-runs",
+      "text": "A message a task sends with no count prints as a line as it arrives, on a terminal and off it."
+    },
+    {
       "id": "bounded-test-output",
       "text": "Report diagnostics obey count and message limits and account for omissions."
     },

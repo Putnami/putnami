@@ -90,7 +90,7 @@ An endpoint handler takes one `ctx`, its deps on `ctx.deps`:
 | `ctx.deps` | Injected providers |
 | `ctx.user` | Authenticated identity, when `.secure()` resolved one |
 | `ctx.req` | Raw HTTP request |
-| `json(data, init?)`, `badRequest(body?)`, `notFound(body?)`, `redirect(url)` | Response helpers: `return json(item, { status: 201 })` |
+| `json(data, init?)`, `badRequest(body?)`, `notFound(body?)` | Response helpers: `return json(item, { status: 201 })`; `redirect(url)` throws |
 | `ctx.send(message)` / `ctx.messages()` / `ctx.signal` | Streams ([WebSockets and SSE](doc/websockets.md)) |
 | `ctx.defer(fn)` | Run `fn` once the response is handed to the server ([deferred work](doc/http-server.md#deferred-work)) |
 

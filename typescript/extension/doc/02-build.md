@@ -49,13 +49,18 @@ the directory to start it from:
 
 ```text
 Compiled .putnami/out/apps/web/~build/compile/serve.bundled-linux-x64
-Start it from apps/web, its project root, where it finds its public files, or set PUTNAMI_PROJECT_ROOT to that directory.
+Start it from apps/web, its project root. It serves the copy of its public files beside it, in .gen/public: move them together.
 ```
 
-The executable resolves its public folder from the project root, the working
-directory unless `PUTNAMI_PROJECT_ROOT` names one: started from another
-directory, it answers 404 for every static file and logs the folder it looked
-in.
+The compile copies the project's client files, `.gen/public`, beside the
+executable, which serves that copy: a later `putnami build`, `test` or
+`generate` of the project leaves a running executable's pages working. The next
+`--compile` replaces the copy with the executable: to keep one running through
+it, start it from a copy of the `compile/` folder. An
+executable moved without its `.gen/public` serves the one of its project root,
+the working directory unless `PUTNAMI_PROJECT_ROOT` names one, and answers 404
+for each file that is not there, with one warning that names the folder it
+looked in. `PUTNAMI_ASSETS_DIR` names another folder before both.
 
 ### Advanced Usage
 
@@ -809,14 +814,14 @@ root, on a Linux x64 host:
 
 ```bash
 putnami build --projects web --types --compile
-cd web   # the project's directory, which holds .gen/public
+cd web   # the project's directory
 NODE_ENV=production PORT=8080 ../.putnami/out/web/~build/compile/serve.bundled-linux-x64
 ```
 
-A web application serves its client files from `.gen/public` under the
-directory it starts from, so a start script runs the executable from the
-project's directory. Started from elsewhere, it logs one warning naming the
-folder it looked in, and its client files answer 404.
+A web application serves its client files from the copy the compile writes
+beside the executable, `compile/.gen/public`, wherever it starts. The Node
+bundle below has no such copy: it serves `.gen/public` under the directory it
+starts from.
 
 On the [Node runtime](#the-node-runtime), the phase writes a Node bundle in
 place of the executables: `bun build --target node --format esm` of the same

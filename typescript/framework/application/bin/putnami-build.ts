@@ -31,7 +31,7 @@ import {
   hostCompileTarget,
   imageCompileTarget,
 } from '../src/build/compile';
-import { assertImageOutdir, writeImageContext } from '../src/build/image';
+import { assertImageOutdir, stagePublicFiles, writeImageContext } from '../src/build/image';
 import { resolveCompileSplitting, resolveCompileStartCheck, resolveRuntime } from '../src/build/runtime';
 import { typeCheck } from '../src/build/typecheck';
 import { generate, type HookLogEvent, resolveProjectName, resolveWorkspaceRoot } from '../src/generate/runner';
@@ -227,7 +227,9 @@ async function main(): Promise<number> {
       const warning = await checkCompiledStart(binary, START_CHECK_VARIABLE);
       log(warning ?? 'started the executable once');
     }
-    if (flags.image) {
+    if (!flags.image) {
+      stagePublicFiles(projectRoot, outdir);
+    } else {
       // The image names its executable after the project; a project with no name takes its directory's.
       const imageName = projectName ?? basename(projectRoot);
       const dockerfile = writeImageContext({

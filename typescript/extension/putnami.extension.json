@@ -778,6 +778,10 @@
           "default": false,
           "description": "Also run the project's Playwright suite (playwright.config.ts) against the project served on a free port, whose address the suite reads from BASE_URL"
         },
+        "e2e-config": {
+          "type": "string",
+          "description": "The Playwright config the --e2e step runs in place of playwright.config.ts, relative to the project's root, for a project with a second suite"
+        },
         "type-checker": {
           "type": "string",
           "choices": [

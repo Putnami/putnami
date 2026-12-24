@@ -26,6 +26,10 @@ func formatLogEvent(event jobs.RawJobEvent, noColor bool, label string) string {
 	if message == "" || level == "debug" {
 		return ""
 	}
+	if level == "" {
+		// A progress event has no level.
+		level = "info"
+	}
 
 	ctx, _ := event.Data["context"].(map[string]any)
 	errData, _ := event.Data["error"].(map[string]any)

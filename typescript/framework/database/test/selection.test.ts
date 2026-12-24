@@ -123,6 +123,27 @@ describe('typed selections', () => {
     },
   );
 
+  specTest(
+    'types the rows of a raw query with the camelCase keys they come back with',
+    {
+      feature: 'typescript/typed-sql-selections',
+      requirement: 'raw-rows-are-typed-by-their-keys',
+      check: 'a-snake-case-key-fails-the-type-check-of-a-raw-row',
+    },
+    async () => {
+      const { sql } = fakeDriver(result([{ article_id: 'a1' }]));
+      const [row] = await sql<{ article_id: string }[]>`SELECT article_id FROM articles`;
+      const id: string | undefined = row?.articleId;
+      expect(id).toBe('a1');
+      // @ts-expect-error the row's key is articleId
+      expect(row?.article_id).toBeUndefined();
+
+      const [driverRow] = await sql<{ article_id: string }[]>`SELECT article_id FROM articles`.driverRows();
+      const column: string | undefined = driverRow?.article_id;
+      expect(column).toBe('a1');
+    },
+  );
+
   it('selects every column of the table by default, and keeps an untyped column as the client gives it', async () => {
     const { sql, statements } = fakeDriver(
       result([{ id: 'u1', username: 'ada', bio: 'hi', image: null, createdAt: new Date(0), extra_col: 7 }]),

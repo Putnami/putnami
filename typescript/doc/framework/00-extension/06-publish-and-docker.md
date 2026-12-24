@@ -79,8 +79,10 @@ putnami build --projects api --compile
 NODE_ENV=production PORT=8080 .putnami/out/api/~build/compile/serve.bundled-darwin-arm64
 ```
 
-A web application serves its client files from `.gen/public` under the
-directory it starts from: start its executable from the project's directory.
+A web application serves its client files from the copy the build writes beside
+its executable, in `.gen/public`: keep the two together when you move them. A
+later build, test or generate of the project leaves a running executable's
+pages working; the next `--compile` replaces both.
 
 ## Publish channels
 

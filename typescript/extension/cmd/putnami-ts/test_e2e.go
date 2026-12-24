@@ -92,12 +92,52 @@ func describeRuntimeDatabases(binding string) string {
 	return ""
 }
 
+// e2eCountInterval is the shortest time between two lines that count the tests
+// done and failed so far, each printed as a test ends, for a reader off a terminal, where no row counts them.
+var e2eCountInterval = 30 * time.Second
+
+// message prints a line while the step runs.
+func message(emit *jsonl.Emitter, line string) { emit.Progress(0, 0, line) }
+
+// followE2E runs cmd and reports its tests as they end: the count on the
+// task's row, each failed attempt on a line of its own, and the count on a
+// line every e2eCountInterval it changed. It returns the counts of the run,
+// nil when Playwright reported none, and how cmd ended.
+func followE2E(cmd *exec.Cmd, reporter *e2e.Reporter, emit *jsonl.Emitter) (*e2e.Counts, error) {
+	if err := cmd.Start(); err != nil {
+		return nil, err
+	}
+	var counts *e2e.Counts
+	ended, followed := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(followed)
+		counted, printed := time.Now(), 0
+		reporter.Follow(ended, func(event e2e.Event) {
+			if event.Counts != nil {
+				counts = event.Counts
+				return
+			}
+			emit.Progress(event.Done, event.Total, "")
+			if event.Failure != nil {
+				message(emit, event.Failure.String())
+			}
+			if time.Since(counted) >= e2eCountInterval && event.Done > printed {
+				message(emit, fmt.Sprintf("%d/%d tests done, %d failed", event.Done, event.Total, event.Failed))
+				counted, printed = time.Now(), event.Done
+			}
+		})
+	}()
+	err := cmd.Wait()
+	close(ended)
+	<-followed
+	return counts, err
+}
+
 // reportE2ECounts puts the tests the suite passed, failed and skipped on the
 // task's line, as the unit tests' task does, and returns them as its result; a
 // run that reported none has neither.
-func reportE2ECounts(emit *jsonl.Emitter, reporter *e2e.CountsReporter) map[string]any {
-	counts, ok := reporter.Read()
-	if !ok {
+func reportE2ECounts(emit *jsonl.Emitter, counts *e2e.Counts) map[string]any {
+	if counts == nil {
 		return nil
 	}
 	summary := &parse.TestSummary{
@@ -120,14 +160,25 @@ func reportE2ECounts(emit *jsonl.Emitter, reporter *e2e.CountsReporter) map[stri
 // runTestE2E runs the project's Playwright suite, the step `putnami test
 // --e2e` adds: it starts the project's serve entrypoint on a free port, with
 // a fresh database of its own when the test environment resolved a test
-// binding, runs the project's own
-// `playwright test` with BASE_URL set to the served address, NODE_PATH set to
+// binding, runs the project's own `playwright test`, on the config
+// --e2e-config names or the default one and the tests the name filter
+// selects, with BASE_URL set to the served address, NODE_PATH set to
 // the node_modules that holds @playwright/test, and its results and report
-// under .putnami/out/e2e/, then stops the server and drops the database. Playwright's exit status is
+// under .putnami/out/e2e/, reports the tests as they end, then stops the server and drops the database. Playwright's exit status is
 // the task's verdict.
 func runTestE2E(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, map[string]any, error) {
 	projectPath := filepath.Join(ctx.WorkspaceRoot, ctx.Project.Path)
+	filter, err := testParamsFromContext(ctx).NameFilter()
+	if err != nil {
+		return "FAILED", nil, err
+	}
 	config := e2e.ConfigFile(projectPath)
+	if name := ctx.Params.String("e2e-config", "e2eConfig"); name != "" {
+		if config, err = e2e.NamedConfig(projectPath, name); err != nil {
+			emit.Diagnostic("error", err.Error(), "", 0)
+			return "FAILED", nil, nil
+		}
+	}
 	if config == "" {
 		emit.Log("info", "no playwright.config.ts in the project: no end-to-end suite to run")
 		return "OK", nil, nil
@@ -222,10 +273,10 @@ func runTestE2E(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, 
 		emit.PhaseEnd("playwright", "failed")
 		return "FAILED", nil, err
 	}
-	cmd := exec.Command(playwright.Bin, e2e.Args(config, outDir)...) //nolint:gosec // the project's own Playwright program
+	cmd := exec.Command(playwright.Bin, e2e.Args(config, outDir, filter)...) //nolint:gosec // the project's own Playwright program
 	cmd.Dir = projectPath
 	cmd.Env = e2e.Env(os.Environ(), server.Address(), playwright, outDir)
-	reporter, err := e2e.NewCountsReporter()
+	reporter, err := e2e.NewReporter()
 	if err != nil {
 		emit.PhaseEnd("playwright", "failed")
 		return "FAILED", nil, err
@@ -233,9 +284,10 @@ func runTestE2E(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, 
 	defer reporter.Remove()
 	cmd.Env = append(cmd.Env, reporter.Env()...)
 	cmd.Stdout, cmd.Stderr = os.Stderr, os.Stderr
-	err = cmd.Run()
+	message(emit, "Playwright runs "+config+"; its results go to "+displayPath(ctx.WorkspaceRoot, e2e.ResultsDir(outDir)))
+	counts, err := followE2E(cmd, reporter, emit)
 	emit.Log("info", "Playwright results and report: "+outDir)
-	data := reportE2ECounts(emit, reporter)
+	data := reportE2ECounts(emit, counts)
 	var exitErr *exec.ExitError
 	switch {
 	case err == nil:

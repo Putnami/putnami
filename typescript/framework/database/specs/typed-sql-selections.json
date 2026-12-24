@@ -4,13 +4,18 @@
   "feature": "typescript/typed-sql-selections",
   "outcomes": [
     "A raw SQL join reads typed rows from the table definitions, with no row interface written by hand",
-    "A joined row reads as a nested object in the same query"
+    "A joined row reads as a nested object in the same query",
+    "A raw SQL row typed with its column names fails the type check instead of reading undefined"
   ],
   "nonGoals": ["A relation model", "Lazy loading"],
   "requirements": [
     {
       "id": "typed-selections",
       "text": "sql.columns and sql.nested select table columns in raw SQL, decoded as the table's entities, nested included; an optional nested row reads null when absent."
+    },
+    {
+      "id": "raw-rows-are-typed-by-their-keys",
+      "text": "A raw query's row type names its columns, and its rows are typed with the camelCase keys they come back with: reading a snake_case key fails the type check. driverRows() keeps the column names."
     }
   ]
 }

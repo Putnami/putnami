@@ -6,7 +6,7 @@ export const PutnamiConfig = Config('putnami', {
   skipLoading: Default(Boolean, false),
   /**
    * Override the directory from which static assets and scripts are served.
-   * Defaults to `<projectRoot>/.gen/<publicFolder>`.
+   * Defaults to the copy a compile writes beside the executable, else `<projectRoot>/.gen/<publicFolder>`.
    * Set this for bundled/Docker builds where assets are co-located with the bundle.
    * Can be set via the `PUTNAMI_ASSETS_DIR` environment variable.
    */

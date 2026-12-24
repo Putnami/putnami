@@ -310,20 +310,25 @@ type compileOutcome struct {
 
 // compileSummary is the line a compile prints once it succeeds: each
 // executable or Node bundle it wrote, relative to the workspace root, and the
-// directory to start it from. The application resolves its public folder from
-// the project root, the working directory unless
-// PUTNAMI_PROJECT_ROOT names one, so an executable started elsewhere answers
+// directory to start it from. An executable serves the copy of its public files
+// the compile wrote beside it. A Node bundle has none: the application resolves
+// its public folder from the project root, the working directory unless
+// PUTNAMI_PROJECT_ROOT names one, so a bundle started elsewhere answers
 // 404 for every static file. It is "" when the compile wrote nothing.
 func compileSummary(workspaceRoot, projectPath string, artifacts []string) string {
 	if len(artifacts) == 0 {
 		return ""
 	}
-	project := displayPath(workspaceRoot, projectPath)
+	root := displayPath(workspaceRoot, projectPath)
 	lines := make([]string, 0, len(artifacts))
 	for _, artifact := range artifacts {
 		lines = append(lines, "Compiled "+displayPath(workspaceRoot, artifact))
 	}
-	return strings.Join(lines, "\n") + "\nStart it from " + project +
+	if project.FileExists(filepath.Join(filepath.Dir(artifacts[0]), build.PublicFiles)) {
+		return strings.Join(lines, "\n") + "\nStart it from " + root +
+			", its project root. It serves the copy of its public files beside it, in .gen/public: move them together."
+	}
+	return strings.Join(lines, "\n") + "\nStart it from " + root +
 		", its project root, where it finds its public files, or set PUTNAMI_PROJECT_ROOT to that directory."
 }
 
@@ -367,6 +372,9 @@ func compileProject(ctx *pctx.Context, bunBin, projectPath, compileOutput, entry
 	}
 	splitting := ctx.Params.Bool("compile-splitting", false, "compileSplitting")
 	files, compileErrors, err := build.RunCompile(bunBin, projectPath, compileOutput, entrypoint, targets, splitting)
+	if err == nil && len(compileErrors) == 0 && build.StartsBundledServe(projectPath, entrypoint) {
+		err = build.StagePublicFiles(projectPath, compileOutput)
+	}
 	var warnings []string
 	if err == nil && len(compileErrors) == 0 && ctx.Params.Bool("compile-start-check", true, "compileStartCheck") {
 		warnings, compileErrors = checkCompiledStarts(projectPath, entrypoint, targets, files)

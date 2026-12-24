@@ -707,7 +707,15 @@ httpPlugin.get('/custom', () => {
 });
 ```
 
-The standalone factory functions (`json()`, `redirect()`, `notFound()`, etc.) return `HttpResponse` instances, so you can chain `.setHeader()` on them just like the class-based API.
+The standalone factory functions (`json()`, `notFound()`, etc.) return `HttpResponse` instances, so you can chain `.setHeader()` on them just like the class-based API.
+
+`redirect()` is the exception: it throws the redirect, as the `redirect()` of Next.js does, so the function stops where it is called, with or without `return`. To prepare a redirect before a branch, or to add a header to it, use `HttpResponse.redirect()`, which returns it:
+
+```typescript
+const done = HttpResponse.redirect('/tasks', 303); // redirect('/tasks', 303) would stop here
+if (await save(task)) return done;
+return badRequest({ error: 'The task was not saved' });
+```
 
 ### HttpResponse Methods
 

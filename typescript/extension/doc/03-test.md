@@ -51,6 +51,9 @@ putnami test . --test-verbose
 # Filter tests by regex pattern (the filter -t names)
 putnami test . --test-name-pattern "auth.*login"
 
+# The same filter for the browser tests too
+putnami test web --e2e -t "sign in"
+
 # Run only tests marked with test.only()
 putnami test . --only
 
@@ -178,8 +181,11 @@ putnami test web --e2e
 - For a project whose closure declares a database in `infra/requirements.json`, it makes a fresh database for each datasource on the test server, with `provision()` of `@putnami/database`, which applies the project's migration bundle, and drops it once the suite ends: passed, failed, or interrupted. The server is the one `test-env-up` resolved, or `DATABASE_TEST_BINDINGS` names. The provisioner runs in a process group of its own and drops the database when the step's pipe to it closes, however the step ends; a drop that fails is a warning. Without a binding, as on CI, where `test-env-up` only consumes one the pipeline supplies, a project whose closure declares a database gets one on the local test server the step starts itself: a Docker container, else the PostgreSQL installed on the machine, or the server `PUTNAMI_TEST_PG_URL` names. So the run needs no database configuration. `--infra skip` and `--infra-down` ask for none, and a local `--infra require` run without a binding fails the step, naming `DATABASE_TEST_BINDINGS`. A project without a database gets none.
 - It starts the project's serve entrypoint with Bun, as `putnami serve --no-watch` does, on a free port of `127.0.0.1`, with that database as `DATABASE_BINDINGS`, and waits up to 120 seconds for the port to answer. A project on the `node` runtime fails the step.
 - It runs the project's own `node_modules/.bin/playwright test` (`playwright.exe` or `playwright.cmd` on Windows), which needs `node` on `PATH`, found in the project or in a directory above it up to the workspace root, from the project directory, with `BASE_URL` set to the served address, `NODE_PATH` set to the `node_modules` that holds `@playwright/test`, so a suite outside the workspace imports it, `--output` under `.putnami/out/e2e/<project>/`, and, for a config that uses the `html` reporter, `PLAYWRIGHT_HTML_REPORT` there too, with `PLAYWRIGHT_HTML_OPEN=never`.
+- It reports the suite while it runs: a line names the config and the results folder, `.putnami/out/e2e/<project>/test-results`, as Playwright starts; the task's row counts the tests done, `12/43`; each failed attempt prints on a line of its own, with its file, its title and the first line of its error; and, as tests end, a line gives the tests done and failed at most every 30 seconds.
+- `-t` (`--test-name-pattern`) selects the browser tests by name, as it selects the unit tests of the same run. Playwright reads it as its `--grep`: it ignores case, and matches the config's project and the file name too. Each step passes when the filter matches none of its tests.
+- `--e2e-config <file>` runs another Playwright config of the project than the default one, for a second suite: `putnami test web --e2e --e2e-config playwright.smoke.config.ts`. The project keeps a default config, which makes the step run, and a name that matches no file fails it.
 - It stops the server when the suite ends. A failing suite fails the step, which shows the end of Playwright's output.
-- Its line gives the tests passed, failed and skipped, as the unit tests' line does: `41/43 passed, 1 failed, 1 skipped`. A test that passed on a retry counts as passed and is also counted as `flaky`; a test the run never reached counts as skipped. A reporter the step adds beside those of the config, through `PW_TEST_REPORTER`, counts them, so the config's reporters keep running.
+- Its line gives the tests passed, failed and skipped, as the unit tests' line does: `41/43 passed, 1 failed, 1 skipped`. A test that passed on a retry counts as passed and is also counted as `flaky`; a test the run never reached counts as skipped. A reporter the step adds beside those of the config, through `PW_TEST_REPORTER`, follows them, so the config's reporters keep running.
 - It is never cached: the suite can lie outside the workspace and the browsers outside any key.
 - Without `@playwright/test` installed, it fails and names `putnami deps add @playwright/test --dev --projects <project>`.
 
@@ -346,7 +352,7 @@ Unhandled errors between tests (module-level crashes) are extracted and reported
 | `--coverage` | `boolean` | `true` | Per-project coverage policy. Set `false` (typically in project config) to opt a project out of coverage entirely — authoritative, honored even under `--enforce-coverage` |
 | `--coverage-threshold` | `number` | `0` | Minimum required line coverage percentage; fails the job when coverage is below it (`0` disables the gate). Enforced only in the validation cadence (pass `--enforce-coverage`); a configured threshold no longer turns coverage on by itself. Configurable per workspace, language, or project. |
 | `--bail` | `number` | — | Exit after N test failures |
-| `--test-name-pattern` | `string` | — | Run the tests whose name matches this regex: the filter `--test` names. Bun receives it as `-t`, Vitest and Jest as `--testNamePattern` |
+| `--test-name-pattern` | `string` | — | Run the tests whose name matches this regex: the filter `--test` names. Bun receives it as `-t`, Vitest and Jest as `--testNamePattern`, and Playwright, under `--e2e`, as `--grep` |
 | `--test` / `-t` | `string` | — | Run the tests whose name matches this regex. Given with `--test-name-pattern`, the same value is one filter, and a different value fails the task, naming both flags |
 | `--concurrent` | `string` | — | Treat all tests as concurrent |
 | `--parallel` | `string` | `true`; `false` for a suite that shares its database | Run the test files in parallel processes: `true`, a number of processes, or `false` (see [Parallel test files](#parallel-test-files)). Bun only |
@@ -354,6 +360,7 @@ Unhandled errors between tests (module-level crashes) are extracted and reported
 | `--types` | `boolean` | `true` | Type-check every TypeScript file of the project, tests included, in the `types` step |
 | `--type-checker` | `string` | `bun` on Bun 1.4.4 or later, else `tsc` | Checker of the `types` step: `tsc`, or `bun` for `bun check` (see [Checking with `bun check`](#checking-with-bun-check)) |
 | `--e2e` | `boolean` | `false` | Also run the project's Playwright suite against the project served on a free port (see [End-to-end suite](#end-to-end-suite)) |
+| `--e2e-config` | `string` | — | The Playwright config `--e2e` runs in place of the default one, relative to the project's root |
 | `--test-verbose` | `boolean` | `false` | Show the complete Bun transcript at info level; changes visibility only, never the invocation or verdict |
 | `--require-test-db` | `boolean` | `false` | Put the `require` mode on the database test binding `test-env-up` provisions, so a suite whose test database does not answer fails instead of skipping. A binding provisioned on CI carries it already. The run still starts the local test database it may start: a Docker container, or the PostgreSQL installed on the machine when no Docker daemon answers |
 | `--infra` | `string` | `auto`; `require` on CI | How `test-env-up` provisions the test database of a project that declares one in `infra/requirements.json`: `auto` starts a local server, `require` consumes the binding the environment supplies and fails without one, `skip` provisions nothing. On CI, the `e2e` step of `--e2e` starts a local server itself when no binding is supplied; a local `require` run without one fails that step. The `test.infra` option sets it too. It is a parameter of `test-env-up` and of the test run, both of which key on it, as on `--require-test-db` |
