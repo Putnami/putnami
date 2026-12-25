@@ -2108,7 +2108,7 @@
       "id": "typescript/native-responses",
       "type": "feature",
       "name": "TypeScript native responses",
-      "outcome": "A TypeScript endpoint or middleware that returns a fetch Response answers it as returned, streamed body included",
+      "outcome": "A TypeScript route handler, endpoint or middleware that returns or throws a fetch Response answers it as returned, streamed body included",
       "owner": "typescript",
       "target": "coded",
       "requirements": [
@@ -2118,7 +2118,11 @@
           "evidenceKinds": ["attestation"],
           "verification": {
             "kind": "acceptance",
-            "checks": ["a-returned-response-answers-as-returned"]
+            "checks": [
+              "a-returned-response-answers-as-returned",
+              "a-response-of-a-server-handler-answers-as-returned",
+              "a-response-answers-alike-on-compiled-and-generated-routes"
+            ]
           }
         },
         {
@@ -2127,7 +2131,11 @@
           "evidenceKinds": ["attestation"],
           "verification": {
             "kind": "acceptance",
-            "checks": ["a-middleware-response-answers-as-returned"]
+            "checks": [
+              "a-middleware-response-answers-as-returned",
+              "a-response-a-middleware-throws-answers",
+              "a-response-onerror-returns-answers"
+            ]
           }
         }
       ]

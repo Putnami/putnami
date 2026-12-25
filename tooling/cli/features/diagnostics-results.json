@@ -38,6 +38,19 @@
         }
       },
       {
+        "id": "a-task-message-prints-while-it-runs",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "a-message-prints-as-it-arrives-on-and-off-a-terminal"
+          ]
+        }
+      },
+      {
         "id": "bounded-test-output",
         "stage": "coded",
         "evidenceKinds": [

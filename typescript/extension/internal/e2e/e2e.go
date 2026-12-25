@@ -3,6 +3,7 @@
 package e2e
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -31,6 +32,18 @@ func ConfigFile(projectPath string) string {
 		}
 	}
 	return ""
+}
+
+// NamedConfig is the Playwright config --e2e-config names, a path relative to
+// the project's root, or an error when the project holds no such file.
+func NamedConfig(projectPath, name string) (string, error) {
+	if !filepath.IsLocal(name) {
+		return "", fmt.Errorf("--e2e-config %s: name a file of the project, relative to its root", name)
+	}
+	if info, err := os.Stat(filepath.Join(projectPath, name)); err != nil || info.IsDir() {
+		return "", fmt.Errorf("--e2e-config %s: the project has no such file", name)
+	}
+	return name, nil
 }
 
 // Playwright is the Playwright command-line program the project installs.
@@ -75,10 +88,20 @@ func findPlaywright(projectPath, workspaceRoot string, shims []string) (Playwrig
 			"run `putnami deps add @playwright/test --dev --projects <project>`")
 }
 
+// ResultsDir is the folder of outDir Playwright writes a failed test's
+// traces, screenshots and videos to.
+func ResultsDir(outDir string) string { return filepath.Join(outDir, "test-results") }
+
 // Args are the arguments of `playwright test`: results under outDir, never
-// in the project a watching serve reads.
-func Args(config, outDir string) []string {
-	return []string{"test", "--config", config, "--output", filepath.Join(outDir, "test-results")}
+// in the project a watching serve reads, and, with a filter, the tests whose
+// name matches that regex alone; a filter that matches no browser test, as one
+// meant for the unit tests, passes, as those tests' own step does.
+func Args(config, outDir, filter string) []string {
+	args := []string{"test", "--config", config, "--output", ResultsDir(outDir)}
+	if filter != "" {
+		args = append(args, "--grep="+filter, "--pass-with-no-tests")
+	}
+	return args
 }
 
 // Env is base with what the suite reads: BASE_URL, the served project's

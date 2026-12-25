@@ -81,13 +81,40 @@ export type SelectionValues<P extends readonly unknown[]> = HoldsSelection<P> ex
 /** The properties of a table a selection names: all of them by default. */
 type TableProperty<T extends TableDefinition> = keyof InferTable<T> & string;
 
+/** The rest of a column name after its first character: `toCamel` of `postgres/sql-query.ts`, for the compiler. */
+type CamelTail<S extends string> = S extends `${infer Word}_${infer Rest}`
+  ? Rest extends `${infer Letter}${infer Tail}`
+    ? `${Word}${Uppercase<Letter>}${CamelTail<Tail>}`
+    : Word
+  : S;
+
+/** The key a row query gives a column: `created_at` is `createdAt`. */
+type ClientKey<S extends string> = string extends S
+  ? S
+  : S extends `${infer First}${infer Rest}`
+    ? `${First}${CamelTail<Rest>}`
+    : S;
+
+/** A row typed by its column names, as a row query hands it out: with camelCase keys. An `any` row stays `any`. */
+export type ClientRow<Row> = 0 extends 1 & Row
+  ? Row
+  : { [K in keyof Row as K extends string ? ClientKey<K> : K]: Row[K] };
+
+/** The rows a query typed by `T`, an array or a tuple, settles with: {@link ClientRow} of each. */
+// biome-ignore lint/suspicious/noExplicitAny: mirrors the row-tuple bound of the query
+export type ClientRows<T extends readonly any[]> = { -readonly [I in keyof T]: ClientRow<T[I]> };
+
 /**
  * A pending tagged-template query. It runs when first awaited or executed;
  * it can be cancelled (see {@link import('./abort').abortableQuery}) and used
  * as a fragment of a larger query, where it runs on that query's connection.
+ *
+ * `T` types the rows it settles with, and `Columns` the ones
+ * {@link driverRows} answers, which keep the column names of the statement.
  */
 // biome-ignore lint/suspicious/noExplicitAny: mirrors the row-tuple bound of the query
-export interface SqlQuery<T extends readonly any[] = SqlRow[]> extends PromiseLike<SqlResult<T>> {
+export interface SqlQuery<T extends readonly any[] = SqlRow[], Columns extends readonly any[] = T>
+  extends PromiseLike<SqlResult<T>> {
   catch<R = never>(onrejected?: ((reason: unknown) => R | PromiseLike<R>) | null): Promise<SqlResult<T> | R>;
   finally(onfinally?: (() => void) | null): Promise<SqlResult<T>>;
   /** Return each row as an array of column values, in column order, untransformed. */
@@ -103,11 +130,11 @@ export interface SqlQuery<T extends readonly any[] = SqlRow[]> extends PromiseLi
    * driver's. Name each column as you want to read it (`created_at AS
    * "createdAt"`), or map the rows once yourself.
    */
-  driverRows(): SqlQuery<T>;
+  driverRows(): SqlQuery<Columns>;
   /** Send the statement over the simple protocol, which runs several statements and takes no parameter. */
-  simple(): SqlQuery<T>;
+  simple(): SqlQuery<T, Columns>;
   /** Start the query now instead of on its first await. */
-  execute(): SqlQuery<T>;
+  execute(): SqlQuery<T, Columns>;
   /**
    * Cancel the query: one not dispatched yet never runs and rejects with
    * SQLSTATE `57014`; a running one is cancelled at the protocol level.
@@ -134,6 +161,10 @@ export type SqlTransactionResult<T> = T extends readonly unknown[]
  * `sql('createdAt')` is the identifier `"created_at"`, `sql(row, ...columns)`
  * and `sql(rows, ...columns)` the column list and values of an `INSERT` (or
  * the assignments of an `UPDATE`), `sql([1, 2])` an `IN` list.
+ *
+ * A row type names the columns, in either case: the rows are typed with the
+ * camelCase keys they come back with, so reading a `snake_case` one fails the
+ * type check.
  */
 export interface SqlClient {
   <P extends readonly unknown[]>(
@@ -141,15 +172,21 @@ export interface SqlClient {
     ...parameters: SelectionValues<P>
   ): SqlQuery<SelectedRow<P>[]>;
   // biome-ignore lint/suspicious/noExplicitAny: mirrors the row-tuple bound of the query
-  <T extends readonly any[] = SqlRow[]>(strings: TemplateStringsArray, ...parameters: readonly unknown[]): SqlQuery<T>;
+  <T extends readonly any[] = SqlRow[]>(
+    strings: TemplateStringsArray,
+    ...parameters: readonly unknown[]
+  ): SqlQuery<ClientRows<T>, T>;
   (identifierOrList: string | readonly unknown[]): SqlFragment;
   (rows: object | readonly object[], ...columns: readonly (string | readonly string[])[]): SqlFragment;
   /** A statement given as text, with `$1`-style parameters. Without parameters it may hold several statements. */
   // biome-ignore lint/suspicious/noExplicitAny: mirrors the row-tuple bound of the query
-  unsafe<T extends readonly any[] = SqlRow[]>(query: string, parameters?: readonly unknown[]): SqlQuery<T>;
+  unsafe<T extends readonly any[] = SqlRow[]>(
+    query: string,
+    parameters?: readonly unknown[],
+  ): SqlQuery<ClientRows<T>, T>;
   /** A statement read from a file, with `$1`-style parameters. */
   // biome-ignore lint/suspicious/noExplicitAny: mirrors the row-tuple bound of the query
-  file<T extends readonly any[] = SqlRow[]>(path: string, parameters?: readonly unknown[]): SqlQuery<T>;
+  file<T extends readonly any[] = SqlRow[]>(path: string, parameters?: readonly unknown[]): SqlQuery<ClientRows<T>, T>;
   /**
    * The columns of `table` under the query's alias `alias` (`"a"."created_at"
    * AS "createdAt"`), all of them or the `properties` named, read as the table

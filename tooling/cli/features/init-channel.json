@@ -21,6 +21,7 @@
           "checks": [
             "the-flag-wins-over-the-variable-and-the-install-record",
             "the-install-record-is-the-channel-in-the-installed-name",
+            "a-canary-build-records-the-canary-channel",
             "init-defaults-to-the-install-record",
             "an-unsafe-name-or-a-version-is-refused-before-anything-is-written"
           ]

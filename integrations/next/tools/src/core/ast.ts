@@ -5,7 +5,14 @@ import ts from 'typescript';
 
 export { ts };
 
+/** The syntax trees of this run, by path: one migrate reads a file of the app
+ * several times, and a tree is never changed. */
+const parsed = new Map<string, ts.SourceFile>();
+
+/** The syntax tree of a text, parsed once for the same path and text. */
 export function parse(path: string, text: string): ts.SourceFile {
+  const known = parsed.get(path);
+  if (known?.text === text) return known;
   const kind = path.endsWith('.tsx')
     ? ts.ScriptKind.TSX
     : path.endsWith('.jsx')
@@ -13,7 +20,9 @@ export function parse(path: string, text: string): ts.SourceFile {
       : path.endsWith('.js') || path.endsWith('.mjs') || path.endsWith('.cjs')
         ? ts.ScriptKind.JSX
         : ts.ScriptKind.TS;
-  return ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, kind);
+  const sf = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, kind);
+  parsed.set(path, sf);
+  return sf;
 }
 
 /** The directive prologue: `"use client"`, `"use server"`. */
@@ -43,8 +52,13 @@ export type ImportInfo = {
   line: number;
 };
 
+const importsOf = new WeakMap<ts.SourceFile, ImportInfo[]>();
+
 export function imports(sf: ts.SourceFile): ImportInfo[] {
+  const known = importsOf.get(sf);
+  if (known) return known;
   const out: ImportInfo[] = [];
+  importsOf.set(sf, out);
   for (const stmt of sf.statements) {
     if (ts.isImportDeclaration(stmt) && ts.isStringLiteral(stmt.moduleSpecifier)) {
       const clause = stmt.importClause;

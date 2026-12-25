@@ -258,9 +258,10 @@ When a client sends an `If-None-Match` header matching the current ETag, the ser
 
 A registered file that is not on disk answers `404`. At startup, the
 application logs one warning per folder that names the folder it looked in:
-the public folder resolves from the project root, the working directory unless
-`PUTNAMI_PROJECT_ROOT` names one, so an executable started from another
-directory finds none of its files. Start it from its project directory.
+`assetsDir` when it is set, else the copy the build wrote beside the executable,
+else `.gen/public` under the project root, the working directory unless
+`PUTNAMI_PROJECT_ROOT` names one. An executable moved without its copy and
+started outside its project directory finds none of its files.
 `publicFolder()` only names the folder; it does not create it.
 
 ### MIME Type Detection

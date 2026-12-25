@@ -63,6 +63,20 @@ describe('explainImportError', () => {
     expect(await explain('open/x')).toContain("names no file of the package 'open'");
   });
 
+  it('names the file an alias of tsconfig.json looks for, and no package to add', async () => {
+    write(
+      'app/base.json',
+      '{ "compilerOptions": { "paths": { "@/*": ["./src/*"], "@/ui/*": ["./ui/*", "./kit/*"] } } }',
+    );
+    write('app/tsconfig.json', '{\n  // the aliases of the app\n  "extends": "./base.json",\n}');
+    expect(await explain('@/lib/csp')).toBe(
+      "'@/lib/csp', imported by src/x.ts, names no file: the paths of tsconfig.json look for it at src/lib/csp, " +
+        'and no file is there: add it, or fix the import',
+    );
+    expect(await explain('@/ui/button')).toContain('look for it at ui/button, then kit/button, and');
+    expect(await explain('@acme/none')).toContain('run `putnami deps add @acme/none --projects shop`');
+  });
+
   it('explains a message of a failed Bun.build', async () => {
     write('app/src/page.ts', "import 'lib/c';\n");
     const built = await Bun.build({ entrypoints: [join(root, 'app/src/page.ts')], throw: false });

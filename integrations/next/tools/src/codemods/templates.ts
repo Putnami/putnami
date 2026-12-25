@@ -146,13 +146,20 @@ import { useLocation, useNavigate, useParams as useRouteParams, useRevalidator }
 import { useMemo } from "react";
 
 export type AppRouter = {
-  push(href: string, options?: { scroll?: boolean }): void;
-  replace(href: string, options?: { scroll?: boolean }): void;
-  back(): void;
-  forward(): void;
-  refresh(): void;
-  prefetch(href: string): void;
+  push: (href: string, options?: { scroll?: boolean }) => void;
+  replace: (href: string, options?: { scroll?: boolean }) => void;
+  back: () => void;
+  forward: () => void;
+  refresh: () => void;
+  prefetch: (href: string) => void;
 };
+
+/** Leaves a navigation to run, as Next.js's router does, and reports its failure. */
+function start(navigation: unknown): void {
+  Promise.resolve(navigation).catch((error: unknown) => {
+    reportError(error);
+  });
+}
 
 function isExternal(href: string): boolean {
   return /^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith("//");
@@ -171,19 +178,19 @@ export function useRouter(): AppRouter {
         }
         return;
       }
-      void navigate(href, { replace, preventScrollReset: !scroll });
+      start(navigate(href, { replace, preventScrollReset: !scroll }));
     };
     return {
       push: (href, options) => go(href, false, options?.scroll),
       replace: (href, options) => go(href, true, options?.scroll),
       back: () => {
-        void navigate(-1);
+        start(navigate(-1));
       },
       forward: () => {
-        void navigate(1);
+        start(navigate(1));
       },
       refresh: () => {
-        void revalidator.revalidate();
+        start(revalidator.revalidate());
       },
       prefetch: () => undefined,
     };

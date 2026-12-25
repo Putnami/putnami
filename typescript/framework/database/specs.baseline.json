@@ -41,6 +41,7 @@
     "typescript/sql-migrations#test-database-from-url",
     "typescript/sql-migrations#unambiguous-target",
     "typescript/sql-migrations#unbounded-statement",
+    "typescript/typed-sql-selections#raw-rows-are-typed-by-their-keys",
     "typescript/typed-sql-selections#typed-selections"
   ]
 }

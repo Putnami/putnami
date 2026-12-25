@@ -1,6 +1,6 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { isBuiltin } from 'node:module';
-import { dirname, isAbsolute, join, relative } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { toPosixPath } from './path.utils';
 import { findAncestorDirectory, getProject, getWorkspaceRoot } from './workspace.utils';
 
@@ -15,7 +15,9 @@ const DEPENDENCY_FIELDS = ['dependencies', 'devDependencies', 'peerDependencies'
 
 /**
  * Why the import of a package failed, and what to change, or undefined when
- * the error is no failed import of a package.
+ * the error is no failed import of a package. An import through a path alias
+ * of the importer's tsconfig.json names no package: its message says which
+ * file is missing.
  *
  * Bun answers "Cannot find package" or "Could not resolve" in three cases that
  * need three fixes: the package does not export the path, the project does not
@@ -47,6 +49,14 @@ export function explainImportError(error: unknown): string | undefined {
 
   const { name, subpath } = imported;
   const by = `imported by ${toPosixPath(relative(importer, referrer))}`;
+  const aliased = aliasTargets(importer, specifier as string);
+  if (aliased.length > 0) {
+    if (aliased.some((path) => namesFile(join(importer, path)))) return undefined;
+    return (
+      `'${specifier}', ${by}, names no file: the paths of tsconfig.json look for it at ` +
+      `${aliased.join(', then ')}, and no file is there: add it, or fix the import`
+    );
+  }
   // A package imports itself by name through its own exports.
   const self = manifest.name === name;
   if (!self && !DEPENDENCY_FIELDS.some((field) => name in ((manifest[field] as object | undefined) ?? {}))) {
@@ -82,6 +92,44 @@ function failedImport(error: unknown): { specifier?: string; referrer?: string }
     specifier: typeof specifier === 'string' ? specifier : undefined,
     referrer: typeof file === 'string' ? file : undefined,
   };
+}
+
+/** Whether a path names a file, with its extension or without it, or a folder with an index. */
+function namesFile(path: string): boolean {
+  const endings = ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.json'];
+  return [path, ...endings.flatMap((ending) => [path + ending, join(path, `index${ending}`)])].some(
+    (file) => statSync(file, { throwIfNoEntry: false })?.isFile() ?? false,
+  );
+}
+
+/** The files, relative to `dir`, the `paths` of its tsconfig.json give a
+ * specifier, by the pattern with the longest prefix, as TypeScript resolves
+ * it; none without a match, or for one that names a package the way `*` does. */
+function aliasTargets(dir: string, specifier: string): string[] {
+  const { paths, base } = pathAliases(join(dir, 'tsconfig.json'));
+  const pattern = Object.keys(paths)
+    .filter((key) => key !== '*' && covers(key, specifier))
+    .sort((a, b) => b.split('*')[0].length - a.split('*')[0].length)[0];
+  if (pattern === undefined) return [];
+  const [prefix = '', suffix] = pattern.split('*');
+  const matched = suffix === undefined ? '' : specifier.slice(prefix.length, specifier.length - suffix.length);
+  return paths[pattern].map((target) => toPosixPath(relative(dir, resolve(base, target.replace('*', matched)))));
+}
+
+/** The `paths` a tsconfig.json gives, its own or those of the relative file it
+ * extends, and the directory they start from. */
+function pathAliases(file: string): { paths: Record<string, string[]>; base: string } {
+  let config: { extends?: unknown; compilerOptions?: { paths?: Record<string, string[]>; baseUrl?: string } };
+  try {
+    config = Bun.JSONC.parse(readFileSync(file, 'utf8')) as typeof config;
+  } catch {
+    return { paths: {}, base: dirname(file) };
+  }
+  const { paths, baseUrl = '.' } = config.compilerOptions ?? {};
+  if (paths) return { paths, base: resolve(dirname(file), baseUrl) };
+  if (typeof config.extends === 'string' && config.extends.startsWith('.'))
+    return pathAliases(resolve(dirname(file), config.extends));
+  return { paths: {}, base: dirname(file) };
 }
 
 /** The package and the path in it a bare specifier names, or undefined for a relative, absolute, URL or builtin one. */

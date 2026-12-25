@@ -7,7 +7,9 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -41,8 +43,23 @@ if (process.env.FAKE_OUTCOMES) {
 	// Playwright loads the reporter PW_TEST_REPORTER names and calls these hooks.
 	const Reporter = (await import(process.env.PW_TEST_REPORTER)).default;
 	const reporter = new Reporter();
-	const tests = process.env.FAKE_OUTCOMES.split(",").map((outcome) => ({ outcome: () => outcome }));
+	const tests = process.env.FAKE_OUTCOMES.split(",").map((outcome, i) => ({
+		outcome: () => outcome,
+		expectedStatus: "passed",
+		retries: outcome === "flaky" ? 1 : 0,
+		titlePath: () => ["", "chromium", "home.e2e.ts", "test " + i],
+		location: { file: process.cwd() + "/e2e/home.e2e.ts", line: i + 1 },
+	}));
 	reporter.onBegin({}, { allTests: () => tests });
+	const failed = { status: "failed", retry: 0, error: { message: "\u001b[31mError: no heading\u001b[39m\nat home" } };
+	for (const test of tests) {
+		if (test.outcome() === "flaky" || test.outcome() === "unexpected") reporter.onTestEnd(test, failed);
+		if (test.outcome() === "flaky") reporter.onTestEnd(test, { status: "passed", retry: 1 });
+		if (test.outcome() === "expected") reporter.onTestEnd(test, { status: "passed", retry: 0 });
+		if (test.outcome() === "skipped") reporter.onTestEnd(test, { status: "skipped", retry: 0 });
+	}
+	// The suite goes on until the test that waits for a report lets it end.
+	while (process.env.FAKE_WAIT && !(await Bun.file(process.env.FAKE_WAIT).exists())) await Bun.sleep(20);
 	reporter.onEnd();
 }
 process.exit(Number(process.env.FAKE_EXIT ?? 0));
@@ -191,6 +208,106 @@ func TestTestE2ECountsTheTests(t *testing.T) {
 		}
 		if summary, _ := data["testSummary"].(map[string]any); summary["total"] != strings.Count(run.outcomes, ",")+1 {
 			t.Errorf("%s: result = %v", run.outcomes, data)
+		}
+	}
+}
+
+// signalWriter keeps what the step writes and closes seen once it holds mark.
+type signalWriter struct {
+	mu   sync.Mutex
+	out  strings.Builder
+	mark string
+	seen chan struct{}
+}
+
+func (w *signalWriter) Write(p []byte) (int, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	had := strings.Contains(w.out.String(), w.mark)
+	n, err := w.out.Write(p)
+	if !had && strings.Contains(w.out.String(), w.mark) {
+		close(w.seen)
+	}
+	return n, err
+}
+
+// The suite runs until the failure of its first test is on the step's
+// output: a failure held until the suite ends would never get there.
+func TestTestE2EReportsAFailureWhileTheSuiteRuns(t *testing.T) {
+	spectest.Proves(t, e2eFeature, "the-suite-reports-while-it-runs", "a-failed-browser-test-is-reported-before-the-suite-ends")
+	ctx, _ := e2eCtx(t)
+	release := filepath.Join(t.TempDir(), "release")
+	t.Setenv("FAKE_WAIT", release)
+	t.Setenv("FAKE_OUTCOMES", "flaky,unexpected,expected")
+	t.Setenv("FAKE_EXIT", "1")
+	interval := e2eCountInterval
+	e2eCountInterval = 0
+	t.Cleanup(func() { e2eCountInterval = interval })
+	out := &signalWriter{mark: "failed: e2e/home.e2e.ts:2 chromium › test 1: Error: no heading", seen: make(chan struct{})}
+	reported := make(chan bool, 1)
+	go func() {
+		select {
+		case <-out.seen:
+			reported <- true
+		case <-time.After(30 * time.Second):
+			reported <- false
+		}
+		_ = os.WriteFile(release, nil, 0o600)
+	}()
+	if status, _, err := runTestE2E(ctx, jsonl.NewWriter(out), nil); err != nil || status != "FAILED" {
+		t.Fatalf("test-e2e = %s, %v; want FAILED", status, err)
+	}
+	if !<-reported {
+		t.Fatalf("no failure was reported while the suite ran:\n%s", out.out.String())
+	}
+	for _, want := range []string{
+		"Playwright runs playwright.config.ts; its results go to .putnami/out/e2e/project/test-results",
+		"failed (attempt 1 of 2): e2e/home.e2e.ts:1 chromium › test 0: Error: no heading",
+		"3/3 tests done, 1 failed",
+		`"current":3,"total":3`,
+	} {
+		if !strings.Contains(out.out.String(), want) {
+			t.Errorf("no %q in\n%s", want, out.out.String())
+		}
+	}
+}
+
+func TestTestE2EFiltersTheBrowserTests(t *testing.T) {
+	spectest.Proves(t, e2eFeature, "a-run-selects-its-tests-and-its-config", "the-name-filter-selects-the-browser-tests")
+	for _, flag := range []string{"test", "test-name-pattern"} {
+		ctx, recordPath := e2eCtx(t)
+		ctx.Params = pctx.Params{flag: json.RawMessage(`"sign in"`)}
+		if status, _, err := runTestE2E(ctx, jsonl.New(), nil); err != nil || status != "OK" {
+			t.Fatalf("test-e2e = %s, %v", status, err)
+		}
+		if args := readE2ERecord(t, recordPath).Args; !slices.Contains(args, "--grep=sign in") {
+			t.Errorf("--%s: args = %v, want --grep=sign in", flag, args)
+		}
+	}
+}
+
+func TestTestE2ERunsTheConfigItIsNamed(t *testing.T) {
+	spectest.Proves(t, e2eFeature, "a-run-selects-its-tests-and-its-config", "a-named-config-runs-in-place-of-the-default-one")
+	ctx, recordPath := e2eCtx(t)
+	named := filepath.Join(ctx.WorkspaceRoot, ctx.Project.Path, "e2e", "smoke.config.ts")
+	if err := os.MkdirAll(filepath.Dir(named), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(named, []byte("export default {};\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ctx.Params = pctx.Params{"e2e-config": json.RawMessage(`"e2e/smoke.config.ts"`)}
+	if status, _, err := runTestE2E(ctx, jsonl.New(), nil); err != nil || status != "OK" {
+		t.Fatalf("test-e2e = %s, %v", status, err)
+	}
+	if args := readE2ERecord(t, recordPath).Args; len(args) < 3 || args[2] != "e2e/smoke.config.ts" {
+		t.Errorf("args = %v, want --config e2e/smoke.config.ts", args)
+	}
+	for _, name := range []string{"missing.config.ts", "../playwright.config.ts"} {
+		ctx.Params = pctx.Params{"e2e-config": json.RawMessage(`"` + name + `"`)}
+		var out strings.Builder
+		if status, _, err := runTestE2E(ctx, jsonl.NewWriter(&out), nil); err != nil || status != "FAILED" || !strings.Contains(out.String(), "--e2e-config "+name) {
+			t.Errorf("--e2e-config %s: test-e2e = %s, %v; want FAILED naming it\n%s", name, status, err, out.String())
 		}
 	}
 }

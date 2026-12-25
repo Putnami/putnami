@@ -170,6 +170,15 @@ describe('new HttpResponse(body, { headers })', () => {
     expect(res.getHeaders('cache-control')).toEqual(['public, max-age=60']);
   });
 
+  it('answers the body and the status text a redirect is given, and none by default', async () => {
+    const moved = new HttpResponse('see /x', { status: 302, statusText: 'Moved', headers: { Location: '/x' } }).get();
+    expect(moved.status).toBe(302);
+    expect(moved.statusText).toBe('Moved');
+    expect(moved.headers.get('location')).toBe('/x');
+    expect(await moved.text()).toBe('see /x');
+    expect(HttpResponse.redirect('/x').get().body).toBeNull();
+  });
+
   it('gives another status its own reason phrase', () => {
     const res = new HttpResponse('data', { status: 202, statusText: 'Accepted Later' });
     expect(res.withStatus(202).get().statusText).toBe('Accepted Later');

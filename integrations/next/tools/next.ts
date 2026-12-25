@@ -12,9 +12,10 @@ const context = jobContext(args);
 const root = context.workspaceRoot ?? process.cwd();
 try {
   const app = resolveApp(root, context, args);
+  const requireOfApp = createRequire(join(root, app, 'package.json'));
   let compiler: string;
   try {
-    compiler = createRequire(join(root, app, 'package.json')).resolve('typescript');
+    compiler = requireOfApp.resolve('typescript');
   } catch {
     throw new Error(
       `${app} does not resolve the typescript package: putnami next reads the app with the app's own TypeScript, so install the app's dependencies first`,
@@ -23,7 +24,7 @@ try {
   plugin({
     name: 'next-app-typescript',
     setup(build) {
-      build.onResolve({ filter: /^typescript$/ }, () => ({ path: compiler }));
+      build.module('typescript', () => ({ loader: 'object', exports: { default: requireOfApp(compiler) } }));
     },
   });
   const { run } = await import('./src/cli');

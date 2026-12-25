@@ -3023,6 +3023,47 @@ func TestRunBuildCompile_Success(t *testing.T) {
 	assertCompileArtifacts(t, ctx.OutputPath, "main")
 }
 
+// A compile of the bundled serve entry copies the project's client files
+// beside the executable, and the next one leaves none of the earlier copy.
+func TestRunBuildCompile_StagesTheClientFilesBesideTheExecutable(t *testing.T) {
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "compile", "a-compile-stages-the-client-files-beside-the-executable")
+	mockBunResolution(t)
+	ctx, dir := makeTestCtx(t)
+	ctx.Params = pctx.Params{"compile-start-check": json.RawMessage(`false`)}
+	ctx.Project.Metadata = map[string]json.RawMessage{
+		tsExtensionName: json.RawMessage(`{"main":".gen/src/serve.bundled.ts"}`),
+	}
+	projectPath := filepath.Join(dir, "project")
+	entry := filepath.Join(projectPath, ".gen", "src", "serve.bundled.ts")
+	script := filepath.Join(projectPath, ".gen", "public", "react", "hydrate.js.gz")
+	for path, content := range map[string]string{entry: "serve", script: "first"} {
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mockAllExec(t, func(string, []string, ...exec.Option) (*exec.Result, error) {
+		return &exec.Result{Success: true, ExitCode: 0, Stdout: "1.4.5"}, nil
+	})
+	staged := filepath.Join(ctx.OutputPath, "compile", ".gen", "public", "react")
+	for _, name := range []string{"hydrate.js.gz", "hydrate.next.js.gz"} {
+		if name != "hydrate.js.gz" {
+			if err := os.Rename(script, filepath.Join(filepath.Dir(script), name)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if status, _, err := runBuildCompile(ctx, jsonl.New(), nil); err != nil || status != "OK" {
+			t.Fatalf("runBuildCompile = %s, %v", status, err)
+		}
+		entries, err := os.ReadDir(staged)
+		if err != nil || len(entries) != 1 || entries[0].Name() != name {
+			t.Fatalf("%s holds %v, %v; want %s alone", staged, entries, err, name)
+		}
+	}
+}
+
 // TestRunBuildCompile_DockerChannelCompilesOneTarget is the TypeScript half of
 // Channel scoping: `package --docker` compiles the image's bun target and
 // nothing else.

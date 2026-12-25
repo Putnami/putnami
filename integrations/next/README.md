@@ -1,7 +1,7 @@
 # @putnami/next
 
 `@putnami/next` adopts a Next.js app as a Putnami project and helps move it to
-a Putnami TypeScript project, one route at a time.
+a Putnami TypeScript project, one route, one folder or all at once.
 
 - **Adopt**: `putnami init --from next` declares the extension, and each
   directory below the repository root with a Next.js config, a `next`
@@ -14,8 +14,9 @@ a Putnami TypeScript project, one route at a time.
 - **Plan and migrate**: `putnami next plan` maps each route and file of the
   app to its Putnami counterpart, in the order to move them, lists what has
   none and the files no route reaches, and records an entry ported by hand;
-  `putnami next migrate` moves one route handler or page into the Putnami
-  project, with the files beside it, or copies another file the routes left
+  `putnami next migrate` moves a route handler or a page, a folder of them or
+  every one, into the Putnami
+  project, with the files beside them, or copies another file the routes left
   on Next.js still use, rewrites the imports the move breaks, adds the
   packages the moved code imports and runs the codemods on it. Both run the
   TypeScript engine under `tools/` with Bun.

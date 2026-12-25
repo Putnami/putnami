@@ -43,9 +43,11 @@
 - The workspace config adds `noImplicitOverride`,
   `noPropertyAccessFromIndexSignature`, `noImplicitReturns` and
   `noFallthroughCasesInSwitch` to `strict`. Code written under Next.js's
-  defaults fails on them: in the project's `tsconfig.json`, turn off the
-  flags the code fails, and turn on `allowJs` when the app holds `.js`
-  sources. Turn each flag back on once the code passes it.
+  defaults, or under an app's own relaxed `strict`, fails on them: the first
+  `migrate` turns off in the project's `tsconfig.json` each of these flags the
+  app has off, and says which. Set one to `true` once the code passes it:
+  `migrate` leaves a flag the file sets. Turn on `allowJs` when the app holds
+  `.js` sources.
 - The template uses React 19 types. Code written for `@types/react` 18
   fails on `useRef<T>()` without an argument and on
   `RefObject<T | null>` props, which the type-check lists. While both apps
@@ -59,9 +61,11 @@
 ## Lint
 
 - `putnami lint` runs the app's own Biome config when it has one; an
-  ESLint config keeps running through its lint script. Re-root the config's
-  paths on the project's `src/`, and exclude the project's generated
-  `schema/` and `infra/` folders. Drop the Next.js presets.
+  ESLint config keeps running through its lint script. `migrate --rest` writes
+  the paths of a Biome config as they are in the project, excludes the
+  generated `schema/`, `infra/` and `.gen/` folders, and drops a preset for
+  Next.js, such as `ultracite/biome/next`. `putnami lint` then formats what
+  the moves wrote. Do the same by hand in an ESLint config.
 - A `biome.json` of the project stands alone: no `extends` of the workspace's
   (`"root": false` with `"extends": "//"` fails under `putnami lint`), the
   rules the app turned off repeated in it, and, when `vcs.useIgnoreFile` is on
@@ -93,6 +97,9 @@ in the object a mock returns too, and a mock of `next/navigation` names
   `error.tsx`: it is a builder now, no component. Export the component by name
   and render that.
 - A mock of another module of Next.js: mock what the migrated code imports.
+- A test of the suite at the root: `--rest` points its imports of the app's
+  code at the project's copy, and lists each other line that names the app's
+  directory. Edit those before you delete the app.
 - A test of `next.config` through `next/experimental/testing/server`: ask the
   Putnami app for the same URLs through `createTestApp`.
 

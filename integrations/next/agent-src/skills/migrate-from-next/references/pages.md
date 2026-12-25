@@ -46,6 +46,13 @@ where Next.js put `children`.
    `useRouteError()`; `reset()` becomes a navigation or a reload.
    `not-found.tsx` → `notFound().render()`.
 
+## Loading files
+
+The router reads no `loading.tsx`, and `migrate` moves it as it is and lists it: a
+loader runs before its page renders. Render its content from the layout while
+`useNavigation().state` is `loading`, or as the fallback of a `<Suspense>` in
+the page, then delete the file.
+
 ## Layouts
 
 `migrate` wraps a layout that reads only `children` in `layout().render()`,

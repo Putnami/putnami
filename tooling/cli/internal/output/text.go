@@ -103,6 +103,14 @@ func (r *TextRenderer) JobEvent(job *jobs.ScheduledJob, event jobs.RawJobEvent) 
 		}
 		return
 	}
+	if total, _ := event.Data["total"].(float64); event.Type == jobs.EventTypeProgress && total <= 0 && !r.cfg.Quiet && !r.cfg.Lifecycle {
+		// A message with no count is a line for the person who waits.
+		noColor := !colorsEnabled()
+		if line := formatLogEvent(event, noColor, serveLogLabel(stripStepSuffix(job.JobDef.Name), job.Project.Name, noColor, Dim)); line != "" {
+			iox.Fprint(r.errOut, line+"\n")
+		}
+		return
+	}
 	if r.cfg.Verbose {
 		r.renderVerboseEvent(job, event)
 	}

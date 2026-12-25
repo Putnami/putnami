@@ -24,6 +24,12 @@ export function pages(ctx: CodemodContext) {
     if (!path.startsWith(`${appDir}/`)) continue;
     const base = path.slice(path.lastIndexOf('/') + 1).replace(/\.(t|j)sx?$/, '');
     const builder = BUILDERS[base];
+    if (base === 'loading') {
+      ctx.note(
+        `${path}: the router reads no loading.tsx: show it from the layout while useNavigation().state is 'loading', or as a <Suspense> fallback: pages.md#loading-files`,
+      );
+      continue;
+    }
     if (!builder) continue;
     if (builder === 'page' || builder === 'layout') dropSegmentConfig(ctx, path);
     const title = titleOf(ctx, path, builder === 'layout');

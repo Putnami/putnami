@@ -3,7 +3,9 @@
 # workspace pins in the packageManager of its root package.json, installed by
 # Putnami under its home or on PATH; else the Bun on PATH; else the newest
 # that Putnami installed, which a workspace with @putnami/typescript pins.
-# The task runs in the workspace root.
+# The task runs in the workspace root. Bun runs without NODE_PATH and with its
+# auto-install off, so a package resolves only from the node_modules above the
+# file that asks for it.
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 home="${PUTNAMI_HOME:-$HOME/.putnami}"
@@ -33,4 +35,5 @@ if [ -z "$bun_bin" ]; then
   echo "putnami next: plan and migrate run with Bun, which is neither on PATH nor installed by Putnami: create the Putnami project first (putnami projects create <name> --template typescript-web), whose extension installs it, or install Bun" >&2
   exit 1
 fi
-exec "$bun_bin" run "$here/../next.ts" "$@"
+unset NODE_PATH
+exec "$bun_bin" run --no-install "$here/../next.ts" "$@"

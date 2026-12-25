@@ -15,6 +15,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -183,6 +184,25 @@ export interface ImageContextOptions {
 }
 
 /**
+ * Copy the project's `.gen/public`, the client files of the generate step, to
+ * `.gen/public` of outdir, beside the executable, which serves them from there:
+ * a later build, test or generate of the project changes only its own copy.
+ * Answer the copy, or undefined when the project has none.
+ */
+export function stagePublicFiles(projectRoot: string, outdir: string): string | undefined {
+  const source = join(projectRoot, '.gen', 'public');
+  const target = join(outdir, '.gen', 'public');
+  // An executable written to the project's root already has them beside it.
+  const real = (path: string): string => (existsSync(path) ? realpathSync(path) : resolve(path));
+  if (real(source) === real(target)) return existsSync(source) ? source : undefined;
+  rmSync(target, { recursive: true, force: true });
+  if (!existsSync(source) || !statSync(source).isDirectory()) return undefined;
+  cpSync(source, target, { recursive: true });
+  setAssetModes(target);
+  return target;
+}
+
+/**
  * Stage the image's build context in outdir beside the executable: the
  * project's `.gen/public`, the empty cache folder, the build stamp and the
  * Dockerfile. Answer the Dockerfile's path. `docker build <outdir>` builds the
@@ -190,19 +210,14 @@ export interface ImageContextOptions {
  */
 export function writeImageContext(options: ImageContextOptions): string {
   assertImageOutdir(options.projectRoot, options.outdir);
-  const publicSource = join(options.projectRoot, '.gen', 'public');
-  const publicTarget = join(options.outdir, '.gen', 'public');
   rmSync(join(options.outdir, '.gen'), { recursive: true, force: true });
-  const hasAssets = existsSync(publicSource) && statSync(publicSource).isDirectory();
-  if (hasAssets) {
-    cpSync(publicSource, publicTarget, { recursive: true });
-    setAssetModes(publicTarget);
-  }
+  const publicTarget = stagePublicFiles(options.projectRoot, options.outdir);
+  const hasAssets = publicTarget !== undefined;
 
   // The stamp carries no git-derived bytes, so identical content builds an
   // identical image: a digest of the executable and the assets.
   const hash = createHash('sha256');
-  const contents = [options.binary, ...(hasAssets ? filesUnder(publicTarget) : [])];
+  const contents = [options.binary, ...(publicTarget ? filesUnder(publicTarget) : [])];
   for (const file of contents) {
     hash.update(relative(options.outdir, file));
     hash.update('\0');

@@ -33,7 +33,7 @@ next plan` names the row of each file it lists.
 | Package manager, lint, TypeScript, Tailwind | guided | [tooling.md](tooling.md) |
 
 **No counterpart**, to list apart in the plan: the Pages Router, parallel and
-intercepting routes, `template.tsx`, `default.tsx`, `next/cache`, `next/og`,
+intercepting routes, `template.tsx`, `default.tsx`, `global-error.tsx`, `next/cache`, `next/og`,
 generated `sitemap`, `robots` and `manifest`, the `i18n`, `images` and
 `reactCompiler` keys of `next.config`, auth libraries other than
 next-auth, inline `"use server"` functions, PostCSS plugins other than
@@ -84,7 +84,7 @@ Tailwind, Sass, image optimization, the React Compiler.
   `util.ts` of two route groups' `api` folders, and a route under a hidden
   directory such as `.well-known`, which the routers skip, are listed under
   "No counterpart" and never moved: rename the one, serve the other from
-  `main.ts`.
+  `main.ts`. So is a page of a parallel slot or an intercepting route.
 - Traps: the body limit is 1 MiB. A handler whose own validation expects a
   larger body (an upload) gets `endpoint().maxBodySize(bytes)` above that
   limit, or it answers 413 before the handler runs. `request.cookies` has

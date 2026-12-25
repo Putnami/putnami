@@ -7,7 +7,7 @@
       "id": "migration/next-migration",
       "type": "feature",
       "name": "Migrate a Next.js app to Putnami",
-      "outcome": "A team moving a Next.js app gets its migration plan and moves it to a Putnami project one route or file at a time, with the mechanical rewrites done and the guided steps listed",
+      "outcome": "A team moving a Next.js app gets its migration plan and moves it to a Putnami project, a route, a folder or a whole kind at a time, with the mechanical rewrites done and the guided steps listed",
       "owner": "tooling",
       "target": "coded",
       "requirements": [
@@ -39,6 +39,18 @@
           "verification": {
             "kind": "acceptance",
             "checks": ["an-entry-recorded-as-ported-by-hand-reads-ported"]
+          }
+        },
+        {
+          "id": "plan-and-migrate-read-with-the-app-typescript",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-engine-loads-the-typescript-the-app-resolves",
+              "an-app-without-typescript-fails-with-no-download"
+            ]
           }
         },
         {
@@ -89,6 +101,19 @@
           "verification": {
             "kind": "acceptance",
             "checks": ["a-migrate-without-apply-writes-nothing", "a-migrate-writes-only-into-the-project"]
+          }
+        },
+        {
+          "id": "migrate-moves-many-in-one-run",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-folder-or-a-kind-moves-in-one-run",
+              "a-route-whose-place-has-no-counterpart-stays-and-is-named",
+              "a-run-parses-each-file-once"
+            ]
           }
         },
         {
@@ -167,6 +192,7 @@
             "checks": [
               "a-migrate-lists-the-guided-steps-left",
               "a-guided-step-is-listed-once",
+              "every-file-of-the-app-router-is-converted-or-listed",
               "a-settled-step-is-not-listed"
             ]
           }
@@ -200,6 +226,15 @@
           }
         },
         {
+          "id": "rest-carries-a-lint-config-that-works",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["the-biome-config-of-the-app-reads-the-project"]
+          }
+        },
+        {
           "id": "rest-carries-the-scripts",
           "stage": "coded",
           "evidenceKinds": ["attestation"],
@@ -214,7 +249,7 @@
           "evidenceKinds": ["attestation"],
           "verification": {
             "kind": "acceptance",
-            "checks": ["the-mocks-of-a-test-follow-the-code"]
+            "checks": ["the-mocks-of-a-test-follow-the-code", "the-suite-at-the-root-names-the-project"]
           }
         },
         {
@@ -232,7 +267,10 @@
           "evidenceKinds": ["attestation"],
           "verification": {
             "kind": "acceptance",
-            "checks": ["the-first-move-takes-declarations-and-the-module-type"]
+            "checks": [
+              "the-first-move-takes-declarations-and-the-module-type",
+              "the-first-move-keeps-the-strictness-of-the-app"
+            ]
           }
         },
         {
@@ -259,7 +297,10 @@
           "evidenceKinds": ["attestation"],
           "verification": {
             "kind": "acceptance",
-            "checks": ["the-plan-names-default-headers-and-build-steps"]
+            "checks": [
+              "the-plan-names-default-headers-and-build-steps",
+              "the-plan-names-the-origin-guard-and-the-body-limit"
+            ]
           }
         }
       ]

@@ -1,6 +1,6 @@
 // The commands: plan prints the migration plan and writes it under
 // .putnami/next/, after recording the entries --ported names as ported by
-// hand; migrate moves one route or file.
+// hand; migrate moves a route, a folder or every route or page.
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { booleanFlag, type JobContext, positionals, stringFlag, stringFlags, workspacePath } from './context';
@@ -46,7 +46,9 @@ export function run(root: string, app: string, args: readonly string[], context:
     const selector = rest[0];
     const everything = booleanFlag(args, context, 'rest');
     if (Boolean(selector) === everything || !project) {
-      out('Usage: putnami next migrate <route-or-file> | --rest --to <project> [--apply] [--codemod <name>...]');
+      out(
+        'Usage: putnami next migrate <route-file-or-folder> | route | page | --rest --to <project> [--apply] [--codemod <name>...]',
+      );
       return 2;
     }
     if (!existsSync(join(root, project, 'putnami.json')))
@@ -63,7 +65,7 @@ export function run(root: string, app: string, args: readonly string[], context:
     return 0;
   }
   out(
-    'Usage: putnami next plan [--to <project>] [--md <file>] [--ported <route-or-file>...] | putnami next migrate <route-or-file> | --rest --to <project> [--apply]',
+    'Usage: putnami next plan [--to <project>] [--md <file>] [--ported <route-or-file>...] | putnami next migrate <route-file-or-folder> | route | page | --rest --to <project> [--apply]',
   );
   return 2;
 }

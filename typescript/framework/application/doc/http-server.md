@@ -646,6 +646,8 @@ httpPlugin.get('/health', () => 'OK');
 httpPlugin.get('/count', () => 42);
 ```
 
+A handler that returns or throws a fetch `Response` answers with its status, headers and body, a streamed body as it is produced.
+
 A raw route that returns `undefined` has not answered: the next route that matches the request runs, and the request answers 404 when none does. An [`endpoint()`](./endpoint-builder.md) served by `api()` is the operation its path names, so its `undefined` answers 204 No Content instead.
 
 A JSON answer on a compiled route (see above) is built with `Response.json` and an init shared by every response of its status, so the request allocates no `HttpResponse`, when nothing runs on the answer after its handler: no middleware of the route acts after `next()` (security headers, the request log and telemetry do), no cookie is set, and JSON is chosen without parsing `Accept`. It answers status 200 and `Content-Type: application/json`, serialized by the runtime's own JSON, not by a replaced global `JSON.stringify`. A handler that returns an `HttpResponse` keeps it. A generated route (see "Generated routes" below) answers such a JSON value natively also under the security headers and the request log: the headers are known at start, and the request log reads only the answer's status. It keeps the `HttpResponse` when `logger({ exclude })` is set, when two request logs or telemetry act on the route, or when another middleware runs after `next()`.
@@ -707,7 +709,15 @@ httpPlugin.get('/custom', () => {
 });
 ```
 
-The standalone factory functions (`json()`, `redirect()`, `notFound()`, etc.) return `HttpResponse` instances, so you can chain `.setHeader()` on them just like the class-based API.
+The standalone factory functions (`json()`, `notFound()`, etc.) return `HttpResponse` instances, so you can chain `.setHeader()` on them just like the class-based API.
+
+`redirect()` is the exception: it throws the redirect, as the `redirect()` of Next.js does, so the function stops where it is called, with or without `return`. To prepare a redirect before a branch, or to add a header to it, use `HttpResponse.redirect()`, which returns it:
+
+```typescript
+const done = HttpResponse.redirect('/tasks', 303); // redirect('/tasks', 303) would stop here
+if (await save(task)) return done;
+return badRequest({ error: 'The task was not saved' });
+```
 
 ### HttpResponse Methods
 
@@ -745,7 +755,7 @@ const loggingMiddleware: HttpMiddleware = async (ctx, next) => {
 httpPlugin.use(loggingMiddleware);
 ```
 
-A middleware that answers without calling `next()` can return an
+A middleware that answers without calling `next()` can return or throw an
 `HttpResponse` or a fetch `Response`, such as `Response.json(...)`: either
 answers with its status, headers and body, and the middlewares around it read
 it as any other answer. A middleware written for `use()` takes the
@@ -944,11 +954,11 @@ The HTTP plugin also supports WebSocket connections. See [WebSockets](websockets
 
 ### Global Error Handler (`onError`)
 
-Register a global error handler via the `http()` options. The handler is called whenever a route handler throws an error, except when it throws the stop of a request that already ended (see [Request timeout](#request-timeout)). A response a page or layout loader of `@putnami/web` throws is the answer the loader chose: it answers its route's entry in the route data request without reaching the handler, and so does a redirect. Return a value to use as the response body (it will be content-negotiated), or `undefined` to fall through to the default error handling.
+Register a global error handler via the `http()` options. The handler is called whenever a route handler throws an error, except when it throws the stop of a request that already ended (see [Request timeout](#request-timeout)). A response a page or layout loader of `@putnami/web` throws is the answer the loader chose: it answers its route's entry in the route data request without reaching the handler, and so does a redirect. The handler reads a fetch `Response` a route throws as an `HttpResponse`. Return a value to use as the response body (it will be content-negotiated), or `undefined` to fall through to the default error handling.
 
 The handler may be synchronous or asynchronous — async handlers are properly awaited.
 
-A 401 or 403 that `.secure()` writes on an HTTP route reaches the handler too, as a bare `UnauthorizedException` or `ForbiddenException`; only an `HttpResponse` the handler returns replaces its default body: see [Shaping the 401 and 403](./authentication.md#shaping-the-401-and-403).
+A 401 or 403 that `.secure()` writes on an HTTP route reaches the handler too, as a bare `UnauthorizedException` or `ForbiddenException`; only an `HttpResponse` or a fetch `Response` the handler returns replaces its default body: see [Shaping the 401 and 403](./authentication.md#shaping-the-401-and-403).
 
 ```typescript
 import { http } from '@putnami/application';
@@ -968,7 +978,7 @@ http({
 
 | Handler returns | Result |
 |---|---|
-| An `HttpResponse` | Answers the request as it is, with its own status |
+| An `HttpResponse` or a fetch `Response` | Answers the request as it is, with its own status |
 | Another value (object, string) | Used as the response body with status 500 |
 | `undefined` | Falls through to default error handling |
 | Throws | Logged, then falls through to default error handling |

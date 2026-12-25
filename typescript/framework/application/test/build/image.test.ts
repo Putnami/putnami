@@ -3,7 +3,17 @@
  * --docker` assembles. The corpus is the one the TypeScript extension's Go
  * packager replays (internal/pkg/docker_image_parity_test.go).
  */
-import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
@@ -14,6 +24,7 @@ import {
   IMAGE_BASE,
   IMAGE_CACHE_FOLDER,
   imagePort,
+  stagePublicFiles,
   writeImageContext,
 } from '../../src/build/image';
 
@@ -183,6 +194,22 @@ describe('image', () => {
     expect(JSON.parse(readFileSync(join(outdir, 'putnami-buildinfo.json'), 'utf8')).contentHash).not.toBe(
       stamp.contentHash,
     );
+  });
+
+  it('copies the client files beside an executable, and leaves those of an output directory that is the project', () => {
+    const project = join(root, 'app');
+    const outdir = join(project, 'dist');
+    const source = join(project, '.gen', 'public');
+    expect(stagePublicFiles(project, outdir)).toBeUndefined();
+    mkdirSync(source, { recursive: true });
+    writeFileSync(join(source, 'a.js'), 'a');
+    expect(stagePublicFiles(project, outdir)).toBe(join(outdir, '.gen', 'public'));
+    // The next build's files replace the copy, whole.
+    renameSync(join(source, 'a.js'), join(source, 'b.js'));
+    stagePublicFiles(project, outdir);
+    expect(readdirSync(join(outdir, '.gen', 'public'))).toEqual(['b.js']);
+    expect(stagePublicFiles(project, project)).toBe(source);
+    expect(readdirSync(source)).toEqual(['b.js']);
   });
 
   it('stages assets with the modes of the CLI image, whatever the umask: 0755 directories, 0644 files', () => {

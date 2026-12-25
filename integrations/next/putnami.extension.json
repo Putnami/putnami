@@ -226,7 +226,7 @@
       ]
     },
     "next-migrate": {
-      "description": "Move one route handler or page of the Next.js app into the Putnami project, with the files beside it, or copy another of its files, add the packages it imports, run the codemods on it, and list what is left by hand; without --apply, print the diff and write nothing.",
+      "description": "Move route handlers or pages of the Next.js app into the Putnami project, with the files beside them, or copy another of its files, add the packages it imports, run the codemods on it, and list what is left by hand; without --apply, print the diff and write nothing.",
       "visibility": "internal",
       "activation": "workspace-once",
       "run": [
@@ -523,12 +523,12 @@
           ]
         },
         "migrate": {
-          "description": "Move one route handler or page of the Next.js app into the Putnami project, or copy another of its files, or with --rest every file no route or page reaches.",
+          "description": "Move route handlers and pages of the Next.js app into the Putnami project, one, a folder or every one, or copy another of its files, or with --rest every file no route or page reaches.",
           "command": "next-migrate",
           "interactive": true,
           "positionals": [
             {
-              "name": "route|file",
+              "name": "route|file|folder",
               "required": false
             }
           ],
@@ -557,6 +557,9 @@
           "examples": [
             {
               "command": "putnami next migrate /api/history --to apps/web --apply"
+            },
+            {
+              "command": "putnami next migrate src/app --to apps/web --apply"
             },
             {
               "command": "putnami next migrate --rest --to apps/web --apply"

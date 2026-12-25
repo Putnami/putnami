@@ -488,6 +488,10 @@ export default action(async (ctx) => {
 });
 ```
 
+`redirect()` throws: the action stops where it is called, with or without
+`return`, and nothing after it runs. Prepare a redirect before a branch with
+`HttpResponse.redirect()`, which returns it.
+
 A `<Form>` follows the redirect in the app: the router renders the target page,
 or loads it as a new document when it is on another origin or outside the app's
 basename. When the target is the page the form is on, such as a comment form

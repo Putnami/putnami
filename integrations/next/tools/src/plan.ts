@@ -134,6 +134,9 @@ const NO_COUNTERPART_IMPORTS: Record<string, string> = {
   'next/og': 'next/og (ImageResponse)',
 };
 
+/** File conventions of the app directory the Putnami router does not read. */
+const UNROUTED = new Set<string>(['template', 'default', 'global-error', 'forbidden', 'unauthorized']);
+
 /** next.config keys with no counterpart. */
 const NO_COUNTERPART_CONFIG = ['i18n', 'images', 'reactCompiler'];
 
@@ -290,8 +293,13 @@ export function analyze(root: string, app: string, project: string): Analysis {
       if (file.parallelSlots.length)
         noCounterpart.push({ path, construct: `the parallel route slot ${file.parallelSlots.join(', ')}` });
       if (file.intercepting) noCounterpart.push({ path, construct: 'an intercepting route' });
-      if (file.convention === 'template' || file.convention === 'default')
-        noCounterpart.push({ path, construct: `${file.convention}.tsx` });
+      // the router would serve such a folder at its literal name
+      if (file.convention !== 'other' && !blocked.has(path) && (file.parallelSlots.length || file.intercepting))
+        blocked.set(
+          path,
+          `${file.intercepting ? 'an intercepting route' : `a file of the parallel route slot ${file.parallelSlots.join(', ')}`}, which has no counterpart: render it by hand where the app needs it, then delete it`,
+        );
+      if (UNROUTED.has(file.convention)) noCounterpart.push({ path, construct: `${file.convention}.tsx` });
       if (file.convention === 'metadata' && ['sitemap', 'robots', 'manifest'].includes(file.metadataName ?? '')) {
         noCounterpart.push({ path, construct: `a generated ${file.metadataName}` });
         generatedLeft = true;
@@ -543,9 +551,16 @@ export function select(root: string, entries: Entry[], app: string, selector: st
     const byUrl = entries.filter((e) => e.url === url && /^(page|route)\.[^.]+$/.test(posix.basename(e.path)));
     if (byUrl.length) return byUrl;
   }
+  const asPath = namedPaths(root, app, selector);
+  return entries.filter((e) => asPath.some((p) => e.path === p || e.path.startsWith(`${p}/`)));
+}
+
+/** The files and directories of the workspace a selector names, workspace- or
+ * app-relative. */
+export function namedPaths(root: string, app: string, selector: string): string[] {
   const clean = posix.normalize(selector.replace(/^\/+/, '').replace(/\/+$/, '') || '.');
   if (clean === '.' || clean.startsWith('../')) return [];
-  const asPath = [...new Set([clean, app === '.' ? clean : posix.join(app, clean)])].filter((p) => {
+  return [...new Set([clean, app === '.' ? clean : posix.join(app, clean)])].filter((p) => {
     try {
       statSync(join(root, p));
       return true;
@@ -553,7 +568,6 @@ export function select(root: string, entries: Entry[], app: string, selector: st
       return false;
     }
   });
-  return entries.filter((e) => asPath.includes(e.path) || asPath.some((p) => e.path.startsWith(`${p}/`)));
 }
 
 function entry(
@@ -1045,6 +1059,14 @@ export function configProperties(sf: ts.SourceFile): Map<string, ts.ObjectLitera
   return keys;
 }
 
+/** The app directory, app-relative, while a route or a page is left in it. */
+function appFolder(plan: Plan): string | null {
+  const left = plan.entries.find((e) => (e.kind === 'route' || e.kind === 'page') && !e.ported);
+  return left
+    ? (/^(src\/)?app(?=\/)/.exec(plan.app === '.' ? left.path : left.path.slice(plan.app.length + 1))?.[0] ?? null)
+    : null;
+}
+
 /** The plan as Markdown: the entries in order, then what has no counterpart. */
 export function renderPlan(plan: Plan): string {
   const lines = [`# Migration plan of ${plan.app}`, '', `Counterparts in ${plan.project}.`, ''];
@@ -1082,6 +1104,12 @@ export function renderPlan(plan: Plan): string {
       '',
       `Modules: the app modules an entry imports, transitively, which its migration copies. \`${heaviest.path}\` pulls the most, ${heaviest.modules}: migrated first, it copies most of the app at once.`,
     );
+  const inner = appFolder(plan);
+  if (inner)
+    lines.push(
+      '',
+      `One command moves them all: \`putnami next migrate ${inner} --to ${plan.project}\`, or \`route\` or \`page\` in place of the folder for the entries of that kind.`,
+    );
   if (plan.csp.length) {
     lines.push(
       '',
@@ -1105,6 +1133,13 @@ export function renderPlan(plan: Plan): string {
     '## Security headers',
     '',
     `Putnami sends headers on every answer that Next.js did not: ${DEFAULT_HEADERS.join(', ')}. For an app others frame, or that had headers of its own, set them with \`http().useSecurityHeaders({ … })\` in \`main.ts\`: services.md#security-headers`,
+    '',
+    '## Requests Putnami refuses',
+    '',
+    'The HTTP server applies two defaults Next.js did not have, set in `main.ts`: services.md#requests-putnami-refuses',
+    '',
+    '- The origin guard refuses a `POST`, `PUT`, `PATCH` or `DELETE` a browser sends from another origin, such as that of a tracker or a widget on other sites: `http({ originGuard: { trustedOrigins: [ … ] } })`, or `false` for an API that reads no cookie.',
+    '- A request body over 1 MiB answers 413: `http({ maxBodySizeBytes })`, or `endpoint().maxBodySize(bytes)` on the one that takes uploads.',
   );
   if (plan.buildSteps.length)
     lines.push(

@@ -51,6 +51,8 @@ export { ownTables, TableOwnership } from './table-ownership';
 export { PostgresScheduleLock, scheduleLockKey } from './schedule-lock';
 export * from './session';
 export type {
+  ClientRow,
+  ClientRows,
   ReservedSqlClient,
   SelectedRow,
   SelectionValues,

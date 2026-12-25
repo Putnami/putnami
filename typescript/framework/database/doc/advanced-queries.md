@@ -605,20 +605,20 @@ Repository methods already use `abortableQuery` internally — you only need it 
 
 ## Typing results
 
-Queries return `SqlResult<SqlRow[]>` by default: the rows, with camelCase keys, plus `count` and `command`. For type safety, define an interface for your result shape:
+Queries return `SqlResult<SqlRow[]>` by default: the rows, with camelCase keys, plus `count` and `command`. For type safety, name the statement's columns in an interface and give it to the query. The rows are typed with the camelCase keys they come back with, so `row.order_count` fails the type check and `row.orderCount` reads:
 
 ```ts nocheck
 interface UserWithStats {
   id: string;
   name: string;
   email: string;
-  order_count: number;
-  total_spent: number;
+  orderCount: number;
+  totalSpent: number;
 }
 
 async findUsersWithStats(): Promise<UserWithStats[]> {
   const sql = await this.conn('read');
-  const rows = await sql`
+  return await sql<UserWithStats[]>`
     SELECT u.id, u.name, u.email,
            COUNT(o.id)::int AS order_count,
            COALESCE(SUM(o.total), 0)::numeric AS total_spent
@@ -627,9 +627,10 @@ async findUsersWithStats(): Promise<UserWithStats[]> {
     GROUP BY u.id
     ORDER BY total_spent DESC
   `;
-  return rows as unknown as UserWithStats[];
 }
 ```
+
+A row type may write the column names instead (`order_count`): the rows still read `orderCount`. `.driverRows()` keeps the names the statement returns, in the rows and in their type. A cast (`as`) skips this check.
 
 For a join, type the rows from your tables with [typed joins](#typed-joins). For queries that return entities from a single table, `helper.toEntity()` maps rows back to the inferred type:
 

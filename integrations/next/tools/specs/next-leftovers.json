@@ -15,12 +15,16 @@
       "text": "Migrate --rest copies each file of the app no route or page reaches to the path it had there, a file that is no code byte for byte, and names each file it does not carry with the reason, those git ignores excepted."
     },
     {
+      "id": "rest-carries-a-lint-config-that-works",
+      "text": "Migrate --rest writes the app's Biome config with its paths as they are in the project, without its Next.js preset and with the project's generated folders left out."
+    },
+    {
       "id": "rest-carries-the-scripts",
       "text": "Migrate --rest adds to the project's package.json the app's scripts it lacks that do not run Next.js, with the packages whose commands they run, and lists those it leaves."
     },
     {
       "id": "tests-follow-the-code",
-      "text": "The imports and the mocks of a test name the migrated modules and a moved route's handlers, and a test that needs a hand edit is listed."
+      "text": "The imports and the mocks of a test name the migrated modules and a moved route's handlers, and a test that needs a hand edit is listed. Migrate --rest points the imports of the end-to-end suite at the root that name a file of the app at its copy, and lists the other paths into the app."
     },
     {
       "id": "a-template-file-gives-way",
@@ -28,7 +32,7 @@
     },
     {
       "id": "the-project-takes-what-types-and-runs-the-code",
-      "text": "The first move copies the app's ambient declarations and the module type of its package.json."
+      "text": "The first move copies the app's ambient declarations and the module type of its package.json, turns off in the project's tsconfig.json the strictness flags the app has off, and says so."
     },
     {
       "id": "next-intl-becomes-use-intl",
@@ -40,7 +44,7 @@
     },
     {
       "id": "plan-names-what-the-platform-changes",
-      "text": "The plan names the security headers Putnami sends by default and the steps of the app's build script beside next build."
+      "text": "The plan names the security headers, the origin guard and the body limit Putnami applies by default, and the steps of the app's build script beside next build."
     }
   ]
 }

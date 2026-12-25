@@ -154,7 +154,9 @@ func channelName(value, source string) (string, error) {
 // at it, so the name the executable resolves to is the record of the channel
 // it came from. <tag> is a channel when it is in the portable alphabet and is
 // not a semantic version, which a version install and `putnami upgrade` write,
-// a source-<revision> build, or dev, the name of a local build. On Windows the
+// a source-<revision> build, or dev, the name of a local build. The version of
+// a canary build records canary: a stable CLI names what it upgraded to by its
+// version, whatever channel it took it from. On Windows the
 // active putnami.exe is a copy of the installed file, not a link to it: the
 // name is lost and no record applies.
 func installRecordChannel(executableName, goos string) string {
@@ -167,6 +169,9 @@ func installRecordChannel(executableName, goos string) string {
 		return ""
 	}
 	tag := match[1]
+	if canaryBuild.MatchString(tag) {
+		return canaryChannel
+	}
 	if !portableChannel.MatchString(tag) || versionTag.MatchString(tag) {
 		return ""
 	}

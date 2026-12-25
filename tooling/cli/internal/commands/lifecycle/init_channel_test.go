@@ -242,6 +242,7 @@ func TestResolveInitChannelRefusesUnsafeNamesAndVersions(t *testing.T) {
 // putnami-<variant>-<tag>, when that tag is a channel.
 func TestInstallRecordChannel(t *testing.T) {
 	spectest.Proves(t, "cli/init-channel", "one-channel-choice", "the-install-record-is-the-channel-in-the-installed-name")
+	spectest.Proves(t, "cli/init-channel", "one-channel-choice", "a-canary-build-records-the-canary-channel")
 	tests := []struct {
 		executable string
 		goos       string
@@ -257,6 +258,8 @@ func TestInstallRecordChannel(t *testing.T) {
 		{"putnami-go-1.2.3", "linux", ""},
 		{"putnami-go-v1.2.3", "linux", ""},
 		{"putnami-go-0.1.0-feb66161", "linux", ""},
+		{"putnami-go-0.8.0-20261223100606-584b16fd7", "linux", "canary"},
+		{"putnami-go-v0.8.0-20261223100606-584b16fd7", "darwin", "canary"},
 		{"putnami-go-v0.4.0-rc.1", "darwin", ""},
 		// `putnami upgrade --from-source` and a local build.
 		{"putnami-go-source-0123abcd", "linux", ""},

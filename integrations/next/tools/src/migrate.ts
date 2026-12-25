@@ -1,5 +1,5 @@
-// putnami next migrate: moves one route handler or page of a Next.js app into
-// the Putnami project, or copies any other entry, copies the app modules they
+// putnami next migrate: moves route handlers and pages of a Next.js app into
+// the Putnami project, one, those of a folder or those of a kind, or copies any other entry, copies the app modules they
 // import that the project lacks, rewrites the imports the move breaks,
 // relative and through the app's alias, runs the codemods on what it wrote,
 // and lists what it changed and what is left by hand. Without apply it writes
@@ -35,16 +35,21 @@ import { requireResponsePassthrough } from './core/framework';
 import { classifyAppFile, HTTP_METHODS } from './core/routes';
 import { CODEMODS } from './codemods';
 import { CodemodContext } from './codemods/context';
+import { carryLintConfig } from './lint-config';
 import { carryModuleType, carryScripts, carryVersion } from './manifest';
 import { augments, type Left, movedPaths, restOf } from './rest';
 import { declaredPublic, holdsRoute, mountSteps } from './settled';
+import { carryStrictness } from './strictness';
+import { followSuite } from './suite';
 import {
   analyze,
   conventionTarget,
   type Entry,
   GUIDED_IMPORTS,
+  PORTED_FILE,
   moduleTarget,
   ROUTES_NOTE,
+  namedPaths,
   select,
   unreachedTarget,
 } from './plan';
@@ -82,7 +87,9 @@ const NEVER_ADDED = new Set(['next', 'next-auth', 'server-only', ...Object.keys(
 
 /** Migrates the entries the selector names: a file of the app, workspace- or
  * app-relative, a directory of it, or the URL path of a page or route
- * handler. A route handler or a page moves, with the files beside it that no
+ * handler, or `route` or `page` for every entry of that kind. An entry migrate
+ * cannot carry stays, and is named, unless the selector names nothing else. A
+ * route handler or a page moves, with the files beside it that no
  * file left in the app imports; any other entry is copied, since the routes
  * left on Next.js still use it. */
 export function migrate(
@@ -109,7 +116,32 @@ export function migrate(
       }),
     );
   const rest = options.rest ? restOf(root, plan, blocked) : null;
-  const selected = rest ? rest.carry : select(root, [...plan.entries, ...carriable], app, selector);
+  const left: Left[] = rest?.left ?? [];
+  const named = rest ? [] : namedPaths(root, app, selector).filter((p) => insideApp(app, p));
+  // a file or a folder named as a kind is that file or folder
+  const kind = !rest && named.length === 0 && (selector === 'route' || selector === 'page') ? selector : null;
+  let selected = rest?.carry ?? (kind ? plan.entries : select(root, [...plan.entries, ...carriable], app, selector));
+  if (kind) selected = selected.filter((e) => e.kind === kind);
+  if (!rest) {
+    // what plan --ported recorded is ported, unless the selector is that entry
+    const again = (e: Entry) => e.byHand && !named.includes(e.path) && e.url !== (selector.replace(/\/+$/, '') || '/');
+    for (const e of selected)
+      if (again(e)) left.push({ path: e.path, why: `ported by hand, as ${PORTED_FILE} records: delete it when done` });
+    selected = selected.filter((e) => !again(e));
+  }
+  if (selected.some((e) => !blocked.has(e.path))) {
+    for (const e of selected) if (blocked.has(e.path)) left.push({ path: e.path, why: blocked.get(e.path) as string });
+    selected = selected.filter((e) => !blocked.has(e.path));
+    // what the folder holds that is no entry, such as template.tsx
+    for (const gap of plan.noCounterpart)
+      if (
+        (kind === 'page' || named.some((p) => gap.path.startsWith(`${p}/`))) &&
+        ![...plan.entries, ...left].some((e) => e.path === gap.path) &&
+        appDir !== null &&
+        classifyAppFile(appDir, gap.path).convention !== 'other'
+      )
+        left.push({ path: gap.path, why: `${gap.construct}, which has no counterpart: port it by hand: mapping.md` });
+  }
   if (!rest && selected.length === 0) {
     throw new Error(`${selector} names no route or file of ${app}: run putnami next plan to list them`);
   }
@@ -171,6 +203,15 @@ export function migrate(
   // the modules a directory names whose counterpart holds other code: what a
   // codemod made of it, or a file of the project's own
   const differing: string[] = [];
+  // a run over many entries goes on past a module it cannot carry
+  const many = rest !== null || selected.length > 1;
+  if (many)
+    for (const s of siblings)
+      if (blocked.has(s)) {
+        siblings.delete(s);
+        carried.delete(s);
+        left.push({ path: s, why: blocked.get(s) as string });
+      }
   const queue = [...selected.map((e) => e.path), ...[...siblings].sort()];
   // no import names the ambient declarations the app's code is typed with
   const ambient = plan.unreached.filter((u) => u.kind === 'source' && u.path.endsWith('.d.ts')).map((u) => u.path);
@@ -216,9 +257,9 @@ export function migrate(
         );
         continue;
       }
-      // --rest leaves in the app an entry still to port, or a module it
-      // cannot carry: porting it later points the import at its counterpart
-      if (rest && (staying.has(resolved) || blocked.has(resolved))) {
+      // --rest leaves in the app an entry still to port, and a run over many
+      // entries a module it cannot carry: porting it later points the import at its counterpart
+      if ((rest && staying.has(resolved)) || (many && blocked.has(resolved))) {
         const refused = blocked.get(resolved);
         if (!existsSync(join(root, targetOf(resolved))))
           notes.push(
@@ -297,7 +338,10 @@ export function migrate(
   );
   // a file that is no code, an image maybe, is copied as it is
   const ignore = app === '.' ? '.gitignore' : `${app}/.gitignore`;
-  const asIs = moves.filter((m) => !isSource(m.from) && !m.from.endsWith('.d.ts') && m.from !== ignore);
+  const isLintConfig = (m: Move) => rest !== null && /^biome\.jsonc?$/.test(posix.basename(m.from));
+  const asIs = moves.filter(
+    (m) => !isSource(m.from) && !m.from.endsWith('.d.ts') && m.from !== ignore && !isLintConfig(m),
+  );
   for (const m of moves) {
     if (asIs.includes(m)) continue;
     const text = readFileSync(join(root, m.from), 'utf8');
@@ -385,9 +429,15 @@ export function migrate(
   const aliasStep = mapAliases(ctx);
   if (aliasStep) notes.push(aliasStep);
   carryModuleType(root, app, ctx);
+  carryStrictness(root, app, ctx);
   const scripts = rest ? carryScripts(root, app, ctx) : { packages: [], notes: [], carried: {} };
   notes.push(...scripts.notes);
-  if (rest) notes.push(...movedPaths(root, app, project, moves, scripts.carried));
+  if (rest) {
+    for (const m of moves) if (isLintConfig(m)) carryLintConfig(root, app, ctx, m.to);
+    notes.push(...movedPaths(root, app, project, moves, scripts.carried));
+  }
+  const suite = rest ? followSuite(root, app, project, resolve, placeOf, methodsOf) : { files: new Map(), notes: [] };
+  notes.push(...suite.notes);
   if (readsManifest) carryVersion(root, app, ctx);
   done.push(...ctx.done);
   const dependencies = addDependencies(root, app, project, aliases, ctx, files, scripts.packages, notes);
@@ -397,10 +447,12 @@ export function migrate(
     if (after === null) continue;
     changes.push({ path, before: existsSync(join(root, path)) ? readFileSync(join(root, path), 'utf8') : null, after });
   }
+  for (const [path, after] of suite.files)
+    changes.push({ path, before: readFileSync(join(root, path), 'utf8'), after });
   changes.sort((a, b) => a.path.localeCompare(b.path));
-  // migrate writes only into the project and deletes only the moved files of
-  // the app
-  const stray = changes.find((c) => !inProject(c.path));
+  // migrate writes only into the project, but for the imports of the root's
+  // suite, and deletes only the moved files of the app
+  const stray = changes.find((c) => !inProject(c.path) && !suite.files.has(c.path));
   if (stray) throw new Error(`refusing to write ${stray.path}, outside the project ${project}`);
   const strayMove = moves.find((m) => !m.copy && (!insideApp(app, m.from) || inProject(m.from)));
   if (strayMove) throw new Error(`refusing to delete ${strayMove.from}, outside the app ${app}`);
@@ -420,7 +472,8 @@ export function migrate(
     moves,
     dependencies,
     changes,
-    left: rest?.left ?? [],
+    // a module ported by hand is copied when the moved code imports it
+    left: left.filter((l) => !moved.has(l.path)),
     done: [...new Set(done)],
     notes: [...new Set(notes)],
   };

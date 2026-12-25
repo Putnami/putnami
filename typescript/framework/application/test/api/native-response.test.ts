@@ -38,6 +38,31 @@ function streamedResponse(): { response: Response; release: () => void } {
   return { response: new Response(body, { status: 201, headers }), release };
 }
 
+async function expectStreamedAsReturned(
+  url: string,
+  init: RequestInit | undefined,
+  release: () => void,
+  contentType = 'text/event-stream',
+) {
+  const res = await fetch(url, init);
+  expect(res.status).toBe(201);
+  expect(res.headers.get('content-type')).toBe(contentType);
+  expect(res.headers.get('x-stream-id')).toBe('abc');
+  expect(res.headers.getSetCookie()).toEqual(['a=1', 'b=2']);
+  const reader = (res.body as ReadableStream<Uint8Array>).getReader();
+  const decoder = new TextDecoder();
+  // The first event arrives while the handler's stream still holds the second.
+  const first = await reader.read();
+  expect(decoder.decode(first.value)).toBe('data: first\n\n');
+  release();
+  let rest = '';
+  for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
+    rest += decoder.decode(chunk.value, { stream: true });
+  }
+  expect(rest).toBe('data: second\n\n');
+  return res;
+}
+
 describe('an endpoint that returns a fetch Response', () => {
   let app: Application | undefined;
 
@@ -53,31 +78,6 @@ describe('an endpoint that returns a fetch Response', () => {
     app = application().use(httpPlugin).use(plugin);
     await app.start();
     return `http://localhost:${httpPlugin.getServer()?.port}`;
-  }
-
-  async function expectStreamedAsReturned(
-    url: string,
-    init: RequestInit | undefined,
-    release: () => void,
-    contentType = 'text/event-stream',
-  ) {
-    const res = await fetch(url, init);
-    expect(res.status).toBe(201);
-    expect(res.headers.get('content-type')).toBe(contentType);
-    expect(res.headers.get('x-stream-id')).toBe('abc');
-    expect(res.headers.getSetCookie()).toEqual(['a=1', 'b=2']);
-    const reader = (res.body as ReadableStream<Uint8Array>).getReader();
-    const decoder = new TextDecoder();
-    // The first event arrives while the handler's stream still holds the second.
-    const first = await reader.read();
-    expect(decoder.decode(first.value)).toBe('data: first\n\n');
-    release();
-    let rest = '';
-    for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
-      rest += decoder.decode(chunk.value, { stream: true });
-    }
-    expect(rest).toBe('data: second\n\n');
-    return res;
   }
 
   specTest('answers its status, headers and streamed body as returned', spec, async () => {
@@ -113,6 +113,38 @@ describe('an endpoint that returns a fetch Response', () => {
     await expectStreamedAsReturned(`${baseUrl}/simple`, undefined, () => streams[0].release());
     await expectStreamedAsReturned(`${baseUrl}/validated?x=1`, undefined, () => streams[1].release());
     await expectStreamedAsReturned(`${baseUrl}/declared`, undefined, () => streams[2].release());
+  });
+
+  specTest('answers one it throws, with or without a middleware of its own', spec, async () => {
+    const taken = () => new Response('taken', { status: 409, headers: { 'X-Kept': '1' } });
+    const baseUrl = await serve((plugin) => {
+      plugin.register(
+        '/sync',
+        {
+          default: endpoint(() => {
+            throw taken();
+          }),
+        },
+        'GET',
+      );
+      plugin.register(
+        '/used',
+        {
+          default: endpoint()
+            .use((_ctx, next) => next())
+            .handle(async () => {
+              throw taken();
+            }),
+        },
+        'GET',
+      );
+    });
+    for (const path of ['/sync', '/used']) {
+      const res = await fetch(`${baseUrl}${path}`);
+      expect(res.status).toBe(409);
+      expect(res.headers.get('x-kept')).toBe('1');
+      expect(await res.text()).toBe('taken');
+    }
   });
 
   specTest('a streamed body streams under compression', spec, async () => {
@@ -213,6 +245,107 @@ describe('an endpoint that returns a fetch Response', () => {
   });
 });
 
+const handlerSpec = { ...spec, check: 'a-response-of-a-server-handler-answers-as-returned' };
+
+describe('a handler of the HTTP server that gives a fetch Response', () => {
+  let app: Application | undefined;
+
+  afterEach(async () => {
+    await app?.stop();
+    app = undefined;
+  });
+
+  async function serve(configure: (server: ReturnType<typeof http>) => void, options: Parameters<typeof http>[0] = {}) {
+    const server = http({ port: 0, ...options });
+    configure(server);
+    app = application().use(server);
+    await app.start();
+    return `http://localhost:${server.getServer()?.port}`;
+  }
+
+  /** The ways a handler gives a Response: returned or thrown, at once or through a promise. */
+  const WAYS: Record<string, (make: () => Response) => () => object | Promise<object>> = {
+    'returned at once': (make) => () => make(),
+    'returned through a promise': (make) => async () => make(),
+    'thrown at once': (make) => () => {
+      throw make();
+    },
+    'thrown through a promise': (make) => async () => {
+      throw make();
+    },
+  };
+
+  for (const [way, giving] of Object.entries(WAYS)) {
+    specTest(`${way}, answers its status, headers, cookies and streamed body`, handlerSpec, async () => {
+      for (const method of ['get', 'post', 'put', 'patch', 'delete'] as const) {
+        const { response, release } = streamedResponse();
+        const url = await serve((server) =>
+          server[method](
+            '/stream',
+            giving(() => response),
+          ),
+        );
+        await expectStreamedAsReturned(`${url}/stream`, { method: method.toUpperCase() }, release);
+        await app?.stop();
+      }
+    });
+
+    specTest(`${way}, answers a status without a body`, handlerSpec, async () => {
+      const url = await serve((server) => {
+        for (const status of [204, 302, 304]) {
+          server.get(
+            `/${status}`,
+            giving(() => {
+              const headers = new Headers({ Location: '/x' });
+              headers.append('Set-Cookie', 'a=1');
+              headers.append('Set-Cookie', 'b=2');
+              return new Response(null, { status, headers });
+            }),
+          );
+        }
+      });
+      for (const status of [204, 302, 304]) {
+        const res = await fetch(`${url}/${status}`, { redirect: 'manual' });
+        expect(res.status).toBe(status);
+        expect(res.headers.get('location')).toBe('/x');
+        expect(res.headers.getSetCookie()).toEqual(['a=1', 'b=2']);
+        expect(await res.text()).toBe('');
+      }
+    });
+  }
+
+  specTest('answers the body of a redirect', handlerSpec, async () => {
+    const url = await serve((server) =>
+      server.get('/moved', () => new Response('see /x', { status: 302, headers: { Location: '/x' } })),
+    );
+    const res = await fetch(`${url}/moved`, { redirect: 'manual' });
+    expect(res.status).toBe(302);
+    expect(res.headers.get('location')).toBe('/x');
+    expect(await res.text()).toBe('see /x');
+  });
+
+  specTest('reaches onError as the HttpResponse it gives when thrown', handlerSpec, async () => {
+    const seen: unknown[] = [];
+    const url = await serve(
+      (server) =>
+        server.get('/thrown', () => {
+          throw new Response('gone', { status: 410 });
+        }),
+      {
+        onError: (error) => {
+          seen.push(error);
+          return undefined;
+        },
+      },
+    );
+    const res = await fetch(`${url}/thrown`);
+    expect(res.status).toBe(410);
+    expect(await res.text()).toBe('gone');
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toBeInstanceOf(HttpResponse);
+  });
+});
+
 describe('HttpResponse.from', () => {
   specTest('keeps the content headers and leaves the connection ones to the server', spec, () => {
     const answer = HttpResponse.from(
@@ -257,8 +390,8 @@ describe('a middleware that returns a fetch Response', () => {
     return `http://localhost:${httpPlugin.getServer()?.port}`;
   }
 
-  async function expectRefusal(url: string) {
-    const res = await fetch(url);
+  async function expectRefusal(url: string, init?: RequestInit) {
+    const res = await fetch(url, init);
     expect(res.status).toBe(418);
     expect(res.headers.get('x-refused-by')).toBe('middleware');
     expect(res.headers.get('content-type')).toContain('application/json');
@@ -303,6 +436,73 @@ describe('a middleware that returns a fetch Response', () => {
 
       await expectRefusal(`${baseUrl}/items`);
       expect(handled).toBe(false);
+    },
+  );
+
+  specTest(
+    'that throws it answers its status, headers and body, whether the server or an endpoint uses it',
+    { ...middlewareSpec, check: 'a-response-a-middleware-throws-answers' },
+    async () => {
+      const outer: unknown[] = [];
+      const baseUrl = await serve((server, plugin) => {
+        server.use(async (_ctx, next) => {
+          try {
+            return await next();
+          } catch (error) {
+            outer.push(error);
+            throw error;
+          }
+        });
+        server.use(async (ctx, next) => {
+          if (ctx.headers.get('x-refuse') === 'later') throw refusal();
+          return next();
+        });
+        server.use((ctx, next) => {
+          if (ctx.headers.get('x-refuse') === 'at once') throw refusal();
+          return next();
+        });
+        plugin.register(
+          '/items',
+          {
+            default: endpoint()
+              .use(async () => {
+                throw refusal();
+              })
+              .handle(() => ({ ok: true })),
+          },
+          'GET',
+        );
+      });
+
+      await expectRefusal(`${baseUrl}/items`);
+      expect(outer).toEqual([]);
+      for (const when of ['later', 'at once']) {
+        await expectRefusal(`${baseUrl}/items`, { headers: { 'x-refuse': when } });
+        // The middleware around it catches what a thrown redirect() is: an HttpResponse.
+        expect(outer.splice(0)).toEqual([expect.any(HttpResponse)]);
+      }
+    },
+  );
+
+  specTest(
+    'and an onError handler that returns one answer it as returned',
+    { ...middlewareSpec, check: 'a-response-onerror-returns-answers' },
+    async () => {
+      const server = http({ port: 0, onError: () => refusal() }).get('/fails', () => {
+        throw new Error('failed');
+      });
+      const plugin = api({ autoScan: false }).register(
+        '/private',
+        endpoint()
+          .secure()
+          .handle(() => ({})),
+        'GET',
+      );
+      app = application().use(server).use(plugin);
+      await app.start();
+      const baseUrl = `http://localhost:${server.getServer()?.port}`;
+      await expectRefusal(`${baseUrl}/fails`);
+      await expectRefusal(`${baseUrl}/private`);
     },
   );
 

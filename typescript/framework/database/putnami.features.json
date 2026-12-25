@@ -507,6 +507,15 @@
             "kind": "acceptance",
             "checks": ["a-join-reads-typed-rows-with-a-nested-object-iso-dates-and-null"]
           }
+        },
+        {
+          "id": "raw-rows-are-typed-by-their-keys",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["a-snake-case-key-fails-the-type-check-of-a-raw-row"]
+          }
         }
       ]
     }

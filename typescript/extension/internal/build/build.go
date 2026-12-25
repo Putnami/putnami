@@ -556,6 +556,29 @@ func CopyDir(src, dst string) error {
 	})
 }
 
+// PublicFiles is the folder of the client files the generate step writes,
+// under the project, and of their copy beside an executable.
+var PublicFiles = filepath.Join(".gen", "public")
+
+// StagePublicFiles copies the project's client files to the directory of its
+// executable, which serves them from there: a later build, test or generate of
+// the project changes only the project's own copy. It replaces the copy of an
+// earlier compile, and writes nothing for a project without client files.
+func StagePublicFiles(projectPath, compileOutput string) error {
+	target := filepath.Join(compileOutput, PublicFiles)
+	if err := os.RemoveAll(target); err != nil {
+		return fmt.Errorf("remove the client files of an earlier compile: %w", err)
+	}
+	source := filepath.Join(projectPath, PublicFiles)
+	if !project.FileExists(source) {
+		return nil
+	}
+	if err := CopyDir(source, target); err != nil {
+		return fmt.Errorf("copy the client files beside the executable: %w", err)
+	}
+	return nil
+}
+
 // CopyFile copies a single file.
 func CopyFile(src, dst string) error {
 	os.MkdirAll(filepath.Dir(dst), 0755)

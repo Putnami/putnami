@@ -3,8 +3,10 @@
   "protocolVersion": 2,
   "executableRequirements": [
     "typescript/typescript-end-to-end-suite#a-missing-playwright-names-its-install",
+    "typescript/typescript-end-to-end-suite#a-run-selects-its-tests-and-its-config",
     "typescript/typescript-end-to-end-suite#a-suite-outside-the-project-resolves-playwright",
     "typescript/typescript-end-to-end-suite#each-run-owns-a-fresh-database",
+    "typescript/typescript-end-to-end-suite#the-suite-reports-while-it-runs",
     "typescript/typescript-end-to-end-suite#the-suite-runs-against-the-served-project",
     "typescript/typescript-environment#dotenv-files-key-the-bun-tasks",
     "typescript/typescript-environment#environment-catalog",

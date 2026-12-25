@@ -3,16 +3,13 @@
   "protocolVersion": 1,
   "feature": "migration/next-migration",
   "outcomes": [
-    "putnami next plan maps a Next.js app to a Putnami project, and putnami next migrate moves it there one route or file at a time, with the codemods applied and what is left by hand listed."
+    "putnami next plan maps a Next.js app to a Putnami project, and putnami next migrate moves it there, a route, a folder or a whole kind at a time, with the codemods applied and what is left by hand listed."
   ],
-  "nonGoals": [
-    "Migrating the constructs with no Putnami counterpart, which the plan lists",
-    "Shipping a TypeScript compiler: the engine reads the app with the app's own"
-  ],
+  "nonGoals": ["Migrating the constructs with no Putnami counterpart, which the plan lists"],
   "requirements": [
     {
       "id": "plan-maps-each-file",
-      "text": "The plan lists each route, page, layout, server action, middleware, auth and shared module the routes reach, hidden directories included, with its Putnami path, rule, whether it is ported and the modules it pulls, in the order to port them."
+      "text": "The plan lists each route, page, layout, server action, middleware, auth and shared module the routes reach, hidden directories included, in porting order, with its Putnami path, rule, state and pulled modules."
     },
     {
       "id": "plan-lists-what-has-no-counterpart",
@@ -23,52 +20,60 @@
       "text": "An entry recorded with --ported, in a file beside the app, reads ported by hand."
     },
     {
+      "id": "plan-and-migrate-read-with-the-app-typescript",
+      "text": "Plan and migrate read the app with the TypeScript it resolves, and install none."
+    },
+    {
       "id": "plan-lists-unreached-files",
       "text": "The plan lists the app's files that no entry reaches, grouped by kind."
     },
     {
       "id": "plan-maps-next-config",
-      "text": "The plan maps each next.config key that has a counterpart to its rule, and route handlers outside /api to a second scan root."
+      "text": "The plan maps next.config keys with a counterpart to their rule, and route handlers outside /api to a second scan root."
     },
     {
       "id": "plan-says-when-done",
-      "text": "The plan says when no page, route handler, Pages Router source or generated metadata route is left on Next.js."
+      "text": "The plan says when no page, route handler, Pages Router source or generated metadata route is left."
     },
     {
       "id": "plan-lists-runtime-needs",
-      "text": "The plan lists the runtime reads a module makes when it loads, the external hosts and inline scripts a page policy must allow with a suggested policy, and the runner the tests follow."
+      "text": "The plan lists the runtime reads a module makes when it loads, the hosts and inline scripts a page policy must allow, with a suggested policy, and the test runner."
     },
     {
       "id": "migrate-previews-then-applies",
-      "text": "Migrate without --apply prints the moves and the diff and writes nothing; with --apply it writes only into the project --to names, and deletes only the moved files of the app."
+      "text": "Migrate without --apply prints the moves and the diff and writes nothing; with --apply it writes only into the project (--rest also rewrites suite imports) and deletes only moved files."
+    },
+    {
+      "id": "migrate-moves-many-in-one-run",
+      "text": "Migrate moves every entry of a folder, or of the kind route or page, in one run that parses each file once. A route or page whose place has no counterpart, a parallel slot, an intercepting route or a hidden directory, stays and is named."
     },
     {
       "id": "migrate-moves-and-transforms",
-      "text": "Migrate moves the route handlers and pages it names, copies the other entries it names and the app modules they import, rewrites the imports the move breaks, maps the aliases it keeps in the project's tsconfig.json, and runs the codemods on what it wrote, whose output type-checks and passes common lint presets."
+      "text": "Migrate moves the route handlers and pages it names, copies the other entries it names and the app modules they import, rewrites the imports the move breaks, maps the aliases it keeps in the project's tsconfig.json, and runs the codemods, whose output type-checks and passes common lint presets."
     },
     {
       "id": "migrate-ports-pages-and-client-code",
-      "text": "Migrate ports page titles, in the template of the nearest layout that gives a title, segment config, next/navigation, next/link and layouts, makes the router follow the app's own history calls, and guards process.env in every module a page reaches."
+      "text": "Migrate ports page titles, in the nearest layout's template, segment config, next/navigation, next/link and layouts, makes the router follow the app's history calls, and guards process.env in modules a page reaches."
     },
     {
       "id": "migrate-carries-co-located-files",
-      "text": "A moved route handler or page takes along the files beside it that no file left in the app imports, a copied module takes its tests, and every module has one counterpart."
+      "text": "A moved route handler or page takes the files beside it that nothing left in the app imports, a copied module its tests, and every module has one counterpart."
     },
     {
       "id": "migrate-rewrites-imports-of-moved-modules",
-      "text": "Migrate rewrites the project's imports of a module that moved, a moved route's methods read through a named, namespace or dynamic import included, and lists the files left in the app that import it."
+      "text": "Migrate rewrites the project's imports of a moved module, a route's methods included, listing the files left in the app that import it."
     },
     {
       "id": "migrate-adds-dependencies",
-      "text": "Migrate adds to the project's package.json the packages the code it writes imports, at the version installed for the app; a package the project has keeps its version."
+      "text": "Migrate adds to the project's package.json the packages the written code imports, at the app's installed version; one the project has keeps its version."
     },
     {
       "id": "migrate-lists-what-is-left",
-      "text": "Migrate lists each guided step left once, under the run that writes the file, with the reference that ports it, apart from what it did; plan and migrate leave out a step the project settles already."
+      "text": "Migrate lists each guided step left once, under the run that writes the file, with its reference; a page, layout, loading or error file is converted or listed, and a step the project settles is left out."
     },
     {
       "id": "migrate-checks-the-framework",
-      "text": "Migrate refuses to make a route handler an endpoint, writing nothing, when the project's installed @putnami/application does not send a returned Response as is, and names the version it needs."
+      "text": "Migrate refuses to move a route handler, writing nothing, when the installed @putnami/application does not send a returned Response as is, naming the version it needs."
     }
   ]
 }

@@ -183,7 +183,7 @@ database share one pool. See `doc/connections.md`.
 - Each migration runs once, keyed by name, in byte order of its basename (the
   name after `<namespace>/`), then of its name, whatever the namespace. Editing
   an applied migration's SQL aborts with a drift error: add a new migration.
-- Rows from `this.sql` and `this.conn()` come back camelCase; a server error's `code` is the
+- Rows from `this.sql` and `this.conn()` come back camelCase, and a row type is read so: `sql<{ created_at: string }[]>` rows have `createdAt`; a server error's `code` is the
   SQLSTATE. The client needs Bun 1.4.5 or later and has no `cursor()`,
   `forEach()` or COPY streams.
 - A join stays raw SQL: `sql.columns(T, 'a', props?)` selects a table's columns,

@@ -90,6 +90,7 @@
             "kind": "acceptance",
             "checks": [
               "a-missing-catalog-entry-is-seeded",
+              "a-pnpm-install-repairs-or-names-dangling-packages",
               "a-requested-named-catalog-is-selected",
               "an-existing-entry-is-left-alone",
               "the-root-manifest-top-level-key-order-is-preserved",
@@ -537,7 +538,8 @@
               "an-unbound-compile-targets-the-host",
               "the-host-platform-keys-the-compile",
               "a-compile-names-the-executable-and-the-directory-to-start-it-from",
-              "a-compiled-executable-that-crashes-at-start-fails-the-build"
+              "a-compiled-executable-that-crashes-at-start-fails-the-build",
+              "a-compile-stages-the-client-files-beside-the-executable"
             ]
           }
         },
@@ -806,6 +808,33 @@
               "the-database-is-dropped-when-the-suite-fails-or-is-interrupted",
               "an-app-without-a-database-still-runs",
               "a-run-on-ci-starts-its-own-test-server"
+            ]
+          }
+        },
+        {
+          "id": "the-suite-reports-while-it-runs",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-failed-browser-test-is-reported-before-the-suite-ends"
+            ]
+          }
+        },
+        {
+          "id": "a-run-selects-its-tests-and-its-config",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-name-filter-selects-the-browser-tests",
+              "a-named-config-runs-in-place-of-the-default-one"
             ]
           }
         }
