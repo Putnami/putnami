@@ -127,7 +127,7 @@ var goFiles = map[string]string{
 
 var typescriptFiles = map[string]string{
 	".gitignore":   ".putnami\n.gen\nnode_modules\ndist\n*.tsbuildinfo\n.env.local\n",
-	"package.json": `{"name": "counts", "private": true, "packageManager": "bun@1.4.5", "workspaces": ["lib"]}` + "\n",
+	"package.json": `{"name": "counts", "private": true, "packageManager": "bun@1.5.0", "workspaces": ["lib"]}` + "\n",
 	// The workspace configures a setting of the extension, which the key of
 	// every task that starts Bun or Node reads.
 	"putnami.workspace.json": `{"name": "counts", "extensions": ["/.ext/typescript", "/.ext/dev"], "includes": ["lib"],` +
@@ -195,7 +195,7 @@ var phpFiles = map[string]string{
 var clientgenFiles = map[string]string{
 	".gitignore":             "node_modules\n.putnami\n.gen\nclients/ts/src\n",
 	"biome.json":             `{"root": true, "formatter": {"indentStyle": "space", "indentWidth": 2, "lineWidth": 120}}` + "\n",
-	"package.json":           `{"name": "counts", "private": true, "packageManager": "bun@1.4.5", "workspaces": ["clients/ts"]}` + "\n",
+	"package.json":           `{"name": "counts", "private": true, "packageManager": "bun@1.5.0", "workspaces": ["clients/ts"]}` + "\n",
 	"putnami.workspace.json": `{"name": "counts", "extensions": ["/.ext/typescript", "/.ext/dev", "/.ext/clientgen"], "includes": ["provider", "clients/ts"]}` + "\n",
 	"provider/putnami.json":  `{"name": "provider", "extensions": ["@putnami/typescript", "@putnami/clientgen"]}` + "\n",
 	"provider/package.json":  `{"name": "provider", "private": true}` + "\n",

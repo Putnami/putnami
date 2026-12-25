@@ -258,8 +258,14 @@ describe('endpoints served through Bun routes', () => {
     expect(await answer('/users/a%2Fb')).toBe('a/b');
     expect(await answer('/users/%C3%A9')).toBe('é');
     expect(routed()).toBe(0);
-    // An escape that does not decode stays as written: the JS router answers it.
+    // An escape that does not decode stays as written, in Bun as in the JS router.
     expect(await answer('/users/%ZZ')).toBe('%ZZ');
+    expect(routed()).toBe(0);
+    // An escape that decodes to no UTF-8 character Bun replaces with U+FFFD and
+    // the JS router keeps as written: the JS router answers that request.
+    expect(await answer('/users/%FF')).toBe('%FF');
+    expect(routed()).toBe(1);
+    // A backslash is a slash of the URL the JS router reads: it answers that request.
     expect(await answer('/users/a%5Cb')).toBe('a\\b');
     expect(routed()).toBe(2);
   });

@@ -20,10 +20,10 @@ measured on one host in one session.
 From the repository root, with the Bun the workspace pins (`packageManager` in
 the root `package.json`), which `./putnamiw` installs under
 `~/.putnami/toolchains/bun/bun-<version>/<platform>/bun`; on Linux x64 with
-Bun 1.4.5:
+Bun 1.5.0:
 
 ```bash
-~/.putnami/toolchains/bun/bun-1.4.5/bun-linux-x64/bun typescript/framework/application/bench/standard-schema/standard-schema-cpu.ts
+~/.putnami/toolchains/bun/bun-1.5.0/bun-linux-x64/bun typescript/framework/application/bench/standard-schema/standard-schema-cpu.ts
 ```
 
 | Flag | Meaning |

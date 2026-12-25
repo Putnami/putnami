@@ -197,9 +197,18 @@ describe('a public setting read in a form the build does not inline', () => {
     const mistake = clientEnvMistake(
       [{ variable: 'basePath', file: 'src/config.ts', line: 3, form: 'optional' }],
       new Set(['basePath']),
+      false,
     );
     expect(mistake?.fix).toBe(
       'basePath is a public setting, which the build inlines where code reads it as process.env.basePath: write the read (line 3) in that form, not as a destructuring of process.env nor as process.env?.basePath.',
+    );
+    const destructured = clientEnvMistake(
+      [{ variable: 'basePath', file: 'src/config.ts', line: 3, form: 'destructuring' }],
+      new Set(['basePath']),
+      true,
+    );
+    expect(destructured?.fix).toBe(
+      'basePath is a public setting, which the build inlines where code reads it as process.env.basePath: write the read (line 3) in that form, not as a destructuring of process.env.',
     );
     expect(clientEnvMistake([{ variable: 'API_KEY', file: 'src/config.ts', line: 1 }])?.fix).toContain(
       'declare it under putnami.react.public in conf/.env.yaml',
@@ -229,8 +238,18 @@ describe('a public setting read as process.env.NAME', () => {
     expect(
       clientEnvMistake([{ variable: 'basePath', file: 'src/links.ts', line: 1, form: 'member' }], publicNames),
     ).toBeUndefined();
-    expect(
-      clientEnvMistake([{ variable: 'basePath', file: 'src/a.ts', line: 2, form: 'optional' }], publicNames)?.file,
-    ).toBe('src/a.ts');
+  });
+
+  it('nor is process.env?.NAME on a Bun that inlines it, Bun 1.5.0 and later', async () => {
+    const { clientEnvMistake, inlinesOptionalReads } = await import('../../src/ssr/generator/client-env-reads');
+    const publicNames = new Set(['basePath']);
+    const optional = [{ variable: 'basePath', file: 'src/a.ts', line: 2, form: 'optional' as const }];
+    expect(clientEnvMistake(optional, publicNames, true)).toBeUndefined();
+    expect(clientEnvMistake(optional, publicNames, false)?.file).toBe('src/a.ts');
+    expect([inlinesOptionalReads('1.4.5'), inlinesOptionalReads('1.5.0'), inlinesOptionalReads('1.5.1')]).toEqual([
+      false,
+      true,
+      true,
+    ]);
   });
 });

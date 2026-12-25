@@ -2191,8 +2191,12 @@ describe("platform()'s probes", () => {
             const mode = routes === undefined ? 'compiled' : 'generated';
             expect({ config, mode, path, status: head.status }).toEqual({ config, mode, path, status: 200 });
             expect({ config, mode, path, body: head.body }).toEqual({ config, mode, path, body: '' });
-            // Its headers are the GET's, the length of the body it does not carry aside.
-            const lengthless = (headers: [string, string][]) => headers.filter(([name]) => name !== 'content-length');
+            // Its headers are the GET's, but for the length of the body it does not carry, and the
+            // `connection: keep-alive` Bun writes in its place when a response has no body.
+            const lengthless = (headers: [string, string][]) =>
+              headers.filter(
+                ([name, value]) => name !== 'content-length' && !(name === 'connection' && value === 'keep-alive'),
+              );
             expect({ config, mode, path, headers: lengthless(head.headers) }).toEqual({
               config,
               mode,

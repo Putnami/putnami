@@ -24,12 +24,12 @@
  * code is the code `bun build` writes.
  *
  * `--splitting`, the project's compile-splitting option, splits the code as
- * `bun build --splitting` does. Bun's bundle without it can evaluate a module
- * before a package it imports: when one module imports a package through a
- * subpath (`zod/v4`) and a module reached through `import()` imports it
- * through its root (`zod`), the package's modules are wrapped in lazy
- * initializers the first importer never calls, and the executable fails at
- * startup where `bun run` starts. Splitting keeps each dynamically imported
+ * `bun build --splitting` does. Without it, the bundle of a Bun older than
+ * 1.5.0 can evaluate a module before a package it imports: when one module
+ * imports a package through a subpath (`zod/v4`) and a module reached through
+ * `import()` imports it through its root (`zod`), the package's modules are
+ * wrapped in lazy initializers the first importer never calls, and the
+ * executable fails at startup where `bun run` starts. Splitting keeps each dynamically imported
  * module in a chunk of its own, which the executable embeds. It is off by
  * default: a split executable is not byte-identical across compiles when a
  * module loaded through `import()` imports CSS.

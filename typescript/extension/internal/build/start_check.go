@@ -85,7 +85,7 @@ func CheckCompiledStart(executable string) (warning string, err error) {
 	output := result.Stdout + result.Stderr
 	cause := "A module the start path imports may read a variable the build does not set: read it when a request runs. "
 	if outOfOrderEvaluation.MatchString(output) {
-		cause = "If `putnami serve` runs the same code, Bun's bundle may evaluate a package before it is initialized: " +
+		cause = "If `putnami serve` runs the same code, the bundle of a Bun older than 1.5.0 may evaluate a package before it is initialized: " +
 			"one module imports it through a subpath, such as zod/v4, and a module loaded through import() through its root. " +
 			"Set compileSplitting in the project's putnami.json, or load that package with import() on first use. "
 	}

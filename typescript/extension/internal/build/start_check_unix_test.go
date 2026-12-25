@@ -17,9 +17,11 @@ import (
 
 // compileStartCheckService compiles a service whose src/main.ts imports
 // src/startup.ts, which calls lib/v4 when it loads, and names src/later.ts,
-// which imports lib, through import(): the minimal case of Bun's bundle
-// evaluating a package out of order. It answers the executable.
-func compileStartCheckService(t *testing.T, bun string, splitting bool) string {
+// which imports lib, through import(): the minimal case of the bundle of a
+// Bun older than 1.5.0 evaluating a package out of order. With crash, its
+// start path also throws "is not a constructor" on any Bun. It answers the
+// executable.
+func compileStartCheckService(t *testing.T, bun string, splitting, crash bool) string {
 	t.Helper()
 	root, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
@@ -40,6 +42,10 @@ func compileStartCheckService(t *testing.T, bun string, splitting bool) string {
 		"node_modules/lib/v4/external.js": "export * from './schemas.js';\n",
 		"node_modules/lib/v4/index.js":    "export * from './external.js';\n",
 		"node_modules/lib/index.js":       "export * from './v4/external.js';\n",
+	}
+	if crash {
+		// A start path that fails as a package evaluated out of order fails, whatever the Bun.
+		files["src/startup.ts"] += "const Missing = Reflect.get(globalThis, 'NoSuchClass');\nexport const crashed = new Missing();\n"
 	}
 	for rel, body := range files {
 		path := filepath.Join(project, filepath.FromSlash(rel))
@@ -70,10 +76,12 @@ func compileStartCheckService(t *testing.T, bun string, splitting bool) string {
 	return executables[0]
 }
 
-// TestACompiledExecutableThatCrashesAtStartFailsTheBuild starts the executable
-// of the minimal case once: without splitting it crashes while its modules
-// evaluate, and the check names the error and compileSplitting; with
-// splitting it reaches its start guard, which exits before it listens.
+// TestACompiledExecutableThatCrashesAtStartFailsTheBuild starts an executable
+// once: one whose start path throws "is not a constructor" while its modules
+// evaluate, as a package that a Bun older than 1.5.0 evaluates out of order
+// does, fails the check, which names the error and compileSplitting; the
+// split executable of the minimal case reaches its start guard, which exits
+// before it listens.
 func TestACompiledExecutableThatCrashesAtStartFailsTheBuild(t *testing.T) {
 	spectest.Proves(t, "typescript/typescript-project-toolchain", "compile", "a-compiled-executable-that-crashes-at-start-fails-the-build")
 	if testing.Short() {
@@ -84,7 +92,7 @@ func TestACompiledExecutableThatCrashesAtStartFailsTheBuild(t *testing.T) {
 		t.Skip("bun is not installed")
 	}
 
-	_, err = CheckCompiledStart(compileStartCheckService(t, bun, false))
+	_, err = CheckCompiledStart(compileStartCheckService(t, bun, false, true))
 	if err == nil {
 		t.Fatal("CheckCompiledStart passed an executable that crashes at start")
 	}
@@ -94,7 +102,7 @@ func TestACompiledExecutableThatCrashesAtStartFailsTheBuild(t *testing.T) {
 		}
 	}
 
-	split := compileStartCheckService(t, bun, true)
+	split := compileStartCheckService(t, bun, true, false)
 	if warning, err := CheckCompiledStart(split); err != nil || warning != "" {
 		t.Fatalf("CheckCompiledStart(split) = %q, %v; want a pass", warning, err)
 	}

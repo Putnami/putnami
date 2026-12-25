@@ -20,19 +20,19 @@ const WorkspaceLockFile = "putnami.lock.json"
 // DefaultBunVersion is the Bun release the extension pins for a workspace
 // that declares none: the lock pins it, the CLI provisions it, and
 // workspace-install declares it in the root package.json.
-const DefaultBunVersion = "1.4.5"
+const DefaultBunVersion = "1.5.0"
 
 // defaultBunIntegrities are the SHA-256 digests of the DefaultBunVersion
 // archives, per "<goos>/<goarch>", as the vendor publishes them for the
 // release. They ship in the extension so that pinning the default release
 // reads no release metadata from the network.
 var defaultBunIntegrities = map[string]string{
-	"darwin/amd64":  "a4972e778cce4b6a194d7d289f326aa61576d71d80b7a53e9da2f3739566e5fd",
-	"darwin/arm64":  "b5d6bc2e13caf14e57c89661e89efd073ff16165b41bfe43882616410609cd10",
-	"linux/amd64":   "94559b3b528995a49452f9f2404cec74f2efd7d06e0a000a8cd214b02c3666eb",
-	"linux/arm64":   "18656a3bf0ea5641f5796ae4213b75255579a70a0fded2f337933785568cdf84",
-	"windows/amd64": "815ab45ec7f549abf87e6869584b506eab088e24225683957b7e150b47d6de30",
-	"windows/arm64": "41f57d49c3c6811888d9633c569e40b4eb1f7e92b5e5336e3abd3af03187d77a",
+	"darwin/amd64":  "02fc11bf84ae4fc0ff8b63e744f4e25599a277109e144f65b0e2f491bc9e29d5",
+	"darwin/arm64":  "f194c2c97c18cf3b1e55b5be86bcc6f31d8fb614e196da266986df44027e6e67",
+	"linux/amd64":   "a88270d43012c3dd0bf41f1977af753851c383b179c889ae1dba822c43533b8e",
+	"linux/arm64":   "24f0230bcb70747cf48920197a22ba4e057d67636381a3a764b6a77f7062f159",
+	"windows/amd64": "a0d14cdac6a3b97cb232fa0786fd371f2634241067e3e6b7f0ed73dcb3054511",
+	"windows/arm64": "57487677cf4310a3770b6eab8758611cb267a40b50df5f13eefd0bcdff2e42c5",
 }
 
 // bunTargets maps "<goos>/<goarch>" to the target a Bun release names its

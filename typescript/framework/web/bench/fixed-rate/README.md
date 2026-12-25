@@ -67,7 +67,7 @@ does, for a quicker look; the record does not use it.
 ```bash
 cd typescript/framework/web
 unset BUN_OPTIONS # a shell that sets --smol there changes the collector
-BUN=~/.putnami/toolchains/bun/bun-1.4.5/bun-linux-x64/bun
+BUN=~/.putnami/toolchains/bun/bun-1.5.0/bun-linux-x64/bun
 MAIN=/path/to/main V062=/path/to/v062 BOUND=/path/to/bound FLOOR=/path/to/react-floor/render
 MARKS=$PWD/bench/fixed-rate/request-marks.ts
 # round <main|v062|bound|floor> <pair> [instrumented]: one 60-second round, one JSON line on stdout.

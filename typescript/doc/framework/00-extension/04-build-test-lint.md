@@ -34,10 +34,11 @@ evaluate, the application's config definitions are checked, and the executable
 exits before it migrates or listens. Pages, loaders and actions load on their
 first request, so the check does not evaluate them. An executable that crashes
 there fails the build with its output. A crash `putnami serve` does not show,
-such as `undefined is not a constructor`, can come from Bun's bundle, which
-evaluates a package out of order when one module imports it through a subpath
-(`zod/v4`) and a module loaded through `import()` through its root (`zod`).
-Set `compileSplitting` in the project's `putnami.json`:
+such as `undefined is not a constructor`, can come from the bundle of a Bun
+older than 1.5.0, which evaluates a package out of order when one module
+imports it through a subpath (`zod/v4`) and a module loaded through `import()`
+through its root (`zod`). Set `compileSplitting` in the project's
+`putnami.json`:
 
 ```json
 { "options": { "@putnami/typescript": { "compileSplitting": true } } }

@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { classNames } from './css-modules.setup';
+import { classNames, moduleKeys } from './css-modules.setup';
 
 const SOURCES = join(import.meta.dir, '../src');
 
@@ -41,14 +41,24 @@ describe('CSS Modules in tests', () => {
     expect(paths.length).toBeGreaterThan(5);
     const keys = await bundlerKeys(paths);
     paths.forEach((path, i) => {
-      const own = classNames(readFileSync(path, 'utf8')).sort((a, b) => a.localeCompare(b));
+      const own = moduleKeys(readFileSync(path, 'utf8')).sort((a, b) => a.localeCompare(b));
       expect({ path, keys: own }).toEqual({ path, keys: keys[i] ?? [] });
     });
   });
 
-  test('reads classes from selectors only, a :global one included, never from comments, values or at-rule preludes', () => {
+  test('reads classes from selectors only, never from a :global one, comments, values or at-rule preludes', () => {
     expect(
-      classNames('/* .z */ .a :global(.b) .c { margin: 0.5rem } @media (min-width: 1.5em) { :global(.d) { x: 1 } }'),
-    ).toEqual(['a', 'b', 'c', 'd']);
+      classNames(
+        '/* .z */ .a :global(.b:not(.e)) .c { margin: 0.5rem } @media (min-width: 1.5em) { :global(.d) { x: 1 } .f:global(.g) { y: 2 } }',
+      ),
+    ).toEqual(['a', 'c', 'f']);
+  });
+
+  test('exports the keyframes a module declares beside its classes, vendor-prefixed or not, nested in an at-rule or not', () => {
+    expect(
+      moduleKeys(
+        '.a { animation: spin 1s } @keyframes spin { to { x: 1 } } @media (min-width: 1px) { @keyframes fade { to { x: 1 } } } @-webkit-keyframes pulse { to { x: 1 } }',
+      ),
+    ).toEqual(['a', 'spin', 'fade', 'pulse']);
   });
 });

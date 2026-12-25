@@ -12,7 +12,7 @@
     ],
     "pointer": "/budgetsDigest",
     "rule": "equals",
-    "value": "sha256:ebbbcc8d4614e90ba87856890184d207f70d9844dc9605793f8497b689ea8c8e",
+    "value": "sha256:9414bea9b4eee02b62ec10bc43e6b2ce4f09620a4403b681506ccf2604435003",
     "whenMissing": "violated"
   }
 }

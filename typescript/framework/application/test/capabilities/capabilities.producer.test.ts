@@ -766,7 +766,7 @@ describe('capabilities producer', () => {
     expect(existsSync(evidencePath(root))).toBe(false);
   });
 
-  it('skips the aggregator runtime defaults that share the infra directory', () => {
+  it('skips the aggregator runtime defaults that share the infra directory', async () => {
     const root = projectRoot('runtime-defaults');
     writeAuthoredFeatures(root);
     mkdirSync(join(root, '.gen', 'infra'), { recursive: true });
@@ -784,7 +784,7 @@ describe('capabilities producer', () => {
     );
     const producer = sourceBoundProducer(root, 'runtime-defaults', { registeredConfigDefinitions: () => [] });
 
-    expect(() => producer.postGenerate?.(application(), {})).not.toThrow();
+    await producer.postGenerate?.(application(), {});
     expect(
       (
         JSON.parse(readFileSync(manifestPath(root), 'utf8')) as { infraRequirements?: Array<{ name: string }> }

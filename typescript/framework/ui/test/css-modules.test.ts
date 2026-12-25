@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
-import { cssModuleClassNames, cssModuleExports, cssModuleLocalClassNames } from './css-modules';
+import { cssModuleClassNames, cssModuleExports, cssModuleKeyframeNames, cssModuleLocalClassNames } from './css-modules';
 import sample from './fixtures/sample.module.css';
 
 const FIXTURE = join(import.meta.dir, 'fixtures/sample.module.css');
@@ -38,8 +38,14 @@ async function bundlerKeys(paths: string[]): Promise<string[][]> {
 }
 
 describe('CSS Modules in tests', () => {
-  test('an imported CSS Module maps each class to itself', () => {
-    expect(sample).toEqual({ root: 'root', 'icon-wrapper': 'icon-wrapper', label: 'label', wide: 'wide' });
+  test('an imported CSS Module maps each class and keyframes name to itself', () => {
+    expect(sample).toEqual({
+      root: 'root',
+      'icon-wrapper': 'icon-wrapper',
+      label: 'label',
+      wide: 'wide',
+      spin: 'spin',
+    });
   });
 
   test('reads classes from selectors only, never from comments, values or at-rule preludes', () => {
@@ -52,6 +58,14 @@ describe('CSS Modules in tests', () => {
     const css = '.a :global(.b:not(.c)) .d, :global(.e) { x: 1 } .f:global(.g) { y: 2 }';
     expect(cssModuleClassNames(css)).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g']);
     expect(cssModuleLocalClassNames(css)).toEqual(['a', 'd', 'f']);
+  });
+
+  test('reads keyframes names, vendor-prefixed or not, nested in an at-rule or not', () => {
+    expect(
+      cssModuleKeyframeNames(
+        '/* @keyframes a */ @keyframes spin { to { x: 1 } } @media (min-width: 1px) { @-webkit-keyframes pulse { to { x: 1 } } }',
+      ),
+    ).toEqual(['spin', 'pulse']);
   });
 
   test('refuses a module that composes classes, which the test runtime does not resolve', () => {
@@ -73,10 +87,7 @@ describe('CSS Modules in tests', () => {
     for (const path of modules) {
       const component = basename(path, '.module.css');
       const css = readFileSync(path, 'utf8');
-      const names = [
-        ...cssModuleLocalClassNames(css),
-        ...[...css.matchAll(/@keyframes\s+([\w-]+)/g)].map(([, name = '']) => name),
-      ];
+      const names = [...cssModuleLocalClassNames(css), ...cssModuleKeyframeNames(css)];
       expect(names.length).toBeGreaterThan(0);
       for (const name of names) {
         const prefixed = name === `pui-${component}` || name.startsWith(`pui-${component}-`);

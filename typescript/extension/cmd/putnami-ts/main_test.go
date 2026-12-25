@@ -1036,7 +1036,7 @@ func TestWorkspaceBiomeDefault_FreshWorkspacePutnamiLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeFreshWorkspaceFile(t, workspaceRoot, "putnami.workspace.json", append(workspaceManifest, '\n'))
-	writeFreshWorkspaceFile(t, workspaceRoot, "package.json", []byte("{\"name\":\"fresh-biome-default\",\"private\":true,\"workspaces\":[\"app\"],\"packageManager\":\"bun@1.4.5\"}\n"))
+	writeFreshWorkspaceFile(t, workspaceRoot, "package.json", []byte("{\"name\":\"fresh-biome-default\",\"private\":true,\"workspaces\":[\"app\"],\"packageManager\":\"bun@1.5.0\"}\n"))
 	writeFreshWorkspaceFile(t, workspaceRoot, ".gitignore", []byte("app/ignored.ts\n"))
 	if err := os.Mkdir(filepath.Join(workspaceRoot, ".git"), 0755); err != nil {
 		t.Fatal(err)
@@ -1167,7 +1167,7 @@ func TestLintTestBuildLeavesTheTreeItChecked(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeFreshWorkspaceFile(t, workspaceRoot, "putnami.workspace.json", append(workspaceManifest, '\n'))
-	writeFreshWorkspaceFile(t, workspaceRoot, "package.json", []byte("{\"name\":\"lint-test-build\",\"private\":true,\"workspaces\":[\"libs/*\"],\"packageManager\":\"bun@1.4.5\"}\n"))
+	writeFreshWorkspaceFile(t, workspaceRoot, "package.json", []byte("{\"name\":\"lint-test-build\",\"private\":true,\"workspaces\":[\"libs/*\"],\"packageManager\":\"bun@1.5.0\"}\n"))
 	writeFreshWorkspaceFile(t, workspaceRoot, ".gitignore", []byte(".gen/\n.putnami/\nnode_modules/\n"))
 	if err := os.Mkdir(filepath.Join(workspaceRoot, ".git"), 0755); err != nil {
 		t.Fatal(err)

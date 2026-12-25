@@ -267,7 +267,12 @@ describe('the HTTP path runs no work its answer does not need', () => {
             // A HEAD answers as its GET, without the body.
             if (actual.status < 400 && setup.name !== 'a rate limit') {
               const get = await answerOf(after, 'GET', path, headers);
-              const sansLength = (answer: typeof get) => answer.headers.filter(([name]) => name !== 'content-length');
+              // But for the length of the body a HEAD does not carry, and the `connection: keep-alive`
+              // Bun writes in its place when a response has no body.
+              const sansLength = (answer: typeof get) =>
+                answer.headers.filter(
+                  ([name, value]) => name !== 'content-length' && !(name === 'connection' && value === 'keep-alive'),
+                );
               expect({ path, status: actual.status, headers: sansLength(actual), body: actual.body }).toEqual({
                 path,
                 status: get.status,
